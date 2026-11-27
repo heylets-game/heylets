@@ -28,7 +28,7 @@ const ROLES: Record<string, string[]> = {
   sre_warden: ["Tank", "Guard"],
   data_warlock: ["Caster", "Curses"],
 };
-const STAT_SHORT: Record<StatKey, string> = { str: "STR", int_stat: "INT", vit: "VIT", agi: "AGI", dex: "DEX" };
+const STAT_SHORT: Record<StatKey, string> = { str: "STR", int_stat: "INT", vit: "VIT", agi: "AGI", dex: "DEX", wis: "WIS" };
 /** Cells in a stat bar. Starting stats run 2 to 11. */
 const BAR_CELLS = 12;
 

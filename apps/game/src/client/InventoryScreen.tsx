@@ -111,6 +111,7 @@ import {
   stoneItem,
   stoneKey,
   stoneOfItem,
+  statsFrom,
 } from "@gantt-quest/world";
 import { api, type ChestView, type Hut, type InventoryItem, type Me } from "./api";
 import { useAct } from "./useAct";
@@ -1046,7 +1047,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   // What the gear worn adds up to, for the strip under it.
   const loadout = loadoutOf([...worn.values()]);
   const bonus = loadout.bonus;
-  const stats = { str: c.str + (bonus.str ?? 0), int_stat: c.int_stat + (bonus.int_stat ?? 0), vit: c.vit + (bonus.vit ?? 0), agi: c.agi + (bonus.agi ?? 0), dex: c.dex + (bonus.dex ?? 0) };
+  const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
   const shown = hover ? (hover.zone === "worn" ? wornStacks : hover.zone === "theirs" ? theirStacks : stacksOf(hover.zone)).find((s) => s.key === hover.key) ?? null : null;
   const holding = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
   /** A potion or a flask in hand, and why it cannot be used from here just now (if this is a map at all). */

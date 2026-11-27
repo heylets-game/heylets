@@ -361,7 +361,7 @@ export interface EnemyDef {
   defence: number;
   /** Hexes of open ground 1 AP of movement buys it (an ordinary hero gets 2); 0 never moves. */
   move: number;
-  /** Added to its initiative roll, as a hero's AGI modifier is. */
+  /** Added to its initiative roll, as a hero's Intelligence adds to theirs (rules.ts heroInitiative). */
   init: number;
   /** Added to every saving throw it makes, and to the DC of catching the edge when it shoves (as 10 + this). Saves against its abilities are made against their potency (zone/enemyabilities.ts). */
   save: number;

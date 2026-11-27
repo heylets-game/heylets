@@ -1,6 +1,7 @@
 // The dice. An attack is one d20 plus a bonus against the target's Defence;
 // advantage and disadvantage roll two and keep the better or the worse; a
-// natural 20 is a critical hit and rolls its damage dice twice. Damage and
+// natural 20 is a critical hit and rolls its damage dice twice (more for a
+// deft hand: critMultiplier). Damage and
 // healing are dice too. Everything here is plain arithmetic on a seeded Rng.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
@@ -13,22 +14,56 @@ export interface Dice {
   plus: number;
 }
 
-/** A hero's modifier for a stat: 5 is average. */
-export const mod = (stat: number): number => Math.floor((stat - 5) / 2);
+/** Points of a stat for each +1 it gives, wherever a stat adds to something (statBonus). */
+export const POINTS_PER_BONUS = 5;
+
+/**
+ * What a stat adds wherever one adds to a number (a roll to hit, damage, a heal, a save, Defence, initiative): +1 for
+ * every POINTS_PER_BONUS points, never less than nothing. The one rule for every stat; there is no other "modifier".
+ */
+export const statBonus = (stat: number): number => Math.floor(Math.max(0, stat) / POINTS_PER_BONUS);
 
 /** What practice adds to every attack and save difficulty: 2, and one more every four levels. */
 export const proficiency = (level: number): number => 2 + Math.floor((Math.max(1, level) - 1) / 4);
 
 export const statOf = (unit: Pick<Unit, "stats">, stat: StatKey): number => unit.stats?.[stat] ?? 5;
 
-/** Steps of open ground 1 AP buys a hero: half of 5 shifted by Agility (that never under 4 or over 8), so 2 to 4. */
-export function heroMove(stats: Stats): number {
-  return Math.max(1, Math.floor(Math.max(4, Math.min(8, 5 + Math.floor((stats.agi - 5) / 3))) / 2));
+/** What a hero adds to initiative for their stats: their Intelligence's statBonus. */
+export const heroInitiative = (stats: Pick<Stats, "int_stat">): number => statBonus(stats.int_stat);
+
+/**
+ * What a hero adds to every save, whatever it is made with: their Wisdom's statBonus. It stands in for the save's own
+ * stat (an Agility save, a Vitality save), which a hero's saves do not use.
+ */
+export const heroSave = (stats: Pick<Stats, "wis">): number => statBonus(stats.wis);
+
+/** What a critical hit multiplies its damage dice by, with no stat to raise it: they are rolled twice. */
+export const CRIT_BASE = 2;
+
+/** What each point of Dexterity adds to a critical hit's multiplier on its dice (CRIT_BASE). */
+export const CRIT_PER_DEX = 0.01;
+
+/**
+ * What a critical hit by `unit` multiplies its damage dice by: CRIT_BASE, and CRIT_PER_DEX more for each point of
+ * Dexterity. Only one with stats (a hero, a creature one called) has Dexterity to add; the rest crit at CRIT_BASE.
+ */
+export const critMultiplier = (unit: Pick<Unit, "stats">): number =>
+  CRIT_BASE + (unit.stats ? CRIT_PER_DEX * Math.max(0, unit.stats.dex) : 0);
+
+/** Steps of open ground 1 AP buys a hero, whatever their stats. */
+export const HERO_STRIDE = 2;
+
+/**
+ * Steps of open ground 1 AP buys a hero: HERO_STRIDE. No stat moves it (Agility once did); it takes the stats so
+ * that one could again without its callers changing.
+ */
+export function heroMove(_stats: Stats): number {
+  return HERO_STRIDE;
 }
 
 /** A hero's Defence: 10, plus Agility, plus half their armor (armor counts for 6 at most). */
 export function heroDefence(stats: Stats, armor: number): number {
-  return 10 + mod(stats.agi) + Math.min(6, Math.floor(armor / 2));
+  return 10 + statBonus(stats.agi) + Math.min(6, Math.floor(armor / 2));
 }
 
 /**
@@ -61,8 +96,14 @@ export const diceAverage = (dice: Dice): number => (dice.n * (dice.d + 1)) / 2 +
 
 export const diceText = (dice: Dice): string => `${dice.n}d${dice.d}${dice.plus > 0 ? `+${dice.plus}` : dice.plus < 0 ? `${dice.plus}` : ""}`;
 
+/**
+ * How a critical hit is rolled: `true`, its dice twice (CRIT_BASE); or `times` the dice, rolled twice and scaled up to
+ * that, with what the scaling added shown as a mod named `why` (Dexterity: critMultiplier).
+ */
+export type Crit = boolean | { times: number; why: string };
+
 /** Roll damage or healing. A critical hit rolls the dice (not the flat part) twice. */
-export function rollDice(rng: Rng, dice: Dice, crit = false): number {
+export function rollDice(rng: Rng, dice: Dice, crit: Crit = false): number {
   return rollShown(rng, dice, 0, crit).total;
 }
 
@@ -71,12 +112,15 @@ export function rollDice(rng: Rng, dice: Dice, crit = false): number {
  * part (a hero's stat, weapon and level; whatever else the blow adds), and what it all came to. `mods`: what of
  * `more` came from the moment (Rolled `mods`), kept to be shown; those that add nothing are left out.
  */
-export function rollShown(rng: Rng, dice: Dice, more = 0, crit = false, mods: RollMod[] = []): Rolled {
+export function rollShown(rng: Rng, dice: Dice, more = 0, crit: Crit = false, mods: RollMod[] = []): Rolled {
   const faces: number[] = [];
-  for (let i = 0; i < dice.n * (crit ? 2 : 1); i++) faces.push(rng.int(1, dice.d));
-  const plus = dice.plus + more;
-  const shown = mods.filter((m) => m.n !== 0);
-  return { d: dice.d, faces, plus, total: Math.max(0, faces.reduce((n, f) => n + f, 0) + plus), ...(crit ? { crit: true } : {}), ...(shown.length > 0 ? { mods: shown } : {}) };
+  for (let i = 0; i < dice.n * (crit ? CRIT_BASE : 1); i++) faces.push(rng.int(1, dice.d));
+  // A critical hit past CRIT_BASE: the dice it rolled scaled up to its multiplier, rounded down, added to the flat part.
+  const sum = faces.reduce((n, f) => n + f, 0);
+  const extra = typeof crit === "object" ? Math.floor(sum * (crit.times / CRIT_BASE - 1) + 1e-9) : 0;
+  const plus = dice.plus + more + extra;
+  const shown = [...mods, ...(typeof crit === "object" ? [{ name: crit.why, n: extra }] : [])].filter((m) => m.n !== 0);
+  return { d: dice.d, faces, plus, total: Math.max(0, sum + plus), ...(crit ? { crit: true } : {}), ...(shown.length > 0 ? { mods: shown } : {}) };
 }
 
 /** Advantage and disadvantage cancel: any of each leaves a plain roll. */

@@ -274,7 +274,7 @@ export const SEA_TURTLE: SummonDef = {
   hp: (level: number) => 34 + 4 * level,
   move: 1,
   armor: 12,
-  stats: { str: 7, int_stat: 3, vit: 10, agi: 5, dex: 3 },
+  stats: { str: 7, int_stat: 3, vit: 10, agi: 5, dex: 3, wis: 5 },
   abilities: ["turtle_bite"],
 };
 
@@ -287,7 +287,7 @@ export const DROWNED_GUNNER: SummonDef = {
   hp: (level: number) => 14 + 3 * level,
   move: 2,
   armor: 4,
-  stats: { str: 4, int_stat: 3, vit: 5, agi: 6, dex: 9 },
+  stats: { str: 4, int_stat: 3, vit: 5, agi: 6, dex: 9, wis: 5 },
   abilities: ["sailor_pistol"],
 };
 export const DROWNED_CUTLASS: SummonDef = {
@@ -295,7 +295,7 @@ export const DROWNED_CUTLASS: SummonDef = {
   hp: (level: number) => 22 + 4 * level,
   move: 2,
   armor: 8,
-  stats: { str: 8, int_stat: 3, vit: 8, agi: 5, dex: 4 },
+  stats: { str: 8, int_stat: 3, vit: 8, agi: 5, dex: 4, wis: 5 },
   abilities: ["sailor_scimitar"],
 };
 
@@ -733,8 +733,8 @@ export function cleanItems(raw: Partial<Record<string, number>> | undefined): Pa
   return out;
 }
 
-/** How far a hero can throw: 5 hexes, further for the strong, never under 3. */
-export const throwRange = (strMod: number): number => Math.max(3, 5 + strMod);
+/** How far a hero can throw: 5 hexes, and their Strength's statBonus further (`strBonus`), never under 3. */
+export const throwRange = (strBonus: number): number => Math.max(3, 5 + strBonus);
 /** How far anyone can jump, in hexes, whatever their Strength (further in Springheel Boots: jumpRange). */
 export const JUMP_RANGE = 2;
 /** How far this unit can jump: Springheel Boots add their reach. */

@@ -38,7 +38,7 @@ import { PARTY_SIZES, siteOpen, spaced } from "./sites";
 import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, meet, noWayThere, pathIn, perkOf, roomAt, sameHex, sees, solid, span, unitAt, unitById, zoneReach } from "./geometry";
 import { AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ENEMY_MOVE_AP, FLEE_RANGE, ITEM_AP, STROLL_GRACE_MS, STROLL_STEP_MS, SUMMONS, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, unitStrike, commonCostFor, enemyMove, tacticOf } from "./kit";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { d20, heroMove, mod, rollDice, statOf } from "./rules";
+import { d20, heroInitiative, heroMove, rollDice, statOf } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
 import { quakeAtTurn, tickWeather, weatherAtTurn } from "./weather";
 import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces } from "./surfaces";
@@ -314,7 +314,7 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
   if (enc.order.includes(unit.id)) return;
   if (enc.init[unit.id] === undefined) {
     // A Lookout's Cap: quicker off the mark.
-    const bonus = unit.side === "hero" ? mod(statOf(unit, "agi")) + perkOf(unit, "quick") : (ENEMIES[unit.kind]?.init ?? 0);
+    const bonus = unit.side === "hero" ? heroInitiative(unit.stats ?? { int_stat: 5 }) + perkOf(unit, "quick") : (ENEMIES[unit.kind]?.init ?? 0);
     const roll = d20(ctx.rng, { kind: "initiative", id: unit.id, label: "Initiative", bonus, vs: 0, adv: 0 });
     ctx.events.push({ t: "roll", roll });
     enc.init[unit.id] = roll.total;

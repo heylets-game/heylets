@@ -3,7 +3,7 @@
 // statements that put a new item into a pack.
 
 import type { Stats } from "@gantt-quest/core";
-import type { ItemDef, ItemKind, Rarity, Slot } from "@gantt-quest/world";
+import { statsFrom, type ItemDef, type ItemKind, type Rarity, type Slot } from "@gantt-quest/world";
 import type { HarborRoom } from "../harbor-room";
 import type { HutRoom } from "../hut-room";
 import type { PubRoom } from "../pub-room";
@@ -54,6 +54,7 @@ export interface CharacterRow {
   vit: number;
   agi: number;
   dex: number;
+  wis: number;
   unspent_points: number;
   gold: number;
   /** JSON list of the class abilities chosen for the hero's slots (parse with parseAbilityLoadout). */
@@ -133,7 +134,7 @@ export async function getItem(db: D1Database, playerId: string, itemId: number):
 
 export const now = () => Date.now();
 
-export const statsOf = (c: CharacterRow): Stats => ({ str: c.str, int_stat: c.int_stat, vit: c.vit, agi: c.agi, dex: c.dex });
+export const statsOf = (c: CharacterRow): Stats => statsFrom((k) => c[k]);
 
 /**
  * SQL for the world (crew id) a player is in now, with `param` the placeholder for their id: the one they last went

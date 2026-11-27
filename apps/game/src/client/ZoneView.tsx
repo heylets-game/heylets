@@ -98,7 +98,7 @@ import {
   previewAttack,
   sameHex,
   sees,
-  statMod,
+  statBonus,
   tacticOf,
   throwRange,
   tileAt,
@@ -2417,7 +2417,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     } else if (pick.kind === "item") {
       const def = THROWABLES[pick.item];
       const tint = def.surface ? SURFACE_INFO[def.surface.kind].color : "#7dff9a";
-      out.push({ hexes: within(throwRange(statMod(act.stats?.str ?? 5)), true), color: "#ffd23f", fill: 0.1, line: 0.8 });
+      out.push({ hexes: within(throwRange(statBonus(act.stats?.str ?? 5)), true), color: "#ffd23f", fill: 0.1, line: 0.8 });
       // Your own hex: a potion clicked there is drunk, and a torch lit to hold, not thrown.
       const self = def.drink || (def.light && !act.torch);
       if (self) out.push({ hexes: [act.pos], color: def.light ? "#ffb070" : "#7dff9a", fill: 0.3, line: 0.9 });

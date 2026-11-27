@@ -355,7 +355,10 @@ const ARMOR_SLOTS: Slot[] = ["off_hand", "body", "helmet", "legs"];
 const SLOT_WEIGHT: [Slot, number][] = [
   ["main_hand", 2], ["off_hand", 1], ["body", 2], ["helmet", 1.5], ["legs", 1.5], ["boots", 1], ["ring", 1], ["amulet", 1],
 ];
-const STATS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex"];
+/** Every stat gear can add to, when what is worn is added up. */
+const STATS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
+/** The stats a random drop's bonus can land on. TODO(wisdom): Wisdom is left off until it is settled whether drops roll it. */
+const ROLLED_STATS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex"];
 
 export function kindOfSlot(slot: Slot): ItemKind {
   return slot === "main_hand" ? "weapon" : ARMOR_SLOTS.includes(slot) ? "armor" : "trinket";
@@ -451,7 +454,7 @@ function rollStatBonus(rng: Rng, classId: string, kind: ItemKind, rarity: Rarity
   const points = kind === "weapon" ? Math.floor(ri / 2) : kind === "armor" ? ri : ri + 1;
   const statBonus: Partial<Stats> = {};
   for (let i = 0; i < points; i++) {
-    const stat = favoured.length > 0 && rng.chance(0.5) ? rng.pick(favoured) : rng.pick(STATS);
+    const stat = favoured.length > 0 && rng.chance(0.5) ? rng.pick(favoured) : rng.pick(ROLLED_STATS);
     statBonus[stat] = (statBonus[stat] ?? 0) + 1;
   }
   return statBonus;

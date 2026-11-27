@@ -26,7 +26,7 @@ import {
   xpToNext,
   type ItemDef,
   type PublicHero,
-  type Slot, abilitiesFor, } from "@gantt-quest/world";
+  type Slot, abilitiesFor, statsFrom, } from "@gantt-quest/world";
 import type { StatKey } from "@gantt-quest/core";
 import { api, type Me } from "./api";
 import { LogbookButton } from "./Logbook";
@@ -152,7 +152,7 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
   const total = (k: StatKey) => hero.base[k] + (hero.bonus[k] ?? 0);
   /** The pub meal they ate today: its stat points are already in `hero.bonus`. */
   const fedOn = hero.fed ? pubItem(hero.fed) : undefined;
-  const stats = { str: total("str"), int_stat: total("int_stat"), vit: total("vit"), agi: total("agi"), dex: total("dex") };
+  const stats = statsFrom(total);
   // Seen in town, everyone is rested: full HP.
   const maxHp = maxHpFor(stats, hero.level);
   const hp = maxHp;

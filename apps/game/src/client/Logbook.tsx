@@ -26,6 +26,7 @@ import {
   statPct,
   unlockedFor,
   xpToNext,
+  statsFrom,
 } from "@gantt-quest/world";
 import { api, type Me, type StatKey } from "./api";
 import { CatchBookPanel } from "./CatchBook";
@@ -91,7 +92,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
   const meal = mealBonus(c, Date.now());
   const fed = fedBy(c, Date.now());
   const total = (k: StatKey) => c[k] + (loadout.bonus[k] ?? 0) + (meal[k] ?? 0);
-  const stats = { str: total("str"), int_stat: total("int_stat"), vit: total("vit"), agi: total("agi"), dex: total("dex") };
+  const stats = statsFrom(total);
   const weapon = worn.find((i) => i.slot === "main_hand");
   const abilities = abilitiesFor(weapon?.ref);
   const slotted = parseAbilityLoadout(c.ability_loadout);

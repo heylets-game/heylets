@@ -7,7 +7,7 @@ import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, SUNDERED_DEFENCE, REELIN
 import { CLIMES, type Tile } from "../map";
 import { makeRng } from "../rng";
 import { FIGHTS_ONLY, abilityArea, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
-import { addCondition, addShield, addStacks, attackContext, burnOf, damage, defenceOf, shieldOf, shieldUnit, type Ctx } from "./engine";
+import { addCondition, addShield, addStacks, attackContext, burnOf, damage, defenceOf, saveBonus, shieldOf, shieldUnit, type Ctx } from "./engine";
 import { shantyOf, shantyRadius, songsOn } from "./song";
 import { chartOf, constellationLinks } from "./stars";
 import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./gen";
@@ -17,7 +17,7 @@ import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
 import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
-import { d20, diceAverage, diceFor, heroMove, hitChance } from "./rules";
+import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statBonus } from "./rules";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
 import { litHexes } from "./light";
@@ -118,11 +118,46 @@ describe("dice", () => {
     expect(hitChance(5, 15, -1)).toBeLessThan(hitChance(5, 15, 0));
   });
 
-  it("gives a hero 2 to 4 steps for each AP by Agility", () => {
+  it("gives every hero 2 steps for each AP, whatever their Agility", () => {
     expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 1 })).toBe(2);
     expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 5 })).toBe(2);
-    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 11 })).toBe(3);
-    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 30 })).toBe(4);
+    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 11 })).toBe(2);
+    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 30 })).toBe(2);
+  });
+
+  it("adds +1 to a hero's initiative for every 5 points of Intelligence", () => {
+    expect(heroInitiative({ int_stat: 4 })).toBe(0);
+    expect(heroInitiative({ int_stat: 5 })).toBe(1);
+    expect(heroInitiative({ int_stat: 14 })).toBe(2);
+    expect(heroInitiative({ int_stat: 15 })).toBe(3);
+  });
+
+  it("adds +1 to every save a hero makes for every 5 points of Wisdom, whatever stat the save is", () => {
+    expect(heroSave({ wis: 4 })).toBe(0);
+    expect(heroSave({ wis: 5 })).toBe(1);
+    expect(heroSave({ wis: 10 })).toBe(2);
+    const { state } = duel();
+    const ann = unit(state, "ann");
+    ann.stats = { ...ann.stats!, agi: 20, vit: 1, wis: 10 };
+    expect(saveBonus(ann, "agi")).toBe(2);
+    expect(saveBonus(ann, "vit")).toBe(2);
+  });
+
+  it("multiplies a critical hit's dice by 2, and 0.01 more for each point of Dexterity", () => {
+    expect(critMultiplier({ stats: { ...STARTING_STATS.qa_paladin, dex: 0 } })).toBe(2);
+    expect(critMultiplier({ stats: { ...STARTING_STATS.qa_paladin, dex: 10 } })).toBeCloseTo(2.1);
+    expect(critMultiplier({ stats: { ...STARTING_STATS.qa_paladin, dex: 50 } })).toBeCloseTo(2.5);
+    // An enemy has no Dexterity: its dice are rolled twice and no more.
+    expect(critMultiplier({})).toBe(2);
+    // The dice are rolled twice, then scaled up to the multiplier, rounded down, and what that adds is shown.
+    const dice = { n: 2, d: 6, plus: 1 };
+    const plain = rollShown(makeRng(7), dice, 0, true);
+    const deft = rollShown(makeRng(7), dice, 0, { times: 2.5, why: "Dexterity" });
+    expect(deft.faces).toEqual(plain.faces);
+    const sum = plain.faces.reduce((n, f) => n + f, 0);
+    const extra = Math.floor(sum * 0.25);
+    expect(deft.total).toBe(plain.total + extra);
+    expect(deft.mods ?? []).toEqual(extra ? [{ name: "Dexterity", n: extra }] : []);
   });
 });
 
@@ -3728,7 +3763,7 @@ describe("the Rogue's class abilities", () => {
     expect(has(state, "ann", "contraband")).toBe(false);
     expect(unit(state, "ann").items.fire ?? 0).toBe(0);
     // Bo's own bomb is still in his pack after throwing the smuggled one.
-    state = must(state, { type: "throw", by: "bo", unit: "bo", item: "fire", at: at(10, 7) });
+    state = must(state, { type: "throw", by: "bo", unit: "bo", item: "fire", at: at(9, 7) });
     expect(unit(state, "bo").items.fire).toBe(1);
     expect(has(state, "bo", "contraband")).toBe(false);
     // Not thrown, it is gone after the 3 turns that follow.
@@ -4712,8 +4747,10 @@ describe("the Warden's wall", () => {
 
   it("Taunt: 2 AP, 3 turns to wait; every enemy within 2 hexes of the Warden is Taunted by them for 2 of its turns", () => {
     let { state, foes } = party([at(6, 6), at(7, 6), at(8, 6)]);
+    // Whatever AP she has banked from turns that passed before this one, Taunt takes 2 of it.
+    const ap = state.encounter!.budgets.ann.ap;
     state = must(state, use("taunt"));
-    expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - ACTION_AP });
+    expect(state.encounter!.budgets.ann).toMatchObject({ ap: ap - ACTION_AP });
     expect(unit(state, "ann").cooldowns.taunt).toBe(4);
     for (const id of foes.slice(0, 2)) expect(unit(state, id).conditions.find((c) => c.kind === "taunted")).toMatchObject({ rounds: 2, by: "ann" });
     expect(has(state, foes[2], "taunted")).toBe(false);
@@ -5376,7 +5413,8 @@ describe("Bard weapons", () => {
     expect(unit(state, "bo").hp).toBeGreaterThan(1);
     expect(unit(state, "cy").hp).toBe(1);
     state = must(state, { type: "end_turn", by: "ann", unit: "ann" });
-    expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "soothing_tone" })).toMatch(/not ready/);
+    // Whoever's turn comes next, hers is not ready again yet.
+    expect(unit(state, "ann").cooldowns.soothing_tone).toBeGreaterThan(0);
   });
 
   it("Peal: a hit pushes the target 1 hex back unless it saves", () => {
@@ -5455,7 +5493,7 @@ describe("Bard weapons", () => {
     if (blow?.t !== "hit" || !blow.dice) throw new Error("no blow");
     // 1d6+2, the Bard's own bonus (INT, weapon, half level), and the Rally's +2.
     const ann = unit(after.state, "ann");
-    const own = Math.floor((ann.stats!.int_stat - 5) / 2) + ann.power + Math.floor(ann.level / 2);
+    const own = statBonus(ann.stats!.int_stat) + ann.power + Math.floor(ann.level / 2);
     expect(blow.dice.plus).toBe(2 + own + RALLY.damage);
   });
 

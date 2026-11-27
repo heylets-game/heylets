@@ -7,6 +7,7 @@ import {
   DEFAULT_APPEARANCE,
   HAIR_COLORS,
   SKIN_TONES,
+  STAT_KEYS,
   abilitySlotError,
   filledLoadout,
   heroClass,
@@ -23,7 +24,7 @@ import { kitStatements } from "../consumables";
 import { onAZone } from "../zones";
 import { insertItem, now, type CharacterRow } from "./rows";
 
-const STAT_COLUMNS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex"];
+const STAT_COLUMNS: StatKey[] = STAT_KEYS;
 
 export async function getCharacter(db: D1Database, playerId: string): Promise<CharacterRow | null> {
   return db.prepare("SELECT * FROM characters WHERE player_id = ?").bind(playerId).first<CharacterRow>();
@@ -50,12 +51,12 @@ export async function renameCharacter(db: D1Database, playerId: string, name: st
 export async function saveDraft(db: D1Database, playerId: string, name: string, classId: string, stats: Stats): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO characters (player_id, name, class_id, status, str, int_stat, vit, agi, dex, created_at)
-       VALUES (?1, ?2, ?3, 'draft', ?4, ?5, ?6, ?7, ?8, ?9)
-       ON CONFLICT(player_id) DO UPDATE SET name = ?2, class_id = ?3, str = ?4, int_stat = ?5, vit = ?6, agi = ?7, dex = ?8
+      `INSERT INTO characters (player_id, name, class_id, status, str, int_stat, vit, agi, dex, wis, created_at)
+       VALUES (?1, ?2, ?3, 'draft', ?4, ?5, ?6, ?7, ?8, ?10, ?9)
+       ON CONFLICT(player_id) DO UPDATE SET name = ?2, class_id = ?3, str = ?4, int_stat = ?5, vit = ?6, agi = ?7, dex = ?8, wis = ?10
        WHERE characters.status = 'draft'`,
     )
-    .bind(playerId, name, classId, stats.str, stats.int_stat, stats.vit, stats.agi, stats.dex, now())
+    .bind(playerId, name, classId, stats.str, stats.int_stat, stats.vit, stats.agi, stats.dex, now(), stats.wis)
     .run();
 }
 

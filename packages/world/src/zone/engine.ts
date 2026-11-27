@@ -10,7 +10,7 @@ import { ABILITIES, EFFECT_TICK, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, 
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, enemyDefence, enemySave, healDice } from "./kit";
 import { inDark } from "./light";
-import { d20, heroDefence, mod, netAdvantage, rollShown, statOf } from "./rules";
+import { d20, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
 import { songDefence, songHit, windward } from "./song";
 import type { Budget, Condition, Roll, RollMod, Rolled, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
@@ -259,9 +259,13 @@ export function regrow(ctx: Ctx, unit: Unit): void {
   }
 }
 
-/** What a unit adds to a save with `stat`: its own bonus, less what Weakened takes off every save (its `amount`). */
-export const saveBonus = (unit: Unit, stat: StatKey): number =>
-  (unit.side === "hero" ? mod(statOf(unit, stat)) : enemySave(unit.kind)) - weakenedBy(unit);
+/**
+ * What a unit adds to a save with `stat`: its own bonus, less what Weakened takes off every save (its `amount`). One
+ * with stats (a hero, a creature one called) saves with its Wisdom, whatever the save's stat (rules.ts heroSave);
+ * `stat` still names the save (an Agility save) and is what an enemy's would go by.
+ */
+export const saveBonus = (unit: Unit, _stat: StatKey): number =>
+  (unit.side === "hero" ? heroSave(unit.stats ?? { wis: statOf(unit, "wis") }) : enemySave(unit.kind)) - weakenedBy(unit);
 
 /** What of a unit's save bonus (saveBonus) comes from the moment, a short name each (Roll `mods`): Weakened. */
 export const saveMods = (unit: Unit): RollMod[] => {

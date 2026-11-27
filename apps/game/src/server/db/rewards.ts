@@ -39,8 +39,8 @@ export async function applyZoneGrant(
   if (stone) stmts.push(db.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?1, ?2, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId, stoneItem(stone)));
   stmts.push(
     db
-      .prepare("UPDATE characters SET level = ?, xp = ?, str = ?, int_stat = ?, vit = ?, agi = ?, dex = ?, unspent_points = ?, gold = gold + ? WHERE player_id = ?")
-      .bind(next.level, next.xp, next.stats.str, next.stats.int_stat, next.stats.vit, next.stats.agi, next.stats.dex, next.unspent, grant.gold ?? 0, playerId),
+      .prepare("UPDATE characters SET level = ?, xp = ?, str = ?, int_stat = ?, vit = ?, agi = ?, dex = ?, wis = ?, unspent_points = ?, gold = gold + ? WHERE player_id = ?")
+      .bind(next.level, next.xp, next.stats.str, next.stats.int_stat, next.stats.vit, next.stats.agi, next.stats.dex, next.stats.wis, next.unspent, grant.gold ?? 0, playerId),
   );
   await db.batch(stmts);
   return { levelsGained: next.levelsGained, place };

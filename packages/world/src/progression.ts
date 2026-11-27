@@ -12,8 +12,9 @@ import {
   type Stats,
 } from "@gantt-quest/core";
 import type { Rng } from "./rng";
+import { CRIT_PER_DEX, POINTS_PER_BONUS } from "./zone/rules";
 
-export const STAT_KEYS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex"];
+export const STAT_KEYS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
 
 export const STAT_LABEL: Record<StatKey, string> = {
   str: "Strength",
@@ -21,6 +22,7 @@ export const STAT_LABEL: Record<StatKey, string> = {
   vit: "Vitality",
   agi: "Agility",
   dex: "Dexterity",
+  wis: "Wisdom",
 };
 
 /** Hit points every hero has before Vitality and level. */
@@ -33,10 +35,11 @@ export const HP_PER_LEVEL = 3;
 /** What each stat does in this game, in a line. Shown wherever stats are listed. */
 export const STAT_BLURB: Record<StatKey, string> = {
   str: "Heavy weapon abilities (Paladins and Wardens): Bash, Cleave, Strike, Sturdy Blow, Disarming Chop, Goading Strike, Throw Pike, Bulwark Strike, Taunt.",
-  int_stat: "Every spell, song and heal (Mages, Druids, Bards, Sages, Warlocks), and persuading islanders.",
+  int_stat: `Every spell, song and heal (Mages, Druids, Bards, Sages, Warlocks), and persuading islanders. +1 to initiative for every ${POINTS_PER_BONUS} points.`,
   vit: `+${HP_PER_VIT} max HP per point. Also powers Recover, Block, Guard and Stand Strong.`,
-  agi: "Movement each turn, acting first in a fight, and fleeing.",
-  dex: "Dagger and bow abilities, and searching caches.",
+  agi: "Defence: how hard you are to hit.",
+  dex: `Dagger and bow abilities, and searching caches. Each point adds ${Math.round(CRIT_PER_DEX * 100)}% to the dice of a critical hit, on top of the usual double.`,
+  wis: `Every save you make: +1 for every ${POINTS_PER_BONUS} points.`,
 };
 
 /**
@@ -52,6 +55,10 @@ export function rollStartingStats(rng: Rng, classId: string): Stats {
   }
   return out;
 }
+
+/** A full set of stats, each one `of` it: from a character row, say, or a base plus what is worn. */
+export const statsFrom = (of: (key: StatKey) => number): Stats =>
+  Object.fromEntries(STAT_KEYS.map((k) => [k, of(k)])) as unknown as Stats;
 
 export function addStats(base: Stats, ...bonuses: Partial<Stats>[]): Stats {
   const out = { ...base };

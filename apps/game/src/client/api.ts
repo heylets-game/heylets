@@ -61,6 +61,7 @@ export interface Character {
   vit: number;
   agi: number;
   dex: number;
+  wis: number;
   unspent_points: number;
   gold: number;
   /** JSON list of the class abilities in the hero's slots (parse with parseAbilityLoadout). */

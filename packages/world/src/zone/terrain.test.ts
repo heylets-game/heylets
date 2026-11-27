@@ -18,7 +18,7 @@ import { attackContext, defenceOf, type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
 import { HEX_DIRS, HEX_ROOM, HIGH_REACH, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, reachFrom, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
 import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
-import { mod, proficiency, rollShown } from "./rules";
+import { proficiency, rollShown, statBonus } from "./rules";
 import { SITE_IDS, siteInside, siteOpen } from "./sites";
 import { stepZone } from "./zone";
 import { pickBellGoer } from "./bell";
@@ -685,7 +685,7 @@ describe("cliffs and ladders", () => {
     const events: ZoneEvent[] = [];
     must(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: foe.id }, events);
     const roll = events.flatMap((e) => (e.t === "roll" && e.roll.kind === "attack" ? [e.roll] : []))[0];
-    expect(roll.bonus).toBe(proficiency(1) + mod(ann.stats!.str) - 2);
+    expect(roll.bonus).toBe(proficiency(1) + statBonus(ann.stats!.str) - 2);
     // Stepping back from the foot of the ladder takes her out of its reach: it strikes.
     const away: ZoneEvent[] = [];
     must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 6) }, away);
@@ -812,7 +812,7 @@ describe("knocked toward a drop", () => {
   it("a shove is an attack that does no harm: a blow with Strength against the target's Defence, and on a hit it pushes a hex", () => {
     const { state, foe } = atTheEdge(1);
     const ann = unit(state, "ann");
-    expect(shoveBonus(state, ann)).toBe(proficiency(1) + mod(ann.stats!.str));
+    expect(shoveBonus(state, ann)).toBe(proficiency(1) + statBonus(ann.stats!.str));
     const hit = seek(state, shove(foe), (o) => won(o.events));
     const [roll] = rolls(hit.events, "Shove");
     expect(roll).toMatchObject({ kind: "attack", id: "ann", target: foe, bonus: shoveBonus(state, ann), vs: defenceOf(unit(state, foe), state) });
@@ -835,7 +835,7 @@ describe("knocked toward a drop", () => {
     // Won: the save, against 10, her Strength and half her practice.
     const any = seek(state, shove(foe), (o) => won(o.events));
     const [save] = rolls(any.events, "Catch the edge");
-    expect(save).toMatchObject({ kind: "save", id: foe, vs: 10 + mod(ann.stats!.str) + Math.floor(proficiency(1) / 2), adv: 0 });
+    expect(save).toMatchObject({ kind: "save", id: foe, vs: 10 + statBonus(ann.stats!.str) + Math.floor(proficiency(1) / 2), adv: 0 });
     expect(save.vs).toBe(edgeDc(ann));
     expect(state.encounter!.budgets.ann.ap - any.state.encounter!.budgets.ann.ap).toBe(COMMON_ACTIONS.shove.cost);
   });

@@ -157,7 +157,7 @@ export const PUB_MENU: PubItem[] = [
     name: "Sailor's Pie",
     price: 18,
     blurb: "Eaten slowly, with stories.",
-    perks: [{ kind: "stats", stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1 } }, { kind: "outings", amount: 2 }],
+    perks: [{ kind: "stats", stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1, wis: 1 } }, { kind: "outings", amount: 2 }],
   },
 ];
 

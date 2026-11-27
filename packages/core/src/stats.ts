@@ -1,10 +1,10 @@
-// The five primary stats, what each class starts with, and how a hero levels.
+// The six primary stats, what each class starts with, and how a hero levels.
 //
 // Class ids are the ones stored on character rows. They keep the names they
 // were given in the original game (the Harbor shows its own class names: see
 // `CLASSES` in packages/world/src/progression.ts).
 
-export type StatKey = "str" | "int_stat" | "vit" | "agi" | "dex";
+export type StatKey = "str" | "int_stat" | "vit" | "agi" | "dex" | "wis";
 
 export interface Stats {
   str: number;
@@ -12,21 +12,22 @@ export interface Stats {
   vit: number;
   agi: number;
   dex: number;
+  wis: number;
 }
 
 // Mid-range stats: the fallback for a class id nobody knows.
-export const DEFAULT_STATS: Stats = { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5 };
+export const DEFAULT_STATS: Stats = { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5 };
 
-// Class starting allocations. Sum = 30 across 5 stats.
+// Class starting allocations. Sum = 30 across the first five stats; Wisdom is on top of that.
 export const STARTING_STATS: Record<string, Stats> = {
-  devops_mage:    { str: 4, int_stat: 9,  vit: 5,  agi: 6, dex: 6 },
-  qa_paladin:     { str: 9, int_stat: 4,  vit: 9,  agi: 4, dex: 4 },
-  backend_druid:  { str: 6, int_stat: 7,  vit: 6,  agi: 5, dex: 6 },
-  frontend_bard:  { str: 4, int_stat: 9,  vit: 5,  agi: 6, dex: 6 },
-  staff_sage:     { str: 4, int_stat: 10, vit: 6,  agi: 5, dex: 5 },
-  refactor_rogue: { str: 7, int_stat: 4,  vit: 4,  agi: 7, dex: 8 },
-  sre_warden:     { str: 9, int_stat: 4,  vit: 10, agi: 4, dex: 3 },
-  data_warlock:   { str: 4, int_stat: 10, vit: 5,  agi: 5, dex: 6 },
+  devops_mage:    { str: 4, int_stat: 9,  vit: 5,  agi: 6, dex: 6, wis: 4 },
+  qa_paladin:     { str: 9, int_stat: 4,  vit: 9,  agi: 4, dex: 4, wis: 6 },
+  backend_druid:  { str: 6, int_stat: 7,  vit: 6,  agi: 5, dex: 6, wis: 9 },
+  frontend_bard:  { str: 4, int_stat: 9,  vit: 5,  agi: 6, dex: 6, wis: 5 },
+  staff_sage:     { str: 4, int_stat: 10, vit: 6,  agi: 5, dex: 5, wis: 10 },
+  refactor_rogue: { str: 7, int_stat: 4,  vit: 4,  agi: 7, dex: 8, wis: 4 },
+  sre_warden:     { str: 9, int_stat: 4,  vit: 10, agi: 4, dex: 3, wis: 5 },
+  data_warlock:   { str: 4, int_stat: 10, vit: 5,  agi: 5, dex: 6, wis: 4 },
 };
 
 // Per-level auto-allocation: each class gets +1 to two stats every level past 1.
@@ -35,7 +36,7 @@ export const LEVELUP_AUTO_ALLOC: Record<string, StatKey[]> = {
   qa_paladin:     ["str", "vit"],
   backend_druid:  ["int_stat", "str"],
   frontend_bard:  ["int_stat", "agi"],
-  staff_sage:     ["int_stat", "vit"],
+  staff_sage:     ["int_stat", "wis"],
   refactor_rogue: ["dex", "agi"],
   sre_warden:     ["vit", "str"],
   data_warlock:   ["int_stat", "vit"],

@@ -14,7 +14,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, perkOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityDice, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, healDice, reactionStrike, tacticOf, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { modsOf } from "./mods";
-import { d20, diceFor, hitChance, mod, proficiency, rollDice, rollShown, statOf, type Dice } from "./rules";
+import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
 import { seenByHeroes } from "./light";
 import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, letGoTorch, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
@@ -203,7 +203,7 @@ export const EDGE_DC = 12;
 /** What whoever `by` shoves must roll to catch the edge of a drop or a pit: harder against the strong, and against a boss's shove. */
 export function edgeDc(by: Unit | undefined): number {
   if (!by) return EDGE_DC;
-  if (by.side === "hero") return 10 + Math.max(0, mod(statOf(by, "str"))) + Math.floor(proficiency(by.level) / 2);
+  if (by.side === "hero") return 10 + statBonus(statOf(by, "str")) + Math.floor(proficiency(by.level) / 2);
   return 10 + enemySave(by.kind) + ENEMY_EDGE;
 }
 
@@ -429,7 +429,7 @@ function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number): void {
  */
 function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { hexes: number; stun: number }): boolean {
   const { state } = ctx;
-  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + mod(statOf(unit, def.stat)), melee: true });
+  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + statBonus(statOf(unit, def.stat)), melee: true });
   if (!roll.ok) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id });
     return false;
@@ -792,7 +792,7 @@ export function wayBetween(state: ZoneState, unit: Unit, to: HexPos): HexPos[] {
 /** What a hero adds to an ability's damage: their stat, their weapon, half their level, and a Bard's tune if one is near. */
 function damageBonus(state: ZoneState, unit: Unit, def: AbilityDef): number {
   // A torch swung in the hand hits with the torch, not the weapon put away for it.
-  return mod(statOf(unit, def.stat)) + (def.id === "torch_swing" ? 0 : unit.power) + Math.floor(unit.level / 2) + damageMods(state, unit).reduce((n, m) => n + m.n, 0);
+  return statBonus(statOf(unit, def.stat)) + (def.id === "torch_swing" ? 0 : unit.power) + Math.floor(unit.level / 2) + damageMods(state, unit).reduce((n, m) => n + m.n, 0);
 }
 
 /**
@@ -808,12 +808,15 @@ function damageMods(state: ZoneState, unit: Unit): RollMod[] {
   return out;
 }
 
-/** An ability's damage dice as `unit` rolls them, with all it adds on top (damageBonus) and `more` besides (`also`: what that is). */
+/**
+ * An ability's damage dice as `unit` rolls them, with all it adds on top (damageBonus) and `more` besides (`also`: what
+ * that is). A critical hit multiplies the dice by `unit`'s critMultiplier, Dexterity raising it.
+ */
 const rollDamage = (ctx: Ctx, unit: Unit, def: AbilityDef, dice: Dice, also: RollMod[] = [], crit = false): Rolled =>
-  rollShown(ctx.rng, dice, damageBonus(ctx.state, unit, def) + also.reduce((n, m) => n + m.n, 0), crit, [...damageMods(ctx.state, unit), ...also]);
+  rollShown(ctx.rng, dice, damageBonus(ctx.state, unit, def) + also.reduce((n, m) => n + m.n, 0), crit && { times: critMultiplier(unit), why: "Dexterity" }, [...damageMods(ctx.state, unit), ...also]);
 
 /** What a heal adds on top of its dice: the user's stat (never less than nothing) and half their level. */
-const healBonus = (unit: Unit, def: AbilityDef): number => Math.max(0, mod(statOf(unit, def.stat))) + Math.floor(unit.level / 2);
+const healBonus = (unit: Unit, def: AbilityDef): number => statBonus(statOf(unit, def.stat)) + Math.floor(unit.level / 2);
 
 /**
  * What a healer's heals add or lose for the moment, over their own (healBonus), a short name each, shown with the dice
@@ -844,7 +847,7 @@ export const healRoll = (unit: Unit, def: AbilityDef): Dice => {
   return { ...dice, plus: dice.plus + healBonus(unit, def) };
 };
 
-const saveDc = (unit: Unit, def: AbilityDef): number => 8 + proficiency(unit.level) + mod(statOf(unit, def.stat));
+const saveDc = (unit: Unit, def: AbilityDef): number => 8 + proficiency(unit.level) + statBonus(statOf(unit, def.stat));
 
 /** Why an ability for fights alone (onlyInFights) cannot be used out of one. */
 export const FIGHTS_ONLY = "That is for a fight.";
@@ -862,7 +865,7 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, save: bool
 /** One attack roll with an ability against one target. Returns whether it landed. */
 function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: Unit): boolean {
   const melee = tactic.reach === "melee";
-  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + mod(statOf(unit, def.stat)) + (tactic.toHit ?? 0), melee });
+  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + statBonus(statOf(unit, def.stat)) + (tactic.toHit ?? 0), melee });
   if (!roll.ok) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id });
     return false;
@@ -968,7 +971,7 @@ export function previewAttack(state: ZoneState, unit: Unit, ability: string, tar
   const tactic = tacticOf(ability);
   if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind) return null;
   const c = attackContext(state, unit, target, { melee: tactic.reach === "melee" });
-  const bonus = proficiency(unit.level) + mod(statOf(unit, def.stat)) + (tactic.toHit ?? 0) + c.mods;
+  const bonus = proficiency(unit.level) + statBonus(statOf(unit, def.stat)) + (tactic.toHit ?? 0) + c.mods;
   const vs = defenceOf(target, state);
   return { chance: hitChance(bonus, vs, c.adv), bonus, vs, adv: c.adv, notes: c.notes };
 }
@@ -1788,7 +1791,7 @@ export function isBlink(state: ZoneState, unit: Unit, at: HexPos | undefined): b
  * to-hit of its own blows (its abilities that reach a hex and are no burst), ready or not, as the map has them.
  */
 export function shoveBonus(state: Pick<ZoneState, "options">, unit: Unit): number {
-  if (unit.stats) return proficiency(unit.level) + mod(statOf(unit, "str"));
+  if (unit.stats) return proficiency(unit.level) + statBonus(statOf(unit, "str"));
   const blows = abilityStrikes(unit.abilities, unit.level, modsOf(state.options).edge).filter((s) => s.range === 1 && !s.burst);
   return blows.length > 0 ? Math.max(...blows.map((s) => s.potency)) : 0;
 }
@@ -1856,7 +1859,7 @@ export function checkThrow(state: ZoneState, unit: Unit, item: Throwable, at: He
   // A torch already lit in the hand can be thrown with none left in the pack.
   if (carried(unit, item) + smuggled(unit, item) <= 0 && !(THROWABLES[item].light && (unit.torch ?? 0) > 0)) return `You have no ${THROWABLES[item].name.toLowerCase()} left.`;
   if (!tileAt(state.map, at)) return "Pick a hex.";
-  if (hexDistance(unit.pos, at) > throwRange(mod(statOf(unit, "str")))) return "Too far to throw.";
+  if (hexDistance(unit.pos, at) > throwRange(statBonus(statOf(unit, "str")))) return "Too far to throw.";
   return sees(state.map, unit.pos, at) ? null : "There is no clear line to it.";
 }
 
