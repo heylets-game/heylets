@@ -8,9 +8,9 @@ import type { Rng } from "../rng";
 import { elevOf, gap, gapTo, inFight, meet, nearOf, perkOf, span } from "./geometry";
 import { ABILITIES, EFFECT_TICK, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, enemyDefence, enemySave, healDice } from "./kit";
+import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, enemyDefence, enemySave } from "./kit";
 import { inDark } from "./light";
-import { d20, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
+import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
 import { songDefence, songHit, windward } from "./song";
 import type { Budget, Condition, Roll, RollMod, Rolled, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
@@ -254,7 +254,8 @@ export function regrow(ctx: Ctx, unit: Unit): void {
   }
   const again = unit.conditions.find((c) => c.kind === "rejuvenating");
   if (again && unit.hp < unit.maxHp) {
-    const rolled = rollShown(ctx.rng, healDice(ABILITIES.rejuvenate), again.amount ?? 0);
+    // The heal as it was made, grown by the healer then (combat.ts useSupport): its dice made from it now.
+    const rolled = rollShown(ctx.rng, diceFor(again.amount ?? 0));
     heal(ctx, unit, rolled.total, { actor: null, what: "rejuvenate", dice: rolled });
   }
 }

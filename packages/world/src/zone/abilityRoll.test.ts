@@ -3,10 +3,11 @@ import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../te
 import { ABILITIES } from "../content";
 import { abilityDice, healDice } from "./kit";
 import { damageRoll, healRoll } from "./combat";
-import type { ZoneEvent } from "./types";
+import { diceAverage, diceFor, statBonus, statOf } from "./rules";
+import type { Unit, ZoneEvent } from "./types";
 
-// What an ability's tooltip says it rolls is what it rolls: the ability's own dice, and the hero's stat, weapon and
-// level on top.
+// What an ability's tooltip says it rolls is what it rolls: the ability's own dice, grown by the hero's stat, weapon
+// and level.
 
 function board(level: number, power: number) {
   let state = flatBoard({ rng: 1, start: at(1, 6), options: { party: 2 } });
@@ -18,14 +19,17 @@ function board(level: number, power: number) {
 }
 
 describe("an ability's roll as its user would make it", () => {
-  it("adds the hero's stat, weapon and level to the ability's own dice", () => {
+  it("grows the ability's own dice by the hero's stat, weapon and level, as dice", () => {
     const low = board(1, 0);
     const high = board(9, 4);
     const bash = ABILITIES.bash;
-    expect(damageRoll(low.state, unit(low.state, "ann"), bash)).toMatchObject({ n: abilityDice(bash).n, d: abilityDice(bash).d });
-    expect(damageRoll(high.state, unit(high.state, "ann"), bash).plus - damageRoll(low.state, unit(low.state, "ann"), bash).plus).toBe(4 + Math.floor(9 / 2) - Math.floor(1 / 2));
+    // The number the dice are made from: the ability's, its stat's bonus, the weapon's power and half the level.
+    const made = (u: Unit) => diceFor(Math.max(2, bash.damage! - 2) + statBonus(statOf(u, "str")) + u.power + Math.floor(u.level / 2));
+    expect(damageRoll(low.state, unit(low.state, "ann"), bash)).toEqual(made(unit(low.state, "ann")));
+    expect(damageRoll(high.state, unit(high.state, "ann"), bash)).toEqual(made(unit(high.state, "ann")));
+    expect(diceAverage(damageRoll(high.state, unit(high.state, "ann"), bash))).toBeGreaterThan(diceAverage(abilityDice(bash)));
     const heal = Object.values(ABILITIES).find((a) => a.heal && !a.damage)!;
-    expect(healRoll(unit(high.state, "ann"), heal).plus).toBeGreaterThan(healDice(heal).plus);
+    expect(diceAverage(healRoll(unit(high.state, "ann"), heal))).toBeGreaterThan(diceAverage(healDice(heal)));
   });
 
   it("is what a blow then rolls", () => {

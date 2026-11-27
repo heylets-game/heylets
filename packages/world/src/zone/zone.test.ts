@@ -17,7 +17,8 @@ import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
 import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
-import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statBonus } from "./rules";
+import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown } from "./rules";
+import { damageDice, healDiceFor } from "./abilityscale";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
 import { litHexes } from "./light";
@@ -3922,9 +3923,9 @@ describe("the Druid's class abilities", () => {
     state = must(state, use("rejuvenate", { target: "bo" }), events);
     const first = events.find((e) => e.t === "heal" && e.target === "bo" && e.what === "rejuvenate");
     if (first?.t !== "heal" || !first.dice) throw new Error("no heal");
-    // 1d8+2, and the Druid's heal bonus on top.
-    expect([first.dice.faces.length, first.dice.d]).toEqual([1, 8]);
-    expect(first.dice.plus).toBeGreaterThanOrEqual(2);
+    // Its dice, grown by the Druid's stat and level.
+    const made = healDiceFor(unit(state, "ann"), ABILITIES.rejuvenate);
+    expect([first.dice.faces.length, first.dice.d, first.dice.plus]).toEqual([made.n, made.d, made.plus]);
     expect(has(state, "bo", "rejuvenating")).toBe(true);
     const again = (evs: ZoneEvent[]) => evs.filter((e) => e.t === "heal" && e.target === "bo" && e.what === "rejuvenate" && e.actor === null);
     unit(state, "bo").hp = 1;
@@ -3932,8 +3933,9 @@ describe("the Druid's class abilities", () => {
     state = nextTurn(state, seen);
     const second = again(seen);
     expect(second).toHaveLength(1);
-    // The same heal: the same dice, and the same bonus on top.
-    expect(second[0].t === "heal" && second[0].dice).toMatchObject({ d: 8, plus: first.dice.plus });
+    // The same heal: the same dice.
+    expect(second[0].t === "heal" && second[0].dice).toMatchObject({ d: first.dice.d, plus: first.dice.plus });
+    expect(second[0].t === "heal" && second[0].dice!.faces).toHaveLength(first.dice.faces.length);
     unit(state, "bo").hp = 1;
     const after: ZoneEvent[] = [];
     state = nextTurn(state, after);
@@ -4739,7 +4741,7 @@ describe("the Warden's wall", () => {
     expect(walled.seed).toBe(bare.seed);
     // Half the shield carried (the 4 + level it gives first included), but never more than the most the blow could
     // roll without it (BULWARK.upTo): a shield far too big adds just that.
-    const { n, d } = abilityDiceFor(ABILITIES.bulwark_strike);
+    const { n, d } = damageDice(unit(party().state, "ann"), ABILITIES.bulwark_strike);
     const plus = bare.dice.plus - Math.floor(5 * BULWARK.perShield);
     expect(walled.dice.plus - plus).toBe(n * d + plus);
     expect(braced.amount - bare.amount).toBe(Math.floor(25 * BULWARK.perShield) - Math.floor(5 * BULWARK.perShield));
@@ -5491,10 +5493,10 @@ describe("Bard weapons", () => {
     expect(has(after.state, "ann", "rallied")).toBe(false);
     const blow = after.events.find((e) => e.t === "hit" && e.target === foe);
     if (blow?.t !== "hit" || !blow.dice) throw new Error("no blow");
-    // 1d6+2, the Bard's own bonus (INT, weapon, half level), and the Rally's +2.
-    const ann = unit(after.state, "ann");
-    const own = statBonus(ann.stats!.int_stat) + ann.power + Math.floor(ann.level / 2);
-    expect(blow.dice.plus).toBe(2 + own + RALLY.damage);
+    // Dissonance's dice grown by the Bard (INT, weapon, half level), and the Rally's +2 on top.
+    const own = damageDice(unit(after.state, "ann"), ABILITIES.dissonance);
+    expect(blow.dice.d).toBe(own.d);
+    expect(blow.dice.plus).toBe(own.plus + RALLY.damage);
   });
 
   it("Clarion Call: a good heal on the target, and a lesser one on every ally beside it, but none further off", () => {

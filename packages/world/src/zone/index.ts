@@ -16,6 +16,7 @@ export {
 export { PROPS, PROP_KINDS, propOf, type PropKind, type PropDef } from "./props";
 export { SITES, SITE_IDS, FACTIONS, siteInside, siteOpen, siteFor, placeName, SITE_GROUNDS, LOOKOUT_INSIDE, LAIR_INSIDE, backdropOf, factionsOf, bandOf, type SiteId, type SiteGround, type SiteDef, type Backdrop, type PieceKind, type FactionId } from "./sites";
 export { LAY_GRIDS, layZone } from "./lay";
+export { damageDice, defaultScales, growthOf, grown, healAmount, healDiceFor, scalesOf, sourceOf, tacticFor, type AbilityScale, type ScaleSource, type ScaledNumber, type TacticNumber } from "./abilityscale";
 export {
   TACTICS,
   tacticOf,

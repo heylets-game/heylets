@@ -24,6 +24,7 @@ import {
   outfitOf,
   statBonusText,
   statPct,
+  atMaxLevel,
   unlockedFor,
   xpToNext,
   statsFrom,
@@ -114,9 +115,9 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
           <h2>{c.name}</h2>
           <p className="book-sub">{c.title ? <>{c.title} · </> : null}{label("class", c.class_id)} · Level {c.level}</p>
           <div className="book-portrait"><img src={spriteDataUrl(c.class_id, withLook(outfitOf(worn), c.appearance), true)} alt="" /></div>
-          <div className="book-xp" title={`${c.xp} of ${next} XP`}>
-            <div style={{ width: `${(100 * c.xp) / next}%` }} />
-            <span>{c.xp} / {next} experience</span>
+          <div className="book-xp" title={atMaxLevel(c.level) ? "As high as heroes go" : `${c.xp} of ${next} XP`}>
+            <div style={{ width: `${atMaxLevel(c.level) ? 100 : (100 * c.xp) / next}%` }} />
+            <span>{atMaxLevel(c.level) ? "Max level" : <>{c.xp} / {next} experience</>}</span>
           </div>
           {me.harborXp && (
             <p className="book-note" title="Gathering, the pub's tables, crafting, the Apothecary, the Smithy and crew projects each give a few XP. XP from the maps is not capped.">

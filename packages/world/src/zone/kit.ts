@@ -6,11 +6,12 @@
 
 import type { StatKey, Stats } from "@gantt-quest/core";
 import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, type AbilityDef, type EffectKind, type Inflict, type Retort } from "../content";
+import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
 import { BLINK_AP } from "../gear";
 import { modsOf } from "./mods";
-import { DEFAULT_SCALE, diceFor, scaled, type Dice } from "./rules";
+import { DEFAULT_SCALE, POINTS_PER_BONUS, diceFor, scaled, type Dice } from "./rules";
 import type { CommonAction, Condition, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
 
 /**
@@ -59,8 +60,16 @@ export interface Tactic {
   cooldown?: number;
   /** Added to the attack roll. */
   toHit?: number;
-  /** Damage dice set outright, in place of those worked out from the ability's `damage` (abilityDice). The hero's stat, weapon and level still add on top (Pickpocket). */
+  /**
+   * Damage dice set outright, in place of those worked out from the ability's `damage` (abilityDice). They grow as the
+   * ability's damage does (`scales`): then they are made again from their average and what it grows by (Pickpocket).
+   */
   dice?: Dice;
+  /**
+   * How the ability grows with the user's stats, level and weapon: which of its numbers, with what, and how fast
+   * (abilityscale.ts). Left out, it grows as every ability does (abilityscale.ts defaultScales); empty, it never grows.
+   */
+  scales?: readonly AbilityScale[];
   /** Left on the hexes it covers (or under a single target). `self`: also under the user, when it lands (Sea Slash). */
   surface?: { kind: SurfaceKind; rounds: number; self?: boolean };
   /** Fire: sets light to oil or poison under whatever it hits. */
@@ -344,7 +353,8 @@ export const BLOCK = { range: 0, shield: 8 };
 
 export const TACTICS: Record<string, Tactic> = {
   punch: melee(),
-  torch_swing: melee(),
+  // A torch swung in the hand hits with the torch, not the weapon put away for it: its stat and level, no weapon.
+  torch_swing: melee({ scales: [{ what: "damage", by: "str", add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "damage", by: "level", add: 1, per: 2 }] }),
   // Paladin
   bash: melee(),
   recover: { ...guard(), cooldown: 1 },
@@ -468,7 +478,10 @@ export const TACTICS: Record<string, Tactic> = {
 
 export const tacticOf = (ability: string): Tactic => TACTICS[ability] ?? TACTICS.punch;
 
-/** An ability's damage dice: a little under its old number, because the hero's stat, weapon and level are added on top. Or what its tactic sets outright. */
+/**
+ * An ability's damage dice before anything of the user's grows them: a little under its number, or what its tactic sets
+ * outright. What a hero rolls is these grown by their stat, level and weapon (abilityscale.ts damageDice).
+ */
 export const abilityDice = (def: AbilityDef): Dice => TACTICS[def.id]?.dice ?? diceFor(Math.max(2, (def.damage ?? 0) - 2));
 export const healDice = (def: AbilityDef): Dice => diceFor(Math.max(2, (def.heal ?? 0) - 1));
 

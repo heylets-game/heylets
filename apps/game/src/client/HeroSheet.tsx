@@ -23,6 +23,7 @@ import {
   pubItem,
   statBonusText,
   statPct,
+  atMaxLevel,
   xpToNext,
   type ItemDef,
   type PublicHero,
@@ -250,9 +251,9 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
           <div className={`bar-fill hs-hp ${healthBand(hp / maxHp)}`} style={{ width: `${(100 * hp) / maxHp}%` }} />
           <span>{hp} / {maxHp} HP</span>
         </div>
-        <div className="bar" title={`${need - hero.xp} XP to level ${hero.level + 1}`}>
-          <div className="bar-fill xp" style={{ width: `${Math.min(100, (100 * hero.xp) / need)}%` }} />
-          <span>{hero.xp} / {need} XP</span>
+        <div className="bar" title={atMaxLevel(hero.level) ? "As high as heroes go" : `${need - hero.xp} XP to level ${hero.level + 1}`}>
+          <div className="bar-fill xp" style={{ width: `${atMaxLevel(hero.level) ? 100 : Math.min(100, (100 * hero.xp) / need)}%` }} />
+          <span>{atMaxLevel(hero.level) ? "Max level" : <>{hero.xp} / {need} XP</>}</span>
         </div>
       </div>
       {/* Your own sheet: the way into the logbook, under the XP it is spent from. */}
