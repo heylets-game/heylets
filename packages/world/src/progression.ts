@@ -35,11 +35,11 @@ export const HP_PER_LEVEL = 3;
 /** What each stat does in this game, in a line. Shown wherever stats are listed. */
 export const STAT_BLURB: Record<StatKey, string> = {
   str: "Heavy weapon abilities (Paladins and Wardens): Bash, Cleave, Strike, Sturdy Blow, Disarming Chop, Goading Strike, Throw Pike, Bulwark Strike, Taunt.",
-  int_stat: `Every spell, song and heal (Mages, Druids, Bards, Sages, Warlocks), and persuading islanders. +1 to initiative for every ${POINTS_PER_BONUS} points.`,
+  int_stat: `The spells, songs and heals of Mages, Bards and Warlocks, and persuading islanders. +1 to initiative for every ${POINTS_PER_BONUS} points.`,
   vit: `+${HP_PER_VIT} max HP per point. Also powers Recover, Block, Guard and Stand Strong.`,
   agi: "Defence: how hard you are to hit.",
   dex: `Dagger and bow abilities, and searching caches. Each point adds ${Math.round(CRIT_PER_DEX * 100)}% to the dice of a critical hit, on top of the usual double.`,
-  wis: `Every save you make: +1 for every ${POINTS_PER_BONUS} points.`,
+  wis: `The spells and heals of Druids and Sages, and every save you make: +1 for every ${POINTS_PER_BONUS} points.`,
 };
 
 /**
