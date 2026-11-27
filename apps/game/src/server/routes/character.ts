@@ -1,8 +1,8 @@
-// A hero: creating one (name, roll, confirm, re-roll), renaming and
+// A hero: creating one (name, draft, confirm, start again), renaming and
 // dressing them, spending what a level gives, and what they wear. Also the
 // read-only sheet of anyone else's hero.
 
-import { HERO_CLASSES, makeRng, parseAppearance, rollStartingStats } from "@gantt-quest/world";
+import { HERO_CLASSES, creationPicks, parseAppearance, startingStats } from "@gantt-quest/world";
 import { heroName } from "../ai";
 import { heroAsked } from "../auth";
 import {
@@ -50,7 +50,8 @@ export function characterRoutes(app: GameApp): void {
     return c.json({ name: await heroName(c.env, { className: cls.name, blurb: cls.blurb, avoid, isTaken }) });
   });
 
-  // Roll (or re-roll) starting stats for a character that is still a draft.
+  // Save (or change) the draft: its name and class, on the class's starting stats. Nothing is rolled; the free points
+  // to place come with confirming. (Still at /roll, the path a tab left open on an older build calls.)
   app.post("/api/character/roll", async (c) => {
     const player = c.get("player");
     const body = await c.req.json<{ classId?: string; name?: string }>().catch(() => ({}) as { classId?: string; name?: string });
@@ -59,13 +60,16 @@ export function characterRoutes(app: GameApp): void {
     if (!HERO_CLASSES.some((k) => k.id === body.classId)) return c.json({ error: "Unknown class." }, 400);
     const existing = await getCharacter(c.env.DB, player.id);
     if (existing?.status === "active") return c.json({ error: "You already have a character." }, 409);
-    const rng = makeRng(crypto.getRandomValues(new Uint32Array(1))[0]);
-    await saveDraft(c.env.DB, player.id, name, body.classId!, rollStartingStats(rng, body.classId!));
+    await saveDraft(c.env.DB, player.id, name, body.classId!, startingStats(body.classId!));
     return c.json({ character: await getCharacter(c.env.DB, player.id) });
   });
 
+  // Lock the draft in, with the free points the player placed on it (`picks`: points by stat, two at most in all).
   app.post("/api/character/confirm", async (c) => {
-    const ok = await confirmCharacter(c.env.DB, c.get("player").id);
+    const body = await c.req.json<{ picks?: unknown }>().catch(() => ({}) as { picks?: unknown });
+    const picks = creationPicks(body.picks);
+    if (!picks) return c.json({ error: "Those points do not add up." }, 400);
+    const ok = await confirmCharacter(c.env.DB, c.get("player").id, picks);
     return ok ? c.json({ ok }) : c.json({ error: "Nothing to confirm." }, 409);
   });
 

@@ -204,8 +204,10 @@ export const api = {
   /** `yours`: one of this account's own heroes, whose look and name can be changed. Absent from an older server. */
   hero: (id: string) => request<{ hero: PublicHero; yours?: boolean }>(`/api/hero/${encodeURIComponent(id)}`),
   suggestName: (classId: string, avoid: string[]) => request<{ name: string }>("/api/character/name", { classId, avoid }),
-  roll: (classId: string, name: string) => request<{ character: Character }>("/api/character/roll", { classId, name }),
-  confirm: () => request("/api/character/confirm", {}),
+  /** Save the hero being made (name and class), on their class's starting stats. */
+  saveDraft: (classId: string, name: string) => request<{ character: Character }>("/api/character/roll", { classId, name }),
+  /** Make the draft a hero, with the free points placed on it (`picks`, by stat). */
+  confirm: (picks: Partial<Record<StatKey, number>> = {}) => request("/api/character/confirm", { picks }),
   /** A new name for your hero (2 to 20 characters, not another hero's). Answers with the name as saved. */
   /** `hero`: another of the account's heroes to rename (another of the party); else the hero acted as. */
   rename: (name: string, hero?: string) => request<{ name: string }>("/api/character/rename", { name }, hero ? { "x-gq-hero": hero } : {}),

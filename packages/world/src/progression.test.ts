@@ -1,15 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_STATS, STARTING_STATS } from "@gantt-quest/core";
-import { MAX_LEVEL, applyXp, atMaxLevel, barPixels, healthBand, makeRng, rollStartingStats, xpProgress, xpToNext } from "./index";
+import { CREATION_FREE_POINTS, DEFAULT_STATS, STARTING_STATS } from "@gantt-quest/core";
+import { MAX_LEVEL, applyXp, atMaxLevel, barPixels, creationPicks, healthBand, heroAtLevel, startingStats, xpProgress, xpToNext } from "./index";
 
 describe("progression", () => {
-  it("rolls starting stats around the class baseline", () => {
-    const rng = makeRng(5);
-    for (let i = 0; i < 50; i++) {
-      const s = rollStartingStats(rng, "qa_paladin");
-      expect(s.str).toBeGreaterThanOrEqual(8);
-      expect(s.str).toBeLessThanOrEqual(11);
-    }
+  it("starts a hero on their class's stats, with nothing rolled", () => {
+    expect(startingStats("qa_paladin")).toEqual(STARTING_STATS.qa_paladin);
+    expect(startingStats("nobody")).toEqual(DEFAULT_STATS);
+    // A copy: changing it changes no class.
+    startingStats("qa_paladin").str += 5;
+    expect(STARTING_STATS.qa_paladin.str).toBe(9);
+  });
+
+  it("rebuilds a hero at any level from levelling alone: a class stat a level, and every free point left to place", () => {
+    expect(heroAtLevel("qa_paladin", 1)).toEqual({ stats: STARTING_STATS.qa_paladin, unspent: CREATION_FREE_POINTS });
+    // Levels 2 to 5: Strength, Vitality, Strength, Vitality; free points on 2 and 4.
+    const five = heroAtLevel("qa_paladin", 5);
+    expect(five.stats).toEqual({ ...STARTING_STATS.qa_paladin, str: STARTING_STATS.qa_paladin.str + 2, vit: STARTING_STATS.qa_paladin.vit + 2 });
+    expect(five.unspent).toBe(CREATION_FREE_POINTS + 2);
+    // It agrees with levelling up from level 1, but for the creation points.
+    let p = { classId: "staff_sage", level: 1, xp: 0, stats: startingStats("staff_sage"), unspent: 0 };
+    while (p.level < 12) p = applyXp(p, xpToNext(p.level));
+    expect(heroAtLevel("staff_sage", 12)).toEqual({ stats: p.stats, unspent: p.unspent + CREATION_FREE_POINTS });
+    // Not past the cap.
+    expect(heroAtLevel("qa_paladin", 99)).toEqual(heroAtLevel("qa_paladin", MAX_LEVEL));
+  });
+
+  it("takes the points a new hero places only as stats by name, whole and not under 0, two at most", () => {
+    expect(creationPicks(undefined)).toEqual({});
+    expect(creationPicks({ str: 1, wis: 1 })).toEqual({ str: 1, wis: 1 });
+    expect(creationPicks({ dex: 2, agi: 0 })).toEqual({ dex: 2 });
+    expect(creationPicks({ dex: 3 })).toBeNull();
+    expect(creationPicks({ str: 1, vit: 1, agi: 1 })).toBeNull();
+    expect(creationPicks({ str: -1, vit: 3 })).toBeNull();
+    expect(creationPicks({ luck: 1 })).toBeNull();
+    expect(creationPicks({ str: 0.5 })).toBeNull();
+    expect(creationPicks([1])).toBeNull();
   });
 
   it("levels up with one class stat a level, taking turns down the class's list, and a free point on the even ones", () => {

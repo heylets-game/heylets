@@ -2,7 +2,7 @@
 // re-roll), how it looks, and the abilities and stat points picked
 // as it levels.
 
-import type { StatKey, Stats } from "@gantt-quest/core";
+import { CREATION_FREE_POINTS, type StatKey, type Stats } from "@gantt-quest/core";
 import {
   DEFAULT_APPEARANCE,
   HAIR_COLORS,
@@ -60,8 +60,12 @@ export async function saveDraft(db: D1Database, playerId: string, name: string, 
     .run();
 }
 
-/** Lock in the draft, fill its class ability slots and hand out the class's starting weapon. */
-export async function confirmCharacter(db: D1Database, playerId: string): Promise<boolean> {
+/**
+ * Lock in the draft, fill its class ability slots and hand out the class's starting weapon. `picks`: the free points
+ * placed as it was made (creationPicks has checked them), on top of its stats; what of CREATION_FREE_POINTS is not
+ * placed is left to spend.
+ */
+export async function confirmCharacter(db: D1Database, playerId: string, picks: Partial<Stats> = {}): Promise<boolean> {
   const c = await getCharacter(db, playerId);
   if (!c || c.status !== "draft") return false;
   const cls = heroClass(c.class_id);
@@ -69,10 +73,13 @@ export async function confirmCharacter(db: D1Database, playerId: string): Promis
   const weapon = weaponItem(cls.weapons[0]);
   // A hero who chose how they look starts in their class's clothes as items they can take off.
   const garb = parseAppearance(c.appearance ?? null) ? starterGarb(c.class_id) : [];
+  const placed = STAT_KEYS.reduce((n, k) => n + (picks[k] ?? 0), 0);
+  // The columns are the fixed stat keys, never anything sent.
+  const raise = STAT_KEYS.map((k) => `${k} = ${k} + ${Math.max(0, Math.floor(picks[k] ?? 0))}`).join(", ");
   await db.batch([
     db
-      .prepare("UPDATE characters SET status = 'active', ability_loadout = ?, ability_loadout_filled = 1 WHERE player_id = ?")
-      .bind(JSON.stringify(filledLoadout(c.class_id, c.level, parseAbilityLoadout(c.ability_loadout))), playerId),
+      .prepare(`UPDATE characters SET status = 'active', ability_loadout = ?, ability_loadout_filled = 1, ${raise}, unspent_points = ? WHERE player_id = ? AND status = 'draft'`)
+      .bind(JSON.stringify(filledLoadout(c.class_id, c.level, parseAbilityLoadout(c.ability_loadout))), Math.max(0, CREATION_FREE_POINTS - placed), playerId),
     insertItem(db, playerId, weapon, true),
     ...garb.map((item) => insertItem(db, playerId, item, true)),
     // And the potions and flasks every hero starts out with.

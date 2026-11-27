@@ -74,7 +74,16 @@
 .cr-name .hero-name-row { max-width: none; }
 .cr-body .stat-sheet { margin-top: 12px; }
 /* Short stat names in the panel; the long ones need the room it does not have. */
-.cr-panel .statbar { grid-template-columns: 38px minmax(0, 1fr) 22px 26px 34px; gap: 2px 8px; }
+.cr-panel .statbar { grid-template-columns: 38px minmax(0, 1fr) 22px 76px 34px; gap: 2px 8px; }
+/* The free points placed on a stat as the hero is made, with a button each way. */
+.statbar-pick { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.statbar-pick .statbar-delta { min-width: 18px; }
+.statbar-step {
+  width: 22px; height: 22px; padding: 0; font-size: 16px; line-height: 1; border-radius: 50%;
+  color: #fff8e2; background: linear-gradient(180deg, #4f8bc8, #25558f); border: 1px solid #c29a4c;
+}
+.statbar-step:hover:not(:disabled) { background: linear-gradient(180deg, #6aa3dc, #2f66a6); border-color: #f3dfa0; }
+.statbar-step:disabled { opacity: 0.3; cursor: default; }
 .cr-panel .statbar-name abbr { display: inline; }
 .cr-panel .statbar-long { display: none; }
 

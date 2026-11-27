@@ -1,8 +1,9 @@
-// Character creation rolls and levelling. Uses the stat set and per-class
+// Character creation and levelling. Uses the stat set and per-class
 // tables from packages/core/src/stats.ts so characters grow the way they do
 // in the existing game.
 
 import {
+  CREATION_FREE_POINTS,
   DEFAULT_STATS,
   freePointsAt,
   levelUpStat,
@@ -11,7 +12,6 @@ import {
   type StatKey,
   type Stats,
 } from "@gantt-quest/core";
-import type { Rng } from "./rng";
 import { CRIT_PER_DEX, POINTS_PER_BONUS } from "./zone/rules";
 
 export const STAT_KEYS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
@@ -42,18 +42,43 @@ export const STAT_BLURB: Record<StatKey, string> = {
   wis: `Every save you make: +1 for every ${POINTS_PER_BONUS} points.`,
 };
 
+/** Starting stats for a new character: their class's, as they are. There is no rolling; they place CREATION_FREE_POINTS on top. */
+export function startingStats(classId: string): Stats {
+  return { ...(STARTING_STATS[classId] ?? DEFAULT_STATS) };
+}
+
 /**
- * Starting stats for a new character: the class baseline with each stat
- * nudged by -1..+1, so a lucky roll is worth about a level, not three.
- * Re-rolling just calls this again.
+ * A hero of `classId` at `level` as levelling alone makes them: their class's starting stats, +1 to the class stat
+ * whose turn it was at every level past 1 (levelUpStat), and every free point they would have had to place, none
+ * placed: CREATION_FREE_POINTS and those of every level reached (freePointsAt). What a reset of a hero's stats
+ * rebuilds them from.
  */
-export function rollStartingStats(rng: Rng, classId: string): Stats {
-  const base = STARTING_STATS[classId] ?? DEFAULT_STATS;
-  const out = { ...base };
-  for (const key of STAT_KEYS) {
-    out[key] = Math.max(2, base[key] + rng.pick([-1, 0, 0, 1]));
+export function heroAtLevel(classId: string, level: number): { stats: Stats; unspent: number } {
+  const stats = startingStats(classId);
+  let unspent = CREATION_FREE_POINTS;
+  for (let l = 2; l <= Math.min(MAX_LEVEL, Math.floor(level)); l++) {
+    const grows = levelUpStat(classId, l);
+    if (grows) stats[grows] += 1;
+    unspent += freePointsAt(l);
   }
-  return out;
+  return { stats, unspent };
+}
+
+/**
+ * The free points a new hero asks to place as they are made, checked: each a stat by name and a whole number of
+ * points not under 0, CREATION_FREE_POINTS at most in all. Null if it is not that.
+ */
+export function creationPicks(raw: unknown): Partial<Stats> | null {
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Partial<Stats> = {};
+  let total = 0;
+  for (const [key, n] of Object.entries(raw as Record<string, unknown>)) {
+    if (!STAT_KEYS.includes(key as StatKey) || typeof n !== "number" || !Number.isInteger(n) || n < 0) return null;
+    if (n > 0) out[key as StatKey] = n;
+    total += n;
+  }
+  return total <= CREATION_FREE_POINTS ? out : null;
 }
 
 /** A full set of stats, each one `of` it: from a character row, say, or a base plus what is worn. */

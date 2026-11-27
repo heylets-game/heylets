@@ -49,6 +49,9 @@ export const LEVELUP_AUTO_ALLOC: Record<string, StatKey[]> = {
 export const FREE_POINTS_PER_LEVEL = 1;
 export const FREE_POINTS_EVERY = 2;
 
+// Free points a new hero places as they are made, on top of their class's starting stats. There is no rolling.
+export const CREATION_FREE_POINTS = 2;
+
 /** The free points a hero gets on reaching `level`: FREE_POINTS_PER_LEVEL on every FREE_POINTS_EVERY-th level (2, 4, 6…), none on the rest. */
 export function freePointsAt(level: number): number {
   return level >= 2 && Math.floor(level) % FREE_POINTS_EVERY === 0 ? FREE_POINTS_PER_LEVEL : 0;

@@ -133,7 +133,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
           {error && <p className="book-error">{error}</p>}
           {!onIsland && (
             <p className="book-foot">
-              <button className="book-link" disabled={busy} onClick={() => confirm("Re-roll? This discards the character and all its gear.") && void act(() => api.reroll())}>Re-roll character</button>
+              <button className="book-link" disabled={busy} onClick={() => confirm("Start a new hero? This discards this one and all their gear.") && void act(() => api.reroll())}>Start a new hero</button>
               <button className="book-link" disabled={busy} onClick={() => confirm("Leave this crew? You can rejoin with its invite code.") && void act(() => api.leaveCrew())}>Leave crew</button>
             </p>
           )}
