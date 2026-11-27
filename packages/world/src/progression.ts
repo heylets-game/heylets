@@ -71,12 +71,19 @@ export function sumBonuses(...bonuses: Partial<Stats>[]): Partial<Stats> {
   return out;
 }
 
+/** The highest level a hero can reach. XP earned there is not kept: there is no level beyond it to spend it on. */
+export const MAX_LEVEL = 20;
+
+/** Whether a hero is as high as heroes go (MAX_LEVEL). */
+export const atMaxLevel = (level: number): boolean => level >= MAX_LEVEL;
+
 /**
  * XP needed to go from `level` to `level + 1`, on the original game's curve
  * (`xpForLevel`): 100, 248, 374, 490, 599… Each level takes longer than the
- * last.
+ * last. 0 at MAX_LEVEL: there is no next level.
  */
 export function xpToNext(level: number): number {
+  if (atMaxLevel(level)) return 0;
   return xpForLevel(level + 1) - xpForLevel(level);
 }
 
@@ -88,17 +95,18 @@ export interface Progress {
   unspent: number;
 }
 
-/** Add XP and apply any level-ups: class auto-allocation plus one free point. */
+/** Add XP and apply any level-ups: class auto-allocation plus one free point. Levelling stops at MAX_LEVEL, and XP is not kept there. */
 export function applyXp(p: Progress, amount: number): Progress & { levelsGained: number } {
   const out = { ...p, stats: { ...p.stats }, xp: p.xp + Math.max(0, Math.floor(amount)) };
   let levelsGained = 0;
-  while (out.xp >= xpToNext(out.level)) {
+  while (!atMaxLevel(out.level) && out.xp >= xpToNext(out.level)) {
     out.xp -= xpToNext(out.level);
     out.level += 1;
     levelsGained += 1;
     for (const key of LEVELUP_AUTO_ALLOC[out.classId] ?? []) out.stats[key] += 1;
     out.unspent += FREE_POINTS_PER_LEVEL;
   }
+  if (atMaxLevel(out.level)) out.xp = 0;
   return { ...out, levelsGained };
 }
 
@@ -109,6 +117,8 @@ export function maxHpFor(stats: Stats, level: number): number {
 
 /** How far through the current level a hero is, 0 to 1. For the XP bar over their head. */
 export function xpProgress(level: number, xp: number): number {
+  // As high as heroes go: the bar stays full.
+  if (atMaxLevel(level)) return 1;
   const need = xpToNext(level);
   if (!(need > 0) || !Number.isFinite(xp)) return 0;
   return Math.max(0, Math.min(1, xp / need));

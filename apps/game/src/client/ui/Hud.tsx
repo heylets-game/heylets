@@ -41,7 +41,7 @@
 
 import { Children, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { dragSource, useDropTarget } from "../dragDrop";
-import { ITEM_AP, RARITY_COLOR, loadoutOf, maxHpFor, mealBonus, sumBonuses, xpToNext } from "@gantt-quest/world";
+import { ITEM_AP, RARITY_COLOR, loadoutOf, maxHpFor, mealBonus, sumBonuses, atMaxLevel, xpToNext } from "@gantt-quest/world";
 import { api, type Me } from "../api";
 import { Icon, ItemDetail, toOwned } from "../items";
 import { PixelIcon } from "../PixelIcon";
@@ -433,8 +433,8 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
           </span>
 
           {/* Experience, right under the meters. */}
-          <span className="hud-xp" {...hover(<Tip name="Experience" line={`${c.xp} of ${next} to level ${c.level + 1}`} />)}>
-            <i style={{ width: `${(100 * c.xp) / next}%` }} />
+          <span className="hud-xp" {...hover(<Tip name="Experience" line={atMaxLevel(c.level) ? "Max level: as high as heroes go" : `${c.xp} of ${next} to level ${c.level + 1}`} />)}>
+            <i style={{ width: `${atMaxLevel(c.level) ? 100 : (100 * c.xp) / next}%` }} />
           </span>
 
           {/* On a map: what the hero can do, two rows of ten. */}

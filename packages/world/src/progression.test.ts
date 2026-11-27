@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_STATS, STARTING_STATS } from "@gantt-quest/core";
-import { applyXp, barPixels, healthBand, makeRng, rollStartingStats, xpProgress, xpToNext } from "./index";
+import { MAX_LEVEL, applyXp, atMaxLevel, barPixels, healthBand, makeRng, rollStartingStats, xpProgress, xpToNext } from "./index";
 
 describe("progression", () => {
   it("rolls starting stats around the class baseline", () => {
@@ -56,5 +56,26 @@ describe("overhead plate", () => {
     expect(barPixels(0.999, 30)).toBe(29);
     expect(barPixels(1, 30)).toBe(30);
     expect(barPixels(2, 30)).toBe(30);
+  });
+
+  it("stops at level 20: no level past it, and no XP kept there", () => {
+    expect(MAX_LEVEL).toBe(20);
+    const stats = { ...STARTING_STATS.qa_paladin };
+    const near = { classId: "qa_paladin", level: 19, xp: 0, stats, unspent: 0 };
+    // Far more than enough for several levels: it goes to 20 and no further.
+    const capped = applyXp(near, 1_000_000);
+    expect(capped.level).toBe(20);
+    expect(capped.levelsGained).toBe(1);
+    expect(capped.xp).toBe(0);
+    expect(capped.unspent).toBe(1);
+    expect(capped.stats.str).toBe(stats.str + 1);
+    // At the cap, more XP changes nothing.
+    const again = applyXp(capped, 5_000);
+    expect(again).toMatchObject({ level: 20, xp: 0, unspent: 1, levelsGained: 0 });
+    expect(again.stats).toEqual(capped.stats);
+    expect(atMaxLevel(20)).toBe(true);
+    expect(atMaxLevel(19)).toBe(false);
+    expect(xpToNext(20)).toBe(0);
+    expect(xpProgress(20, 0)).toBe(1);
   });
 });
