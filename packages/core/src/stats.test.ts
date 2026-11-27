@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { LEVELUP_AUTO_ALLOC, STARTING_STATS, levelUpStat, xpForLevel } from "./stats";
 
 describe("class stat tables", () => {
-  it("every class starts with 30 points and grows at least one stat", () => {
+  it("every class starts with 30 points across the first five stats, Wisdom on top, and grows at least one stat", () => {
     for (const [id, stats] of Object.entries(STARTING_STATS)) {
-      expect(Object.values(stats).reduce((a, b) => a + b, 0), id).toBe(30);
+      const { wis: _wis, ...five } = stats;
+      expect(Object.values(five).reduce((a, b) => a + b, 0), id).toBe(30);
       const grows = LEVELUP_AUTO_ALLOC[id];
       expect(grows.length, id).toBeGreaterThan(0);
       for (const stat of grows) expect(Object.keys(stats), id).toContain(stat);
