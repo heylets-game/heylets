@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEVELUP_AUTO_ALLOC, STARTING_STATS, levelUpStat, xpForLevel } from "./stats";
+import { FREE_POINTS_PER_LEVEL, LEVELUP_AUTO_ALLOC, STARTING_STATS, freePointsAt, levelUpStat, xpForLevel } from "./stats";
 
 describe("class stat tables", () => {
   it("every class starts with 30 points across the first five stats, Wisdom on top, and grows at least one stat", () => {
@@ -11,6 +11,13 @@ describe("class stat tables", () => {
       for (const stat of grows) expect(Object.keys(stats), id).toContain(stat);
     }
     expect(Object.keys(LEVELUP_AUTO_ALLOC).sort()).toEqual(Object.keys(STARTING_STATS).sort());
+  });
+});
+
+describe("freePointsAt", () => {
+  it("gives a free point on every even level and none on the odd ones", () => {
+    expect(freePointsAt(1)).toBe(0);
+    for (let level = 2; level <= 20; level++) expect(freePointsAt(level), String(level)).toBe(level % 2 === 0 ? FREE_POINTS_PER_LEVEL : 0);
   });
 });
 

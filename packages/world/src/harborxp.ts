@@ -98,7 +98,7 @@ export interface HarborXpAward {
 
 /**
  * Work out an award: cap it, then level the hero up as any XP does (+1 to
- * the class stat whose turn it is, plus a free point, per level). `bonus` is given whatever
+ * the class stat whose turn it is per level, and a free point on an even level). `bonus` is given whatever
  * the cap, and does not use any of it.
  */
 export function harborXpAward(hero: Progress, record: HarborXpRecord | null | undefined, amount: number, now: number, bonus = 0): HarborXpAward {

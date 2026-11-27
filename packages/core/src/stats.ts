@@ -44,8 +44,15 @@ export const LEVELUP_AUTO_ALLOC: Record<string, StatKey[]> = {
   data_warlock:   ["int_stat", "agi"],
 };
 
-// Free points awarded per level (in addition to the auto-allocation above).
+// Free points awarded on a level that gives them (in addition to the auto-allocation above): every
+// FREE_POINTS_EVERY levels, so on the even ones (freePointsAt).
 export const FREE_POINTS_PER_LEVEL = 1;
+export const FREE_POINTS_EVERY = 2;
+
+/** The free points a hero gets on reaching `level`: FREE_POINTS_PER_LEVEL on every FREE_POINTS_EVERY-th level (2, 4, 6…), none on the rest. */
+export function freePointsAt(level: number): number {
+  return level >= 2 && Math.floor(level) % FREE_POINTS_EVERY === 0 ? FREE_POINTS_PER_LEVEL : 0;
+}
 
 /** The stat a hero of `classId` gets +1 to on reaching `level` (2 or more), going round LEVELUP_AUTO_ALLOC; none for level 1 or a class that grows nothing. */
 export function levelUpStat(classId: string, level: number): StatKey | undefined {

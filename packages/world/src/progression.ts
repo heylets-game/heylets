@@ -4,7 +4,7 @@
 
 import {
   DEFAULT_STATS,
-  FREE_POINTS_PER_LEVEL,
+  freePointsAt,
   levelUpStat,
   STARTING_STATS,
   xpForLevel,
@@ -102,7 +102,7 @@ export interface Progress {
   unspent: number;
 }
 
-/** Add XP and apply any level-ups: +1 to the class stat whose turn it is (levelUpStat) plus one free point. Levelling stops at MAX_LEVEL, and XP is not kept there. */
+/** Add XP and apply any level-ups: +1 to the class stat whose turn it is (levelUpStat), and a free point on an even level (freePointsAt). Levelling stops at MAX_LEVEL, and XP is not kept there. */
 export function applyXp(p: Progress, amount: number): Progress & { levelsGained: number } {
   const out = { ...p, stats: { ...p.stats }, xp: p.xp + Math.max(0, Math.floor(amount)) };
   let levelsGained = 0;
@@ -112,7 +112,7 @@ export function applyXp(p: Progress, amount: number): Progress & { levelsGained:
     levelsGained += 1;
     const grows = levelUpStat(out.classId, out.level);
     if (grows) out.stats[grows] += 1;
-    out.unspent += FREE_POINTS_PER_LEVEL;
+    out.unspent += freePointsAt(out.level);
   }
   if (atMaxLevel(out.level)) out.xp = 0;
   return { ...out, levelsGained };

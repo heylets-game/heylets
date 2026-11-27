@@ -12,13 +12,14 @@ describe("progression", () => {
     }
   });
 
-  it("levels up with one class stat a level, taking turns down the class's list, and a free point", () => {
+  it("levels up with one class stat a level, taking turns down the class's list, and a free point on the even ones", () => {
     const p = { classId: "qa_paladin", level: 1, xp: 0, stats: { ...STARTING_STATS.qa_paladin }, unspent: 0 };
     const out = applyXp(p, xpToNext(1) + xpToNext(2) + 5);
     expect(out.level).toBe(3);
     expect(out.xp).toBe(5);
     expect(out.levelsGained).toBe(2);
-    expect(out.unspent).toBe(2);
+    // Level 2 gives a free point, level 3 none.
+    expect(out.unspent).toBe(1);
     // The Paladin grows Strength then Vitality: level 2 is Strength's turn, level 3 Vitality's.
     expect(out.stats).toEqual({ ...p.stats, str: p.stats.str + 1, vit: p.stats.vit + 1 });
     const four = applyXp(out, xpToNext(3) - 5);
