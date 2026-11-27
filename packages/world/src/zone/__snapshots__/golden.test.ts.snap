@@ -20799,12 +20799,12 @@ exports[`golden B: hero abilities > aqueous_regeneration 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 9,
         },
         "t": "heal",
         "target": "ann",
@@ -20900,12 +20900,12 @@ exports[`golden B: hero abilities > aqueous_regeneration 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 10,
         },
         "t": "heal",
         "target": "ann",
@@ -21001,12 +21001,12 @@ exports[`golden B: hero abilities > aqueous_regeneration 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 10,
         },
         "t": "heal",
         "target": "ann",
@@ -22786,7 +22786,7 @@ exports[`golden B: hero abilities > binding_kelp 1`] = `
           "label": "Resist Binding Kelp",
           "ok": true,
           "total": 13,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -22872,7 +22872,7 @@ exports[`golden B: hero abilities > binding_kelp 1`] = `
           "label": "Resist Binding Kelp",
           "ok": true,
           "total": 15,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -22958,7 +22958,7 @@ exports[`golden B: hero abilities > binding_kelp 1`] = `
           "label": "Resist Binding Kelp",
           "ok": true,
           "total": 15,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -27984,21 +27984,21 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
           "plus": 2,
-          "total": 6,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -28025,22 +28025,22 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
           "halved": true,
           "plus": 2,
-          "total": 6,
+          "total": 8,
         },
         "t": "hit",
         "target": "e102",
@@ -28060,22 +28060,22 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": true,
           "total": 20,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
           "halved": true,
           "plus": 2,
-          "total": 6,
+          "total": 8,
         },
         "t": "hit",
         "target": "e103",
@@ -28113,7 +28113,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -28123,7 +28123,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -28133,7 +28133,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -28175,21 +28175,21 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -28216,21 +28216,21 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 6,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e102",
@@ -28257,22 +28257,22 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "halved": true,
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e103",
@@ -28310,7 +28310,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -28326,7 +28326,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -28336,7 +28336,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -28378,21 +28378,21 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -28417,28 +28417,34 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "kept": 10,
           "kind": "save",
           "label": "Coral Burst",
-          "ok": true,
+          "ok": false,
           "total": 10,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
-          "halved": true,
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e102",
         "what": "coral_burst",
+      },
+      {
+        "amount": 1,
+        "kind": "bleeding",
+        "rounds": 3,
+        "t": "condition",
+        "target": "e102",
       },
       {
         "roll": {
@@ -28454,21 +28460,21 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 2,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e103",
@@ -28513,7 +28519,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -28521,9 +28527,15 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
         },
       },
       {
-        "conditions": [],
+        "conditions": [
+          [
+            "bleeding",
+            3,
+            1,
+          ],
+        ],
         "down": false,
-        "hp": 897,
+        "hp": 892,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -28539,7 +28551,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -31333,7 +31345,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -31345,7 +31357,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "label": "Falling Star",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -31430,7 +31442,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -31442,7 +31454,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "label": "Falling Star",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 10,
           "vs": 12,
         },
         "t": "roll",
@@ -31527,7 +31539,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -31539,7 +31551,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "label": "Falling Star",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -32021,7 +32033,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -32033,7 +32045,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "label": "Focus Light",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -32118,7 +32130,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -32130,7 +32142,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "label": "Focus Light",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 10,
           "vs": 12,
         },
         "t": "roll",
@@ -32215,7 +32227,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -32227,7 +32239,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "label": "Focus Light",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -35228,21 +35240,21 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           "label": "Moonlight",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
           "d": 8,
           "faces": [
             6,
           ],
-          "plus": 1,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -35286,7 +35298,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35348,21 +35360,21 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           "label": "Moonlight",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
           "d": 8,
           "faces": [
             6,
           ],
-          "plus": 1,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -35406,7 +35418,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35468,21 +35480,21 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           "label": "Moonlight",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
           "d": 8,
           "faces": [
             6,
           ],
-          "plus": 1,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -35526,7 +35538,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35598,15 +35610,16 @@ exports[`golden B: hero abilities > north_star 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            7,
+            4,
+            1,
           ],
-          "plus": 3,
-          "total": 10,
+          "plus": 2,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -35662,7 +35675,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
           ],
         ],
         "down": false,
-        "hp": 890,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35712,15 +35725,16 @@ exports[`golden B: hero abilities > north_star 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 11,
+        "amount": 9,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
+            5,
+            2,
           ],
-          "plus": 3,
-          "total": 11,
+          "plus": 2,
+          "total": 9,
         },
         "t": "hit",
         "target": "e101",
@@ -35776,7 +35790,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
           ],
         ],
         "down": false,
-        "hp": 889,
+        "hp": 891,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35826,15 +35840,16 @@ exports[`golden B: hero abilities > north_star 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 11,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
+            5,
+            1,
           ],
-          "plus": 3,
-          "total": 11,
+          "plus": 2,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -35890,7 +35905,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
           ],
         ],
         "down": false,
-        "hp": 889,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -39055,15 +39070,15 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           "faces": [
             7,
           ],
-          "plus": 2,
-          "total": 9,
+          "plus": 3,
+          "total": 10,
         },
         "t": "heal",
         "target": "ann",
         "what": "rejuvenate",
       },
       {
-        "amount": 7,
+        "amount": 8,
         "kind": "rejuvenating",
         "rounds": 1,
         "t": "condition",
@@ -39077,7 +39092,7 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           [
             "rejuvenating",
             1,
-            7,
+            8,
           ],
         ],
         "down": false,
@@ -39157,15 +39172,15 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           "faces": [
             8,
           ],
-          "plus": 2,
-          "total": 10,
+          "plus": 3,
+          "total": 11,
         },
         "t": "heal",
         "target": "ann",
         "what": "rejuvenate",
       },
       {
-        "amount": 7,
+        "amount": 8,
         "kind": "rejuvenating",
         "rounds": 1,
         "t": "condition",
@@ -39179,7 +39194,7 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           [
             "rejuvenating",
             1,
-            7,
+            8,
           ],
         ],
         "down": false,
@@ -39259,15 +39274,15 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           "faces": [
             8,
           ],
-          "plus": 2,
-          "total": 10,
+          "plus": 3,
+          "total": 11,
         },
         "t": "heal",
         "target": "ann",
         "what": "rejuvenate",
       },
       {
-        "amount": 7,
+        "amount": 8,
         "kind": "rejuvenating",
         "rounds": 1,
         "t": "condition",
@@ -39281,7 +39296,7 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           [
             "rejuvenating",
             1,
-            7,
+            8,
           ],
         ],
         "down": false,
@@ -39366,96 +39381,7 @@ exports[`golden B: hero abilities > restore 1`] = `
           "faces": [
             4,
           ],
-          "plus": 1,
-          "total": 5,
-        },
-        "t": "heal",
-        "target": "ann",
-        "what": "restore",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "at": {
-        "q": 2,
-        "r": 6,
-      },
-    },
-    "events": [
-      {
-        "at": {
-          "q": 2,
-          "r": 6,
-        },
-        "id": "ann",
-        "name": "Restore",
-        "t": "used",
-        "target": undefined,
-        "what": "restore",
-      },
-      {
-        "actor": "ann",
-        "amount": 0,
-        "dice": {
-          "d": 6,
-          "faces": [
-            5,
-          ],
-          "plus": 1,
+          "plus": 2,
           "total": 6,
         },
         "t": "heal",
@@ -39544,8 +39470,97 @@ exports[`golden B: hero abilities > restore 1`] = `
           "faces": [
             5,
           ],
-          "plus": 1,
-          "total": 6,
+          "plus": 2,
+          "total": 7,
+        },
+        "t": "heal",
+        "target": "ann",
+        "what": "restore",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "at": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    "events": [
+      {
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "ann",
+        "name": "Restore",
+        "t": "used",
+        "target": undefined,
+        "what": "restore",
+      },
+      {
+        "actor": "ann",
+        "amount": 0,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+          ],
+          "plus": 2,
+          "total": 7,
         },
         "t": "heal",
         "target": "ann",
@@ -39638,159 +39653,7 @@ exports[`golden B: hero abilities > revitalizing_splash 1`] = `
           "faces": [
             7,
           ],
-          "plus": 2,
-          "total": 9,
-        },
-        "t": "heal",
-        "target": "ann",
-        "what": "revitalizing_splash",
-      },
-      {
-        "hexes": [
-          {
-            "q": 2,
-            "r": 6,
-          },
-          {
-            "q": 1,
-            "r": 6,
-          },
-          {
-            "q": 1,
-            "r": 7,
-          },
-          {
-            "q": 2,
-            "r": 5,
-          },
-        ],
-        "kind": "water",
-        "t": "surface",
-      },
-      {
-        "kind": "wet",
-        "rounds": 2,
-        "t": "condition",
-        "target": "ann",
-      },
-      {
-        "kind": "wet",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [
-      [
-        "1,6",
-        "water",
-      ],
-      [
-        "1,7",
-        "water",
-      ],
-      [
-        "2,5",
-        "water",
-      ],
-      [
-        "2,6",
-        "water",
-      ],
-    ],
-    "units": [
-      {
-        "conditions": [
-          [
-            "wet",
-            2,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "wet",
-            2,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "at": {
-        "q": 2,
-        "r": 6,
-      },
-    },
-    "events": [
-      {
-        "at": {
-          "q": 2,
-          "r": 6,
-        },
-        "id": "ann",
-        "name": "Revitalizing Splash",
-        "t": "used",
-        "target": undefined,
-        "what": "revitalizing_splash",
-      },
-      {
-        "actor": "ann",
-        "amount": 0,
-        "dice": {
-          "d": 10,
-          "faces": [
-            8,
-          ],
-          "plus": 2,
+          "plus": 3,
           "total": 10,
         },
         "t": "heal",
@@ -39942,8 +39805,160 @@ exports[`golden B: hero abilities > revitalizing_splash 1`] = `
           "faces": [
             8,
           ],
-          "plus": 2,
-          "total": 10,
+          "plus": 3,
+          "total": 11,
+        },
+        "t": "heal",
+        "target": "ann",
+        "what": "revitalizing_splash",
+      },
+      {
+        "hexes": [
+          {
+            "q": 2,
+            "r": 6,
+          },
+          {
+            "q": 1,
+            "r": 6,
+          },
+          {
+            "q": 1,
+            "r": 7,
+          },
+          {
+            "q": 2,
+            "r": 5,
+          },
+        ],
+        "kind": "water",
+        "t": "surface",
+      },
+      {
+        "kind": "wet",
+        "rounds": 2,
+        "t": "condition",
+        "target": "ann",
+      },
+      {
+        "kind": "wet",
+        "rounds": 2,
+        "t": "condition",
+        "target": "e101",
+      },
+    ],
+    "surfaces": [
+      [
+        "1,6",
+        "water",
+      ],
+      [
+        "1,7",
+        "water",
+      ],
+      [
+        "2,5",
+        "water",
+      ],
+      [
+        "2,6",
+        "water",
+      ],
+    ],
+    "units": [
+      {
+        "conditions": [
+          [
+            "wet",
+            2,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "wet",
+            2,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "at": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    "events": [
+      {
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "ann",
+        "name": "Revitalizing Splash",
+        "t": "used",
+        "target": undefined,
+        "what": "revitalizing_splash",
+      },
+      {
+        "actor": "ann",
+        "amount": 0,
+        "dice": {
+          "d": 10,
+          "faces": [
+            8,
+          ],
+          "plus": 3,
+          "total": 11,
         },
         "t": "heal",
         "target": "ann",
@@ -40407,21 +40422,21 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           "label": "Rust Armor",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 9,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 9,
         },
         "t": "hit",
         "target": "e101",
@@ -40465,7 +40480,7 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 891,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -40527,21 +40542,21 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           "label": "Rust Armor",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -40585,7 +40600,7 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -40647,21 +40662,21 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           "label": "Rust Armor",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -40705,7 +40720,7 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -41914,7 +41929,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -41925,22 +41940,22 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           "label": "Sea Slash",
           "ok": true,
           "target": "e101",
-          "total": 15,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             1,
           ],
-          "plus": 2,
-          "total": 3,
+          "plus": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -42019,7 +42034,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           ],
         ],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -42064,7 +42079,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -42075,22 +42090,22 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           "label": "Sea Slash",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 18,
           "vs": 12,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             4,
           ],
-          "plus": 2,
-          "total": 6,
+          "plus": 3,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -42169,7 +42184,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -42214,7 +42229,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -42225,22 +42240,22 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           "label": "Sea Slash",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 18,
           "vs": 12,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             1,
           ],
-          "plus": 2,
-          "total": 3,
+          "plus": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -42319,7 +42334,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           ],
         ],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -46298,7 +46313,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -46310,7 +46325,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "label": "Starbeam",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -46395,7 +46410,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -46407,7 +46422,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "label": "Starbeam",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 10,
           "vs": 12,
         },
         "t": "roll",
@@ -46492,7 +46507,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -46504,7 +46519,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "label": "Starbeam",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -49436,7 +49451,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -49448,7 +49463,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "label": "Thornlash",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -49533,7 +49548,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -49545,7 +49560,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "label": "Thornlash",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 10,
           "vs": 12,
         },
         "t": "roll",
@@ -49630,7 +49645,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -49642,7 +49657,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "label": "Thornlash",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -53030,7 +53045,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -53042,7 +53057,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "label": "Water Burst",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -53127,7 +53142,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -53139,7 +53154,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "label": "Water Burst",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 10,
           "vs": 12,
         },
         "t": "roll",
@@ -53224,7 +53239,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -53236,7 +53251,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "label": "Water Burst",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -85703,11 +85718,11 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 11,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
           "mods": [
             {
@@ -85716,7 +85731,7 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
             },
           ],
           "plus": 4,
-          "total": 10,
+          "total": 11,
         },
         "t": "heal",
         "target": "ann",
@@ -85750,7 +85765,7 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
           ],
         ],
         "down": false,
-        "hp": 15,
+        "hp": 16,
         "id": "ann",
         "pos": {
           "q": 1,
@@ -85801,11 +85816,11 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 12,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "mods": [
             {
@@ -85814,7 +85829,7 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
             },
           ],
           "plus": 4,
-          "total": 10,
+          "total": 12,
         },
         "t": "heal",
         "target": "ann",
@@ -85848,7 +85863,7 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
           ],
         ],
         "down": false,
-        "hp": 15,
+        "hp": 17,
         "id": "ann",
         "pos": {
           "q": 1,
@@ -85899,11 +85914,11 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 12,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "mods": [
             {
@@ -85912,7 +85927,7 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
             },
           ],
           "plus": 4,
-          "total": 10,
+          "total": 12,
         },
         "t": "heal",
         "target": "ann",
@@ -85946,7 +85961,7 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
           ],
         ],
         "down": false,
-        "hp": 15,
+        "hp": 17,
         "id": "ann",
         "pos": {
           "q": 1,
