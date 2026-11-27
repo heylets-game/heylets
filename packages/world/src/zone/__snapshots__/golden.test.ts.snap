@@ -84889,7 +84889,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 44,
+        "hp": 39,
         "id": "bard",
         "pos": {
           "q": 1,
@@ -85014,7 +85014,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 44,
+        "hp": 39,
         "id": "bard",
         "pos": {
           "q": 1,
@@ -85145,7 +85145,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 44,
+        "hp": 39,
         "id": "bard",
         "pos": {
           "q": 1,
