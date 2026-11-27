@@ -75,9 +75,8 @@ export interface Unit {
   maxHp: number;
   /** With gear, for heroes. Enemies have none: their numbers are derived from their kind (kit.ts). */
   stats?: Stats;
+  /** Natural armor: what a creature a hero calls has of its own (kit.ts SUMMONS), toward its Defence. 0 for everyone else: gear gives stats, not armor. */
   armor: number;
-  /** Added to a hero's damage. From the weapon in hand. */
-  power: number;
   /** A hero's ability ids. Enemies attack with what their kind has. */
   abilities: string[];
   outfit?: Outfit;
@@ -415,8 +414,6 @@ export interface ZoneHero {
   level: number;
   stats: Stats;
   weapon: string;
-  weaponPower: number;
-  armor: number;
   outfit?: Outfit;
   /** A lantern helm on the head, shown or hidden (HeroSheet.lantern). */
   lantern?: boolean;

@@ -23,7 +23,7 @@ function setUp(leaderAt: HexPos, wolves: HexPos[] = [], annAt = at(5, 6)) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
   state.aiOff = true;
   Object.assign(
-    standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash", "block"], items: {} }),
+    standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, abilities: ["bash", "block"], items: {} }),
     { hp: 900, maxHp: 900 },
   );
   const leader = enemy(state, "alpha", leaderAt).id;
@@ -134,7 +134,7 @@ describe("a Frenzy spent", () => {
 describe("a spur on a hero", () => {
   it("works for whoever has it: a hero's ability that does harm has advantage, and spends a use", () => {
     let state = flatBoard({ rng: 4242, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
-    standHero(state, "ann", at(4, 4), { classId: "qa_paladin", level: 1, armor: 2, power: 1, abilities: ["bash"], items: {} });
+    standHero(state, "ann", at(4, 4), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
     const foe = enemy(state, "bandit", at(5, 4), "g1", { hp: 500, maxHp: 500 });
     unit(state, "ann").conditions.push({ kind: "frenzied", rounds: 1, amount: 2 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });

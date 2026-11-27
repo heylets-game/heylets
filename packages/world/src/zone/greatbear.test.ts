@@ -12,7 +12,7 @@ import type { ZoneEvent } from "./types";
 // round it reeling. Both are saved against, for half and nothing left on them.
 
 const strike = (name: string) => enemyStrikes("great_bear", 1).find((s) => s.name === name)!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 
 function use(name: string, seed: number) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 3 }, flags: { shareTurns: true } });

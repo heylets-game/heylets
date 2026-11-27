@@ -8,7 +8,7 @@ import type { Spread } from "./geometry";
 
 const gone = at(5, 6);
 const board = () => flatBoard({ rng: 1, start: at(2, 6), gone: [gone] });
-const hero = (abilities: string[]) => ({ classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities, items: {} });
+const hero = (abilities: string[]) => ({ classId: "qa_paladin", level: 1, abilities, items: {} });
 
 describe("an area and the hexes with no ground", () => {
   it("a hero's burst, splash, swing and the hexes beside skip them", () => {

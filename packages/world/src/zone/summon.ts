@@ -35,7 +35,6 @@ export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: st
     hp,
     maxHp: hp,
     armor: 0,
-    power: 0,
     // Its own copy of what its kind starts with: one enemy can be given more, or fewer, than the rest.
     abilities: [...(ENEMIES[kind].abilities ?? [])],
     conditions: [],
@@ -118,7 +117,6 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos)
       maxHp: hp,
       stats: { ...def.stats },
       armor: def.armor,
-      power: 0,
       abilities: [...def.abilities],
       conditions: [],
       down: false,

@@ -15,7 +15,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // a spider, and quickens a spider), and Brood Swarm, calling two Spiderlings to its side.
 
 const strike = (name: string) => enemyStrikes("broodmother", 1).find((s) => s.name === name)!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 
 function board(spider = true) {
   let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 2 }, flags: { shareTurns: true } });

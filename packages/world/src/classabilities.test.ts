@@ -124,7 +124,7 @@ describe("a hero's loadout, as they go into a fight", () => {
   });
 
   const sheet = (level: number, abilityLoadout: (string | null)[]): HeroSheet => ({
-    id: "ann", name: "Ann", classId: "qa_paladin", level, base: STARTING_STATS.qa_paladin, bonus: {}, weapon: "mace", weaponPower: 0, armor: 0, abilityLoadout,
+    id: "ann", name: "Ann", classId: "qa_paladin", level, base: STARTING_STATS.qa_paladin, bonus: {}, weapon: "mace", abilityLoadout,
   });
 
   it("takes what the level has opened into a zone, in slot order", () => {

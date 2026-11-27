@@ -15,10 +15,6 @@ export interface HeroSheet {
   /** Sum of equipped gear bonuses. */
   bonus: Partial<Stats>;
   weapon: string;
-  /** Damage bonus from the equipped weapon. */
-  weaponPower: number;
-  /** Armor total from equipped gear. */
-  armor: number;
   /** What the hero is visibly wearing, for drawing them. */
   outfit?: Outfit;
   /** A lantern helm on the head, shown or hidden (isLanternHelm): it lights the dark round them in the caves. */
@@ -38,7 +34,7 @@ export interface HeroInit extends HeroSheet {
 }
 
 /** What equipped items contribute to a hero. With no weapon in hand the hero is unarmed (`weapon` is ""), and fights with bare hands. */
-export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bonus" | "weapon" | "weaponPower" | "armor" | "outfit" | "lantern" | "perks"> {
+export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bonus" | "weapon" | "outfit" | "lantern" | "perks"> {
   const loadout = loadoutOf(worn);
   // The hat as worn, hidden or not: a hidden lantern helm is not drawn, but still lights the way.
   const hat = worn.find((i) => i.slot === "helmet");
@@ -46,8 +42,6 @@ export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bo
   return {
     bonus: loadout.bonus,
     weapon: loadout.weapon ?? "",
-    weaponPower: loadout.weaponPower,
-    armor: loadout.armor,
     outfit: outfitOf(worn),
     // A Miner's Lamp lights the way as a lantern helm does.
     ...((hat && isLanternHelm(classId, hat)) || perks.lamp ? { lantern: true } : {}),

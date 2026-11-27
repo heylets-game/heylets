@@ -24,7 +24,7 @@ function setUp(guardAt: HexPos, heroes: HexPos[]) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: heroes.length }, flags: { shareTurns: true } });
   state.aiOff = true;
   const ids = ["ann", "bo", "cy"].slice(0, heroes.length);
-  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
+  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
   const guardian = enemy(state, "guardian", guardAt).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   return { state, guardian, ids };
@@ -230,7 +230,7 @@ describe("a Guardian is three hexes big", () => {
     const { state, guardian } = setUp(at(8, 6), [at(2, 2)]);
     const g = unit(state, guardian);
     // Someone stands where its east hex would be.
-    Object.assign(standHero(state, "bo", at(9, 6), { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: [], items: {} }), {});
+    Object.assign(standHero(state, "bo", at(9, 6), { classId: "qa_paladin", level: 1, abilities: [], items: {} }), {});
     state.encounter = null;
     loadZone(state);
     expect(roomFor(state, g, g.pos)).toBe(true);

@@ -15,7 +15,6 @@ import {
   STAT_BLURB,
   STAT_KEYS,
   STAT_LABEL,
-  armorBlock,
   healthBand,
   maxHpFor,
   mealStats,
@@ -27,7 +26,7 @@ import {
   xpToNext,
   type ItemDef,
   type PublicHero,
-  type Slot, abilitiesFor, statsFrom, } from "@gantt-quest/world";
+  type Slot, abilitiesFor, heroDefence, heroInitiative, statsFrom, } from "@gantt-quest/world";
 import type { StatKey } from "@gantt-quest/core";
 import { api, type Me } from "./api";
 import { LogbookButton } from "./Logbook";
@@ -262,8 +261,8 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
       <div className="hs-doll">
         <div className="hs-col">{LEFT.map(slot)}</div>
         <div className="hs-numbers">
-          <div title="Added to the damage of every ability"><strong>+{hero.weaponPower}</strong><span>Power</span></div>
-          <div title={`Each enemy hit is reduced by ${armorBlock(hero.armor)}, up to half the hit`}><strong>{hero.armor}</strong><span>Armor</span></div>
+          <div title="How hard they are to hit: 10, and +1 for every 5 Agility"><strong>{heroDefence(stats, 0)}</strong><span>Defence</span></div>
+          <div title="Added to their initiative roll: +1 for every 5 Intelligence"><strong>+{heroInitiative(stats)}</strong><span>Initiative</span></div>
         </div>
         <div className="hs-col">{RIGHT.map(slot)}</div>
       </div>

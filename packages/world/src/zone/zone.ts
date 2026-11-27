@@ -235,8 +235,7 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
     hp: hero.maxHp,
     maxHp: hero.maxHp,
     stats: hero.stats,
-    armor: hero.armor,
-    power: hero.weaponPower,
+    armor: 0,
     abilities: heroAbilities(hero),
     outfit: hero.outfit,
     ...(hero.lantern ? { lantern: true } : {}),
@@ -254,7 +253,7 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
 export function zoneHero(sheet: HeroSheet, items?: Partial<Record<Throwable, number>>, luck = 0): ZoneHero {
   const stats = addStats(sheet.base, sheet.bonus);
   return {
-    id: sheet.id, name: sheet.name, classId: sheet.classId, level: sheet.level, stats, weapon: sheet.weapon, weaponPower: sheet.weaponPower ?? 0, armor: sheet.armor ?? 0, outfit: sheet.outfit,
+    id: sheet.id, name: sheet.name, classId: sheet.classId, level: sheet.level, stats, weapon: sheet.weapon, outfit: sheet.outfit,
     ...(sheet.lantern ? { lantern: true } : {}),
     ...(sheet.perks ? { perks: sheet.perks } : {}),
     maxHp: maxHpFor(stats, sheet.level),
@@ -269,7 +268,7 @@ export function standInHero(classId: string, id: string, level: number): ZoneHer
   const cls = HERO_CLASSES.find((c) => c.id === classId);
   const stats = STARTING_STATS[classId];
   if (!cls || !stats) return null;
-  return { id, name: cls.name.split(" ").slice(-1)[0], classId, level, stats, weapon: cls.weapons[0], weaponPower: 0, armor: 0, maxHp: maxHpFor(stats, level) };
+  return { id, name: cls.name.split(" ").slice(-1)[0], classId, level, stats, weapon: cls.weapons[0], maxHp: maxHpFor(stats, level) };
 }
 
 // ---------- fights ----------
@@ -1157,7 +1156,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       // Back again, perhaps with different gear: the sheet is refreshed, and where they stand and how hurt they are is kept.
       // Not in a fight, though: that is fought in the gear it was started in. Nor a hero given a dev kit.
       if (inFight(state, here.id) || here.devKit) return null;
-      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, armor: hero.armor, power: hero.weaponPower, outfit: hero.outfit, lantern: hero.lantern, perks: hero.perks, maxHp: hero.maxHp });
+      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, perks: hero.perks, maxHp: hero.maxHp });
       // A torch swung in the main hand stays there: the new weapon is what is taken up when it goes.
       if (here.torchHand === "main") here.stowed = heroAbilities(hero);
       else here.abilities = heroAbilities(hero);

@@ -59,8 +59,6 @@ export async function publicHero(db: D1Database, viewerId: string, heroId: strin
     xp: hero.xp,
     base: hero.base,
     bonus: hero.bonus,
-    weaponPower: hero.weaponPower,
-    armor: hero.armor,
     gear: inventory.filter((i) => i.equipped).map(rowToItem),
     appearance: hero.outfit?.appearance,
     ...(hero.fed ? { fed: hero.fed } : {}),

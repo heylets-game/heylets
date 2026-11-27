@@ -12,7 +12,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // hidden hero or one outside the fight too. What an enemy weighs when it picks an attack does not count such heroes:
 // to it they are not there.
 
-const hero = { classId: "qa_paladin", level: 3, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
 const sturdy = <T extends { hp: number; maxHp: number }>(u: T): T => Object.assign(u, { hp: 900, maxHp: 900 });
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 const hurt = (events: ZoneEvent[], id: string) => events.filter((e) => e.t === "hit" && e.target === id);

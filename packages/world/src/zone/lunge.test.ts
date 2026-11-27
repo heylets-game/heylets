@@ -18,7 +18,7 @@ function setUp(wolfAt: HexPos, annAt = at(5, 6)) {
   let state = board();
   state.aiOff = true;
   Object.assign(
-    standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, armor: 2, power: 1, abilities: ["bash", "block"], items: {} }),
+    standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, abilities: ["bash", "block"], items: {} }),
     { hp: 900, maxHp: 900 },
   );
   const wolf = enemy(state, "wolf", wolfAt);

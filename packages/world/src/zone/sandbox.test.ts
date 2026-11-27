@@ -5,7 +5,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 
 // The combat sandbox (the Maps tab): a fight that goes by the dev's hand.
 
-const kit = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const kit = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 
 function board(): ZoneState {
   const state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 } });

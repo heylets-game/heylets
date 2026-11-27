@@ -18,7 +18,7 @@ describe("a wave that does more to the Wet", () => {
     try {
       let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
       state.aiOff = true;
-      Object.assign(standHero(state, "ann", at(4, 6), { classId: "qa_paladin", level: 3, armor: 0, power: 1, abilities: ["test_wave"], items: {} }), { hp: 900, maxHp: 900 });
+      Object.assign(standHero(state, "ann", at(4, 6), { classId: "qa_paladin", level: 3, abilities: ["test_wave"], items: {} }), { hp: 900, maxHp: 900 });
       const dry = enemy(state, "bandit", at(5, 6), "g1", { hp: 900, maxHp: 900 }).id;
       const wet = enemy(state, "bandit", at(6, 6), "g1", { hp: 900, maxHp: 900 }).id;
       unit(state, wet).conditions.push({ kind: "wet", rounds: 3 });

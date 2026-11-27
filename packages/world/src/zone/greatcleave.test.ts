@@ -12,7 +12,7 @@ import type { ZoneEvent } from "./types";
 // everyone in them saves against for half.
 
 const cleave = enemyStrikes("brute", 1).find((s) => s.name === "Great Cleave")!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 
 function swing(seed: number) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 3 }, flags: { shareTurns: true } });

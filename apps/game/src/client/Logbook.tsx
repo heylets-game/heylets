@@ -16,7 +16,6 @@ import {
   classAbilitiesOf,
   parseAbilityLoadout,
   poolFor,
-  armorBlock,
   fedBy,
   loadoutOf,
   maxHpFor,
@@ -126,8 +125,6 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
           )}
           <dl className="book-totals">
             <div title="Hit points when you set out"><dt>Hit points</dt><dd>{maxHpFor(stats, c.level)}</dd></div>
-            <div title={`Each enemy hit is reduced by ${armorBlock(loadout.armor)}, up to half the hit`}><dt>Armor</dt><dd>{loadout.armor} <small>blocks {armorBlock(loadout.armor)}</small></dd></div>
-            <div title="Added to the damage of every ability"><dt>Weapon power</dt><dd>+{loadout.weaponPower}</dd></div>
           </dl>
           {cls && <p className="book-note"><em>{cls.blurb}</em></p>}
           {error && <p className="book-error">{error}</p>}

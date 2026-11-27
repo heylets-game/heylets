@@ -78,7 +78,6 @@ import {
   GEM_PRICE,
   THROWABLES,
   addedSlots,
-  armorBlock,
   canHide,
   carryProblem,
   equipProblem,
@@ -406,7 +405,6 @@ function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, he
           >
             {s.t === "gear" ? <Icon name={s.item.icon} color={color!} size={iconPx(w, h, u)} /> : <StackIcon stack={s} size={iconPx(1, 1, u)} />}
             {s.t !== "gear" && <span className="badge br qty">{s.qty}</span>}
-            {s.t === "gear" && s.item.power > 0 && w > 1 && <span className="badge br">+{s.item.power}</span>}
             {s.t === "gear" && perkLine(s.item) && <span className="badge tr" title={perkLine(s.item)!.name}>✦</span>}
           </button>
         );
@@ -1010,7 +1008,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       >
         {item ? <Icon name={item.icon} color={RARITY_COLOR[item.rarity]} size={iconPx(at.w, at.h, bu)} /> : <Icon name={SLOT_ICON[slot]} color="#4a4336" size={iconPx(at.w, Math.min(at.h, at.w), bu)} silhouette />}
         {!item && <span className="slot-name">{SLOT_LABEL[slot]}</span>}
-        {item && item.power > 0 && <span className="badge br">+{item.power}</span>}
         {item && perkLine(item) && <span className="badge tr" title={perkLine(item)!.name}>✦</span>}
       </button>
       {/* Over the slot, not in it (a button cannot hold a button): the lit torch held in this hand. A click puts it away. */}
@@ -1379,8 +1376,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
               <strong className="bag-who">{c.name}</strong>
               <span className="spacer" />
               <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level)}</span>
-              <span className="bag-stat" title={`Armor: each enemy hit is reduced by ${armorBlock(loadout.armor)}, up to half the hit`}><Icon name="round-shield" color="#7fc4e8" size={18} flat />{loadout.armor}</span>
-              <span className="bag-stat" title="Weapon power: added to the damage of every ability"><Icon name="broadsword" color="#f4c64e" size={18} flat />+{loadout.weaponPower}</span>
             </>
           )}
         </div>

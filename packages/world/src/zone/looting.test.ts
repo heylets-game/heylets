@@ -25,7 +25,7 @@ import type { LootItem, LootSpot, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneS
 const board = (options: Partial<ZoneState["options"]> = {}): ZoneState => flatBoard({ rng: 777, start: at(1, 1), options: { party: 2, ...options }, flags: { aiOff: true } });
 /** A hero of a player's own, or (`controller`) a stand-in that player plays. */
 const hero = (state: ZoneState, id: string, pos: HexPos, controller?: string, level = 2): Unit =>
-  standHero(state, id, pos, { classId: "qa_paladin", level, armor: 0, power: 0, abilities: ["bash"], items: { healing: 1 }, controller });
+  standHero(state, id, pos, { classId: "qa_paladin", level, abilities: ["bash"], items: { healing: 1 }, controller });
 const enemy = (state: ZoneState, kind: string, pos: HexPos, group = "g1", level = 1): Unit => standEnemy(state, kind, pos, group, { level });
 const spotOf = (state: ZoneState, id: string): LootSpot => state.loot!.find((s) => s.id === id)!;
 const startFight = (state: ZoneState, events: ZoneEvent[] = []) => must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } }, events);

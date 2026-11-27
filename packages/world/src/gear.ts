@@ -1,10 +1,11 @@
-// Gear: equipment slots, rarities, item generation, armor and prices.
+// Gear: equipment slots, rarities, item generation and prices.
 //
 // An item is one of three kinds. A weapon goes in the main hand and decides
-// which abilities a hero has. Armor (off hand, body, helmet, legs) adds to
-// the armor that blunts enemy hits. Trinkets (boots, ring, amulet) only
-// carry stat bonuses. Rarity sets how much an item carries; the level it
-// dropped at nudges its power.
+// which abilities a hero has. Armor goes in the off hand, body, helmet and
+// legs; trinkets in the boots, ring and amulet slots. Whatever the kind, what
+// a piece gives is stat points (and, for some bases, a power of its own):
+// gear has no numbers of its own that are not stats. Rarity and the level it
+// dropped at set how many points it carries (gearPoints).
 
 import { appearanceKey, type Appearance } from "./appearance";
 import { LEVELUP_AUTO_ALLOC, type StatKey, type Stats } from "@gantt-quest/core";
@@ -62,13 +63,11 @@ export interface ItemDef {
   name: string;
   rarity: Rarity;
   slot: Slot;
-  /** Weapons: added to ability damage. Armor: added to the armor total. Trinkets: 0. */
-  power: number;
   statBonus: Partial<Stats>;
   /** Hero level needed to equip it. */
   levelReq: number;
   icon: string;
-  /** Steps of work at the smithy, each already counted in `power`. Absent or 0 for untouched gear. */
+  /** Steps of work at the smithy, each already counted in `statBonus` (smithyStat). Absent or 0 for untouched gear. */
   upgrades?: number;
   /** Worn but not drawn: it still counts for everything, but the hero is shown without it. */
   hidden?: boolean;
@@ -341,7 +340,6 @@ export function starterGarb(classId: string): ItemDef[] {
     name: lantern && g.ref === GARB_HAT ? "Lantern Helm" : `${cls?.name ?? "Plain"} ${g.name}`,
     rarity: "common",
     slot: g.slot,
-    power: 0,
     statBonus: {},
     levelReq: 1,
     icon: lantern && g.ref === GARB_HAT ? LANTERN_HELM_ICON : cls ? garbIcon(g.piece, cls.id) : g.icon,
@@ -350,7 +348,6 @@ export function starterGarb(classId: string): ItemDef[] {
 
 /** Word put in front of a base name for each rarity: "Fine Anchor Mace". */
 export const RARITY_PREFIX: Record<Rarity, string> = { common: "", uncommon: "Sturdy ", rare: "Fine ", epic: "Masterwork ", legendary: "Mythic " };
-const ARMOR_BASE: Partial<Record<Slot, number>> = { body: 3, helmet: 2, legs: 2, off_hand: 2 };
 const ARMOR_SLOTS: Slot[] = ["off_hand", "body", "helmet", "legs"];
 const SLOT_WEIGHT: [Slot, number][] = [
   ["main_hand", 2], ["off_hand", 1], ["body", 2], ["helmet", 1.5], ["legs", 1.5], ["boots", 1], ["ring", 1], ["amulet", 1],
@@ -377,7 +374,10 @@ export const SHIPS_GUNS: string[] = Object.values(WEAPONS).filter((w) => !w.clas
 /** The share of weapon drops that are a ship's gun. */
 export const GUN_CHANCE = 0.2;
 
-/** A class's weapon as an item. Common ones are the starting kit. */
+/**
+ * A class's weapon as an item, carrying `statBonus` (none for the starting kit: a common one at level 1 is what a
+ * hero starts with).
+ */
 export function weaponItem(weaponId: string, rarity: Rarity = "common", level = 1, statBonus: Partial<Stats> = {}): ItemDef {
   const w = WEAPONS[weaponId];
   const ri = rarityIndex(rarity);
@@ -387,7 +387,6 @@ export function weaponItem(weaponId: string, rarity: Rarity = "common", level = 
     name: `${RARITY_PREFIX[rarity]}${w.name}`,
     rarity,
     slot: "main_hand",
-    power: ri + Math.floor(level / 4),
     statBonus,
     levelReq: ri >= 2 ? Math.max(1, level - 1) : 1,
     icon: WEAPON_ICON[w.id] ?? "broadsword",
@@ -417,7 +416,7 @@ export function rollItem(rng: Rng, classId: string, quality: number, level: numb
   // A floor on the rarity lifts the roll without drawing again, so it never changes what follows.
   const rarity = minRarity && rarityIndex(rolled) < rarityIndex(minRarity) ? minRarity : rolled;
   const kind = kindOfSlot(slot);
-  const statBonus = rollStatBonus(rng, classId, kind, rarity);
+  const statBonus = rollStatBonus(rng, classId, rarity, level);
 
   if (kind === "weapon") {
     // Good loot (lairs and bosses) can also be the class's signature weapon. Same one draw either way.
@@ -445,11 +444,20 @@ function withPerk(rng: Rng, item: ItemDef, how: "roll" | "best"): ItemDef {
   return { ...item, perkAmount: how === "best" ? hi : rng.int(lo, hi) };
 }
 
-/** The stat points an item of this kind and rarity carries. They lean toward what the class levels up in. */
-function rollStatBonus(rng: Rng, classId: string, kind: ItemKind, rarity: Rarity): Partial<Stats> {
-  const ri = rarityIndex(rarity);
+/** Levels a piece's drop level takes for each stat point more it carries (gearPoints). */
+export const GEAR_LEVELS_PER_POINT = 4;
+
+/**
+ * The stat points a piece of gear carries, of any kind: 1, one more for each rarity above common, and one more for
+ * every GEAR_LEVELS_PER_POINT levels it dropped at. A common one at level 1 carries 1; a legendary at 20, 10.
+ */
+export const gearPoints = (rarity: Rarity, level: number): number =>
+  1 + rarityIndex(rarity) + Math.floor(Math.max(0, level) / GEAR_LEVELS_PER_POINT);
+
+/** The stat points an item of this rarity and level carries (gearPoints). They lean toward what the class levels up in. */
+function rollStatBonus(rng: Rng, classId: string, rarity: Rarity, level: number): Partial<Stats> {
   const favoured = LEVELUP_AUTO_ALLOC[classId] ?? [];
-  const points = kind === "weapon" ? Math.floor(ri / 2) : kind === "armor" ? ri : ri + 1;
+  const points = gearPoints(rarity, level);
   const statBonus: Partial<Stats> = {};
   for (let i = 0; i < points; i++) {
     const stat = favoured.length > 0 && rng.chance(0.5) ? rng.pick(favoured) : rng.pick(STATS);
@@ -461,14 +469,12 @@ function rollStatBonus(rng: Rng, classId: string, kind: ItemKind, rarity: Rarity
 /** A piece of armor or a trinket made from one base. */
 function baseItem(slot: Exclude<Slot, "main_hand">, base: Base, rarity: Rarity, level: number, statBonus: Partial<Stats>): ItemDef {
   const ri = rarityIndex(rarity);
-  const kind = kindOfSlot(slot);
   return {
-    kind,
+    kind: kindOfSlot(slot),
     ref: base.ref,
     name: `${RARITY_PREFIX[rarity]}${base.name}`,
     rarity,
     slot,
-    power: kind === "armor" ? ARMOR_BASE[slot]! + ri + Math.floor(level / 3) : 0,
     statBonus,
     levelReq: ri >= 2 ? Math.max(1, level - 1) : 1,
     icon: base.icon,
@@ -489,12 +495,12 @@ export function slotOfRef(ref: string): Slot | undefined {
 export function itemOfRef(rng: Rng, classId: string, ref: string, rarity: Rarity, level: number): ItemDef | undefined {
   const slot = slotOfRef(ref);
   if (!slot) return undefined;
-  if (slot === "main_hand") return weaponItem(ref, rarity, level, rollStatBonus(rng, classId, "weapon", rarity));
+  if (slot === "main_hand") return weaponItem(ref, rarity, level, rollStatBonus(rng, classId, rarity, level));
   const base = BASES[slot].find((b) => b.ref === ref);
   // Starting clothes are never made this way; a base with a power is never made below its floor.
   if (!base) return undefined;
   if (!madeIn(base, rarity)) rarity = base.min!;
-  const statBonus = rollStatBonus(rng, classId, kindOfSlot(slot), rarity);
+  const statBonus = rollStatBonus(rng, classId, rarity, level);
   return withPerk(rng, baseItem(slot, base, rarity, level, statBonus), "best");
 }
 
@@ -503,21 +509,14 @@ export function itemOfRef(rng: Rng, classId: string, ref: string, rarity: Rarity
 export interface Loadout {
   /** Weapon id in the main hand, or null if none is equipped. */
   weapon: string | null;
-  weaponPower: number;
-  armor: number;
   bonus: Partial<Stats>;
 }
 
-/** Add up everything a set of equipped items gives. */
+/** Add up everything a set of equipped items gives: the weapon in hand, and their stat points. */
 export function loadoutOf(equipped: ItemDef[]): Loadout {
-  const out: Loadout = { weapon: null, weaponPower: 0, armor: 0, bonus: {} };
+  const out: Loadout = { weapon: null, bonus: {} };
   for (const item of equipped) {
-    if (item.kind === "weapon") {
-      out.weapon = item.ref;
-      out.weaponPower = item.power;
-    } else if (item.kind === "armor") {
-      out.armor += item.power;
-    }
+    if (item.kind === "weapon") out.weapon = item.ref;
     for (const key of STATS) if (item.statBonus[key]) out.bonus[key] = (out.bonus[key] ?? 0) + item.statBonus[key]!;
   }
   return out;
@@ -547,14 +546,6 @@ export function outfitKey(outfit: Outfit | undefined): string {
   return SLOTS.map((s) => (outfit[s] ? `${outfit[s]!.ref}/${outfit[s]!.icon}:${outfit[s]!.rarity[0]}` : "-")).join(",") + (outfit.appearance ? `|${appearanceKey(outfit.appearance)}` : "");
 }
 
-/**
- * A third of this much armor, which the client quotes as what armor blocks. No fight takes it off a hit:
- * on the tiles armor counts toward Defence instead (zone/rules.ts heroDefence).
- */
-export function armorBlock(armor: number): number {
-  return Math.floor(armor / 3);
-}
-
 /** Why a hero cannot equip an item, or null if they can. */
 export function equipProblem(item: ItemDef, classId: string, level: number): string | null {
   if (level < item.levelReq) return `Requires level ${item.levelReq}`;
@@ -568,7 +559,7 @@ export function equipProblem(item: ItemDef, classId: string, level: number): str
 const RARITY_PRICE = [20, 45, 100, 220, 500];
 
 export function itemPrice(item: ItemDef): number {
-  const price = RARITY_PRICE[rarityIndex(item.rarity)] + item.power * 6 + statPoints(item) * 10;
+  const price = RARITY_PRICE[rarityIndex(item.rarity)] + statPoints(item) * 10;
   // A piece with a power of its own costs a quarter more.
   return perkOfRef(item.ref) ? Math.round(price * 1.25) : price;
 }

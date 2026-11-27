@@ -10,7 +10,7 @@ import type { SurfaceKind, ZoneEvent, ZoneState } from "./types";
 // groundImmune). An Ember Hound walks through fire, a Giant Spider through poison and slime, and the frost's own
 // (a Rime Wraith, a Snow Bear, a Frost Wolf) cross ice without a slip.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 
 function board(kind: string) {

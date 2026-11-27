@@ -11,7 +11,6 @@ import {
   STAT_KEYS,
   STAT_LABEL,
   WEAPONS,
-  armorBlock,
   equipProblem,
   perkLine,
   type ItemDef,
@@ -34,7 +33,6 @@ export function toOwned(row: InventoryItem): OwnedItem {
     name: itemName(row),
     rarity: row.rarity,
     slot: row.slot,
-    power: row.power,
     statBonus: JSON.parse(row.stat_bonus_json) as ItemDef["statBonus"],
     levelReq: row.level_req,
     icon: row.icon,
@@ -53,9 +51,8 @@ export function Icon({ name, color, size = 36, silhouette = false, flat = false 
   return <img className="voxel-icon" aria-hidden alt="" draggable={false} width={size} height={size} src={voxelIconUrl(name, color)} />;
 }
 
-export const powerLabel = (item: ItemDef) => (item.kind === "weapon" ? "Power" : "Armor");
 
-export function bonusSummary(item: ItemDef): string {
+export function bonusSummary(item: Pick<ItemDef, "statBonus">): string {
   return STAT_KEYS.filter((k) => item.statBonus[k]).map((k) => `+${item.statBonus[k]} ${STAT_LABEL[k]}`).join(", ");
 }
 
@@ -84,7 +81,6 @@ export function ItemTile({ item, selected, locked, match, onClick, onDragStart, 
     >
       <Icon name={item.icon} color={color} size={36} />
       {item.levelReq > 1 && <span className="badge tl">L{item.levelReq}</span>}
-      {item.power > 0 && <span className="badge br">+{item.power}</span>}
       {perkLine(item) && <span className="badge tr" title={perkLine(item)!.name}>✦</span>}
       {children}
     </button>
@@ -95,7 +91,7 @@ type Verdict = "UPGRADE" | "DOWNGRADE" | "SIDEGRADE" | "SAME";
 
 /** Row-by-row difference between a candidate and what is in its slot now. */
 export function compare(candidate: ItemDef, current: ItemDef | null): { rows: { label: string; from: number; to: number }[]; verdict: Verdict } {
-  const rows = [{ label: powerLabel(candidate), from: current?.power ?? 0, to: candidate.power }];
+  const rows: { label: string; from: number; to: number }[] = [];
   for (const k of STAT_KEYS) {
     const from = current?.statBonus[k] ?? 0;
     const to = candidate.statBonus[k] ?? 0;
@@ -157,8 +153,6 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
       </div>
       <p className="muted">
         {SLOT_LABEL[item.slot]}
-        {item.power > 0 && ` · +${item.power} ${powerLabel(item).toLowerCase()}`}
-        {item.kind === "armor" && ` (blocks ${armorBlock(item.power)} on its own)`}
       </p>
       {bonusSummary(item) && <p className="good">{bonusSummary(item)}</p>}
       <PerkLine item={item} />

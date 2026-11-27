@@ -22,7 +22,7 @@ function setUp(o: { wolfIn?: "forest" } = {}) {
       if (o.wolfIn && posKey(t) === posKey(wolfAt)) t.biome = o.wolfIn;
     },
   });
-  const ann = standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} });
+  const ann = standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
   const wolf = standEnemy(state, "wolf", wolfAt);
   inAFight(state, ann.id, wolf.id);
   return { state, ann, wolf };

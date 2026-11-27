@@ -46,7 +46,7 @@ const tileEdit = (pos: HexPos, change: Partial<Tile>) => (t: Tile) => { if (t.q 
 
 const hero = (state: ZoneState, id: string, classId: string, pos: HexPos): Unit =>
   standHero(state, id, pos, {
-    classId, level: 1, armor: 2, power: 1,
+    classId, level: 1,
     abilities: classId === "refactor_rogue" ? ["bow_shot", "stab"] : classId === "devops_mage" ? ["shock", "mend"] : ["bash", "block"],
     items: { healing: 2, poison: 2, fire: 1, oil: 1, water: 1 },
   });
@@ -2984,15 +2984,17 @@ describe("crates", () => {
 
 describe("a hero's sheet", () => {
   it("is read again when they come back in different gear, but not in the middle of a fight", () => {
-    const changed = { ...standInHero("qa_paladin", "ann", 1)!, armor: 9 };
+    const plain = standInHero("qa_paladin", "ann", 1)!;
+    // Gear gives stats: a ring of Strength.
+    const changed = { ...plain, stats: { ...plain.stats, str: plain.stats.str + 3 } };
     let state = board();
     hero(state, "ann", "qa_paladin", at(5, 6));
     state = must(state, { type: "join", hero: changed });
-    expect(unit(state, "ann").armor).toBe(9);
+    expect(unit(state, "ann").stats?.str).toBe(changed.stats.str);
 
     const fight = duel().state;
-    const before = unit(fight, "ann").armor;
-    expect(unit(must(fight, { type: "join", hero: changed }), "ann").armor).toBe(before);
+    const before = unit(fight, "ann").stats?.str;
+    expect(unit(must(fight, { type: "join", hero: changed }), "ann").stats?.str).toBe(before);
   });
 });
 
@@ -3011,10 +3013,9 @@ describe("what a hero carries", () => {
     const { state } = duel();
     const next = must(state, { type: "stock", unit: "ann", items: { healing: 1, fire: 0, nonsense: 4 } as never });
     expect(unit(next, "ann").items).toEqual({ healing: 1 });
-    // And coming back mid-fight keeps the gear but takes the pack's count.
-    const back = must(state, { type: "join", hero: { ...standInHero("qa_paladin", "ann", 1)!, armor: 9, items: { poison: 3 } } });
+    // And coming back mid-fight takes the pack's count.
+    const back = must(state, { type: "join", hero: { ...standInHero("qa_paladin", "ann", 1)!, items: { poison: 3 } } });
     expect(unit(back, "ann").items).toEqual({ poison: 3 });
-    expect(unit(back, "ann").armor).toBe(unit(state, "ann").armor);
   });
 
   it("is topped up to the starting kit by the dev restock, and never cut down", () => {

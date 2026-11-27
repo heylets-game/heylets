@@ -16,7 +16,7 @@ import type { ZoneEvent } from "./types";
 // and Bleeding on a fail, to come to rest beyond them.
 
 const swoop = () => enemyStrikes("bat", 1).find((s) => s.id === "fell_swoop")!;
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 
 /** A bat at (1,6), Ann and Bob in a row east of it (two and three hexes off), Cal off the line; `more` stood too. */
 function board(more: [string, HexPos][] = []) {

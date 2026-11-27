@@ -9,7 +9,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // Whoever is moved by force (shoved, pulled, swept, blinked) arrives on the hex as one who walked there does: the
 // fields of the other side's there catch them at once (combat.ts arrive).
 
-const hero = { classId: "qa_paladin", level: 3, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
 
 /** A context whose arrivals are told as the reducer tells them (zone.ts onStep: a field catches whoever comes in), and counted. */
 function ctxOf(state: ZoneState, seed: number) {

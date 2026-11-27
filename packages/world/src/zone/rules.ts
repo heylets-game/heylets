@@ -61,7 +61,10 @@ export function heroMove(_stats: Stats): number {
   return HERO_STRIDE;
 }
 
-/** A hero's Defence: 10, plus Agility, plus half their armor (armor counts for 6 at most). */
+/**
+ * A hero's Defence: 10, plus their Agility's bonus, plus half their armor (6 at most). Armor is natural armor: only a
+ * creature a hero calls has any (kit.ts SUMMONS); gear gives stats, not armor, so a hero's is 0.
+ */
 export function heroDefence(stats: Stats, armor: number): number {
   return 10 + statBonus(stats.agi) + Math.min(6, Math.floor(armor / 2));
 }

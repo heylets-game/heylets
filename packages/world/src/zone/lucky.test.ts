@@ -21,7 +21,7 @@ describe("Lucky", () => {
 
   it("gives every roll to hit advantage, spends one each, and does not wear off with the turns", () => {
     let state = board();
-    standHero(state, "ann", at(4, 4), { classId: "qa_paladin", level: 1, armor: 2, power: 1, abilities: ["bash"], items: {} });
+    standHero(state, "ann", at(4, 4), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
     const foe = standEnemy(state, "bandit", at(5, 4), "g1", { hp: 500, maxHp: 500 });
     unit(state, "ann").conditions.push({ kind: "lucky", rounds: 1, amount: 2 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });

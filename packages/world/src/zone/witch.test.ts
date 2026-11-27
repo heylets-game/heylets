@@ -20,7 +20,7 @@ const strike = (name: string) => enemyStrikes("witch", 1).find((s) => s.name ===
 const hex = strike("Weakening Hex");
 const brew = strike("Witches' Brew");
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 
 /** Ann far off, a Hedge Witch at `witchAt` and a Dire Wolf at each of `wolves`, in a fight with the AI off. */
 function setUp(witchAt: HexPos, wolves: HexPos[] = [], annAt = at(5, 6)) {

@@ -19,8 +19,8 @@
 // reports what was asked for, and the view (and the server) do the taking.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, THROWABLES, armorBlock, modEffect, modName, modSide, stoneName, type ItemDef, type LootItem, type Slot } from "@gantt-quest/world";
-import { Icon, ItemDetail, PerkLine, bonusSummary, powerLabel } from "../items";
+import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, THROWABLES, modEffect, modName, modSide, stoneName, type ItemDef, type LootItem, type Slot } from "@gantt-quest/world";
+import { Icon, ItemDetail, PerkLine, bonusSummary } from "../items";
 import { blurb, itemName, label } from "../labels";
 import { BlueprintIcon, GOLD_ICON, ThingIcon, furnishingIcon, resourceIcon } from "../thingIcons";
 import { ITEM_ICON, STONE_ICON } from "./actionIcons";
@@ -124,8 +124,6 @@ function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelPro
           <Head item={item} tag={g.rarity} color={color} />
           <p className="muted">
             {SLOT_LABEL[g.slot]}
-            {g.power > 0 && ` · +${g.power} ${powerLabel(g).toLowerCase()}`}
-            {g.kind === "armor" && ` (blocks ${armorBlock(g.power)} on its own)`}
           </p>
           {bonusSummary(g) && <p className="good">{bonusSummary(g)}</p>}
           <PerkLine item={g} />
@@ -297,7 +295,6 @@ export function LootPanel({ title, subtitle, kind, items, sources, share, blocke
                 >
                   <LootIcon item={item} size={46} />
                   {n !== undefined && <span className="badge br qty">{n}</span>}
-                  {item.t === "gear" && item.item.power > 0 && <span className="badge br">+{item.item.power}</span>}
                 </button>
               );
             })}

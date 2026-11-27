@@ -4,10 +4,9 @@ import { damageDice, defaultScales, growthOf, grown, healDiceFor, scalesOf, tact
 import { TACTICS, abilityDice, healDice, tacticOf } from "./kit";
 import { SCALE_RATES, diceFor, statBonus } from "./rules";
 
-const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1, power = 0) => ({
+const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
   stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5, ...over },
   level,
-  power,
 });
 
 /** `ability`'s tactic with `scales` for the length of `run`, put back after. */
@@ -35,7 +34,6 @@ describe("how an ability grows", () => {
     expect(growthOf(perTwo, hero({ str: 4 }), 10)).toBe(-1);
     expect(growthOf({ what: "range", by: "level", add: 1, per: 4 }, hero({}, 9), 5)).toBe(2);
     expect(growthOf({ what: "range", by: "level", add: 1, per: 4, from: 1 }, hero({}, 9), 5)).toBe(2);
-    expect(growthOf({ what: "damage", by: "weapon", add: 1 }, hero({}, 1, 3), 6)).toBe(3);
   });
 
   it("by a share of the number for every point over where it starts counting, a rate by name or outright", () => {
@@ -58,9 +56,9 @@ describe("how an ability grows", () => {
     expect(grown(scales, "heal", hero({ str: 9 }, 4), 6)).toBe(6);
   });
 
-  it("grows as every ability always has when it does not say: stat, half the level and the weapon into its damage", () => {
-    const user = hero({ str: 9 }, 6, 2);
-    const made = diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + statBonus(9) + 2 + 3);
+  it("grows as every ability always has when it does not say: stat and half the level into its damage", () => {
+    const user = hero({ str: 9 }, 6);
+    const made = diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + statBonus(9) + 3);
     expect(damageDice(user, ABILITIES.bash)).toEqual(made);
     // A heal: the stat (never less than nothing) and half the level.
     expect(healDiceFor(hero({ int_stat: 3 }, 4), ABILITIES.mend)).toEqual(diceFor(Math.max(2, ABILITIES.mend.heal! - 1) + 2));
@@ -70,19 +68,19 @@ describe("how an ability grows", () => {
   });
 
   it("is dice alone: nothing of the hero's is left to add on top", () => {
-    const dice = damageDice(hero({ str: 12 }, 10, 4), ABILITIES.bash);
-    expect(dice).toEqual(diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + statBonus(12) + 4 + 5));
+    const dice = damageDice(hero({ str: 12 }, 10), ABILITIES.bash);
+    expect(dice).toEqual(diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + statBonus(12) + 5));
   });
 
   it("keeps dice set outright while nothing grows them, and makes them again from their average when something does", () => {
-    expect(damageDice(hero({ dex: 4 }, 1, 0), ABILITIES.pickpocket)).toEqual(abilityDice(ABILITIES.pickpocket));
-    expect(damageDice(hero({ dex: 11 }, 4, 2), ABILITIES.pickpocket)).toEqual(diceFor(3.5 + statBonus(11) + 2 + 2));
+    expect(damageDice(hero({ dex: 4 }, 1), ABILITIES.pickpocket)).toEqual(abilityDice(ABILITIES.pickpocket));
+    expect(damageDice(hero({ dex: 11 }, 4), ABILITIES.pickpocket)).toEqual(diceFor(3.5 + statBonus(11) + 2));
   });
 
   it("never grows an ability whose scales are empty", () => {
     withScales("bash", [], () => {
       expect(scalesOf("bash")).toEqual([]);
-      expect(damageDice(hero({ str: 20 }, 20, 9), ABILITIES.bash)).toEqual(abilityDice(ABILITIES.bash));
+      expect(damageDice(hero({ str: 20 }, 20), ABILITIES.bash)).toEqual(abilityDice(ABILITIES.bash));
     });
     withScales("mend", [], () => expect(healDiceFor(hero({ int_stat: 20 }, 20), ABILITIES.mend)).toEqual(healDice(ABILITIES.mend)));
   });

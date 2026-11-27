@@ -16,10 +16,12 @@ import {
   sellPrice,
   shopStock,
   weaponItem,
+  gearPoints,
+  statPoints,
   type ItemDef,
 } from "./index";
 
-const item = (over: Partial<ItemDef>): ItemDef => ({ kind: "armor", ref: "x", name: "x", rarity: "common", slot: "body", power: 0, statBonus: {}, levelReq: 1, icon: "chest-armor", ...over });
+const item = (over: Partial<ItemDef>): ItemDef => ({ kind: "armor", ref: "x", name: "x", rarity: "common", slot: "body", statBonus: {}, levelReq: 1, icon: "chest-armor", ...over });
 
 describe("item generation", () => {
   it("always produces a well-formed item the class can use", () => {
@@ -37,8 +39,9 @@ describe("item generation", () => {
       expect(item.levelReq).toBeGreaterThanOrEqual(1);
       expect(item.levelReq).toBeLessThanOrEqual(level);
       if (item.kind === "weapon") expect([classId, undefined]).toContain(WEAPONS[item.ref].classId);
-      if (item.kind === "trinket") expect(item.power).toBe(0);
-      if (item.kind === "armor") expect(item.power).toBeGreaterThanOrEqual(2);
+      // Stat points and nothing else: as many as its rarity and level give, whatever its kind.
+      expect(statPoints(item)).toBe(gearPoints(item.rarity, level));
+      expect(item).not.toHaveProperty("power");
       expect(equipProblem(item, classId, level)).toBeNull();
     }
     expect([...seen.slots].sort()).toEqual([...SLOTS].sort());
@@ -56,10 +59,19 @@ describe("item generation", () => {
     };
     const common = at("common");
     const epic = at("epic");
-    expect(epic.power).toBeGreaterThan(common.power);
+    expect(statPoints(epic)).toBeGreaterThan(statPoints(common));
     expect(itemPrice(epic)).toBeGreaterThan(itemPrice(common));
     expect(sellPrice(epic)).toBeLessThan(itemPrice(epic));
     expect(sellPrice(common)).toBeGreaterThan(0);
+  });
+
+  it("carries 1 stat point, 1 more a rarity above common, and 1 more every 4 levels", () => {
+    expect(gearPoints("common", 1)).toBe(1);
+    expect(gearPoints("rare", 1)).toBe(3);
+    expect(gearPoints("common", 4)).toBe(2);
+    expect(gearPoints("legendary", 20)).toBe(10);
+    // The starting kit carries none.
+    expect(statPoints(weaponItem("staff"))).toBe(0);
   });
 
   it("refuses gear that is too high level or for another class", () => {
@@ -85,11 +97,11 @@ describe("what gear does", () => {
   it("adds up a loadout", () => {
     const loadout = loadoutOf([
       weaponItem("mace", "epic", 4, { str: 1 }),
-      item({ slot: "body", power: 5, statBonus: { vit: 2 } }),
-      item({ slot: "helmet", power: 3, statBonus: { vit: 1, str: 1 } }),
+      item({ slot: "body", statBonus: { vit: 2 } }),
+      item({ slot: "helmet", statBonus: { vit: 1, str: 1 } }),
       item({ kind: "trinket", slot: "ring", statBonus: { dex: 2 } }),
     ]);
-    expect(loadout).toEqual({ weapon: "mace", weaponPower: 4, armor: 8, bonus: { str: 2, vit: 3, dex: 2 } });
+    expect(loadout).toEqual({ weapon: "mace", bonus: { str: 2, vit: 3, dex: 2 } });
     expect(loadoutOf([]).weapon).toBeNull();
   });
 });
@@ -97,25 +109,24 @@ describe("what gear does", () => {
 describe("gearSheet", () => {
   /** A paladin's real gear: a greatsword, a breastplate, a cap and a ring. */
   const WORN: ItemDef[] = [
-    item({ kind: "weapon", ref: "greatsword", name: "Breakwater Greatsword", slot: "main_hand", power: 3, statBonus: { str: 2 }, icon: "greatsword" }),
-    item({ kind: "armor", ref: "plate", name: "Breastplate", slot: "body", power: 6, statBonus: { vit: 2 }, icon: "plate" }),
-    item({ kind: "armor", ref: "cap", name: "Cap", slot: "helmet", power: 2, icon: "cap" }),
+    item({ kind: "weapon", ref: "greatsword", name: "Breakwater Greatsword", slot: "main_hand", statBonus: { str: 2 }, icon: "greatsword" }),
+    item({ kind: "armor", ref: "plate", name: "Breastplate", slot: "body", statBonus: { vit: 2 }, icon: "plate" }),
+    item({ kind: "armor", ref: "cap", name: "Cap", slot: "helmet", statBonus: { wis: 1 }, icon: "cap" }),
     item({ kind: "trinket", ref: "band", name: "Band", slot: "ring", statBonus: { agi: 1, vit: 1 }, icon: "band" }),
   ];
 
   it("sums what is worn", () => {
     const sheet = gearSheet("qa_paladin", WORN);
     expect(sheet.weapon).toBe("greatsword");
-    expect(sheet.weaponPower).toBe(3);
-    expect(sheet.armor).toBe(8);
-    expect(sheet.bonus).toEqual({ str: 2, vit: 3, agi: 1 });
+    expect(sheet.bonus).toEqual({ str: 2, vit: 3, agi: 1, wis: 1 });
+    expect(sheet).not.toHaveProperty("weaponPower");
+    expect(sheet).not.toHaveProperty("armor");
     expect(sheet.outfit?.main_hand?.ref).toBe("greatsword");
   });
 
   it("counts hidden gear but does not draw it", () => {
     const sheet = gearSheet("qa_paladin", WORN.map((i) => (i.slot === "helmet" ? { ...i, hidden: true } : i)));
-    expect(sheet.armor).toBe(8);
-    expect(sheet.bonus).toEqual({ str: 2, vit: 3, agi: 1 });
+    expect(sheet.bonus).toEqual({ str: 2, vit: 3, agi: 1, wis: 1 });
     expect(sheet.outfit?.helmet).toBeUndefined();
     expect(sheet.outfit?.body?.ref).toBe("plate");
   });
@@ -128,7 +139,6 @@ describe("gearSheet", () => {
   it("is unarmed with nothing in hand, and can only punch", () => {
     const sheet = gearSheet("devops_mage", []);
     expect(sheet.weapon).toBe("");
-    expect(sheet.weaponPower).toBe(0);
     expect(abilitiesFor(sheet.weapon)).toEqual(["punch"]);
     expect(abilitiesFor("staff")).toContain("shock");
     expect(ABILITIES.punch.target).toBe("enemy");

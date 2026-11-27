@@ -11,7 +11,7 @@ import type { Unit, ZoneState } from "./types";
 // A Cultist's Immolate lands on a clump of four hexes and leaves fire on all of them, which burns its own side as much
 // as anyone's. It is aimed so as to keep its allies out of the fire, unless the gain is plain.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 const immolate = enemyStrikes("cultist", 1).find((s) => s.name === "Immolate")!;
 const cultAt = at(3, 6);
 

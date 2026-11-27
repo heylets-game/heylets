@@ -41,7 +41,7 @@ const both = (...edits: Edit[]): Edit => (t) => edits.forEach((e) => e(t));
 const board = (edit: Edit = () => {}, gone: HexPos[] = []): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true }, edit, gone });
 
 const hero = (state: ZoneState, id: string, classId: string, pos: HexPos, abilities: string[] = ["bash"]): Unit =>
-  standHero(state, id, pos, { classId, level: 1, armor: 2, power: 1, abilities, items: { healing: 2, fire: 2 } });
+  standHero(state, id, pos, { classId, level: 1, abilities, items: { healing: 2, fire: 2 } });
 
 const enemy = (state: ZoneState, kind: string, pos: HexPos, group = "g1", hp = ENEMIES[kind].hp): Unit => standEnemy(state, kind, pos, group, { hp, maxHp: hp });
 const endTurn = (id: string, by = id): ZoneAction => ({ type: "end_turn", by, unit: id });

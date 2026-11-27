@@ -264,7 +264,7 @@ export const RALLY = { range: 2, rounds: 1, damage: 2 };
 /** Revitalizing Splash: how many hexes it covers, and the rounds of water it leaves on them. */
 export const SPLASH = { hexes: 4, water: 3 };
 
-/** A creature a hero can call into a fight (summon.ts): played by the hero's player, on the hero's initiative. Defence is 10, its Agility, and half its armor, as a hero's. */
+/** A creature a hero can call into a fight (summon.ts): played by the hero's player, on the hero's initiative. Defence is 10, its Agility, and half its natural armor (rules.ts heroDefence). */
 export interface SummonDef {
   name: string;
   hp: (level: number) => number;

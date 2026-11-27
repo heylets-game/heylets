@@ -361,7 +361,6 @@ export interface StowedGear {
   /** The rest of the item as the bag lists it, for its footprint and its card. */
   kind: string;
   ref: string;
-  power: number;
   level_req: number;
   stat_bonus_json: string;
   upgrades?: number;

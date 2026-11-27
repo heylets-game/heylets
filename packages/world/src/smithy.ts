@@ -1,11 +1,14 @@
 // The smithy: a Harbor crew project where gear is worked on.
 //
 // A weapon can be sharpened and a piece of armour reinforced, one step at a
-// time, each step adding 1 to its power, up to SMITHY_MAX_STEPS. Each step
+// time, each step adding 1 point to its best stat (smithyStat), up to SMITHY_MAX_STEPS. Each step
 // costs more than the last. The upgrade lives on the item, so it goes with
 // it through trades and shows in its name ("Anchor Mace +2").
 
+import type { StatKey, Stats } from "@gantt-quest/core";
+import { ABILITIES, abilitiesFor } from "./content";
 import type { ItemDef } from "./gear";
+import { STAT_KEYS } from "./progression";
 import type { Resources } from "./hut";
 import { haggledPrice } from "./keepers";
 
@@ -21,6 +24,24 @@ export interface SmithyCost {
 }
 
 export type SmithyWork = "sharpen" | "reinforce";
+
+/**
+ * The stat a step at the smithy adds a point to: the one the piece carries most of (the first in STAT_KEYS on a
+ * tie). A piece that carries none takes it in the stat its abilities use, for a weapon (its first ability's), or in
+ * Vitality, for armor.
+ */
+export function smithyStat(item: Pick<ItemDef, "kind" | "ref" | "statBonus">): StatKey {
+  const best = STAT_KEYS.reduce<StatKey | null>((b, k) => ((item.statBonus[k] ?? 0) > (b ? item.statBonus[b] ?? 0 : 0) ? k : b), null);
+  if (best) return best;
+  if (item.kind === "weapon") return ABILITIES[abilitiesFor(item.ref)[0]]?.stat ?? "str";
+  return "vit";
+}
+
+/** A piece's stat points with one more step of the smithy's work in them (smithyStat). */
+export function smithied(item: Pick<ItemDef, "kind" | "ref" | "statBonus">): Partial<Stats> {
+  const stat = smithyStat(item);
+  return { ...item.statBonus, [stat]: (item.statBonus[stat] ?? 0) + 1 };
+}
 
 /** What the smithy does to this kind of item, or null if it does nothing (trinkets). */
 export function smithyWork(item: Pick<ItemDef, "kind">): SmithyWork | null {

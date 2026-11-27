@@ -780,8 +780,6 @@ export interface PublicHero {
   /** Stats without gear, and what the worn gear and today's meal add. */
   base: Stats;
   bonus: Partial<Stats>;
-  weaponPower: number;
-  armor: number;
   /** What they wear, one item per slot. */
   gear: ItemDef[];
   /** The pub meal (PUB_MENU id) they ate today, if they did: its stat points are in `bonus`. */

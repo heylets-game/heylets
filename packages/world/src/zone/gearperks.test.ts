@@ -20,7 +20,7 @@ const board = (edit: (t: Tile) => void = () => {}): ZoneState => flatBoard({ rng
 
 /** Ann, a Paladin, in what gives these powers. */
 const ann = (state: ZoneState, pos: HexPos, perks: Perks = {}): Unit => {
-  const u = standHero(state, "ann", pos, { classId: "qa_paladin", level: 1, armor: 2, power: 1, abilities: ["bash"], items: {} });
+  const u = standHero(state, "ann", pos, { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
   if (Object.keys(perks).length > 0) u.perks = perks;
   return u;
 };

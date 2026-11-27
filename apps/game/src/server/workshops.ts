@@ -9,6 +9,7 @@
 // together or not at all. The checks are made again inside the batch, so two
 // requests at once cannot both pay for the same thing.
 
+import type { StatKey, Stats } from "@gantt-quest/core";
 import {
   APOTHECARY_PROJECT,
   FLASK_RECIPES,
@@ -35,7 +36,9 @@ import {
   itemCells,
   shelfKey,
   smithyCost,
+  smithied,
   smithyProblem,
+  smithyStat,
   smithyWork,
   upgradedName,
   workKey,
@@ -135,8 +138,13 @@ export interface SmithyItem {
   id: number;
   name: string;
   kind: ItemKind;
+  /** Weapon id or base id: what it is, for the stat a step goes to. */
+  ref: string;
   slot: Slot;
-  power: number;
+  /** Its stat points, smithy work and all. */
+  statBonus: Partial<Stats>;
+  /** The stat the next step adds a point to (smithyStat). */
+  stat: StatKey;
   upgrades: number;
   equipped: boolean;
   /** For the item's pixel icon in the list. */
@@ -162,7 +170,7 @@ export interface SmithyView {
   chances: Record<HaggleAsk, number>;
 }
 
-type SmithyRow = { id: number; name: string; kind: ItemKind; slot: Slot; power: number; upgrades: number; equipped: number; icon: string; rarity: Rarity };
+type SmithyRow = { id: number; name: string; kind: ItemKind; ref: string; slot: Slot; stat_bonus_json: string; upgrades: number; equipped: number; icon: string; rarity: Rarity };
 
 export async function smithyView(db: D1Database, playerId: string): Promise<SmithyView> {
   const day = dealDay();
@@ -170,7 +178,7 @@ export async function smithyView(db: D1Database, playerId: string): Promise<Smit
     crewBuilt(db, playerId, SMITHY_PROJECT),
     holdings(db, playerId),
     db
-      .prepare("SELECT id, name, kind, slot, power, upgrades, equipped, icon, rarity FROM inventory WHERE player_id = ? AND stored_in IS NULL AND kind IN ('weapon', 'armor') ORDER BY equipped DESC, id")
+      .prepare("SELECT id, name, kind, ref, slot, stat_bonus_json, upgrades, equipped, icon, rarity FROM inventory WHERE player_id = ? AND stored_in IS NULL AND kind IN ('weapon', 'armor') ORDER BY equipped DESC, id")
       .bind(playerId)
       .all<SmithyRow>(),
     getCharacter(db, playerId),
@@ -193,9 +201,10 @@ export async function smithyView(db: D1Database, playerId: string): Promise<Smit
   return {
     built,
     ...held,
-    items: rows.results.map((r) => {
+    items: rows.results.map(({ stat_bonus_json, ...r }) => {
       const deal = dealOf(deals.get(workKey(r.id)));
-      return { ...r, equipped: !!r.equipped, cost: smithyCost(r, r.upgrades, deal?.pct ?? 0), listGold: smithyCost(r, r.upgrades)?.gold ?? 0, deal };
+      const statBonus = JSON.parse(stat_bonus_json) as Partial<Stats>;
+      return { ...r, statBonus, stat: smithyStat({ ...r, statBonus }), equipped: !!r.equipped, cost: smithyCost(r, r.upgrades, deal?.pct ?? 0), listGold: smithyCost(r, r.upgrades)?.gold ?? 0, deal };
     }),
     wares,
     chances: haggleChances(c?.class_id ?? ""),
@@ -222,7 +231,10 @@ export async function smithItem(db: D1Database, playerId: string, itemId: unknow
   const xp = await prepareXp(db, playerId, HARBOR_XP.smith);
   const res = await db.batch([
     ...spend,
-    db.prepare("UPDATE inventory SET upgrades = upgrades + 1, power = power + 1 WHERE id = ?1 AND player_id = ?2 AND changes() > 0").bind(id, playerId),
+    // One point more in its best stat (smithyStat), as the view worked it out for this step.
+    db
+      .prepare("UPDATE inventory SET upgrades = upgrades + 1, stat_bonus_json = ?3 WHERE id = ?1 AND player_id = ?2 AND changes() > 0")
+      .bind(id, playerId, JSON.stringify(smithied(item))),
     ...(xp?.statements() ?? []),
   ]);
   return res[spend.length].meta.changes > 0 ? { name: upgradedName(item.name, item.upgrades + 1), xp: xpOutcome(xp, res) } : "You no longer have what that costs.";

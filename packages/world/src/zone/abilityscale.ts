@@ -1,7 +1,7 @@
 // How a hero's ability grows: which of its numbers get bigger, with what, and how fast. Each ability says so for
 // itself in its tactic (kit.ts Tactic `scales`): a list of ways it grows, each one a number of the ability's (its
 // damage, its heal, or any number of its tactic: its range, a shield's size, how many rounds it lasts), what that
-// grows with (any stat, the hero's level, the weapon in hand) and at what rate. An ability that says nothing grows as
+// grows with (any stat, or the hero's level) and at what rate. An ability that says nothing grows as
 // every ability always has (defaultScales). Damage and heals grow before they are turned into dice (rules.ts diceFor),
 // as an enemy's do, so every hero ability hurts and heals with dice alone; what the moment adds on top (a Bard's
 // tune, Rallied) is left to combat.ts.
@@ -12,8 +12,8 @@ import { TACTICS, tacticOf, type Tactic } from "./kit";
 import { POINTS_PER_BONUS, SCALE_RATES, diceAverage, diceFor, statOf, type Dice, type ScaleRate } from "./rules";
 import type { Unit } from "./types";
 
-/** What an ability's number can grow with: one of the user's stats, their level, or the power of the weapon in their hand. */
-export type ScaleSource = StatKey | "level" | "weapon";
+/** What an ability's number can grow with: one of the user's stats, or their level. */
+export type ScaleSource = StatKey | "level";
 
 /** A tactic's own numbers, by name. */
 type NumberKeys<T> = { [K in keyof T & string]-?: NonNullable<T[K]> extends number ? K : never }[keyof T & string];
@@ -35,7 +35,7 @@ export type ScaledNumber = "damage" | "heal" | TacticNumber;
 interface ScaleBase {
   what: ScaledNumber;
   by: ScaleSource;
-  /** Where counting starts: the stat, level or power at which it adds nothing. All count from 0 unless said. */
+  /** Where counting starts: the stat or level at which it adds nothing. All count from 0 unless said. */
   from?: number;
   /** The least and most it can add (or take away, below `from`), however high or low what it grows with is. */
   atLeast?: number;
@@ -50,17 +50,16 @@ interface ScaleBase {
 export type AbilityScale = ScaleBase & ({ share: ScaleRate | number; add?: never; per?: never } | { add: number; per?: number; share?: never });
 
 /** Where a source starts counting when a scale does not say. */
-const FROM: Record<ScaleSource, number> = { str: 0, int_stat: 0, vit: 0, agi: 0, dex: 0, wis: 0, level: 0, weapon: 0 };
+const FROM: Record<ScaleSource, number> = { str: 0, int_stat: 0, vit: 0, agi: 0, dex: 0, wis: 0, level: 0 };
 
 /** How much `unit` has of what a scale grows with. */
-export function sourceOf(unit: Pick<Unit, "stats" | "level" | "power">, by: ScaleSource): number {
+export function sourceOf(unit: Pick<Unit, "stats" | "level">, by: ScaleSource): number {
   if (by === "level") return unit.level;
-  if (by === "weapon") return unit.power ?? 0;
   return statOf(unit, by);
 }
 
 /** What one scale adds to `base` (the number it grows, before any growth) for `unit`. Negative below where it starts counting. */
-export function growthOf(scale: AbilityScale, unit: Pick<Unit, "stats" | "level" | "power">, base: number): number {
+export function growthOf(scale: AbilityScale, unit: Pick<Unit, "stats" | "level">, base: number): number {
   const points = sourceOf(unit, scale.by) - (scale.from ?? FROM[scale.by]);
   const n =
     scale.share !== undefined
@@ -70,7 +69,7 @@ export function growthOf(scale: AbilityScale, unit: Pick<Unit, "stats" | "level"
 }
 
 /** `base` grown by every scale of `scales` that grows `what`. Not rounded: what it is for decides that. */
-export function grown(scales: readonly AbilityScale[], what: ScaledNumber, unit: Pick<Unit, "stats" | "level" | "power">, base: number): number {
+export function grown(scales: readonly AbilityScale[], what: ScaledNumber, unit: Pick<Unit, "stats" | "level">, base: number): number {
   return scales.reduce((n, s) => (s.what === what ? n + growthOf(s, unit, base) : n), base);
 }
 
@@ -79,13 +78,13 @@ const SHIELD_PARTS = ["shield", "ward", "bulwark", "standStrong"] as const satis
 
 /**
  * How an ability grows when it does not say. Damage: the stat's bonus (+1 for every POINTS_PER_BONUS points, as
- * rules.ts statBonus), half the user's level and the weapon's power. A heal: the stat's bonus and half the level. A
+ * rules.ts statBonus) and half the user's level. A heal: the stat's bonus and half the level. A
  * shield: the level.
  */
 export function defaultScales(def: Pick<AbilityDef, "stat" | "damage" | "heal">, tactic: Tactic): AbilityScale[] {
   const out: AbilityScale[] = [];
   if (def.damage || tactic.dice || tactic.spray) {
-    out.push({ what: "damage", by: def.stat, add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "damage", by: "level", add: 1, per: 2 }, { what: "damage", by: "weapon", add: 1 });
+    out.push({ what: "damage", by: def.stat, add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "damage", by: "level", add: 1, per: 2 });
   }
   if (def.heal || tactic.ripple) out.push({ what: "heal", by: def.stat, add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "heal", by: "level", add: 1, per: 2 });
   for (const part of SHIELD_PARTS) if (tactic[part]) out.push({ what: `${part}.shield`, by: "level", add: 1 });
@@ -127,7 +126,7 @@ function withNumber(tactic: Tactic, path: TacticNumber, n: number): Tactic {
  * Damage and heals are not in it: they are worked out with the dice (damageDice, healDiceFor). The shared tactic
  * itself when nothing of it grows.
  */
-export function tacticFor(unit: Pick<Unit, "stats" | "level" | "power">, ability: string): Tactic {
+export function tacticFor(unit: Pick<Unit, "stats" | "level">, ability: string): Tactic {
   const tactic = tacticOf(ability);
   const scales = scalesOf(ability);
   let out = tactic;
@@ -153,7 +152,7 @@ const damageBase = (def: AbilityDef): number => {
  * Burst's spray, say, when it is): grown as the ability grows its damage, then made into dice. Dice the tactic sets
  * outright are kept as they are while nothing grows them.
  */
-export function damageDice(unit: Pick<Unit, "stats" | "level" | "power">, def: AbilityDef, base?: number): Dice {
+export function damageDice(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, base?: number): Dice {
   const from = base ?? damageBase(def);
   const amount = grown(scalesOf(def.id), "damage", unit, from);
   const set = base === undefined ? TACTICS[def.id]?.dice : undefined;
@@ -161,9 +160,9 @@ export function damageDice(unit: Pick<Unit, "stats" | "level" | "power">, def: A
 }
 
 /** The number a heal's dice are made from, `heal` (the ability's own when not given) grown as the ability grows its heals. */
-export function healAmount(unit: Pick<Unit, "stats" | "level" | "power">, def: AbilityDef, heal = def.heal ?? 0): number {
+export function healAmount(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal = def.heal ?? 0): number {
   return grown(scalesOf(def.id), "heal", unit, Math.max(2, heal - 1));
 }
 
 /** The dice `unit` heals with, with `def`: from its `heal` (or `heal` given, a Clarion Call's ripple), grown, then made into dice. */
-export const healDiceFor = (unit: Pick<Unit, "stats" | "level" | "power">, def: AbilityDef, heal?: number): Dice => diceFor(healAmount(unit, def, heal));
+export const healDiceFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal?: number): Dice => diceFor(healAmount(unit, def, heal));

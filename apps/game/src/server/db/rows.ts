@@ -75,7 +75,6 @@ export interface InventoryRow {
   name: string;
   rarity: Rarity;
   slot: Slot;
-  power: number;
   level_req: number;
   icon: string;
   stat_bonus_json: string;
@@ -97,7 +96,6 @@ export function rowToItem(row: InventoryRow): ItemDef {
     name: row.name,
     rarity: row.rarity,
     slot: row.slot,
-    power: row.power,
     statBonus: JSON.parse(row.stat_bonus_json) as Partial<Stats>,
     levelReq: row.level_req,
     icon: row.icon,
@@ -110,9 +108,9 @@ export function rowToItem(row: InventoryRow): ItemDef {
 export function insertItem(db: D1Database, playerId: string, item: ItemDef, equipped: boolean, storedIn: number | null = null): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, power, level_req, icon, stat_bonus_json, equipped, stored_in, created_at, perk_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, level_req, icon, stat_bonus_json, equipped, stored_in, created_at, perk_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.power, item.levelReq, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), item.perkAmount ?? null);
+    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.levelReq, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), item.perkAmount ?? null);
 }
 
 /**
@@ -123,9 +121,9 @@ export function insertItem(db: D1Database, playerId: string, item: ItemDef, equi
 export function paidItemStatement(db: D1Database, playerId: string, item: ItemDef): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, power, level_req, icon, stat_bonus_json, equipped, created_at, perk_amount) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? WHERE changes() > 0",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, level_req, icon, stat_bonus_json, equipped, created_at, perk_amount) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? WHERE changes() > 0",
     )
-    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.power, item.levelReq, item.icon, JSON.stringify(item.statBonus), Date.now(), item.perkAmount ?? null);
+    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.levelReq, item.icon, JSON.stringify(item.statBonus), Date.now(), item.perkAmount ?? null);
 }
 
 export async function getItem(db: D1Database, playerId: string, itemId: number): Promise<InventoryRow | null> {

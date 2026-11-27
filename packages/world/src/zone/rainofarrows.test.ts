@@ -10,7 +10,7 @@ import type { ZoneEvent } from "./types";
 // An archer's Rain of Arrows: thrown at a hex, it comes down on it and the ring round it. It is aimed wherever catches
 // the most, a hex nobody stands on as readily as a hero's.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
 
 function turn(seed: number) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });

@@ -80,12 +80,11 @@ export interface InventoryItem {
   name: string;
   rarity: ItemDef["rarity"];
   slot: ItemDef["slot"];
-  power: number;
   level_req: number;
   icon: string;
   stat_bonus_json: string;
   equipped: number;
-  /** Steps of work at the smithy, already counted in `power`. */
+  /** Steps of work at the smithy, already counted in its stat points. */
   upgrades?: number;
   /** 1 while worn but not drawn on the hero. */
   hidden?: number;

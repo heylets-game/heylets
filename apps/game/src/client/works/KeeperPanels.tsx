@@ -11,10 +11,10 @@
 // checks every purchase, flask, step and haggle again.
 
 import { useMemo, useState } from "react";
-import { FLASK_RECIPES, HAGGLE_ASKS, KEEPER_PLACES, RARITY_COLOR, SHELF_DAILY, SLOT_LABEL, SMITHY_MAX_STEPS, THROWABLES, THROWABLE_KINDS, flaskProblem, haggledPrice, perkLine, smithyProblem, smithyWork, upgradedName, workKey, type Deal, type HaggleAsk, type ItemDef, type KeeperShop, type Resources, type Throwable } from "@gantt-quest/world";
+import { FLASK_RECIPES, HAGGLE_ASKS, KEEPER_PLACES, RARITY_COLOR, SHELF_DAILY, SLOT_LABEL, SMITHY_MAX_STEPS, STAT_LABEL, THROWABLES, THROWABLE_KINDS, flaskProblem, haggledPrice, perkLine, smithyProblem, smithyWork, upgradedName, workKey, type Deal, type HaggleAsk, type ItemDef, type KeeperShop, type Resources, type Throwable } from "@gantt-quest/world";
 import { api, type ApothecaryView, type HaggleResult, type KeeperWare, type Me, type SmithyView } from "../api";
 import { CostChips, RewardChips } from "../hutDrops";
-import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, powerLabel, toOwned } from "../items";
+import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, toOwned } from "../items";
 import { ShopShelf, type Said, type ShelfWare } from "../ShopShelf";
 import { itemName, label } from "../labels";
 import { regularFace } from "../RegularPanel";
@@ -281,8 +281,8 @@ export function SmithyKeeperPanel({ me, view, setView, reload, refresh, onSay, o
         : "Finest",
       seal: item.cost ? sealOf(item.deal) : undefined,
       corner: item.equipped ? <span className="ss-ribbon">Worn</span> : undefined,
-      facts: [`Power ${item.power}`, item.cost ? `${verb}, step ${item.upgrades + 1} of ${SMITHY_MAX_STEPS}` : `+${SMITHY_MAX_STEPS}, the most there is`],
-      brief: item.cost ? `${verb}ing adds 1 power, worn or in your pack.` : "As good as the smith can make it.",
+      facts: [bonusSummary(item) || "No stats yet", item.cost ? `${verb}, step ${item.upgrades + 1} of ${SMITHY_MAX_STEPS}` : `+${SMITHY_MAX_STEPS}, the most there is`],
+      brief: item.cost ? `${verb}ing adds 1 ${STAT_LABEL[item.stat]}, worn or in your pack.` : "As good as the smith can make it.",
       stamp: item.cost ? undefined : "Finest",
       owned: !item.cost,
       problem: item.cost ? problem : null,
@@ -303,15 +303,15 @@ export function SmithyKeeperPanel({ me, view, setView, reload, refresh, onSay, o
       purse={<RewardChips zeros gold={view.gold} resources={{ iron: view.resources.iron ?? 0, copper: view.resources.copper ?? 0 }} />}
       shelves={[
         { id: "rack", title: "On the rack", sub: "Today's work, for gold · made for your class and level", wares: rack },
-        { id: "anvil", title: "Work on your gear", sub: `+1 power a step, up to +${SMITHY_MAX_STEPS} · worn or in your pack`, wares: anvil, empty: "You have no weapons or armour with you." },
+        { id: "anvil", title: "Work on your gear", sub: `+1 to its best stat a step, up to +${SMITHY_MAX_STEPS} · worn or in your pack`, wares: anvil, empty: "You have no weapons or armour with you." },
       ]}
     />
   );
 }
 
-/** A piece of gear in a few words: "Main hand · +4 power · +1 Strength". */
+/** A piece of gear in a few words: "Main hand · +1 Strength". */
 function gearBrief(item: ItemDef): string {
-  return [SLOT_LABEL[item.slot], item.power > 0 ? `+${item.power} ${powerLabel(item).toLowerCase()}` : "", bonusSummary(item), perkLine(item) ? `✦ ${perkLine(item)!.name}` : ""].filter(Boolean).join(" · ");
+  return [SLOT_LABEL[item.slot], bonusSummary(item), perkLine(item) ? `✦ ${perkLine(item)!.name}` : ""].filter(Boolean).join(" · ");
 }
 
 // ---------- the galley ----------

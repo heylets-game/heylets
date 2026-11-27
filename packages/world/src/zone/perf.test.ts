@@ -7,7 +7,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // of seven runs, so a speed-up can be shown. `BENCH=1 pnpm --filter @gantt-quest/world exec vitest run perf`.
 
 const bench = process.env.BENCH ? it : it.skip;
-const hero = { classId: "qa_paladin", level: 3, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
 
 /**
  * Broken ground between the two sides: pillars of rock to hide behind and a rise of high ground, so line of sight is

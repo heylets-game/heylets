@@ -15,7 +15,7 @@ import type { Condition, Unit, ZoneEvent, ZoneState } from "./types";
 // to how combat is written can be proved to change nothing (or to change exactly what it meant to). A snapshot that
 // moves means the rules moved. Do not update one without reading its whole diff.
 
-const hero = { classId: "qa_paladin", level: 3, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
 
 /** What is left of a step, small and stable: every unit, and every surface. */
 function summary(state: ZoneState) {
