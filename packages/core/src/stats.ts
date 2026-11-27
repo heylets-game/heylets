@@ -36,7 +36,7 @@ export const STARTING_STATS: Record<string, Stats> = {
 export const LEVELUP_AUTO_ALLOC: Record<string, StatKey[]> = {
   devops_mage:    ["int_stat", "dex"],
   qa_paladin:     ["str", "vit"],
-  backend_druid:  ["int_stat", "str"],
+  backend_druid:  ["wis", "vit"],
   frontend_bard:  ["int_stat", "agi"],
   staff_sage:     ["int_stat", "wis"],
   refactor_rogue: ["dex", "agi"],
