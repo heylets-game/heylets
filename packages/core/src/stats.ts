@@ -29,7 +29,9 @@ export const STARTING_STATS: Record<string, Stats> = {
   data_warlock:   { str: 4, int_stat: 10, vit: 5,  agi: 5, dex: 6 },
 };
 
-// Per-level auto-allocation: each class gets +1 to two stats every level past 1.
+// What each class grows as it levels: a list of stats, as many as the class likes, in order. Every level past 1
+// gives +1 to one of them, going round the list: level 2 the first, level 3 the second, and so on, back to the
+// first after the last (levelUpStat). A stat named twice comes round twice as often.
 export const LEVELUP_AUTO_ALLOC: Record<string, StatKey[]> = {
   devops_mage:    ["int_stat", "dex"],
   qa_paladin:     ["str", "vit"],
@@ -43,6 +45,13 @@ export const LEVELUP_AUTO_ALLOC: Record<string, StatKey[]> = {
 
 // Free points awarded per level (in addition to the auto-allocation above).
 export const FREE_POINTS_PER_LEVEL = 1;
+
+/** The stat a hero of `classId` gets +1 to on reaching `level` (2 or more), going round LEVELUP_AUTO_ALLOC; none for level 1 or a class that grows nothing. */
+export function levelUpStat(classId: string, level: number): StatKey | undefined {
+  const grows = LEVELUP_AUTO_ALLOC[classId] ?? [];
+  if (grows.length === 0 || level < 2) return undefined;
+  return grows[(Math.floor(level) - 2) % grows.length];
+}
 
 // XP threshold to reach a given level. Curve is gentle early, steeper later.
 export function xpForLevel(level: number): number {
