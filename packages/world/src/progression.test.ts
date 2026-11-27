@@ -12,15 +12,17 @@ describe("progression", () => {
     }
   });
 
-  it("levels up with class auto-allocation and a free point", () => {
+  it("levels up with one class stat a level, taking turns down the class's list, and a free point", () => {
     const p = { classId: "qa_paladin", level: 1, xp: 0, stats: { ...STARTING_STATS.qa_paladin }, unspent: 0 };
     const out = applyXp(p, xpToNext(1) + xpToNext(2) + 5);
     expect(out.level).toBe(3);
     expect(out.xp).toBe(5);
     expect(out.levelsGained).toBe(2);
     expect(out.unspent).toBe(2);
-    expect(out.stats.str).toBe(p.stats.str + 2);
-    expect(out.stats.vit).toBe(p.stats.vit + 2);
+    // The Paladin grows Strength then Vitality: level 2 is Strength's turn, level 3 Vitality's.
+    expect(out.stats).toEqual({ ...p.stats, str: p.stats.str + 1, vit: p.stats.vit + 1 });
+    const four = applyXp(out, xpToNext(3) - 5);
+    expect(four.stats).toEqual({ ...p.stats, str: p.stats.str + 2, vit: p.stats.vit + 1 });
     expect(p.stats.str).toBe(STARTING_STATS.qa_paladin.str);
   });
 });
