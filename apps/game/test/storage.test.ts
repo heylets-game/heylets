@@ -17,7 +17,7 @@ let db: D1Database;
 /** Every pack is the same grid. The rings these tests fill it with take a square each. */
 const LIMIT = CARRY_BASE;
 
-const loot: ItemDef = { kind: "trinket", ref: "ring", name: "Sea Ring", rarity: "rare", slot: "ring", power: 0, statBonus: {}, levelReq: 1, icon: "ring" };
+const loot: ItemDef = { kind: "trinket", ref: "ring", name: "Sea Ring", rarity: "rare", slot: "ring", power: 0, statBonus: {}, tier: 1, icon: "ring" };
 /** What a map pays a hero who found `item` on it; says where the item went. */
 const grant = async (item: ItemDef | null = loot) => (await applyZoneGrant(db, "ann", { xp: 0, resources: {}, gold: 0, item })).place;
 const one = <T = Row>(text: string, ...args: (string | number)[]) => sql.prepare(text).get(...args) as T;
@@ -47,7 +47,7 @@ beforeEach(() => {
 
 describe("a piece with a power", () => {
   it("is saved with how strong its power is, and read back with it", async () => {
-    const boots: ItemDef = { kind: "trinket", ref: "springheels", name: "Masterwork Springheel Boots", rarity: "epic", slot: "boots", power: 0, statBonus: { agi: 2 }, levelReq: 3, icon: "springheel-boots", perkAmount: 2 };
+    const boots: ItemDef = { kind: "trinket", ref: "springheels", name: "Masterwork Springheel Boots", rarity: "epic", slot: "boots", power: 0, statBonus: { agi: 2 }, tier: 4, icon: "springheel-boots", perkAmount: 2 };
     await grant(boots);
     const [row] = (await getInventory(db, "ann")).filter((i) => i.ref === "springheels");
     expect(row).toMatchObject({ perk_amount: 2 });

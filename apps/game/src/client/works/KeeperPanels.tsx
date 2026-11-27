@@ -257,7 +257,7 @@ export function SmithyKeeperPanel({ me, view, setView, reload, refresh, onSay, o
       tag: <Price list={w.list} price={w.price} />,
       seal: sealOf(w.deal),
       corner: <VerdictTag verdict={compare(item, current).verdict} />,
-      facts: [item.rarity, item.levelReq > 1 ? `Level ${item.levelReq}` : "", w.left > 0 ? `${w.left} left today` : ""].filter(Boolean),
+      facts: [item.rarity, `Tier ${item.tier}`, w.left > 0 ? `${w.left} left today` : ""].filter(Boolean),
       brief: gearBrief(item),
       detail: <ItemDetail item={item} current={current} classId={c.class_id} level={c.level} />,
       stamp: w.left <= 0 ? "Sold" : undefined,

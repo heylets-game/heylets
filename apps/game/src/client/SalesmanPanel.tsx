@@ -74,7 +74,7 @@ export function SalesmanPanel({ me, refresh, onClose }: { me: Me; refresh(): Pro
         color,
         art: <Icon name={g.item.icon} color={color} size={68} />,
         corner: <VerdictTag verdict={compare(g.item, current).verdict} />,
-        facts: [g.item.rarity, g.item.levelReq > 1 ? `Level ${g.item.levelReq}` : ""].filter(Boolean),
+        facts: [g.item.rarity, g.item.tier ? `Tier ${g.item.tier}` : ""].filter(Boolean),
         brief: [SLOT_LABEL[g.item.slot], bonusSummary(g.item), perkLine(g.item) ? `✦ ${perkLine(g.item)!.name}` : ""].filter(Boolean).join(" · "),
         detail: <ItemDetail item={g.item} current={current} classId={c.class_id} level={c.level} />,
       };

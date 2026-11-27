@@ -14,15 +14,15 @@ import { addHero, openDb } from "./d1";
 let sql: DatabaseSync;
 let db: D1Database;
 
-const piece = (ref: string, slot: ItemDef["slot"], extra: Partial<ItemDef> = {}): ItemDef => ({ kind: "armor", ref, name: ref, rarity: "common", slot, power: 1, statBonus: {}, levelReq: 1, icon: ref, ...extra });
+const piece = (ref: string, slot: ItemDef["slot"], extra: Partial<ItemDef> = {}): ItemDef => ({ kind: "armor", ref, name: ref, rarity: "common", slot, power: 1, statBonus: {}, tier: 1, icon: ref, ...extra });
 /** What the pack says of each piece, as the bag compares it: worn or not, hidden or not. */
 const state = (rows: { id: number; equipped: number; hidden?: number }[]) => rows.map((r) => [r.id, r.equipped ? 1 : 0, r.hidden ? 1 : 0]);
 
 beforeEach(async () => {
   ({ sql, db } = openDb());
   addHero(sql, { id: "ann", name: "Ann", level: 3, str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4 });
-  // Two helms (one worn, and hidden), two pairs of boots (neither worn), a coat (worn), and a helm above her level.
-  for (const [item, worn] of [[piece("hat", "helmet"), true], [piece("helm", "helmet"), false], [piece("shoes", "boots"), false], [piece("seaboots", "boots"), false], [piece("coat", "body"), true], [piece("crown", "helmet", { levelReq: 9 }), false]] as const) {
+  // Two helms (one worn, and hidden), two pairs of boots (neither worn), a coat (worn), and a helm of a tier too high for her.
+  for (const [item, worn] of [[piece("hat", "helmet"), true], [piece("helm", "helmet"), false], [piece("shoes", "boots"), false], [piece("seaboots", "boots"), false], [piece("coat", "body"), true], [piece("crown", "helmet", { tier: 9 }), false]] as const) {
     await insertItem(db, "ann", item, worn).run();
   }
   const hat = (await getInventory(db, "ann")).find((r) => r.ref === "hat")!;
@@ -68,7 +68,7 @@ describe("gear shown worn before the server answers", () => {
     const start = await getInventory(db, "ann");
     const crown = start.find((r) => r.ref === "crown")!;
     // The server refuses it, and the pack is as it was.
-    expect(await equipItem(db, "ann", crown.id)).toBe("Requires level 9.");
+    expect(await equipItem(db, "ann", crown.id)).toBe("Tier 9: wearable from level 7.");
     expect(state(await getInventory(db, "ann"))).toEqual(state(start));
     // Had the bag shown it, taking the change off the list is all it takes to put the crown back and the hat on again.
     const shown = wornAhead(start, [{ op: 1, itemId: crown.id, on: true }]);

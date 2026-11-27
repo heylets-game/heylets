@@ -18,10 +18,14 @@ import {
   weaponItem,
   gearPoints,
   statPoints,
+  TIER_REACH,
+  MAX_LEVEL,
+  canWearTier,
+  levelForTier,
   type ItemDef,
 } from "./index";
 
-const item = (over: Partial<ItemDef>): ItemDef => ({ kind: "armor", ref: "x", name: "x", rarity: "common", slot: "body", statBonus: {}, levelReq: 1, icon: "chest-armor", ...over });
+const item = (over: Partial<ItemDef>): ItemDef => ({ kind: "armor", ref: "x", name: "x", rarity: "common", slot: "body", statBonus: {}, tier: 1, icon: "chest-armor", ...over });
 
 describe("item generation", () => {
   it("always produces a well-formed item the class can use", () => {
@@ -36,8 +40,8 @@ describe("item generation", () => {
       expect(item.kind).toBe(kindOfSlot(item.slot));
       expect(item.name.trim()).toBe(item.name);
       expect(item.icon).toMatch(/^[a-z-]+$/);
-      expect(item.levelReq).toBeGreaterThanOrEqual(1);
-      expect(item.levelReq).toBeLessThanOrEqual(level);
+      // Its tier is the level it was made for.
+      expect(item.tier).toBe(level);
       if (item.kind === "weapon") expect([classId, undefined]).toContain(WEAPONS[item.ref].classId);
       // Stat points and nothing else: as many as its rarity and level give, whatever its kind.
       expect(statPoints(item)).toBe(gearPoints(item.rarity, level));
@@ -74,11 +78,21 @@ describe("item generation", () => {
     expect(statPoints(weaponItem("staff"))).toBe(0);
   });
 
-  it("refuses gear that is too high level or for another class", () => {
+  it("lets a hero wear gear up to 2 tiers above their level, any tier at level 20, and only their class's weapons", () => {
     const staff = weaponItem("staff", "rare", 6);
+    expect(staff.tier).toBe(6);
+    expect(TIER_REACH).toBe(2);
     expect(equipProblem(staff, "devops_mage", 6)).toBeNull();
-    expect(equipProblem(staff, "devops_mage", 2)).toMatch(/level 5/);
+    expect(equipProblem(staff, "devops_mage", 4)).toBeNull();
+    expect(equipProblem(staff, "devops_mage", 3)).toMatch(/Tier 6.*level 4/);
     expect(equipProblem(staff, "qa_paladin", 9)).toMatch(/Stormcall Mage/);
+    // Tiers have no top, and a hero as high as heroes go wears any of them.
+    const far = weaponItem("staff", "common", 60);
+    expect(far.tier).toBe(60);
+    expect(equipProblem(far, "devops_mage", 19)).toMatch(/Tier 60/);
+    expect(equipProblem(far, "devops_mage", MAX_LEVEL)).toBeNull();
+    expect([canWearTier(22, 20), canWearTier(21, 18), canWearTier(21, 19)]).toEqual([true, false, true]);
+    expect(levelForTier(1)).toBe(1);
   });
 });
 

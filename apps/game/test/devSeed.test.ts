@@ -63,12 +63,12 @@ describe("seeding gear", () => {
     const got = await seedGear(db, "ann", { ref: "greatsword", rarity: "epic" });
     if (typeof got === "string") throw new Error(got);
     expect(got.item).toMatchObject({ kind: "weapon", ref: "greatsword", rarity: "epic", slot: "main_hand", name: `Masterwork ${WEAPONS.greatsword.name}` });
-    // An epic made at level 4 asks for level 3; one made at level 9 asks for 8.
-    expect(got.item.levelReq).toBe(3);
+    // Made at the hero's level, 4, it is tier 4; made at level 9, tier 9.
+    expect(got.item.tier).toBe(4);
     expect(pack()).toHaveLength(1);
-    expect(pack()[0]).toMatchObject({ ref: "greatsword", rarity: "epic", equipped: 0, level_req: 3 });
+    expect(pack()[0]).toMatchObject({ ref: "greatsword", rarity: "epic", equipped: 0, tier: 4 });
     const higher = await seedGear(db, "ann", { ref: "greatsword", rarity: "epic", level: 9 });
-    expect(typeof higher === "string" ? higher : higher.item.levelReq).toBe(8);
+    expect(typeof higher === "string" ? higher : higher.item.tier).toBe(9);
   });
 
   it("makes armor and trinkets from their bases, with the stat points of their rarity", async () => {

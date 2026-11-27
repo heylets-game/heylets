@@ -80,7 +80,7 @@ export interface InventoryItem {
   name: string;
   rarity: ItemDef["rarity"];
   slot: ItemDef["slot"];
-  level_req: number;
+  tier: number;
   icon: string;
   stat_bonus_json: string;
   equipped: number;

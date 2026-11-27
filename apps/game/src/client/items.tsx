@@ -34,7 +34,7 @@ export function toOwned(row: InventoryItem): OwnedItem {
     rarity: row.rarity,
     slot: row.slot,
     statBonus: JSON.parse(row.stat_bonus_json) as ItemDef["statBonus"],
-    levelReq: row.level_req,
+    tier: row.tier,
     icon: row.icon,
     ...(row.hidden ? { hidden: true } : {}),
     ...(row.perk_amount != null ? { perkAmount: row.perk_amount } : {}),
@@ -80,7 +80,7 @@ export function ItemTile({ item, selected, locked, match, onClick, onDragStart, 
       onClick={onClick}
     >
       <Icon name={item.icon} color={color} size={36} />
-      {item.levelReq > 1 && <span className="badge tl">L{item.levelReq}</span>}
+      <span className="badge tl" title={`Tier ${item.tier}`}>T{item.tier}</span>
       {perkLine(item) && <span className="badge tr" title={perkLine(item)!.name}>✦</span>}
       {children}
     </button>
@@ -152,7 +152,7 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
         </div>
       </div>
       <p className="muted">
-        {SLOT_LABEL[item.slot]}
+        {SLOT_LABEL[item.slot]} · Tier {item.tier}
       </p>
       {bonusSummary(item) && <p className="good">{bonusSummary(item)}</p>}
       <PerkLine item={item} />

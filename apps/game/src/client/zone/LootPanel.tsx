@@ -123,11 +123,10 @@ function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelPro
         <div className="detail">
           <Head item={item} tag={g.rarity} color={color} />
           <p className="muted">
-            {SLOT_LABEL[g.slot]}
+            {SLOT_LABEL[g.slot]} · Tier {g.tier}
           </p>
           {bonusSummary(g) && <p className="good">{bonusSummary(g)}</p>}
           <PerkLine item={g} />
-          {g.levelReq > 1 && <p className="muted">Requires level {g.levelReq}</p>}
         </div>
       );
       break;

@@ -154,12 +154,12 @@ export async function dressInGarb(db: D1Database, playerId: string, classId: str
     starterGarb(classId).map((item) =>
       db
         .prepare(
-          `INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, level_req, icon, stat_bonus_json, equipped, created_at)
+          `INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at)
            SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10
            WHERE NOT EXISTS (SELECT 1 FROM inventory WHERE player_id = ?1 AND slot = ?6 AND equipped = 1)
              AND NOT EXISTS (SELECT 1 FROM inventory WHERE player_id = ?1 AND ref = ?3)`,
         )
-        .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.levelReq, item.icon, JSON.stringify(item.statBonus), now),
+        .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), now),
     ),
   );
 }

@@ -73,7 +73,7 @@ export function ShopScreen({ me, refresh, onClose }: { me: Me; refresh(): Promis
       art: <Icon name={e.item.icon} color={color} size={68} />,
       tag: price(e.price),
       corner: <VerdictTag verdict={compare(e.item, current).verdict} />,
-      facts: [e.item.rarity, e.item.levelReq > 1 ? `Level ${e.item.levelReq}` : ""].filter(Boolean),
+      facts: [e.item.rarity, e.item.tier ? `Tier ${e.item.tier}` : ""].filter(Boolean),
       brief: gearBrief(e.item),
       detail: <ItemDetail item={e.item} current={current} classId={c.class_id} level={c.level} />,
       stamp: e.bought ? "Sold" : undefined,
