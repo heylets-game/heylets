@@ -99,6 +99,7 @@ import {
   sameHex,
   sees,
   statMod,
+  tacticFor,
   tacticOf,
   throwRange,
   tileAt,
@@ -2017,6 +2018,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // In the sandbox, anyone in the fight may act whenever the dev likes.
   const ready = (u: Unit) => !!enc && !u.down && (sandboxed(u) || (enc.acting.includes(u.id) && !enc.done.includes(u.id)));
   const act = mine.find((u) => u.id === playAs && (!enc || !enc.order.includes(u.id) || ready(u))) ?? mine.find(ready) ?? mine.find((u) => u.id === state?.you) ?? mine[0];
+  // An ability as the hero being played has it: its range, reach, cost and the rest grown by their stats and level (abilityscale.ts).
+  const tacticNow = (ability: string) => (act ? tacticFor(act, ability) : tacticOf(ability));
   // The hero of yours being played (party.ts): `act` itself, or whose stand-in or creature it is. Their sheet, bag and
   // share of the loot are what the screen shows, and what they carry comes out of their own pack.
   const selfId = !state ? "" : act && ownHero(state, act.id) ? act.id : act && act.controller && ownHero(state, act.controller) ? act.controller : state.you;
@@ -2378,9 +2381,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const hovered = hover ? unitFor(hover, "any") : undefined;
     if (!pick && hovered && !hovered.down && span(hovered).length > 1) out.push({ hexes: span(hovered), color: hovered.side === act.side ? "#7dff9a" : "#ff6b6b", line: 0.9 });
     if (!pick) return out;
-    if (pick.kind === "ability" && tacticOf(pick.id).blink) {
+    if (pick.kind === "ability" && tacticNow(pick.id).blink) {
       // A blink: first who (an ally to take along, or the enemy to strike), then where to.
-      const tactic = tacticOf(pick.id);
+      const tactic = tacticNow(pick.id);
       const self = tactic.shape === "self";
       const first = pick.first ? state.units.find((u) => u.id === pick.first) : undefined;
       if (!self && !first) {
@@ -2397,12 +2400,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const spot = self && first ? carrySpot(z, act, first, hover) : null;
         if (spot) out.push({ hexes: [spot], color: "#7dff9a", fill: 0.3, line: 0.9 });
       }
-    } else if (pick.kind === "ability" && tacticOf(pick.id).summon) {
+    } else if (pick.kind === "ability" && tacticNow(pick.id).summon) {
       // A creature called: any open hex in reach and in sight.
-      out.push({ hexes: within(tacticOf(pick.id).range, true).filter((t) => !checkAbility(z, act, pick.id, { at: t })), color: "#4fb286", fill: 0.14, line: 0.8 });
+      out.push({ hexes: within(tacticNow(pick.id).range, true).filter((t) => !checkAbility(z, act, pick.id, { at: t })), color: "#4fb286", fill: 0.14, line: 0.8 });
       if (hover && !checkAbility(z, act, pick.id, { at: hover })) out.push({ hexes: [hover], color: "#4fb286", fill: 0.4, line: 0.9 });
     } else if (pick.kind === "ability") {
-      const tactic = tacticOf(pick.id);
+      const tactic = tacticNow(pick.id);
       const melee = tactic.reach === "melee";
       // A course is charted by the stars: any hex in range, seen or not.
       // A blow by hand reaches whoever is in arm's length (no cliff between); a shot or a spell, further from above.
@@ -2517,9 +2520,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   useEffect(() => layer.current?.setPath(moveTip && !moveTip.none ? moveTip.steps : []), [moveTip]);
   /** What to click next, for an ability aimed in two clicks (a blink). */
   const aimHint = (() => {
-    if (pick?.kind !== "ability" || !tacticOf(pick.id).blink) return null;
+    if (pick?.kind !== "ability" || !tacticNow(pick.id).blink) return null;
     const first = pick.first ? state?.units.find((u) => u.id === pick.first)?.name : undefined;
-    if (tacticOf(pick.id).shape === "self") return first ? `Taking ${first} (click yourself to go alone): pick where to go` : "Pick where to go alone, or an ally beside you to take along first";
+    if (tacticNow(pick.id).shape === "self") return first ? `Taking ${first} (click yourself to go alone): pick where to go` : "Pick where to go alone, or an ally beside you to take along first";
     return first ? "Pick where to go after the blow, or yourself to stay" : "Pick an enemy beside you";
   })();
 
@@ -2554,7 +2557,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const distance = from.distanceTo(to);
       if (pick.kind === "item") return { from, to, height: SpellFx.arcHeight("flask", distance), color: checkThrow(z, act, pick.item, hover) ? "#ff6b6b" : "#fff1c9" };
       if (pick.kind !== "ability") return null;
-      const tactic = tacticOf(pick.id);
+      const tactic = tacticNow(pick.id);
       if (tactic.reach === "melee" || tactic.shape === "line" || tactic.shape === "cone" || tactic.shape === "self" || tactic.shape === "burst" || tactic.shape === "adjacent") return null;
       const wrong = checkAbility(z, act, pick.id, tactic.shape === "blast" ? { at: hover } : { target: there?.id ?? box?.id });
       // Aimed at open ground with something that needs a target: no line at all.
@@ -2563,7 +2566,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     })();
     layer.current?.setArc(aimed);
     // Charting a course: a compass rose glowing over the hex the mark would go on.
-    const charting = !!z && !!act && pick?.kind === "ability" && !!tacticOf(pick.id).chart && !!hover;
+    const charting = !!z && !!act && pick?.kind === "ability" && !!tacticNow(pick.id).chart && !!hover;
     layer.current?.setCompass(charting ? { from: act!.pos, at: hover!, wrong: !!checkAbility(z!, act!, pick!.id, { at: hover! }) } : null);
   }, [z, act, pick, hover]);
 
@@ -2649,7 +2652,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const sure = !checkAbility(z, act, ability, aim) && !(fighting && (act.cooldowns[ability] ?? 0) > 0);
     // Aimed at a hex: where in it, for a shape that turns with the pointer (what was lit up is what is sent).
     const lean = leanIn(aim.at);
-    declare({ type: "use", unit: act.id, ability, ...aim, ...(lean ? { lean } : {}) }, sure, { cost: tacticOf(ability).cost, slot: `ab:${ability}`, name: ABILITIES[ability]?.name, toward: aimedAt(aim) });
+    declare({ type: "use", unit: act.id, ability, ...aim, ...(lean ? { lean } : {}) }, sure, { cost: tacticNow(ability).cost, slot: `ab:${ability}`, name: ABILITIES[ability]?.name, toward: aimedAt(aim) });
     setPick(null);
   };
   const common = (what: CommonAction, aim: { target?: string; at?: HexPos } = {}) => {
@@ -2674,9 +2677,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     return () => clearTimeout(t);
   }, [idleTurn, act?.id, enc?.turnNo]);
   const choose = (ability: string) => {
-    const shape = tacticOf(ability).shape;
+    const shape = tacticNow(ability).shape;
     // Something with nothing to aim goes off at once. A blink is aimed, at where to go; a creature called, at where it stands.
-    if ((shape === "self" && !tacticOf(ability).blink && !tacticOf(ability).summon) || shape === "adjacent" || shape === "burst") return use(ability);
+    if ((shape === "self" && !tacticNow(ability).blink && !tacticNow(ability).summon) || shape === "adjacent" || shape === "burst") return use(ability);
     setPick((p) => (p?.kind === "ability" && p.id === ability ? null : { kind: "ability", id: ability }));
   };
 
@@ -2720,10 +2723,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         return;
       }
     }
-    const want = pick?.kind === "ability" ? (tacticOf(pick.id).shape === "ally" ? "friend" : "foe") : pick?.kind === "common" ? (pick.what === "help" ? "friend" : "foe") : "any";
+    const want = pick?.kind === "ability" ? (tacticNow(pick.id).shape === "ally" ? "friend" : "foe") : pick?.kind === "common" ? (pick.what === "help" ? "friend" : "foe") : "any";
     // Aiming at someone on a hex where more than one could be meant: ask which, rather than guess.
     if (!chosen && z && !dev.tool) {
-      const tactic = pick?.kind === "ability" ? tacticOf(pick.id) : null;
+      const tactic = pick?.kind === "ability" ? tacticNow(pick.id) : null;
       const atUnit = pick?.kind === "ability"
         ? tactic!.blink ? !pick.first : !tactic!.summon && (tactic!.shape === "single" || tactic!.shape === "chain" || tactic!.shape === "ally")
         : pick?.kind === "common" && pick.what !== "jump";
@@ -2813,8 +2816,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       }
       return walkTo(pos);
     }
-    if (pick.kind === "ability" && tacticOf(pick.id).blink) {
-      const self = tacticOf(pick.id).shape === "self";
+    if (pick.kind === "ability" && tacticNow(pick.id).blink) {
+      const self = tacticNow(pick.id).shape === "self";
       const onSelf = pos.q === act.pos.q && pos.r === act.pos.r;
       if (self) {
         // Smuggler's Route: who goes first (an ally beside you comes along; yourself, or that ally again, and you go alone), then where to.
@@ -2830,8 +2833,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       return use(pick.id, onSelf ? { target: pick.first } : { target: pick.first, at: pos });
     }
     if (pick.kind === "ability") {
-      const shape = tacticOf(pick.id).shape;
-      if (tacticOf(pick.id).summon) return use(pick.id, { at: pos });
+      const shape = tacticNow(pick.id).shape;
+      if (tacticNow(pick.id).summon) return use(pick.id, { at: pos });
       if (shape === "blast" || shape === "line" || shape === "arc" || shape === "cone") return use(pick.id, { at: pos });
       // An ally ability goes only on an ally clicked (yourself among them, on your own hex): open ground is no one,
       // and the pick stays up to be aimed again.
@@ -3010,10 +3013,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const entries: Record<string, HudSlot> = {};
   for (const id of act.abilities) {
     const def = ABILITIES[id];
-    const tactic = tacticOf(id);
+    const tactic = tacticNow(id);
     const wait = act.cooldowns[id] ?? 0;
     const reachText = reachLabel(tactic);
-    // As this hero would roll it now: their stat, weapon and level on top of the ability's own dice.
+    // As this hero would roll it now: the ability's dice grown by their stat, weapon and level, and what the moment adds.
     const dice = def.damage ? `${diceText(damageRoll(asState(state), act, def))} damage` : def.heal ? `heals ${diceText(healRoll(act, def))}` : "";
     entries[`ab:${id}`] = {
       id: `ab:${id}`,
@@ -3278,7 +3281,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           </button>
         )}
         {crateBeside && (!fighting || myTurn) && (
-          <button className="small" disabled={!crateHit || !canPay(tacticOf(crateHit).cost)} title={crateHit ? `${ABILITIES[crateHit].name}${fighting ? `, for ${costName(tacticOf(crateHit).cost)}` : ""}: every blow at a crate lands` : "Nothing you have reaches it"} onClick={() => crateHit && use(crateHit, { target: crateBeside.id })}>
+          <button className="small" disabled={!crateHit || !canPay(tacticNow(crateHit).cost)} title={crateHit ? `${ABILITIES[crateHit].name}${fighting ? `, for ${costName(tacticNow(crateHit).cost)}` : ""}: every blow at a crate lands` : "Nothing you have reaches it"} onClick={() => crateHit && use(crateHit, { target: crateBeside.id })}>
             Break the crate
           </button>
         )}
@@ -3637,7 +3640,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           ap={shownBudget?.ap ?? 0}
           apMax={AP_MAX}
           apTurn={act.summon ? SUMMON_AP_TURN : AP_TURN}
-          apCost={!myTurn ? null : pick ? (pick.kind === "ability" ? tacticOf(pick.id).cost : pick.kind === "item" ? ITEM_AP.throw : commonCostFor(act, pick.what, pick.what === "jump" && !!hover && isBlink(asState(state), act, hover))) : moveTip && !moveTip.none ? moveTip.ap : null}
+          apCost={!myTurn ? null : pick ? (pick.kind === "ability" ? tacticNow(pick.id).cost : pick.kind === "item" ? ITEM_AP.throw : commonCostFor(act, pick.what, pick.what === "jump" && !!hover && isBlink(asState(state), act, hover))) : moveTip && !moveTip.none ? moveTip.ap : null}
           move={shownBudget?.move ?? 0}
           stride={shownBudget?.stride ?? 0}
           moveCost={myTurn && moveTip && !moveTip.none ? moveTip.cost : null}

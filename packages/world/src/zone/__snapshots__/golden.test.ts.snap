@@ -20992,112 +20992,11 @@ exports[`golden B: hero abilities > aqueous_regeneration 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
-          "plus": 3,
-          "total": 7,
-        },
-        "t": "heal",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "kind": "regenerating",
-        "rounds": 3,
-        "t": "condition",
-        "target": "ann",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [
-          [
-            "regenerating",
-            3,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "at": {
-        "q": 2,
-        "r": 6,
-      },
-    },
-    "events": [
-      {
-        "at": {
-          "q": 2,
-          "r": 6,
-        },
-        "id": "ann",
-        "name": "Aqueous Regeneration",
-        "t": "used",
-        "target": undefined,
-        "what": "aqueous_regeneration",
-      },
-      {
-        "actor": "ann",
-        "amount": 0,
-        "dice": {
-          "d": 6,
-          "faces": [
-            5,
-          ],
-          "plus": 3,
+          "plus": 2,
           "total": 8,
         },
         "t": "heal",
@@ -21194,11 +21093,112 @@ exports[`golden B: hero abilities > aqueous_regeneration 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
-          "plus": 3,
+          "plus": 2,
+          "total": 8,
+        },
+        "t": "heal",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "kind": "regenerating",
+        "rounds": 3,
+        "t": "condition",
+        "target": "ann",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "regenerating",
+            3,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "at": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    "events": [
+      {
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "ann",
+        "name": "Aqueous Regeneration",
+        "t": "used",
+        "target": undefined,
+        "what": "aqueous_regeneration",
+      },
+      {
+        "actor": "ann",
+        "amount": 0,
+        "dice": {
+          "d": 8,
+          "faces": [
+            6,
+          ],
+          "plus": 2,
           "total": 8,
         },
         "t": "heal",
@@ -21311,15 +21311,15 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
             1,
           ],
-          "plus": 4,
-          "total": 5,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -21381,140 +21381,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
           ],
         ],
         "down": false,
-        "hp": 895,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Armor Crush",
-        "t": "used",
-        "target": "e101",
-        "what": "armor_crush",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Armor Crush",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 6,
-        "crit": false,
-        "dice": {
-          "d": 4,
-          "faces": [
-            2,
-          ],
-          "plus": 4,
-          "total": 6,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "armor_crush",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Resist Armor Crush",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "kind": "sundered",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "sundered",
-            2,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 894,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -21580,12 +21447,145 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
         "amount": 5,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
+          "faces": [
+            3,
+          ],
+          "plus": 2,
+          "total": 5,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "armor_crush",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            6,
+          ],
+          "id": "e101",
+          "kept": 6,
+          "kind": "save",
+          "label": "Resist Armor Crush",
+          "ok": false,
+          "total": 6,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "kind": "sundered",
+        "rounds": 2,
+        "t": "condition",
+        "target": "e101",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "sundered",
+            2,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 895,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Armor Crush",
+        "t": "used",
+        "target": "e101",
+        "what": "armor_crush",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Armor Crush",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 3,
+        "crit": false,
+        "dice": {
+          "d": 8,
           "faces": [
             1,
           ],
-          "plus": 4,
-          "total": 5,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -21647,7 +21647,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
           ],
         ],
         "down": false,
-        "hp": 895,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -22011,14 +22011,137 @@ exports[`golden B: hero abilities > bash 1`] = `
       },
       {
         "actor": "ann",
+        "amount": 8,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            1,
+            4,
+          ],
+          "plus": 3,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "bash",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Resist Bash",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 892,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bash",
+        "t": "used",
+        "target": "e101",
+        "what": "bash",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bash",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            1,
+            2,
+            2,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -22144,147 +22267,15 @@ exports[`golden B: hero abilities > bash 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            3,
-          ],
-          "plus": 6,
-          "total": 9,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "bash",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Resist Bash",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 891,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bash",
-        "t": "used",
-        "target": "e101",
-        "what": "bash",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bash",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -22297,14 +22288,14 @@ exports[`golden B: hero abilities > bash 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            10,
+            2,
           ],
           "id": "e101",
-          "kept": 10,
+          "kept": 2,
           "kind": "save",
           "label": "Resist Bash",
           "ok": false,
-          "total": 10,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -24537,16 +24528,250 @@ exports[`golden B: hero abilities > branding_strike 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 11,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
+          "faces": [
+            1,
+            5,
+          ],
+          "plus": 4,
+          "total": 10,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "branding_strike",
+      },
+      {
+        "amount": 1,
+        "kind": "burning",
+        "rounds": 2,
+        "t": "condition",
+        "target": "e101",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "burning",
+            2,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 890,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Branding Strike",
+        "t": "used",
+        "target": "e101",
+        "what": "branding_strike",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Branding Strike",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 10,
+        "crit": false,
+        "dice": {
+          "d": 8,
+          "faces": [
+            3,
+            3,
+          ],
+          "plus": 4,
+          "total": 10,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "branding_strike",
+      },
+      {
+        "amount": 1,
+        "kind": "burning",
+        "rounds": 2,
+        "t": "condition",
+        "target": "e101",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "burning",
+            2,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 890,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Branding Strike",
+        "t": "used",
+        "target": "e101",
+        "what": "branding_strike",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Branding Strike",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 9,
+        "crit": false,
+        "dice": {
+          "d": 8,
           "faces": [
             1,
             4,
           ],
-          "plus": 6,
-          "total": 11,
+          "plus": 4,
+          "total": 9,
         },
         "t": "hit",
         "target": "e101",
@@ -24591,241 +24816,7 @@ exports[`golden B: hero abilities > branding_strike 1`] = `
           ],
         ],
         "down": false,
-        "hp": 889,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Branding Strike",
-        "t": "used",
-        "target": "e101",
-        "what": "branding_strike",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Branding Strike",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 10,
-        "crit": false,
-        "dice": {
-          "d": 6,
-          "faces": [
-            2,
-            2,
-          ],
-          "plus": 6,
-          "total": 10,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "branding_strike",
-      },
-      {
-        "amount": 1,
-        "kind": "burning",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "burning",
-            2,
-            1,
-          ],
-        ],
-        "down": false,
-        "hp": 890,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Branding Strike",
-        "t": "used",
-        "target": "e101",
-        "what": "branding_strike",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Branding Strike",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 10,
-        "crit": false,
-        "dice": {
-          "d": 6,
-          "faces": [
-            1,
-            3,
-          ],
-          "plus": 6,
-          "total": 10,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "branding_strike",
-      },
-      {
-        "amount": 1,
-        "kind": "burning",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "burning",
-            2,
-            1,
-          ],
-        ],
-        "down": false,
-        "hp": 890,
+        "hp": 891,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -24900,12 +24891,13 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 11,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            4,
           ],
           "mods": [
             {
@@ -24913,7 +24905,130 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
               "name": "Shield",
             },
           ],
-          "plus": 9,
+          "plus": 6,
+          "total": 11,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "bulwark_strike",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "bolstered",
+            1,
+            7,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 889,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bulwark Strike",
+        "t": "used",
+        "target": "e101",
+        "what": "bulwark_strike",
+      },
+      {
+        "amount": 7,
+        "kind": "bolstered",
+        "rounds": 1,
+        "t": "condition",
+        "target": "ann",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bulwark Strike",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 10,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            2,
+            2,
+          ],
+          "mods": [
+            {
+              "n": 3,
+              "name": "Shield",
+            },
+          ],
+          "plus": 6,
           "total": 10,
         },
         "t": "hit",
@@ -25022,11 +25137,12 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 12,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
+            1,
             3,
           ],
           "mods": [
@@ -25035,129 +25151,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
               "name": "Shield",
             },
           ],
-          "plus": 9,
-          "total": 12,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "bulwark_strike",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [
-          [
-            "bolstered",
-            1,
-            7,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 888,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bulwark Strike",
-        "t": "used",
-        "target": "e101",
-        "what": "bulwark_strike",
-      },
-      {
-        "amount": 7,
-        "kind": "bolstered",
-        "rounds": 1,
-        "t": "condition",
-        "target": "ann",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bulwark Strike",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 10,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            1,
-          ],
-          "mods": [
-            {
-              "n": 3,
-              "name": "Shield",
-            },
-          ],
-          "plus": 9,
+          "plus": 6,
           "total": 10,
         },
         "t": "hit",
@@ -25270,9 +25264,132 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           "d": 6,
           "faces": [
             1,
+            4,
           ],
-          "plus": 6,
+          "plus": 2,
           "total": 7,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "butt_stroke",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Resist Bludgeon",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 893,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bludgeon",
+        "t": "used",
+        "target": "e101",
+        "what": "butt_stroke",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bludgeon",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            2,
+            2,
+          ],
+          "plus": 2,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -25334,7 +25451,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -25397,34 +25514,35 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 6,
         "crit": false,
         "dice": {
           "d": 6,
           "faces": [
+            1,
+            3,
+          ],
+          "plus": 2,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "butt_stroke",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
             2,
           ],
-          "plus": 6,
-          "total": 8,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "butt_stroke",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
           "id": "e101",
-          "kept": 6,
+          "kept": 2,
           "kind": "save",
           "label": "Resist Bludgeon",
           "ok": false,
-          "total": 6,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -25467,140 +25585,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bludgeon",
-        "t": "used",
-        "target": "e101",
-        "what": "butt_stroke",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bludgeon",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 7,
-        "crit": false,
-        "dice": {
-          "d": 6,
-          "faces": [
-            1,
-          ],
-          "plus": 6,
-          "total": 7,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "butt_stroke",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            10,
-          ],
-          "id": "e101",
-          "kept": 10,
-          "kind": "save",
-          "label": "Resist Bludgeon",
-          "ok": false,
-          "total": 10,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 893,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -26235,11 +26220,11 @@ exports[`golden B: hero abilities > chorus 1`] = `
         "amount": 9,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 9,
         },
         "t": "hit",
@@ -26275,12 +26260,12 @@ exports[`golden B: hero abilities > chorus 1`] = `
         "amount": 4,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
           "halved": true,
-          "plus": 3,
+          "plus": 2,
           "total": 9,
         },
         "t": "hit",
@@ -26310,12 +26295,12 @@ exports[`golden B: hero abilities > chorus 1`] = `
         "amount": 4,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
           "halved": true,
-          "plus": 3,
+          "plus": 2,
           "total": 9,
         },
         "t": "hit",
@@ -26422,15 +26407,15 @@ exports[`golden B: hero abilities > chorus 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -26462,15 +26447,15 @@ exports[`golden B: hero abilities > chorus 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "hit",
         "target": "e102",
@@ -26502,16 +26487,16 @@ exports[`golden B: hero abilities > chorus 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 5,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "halved": true,
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "hit",
         "target": "e103",
@@ -26549,7 +26534,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           ],
         ],
         "down": false,
-        "hp": 891,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -26565,7 +26550,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           ],
         ],
         "down": false,
-        "hp": 891,
+        "hp": 890,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -26575,7 +26560,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 895,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -26623,15 +26608,15 @@ exports[`golden B: hero abilities > chorus 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -26663,16 +26648,16 @@ exports[`golden B: hero abilities > chorus 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 5,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "halved": true,
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "hit",
         "target": "e102",
@@ -26698,15 +26683,15 @@ exports[`golden B: hero abilities > chorus 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "hit",
         "target": "e103",
@@ -26750,7 +26735,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           ],
         ],
         "down": false,
-        "hp": 891,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -26760,7 +26745,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 895,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -26776,7 +26761,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           ],
         ],
         "down": false,
-        "hp": 891,
+        "hp": 890,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -26829,11 +26814,11 @@ exports[`golden B: hero abilities > clarion_call 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            5,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 7,
         },
         "t": "heal",
@@ -26934,11 +26919,11 @@ exports[`golden B: hero abilities > clarion_call 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            2,
+            3,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 5,
         },
         "t": "heal",
@@ -27039,11 +27024,11 @@ exports[`golden B: hero abilities > clarion_call 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 6,
         },
         "t": "heal",
@@ -27156,8 +27141,9 @@ exports[`golden B: hero abilities > cleave 1`] = `
           "d": 6,
           "faces": [
             1,
+            4,
           ],
-          "plus": 6,
+          "plus": 2,
           "total": 7,
         },
         "t": "hit",
@@ -27259,15 +27245,16 @@ exports[`golden B: hero abilities > cleave 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 6,
         "crit": false,
         "dice": {
           "d": 6,
           "faces": [
             2,
+            2,
           ],
-          "plus": 6,
-          "total": 8,
+          "plus": 2,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -27299,7 +27286,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 892,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -27368,15 +27355,16 @@ exports[`golden B: hero abilities > cleave 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 6,
         "crit": false,
         "dice": {
           "d": 6,
           "faces": [
             1,
+            3,
           ],
-          "plus": 6,
-          "total": 7,
+          "plus": 2,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -27408,7 +27396,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -29309,15 +29297,15 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 3,
-          "total": 6,
+          "plus": 1,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -29372,7 +29360,7 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -29416,15 +29404,15 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 3,
-          "total": 6,
+          "plus": 1,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -29479,7 +29467,7 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -29523,15 +29511,15 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 3,
-          "total": 6,
+          "plus": 1,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -29586,7 +29574,7 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -29654,14 +29642,137 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
       },
       {
         "actor": "ann",
+        "amount": 8,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            1,
+            4,
+          ],
+          "plus": 3,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "disarming_chop",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Resist Disarming Chop",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 892,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Disarming Chop",
+        "t": "used",
+        "target": "e101",
+        "what": "disarming_chop",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Disarming Chop",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            1,
+            2,
+            2,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -29788,148 +29899,15 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            3,
-          ],
-          "plus": 6,
-          "total": 9,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "disarming_chop",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Resist Disarming Chop",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "amount": 1,
-        "kind": "fumbling",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "fumbling",
-            1,
-            1,
-          ],
-        ],
-        "down": false,
-        "hp": 891,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Disarming Chop",
-        "t": "used",
-        "target": "e101",
-        "what": "disarming_chop",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Disarming Chop",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -29942,14 +29920,14 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            10,
+            2,
           ],
           "id": "e101",
-          "kept": 10,
+          "kept": 2,
           "kind": "save",
           "label": "Resist Disarming Chop",
           "ok": false,
-          "total": 10,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -30585,13 +30563,13 @@ exports[`golden B: hero abilities > drink_deeply 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
             1,
           ],
-          "plus": 5,
-          "total": 12,
+          "plus": 3,
+          "total": 11,
         },
         "t": "heal",
         "target": "ann",
@@ -30681,13 +30659,13 @@ exports[`golden B: hero abilities > drink_deeply 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
-            3,
+            8,
+            4,
           ],
-          "plus": 5,
-          "total": 14,
+          "plus": 3,
+          "total": 15,
         },
         "t": "heal",
         "target": "ann",
@@ -30777,12 +30755,12 @@ exports[`golden B: hero abilities > drink_deeply 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
             1,
           ],
-          "plus": 5,
+          "plus": 3,
           "total": 12,
         },
         "t": "heal",
@@ -30884,11 +30862,11 @@ exports[`golden B: hero abilities > encore 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 2,
+          "plus": 1,
           "total": 5,
         },
         "t": "heal",
@@ -30986,12 +30964,12 @@ exports[`golden B: hero abilities > encore 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            5,
           ],
-          "plus": 2,
-          "total": 5,
+          "plus": 1,
+          "total": 6,
         },
         "t": "heal",
         "target": "ann",
@@ -31088,12 +31066,12 @@ exports[`golden B: hero abilities > encore 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            5,
           ],
-          "plus": 2,
-          "total": 5,
+          "plus": 1,
+          "total": 6,
         },
         "t": "heal",
         "target": "ann",
@@ -31886,14 +31864,137 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
       },
       {
         "actor": "ann",
+        "amount": 8,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            1,
+            4,
+          ],
+          "plus": 3,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "flail_strike",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Resist Strike",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 892,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Strike",
+        "t": "used",
+        "target": "e101",
+        "what": "flail_strike",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Strike",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            1,
+            2,
+            2,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -32019,147 +32120,15 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            3,
-          ],
-          "plus": 6,
-          "total": 9,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "flail_strike",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Resist Strike",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "kind": "slowed",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "slowed",
-            2,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 891,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Strike",
-        "t": "used",
-        "target": "e101",
-        "what": "flail_strike",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Strike",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -32172,14 +32141,14 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            10,
+            2,
           ],
           "id": "e101",
-          "kept": 10,
+          "kept": 2,
           "kind": "save",
           "label": "Resist Strike",
           "ok": false,
-          "total": 10,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -32861,14 +32830,137 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
       },
       {
         "actor": "ann",
+        "amount": 8,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            1,
+            4,
+          ],
+          "plus": 3,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "goading_strike",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Resist Goading Strike",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 892,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Goading Strike",
+        "t": "used",
+        "target": "e101",
+        "what": "goading_strike",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Goading Strike",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            1,
+            2,
+            2,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -32994,147 +33086,15 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            3,
-          ],
-          "plus": 6,
-          "total": 9,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "goading_strike",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Resist Goading Strike",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "kind": "taunted",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "taunted",
-            2,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 891,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Goading Strike",
-        "t": "used",
-        "target": "e101",
-        "what": "goading_strike",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Goading Strike",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -33147,14 +33107,14 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            10,
+            2,
           ],
           "id": "e101",
-          "kept": 10,
+          "kept": 2,
           "kind": "save",
           "label": "Resist Goading Strike",
           "ok": false,
-          "total": 10,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -35500,15 +35460,15 @@ exports[`golden B: hero abilities > moonlight 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 3,
-          "total": 6,
+          "plus": 1,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -35552,7 +35512,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35620,15 +35580,15 @@ exports[`golden B: hero abilities > moonlight 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 3,
-          "total": 6,
+          "plus": 1,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -35672,7 +35632,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35740,15 +35700,15 @@ exports[`golden B: hero abilities > moonlight 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 3,
-          "total": 6,
+          "plus": 1,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -35792,7 +35752,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -37495,14 +37455,117 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 5,
+          "plus": 2,
+          "total": 3,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "pistol_whip",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 897,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Pistol Whip",
+        "t": "used",
+        "target": "e101",
+        "what": "pistol_whip",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Pistol Whip",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 10,
+          "faces": [
+            4,
+          ],
+          "plus": 2,
           "total": 6,
         },
         "t": "hit",
@@ -37598,118 +37661,15 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 4,
-          "faces": [
-            2,
-          ],
-          "plus": 5,
-          "total": 7,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "pistol_whip",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 893,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Pistol Whip",
-        "t": "used",
-        "target": "e101",
-        "what": "pistol_whip",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Pistol Whip",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 6,
-        "crit": false,
-        "dice": {
-          "d": 4,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 5,
-          "total": 6,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -37741,7 +37701,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 894,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -38177,14 +38137,117 @@ exports[`golden B: hero abilities > punch 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
             1,
           ],
-          "plus": 4,
+          "plus": 2,
+          "total": 3,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "punch",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 897,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Punch",
+        "t": "used",
+        "target": "e101",
+        "what": "punch",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Punch",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 5,
+        "crit": false,
+        "dice": {
+          "d": 8,
+          "faces": [
+            3,
+          ],
+          "plus": 2,
           "total": 5,
         },
         "t": "hit",
@@ -38280,118 +38343,15 @@ exports[`golden B: hero abilities > punch 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 4,
-          "faces": [
-            2,
-          ],
-          "plus": 4,
-          "total": 6,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "punch",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 894,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Punch",
-        "t": "used",
-        "target": "e101",
-        "what": "punch",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Punch",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 5,
-        "crit": false,
-        "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
             1,
           ],
-          "plus": 4,
-          "total": 5,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -38423,7 +38383,7 @@ exports[`golden B: hero abilities > punch 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 895,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -38722,12 +38682,13 @@ exports[`golden B: hero abilities > recover 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            4,
+            1,
           ],
-          "plus": 5,
-          "total": 11,
+          "plus": 2,
+          "total": 7,
         },
         "t": "heal",
         "target": "ann",
@@ -38805,12 +38766,13 @@ exports[`golden B: hero abilities > recover 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            5,
+            2,
           ],
-          "plus": 5,
-          "total": 11,
+          "plus": 2,
+          "total": 9,
         },
         "t": "heal",
         "target": "ann",
@@ -38888,12 +38850,13 @@ exports[`golden B: hero abilities > recover 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            5,
+            1,
           ],
-          "plus": 5,
-          "total": 11,
+          "plus": 2,
+          "total": 8,
         },
         "t": "heal",
         "target": "ann",
@@ -39317,11 +39280,11 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 9,
         },
         "t": "heal",
@@ -39329,7 +39292,7 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
         "what": "rejuvenate",
       },
       {
-        "amount": 1,
+        "amount": 7,
         "kind": "rejuvenating",
         "rounds": 1,
         "t": "condition",
@@ -39343,7 +39306,7 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           [
             "rejuvenating",
             1,
-            1,
+            7,
           ],
         ],
         "down": false,
@@ -39419,19 +39382,19 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "heal",
         "target": "ann",
         "what": "rejuvenate",
       },
       {
-        "amount": 1,
+        "amount": 7,
         "kind": "rejuvenating",
         "rounds": 1,
         "t": "condition",
@@ -39445,7 +39408,7 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           [
             "rejuvenating",
             1,
-            1,
+            7,
           ],
         ],
         "down": false,
@@ -39521,19 +39484,19 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "heal",
         "target": "ann",
         "what": "rejuvenate",
       },
       {
-        "amount": 1,
+        "amount": 7,
         "kind": "rejuvenating",
         "rounds": 1,
         "t": "condition",
@@ -39547,7 +39510,7 @@ exports[`golden B: hero abilities > rejuvenate 1`] = `
           [
             "rejuvenating",
             1,
-            1,
+            7,
           ],
         ],
         "down": false,
@@ -39628,11 +39591,11 @@ exports[`golden B: hero abilities > restore 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 2,
+          "plus": 1,
           "total": 5,
         },
         "t": "heal",
@@ -39717,12 +39680,12 @@ exports[`golden B: hero abilities > restore 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            5,
           ],
-          "plus": 2,
-          "total": 5,
+          "plus": 1,
+          "total": 6,
         },
         "t": "heal",
         "target": "ann",
@@ -39806,12 +39769,12 @@ exports[`golden B: hero abilities > restore 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            5,
           ],
-          "plus": 2,
-          "total": 5,
+          "plus": 1,
+          "total": 6,
         },
         "t": "heal",
         "target": "ann",
@@ -39900,11 +39863,11 @@ exports[`golden B: hero abilities > revitalizing_splash 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 9,
         },
         "t": "heal",
@@ -40052,12 +40015,12 @@ exports[`golden B: hero abilities > revitalizing_splash 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "heal",
         "target": "ann",
@@ -40204,12 +40167,12 @@ exports[`golden B: hero abilities > revitalizing_splash 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 3,
-          "total": 9,
+          "plus": 2,
+          "total": 10,
         },
         "t": "heal",
         "target": "ann",
@@ -40679,15 +40642,15 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
-          "plus": 3,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -40731,7 +40694,7 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -40802,11 +40765,11 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
         "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 8,
         },
         "t": "hit",
@@ -40922,11 +40885,11 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
         "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 8,
         },
         "t": "hit",
@@ -41335,14 +41298,119 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       },
       {
         "actor": "ann",
+        "amount": 8,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            1,
+            4,
+          ],
+          "plus": 3,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "sailor_scimitar",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 892,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Scimitar",
+        "t": "used",
+        "target": "e101",
+        "what": "sailor_scimitar",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Scimitar",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            1,
+            2,
+            2,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -41438,117 +41506,15 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            3,
-          ],
-          "plus": 6,
-          "total": 9,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "sailor_scimitar",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 891,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Scimitar",
-        "t": "used",
-        "target": "e101",
-        "what": "sailor_scimitar",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Scimitar",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -41640,43 +41606,9 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            1,
-          ],
-          "id": "e101",
-          "kept": 1,
-          "kind": "save",
-          "label": "Scattershot",
-          "ok": false,
-          "total": 1,
-          "vs": 9,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 11,
-        "crit": false,
-        "dice": {
-          "d": 10,
-          "faces": [
-            7,
-          ],
-          "plus": 4,
-          "total": 11,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "scattershot",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
             11,
           ],
-          "id": "e102",
+          "id": "e101",
           "kept": 11,
           "kind": "save",
           "label": "Scattershot",
@@ -41688,16 +41620,53 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            7,
+            4,
+            1,
           ],
           "halved": true,
-          "plus": 4,
-          "total": 11,
+          "plus": 2,
+          "total": 7,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "scattershot",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e102",
+          "kept": 20,
+          "kind": "save",
+          "label": "Scattershot",
+          "ok": true,
+          "total": 20,
+          "vs": 9,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 3,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            4,
+            1,
+          ],
+          "halved": true,
+          "plus": 2,
+          "total": 7,
         },
         "t": "hit",
         "target": "e102",
@@ -41723,16 +41692,17 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            7,
+            4,
+            1,
           ],
           "halved": true,
-          "plus": 4,
-          "total": 11,
+          "plus": 2,
+          "total": 7,
         },
         "t": "hit",
         "target": "e103",
@@ -41764,7 +41734,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 889,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -41774,7 +41744,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 895,
+        "hp": 897,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -41784,7 +41754,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 895,
+        "hp": 897,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -41818,43 +41788,9 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            7,
-          ],
-          "id": "e101",
-          "kept": 7,
-          "kind": "save",
-          "label": "Scattershot",
-          "ok": false,
-          "total": 7,
-          "vs": 9,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 12,
-        "crit": false,
-        "dice": {
-          "d": 10,
-          "faces": [
-            8,
-          ],
-          "plus": 4,
-          "total": 12,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "scattershot",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
             6,
           ],
-          "id": "e102",
+          "id": "e101",
           "kept": 6,
           "kind": "save",
           "label": "Scattershot",
@@ -41866,18 +41802,19 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 12,
+        "amount": 9,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
+            5,
+            2,
           ],
-          "plus": 4,
-          "total": 12,
+          "plus": 2,
+          "total": 9,
         },
         "t": "hit",
-        "target": "e102",
+        "target": "e101",
         "what": "scattershot",
       },
       {
@@ -41888,7 +41825,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "d20": [
             11,
           ],
-          "id": "e103",
+          "id": "e102",
           "kept": 11,
           "kind": "save",
           "label": "Scattershot",
@@ -41900,16 +41837,53 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
+            5,
+            2,
           ],
           "halved": true,
-          "plus": 4,
-          "total": 12,
+          "plus": 2,
+          "total": 9,
+        },
+        "t": "hit",
+        "target": "e102",
+        "what": "scattershot",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            18,
+          ],
+          "id": "e103",
+          "kept": 18,
+          "kind": "save",
+          "label": "Scattershot",
+          "ok": true,
+          "total": 18,
+          "vs": 9,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 4,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+            2,
+          ],
+          "halved": true,
+          "plus": 2,
+          "total": 9,
         },
         "t": "hit",
         "target": "e103",
@@ -41941,7 +41915,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 888,
+        "hp": 891,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -41951,7 +41925,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 888,
+        "hp": 896,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -41961,7 +41935,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 894,
+        "hp": 896,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -41995,43 +41969,9 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            1,
-          ],
-          "id": "e101",
-          "kept": 1,
-          "kind": "save",
-          "label": "Scattershot",
-          "ok": false,
-          "total": 1,
-          "vs": 9,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 12,
-        "crit": false,
-        "dice": {
-          "d": 10,
-          "faces": [
-            8,
-          ],
-          "plus": 4,
-          "total": 12,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "scattershot",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
             10,
           ],
-          "id": "e102",
+          "id": "e101",
           "kept": 10,
           "kind": "save",
           "label": "Scattershot",
@@ -42043,19 +41983,20 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
+            5,
+            1,
           ],
           "halved": true,
-          "plus": 4,
-          "total": 12,
+          "plus": 2,
+          "total": 8,
         },
         "t": "hit",
-        "target": "e102",
+        "target": "e101",
         "what": "scattershot",
       },
       {
@@ -42066,7 +42007,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "d20": [
             2,
           ],
-          "id": "e103",
+          "id": "e102",
           "kept": 2,
           "kind": "save",
           "label": "Scattershot",
@@ -42078,15 +42019,52 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 12,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
+            5,
+            1,
           ],
-          "plus": 4,
-          "total": 12,
+          "plus": 2,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e102",
+        "what": "scattershot",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            16,
+          ],
+          "id": "e103",
+          "kept": 16,
+          "kind": "save",
+          "label": "Scattershot",
+          "ok": true,
+          "total": 16,
+          "vs": 9,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 4,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+            1,
+          ],
+          "halved": true,
+          "plus": 2,
+          "total": 8,
         },
         "t": "hit",
         "target": "e103",
@@ -42118,7 +42096,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 888,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -42128,7 +42106,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 894,
+        "hp": 892,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -42138,7 +42116,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 888,
+        "hp": 896,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -42186,15 +42164,15 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -42273,7 +42251,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           ],
         ],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -42339,11 +42317,11 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 6,
         },
         "t": "hit",
@@ -42486,15 +42464,15 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -42573,7 +42551,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           ],
         ],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -42926,12 +42904,12 @@ exports[`golden B: hero abilities > show_the_way 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 4,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "heal",
         "target": "ann",
@@ -43015,12 +42993,12 @@ exports[`golden B: hero abilities > show_the_way 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 4,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "heal",
         "target": "ann",
@@ -43104,12 +43082,12 @@ exports[`golden B: hero abilities > show_the_way 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 8,
           "faces": [
-            3,
+            6,
           ],
-          "plus": 4,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "heal",
         "target": "ann",
@@ -45112,12 +45090,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
-          "plus": 3,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "heal",
         "target": "ann",
@@ -45127,12 +45105,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "heal",
         "target": "bob",
@@ -45210,11 +45188,11 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 8,
         },
         "t": "heal",
@@ -45225,11 +45203,11 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            2,
+            3,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 5,
         },
         "t": "heal",
@@ -45308,11 +45286,11 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 8,
         },
         "t": "heal",
@@ -45323,12 +45301,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "heal",
         "target": "bob",
@@ -45987,15 +45965,15 @@ exports[`golden B: hero abilities > stab 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -46027,7 +46005,7 @@ exports[`golden B: hero abilities > stab 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -46093,11 +46071,11 @@ exports[`golden B: hero abilities > stab 1`] = `
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 6,
         },
         "t": "hit",
@@ -46193,15 +46171,15 @@ exports[`golden B: hero abilities > stab 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -46233,7 +46211,7 @@ exports[`golden B: hero abilities > stab 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -46863,15 +46841,15 @@ exports[`golden B: hero abilities > stoke_the_fire 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 5,
-          "total": 6,
+          "plus": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -46916,7 +46894,7 @@ exports[`golden B: hero abilities > stoke_the_fire 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -46982,11 +46960,11 @@ exports[`golden B: hero abilities > stoke_the_fire 1`] = `
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
-            2,
+            4,
           ],
-          "plus": 5,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -47095,15 +47073,15 @@ exports[`golden B: hero abilities > stoke_the_fire 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 5,
-          "total": 6,
+          "plus": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -47148,7 +47126,7 @@ exports[`golden B: hero abilities > stoke_the_fire 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -47223,14 +47201,132 @@ exports[`golden B: hero abilities > sturdy_blow 1`] = `
       },
       {
         "actor": "ann",
+        "amount": 8,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            1,
+            4,
+          ],
+          "plus": 3,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "sturdy_blow",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "bolstered",
+            1,
+            6,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 892,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Sturdy Blow",
+        "t": "used",
+        "target": "e101",
+        "what": "sturdy_blow",
+      },
+      {
+        "amount": 6,
+        "kind": "bolstered",
+        "rounds": 1,
+        "t": "condition",
+        "target": "ann",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Sturdy Blow",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            1,
+            2,
+            2,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -47339,130 +47435,15 @@ exports[`golden B: hero abilities > sturdy_blow 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            3,
-          ],
-          "plus": 6,
-          "total": 9,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "sturdy_blow",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [
-          [
-            "bolstered",
-            1,
-            6,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 891,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Sturdy Blow",
-        "t": "used",
-        "target": "e101",
-        "what": "sturdy_blow",
-      },
-      {
-        "amount": 6,
-        "kind": "bolstered",
-        "rounds": 1,
-        "t": "condition",
-        "target": "ann",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Sturdy Blow",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -48200,16 +48181,118 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
+          ],
+          "plus": 3,
+          "total": 4,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "tactical_retreat",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 896,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Tactical Retreat",
+        "t": "used",
+        "target": "e101",
+        "what": "tactical_retreat",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Tactical Retreat",
+          "ok": true,
+          "target": "e101",
+          "total": 16,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 7,
+        "crit": false,
+        "dice": {
+          "d": 10,
+          "faces": [
             4,
           ],
-          "plus": 1,
-          "total": 6,
+          "plus": 3,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -48241,7 +48324,7 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -48304,120 +48387,15 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
-          "faces": [
-            2,
-            2,
-          ],
-          "plus": 1,
-          "total": 5,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "tactical_retreat",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 895,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Tactical Retreat",
-        "t": "used",
-        "target": "e101",
-        "what": "tactical_retreat",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 1,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Tactical Retreat",
-          "ok": true,
-          "target": "e101",
-          "total": 16,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 5,
-        "crit": false,
-        "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
-            3,
           ],
-          "plus": 1,
-          "total": 5,
+          "plus": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -48449,7 +48427,7 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 895,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -49082,15 +49060,15 @@ exports[`golden B: hero abilities > tear 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -49140,7 +49118,7 @@ exports[`golden B: hero abilities > tear 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -49206,11 +49184,11 @@ exports[`golden B: hero abilities > tear 1`] = `
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 6,
         },
         "t": "hit",
@@ -49337,15 +49315,15 @@ exports[`golden B: hero abilities > tear 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -49395,7 +49373,7 @@ exports[`golden B: hero abilities > tear 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -50998,15 +50976,15 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 4,
-          "total": 5,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -51069,7 +51047,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           ],
         ],
         "down": false,
-        "hp": 895,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -51135,11 +51113,11 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
-            2,
+            4,
           ],
-          "plus": 4,
+          "plus": 2,
           "total": 6,
         },
         "t": "hit",
@@ -51266,15 +51244,15 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 4,
-          "total": 5,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -51337,7 +51315,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           ],
         ],
         "down": false,
-        "hp": 895,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -52061,15 +52039,16 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 8,
           "faces": [
             1,
+            5,
           ],
-          "plus": 6,
-          "total": 7,
+          "plus": 2,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -52101,7 +52080,7 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -52164,117 +52143,119 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 8,
           "faces": [
+            3,
+            3,
+          ],
+          "plus": 2,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "turtle_bite",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 892,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bite",
+        "t": "used",
+        "target": "e101",
+        "what": "turtle_bite",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bite",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 7,
+        "crit": false,
+        "dice": {
+          "d": 8,
+          "faces": [
+            1,
             4,
           ],
-          "plus": 6,
-          "total": 10,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "turtle_bite",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 890,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bite",
-        "t": "used",
-        "target": "e101",
-        "what": "turtle_bite",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bite",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 7,
-        "crit": false,
-        "dice": {
-          "d": 10,
-          "faces": [
-            1,
-          ],
-          "plus": 6,
+          "plus": 2,
           "total": 7,
         },
         "t": "hit",
@@ -54138,11 +54119,11 @@ exports[`golden B: hero abilities > winds_blessing 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 2,
+          "plus": 1,
           "total": 5,
         },
         "t": "heal",
@@ -54227,12 +54208,12 @@ exports[`golden B: hero abilities > winds_blessing 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            5,
           ],
-          "plus": 2,
-          "total": 5,
+          "plus": 1,
+          "total": 6,
         },
         "t": "heal",
         "target": "ann",
@@ -54316,12 +54297,12 @@ exports[`golden B: hero abilities > winds_blessing 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 4,
+          "d": 6,
           "faces": [
-            3,
+            5,
           ],
-          "plus": 2,
-          "total": 5,
+          "plus": 1,
+          "total": 6,
         },
         "t": "heal",
         "target": "ann",
@@ -59766,15 +59747,16 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
     },
     {
       "actor": "cal",
-      "amount": 13,
+      "amount": 14,
       "crit": false,
       "dice": {
-        "d": 8,
+        "d": 6,
         "faces": [
-          7,
+          5,
+          6,
         ],
-        "plus": 6,
-        "total": 13,
+        "plus": 3,
+        "total": 14,
       },
       "t": "hit",
       "target": "e102",
@@ -59786,14 +59768,14 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
         "bonus": 3,
         "crit": false,
         "d20": [
-          20,
+          18,
         ],
         "id": "e102",
-        "kept": 20,
+        "kept": 18,
         "kind": "save",
         "label": "Resist Bash",
         "ok": true,
-        "total": 23,
+        "total": 21,
         "vs": 12,
       },
       "t": "roll",
@@ -59832,15 +59814,15 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
         "bonus": 5,
         "crit": false,
         "d20": [
-          18,
+          10,
         ],
         "id": "e102",
-        "kept": 18,
+        "kept": 10,
         "kind": "attack",
         "label": "Impaling Fang",
         "ok": true,
         "target": "bob",
-        "total": 23,
+        "total": 15,
         "vs": 9,
       },
       "t": "roll",
@@ -59848,16 +59830,16 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
     {
       "ability": "impaling_fang",
       "actor": "e102",
-      "amount": 10,
+      "amount": 8,
       "crit": false,
       "dice": {
         "d": 8,
         "faces": [
           4,
-          4,
+          2,
         ],
         "plus": 2,
-        "total": 10,
+        "total": 8,
       },
       "t": "hit",
       "target": "bob",
@@ -59869,14 +59851,14 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
         "bonus": 2,
         "crit": false,
         "d20": [
-          5,
+          6,
         ],
         "id": "bob",
-        "kept": 5,
+        "kept": 6,
         "kind": "save",
         "label": "Resist Impaling Fang",
         "ok": false,
-        "total": 7,
+        "total": 8,
         "vs": 13,
       },
       "t": "roll",
@@ -59910,16 +59892,16 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
         "bonus": 2,
         "crit": false,
         "d20": [
-          10,
           4,
+          1,
         ],
         "id": "e105",
-        "kept": 10,
+        "kept": 4,
         "kind": "attack",
         "label": "Bite",
-        "ok": true,
+        "ok": false,
         "target": "bob",
-        "total": 12,
+        "total": 6,
         "vs": 7,
         "vsMods": [
           {
@@ -59933,17 +59915,7 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
     {
       "ability": "spiderling_bite",
       "actor": "e105",
-      "amount": 3,
-      "crit": false,
-      "dice": {
-        "d": 6,
-        "faces": [
-          1,
-        ],
-        "plus": 2,
-        "total": 3,
-      },
-      "t": "hit",
+      "t": "miss",
       "target": "bob",
       "what": "Bite",
     },
@@ -60978,7 +60950,7 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
         ],
       ],
       "down": false,
-      "hp": 857,
+      "hp": 862,
       "id": "bob",
       "pos": {
         "q": 1,
@@ -61019,7 +60991,7 @@ exports[`golden C: enemy turns with the AI on > broodmother 1`] = `
     {
       "conditions": [],
       "down": false,
-      "hp": 64,
+      "hp": 63,
       "id": "e102",
       "pos": {
         "q": 1,
@@ -64641,15 +64613,16 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
     },
     {
       "actor": "ann",
-      "amount": 8,
+      "amount": 5,
       "crit": false,
       "dice": {
-        "d": 8,
+        "d": 6,
         "faces": [
-          2,
+          1,
+          1,
         ],
-        "plus": 6,
-        "total": 8,
+        "plus": 3,
+        "total": 5,
       },
       "t": "hit",
       "target": "e101",
@@ -64661,14 +64634,14 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
         "bonus": 0,
         "crit": false,
         "d20": [
-          1,
+          4,
         ],
         "id": "e101",
-        "kept": 1,
+        "kept": 4,
         "kind": "save",
         "label": "Resist Bash",
         "ok": false,
-        "total": 1,
+        "total": 4,
         "vs": 12,
       },
       "t": "roll",
@@ -64703,54 +64676,13 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
       "ability": "frost_breath",
       "at": {
         "q": 3,
-        "r": 5,
+        "r": 4,
       },
       "id": "e102",
       "name": "Frost Breath",
       "t": "used",
-      "target": "cal",
+      "target": "ann",
       "what": "attack",
-    },
-    {
-      "roll": {
-        "adv": 0,
-        "bonus": -1,
-        "crit": false,
-        "d20": [
-          9,
-        ],
-        "id": "ann",
-        "kept": 9,
-        "kind": "save",
-        "label": "Frost Breath",
-        "ok": false,
-        "total": 8,
-        "vs": 12,
-      },
-      "t": "roll",
-    },
-    {
-      "ability": "frost_breath",
-      "actor": "e102",
-      "amount": 10,
-      "crit": false,
-      "dice": {
-        "d": 10,
-        "faces": [
-          8,
-        ],
-        "plus": 2,
-        "total": 10,
-      },
-      "t": "hit",
-      "target": "ann",
-      "what": "Frost Breath",
-    },
-    {
-      "kind": "slowed",
-      "rounds": 2,
-      "t": "condition",
-      "target": "ann",
     },
     {
       "roll": {
@@ -64760,7 +64692,7 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
         "d20": [
           15,
         ],
-        "id": "bob",
+        "id": "ann",
         "kept": 15,
         "kind": "save",
         "label": "Frost Breath",
@@ -64773,19 +64705,19 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
     {
       "ability": "frost_breath",
       "actor": "e102",
-      "amount": 5,
+      "amount": 3,
       "crit": false,
       "dice": {
         "d": 10,
         "faces": [
-          8,
+          5,
         ],
         "halved": true,
         "plus": 2,
-        "total": 10,
+        "total": 7,
       },
       "t": "hit",
-      "target": "bob",
+      "target": "ann",
       "what": "Frost Breath",
     },
     {
@@ -64796,7 +64728,7 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
         "d20": [
           9,
         ],
-        "id": "cal",
+        "id": "bob",
         "kept": 9,
         "kind": "save",
         "label": "Frost Breath",
@@ -64809,15 +64741,56 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
     {
       "ability": "frost_breath",
       "actor": "e102",
-      "amount": 10,
+      "amount": 7,
       "crit": false,
       "dice": {
         "d": 10,
         "faces": [
-          8,
+          5,
         ],
         "plus": 2,
-        "total": 10,
+        "total": 7,
+      },
+      "t": "hit",
+      "target": "bob",
+      "what": "Frost Breath",
+    },
+    {
+      "kind": "slowed",
+      "rounds": 2,
+      "t": "condition",
+      "target": "bob",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": -1,
+        "crit": false,
+        "d20": [
+          2,
+        ],
+        "id": "cal",
+        "kept": 2,
+        "kind": "save",
+        "label": "Frost Breath",
+        "ok": false,
+        "total": 1,
+        "vs": 12,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "frost_breath",
+      "actor": "e102",
+      "amount": 7,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          5,
+        ],
+        "plus": 2,
+        "total": 7,
       },
       "t": "hit",
       "target": "cal",
@@ -64844,12 +64817,12 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
       "conditions": [
         [
           "slowed",
-          2,
+          1,
           null,
         ],
       ],
       "down": false,
-      "hp": 860,
+      "hp": 867,
       "id": "ann",
       "pos": {
         "q": 2,
@@ -64860,12 +64833,12 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
       "conditions": [
         [
           "slowed",
-          1,
+          2,
           null,
         ],
       ],
       "down": false,
-      "hp": 869,
+      "hp": 867,
       "id": "bob",
       "pos": {
         "q": 1,
@@ -64881,7 +64854,7 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
         ],
       ],
       "down": false,
-      "hp": 862,
+      "hp": 865,
       "id": "cal",
       "pos": {
         "q": 3,
@@ -64897,7 +64870,7 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
         ],
       ],
       "down": false,
-      "hp": 6,
+      "hp": 9,
       "id": "e101",
       "pos": {
         "q": 4,
@@ -65098,11 +65071,12 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "amount": 13,
       "crit": false,
       "dice": {
-        "d": 8,
+        "d": 6,
         "faces": [
-          7,
+          6,
+          4,
         ],
-        "plus": 6,
+        "plus": 3,
         "total": 13,
       },
       "t": "hit",
@@ -65115,14 +65089,14 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         "bonus": 3,
         "crit": false,
         "d20": [
-          13,
+          16,
         ],
         "id": "e101",
-        "kept": 13,
+        "kept": 16,
         "kind": "save",
         "label": "Resist Bash",
         "ok": true,
-        "total": 16,
+        "total": 19,
         "vs": 12,
       },
       "t": "roll",
@@ -65167,46 +65141,9 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         "bonus": -1,
         "crit": false,
         "d20": [
-          14,
-        ],
-        "id": "ann",
-        "kept": 14,
-        "kind": "save",
-        "label": "Rending Cleave",
-        "ok": true,
-        "total": 13,
-        "vs": 13,
-      },
-      "t": "roll",
-    },
-    {
-      "ability": "rending_cleave",
-      "actor": "e101",
-      "amount": 6,
-      "crit": false,
-      "dice": {
-        "d": 6,
-        "faces": [
-          5,
-          5,
-        ],
-        "halved": true,
-        "plus": 3,
-        "total": 13,
-      },
-      "t": "hit",
-      "target": "ann",
-      "what": "Rending Cleave",
-    },
-    {
-      "roll": {
-        "adv": 0,
-        "bonus": -1,
-        "crit": false,
-        "d20": [
           10,
         ],
-        "id": "bob",
+        "id": "ann",
         "kept": 10,
         "kind": "save",
         "label": "Rending Cleave",
@@ -65219,16 +65156,59 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
     {
       "ability": "rending_cleave",
       "actor": "e101",
-      "amount": 13,
+      "amount": 12,
       "crit": false,
       "dice": {
         "d": 6,
         "faces": [
           5,
-          5,
+          4,
         ],
         "plus": 3,
-        "total": 13,
+        "total": 12,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Rending Cleave",
+    },
+    {
+      "amount": 1,
+      "kind": "bleeding",
+      "rounds": 3,
+      "t": "condition",
+      "target": "ann",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": -1,
+        "crit": false,
+        "d20": [
+          2,
+        ],
+        "id": "bob",
+        "kept": 2,
+        "kind": "save",
+        "label": "Rending Cleave",
+        "ok": false,
+        "total": 1,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "rending_cleave",
+      "actor": "e101",
+      "amount": 12,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          5,
+          4,
+        ],
+        "plus": 3,
+        "total": 12,
       },
       "t": "hit",
       "target": "bob",
@@ -65247,14 +65227,14 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         "bonus": -1,
         "crit": false,
         "d20": [
-          2,
+          7,
         ],
         "id": "cal",
-        "kept": 2,
+        "kept": 7,
         "kind": "save",
         "label": "Rending Cleave",
         "ok": false,
-        "total": 1,
+        "total": 6,
         "vs": 13,
       },
       "t": "roll",
@@ -65262,16 +65242,16 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
     {
       "ability": "rending_cleave",
       "actor": "e101",
-      "amount": 13,
+      "amount": 12,
       "crit": false,
       "dice": {
         "d": 6,
         "faces": [
           5,
-          5,
+          4,
         ],
         "plus": 3,
-        "total": 13,
+        "total": 12,
       },
       "t": "hit",
       "target": "cal",
@@ -65300,6 +65280,12 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "ap": 2,
       "id": "cal",
       "t": "reeled",
+    },
+    {
+      "amount": 2,
+      "kind": "bleeding",
+      "t": "tick",
+      "target": "ann",
     },
     {
       "ids": [
@@ -65349,52 +65335,9 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         "bonus": -1,
         "crit": false,
         "d20": [
-          6,
-        ],
-        "id": "ann",
-        "kept": 6,
-        "kind": "save",
-        "label": "Rending Cleave",
-        "ok": false,
-        "total": 5,
-        "vs": 13,
-      },
-      "t": "roll",
-    },
-    {
-      "ability": "rending_cleave",
-      "actor": "e102",
-      "amount": 9,
-      "crit": false,
-      "dice": {
-        "d": 6,
-        "faces": [
-          5,
-          1,
-        ],
-        "plus": 3,
-        "total": 9,
-      },
-      "t": "hit",
-      "target": "ann",
-      "what": "Rending Cleave",
-    },
-    {
-      "amount": 1,
-      "kind": "bleeding",
-      "rounds": 3,
-      "t": "condition",
-      "target": "ann",
-    },
-    {
-      "roll": {
-        "adv": 0,
-        "bonus": -1,
-        "crit": false,
-        "d20": [
           2,
         ],
-        "id": "bob",
+        "id": "ann",
         "kept": 2,
         "kind": "save",
         "label": "Rending Cleave",
@@ -65407,19 +65350,19 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
     {
       "ability": "rending_cleave",
       "actor": "e102",
-      "amount": 9,
+      "amount": 6,
       "crit": false,
       "dice": {
         "d": 6,
         "faces": [
-          5,
           1,
+          2,
         ],
         "plus": 3,
-        "total": 9,
+        "total": 6,
       },
       "t": "hit",
-      "target": "bob",
+      "target": "ann",
       "what": "Rending Cleave",
     },
     {
@@ -65427,7 +65370,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "kind": "bleeding",
       "rounds": 3,
       "t": "condition",
-      "target": "bob",
+      "target": "ann",
     },
     {
       "roll": {
@@ -65437,7 +65380,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         "d20": [
           13,
         ],
-        "id": "cal",
+        "id": "bob",
         "kept": 13,
         "kind": "save",
         "label": "Rending Cleave",
@@ -65450,19 +65393,19 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
     {
       "ability": "rending_cleave",
       "actor": "e102",
-      "amount": 9,
+      "amount": 6,
       "crit": false,
       "dice": {
         "d": 6,
         "faces": [
-          5,
           1,
+          2,
         ],
         "plus": 3,
-        "total": 9,
+        "total": 6,
       },
       "t": "hit",
-      "target": "cal",
+      "target": "bob",
       "what": "Rending Cleave",
     },
     {
@@ -65470,7 +65413,44 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "kind": "bleeding",
       "rounds": 3,
       "t": "condition",
+      "target": "bob",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": -1,
+        "crit": false,
+        "d20": [
+          19,
+        ],
+        "id": "cal",
+        "kept": 19,
+        "kind": "save",
+        "label": "Rending Cleave",
+        "ok": true,
+        "total": 18,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "rending_cleave",
+      "actor": "e102",
+      "amount": 3,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          1,
+          2,
+        ],
+        "halved": true,
+        "plus": 3,
+        "total": 6,
+      },
+      "t": "hit",
       "target": "cal",
+      "what": "Rending Cleave",
     },
     {
       "n": 3,
@@ -65479,51 +65459,14 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
     {
       "ability": "rending_cleave",
       "at": {
-        "q": 2,
-        "r": 6,
+        "q": 3,
+        "r": 5,
       },
       "id": "e101",
       "name": "Rending Cleave",
       "t": "used",
-      "target": "ann",
+      "target": "cal",
       "what": "attack",
-    },
-    {
-      "roll": {
-        "adv": 0,
-        "bonus": -1,
-        "crit": false,
-        "d20": [
-          14,
-        ],
-        "id": "ann",
-        "kept": 14,
-        "kind": "save",
-        "label": "Rending Cleave",
-        "ok": true,
-        "total": 13,
-        "vs": 13,
-      },
-      "t": "roll",
-    },
-    {
-      "ability": "rending_cleave",
-      "actor": "e101",
-      "amount": 3,
-      "crit": false,
-      "dice": {
-        "d": 6,
-        "faces": [
-          2,
-          1,
-        ],
-        "halved": true,
-        "plus": 3,
-        "total": 6,
-      },
-      "t": "hit",
-      "target": "ann",
-      "what": "Rending Cleave",
     },
     {
       "roll": {
@@ -65533,7 +65476,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         "d20": [
           17,
         ],
-        "id": "bob",
+        "id": "ann",
         "kept": 17,
         "kind": "save",
         "label": "Rending Cleave",
@@ -65546,20 +65489,20 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
     {
       "ability": "rending_cleave",
       "actor": "e101",
-      "amount": 3,
+      "amount": 4,
       "crit": false,
       "dice": {
         "d": 6,
         "faces": [
-          2,
           1,
+          5,
         ],
         "halved": true,
         "plus": 3,
-        "total": 6,
+        "total": 9,
       },
       "t": "hit",
-      "target": "bob",
+      "target": "ann",
       "what": "Rending Cleave",
     },
     {
@@ -65583,23 +65526,23 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
     {
       "ability": "rending_cleave",
       "actor": "e101",
-      "amount": 6,
+      "amount": 9,
       "crit": false,
       "dice": {
         "d": 6,
         "faces": [
-          2,
           1,
+          5,
         ],
         "plus": 3,
-        "total": 6,
+        "total": 9,
       },
       "t": "hit",
       "target": "cal",
       "what": "Rending Cleave",
     },
     {
-      "amount": 3,
+      "amount": 2,
       "kind": "bleeding",
       "rounds": 3,
       "t": "condition",
@@ -65654,7 +65597,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "what": "Rending Cleave",
     },
     {
-      "amount": 2,
+      "amount": 3,
       "kind": "bleeding",
       "rounds": 3,
       "t": "condition",
@@ -65697,7 +65640,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "what": "Rending Cleave",
     },
     {
-      "amount": 4,
+      "amount": 3,
       "kind": "bleeding",
       "rounds": 3,
       "t": "condition",
@@ -65710,13 +65653,13 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "target": "bob",
     },
     {
-      "amount": 8,
+      "amount": 6,
       "kind": "bleeding",
       "t": "tick",
       "target": "cal",
     },
     {
-      "amount": 4,
+      "amount": 6,
       "kind": "bleeding",
       "t": "tick",
       "target": "ann",
@@ -65778,7 +65721,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "what": "Rending Cleave",
     },
     {
-      "amount": 3,
+      "amount": 4,
       "kind": "bleeding",
       "rounds": 3,
       "t": "condition",
@@ -65864,7 +65807,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "what": "Rending Cleave",
     },
     {
-      "amount": 5,
+      "amount": 4,
       "kind": "bleeding",
       "rounds": 3,
       "t": "condition",
@@ -66188,13 +66131,13 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
       "target": "bob",
     },
     {
-      "amount": 10,
+      "amount": 8,
       "kind": "bleeding",
       "t": "tick",
       "target": "cal",
     },
     {
-      "amount": 6,
+      "amount": 8,
       "kind": "bleeding",
       "t": "tick",
       "target": "ann",
@@ -66215,11 +66158,11 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         [
           "bleeding",
           3,
-          3,
+          4,
         ],
       ],
       "down": false,
-      "hp": 829,
+      "hp": 819,
       "id": "ann",
       "pos": {
         "q": 2,
@@ -66235,7 +66178,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         ],
       ],
       "down": false,
-      "hp": 827,
+      "hp": 834,
       "id": "bob",
       "pos": {
         "q": 1,
@@ -66247,11 +66190,11 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         [
           "bleeding",
           3,
-          5,
+          4,
         ],
       ],
       "down": false,
-      "hp": 806,
+      "hp": 814,
       "id": "cal",
       "pos": {
         "q": 3,
@@ -69381,17 +69324,19 @@ exports[`golden C: enemy turns with the AI on > ogre 1`] = `
     },
     {
       "actor": "cal",
-      "amount": 16,
+      "amount": 15,
       "crit": true,
       "dice": {
         "crit": true,
-        "d": 8,
+        "d": 6,
         "faces": [
-          7,
-          3,
+          5,
+          2,
+          1,
+          4,
         ],
-        "plus": 6,
-        "total": 16,
+        "plus": 3,
+        "total": 15,
       },
       "t": "hit",
       "target": "e101",
@@ -69403,14 +69348,14 @@ exports[`golden C: enemy turns with the AI on > ogre 1`] = `
         "bonus": 2,
         "crit": false,
         "d20": [
-          1,
+          4,
         ],
         "id": "e101",
-        "kept": 1,
+        "kept": 4,
         "kind": "save",
         "label": "Resist Bash",
         "ok": false,
-        "total": 3,
+        "total": 6,
         "vs": 12,
       },
       "t": "roll",
@@ -69481,7 +69426,7 @@ exports[`golden C: enemy turns with the AI on > ogre 1`] = `
         ],
       ],
       "down": false,
-      "hp": 30,
+      "hp": 31,
       "id": "e101",
       "pos": {
         "q": 2,
@@ -78252,15 +78197,15 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -78371,7 +78316,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -78424,11 +78369,11 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 6,
         },
         "t": "hit",
@@ -78590,15 +78535,15 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -78709,7 +78654,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           ],
         ],
         "down": false,
-        "hp": 895,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -78762,11 +78707,11 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 6,
         },
         "t": "hit",
@@ -78931,11 +78876,11 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
         "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            7,
+            8,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 10,
         },
         "t": "hit",
@@ -79097,15 +79042,15 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -79177,7 +79122,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 4,
@@ -80628,10 +80573,10 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
             2,
           ],
@@ -80641,8 +80586,8 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
               "name": "Wet",
             },
           ],
-          "plus": 6,
-          "total": 8,
+          "plus": 5,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -80680,7 +80625,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -85477,12 +85422,13 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            4,
           ],
           "mods": [
             {
@@ -85490,7 +85436,122 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
               "name": "Rallied",
             },
           ],
-          "plus": 8,
+          "plus": 5,
+          "total": 10,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "bash",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Resist Bash",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 890,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bash",
+        "t": "used",
+        "target": "e101",
+        "what": "bash",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bash",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 9,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            2,
+            2,
+          ],
+          "mods": [
+            {
+              "n": 2,
+              "name": "Rallied",
+            },
+          ],
+          "plus": 5,
           "total": 9,
         },
         "t": "hit",
@@ -85603,11 +85664,12 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 11,
+        "amount": 9,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
+            1,
             3,
           ],
           "mods": [
@@ -85616,133 +85678,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
               "name": "Rallied",
             },
           ],
-          "plus": 8,
-          "total": 11,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "bash",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Resist Bash",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 889,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bash",
-        "t": "used",
-        "target": "e101",
-        "what": "bash",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bash",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            1,
-          ],
-          "mods": [
-            {
-              "n": 2,
-              "name": "Rallied",
-            },
-          ],
-          "plus": 8,
+          "plus": 5,
           "total": 9,
         },
         "t": "hit",
@@ -85755,14 +85691,14 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            10,
+            2,
           ],
           "id": "e101",
-          "kept": 10,
+          "kept": 2,
           "kind": "save",
           "label": "Resist Bash",
           "ok": false,
-          "total": 10,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -86087,12 +86023,13 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            4,
           ],
           "mods": [
             {
@@ -86100,7 +86037,132 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
               "name": "Bard's tune",
             },
           ],
-          "plus": 8,
+          "plus": 5,
+          "total": 10,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "bash",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Resist Bash",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 44,
+        "id": "bard",
+        "pos": {
+          "q": 1,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 890,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bash",
+        "t": "used",
+        "target": "e101",
+        "what": "bash",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bash",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 9,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            2,
+            2,
+          ],
+          "mods": [
+            {
+              "n": 2,
+              "name": "Bard's tune",
+            },
+          ],
+          "plus": 5,
           "total": 9,
         },
         "t": "hit",
@@ -86223,11 +86285,12 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 11,
+        "amount": 9,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
+            1,
             3,
           ],
           "mods": [
@@ -86236,143 +86299,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
               "name": "Bard's tune",
             },
           ],
-          "plus": 8,
-          "total": 11,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "bash",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Resist Bash",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 44,
-        "id": "bard",
-        "pos": {
-          "q": 1,
-          "r": 5,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 889,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bash",
-        "t": "used",
-        "target": "e101",
-        "what": "bash",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bash",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            1,
-          ],
-          "mods": [
-            {
-              "n": 2,
-              "name": "Bard's tune",
-            },
-          ],
-          "plus": 8,
+          "plus": 5,
           "total": 9,
         },
         "t": "hit",
@@ -86385,14 +86312,14 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
           "bonus": 0,
           "crit": false,
           "d20": [
-            10,
+            2,
           ],
           "id": "e101",
-          "kept": 10,
+          "kept": 2,
           "kind": "save",
           "label": "Resist Bash",
           "ok": false,
-          "total": 10,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -86756,109 +86683,11 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
-        "dice": {
-          "d": 6,
-          "faces": [
-            4,
-          ],
-          "mods": [
-            {
-              "n": 2,
-              "name": "In water",
-            },
-          ],
-          "plus": 5,
-          "total": 9,
-        },
-        "t": "heal",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "kind": "regenerating",
-        "rounds": 3,
-        "t": "condition",
-        "target": "ann",
-      },
-    ],
-    "surfaces": [
-      [
-        "1,6",
-        "water",
-      ],
-    ],
-    "units": [
-      {
-        "conditions": [
-          [
-            "wet",
-            2,
-            null,
-          ],
-          [
-            "regenerating",
-            3,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 14,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Aqueous Regeneration",
-        "t": "used",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "actor": "ann",
         "amount": 10,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "mods": [
             {
@@ -86866,7 +86695,7 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
               "name": "In water",
             },
           ],
-          "plus": 5,
+          "plus": 4,
           "total": 10,
         },
         "t": "heal",
@@ -86954,9 +86783,9 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
         "actor": "ann",
         "amount": 10,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "mods": [
             {
@@ -86964,7 +86793,105 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
               "name": "In water",
             },
           ],
-          "plus": 5,
+          "plus": 4,
+          "total": 10,
+        },
+        "t": "heal",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "kind": "regenerating",
+        "rounds": 3,
+        "t": "condition",
+        "target": "ann",
+      },
+    ],
+    "surfaces": [
+      [
+        "1,6",
+        "water",
+      ],
+    ],
+    "units": [
+      {
+        "conditions": [
+          [
+            "wet",
+            2,
+            null,
+          ],
+          [
+            "regenerating",
+            3,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 15,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Aqueous Regeneration",
+        "t": "used",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "actor": "ann",
+        "amount": 10,
+        "dice": {
+          "d": 8,
+          "faces": [
+            6,
+          ],
+          "mods": [
+            {
+              "n": 2,
+              "name": "In water",
+            },
+          ],
+          "plus": 4,
           "total": 10,
         },
         "t": "heal",
@@ -87081,12 +87008,13 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 11,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            4,
           ],
           "mods": [
             {
@@ -87094,7 +87022,127 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
               "name": "Shield",
             },
           ],
-          "plus": 9,
+          "plus": 6,
+          "total": 11,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "bulwark_strike",
+      },
+    ],
+    "surfaces": [
+      [
+        "1,6",
+        "water",
+      ],
+    ],
+    "units": [
+      {
+        "conditions": [
+          [
+            "wet",
+            2,
+            null,
+          ],
+          [
+            "bolstered",
+            1,
+            7,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 889,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bulwark Strike",
+        "t": "used",
+        "target": "e101",
+        "what": "bulwark_strike",
+      },
+      {
+        "amount": 7,
+        "kind": "bolstered",
+        "rounds": 1,
+        "t": "condition",
+        "target": "ann",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bulwark Strike",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 10,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            2,
+            2,
+          ],
+          "mods": [
+            {
+              "n": 3,
+              "name": "Shield",
+            },
+          ],
+          "plus": 6,
           "total": 10,
         },
         "t": "hit",
@@ -87200,11 +87248,12 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 12,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
+            1,
             3,
           ],
           "mods": [
@@ -87213,126 +87262,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
               "name": "Shield",
             },
           ],
-          "plus": 9,
-          "total": 12,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "bulwark_strike",
-      },
-    ],
-    "surfaces": [
-      [
-        "1,6",
-        "water",
-      ],
-    ],
-    "units": [
-      {
-        "conditions": [
-          [
-            "wet",
-            2,
-            null,
-          ],
-          [
-            "bolstered",
-            1,
-            7,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 888,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bulwark Strike",
-        "t": "used",
-        "target": "e101",
-        "what": "bulwark_strike",
-      },
-      {
-        "amount": 7,
-        "kind": "bolstered",
-        "rounds": 1,
-        "t": "condition",
-        "target": "ann",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bulwark Strike",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 10,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            1,
-          ],
-          "mods": [
-            {
-              "n": 3,
-              "name": "Shield",
-            },
-          ],
-          "plus": 9,
+          "plus": 6,
           "total": 10,
         },
         "t": "hit",
@@ -87444,14 +87374,144 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
       },
       {
         "actor": "ann",
+        "amount": 8,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            1,
+            4,
+          ],
+          "plus": 3,
+          "total": 8,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "bash",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Resist Bash",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "poisoned",
+            3,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "exposed",
+            2,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 892,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bash",
+        "t": "used",
+        "target": "e101",
+        "what": "bash",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 4,
+          "cancelled": {
+            "adv": [
+              "Exposed",
+            ],
+            "dis": [
+              "Poisoned",
+            ],
+          },
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bash",
+          "ok": true,
+          "target": "e101",
+          "total": 19,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            1,
+            2,
+            2,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -87583,153 +87643,15 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
       },
       {
         "actor": "ann",
-        "amount": 9,
-        "crit": false,
-        "dice": {
-          "d": 8,
-          "faces": [
-            3,
-          ],
-          "plus": 6,
-          "total": 9,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "bash",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Resist Bash",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [
-          [
-            "poisoned",
-            3,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "exposed",
-            2,
-            null,
-          ],
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 891,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bash",
-        "t": "used",
-        "target": "e101",
-        "what": "bash",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 4,
-          "cancelled": {
-            "adv": [
-              "Exposed",
-            ],
-            "dis": [
-              "Poisoned",
-            ],
-          },
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bash",
-          "ok": true,
-          "target": "e101",
-          "total": 19,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
-          "plus": 6,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -87742,14 +87664,14 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
           "bonus": 0,
           "crit": false,
           "d20": [
-            10,
+            2,
           ],
           "id": "e101",
-          "kept": 10,
+          "kept": 2,
           "kind": "save",
           "label": "Resist Bash",
           "ok": false,
-          "total": 10,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -88222,13 +88144,13 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 13,
+        "amount": 12,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
             2,
-            4,
+            5,
           ],
           "mods": [
             {
@@ -88236,8 +88158,8 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
               "name": "Wet",
             },
           ],
-          "plus": 7,
-          "total": 13,
+          "plus": 5,
+          "total": 12,
         },
         "t": "hit",
         "target": "e101",
@@ -88304,7 +88226,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           ],
         ],
         "down": false,
-        "hp": 887,
+        "hp": 888,
         "id": "e101",
         "pos": {
           "q": 2,

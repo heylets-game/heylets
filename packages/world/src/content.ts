@@ -166,9 +166,9 @@ export interface AbilityDef {
   name: string;
   stat: StatKey;
   target: AbilityTarget;
-  /** How hard it hits. A fight rolls dice sized from this (zone/kit.ts abilityDice) and adds the hero's stat, weapon and level. */
+  /** How hard it hits. A fight grows this with the hero (zone/abilityscale.ts: their stat, weapon and level, unless the ability says otherwise) and rolls dice made from it. */
   damage?: number;
-  /** How much it heals, turned into dice the same way (healDice). */
+  /** How much it heals, grown and turned into dice the same way (abilityscale.ts healDiceFor). */
   heal?: number;
   /** Applied to the user when the ability lands. */
   selfEffect?: Inflict;
