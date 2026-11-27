@@ -25,7 +25,7 @@ export const STARTING_STATS: Record<string, Stats> = {
   backend_druid:  { str: 6, int_stat: 7,  vit: 6,  agi: 5, dex: 6, wis: 9 },
   frontend_bard:  { str: 4, int_stat: 9,  vit: 5,  agi: 6, dex: 6, wis: 5 },
   staff_sage:     { str: 4, int_stat: 10, vit: 6,  agi: 5, dex: 5, wis: 10 },
-  refactor_rogue: { str: 7, int_stat: 4,  vit: 4,  agi: 7, dex: 8, wis: 4 },
+  refactor_rogue: { str: 4, int_stat: 7,  vit: 4,  agi: 7, dex: 8, wis: 4 },
   sre_warden:     { str: 9, int_stat: 4,  vit: 10, agi: 4, dex: 3, wis: 5 },
   data_warlock:   { str: 4, int_stat: 10, vit: 5,  agi: 5, dex: 6, wis: 4 },
 };
@@ -35,7 +35,7 @@ export const STARTING_STATS: Record<string, Stats> = {
 // first after the last (levelUpStat). A stat named twice comes round twice as often.
 export const LEVELUP_AUTO_ALLOC: Record<string, StatKey[]> = {
   devops_mage:    ["int_stat", "dex"],
-  qa_paladin:     ["str", "vit"],
+  qa_paladin:     ["str", "vit", "wis"],
   backend_druid:  ["wis", "vit"],
   frontend_bard:  ["int_stat", "agi"],
   staff_sage:     ["int_stat", "wis"],

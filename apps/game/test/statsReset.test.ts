@@ -15,6 +15,8 @@ function beforeAndAfter(setUp: (sql: DatabaseSync) => void): DatabaseSync {
   const files = readdirSync(dir).sort();
   const at = files.indexOf(RESET);
   const sql = new DatabaseSync(":memory:");
+  // The heroes here belong to no player: nothing but their stats is looked at.
+  sql.exec("PRAGMA foreign_keys = OFF");
   for (const file of files.slice(0, at)) sql.exec(readFileSync(new URL(file, dir), "utf8"));
   setUp(sql);
   for (const file of files.slice(at)) sql.exec(readFileSync(new URL(file, dir), "utf8"));

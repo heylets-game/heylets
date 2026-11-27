@@ -13,9 +13,10 @@ describe("progression", () => {
 
   it("rebuilds a hero at any level from levelling alone: a class stat a level, and every free point left to place", () => {
     expect(heroAtLevel("qa_paladin", 1)).toEqual({ stats: STARTING_STATS.qa_paladin, unspent: CREATION_FREE_POINTS });
-    // Levels 2 to 5: Strength, Vitality, Strength, Vitality; free points on 2 and 4.
+    // Levels 2 to 5: Strength, Vitality, Wisdom, Strength; free points on 2 and 4.
     const five = heroAtLevel("qa_paladin", 5);
-    expect(five.stats).toEqual({ ...STARTING_STATS.qa_paladin, str: STARTING_STATS.qa_paladin.str + 2, vit: STARTING_STATS.qa_paladin.vit + 2 });
+    const pal = STARTING_STATS.qa_paladin;
+    expect(five.stats).toEqual({ ...pal, str: pal.str + 2, vit: pal.vit + 1, wis: pal.wis + 1 });
     expect(five.unspent).toBe(CREATION_FREE_POINTS + 2);
     // It agrees with levelling up from level 1, but for the creation points.
     let p = { classId: "staff_sage", level: 1, xp: 0, stats: startingStats("staff_sage"), unspent: 0 };
@@ -45,10 +46,10 @@ describe("progression", () => {
     expect(out.levelsGained).toBe(2);
     // Level 2 gives a free point, level 3 none.
     expect(out.unspent).toBe(1);
-    // The Paladin grows Strength then Vitality: level 2 is Strength's turn, level 3 Vitality's.
+    // The Paladin grows Strength, Vitality, then Wisdom: level 2 is Strength's turn, level 3 Vitality's, level 4 Wisdom's.
     expect(out.stats).toEqual({ ...p.stats, str: p.stats.str + 1, vit: p.stats.vit + 1 });
     const four = applyXp(out, xpToNext(3) - 5);
-    expect(four.stats).toEqual({ ...p.stats, str: p.stats.str + 2, vit: p.stats.vit + 1 });
+    expect(four.stats).toEqual({ ...p.stats, str: p.stats.str + 1, vit: p.stats.vit + 1, wis: p.stats.wis + 1 });
     expect(p.stats.str).toBe(STARTING_STATS.qa_paladin.str);
   });
 });
