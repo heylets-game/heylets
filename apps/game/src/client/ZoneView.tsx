@@ -2709,8 +2709,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   };
 
   click.current = (pos, clicked, chosen) => {
-    // On a voyage a tap on the water is a harpoon's, not a walk's.
-    if (!clicked && voyage.click(pos)) return;
+    // On a voyage a tap on the water is a harpoon's, not a walk's: unless something is being aimed or placed, or someone
+    // is there (a squid come up beside her stands on the water, and a click on it is an attack).
+    const someoneThere = !!z && unitsAt(z, pos).some((u) => !u.lost && !u.down);
+    if (!clicked && !pick && !dev.tool && !someoneThere && voyage.click(pos)) return;
     // Any click is a new order: a walk up to the landing (or to something to search) that was under way no longer ends there.
     gateNext.current = null;
     lootNext.current = null;
