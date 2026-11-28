@@ -317,7 +317,7 @@ export const SHIPS_GUNS: string[] = Object.values(WEAPONS).filter((w) => !w.clas
 export const WEAPON_GEAR: Record<string, GearProfile> = {
   mace: {
     stats: { str: "very_high", vit: "high", agi: "low", wis: "high" },
-    extras: { to_hit: "medium", damage: "medium", healing: "low", max_hp: "low", save_dc: "low", shove: "low" },
+    extras: { to_hit: "medium", healing: "low", max_hp: "low", save_dc: "low", shove: "low" },
   },
 };
 

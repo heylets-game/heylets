@@ -307,7 +307,7 @@ describe("spending a gear rating", () => {
 
   it("has no more kinds of extra and trait than its rarity allows", () => {
     const profile: GearProfile = {
-      extras: { defence: "high", to_hit: "high", damage: "high", healing: "high", max_hp: "high" },
+      extras: { defence: "high", to_hit: "high", initiative: "high", healing: "high", max_hp: "high" },
       traits: [{ trait: "thorns", chance: 1 }, { trait: "steady", chance: 1 }, { trait: "fireproof", chance: 1 }, { trait: "swift", chance: 1 }],
     };
     const rng = makeRng(5);
