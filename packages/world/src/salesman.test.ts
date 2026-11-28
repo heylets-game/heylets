@@ -10,6 +10,7 @@ import {
   SALESMEN,
   STALL_BUYS,
   STALL_FURNITURE,
+  heroClass,
   nextSalesmanVisit,
   pubPath,
   pubRoom,
@@ -98,7 +99,7 @@ describe("what salesmen sell", () => {
     expect(names("p1")).toEqual(names("p1"));
     expect(names("p1")).not.toEqual(names("p2"));
     const curios = salesmanStock("crew-a", visitOf("curio"), "p1", "devops_mage", 5);
-    for (const e of curios) if (e.goods.kind === "item" && e.goods.item.kind === "weapon") expect(["staff"]).toContain(e.goods.item.ref);
+    for (const e of curios) if (e.goods.kind === "item" && e.goods.item.kind === "weapon") expect(heroClass("devops_mage")!.weapons).toContain(e.goods.item.ref);
   });
 
   it("gives the curio dealer only rare or better gear, dearer than the stall", () => {

@@ -140,10 +140,10 @@ export const DEFAULT_STATS: Readonly<Partial<Record<StatKey, GearRank>>> = { str
  */
 export const GEAR_TUNING = {
   /**
-   * A piece's gear rating: `byRarity` for its rarity (common, uncommon, rare, epic, legendary), and 1 more for every
-   * `tiersPerPoint` tiers of it, rounded down.
+   * A piece's gear rating: its tier × `perTier` × (1 + its rarity's multiplier in `rarityMult`: common, uncommon,
+   * rare, epic, legendary).
    */
-  rating: { byRarity: [1, 2, 3, 4, 5], tiersPerPoint: 4 },
+  rating: { perTier: 5, rarityMult: [0, 0.05, 0.1, 0.15, 0.2] },
   /** How much each rank weighs in a draw. */
   weight: { none: 0, very_low: 1, low: 2, medium: 3, high: 4, very_high: 5, extreme: 6 } as Record<GearRank, number>,
   /** What a point of each stat costs. */
@@ -173,8 +173,8 @@ export const GEAR_TUNING = {
 /** The rating a piece of this rarity (its index, 0 for common) and tier has to spend (GEAR_TUNING.rating). */
 export function gearRating(rarityIndex: number, tier: number): number {
   const r = GEAR_TUNING.rating;
-  const i = Math.min(Math.max(0, rarityIndex), r.byRarity.length - 1);
-  return r.byRarity[i] + Math.floor(Math.max(0, tier) / r.tiersPerPoint);
+  const mult = r.rarityMult[Math.min(Math.max(0, rarityIndex), r.rarityMult.length - 1)];
+  return tidy(Math.max(0, tier) * r.perTier * (1 + mult));
 }
 
 // ---------- making a piece ----------

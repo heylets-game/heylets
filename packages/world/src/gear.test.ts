@@ -74,9 +74,9 @@ describe("item generation", () => {
 
   it("has a rating by rarity and tier alone, more for either", () => {
     const r = GEAR_TUNING.rating;
-    expect(gearRating(0, 1)).toBe(r.byRarity[0] + Math.floor(1 / r.tiersPerPoint));
-    expect(gearRating(2, 1)).toBe(r.byRarity[2] + Math.floor(1 / r.tiersPerPoint));
-    expect(gearRating(0, r.tiersPerPoint)).toBe(gearRating(0, 0) + 1);
+    expect(gearRating(0, 1)).toBe(r.perTier);
+    expect(gearRating(2, 4)).toBeCloseTo(4 * r.perTier * (1 + r.rarityMult[2]), 5);
+    expect(gearRating(0, 0)).toBe(0);
     expect(gearRating(4, 20)).toBeGreaterThan(gearRating(3, 20));
     // The starting kit carries none.
     expect(statPoints(weaponItem("staff"))).toBe(0);
