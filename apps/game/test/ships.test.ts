@@ -12,6 +12,7 @@ import { harborBoard } from "../src/server/db";
 import { mendShip, shipOf } from "../src/server/db/ships";
 import { contribute } from "../src/server/projects";
 import { getZoneRow } from "../src/server/zones";
+import { othersOn } from "../src/server/routes/shared";
 import { addHero, openDb } from "./d1";
 
 let sql: DatabaseSync;
@@ -165,6 +166,23 @@ describe("how many she carries", () => {
     const went = await openNode(db, CREW, "ann", node("1,0").id, 2);
     if ("error" in went) throw new Error(went.error);
     expect(await partyOf(went.code)).toBe(2);
+  });
+});
+
+describe("what someone sailing out to a map is told", () => {
+  const onMap = (id: string, code: string) => sql.prepare("INSERT INTO zone_presence (player_id, code, fighting, seen_at) VALUES (?, ?, 0, ?)").run(id, code, Date.now());
+
+  it("says the ship is full before they set out, and lets one already ashore go back", async () => {
+    for (const id of ["cy", "dee", "eve"]) addHero(sql, { id, name: id, crew: CREW });
+    const went = await openNode(db, CREW, "ann", node("1,0").id, 4);
+    if ("error" in went) throw new Error(went.error);
+    for (const id of ["bo", "cy", "dee", "eve"]) onMap(id, went.code);
+    expect(await othersOn(db, CREW, "ann", went.code)).toEqual({ others: true, full: "The Sloop carries 4, and 4 are already ashore." });
+    // One of the four, going back to it, is not arriving.
+    expect((await othersOn(db, CREW, "bo", went.code)).full).toBeUndefined();
+    // With the Brig, there is room for one more.
+    launch("brig");
+    expect((await othersOn(db, CREW, "ann", went.code)).full).toBeUndefined();
   });
 });
 

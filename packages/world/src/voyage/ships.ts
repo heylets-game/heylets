@@ -114,6 +114,32 @@ export function reachProblem(ship: ShipDef, ring: number, place: string): string
   return `${place} lies too far out for the ${ship.name}: she sails no further than ${far} from the Harbor. The ${needs.name} will reach it, once the crew has built her at the works.`;
 }
 
+// ---------- how many go ashore ----------
+
+/**
+ * Why `arriving` more heroes may not go ashore where `ashore` already are, from a ship that carries `ship.heroes`;
+ * or null if they may. A party comes whole or not at all, so it is the whole of it that is counted.
+ */
+export function ashoreProblem(ship: ShipDef, ashore: number, arriving: number): string | null {
+  if (arriving <= 0 || ashore + arriving <= ship.heroes) return null;
+  const are = (n: number) => `${n} ${n === 1 ? "is" : "are"}`;
+  if (ashore >= ship.heroes) return `The ${ship.name} carries ${ship.heroes}, and ${are(ashore)} already ashore.`;
+  return `The ${ship.name} carries ${ship.heroes}: ${are(ashore)} ashore, and your party of ${arriving} would make ${ashore + arriving}.`;
+}
+
+/**
+ * The same, asked of a map the crew's ship took them to (`units`: the heroes on it, as the map has them), for these
+ * heroes walking on: a player's own and their party's. A hero already on the map (back from a dropped connection,
+ * or a new tab) is not arriving, and when every one of them is already there, nobody is refused. Heroes away from
+ * the map (gone, and not back) are not counted ashore.
+ */
+export function boardingProblem(ship: ShipDef, units: readonly { id: string; side: string; summon?: unknown; away?: unknown }[], arriving: readonly string[]): string | null {
+  const heroes = units.filter((u) => u.side === "hero" && !u.summon);
+  if (arriving.every((id) => heroes.some((u) => u.id === id))) return null;
+  const ashore = heroes.filter((u) => !u.away && !arriving.includes(u.id)).length;
+  return ashoreProblem(ship, ashore, arriving.length);
+}
+
 // ---------- the hull ----------
 
 /** How much hull one piece of wood mends. (A tuning value, like the ships' own numbers.) */

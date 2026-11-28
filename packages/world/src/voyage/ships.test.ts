@@ -2,7 +2,7 @@
 // and how many she carries, and mending her hull.
 
 import { describe, expect, it } from "vitest";
-import { HULL_PER_WOOD, MAX_PARTY, SHIPS, STARTING_SHIP, checkMend, cleanHull, crewShip, mendCost, nextShip, reachProblem, shipById, shipForRing, shipReaches } from "../index";
+import { HULL_PER_WOOD, MAX_PARTY, SHIPS, ashoreProblem, boardingProblem, STARTING_SHIP, checkMend, cleanHull, crewShip, mendCost, nextShip, reachProblem, shipById, shipForRing, shipReaches } from "../index";
 
 const [sloop, brig, galleon] = SHIPS;
 
@@ -69,5 +69,32 @@ describe("a ship's hull", () => {
     expect(checkMend(sloop, sloop.hull - 12, 50)).toEqual({ ok: true, wood: 3, hull: sloop.hull });
     // Not enough: every piece goes in, and she is the better for it.
     expect(checkMend(sloop, 10, 4)).toEqual({ ok: true, wood: 4, hull: 10 + 4 * HULL_PER_WOOD });
+  });
+});
+
+describe("going ashore", () => {
+  const hero = (id: string, more: { away?: true; summon?: string } = {}) => ({ id, side: "hero", ...more });
+
+  it("takes as many as the ship carries, a party counted whole, and says why not in a player's words", () => {
+    expect(ashoreProblem(sloop, 0, 4)).toBeNull();
+    expect(ashoreProblem(sloop, 3, 1)).toBeNull();
+    expect(ashoreProblem(sloop, 4, 1)).toBe("The Sloop carries 4, and 4 are already ashore.");
+    expect(ashoreProblem(sloop, 3, 2)).toBe("The Sloop carries 4: 3 are ashore, and your party of 2 would make 5.");
+    expect(ashoreProblem(sloop, 1, 4)).toBe("The Sloop carries 4: 1 is ashore, and your party of 4 would make 5.");
+    expect(ashoreProblem(brig, 4, 1)).toBeNull();
+    expect(ashoreProblem(galleon, 5, 1)).toBeNull();
+  });
+
+  it("counts the heroes on a map, not their summons nor those away, and never turns back one already there", () => {
+    const four = [hero("a"), hero("b"), hero("c"), hero("d"), { id: "wolf", side: "enemy" }, hero("imp", { summon: "a" })];
+    expect(boardingProblem(sloop, four, ["e"])).toBe("The Sloop carries 4, and 4 are already ashore.");
+    // Back again (a dropped connection), alone or with the party that came with them.
+    expect(boardingProblem(sloop, four, ["a"])).toBeNull();
+    expect(boardingProblem(sloop, [...four, hero("e", { away: true })], ["e"])).toBeNull();
+    // A hero away from the map is not ashore.
+    expect(boardingProblem(sloop, [hero("a"), hero("b"), hero("c"), hero("d", { away: true })], ["e"])).toBeNull();
+    // One of a party already there, and one not: the party is counted whole.
+    expect(boardingProblem(sloop, [hero("a"), hero("b"), hero("c")], ["c", "x"])).toBeNull();
+    expect(boardingProblem(sloop, [hero("a"), hero("b"), hero("c")], ["x", "y"])).toBe("The Sloop carries 4: 3 are ashore, and your party of 2 would make 5.");
   });
 });
