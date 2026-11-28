@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { hexDistance } from "@gantt-quest/core";
 import { HAUL_XP, createZone, standInHero, stepZone, zoneCleared, zoneOptions } from "../zone";
 import { nextTick } from "../zone/clock";
+import { shift } from "../zone/combat";
+import { makeRng } from "../rng";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types";
 import { must, fails, unit } from "../test/zoneBoard";
 import { TROUBLE_N, driftAt, driftField, hullStrikes } from "./drift";
@@ -308,6 +310,22 @@ describe("the stretch", () => {
     // Nothing was hauled aboard on this run, so nothing is paid, and nobody is the better for it.
     expect(paid.filter((e) => e.type === "grant" && e.xp > 0)).toEqual([]);
     expect(fails(state, { type: "steer", by: "ann", unit: "ann", dir: 1 })).toMatch(/over|helm/);
+  });
+});
+
+describe("her side", () => {
+  it("is a sheer drop to the sea: whoever is shoved over it is lost, with no edge to catch", () => {
+    let state = atSea();
+    // A bandit at the starboard rail, amidships, with the sea beside it.
+    const edge = stationsOn(SLOOP).find((s) => s.id === "cannon-starboard")!.pos;
+    const water = state.map.tiles.find((t) => t.biome === "water" && hexDistance(t, edge) === 1 && shipFrame(SLOOP, t).x > shipFrame(SLOOP, edge).x)!;
+    state = must(state, { type: "dev", by: "ann", dev: { op: "spawn", kinds: ["bandit"], at: edge } });
+    const bandit = state.units.find((u) => u.side === "enemy")!;
+    const ctx = { state: structuredClone(state), rng: makeRng(1), events: [] as ZoneEvent[], effects: [] };
+    const how = shift(ctx, unit(ctx.state, bandit.id), { q: water.q, r: water.r }, "ann");
+    expect(how).toBe("lost");
+    expect(ctx.events.some((e) => e.t === "roll" && e.roll.label === "Catch the edge")).toBe(false);
+    expect(ctx.events.some((e) => e.t === "sunk" && e.id === bandit.id)).toBe(true);
   });
 });
 

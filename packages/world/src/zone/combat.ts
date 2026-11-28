@@ -250,6 +250,12 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
   const into = shiftInto(state, target.pos, dest, target);
   if (!into) return "blocked";
   const was = target.pos;
+  // Over a ship's side there is no edge to catch: the sea is a sheer drop from her rail, and whoever goes over it is
+  // lost to it at once (a voyage's water: voyage/voyage.ts). Anywhere else they roll to catch the edge.
+  if (into.how === "pit" && state.options.voyage) {
+    sink(ctx, target, dest, into.pit, by);
+    return "lost";
+  }
   if (into.how !== "open") {
     const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
     const vs = dc ?? edgeDc(unitById(state, by));
