@@ -162,7 +162,12 @@ export interface Lines {
  * Her side stands near upright to the wale, then turns in through the waterline (the boot-top) and on round under
  * her, so the turn of her bilge shows above the water.
  */
-const OUT = { rail: 0.95, cap: 0.96, wale: 1.02, plank: 1, turn: 0.985, boot: 0.955, under: 0.915, bilge: 0.78, floor: 0.45 } as const;
+const OUT = { rail: 0.95, cap: 0.96, wale: 1.02, plank: 1, turn: 0.985, boot: 0.955, under: 0.915 } as const;
+/**
+ * Her bottom, from just under the waterline to the keel: a round bilge, turning in steadily all the way down (never a
+ * straight wall), sampled in BILGE.steps; `fall` how soon it turns in and `round` how full it stays.
+ */
+const BILGE = { steps: 7, fall: 1, round: 0.5 } as const;
 
 export function hullLines(spec: HullSpec): Lines {
   const { deck, unit } = spec;
@@ -225,9 +230,10 @@ function section(s: Station, spec: HullSpec): [number, number][] {
     [w * OUT.turn, waleBottom + (bootTop - waleBottom) * 0.6],
     [w * OUT.boot, bootTop],
     [w * OUT.under, bootBottom],
-    [w * OUT.bilge, s.keel * 0.4],
-    [w * OUT.floor, s.keel * 0.8],
-    [0, s.keel],
+    ...Array.from({ length: BILGE.steps }, (_, k): [number, number] => {
+      const t = (k + 1) / BILGE.steps;
+      return [w * OUT.under * Math.pow(Math.max(0, 1 - Math.pow(t, BILGE.fall)), BILGE.round), bootBottom + (s.keel - bootBottom) * t];
+    }),
   ];
 }
 
@@ -240,11 +246,13 @@ function bands(masts: number): THREE.Color[] {
   const bottom = BOAT_PAINT.bottom;
   // A bigger ship wears a broad pale band along her bulwark, as a man-of-war wears her chequer.
   const upper = masts >= 2 ? BOAT_PAINT.stripe : top;
-  return [BOAT_PAINT.stripe, shade(upper, 0.93), upper, shade(wale, 1.15), wale, shade(top, 0.9), top, boot, shade(bottom, 0.95), bottom, shade(bottom, 0.85)];
+  // Her bottom's strakes, one to each step of the bilge, alternating a shade and darker toward the keel.
+  const under = Array.from({ length: BILGE.steps }, (_, k) => shade(bottom, (k % 2 ? 1 : 0.95) * (1 - 0.12 * (k / BILGE.steps))));
+  return [BOAT_PAINT.stripe, shade(upper, 0.93), upper, shade(wale, 1.15), wale, shade(top, 0.9), top, boot, ...under];
 }
 
 /** Which of a section's bands are below the waterline, for a hull half planked on the slipway (the boot-top down). */
-const LOWER_BANDS = [7, 8, 9, 10];
+const LOWER_BANDS = Array.from({ length: BILGE.steps + 1 }, (_, k) => 7 + k);
 
 const lambert = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMaterial({ color, flatShading: true });
 
