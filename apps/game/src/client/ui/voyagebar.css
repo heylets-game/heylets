@@ -7,7 +7,6 @@
   pointer-events: none; font-size: 13px; color: var(--text, #fbe6c8);
   filter: brightness(calc(0.82 + 0.18 * var(--env-level, 1)));
 }
-.voyage-bar.low { top: 128px; }
 .voyage-bar > * { pointer-events: auto; }
 
 .vb-row {
@@ -50,10 +49,6 @@
 .vb-tip { flex-basis: 100%; text-align: left; font-size: 12px; font-style: italic; color: #d9c2a2; }
 .vb-station-head ~ .vb-tip { border-top: 1px solid rgba(0, 0, 0, 0.45); box-shadow: 0 -1px 0 rgba(214, 150, 96, 0.12); padding-top: 4px; }
 
-.vb-pips { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; }
-.vb-pip { width: 7px; height: 7px; border-radius: 50%; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(214, 150, 96, 0.3); }
-.vb-pip.mid { width: 9px; height: 9px; box-shadow: 0 0 0 1px rgba(246, 226, 161, 0.55); }
-.vb-pip.on { background: var(--t-brass-hi); box-shadow: 0 0 6px rgba(246, 226, 161, 0.8), 0 0 0 1px #6b4a12; }
 
 .vb-chip { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; border-radius: 9px; white-space: nowrap; }
 .vb-chip.ready { color: #1f3a1a; background: #a7d88a; box-shadow: 0 0 0 1px #2f5a3c; }
@@ -74,7 +69,6 @@
   .voyage-bar { top: 6px; left: 6px; right: 6px; max-width: none; align-items: stretch; font-size: 12px; }
   .vb-station { justify-content: center; }
   .vb-tip { text-align: center; }
-  .voyage-bar.low { top: 140px; }
   .vb-row { flex-wrap: wrap; justify-content: center; gap: 6px 10px; padding: 4px 8px; }
   .vb-name { flex-basis: 100%; justify-content: center; }
   .vb-name strong { font-size: 14px; }
@@ -87,8 +81,49 @@
 
 /* The map's hover card (zone/zone.css `.zone-tip`) sits at the top left too: under the bar while there is one. */
 body:has(.voyage-bar) .zone-tip { top: 140px; }
-body:has(.voyage-bar.low) .zone-tip { top: 256px; }
+body:has(.voyage-bar.compact) .zone-tip { top: 150px; }
 @media (max-width: 760px), (max-height: 520px) {
   body:has(.voyage-bar) .zone-tip { top: 150px; }
-  body:has(.voyage-bar.low) .zone-tip { top: 290px; }
+  body:has(.voyage-bar.compact) .zone-tip { top: 150px; }
+}
+
+/* The info icon at the end of the bar, and what to do here on its tooltip (on hover, or a tap on a phone). */
+.vb-info { position: relative; display: inline-flex; margin-left: auto; }
+.timber .vb-info-button, .vb-row .vb-info-button {
+  width: 22px; height: 22px; padding: 0; border-radius: 50%; font: italic bold 13px/1 Georgia, serif; color: var(--t-brass-hi);
+  background: rgba(0, 0, 0, 0.4); border: 1px solid var(--t-out); box-shadow: 0 0 0 1px var(--t-rim); cursor: help;
+}
+.vb-info-tip {
+  position: absolute; top: calc(100% + 8px); right: -6px; width: max-content; max-width: 260px; padding: 7px 10px; z-index: 2;
+  font-size: 12px; line-height: 1.35; color: var(--text, #fbe6c8); background: #2a1614; border: 2px solid var(--t-out);
+  box-shadow: 0 0 0 1px var(--t-rim), 0 6px 14px rgba(0, 0, 0, 0.55); opacity: 0; transform: translateY(-3px); pointer-events: none;
+  transition: opacity 0.12s, transform 0.12s;
+}
+.vb-info-tip::before { content: ""; position: absolute; top: -7px; right: 12px; border: 6px solid transparent; border-top-width: 0; border-bottom-color: var(--t-rim); }
+.vb-info:hover .vb-info-tip, .vb-info:focus-within .vb-info-tip { opacity: 1; transform: none; }
+
+@media (max-width: 760px), (max-height: 520px) {
+  .vb-info-tip { right: auto; left: 50%; transform: translateX(-80%); }
+  .vb-info:hover .vb-info-tip, .vb-info:focus-within .vb-info-tip { transform: translateX(-80%); }
+  .vb-info { margin-left: 0; }
+}
+
+/* In a fight: folded into the top left corner, clear of the turn order across the top. Her name gives way to her
+   glyph, the gauges keep their meters and numbers, and the station row (a cannon's Fire) stays under it. */
+.voyage-bar.compact { top: 10px; left: 10px; max-width: 300px; }
+.voyage-bar.compact .vb-row { gap: 8px; padding: 4px 8px; flex-wrap: nowrap; }
+.voyage-bar.compact .vb-name > span, .voyage-bar.compact .vb-gauge-label { display: none; }
+.voyage-bar.compact .vb-gauge { padding-left: 8px; gap: 4px; }
+.voyage-bar.compact .vb-meter { width: 44px; height: 7px; }
+.voyage-bar.compact .vb-value { min-width: 0; font-size: 11px; }
+.voyage-bar.compact .vb-info { margin-left: 2px; }
+.voyage-bar.compact .vb-station { padding: 4px 8px; gap: 4px 8px; }
+.voyage-bar.compact .vb-info-tip { right: auto; left: -8px; }
+.voyage-bar.compact .vb-info-tip::before { right: auto; left: 12px; }
+@media (max-width: 760px), (max-height: 520px) {
+  /* A phone: the turn order spans the top, so the folded bar sits just under it, still small, on the left. */
+  .voyage-bar.compact { top: 136px; left: 6px; right: auto; align-items: flex-start; }
+  .voyage-bar.compact .vb-row { flex-wrap: nowrap; justify-content: flex-start; }
+  .voyage-bar.compact .vb-name { flex-basis: auto; }
+  body:has(.voyage-bar.compact) .zone-tip { top: 250px; }
 }
