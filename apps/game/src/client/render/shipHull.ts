@@ -141,6 +141,12 @@ export interface Station {
   top: number;
   keel: number;
   level: number;
+  /**
+   * How full she is under the water here, as a share of her breadth at the waterline: 1 amidships, falling away
+   * toward her stern (her run, up to the sternpost) and her forefoot, so below the water she is a ship's shape and
+   * not a box. The deeper, the more of it (section).
+   */
+  run: number;
 }
 
 /** Her lines as curves of z, and the stations they are drawn through. */
@@ -168,6 +174,12 @@ const OUT = { rail: 0.95, cap: 0.96, wale: 1.02, plank: 1, turn: 0.985, boot: 0.
  * straight wall), sampled in BILGE.steps; `fall` how soon it turns in and `round` how full it stays.
  */
 const BILGE = { steps: 7, fall: 1, round: 0.5 } as const;
+/**
+ * How she fines away under the water toward her ends (Station.run): to `post` of her breadth at the sternpost,
+ * over the last `aft` (in hexes' units) of her length astern of her deck's end and forward of it; and to `forefoot`
+ * at her stem (her bow is fine already: this is how much finer still below).
+ */
+const UNDERWATER = { post: 0.12, aft: 2.4, forefoot: 0.5 } as const;
 
 export function hullLines(spec: HullSpec): Lines {
   const { deck, unit } = spec;
@@ -188,9 +200,13 @@ export function hullLines(spec: HullSpec): Lines {
     [poopTop + spec.bulwark * 1.25, poopTop + spec.bulwark, deck.y + spec.bulwark * (spec.poop ? 1.15 : 1.04), deck.y + spec.bulwark, deck.y + spec.bulwark * 1.04, castle + spec.bulwark * 0.95, castle + spec.bulwark * 1.75],
   );
   const d = spec.draft;
-  const keel = smooth([aft, deck.aft, 0, deck.fore, deck.fore + spec.bow * 0.5, fore], [-0.25 * d, -0.8 * d, -d, -0.95 * d, -0.62 * d, -0.04 * d]);
+  // Her keel has rocker, as a ship's does: deepest amidships, sweeping up forward into her stem and aft to a short
+  // sternpost under her counter, so her stern overhangs the water rather than standing in it.
+  const keel = smooth([aft, deck.aft, 0, deck.fore, deck.fore + spec.bow * 0.5, fore], [-0.08 * d, -0.5 * d, -d, -0.78 * d, -0.38 * d, -0.02 * d]);
   const level = (z: number) => (z < spec.quarter - 1e-6 ? poopTop : z > deck.fore + 1e-6 ? castle : deck.y);
-  const at = (z: number): Station => ({ z, half: Math.max(0, half(z)), top: top(z), keel: keel(z), level: level(z) });
+  // Under the water she fines away to her sternpost aft and her forefoot forward (UNDERWATER).
+  const run = smooth([aft, deck.aft + UNDERWATER.aft * unit, 0, deck.fore, fore], [UNDERWATER.post, 1, 1, 1, UNDERWATER.forefoot]);
+  const at = (z: number): Station => ({ z, half: Math.max(0, half(z)), top: top(z), keel: keel(z), level: level(z), run: Math.max(0.05, run(z)) });
   // Finely along her, and exactly at the deck's ends, where the raised decks begin.
   const zs = new Set<number>([deck.aft, spec.quarter, deck.fore]);
   const n = Math.max(24, Math.round((fore - aft) / (0.45 * unit)));
@@ -232,7 +248,9 @@ function section(s: Station, spec: HullSpec): [number, number][] {
     [w * OUT.under, bootBottom],
     ...Array.from({ length: BILGE.steps }, (_, k): [number, number] => {
       const t = (k + 1) / BILGE.steps;
-      return [w * OUT.under * Math.pow(Math.max(0, 1 - Math.pow(t, BILGE.fall)), BILGE.round), bootBottom + (s.keel - bootBottom) * t];
+      // Finer the deeper toward her ends (her run aft, her forefoot), full amidships.
+      const fine = 1 + (s.run - 1) * Math.min(1, t * 1.6);
+      return [w * OUT.under * fine * Math.pow(Math.max(0, 1 - Math.pow(t, BILGE.fall)), BILGE.round), bootBottom + (s.keel - bootBottom) * t];
     }),
   ];
 }
