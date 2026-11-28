@@ -15,8 +15,9 @@
 // bulwark with a rail along the top, curving ahead of the deck to a pointed
 // bow under a raised forecastle and running back past it to a square
 // transom. A longer deck steps more masts (one on a Sloop, two on a Brig,
-// three on a Galleon), and a ship with more masts has a raised deck aft (a
-// quarterdeck, then a high poop). A one-master is rigged fore-and-aft (a
+// three on a Galleon), and every ship has a raised deck aft over her last
+// rows (the rules' QUARTERDECK, walked on at sea), running back over her
+// stern. A one-master is rigged fore-and-aft (a
 // gaff mainsail and a jib), a bigger ship square-rigged, with a gaff sail on
 // her mizzen when she has three masts. So a ship added to the catalogue is
 // drawn without a line being written here.
@@ -27,7 +28,7 @@
 // a few control stations, sampled finely along her length.
 
 import * as THREE from "three";
-import { BOW_LINES, shipPlan, sternWidth } from "@gantt-quest/world";
+import { BOW_LINES, QUARTERDECK, shipPlan, sternWidth } from "@gantt-quest/world";
 import { foldByLook } from "./places/kit";
 import { BOAT_PAINT, beam } from "./rowboat";
 
@@ -46,6 +47,8 @@ export interface HullSpec {
   /** How far her forecastle (over the bow) and her raised deck aft stand over the main deck: 0 for none. */
   forecastle: number;
   poop: number;
+  /** Where her raised deck aft begins (z): its break, between the main deck's last row and the raised deck's first. */
+  quarter: number;
   /** How deep her keel lies under the water amidships. */
   draft: number;
   /** Where each mast is stepped (z), aft first; and the tallest one's height over the deck. */
@@ -87,7 +90,8 @@ export function hullSpec(deck: { cols: number; rows: number }, scale: HullScale)
   const fore = length / 2;
   const between = (i: number) => fore - ROW_STEP * k - (i + 0.5) * ROW_STEP * k;
   const first = count === 1 ? Math.floor(deck.rows * 0.3) : Math.round(deck.rows * 0.22);
-  const last = Math.round(deck.rows * 0.7);
+  // (Forward of her raised deck aft, a row clear of its break.)
+  const last = Math.min(Math.round(deck.rows * 0.7), deck.rows - plan.quarter - 2);
   const masts: number[] = [];
   for (let m = 0; m < count; m++) masts.push(between(count === 1 ? first : Math.round(first + ((last - first) * m) / (count - 1))));
   masts.sort((a, b) => a - b);
@@ -100,7 +104,9 @@ export function hullSpec(deck: { cols: number; rows: number }, scale: HullScale)
     bow,
     bulwark: 0.55 * rise,
     forecastle: 0.32 * rise,
-    poop: count >= 3 ? 0.72 * rise : count === 2 ? 0.38 * rise : 0,
+    // As high over the main deck as the map draws its raised rows (a tile's top is 1.1 to each of its `h`).
+    poop: QUARTERDECK.rise * 1.1 * rise,
+    quarter: -length / 2 + (0.75 + 1.5 * plan.quarter) * k,
     draft: 1.5 * k,
     masts,
     tall: (length + bow + stern) * 0.7 + (count - 1) * 0.6 * k,
@@ -173,15 +179,15 @@ export function hullLines(spec: HullSpec): Lines {
   const poopTop = deck.y + spec.poop;
   const castle = deck.y + spec.forecastle;
   const top = smooth(
-    [aft, deck.aft, deck.aft + 1.6 * unit, 0, deck.fore - 1.2 * unit, deck.fore, fore],
+    [aft, spec.quarter, spec.quarter + 1.2 * unit, 0, deck.fore - 1.2 * unit, deck.fore, fore],
     [poopTop + spec.bulwark * 1.25, poopTop + spec.bulwark, deck.y + spec.bulwark * (spec.poop ? 1.15 : 1.04), deck.y + spec.bulwark, deck.y + spec.bulwark * 1.04, castle + spec.bulwark * 0.95, castle + spec.bulwark * 1.75],
   );
   const d = spec.draft;
   const keel = smooth([aft, deck.aft, 0, deck.fore, deck.fore + spec.bow * 0.5, fore], [-0.25 * d, -0.8 * d, -d, -0.95 * d, -0.62 * d, -0.04 * d]);
-  const level = (z: number) => (z < deck.aft - 1e-6 ? poopTop : z > deck.fore + 1e-6 ? castle : deck.y);
+  const level = (z: number) => (z < spec.quarter - 1e-6 ? poopTop : z > deck.fore + 1e-6 ? castle : deck.y);
   const at = (z: number): Station => ({ z, half: Math.max(0, half(z)), top: top(z), keel: keel(z), level: level(z) });
   // Finely along her, and exactly at the deck's ends, where the raised decks begin.
-  const zs = new Set<number>([deck.aft, deck.fore]);
+  const zs = new Set<number>([deck.aft, spec.quarter, deck.fore]);
   const n = Math.max(24, Math.round((fore - aft) / (0.45 * unit)));
   for (let i = 0; i <= n; i++) zs.add(aft + ((fore - aft) * i) / n);
   const stations = [...zs].sort((a, b) => a - b).map(at);
@@ -433,10 +439,12 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
         if (eb - ea > 0.2 * u) put(hull, new THREE.BoxGeometry(0.025 * u, 0.006, eb - ea - 0.08 * u), dark, x, y + 0.004, (ea + eb) / 2);
       }
     };
-    decking(deck.aft, deck.fore, opts.open ? deck.y - 0.015 : deck.y, planks);
-    if (!opts.open) seams(deck.aft + 0.1 * u, deck.fore - 0.1 * u, deck.y);
-    decking(lines.aft, deck.aft, stern.level, spec.poop ? raised : planks);
-    if (spec.poop) seams(lines.aft + 0.12 * u, deck.aft - 0.1 * u, stern.level);
+    // (At sea the map's own tiles are her main deck and her raised deck aft: under them, a margin round their edges.)
+    decking(spec.quarter, deck.fore, opts.open ? deck.y - 0.015 : deck.y, planks);
+    if (!opts.open) seams(spec.quarter + 0.1 * u, deck.fore - 0.1 * u, deck.y);
+    decking(deck.aft, spec.quarter, opts.open ? stern.level - 0.015 : stern.level, raised);
+    decking(lines.aft, deck.aft, stern.level, raised);
+    seams(lines.aft + 0.12 * u, (opts.open ? deck.aft : spec.quarter) - 0.1 * u, stern.level);
     decking(deck.fore, lines.fore, deck.y + spec.forecastle, raised);
     seams(deck.fore + 0.1 * u, deck.fore + spec.bow * 0.7, deck.y + spec.forecastle);
 
@@ -455,7 +463,8 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
       const steps = Math.max(1, Math.round(rise / (0.18 * u)));
       for (let k = 0; k < steps; k++) put(hull, new THREE.BoxGeometry(0.7 * u, rise / steps, 0.2 * u), dark, 0, deck.y + (rise / steps) * (k + 0.5), z + facing * (0.12 + (steps - 1 - k) * 0.2) * u);
     };
-    brk(deck.aft, spec.poop, 1);
+    // (At sea the raised deck's own tiles make its break, edge and all, where the hexes meet.)
+    if (!opts.open) brk(spec.quarter, spec.poop, 1);
     brk(deck.fore, spec.forecastle, -1);
 
     // ---- her rail, capping the bulwarks round from the transom to the stem ----

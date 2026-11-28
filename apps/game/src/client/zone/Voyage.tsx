@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DECK_RISE, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -38,6 +38,7 @@ import { HelmWheel } from "../ui/HelmWheel";
 import { tileTop, type WorldRenderer } from "../render/WorldRenderer";
 import { buildShip, hullSpec, sway, type ShipBuild } from "../render/shipHull";
 import { BoatWake } from "../render/wake";
+import { BOAT_PAINT, beam } from "../render/rowboat";
 import { BowWave } from "../render/bowWave";
 import { AimArc } from "../render/aimArc";
 import { audio } from "../audio/engine";
@@ -47,6 +48,8 @@ import { sounds } from "../audio/gameSounds";
 const SQRT3 = Math.sqrt(3);
 const SEA_TOP = tileTop({ q: 0, r: 0, biome: "water", h: 0 });
 const DECK_TOP = tileTop({ q: 0, r: 0, biome: "dock", h: DECK_RISE });
+/** How high whatever stands on a hex of her deck stands: her raised deck aft is a step up. */
+const deckTop = (v: VoyageOptions, at: HexPos) => (onQuarterdeck(v, at) ? tileTop({ q: 0, r: 0, biome: "dock", h: DECK_RISE + QUARTERDECK.rise }) : DECK_TOP);
 /** How fast she seems to go, in world units a second: as fast as the sea runs astern past her (drift.ts), a hex's step being √3. */
 const WAY = DRIFT_PACE * SQRT3;
 /** How fast a harpoon flies, world units a second: how long after the gun's clack its splash is heard. */
@@ -547,6 +550,8 @@ class VoyageLayer {
       return Math.abs(x - this.middle.x) <= ship.lines.sideAt(along, station.level) ? SEA_TOP + station.level : null;
     });
 
+    this.quarterRail(v);
+
     // Her stations, stood on the deck where their hexes are. A gun is set against her rail on its own side, with its
     // muzzle out over it (wherever on that side its hex lies: the rows are staggered), and the cannon's barrel run
     // out through a port in her side.
@@ -561,7 +566,7 @@ class VoyageLayer {
       // against the rail on its own side.
       model.position.x = station.side === 0 ? this.middle.x : this.middle.x + station.side * (inboard - (station.kind === "cannon" ? 0.32 : 0.4));
       model.position.z = at.z;
-      model.position.y = DECK_TOP;
+      model.position.y = deckTop(v, station.pos);
       this.group.add(model);
       stands.push({ id: station.id, root: model, at: station.pos });
       this.models.set(station.id, model);
@@ -574,6 +579,47 @@ class VoyageLayer {
       }
     }
     this.renderer.setStandPicks(stands);
+  }
+
+  /**
+   * A rail along the break of her raised deck aft, following the hexes' edges where it stands over the main deck:
+   * turned posts and a cap, open in the middle where the step up is.
+   */
+  private quarterRail(v: VoyageOptions) {
+    const timber = new THREE.MeshLambertMaterial({ color: BOAT_PAINT.timber, flatShading: true });
+    const pale = new THREE.MeshLambertMaterial({ color: "#d9c59a", flatShading: true });
+    const last = DECK_MARGIN + v.deck.rows - 1;
+    const top = deckTop(v, { q: DECK_MARGIN - Math.floor(last / 2), r: last });
+    const lower = (p: HexPos) => onDeck(v, p) && !onQuarterdeck(v, p);
+    // The column the step up is in: the helm's.
+    const helm = stationsOn(v).find((s) => s.kind === "helm");
+    const gap = helm ? (helm.pos.q + helm.pos.r / 2) * SQRT3 : this.middle.x;
+    const rail = new THREE.Group();
+    const put = (geo: THREE.BufferGeometry, look: THREE.Material, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(geo, look);
+      mesh.position.set(x, y, z);
+      rail.add(mesh);
+    };
+    for (let r = DECK_MARGIN; r < DECK_MARGIN + v.deck.rows; r++) {
+      for (let c = DECK_MARGIN; c < DECK_MARGIN + v.deck.cols; c++) {
+        const t = { q: c - Math.floor(r / 2), r };
+        if (!onQuarterdeck(v, t)) continue;
+        const x = (t.q + t.r / 2) * SQRT3;
+        const z = t.r * 1.5;
+        if (Math.abs(x - gap) < 0.5) continue;
+        // Its two fore edges, toward the rows ahead: from its fore point to each upper corner.
+        for (const [dq, sx] of [[0, -1], [1, 1]] as const) {
+          if (!lower({ q: t.q + dq, r: t.r - 1 })) continue;
+          const a = new THREE.Vector3(x, top, z - 1);
+          const b = new THREE.Vector3(x + (sx * SQRT3) / 2, top, z - 0.5);
+          for (const p of [a, b]) put(new THREE.CylinderGeometry(0.035, 0.045, 0.34, 6), pale, p.x, top + 0.17, p.z);
+          const mid = a.clone().lerp(b, 0.5);
+          put(new THREE.CylinderGeometry(0.035, 0.045, 0.34, 6), pale, mid.x, top + 0.17, mid.z);
+          rail.add(beam(a.clone().setY(top + 0.36), b.clone().setY(top + 0.36), 0.08, 0.05, timber));
+        }
+      }
+    }
+    this.group.add(rail);
   }
 
   /** The guns your hero stands at, and how to loose one (zone/zone.ts `harpoon`): told by the view each time it draws. */
@@ -644,7 +690,7 @@ class VoyageLayer {
     swivel.rotation.y += (turn - swivel.rotation.y) * 0.35;
     this.pointing.set(s * Math.cos(swivel.rotation.y), 0, -s * Math.sin(swivel.rotation.y));
     if (!this.manned) return;
-    const at = this.onSwivel(station, MAN_AT, 0).setY(DECK_TOP);
+    const at = this.onSwivel(station, MAN_AT, 0).setY(this.v ? deckTop(this.v, station.pos) : DECK_TOP);
     this.renderer.setManning(this.manned, { at, face: Math.atan2(this.pointing.x, this.pointing.z) });
   }
 

@@ -87,8 +87,10 @@ line off once it is done.
   allow for it. Her sails do not turn with the helm, and a strike on her hull shows only as spray (no shudder).
 - The sea's faint hex outlines show all over a voyage's water, round the hull too: they are the water tiles' own
   shading (the harbor's water has them as well), not a seam of the ring round the deck.
-- The forecastle and the raised deck aft that the ship's hull draws past the deck's ends stand over water hexes: a tap
-  there is a tap on the water (a harpoon aimed at it), and nobody can walk up on them.
+- The forecastle and the stern the ship's hull draws past the deck's tiles stand over water hexes: a squid comes up
+  there and stands on them, but no hero can walk up on them. The raised deck aft (`QUARTERDECK` in voyage.ts) is
+  walkable; a forecastle could be raised the same way. Highlights on those water hexes (a fight's reach) are drawn at
+  the water, under the hull.
 - The open sea's sounds (the `waves` and `rough_waves` beds, and the `sea.*` events) are synthesized in
   `audio/synth.ts`: bounce recordings and name them in the manifest.
 - Nothing pushes the open sea rougher than the weather yet: a squall or a kraken's passage can call

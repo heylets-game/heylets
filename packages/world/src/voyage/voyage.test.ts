@@ -8,7 +8,7 @@ import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types
 import { must, fails, unit } from "../test/zoneBoard";
 import { TROUBLE_N, driftAt, driftField, hullStrikes } from "./drift";
 import { SEA_TROUBLE, TRIP_TROUBLE, troublePlan } from "./trouble";
-import { DECK_MARGIN, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
+import { DECK_MARGIN, QUARTERDECK, onQuarterdeck, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
 
 const SLOOP: VoyageOptions = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8, ms: 60_000 };
 const T0 = 1_000_000;
@@ -61,6 +61,23 @@ describe("a ship's deck", () => {
     expect(port.y).toBeGreaterThan(1);
     expect(helm.y).toBeLessThan(-1);
     expect(Math.abs(helm.x)).toBeLessThan(0.6);
+  });
+
+  it("has a raised deck aft, a step up from the main deck, with the helm on it", () => {
+    let state = atSea();
+    const up = state.map.tiles.filter((t) => onQuarterdeck(SLOOP, t));
+    expect(up).toHaveLength(SLOOP.deck.cols * QUARTERDECK.rows);
+    for (const t of up) expect(t).toMatchObject({ biome: "dock", elev: 1 });
+    expect(state.map.tiles.filter((t) => t.biome === "dock" && !onQuarterdeck(SLOOP, t)).every((t) => (t.elev ?? 0) === 0)).toBe(true);
+    const helm = stationsOn(SLOOP).find((s) => s.kind === "helm")!;
+    expect(onQuarterdeck(SLOOP, helm.pos)).toBe(true);
+    // Down to the main deck and back up: a step anyone can take.
+    const below = { q: helm.pos.q, r: helm.pos.r - QUARTERDECK.rows };
+    expect(onQuarterdeck(SLOOP, below)).toBe(false);
+    state = walkTo(state, below);
+    expect(unit(state, "ann").pos).toEqual(below);
+    state = must(state, { type: "move", by: "ann", unit: "ann", to: helm.pos });
+    expect(unit(state, "ann").pos).toEqual(helm.pos);
   });
 
   it("keeps the clock running while she sails, and time at sea with it", () => {

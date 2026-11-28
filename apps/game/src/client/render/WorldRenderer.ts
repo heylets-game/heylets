@@ -529,6 +529,9 @@ export { hexToWorld };
 export const tileTop = (t: Tile | undefined) => (!t ? 0.2 : t.biome === "water" ? 0.14 : 0.35 + t.h * 1.1);
 /** A room's floor, which wall pieces' heights are measured from. */
 const FLOOR_TOP = tileTop({ q: 0, r: 0, biome: "floor", h: BASE_HEIGHT.floor });
+/** How high over the water any deck a view lays over it may stand (setDecked), and how finely a ray is marched through that band to find it. */
+const DECKED_ABOVE = 2.2;
+const DECKED_STEPS = 48;
 /** How high the hover marker's column of light rises, in world units. */
 const HOVER_BEAM = 1.5;
 
@@ -3758,6 +3761,27 @@ export class WorldRenderer {
   }
 
   /**
+   * Where the pointer's ray first meets water a view has decked over, nearer than `before` along it: that deck is
+   * what is seen there, so pointing at it means the water hex under it (whoever stands there stands on it). Marched
+   * through the band of heights a deck can have, which is short.
+   */
+  private deckedHit(ray: THREE.Ray, before: number): HexPos | null {
+    if (!this.decked || !this.state || Math.abs(ray.direction.y) < 1e-4) return null;
+    const along = (y: number) => (y - ray.origin.y) / ray.direction.y;
+    const [from, to] = [Math.max(0, along(DECKED_ABOVE)), Math.min(before, along(tileTop({ q: 0, r: 0, biome: "water", h: 0 })))];
+    if (!(to > from)) return null;
+    const p = new THREE.Vector3();
+    for (let i = 0; i <= DECKED_STEPS; i++) {
+      ray.at(from + ((to - from) * i) / DECKED_STEPS, p);
+      const top = this.decked(p.x, p.z);
+      if (top === null || p.y > top) continue;
+      const hex = worldToHex(p.x, p.z);
+      return tileAt(this.state.map, hex)?.biome === "water" ? hex : null;
+    }
+    return null;
+  }
+
+  /**
    * Where a unit of this kind (a sprite key) stands with its anchor on `pos`: the middle of its hex, or for one that
    * stands on three (ENEMIES `size`) the middle of all three, on the highest of them.
    */
@@ -5623,6 +5647,11 @@ export class WorldRenderer {
     const hit = this.raycaster.intersectObject(this.terrain)[0];
     this.pickedOn = this.terrain;
     this.pickedGround = hit;
+    // Water decked over (a ship's hull past her deck's tiles): pointing at that deck means the hex under it.
+    {
+      const over = this.deckedHit(this.raycaster.ray, hit?.distance ?? Infinity);
+      if (over) return over;
+    }
     // A building stands up out of several hexes: pointing at it means its door, not the ground behind its roof.
     {
       const places = this.poiGroup.children.filter((g) => g.userData.door && g.visible);

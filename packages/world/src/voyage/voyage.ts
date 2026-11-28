@@ -138,15 +138,27 @@ export const onDeck = (v: VoyageOptions, p: HexPos): boolean => p.r >= DECK_MARG
  * her side shows, turning in under her at the waterline.
  */
 export const DECK_RISE = 0.45;
+/**
+ * Every ship's raised deck aft, where the helm is: her last `rows` rows of deck stand a level up (a tile's `elev`, so
+ * a step up from the main deck that anyone can take, and high ground for a shot), drawn `rise` higher (a tile's `h`).
+ * The hull is drawn to it (the client's render/shipHull.ts reads it through `shipPlan`).
+ */
+export const QUARTERDECK = { rows: 2, rise: 0.55 } as const;
+/** Whether a hex of the deck is on her raised deck aft. */
+export const onQuarterdeck = (v: VoyageOptions, p: HexPos): boolean => onDeck(v, p) && p.r >= DECK_MARGIN + v.deck.rows - shipPlan(v.deck).quarter;
 
 /** The map a voyage is sailed on: planks where the deck is, the sea everywhere else, and the stern for a start. */
 export function deckPlan(v: VoyageOptions): { map: WorldMap; start: HexPos } {
   const grid = deckGrid(v);
-  const tiles: Tile[] = allHexesInGrid(grid).map((p) => ({ q: p.q, r: p.r, biome: onDeck(v, p) ? "dock" : "water", h: onDeck(v, p) ? DECK_RISE : 0, elev: 0 }));
+  const tiles: Tile[] = allHexesInGrid(grid).map((p) => {
+    if (!onDeck(v, p)) return { q: p.q, r: p.r, biome: "water", h: 0, elev: 0 };
+    const up = onQuarterdeck(v, p);
+    return { q: p.q, r: p.r, biome: "dock", h: DECK_RISE + (up ? QUARTERDECK.rise : 0), elev: up ? 1 : 0 };
+  });
   return { map: { grid, tiles, pois: [] }, start: hexAt(DECK_MARGIN + Math.floor(v.deck.cols / 2), DECK_MARGIN + v.deck.rows - 2) };
 }
 
-/** Her stations: a harpoon gun each side by the bow, a cannon each side amidships, and the helm at the stern. */
+/** Her stations: a harpoon gun each side by the bow, a cannon each side amidships, and the helm on her raised deck aft. */
 export function stationsOn(v: VoyageOptions): Station[] {
   const bow = DECK_MARGIN + 1;
   const mid = DECK_MARGIN + Math.floor(v.deck.rows / 2);
@@ -196,11 +208,13 @@ export interface ShipPlan {
   bow: number;
   stern: number;
   masts: number;
+  /** How many of her rows aft are her raised deck (QUARTERDECK). */
+  quarter: number;
 }
 export function shipPlan(deck: { cols: number; rows: number }): ShipPlan {
   const masts = Math.max(1, Math.floor((deck.rows - 6) / 2));
   const half = (deck.cols + 0.5) / 2;
-  return { half, side: 0.3 / SQRT3, deckHalf: ((deck.rows - 1) * (SQRT3 / 2) + SQRT3) / 2, bow: half * 1.35, stern: (0.55 + 0.85 * (masts - 1)) / SQRT3, masts };
+  return { half, side: 0.3 / SQRT3, deckHalf: ((deck.rows - 1) * (SQRT3 / 2) + SQRT3) / 2, bow: half * 1.35, stern: (0.55 + 0.85 * (masts - 1)) / SQRT3, masts, quarter: Math.min(QUARTERDECK.rows, deck.rows - 3) };
 }
 /** How wide her hull is (a share of her widest) along her bow, from the deck's end (0) to the stem (1): the drawing's curve goes through these. */
 export const BOW_LINES: readonly [number, number][] = [[0, 0.97], [0.4, 0.74], [0.75, 0.38], [1, 0]];
