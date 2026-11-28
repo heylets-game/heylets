@@ -31,7 +31,18 @@ const UNIFORMS = {
   waterStanding: { value: Array.from({ length: STANDING }, () => new THREE.Vector4(0, 0, 0, 0)) },
   // Rings opening where something touched the water: where (x, z) and when (on the water's clock).
   waterRipples: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector3(0, 0, -99)) },
+  // A reflection laid over the water (mirror.ts): its texture, from a water point to it, and whether there is one.
+  waterMirrorMap: { value: null as THREE.Texture | null },
+  waterMirrorMatrix: { value: new THREE.Matrix4() },
+  waterMirrorOn: { value: 0 },
 };
+
+/** The reflection the water shows this frame (mirror.ts), or null for none. */
+export function setWaterMirror(map: THREE.Texture | null, matrix: THREE.Matrix4) {
+  UNIFORMS.waterMirrorMap.value = map;
+  UNIFORMS.waterMirrorOn.value = map ? 1 : 0;
+  UNIFORMS.waterMirrorMatrix.value.copy(matrix);
+}
 
 /** Something standing in the water for the sea to foam round: rocks, a wreck. */
 export type Standing = { x: number; z: number; /** Half its length along x; 0 for something round. */ half: number; /** How far from its middle line its edge is. */ radius: number };
@@ -214,6 +225,9 @@ varying float vGround;
 #endif
 uniform vec4 waterStanding[${STANDING}];
 uniform vec3 waterRipples[${RIPPLES}];
+uniform sampler2D waterMirrorMap;
+uniform mat4 waterMirrorMatrix;
+uniform float waterMirrorOn;
 varying vec3 vWaterPos;
 #ifdef WATER_TILES
 varying vec2 vWaterTile;
@@ -593,6 +607,17 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
     float mirror = clamp(0.9 * pow(1.0 - max(dot(tilt, eye), 0.0), 2.0), 0.0, 0.45) * (1.0 - 0.6 * caustic) * skyShow;
     diffuseColor.rgb = sea * (1.0 - mirror);
     waterShine = waterSky * mirror * 0.85;
+    // What stands over the water seen in it (mirror.ts): dimmer than itself and tinted by the sea, broken up by the
+    // waves, and stronger where the water is seen at a slant.
+    if (waterMirrorOn > 0.5) {
+      vec4 mp = waterMirrorMatrix * vec4(vWaterPos, 1.0);
+      vec2 muv = mp.xy / mp.w + tilt.xz * 0.05;
+      vec4 seen = texture2D(waterMirrorMap, muv);
+      float slant = 0.45 + 0.4 * pow(1.0 - max(dot(eye, vec3(0.0, 1.0, 0.0)), 0.0), 1.5);
+      float k = seen.a * slant * (1.0 - foam) * (1.0 - 0.5 * caustic);
+      diffuseColor.rgb *= 1.0 - k;
+      waterShine = mix(waterShine, seen.rgb * mix(vec3(1.0), sea * 1.6, 0.35) * 0.75, k);
+    }
     // The caustics are light themselves, so the sky's reflection does not hide them: they glow in the colour of
     // the sun or moon, stronger the higher it stands, and warm where a lantern or fire reaches (below).
     vec3 causticGlow = caustic * clear * (0.6 + 0.8 * mirror / 0.45);

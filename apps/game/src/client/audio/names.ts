@@ -39,7 +39,7 @@ export const ZONE_CONDITION_SOUNDS = ["poisoned", "prone", "wet"] as const;
  * The open sea round a ship under way: a wave slapping her hull, a crest breaking near her; a harpoon loosed and
  * going into the water, something hauled aboard, a rock striking her, and a creature surfacing.
  */
-export const SEA_SOUNDS = ["slap", "crash", "harpoon", "splash", "haul", "strike", "breach"] as const;
+export const SEA_SOUNDS = ["slap", "crash", "harpoon", "splash", "haul", "strike", "breach", "bell"] as const;
 export type SeaSound = (typeof SEA_SOUNDS)[number];
 
 /** The pub's game tables. */

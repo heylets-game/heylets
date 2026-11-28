@@ -53,6 +53,7 @@ import { CombatView, cutawayButton, type CutSpot } from "./cutaway";
 import { FLOOR_RANGE, FightCamera, SHOT_BOX, type Box, type Lens, type ShotEnd } from "./fightCamera";
 import { HoverGlow } from "./hoverGlow";
 import { buildTownDressing, type TownDressing } from "./townDressing";
+import { WaterMirror } from "./mirror";
 import { GROUND_KIND, addFancyWater, addWaterRipple, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
 import { easeSea, roughen, roughness, seaFromSky, seaState, type SeaState } from "./seaState";
 import { audio } from "../audio/engine";
@@ -1612,6 +1613,7 @@ export class WorldRenderer {
     this.carried?.release();
     this.noWait();
     cancelAnimationFrame(this.raf);
+    this.mirror.dispose();
     this.veil?.dispose();
     this.unhearLooks?.();
     this.unhearEmotes?.();
@@ -3758,6 +3760,15 @@ export class WorldRenderer {
   private decked: ((x: number, z: number) => number | null) | null = null;
   setDecked(deck: ((x: number, z: number) => number | null) | null) {
     this.decked = deck;
+  }
+
+  /**
+   * What a view wants seen reflected in the water (a ship's hull and rig, at sea), lying at `level` (world y): drawn
+   * into the fancy water with "Fancy graphics" on (mirror.ts). None to stop.
+   */
+  private mirror = new WaterMirror();
+  setMirror(roots: THREE.Object3D[], level = 0) {
+    this.mirror.set(roots, level);
   }
 
   /**
@@ -6593,8 +6604,11 @@ export class WorldRenderer {
       if (unit.path.length > 0) unit.floorSat = false;
       const onFloor = !!unit.floorSat && !flat && !unit.seated && !unit.boat?.visible;
       if (onFloor || unit.floor) unit.floor = onFloor ? Math.min(1, (unit.floor ?? 0) + dt / SIT_S) : Math.max(0, (unit.floor ?? 0) - dt / STAND_S);
-      // Your own hero, standing idle, looks toward the pointer; with the bag open they turn to face you.
-      if (id === this.state?.you && unit.path.length === 0 && !unit.asleep && !flat && !this.minigame) {
+      // Your own hero, standing idle, looks toward the pointer; with the bag open they turn to face you. (Not while
+      // manning something: they face the way it points, set above.)
+      if (unit.manning && unit.path.length === 0) {
+        // (Nothing more: the station has them.)
+      } else if (id === this.state?.you && unit.path.length === 0 && !unit.asleep && !flat && !this.minigame) {
         if (this.faceFront) unit.turnGoal = this.yaw;
         else if (this.gaze && this.pointer.inside && !this.gazeHeld) {
           const dx = this.gaze.x - p.x;
@@ -6829,6 +6843,7 @@ export class WorldRenderer {
       if (!this.resting) this.veil?.draw(this.renderer, 1, this.clock, this.fine * 2);
       return;
     }
+    if (this.mirror.on) this.mirror.render(this.renderer, this.scene, this.camera, this.clock, fancy.get());
     if (this.post) {
       this.air.outdoors = this.ambience.openSky && !this.roofed;
       this.air.clock = this.clock;

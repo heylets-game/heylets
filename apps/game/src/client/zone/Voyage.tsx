@@ -75,6 +75,9 @@ const SWIVEL_Y = 0.56;
 const SWIVEL_MAX = 1.35;
 /** Where whoever mans a harpoon gun stands, behind its handle (in the swivel's own frame, outboard being +x). */
 const MAN_AT = -1.0;
+/** Where whoever takes the helm stands, aft of the wheel (world units); and how far the wheel spins for each radian she turns. */
+const HELM_STAND = 0.5;
+const HELM_SPIN = 6;
 /** A harpoon in flight: how long it takes, at least and for each world unit it flies; how long the catch takes hauling in. */
 const FLIGHT = { base: 0.2, perUnit: 0.035 };
 /** The least a catch takes hauling in, however late the bolt strikes: otherwise it comes in as long as the gun takes to load again. */
@@ -88,8 +91,8 @@ const WAIT_S = 0.8;
  * How she turns into a lane: the sea is swung round her (she stands still on the map, so it is the sea that turns, as
  * it looks from her own deck) by as much as she heads off her course, which follows how fast the helm is carrying her
  * across `LEAD` ms ahead, so her bow comes round before she moves over: `MAX` (radians) at the fastest a lane's turn
- * carries her, eased toward at `EASE` a second. She heels into the turn with it, `HEEL` (radians) at the most: her hull
- * and rig only, since the deck is the map's own tiles and stays level.
+ * carries her, eased toward at `EASE` a second. She heels into the turn with it, `HEEL` (radians) at the most: her masts
+ * and sails only, since the deck is the map's own tiles and stays level.
  */
 const HEADING = { LEAD: 450, MAX: 0.26, EASE: 5, HEEL: 0.06 };
 const BOLT = new THREE.MeshLambertMaterial({ color: "#3d3a38" });
@@ -357,15 +360,17 @@ function stationModel(station: Station): THREE.Object3D {
   if (station.kind === "helm") {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 6), DARK_WOOD);
     post.position.y = 0.35;
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 6, 14), WOOD);
-    wheel.position.set(0, 0.72, 0.05);
-    g.add(post, wheel);
+    // The wheel turns on its hub as the helm is put over (`userData.wheel`, turned in VoyageLayer's `helmTick`).
+    const hub = new THREE.Group();
+    hub.position.set(0, 0.72, 0.05);
+    hub.add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 6, 14), WOOD));
     for (let i = 0; i < 4; i++) {
       const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.76, 5), DARK_WOOD);
-      spoke.position.copy(wheel.position);
       spoke.rotation.z = (i * Math.PI) / 4;
-      g.add(spoke);
+      hub.add(spoke);
     }
+    g.add(post, hub);
+    g.userData.wheel = hub;
     return g;
   }
   // The gun itself is the heroes' own harpoon gun (render/gearModels.ts), built large and laid on a swivel post
@@ -488,6 +493,7 @@ class VoyageLayer {
     this.power.remove();
     if (this.manned) this.renderer.setManning(this.manned, null);
     this.renderer.setDecked(null);
+    this.renderer.setMirror([]);
     this.renderer.setStandPicks([]);
     this.renderer.setSeaFlow(0, 0);
     this.renderer.setSeaBow(null);
@@ -544,6 +550,8 @@ class VoyageLayer {
     ship.group.add(this.bow.group);
     this.group.add(ship.group);
     this.ship = ship;
+    // Seen in the water under her, with fancy graphics on.
+    this.renderer.setMirror([ship.group], SEA_TOP);
     // Her stern lantern casts a warm light round the stern and the helm, brighter as night comes on (see `sail`).
     if (ship.lantern) {
       this.lantern.position.copy(ship.lantern);
@@ -800,6 +808,25 @@ class VoyageLayer {
     this.fire?.(drawing.station, { x: aimed.land.x - from.x, y: aimed.land.y - from.y });
   };
 
+  /**
+   * Whoever stands at the helm while she sails takes the wheel: their weapon put away, both hands on its spokes,
+   * stood behind it facing her bow. The wheel turns with her heading as she comes round into a lane.
+   */
+  private helmsmen = new Set<string>();
+  private helmTick() {
+    if (!this.v) return;
+    const helm = stationsOn(this.v).find((s) => s.kind === "helm");
+    const model = helm && this.models.get(helm.id);
+    if (!helm || !model) return;
+    (model.userData.wheel as THREE.Object3D | undefined)?.rotation.set(0, 0, -this.turned * HELM_SPIN);
+    const at = this.running ? this.units.filter((u) => !u.down && u.side === "hero" && u.pos.q === helm.pos.q && u.pos.r === helm.pos.r) : [];
+    const now = new Set(at.map((u) => u.id));
+    for (const id of this.helmsmen) if (!now.has(id)) this.renderer.setManning(id, null);
+    // (Her bow is toward -z: behind the wheel is +z of it.)
+    for (const id of now) this.renderer.setManning(id, { at: new THREE.Vector3(model.position.x, model.position.y, model.position.z + HELM_STAND), face: Math.PI });
+    this.helmsmen = now;
+  }
+
   /** The reload rings over the guns: how far each line is hauled in, from when it was loosed to when it is ready. */
   private reloadTick(camera: THREE.Camera) {
     if (!this.v || !this.voyage) return;
@@ -1027,6 +1054,8 @@ class VoyageLayer {
       const p = this.adrift.get(n)?.position;
       return p ? { x: p.x, z: p.z } : { x: this.middle.x, z: this.middle.z };
     };
+    // Through: the ship's bell, ding ding, from her stern.
+    if (!was.outcome && now.outcome === "through") sounds.sea("bell", { x: this.middle.x, z: this.middle.z + 2 });
     // (A thing harpooned is heard with its shot, as the bolt strikes it and as it comes over the rail: `shotsTick`.)
     for (const n of now.struck) if (!was.struck.includes(n)) sounds.sea("strike", spot(n));
     const known = new Set(unitsWere.map((u) => u.id));
@@ -1062,8 +1091,12 @@ class VoyageLayer {
     const still = REDUCED_MOTION;
     this.way += ((this.running ? 1 : 0) - this.way) * Math.min(1, dt * 1.5);
     // The sea's waves run astern as fast as she goes, and each slaps her bow (astern is +z, so her bow is toward -z).
-    // Heeled into the turn (her own frame is turned about: her starboard, the map's +x, is her -x).
-    ship.group.rotation.z = (this.turned / HEADING.MAX) * HEADING.HEEL;
+    // Heeled into the turn (her own frame is turned about: her starboard, the map's +x, is her -x): her masts and
+    // canvas only, since her deck boards under the map's tiles would come up through them on the low side.
+    const heel = (this.turned / HEADING.MAX) * HEADING.HEEL;
+    ship.rig.rotation.z = heel;
+    const canvas = ship.sails[0]?.parent;
+    if (canvas && canvas !== ship.group) canvas.rotation.z = heel;
     // The sea runs astern of her as she heads: off her quarter while she turns into a lane.
     this.renderer.setSeaFlow(WAY * this.way * Math.sin(this.turned), WAY * this.way * Math.cos(this.turned));
     this.renderer.setSeaBow(this.middle.x, this.middle.z - ship.lines.fore);
@@ -1146,6 +1179,7 @@ class VoyageLayer {
     this.aimTick(clock);
     this.shotsTick(dt);
     this.reloadTick(camera);
+    this.helmTick();
     this.bursts = this.bursts.filter((b) => b.step(dt) || (this.group.remove(b.group), false));
     this.sail(clock, dt, camera);
     for (let i = this.lines.length - 1; i >= 0; i--) {
