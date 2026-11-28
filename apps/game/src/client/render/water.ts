@@ -475,12 +475,15 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
       float facet = clamp((h.x + h.y + h.z) / 3.0 / reach * 0.5 + 0.5, 0.0, 1.0);
       crest = clamp(dot(w, h) / reach * 0.5 + 0.5, 0.0, 1.0);
       // Smooth (waterSmooth): the same swell, its slope and height taken at the spot itself rather than a facet's.
+      // (Its slope, kept for the breaking crests below.)
+      vec2 slope = vec2(0.0);
       if (waterSmooth > 0.5) {
         const float E = 0.07;
         float here = seaHeight(s);
         float dx = seaHeight(s + vec2(E, 0.0)) - seaHeight(s - vec2(E, 0.0));
         float dz = seaHeight(s + vec2(0.0, E)) - seaHeight(s - vec2(0.0, E));
-        tilt = normalize(vec3(-dx / (2.0 * E), 1.0, -dz / (2.0 * E)));
+        slope = vec2(dx, dz) / (2.0 * E);
+        tilt = normalize(vec3(-slope.x, 1.0, -slope.y));
         facet = clamp(here / reach * 0.5 + 0.5, 0.0, 1.0);
         crest = facet;
       }
@@ -505,6 +508,27 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
       float gusts = waterNoise(s * 0.16 + vec2(t * 0.05, -t * 0.09)) * 0.6 + waterNoise(s * 0.45 - vec2(0.0, t * 0.3)) * 0.4;
       float capAt = mix(1.0, 0.76, waterSea.z) + 0.22 * (0.5 - gusts);
       foam = waterStep(capAt, crest);
+      if (waterSmooth > 0.5) {
+        // Breaking crests: white along the top of each wave where it stands highest, spilling down its steep front
+        // face as it tumbles, frayed into streaks that run along the crest; and behind it, on the back of the wave,
+        // thin broken veins of the foam it leaves. (The swell runs the way its longest wave does: seaHeight.)
+        vec2 run = normalize(vec2(0.12, 0.99));
+        vec2 along = vec2(-run.y, run.x);
+        float front = -dot(slope, run) / reach;
+        vec2 q = vec2(dot(s, along) * 0.32, dot(s, run) * 2.4 - t * 0.5);
+        float fray = waterNoise(q) * 0.65 + waterNoise(q * 2.7 + 7.1) * 0.35;
+        float level = capAt + 0.04;
+        float steep = clamp(front, 0.0, 1.0);
+        // The lip: a bright line along the front of the crest where it tips over, broader where the face is steeper,
+        // broken where the fray thins.
+        float rim = waterLine(abs(crest - level), 0.03 + 0.07 * steep) * waterStep(-0.05, front) * waterStep(0.32, fray);
+        // On top of the crest: foam in streaks running along it, not a sheet.
+        float top = waterStep(level, crest) * waterStep(0.56 - 0.12 * steep, fray);
+        // The lace left behind: thin veins on the back slope just below the crest.
+        float behind = waterStep(0.0, -front) * waterStep(capAt - 0.22, crest) * (1.0 - waterStep(level, crest));
+        float lace = waterLine(abs(fract(fray * 3.2 + crest * 2.0) - 0.5), 0.045) * behind;
+        foam = max(max(rim, top * 0.85), lace * 0.5);
+      }
       // Rain rings, fainter than on still water: a rough sea breaks them up.
       foam = max(foam, waterDrops(pix) * 0.3);
       skyShow = 1.0 - 0.55 * waterRun.y;
