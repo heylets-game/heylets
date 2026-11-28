@@ -18,7 +18,7 @@ line off once it is done.
 ## Gear
 
 - Set the rest of `GEAR_TUNING` (`packages/world/src/gearstats.ts`): the weight of each rank, and the cost and rarity
-  floor of Sure-footed and Trailblazer. Those are placeholders; the rest is set.
+  floor of Trailblazer. Those are placeholders; the rest is set.
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
 - Give every weapon and base its own profile (`WEAPON_GEAR` and `BASES` in `packages/world/src/gear.ts`): its stat
