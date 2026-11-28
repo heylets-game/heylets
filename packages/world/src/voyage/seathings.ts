@@ -31,10 +31,10 @@ export interface SeaThingDef {
   hull?: number;
   /**
    * What a cannon does to it (fired on out of a fight: voyage.ts blastAdrift): `hits` balls to it, and then it
-   * `sinks` (gone, before it can reach her) or `loosens` (its lashings shot through: one harpoon hauls it in, however
-   * many it took). Left out: no use firing on it.
+   * `sinks` (gone, before it can reach her) or `breaks` into so many `pieces` of another thing adrift (`into`), each
+   * to be hauled in on its own. Left out: no use firing on it.
    */
-  cannon?: { hits: number; does: "sinks" | "loosens" };
+  cannon?: { hits: number; does: "sinks" } | { hits: number; does: "breaks"; into: SeaThingId; pieces: number };
 }
 
 /** What a crate may hold. */
@@ -48,7 +48,7 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
   barrel: { id: "barrel", name: "Barrel", size: 0.45, pace: 1.15, weight: 5, haul: (rng, level) => [gold(rng, 8, 18, level)] },
   bottle: { id: "bottle", name: "Bottle", size: 0.3, pace: 1.3, weight: 2, haul: (rng, level) => [gold(rng, 14, 30, level), { t: "res", kind: "gem", n: rng.chance(0.25) ? 1 : 0 }] },
   wreckage: {
-    id: "wreckage", name: "Wreckage", size: 0.9, pace: 0.8, weight: 3, harpoons: 2, cannon: { hits: 1, does: "loosens" },
+    id: "wreckage", name: "Wreckage", size: 0.9, pace: 0.8, weight: 3, harpoons: 2, cannon: { hits: 1, does: "breaks", into: "driftwood", pieces: 4 },
     haul: (rng, level) => [{ t: "res", kind: "wood", n: rng.int(5, 9) }, { t: "res", kind: "iron", n: rng.int(2, 4) }, gold(rng, 6, 14, level)],
   },
   // TUNING: about one rock every half minute, half of them in her way; one that strikes her costs a Sloop an eighth

@@ -84,6 +84,28 @@ const MAN_AT = -1.0;
 const HELM_STAND = 0.5;
 /** Where a cannon's muzzle is, from its model's place (outboard, up), and how long a sunk raft takes going down (seconds). */
 const CANNON_MUZZLE = { x: 0.72, y: 0.43 };
+/** How far a cannon's turntable turns either way from square out over the rail (radians). */
+const CANNON_TRAIN = 0.75;
+/** A loaded cannon's lit match (fuseTick): sparks a second off it, its glow's size and a spark's, the most at once, and a reload's burst. */
+const SPARKS = { rate: 7, ember: 0.22, size: 0.07, max: 60, burst: 14 };
+/** How long after a cannon fires its view is not believed that it is loaded (ms): until the room's word has come. */
+const FIRED_HOLD_MS = 1500;
+/** A spark's look and the match's glow: a small soft orange light, one texture for all. */
+const GLOW_MAP = (() => {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = 32;
+  const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  r.addColorStop(0, "rgba(255,250,220,1)");
+  r.addColorStop(0.35, "rgba(255,190,80,0.9)");
+  r.addColorStop(1, "rgba(255,90,20,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
+const SPARK_LOOK = new THREE.SpriteMaterial({ map: GLOW_MAP, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+const EMBER_LOOK = new THREE.SpriteMaterial({ map: GLOW_MAP, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, color: "#ffb060" });
 /** How a ship's cannon recoils (render/recoil.ts): thrown back about a third of a hex, its muzzle up, and run out again. */
 const CANNON_RECOIL: RecoilSpec = { distance: 0.55, kick: 0.22, back: 0.08, home: 1.0 };
 /** How high a cannon's trunnions stand on its carriage: the barrel kicks up about them. */
@@ -238,7 +260,7 @@ const MODELS: Record<SeaThingId, (crew?: readonly string[]) => THREE.Object3D> =
     spar.position.set(0.1, 0.4, 0);
     spar.rotation.z = 0.5;
     g.add(spar);
-    // Lashed together: two turns of rope round the bundle, shot through by a cannon (loosen).
+    // Lashed together: two turns of rope round the bundle (a cannon blows it apart: blastAdrift).
     for (const x of [-0.38, 0.32]) {
       const lashing = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 1.18), ROPE_SOLID);
       lashing.position.set(x, 0.07, 0);
@@ -452,21 +474,6 @@ function hullSpray(at: THREE.Vector3, out: THREE.Vector3, strength: number): { g
   return { group, step };
 }
 
-/** Something adrift shot loose by a cannon: its lashings gone, its pieces drifting apart a little. */
-function loosen(model: THREE.Object3D) {
-  if (model.userData.loosened) return;
-  model.userData.loosened = true;
-  for (const c of [...model.children]) {
-    if (c.userData.lashing) {
-      model.remove(c);
-      continue;
-    }
-    c.position.x *= 1.7;
-    c.position.z *= 1.9;
-    c.rotation.y += (Math.random() - 0.5) * 0.9;
-  }
-}
-
 /** A station as it stands on the deck. */
 function stationModel(station: Station): THREE.Object3D {
   const g = new THREE.Group();
@@ -495,7 +502,12 @@ function stationModel(station: Station): THREE.Object3D {
     lip.position.set(station.side * 0.66, 0.43 - TRUNNION_Y, 0);
     bore.add(barrel, lip);
     gun.add(bore);
-    g.add(gun);
+    // The carriage stands on a turntable (`pivot`): it trains toward what it is aimed at (VoyageLayer.trainCannons).
+    const pivot = new THREE.Group();
+    pivot.add(gun);
+    g.add(pivot);
+    g.userData.pivot = pivot;
+    g.userData.muzzle = new THREE.Vector3(station.side * 0.72, 0.43 - TRUNNION_Y, 0);
     g.userData.recoil = { slide: gun, along: new THREE.Vector3(-station.side, 0, 0), tilt: bore, axis: "z", sign: station.side } satisfies RecoilRig;
     // Where its touch-hole is, on top of the breech (in the bore's frame): a puff of smoke comes from it as she fires.
     g.userData.touch = new THREE.Vector3(-station.side * 0.12, 0.17, 0);
@@ -803,6 +815,112 @@ class VoyageLayer {
     this.group.add(rail);
   }
 
+  /**
+   * A loaded cannon shows it: a lit match glowing at its touch-hole, sparks spitting off it, and a burst of them the
+   * moment it is loaded again. Told by the view which are loaded (setLoaded); the layer also sees one fire at once
+   * (fireCannon), before the view hears it was.
+   */
+  private loaded = new Set<string>();
+  private sparks: { mesh: THREE.Sprite; v: THREE.Vector3; age: number; life: number }[] = [];
+  private embers = new Map<string, THREE.Sprite>();
+  private sparkDue = 0;
+  private firedAt = new Map<string, number>();
+  setLoaded(ids: string[]) {
+    // (One fired just now is not loaded, whatever the view says before it has heard.)
+    const now = new Set(ids.filter((id) => performance.now() - (this.firedAt.get(id) ?? -Infinity) > FIRED_HOLD_MS));
+    // Loaded again: a burst of sparks as the match is put to it.
+    for (const id of now) if (!this.loaded.has(id)) this.sparkBurst(id, SPARKS.burst);
+    this.loaded = now;
+  }
+  /** Where a cannon's touch-hole is in the world, if it has one. */
+  private touchHole(id: string): THREE.Vector3 | null {
+    const model = this.models.get(id);
+    const bore = model?.userData.bore as THREE.Object3D | undefined;
+    const touch = model?.userData.touch as THREE.Vector3 | undefined;
+    return bore && touch ? bore.localToWorld(touch.clone()).add(new THREE.Vector3(0, 0.03, 0)) : null;
+  }
+  private sparkBurst(id: string, count: number) {
+    const at = this.touchHole(id);
+    if (!at || REDUCED_MOTION) return;
+    for (let i = 0; i < count; i++) this.spark(at, 1.6);
+  }
+  private spark(at: THREE.Vector3, speed: number) {
+    if (this.sparks.length >= SPARKS.max) return;
+    const mesh = new THREE.Sprite(SPARK_LOOK);
+    mesh.scale.setScalar(SPARKS.size * (0.6 + Math.random() * 0.8));
+    mesh.position.copy(at);
+    this.group.add(mesh);
+    const a = Math.random() * Math.PI * 2;
+    const out = Math.random() * speed;
+    this.sparks.push({ mesh, v: new THREE.Vector3(Math.cos(a) * out, 0.8 + Math.random() * speed * 1.2, Math.sin(a) * out), age: 0, life: 0.35 + Math.random() * 0.35 });
+  }
+  /** What each cannon is trained on (a world point), told by the view for the gun your hero mans; the rest lie square. */
+  private cannonAims = new Map<string, { x: number; z: number }>();
+  setCannonAims(aims: { id: string; at: { x: number; z: number } }[]) {
+    this.cannonAims = new Map(aims.map((a) => [a.id, a.at]));
+  }
+  /** Where a point of the sea (her frame) is drawn in the world: for the view to aim a gun at something adrift. */
+  seaPoint(at: { x: number; y: number }): { x: number; z: number } | null {
+    return this.v ? this.seaAt(at) : null;
+  }
+  /** How far round a cannon's turntable goes to bear on `to` (radians), as far as it turns. */
+  private trainFor(station: Station, model: THREE.Object3D, to: { x: number; z: number }): number {
+    const [dx, dz] = [to.x - model.position.x, to.z - model.position.z];
+    const s = station.side;
+    return Math.max(-CANNON_TRAIN, Math.min(CANNON_TRAIN, Math.atan2(-dz * s, dx * s)));
+  }
+  private trainCannons(dt: number) {
+    if (!this.v) return;
+    for (const station of stationsOn(this.v)) {
+      if (station.kind !== "cannon") continue;
+      const model = this.models.get(station.id);
+      const pivot = model?.userData.pivot as THREE.Object3D | undefined;
+      if (!model || !pivot) continue;
+      const aim = this.cannonAims.get(station.id);
+      const goal = aim ? this.trainFor(station, model, aim) : 0;
+      pivot.rotation.y += (goal - pivot.rotation.y) * Math.min(1, dt * 4);
+    }
+  }
+
+  private fuseTick(dt: number, clock: number) {
+    // The match glowing on each loaded gun, breathing; out on the others.
+    for (const [id] of this.models) {
+      if (!id.startsWith("cannon")) continue;
+      const lit = this.loaded.has(id);
+      let ember = this.embers.get(id);
+      if (!ember && lit) {
+        ember = new THREE.Sprite(EMBER_LOOK);
+        this.group.add(ember);
+        this.embers.set(id, ember);
+      }
+      if (!ember) continue;
+      ember.visible = lit;
+      const at = lit ? this.touchHole(id) : null;
+      if (!at) continue;
+      ember.position.copy(at);
+      ember.scale.setScalar(SPARKS.ember * (0.85 + 0.25 * Math.sin(clock * 9 + id.length) + 0.1 * Math.random()));
+    }
+    // A spark now and then off each lit match.
+    this.sparkDue -= dt;
+    if (this.sparkDue <= 0 && !REDUCED_MOTION) {
+      this.sparkDue = 1 / SPARKS.rate;
+      for (const id of this.loaded) {
+        const at = this.touchHole(id);
+        if (at) this.spark(at, 0.6);
+      }
+    }
+    this.sparks = this.sparks.filter((s) => {
+      s.age += dt;
+      s.v.y -= 3.5 * dt;
+      s.mesh.position.addScaledVector(s.v, dt);
+      s.mesh.material.opacity = 1;
+      s.mesh.scale.multiplyScalar(1 - dt * 1.8);
+      if (s.age < s.life) return true;
+      this.group.remove(s.mesh);
+      return false;
+    });
+  }
+
   /** The guns your hero stands at, and how to loose one (zone/zone.ts `harpoon`): told by the view each time it draws. */
   setGuns(guns: { station: Station; ready: boolean }[], fire: (station: Station, aim: { x: number; y: number }) => void, self?: string) {
     // Leaving the gun: whoever manned it lets go and goes back to their hex.
@@ -1073,9 +1191,12 @@ class VoyageLayer {
       if (ev.t === "blasted") {
         const station = stationsOn(this.v).find((s) => s.id === ev.station);
         const model = this.adrift.get(ev.n);
-        if (ev.sunk) this.doomed.add(ev.n);
-        if (station && model) this.fireCannon(station, model.position.clone().setY(SEA_TOP + 0.3), () => this.blasted(ev.n, !!ev.sunk));
-        else this.blasted(ev.n, !!ev.sunk);
+        const gone = ev.sunk ? "sunk" : ev.broke ? "broke" : null;
+        if (gone) this.doomed.add(ev.n);
+        // Its pieces are not seen until the ball has burst it.
+        for (const p of ev.broke ?? []) this.unborn.add(p);
+        if (station && model) this.fireCannon(station, model.position.clone().setY(SEA_TOP + 0.3), () => this.blasted(ev.n, gone));
+        else this.blasted(ev.n, gone);
         continue;
       }
       // A cannon fired in a fight, at someone in the water.
@@ -1339,11 +1460,21 @@ class VoyageLayer {
   fireCannon(station: Station, to: THREE.Vector3, hit?: () => void) {
     const model = this.models.get(station.id);
     if (!model) return hit?.();
-    const out = new THREE.Vector3(station.side, 0, 0);
-    const from = model.position.clone().add(new THREE.Vector3(station.side * CANNON_MUZZLE.x, CANNON_MUZZLE.y, 0));
-    sounds.sea("cannon", { x: from.x, z: from.z });
-    // The boom, the flash, the kick and the smoke, all on the one frame.
+    // Trained on what it fires at (as far as it turns), the ball leaving its own muzzle that way.
+    const pivot = model.userData.pivot as THREE.Object3D | undefined;
+    if (pivot) {
+      pivot.rotation.y = this.trainFor(station, model, to);
+      model.updateMatrixWorld(true);
+    }
+    const turn = pivot?.rotation.y ?? 0;
+    const out = new THREE.Vector3(station.side * Math.cos(turn), 0, -station.side * Math.sin(turn));
     const bore = model.userData.bore as THREE.Object3D | undefined;
+    const from = bore && model.userData.muzzle ? bore.localToWorld((model.userData.muzzle as THREE.Vector3).clone()) : model.position.clone().add(new THREE.Vector3(station.side * CANNON_MUZZLE.x, CANNON_MUZZLE.y, 0));
+    sounds.sea("cannon", { x: from.x, z: from.z });
+    // Fired: its match is out until it is loaded again.
+    this.loaded.delete(station.id);
+    this.firedAt.set(station.id, performance.now());
+    // The boom, the flash, the kick and the smoke, all on the one frame.
     const touch = bore && model.userData.touch ? bore.localToWorld((model.userData.touch as THREE.Vector3).clone()) : undefined;
     this.smoke.fire(from, out, touch);
     this.recoils.fire(model, CANNON_RECOIL);
@@ -1371,9 +1502,14 @@ class VoyageLayer {
    * whoever was on it, slowly, with spray, and is gone.
    */
   private doomed = new Set<number>();
-  private blasted(n: number, sunk: boolean) {
+  /** Pieces a wreck will burst into, not shown until the ball that bursts it lands. */
+  private unborn = new Set<number>();
+  private blasted(n: number, gone: "sunk" | "broke" | null) {
+    // (Burst: its pieces are seen from now, whatever is left to show of it.)
+    if (gone === "broke") this.unborn.clear();
     const model = this.adrift.get(n);
     if (!model) return;
+    const sunk = gone !== null;
     const at = model.position.clone().setY(SEA_TOP + 0.25);
     const away = new THREE.Vector3(Math.sign(at.x - this.middle.x) || 1, 0, 0);
     for (let i = 0; i < (sunk ? 2 : 1); i++) {
@@ -1386,6 +1522,13 @@ class VoyageLayer {
     this.group.add(spray.group);
     this.bursts.push(spray);
     if (!sunk) return;
+    // Blown apart: gone at once in the burst, its pieces adrift where it was (the sea's own drawing has them now).
+    if (gone === "broke") {
+      this.group.remove(model);
+      this.adrift.delete(n);
+      this.doomed.delete(n);
+      return;
+    }
     // Down she goes: lower and lower, listing, until under.
     let age = 0;
     const tilt = (Math.random() - 0.5) * 0.8;
@@ -1580,6 +1723,8 @@ class VoyageLayer {
     this.shotsTick(dt);
     this.ballsTick(dt);
     this.recoils.tick(dt);
+    this.trainCannons(dt);
+    this.fuseTick(dt, clock);
     // Smoke goes off on the wind, and astern as fast as the air goes by her while she has way on.
     this.smokeDrift.set(WIND_DIR.x * SMOKE_WIND, 0, WIND_DIR.z * SMOKE_WIND + WAY * this.way * SMOKE_ASTERN);
     this.smoke.tick(dt, this.smokeDrift);
@@ -1598,6 +1743,7 @@ class VoyageLayer {
     if (!this.v) return;
     const seen = new Set<number>();
     for (const thing of this.field()) {
+      if (this.unborn.has(thing.n)) continue;
       seen.add(thing.n);
       let model = this.adrift.get(thing.n);
       if (!model) {
@@ -1615,7 +1761,6 @@ class VoyageLayer {
       model.position.set(at.x, SEA_TOP + (fixed ? 0 : 0.03 + Math.sin(beat) * 0.035), at.z);
       model.rotation.y = this.turned + (heading ? 0 : model.userData.turn) + (fixed ? 0 : Math.sin(beat * 0.5) * (heading ? 0.08 : 0.25));
       model.userData.kind = thing.kind;
-      if (this.voyage?.loose?.includes(thing.n)) loosen(model);
       for (const c of model.children) if (c.userData.ripple) c.scale.setScalar(1 + ((clock * 0.8 + thing.n) % 1) * 0.8);
       // Its band, standing easy as the raft rides the swell.
       for (const f of (model.userData.crew as Figure[] | undefined) ?? []) f.update({ time: clock + thing.n, stride: 0, walking: false, lean: 0, lying: false });
@@ -1705,11 +1850,11 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const near = (kind: Station["kind"]) => (self ? stations.filter((s) => s.kind === kind && hexDistance(self.pos, s.pos) <= 1) : []);
   const ready = (s: Station) => (voyage.ready[s.id] ?? 0) <= (layer.current?.now() ?? voyage.t);
 
-  // What a cannon may fire on out of a fight: whatever takes a ball (seathings.ts `cannon`), not already shot loose.
-  const worthABall = (d: Drifting) => !!SEA_THINGS[d.kind].cannon && !voyage.loose?.includes(d.n);
+  // What a cannon may fire on out of a fight: whatever takes a ball (seathings.ts `cannon`).
+  const worthABall = (d: Drifting) => !!SEA_THINGS[d.kind].cannon;
   const blastTitle = (d: Drifting) => {
     const c = SEA_THINGS[d.kind].cannon!;
-    return c.does === "sinks" ? `Fire on it before it reaches her: ${c.hits} hits sink it.` : `Shoot its lashings loose: one harpoon then hauls it in.`;
+    return c.does === "sinks" ? `Fire on it before it reaches her: ${c.hits} hits sink it.` : `Blow it apart: it bursts into ${c.pieces} pieces of ${SEA_THINGS[c.into].name.toLowerCase()} to harpoon one by one.`;
   };
   const click = (pos: HexPos): boolean => {
     const tile = state.map.tiles.find((t) => t.q === pos.q && t.r === pos.r);
@@ -1772,7 +1917,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     (state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
     : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Wreckage takes two harpoons: the first holds it, the next hauls it in. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
     : near("harpoon").length > 0 ? "Step up to the harpoon gun to man it."
-    : cannon ? `At a cannon: fire on a raiders' raft before it reaches her (${SEA_THINGS.raft.cannon?.hits} hits sink it), on wreckage to shoot its lashings loose (one harpoon then hauls it in), or on whatever comes up out of the water.`
+    : cannon ? `At a cannon: fire on a raiders' raft before it reaches her (${SEA_THINGS.raft.cannon?.hits} hits sink it), on wreckage to blow it apart into driftwood to harpoon, or on whatever comes up out of the water.`
     : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks and raiders, or close on salvage."
     : helm ? "Step up to the wheel to steer her."
     : "Stand at a harpoon gun by the bow, a cannon amidships, or the helm at the stern.");
@@ -1781,6 +1926,16 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   // The guns your hero stands at are aimed by hand (VoyageLayer): out of a fight, while she sails.
   // (Manned from its own hex, as the wheel is: clicking a gun walks your hero there.)
   const manned = self ? harpoons.filter((s) => hexDistance(self.pos, s.pos) === 0) : [];
+  // The cannon your hero mans trains on what it would fire at: its mark in a fight, the nearest thing worth a ball out of one.
+  {
+    const aimAt = cannon ? (state.encounter ? (mark ? hexToWorld(mark.pos) : null) : prey ? layer.current?.seaPoint(prey) : null) : null;
+    layer.current?.setCannonAims(cannon && aimAt ? [{ id: cannon.id, at: aimAt }] : []);
+  }
+  // Which of her cannons are loaded, for the lit match on each (VoyageLayer.fuseTick): once a round in a fight, by
+  // its reload out of one, none once she is through.
+  layer.current?.setLoaded(
+    voyage.outcome ? [] : stationsOn(v).filter((s) => s.kind === "cannon" && (state.encounter ? voyage.fired?.[s.id] !== state.encounter.round : ready(s))).map((s) => s.id),
+  );
   layer.current?.setGuns(voyage.outcome || state.encounter || !self ? [] : manned.map((s) => ({ station: s, ready: ready(s) })), (gun, aim) => {
     if (!self) return;
     if (voyage.hold.length >= voyage.holdMax) return void setHint("The hold is full.");

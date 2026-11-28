@@ -26,7 +26,7 @@
 import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@gantt-quest/core";
 import type { Tile, WorldMap } from "../map";
 import { makeRng, seedFromString } from "../rng";
-import { LANE_MS, TROUBLE_N, driftAt, harpoonHit, hullStrikes, type Drifting, type Sea, type Steer } from "./drift";
+import { LANE_MS, PIECES_N, TROUBLE_N, driftAt, harpoonHit, hullStrikes, leeway, type Drifting, type Piece, type Sea, type Steer } from "./drift";
 import { SEA_THINGS, haulOf, type Salvage } from "./seathings";
 import { troublePlan } from "./trouble";
 
@@ -104,8 +104,8 @@ export interface VoyageState {
   t: number;
   /** How many cannonballs each thing adrift has taken (by its number), until it sinks: blastAdrift. */
   battered?: Record<string, number>;
-  /** The things adrift a cannon has shot loose (their lashings gone): one harpoon hauls each in. */
-  loose?: number[];
+  /** What the voyage has put adrift itself (drift.ts Piece): a wreck a cannon broke, in pieces. */
+  pieces?: Piece[];
   /** The server's clock when `t` was last counted (null until the room first tells the time). */
   now: number | null;
   /** How long the stretch runs. */
@@ -253,7 +253,7 @@ export const newVoyage = (v: VoyageOptions, seed: string): VoyageState => ({
 });
 
 /** The sea a voyage is sailed through. */
-export const seaOf = (voyage: Pick<VoyageState, "sea" | "ms">): Sea => ({ seed: voyage.sea, ms: voyage.ms });
+export const seaOf = (voyage: Pick<VoyageState, "sea" | "ms" | "pieces">): Sea => ({ seed: voyage.sea, ms: voyage.ms, ...(voyage.pieces ? { pieces: voyage.pieces } : {}) });
 
 /** How far the helm has put her over, in lanes: starboard is +. */
 export const lanesOver = (voyage: Pick<VoyageState, "steers">): number => voyage.steers.reduce((n, s) => n + s.dir, 0);
@@ -273,13 +273,13 @@ export function cannonProblem(v: VoyageOptions, voyage: VoyageState, station: St
 }
 
 /** A cannon fired on something adrift (a raft coming down on her): it is hit, and sunk once enough balls have struck it. */
-export type Blast = { hit: Drifting; sunk: boolean; loosened?: boolean; left: number } | { error: string };
+export type Blast = { hit: Drifting; sunk: boolean; broke?: Piece[]; left: number } | { error: string };
 
 /**
  * Fire a cannon on thing `n` adrift, out of a fight: something worth firing on (seathings.ts `cannon`), on the
  * gun's side and in its reach, where it is now. It is hit; once as many balls as it takes have struck it, it sinks
- * and is gone (it never meets her: `struck`), or it is shot loose (`loose`: one harpoon hauls it in). The gun is
- * loaded again in its reload.
+ * and is gone (it never meets her: `struck`), or breaks into pieces adrift (`pieces`: each hauled in on its own).
+ * The gun is loaded again in its reload.
  */
 export function blastAdrift(v: VoyageOptions, voyage: VoyageState, station: Station, n: number): Blast {
   const def = STATIONS.cannon;
@@ -287,7 +287,7 @@ export function blastAdrift(v: VoyageOptions, voyage: VoyageState, station: Stat
   if (voyage.taken.includes(n) || voyage.struck.includes(n)) return { error: "There is nothing there to fire at." };
   const thing = driftAt(seaOf(voyage), n, voyage.t, voyage.steers);
   const takes = thing ? SEA_THINGS[thing.kind].cannon : undefined;
-  if (!thing || !takes || voyage.loose?.includes(n)) return { error: "There is nothing there worth a cannonball." };
+  if (!thing || !takes) return { error: "There is nothing there worth a cannonball." };
   const sturdy = takes.hits;
   const from = shipFrame(v, station.pos);
   if (thing.x * station.side <= 0) return { error: "That gun does not bear on the other side." };
@@ -302,13 +302,26 @@ export function blastAdrift(v: VoyageOptions, voyage: VoyageState, station: Stat
   }
   delete battered[n];
   voyage.battered = battered;
-  if (takes.does === "loosens") {
-    voyage.loose = [...(voyage.loose ?? []), n];
-    return { hit: thing, sunk: false, loosened: true, left: 0 };
-  }
   voyage.struck = [...voyage.struck, n];
+  if (takes.does === "breaks") {
+    // Burst apart: its pieces scattered round where it was, each adrift on its own from now.
+    const rng = makeRng(seedFromString(`${voyage.sea}|broke|${n}`));
+    const leeway0 = leeway(voyage.steers, voyage.t);
+    const pieces: Piece[] = Array.from({ length: takes.pieces }, (_, i) => ({
+      n: PIECES_N + (voyage.pieces?.length ?? 0) + i,
+      kind: takes.into,
+      at: voyage.t,
+      x: thing.x + leeway0 + (rng.next() - 0.5) * BREAK_SPREAD,
+      y: thing.y + (rng.next() - 0.5) * BREAK_SPREAD,
+    }));
+    voyage.pieces = [...(voyage.pieces ?? []), ...pieces];
+    return { hit: thing, sunk: false, broke: pieces, left: 0 };
+  }
   return { hit: thing, sunk: true, left: 0 };
 }
+
+/** How widely a broken thing's pieces are scattered round where it was (hexes, across and along). */
+export const BREAK_SPREAD = 1.6;
 
 /** The damage a cannonball does, by how dangerous the water is: a strong hit that grows with the level. */
 export const cannonDice = (level: number) => ({ n: 2, d: 8, plus: 2 + Math.floor(level / 2) });
@@ -343,8 +356,7 @@ export function looseHarpoon(v: VoyageOptions, voyage: VoyageState, seed: string
   const reach = Math.min(def.reach!, Math.hypot(aim.x, aim.y));
   const hit = harpoonHit(sea, voyage.t, voyage.steers, new Set(voyage.taken), shipFrame(v, station.pos), aim, reach, def.slack);
   if (!hit) return { miss: true };
-  // (Shot loose by a cannon, it comes in on one line however many it would have taken.)
-  const needs = voyage.loose?.includes(hit.n) ? 1 : (SEA_THINGS[hit.kind].harpoons ?? 1);
+  const needs = SEA_THINGS[hit.kind].harpoons ?? 1;
   const lines = (voyage.held[hit.n] ?? 0) + 1;
   if (lines < needs) {
     voyage.held[hit.n] = lines;

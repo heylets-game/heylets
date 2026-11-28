@@ -1445,7 +1445,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       if (voyage.outcome) return "The voyage is over.";
       const shot = blastAdrift(v, voyage, station!, action.adrift);
       if ("error" in shot) return shot.error;
-      const told = { t: "blasted" as const, id: unit.id, station: station!.id, n: shot.hit.n, kind: shot.hit.kind, left: shot.left, ...(shot.loosened ? { loosened: true as const } : {}) };
+      const told = { t: "blasted" as const, id: unit.id, station: station!.id, n: shot.hit.n, kind: shot.hit.kind, left: shot.left, ...(shot.broke ? { broke: shot.broke.map((p) => p.n) } : {}) };
       if (!shot.sunk) {
         ctx.events.push(told);
         return null;

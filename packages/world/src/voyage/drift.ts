@@ -48,7 +48,23 @@ export const LANE_MS = 1800;
 export interface Sea {
   seed: string;
   ms: number;
+  /** Things the voyage has put into the sea itself (a wreck broken by a cannon: its pieces), on top of what the sea sends. */
+  pieces?: readonly Piece[];
 }
+
+/**
+ * Something put adrift by what happened on a voyage, not sent by the sea: its number (PIECES_N on), what it is, when
+ * it was put there, and where (her frame at that moment, the helm's leeway then already allowed for in `x`).
+ */
+export interface Piece {
+  n: number;
+  kind: SeaThingId;
+  at: number;
+  x: number;
+  y: number;
+}
+/** The numbers of what a voyage puts adrift itself (Piece), apart from everything the sea sends. */
+export const PIECES_N = 2_000_000;
 
 /** A turn of the helm: when, and which way (-1 to port, +1 to starboard). */
 export interface Steer {
@@ -65,7 +81,11 @@ export interface Drifting {
 }
 
 /** A thing as the sea first made it: what, when it comes into the field, and where across the ship's path. */
-function born(sea: Sea, n: number): { kind: SeaThingId; at: number; x: number; pace: number } | null {
+function born(sea: Sea, n: number): { kind: SeaThingId; at: number; x: number; pace: number; ahead?: number } | null {
+  if (n >= PIECES_N) {
+    const piece = sea.pieces?.find((p) => p.n === n);
+    return piece ? { kind: piece.kind, at: piece.at, x: piece.x, pace: DRIFT_PACE * SEA_THINGS[piece.kind].pace, ahead: piece.y } : null;
+  }
   if (n >= TROUBLE_N) {
     const planned = troublePlan(sea)[n - TROUBLE_N];
     return planned ? { kind: planned.trouble.thing, at: planned.at, x: planned.x, pace: DRIFT_PACE * SEA_THINGS[planned.trouble.thing].pace } : null;
@@ -94,8 +114,8 @@ export function leeway(steers: readonly Steer[], t: number): number {
 export function driftAt(sea: Sea, n: number, t: number, steers: readonly Steer[]): Drifting | null {
   if (n < 0) return null;
   const b = born(sea, n);
-  if (!b || b.at > sea.ms || t < b.at) return null;
-  const y = DRIFT_AHEAD - (b.pace * (t - b.at)) / 1000;
+  if (!b || (b.at > sea.ms && b.ahead === undefined) || t < b.at) return null;
+  const y = (b.ahead ?? DRIFT_AHEAD) - (b.pace * (t - b.at)) / 1000;
   if (y < -DRIFT_ASTERN) return null;
   // The ship going to starboard is the sea going to port.
   return { n, kind: b.kind, x: b.x - leeway(steers, t), y };
@@ -112,6 +132,12 @@ export function driftField(sea: Sea, t: number, steers: readonly Steer[], taken:
   for (let n = first; n <= last; n++) {
     if (taken.has(n)) continue;
     const at = driftAt(sea, n, t, steers);
+    if (at) out.push(at);
+  }
+  // What the voyage has put adrift itself.
+  for (const p of sea.pieces ?? []) {
+    if (taken.has(p.n)) continue;
+    const at = driftAt(sea, p.n, t, steers);
     if (at) out.push(at);
   }
   // And whatever trouble the stretch sends, on its own plan.
