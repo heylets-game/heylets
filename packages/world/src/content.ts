@@ -178,7 +178,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   // Paladin weapons. Mace: Bash and Recover. Greatsword: Cleave and Block. Flail: Strike and Armor Crush.
   bash: { id: "bash", name: "Bash", stat: "str", target: "enemy", damage: 8, saveOr: { effect: "prone", turns: 1 }, blurb: "A heavy blow with the mace. On a hit, the target must save or be knocked Prone." },
   recover: { id: "recover", name: "Recover", stat: "vit", target: "self", heal: 7, blurb: "Catch your breath and heal yourself a fair amount." },
-  block: { id: "block", name: "Block", stat: "vit", target: "self", blurb: "Set the flat of the blade before you, for a shield of 8 plus your level that takes the damage of blows before HP does, until it is spent or the fight ends." },
+  block: { id: "block", name: "Block", stat: "vit", target: "self", blurb: "Set the flat of the blade before you, for a shield of 8, plus your Vitality and a third of your Wisdom, that takes the damage of blows before HP does, until it is spent or the fight ends." },
   flail_strike: { id: "flail_strike", name: "Strike", stat: "str", target: "enemy", damage: 8, saveOr: { effect: "slowed", turns: 2 }, blurb: "A swing of the flail. On a hit, the target must save or be Slowed." },
   armor_crush: { id: "armor_crush", name: "Armor Crush", stat: "str", target: "enemy", damage: 4, saveOr: { effect: "sundered", turns: 2 }, blurb: "A quick blow at the joints of its armor. On a hit, the target must save or be Sundered, with 2 less Defence for 2 turns." },
   // Mage weapons. Staff: Shock and Mend. Logbook: Slicing Wind and Wind's Blessing. Rod: Waterbolt and Lightning Strike.

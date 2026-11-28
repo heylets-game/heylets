@@ -58,21 +58,21 @@ describe("how an ability grows", () => {
 
   it("grows as every ability always has when it does not say: stat and half the level into its damage", () => {
     const user = hero({ str: 9 }, 6);
-    const made = diceFor(Math.max(2, ABILITIES.cleave.damage! - 2) + statBonus(9) + 3);
-    expect(damageDice(user, ABILITIES.cleave)).toEqual(made);
+    const made = diceFor(Math.max(2, ABILITIES.flail_strike.damage! - 2) + statBonus(9) + 3);
+    expect(damageDice(user, ABILITIES.flail_strike)).toEqual(made);
     // A heal: the stat (never less than nothing) and half the level.
     expect(healDiceFor(hero({ int_stat: 3 }, 4), ABILITIES.mend)).toEqual(diceFor(Math.max(2, ABILITIES.mend.heal! - 1) + 2));
     // A shield: the level.
-    expect(tacticFor(hero({}, 7), "block").shield?.shield).toBe(TACTICS.block.shield!.shield + 7);
+    expect(tacticFor(hero({}, 7), "raise_guard").shield?.shield).toBe(TACTICS.raise_guard.shield!.shield + 7);
     // To hit and the save it asks for: the stat's bonus.
-    expect(abilityToHit(hero({ str: 14 }, 6), "cleave")).toBe(statBonus(14));
-    expect(abilitySaveDc(hero({ str: 14 }, 6), "cleave")).toBe(statBonus(14));
-    expect(defaultScales(ABILITIES.cleave, TACTICS.cleave).map((s) => s.what).sort()).toEqual(["damage", "damage", "save_dc", "to_hit"]);
+    expect(abilityToHit(hero({ str: 14 }, 6), "flail_strike")).toBe(statBonus(14));
+    expect(abilitySaveDc(hero({ str: 14 }, 6), "flail_strike")).toBe(statBonus(14));
+    expect(defaultScales(ABILITIES.flail_strike, TACTICS.flail_strike).map((s) => s.what).sort()).toEqual(["damage", "damage", "save_dc", "to_hit"]);
   });
 
   it("is dice alone: nothing of the hero's is left to add on top", () => {
-    const dice = damageDice(hero({ str: 12 }, 10), ABILITIES.cleave);
-    expect(dice).toEqual(diceFor(Math.max(2, ABILITIES.cleave.damage! - 2) + statBonus(12) + 5));
+    const dice = damageDice(hero({ str: 12 }, 10), ABILITIES.flail_strike);
+    expect(dice).toEqual(diceFor(Math.max(2, ABILITIES.flail_strike.damage! - 2) + statBonus(12) + 5));
   });
 
   it("keeps dice set outright while nothing grows them, and makes them again from their average when something does", () => {
@@ -81,9 +81,9 @@ describe("how an ability grows", () => {
   });
 
   it("grows a number its own scales say nothing of as every ability's does", () => {
-    withScales("cleave", [{ what: "damage", by: "str", add: 1, per: 2 }], () => {
-      expect(damageDice(hero({ str: 10 }, 20), ABILITIES.cleave)).toEqual(diceFor(Math.max(2, ABILITIES.cleave.damage! - 2) + 5));
-      expect(abilityToHit(hero({ str: 10 }), "cleave")).toBe(statBonus(10));
+    withScales("flail_strike", [{ what: "damage", by: "str", add: 1, per: 2 }], () => {
+      expect(damageDice(hero({ str: 10 }, 20), ABILITIES.flail_strike)).toEqual(diceFor(Math.max(2, ABILITIES.flail_strike.damage! - 2) + 5));
+      expect(abilityToHit(hero({ str: 10 }), "flail_strike")).toBe(statBonus(10));
     });
     withScales("mend", [], () => expect(healDiceFor(hero({ int_stat: 3 }, 4), ABILITIES.mend)).toEqual(diceFor(Math.max(2, ABILITIES.mend.heal! - 1) + 2)));
   });
@@ -97,6 +97,13 @@ describe("how an ability grows", () => {
     const weighed: AbilityScale = { what: "heal", by: { vit: 2, wis: 1 }, add: 1, per: 4 };
     expect(growthOf(weighed, hero({ vit: 6, wis: 4 }), 0)).toBe(4);
     expect(countOf(hero({ vit: 6, wis: 4 }, 3), { vit: 2, wis: 1, level: 1 })).toBe(19);
+  });
+
+  it("Cleave grows by standard scaling on Strength, and Block's shield by Vitality and Wisdom", () => {
+    const user = hero({ str: 11, vit: 9, wis: 7 }, 8);
+    expect(damageDice(user, ABILITIES.cleave)).toEqual(diceFor(Math.max(2, ABILITIES.cleave.damage! - 2) + 5));
+    expect(abilityToHit(user, "cleave")).toBe(2);
+    expect(tacticFor(user, "block").shield?.shield).toBe(TACTICS.block.shield!.shield + 9 + 2);
   });
 
   it("Bash and Recover grow as they say", () => {

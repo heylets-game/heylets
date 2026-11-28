@@ -23460,7 +23460,7 @@ exports[`golden B: hero abilities > block 1`] = `
         "what": "block",
       },
       {
-        "amount": 11,
+        "amount": 19,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -23474,7 +23474,7 @@ exports[`golden B: hero abilities > block 1`] = `
           [
             "bolstered",
             1,
-            11,
+            19,
           ],
         ],
         "down": false,
@@ -23541,7 +23541,7 @@ exports[`golden B: hero abilities > block 1`] = `
         "what": "block",
       },
       {
-        "amount": 11,
+        "amount": 19,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -23555,7 +23555,7 @@ exports[`golden B: hero abilities > block 1`] = `
           [
             "bolstered",
             1,
-            11,
+            19,
           ],
         ],
         "down": false,
@@ -23622,7 +23622,7 @@ exports[`golden B: hero abilities > block 1`] = `
         "what": "block",
       },
       {
-        "amount": 11,
+        "amount": 19,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -23636,7 +23636,7 @@ exports[`golden B: hero abilities > block 1`] = `
           [
             "bolstered",
             1,
-            11,
+            19,
           ],
         ],
         "down": false,
@@ -26912,15 +26912,16 @@ exports[`golden B: hero abilities > cleave 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
             1,
+            4,
           ],
           "plus": 2,
-          "total": 3,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -26952,7 +26953,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -27024,9 +27025,10 @@ exports[`golden B: hero abilities > cleave 1`] = `
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            4,
+            2,
+            2,
           ],
           "plus": 2,
           "total": 6,
@@ -27130,15 +27132,16 @@ exports[`golden B: hero abilities > cleave 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 6,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
           "plus": 2,
-          "total": 3,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -27170,7 +27173,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,

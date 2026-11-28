@@ -195,6 +195,15 @@ export interface Tactic {
   unholy?: typeof UNHOLY_WATERS;
 }
 
+/**
+ * Standard scaling on a stat: +1 damage for every 2 points of it, +1 to hit for every 5. What a weapon's abilities
+ * grow by unless they are given something of their own.
+ */
+export const standardScaling = (stat: StatKey): AbilityScale[] => [
+  { what: "damage", by: stat, add: 1, per: 2 },
+  { what: "to_hit", by: stat, add: 1, per: 5 },
+];
+
 const melee = (extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "melee", range: 1, shape: "single", ...extra });
 const shot = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "ranged", range, shape: "single", ...extra });
 const spell = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "spell", range, shape: "single", ...extra });
@@ -357,17 +366,13 @@ export const TACTICS: Record<string, Tactic> = {
   torch_swing: melee({ scales: [{ what: "damage", by: "str", add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "damage", by: "level", add: 1, per: 2 }] }),
   // Paladin
   bash: melee({
-    scales: [
-      { what: "damage", by: "str", add: 1, per: 2 },
-      { what: "to_hit", by: "str", add: 1, per: 5 },
-      { what: "save_dc", by: { str: 1, wis: 1 }, add: 1, per: 10 },
-    ],
+    scales: [...standardScaling("str"), { what: "save_dc", by: { str: 1, wis: 1 }, add: 1, per: 10 }],
   }),
   recover: { ...guard(), cooldown: 1, scales: [{ what: "heal", by: { vit: 2, wis: 1 }, add: 1, per: 4 }] },
-  block: { ...guard(), shield: BLOCK, cooldown: 1 },
+  block: { ...guard(), shield: BLOCK, cooldown: 1, scales: [{ what: "shield.shield", by: "vit", add: 1 }, { what: "shield.shield", by: "wis", add: 1, per: 3 }] },
   flail_strike: melee(),
   armor_crush: melee({ cost: 1, cooldown: 1 }),
-  cleave: melee({ shape: "arc" }),
+  cleave: melee({ shape: "arc", scales: standardScaling("str") }),
   // Paladin class abilities
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "beacon", rounds: 4 }, cooldown: 1 },
   healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4 }, cooldown: 1 },
