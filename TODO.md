@@ -10,6 +10,8 @@ line off once it is done.
 
 ## Enemies
 
+- The bestiary (`packages/world/src/bestiary.ts`) writes its regen line by hand; use `enemyTraits(def)`
+  (`enemytraits.ts`) so a squid's weakness to fire and ice, and its mending in water, show on its page.
 - Adjust scaling for enemy abilities: how each one's numbers grow with level (`scales` in
   `packages/world/src/zone/enemyabilities.ts`, rates in `rules.ts` SCALE_RATES).
 
@@ -39,6 +41,8 @@ line off once it is done.
 - Windows still in the old pixel frame and orange buttons: the party picker (`PartyPicker.tsx`), the hero sheet, the
   sea bag's buttons. Move them to the new wood (`ui/WoodWindow.tsx`, theme.css `.timber`), as the menus, the account
   window and the chat are.
+- At phone width the logbook scrolls 14px sideways on every page: its close button (`book.css` `.book-close`,
+  `right: -14px`) hangs outside the book, which then scrolls. Tuck it inside the book below 980px.
 
 ## Charters
 
