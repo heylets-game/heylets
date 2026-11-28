@@ -440,6 +440,42 @@ describe("a cannon on a raft", () => {
     expect(state.units.filter((u) => u.side === "enemy")).toEqual([]);
   });
 
+  it("shoots wreckage loose, and one harpoon then hauls it in", () => {
+    // A calm sea (nobody comes aboard), sailed on until a wreck is in a harpoon's reach on its side.
+    const gunsFor = (x: number) => stationsOn(SLOOP).filter((s) => s.side === (x > 0 ? 1 : -1));
+    let state!: ZoneState;
+    let wreck: ReturnType<typeof driftAt> = null;
+    for (let seed = 0; seed < 20 && !wreck; seed++) {
+      state = must(atSea(SLOOP, `wreck-${seed}`), { type: "dev", by: "ann", dev: { op: "calm_sea", on: true } } as ZoneAction);
+      for (let i = 0; i < 400 && !wreck && !state.voyage!.outcome; i++) {
+        wreck = driftField(seaOf(state.voyage!), state.voyage!.t, state.voyage!.steers).find((d) => {
+          if (d.kind !== "wreckage") return false;
+          const at = shipFrame(SLOOP, gunsFor(d.x).find((s) => s.kind === "harpoon")!.pos);
+          return Math.hypot(d.x - at.x, d.y - at.y) < STATIONS.harpoon.reach! - 1;
+        }) ?? null;
+        if (!wreck) state = must(state, { type: "time", now: state.voyage!.now! + 250 });
+      }
+    }
+    expect(wreck).toBeTruthy();
+    const [cannon, harpoon] = ["cannon", "harpoon"].map((k) => gunsFor(wreck!.x).find((s) => s.kind === k)!);
+    state = must(state, { type: "dev", by: "ann", dev: { op: "place", unit: "ann", at: cannon.pos } } as ZoneAction);
+    const events: ZoneEvent[] = [];
+    state = must(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, adrift: wreck!.n }, events);
+    expect(events).toContainEqual(expect.objectContaining({ t: "blasted", n: wreck!.n, loosened: true }));
+    expect(state.voyage!.loose).toContain(wreck!.n);
+    // Once loose, it is no use firing on it again.
+    state = must(state, { type: "time", now: state.voyage!.now! + STATIONS.cannon.reload });
+    expect(fails(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, adrift: wreck!.n })).toMatch(/nothing there/);
+    // One harpoon hauls it in.
+    state = must(state, { type: "dev", by: "ann", dev: { op: "place", unit: "ann", at: harpoon.pos } } as ZoneAction);
+    const now = driftAt(seaOf(state.voyage!), wreck!.n, state.voyage!.t, state.voyage!.steers)!;
+    const from = shipFrame(SLOOP, harpoon.pos);
+    const shot: ZoneEvent[] = [];
+    state = must(state, { type: "harpoon", by: "ann", unit: "ann", station: harpoon.id, aim: { x: now.x - from.x, y: now.y - from.y } }, shot);
+    expect(shot).toContainEqual(expect.objectContaining({ t: "harpooned", n: wreck!.n, haul: expect.any(Array) }));
+    expect(state.voyage!.taken).toContain(wreck!.n);
+  });
+
   it("is no use against a rock or salvage", () => {
     const state = atSea();
     const cannon = stationsOn(SLOOP).find((s) => s.kind === "cannon")!;

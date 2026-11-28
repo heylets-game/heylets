@@ -104,6 +104,8 @@ export interface VoyageState {
   t: number;
   /** How many cannonballs each thing adrift has taken (by its number), until it sinks: blastAdrift. */
   battered?: Record<string, number>;
+  /** The things adrift a cannon has shot loose (their lashings gone): one harpoon hauls each in. */
+  loose?: number[];
   /** The server's clock when `t` was last counted (null until the room first tells the time). */
   now: number | null;
   /** How long the stretch runs. */
@@ -271,20 +273,22 @@ export function cannonProblem(v: VoyageOptions, voyage: VoyageState, station: St
 }
 
 /** A cannon fired on something adrift (a raft coming down on her): it is hit, and sunk once enough balls have struck it. */
-export type Blast = { hit: Drifting; sunk: boolean; left: number } | { error: string };
+export type Blast = { hit: Drifting; sunk: boolean; loosened?: boolean; left: number } | { error: string };
 
 /**
- * Fire a cannon on thing `n` adrift, out of a fight: something sturdy enough to fire on (seathings.ts `sturdy`), on
- * the gun's side and in its reach, where it is now. It is hit; once as many balls as it takes have struck it, it is
- * sunk and gone (it never meets her: `struck`). The gun is loaded again in its reload.
+ * Fire a cannon on thing `n` adrift, out of a fight: something worth firing on (seathings.ts `cannon`), on the
+ * gun's side and in its reach, where it is now. It is hit; once as many balls as it takes have struck it, it sinks
+ * and is gone (it never meets her: `struck`), or it is shot loose (`loose`: one harpoon hauls it in). The gun is
+ * loaded again in its reload.
  */
 export function blastAdrift(v: VoyageOptions, voyage: VoyageState, station: Station, n: number): Blast {
   const def = STATIONS.cannon;
   if ((voyage.ready[station.id] ?? 0) > voyage.t) return { error: "The cannon is being loaded." };
   if (voyage.taken.includes(n) || voyage.struck.includes(n)) return { error: "There is nothing there to fire at." };
   const thing = driftAt(seaOf(voyage), n, voyage.t, voyage.steers);
-  const sturdy = thing ? SEA_THINGS[thing.kind].sturdy : undefined;
-  if (!thing || !sturdy) return { error: "There is nothing there worth a cannonball." };
+  const takes = thing ? SEA_THINGS[thing.kind].cannon : undefined;
+  if (!thing || !takes || voyage.loose?.includes(n)) return { error: "There is nothing there worth a cannonball." };
+  const sturdy = takes.hits;
   const from = shipFrame(v, station.pos);
   if (thing.x * station.side <= 0) return { error: "That gun does not bear on the other side." };
   if (Math.hypot(thing.x - from.x, thing.y - from.y) > (def.farReach ?? def.reach!) + SEA_THINGS[thing.kind].size + (def.slack ?? 0)) return { error: "That is out of the cannon's reach." };
@@ -298,6 +302,10 @@ export function blastAdrift(v: VoyageOptions, voyage: VoyageState, station: Stat
   }
   delete battered[n];
   voyage.battered = battered;
+  if (takes.does === "loosens") {
+    voyage.loose = [...(voyage.loose ?? []), n];
+    return { hit: thing, sunk: false, loosened: true, left: 0 };
+  }
   voyage.struck = [...voyage.struck, n];
   return { hit: thing, sunk: true, left: 0 };
 }
@@ -335,7 +343,8 @@ export function looseHarpoon(v: VoyageOptions, voyage: VoyageState, seed: string
   const reach = Math.min(def.reach!, Math.hypot(aim.x, aim.y));
   const hit = harpoonHit(sea, voyage.t, voyage.steers, new Set(voyage.taken), shipFrame(v, station.pos), aim, reach, def.slack);
   if (!hit) return { miss: true };
-  const needs = SEA_THINGS[hit.kind].harpoons ?? 1;
+  // (Shot loose by a cannon, it comes in on one line however many it would have taken.)
+  const needs = voyage.loose?.includes(hit.n) ? 1 : (SEA_THINGS[hit.kind].harpoons ?? 1);
   const lines = (voyage.held[hit.n] ?? 0) + 1;
   if (lines < needs) {
     voyage.held[hit.n] = lines;

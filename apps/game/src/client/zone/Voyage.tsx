@@ -238,6 +238,13 @@ const MODELS: Record<SeaThingId, (crew?: readonly string[]) => THREE.Object3D> =
     spar.position.set(0.1, 0.4, 0);
     spar.rotation.z = 0.5;
     g.add(spar);
+    // Lashed together: two turns of rope round the bundle, shot through by a cannon (loosen).
+    for (const x of [-0.38, 0.32]) {
+      const lashing = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 1.18), ROPE_SOLID);
+      lashing.position.set(x, 0.07, 0);
+      lashing.userData.lashing = true;
+      g.add(lashing);
+    }
     return g;
   },
   rock: () => {
@@ -443,6 +450,21 @@ function hullSpray(at: THREE.Vector3, out: THREE.Vector3, strength: number): { g
     return age < 1.4;
   };
   return { group, step };
+}
+
+/** Something adrift shot loose by a cannon: its lashings gone, its pieces drifting apart a little. */
+function loosen(model: THREE.Object3D) {
+  if (model.userData.loosened) return;
+  model.userData.loosened = true;
+  for (const c of [...model.children]) {
+    if (c.userData.lashing) {
+      model.remove(c);
+      continue;
+    }
+    c.position.x *= 1.7;
+    c.position.z *= 1.9;
+    c.rotation.y += (Math.random() - 0.5) * 0.9;
+  }
 }
 
 /** A station as it stands on the deck. */
@@ -1593,6 +1615,7 @@ class VoyageLayer {
       model.position.set(at.x, SEA_TOP + (fixed ? 0 : 0.03 + Math.sin(beat) * 0.035), at.z);
       model.rotation.y = this.turned + (heading ? 0 : model.userData.turn) + (fixed ? 0 : Math.sin(beat * 0.5) * (heading ? 0.08 : 0.25));
       model.userData.kind = thing.kind;
+      if (this.voyage?.loose?.includes(thing.n)) loosen(model);
       for (const c of model.children) if (c.userData.ripple) c.scale.setScalar(1 + ((clock * 0.8 + thing.n) % 1) * 0.8);
       // Its band, standing easy as the raft rides the swell.
       for (const f of (model.userData.crew as Figure[] | undefined) ?? []) f.update({ time: clock + thing.n, stride: 0, walking: false, lean: 0, lying: false });
@@ -1682,6 +1705,12 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const near = (kind: Station["kind"]) => (self ? stations.filter((s) => s.kind === kind && hexDistance(self.pos, s.pos) <= 1) : []);
   const ready = (s: Station) => (voyage.ready[s.id] ?? 0) <= (layer.current?.now() ?? voyage.t);
 
+  // What a cannon may fire on out of a fight: whatever takes a ball (seathings.ts `cannon`), not already shot loose.
+  const worthABall = (d: Drifting) => !!SEA_THINGS[d.kind].cannon && !voyage.loose?.includes(d.n);
+  const blastTitle = (d: Drifting) => {
+    const c = SEA_THINGS[d.kind].cannon!;
+    return c.does === "sinks" ? `Fire on it before it reaches her: ${c.hits} hits sink it.` : `Shoot its lashings loose: one harpoon then hauls it in.`;
+  };
   const click = (pos: HexPos): boolean => {
     const tile = state.map.tiles.find((t) => t.q === pos.q && t.r === pos.r);
     if (tile?.biome !== "water" || !self) return false;
@@ -1691,8 +1720,8 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     // At a cannon: a tap on something worth firing on (a raft coming down on her) on its side fires on it.
     const atCannon = near("cannon").find((s) => s.side * tap.x > 0);
     if (atCannon) {
-      const raft = (layer.current?.field() ?? []).filter((d) => SEA_THINGS[d.kind].sturdy && Math.hypot(d.x - tap.x, d.y - tap.y) <= TAP_NEAR + SEA_THINGS[d.kind].size)[0];
-      if (!raft) return setHint("A cannon is for raiders: tap a raft coming down on this side."), true;
+      const raft = (layer.current?.field() ?? []).filter((d) => worthABall(d) && Math.hypot(d.x - tap.x, d.y - tap.y) <= TAP_NEAR + SEA_THINGS[d.kind].size)[0];
+      if (!raft) return setHint("A cannon is for raiders' rafts and wreckage: tap one on this side."), true;
       if (!ready(atCannon)) return setHint("The cannon is being loaded."), true;
       send({ type: "cannon", unit: self.id, station: atCannon.id, adrift: raft.n });
       return true;
@@ -1725,7 +1754,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   // Out of a fight: the nearest thing coming down on her worth firing on (a raiders' raft), on its side and in reach.
   const prey = cannon && !state.encounter
     ? (layer.current?.field() ?? [])
-        .filter((d) => SEA_THINGS[d.kind].sturdy && d.x * cannon.side > 0)
+        .filter((d) => worthABall(d) && d.x * cannon.side > 0)
         .map((d) => ({ d, far: Math.hypot(d.x - shipFrame(v, cannon.pos).x, d.y - shipFrame(v, cannon.pos).y) }))
         .filter((c) => c.far <= (STATIONS.cannon.farReach ?? 0) + SEA_THINGS[c.d.kind].size)
         .sort((a, b) => a.far - b.far)[0]?.d
@@ -1743,7 +1772,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     (state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
     : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Wreckage takes two harpoons: the first holds it, the next hauls it in. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
     : near("harpoon").length > 0 ? "Step up to the harpoon gun to man it."
-    : cannon ? `At a cannon: fire on a raiders' raft coming down on this side before it reaches her (${SEA_THINGS.raft.sturdy} hits sink it), or on whatever comes up out of the water.`
+    : cannon ? `At a cannon: fire on a raiders' raft before it reaches her (${SEA_THINGS.raft.cannon?.hits} hits sink it), on wreckage to shoot its lashings loose (one harpoon then hauls it in), or on whatever comes up out of the water.`
     : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks and raiders, or close on salvage."
     : helm ? "Step up to the wheel to steer her."
     : "Stand at a harpoon gun by the bow, a cannon amidships, or the helm at the stern.");
@@ -1775,8 +1804,8 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
                   {mark ? `Fire at the ${mark.name}` : "Fire"}
                 </button>
               ) : (
-                <button className={prey && loaded ? "danger" : ""} disabled={!prey || !loaded} title={!prey ? "No raft of raiders in reach on this side." : !loaded ? "She is being loaded." : `Fire on the raft before it reaches her: ${SEA_THINGS[prey.kind].sturdy} hits sink it.`} onClick={() => prey && send({ type: "cannon", unit: self!.id, station: cannon.id, adrift: prey.n })}>
-                  {prey ? "Fire on the raft" : "Fire"}
+                <button className={prey && loaded ? "danger" : ""} disabled={!prey || !loaded} title={!prey ? "Nothing worth a ball in reach on this side." : !loaded ? "She is being loaded." : blastTitle(prey)} onClick={() => prey && send({ type: "cannon", unit: self!.id, station: cannon.id, adrift: prey.n })}>
+                  {prey ? `Fire on the ${prey.kind === "raft" ? "raft" : SEA_THINGS[prey.kind].name.toLowerCase()}` : "Fire"}
                 </button>
               )}
               <ReadyChip ready={loaded} yes="Loaded" no="Loading" />

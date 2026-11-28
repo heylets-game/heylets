@@ -742,7 +742,7 @@ export type ZoneEvent =
   /** A cannon was fired from a station by a hero, at a unit in the water. */
   | { t: "cannon"; id: string; station: string; target: string }
   /** A cannon fired on something adrift: thing `n` hit, `left` more balls to sink it, or sunk (and what its band was worth to each hero). */
-  | { t: "blasted"; id: string; station: string; n: number; kind: string; left: number; sunk?: true; xp?: number }
+  | { t: "blasted"; id: string; station: string; n: number; kind: string; left: number; sunk?: true; loosened?: true; xp?: number }
   /** The voyage is over: through the stretch (each hero's share of the hold is paid), or sunk. */
   | { t: "voyage_over"; outcome: "through" | "sunk" };
 

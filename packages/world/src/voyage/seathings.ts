@@ -29,8 +29,12 @@ export interface SeaThingDef {
   haul?: (rng: Rng, level: number) => Salvage[];
   /** What it takes off the hull when it strikes the ship. Left out: it bumps along the side and does no harm. */
   hull?: number;
-  /** How many cannonballs sink it (fired on before it reaches her: voyage.ts blastAdrift). Left out: no use firing on it. */
-  sturdy?: number;
+  /**
+   * What a cannon does to it (fired on out of a fight: voyage.ts blastAdrift): `hits` balls to it, and then it
+   * `sinks` (gone, before it can reach her) or `loosens` (its lashings shot through: one harpoon hauls it in, however
+   * many it took). Left out: no use firing on it.
+   */
+  cannon?: { hits: number; does: "sinks" | "loosens" };
 }
 
 /** What a crate may hold. */
@@ -44,7 +48,7 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
   barrel: { id: "barrel", name: "Barrel", size: 0.45, pace: 1.15, weight: 5, haul: (rng, level) => [gold(rng, 8, 18, level)] },
   bottle: { id: "bottle", name: "Bottle", size: 0.3, pace: 1.3, weight: 2, haul: (rng, level) => [gold(rng, 14, 30, level), { t: "res", kind: "gem", n: rng.chance(0.25) ? 1 : 0 }] },
   wreckage: {
-    id: "wreckage", name: "Wreckage", size: 0.9, pace: 0.8, weight: 3, harpoons: 2,
+    id: "wreckage", name: "Wreckage", size: 0.9, pace: 0.8, weight: 3, harpoons: 2, cannon: { hits: 1, does: "loosens" },
     haul: (rng, level) => [{ t: "res", kind: "wood", n: rng.int(5, 9) }, { t: "res", kind: "iron", n: rng.int(2, 4) }, gold(rng, 6, 14, level)],
   },
   // TUNING: about one rock every half minute, half of them in her way; one that strikes her costs a Sloop an eighth
@@ -52,7 +56,7 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
   rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 8 },
   // Trouble (voyage/trouble.ts): never rolled among what drifts by (weight 0), but sent on its own plan. Steered
   // round, it goes by; met, it comes aboard.
-  raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0, sturdy: 2 },
+  raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0, cannon: { hits: 2, does: "sinks" } },
   lurker: { id: "lurker", name: "Something under the water", size: 0.9, pace: 0.85, weight: 0 },
 };
 
