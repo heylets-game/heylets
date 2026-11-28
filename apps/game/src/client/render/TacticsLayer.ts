@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { fireField, gooMaterial, poisonFumes, poisonMaterial, tickFumes, tickGround, waterMaterial, webField } from "./groundFx";
 import { posKey, type HexPos } from "@gantt-quest/core";
-import { SURFACE_INFO, WEATHER_INFO, tileAt, type SurfaceKind, type WeatherKind, type WorldMap } from "@gantt-quest/world";
+import { SURFACE_INFO, WEATHER_INFO, tileAt, type Biome, type SurfaceKind, type WeatherKind, type WorldMap } from "@gantt-quest/world";
 import { OUTLINE } from "./figures";
 import { inkLine } from "./fancy";
 import { setSqualls } from "./wind";
@@ -108,6 +108,14 @@ function glowTex(): THREE.CanvasTexture {
 
 /** How high over the ground a rain cloud hangs: clear over the heads of whoever stands in its rain. */
 const CLOUD_HEIGHT = 3.1;
+
+/**
+ * Ground that changes how a fight goes, outlined round its edge like a surface is, so it reads as more than scenery:
+ * its colour and how solid the line is. Thick undergrowth (2 to cross): a muted brownish green.
+ */
+const GROUND_RIM: Partial<Record<Biome, { color: string; opacity: number }>> = {
+  undergrowth: { color: "#8a8a45", opacity: 0.75 },
+};
 
 /** A set of hexes to mark: filled faintly, outlined round its edge, or both. */
 export interface Overlay {
@@ -558,12 +566,19 @@ export class TacticsLayer {
     });
   }
 
-  /** Draw the ground as it now is: one sheet per kind of surface. */
+  /** Draw the ground as it now is: one sheet per kind of surface, and a rim round the ground that does something (GROUND_RIM). */
   setSurfaces(surfaces: Record<string, { kind: SurfaceKind }>) {
     const sig = Object.entries(surfaces).map(([key, s]) => `${key}:${s.kind}`).sort().join("|");
     if (sig === this.groundSig) return;
     this.groundSig = sig;
     this.clear(this.ground);
+    for (const [biome, rim] of Object.entries(GROUND_RIM) as [Biome, { color: string; opacity: number }][]) {
+      const hexes = (this.map?.tiles ?? []).filter((t) => t.biome === biome && !t.built);
+      if (hexes.length === 0) continue;
+      const line = new THREE.LineSegments(this.outline(hexes, 0.035), new THREE.LineBasicMaterial({ color: rim.color, transparent: true, opacity: rim.opacity }));
+      line.renderOrder = 1;
+      this.ground.add(line);
+    }
     this.pulse = [];
     this.goo = [];
     this.flames = [];
