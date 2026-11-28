@@ -35,7 +35,8 @@ describe("the drift field", () => {
 
   it("has every kind of thing in it somewhere, and leaves out what has been taken", () => {
     const kinds = new Set(moments.flatMap((t) => driftField(sea, t, NONE).map((d) => d.kind)));
-    expect([...kinds].sort()).toEqual([...SEA_THING_IDS].sort());
+    // Everything that drifts by at random (trouble comes on its own plan: voyage/trouble.ts).
+    expect([...kinds].filter((k) => SEA_THINGS[k].weight > 0).sort()).toEqual(SEA_THING_IDS.filter((id) => SEA_THINGS[id].weight > 0).sort());
     const field = driftField(sea, 30_000, NONE);
     expect(field.length).toBeGreaterThan(2);
     expect(driftField(sea, 30_000, NONE, new Set([field[0].n])).map((d) => d.n)).toEqual(field.slice(1).map((d) => d.n));
@@ -126,6 +127,11 @@ describe("salvage", () => {
   it("is worth something for everything but a rock, more in gold further out, and never an empty find", () => {
     for (const id of SEA_THING_IDS) {
       const hauls = Array.from({ length: 40 }, (_, i) => haulOf(id, makeRng(i + 1), 1));
+      // Trouble (a raiders' raft, a squid under the water) is no salvage, and does the hull no harm itself.
+      if (SEA_THINGS[id].weight === 0) {
+        expect(hauls.every((h) => h.length === 0)).toBe(true);
+        continue;
+      }
       if (id === "rock") {
         expect(hauls.every((h) => h.length === 0)).toBe(true);
         expect(SEA_THINGS[id].hull).toBeGreaterThan(0);

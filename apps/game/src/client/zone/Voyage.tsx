@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DECK_RISE, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -42,7 +42,7 @@ import { BowWave } from "../render/bowWave";
 
 const SQRT3 = Math.sqrt(3);
 const SEA_TOP = tileTop({ q: 0, r: 0, biome: "water", h: 0 });
-const DECK_TOP = tileTop({ q: 0, r: 0, biome: "dock", h: 0 });
+const DECK_TOP = tileTop({ q: 0, r: 0, biome: "dock", h: DECK_RISE });
 /** How fast she seems to go, in world units a second: as fast as the sea runs astern past her (drift.ts), a hex's step being √3. */
 const WAY = DRIFT_PACE * SQRT3;
 /** How often her wake is laid, in seconds. */
@@ -76,6 +76,14 @@ const IRON = new THREE.MeshLambertMaterial({ color: "#4a4f58" });
 const GLASS = new THREE.MeshLambertMaterial({ color: "#6fb38f" });
 const STONE = new THREE.MeshLambertMaterial({ color: "#6f6a64" });
 const ROPE = new THREE.LineBasicMaterial({ color: "#e8dcc0" });
+const ROPE_SOLID = new THREE.MeshLambertMaterial({ color: "#c9b383" });
+const RAIDER = new THREE.MeshLambertMaterial({ color: "#2a2230" });
+const RAIDER_FACE = new THREE.MeshLambertMaterial({ color: "#c79a78" });
+const TORN_SAIL = new THREE.MeshLambertMaterial({ color: "#a89a82", side: THREE.DoubleSide });
+const DEEP = new THREE.MeshBasicMaterial({ color: "#0d1a24", transparent: true, opacity: 0.55, depthWrite: false });
+const SQUID_SKIN = new THREE.MeshLambertMaterial({ color: "#b8485a" });
+const RIPPLE = new THREE.MeshBasicMaterial({ color: "#dff3ff", transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+const SPRAY = new THREE.MeshBasicMaterial({ color: "#f2fbff" });
 
 /** What each thing adrift looks like: a few plain solids, sat in the water. One entry per kind (voyage/seathings.ts). */
 const MODELS: Record<SeaThingId, () => THREE.Object3D> = {
@@ -144,7 +152,115 @@ const MODELS: Record<SeaThingId, () => THREE.Object3D> = {
     }
     return g;
   },
+  // A raiders' raft (voyage/trouble.ts): logs lashed side by side, a pole stepped in them with a torn sail on it, and
+  // the band standing on it, dark against the sea, so it reads from far off as trouble coming down its lane.
+  raft: () => {
+    const g = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 2.2 + (i % 2) * 0.25, 7), i % 2 ? DARK_WOOD : WOOD);
+      log.rotation.x = Math.PI / 2;
+      log.position.set((i - 2.5) * 0.31, 0.05, (i % 3) * 0.06);
+      g.add(log);
+    }
+    for (const z of [-0.75, 0.75]) {
+      const lashing = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.06, 0.08), ROPE_SOLID);
+      lashing.position.set(0, 0.2, z);
+      g.add(lashing);
+    }
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 2.2, 6), DARK_WOOD);
+    pole.position.set(0.2, 1.25, 0.35);
+    g.add(pole);
+    const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.3, 5), DARK_WOOD);
+    yard.rotation.z = Math.PI / 2;
+    yard.position.set(0.2, 2.2, 0.38);
+    g.add(yard);
+    g.add(tornSail(1.2, 1.35, 0.2, 2.17, 0.4));
+    // The band: figures in dark coats, one with a blade raised.
+    for (const [x, z, h] of [[-0.55, -0.35, 1], [0.05, -0.6, 0.92], [-0.35, 0.55, 0.96]]) {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.62 * h, 6), RAIDER);
+      body.position.set(x, 0.2 + 0.31 * h, z);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 5), RAIDER_FACE);
+      head.position.set(x, 0.2 + 0.7 * h, z);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.16, 6), RAIDER);
+      hat.position.set(x, 0.2 + 0.82 * h, z);
+      g.add(body, head, hat);
+    }
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.55, 0.03), IRON);
+    blade.position.set(-0.4, 1.15, -0.35);
+    blade.rotation.z = 0.5;
+    g.add(blade);
+    return g;
+  },
+  // Something under the water (a squid, voyage/trouble.ts): a long dark shape just below the surface, the tips of
+  // its arms breaking it, and rings spreading where it moves.
+  lurker: () => {
+    const g = new THREE.Group();
+    const shape = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6).scale(0.75, 0.12, 1.35), DEEP);
+    shape.position.y = -0.06;
+    g.add(shape);
+    for (let i = 0; i < 4; i++) {
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.32, 5), SQUID_SKIN);
+      tip.position.set((i - 1.5) * 0.28, 0.1, -1.1 - (i % 2) * 0.2);
+      tip.rotation.x = -0.6;
+      g.add(tip);
+    }
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.05, 28), RIPPLE);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.02;
+    ring.userData.ripple = true;
+    g.add(ring);
+    return g;
+  },
 };
+
+/** A sail torn ragged along its foot: `wide` across, hanging `deep` from (x, y, z) of its head. */
+function tornSail(wide: number, deep: number, x: number, y: number, z: number): THREE.Mesh {
+  const pos: number[] = [];
+  const steps = 6;
+  // Head straight; foot ragged, every other point torn higher.
+  for (let i = 0; i < steps; i++) {
+    const [a, b] = [-wide / 2 + (wide * i) / steps, -wide / 2 + (wide * (i + 1)) / steps];
+    const [da, db] = [deep * (i % 2 ? 0.55 : 0.95), deep * ((i + 1) % 2 ? 0.55 : 0.95)];
+    pos.push(a, 0, 0, b, 0, 0, b, -db, 0.12, a, 0, 0, b, -db, 0.12, a, -da, 0.12);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  const sail = new THREE.Mesh(geo, TORN_SAIL);
+  sail.position.set(x, y, z);
+  return sail;
+}
+
+/** A splash where something met her hull: a ring of foam spreading and fading, and spray (chips of rock, for a rock). */
+function splash(at: THREE.Vector3, rock: boolean): { group: THREE.Group; step: (dt: number) => boolean } {
+  const group = new THREE.Group();
+  group.position.copy(at);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 24), new THREE.MeshBasicMaterial({ color: "#f2fbff", transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.04;
+  group.add(ring);
+  const bits: { mesh: THREE.Mesh; v: THREE.Vector3 }[] = [];
+  for (let i = 0; i < (rock ? 7 : 10); i++) {
+    const mesh = new THREE.Mesh(rock ? new THREE.TetrahedronGeometry(0.12 + Math.random() * 0.08) : new THREE.SphereGeometry(0.07, 4, 3), rock ? STONE : SPRAY);
+    const a = Math.random() * Math.PI * 2;
+    bits.push({ mesh, v: new THREE.Vector3(Math.cos(a) * (1 + Math.random()), 2.4 + Math.random() * 1.6, Math.sin(a) * (1 + Math.random())) });
+    group.add(mesh);
+  }
+  let age = 0;
+  const step = (dt: number) => {
+    age += dt;
+    const k = Math.min(1, age / 0.9);
+    ring.scale.setScalar(1 + k * 2.2);
+    (ring.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - k);
+    for (const b of bits) {
+      b.v.y -= 9 * dt;
+      b.mesh.position.addScaledVector(b.v, dt);
+      b.mesh.visible = b.mesh.position.y > -0.1;
+    }
+    return age < 1.1;
+  };
+  return { group, step };
+}
 
 /** A station as it stands on the deck. */
 function stationModel(station: Station): THREE.Object3D {
@@ -235,6 +351,8 @@ class VoyageLayer {
   /** Who is about the map (heroes on deck, enemies on it or in the water): a sail in front of one of them, or of anything adrift, is seen through. */
   private units: Unit[] = [];
   private readonly corner = new THREE.Vector3();
+  /** Spray where something met her hull, while it lasts. */
+  private bursts: { group: THREE.Group; step: (dt: number) => boolean }[] = [];
   private readonly box = new THREE.Box2();
 
   constructor(private readonly renderer: WorldRenderer) {
@@ -317,9 +435,10 @@ class VoyageLayer {
     for (const station of stationsOn(v)) {
       const model = stationModel(station);
       const at = worldOf(v, shipFrame(v, station.pos));
-      model.position.x = station.side === 0 ? model.position.x + at.x : this.middle.x + station.side * (inboard - (station.kind === "cannon" ? 0.32 : 0.4));
-      // The wheel stands forward in its hex, so whoever takes it stands at the hex's middle, behind it (the bow is -z).
-      model.position.z = at.z - (station.kind === "helm" ? 0.55 : 0);
+      // The wheel stands on her centre line (whoever takes it stands on its hex, just to one side of it); a gun is set
+      // against the rail on its own side.
+      model.position.x = station.side === 0 ? this.middle.x : this.middle.x + station.side * (inboard - (station.kind === "cannon" ? 0.32 : 0.4));
+      model.position.z = at.z;
       model.position.y = DECK_TOP;
       this.group.add(model);
       if (station.kind === "cannon") {
@@ -334,7 +453,8 @@ class VoyageLayer {
 
   /** What is adrift now, in the ship's frame. */
   field(): Drifting[] {
-    return this.voyage ? driftField(seaOf(this.voyage), this.now(), this.voyage.steers, new Set(this.voyage.taken)) : [];
+    // (What has met her hull is gone from the sea: a rock broken on her, a raft run aboard, a squid come up.)
+    return this.voyage ? driftField(seaOf(this.voyage), this.now(), this.voyage.steers, new Set([...this.voyage.taken, ...this.voyage.struck])) : [];
   }
 
   /** A harpoon's line, from a gun to a point of the ship's frame: shown for a moment. */
@@ -431,6 +551,7 @@ class VoyageLayer {
 
   private tick(clock: number, dt: number, camera: THREE.PerspectiveCamera) {
     const stamp = performance.now();
+    this.bursts = this.bursts.filter((b) => b.step(dt) || (this.group.remove(b.group), false));
     this.sail(clock, dt, camera);
     for (let i = this.lines.length - 1; i >= 0; i--) {
       if (this.lines[i].until > stamp) continue;
@@ -452,11 +573,22 @@ class VoyageLayer {
       const at = worldOf(this.v, thing);
       // Riding the swell, each on its own beat.
       const beat = clock * 1.6 + thing.n * 1.7;
-      model.position.set(at.x, SEA_TOP + (thing.kind === "rock" ? 0 : 0.03 + Math.sin(beat) * 0.035), at.z);
-      model.rotation.y = model.userData.turn + (thing.kind === "rock" ? 0 : Math.sin(beat * 0.5) * 0.25);
+      const fixed = thing.kind === "rock" || thing.kind === "lurker";
+      // Trouble comes down bow first, as if it meant to (it is turned about with the sea's run: astern is +z).
+      const heading = thing.kind === "raft" || thing.kind === "lurker";
+      model.position.set(at.x, SEA_TOP + (fixed ? 0 : 0.03 + Math.sin(beat) * 0.035), at.z);
+      model.rotation.y = (heading ? 0 : model.userData.turn) + (fixed ? 0 : Math.sin(beat * 0.5) * (heading ? 0.08 : 0.25));
+      model.userData.kind = thing.kind;
+      for (const c of model.children) if (c.userData.ripple) c.scale.setScalar(1 + ((clock * 0.8 + thing.n) % 1) * 0.8);
     }
     for (const [n, model] of this.adrift) {
       if (seen.has(n)) continue;
+      // Gone because it met her hull: it breaks on her, or comes aboard, in a burst of spray.
+      if (this.voyage?.struck.includes(n)) {
+        const burst = splash(model.position.clone().setY(SEA_TOP), model.userData.kind === "rock");
+        this.group.add(burst.group);
+        this.bursts.push(burst);
+      }
       this.group.remove(model);
       this.adrift.delete(n);
     }
@@ -572,9 +704,9 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
 
   const tip =
     (state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
-    : near("harpoon").length > 0 ? "Tap something adrift on your gun's side to harpoon it. Rocks are no use: steer round them."
+    : near("harpoon").length > 0 ? "Tap something adrift on your gun's side to harpoon it. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water coming your way."
     : cannon ? "At a cannon: when something comes up out of the water on this side, fire on it."
-    : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks or close on salvage."
+    : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks and raiders, or close on salvage."
     : helm ? "Step up to the wheel to steer her."
     : "Stand at a harpoon gun by the bow, a cannon amidships, or the helm at the stern.");
 

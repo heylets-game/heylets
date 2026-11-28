@@ -27,6 +27,7 @@
 // a few control stations, sampled finely along her length.
 
 import * as THREE from "three";
+import { BOW_LINES, shipPlan, sternWidth } from "@gantt-quest/world";
 import { foldByLook } from "./places/kit";
 import { BOAT_PAINT, beam } from "./rowboat";
 
@@ -73,10 +74,14 @@ const HEX_WIDE = SQRT3;
 export function hullSpec(deck: { cols: number; rows: number }, scale: HullScale): HullSpec {
   const k = scale.plan;
   const rise = scale.rise ?? k;
-  const half = ((deck.cols + 0.5) * HEX_WIDE * k) / 2;
-  const length = ((deck.rows - 1) * ROW_STEP + 2 * ROW_STEP) * k;
+  // Her plan is the rules' own (voyage.ts shipPlan, in hexes of her frame), so what strikes her drawn side strikes
+  // her: a hex's step is HEX_WIDE world units at this scale.
+  const plan = shipPlan(deck);
+  const unit = HEX_WIDE * k;
+  const half = plan.half * unit;
+  const length = plan.deckHalf * 2 * unit;
   // A mast for every two rows of deck past six: one on a Sloop, two on a Brig, three on a Galleon.
-  const count = Math.max(1, Math.floor((deck.rows - 6) / 2));
+  const count = plan.masts;
   // Each mast is stepped on the centre line between two rows, as far from every hex's middle as the deck allows,
   // so whoever stands on a hex beside it stands clear of it. Rows are counted from the bow.
   const fore = length / 2;
@@ -86,11 +91,11 @@ export function hullSpec(deck: { cols: number; rows: number }, scale: HullScale)
   const masts: number[] = [];
   for (let m = 0; m < count; m++) masts.push(between(count === 1 ? first : Math.round(first + ((last - first) * m) / (count - 1))));
   masts.sort((a, b) => a - b);
-  const stern = (0.55 + 0.85 * (count - 1)) * k;
-  const bow = half * 1.35;
+  const stern = plan.stern * unit;
+  const bow = plan.bow * unit;
   return {
     deck: { half, aft: -length / 2, fore, y: scale.freeboard },
-    side: 0.3 * k,
+    side: plan.side * unit,
     stern,
     bow,
     bulwark: 0.55 * rise,
@@ -146,8 +151,12 @@ export interface Lines {
   sideAt(z: number, y: number): number;
 }
 
-/** The shape of her side, from the rail down to the keel: how far out (a share of her half-width there) at each mark. */
-const OUT = { rail: 0.95, cap: 0.96, wale: 1.02, plank: 1, boot: 0.975, bilge: 0.9, floor: 0.55 } as const;
+/**
+ * The shape of her side, from the rail down to the keel: how far out (a share of her half-width there) at each mark.
+ * Her side stands near upright to the wale, then turns in through the waterline (the boot-top) and on round under
+ * her, so the turn of her bilge shows above the water.
+ */
+const OUT = { rail: 0.95, cap: 0.96, wale: 1.02, plank: 1, turn: 0.985, boot: 0.955, under: 0.915, bilge: 0.78, floor: 0.45 } as const;
 
 export function hullLines(spec: HullSpec): Lines {
   const { deck, unit } = spec;
@@ -155,9 +164,11 @@ export function hullLines(spec: HullSpec): Lines {
   const aft = deck.aft - spec.stern;
   const fore = deck.fore + spec.bow;
   const masts = spec.masts.length;
+  // Through the rules' own lines (voyage.ts BOW_LINES, sternWidth), so her drawn outline is the one rocks meet.
+  const sternAt = sternWidth(masts);
   const half = smooth(
-    [aft, deck.aft, 0, deck.fore, deck.fore + spec.bow * 0.4, deck.fore + spec.bow * 0.75, fore],
-    [B * (masts >= 2 ? 0.9 : 0.84), B * 0.99, B, B * 0.97, B * 0.74, B * 0.38, 0],
+    [aft, deck.aft, 0, ...BOW_LINES.map(([f]) => deck.fore + spec.bow * f)],
+    [B * sternAt.transom, B * sternAt.deck, B, ...BOW_LINES.map(([, w]) => B * w)],
   );
   const poopTop = deck.y + spec.poop;
   const castle = deck.y + spec.forecastle;
@@ -205,11 +216,11 @@ function section(s: Station, spec: HullSpec): [number, number][] {
     [w * OUT.plank, waleTop],
     [w * OUT.wale, (waleTop + waleBottom) / 2],
     [w * OUT.plank, waleBottom],
-    [w * OUT.plank, (waleBottom + bootTop) / 2],
+    [w * OUT.turn, waleBottom + (bootTop - waleBottom) * 0.6],
     [w * OUT.boot, bootTop],
-    [w * OUT.boot, bootBottom],
-    [w * OUT.bilge, s.keel * 0.45],
-    [w * OUT.floor, s.keel * 0.85],
+    [w * OUT.under, bootBottom],
+    [w * OUT.bilge, s.keel * 0.4],
+    [w * OUT.floor, s.keel * 0.8],
     [0, s.keel],
   ];
 }

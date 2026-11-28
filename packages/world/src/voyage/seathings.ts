@@ -9,7 +9,7 @@
 import type { ResourceKind } from "../hut";
 import type { Rng } from "../rng";
 
-export type SeaThingId = "driftwood" | "crate" | "barrel" | "bottle" | "wreckage" | "rock";
+export type SeaThingId = "driftwood" | "crate" | "barrel" | "bottle" | "wreckage" | "rock" | "raft" | "lurker";
 
 /** Something hauled aboard, as the hold keeps it: gold, or so much of a material. */
 export type Salvage = { t: "gold"; n: number } | { t: "res"; kind: ResourceKind; n: number };
@@ -45,7 +45,13 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
     id: "wreckage", name: "Wreckage", size: 0.9, pace: 0.8, weight: 3, harpoons: 2,
     haul: (rng, level) => [{ t: "res", kind: "wood", n: rng.int(5, 9) }, { t: "res", kind: "iron", n: rng.int(2, 4) }, gold(rng, 6, 14, level)],
   },
-  rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 6 },
+  // TUNING: about one rock every half minute, half of them in her way; one that strikes her costs a Sloop an eighth
+  // of her hull, so a stretch sailed with nobody at the helm costs her about a third and a helmsman none.
+  rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 8 },
+  // Trouble (voyage/trouble.ts): never rolled among what drifts by (weight 0), but sent on its own plan. Steered
+  // round, it goes by; met, it comes aboard.
+  raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0 },
+  lurker: { id: "lurker", name: "Something under the water", size: 0.9, pace: 0.85, weight: 0 },
 };
 
 export const SEA_THING_IDS = Object.keys(SEA_THINGS) as SeaThingId[];

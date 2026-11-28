@@ -4,8 +4,9 @@ import { createZone, standInHero, stepZone, zoneCleared, zoneOptions } from "../
 import { nextTick } from "../zone/clock";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types";
 import { must, fails, unit } from "../test/zoneBoard";
-import { driftField } from "./drift";
-import { DECK_MARGIN, SEA_EVENTS, cannonDice, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
+import { TROUBLE_N, driftAt, driftField, hullStrikes } from "./drift";
+import { SEA_TROUBLE, TRIP_TROUBLE, troublePlan } from "./trouble";
+import { DECK_MARGIN, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
 
 const SLOOP: VoyageOptions = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8, ms: 60_000 };
 const T0 = 1_000_000;
@@ -22,6 +23,14 @@ function sailTo(state: ZoneState, ms: number, sink: ZoneEvent[] = [], paid: Zone
   return state;
 }
 const walkTo = (state: ZoneState, to: { q: number; r: number }) => (hexDistance(unit(state, "ann").pos, to) === 0 ? state : must(state, { type: "move", by: "ann", unit: "ann", to }));
+/** A sea whose first trouble is `what` (searched for by seed, the plan being the sea's own). */
+function seaWith(what: "board" | "surface"): ZoneState {
+  for (let i = 0; i < 200; i++) {
+    const state = atSea(SLOOP, `voyage-seed-${i}`);
+    if (troublePlan(seaOf(state.voyage!))[0]?.trouble.what === what) return state;
+  }
+  throw new Error(`no sea sends ${what} first`);
+}
 
 describe("a ship's deck", () => {
   it("is planks with the sea all round, the hero aboard at the stern, and nothing to fight", () => {
@@ -76,7 +85,7 @@ describe("the helm", () => {
     expect(events).toContainEqual({ t: "steered", id: "ann", dir: 1 });
     expect(lanesOver(state.voyage!)).toBe(1);
     expect(fails(state, { type: "steer", by: "ann", unit: "ann", dir: 1 })).toMatch(/coming round/);
-    // (All before the first trouble the sea sends, at SEA_EVENTS[0].)
+    // (All before any trouble the sea sends could reach her.)
     state = sailTo(state, 4000);
     state = must(state, { type: "steer", by: "ann", unit: "ann", dir: 1 });
     state = sailTo(state, 7000);
@@ -134,45 +143,99 @@ describe("a harpoon gun", () => {
 });
 
 describe("the stretch", () => {
-  it("sends its trouble in order: squid surfacing beside the hull first, in the water and never on deck, and holds the ship fast while it is fought", () => {
+  it("plans a little trouble for a trip: one or two minor ones, or a single major one", () => {
+    for (let i = 0; i < 300; i++) {
+      const plan = troublePlan({ seed: `sea${i}`, ms: 150_000 });
+      const majors = plan.filter((p) => p.trouble.size === "major");
+      if (majors.length > 0) expect(plan).toHaveLength(1);
+      else {
+        expect(plan.length).toBeGreaterThanOrEqual(TRIP_TROUBLE.min);
+        expect(plan.length).toBeLessThanOrEqual(TRIP_TROUBLE.max);
+      }
+      for (const p of plan) {
+        expect(SEA_TROUBLE).toContain(p.trouble);
+        expect(p.at).toBeLessThan(150_000);
+      }
+      // In the order it comes, and never two at once.
+      for (let k = 1; k < plan.length; k++) expect(plan[k].at).toBeGreaterThan(plan[k - 1].at + 10_000);
+    }
+  });
+
+  it("comes down the sea where it can be seen, and comes aboard only if she meets it: a squid surfaces beside her where it met her", () => {
     const events: ZoneEvent[] = [];
-    const state = sailTo(atSea(), 60_000, events);
+    let state = seaWith("surface");
+    const first = troublePlan(seaOf(state.voyage!))[0];
+    // It is there to be seen before it reaches her, coming down its own lane.
+    const seen = driftAt(seaOf(state.voyage!), TROUBLE_N, first.at + 2000, []);
+    expect(seen).toMatchObject({ kind: first.trouble.thing, x: first.x });
+    state = sailTo(state, 60_000, events);
     expect(state.encounter).not.toBeNull();
-    const came = events.find((e) => e.t === "boarded")!;
-    expect(came).toMatchObject({ what: SEA_EVENTS[0].what });
-    const first = state.units.filter((u) => u.side === "enemy");
-    expect(first.length).toBeGreaterThan(0);
-    for (const u of first) {
-      expect(u.kind).toBe(SEA_EVENTS[0].lead);
+    expect(events.find((e) => e.t === "boarded")).toMatchObject({ what: "surface" });
+    const came = state.units.filter((u) => u.side === "enemy");
+    expect(came.length).toBeGreaterThan(0);
+    for (const u of came) {
+      expect(u.kind).toBe(first.trouble.lead);
       expect(onDeck(SLOOP, u.pos), u.id).toBe(false);
       expect(state.map.tiles.find((t) => t.q === u.pos.q && t.r === u.pos.r)!.biome).toBe("water");
-      // Right beside the hull.
+      // Beside the hull, on the side it came down.
       const deck = state.map.tiles.filter((t) => onDeck(SLOOP, t));
       expect(Math.min(...deck.map((d) => hexDistance(d, u.pos))), u.id).toBeLessThanOrEqual(2);
+      expect(Math.sign(shipFrame(SLOOP, u.pos).x)).toBe(Math.sign(first.x));
     }
-    expect(state.voyage!.t).toBeGreaterThanOrEqual(SEA_EVENTS[0].at * SLOOP.ms!);
-    expect(state.voyage!.t).toBeLessThan(SEA_EVENTS[0].at * SLOOP.ms! + 3001);
     // Time at sea stands still while the fight is on, and nothing can be worked.
     const held = must(state, { type: "time", now: state.voyage!.now! + 30_000 });
     expect(held.voyage!.t).toBe(state.voyage!.t);
     expect(fails(state, { type: "steer", by: "ann", unit: "ann", dir: 1 })).toMatch(/boarders/);
   });
 
-  it("brings boarders over the rail onto the deck at their own moment", () => {
+  it("goes by if the helm is put over away from it before it arrives", () => {
+    const state = seaWith("surface");
+    const sea = seaOf(state.voyage!);
+    const first = troublePlan(sea)[0];
+    const away = { at: first.at, dir: (first.x > 0 ? -1 : 1) as -1 | 1 };
+    const met = hullStrikes(sea, 0, sea.ms + 30_000, [away], hullOf(SLOOP)).some((d) => d.n === TROUBLE_N);
+    expect(met).toBe(false);
+    // Left alone, it meets her.
+    expect(hullStrikes(sea, 0, sea.ms + 30_000, [], hullOf(SLOOP)).some((d) => d.n === TROUBLE_N)).toBe(true);
+  });
+
+  it("brings raiders off their raft over the rail onto the deck, where it struck", () => {
     const events: ZoneEvent[] = [];
-    let state = atSea();
-    for (let guard = 0; guard < 200 && !events.some((e) => e.t === "boarded" && e.what === "board"); guard++) {
-      if (state.encounter) {
-        const step = stepZone(state, { type: "dev", by: "ann", dev: { op: "clear_enemies" } } as ZoneAction);
-        if (!step.ok) throw new Error(step.error);
-        state = step.state;
-        continue;
-      }
-      state = must(state, { type: "time", now: state.voyage!.now! + 3000 }, events);
-    }
+    let state = seaWith("board");
+    const first = troublePlan(seaOf(state.voyage!))[0];
+    state = sailTo(state, 60_000, events);
+    expect(events.find((e) => e.t === "boarded")).toMatchObject({ what: "board" });
     const boarders = state.units.filter((u) => u.side === "enemy");
     expect(boarders.length).toBeGreaterThan(0);
     for (const b of boarders) expect(onDeck(SLOOP, b.pos), b.id).toBe(true);
+    expect(boarders.some((b) => b.kind === first.trouble.lead)).toBe(true);
+    // On the side the raft came down.
+    expect(boarders.every((b) => Math.sign(shipFrame(SLOOP, b.pos).x) === Math.sign(first.x) || Math.abs(shipFrame(SLOOP, b.pos).x) < 0.6)).toBe(true);
+  });
+
+  it("strikes her on her drawn side: a rock that meets her hull past the deck's edge holes her", () => {
+    const hull = hullOf(SLOOP);
+    // Wider than the deck amidships, narrowing to nothing at her stem.
+    expect(hull.widthAt(0)).toBeGreaterThan(SLOOP.deck.cols / 2 + 0.25);
+    expect(hull.widthAt(hull.fore)).toBe(0);
+    expect(hull.widthAt(hull.fore * 0.9)).toBeLessThan(hull.widthAt(0));
+  });
+
+  it("sends nothing aboard on calm seas (a dev switch), and sails her through, rocks and all", () => {
+    const events: ZoneEvent[] = [];
+    let state = must(atSea(), { type: "dev", by: "ann", dev: { op: "calm_sea", on: true } });
+    expect(state.calmSea).toBe(true);
+    state = sailTo(state, SLOOP.ms! + VOYAGE_TAIL_MS + 6000, events);
+    expect(events.some((e) => e.t === "boarded")).toBe(false);
+    expect(state.units.some((u) => u.side === "enemy")).toBe(false);
+    expect(state.voyage!.outcome).toBe("through");
+    // What met her while it was on does not come aboard when it is turned off.
+    const off = must(atSea(), { type: "dev", by: "ann", dev: { op: "calm_sea", on: true } });
+    const last = troublePlan(seaOf(off.voyage!)).at(-1)!;
+    const past = sailTo(off, last.at + 30_000);
+    const later = sailTo(must(past, { type: "dev", by: "ann", dev: { op: "calm_sea", on: false } }), last.at + 33_000, events);
+    expect(later.calmSea).toBeUndefined();
+    expect(later.encounter).toBeNull();
   });
 
   /** The same voyage, with every boarder struck from the deck as soon as they come: sailed to its end. */
@@ -230,7 +293,7 @@ describe("the stretch", () => {
 describe("a cannon", () => {
   /** Ann at sea with the first squid up, and the cannon on that squid's side; Ann standing at it, and whose turn it is made hers. */
   function squidUp() {
-    let state = sailTo(atSea(), 60_000);
+    let state = sailTo(seaWith("surface"), 60_000);
     const squid = state.units.find((u) => u.side === "enemy")!;
     const side = shipFrame(SLOOP, squid.pos).x > 0 ? 1 : -1;
     const cannon = stationsOn(SLOOP).find((s) => s.kind === "cannon" && s.side === side)!;

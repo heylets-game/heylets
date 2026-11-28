@@ -26,8 +26,9 @@
 import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@gantt-quest/core";
 import type { Tile, WorldMap } from "../map";
 import { makeRng, seedFromString } from "../rng";
-import { LANE_MS, driftAt, harpoonHit, hullStrikes, type Drifting, type Sea, type Steer } from "./drift";
+import { LANE_MS, TROUBLE_N, driftAt, harpoonHit, hullStrikes, type Drifting, type Sea, type Steer } from "./drift";
 import { SEA_THINGS, haulOf, type Salvage } from "./seathings";
+import { troublePlan } from "./trouble";
 
 /** What a map's options say of the ship a voyage is sailed on (voyage/ships.ts `ShipDef` has these). */
 export interface VoyageOptions {
@@ -50,24 +51,15 @@ export const VOYAGE_TAIL_MS = 14_000;
 /** How many hexes of water lie round the deck on the map: room for what comes alongside. */
 export const DECK_MARGIN = 7;
 /**
- * What the sea sends against the ship, and when (as a share of the stretch): boarders over the rail, led by
- * `lead` (zone/gen.ts `groupKinds` makes up the rest of the band for the party), or creatures that surface in the
- * water beside her hull and stay there. A new kind of trouble is a line here: what comes is ordinary enemies
- * (content.ts ENEMIES), so its fight is the engine's own.
+ * Trouble that has met her hull (voyage/trouble.ts): boarders over the rail, led by `lead`, or creatures that surface
+ * in the water beside her and stay there; and where in her frame it met her (`x`, `y`), which is where they come.
  */
 export interface SeaEvent {
-  at: number;
   what: "board" | "surface";
   lead: string;
+  x: number;
+  y: number;
 }
-export const SEA_EVENTS: readonly SeaEvent[] = [
-  { at: 0.16, what: "surface", lead: "squid" },
-  { at: 0.34, what: "board", lead: "bandit" },
-  { at: 0.52, what: "surface", lead: "squid" },
-  { at: 0.72, what: "board", lead: "skeleton" },
-];
-/** The boardings among them (kept for whoever only wants to know when boarders come). */
-export const BOARDINGS = SEA_EVENTS.filter((e) => e.what === "board").map((e) => e.at);
 /** The share of the hold a crew keeps when the ship goes down (the hauls first brought aboard): the rest is lost with her. */
 export const SUNK_KEEPS = 0.5;
 /** The most lanes the helm may carry her off her course, either way. */
@@ -123,7 +115,7 @@ export interface VoyageState {
   holdMax: number;
   /** When each station may be worked again, by its id, in time at sea. */
   ready: Record<string, number>;
-  /** How many of the sea's events (SEA_EVENTS) have come, in order. */
+  /** How many troubles have met her and come aboard (voyage/trouble.ts): each band's id is told by it. */
   boarded: number;
   /** The fight round each cannon was last fired in, by station: a cannon fires once a round. */
   fired?: Record<string, number>;
@@ -141,10 +133,16 @@ export const deckGrid = (v: VoyageOptions): HexGrid => ({ cols: v.deck.cols + DE
 /** Whether a hex of that map is deck. The bow is at the top (the lowest row). */
 export const onDeck = (v: VoyageOptions, p: HexPos): boolean => p.r >= DECK_MARGIN && p.r < DECK_MARGIN + v.deck.rows && colOf(p) >= DECK_MARGIN && colOf(p) < DECK_MARGIN + v.deck.cols;
 
+/**
+ * How high her deck is drawn (a tile's `h`, which only the drawing reads): she rides high enough in the water that
+ * her side shows, turning in under her at the waterline.
+ */
+export const DECK_RISE = 0.45;
+
 /** The map a voyage is sailed on: planks where the deck is, the sea everywhere else, and the stern for a start. */
 export function deckPlan(v: VoyageOptions): { map: WorldMap; start: HexPos } {
   const grid = deckGrid(v);
-  const tiles: Tile[] = allHexesInGrid(grid).map((p) => ({ q: p.q, r: p.r, biome: onDeck(v, p) ? "dock" : "water", h: 0, elev: 0 }));
+  const tiles: Tile[] = allHexesInGrid(grid).map((p) => ({ q: p.q, r: p.r, biome: onDeck(v, p) ? "dock" : "water", h: onDeck(v, p) ? DECK_RISE : 0, elev: 0 }));
   return { map: { grid, tiles, pois: [] }, start: hexAt(DECK_MARGIN + Math.floor(v.deck.cols / 2), DECK_MARGIN + v.deck.rows - 2) };
 }
 
@@ -181,8 +179,50 @@ export function framePage(v: VoyageOptions, at: { x: number; y: number }): { x: 
   const mid = flat(hexAt(DECK_MARGIN + (v.deck.cols - 1) / 2, DECK_MARGIN + (v.deck.rows - 1) / 2));
   return { x: mid.x + at.x, y: mid.y - at.y };
 }
-/** Her hull in that frame: how far it reaches across, ahead and astern of the middle of her deck. */
-export const hullOf = (v: VoyageOptions) => ({ half: v.deck.cols / 2, fore: (v.deck.rows * SQRT3) / 4, aft: (v.deck.rows * SQRT3) / 4 });
+/**
+ * A ship's hull as she is built round her deck, in hexes of her frame (a hex's step being 1): half the deck's width
+ * and how far her side stands outboard of it, half the deck's length, how far her stem reaches ahead of the deck
+ * and her transom astern of it, and how many masts she steps. Both the rules (what strikes her: `hullOf`) and the
+ * drawing (the client's render/shipHull.ts, which scales it to the world) are made from this, so a rock that
+ * meets her drawn side meets her.
+ *
+ * The deck is as the map lays it: its rows staggered half a hex and squared off half a hex past its outermost hexes
+ * (roomedges.ts), so half a hex wider than its columns, and a row longer than its rows' middles at each end.
+ */
+export interface ShipPlan {
+  half: number;
+  side: number;
+  deckHalf: number;
+  bow: number;
+  stern: number;
+  masts: number;
+}
+export function shipPlan(deck: { cols: number; rows: number }): ShipPlan {
+  const masts = Math.max(1, Math.floor((deck.rows - 6) / 2));
+  const half = (deck.cols + 0.5) / 2;
+  return { half, side: 0.3 / SQRT3, deckHalf: ((deck.rows - 1) * (SQRT3 / 2) + SQRT3) / 2, bow: half * 1.35, stern: (0.55 + 0.85 * (masts - 1)) / SQRT3, masts };
+}
+/** How wide her hull is (a share of her widest) along her bow, from the deck's end (0) to the stem (1): the drawing's curve goes through these. */
+export const BOW_LINES: readonly [number, number][] = [[0, 0.97], [0.4, 0.74], [0.75, 0.38], [1, 0]];
+/** How wide at the deck's after end and at her transom (a one-master's is narrower). */
+export const sternWidth = (masts: number) => ({ deck: 0.99, transom: masts >= 2 ? 0.9 : 0.84 });
+
+/** Her hull in that frame: how far it reaches ahead and astern of the middle of her deck, and how far across at any point along her. */
+export function hullOf(v: VoyageOptions): { half: number; fore: number; aft: number; widthAt: (y: number) => number } {
+  const p = shipPlan(v.deck);
+  const B = p.half + p.side;
+  const stern = sternWidth(p.masts);
+  const widthAt = (y: number): number => {
+    if (y > p.deckHalf + p.bow || y < -p.deckHalf - p.stern) return 0;
+    if (y >= -p.deckHalf && y <= p.deckHalf) return B;
+    if (y < -p.deckHalf) return B * (stern.deck + ((stern.transom - stern.deck) * (-p.deckHalf - y)) / p.stern);
+    const f = Math.min(1, Math.max(0, (y - p.deckHalf) / p.bow));
+    const i = Math.max(1, BOW_LINES.findIndex(([at]) => at >= f));
+    const [[a, wa], [b, wb]] = [BOW_LINES[i - 1], BOW_LINES[i]];
+    return B * (wa + ((wb - wa) * (f - a)) / (b - a || 1));
+  };
+  return { half: B, fore: p.deckHalf + p.bow, aft: p.deckHalf + p.stern, widthAt };
+}
 
 // ---------- the sea ----------
 
@@ -264,7 +304,7 @@ export function putOver(voyage: VoyageState, station: Station, dir: -1 | 1): str
   return null;
 }
 
-/** What a spell of time at sea brought: what struck the hull, and what trouble falls due now (SEA_EVENTS). */
+/** What a spell of time at sea brought: what struck the hull, and what trouble met her and comes aboard now. */
 export interface SeaPassed {
   struck: { thing: Drifting; hull: number }[];
   events: SeaEvent[];
@@ -281,9 +321,17 @@ export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms:
   const [from, to] = [voyage.t, voyage.t + ms];
   voyage.t = to;
   const sea = seaOf(voyage);
+  const plan = troublePlan(sea);
   for (const thing of hullStrikes(sea, from, to, voyage.steers, hullOf(v), new Set([...voyage.taken, ...voyage.struck]))) {
     voyage.struck.push(thing.n);
     delete voyage.held[thing.n];
+    // Trouble that met her comes aboard, one band at a time (a fight holds the sea still until it is won).
+    const trouble = thing.n >= TROUBLE_N ? plan[thing.n - TROUBLE_N]?.trouble : undefined;
+    if (trouble) {
+      voyage.boarded++;
+      out.events.push({ what: trouble.what, lead: trouble.lead, x: thing.x, y: thing.y });
+      continue;
+    }
     const hull = SEA_THINGS[thing.kind].hull ?? 0;
     if (hull <= 0) continue;
     voyage.hull = Math.max(0, voyage.hull - hull);
@@ -295,17 +343,11 @@ export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms:
     voyage.hold = voyage.hold.slice(0, Math.floor(voyage.hold.length * SUNK_KEEPS));
     return out;
   }
-  // One at a time: whatever comes starts a fight, and the sea stands still until it is won.
-  const next = SEA_EVENTS[voyage.boarded];
-  if (next && to >= next.at * voyage.ms) {
-    voyage.boarded++;
-    out.events.push(next);
-  }
   return out;
 }
 
 /** Whether the stretch is run: the sea has no more to bring, and the last of it has drifted clear. */
-export const stretchRun = (voyage: VoyageState): boolean => voyage.t >= voyage.ms + VOYAGE_TAIL_MS && voyage.boarded >= SEA_EVENTS.length;
+export const stretchRun = (voyage: VoyageState): boolean => voyage.t >= voyage.ms + VOYAGE_TAIL_MS;
 
 /**
  * The hold shared out among so many: each gets a share of every stack, rounded up, so nobody is handed nothing of

@@ -76,9 +76,15 @@ line off once it is done.
   set out afresh (a muster). Sailing straight on, with the same crew and no trip through the atlas, is not built.
 - A passage's mark on the atlas is a place's marker (`AtlasLayer`): it wants its own (a buoy), and the ship is not
   drawn sailing the route. A silent run past a passage has no night-sail moment.
+- A major sea trouble (a kraken, a giant squid): `SEA_TROUBLE` in `packages/world/src/voyage/trouble.ts` already
+  sends a single major trouble in place of the minor ones a quarter of the time, but none is written: it wants the
+  enemy (a boss in `content.ts` ENEMIES, its model in `render/figures.ts`) and how it looks coming (a `SEA_THINGS`
+  entry and its model in `zone/Voyage.tsx` MODELS).
+- Rocks, raiders and squid are balanced by first guesses (`ROCK_OFF` in `drift.ts`, the rock's `hull` in
+  `seathings.ts`, `TRIP_TROUBLE` and `TROUBLE_OFF` in `trouble.ts`): tune them once voyages have been played.
 - The ship at sea (`render/shipHull.ts`, dressed in `zone/Voyage.tsx`) stands still: no bob or roll, since the map's
   hexes are picked where they lie. A roll would need the deck's tiles and figures to ride with her, or the picking to
-  allow for it. Her sails do not turn with the helm, and nothing shows a strike on her hull (a shudder, splinters).
+  allow for it. Her sails do not turn with the helm, and a strike on her hull shows only as spray (no shudder).
 - The sea's faint hex outlines show all over a voyage's water, round the hull too: they are the water tiles' own
   shading (the harbor's water has them as well), not a seam of the ring round the deck.
 - The forecastle and the raised deck aft that the ship's hull draws past the deck's ends stand over water hexes: a tap

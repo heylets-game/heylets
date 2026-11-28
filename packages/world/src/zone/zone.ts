@@ -32,7 +32,7 @@ import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkTh
 import { checkStrike } from "./strikes";
 import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, usesLeft, type Ctx } from "./engine";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
-import { cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, putOver, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, putOver, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { checkLoot, checkOpen, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
@@ -453,7 +453,8 @@ function sail(ctx: Ctx, now: number): void {
     ctx.events.push({ t: "voyage_over", outcome: "sunk" });
     return;
   }
-  for (const event of passed.events) board(ctx, event);
+  // (Counted as come all the same with the dev switch on: turned off again, the sea does not send them all at once.)
+  if (!state.calmSea) for (const event of passed.events) board(ctx, event);
   if (state.encounter || state.units.some((u) => u.side === "enemy" && !u.down) || !stretchRun(voyage)) return;
   // Through: the hold is shared out among the heroes aboard, and each is the better for the passage.
   voyage.outcome = "through";
@@ -474,8 +475,8 @@ function payHold(ctx: Ctx, xp: number): void {
 }
 
 /**
- * The sea's trouble comes (voyage/voyage.ts SEA_EVENTS): a band over the rail onto the deck, as far from the heroes
- * as it allows; or creatures surfacing in the water beside the hull, as near the deck as there is room. Either way,
+ * Trouble that met her comes aboard (voyage/trouble.ts): a band over the rail onto the deck where its raft struck; or
+ * creatures surfacing in the water beside the hull where they met her, as near the deck as there is room. Either way,
  * a fight with whoever is aboard.
  */
 function board(ctx: Ctx, event: SeaEvent): void {
@@ -487,14 +488,19 @@ function board(ctx: Ctx, event: SeaEvent): void {
   const deck = state.map.tiles.filter((t) => onDeck(v, t)).map((t) => ({ q: t.q, r: t.r }));
   const nearDeck = (p: HexPos) => Math.min(...deck.map((d) => hexDistance(d, p)));
   const far = (p: HexPos) => Math.min(...heroes.map((h) => hexDistance(h.pos, p)));
+  // Where it met her, in her frame: they come aboard there, over the rail it struck or up out of the water beside it.
+  const met = (p: HexPos) => {
+    const f = shipFrame(v, p);
+    return Math.hypot(f.x - event.x, f.y - event.y);
+  };
   const free =
     event.what === "board"
-      ? deck.filter((t) => !unitAt(state, t)).sort((a, b) => far(b) - far(a) || a.r - b.r || a.q - b.q)
-      : // Right beside the hull (and, failing room, a hex further out): the nearest a hero first.
+      ? deck.filter((t) => !unitAt(state, t)).sort((a, b) => met(a) - met(b) || far(b) - far(a) || a.r - b.r || a.q - b.q)
+      : // Right beside the hull (and, failing room, a hex further out), where it met her.
         state.map.tiles
           .filter((t) => t.biome === "water" && !unitAt(state, t) && nearDeck(t) <= 2)
           .map((t) => ({ q: t.q, r: t.r }))
-          .sort((a, b) => nearDeck(a) - nearDeck(b) || far(a) - far(b) || a.r - b.r || a.q - b.q);
+          .sort((a, b) => nearDeck(a) - nearDeck(b) || met(a) - met(b) || a.r - b.r || a.q - b.q);
   const id = `${event.what}${voyage.boarded}`;
   state.groups[id] = { alerted: false };
   const came: string[] = [];
@@ -1168,6 +1174,9 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
   } else if (op.op === "undying") {
     if (op.on) state.undying = true;
     else delete state.undying;
+  } else if (op.op === "calm_sea") {
+    if (op.on) state.calmSea = true;
+    else delete state.calmSea;
   } else if (op.op === "timer") {
     if (op.off) state.timerOff = true;
     else delete state.timerOff;

@@ -1756,7 +1756,9 @@ export function checkCommon(state: ZoneState, unit: Unit, what: CommonAction, ai
     if (!target || target.side === unit.side || target.down) return "Pick an enemy.";
     return reaches(state.map, unit, target) ? null : "You have to be next to it.";
   }
-  // Jump: a leap, or in Phase Treads a blink where no leap would get there.
+  // Jump: a leap, or in Phase Treads a blink where no leap would get there. Nothing that cannot move leaps (a squid
+  // has no legs to come aboard on: EnemyDef move 0).
+  if (unit.side === "enemy" && ENEMIES[unit.kind.split("|")[0]]?.move === 0) return "It cannot move.";
   if (!aim.at || sameHex(aim.at, unit.pos)) return "Pick a hex to jump to.";
   const leap = leapWrong(state, unit, aim.at);
   return leap && !isBlink(state, unit, aim.at) ? leap : null;

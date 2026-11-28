@@ -20,6 +20,10 @@
 
 import { makeRng, seedFromString } from "../rng";
 import { SEA_THINGS, rollSeaThing, type SeaThingId } from "./seathings";
+import { troublePlan } from "./trouble";
+
+/** The numbers of the trouble a stretch sends (voyage/trouble.ts), apart from everything else that drifts by. */
+export const TROUBLE_N = 1_000_000;
 
 /** How fast the sea runs astern, in hexes a second, at a thing's pace of 1. */
 export const DRIFT_PACE = 0.9;
@@ -31,6 +35,11 @@ export const DRIFT_GAP_MS = 2600;
 /** How near the ship's side a thing may drift, and how far out. */
 export const DRIFT_NEAR = 2.2;
 export const DRIFT_FAR = 7.5;
+/**
+ * How far either side of her course rocks come down, in hexes. TUNING: a Sloop's hull reaches about 1.9 hexes out
+ * amidships (voyage.ts hullOf), so about half of them are in her way and a lane's turn of the helm clears one.
+ */
+export const ROCK_OFF = { near: 0.3, far: 3.6 } as const;
 /** How far a turn of the helm carries the ship sideways, in hexes, and how long she takes over it. */
 export const LANE = 2;
 export const LANE_MS = 1800;
@@ -56,12 +65,17 @@ export interface Drifting {
 }
 
 /** A thing as the sea first made it: what, when it comes into the field, and where across the ship's path. */
-function born(sea: Sea, n: number): { kind: SeaThingId; at: number; x: number; pace: number } {
+function born(sea: Sea, n: number): { kind: SeaThingId; at: number; x: number; pace: number } | null {
+  if (n >= TROUBLE_N) {
+    const planned = troublePlan(sea)[n - TROUBLE_N];
+    return planned ? { kind: planned.trouble.thing, at: planned.at, x: planned.x, pace: DRIFT_PACE * SEA_THINGS[planned.trouble.thing].pace } : null;
+  }
   const rng = makeRng(seedFromString(`${sea.seed}|drift|${n}`));
   const kind = rollSeaThing(rng);
   const side = rng.chance(0.5) ? -1 : 1;
-  // Rocks lie nearer the ship's path than salvage does: they are there to be steered round.
-  const out = kind === "rock" ? rng.next() * 2.6 : DRIFT_NEAR + rng.next() * (DRIFT_FAR - DRIFT_NEAR);
+  // Rocks lie nearer the ship's path than salvage does: they are there to be steered round. About half come down
+  // somewhere along her side (voyage.ts hullOf), the rest go by clear of her.
+  const out = kind === "rock" ? ROCK_OFF.near + rng.next() * (ROCK_OFF.far - ROCK_OFF.near) : DRIFT_NEAR + rng.next() * (DRIFT_FAR - DRIFT_NEAR);
   return { kind, at: n * DRIFT_GAP_MS + rng.next() * DRIFT_GAP_MS * 0.6, x: side * out, pace: DRIFT_PACE * SEA_THINGS[kind].pace };
 }
 
@@ -80,7 +94,7 @@ export function leeway(steers: readonly Steer[], t: number): number {
 export function driftAt(sea: Sea, n: number, t: number, steers: readonly Steer[]): Drifting | null {
   if (n < 0) return null;
   const b = born(sea, n);
-  if (b.at > sea.ms || t < b.at) return null;
+  if (!b || b.at > sea.ms || t < b.at) return null;
   const y = DRIFT_AHEAD - (b.pace * (t - b.at)) / 1000;
   if (y < -DRIFT_ASTERN) return null;
   // The ship going to starboard is the sea going to port.
@@ -96,6 +110,13 @@ export function driftField(sea: Sea, t: number, steers: readonly Steer[], taken:
   const last = Math.floor(t / DRIFT_GAP_MS);
   const out: Drifting[] = [];
   for (let n = first; n <= last; n++) {
+    if (taken.has(n)) continue;
+    const at = driftAt(sea, n, t, steers);
+    if (at) out.push(at);
+  }
+  // And whatever trouble the stretch sends, on its own plan.
+  const trouble = troublePlan(sea).length;
+  for (let n = TROUBLE_N; n < TROUBLE_N + trouble; n++) {
     if (taken.has(n)) continue;
     const at = driftAt(sea, n, t, steers);
     if (at) out.push(at);
@@ -129,13 +150,15 @@ export function harpoonHit(sea: Sea, t: number, steers: readonly Steer[], taken:
  * (`half` hexes either way across, `fore` ahead of her middle and `aft` behind it) at some moment of it. Looked
  * for a tenth of a second at a time. Each strikes once: `struck` are the numbers of those that already have.
  */
-export function hullStrikes(sea: Sea, from: number, to: number, steers: readonly Steer[], hull: { half: number; fore: number; aft: number }, struck: ReadonlySet<number> = new Set()): Drifting[] {
+export function hullStrikes(sea: Sea, from: number, to: number, steers: readonly Steer[], hull: { half: number; fore: number; aft: number; widthAt?: (y: number) => number }, struck: ReadonlySet<number> = new Set()): Drifting[] {
   const out = new Map<number, Drifting>();
   for (let t = from; t <= to; t += 100) {
     for (const thing of driftField(sea, t, steers, struck)) {
       if (out.has(thing.n)) continue;
       const reach = SEA_THINGS[thing.kind].size * 0.5;
-      if (Math.abs(thing.x) <= hull.half + reach && thing.y <= hull.fore + reach && thing.y >= -hull.aft - reach) out.set(thing.n, thing);
+      // Her width where it is along her: narrowing to her stem, where her outline is given (voyage.ts hullOf).
+      const half = hull.widthAt ? hull.widthAt(Math.max(-hull.aft, Math.min(hull.fore, thing.y))) : hull.half;
+      if (Math.abs(thing.x) <= half + reach && thing.y <= hull.fore + reach && thing.y >= -hull.aft - reach) out.set(thing.n, thing);
     }
   }
   return [...out.values()].sort((a, b) => a.n - b.n);

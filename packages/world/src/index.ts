@@ -48,6 +48,7 @@ export * from "./roomedges";
 export * from "./atlas";
 export * from "./voyage/seathings";
 export * from "./voyage/drift";
+export * from "./voyage/trouble";
 export * from "./voyage/voyage";
 export * from "./muster";
 export * from "./voyage/ships";
