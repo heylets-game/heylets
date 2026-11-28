@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DRIFT_PACE, LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -33,6 +33,7 @@ function sailOn(node: string) {
   location.hash = "atlas";
 }
 import { buildLowPoly } from "../render/gearModels";
+import { LanePips, ReadyChip, VOYAGE_GLYPHS, VoyageBar, toneOf, type VoyageStation } from "../ui/VoyageBar";
 import { tileTop, type WorldRenderer } from "../render/WorldRenderer";
 import { buildShip, hullSpec, sway, type ShipBuild } from "../render/shipHull";
 import { BoatWake } from "../render/wake";
@@ -455,11 +456,6 @@ class VoyageLayer {
   }
 }
 
-const strip: React.CSSProperties = {
-  position: "absolute", top: 10, left: "50%", transform: "translateX(-50%)", zIndex: 6, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", justifyContent: "center",
-  padding: "8px 14px", background: "rgba(38, 24, 14, 0.9)", border: "2px solid #7a5a36", borderRadius: 6, color: "#f1e2c2", font: "13px/1.2 system-ui, sans-serif", maxWidth: "min(94vw, 720px)",
-};
-const meter = (share: number, color: string): React.CSSProperties => ({ display: "inline-block", width: 96, height: 9, borderRadius: 4, background: `linear-gradient(90deg, ${color} ${share * 100}%, rgba(0,0,0,0.45) ${share * 100}%)`, border: "1px solid rgba(0,0,0,0.5)", verticalAlign: "middle", marginLeft: 6 });
 
 export interface VoyageHooks {
   /** Offer a click on a hex of the map to the voyage first: true if it was the voyage's (a tap on the water). */
@@ -575,48 +571,74 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     : helm ? "At the helm: put her over to dodge rocks or close on salvage."
     : "Stand at a harpoon gun by the bow, a cannon amidships, or the helm at the stern.");
 
+  const harpoons = near("harpoon");
+  const hullShare = voyage.hull / voyage.hullMax;
+  const shipName = SHIPS.find((s) => s.id === v.ship)?.name ?? SHIPS[0].name;
+  // The station the hero stands at, with its controls: the helm and a cannon have buttons; a harpoon gun is aimed
+  // by a tap on the water, so it only says whether its line is in.
+  const station: VoyageStation | null = voyage.outcome
+    ? null
+    : cannon
+      ? {
+          name: STATIONS.cannon.name,
+          icon: VOYAGE_GLYPHS.cannon,
+          body: (
+            <>
+              <button className={mark && loaded ? "danger" : ""} disabled={!mark || !loaded} title={!mark ? "Nothing in the water on this side, within reach." : !loaded ? "Fired this round: she is being loaded." : `${STATIONS.cannon.blurb} At ${mark.name}.`} onClick={() => mark && send({ type: "cannon", unit: self!.id, station: cannon.id, target: mark.id })}>
+                {mark ? `Fire at the ${mark.name}` : "Fire"}
+              </button>
+              <ReadyChip ready={loaded} yes="Loaded" no="Loading" />
+            </>
+          ),
+        }
+      : helm && !state.encounter
+        ? {
+            name: STATIONS.helm.name,
+            icon: VOYAGE_GLYPHS.wheel,
+            body: (
+              <>
+                <button disabled={!ready(helm) || over <= -LANES} title={STATIONS.helm.blurb} onClick={() => steer(-1)}>◀ Port</button>
+                <LanePips over={over} lanes={LANES} />
+                <button disabled={!ready(helm) || over >= LANES} title={STATIONS.helm.blurb} onClick={() => steer(1)}>Starboard ▶</button>
+              </>
+            ),
+          }
+        : harpoons.length > 0 && !state.encounter
+          ? { name: STATIONS.harpoon.name, icon: VOYAGE_GLYPHS.harpoon, body: <ReadyChip ready={harpoons.some(ready)} yes="Line ready" no="Hauling in" /> }
+          : null;
+
   const hud = (
-    // In a fight the turn order sits across the top: the strip goes under it.
-    <div style={state.encounter ? { ...strip, top: 112 } : strip} role="status">
-      <strong>{state.options.name ?? "At sea"}</strong>
-      <span title="How much more her hull will take. Rocks that drift into her take it off: steer round them at the helm.">
-        Hull {voyage.hull}/{voyage.hullMax}
-        <span style={meter(voyage.hull / voyage.hullMax, voyage.hull / voyage.hullMax < 0.35 ? "#c8553d" : "#7fb069")} />
-      </span>
-      <span title={`What has been hauled aboard: ${gold} gold and ${things} of materials so far. It is shared out when she is through.`}>
-        Hold {voyage.hold.length}/{voyage.holdMax}
-      </span>
-      {!voyage.outcome && (
-        <span title="How much of this stretch of sea is still to sail.">
-          {left > 0 ? "To sail" : "Nearly through"}
-          <span style={meter(left, "#6fa8c9")} />
-        </span>
-      )}
-      {!voyage.outcome && helm && !state.encounter && (
-        <span>
-          <button className="small" disabled={!ready(helm) || over <= -LANES} title={STATIONS.helm.blurb} onClick={() => steer(-1)}>◀ Port</button>{" "}
-          <button className="small" disabled={!ready(helm) || over >= LANES} title={STATIONS.helm.blurb} onClick={() => steer(1)}>Starboard ▶</button>
-        </span>
-      )}
-      {!voyage.outcome && cannon && (
-        <button className="small" disabled={!mark || !loaded} title={!mark ? "Nothing in the water on this side, within reach." : !loaded ? "Fired this round: she is being loaded." : `${STATIONS.cannon.blurb} At ${mark.name}.`} onClick={() => mark && send({ type: "cannon", unit: self!.id, station: cannon.id, target: mark.id })}>
-          Fire the cannon{mark ? ` at the ${mark.name}` : ""}
-        </button>
-      )}
-      {voyage.outcome === "through" && <strong style={{ color: "#bfe3a0" }}>Through! The hold has been shared out.</strong>}
-      {voyage.outcome === "sunk" && <strong style={{ color: "#f0a48f" }}>Her hull has given way. Half the hold went down with her; the rest is shared out, and she limps home.</strong>}
-      {voyage.outcome && (
-        <span style={{ flexBasis: "100%", display: "flex", gap: 8, justifyContent: "center" }}>
-          {voyage.outcome === "through" && beyond && (
-            <button className="primary small" title={`Open the atlas on ${beyond.name}: lay in a charter there and set out.`} onClick={() => sailOn(beyond.id)}>
-              Sail on to {beyond.name}
-            </button>
-          )}
-          <button className="small" onClick={onLeave}>Back to the Harbor</button>
-        </span>
-      )}
-      {!voyage.outcome && <span style={{ flexBasis: "100%", textAlign: "center", opacity: 0.85 }}>{tip}</span>}
-    </div>
+    <VoyageBar
+      name={state.options.name ?? "At sea"}
+      subtitle={`Aboard the ${shipName}`}
+      low={!!state.encounter}
+      gauges={[
+        { key: "hull", label: "Hull", icon: VOYAGE_GLYPHS.ship, value: `${voyage.hull}/${voyage.hullMax}`, share: hullShare, tone: toneOf(hullShare), title: "How much more her hull will take. Rocks that drift into her take it off: steer round them at the helm." },
+        { key: "hold", label: "Hold", icon: VOYAGE_GLYPHS.crate, value: `${voyage.hold.length}/${voyage.holdMax}`, share: voyage.hold.length / voyage.holdMax, tone: "sea", title: `What has been hauled aboard: ${gold} gold and ${things} of materials so far. It is shared out when she is through.` },
+      ]}
+      {...(voyage.outcome ? {} : { course: 1 - left })}
+      station={station}
+      tip={voyage.outcome ? null : tip}
+      outcome={
+        voyage.outcome
+          ? {
+              tone: voyage.outcome === "through" ? "good" : "bad",
+              title: voyage.outcome === "through" ? "Through!" : "She's holed",
+              text: voyage.outcome === "through" ? `The hold has been shared out: ${gold} gold and ${things} of materials.` : "Her hull has given way. Half the hold went down with her; the rest is shared out, and she limps home.",
+              actions: (
+                <>
+                  {voyage.outcome === "through" && beyond && (
+                    <button className="primary" title={`Open the atlas on ${beyond.name}: lay in a charter there and set out.`} onClick={() => sailOn(beyond.id)}>
+                      Sail on to {beyond.name}
+                    </button>
+                  )}
+                  <button onClick={onLeave}>Back to the Harbor</button>
+                </>
+              ),
+            }
+          : null
+      }
+    />
   );
   return { click, hud };
 }
