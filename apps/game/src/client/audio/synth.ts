@@ -1,4 +1,4 @@
-// The engine's built-in sounds: footsteps, combat and the pub's tables, made from filtered noise
+// The engine's built-in sounds: footsteps, combat, the pub's tables and the open sea, made from filtered noise
 // and simple tones with the Web Audio API, so the game has sound before a
 // single file is recorded or encoded. They were the game's only sounds before
 // this engine; here they are rendered once each into buffers, in a few takes,
@@ -47,12 +47,23 @@ export type SynthCombat =
 /** The pub's game tables: the dice cup, dice on the felt, and the pot. */
 export type SynthTable = "shake" | "tumble" | "settle" | "hold" | "coins";
 
+/**
+ * The open sea, heard from a ship's deck: two beds that loop (`swell`, a long easy roll of waves washing past;
+ * `surge`, a rough sea breaking all round), and two one-shots (`slap`, a wave against the hull; `crash`, a
+ * crest breaking near her). The beds are cross-faded into themselves, so they go round without a seam.
+ */
+export type SynthSea = "swell" | "surge" | "slap" | "crash";
+
 /** How many takes of each: steps vary most, stings least. */
 const STEP_TAKES = 6;
 const COMBAT_TAKES = 4;
 const STING_TAKES = 2;
 const TABLE_TAKES = 4;
 const TABLE_LENGTH: Record<SynthTable, number> = { shake: 0.5, tumble: 0.75, settle: 0.12, hold: 0.18, coins: 0.7 };
+/** How long each sea sound is, in seconds (a bed is one turn of its loop), and how many takes of it. */
+const SEA_LENGTH: Record<SynthSea, number> = { swell: 16, surge: 12, slap: 1.1, crash: 2.6 };
+const SEA_TAKES: Record<SynthSea, number> = { swell: 1, surge: 1, slap: 4, crash: 3 };
+const SEA_BEDS: ReadonlySet<SynthSea> = new Set(["swell", "surge"]);
 const STINGS: ReadonlySet<SynthCombat> = new Set(["boss", "victory", "defeat", "boss_down", "initiative"]);
 
 const SAMPLE_RATE = 44100;
@@ -692,26 +703,112 @@ function table(r: Render, sound: SynthTable) {
   }
 }
 
+/**
+ * How a bed of waves is made: washes of noise, each swelling in and falling away again, `every` seconds apart
+ * (give or take half of it), through a low-pass that opens from `low` toward `high` Hz at each wash's peak, over
+ * a rumble of the deep sea and, in a rough sea, a hiss of spray and wind.
+ */
+const BEDS: Record<"swell" | "surge", { every: number; length: [number, number]; low: number; high: number; rumble: number; hiss: number; gain: number }> = {
+  swell: { every: 3.4, length: [3.5, 5.5], low: 260, high: 1100, rumble: 0.35, hiss: 0, gain: 0.5 },
+  surge: { every: 1.6, length: [2.2, 3.6], low: 380, high: 2600, rumble: 0.55, hiss: 0.18, gain: 0.4 },
+};
+
+/**
+ * One bed of waves, written sample by sample into a buffer of two channels (each its own noise, so it is wide)
+ * that loops: every wash is laid round the loop's end, and the last second is cross-faded into the first.
+ */
+function seaBed(ctx: OfflineAudioContext, sound: "swell" | "surge", rnd: () => number): AudioBuffer {
+  const look = BEDS[sound];
+  const seconds = SEA_LENGTH[sound];
+  const n = Math.round(seconds * SAMPLE_RATE);
+  const fade = SAMPLE_RATE;
+  const buffer = ctx.createBuffer(2, n, SAMPLE_RATE);
+  const washes: { at: number; len: number; peak: number; gain: number }[] = [];
+  for (let at = 0; at < seconds; at += look.every * (0.5 + rnd())) {
+    washes.push({ at, len: look.length[0] + rnd() * (look.length[1] - look.length[0]), peak: 0.3 + rnd() * 0.2, gain: 0.55 + rnd() * 0.45 });
+  }
+  // How loud the washing is at time t, and how open its filter (0 to 1): the sum of the washes over it.
+  const swellAt = (t: number, channel: number): number => {
+    let sum = 0;
+    for (const w of washes) {
+      // Each wash is heard a touch later on one side than the other, as a wave runs along the hull.
+      const d = (((t - w.at - channel * 0.12) % seconds) + seconds) % seconds;
+      if (d >= w.len) continue;
+      const u = d / w.len;
+      const shape = u < w.peak ? Math.pow(u / w.peak, 2) : Math.pow(1 - (u - w.peak) / (1 - w.peak), 1.6);
+      sum += shape * w.gain;
+    }
+    return Math.min(1.4, sum);
+  };
+  const lp = (fc: number) => 1 - Math.exp((-2 * Math.PI * fc) / SAMPLE_RATE);
+  const deep = lp(110);
+  for (let c = 0; c < 2; c++) {
+    const data = buffer.getChannelData(c);
+    const raw = new Float32Array(n + fade);
+    let a = 0, b = 0, r1 = 0, r2 = 0, hp = 0, last = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const t = (i % n) / SAMPLE_RATE;
+      const x = rnd() * 2 - 1;
+      const sw = swellAt(t, c);
+      const k = lp(look.low + (look.high - look.low) * Math.min(1, sw));
+      a += k * (x - a);
+      b += k * (a - b);
+      r1 += deep * (x - r1);
+      r2 += deep * (r1 - r2);
+      // The hiss: what a low-pass leaves out, kept thin.
+      hp = 0.97 * (hp + x - last);
+      last = x;
+      raw[i] = (b * (0.25 + sw) * 2.2 + r2 * look.rumble * 6 + hp * look.hiss * (0.4 + 0.6 * sw) * 0.25) * look.gain;
+    }
+    for (let i = 0; i < n; i++) {
+      const v = raw[i];
+      if (i < fade) {
+        const u = i / fade;
+        data[i] = v * Math.sin((u * Math.PI) / 2) + raw[n + i] * Math.cos((u * Math.PI) / 2);
+      } else data[i] = v;
+    }
+  }
+  return buffer;
+}
+
+/** A sea one-shot: a wave against the hull, or a crest breaking near her. */
+function seaShot(r: Render, sound: "slap" | "crash") {
+  if (sound === "slap") {
+    // A dull thump of water on planks, and the wash running off.
+    toneAt(r, 0.01, { type: "sine", freq: 78 * wobble(r, 0.15), freqTo: 46, attack: 0.012, decay: 0.32, gain: 0.5 });
+    noiseAt(r, 0.005, { filter: "lowpass", freq: 900 * wobble(r, 0.2), freqTo: 220, q: 0.8, attack: 0.015, decay: 0.38, gain: 0.55 });
+    noiseAt(r, 0.06, { filter: "bandpass", freq: 1400 * wobble(r, 0.25), freqTo: 700, q: 0.7, attack: 0.08, decay: 0.75, gain: 0.22 });
+  } else {
+    // A crest curling over: a rush that opens up as it breaks, and a fizz of foam settling after it.
+    noiseAt(r, 0.01, { filter: "lowpass", freq: 500 * wobble(r, 0.2), freqTo: 3200, q: 0.6, attack: 0.45, decay: 1.2, gain: 0.5 });
+    noiseAt(r, 0.35, { filter: "highpass", freq: 2600 * wobble(r, 0.2), q: 0.5, attack: 0.3, decay: 1.6, gain: 0.14 });
+    toneAt(r, 0.3, { type: "sine", freq: 60 * wobble(r, 0.1), freqTo: 40, attack: 0.08, decay: 0.6, gain: 0.3 });
+  }
+}
+
 const GROUNDS = Object.keys(STEP) as SynthGround[];
+const SEAS = Object.keys(SEA_LENGTH) as SynthSea[];
 const TABLES = Object.keys(TABLE_LENGTH) as SynthTable[];
 const COMBATS = Object.keys(COMBAT_LENGTH) as SynthCombat[];
 const takesOf = (sound: SynthCombat) => (STINGS.has(sound) ? STING_TAKES : COMBAT_TAKES);
 
-/** What a key renders: a footstep, a combat sound or a table sound, and which take. */
-function parse(key: string): { kind: "step"; ground: SynthGround; take: number } | { kind: "combat"; sound: SynthCombat; take: number } | { kind: "table"; sound: SynthTable; take: number } | null {
-  const m = /^synth\/(step|combat|table)\/([a-z_]+)_(\d+)$/.exec(key);
+/** What a key renders: a footstep, a combat sound, a table sound or a sound of the sea, and which take. */
+function parse(key: string): { kind: "step"; ground: SynthGround; take: number } | { kind: "combat"; sound: SynthCombat; take: number } | { kind: "table"; sound: SynthTable; take: number } | { kind: "sea"; sound: SynthSea; take: number } | null {
+  const m = /^synth\/(step|combat|table|sea)\/([a-z_]+)_(\d+)$/.exec(key);
   if (!m) return null;
   const take = Number(m[3]);
+  if (m[1] === "sea") return (SEAS as string[]).includes(m[2]) ? { kind: "sea", sound: m[2] as SynthSea, take } : null;
   if (m[1] === "table") return (TABLES as string[]).includes(m[2]) ? { kind: "table", sound: m[2] as SynthTable, take } : null;
   if (m[1] === "step" && (GROUNDS as string[]).includes(m[2])) return { kind: "step", ground: m[2] as SynthGround, take };
   if (m[1] === "combat" && (COMBATS as string[]).includes(m[2])) return { kind: "combat", sound: m[2] as SynthCombat, take };
   return null;
 }
 
-/** Every built-in sound as an index entry, keyed `synth/step/<ground>_<n>`, `synth/combat/<sound>_<n>` and `synth/table/<sound>_<n>`. */
+/** Every built-in sound as an index entry, keyed `synth/step/<ground>_<n>`, `synth/combat/<sound>_<n>`, `synth/table/<sound>_<n>` and `synth/sea/<sound>_<n>`. */
 export function synthIndex(): Record<string, AudioFile> {
   const out: Record<string, AudioFile> = {};
-  const entry = (duration: number): AudioFile => ({ urls: {}, duration, sampleRate: SAMPLE_RATE, channels: 1, synth: true });
+  const entry = (duration: number, channels = 1): AudioFile => ({ urls: {}, duration, sampleRate: SAMPLE_RATE, channels, synth: true });
+  for (const s of SEAS) for (let i = 1; i <= SEA_TAKES[s]; i++) out[`synth/sea/${s}_${i}`] = entry(SEA_LENGTH[s], SEA_BEDS.has(s) ? 2 : 1);
   for (const g of GROUNDS) for (let i = 1; i <= STEP_TAKES; i++) out[`synth/step/${g}_${i}`] = entry(STEP[g].decay + 0.12);
   for (const c of COMBATS) for (let i = 1; i <= takesOf(c); i++) out[`synth/combat/${c}_${i}`] = entry(COMBAT_LENGTH[c]);
   for (const t of TABLES) for (let i = 1; i <= TABLE_TAKES; i++) out[`synth/table/${t}_${i}`] = entry(TABLE_LENGTH[t]);
@@ -724,16 +821,19 @@ export async function renderSynth(key: string): Promise<AudioBuffer | null> {
   if (!what) return null;
   const Offline = globalThis.OfflineAudioContext ?? (globalThis as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
   if (!Offline) return null;
-  const seconds = what.kind === "step" ? STEP[what.ground].decay + 0.12 : what.kind === "table" ? TABLE_LENGTH[what.sound] : COMBAT_LENGTH[what.sound];
+  const seconds = what.kind === "step" ? STEP[what.ground].decay + 0.12 : what.kind === "table" ? TABLE_LENGTH[what.sound] : what.kind === "sea" ? SEA_LENGTH[what.sound] : COMBAT_LENGTH[what.sound];
   const ctx = new Offline(1, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE);
   // A quarter second of white noise, the stuff every scuff and swish is cut from; seeded, like everything in a take.
   const rnd = seeded(key);
+  // A bed of waves is written straight into its buffer: nothing to render.
+  if (what.kind === "sea" && (what.sound === "swell" || what.sound === "surge")) return seaBed(ctx, what.sound, rnd);
   const noise = ctx.createBuffer(1, Math.floor(SAMPLE_RATE * 0.25), SAMPLE_RATE);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = rnd() * 2 - 1;
   const r: Render = { ctx, out: ctx.destination, noise, rnd };
   if (what.kind === "step") step(r, what.ground, what.take);
   else if (what.kind === "table") table(r, what.sound);
+  else if (what.kind === "sea") seaShot(r, what.sound as "slap" | "crash");
   else combat(r, what.sound);
   return ctx.startRendering();
 }

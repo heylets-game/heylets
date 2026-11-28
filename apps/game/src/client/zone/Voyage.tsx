@@ -245,6 +245,8 @@ class VoyageLayer {
   dispose() {
     this.stop();
     this.renderer.setDecked(null);
+    this.renderer.setSeaFlow(0, 0);
+    this.renderer.setSeaBow(null);
     this.renderer.removeObject(this.group);
   }
 
@@ -352,6 +354,9 @@ class VoyageLayer {
     if (!ship) return;
     const still = REDUCED_MOTION;
     this.way += ((this.running ? 1 : 0) - this.way) * Math.min(1, dt * 1.5);
+    // The sea's waves run astern as fast as she goes, and each slaps her bow (astern is +z, so her bow is toward -z).
+    this.renderer.setSeaFlow(0, WAY * this.way);
+    this.renderer.setSeaBow(this.middle.x, this.middle.z - ship.lines.fore);
     sway(ship, still ? 0 : clock, 0.3 + 0.7 * this.way);
     const night = this.renderer.night;
     this.bow?.setNight(night);

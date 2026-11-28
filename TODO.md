@@ -73,6 +73,10 @@ line off once it is done.
   shading (the harbor's water has them as well), not a seam of the ring round the deck.
 - The forecastle and the raised deck aft that the ship's hull draws past the deck's ends stand over water hexes: a tap
   there is a tap on the water (a harpoon aimed at it), and nobody can walk up on them.
+- The open sea's sounds (the `waves` and `rough_waves` beds, `sea.slap`, `sea.crash`) are synthesized in
+  `audio/synth.ts`: bounce recordings and name them in the manifest.
+- Nothing pushes the open sea rougher than the weather yet: a squall or a kraken's passage can call
+  `WorldRenderer.pushSea` (`render/seaState.ts`).
 - Tune, now that rocks are rarer and softer (weight 3, 6 hull): the share of routes with salvage waters (`PASSAGES`), the
   stretch's length (`VOYAGE_MS`), what salvage pays, and the squid's numbers and how often the sea sends trouble
   (`SEA_EVENTS`).

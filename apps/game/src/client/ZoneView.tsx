@@ -2093,7 +2093,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   };
 
   // The combat sandbox (dev toolbox) is no fight to score: the map's own sound plays on.
-  useAudioScene(mine.some((u) => enc?.order.includes(u.id)) && !state?.sandbox ? "battle" : state?.options.biome === "caves" || (state?.scene && siteInside(state.scene.site)) ? "caverns" : "island");
+  useAudioScene(mine.some((u) => enc?.order.includes(u.id)) && !state?.sandbox ? (state?.options.voyage ? "sea_battle" : "battle") : state?.options.voyage ? "voyage" : state?.options.biome === "caves" || (state?.scene && siteInside(state.scene.site)) ? "caverns" : "island");
 
   // ---------- the renderer ----------
 
