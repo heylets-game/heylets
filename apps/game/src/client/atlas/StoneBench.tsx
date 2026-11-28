@@ -2,7 +2,7 @@
 // as charters): where a hero has the stones in their pack worked into
 // the ones they want (packages/world/src/stonecraft.ts has the rules;
 // server/lodestones.ts does the work and rolls what comes of it). It is in
-// the Lapidary, the shop next to the smithy in the Harbor, and this is the
+// Charter & Trade, the shop on the Harbor's docks, and this is the
 // lodestone part of what its keeper does for you (works/LapidaryPanel.tsx
 // shows it, under her and what you hold): stones are made ready here before a
 // crew goes up to the atlas with them. A plain one, which carries nothing and

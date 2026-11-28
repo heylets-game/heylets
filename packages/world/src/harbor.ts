@@ -98,9 +98,9 @@ export function frontOf(door: HexPos, facing = 0): HexPos[] {
  *   outcrop; the builders' yard and then the pub on the north-east shore, the notice board beside the pub; the
  *   bridge to the housing island (`HARBOR_BRIDGE`), due east, where the High Street ends; the apothecary on the
  *   south-east shore; the lighthouse on its point; the docks along the south shore, with the market stall
- *   standing on the quay itself, a short walk from the gate, the galley toward its east end and the fish shack at its west;
+ *   standing on the quay itself, a short walk from the gate, the galley toward its east end, the fish shack at its west, and Charter & Trade at the foot of the west road down;
  *   the town chest on its dais on the west shore; the sparring ring where the High Street meets that shore, just
- *   north of the chest; the lapidary just north of the ring;
+ *   north of the chest;
  *   the smithy on the north-west shore; and the felling copse beyond it, under the cliff's west shoulder.
  * - Nobody lives on this island: every hut plot is on the housing island, scattered along winding paths.
  * - The woods are gone but for the felling copse, and the wall but for the cliff the caverns open in:
@@ -218,13 +218,13 @@ export const HARBOR_WORKS: HexPos = at(20, 9);
  */
 export const HARBOR_LIGHTHOUSE: HexPos = at(21, 24);
 /**
- * The Lapidary's door: the shop where lodestones are cut and worked (stonecraft.ts) before a crew goes out to
- * the atlas with them, and where gems are bought (lapidary.ts). It stands on the west shore, a few steps north of
- * where the High Street runs out onto the strand, its back to the sea and its front turned in to the east, with
- * the smithy the next place round the shore: the two trades that work stone and iron. It was never a building
+ * Charter & Trade's door: the shop where charters are drawn and worked (stonecraft.ts) before a crew sets out on
+ * the atlas with them, where gems are bought (lapidary.ts), and where Hollis Crane, the trader, keeps his
+ * contracts. It stands at the head of the docks, by the west road down to the quay, a few steps from the
+ * middle pier where the crew's ship lies: charts and trade by the water they are for. It was never a building
  * site: it is open from a crew's first day.
  */
-export const HARBOR_LAPIDARY: HexPos = at(5, 14);
+export const HARBOR_LAPIDARY: HexPos = at(10, 22);
 /**
  * The town chest, the crew's shared store (townchest.ts): where a hero stands to open it, on the west shore a
  * few steps south of where the High Street runs out onto the strand. The chest itself stands west of this hex on
@@ -276,7 +276,7 @@ export const HARBOR_BUILDINGS: { id: string; door: HexPos; shape: Footing; groun
   { id: "fishing", door: HARBOR_GATHER.fishing, shape: "pair", ground: "mud" },
   { id: "townchest", door: HARBOR_CHEST, shape: "single", ground: "cobble", facing: 4 },
   { id: "board", door: HARBOR_BOARD, shape: "single", ground: "cobble", facing: 1 },
-  { id: "lapidary", door: HARBOR_LAPIDARY, shape: "pair", ground: "cobble", facing: 5 },
+  { id: "lapidary", door: HARBOR_LAPIDARY, shape: "pair", ground: "cobble", facing: 4 },
   { id: "fountain", door: HARBOR_FOUNTAIN, shape: "single", ground: "cobble" },
   ...HARBOR_PLOTS.map((door, i) => ({ id: `plot:${i}`, door, shape: "pair" as const, ground: "plains" as const, facing: HARBOR_PLOT_FACING[i] })),
 ];
@@ -299,7 +299,8 @@ export const HARBOR_ROADS: HarborRoad[] = [
   { kind: "cobble", from: at(4, 16), steps: run(1, 7) },
   { kind: "cobble", from: at(15, 16), steps: run(1, 8) },
   // The two roads down from the foot of the square to the quay, the green between them.
-  { kind: "cobble", from: at(12, 18), steps: run(3, 5) },
+  // The west one bends round Charter & Trade, which stands at its foot facing up it.
+  { kind: "cobble", from: at(12, 18), steps: [3, 3, 3, 3, 2] },
   { kind: "cobble", from: at(14, 18), steps: run(2, 5) },
   // The walk down the middle of the green from the foot of the square to the market stall's door.
   { kind: "cobble", from: at(13, 18), steps: [2, 3, 2] },
@@ -313,8 +314,6 @@ export const HARBOR_ROADS: HarborRoad[] = [
   // along the shore past the pub's door to the builders' yard, and one south-east to the apothecary.
   { kind: "cobble", from: at(19, 16), steps: [0, 0, 0, 5, 0, 5] },
   { kind: "cobble", from: at(19, 16), steps: run(2, 2) },
-  // From the High Street by the west shore, a few steps north to where the lapidary stands.
-  { kind: "cobble", from: at(6, 16), steps: [5] },
   // And off the east road to the quay, the lane to the galley.
   { kind: "cobble", from: at(15, 20), steps: run(1, 2) },
   // The track on from the builders' yard to the quarry, clear of the oak's hill.

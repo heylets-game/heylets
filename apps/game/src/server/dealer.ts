@@ -1,4 +1,4 @@
-// Hollis Crane, the pub's dealer in materials, in D1 (packages/world/src/dealer.ts has the rules): trading with him
+// Hollis Crane, the trader in Charter & Trade, in D1 (packages/world/src/dealer.ts has the rules): trading with him
 // at his board's prices, within his daily limits, and his supply contracts.
 //
 // Every change is one batch whose first statement decides whether it goes through (the day's count still under the

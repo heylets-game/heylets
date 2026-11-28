@@ -5,8 +5,6 @@ import {
   PUB_BARKEEP_POS,
   PUB_COUNTER,
   PUB_CREW,
-  PUB_DEALER_POS,
-  PUB_DEALER_STAND,
   PUB_DICE,
   PUB_FITTINGS,
   PUB_GRID,
@@ -47,7 +45,7 @@ describe("the pub", () => {
   });
 
   it("stands its fittings and its barkeep on separate floor hexes", () => {
-    const spots = [...PUB_FITTINGS, PUB_BARKEEP_POS, PUB_DEALER_POS, PUB_SALESMAN_POS, ...PUB_REGULAR_SPOTS.map((s) => s.pos)];
+    const spots = [...PUB_FITTINGS, PUB_BARKEEP_POS, PUB_SALESMAN_POS, ...PUB_REGULAR_SPOTS.map((s) => s.pos)];
     for (const f of spots) expect(tileAt(room, f)?.biome, `${f.q},${f.r}`).toBe("floor");
     expect(new Set(spots.map((f) => `${f.q},${f.r}`)).size).toBe(spots.length);
   });
@@ -59,13 +57,8 @@ describe("the pub", () => {
     expect(pubPath(room, door, PUB_FITTINGS[0])).toBeNull();
   });
 
-  it("puts the dealer beside the pillar, with room in front to walk up", () => {
-    const pillar = PUB_FITTINGS.find((f) => f.model === "pillar")!;
-    expect(hexDistance(pillar, PUB_DEALER_POS)).toBe(1);
-    expect(hexDistance(PUB_DEALER_STAND, PUB_DEALER_POS)).toBe(1);
-    expect(poiAt(room, PUB_DEALER_STAND)?.kind).toBe("dealer");
-    expect(pubPath(room, door, PUB_DEALER_STAND)!.at(-1)).toEqual(PUB_DEALER_STAND);
-    expect(pubPath(room, door, PUB_DEALER_POS)).toBeNull();
+  it("has no trader in it: Hollis works out of Charter & Trade now", () => {
+    expect(room.pois.some((p) => p.kind === "dealer")).toBe(false);
   });
 
   it("lets a customer walk onto a free stool to sit, and not through one", () => {
@@ -81,7 +74,7 @@ describe("the pub", () => {
   });
 
   it("still lets a customer reach every place to stand", () => {
-    for (const to of [PUB_COUNTER, PUB_DICE, PUB_SHOALS, PUB_CREW, PUB_TRADER, PUB_DEALER_STAND, ...PUB_REGULAR_SPOTS.map((s) => s.stand)]) {
+    for (const to of [PUB_COUNTER, PUB_DICE, PUB_SHOALS, PUB_CREW, PUB_TRADER, ...PUB_REGULAR_SPOTS.map((s) => s.stand)]) {
       expect(pubPath(room, door, to), `${to.q},${to.r}`).not.toBeNull();
     }
   });
@@ -147,8 +140,8 @@ describe("the pub's leaderboard", () => {
     expect(faces).toHaveLength(2);
     // No record fish hangs on either face it covers.
     expect(pubMountSpots(PUB_MOUNT_SLOTS).filter((f) => k(step(f.pos, f.side)) === k(pos))).toEqual([]);
-    const stations = [PUB_DICE, PUB_SHOALS, PUB_CREW, PUB_TIDE, PUB_COUNTER, PUB_TRADER, PUB_DEALER_STAND, ...PUB_REGULAR_SPOTS.map((s) => s.stand)];
-    const taken = new Set([...PUB_FITTINGS, ...stations, ...PUB_REGULAR_SPOTS.map((s) => s.pos), PUB_DEALER_POS, PUB_SALESMAN_POS, PUB_BARKEEP_POS].map(k));
+    const stations = [PUB_DICE, PUB_SHOALS, PUB_CREW, PUB_TIDE, PUB_COUNTER, PUB_TRADER, ...PUB_REGULAR_SPOTS.map((s) => s.stand)];
+    const taken = new Set([...PUB_FITTINGS, ...stations, ...PUB_REGULAR_SPOTS.map((s) => s.pos), PUB_SALESMAN_POS, PUB_BARKEEP_POS].map(k));
     expect(taken.has(k(pos))).toBe(false);
     expect(taken.has(k(stand))).toBe(false);
     expect(hexDistance(pos, stand)).toBe(1);
