@@ -244,6 +244,8 @@ export interface ShipBuild {
   lines: Lines;
   /** Her sails, each its own mesh and material, so each can be filled by the wind and faded on its own (see `sway`). Empty while furled. */
   sails: THREE.Mesh[];
+  /** Her masts, spars and rigging, folded into a few meshes: what a view fades as a whole when the camera comes close. */
+  rig: THREE.Group;
   flags: Flag[];
   /** Her stern lantern, in her own frame. Absent on a hull still building. */
   lantern?: THREE.Vector3;
@@ -603,7 +605,7 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
   for (const part of [hull, rig]) part.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true;
   });
-  return { group, lines, sails, flags, ...(lantern ? { lantern } : {}) };
+  return { group, lines, sails, rig, flags, ...(lantern ? { lantern } : {}) };
 }
 
 /**

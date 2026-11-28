@@ -1554,6 +1554,8 @@ interface Anim {
   oars: number;
   /** A stage of getting up off the ground, for a rig that has them (see Rig.getUp); null otherwise. */
   getUp: GetUp | null;
+  /** In open water: a creature of the sea swims low in it and rides the swell; out of it (come aboard), it stands. */
+  afloat: boolean;
 }
 
 /**
@@ -10549,7 +10551,8 @@ function dummy(top: THREE.Group): Rig {
 
 /**
  * A spitting squid, up out of the water beside a ship: a tall mantle with fins at its tip, two great eyes at the
- * waterline, and arms curled out round its foot. It rides the swell, and rears back to spit.
+ * waterline, and arms curled out round its foot. In the water it rides the swell; aboard, it stands on its arms on
+ * the deck (Anim.afloat). It rears back to spit.
  */
 function squid(top: THREE.Group): Rig {
   const skin = "#b8485a";
@@ -10585,9 +10588,15 @@ function squid(top: THREE.Group): Rig {
       top.position.set(0, -2, 0);
       return;
     }
-    // Riding the swell, and rearing back as it spits.
-    top.rotation.set(-a.strike * 0.35 + Math.sin(a.t * 1.3) * 0.04, 0, Math.sin(a.t * 0.9) * 0.06);
-    top.position.set(0, Math.sin(a.t * 1.6) * 0.5 - 1, 0);
+    // In the water it rides the swell, sunk to its eyes. Come aboard, it stands up on its curled arms on the deck and
+    // sways where it stands. Either way it rears back as it spits.
+    if (a.afloat) {
+      top.rotation.set(-a.strike * 0.35 + Math.sin(a.t * 1.3) * 0.04, 0, Math.sin(a.t * 0.9) * 0.06);
+      top.position.set(0, Math.sin(a.t * 1.6) * 0.5 - 1, 0);
+    } else {
+      top.rotation.set(-a.strike * 0.35 + Math.sin(a.t * 1.1) * 0.03, 0, Math.sin(a.t * 0.8) * 0.05);
+      top.position.set(0, Math.abs(Math.sin(a.t * 1.4)) * 0.15, 0);
+    }
   };
   return { parts: [body], animate, clean: true };
 }
@@ -11074,6 +11083,8 @@ export interface FigurePose {
   rowing?: number;
   /** Speaking: a townsperson's mouth opens and shuts (only a townsperson's face has a mouth that moves; see lowHead). */
   talking?: boolean;
+  /** Over open water (see Anim.afloat). */
+  afloat?: boolean;
 }
 
 /** How far below a seat's top a seated figure's origin goes, as a share of its size: its hips, less half a thigh. */
@@ -11372,7 +11383,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
     const want = p.walking ? Math.sin(p.stride * 3.6) : 0;
     swing += (want - swing) * Math.min(1, dt * 20);
     const rowing = p.rowing !== undefined && !!rig.hands && !p.lying;
-    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind))) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null };
+    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind))) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat };
     // A rig with no animations of its own is leant into a blow, and a little into a hit, easing off as it always has.
     if (action && !rig.acts && !anim.act) anim.strike = Math.max(anim.strike, Math.min(1, (action.kind === "hit" ? 0.5 : 1.8) * Math.exp(-8 * since)));
     if (sling) stow(sling, p.walking, Math.max(anim.strike, anim.act && anim.act.kind !== "hit" ? 1 : 0), dt);

@@ -48,8 +48,14 @@ const WAKE_EVERY = 0.09;
 /** A sail between the camera and a figure on deck is faded to this, and how fast it fades (a share a second). */
 const SAIL_SEE_THROUGH = 0.22;
 const SAIL_FADE_RATE = 5;
-/** Nearer than this to her middle, the camera sees through all her canvas. */
-const SAIL_NEAR = 11;
+/**
+ * How near the camera comes to her nearest mast before her rig (masts, spars, rigging) and all her canvas begin to
+ * fade, and how near before they are as faded as they go: close in, they stand between the camera and the deck.
+ */
+const RIG_FADE_FROM = 17;
+const RIG_FADE_TO = 10;
+/** How see-through her rig goes, close in. */
+const RIG_SEE_THROUGH = 0.2;
 /** A mounted harpoon gun: how large the hand weapon's model is built for the deck, and the colour of its trim. */
 const GUN_SCALE = 0.07;
 const GUN_TRIM = "#c9a24a";
@@ -220,6 +226,8 @@ class VoyageLayer {
   private readonly wake = new BoatWake();
   private middle = new THREE.Vector3();
   private laid = -Infinity;
+  /** How see-through her rig is now, easing toward what the camera's distance asks. */
+  private rigAlpha = 1;
   /** How much way she seems to have on, easing up and down as she stands still for a fight and sails on. */
   private way = 0;
   /** Who is about the map (heroes on deck, enemies on it or in the water): a sail in front of one of them, or of anything adrift, is seen through. */
@@ -235,6 +243,7 @@ class VoyageLayer {
 
   dispose() {
     this.stop();
+    this.renderer.setDecked(null);
     this.renderer.removeObject(this.group);
   }
 
@@ -273,6 +282,10 @@ class VoyageLayer {
     // Her bow is toward the map's first row (-z): she is turned about.
     ship.group.position.copy(this.middle);
     ship.group.rotation.y = Math.PI;
+    // Her rig fades when the camera comes close (see `sail`), so its materials are drawn see-through from the start.
+    ship.rig.traverse((o) => {
+      if (o instanceof THREE.Mesh) (o.material as THREE.Material).transparent = true;
+    });
     for (const sail of ship.sails) {
       // Each sail fades on its own: drawn after the deck and the figures on it.
       sail.renderOrder = 2;
@@ -283,6 +296,14 @@ class VoyageLayer {
     ship.group.add(this.bow.group);
     this.group.add(ship.group);
     this.ship = ship;
+    // The water hexes her hull covers (beside the deck, under her bow and stern) are decked over: whatever comes up
+    // there (a squid surfacing against her side) is aboard, standing on her deck, not bobbing in the sea.
+    this.renderer.setDecked((x, z) => {
+      const along = this.middle.z - z;
+      if (along < ship.lines.aft || along > ship.lines.fore) return null;
+      const station = ship.lines.at(along);
+      return Math.abs(x - this.middle.x) <= ship.lines.sideAt(along, station.level) ? SEA_TOP + station.level : null;
+    });
 
     // Her stations, stood on the deck where their hexes are. A gun is set against her rail on its own side, with its
     // muzzle out over it (wherever on that side its hex lies: the rows are staggered), and the cannon's barrel run
@@ -345,7 +366,17 @@ class VoyageLayer {
     this.wake.update(clock);
 
     // A sail between the camera and anyone on the map is seen through, and all of them when the camera is close.
-    const near = camera.position.distanceTo(this.middle) < SAIL_NEAR;
+    // Close in, her rig fades as a whole, and every sail with it.
+    const close = Math.max(0, Math.min(1, (RIG_FADE_FROM - this.mastDistance(camera.position)) / (RIG_FADE_FROM - RIG_FADE_TO)));
+    const rigGoal = 1 - close * (1 - RIG_SEE_THROUGH);
+    this.rigAlpha += (rigGoal - this.rigAlpha) * Math.min(1, dt * SAIL_FADE_RATE);
+    ship.rig.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const material = o.material as THREE.MeshLambertMaterial;
+      material.opacity = this.rigAlpha;
+      material.depthWrite = this.rigAlpha > 0.98;
+    });
+    const near = close > 0.5;
     // Everyone on the map, and everything adrift: a harpoon is aimed by sight, so what is in the water must not be hidden.
     const figures = [
       ...this.units.filter((u) => !u.down).map((u) => this.corner.set((u.pos.q + u.pos.r / 2) * SQRT3, DECK_TOP + 0.8, u.pos.r * 1.5).project(camera).clone()),
@@ -367,6 +398,21 @@ class VoyageLayer {
       material.opacity = alpha;
       material.depthWrite = alpha > 0.98;
     }
+  }
+
+  /** How far `eye` is from the nearest of her masts, from the deck to the masthead. */
+  private mastDistance(eye: THREE.Vector3): number {
+    const ship = this.ship;
+    if (!ship) return Infinity;
+    const spec = ship.lines.spec;
+    let best = Infinity;
+    for (const z of spec.masts) {
+      // (Her own frame is turned about on the map: her +z is the map's -z.)
+      const foot = DECK_TOP;
+      const y = Math.max(foot, Math.min(foot + spec.tall, eye.y));
+      best = Math.min(best, Math.hypot(eye.x - this.middle.x, eye.y - y, eye.z - (this.middle.z - z)));
+    }
+    return best;
   }
 
   /** How deep into the view a sail's middle is (as `project` gives it): a figure is hidden by it only from behind it. */
