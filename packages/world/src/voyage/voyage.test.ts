@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hexDistance } from "@gantt-quest/core";
-import { createZone, standInHero, stepZone, zoneCleared, zoneOptions } from "../zone";
+import { HAUL_XP, createZone, standInHero, stepZone, zoneCleared, zoneOptions } from "../zone";
 import { nextTick } from "../zone/clock";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types";
 import { must, fails, unit } from "../test/zoneBoard";
@@ -239,8 +239,10 @@ describe("the stretch", () => {
   });
 
   /** The same voyage, with every boarder struck from the deck as soon as they come: sailed to its end. */
-  function sailedThrough(v: VoyageOptions, sink: ZoneEvent[], paid: ZoneEffect[]): ZoneState {
+  function sailedThrough(v: VoyageOptions, sink: ZoneEvent[], paid: ZoneEffect[], hauls = 0): ZoneState {
     let state = atSea(v);
+    // So many hauls already in the hold (as if harpooned), for what the hold is worth at the end.
+    for (let i = 0; i < hauls; i++) state.voyage!.hold.push([{ t: "res", kind: "wood", n: 2 }]);
     for (let guard = 0; guard < 400 && !state.voyage!.outcome; guard++) {
       if (state.encounter) {
         const step = stepZone(state, { type: "dev", by: "ann", dev: { op: "clear_enemies" } } as ZoneAction);
@@ -266,6 +268,14 @@ describe("the stretch", () => {
     expect(grant.xp).toBeGreaterThan(0);
     // The clock has nothing more to run for.
     expect(nextTick(state)).toBeNull();
+  });
+
+  it("pays more XP the fuller the hold she brings home: so much a haul", () => {
+    const [emptyPaid, fullPaid]: ZoneEffect[][] = [[], []];
+    sailedThrough({ ...SLOOP, hull: 1000 }, [], emptyPaid);
+    sailedThrough({ ...SLOOP, hull: 1000 }, [], fullPaid, 3);
+    const xp = (paid: ZoneEffect[]) => (paid.find((e) => e.type === "grant" && e.heroId === "ann") as { xp: number }).xp;
+    expect(xp(fullPaid) - xp(emptyPaid)).toBe(3 * HAUL_XP);
   });
 
   it("shares a hold out so that nobody is handed nothing of something", () => {

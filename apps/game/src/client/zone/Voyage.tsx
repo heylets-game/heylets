@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DECK_RISE, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DECK_RISE, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -746,7 +746,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
       compact={!!state.encounter}
       gauges={[
         { key: "hull", label: "Hull", icon: VOYAGE_GLYPHS.ship, value: `${voyage.hull}/${voyage.hullMax}`, share: hullShare, tone: toneOf(hullShare), title: "How much more her hull will take. Rocks that drift into her take it off: steer round them at the helm." },
-        { key: "hold", label: "Hold", icon: VOYAGE_GLYPHS.crate, value: `${voyage.hold.length}/${voyage.holdMax}`, share: voyage.hold.length / voyage.holdMax, tone: "sea", title: `What has been hauled aboard: ${gold} gold and ${things} of materials so far. It is shared out when she is through.` },
+        { key: "hold", label: "Hold", icon: VOYAGE_GLYPHS.crate, value: `${voyage.hold.length}/${voyage.holdMax}`, share: voyage.hold.length / voyage.holdMax, tone: "sea", title: `What has been hauled aboard: ${gold} gold and ${things} of materials so far. It is shared out when she is through, and every haul is worth ${HAUL_XP} XP more to each hero.` },
       ]}
       {...(voyage.outcome ? {} : { course: 1 - left })}
       station={station}

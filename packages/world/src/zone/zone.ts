@@ -432,6 +432,8 @@ function flee(ctx: Ctx, unit: Unit): void {
 const SEA_CATCHUP_MS = 12_000;
 /** What sailing a stretch through is worth to each hero, besides the hold: so much, and so much more a level of the water. */
 const VOYAGE_XP = [14, 5];
+/** And so much more for every haul brought home in the hold: the more salvage, the more XP. */
+export const HAUL_XP = 5;
 
 /**
  * On a voyage, the room has told the time: time at sea runs on (unless a fight holds the ship fast), with what
@@ -458,7 +460,7 @@ function sail(ctx: Ctx, now: number): void {
   if (state.encounter || state.units.some((u) => u.side === "enemy" && !u.down) || !stretchRun(voyage)) return;
   // Through: the hold is shared out among the heroes aboard, and each is the better for the passage.
   voyage.outcome = "through";
-  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.level);
+  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.level + HAUL_XP * voyage.hold.length);
   ctx.events.push({ t: "voyage_over", outcome: "through" });
 }
 
