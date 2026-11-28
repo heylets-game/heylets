@@ -50,9 +50,11 @@ export type SynthTable = "shake" | "tumble" | "settle" | "hold" | "coins";
 /**
  * The open sea, heard from a ship's deck: two beds that loop (`swell`, a long easy roll of waves washing past;
  * `surge`, a rough sea breaking all round), and two one-shots (`slap`, a wave against the hull; `crash`, a
- * crest breaking near her). The beds are cross-faded into themselves, so they go round without a seam.
+ * crest breaking near her). The beds are cross-faded into themselves, so they go round without a seam. The rest are
+ * the splashes of what happens on the water: a harpoon loosed (`harpoon`) and going in (`splash`), something hauled
+ * up dripping onto the deck (`haul`), a rock striking her hull (`strike`), and a creature surfacing (`breach`).
  */
-export type SynthSea = "swell" | "surge" | "slap" | "crash";
+export type SynthSea = "swell" | "surge" | "slap" | "crash" | "harpoon" | "splash" | "haul" | "strike" | "breach";
 
 /** How many takes of each: steps vary most, stings least. */
 const STEP_TAKES = 6;
@@ -61,8 +63,8 @@ const STING_TAKES = 2;
 const TABLE_TAKES = 4;
 const TABLE_LENGTH: Record<SynthTable, number> = { shake: 0.5, tumble: 0.75, settle: 0.12, hold: 0.18, coins: 0.7 };
 /** How long each sea sound is, in seconds (a bed is one turn of its loop), and how many takes of it. */
-const SEA_LENGTH: Record<SynthSea, number> = { swell: 16, surge: 12, slap: 1.1, crash: 2.6 };
-const SEA_TAKES: Record<SynthSea, number> = { swell: 1, surge: 1, slap: 4, crash: 3 };
+const SEA_LENGTH: Record<SynthSea, number> = { swell: 16, surge: 12, slap: 1.1, crash: 2.6, harpoon: 0.7, splash: 0.9, haul: 1.4, strike: 1.6, breach: 2.4 };
+const SEA_TAKES: Record<SynthSea, number> = { swell: 1, surge: 1, slap: 4, crash: 3, harpoon: 3, splash: 4, haul: 3, strike: 3, breach: 2 };
 const SEA_BEDS: ReadonlySet<SynthSea> = new Set(["swell", "surge"]);
 const STINGS: ReadonlySet<SynthCombat> = new Set(["boss", "victory", "defeat", "boss_down", "initiative"]);
 
@@ -771,9 +773,44 @@ function seaBed(ctx: OfflineAudioContext, sound: "swell" | "surge", rnd: () => n
   return buffer;
 }
 
-/** A sea one-shot: a wave against the hull, or a crest breaking near her. */
-function seaShot(r: Render, sound: "slap" | "crash") {
-  if (sound === "slap") {
+/** Drops falling back into the water (or onto planks) after a splash: `n` small plinks over `over` seconds from `at`. */
+function drops(r: Render, at: number, n: number, over: number, gain: number) {
+  for (let i = 0; i < n; i++) toneAt(r, at + r.rnd() * over, { type: "sine", freq: 700 + r.rnd() * 1000, freqTo: 1500 + r.rnd() * 900, decay: 0.035, gain: gain * (0.5 + r.rnd() * 0.5) });
+}
+
+/** A sea one-shot: a wave against the hull, a crest breaking near her, or a splash of something on the water. */
+function seaShot(r: Render, sound: Exclude<SynthSea, "swell" | "surge">) {
+  if (sound === "harpoon") {
+    // The gun's spring let go (a hard, wooden clack and a twang), and the line paying out after the harpoon.
+    noiseAt(r, 0.002, { filter: "bandpass", freq: 1800 * wobble(r, 0.1), q: 2, decay: 0.05, gain: 0.7 });
+    toneAt(r, 0.004, { type: "triangle", freq: 210 * wobble(r, 0.08), freqTo: 150, decay: 0.28, gain: 0.32, cut: 1400 });
+    noiseAt(r, 0.05, { filter: "bandpass", freq: 2600 * wobble(r, 0.15), freqTo: 900, q: 3, attack: 0.04, decay: 0.45, gain: 0.18 });
+  } else if (sound === "splash") {
+    // Something going into the sea: a sharp plunge, the water closing over it, and a few drops.
+    noiseAt(r, 0.003, { filter: "lowpass", freq: 3400 * wobble(r, 0.15), freqTo: 500, q: 0.9, decay: 0.22, gain: 0.7 });
+    toneAt(r, 0.02, { type: "sine", freq: 520 * wobble(r, 0.15), freqTo: 1100, decay: 0.09, gain: 0.25 });
+    noiseAt(r, 0.06, { filter: "bandpass", freq: 1200 * wobble(r, 0.2), freqTo: 600, q: 0.8, attack: 0.04, decay: 0.45, gain: 0.22 });
+    drops(r, 0.18, 5, 0.45, 0.14);
+  } else if (sound === "haul") {
+    // Hauled out of the water and onto the deck: a rush of water off it, a wet thump on the planks, and dripping.
+    noiseAt(r, 0.005, { filter: "lowpass", freq: 800 * wobble(r, 0.2), freqTo: 2600, q: 0.7, attack: 0.18, decay: 0.3, gain: 0.4 });
+    toneAt(r, 0.42, { type: "sine", freq: 120 * wobble(r, 0.15), freqTo: 70, attack: 0.006, decay: 0.2, gain: 0.55 });
+    noiseAt(r, 0.42, { filter: "bandpass", freq: 700 * wobble(r, 0.2), q: 1.2, decay: 0.16, gain: 0.45 });
+    drops(r, 0.5, 9, 0.85, 0.11);
+  } else if (sound === "strike") {
+    // A rock in her side: a deep boom through the hull, timbers cracking, and the sea thrown up.
+    toneAt(r, 0.003, { type: "sine", freq: 62 * wobble(r, 0.1), freqTo: 34, attack: 0.01, decay: 0.7, gain: 0.8 });
+    noiseAt(r, 0.003, { filter: "lowpass", freq: 600 * wobble(r, 0.15), freqTo: 120, q: 1, decay: 0.5, gain: 0.6 });
+    for (let i = 0; i < 4; i++) noiseAt(r, 0.02 + r.rnd() * 0.18, { filter: "bandpass", freq: 1400 + r.rnd() * 1800, q: 4, decay: 0.04, gain: 0.35 });
+    noiseAt(r, 0.12, { filter: "lowpass", freq: 900, freqTo: 3000, q: 0.6, attack: 0.15, decay: 0.7, gain: 0.35 });
+    drops(r, 0.55, 6, 0.6, 0.12);
+  } else if (sound === "breach") {
+    // Something big coming up out of the water: a rising surge, the water parting off it, and a long fall of spray.
+    noiseAt(r, 0.01, { filter: "lowpass", freq: 300 * wobble(r, 0.15), freqTo: 2200, q: 0.8, attack: 0.35, decay: 0.6, gain: 0.55 });
+    toneAt(r, 0.05, { type: "sine", freq: 55 * wobble(r, 0.1), freqTo: 90, attack: 0.25, decay: 0.5, gain: 0.45 });
+    noiseAt(r, 0.4, { filter: "bandpass", freq: 1800 * wobble(r, 0.2), freqTo: 700, q: 0.7, attack: 0.05, decay: 1.4, gain: 0.25 });
+    drops(r, 0.6, 14, 1.4, 0.12);
+  } else if (sound === "slap") {
     // A dull thump of water on planks, and the wash running off.
     toneAt(r, 0.01, { type: "sine", freq: 78 * wobble(r, 0.15), freqTo: 46, attack: 0.012, decay: 0.32, gain: 0.5 });
     noiseAt(r, 0.005, { filter: "lowpass", freq: 900 * wobble(r, 0.2), freqTo: 220, q: 0.8, attack: 0.015, decay: 0.38, gain: 0.55 });
@@ -833,7 +870,7 @@ export async function renderSynth(key: string): Promise<AudioBuffer | null> {
   const r: Render = { ctx, out: ctx.destination, noise, rnd };
   if (what.kind === "step") step(r, what.ground, what.take);
   else if (what.kind === "table") table(r, what.sound);
-  else if (what.kind === "sea") seaShot(r, what.sound as "slap" | "crash");
+  else if (what.kind === "sea") seaShot(r, what.sound as Exclude<SynthSea, "swell" | "surge">);
   else combat(r, what.sound);
   return ctx.startRendering();
 }

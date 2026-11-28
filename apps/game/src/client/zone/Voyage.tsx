@@ -41,12 +41,16 @@ import { BoatWake } from "../render/wake";
 import { BowWave } from "../render/bowWave";
 import { AimArc } from "../render/aimArc";
 import { audio } from "../audio/engine";
+import { hexToWorld } from "../render/places/placing";
+import { sounds } from "../audio/gameSounds";
 
 const SQRT3 = Math.sqrt(3);
 const SEA_TOP = tileTop({ q: 0, r: 0, biome: "water", h: 0 });
 const DECK_TOP = tileTop({ q: 0, r: 0, biome: "dock", h: DECK_RISE });
 /** How fast she seems to go, in world units a second: as fast as the sea runs astern past her (drift.ts), a hex's step being √3. */
 const WAY = DRIFT_PACE * SQRT3;
+/** How fast a harpoon flies, world units a second: how long after the gun's clack its splash is heard. */
+const HARPOON_SPEED = 18;
 /** How often her wake is laid, in seconds. */
 const WAKE_EVERY = 0.09;
 /** A sail between the camera and a figure on deck is faded to this, and how fast it fades (a share a second). */
@@ -487,6 +491,7 @@ class VoyageLayer {
 
   set(v: VoyageOptions, voyage: VoyageState, running: boolean, units: Unit[]) {
     if (!this.voyage || this.voyage.t !== voyage.t || this.running !== running) this.told = performance.now();
+    if (this.voyage && this.v) this.hear(this.voyage, voyage, this.units, units);
     [this.v, this.voyage, this.running, this.units] = [v, voyage, running, units];
     if (this.stood) return;
     this.stood = true;
@@ -774,7 +779,7 @@ class VoyageLayer {
     const far = Math.hypot(to.x - from.x, to.z - from.z);
     const shot: HarpoonShot = { station, mine, from, to: to.clone(), flight: FLIGHT.base + far * FLIGHT.perUnit, t: 0, phase: "fly", readyAt: this.now() + STATIONS.harpoon.reload, span: BACK_S, at: from.clone(), bolt, rope };
     this.shots.set(station.id, shot);
-    audio.play(["zone.throw"], { at: { x: from.x, z: from.z } });
+    sounds.sea("harpoon", { x: from.x, z: from.z });
     return shot;
   }
 
@@ -850,7 +855,7 @@ class VoyageLayer {
         shot.bolt.lookAt(shot.at.x, shot.at.y, shot.at.z);
         if (k >= 1) {
           // Aboard: into the hold.
-          audio.play(["gather.fish.splash"], { at: { x: muzzle.x, z: muzzle.z } });
+          sounds.sea("haul", { x: muzzle.x, z: muzzle.z });
           this.endShot(shot);
           continue;
         }
@@ -890,6 +895,7 @@ class VoyageLayer {
     if (shot.result.n !== undefined && shot.catch) {
       // A thwack: it bites, and what it bit jolts.
       audio.play(["impact.ranged"], { at: where });
+      sounds.sea("splash", where, -4);
       shot.catch.scale.setScalar(1.25);
       setTimeout(() => shot.catch?.scale.setScalar(1), 120);
       shot.at.copy(at);
@@ -899,7 +905,7 @@ class VoyageLayer {
       if (shot.phase === "haul") shot.span = Math.max(HAUL_MIN_S, this.lineLeft(shot));
       return;
     }
-    audio.play(["gather.fish.splash"], { at: where });
+    sounds.sea("splash", where);
     this.backFrom(shot);
   }
 
@@ -931,6 +937,22 @@ class VoyageLayer {
     if (this.shots.get(shot.station.id) === shot) this.shots.delete(shot.station.id);
   }
 
+  /**
+   * The sounds of what the sea brought since the last word from the map's room, from what changed in it: each rock
+   * that struck her booms through the hull,
+   * and anything that comes up out of the water to join a fight breaks the surface. Nothing on first coming aboard.
+   */
+  private hear(was: VoyageState, now: VoyageState, unitsWere: Unit[], units: Unit[]) {
+    const spot = (n: number) => {
+      const p = this.adrift.get(n)?.position;
+      return p ? { x: p.x, z: p.z } : { x: this.middle.x, z: this.middle.z };
+    };
+    // (A thing harpooned is heard with its shot, as the bolt strikes it and as it comes over the rail: `shotsTick`.)
+    for (const n of now.struck) if (!was.struck.includes(n)) sounds.sea("strike", spot(n));
+    const known = new Set(unitsWere.map((u) => u.id));
+    for (const u of units) if (u.side === "enemy" && !known.has(u.id)) sounds.sea("breach", hexToWorld(u.pos));
+  }
+
   /** What is adrift now, in the ship's frame. */
   field(): Drifting[] {
     // (What has met her hull is gone from the sea: a rock broken on her, a raft run aboard, a squid come up.)
@@ -942,6 +964,9 @@ class VoyageLayer {
     if (!this.v) return;
     const [a, b] = [worldOf(this.v, from), worldOf(this.v, to)];
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a.x, 0.9, a.z), new THREE.Vector3(b.x, SEA_TOP + 0.1, b.z)]), ROPE);
+    // The gun's clack, and the harpoon going in where it was aimed as it gets there.
+    sounds.sea("harpoon", a);
+    sounds.sea("splash", b, -3, Math.hypot(b.x - a.x, b.z - a.z) / HARPOON_SPEED);
     this.group.add(line);
     this.lines.push({ line, until: performance.now() + 450 });
   }

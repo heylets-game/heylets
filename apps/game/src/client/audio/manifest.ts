@@ -208,6 +208,13 @@ export const AUDIO: AudioManifest = {
     // A wave against her hull, as each swell runs past her bow; a crest breaking near her, in a rough sea.
     "sea.slap": { files: "sfx/sea/slap_#", fallback: "synth/sea/slap_#", gainDb: -8, pitch: [-2, 1], volume: [-3, 0], reverb: -14, maxVoices: 3 },
     "sea.crash": { files: "sfx/sea/crash_#", fallback: "synth/sea/crash_#", gainDb: -10, pitch: [-2, 1], volume: [-4, 0], reverb: -10, maxVoices: 2, cooldown: 0.8 },
+    // What happens on the water: a harpoon gun loosed, and its harpoon going in; something hauled up onto the deck;
+    // a rock striking her hull; something big surfacing beside her.
+    "sea.harpoon": { files: "sfx/sea/harpoon_#", fallback: "synth/sea/harpoon_#", gainDb: -1, pitch: [-1, 1], reverb: -12 },
+    "sea.splash": { files: "sfx/sea/splash_#", fallback: "synth/sea/splash_#", gainDb: 1, pitch: [-2, 2], volume: [-2, 0], reverb: -10 },
+    "sea.haul": { files: "sfx/sea/haul_#", fallback: "synth/sea/haul_#", gainDb: 1, pitch: [-2, 1], reverb: -12 },
+    "sea.strike": { files: "sfx/sea/strike_#", fallback: "synth/sea/strike_#", gainDb: 0, pitch: [-1, 1], reverb: -6, cooldown: 0.3 },
+    "sea.breach": { files: "sfx/sea/breach_#", fallback: "synth/sea/breach_#", gainDb: -1, pitch: [-2, 0], reverb: -6, cooldown: 0.5 },
 
     // Stingers follow the Music slider.
     "stinger.battle_start": { files: "music/stingers/battle_start", group: "music" },
