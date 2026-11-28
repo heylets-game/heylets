@@ -2130,7 +2130,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The dev toolbox's way in: while this zone is on screen it can send dev actions and arm a tool.
   const send = zone.send;
   // A ship at sea: its drift field, its stations and its strip (zone/Voyage.tsx). Nothing, on any other map.
-  const voyage = useVoyage(renderer, state, self, send);
+  // How the voyage strip leaves the map: the map's own way home (`leave`, below), once it is known.
+  const goHome = useRef<() => void>(() => {});
+  const voyage = useVoyage(renderer, state, self, send, code, () => goHome.current());
   useEffect(() => {
     setZoneDev({ open: { code, send: (op) => send({ type: "dev", dev: op }) } });
     return () => setZoneDev({ open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null });
@@ -2930,6 +2932,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     }
     onLeave();
   };
+  goHome.current = leave;
   // Walked up to the waygate to go through it: once beside it and standing still (and the walk answered), through,
   // with nothing more to click. A fight breaking out calls it off, and so does any other click (see `click`).
   const leaveNow = useRef(leave);

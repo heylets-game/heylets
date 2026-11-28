@@ -439,6 +439,8 @@ function sail(ctx: Ctx, now: number): void {
   const passed = passSea(v, voyage, state.seed, Math.min(SEA_CATCHUP_MS, Math.max(0, now - was)));
   for (const { thing, hull } of passed.struck) ctx.events.push({ t: "hull_struck", n: thing.n, kind: thing.kind, hull });
   if (voyage.outcome === "sunk") {
+    // What was saved of the hold is shared out all the same; nobody is the better for the passage.
+    payHold(ctx, 0);
     ctx.events.push({ t: "voyage_over", outcome: "sunk" });
     return;
   }
@@ -446,14 +448,20 @@ function sail(ctx: Ctx, now: number): void {
   if (state.encounter || state.units.some((u) => u.side === "enemy" && !u.down) || !stretchRun(voyage)) return;
   // Through: the hold is shared out among the heroes aboard, and each is the better for the passage.
   voyage.outcome = "through";
+  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.level);
+  ctx.events.push({ t: "voyage_over", outcome: "through" });
+}
+
+/** The hold shared out among the heroes aboard, and so much experience each besides. Nothing is paid of nothing. */
+function payHold(ctx: Ctx, xp: number): void {
+  const { state } = ctx;
   const heroes = state.units.filter((u) => u.side === "hero" && !u.controller && !u.summon);
-  const share = holdShare(voyage, heroes.length);
-  const xp = VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.level;
+  const share = holdShare(state.voyage!, heroes.length);
+  if (xp <= 0 && share.gold <= 0 && Object.keys(share.resources).length === 0) return;
   for (const hero of heroes) {
     ctx.effects.push({ type: "grant", heroId: hero.id, xp, resources: share.resources, ...(share.gold > 0 ? { gold: share.gold } : {}) });
     ctx.events.push({ t: "spoils", id: hero.id, xp, resources: share.resources, ...(share.gold > 0 ? { gold: share.gold } : {}) });
   }
-  ctx.events.push({ t: "voyage_over", outcome: "through" });
 }
 
 /**

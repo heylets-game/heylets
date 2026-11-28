@@ -5,7 +5,7 @@ import { nextTick } from "../zone/clock";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types";
 import { must, fails, unit } from "../test/zoneBoard";
 import { driftField } from "./drift";
-import { DECK_MARGIN, SEA_EVENTS, cannonDice, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
+import { DECK_MARGIN, SEA_EVENTS, cannonDice, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
 
 const SLOOP: VoyageOptions = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8, ms: 60_000 };
 const T0 = 1_000_000;
@@ -212,16 +212,17 @@ describe("the stretch", () => {
     expect(holdShare({ hold: [] }, 2)).toEqual({ gold: 0, resources: {} });
   });
 
-  it("sinks her when the hull gives: the hold is lost, the map is not cleared, and nothing more can be worked", () => {
+  it("sinks her when the hull gives: half the hold is lost with her, the map is not cleared, and nothing more can be worked", () => {
     const events: ZoneEvent[] = [];
     const paid: ZoneEffect[] = [];
     // A hull one rock will hole, on a long sea.
     const state = sailedThrough({ ...SLOOP, hull: 10, sound: 5, ms: 400_000 }, events, paid);
-    expect(state.voyage).toMatchObject({ outcome: "sunk", hull: 0, hold: [] });
+    expect(state.voyage).toMatchObject({ outcome: "sunk", hull: 0 });
     expect(events.some((e) => e.t === "hull_struck")).toBe(true);
     expect(events).toContainEqual({ t: "voyage_over", outcome: "sunk" });
     expect(zoneCleared(state)).toBe(false);
-    expect(paid).toEqual([]);
+    // Nothing was hauled aboard on this run, so nothing is paid, and nobody is the better for it.
+    expect(paid.filter((e) => e.type === "grant" && e.xp > 0)).toEqual([]);
     expect(fails(state, { type: "steer", by: "ann", unit: "ann", dir: 1 })).toMatch(/over|helm/);
   });
 });
@@ -261,5 +262,18 @@ describe("a cannon", () => {
     const again = fired.units.find((u) => u.id === squid.id);
     if (again && !again.down) expect(fails(fired, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, target: squid.id })).toMatch(/fired this round/);
     expect(fails(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, target: "ann" })).toMatch(/nothing there/);
+  });
+});
+
+describe("going down", () => {
+  it("keeps the first half of the hold, rounded down, and pays it out with no experience", () => {
+    const voyage = newVoyage(SLOOP, "seed");
+    voyage.hold = [[{ t: "gold", n: 10 }], [{ t: "res", kind: "wood", n: 4 }], [{ t: "gold", n: 6 }]];
+    voyage.hull = 1;
+    voyage.t = 0;
+    // A sea whose rocks will hole a one-hull ship: sail it until one does.
+    for (let t = 0; t < 400_000 && !voyage.outcome; t += 3000) passSea(SLOOP, voyage, "seed", 3000);
+    expect(voyage.outcome).toBe("sunk");
+    expect(voyage.hold).toEqual([[{ t: "gold", n: 10 }]]);
   });
 });
