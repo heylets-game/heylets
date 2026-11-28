@@ -12,8 +12,8 @@ import { BAITS, BAIT_IDS } from "./fishing";
 import { HOLE_NAMES, type FishingHole } from "./fishingholes";
 import { FISHMONGER } from "./fishmonger";
 import { DECORATOR } from "./finishes";
-import { KEEPER_PLACES, type KeeperHouse } from "./keepers";
-import { PUB_BARKEEP, PUB_DEALER } from "./pub";
+import { DEALER, KEEPER_PLACES, type KeeperHouse } from "./keepers";
+import { PUB_BARKEEP } from "./pub";
 import type { Regular } from "./regulars";
 import type { Salesman } from "./salesman";
 
@@ -83,7 +83,7 @@ export function pagesOf(lines: string | string[], max = TALK_PAGE): string[] {
  */
 export const TOWNSFOLK = [
   PUB_BARKEEP.id,
-  PUB_DEALER.id,
+  DEALER.id,
   "regular:gretta",
   "regular:pike",
   "regular:wen",
@@ -106,7 +106,7 @@ export const isTownsperson = (who: unknown): who is Townsperson => (TOWNSFOLK as
 /** Each speaker's pitch, distinct from everyone they share a room with. */
 export const TALK_VOICES: Record<Townsperson, number> = {
   [PUB_BARKEEP.id]: -6,
-  [PUB_DEALER.id]: -2,
+  [DEALER.id]: -2,
   "regular:gretta": 5,
   "regular:pike": -4,
   "regular:wen": 7,
@@ -162,18 +162,18 @@ export function barkeepTalk(word?: string): Conversation {
   };
 }
 
-/** Hollis, by the pillar: the dealer in materials, and his supply contracts. */
+/** Hollis, at his counter in Charter & Trade: the trader in materials, and his supply contracts. */
 export function dealerTalk(): Conversation {
   return {
-    unit: PUB_DEALER.id,
-    who: PUB_DEALER.id,
-    name: PUB_DEALER.name,
-    voice: TALK_VOICES[PUB_DEALER.id],
-    greeting: pagesOf([PUB_DEALER.hello, PUB_DEALER.line]),
+    unit: DEALER.id,
+    who: DEALER.id,
+    name: DEALER.name,
+    voice: TALK_VOICES[DEALER.id],
+    greeting: pagesOf([DEALER.hello, DEALER.line]),
     choices: [
       { id: "trade", label: "Let's trade", opens: "trade" },
       { id: "contracts", label: "Any contracts going?", opens: "contracts" },
-      ASK(PUB_DEALER.short),
+      ASK(DEALER.short),
       BYE,
     ],
     tired: "Talk's cheap, and I've given you a day's worth for nothing. Tomorrow.",

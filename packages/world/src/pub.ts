@@ -45,23 +45,6 @@ export const PUB_SALESMAN_POS: HexPos = at(10, 4);
 /** Where a customer stands to trade with the salesman. */
 export const PUB_TRADER: HexPos = at(9, 4);
 /**
- * The dealer: the Harbor's dealer in materials, who buys what is brought in, sells what is short, and offers supply
- * contracts (see dealer.ts). He leans on the pillar at the end of the bar (the "pillar" fitting); a customer walks
- * up to the hex in front.
- */
-export const PUB_DEALER = {
-  id: "dealer",
-  name: "Hollis Crane",
-  short: "Hollis",
-  trade: "the dealer in materials",
-  look: "dealer",
-  hello: "Wood, stone, iron, the lot. If it can be carried, I'll buy it, and if you're short, I'll sell it.",
-  line: "Prices move with the tide. Mine move a little faster.",
-} as const;
-export const PUB_DEALER_POS: HexPos = at(6, 2);
-/** Where a customer stands to deal with the dealer. */
-export const PUB_DEALER_STAND: HexPos = at(6, 3);
-/**
  * Where the day's regulars (see regulars.ts) stand, in the order they take
  * them, each with the hex a customer walks to when the regular is clicked.
  * Nobody else stands on a regular's spot, whether or not one is in.
@@ -111,22 +94,22 @@ export const PUB_FITTINGS: PubFitting[] = [
   fit(14, "chair", 8, 6, 1),
   // The salesmen's sea chest, beside the corner they take.
   fit(15, "chest", 10, 6, 5),
-  // A timber pillar at the end of the bar, holding up the roof, with notices pinned to it. The dealer leans on it.
+  // A timber pillar at the end of the bar, holding up the roof, with notices pinned to it. 
   fit(16, "pillar", 5, 2),
 ];
 
-/** The room: the same every time. The counter, the four game tables, the trader's spot and the dealer's are places to stand, not obstacles. */
+/** The room: the same every time. The counter, the four game tables and the trader's spot are places to stand, not obstacles. */
 export function pubRoom(): WorldMap {
   const room = buildRoom(PUB_GRID);
-  return { ...room, pois: [...room.pois, harborPoi("counter", "counter", PUB_COUNTER), harborPoi("dice", "dice", PUB_DICE), harborPoi("shoals", "shoals", PUB_SHOALS), harborPoi("crew", "crew", PUB_CREW), harborPoi("tide", "tide", PUB_TIDE), harborPoi("trader", "trader", PUB_TRADER), harborPoi("dealer", "dealer", PUB_DEALER_STAND)] };
+  return { ...room, pois: [...room.pois, harborPoi("counter", "counter", PUB_COUNTER), harborPoi("dice", "dice", PUB_DICE), harborPoi("shoals", "shoals", PUB_SHOALS), harborPoi("crew", "crew", PUB_CREW), harborPoi("tide", "tide", PUB_TIDE), harborPoi("trader", "trader", PUB_TRADER)] };
 }
 
 /** The stools at the pub's tables: anyone may walk onto one to sit on it. */
 export const PUB_SEATS: HexPos[] = PUB_FITTINGS.filter((f) => !!SEATS[f.model]).map((f) => ({ q: f.q, r: f.r }));
 
-/** A walkable route across the pub, or null. The leaderboard is walked around. The barkeep's side of the bar is his alone, the salesmen's corner theirs, and the dealer's and the regulars' spots theirs. A walk may end on a stool nobody else is on (`taken`: where everyone else is), to sit on it. */
+/** A walkable route across the pub, or null. The leaderboard is walked around. The barkeep's side of the bar is his alone, the salesmen's corner theirs, and the regulars' spots theirs. A walk may end on a stool nobody else is on (`taken`: where everyone else is), to sit on it. */
 export function pubPath(room: WorldMap, from: HexPos, to: HexPos, taken: HexPos[] = []): HexPos[] | null {
-  return hutPath(room, [...PUB_FITTINGS, PUB_LEADERBOARD.pos, PUB_BARKEEP_POS, PUB_SALESMAN_POS, PUB_DEALER_POS, ...PUB_REGULAR_SPOTS.map((s) => s.pos)], from, to, PUB_SEATS, taken);
+  return hutPath(room, [...PUB_FITTINGS, PUB_LEADERBOARD.pos, PUB_BARKEEP_POS, PUB_SALESMAN_POS, ...PUB_REGULAR_SPOTS.map((s) => s.pos)], from, to, PUB_SEATS, taken);
 }
 
 // ---------- the menu ----------
@@ -240,7 +223,7 @@ export type PubClientMessage =
 /** Where the crew's record fish hang on the pub's walls: faces spread round the room, in a fixed order. */
 export function pubMountSpots(count: number): { pos: HexPos; side: number }[] {
   // Only walls with clear floor in front: not behind the bar, the kegs or the hearth, nor where anyone stands to work.
-  const busy = new Set([...PUB_FITTINGS.map((f) => `${f.q},${f.r}`), ...[PUB_BARKEEP_POS, PUB_COUNTER, PUB_DICE, PUB_SHOALS, PUB_CREW, PUB_TIDE, PUB_TRADER, PUB_DEALER_STAND, PUB_SALESMAN_POS, PUB_DEALER_POS].map((p) => `${p.q},${p.r}`)]);
+  const busy = new Set([...PUB_FITTINGS.map((f) => `${f.q},${f.r}`), ...[PUB_BARKEEP_POS, PUB_COUNTER, PUB_DICE, PUB_SHOALS, PUB_CREW, PUB_TIDE, PUB_TRADER, PUB_SALESMAN_POS].map((p) => `${p.q},${p.r}`)]);
   const faces = wallFaces(pubRoom())
     .filter((f) => !busy.has(`${f.pos.q + HEX_DIRS[f.side].q},${f.pos.r + HEX_DIRS[f.side].r}`))
     .sort((a, b) => a.pos.r - b.pos.r || a.pos.q - b.pos.q || a.side - b.side);

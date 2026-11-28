@@ -290,7 +290,7 @@ export const api = {
   buyFromSalesman: (index: number) => request<{ got: SalesEntry }>("/api/pub/salesman/buy", { index }, salesmanHeader()),
   regulars: () => request<RegularsView>("/api/pub/regulars"),
   errand: (regular: string, action: "accept" | "handin" | "trade" | "drop") => request<Partial<ErrandPaid> & { ok?: true }>("/api/pub/errand", { regular, action }),
-  /** Hollis Crane, the dealer in materials: his board, what you have traded with him today, and his contracts. */
+  /** Hollis Crane, the trader in Charter & Trade: his board, what you have traded with him today, and his contracts. */
   dealer: () => request<DealerView>("/api/dealer"),
   dealerTrade: (side: "sell" | "buy", kind: string, qty: number) => request<{ gold: number; price: number; view: DealerView }>("/api/dealer/trade", { side, kind, qty }),
   dealerContract: (action: "take" | "deliver" | "drop", offer?: string) =>

@@ -195,28 +195,27 @@ describe("harbor map", () => {
     expect(square.has(key(hexes(1)[0]))).toBe(true);
     for (const i of [4, 6]) expect(square.has(key(hexes(i)[0])), `road ${i}`).toBe(true);
     for (const i of [8, 9]) expect(east.has(key(hexes(i)[0])), `road ${i}`).toBe(true);
-    for (const i of [10, 13]) expect(west.has(key(hexes(i)[0])), `road ${i}`).toBe(true);
-    expect(street(3).has(key(hexes(11)[0]))).toBe(true);
-    for (const i of [4, 6, 8, 9, 10, 11, 13]) expect(HARBOR_ROADS[i].kind, `road ${i}`).toBe("cobble");
+    for (const i of [12]) expect(west.has(key(hexes(i)[0])), `road ${i}`).toBe(true);
+    expect(street(3).has(key(hexes(10)[0]))).toBe(true);
+    for (const i of [2, 4, 6, 8, 9, 10, 12]) expect(HARBOR_ROADS[i].kind, `road ${i}`).toBe("cobble");
     expect(fronts(HARBOR_SHOP, street(4))).toBe(true);
     expect(fronts(HARBOR_SMITHY, street(6))).toBe(true);
     expect(fronts(HARBOR_WORKS, street(8))).toBe(true);
     expect(fronts(HARBOR_PUB, street(8))).toBe(true);
     expect(fronts(HARBOR_BOARD, street(8))).toBe(true);
     expect(fronts(HARBOR_APOTHECARY, street(9))).toBe(true);
-    expect(fronts(HARBOR_LAPIDARY, street(10))).toBe(true);
-    expect(fronts(HARBOR_GALLEY, street(11))).toBe(true);
-    expect(fronts(HARBOR_CHEST, street(13))).toBe(true);
+    expect(fronts(HARBOR_LAPIDARY, street(2))).toBe(true);
+    expect(fronts(HARBOR_GALLEY, street(10))).toBe(true);
+    expect(fronts(HARBOR_CHEST, street(12))).toBe(true);
     // The High Street runs shore to shore: the sparring ring on the strand at its west end, the bridge at its east.
     expect(key(hexes(0)[0])).toBe(key(HARBOR_RING));
     expect(dist(hexes(1).at(-1)!, HARBOR_BRIDGE[0])).toBe(1);
-    // Round the shore: the board beside the pub; the Lapidary the next place round from the smithy, by the ring;
+    // Round the shore: the board beside the pub; Charter & Trade on the docks, a short walk from the ship's pier;
     // the chest the next round from the ring.
     expect(dist(HARBOR_BOARD, HARBOR_PUB)).toBeLessThanOrEqual(2);
     const lapidary = HARBOR_BUILDINGS.find((b) => b.id === "lapidary")!;
     expect(lapidary.shape).toBe("pair");
-    expect(dist(HARBOR_LAPIDARY, HARBOR_SMITHY)).toBeLessThanOrEqual(5);
-    expect(dist(HARBOR_LAPIDARY, HARBOR_RING)).toBeLessThanOrEqual(3);
+    expect(dist(HARBOR_LAPIDARY, HARBOR_SHIP)).toBeLessThanOrEqual(6);
     expect(map.pois.find((p) => p.id === "lapidary")).toMatchObject({ kind: "lapidary", pos: HARBOR_LAPIDARY });
     expect(dist(HARBOR_CHEST, HARBOR_RING)).toBeLessThanOrEqual(3);
     // Gaps between neighbours all the way round: no two places' ground touches.
@@ -304,8 +303,8 @@ describe("harbor map", () => {
     // The felling copse stands in the open on the north-west shore, at the end of a track of its own, its trees
     // behind it and to the side as the view opens, not in front.
     const felling = HARBOR_GATHER.felling;
-    expect(roadHexes(HARBOR_ROADS[14]).at(-1)).toEqual(felling);
-    expect(HARBOR_ROADS[14].kind).toBe("dirt");
+    expect(roadHexes(HARBOR_ROADS[13]).at(-1)).toEqual(felling);
+    expect(HARBOR_ROADS[13].kind).toBe("dirt");
     const copse = map.tiles.filter((t) => t.biome === "forest" && dist(t, felling) <= 2 && key(t) !== key(felling));
     expect(copse.length).toBeGreaterThanOrEqual(2);
     for (const t of copse) expect(t.r, key(t)).toBeLessThanOrEqual(felling.r);
@@ -744,7 +743,7 @@ describe("harbor map", () => {
   });
 
   it("takes a track from the end of the pub's lane up the east side to the quarry", () => {
-    const lane = roadHexes(HARBOR_ROADS[12]);
+    const lane = roadHexes(HARBOR_ROADS[11]);
     expect(lane[0]).toEqual(roadHexes(HARBOR_ROADS[8]).at(-1));
     expect(lane.at(-1)).toEqual(HARBOR_GATHER.quarry);
     const walk = harborPath(map, HARBOR_SPAWN, HARBOR_GATHER.quarry)!;

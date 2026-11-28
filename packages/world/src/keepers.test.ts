@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HAGGLE_ASKS, HEX_DIRS, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, forgeStock, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, smithyCost } from "./index";
+import { DEALER, HAGGLE_ASKS, HEX_DIRS, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, forgeStock, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, smithyCost } from "./index";
 
 describe("the keepers' rooms", () => {
   it("lets a customer walk from the door to the keeper in every one, around the fittings", () => {
@@ -36,6 +36,25 @@ describe("the Lapidary", () => {
     expect(place.fittings.find((f) => f.id === place.work.fitting)?.model).toBe("lap_wheel");
     expect(new Set(place.fittings.map((f) => `${f.q},${f.r}`)).size).toBe(place.fittings.length);
     for (const f of place.fittings) for (const p of [place.keeperPos, place.stand]) expect(`${f.q},${f.r}`).not.toBe(`${p.q},${p.r}`);
+  });
+
+  it("has Hollis, the trader, at a spot of his own: walked up to, not through", () => {
+    const place = KEEPER_PLACES.lapidary;
+    const room = keeperRoom("lapidary");
+    const door = room.pois.find((p) => p.kind === "door")!.pos;
+    const [hollis] = place.partners!;
+    expect(hollis.keeper).toBe(DEALER);
+    expect(hollis.deals).toBe("materials");
+    const k = (p: { q: number; r: number }) => `${p.q},${p.r}`;
+    const taken = [...place.fittings, place.keeperPos, place.stand].map(k);
+    expect(taken).not.toContain(k(hollis.pos));
+    expect(taken).not.toContain(k(hollis.stand));
+    expect(Math.abs(hollis.pos.q - hollis.stand.q) + Math.abs(hollis.pos.r - hollis.stand.r)).toBeLessThanOrEqual(2);
+    expect(keeperPath("lapidary", room, door, hollis.stand)!.at(-1)).toEqual(hollis.stand);
+    expect(keeperPath("lapidary", room, door, hollis.pos)).toBeNull();
+    expect(room.pois.find((p) => p.id === DEALER.id)).toMatchObject({ kind: "dealer", pos: hollis.stand });
+    // Nobody else in town works with a partner, and he is in no other room.
+    for (const shop of KEEPER_HOUSES) if (shop !== "lapidary") expect(KEEPER_PLACES[shop].partners ?? []).toEqual([]);
   });
 
   it("hangs its lights round the walls, clear of the case and the shelves", () => {

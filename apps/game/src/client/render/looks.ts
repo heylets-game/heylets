@@ -116,7 +116,7 @@ export const LOOKS: Record<string, Look> = {
   regular_wen: { skin: "#c9a27c", hair: "#5a3d22", body: "#d8cfb4", legs: "#4a3a26", accent: "#e8dcc0", hat: "none", weapon: "club", bandana: "#5a3d22", sleeveless: true, apron: "#8a6440", boots: "#3a2c22" },
   regular_moss: { skin: "#f1c9a5", hair: "#ececec", body: "#3f6fa8", legs: "#2d357a", accent: "#f2d675", hat: "brim", hatColor: "#d1a83c", weapon: "lantern", coat: true, coatColor: "#d1a83c", coatTrim: "#a8862a", mustache: "bushy", boots: "#2a2420" },
   regular_dacey: { skin: "#b07a52", hair: "#1a1424", body: "#3a3030", legs: "#1f1f1f", accent: "#b9433d", hat: "none", weapon: "pack", bandana: "#b9433d", coat: true, coatColor: "#20242b", coatTrim: "#141820", straps: "#3a2a1c", boots: "#141414" },
-  // The dealer by the pillar in the pub (packages/world/src/pub.ts): an old first mate who finds work for others now,
+  // Hollis, the trader at his counter in Charter & Trade (packages/world/src/keepers.ts): an old first mate who finds work for others now,
   // in a red knit cap, a striped shirt under a plain navy pea coat, a grey mustache, and his scroll of terms.
   dealer: { skin: "#e3b48c", hair: "#8a8a90", body: "#e8dfcc", legs: "#2a3040", accent: "#c9a24a", hat: "watchcap", hatColor: "#9a3a2c", weapon: "scroll", coat: true, coatColor: "#26324a", coatTrim: "#1a2233", stripes: "#26324a", mustache: "bushy", boots: "#2a2220" },
   // The keepers of the smithy and the apothecary (packages/world/src/keepers.ts): the smith bare-armed in a leather apron
