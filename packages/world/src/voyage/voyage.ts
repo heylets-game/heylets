@@ -43,6 +43,12 @@ export interface VoyageOptions {
   hold: number;
   /** How long the stretch runs, in ms. Left out: `VOYAGE_MS`. */
   ms?: number;
+  /**
+   * Where she is bound, past this water: the landfall the crew set out for (its node on the atlas and its name), and
+   * the charter laid in for it (its stone, as stoneKey writes it), spent when they set out. Coming through, they make
+   * landfall there. Left out: a passage sailed for itself.
+   */
+  bound?: { node: string; name: string; stone?: string };
 }
 
 /** How long a stretch of sea runs, and how long after it the last things take to drift clear. */

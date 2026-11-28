@@ -1,7 +1,7 @@
 // The atlas: a crew's chart of landfalls, setting out for one, and the
 // muster that asks the crew to set out together.
 
-import { chartFor, openNode, scoutNode } from "../atlas";
+import { chartFor, makeLandfall, openNode, scoutNode } from "../atlas";
 import { crewFor, getCharacter, refreshHarbor, type Env } from "../db";
 import { heroesOf, partyNamed } from "../party";
 import { harborParty, othersOn, type GameApp } from "./shared";
@@ -41,6 +41,21 @@ export function atlasRoutes(app: GameApp): void {
     if (went.fresh) c.executionCtx.waitUntil(refreshHarbor(c.env, crew.id));
     // A map already begun, with others on it: the client asks first, since walking on makes its enemies more.
     return c.json(went.fresh ? went : { ...went, ...(await othersOn(c.env.DB, crew.id, player.id, went.code)) });
+  });
+
+  // Make landfall where a voyage was bound, once she is through her passage: the map there (the charter laid in when
+  // the crew set out was spent then). Whoever of the voyage's crew asks first makes it; the rest join it.
+  app.post("/api/atlas/landfall", async (c) => {
+    const player = c.get("player");
+    const [crew, character] = await Promise.all([crewFor(c.env.DB, player.id), getCharacter(c.env.DB, player.id)]);
+    if (!crew) return c.json({ error: "You are not in a crew." }, 403);
+    if (character?.status !== "active") return c.json({ error: "Create a character first." }, 409);
+    const body = await c.req.json<{ code?: unknown }>().catch(() => ({}) as { code?: unknown });
+    if (typeof body.code !== "string") return c.json({ error: "Which voyage?" }, 400);
+    const went = await makeLandfall(c.env.DB, crew.id, player.id, body.code);
+    if ("error" in went) return c.json({ error: went.error }, went.status);
+    if (went.fresh) c.executionCtx.waitUntil(refreshHarbor(c.env, crew.id));
+    return c.json(went);
   });
 
   // ---------- the muster: setting out together ----------

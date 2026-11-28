@@ -2120,7 +2120,12 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
               text: voyage.outcome === "through" ? `The hold has been shared out: ${gold} gold and ${things} of materials.` : "Her hull has given way. Half the hold went down with her; the rest is shared out, and she limps home.",
               actions: (
                 <>
-                  {voyage.outcome === "through" && beyond && (
+                  {voyage.outcome === "through" && v.bound && (
+                    <button className="primary" title={`Make landfall at ${v.bound.name}: where the crew set out for.`} onClick={() => api.landfall(code).then((r) => { location.hash = `zone/${r.code}`; }).catch((e: unknown) => setHint(e instanceof Error ? e.message : "Landfall could not be made."))}>
+                      Make landfall at {v.bound.name}
+                    </button>
+                  )}
+                  {voyage.outcome === "through" && !v.bound && beyond && (
                     <button className="primary" title={`Open the atlas on ${beyond.name}: lay in a charter there and set out.`} onClick={() => sailOn(beyond.id)}>
                       Sail on to {beyond.name}
                     </button>

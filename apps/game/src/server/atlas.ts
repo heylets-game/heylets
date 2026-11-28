@@ -8,10 +8,10 @@
 // the seed a node's map and its dice are made from is rolled afresh and never
 // leaves the server.
 
-import { MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Lodestone, type ZoneMod } from "@gantt-quest/world";
+import { MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Lodestone, type ZoneMod, type ZoneOptions } from "@gantt-quest/world";
 import { crewShipState, shipOf } from "./db/ships";
 import { spendStone } from "./lodestones";
-import { CAVE_IDLE_MS, createZoneRow, crewPlaces, type ZoneRow } from "./zones";
+import { CAVE_IDLE_MS, createZoneRow, crewPlaces, getZoneRow, type ZoneRow } from "./zones";
 
 /** The seed of a crew's chart. */
 export const atlasSeed = (crewId: string): string => crewId;
@@ -132,12 +132,12 @@ async function passageWay(db: D1Database, crewId: string, passage: AtlasPassage)
  * Set out for a sea passage: the voyage the crew is already on there, or a fresh one for a party of this many.
  * It needs no charter and spends none. Beaten (its map cleared), it is cleared on the chart as a node is.
  */
-async function openPassage(db: D1Database, crewId: string, playerId: string, passage: AtlasPassage, party: number): Promise<{ code: string; fresh: boolean } | { error: string; status: 400 | 409 }> {
+async function openPassage(db: D1Database, crewId: string, playerId: string, passage: AtlasPassage, party: number, bound?: { node: string; name: string; stone?: string }): Promise<{ code: string; fresh: boolean } | { error: string; status: 400 | 409 }> {
   const found = await passageWay(db, crewId, passage);
   if ("error" in found) return found;
   if (found.live) return { code: found.live, fresh: false };
   const { ship, voyage } = await passageShip(db, crewId);
-  const options = zoneOptions({ party: Math.min(MAX_PARTY, ship.heroes, Math.max(1, Math.round(party))), level: passage.level, name: passageName(passage), voyage });
+  const options = zoneOptions({ party: Math.min(MAX_PARTY, ship.heroes, Math.max(1, Math.round(party))), level: passage.level, name: bound ? `${passageName(passage)}, bound for ${bound.name}` : passageName(passage), voyage: { ...voyage, ...(bound ? { bound } : {}) } });
   const code = await createZoneRow(db, playerId, options, crypto.randomUUID().slice(0, 12), "atlas", crewId, passage.id);
   await db
     .prepare(
@@ -161,6 +161,16 @@ function wayProblem(seed: string, rows: readonly { node: string; status: string 
 }
 
 /**
+ * The sea passage the crew must sail first to reach `node`: when every way to it crosses water they have not beaten
+ * (and the charter has no soundings to slip past it). Setting out for the node then sets out on that passage, bound
+ * for the node (openNode): coming through, they make landfall there (makeLandfall). Null when the way is open.
+ */
+function passageFirst(seed: string, rows: readonly { node: string; status: string }[], node: AtlasNode, charter: readonly ZoneMod[] | null): AtlasPassage | null {
+  const way = atlasWay(seed, new Set(rows.filter((r) => r.status === "cleared").map((r) => r.node)), node.id, charter ?? []);
+  return way?.way === "beyond" && way.by && way.by.kind !== "calm" ? way.by : null;
+}
+
+/**
  * Set out for a node: the map the crew is already fighting through there, or a fresh one made for a party of
  * this many (held to as many as the crew's ship carries). Refused unless a route runs to the node from the Harbor
  * or from one they have cleared, and unless the crew's ship sails that far out (voyage/ships.ts): a map already
@@ -170,7 +180,7 @@ function wayProblem(seed: string, rows: readonly { node: string; status: string 
  * It comes out of the pack of whoever sets out, and is spent; what it carries is added to the node's own.
  * Anywhere but beside the Harbor there must be one. Joining a map already made needs none.
  */
-export async function openNode(db: D1Database, crewId: string, playerId: string, nodeId: unknown, party: number, stone?: unknown): Promise<{ code: string; fresh: boolean } | { error: string; status: 400 | 409 }> {
+export async function openNode(db: D1Database, crewId: string, playerId: string, nodeId: unknown, party: number, stone?: unknown, paid = false): Promise<{ code: string; fresh: boolean } | { error: string; status: 400 | 409 }> {
   const seed = atlasSeed(crewId);
   const passage = atlasPassageById(seed, nodeId);
   if (passage) return openPassage(db, crewId, playerId, passage, party);
@@ -183,14 +193,24 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
   if (live) return { code: live, fresh: false };
   const set = stone === undefined || stone === null ? null : cleanStone(stone);
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
-  const barred = wayProblem(seed, rows, node, set);
+  // Past water not yet beaten: set out on it, bound for here, and make landfall once through it.
+  const first = passageFirst(seed, rows, node, set);
+  const barred = first ? null : wayProblem(seed, rows, node, set);
   if (barred) return { error: barred, status: 409 };
   const { ship, hull } = await shipOf(db, crewId);
   const tooFar = sailProblem(ship, hull, node.ring, node.name);
   if (tooFar) return { error: tooFar, status: 409 };
   if (!set && needsStone(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
-  // Out of the pack before the map is made: a stone is never used twice.
-  if (set && !(await spendStone(db, playerId, set))) return { error: `You have no ${stoneName(set).toLowerCase()} like that in your pack.`, status: 409 };
+  if (first) {
+    // (A voyage already under way there is joined as it is: nothing is spent.)
+    const found = await passageWay(db, crewId, first);
+    if ("error" in found) return found;
+    if (found.live) return { code: found.live, fresh: false };
+    if (set && !paid && !(await spendStone(db, playerId, set))) return { error: `You have no ${stoneName(set).toLowerCase()} like that in your pack.`, status: 409 };
+    return openPassage(db, crewId, playerId, first, party, { node: node.id, name: node.name, ...(set ? { stone: stoneKey(set) } : {}) });
+  }
+  // Out of the pack before the map is made: a stone is never used twice (one carried on a voyage was spent already).
+  if (set && !paid && !(await spendStone(db, playerId, set))) return { error: `You have no ${stoneName(set).toLowerCase()} like that in your pack.`, status: 409 };
   // A fresh map, and a different one each time: the last was cleared out by time, not by the crew. Its seed is
   // rolled here and kept here (the chart's own is the crew's id, which anyone in the crew can read).
   const attempt = (mine?.attempts ?? 0) + 1;
@@ -230,13 +250,38 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
   if (live) return { live };
   const set = stone === undefined || stone === null ? null : cleanStone(stone);
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
-  const barred = wayProblem(seed, rows, node, set);
+  const first = passageFirst(seed, rows, node, set);
+  const barred = first ? null : wayProblem(seed, rows, node, set);
   if (barred) return { error: barred, status: 409 };
   const { ship, hull } = await shipOf(db, crewId);
   const tooFar = sailProblem(ship, hull, node.ring, node.name);
   if (tooFar) return { error: tooFar, status: 409 };
   if (!set && needsStone(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
+  if (first) {
+    // The voyage first: through the passage, then landfall.
+    const found = await passageWay(db, crewId, first);
+    if ("error" in found) return found;
+    if (found.live) return { live: found.live };
+    return { node: node.id, place: `${node.name}, by ${passageName(first)}`, site: "Open sea", level: first.level, most: ship.heroes };
+  }
   return { node: node.id, place: node.name, site: nodePlace(seed, node), level: node.level, most: ship.heroes };
+}
+
+/**
+ * Make landfall where a voyage was bound (VoyageOptions.bound), once through its passage: the map there, made with
+ * the charter laid in when the crew set out (spent then), or the one the crew is already on there. `code` is the
+ * voyage's map. Refused until the passage is beaten.
+ */
+export async function makeLandfall(db: D1Database, crewId: string, playerId: string, code: string): Promise<{ code: string; fresh: boolean } | { error: string; status: 400 | 409 }> {
+  const row = await getZoneRow(db, code);
+  const options = row ? (JSON.parse(row.options_json) as ZoneOptions) : null;
+  const bound = options?.voyage?.bound;
+  if (!row || row.crew_id !== crewId || !bound || !row.node) return { error: "That voyage is bound nowhere.", status: 400 };
+  const rows = await rowsOf(db, crewId);
+  if (rows.find((r) => r.node === row.node)?.status !== "cleared") return { error: "She is not through yet.", status: 409 };
+  const done = rows.find((r) => r.node === bound.node);
+  if (done?.status === "cleared") return { error: `${bound.name} is cleared already.`, status: 409 };
+  return openNode(db, crewId, playerId, bound.node, options!.party, bound.stone, true);
 }
 
 /** A node's map has been cleared: the node is cleared for the crew. True if this is what cleared it. */
