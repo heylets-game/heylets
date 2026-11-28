@@ -190,3 +190,5 @@
 .mm-world.here { border-color: var(--gold); box-shadow: inset 0 0 0 1px rgba(227, 183, 87, 0.35); }
 .mm-world-actions { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .mm-world-actions .link { font-size: 12px; }
+/* Picking a hero to retire: the list's buttons warn. */
+.mm-hero-pick.retiring:hover:not(:disabled) { box-shadow: 0 0 0 2px #e0665a; }

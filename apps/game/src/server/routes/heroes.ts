@@ -1,5 +1,5 @@
 // An account's heroes: listing them for the main menu, choosing which one
-// this device plays, and starting a new one. Each hero is a players row
+// this device plays, starting a new one, and retiring one for good. Each hero is a players row
 // under the account (players.user_id); which one a device plays is in its
 // hero cookie (auth.ts, heroCookieName), so every other route goes on reading
 // `c.get("player")` as before.
@@ -7,6 +7,7 @@
 import type { Context } from "hono";
 import { setCookie } from "hono/cookie";
 import { MAX_HEROES, heroCookieName } from "../auth";
+import { RETIRE_IN_TOWN, refreshHarbor, retireHero } from "../db";
 import { currentCrewSql, now } from "../db/rows";
 import { PARTY_IN_TOWN, addToParty, dropFromParty } from "../party";
 import type { AppEnv, GameApp } from "./shared";
@@ -93,6 +94,20 @@ export function heroRoutes(app: GameApp): void {
     }
     setHero(c, slot.id);
     return c.json({ id: slot.id });
+  });
+
+  // Retire one of the account's heroes for good (db/characters.ts retireHero), the one being played or another: room
+  // for a new hero. Retiring the one being played leaves this device on the account's most recently played other hero
+  // (auth.ts playerForRequest), or on a new empty slot when there is none.
+  app.post("/api/heroes/retire", async (c) => {
+    const player = c.get("player");
+    if (!player.userId) return c.json({ error: "Not signed in." }, 401);
+    const body = await c.req.json<{ id?: string }>().catch(() => ({}) as { id?: string });
+    const done = await retireHero(c.env.DB, player.userId, String(body.id ?? ""));
+    if ("error" in done) return c.json({ error: done.error }, done.error === RETIRE_IN_TOWN ? 409 : 404);
+    // Their hut and their name on each roster go.
+    c.executionCtx.waitUntil(Promise.all(done.crews.map((id) => refreshHarbor(c.env, id))));
+    return c.json({ ok: true });
   });
 
   // The party: another of the account's heroes to play beside the one being played (brought into this world if they

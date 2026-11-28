@@ -46,6 +46,10 @@ interface Props {
   onContinue?(): void;
 }
 
+/** What retiring a hero does, as the player is asked before it (here and on the hero sheet). */
+export const retireWarning = (name: string) =>
+  `Retire ${name}? They leave your heroes for good: their gear goes with them, and they leave every world and party they are in. This cannot be undone.`;
+
 const inviteLink = (code: string) => `${location.origin}${location.pathname}#crew/${code}`;
 
 export function MainMenu({ me, refresh, invite, onContinue }: Props) {
@@ -54,8 +58,11 @@ export function MainMenu({ me, refresh, invite, onContinue }: Props) {
   const [view, setView] = useState<View>(invite && invite !== me.crew?.id ? "join" : "home");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Picking a hero to retire on the heroes list, rather than one to play. */
+  const [retiring, setRetiring] = useState(false);
   const go = (next: View) => {
     setError(null);
+    setRetiring(false);
     setView(next);
   };
 
@@ -100,6 +107,23 @@ export function MainMenu({ me, refresh, invite, onContinue }: Props) {
         await refresh();
       }
       go("home");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Retire one of the account's heroes for good, after asking. */
+  const retire = async (h: HeroSlot) => {
+    if (!confirm(retireWarning(h.name))) return;
+    setBusy(true);
+    setError(null);
+    try {
+      location.hash = MAIN_MENU_HASH;
+      await api.retireHero(h.id);
+      setRetiring(false);
+      await refresh();
+      await loadHeroes();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -217,15 +241,16 @@ export function MainMenu({ me, refresh, invite, onContinue }: Props) {
   } else if (view === "heroes") {
     const all = heroes?.heroes ?? [];
     const max = heroes?.max ?? 0;
+    const full = max > 0 && all.length >= max;
     body = (
       <>
         <header className="mm-sub-head">{back}<h2>Your heroes</h2></header>
-        <p className="muted">Each hero has their own gear, gold and hut, and is in one world at a time.</p>
+        <p className="muted">{retiring ? "Choose the hero to retire." : "Each hero has their own gear, gold and hut, and is in one world at a time."}</p>
         <div className="mm-heroes" role="list">
           {all.map((h) => {
             const playing = h.id === me.player.id;
             return (
-              <button key={h.id} role="listitem" className={`mm-hero-pick ${playing ? "selected" : ""}`} aria-current={playing || undefined} disabled={busy} onClick={() => void choose(h.id)}>
+              <button key={h.id} role="listitem" className={`mm-hero-pick ${playing ? "selected" : ""} ${retiring ? "retiring" : ""}`} aria-current={playing || undefined} disabled={busy} onClick={() => void (retiring ? retire(h) : choose(h.id))}>
                 <HeroFace classId={h.classId} appearance={h.appearance} />
                 <span className="mm-hero-text">
                   <strong>{h.name}</strong>
@@ -237,10 +262,15 @@ export function MainMenu({ me, refresh, invite, onContinue }: Props) {
             );
           })}
         </div>
-        <button className="primary big mm-new-hero" disabled={busy || (max > 0 && all.length >= max)} onClick={() => void newHero()}>
+        <button className="primary big mm-new-hero" disabled={busy || full} onClick={() => void newHero()}>
           New hero <span aria-hidden>▸</span>
         </button>
-        <p className="muted small-print">{all.length} of {max || "?"} heroes. {max > 0 && all.length >= max ? "That is the most an account can have." : ""}</p>
+        <p className="muted small-print">{all.length} of {max || "?"} heroes.{full ? " To make a new hero choose one to retire." : ""}</p>
+        {full && (
+          <button className="danger mm-new-hero" disabled={busy} aria-pressed={retiring} onClick={() => setRetiring(!retiring)}>
+            {retiring ? "Cancel" : "Retire hero"}
+          </button>
+        )}
       </>
     );
   } else if (view === "create") {

@@ -183,12 +183,34 @@ export async function fillAbilitySlots(db: D1Database, playerId: string): Promis
   return res.meta.changes > 0;
 }
 
-/** Re-roll: the character and everything it owns is discarded. */
-export async function deleteCharacter(db: D1Database, playerId: string): Promise<void> {
+/** Said when a hero cannot be retired: they are out on a map. */
+export const RETIRE_IN_TOWN = "Bring that hero back to the Harbor before retiring them.";
+
+/**
+ * Retire one of an account's heroes for good: the character and their gear are discarded, they leave every world they
+ * are in (their huts give up their plots there, as on leaving one) and the party, and their slot is let go of the
+ * account (players.user_id), so it no longer counts towards MAX_HEROES and a new hero starts from nothing rather than
+ * in what the old one left. The players row stays, since other rows still name it (who made a world, who put gear in
+ * the town chest). Answers why not, or the worlds they were in, for their Harbors to be told.
+ */
+export async function retireHero(db: D1Database, userId: string, heroId: string): Promise<{ error: string } | { crews: string[] }> {
+  const mine = await db
+    .prepare("SELECT 1 FROM players p JOIN characters ch ON ch.player_id = p.id AND ch.status = 'active' WHERE p.id = ? AND p.user_id = ?")
+    .bind(heroId, userId)
+    .first();
+  if (!mine) return { error: "That is not one of your heroes." };
+  if (await onAZone(db, heroId)) return { error: RETIRE_IN_TOWN };
+  const crews = await db.prepare("SELECT crew_id FROM crew_members WHERE player_id = ?").bind(heroId).all<{ crew_id: string }>();
   await db.batch([
-    db.prepare("DELETE FROM inventory WHERE player_id = ?").bind(playerId),
-    db.prepare("DELETE FROM characters WHERE player_id = ?").bind(playerId),
+    db.prepare("DELETE FROM inventory WHERE player_id = ?").bind(heroId),
+    db.prepare("DELETE FROM characters WHERE player_id = ?").bind(heroId),
+    db.prepare("DELETE FROM crew_members WHERE player_id = ?").bind(heroId),
+    db.prepare("DELETE FROM garden_beds WHERE player_id = ?").bind(heroId),
+    db.prepare("UPDATE huts SET plot = NULL WHERE player_id = ?").bind(heroId),
+    db.prepare("DELETE FROM sessions WHERE player_id = ?").bind(heroId),
+    db.prepare("UPDATE players SET user_id = NULL, party = 0, current_crew_id = NULL WHERE id = ?").bind(heroId),
   ]);
+  return { crews: crews.results.map((r) => r.crew_id) };
 }
 
 /**

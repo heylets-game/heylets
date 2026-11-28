@@ -9,7 +9,6 @@ import {
   cleanHeroName,
   confirmCharacter,
   crewFor,
-  deleteCharacter,
   equipItem,
   getCharacter,
   publicHero,
@@ -71,15 +70,6 @@ export function characterRoutes(app: GameApp): void {
     if (!picks) return c.json({ error: "Those points do not add up." }, 400);
     const ok = await confirmCharacter(c.env.DB, c.get("player").id, picks);
     return ok ? c.json({ ok }) : c.json({ error: "Nothing to confirm." }, 409);
-  });
-
-  // Discards the character and all its gear; the player starts creation again.
-  app.post("/api/character/reroll", async (c) => {
-    const player = c.get("player");
-    await deleteCharacter(c.env.DB, player.id);
-    // Their hut and roster entry disappear until the new character is confirmed.
-    c.executionCtx.waitUntil(crewFor(c.env.DB, player.id).then((crew) => refreshHarbor(c.env, crew?.id ?? null)));
-    return c.json({ ok: true });
   });
 
   // A new name for a confirmed hero, from their sheet. The client then has the rooms it is in re-read the hero (refresh).

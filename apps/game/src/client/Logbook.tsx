@@ -31,6 +31,8 @@ import {
 import { api, type Me, type StatKey } from "./api";
 import { CatchBookPanel } from "./CatchBook";
 import { useAct } from "./useAct";
+import { retireWarning } from "./MainMenu";
+import { MAIN_MENU_HASH } from "./OptionsMenu";
 import { toOwned } from "./items";
 import { blurb, label } from "./labels";
 import { spriteDataUrl, withLook } from "./render/sprites";
@@ -130,7 +132,11 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
           {error && <p className="book-error">{error}</p>}
           {!onIsland && (
             <p className="book-foot">
-              <button className="book-link" disabled={busy} onClick={() => confirm("Start a new hero? This discards this one and all their gear.") && void act(() => api.reroll())}>Start a new hero</button>
+              <button className="book-link" disabled={busy} onClick={() => confirm(retireWarning(c.name)) && void act(() => {
+                // Off to the main menu, to choose another hero or make one.
+                location.hash = MAIN_MENU_HASH;
+                return api.retireHero(me.player.id);
+              })}>Retire hero</button>
               <button className="book-link" disabled={busy} onClick={() => confirm("Leave this crew? You can rejoin with its invite code.") && void act(() => api.leaveCrew())}>Leave crew</button>
             </p>
           )}

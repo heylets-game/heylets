@@ -35,6 +35,8 @@ function appFor(db: D1Database) {
         body: body === undefined ? undefined : JSON.stringify(body),
       },
       env,
+      // Work left to run after the answer (a Harbor told of a change) is dropped: there are no Harbors here.
+      { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext,
     );
     for (const line of res.headers.getSetCookie()) {
       const [pair, ...attrs] = line.split(";");
@@ -171,6 +173,48 @@ describe("several heroes to an account", () => {
       giveHero(sql, slot.data.id as string, `Hero ${i}`);
     }
     expect((await me.call("/api/heroes/new", {})).status).toBe(409);
+  });
+
+  it("retires a hero to make room for a new one, who starts from nothing", async () => {
+    const { db, sql } = openDb();
+    const other = appFor(db);
+    await other.call("/api/auth/sign-up/email", { email: "other3@example.com", password: "a long password", name: "other" });
+    const theirs = await other.whoami();
+    giveHero(sql, theirs.id, "Theirs");
+
+    const me = appFor(db);
+    await me.call("/api/auth/sign-up/email", { email: "full@example.com", password: "a long password", name: "me" });
+    const ids = [(await me.whoami()).id];
+    giveHero(sql, ids[0], "Hero 1");
+    for (let i = 2; i <= 6; i++) {
+      const slot = await me.call("/api/heroes/new", {});
+      ids.push(slot.data.id as string);
+      giveHero(sql, ids[i - 1], `Hero ${i}`);
+    }
+    expect((await me.call("/api/heroes/new", {})).status).toBe(409);
+    // Hero 2 is in a world, and in the party.
+    sql.prepare("INSERT INTO crews (id, name, created_by, created_at) VALUES ('CREW', 'Cove', ?, 0)").run(ids[1]);
+    sql.prepare("INSERT INTO crew_members (crew_id, player_id, joined_at) VALUES ('CREW', ?, 0)").run(ids[1]);
+    sql.prepare("UPDATE players SET current_crew_id = 'CREW', party = 1 WHERE id = ?").run(ids[1]);
+
+    expect((await me.call("/api/heroes/retire", { id: theirs.id })).status).toBe(404);
+    expect((await me.call("/api/heroes/retire", { id: ids[1] })).status).toBe(200);
+    expect(sql.prepare("SELECT COUNT(*) AS n FROM characters WHERE player_id = ?").get(ids[1])).toEqual({ n: 0 });
+    expect(sql.prepare("SELECT COUNT(*) AS n FROM crew_members WHERE player_id = ?").get(ids[1])).toEqual({ n: 0 });
+    // Still the hero being played, and the retired one is off the list.
+    expect((await me.whoami()).id).toBe(ids[5]);
+    const list = (await me.call("/api/heroes")).data as { heroes: { name: string }[] };
+    expect(list.heroes.map((h) => h.name)).not.toContain("Hero 2");
+    expect(list.heroes).toHaveLength(5);
+    // The new hero gets a slot of their own, not the retired one's.
+    const fresh = await me.call("/api/heroes/new", {});
+    expect(fresh.status).toBe(200);
+    expect(ids).not.toContain(fresh.data.id);
+
+    // Retiring the hero being played leaves the device on another of them.
+    giveHero(sql, fresh.data.id as string, "Hero 7");
+    expect((await me.call("/api/heroes/retire", { id: fresh.data.id })).status).toBe(200);
+    expect(ids).toContain((await me.whoami()).id);
   });
 
   it("brings a guest's hero into the account they log in to, and keeps playing it", async () => {

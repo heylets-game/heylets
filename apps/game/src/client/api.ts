@@ -214,7 +214,6 @@ export const api = {
   rename: (name: string, hero?: string) => request<{ name: string }>("/api/character/rename", { name }, hero ? { "x-gq-hero": hero } : {}),
   /** `hero`: another of the account's heroes to dress (another of the party); else the hero acted as. */
   setAppearance: (appearance: Appearance, hero?: string) => request("/api/character/appearance", { appearance }, hero ? { "x-gq-hero": hero } : {}),
-  reroll: () => request("/api/character/reroll", {}),
   spend: (stat: StatKey) => request("/api/character/spend", { stat }),
   /** Put a class ability in a slot (null empties it). Harbor only. */
   setAbility: (slot: number, ability: string | null) => request("/api/character/ability", { slot, ability }),
@@ -250,6 +249,11 @@ export const api = {
    * An empty slot to make a new hero in, now the one this device plays. No longer acting as one of the old party: the
    * requests that make the hero would otherwise go as that member, who has a character already.
    */
+  /**
+   * Retire one of the account's heroes for good: their gear goes, and they leave their worlds and the party. Retiring
+   * the hero acted as leaves this device on another (the server picks), so it is no longer acted as.
+   */
+  retireHero: (id: string) => request("/api/heroes/retire", { id }).then((r) => (actAs(null), r)),
   newHero: () => request<{ id: string }>("/api/heroes/new", {}).then((r) => (actAs(null), r)),
   createCrew: (name: string) => request("/api/crew", { name }),
   joinCrew: (code: string) => request("/api/crew/join", { code }),
