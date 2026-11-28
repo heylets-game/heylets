@@ -364,8 +364,10 @@ export interface StowedGear {
   tier: number;
   stat_bonus_json: string;
   upgrades?: number;
-  /** How strong its power is (ItemDef.perkAmount), or null. */
-  perk_amount?: number | null;
+  /** Its extras (ItemDef.extras) as JSON, or null for none. */
+  extras_json?: string | null;
+  /** Its traits (ItemDef.traits) as JSON, or null for none. */
+  traits_json?: string | null;
 }
 
 /** Everything about a player's hut and what they could put in it. */

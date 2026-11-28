@@ -12,7 +12,11 @@ import {
   STAT_LABEL,
   WEAPONS,
   equipProblem,
-  perkLine,
+  EXTRA_LABEL,
+  GEAR_EXTRAS,
+  extrasSummary,
+  savedGear,
+  traitLines,
   type ItemDef,
 } from "@gantt-quest/world";
 import type { InventoryItem } from "./api";
@@ -37,7 +41,7 @@ export function toOwned(row: InventoryItem): OwnedItem {
     tier: row.tier,
     icon: row.icon,
     ...(row.hidden ? { hidden: true } : {}),
-    ...(row.perk_amount != null ? { perkAmount: row.perk_amount } : {}),
+    ...savedGear(row),
   };
 }
 
@@ -52,8 +56,19 @@ export function Icon({ name, color, size = 36, silhouette = false, flat = false 
 }
 
 
-export function bonusSummary(item: Pick<ItemDef, "statBonus">): string {
-  return STAT_KEYS.filter((k) => item.statBonus[k]).map((k) => `+${item.statBonus[k]} ${STAT_LABEL[k]}`).join(", ");
+/** What a piece adds, as it reads: its stats, then its extras ("+2 Strength, +1 Defence"). Empty when nothing. */
+export function bonusSummary(item: Pick<ItemDef, "statBonus" | "extras">): string {
+  return [STAT_KEYS.filter((k) => item.statBonus[k]).map((k) => `+${item.statBonus[k]} ${STAT_LABEL[k]}`).join(", "), extrasSummary(item)].filter(Boolean).join(", ");
+}
+
+/** A piece's traits by name, for a line about it ("✦ Spring heels · ✦ Swift"). Empty when it has none. */
+export const traitBrief = (item: Pick<ItemDef, "traits">): string => traitLines(item).map((t) => `✦ ${t.name}`).join(" · ");
+
+/** The ✦ badge on a piece with traits, naming them. */
+export function TraitBadge({ item }: { item: Pick<ItemDef, "traits"> }) {
+  const lines = traitLines(item);
+  if (lines.length === 0) return null;
+  return <span className="badge tr" title={lines.map((t) => t.name).join(", ")}>✦</span>;
 }
 
 interface TileProps {
@@ -81,7 +96,7 @@ export function ItemTile({ item, selected, locked, match, onClick, onDragStart, 
     >
       <Icon name={item.icon} color={color} size={36} />
       <span className="badge tl" title={`Tier ${item.tier}`}>T{item.tier}</span>
-      {perkLine(item) && <span className="badge tr" title={perkLine(item)!.name}>✦</span>}
+      <TraitBadge item={item} />
       {children}
     </button>
   );
@@ -97,11 +112,17 @@ export function compare(candidate: ItemDef, current: ItemDef | null): { rows: { 
     const to = candidate.statBonus[k] ?? 0;
     if (from || to) rows.push({ label: STAT_LABEL[k as StatKey], from, to });
   }
+  for (const k of GEAR_EXTRAS) {
+    const from = current?.extras?.[k] ?? 0;
+    const to = candidate.extras?.[k] ?? 0;
+    if (from || to) rows.push({ label: EXTRA_LABEL[k], from, to });
+  }
   const shown = rows.filter((r) => r.from || r.to);
   const up = shown.some((r) => r.to > r.from);
   const down = shown.some((r) => r.to < r.from);
-  // A power of its own is not weighed against stats: giving one up for better stats, or taking one for worse, is a sidegrade.
-  const [now, then] = [perkLine(candidate)?.blurb ?? "", (current && perkLine(current)?.blurb) ?? ""];
+  // Traits are not weighed against numbers: giving one up for better numbers, or taking one for worse, is a sidegrade.
+  const said = (item: ItemDef | null) => (item ? traitLines(item).map((t) => t.blurb).join("|") : "");
+  const [now, then] = [said(candidate), said(current)];
   const gains = now !== then && !!now;
   const loses = now !== then && !!then;
   const verdict: Verdict = up && down ? "SIDEGRADE" : up ? (loses ? "SIDEGRADE" : "UPGRADE") : down ? (gains ? "SIDEGRADE" : "DOWNGRADE") : gains || loses ? "SIDEGRADE" : "SAME";
@@ -112,14 +133,16 @@ export function VerdictTag({ verdict }: { verdict: Verdict }) {
   return <span className={`verdict ${verdict.toLowerCase()}`}>{verdict}</span>;
 }
 
-/** A piece's power of its own, as it reads on it: "✦ Spring heels: Jump reaches 2 hexes farther…". */
-export function PerkLine({ item }: { item: ItemDef }) {
-  const line = perkLine(item);
-  if (!line) return null;
+/** A piece's traits, each as it reads on it: "✦ Spring heels: Jump reaches 2 hexes farther…". */
+export function TraitLines({ item }: { item: ItemDef }) {
   return (
-    <p className="perk-line">
-      <strong>✦ {line.name}:</strong> {line.blurb}
-    </p>
+    <>
+      {traitLines(item).map((line) => (
+        <p key={line.trait} className="trait-line">
+          <strong>✦ {line.name}:</strong> {line.blurb}
+        </p>
+      ))}
+    </>
   );
 }
 
@@ -155,7 +178,7 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
         {SLOT_LABEL[item.slot]} · Tier {item.tier}
       </p>
       {bonusSummary(item) && <p className="good">{bonusSummary(item)}</p>}
-      <PerkLine item={item} />
+      <TraitLines item={item} />
       {abilities.length > 0 && (
         <ul className="abilities">
           {abilities.map((id) => {
@@ -164,7 +187,7 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
           })}
         </ul>
       )}
-      {item.kind === "trinket" && !bonusSummary(item) && !perkLine(item) && <p className="muted">A plain keepsake.</p>}
+      {item.kind === "trinket" && !bonusSummary(item) && traitLines(item).length === 0 && <p className="muted">A plain keepsake.</p>}
       {problem && <p className="bad">{problem}</p>}
       {diff && (
         <div className={`diff ${diff.verdict.toLowerCase()}`}>

@@ -2,7 +2,8 @@
 // (zone/zone.ts builds its heroes from a HeroSheet).
 
 import type { Stats } from "@gantt-quest/core";
-import { isLanternHelm, loadoutOf, outfitOf, perksOf, type ItemDef, type Outfit, type Perks } from "./gear";
+import { isLanternHelm, loadoutOf, outfitOf, traitsOf, type ItemDef, type Outfit } from "./gear";
+import type { Extras, Traits } from "./gearstats";
 
 /** The parts of a hero that decide how they fight. */
 export interface HeroSheet {
@@ -19,8 +20,10 @@ export interface HeroSheet {
   outfit?: Outfit;
   /** A lantern helm on the head, shown or hidden (isLanternHelm): it lights the dark round them in the caves. */
   lantern?: boolean;
-  /** Powers from what the hero wears, shown or hidden, each with its strength (gear.ts perksOf). Absent when there are none. */
-  perks?: Perks;
+  /** Traits from what the hero wears, shown or hidden, each with its strength (gear.ts traitsOf). Absent when there are none. */
+  traits?: Traits;
+  /** What the hero's gear adds to besides their stats (gear.ts loadoutOf), shown or hidden. Absent when nothing. */
+  extras?: Extras;
   /** The class abilities chosen for the hero's slots (classabilities.ts). Fought with on top of the weapon's. They are changed only in the Harbor. */
   abilityLoadout?: (string | null)[];
   /** The pub meal (PUB_MENU id) the hero ate today, if they did. Its stat points are already in `bonus`. */
@@ -34,17 +37,18 @@ export interface HeroInit extends HeroSheet {
 }
 
 /** What equipped items contribute to a hero. With no weapon in hand the hero is unarmed (`weapon` is ""), and fights with bare hands. */
-export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bonus" | "weapon" | "outfit" | "lantern" | "perks"> {
+export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bonus" | "weapon" | "outfit" | "lantern" | "traits" | "extras"> {
   const loadout = loadoutOf(worn);
   // The hat as worn, hidden or not: a hidden lantern helm is not drawn, but still lights the way.
   const hat = worn.find((i) => i.slot === "helmet");
-  const perks = perksOf(worn);
+  const traits = traitsOf(worn);
   return {
     bonus: loadout.bonus,
     weapon: loadout.weapon ?? "",
     outfit: outfitOf(worn),
     // A Miner's Lamp lights the way as a lantern helm does.
-    ...((hat && isLanternHelm(classId, hat)) || perks.lamp ? { lantern: true } : {}),
-    ...(Object.keys(perks).length > 0 ? { perks } : {}),
+    ...((hat && isLanternHelm(classId, hat)) || traits.lamp ? { lantern: true } : {}),
+    ...(Object.keys(traits).length > 0 ? { traits } : {}),
+    ...(Object.keys(loadout.extras).length > 0 ? { extras: loadout.extras } : {}),
   };
 }

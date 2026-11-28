@@ -15,6 +15,16 @@ line off once it is done.
   thorns, a Lively Shanty's damage. Carry them on the condition or weather from the user's grown tactic
   (`zone/abilityscale.ts` tacticFor).
 
+## Gear
+
+- Set the gear rating's numbers in `GEAR_TUNING` (`packages/world/src/gearstats.ts`): the rating by rarity and tier, the
+  weight of each rank, and the cost of a stat point, a step of each extra and each trait. All are placeholders.
+- Give every weapon and base its own profile (`WEAPON_GEAR` and `BASES` in `packages/world/src/gear.ts`): its stat
+  and extra ranks, its traits with their chances, and the classes it favours. All still have the placeholder profile:
+  every stat at medium, no extras, today's power as their one trait.
+- Gear extras cover every number the stats add to in a fight except Strength's throw range and grapples
+  (`throwRange`, `combat.ts`). Add extras for them if gear should raise those.
+
 ## Enemies
 
 - Adjust scaling for enemy abilities: how each one's numbers grow with level (`scales` in

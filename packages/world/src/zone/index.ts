@@ -10,7 +10,7 @@ export { createZone, ensureEnemyAbilities, ensureMouth, loadZone, stepZone, zone
 export { ZONE_GRIDS, ALERT_RANGE, DEFAULT_ZONE_OPTIONS, BIOME_LEADS, zoneOptions, generateZone, groupKinds, type ZonePlan } from "./gen";
 export {
   FREE_WALK, MAX_ELEV, HEX_ROOM, HIGH_REACH,
-  zoneReach, pathIn, sees, sameHex, elevOf, inFight, flies, hovers, perkOf, unitAt, unitsAt, roomAt, heldAgainst, unitById, isDead, lineFrom, stepCost, blockerAt, seesFor, wallAt, ladderBetween, strikes, reachFrom, pitAt, solid as zoneSolid,
+  zoneReach, pathIn, sees, sameHex, elevOf, inFight, flies, hovers, traitOf, extraOf, unitAt, unitsAt, roomAt, heldAgainst, unitById, isDead, lineFrom, stepCost, blockerAt, seesFor, wallAt, ladderBetween, strikes, reachFrom, pitAt, solid as zoneSolid,
   blast as zoneBlast, big, bulk, span, spanAt, covers, noWayThere, fetterBars, roomFor, nearOf, gap, gapTo, meet, reaches, SPAN3, leanWithin, nearestHexes, type Lean, type Reached, type Course, type Pit,
 } from "./geometry";
 export { PROPS, PROP_KINDS, propOf, type PropKind, type PropDef } from "./props";

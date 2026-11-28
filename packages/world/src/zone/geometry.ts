@@ -10,7 +10,7 @@ import { ENEMY_KIT } from "./kit";
 import { ENEMIES } from "../content";
 import { propOf } from "./props";
 import type { Side, Unit, Weather, ZoneState } from "./types";
-import type { GearPerk } from "../gear";
+import type { GearExtra, GearTrait } from "../gearstats";
 
 /** The six neighbours of a hex, clockwise from the upper right. */
 export const HEX_DIRS: readonly HexPos[] = [
@@ -302,14 +302,17 @@ export const unitById = (state: ZoneState, id: string): Unit | undefined => stat
 
 export const flies = (unit: Unit): boolean => unit.side === "enemy" && !!ENEMY_KIT[unit.kind]?.fly;
 
-/** How strong a power from a hero's gear is on them (gear.ts GearPerk), or 0 when they don't have it. */
-export const perkOf = (unit: Unit, perk: GearPerk): number => unit.perks?.[perk] ?? 0;
+/** How strong a trait from a hero's gear is on them (gearstats.ts TRAITS), or 0 when they don't have it. */
+export const traitOf = (unit: Unit, trait: GearTrait): number => unit.traits?.[trait] ?? 0;
+
+/** What a hero's gear adds to one of the numbers a fight goes by besides their stats (gearstats.ts GEAR_EXTRAS), or 0. */
+export const extraOf = (unit: Pick<Unit, "extras">, extra: GearExtra): number => unit.extras?.[extra] ?? 0;
 
 /** Whether a unit floats over the ground in Cloudstep Boots: nothing on it touches them but fire. Unlike flying, they still climb, fall and keep off water. */
-export const hovers = (unit: Unit): boolean => perkOf(unit, "hover") > 0;
+export const hovers = (unit: Unit): boolean => traitOf(unit, "hover") > 0;
 
 /** Whether oil and slime underfoot cost a unit nothing extra: they fly, hover, or have cleats on. */
-export const slickProof = (unit: Unit): boolean => flies(unit) || hovers(unit) || perkOf(unit, "sure_footed") > 0;
+export const slickProof = (unit: Unit): boolean => flies(unit) || hovers(unit) || traitOf(unit, "sure_footed") > 0;
 
 export const inFight = (state: ZoneState, id: string): boolean => !!state.encounter?.order.includes(id);
 
@@ -440,7 +443,7 @@ function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: 
   let cost = air ? (SIGHT_BLOCKERS.has(tile.biome) ? Infinity : 1) : MOVE_COST[tile.biome];
   if (!Number.isFinite(cost)) return none;
   // Pathfinder's Breeches: forest and hills are open ground to the wearer.
-  if (!air && cost > 1 && perkOf(unit, "trailblazer") > 0) cost = 1;
+  if (!air && cost > 1 && traitOf(unit, "trailblazer") > 0) cost = 1;
   if (!air) {
     const climb = (tile.elev ?? 0) - (fromElev ?? elevOf(state.map, from));
     if (Math.abs(climb) >= 2) {

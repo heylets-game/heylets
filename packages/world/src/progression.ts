@@ -13,6 +13,7 @@ import {
   type Stats,
 } from "@gantt-quest/core";
 import { CRIT_PER_DEX, POINTS_PER_BONUS } from "./zone/rules";
+import type { Extras } from "./gearstats";
 
 export const STAT_KEYS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
 
@@ -143,9 +144,12 @@ export function applyXp(p: Progress, amount: number): Progress & { levelsGained:
   return { ...out, levelsGained };
 }
 
-/** A hero's hit points: 20, 2 a point of Vitality and 3 a level. (The old game keeps its own formula in packages/core.) */
-export function maxHpFor(stats: Stats, level: number): number {
-  return HP_BASE + HP_PER_VIT * stats.vit + HP_PER_LEVEL * level;
+/**
+ * A hero's hit points: 20, 2 a point of Vitality, 3 a level, and what their gear adds to max HP (`extras`). (The old
+ * game keeps its own formula in packages/core.)
+ */
+export function maxHpFor(stats: Stats, level: number, extras?: Extras): number {
+  return HP_BASE + HP_PER_VIT * stats.vit + HP_PER_LEVEL * level + Math.floor(extras?.max_hp ?? 0);
 }
 
 /** How far through the current level a hero is, 0 to 1. For the XP bar over their head. */

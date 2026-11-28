@@ -11,7 +11,7 @@ import { tileAt, type Poi } from "../map";
 import { DEBUFFS, advantageOf, inPlay, UNTIMED_KEEPS, attackMade, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Ctx } from "./engine";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, perkOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
+import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { damageDice, healAmount, healDiceFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
@@ -55,7 +55,7 @@ function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flus
   const enc = ctx.state.encounter;
   // Nobody strikes at what they cannot see.
   // Soft-Sole Sneaks: away without a sound, as if Disengaged.
-  if (!enc || !inFight(ctx.state, unit.id) || budget?.disengaged || unseen(unit) || perkOf(unit, "light_step") > 0) return;
+  if (!enc || !inFight(ctx.state, unit.id) || budget?.disengaged || unseen(unit) || traitOf(unit, "light_step") > 0) return;
   for (const foe of ctx.state.units) {
     if (unit.down) return;
     if (foe.side === unit.side || foe.down || !inFight(ctx.state, foe.id)) continue;
@@ -801,6 +801,8 @@ function damageMods(state: ZoneState, unit: Unit): RollMod[] {
   const song = songDamage(state, unit);
   if (song) out.push({ name: "Lively Shanty", n: song });
   if (has(unit, "rallied")) out.push({ name: "Rallied", n: RALLY.damage });
+  const gear = extraOf(unit, "damage");
+  if (gear) out.push({ name: "Gear", n: gear });
   return out;
 }
 
@@ -809,7 +811,7 @@ const momentDamage = (state: ZoneState, unit: Unit): number => damageMods(state,
 
 /**
  * Damage dice as `unit` rolls them: `dice` (the ability's, grown by the hero: abilityscale.ts damageDice), what the
- * moment adds (damageMods) and `more` besides (`also`: what that is). A critical hit multiplies the dice by `unit`'s
+ * moment adds (damageMods, the hero's gear among it) and `more` besides (`also`: what that is). A critical hit multiplies the dice by `unit`'s
  * critMultiplier, Dexterity raising it.
  */
 const rollDamage = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = [], crit = false): Rolled =>
@@ -817,10 +819,12 @@ const rollDamage = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = [], crit
 
 /**
  * What a healer's heals add or lose for the moment, on top of their dice, a short name each, shown with them
- * (Rolled `mods`) as damageMods are. None yet: a bonus or penalty to healing of the moment is an entry here.
+ * (Rolled `mods`) as damageMods are: what the healer's gear adds to healing. A bonus or penalty to healing of the
+ * moment is an entry here.
  */
-function healMods(_state: ZoneState, _unit: Unit): RollMod[] {
-  return [];
+function healMods(_state: ZoneState, unit: Unit): RollMod[] {
+  const gear = extraOf(unit, "healing");
+  return gear ? [{ name: "Gear", n: gear }] : [];
 }
 
 /**
@@ -841,7 +845,8 @@ export const damageRoll = (state: ZoneState, unit: Unit, def: AbilityDef): Dice 
 /** An ability's healing as `unit` would roll it now: its dice, grown by the healer. */
 export const healRoll = (unit: Unit, def: AbilityDef): Dice => healDiceFor(unit, def);
 
-const saveDc = (unit: Unit, def: AbilityDef): number => 8 + proficiency(unit.level) + statBonus(statOf(unit, def.stat));
+/** The save an ability of `unit`'s asks for: 8, practice, the ability's stat, and what the user's gear adds to it. */
+const saveDc = (unit: Unit, def: AbilityDef): number => 8 + proficiency(unit.level) + statBonus(statOf(unit, def.stat)) + extraOf(unit, "save_dc");
 
 /** Why an ability for fights alone (onlyInFights) cannot be used out of one. */
 export const FIGHTS_ONLY = "That is for a fight.";
@@ -926,7 +931,7 @@ function thorns(ctx: Ctx, attacker: Unit, target: Unit): void {
     const rolled = rollShown(ctx.rng, CORAL_ARMOR.thorns);
     damage(ctx, attacker, rolled.total, { actor: target.id, what: "coral_armor", dice: rolled });
   }
-  const barbs = perkOf(target, "thorns");
+  const barbs = traitOf(target, "thorns");
   if (barbs > 0 && !attacker.down) damage(ctx, attacker, barbs, { actor: target.id, what: "thorns" });
 }
 

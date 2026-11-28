@@ -44,11 +44,12 @@ export const CRIT_BASE = 2;
 export const CRIT_PER_DEX = 0.01;
 
 /**
- * What a critical hit by `unit` multiplies its damage dice by: CRIT_BASE, and CRIT_PER_DEX more for each point of
- * Dexterity. Only one with stats (a hero, a creature one called) has Dexterity to add; the rest crit at CRIT_BASE.
+ * What a critical hit by `unit` multiplies its damage dice by: CRIT_BASE, CRIT_PER_DEX more for each point of
+ * Dexterity, and what a hero's gear adds to it (Unit `extras`). Only one with stats (a hero, a creature one called) has
+ * Dexterity to add; the rest crit at CRIT_BASE.
  */
-export const critMultiplier = (unit: Pick<Unit, "stats">): number =>
-  CRIT_BASE + (unit.stats ? CRIT_PER_DEX * Math.max(0, unit.stats.dex) : 0);
+export const critMultiplier = (unit: Pick<Unit, "stats" | "extras">): number =>
+  CRIT_BASE + (unit.stats ? CRIT_PER_DEX * Math.max(0, unit.stats.dex) : 0) + (unit.extras?.crit ?? 0);
 
 /** Steps of open ground 1 AP buys a hero, whatever their stats. */
 export const HERO_STRIDE = 2;

@@ -1,11 +1,11 @@
-// Powers from gear in a fight: what Cloudstep Boots, Springheel Boots, Phase Treads and the rest do on the tiles
-// (gear.ts GearPerk; hooked into surfaces.ts, geometry.ts, combat.ts, engine.ts and zone.ts).
+// Traits from gear in a fight: what Cloudstep Boots, Springheel Boots, Phase Treads and the rest do on the tiles
+// (gearstats.ts TRAITS; hooked into surfaces.ts, geometry.ts, combat.ts, engine.ts and zone.ts).
 
 import { describe, expect, it } from "vitest";
 import { posKey, type HexPos } from "@gantt-quest/core";
 import { at, fails, flatBoard, has, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { ENEMIES } from "../content";
-import { BLINK_AP, type Perks } from "../gear";
+import { BLINK_AP, type Traits } from "../gearstats";
 import type { Tile } from "../map";
 import { makeRng } from "../rng";
 import { addCondition, attackRoll, type Ctx } from "./engine";
@@ -19,9 +19,9 @@ const same = (a: HexPos, b: HexPos) => a.q === b.q && a.r === b.r;
 const board = (edit: (t: Tile) => void = () => {}): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true }, edit });
 
 /** Ann, a Paladin, in what gives these powers. */
-const ann = (state: ZoneState, pos: HexPos, perks: Perks = {}): Unit => {
+const ann = (state: ZoneState, pos: HexPos, traits: Traits = {}): Unit => {
   const u = standHero(state, "ann", pos, { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
-  if (Object.keys(perks).length > 0) u.perks = perks;
+  if (Object.keys(traits).length > 0) u.traits = traits;
   return u;
 };
 const foe = (state: ZoneState, pos: HexPos, kind = "dummy"): Unit => standEnemy(state, kind, pos, "g1", { hp: ENEMIES[kind].hp, maxHp: ENEMIES[kind].hp });
@@ -69,7 +69,7 @@ describe("Cloudstep Boots (hover)", () => {
     const u = ann(state, at(4, 6), { hover: 1 });
     lay(state, "oil", [at(5, 6)]);
     expect(stepCost(state, u, at(4, 6), at(5, 6)).cost).toBe(1);
-    delete u.perks;
+    delete u.traits;
     expect(stepCost(state, u, at(4, 6), at(5, 6)).cost).toBe(2);
   });
 });
@@ -228,7 +228,7 @@ describe("what gear keeps off", () => {
     });
     const u = ann(state, at(4, 6), { trailblazer: 1 });
     expect(stepCost(state, u, at(4, 6), at(5, 6)).cost).toBe(1);
-    delete u.perks;
+    delete u.traits;
     expect(stepCost(state, u, at(4, 6), at(5, 6)).cost).toBe(2);
   });
 });

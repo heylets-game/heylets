@@ -10,7 +10,7 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
 import { addCondition, addStacks, has, inPlay, saveRoll, tick, type Ctx } from "./engine";
-import { flies, hovers, perkOf, solid, span } from "./geometry";
+import { flies, hovers, traitOf, solid, span } from "./geometry";
 import type { Condition, GroundSurface, SurfaceKind, Unit } from "./types";
 import { ENEMIES } from "../content";
 import { TORCH_HELD_ROUNDS } from "./kit";
@@ -69,7 +69,7 @@ function act(ctx: Ctx, unit: Unit, kind: SurfaceKind, moving: boolean): boolean 
   // Cloudstep Boots float over all of it but the flames.
   if (hovers(unit) && kind !== "fire") return false;
   if (groundImmune(unit, kind)) return false;
-  const sure = perkOf(unit, "sure_footed") > 0;
+  const sure = traitOf(unit, "sure_footed") > 0;
   if (kind === "poison") {
     tick(ctx, unit, "poison", d(ctx, 4));
     addCondition(ctx, unit, "poisoned", 2);

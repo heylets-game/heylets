@@ -16,7 +16,7 @@ import {
   STAT_KEYS,
   STAT_LABEL,
   healthBand,
-  maxHpFor,
+  loadoutOf, maxHpFor,
   mealStats,
   outfitOf,
   pubItem,
@@ -154,7 +154,8 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
   const fedOn = hero.fed ? pubItem(hero.fed) : undefined;
   const stats = statsFrom(total);
   // Seen in town, everyone is rested: full HP.
-  const maxHp = maxHpFor(stats, hero.level);
+  const extras = loadoutOf(hero.gear).extras;
+  const maxHp = maxHpFor(stats, hero.level, extras);
   const hp = maxHp;
   const need = xpToNext(hero.level);
   const cls = HERO_CLASSES.find((c) => c.id === hero.classId);
@@ -261,8 +262,8 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
       <div className="hs-doll">
         <div className="hs-col">{LEFT.map(slot)}</div>
         <div className="hs-numbers">
-          <div title="How hard they are to hit: 10, and +1 for every 5 Agility"><strong>{heroDefence(stats, 0)}</strong><span>Defence</span></div>
-          <div title="Added to their initiative roll: +1 for every 5 Intelligence"><strong>+{heroInitiative(stats)}</strong><span>Initiative</span></div>
+          <div title="How hard they are to hit: 10, +1 for every 5 Agility, and what their gear adds"><strong>{heroDefence(stats, 0) + (extras.defence ?? 0)}</strong><span>Defence</span></div>
+          <div title="Added to their initiative roll: +1 for every 5 Intelligence, and what their gear adds"><strong>+{heroInitiative(stats) + (extras.initiative ?? 0)}</strong><span>Initiative</span></div>
         </div>
         <div className="hs-col">{RIGHT.map(slot)}</div>
       </div>

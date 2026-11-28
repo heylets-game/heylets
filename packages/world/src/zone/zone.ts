@@ -35,7 +35,7 @@ import { ALERT_RANGE, freeHexNear, generateZone } from "./gen";
 import { generateDelve } from "./delve";
 import { checkLoot, checkOpen, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
-import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, meet, noWayThere, pathIn, perkOf, roomAt, sameHex, sees, solid, span, unitAt, unitById, zoneReach } from "./geometry";
+import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, meet, noWayThere, pathIn, traitOf, extraOf, roomAt, sameHex, sees, solid, span, unitAt, unitById, zoneReach } from "./geometry";
 import { AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ENEMY_MOVE_AP, FLEE_RANGE, ITEM_AP, STROLL_GRACE_MS, STROLL_STEP_MS, SUMMONS, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, unitStrike, commonCostFor, enemyMove } from "./kit";
 import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
@@ -239,7 +239,8 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
     abilities: heroAbilities(hero),
     outfit: hero.outfit,
     ...(hero.lantern ? { lantern: true } : {}),
-    ...(hero.perks ? { perks: hero.perks } : {}),
+    ...(hero.traits ? { traits: hero.traits } : {}),
+    ...(hero.extras ? { extras: hero.extras } : {}),
     conditions: hero.luck && hero.luck > 0 ? [{ kind: "lucky", rounds: UNTIMED_KEEPS, amount: hero.luck }] : [],
     down: false,
     cooldowns: {},
@@ -255,8 +256,9 @@ export function zoneHero(sheet: HeroSheet, items?: Partial<Record<Throwable, num
   return {
     id: sheet.id, name: sheet.name, classId: sheet.classId, level: sheet.level, stats, weapon: sheet.weapon, outfit: sheet.outfit,
     ...(sheet.lantern ? { lantern: true } : {}),
-    ...(sheet.perks ? { perks: sheet.perks } : {}),
-    maxHp: maxHpFor(stats, sheet.level),
+    ...(sheet.traits ? { traits: sheet.traits } : {}),
+    ...(sheet.extras ? { extras: sheet.extras } : {}),
+    maxHp: maxHpFor(stats, sheet.level, sheet.extras),
     classAbilities: classAbilitiesOf(sheet.classId, sheet.level, sheet.abilityLoadout),
     ...(items ? { items: cleanItems(items) } : {}),
     ...(luck > 0 ? { luck: Math.floor(luck) } : {}),
@@ -314,7 +316,7 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
   if (enc.order.includes(unit.id)) return;
   if (enc.init[unit.id] === undefined) {
     // A Lookout's Cap: quicker off the mark.
-    const bonus = unit.side === "hero" ? heroInitiative(unit.stats ?? { int_stat: 5 }) + perkOf(unit, "quick") : (ENEMIES[unit.kind]?.init ?? 0);
+    const bonus = unit.side === "hero" ? heroInitiative(unit.stats ?? { int_stat: 5 }) + traitOf(unit, "quick") + extraOf(unit, "initiative") : (ENEMIES[unit.kind]?.init ?? 0);
     const roll = d20(ctx.rng, { kind: "initiative", id: unit.id, label: "Initiative", bonus, vs: 0, adv: 0 });
     ctx.events.push({ t: "roll", roll });
     enc.init[unit.id] = roll.total;
@@ -593,7 +595,7 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   const sung = base > 0 ? songMove(ctx.state, unit) : 0;
   // A Tailwind given since its last turn: the wind at its back.
   // Courier's Shoes: further for every AP walked.
-  let stride = base > 0 ? base + sung + perkOf(unit, "swift") + (unit.conditions.find((c) => c.kind === "tailwind")?.amount ?? 0) : 0;
+  let stride = base > 0 ? base + sung + traitOf(unit, "swift") + (unit.conditions.find((c) => c.kind === "tailwind")?.amount ?? 0) : 0;
   if (has(unit, "slowed") && windward(ctx.state, unit)) removeCondition(unit, "slowed");
   if (has(unit, "slowed") && stride > 0) stride = Math.max(1, Math.floor(stride / 2));
   if (has(unit, "hasted")) stride *= 2;
@@ -618,7 +620,7 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   }
   ap = Math.max(0, ap);
   // Windrunner Leggings: a few steps free at the start of every turn (none for one knocked flat).
-  enc.budgets[unit.id] = { ap, move: stride > 0 ? perkOf(unit, "fleet") : 0, stride, disengaged: false, ...(sung > 0 ? { song: sung } : {}) };
+  enc.budgets[unit.id] = { ap, move: stride > 0 ? traitOf(unit, "fleet") : 0, stride, disengaged: false, ...(sung > 0 ? { song: sung } : {}) };
   // An enemy puts only so much of a turn into getting about.
   if (unit.side === "enemy") enc.budgets[unit.id].walk = ENEMY_MOVE_AP;
   // A course charted by one of its side: further, on the steps that bring it nearer the mark.
@@ -1156,7 +1158,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       // Back again, perhaps with different gear: the sheet is refreshed, and where they stand and how hurt they are is kept.
       // Not in a fight, though: that is fought in the gear it was started in. Nor a hero given a dev kit.
       if (inFight(state, here.id) || here.devKit) return null;
-      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, perks: hero.perks, maxHp: hero.maxHp });
+      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, maxHp: hero.maxHp });
       // A torch swung in the main hand stays there: the new weapon is what is taken up when it goes.
       if (here.torchHand === "main") here.stowed = heroAbilities(hero);
       else here.abilities = heroAbilities(hero);

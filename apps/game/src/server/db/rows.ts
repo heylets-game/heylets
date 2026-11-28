@@ -3,7 +3,7 @@
 // statements that put a new item into a pack.
 
 import type { Stats } from "@gantt-quest/core";
-import { statsFrom, type ItemDef, type ItemKind, type Rarity, type Slot } from "@gantt-quest/world";
+import { gearColumns, savedGear, statsFrom, type ItemDef, type ItemKind, type Rarity, type Slot } from "@gantt-quest/world";
 import type { HarborRoom } from "../harbor-room";
 import type { HutRoom } from "../hut-room";
 import type { PubRoom } from "../pub-room";
@@ -85,8 +85,10 @@ export interface InventoryRow {
   upgrades: number;
   /** 1 while worn but not drawn on the hero. */
   hidden: number;
-  /** How strong its power is (ItemDef.perkAmount), or null for gear without one. */
-  perk_amount?: number | null;
+  /** Its extras (ItemDef.extras) as JSON, or null for none. */
+  extras_json?: string | null;
+  /** Its traits (ItemDef.traits) as JSON, or null for none. */
+  traits_json?: string | null;
 }
 
 export function rowToItem(row: InventoryRow): ItemDef {
@@ -101,16 +103,22 @@ export function rowToItem(row: InventoryRow): ItemDef {
     icon: row.icon,
     ...(row.upgrades ? { upgrades: row.upgrades } : {}),
     ...(row.hidden ? { hidden: true } : {}),
-    ...(row.perk_amount != null ? { perkAmount: row.perk_amount } : {}),
+    ...savedGear(row),
   };
 }
+
+/** An item's extras and traits, as an INSERT binds them (extras_json, traits_json). */
+const gearBinds = (item: ItemDef): [string | null, string | null] => {
+  const c = gearColumns(item);
+  return [c.extras_json, c.traits_json];
+};
 
 export function insertItem(db: D1Database, playerId: string, item: ItemDef, equipped: boolean, storedIn: number | null = null): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, perk_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, extras_json, traits_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), item.perkAmount ?? null);
+    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), ...gearBinds(item));
 }
 
 /**
@@ -121,9 +129,9 @@ export function insertItem(db: D1Database, playerId: string, item: ItemDef, equi
 export function paidItemStatement(db: D1Database, playerId: string, item: ItemDef): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, perk_amount) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? WHERE changes() > 0",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, extras_json, traits_json) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ? WHERE changes() > 0",
     )
-    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), Date.now(), item.perkAmount ?? null);
+    .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), Date.now(), ...gearBinds(item));
 }
 
 export async function getItem(db: D1Database, playerId: string, itemId: number): Promise<InventoryRow | null> {

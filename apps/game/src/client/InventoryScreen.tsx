@@ -104,7 +104,6 @@ import {
   TOWN_STACK_MAX,
   TOWN_TAB_CELLS,
   gearPutProblem,
-  perkLine,
   stackPutProblem,
   stackSort,
   stoneItem,
@@ -114,7 +113,7 @@ import {
 } from "@gantt-quest/world";
 import { api, type ChestView, type Hut, type InventoryItem, type Me } from "./api";
 import { useAct } from "./useAct";
-import { Icon, ItemDetail, ItemTile, toOwned, type OwnedItem } from "./items";
+import { Icon, ItemDetail, ItemTile, TraitBadge, toOwned, type OwnedItem } from "./items";
 import { label } from "./labels";
 import { ThingIcon, furnishingIcon, resourceIcon } from "./thingIcons";
 import { layoutPack, loadSaved, saveSaved, under, type Saved, type Shape, type Spot } from "./ui/packLayout";
@@ -405,7 +404,7 @@ function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, he
           >
             {s.t === "gear" ? <Icon name={s.item.icon} color={color!} size={iconPx(w, h, u)} /> : <StackIcon stack={s} size={iconPx(1, 1, u)} />}
             {s.t !== "gear" && <span className="badge br qty">{s.qty}</span>}
-            {s.t === "gear" && perkLine(s.item) && <span className="badge tr" title={perkLine(s.item)!.name}>✦</span>}
+            {s.t === "gear" && <TraitBadge item={s.item} />}
           </button>
         );
       })}
@@ -1008,7 +1007,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       >
         {item ? <Icon name={item.icon} color={RARITY_COLOR[item.rarity]} size={iconPx(at.w, at.h, bu)} /> : <Icon name={SLOT_ICON[slot]} color="#4a4336" size={iconPx(at.w, Math.min(at.h, at.w), bu)} silhouette />}
         {!item && <span className="slot-name">{SLOT_LABEL[slot]}</span>}
-        {item && perkLine(item) && <span className="badge tr" title={perkLine(item)!.name}>✦</span>}
+        {item && <TraitBadge item={item} />}
       </button>
       {/* Over the slot, not in it (a button cannot hold a button): the lit torch held in this hand. A click puts it away. */}
       {lit && (
@@ -1375,7 +1374,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
             <>
               <strong className="bag-who">{c.name}</strong>
               <span className="spacer" />
-              <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level)}</span>
+              <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level, loadout.extras)}</span>
             </>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GARB_HAT, GEAR_BASES, LANTERN_HELM_ICON, itemOfRef, parseGarbIcon, perkLine, perkOfRef, perksOf, rarityIndex, starterGarb, wearsLanternHelm } from "./gear";
+import { GARB_HAT, GEAR_BASES, LANTERN_HELM_ICON, SHIPS_GUNS, WEAPON_GEAR, itemOfRef, parseGarbIcon, rarityIndex, starterGarb, traitLines, traitsOf, wearsLanternHelm, weaponProfile } from "./gear";
+import { GEAR_TUNING, TRAITS, gearRating, pickFavoured, ratingSpent, spendRating, type GearProfile } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
   ABILITIES,
@@ -16,7 +17,6 @@ import {
   sellPrice,
   shopStock,
   weaponItem,
-  gearPoints,
   statPoints,
   TIER_REACH,
   MAX_LEVEL,
@@ -43,8 +43,10 @@ describe("item generation", () => {
       // Its tier is the level it was made for.
       expect(item.tier).toBe(level);
       if (item.kind === "weapon") expect([classId, undefined]).toContain(WEAPONS[item.ref].classId);
-      // Stat points and nothing else: as many as its rarity and level give, whatever its kind.
-      expect(statPoints(item)).toBe(gearPoints(item.rarity, level));
+      // Its rating spent, whatever its kind: never more than its rarity and tier give, and too little left for another stat point.
+      const rating = gearRating(rarityIndex(item.rarity), level);
+      expect(ratingSpent(item)).toBeLessThanOrEqual(rating + 1e-9);
+      expect(rating - ratingSpent(item)).toBeLessThan(GEAR_TUNING.statCost);
       expect(item).not.toHaveProperty("power");
       expect(equipProblem(item, classId, level)).toBeNull();
     }
@@ -69,11 +71,12 @@ describe("item generation", () => {
     expect(sellPrice(common)).toBeGreaterThan(0);
   });
 
-  it("carries 1 stat point, 1 more a rarity above common, and 1 more every 4 levels", () => {
-    expect(gearPoints("common", 1)).toBe(1);
-    expect(gearPoints("rare", 1)).toBe(3);
-    expect(gearPoints("common", 4)).toBe(2);
-    expect(gearPoints("legendary", 20)).toBe(10);
+  it("has a rating by rarity and tier alone, more for either", () => {
+    const r = GEAR_TUNING.rating;
+    expect(gearRating(0, 1)).toBe(r.base + Math.floor(1 / r.tiersPerPoint));
+    expect(gearRating(2, 1)).toBe(gearRating(0, 1) + 2 * r.perRarity);
+    expect(gearRating(0, r.tiersPerPoint)).toBe(gearRating(0, 0) + 1);
+    expect(gearRating(4, 20)).toBeGreaterThan(gearRating(3, 20));
     // The starting kit carries none.
     expect(statPoints(weaponItem("staff"))).toBe(0);
   });
@@ -115,7 +118,12 @@ describe("what gear does", () => {
       item({ slot: "helmet", statBonus: { vit: 1, str: 1 } }),
       item({ kind: "trinket", slot: "ring", statBonus: { dex: 2 } }),
     ]);
-    expect(loadout).toEqual({ weapon: "mace", bonus: { str: 2, vit: 3, dex: 2 } });
+    expect(loadout).toEqual({ weapon: "mace", bonus: { str: 2, vit: 3, dex: 2 }, extras: {} });
+    // Extras add up over what is worn, fractions and all.
+    const worn = loadoutOf([item({ extras: { defence: 1, crit: 0.05 } }), item({ slot: "ring", extras: { defence: 2, crit: 0.1, to_hit: 1 } })]);
+    expect(worn.extras).toEqual({ defence: 3, crit: 0.15, to_hit: 1 });
+    expect(gearSheet("qa_paladin", [item({ extras: { saves: 1 } })]).extras).toEqual({ saves: 1 });
+    expect(gearSheet("qa_paladin", [])).not.toHaveProperty("extras");
     expect(loadoutOf([]).weapon).toBeNull();
   });
 });
@@ -202,13 +210,13 @@ describe("the Lighthouse Paladin's Lantern Helm", () => {
   });
 });
 
-describe("gear with powers of its own", () => {
+describe("gear with traits", () => {
   const rolls = (n: number, quality = 0.9) => {
     const rng = makeRng(99);
     return Array.from({ length: n }, () => rollItem(rng, "qa_paladin", quality, 6));
   };
 
-  it("is never made below its base's rarity floor, and every new base turns up", () => {
+  it("is never made below its base's rarity floor, and every base turns up", () => {
     const seen = new Set<string>();
     for (const it of rolls(20000)) {
       seen.add(it.ref);
@@ -218,48 +226,116 @@ describe("gear with powers of its own", () => {
     for (const b of GEAR_BASES) expect(seen.has(b.ref)).toBe(true);
   });
 
-  it("rolls its power's strength with it, and only gear with a numbered power carries one", () => {
-    const amounts: Record<string, Set<number>> = {};
+  it("only has traits its base can have, each within its strength", () => {
+    const strengths: Record<string, Set<number>> = {};
     for (const it of rolls(20000)) {
-      const perk = perkOfRef(it.ref);
-      if (it.perkAmount === undefined) continue;
-      expect(perk).toBeDefined();
-      (amounts[it.ref] ??= new Set()).add(it.perkAmount);
+      const base = GEAR_BASES.find((b) => b.ref === it.ref);
+      for (const [t, n] of Object.entries(it.traits ?? {})) {
+        expect(base?.traits?.some((o) => o.trait === t), `${it.ref} ${t}`).toBe(true);
+        expect(n).toBeGreaterThanOrEqual(TRAITS[t as keyof typeof TRAITS].min);
+        expect(n).toBeLessThanOrEqual(TRAITS[t as keyof typeof TRAITS].max);
+        (strengths[t] ??= new Set()).add(n);
+      }
     }
-    const rng = makeRng(7);
-    for (let i = 0; i < 2000; i++) {
-      const it = rollItem(rng, "qa_paladin", 0.5, 6, "boots", "legendary");
-      if (it.perkAmount !== undefined) (amounts[it.ref] ??= new Set()).add(it.perkAmount);
-    }
-    // Phase Treads blink 5 to 7 hexes; Springheel Boots jump 1 or 2 farther.
-    expect([...amounts.phase_treads].sort()).toEqual([5, 6, 7]);
-    for (const n of amounts.springheels) expect([1, 2]).toContain(n);
-    // On/off powers carry no number.
-    expect(amounts.cloudsteps).toBeUndefined();
-    expect(amounts.storm_crown).toBeUndefined();
+    // Phase Treads blink 5 to 7 hexes, as much as their rating buys; a trait with no number is 1.
+    for (const n of strengths.blink) expect([5, 6, 7]).toContain(n);
+    expect([...strengths.hover]).toEqual([1]);
   });
 
-  it("made by ref is lifted to its floor and given the strongest roll", () => {
+  it("made by ref is lifted to its floor and given every trait it can have, at its strongest", () => {
     const boots = itemOfRef(makeRng(1), "qa_paladin", "phase_treads", "common", 5)!;
-    expect(boots).toMatchObject({ rarity: "legendary", perkAmount: 7 });
+    expect(boots).toMatchObject({ rarity: "legendary", traits: { blink: 7 } });
   });
 
-  it("works hidden: a hero gets every power they wear, with its strength", () => {
+  it("works hidden: a hero gets every trait they wear, at the strongest any piece has it", () => {
     const worn = [
-      item({ ref: "springheels", slot: "boots", kind: "trinket", rarity: "epic", perkAmount: 2, hidden: true }),
-      item({ ref: "storm_crown", slot: "helmet", rarity: "legendary" }),
-      item({ ref: "miners_lamp", slot: "helmet", rarity: "rare" }),
+      item({ ref: "springheels", slot: "boots", kind: "trinket", rarity: "epic", traits: { long_jump: 2 }, hidden: true }),
+      item({ ref: "storm_crown", slot: "helmet", rarity: "legendary", traits: { clear_head: 1, long_jump: 1 } }),
+      item({ ref: "miners_lamp", slot: "helmet", rarity: "rare", traits: { lamp: 1 } }),
     ];
-    expect(perksOf(worn)).toEqual({ long_jump: 2, clear_head: 1, lamp: 1 });
-    expect(gearSheet("qa_paladin", worn.slice(2))).toMatchObject({ lantern: true, perks: { lamp: 1 } });
-    expect(gearSheet("qa_paladin", [])).not.toHaveProperty("perks");
+    expect(traitsOf(worn)).toEqual({ long_jump: 2, clear_head: 1, lamp: 1 });
+    expect(gearSheet("qa_paladin", worn.slice(2))).toMatchObject({ lantern: true, traits: { lamp: 1 } });
+    expect(gearSheet("qa_paladin", [])).not.toHaveProperty("traits");
   });
 
-  it("says what it does with its own number, and costs a quarter more", () => {
-    const boots = item({ ref: "springheels", slot: "boots", kind: "trinket", rarity: "epic", perkAmount: 2 });
-    expect(perkLine(boots)).toEqual({ perk: "long_jump", name: "Spring heels", blurb: "Jump reaches 2 hexes farther and costs 1 AP less" });
-    expect(perkLine(item({ ref: "boots" }))).toBeNull();
+  it("says what each does with its own number, and costs what it is worth", () => {
+    const boots = item({ ref: "springheels", slot: "boots", kind: "trinket", rarity: "epic", traits: { long_jump: 2 } });
+    expect(traitLines(boots)).toEqual([{ trait: "long_jump", name: "Spring heels", blurb: "Jump reaches 2 hexes farther and costs 1 AP less" }]);
+    expect(traitLines(item({ ref: "boots" }))).toEqual([]);
     const plain = item({ ref: "clogs", slot: "boots", kind: "trinket", rarity: "epic" });
-    expect(itemPrice(boots)).toBe(Math.round(itemPrice(plain) * 1.25));
+    const t = GEAR_TUNING.traits.long_jump;
+    expect(itemPrice(boots)).toBe(Math.round(itemPrice(plain) + (t.cost + t.stepCost) * 10));
+  });
+});
+
+describe("spending a gear rating", () => {
+  const many = (profile: GearProfile, rating: number, n = 2000) => {
+    const rng = makeRng(3);
+    return Array.from({ length: n }, () => spendRating(rng, profile, rating));
+  };
+
+  it("never spends on a stat or extra ranked none or left out, and spends on higher ranks more", () => {
+    const made = many({ stats: { str: "extreme", dex: "very_low", vit: "none" }, extras: { defence: "medium" } }, 6);
+    const sum = (f: (m: (typeof made)[number]) => number) => made.reduce((a, m) => a + f(m), 0);
+    expect(sum((m) => m.statBonus.vit ?? 0)).toBe(0);
+    expect(sum((m) => m.statBonus.int_stat ?? 0)).toBe(0);
+    expect(sum((m) => m.extras.to_hit ?? 0)).toBe(0);
+    const [str, dex, def] = [sum((m) => m.statBonus.str ?? 0), sum((m) => m.statBonus.dex ?? 0), sum((m) => m.extras.defence ?? 0)];
+    expect(str).toBeGreaterThan(def);
+    expect(def).toBeGreaterThan(dex);
+    expect(dex).toBeGreaterThan(0);
+  });
+
+  it("buys a trait on its own chance, never one it cannot pay for, and grows it only up to its most", () => {
+    const always = many({ stats: { str: "medium" }, traits: [{ trait: "thorns", chance: 1, grow: "extreme" }, { trait: "steady", chance: 0 }] }, 20, 200);
+    for (const m of always) {
+      expect(m.traits.thorns).toBeLessThanOrEqual(TRAITS.thorns.max);
+      expect(m.traits.thorns).toBeGreaterThanOrEqual(TRAITS.thorns.min);
+      expect(m.traits).not.toHaveProperty("steady");
+    }
+    const half = many({ traits: [{ trait: "hover", chance: 0.5 }] }, 10);
+    const got = half.filter((m) => m.traits.hover).length / half.length;
+    expect(got).toBeGreaterThan(0.4);
+    expect(got).toBeLessThan(0.6);
+    // Too dear for what there is to spend: never.
+    expect(many({ traits: [{ trait: "hover", chance: 1 }] }, GEAR_TUNING.traits.hover.cost - 0.5, 50).every((m) => !m.traits.hover)).toBe(true);
+  });
+
+  it("spends nothing it does not have, and stops when nothing more can be paid for", () => {
+    const m = spendRating(makeRng(1), { stats: { str: "low" } }, 3.5);
+    expect(m.statBonus.str).toBe(Math.floor(3.5 / GEAR_TUNING.statCost));
+    expect(spendRating(makeRng(1), { stats: {} }, 10)).toEqual({ statBonus: {}, extras: {}, traits: {} });
+  });
+});
+
+describe("which piece drops", () => {
+  const share = (n: number, pick: () => string) => {
+    const count: Record<string, number> = {};
+    for (let i = 0; i < n; i++) {
+      const k = pick();
+      count[k] = (count[k] ?? 0) + 1;
+    }
+    return (k: string) => (count[k] ?? 0) / n;
+  };
+
+  it("is one that favours the hero's class GEAR_TUNING.favoured of the time, when some do and some don't", () => {
+    const rng = makeRng(8);
+    const pool = [{ id: "a", favours: ["qa_paladin"] }, { id: "b", favours: ["qa_paladin"] }, { id: "c" }, { id: "d", favours: ["devops_mage"] }];
+    const of = share(20000, () => pickFavoured(rng, pool, "qa_paladin").id);
+    expect(of("a") + of("b")).toBeCloseTo(GEAR_TUNING.favoured, 1);
+    expect(of("a")).toBeCloseTo(of("b"), 1);
+    // None favours the class: all alike.
+    const none = share(20000, () => pickFavoured(rng, pool, "refactor_rogue").id);
+    for (const k of ["a", "b", "c", "d"]) expect(none(k)).toBeCloseTo(0.25, 1);
+  });
+
+  it("gives a piece with a drop chance of its own that share first: the ship's guns are a fifth of the weapons found", () => {
+    const gunShare = SHIPS_GUNS.reduce((a, id) => a + (WEAPON_GEAR[id]?.dropChance ?? 0), 0);
+    expect(gunShare).toBeCloseTo(0.2, 5);
+    const rng = makeRng(4);
+    const of = share(6000, () => (SHIPS_GUNS.includes(rollItem(rng, "devops_mage", 0.3, 3, "main_hand").ref) ? "gun" : "own"));
+    expect(of("gun")).toBeCloseTo(gunShare, 1);
+    expect(weaponProfile("staff").favours).toEqual(["devops_mage"]);
+    expect(weaponProfile("pistol").favours).toBeUndefined();
   });
 });

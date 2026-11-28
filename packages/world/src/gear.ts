@@ -3,17 +3,18 @@
 // An item is one of three kinds. A weapon goes in the main hand and decides
 // which abilities a hero has. Armor goes in the off hand, body, helmet and
 // legs; trinkets in the boots, ring and amulet slots. Whatever the kind, what
-// a piece gives is stat points (and, for some bases, a power of its own):
-// gear has no numbers of its own that are not stats. Rarity and its tier set
-// how many points it carries (gearPoints). A piece's tier is the level it was
-// made for, with no top to it; a hero wears gear up to TIER_REACH tiers above
-// their level, and any tier at all once they are as high as heroes go.
+// a piece gives is stat points, extras (Defence, to hit, damage and the like)
+// and traits, made from what its weapon or base allows (gearstats.ts). Its
+// rarity and tier set how much it has to spend on them (gearRating). A piece's
+// tier is the level it was made for, with no top to it; a hero wears gear up to
+// TIER_REACH tiers above their level, and any tier at all once they are as high as heroes go.
 
 import { appearanceKey, type Appearance } from "./appearance";
-import { LEVELUP_AUTO_ALLOC, type StatKey, type Stats } from "@gantt-quest/core";
+import type { StatKey, Stats } from "@gantt-quest/core";
 import { WEAPONS, heroClass } from "./content";
 import { atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
+import { GEAR_TRAITS, TRAITS, extraText, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -69,7 +70,7 @@ export interface ItemDef {
   statBonus: Partial<Stats>;
   /**
    * How strong a piece it is: the level it was made for (a drop takes the finder's level, the market a buyer's), 1
-   * and up with no top. It sets its stat points (gearPoints) and who can wear it (equipProblem, TIER_REACH).
+   * and up with no top. It sets its gear rating (gearRating) and who can wear it (equipProblem, TIER_REACH).
    */
   tier: number;
   icon: string;
@@ -77,11 +78,10 @@ export interface ItemDef {
   upgrades?: number;
   /** Worn but not drawn: it still counts for everything, but the hero is shown without it. */
   hidden?: boolean;
-  /**
-   * How strong this piece's power is (GearPerk, from its base), rolled when it was made: "Jump reaches 2 hexes
-   * farther". Only for a base whose power has a number (PERK_RANGE); absent for every other item.
-   */
-  perkAmount?: number;
+  /** What it adds to besides the six stats (gearstats.ts GEAR_EXTRAS). Absent when nothing. */
+  extras?: Extras;
+  /** Its traits, each with its strength (gearstats.ts TRAITS). Absent when none. */
+  traits?: Traits;
 }
 
 export const rarityIndex = (r: Rarity) => RARITIES.indexOf(r);
@@ -121,98 +121,30 @@ export const WEAPON_ICON: Record<string, string> = {
   bilge_chalice: "bilge-chalice",
 };
 
-export interface Base {
+/** An armor or trinket base: what it is called and drawn as, and what pieces of it can be made with (GearProfile). */
+export interface Base extends GearProfile {
   ref: string;
   name: string;
   icon: string;
-  /** The lowest rarity it is ever made in: a piece with a power is only found rare or better. */
+  /** The lowest rarity it is ever made in. */
   min?: Rarity;
-  /** What it does besides its stats, the same for every piece of this base (how strong is rolled: perkAmount). */
-  perk?: GearPerk;
 }
 
-// ---------- powers of gear ----------
+// ---------- traits ----------
 
-/**
- * What a piece of gear can do besides carrying stats. It belongs to the base (every pair of Cloudstep Boots
- * hovers), so it is looked up from the item's ref and never saved; how strong it is, for the powers that have a
- * number, is rolled per item and saved (ItemDef.perkAmount).
- */
-export type GearPerk =
-  | "hover" | "sure_footed" | "long_jump" | "blink" | "swift" | "light_step"
-  | "quick" | "lamp" | "clear_head"
-  | "fireproof" | "thorns" | "ghostly"
-  | "steady" | "trailblazer" | "fleet";
-
-/** The strength of each power that has one, by rarity index: the lowest and highest a piece can roll. */
-const PERK_RANGE: Partial<Record<GearPerk, (ri: number) => [number, number]>> = {
-  // Extra hexes of jump reach.
-  long_jump: (ri) => (ri >= 4 ? [2, 2] : ri === 3 ? [1, 2] : [1, 1]),
-  // Extra hexes per AP of walking.
-  swift: (ri) => (ri >= 4 ? [1, 2] : [1, 1]),
-  // How far a blink reaches.
-  blink: () => [5, 7],
-  // Added to going first.
-  quick: (ri) => [Math.min(3, ri), Math.min(4, ri + 1)],
-  // Damage dealt back to whoever hits in melee.
-  thorns: (ri) => (ri >= 4 ? [3, 4] : [2, 3]),
-  // Attacks that miss at the start of each fight.
-  ghostly: () => [1, 2],
-  // Free hexes of walking at the start of each turn.
-  fleet: () => [1, 2],
-};
-
-/** What each power is called and says on an item, with the piece's own number in it. Plain words for players. */
-export const PERK_INFO: Record<GearPerk, { name: string; blurb: (n: number) => string }> = {
-  hover: { name: "Hover", blurb: () => "Floats above the ground: nothing on it touches you but fire, and oil and slime don't slow you" },
-  sure_footed: { name: "Sure-footed", blurb: () => "Never slip on ice, and oil and slime don't slow you" },
-  long_jump: { name: "Spring heels", blurb: (n) => `Jump reaches ${n} ${n === 1 ? "hex" : "hexes"} farther and costs 1 AP less` },
-  blink: { name: "Blink", blurb: (n) => `Jump can teleport you up to ${n} hexes for ${BLINK_AP} AP, past anything in the way` },
-  swift: { name: "Swift", blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
-  light_step: { name: "Light step", blurb: () => "Walking away from an enemy draws no free attack" },
-  quick: { name: "Quick off the mark", blurb: (n) => `+${n} to going first in a fight` },
-  lamp: { name: "Lamp", blurb: () => "Lights the dark around you, like a lantern that never burns down" },
-  clear_head: { name: "Clear head", blurb: () => "Can't be Stunned" },
-  fireproof: { name: "Fireproof", blurb: () => "Can't be set Burning (fire on the ground still scorches as you cross)" },
-  thorns: { name: "Thorns", blurb: (n) => `Enemies that hit you in melee take ${n} damage` },
-  ghostly: { name: "Ghostly", blurb: (n) => (n === 1 ? "The first attack against you each fight misses" : `The first ${n} attacks against you each fight miss`) },
-  steady: { name: "Steady", blurb: () => "Can't be knocked Prone" },
-  trailblazer: { name: "Trailblazer", blurb: () => "Forest and hills cost no extra walking" },
-  fleet: { name: "Fleet", blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
-};
-
-/** What a blink through Phase Treads costs. */
-export const BLINK_AP = 3;
-
-/** The power gear of this ref has, if any. */
-export function perkOfRef(ref: string): GearPerk | undefined {
-  return BASE_BY_REF.get(ref)?.perk;
+/** The traits a piece has, each as it reads on it ("Spring heels: Jump reaches 2 hexes farther…"), in TRAITS order. */
+export function traitLines(item: Pick<ItemDef, "traits">): { trait: GearTrait; name: string; blurb: string }[] {
+  return GEAR_TRAITS.filter((t) => item.traits?.[t] !== undefined).map((t) => ({ trait: t, name: TRAITS[t].name, blurb: TRAITS[t].blurb(item.traits![t]!) }));
 }
 
-/** The strength of a piece's power: its rolled amount, or the lowest it could be for an item saved without one. 1 for a power with no number. */
-export function perkAmount(item: Pick<ItemDef, "ref" | "rarity" | "perkAmount">): number {
-  const perk = perkOfRef(item.ref);
-  const range = perk && PERK_RANGE[perk];
-  if (!range) return 1;
-  return item.perkAmount ?? range(rarityIndex(item.rarity))[0];
-}
+/** What a piece adds besides its stats, as it reads: "+2 Defence, +1 to hit". Empty when nothing. */
+export const extrasSummary = (item: Pick<ItemDef, "extras">): string =>
+  Object.entries(item.extras ?? {}).filter(([, n]) => n).map(([k, n]) => extraText(k as keyof Extras, n!)).join(", ");
 
-/** The power a piece has and how it reads on it ("Spring heels: Jump reaches 2 hexes farther…"), or null. */
-export function perkLine(item: Pick<ItemDef, "ref" | "rarity" | "perkAmount">): { perk: GearPerk; name: string; blurb: string } | null {
-  const perk = perkOfRef(item.ref);
-  if (!perk) return null;
-  return { perk, name: PERK_INFO[perk].name, blurb: PERK_INFO[perk].blurb(perkAmount(item)) };
-}
-
-/** Powers a hero has from what they wear, with each one's strength (1 for a power with no number). Hidden gear counts: it is worn for what it does. */
-export type Perks = Partial<Record<GearPerk, number>>;
-
-export function perksOf(worn: ItemDef[]): Perks {
-  const out: Perks = {};
-  for (const item of worn) {
-    const perk = perkOfRef(item.ref);
-    if (perk) out[perk] = Math.max(out[perk] ?? 0, perkAmount(item));
-  }
+/** Traits a hero has from what they wear, each at the strongest any piece has it. Hidden gear counts: it is worn for what it does. */
+export function traitsOf(worn: ItemDef[]): Traits {
+  const out: Traits = {};
+  for (const item of worn) for (const [t, n] of Object.entries(item.traits ?? {}) as [GearTrait, number][]) out[t] = Math.max(out[t] ?? 0, n);
   return out;
 }
 
@@ -229,9 +161,9 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "jersey", name: "Striped Jersey", icon: "striped-jersey" },
     { ref: "jerkin", name: "Leather Jerkin", icon: "leather-jerkin" },
     { ref: "gambeson", name: "Quilted Gambeson", icon: "gambeson" },
-    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", min: "rare", perk: "fireproof" },
-    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", min: "epic", perk: "thorns" },
-    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", min: "legendary", perk: "ghostly" },
+    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", min: "rare", traits: [{ trait: "fireproof", chance: 1 }] },
+    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", min: "epic", traits: [{ trait: "thorns", chance: 1 }] },
+    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", min: "legendary", traits: [{ trait: "ghostly", chance: 1 }] },
   ],
   helmet: [
     { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm" },
@@ -240,9 +172,9 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "tricorn", name: "Tricorn", icon: "tricorn" },
     { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat" },
     { ref: "bandana", name: "Bandana", icon: "bandana" },
-    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", perk: "quick" },
-    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", perk: "lamp" },
-    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", perk: "clear_head" },
+    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", traits: [{ trait: "quick", chance: 1 }] },
+    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", traits: [{ trait: "lamp", chance: 1 }] },
+    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", traits: [{ trait: "clear_head", chance: 1 }] },
   ],
   legs: [
     { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants" },
@@ -251,9 +183,9 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches" },
     { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps" },
     { ref: "kilt", name: "Kilt", icon: "kilt" },
-    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", perk: "steady" },
-    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", perk: "trailblazer" },
-    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", perk: "fleet" },
+    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", traits: [{ trait: "steady", chance: 1 }] },
+    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", traits: [{ trait: "trailblazer", chance: 1 }] },
+    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", traits: [{ trait: "fleet", chance: 1 }] },
   ],
   boots: [
     { ref: "boots", name: "Sea Boots", icon: "boots" },
@@ -262,12 +194,12 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs" },
     { ref: "sandals", name: "Rope Sandals", icon: "rope-sandals" },
     { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes" },
-    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", perk: "sure_footed" },
-    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", perk: "long_jump" },
-    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", perk: "swift" },
-    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", perk: "light_step" },
-    { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", perk: "hover" },
-    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", perk: "blink" },
+    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: [{ trait: "sure_footed", chance: 1 }] },
+    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: [{ trait: "long_jump", chance: 1 }] },
+    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", traits: [{ trait: "swift", chance: 1 }] },
+    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", traits: [{ trait: "light_step", chance: 1 }] },
+    { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", traits: [{ trait: "hover", chance: 1 }] },
+    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: [{ trait: "blink", chance: 1 }] },
   ],
   ring: [
     { ref: "ring", name: "Ring of Steady Tides", icon: "ring" },
@@ -282,7 +214,6 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
 
 /** Every armor and trinket base, for the content catalogue. Read-only: the rules use BASES. */
 export const GEAR_BASES: readonly Base[] = Object.values(BASES).flat();
-const BASE_BY_REF = new Map(GEAR_BASES.map((b) => [b.ref, b]));
 
 /**
  * Starting clothes: a class's own hat, tunic, trousers and shoes as items, worn from the first day. They
@@ -358,7 +289,7 @@ const ARMOR_SLOTS: Slot[] = ["off_hand", "body", "helmet", "legs"];
 const SLOT_WEIGHT: [Slot, number][] = [
   ["main_hand", 2], ["off_hand", 1], ["body", 2], ["helmet", 1.5], ["legs", 1.5], ["boots", 1], ["ring", 1], ["amulet", 1],
 ];
-/** Every stat gear can add to: what is worn is added up over them, and a random drop's bonus can land on any of them. */
+/** Every stat gear can add to: what is worn is added up over them. */
 const STATS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
 
 export function kindOfSlot(slot: Slot): ItemKind {
@@ -377,14 +308,46 @@ export function rollRarity(rng: Rng, quality: number): Rarity {
 
 /** Weapons with no class: any hero can use them. */
 export const SHIPS_GUNS: string[] = Object.values(WEAPONS).filter((w) => !w.classId).map((w) => w.id);
-/** The share of weapon drops that are a ship's gun. */
-export const GUN_CHANCE = 0.2;
 
 /**
- * A class's weapon as an item of `tier`, carrying `statBonus` (none for the starting kit: a common one of tier 1 is
- * what a hero starts with).
+ * What pieces of each weapon can be made with (gearstats.ts GearProfile), by weapon id, over what every weapon has
+ * (weaponProfile): the stats of DEFAULT_STATS, and the favour of its own class. The ship's guns favour no class and
+ * have a share of the drops of their own: a fifth of the weapons found, between them.
  */
-export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1, statBonus: Partial<Stats> = {}): ItemDef {
+export const WEAPON_GEAR: Record<string, GearProfile> = {
+  pistol: { dropChance: 0.2 / 3 },
+  blunderbuss: { dropChance: 0.2 / 3 },
+  harpoon_gun: { dropChance: 0.2 / 3 },
+};
+
+/** What pieces of a weapon can be made with: its WEAPON_GEAR, and the favour of the class it belongs to unless that says otherwise. */
+export function weaponProfile(weaponId: string): GearProfile & { id: string } {
+  const cls = WEAPONS[weaponId]?.classId;
+  return { ...(cls ? { favours: [cls] } : {}), ...WEAPON_GEAR[weaponId], id: weaponId };
+}
+
+/** An item's extras and traits as a saved row keeps them (`extras_json`, `traits_json`, null for none), back on the item. */
+export function savedGear(row: { extras_json?: string | null; traits_json?: string | null }): Pick<ItemDef, "extras" | "traits"> {
+  return madeOf({ extras: row.extras_json ? (JSON.parse(row.extras_json) as Extras) : undefined, traits: row.traits_json ? (JSON.parse(row.traits_json) as Traits) : undefined });
+}
+
+/** An item's extras and traits as a row is saved with them (savedGear reads them back): JSON, or null for none. */
+export function gearColumns(item: Pick<ItemDef, "extras" | "traits">): { extras_json: string | null; traits_json: string | null } {
+  const { extras, traits } = madeOf(item);
+  return { extras_json: extras ? JSON.stringify(extras) : null, traits_json: traits ? JSON.stringify(traits) : null };
+}
+
+/** Extras and traits as an item keeps them: only those there are. */
+const madeOf = (made: Partial<Pick<GearRoll, "extras" | "traits">>): Pick<ItemDef, "extras" | "traits"> => ({
+  ...(made.extras && Object.keys(made.extras).length > 0 ? { extras: made.extras } : {}),
+  ...(made.traits && Object.keys(made.traits).length > 0 ? { traits: made.traits } : {}),
+});
+
+/**
+ * A class's weapon as an item of `tier`, carrying `statBonus` and `made`'s extras and traits (none for the starting kit:
+ * a common one of tier 1 is what a hero starts with).
+ */
+export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1, statBonus: Partial<Stats> = {}, made: Partial<Pick<GearRoll, "extras" | "traits">> = {}): ItemDef {
   const w = WEAPONS[weaponId];
   return {
     kind: "weapon",
@@ -393,16 +356,23 @@ export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1
     rarity,
     slot: "main_hand",
     statBonus,
+    ...madeOf(made),
     tier: tierOf(tier),
     icon: WEAPON_ICON[w.id] ?? "broadsword",
   };
 }
 
+/** A weapon of this rarity and tier, made from its profile (spendRating). */
+function makeWeapon(rng: Rng, weaponId: string, rarity: Rarity, tier: number, allTraits = false): ItemDef {
+  const made = spendRating(rng, weaponProfile(weaponId), gearRating(rarityIndex(rarity), tier), allTraits);
+  return weaponItem(weaponId, rarity, tier, made.statBonus, made);
+}
+
 /**
- * Roll one item of `tier` for a hero of `classId`. Weapons are always ones
- * the class can use. Pass `slot` to force where it goes (the shop does, to
- * stock one of everything). `minRarity` lifts anything rolled below it.
- * A weapon can also be a ship's gun, which no class owns, unless `guns` is false (the shop sells only class weapons).
+ * Roll one item of `tier` for a hero of `classId`. Pass `slot` to force where it goes (the shop does, to stock one of
+ * everything). `minRarity` lifts anything rolled below it. Which weapon or base it is: pickFavoured, among those made
+ * in its rarity; a weapon is always one the class can use, a ship's gun included unless `guns` is false (the shop
+ * sells only class weapons). What it carries: spent from its gear rating on what its profile allows (spendRating).
  */
 export function rollItem(rng: Rng, classId: string, quality: number, tier: number, slot?: Slot, minRarity?: Rarity, guns = true): ItemDef {
   if (!slot) {
@@ -420,65 +390,29 @@ export function rollItem(rng: Rng, classId: string, quality: number, tier: numbe
   const rolled = rollRarity(rng, quality);
   // A floor on the rarity lifts the roll without drawing again, so it never changes what follows.
   const rarity = minRarity && rarityIndex(rolled) < rarityIndex(minRarity) ? minRarity : rolled;
-  const kind = kindOfSlot(slot);
-  const statBonus = rollStatBonus(rng, classId, rarity, tier);
 
-  if (kind === "weapon") {
-    // Any of the class's weapons, each as likely as the next.
-    const own = heroClass(classId)?.weapons ?? Object.keys(WEAPONS);
-    // A ship's gun turns up about one weapon drop in five, whatever the class.
-    const gun = rng.chance(GUN_CHANCE) && guns;
-    const pick = rng.pick(gun ? SHIPS_GUNS : own);
-    return weaponItem(pick, rarity, tier, statBonus);
+  if (slot === "main_hand") {
+    const cls = heroClass(classId);
+    const usable = (cls ? [...cls.weapons, ...SHIPS_GUNS] : Object.keys(WEAPONS)).filter((id) => guns || !SHIPS_GUNS.includes(id));
+    return makeWeapon(rng, pickFavoured(rng, usable.map(weaponProfile), classId).id, rarity, tier);
   }
-  // Only the bases that are made in this rarity: a piece with a power is never found below its floor. Still one draw.
-  const base = rng.pick(BASES[slot as Exclude<Slot, "main_hand">].filter((b) => madeIn(b, rarity)));
-  return withPerk(rng, baseItem(slot as Exclude<Slot, "main_hand">, base, rarity, tier, statBonus), "roll");
+  const base = pickFavoured(rng, BASES[slot].filter((b) => madeIn(b, rarity)), classId);
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier)));
 }
 
 /** Whether a base is ever made in this rarity. */
 const madeIn = (b: Base, rarity: Rarity) => rarityIndex(rarity) >= rarityIndex(b.min ?? "common");
 
-/** A base piece with its power's strength rolled (or, for "best", the strongest it can be). Draws only for a base whose power has a number. */
-function withPerk(rng: Rng, item: ItemDef, how: "roll" | "best"): ItemDef {
-  const perk = perkOfRef(item.ref);
-  const range = perk && PERK_RANGE[perk];
-  if (!range) return item;
-  const [lo, hi] = range(rarityIndex(item.rarity));
-  return { ...item, perkAmount: how === "best" ? hi : rng.int(lo, hi) };
-}
-
-/** Tiers a piece takes for each stat point more it carries (gearPoints). */
-export const GEAR_LEVELS_PER_POINT = 4;
-
-/**
- * The stat points a piece of gear carries, of any kind: 1, one more for each rarity above common, and one more for
- * every GEAR_LEVELS_PER_POINT tiers. A common one of tier 1 carries 1; a legendary of tier 20, 10.
- */
-export const gearPoints = (rarity: Rarity, tier: number): number =>
-  1 + rarityIndex(rarity) + Math.floor(Math.max(0, tier) / GEAR_LEVELS_PER_POINT);
-
-/** The stat points an item of this rarity and tier carries (gearPoints). They lean toward what the class levels up in. */
-function rollStatBonus(rng: Rng, classId: string, rarity: Rarity, tier: number): Partial<Stats> {
-  const favoured = LEVELUP_AUTO_ALLOC[classId] ?? [];
-  const points = gearPoints(rarity, tier);
-  const statBonus: Partial<Stats> = {};
-  for (let i = 0; i < points; i++) {
-    const stat = favoured.length > 0 && rng.chance(0.5) ? rng.pick(favoured) : rng.pick(STATS);
-    statBonus[stat] = (statBonus[stat] ?? 0) + 1;
-  }
-  return statBonus;
-}
-
-/** A piece of armor or a trinket made from one base. */
-function baseItem(slot: Exclude<Slot, "main_hand">, base: Base, rarity: Rarity, tier: number, statBonus: Partial<Stats>): ItemDef {
+/** A piece of armor or a trinket made from one base, carrying what was made for it. */
+function baseItem(slot: Exclude<Slot, "main_hand">, base: Base, rarity: Rarity, tier: number, made: GearRoll): ItemDef {
   return {
     kind: kindOfSlot(slot),
     ref: base.ref,
     name: `${RARITY_PREFIX[rarity]}${base.name}`,
     rarity,
     slot,
-    statBonus,
+    statBonus: made.statBonus,
+    ...madeOf(made),
     tier: tierOf(tier),
     icon: base.icon,
   };
@@ -491,20 +425,19 @@ export function slotOfRef(ref: string): Slot | undefined {
 }
 
 /**
- * One chosen piece of gear, made as a drop would be: `ref` names the weapon
- * or the base, and the stat points for its rarity are rolled for a hero of
- * `classId`. Undefined for a ref that is not gear. For the dev toolbox.
+ * One chosen piece of gear, made as a drop would be but with every trait its profile allows, at its strongest
+ * (spendRating `allTraits`): `ref` names the weapon or the base. Undefined for a ref that is not gear. For the dev
+ * toolbox. `classId` is whose it is for, and makes no difference to what it is.
  */
-export function itemOfRef(rng: Rng, classId: string, ref: string, rarity: Rarity, tier: number): ItemDef | undefined {
+export function itemOfRef(rng: Rng, _classId: string, ref: string, rarity: Rarity, tier: number): ItemDef | undefined {
   const slot = slotOfRef(ref);
   if (!slot) return undefined;
-  if (slot === "main_hand") return weaponItem(ref, rarity, tier, rollStatBonus(rng, classId, rarity, tier));
+  if (slot === "main_hand") return makeWeapon(rng, ref, rarity, tier, true);
   const base = BASES[slot].find((b) => b.ref === ref);
-  // Starting clothes are never made this way; a base with a power is never made below its floor.
+  // Starting clothes are never made this way; a base is never made below its floor.
   if (!base) return undefined;
   if (!madeIn(base, rarity)) rarity = base.min!;
-  const statBonus = rollStatBonus(rng, classId, rarity, tier);
-  return withPerk(rng, baseItem(slot, base, rarity, tier, statBonus), "best");
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), true));
 }
 
 // ---------- what gear does ----------
@@ -513,11 +446,13 @@ export interface Loadout {
   /** Weapon id in the main hand, or null if none is equipped. */
   weapon: string | null;
   bonus: Partial<Stats>;
+  /** What it all adds to besides the stats (gearstats.ts GEAR_EXTRAS). */
+  extras: Extras;
 }
 
-/** Add up everything a set of equipped items gives: the weapon in hand, and their stat points. */
+/** Add up everything a set of equipped items gives: the weapon in hand, their stat points and their extras. */
 export function loadoutOf(equipped: ItemDef[]): Loadout {
-  const out: Loadout = { weapon: null, bonus: {} };
+  const out: Loadout = { weapon: null, bonus: {}, extras: sumExtras(...equipped.map((i) => i.extras)) };
   for (const item of equipped) {
     if (item.kind === "weapon") out.weapon = item.ref;
     for (const key of STATS) if (item.statBonus[key]) out.bonus[key] = (out.bonus[key] ?? 0) + item.statBonus[key]!;
@@ -573,10 +508,9 @@ export function equipProblem(item: ItemDef, classId: string, level: number): str
 
 const RARITY_PRICE = [20, 45, 100, 220, 500];
 
+/** What a piece costs at the stall: by its rarity, and 10 for each point of gear rating it carries (ratingSpent). */
 export function itemPrice(item: ItemDef): number {
-  const price = RARITY_PRICE[rarityIndex(item.rarity)] + statPoints(item) * 10;
-  // A piece with a power of its own costs a quarter more.
-  return perkOfRef(item.ref) ? Math.round(price * 1.25) : price;
+  return Math.round(RARITY_PRICE[rarityIndex(item.rarity)] + ratingSpent(item) * 10);
 }
 
 /** What the market stall pays for an item. */

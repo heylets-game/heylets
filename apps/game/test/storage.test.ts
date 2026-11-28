@@ -45,13 +45,13 @@ beforeEach(() => {
   sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at) VALUES ('ann', 'weapon', 'mace', 'Mace', 'common', 'main_hand', 1, ?)").run(at);
 });
 
-describe("a piece with a power", () => {
-  it("is saved with how strong its power is, and read back with it", async () => {
-    const boots: ItemDef = { kind: "trinket", ref: "springheels", name: "Masterwork Springheel Boots", rarity: "epic", slot: "boots", power: 0, statBonus: { agi: 2 }, tier: 4, icon: "springheel-boots", perkAmount: 2 };
+describe("a piece with traits and extras", () => {
+  it("is saved with them, and read back with them", async () => {
+    const boots: ItemDef = { kind: "trinket", ref: "springheels", name: "Masterwork Springheel Boots", rarity: "epic", slot: "boots", power: 0, statBonus: { agi: 2 }, tier: 4, icon: "springheel-boots", traits: { long_jump: 2 }, extras: { defence: 1, crit: 0.05 } };
     await grant(boots);
     const [row] = (await getInventory(db, "ann")).filter((i) => i.ref === "springheels");
-    expect(row).toMatchObject({ perk_amount: 2 });
-    expect(rowToItem(row)).toMatchObject({ ref: "springheels", perkAmount: 2 });
+    expect(row).toMatchObject({ traits_json: '{"long_jump":2}', extras_json: '{"defence":1,"crit":0.05}' });
+    expect(rowToItem(row)).toMatchObject({ ref: "springheels", traits: { long_jump: 2 }, extras: { defence: 1, crit: 0.05 } });
   });
 });
 

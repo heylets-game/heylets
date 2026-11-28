@@ -5,7 +5,7 @@
 import { hexDistance, posKey, type HexPos, type StatKey } from "@gantt-quest/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
-import { elevOf, gap, gapTo, inFight, meet, nearOf, perkOf, span } from "./geometry";
+import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
 import { ABILITIES, EFFECT_TICK, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, enemyDefence, enemySave } from "./kit";
@@ -87,12 +87,12 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
 /** Each stack of a Burning: one count of turns apiece (a Burning from before stacks had their own is read as that many of its `rounds`). */
 const burnStacks = (c: UnitCondition): { rounds: number; fresh?: boolean }[] => (c.stacks ??= Array.from({ length: c.amount ?? 1 }, () => ({ rounds: c.rounds })));
 
-/** Whether a power of a hero's gear keeps this condition off them. */
+/** Whether a trait of a hero's gear keeps this condition off them. */
 export function gearWards(unit: Unit, kind: Condition): boolean {
-  if (kind === "stunned") return perkOf(unit, "clear_head") > 0;
-  if (kind === "burning") return perkOf(unit, "fireproof") > 0;
-  if (kind === "prone") return perkOf(unit, "steady") > 0;
-  if (kind === "slowed") return perkOf(unit, "fleet") > 0;
+  if (kind === "stunned") return traitOf(unit, "clear_head") > 0;
+  if (kind === "burning") return traitOf(unit, "fireproof") > 0;
+  if (kind === "prone") return traitOf(unit, "steady") > 0;
+  if (kind === "slowed") return traitOf(unit, "fleet") > 0;
   return false;
 }
 
@@ -224,7 +224,7 @@ export const defenceOf = (unit: Unit, state?: Pick<ZoneState, "units" | "weather
 /**
  * What of a unit's Defence comes from the moment rather than its armour and its stats, a short name each (for a roll
  * against it, Roll `vsMods`): a Dour Shanty and a wall it stands by (with the board), a shield set aside for a torch,
- * Coral Armor, Sundered.
+ * Coral Armor, Sundered, and what a hero's gear adds to it.
  */
 export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weather">): RollMod[] {
   const out: RollMod[] = [];
@@ -235,6 +235,8 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.torchHand !== "main" && unit.outfit?.off_hand) out.push({ name: "Shield set aside", n: -SHIELD_SET_ASIDE });
   if (has(unit, "coral_armor")) out.push({ name: "Coral Armor", n: CORAL_ARMOR.defence });
   if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
+  const gear = extraOf(unit, "defence");
+  if (gear) out.push({ name: "Gear", n: gear });
   return out;
 }
 
@@ -266,12 +268,16 @@ export function regrow(ctx: Ctx, unit: Unit): void {
  * `stat` still names the save (an Agility save) and is what an enemy's would go by.
  */
 export const saveBonus = (unit: Unit, _stat: StatKey): number =>
-  (unit.side === "hero" ? heroSave(unit.stats ?? { wis: statOf(unit, "wis") }) : enemySave(unit.kind)) - weakenedBy(unit);
+  (unit.side === "hero" ? heroSave(unit.stats ?? { wis: statOf(unit, "wis") }) : enemySave(unit.kind)) + saveMods(unit).reduce((n, m) => n + m.n, 0);
 
-/** What of a unit's save bonus (saveBonus) comes from the moment, a short name each (Roll `mods`): Weakened. */
+/** What of a unit's save bonus (saveBonus) is not its own stat's, a short name each (Roll `mods`): its gear, Weakened. */
 export const saveMods = (unit: Unit): RollMod[] => {
+  const out: RollMod[] = [];
+  const gear = extraOf(unit, "saves");
+  if (gear) out.push({ name: "Gear", n: gear });
   const weak = weakenedBy(unit);
-  return weak ? [{ name: "Weakened", n: -weak }] : [];
+  if (weak) out.push({ name: "Weakened", n: -weak });
+  return out;
 };
 
 /** What Weakened takes off every save `unit` makes: its `amount` (WEAKENED_SAVES unless said), or 0 if it is not Weakened. */
@@ -500,6 +506,8 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   }
   const sung = songHit(state, attacker);
   if (sung > 0) add("Lively Shanty", sung, "Lively Shanty");
+  const gear = extraOf(attacker, "to_hit");
+  if (gear) add("Gear", gear, "your gear");
   const [from, to] = meet(attacker, target);
   const rise = elevOf(state.map, from) - elevOf(state.map, to);
   if (!opts.melee) {
@@ -545,7 +553,7 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
   });
   // A Ghostsail Cloak: the first attacks against its wearer each fight pass through them, whatever was rolled.
   const enc = ctx.state.encounter;
-  const ghostly = perkOf(target, "ghostly");
+  const ghostly = traitOf(target, "ghostly");
   if (enc && ghostly > 0 && (enc.ghosted?.[target.id] ?? 0) < ghostly) {
     (enc.ghosted ??= {})[target.id] = (enc.ghosted[target.id] ?? 0) + 1;
     roll.ok = false;

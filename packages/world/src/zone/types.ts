@@ -9,7 +9,8 @@
 import type { HexPos, Stats } from "@gantt-quest/core";
 import type { EffectKind, Inflict } from "../content";
 import type { Dice } from "./rules";
-import type { ItemDef, Outfit, Perks } from "../gear";
+import type { ItemDef, Outfit } from "../gear";
+import type { Extras, Traits } from "../gearstats";
 import type { ResourceKind, Resources } from "../hut";
 import type { Clime, WorldMap } from "../map";
 import type { FurnishingGrant } from "../drops";
@@ -82,8 +83,10 @@ export interface Unit {
   outfit?: Outfit;
   /** A hero's lantern helm, shown or hidden (HeroSheet.lantern): it lights the dark round them. */
   lantern?: boolean;
-  /** Powers from a hero's gear, each with its strength (HeroSheet.perks): read with perkOf. */
-  perks?: Perks;
+  /** Traits from a hero's gear, each with its strength (HeroSheet.traits): read with traitOf. */
+  traits?: Traits;
+  /** What a hero's gear adds to besides their stats (HeroSheet.extras): read with extraOf. */
+  extras?: Extras;
   conditions: UnitCondition[];
   down: boolean;
   /** Rounds until each ability can be used again. */
@@ -417,8 +420,10 @@ export interface ZoneHero {
   outfit?: Outfit;
   /** A lantern helm on the head, shown or hidden (HeroSheet.lantern). */
   lantern?: boolean;
-  /** Powers from their gear (HeroSheet.perks). */
-  perks?: Perks;
+  /** Traits from their gear (HeroSheet.traits). */
+  traits?: Traits;
+  /** What their gear adds to besides their stats (HeroSheet.extras). */
+  extras?: Extras;
   maxHp: number;
   /** The class abilities they carry in, already checked against their class and level (classabilities.ts), on top of the weapon's. */
   classAbilities?: string[];

@@ -9,7 +9,7 @@ import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEF
 import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
-import { BLINK_AP } from "../gear";
+import { BLINK_AP } from "../gearstats";
 import { modsOf } from "./mods";
 import { DEFAULT_SCALE, POINTS_PER_BONUS, diceFor, scaled, type Dice } from "./rules";
 import type { CommonAction, Condition, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
@@ -751,18 +751,18 @@ export const throwRange = (strBonus: number): number => Math.max(3, 5 + strBonus
 /** How far anyone can jump, in hexes, whatever their Strength (further in Springheel Boots: jumpRange). */
 export const JUMP_RANGE = 2;
 /** How far this unit can jump: Springheel Boots add their reach. */
-export const jumpRange = (unit: Pick<Unit, "perks">): number => JUMP_RANGE + (unit.perks?.long_jump ?? 0);
+export const jumpRange = (unit: Pick<Unit, "traits">): number => JUMP_RANGE + (unit.traits?.long_jump ?? 0);
 /** How far this unit can blink in place of a jump (Phase Treads), or 0. */
-export const blinkRange = (unit: Pick<Unit, "perks">): number => unit.perks?.blink ?? 0;
+export const blinkRange = (unit: Pick<Unit, "traits">): number => unit.traits?.blink ?? 0;
 
 /**
  * The AP a common action costs this unit: as commonCost, but a Jump is 1 AP less in Springheel Boots, and a blink
  * (`blink`: a Jump made as one in Phase Treads, isBlink) is BLINK_AP.
  */
-export function commonCostFor(unit: Pick<Unit, "kind" | "perks">, what: CommonAction, blink = false): number {
+export function commonCostFor(unit: Pick<Unit, "kind" | "traits">, what: CommonAction, blink = false): number {
   if (what !== "jump") return commonCost(what, unit.kind);
   if (blink) return BLINK_AP;
-  return COMMON_ACTIONS.jump.cost - (unit.perks?.long_jump ? 1 : 0);
+  return COMMON_ACTIONS.jump.cost - (unit.traits?.long_jump ? 1 : 0);
 }
 
 // ---------- enemies ----------

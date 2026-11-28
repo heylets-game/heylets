@@ -124,7 +124,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
             </p>
           )}
           <dl className="book-totals">
-            <div title="Hit points when you set out"><dt>Hit points</dt><dd>{maxHpFor(stats, c.level)}</dd></div>
+            <div title="Hit points when you set out"><dt>Hit points</dt><dd>{maxHpFor(stats, c.level, loadout.extras)}</dd></div>
           </dl>
           {cls && <p className="book-note"><em>{cls.blurb}</em></p>}
           {error && <p className="book-error">{error}</p>}

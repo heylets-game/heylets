@@ -315,9 +315,10 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   rack.current = { shown, move: (from, to) => onSlotMove?.(from, to), light: torch?.light };
 
   // Gear, and today's pub meal, as the maps count them.
-  const bonus = sumBonuses(loadoutOf(worn).bonus, mealBonus(c, Date.now()));
+  const loadout = loadoutOf(worn);
+  const bonus = sumBonuses(loadout.bonus, mealBonus(c, Date.now()));
   const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
-  const maxHp = hp?.max ?? maxHpFor(stats, c.level);
+  const maxHp = hp?.max ?? maxHpFor(stats, c.level, loadout.extras);
   const nowHp = hp?.now ?? maxHp;
   const next = xpToNext(c.level);
   const news = logbookNews(c);

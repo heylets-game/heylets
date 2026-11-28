@@ -5,6 +5,7 @@ export * from "./rng";
 export * from "./check";
 export * from "./content";
 export * from "./gear";
+export * from "./gearstats";
 export * from "./appearance";
 export * from "./map";
 export * from "./caverns";
