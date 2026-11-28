@@ -77,6 +77,8 @@ const SWIVEL_MAX = 1.35;
 const MAN_AT = -1.0;
 /** Where whoever takes the helm stands, aft of the wheel (world units); and how far the wheel spins for each radian she turns. */
 const HELM_STAND = 0.5;
+/** How hard the view jolts when a rock strikes her, and for how long (seconds). */
+const ROCK_JOLT = { by: 0.45, seconds: 0.6 };
 const HELM_SPIN = 6;
 /** A harpoon in flight: how long it takes, at least and for each world unit it flies; how long the catch takes hauling in. */
 const FLIGHT = { base: 0.2, perUnit: 0.035 };
@@ -331,6 +333,42 @@ function splash(at: THREE.Vector3, rock: boolean): { group: THREE.Group; step: (
   return { group, step };
 }
 
+/**
+ * Planks and splinters knocked off her side where something struck it: `at` is the spot on her hull, `out` the way
+ * out from it (a unit vector across the water). They fly out and up, tumbling, and fall into the sea.
+ */
+function splinters(at: THREE.Vector3, out: THREE.Vector3): { group: THREE.Group; step: (dt: number) => boolean } {
+  const group = new THREE.Group();
+  group.position.copy(at);
+  const bits: { mesh: THREE.Mesh; v: THREE.Vector3; spin: THREE.Vector3 }[] = [];
+  for (let i = 0; i < 16; i++) {
+    const long = i < 4 ? 0.35 + Math.random() * 0.25 : 0.08 + Math.random() * 0.16;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.04 + Math.random() * 0.04, 0.025, long), i % 3 === 0 ? DARK_WOOD : WOOD);
+    mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    // Mostly outward, spread along her side, and up.
+    const along = (Math.random() - 0.5) * 3;
+    const speed = 1.6 + Math.random() * 2.6;
+    const v = new THREE.Vector3(out.x * speed - out.z * along, 2 + Math.random() * 2.8, out.z * speed + out.x * along);
+    bits.push({ mesh, v, spin: new THREE.Vector3(Math.random() * 14 - 7, Math.random() * 14 - 7, Math.random() * 14 - 7) });
+    group.add(mesh);
+  }
+  let age = 0;
+  const step = (dt: number) => {
+    age += dt;
+    for (const b of bits) {
+      b.v.y -= 9 * dt;
+      b.mesh.position.addScaledVector(b.v, dt);
+      b.mesh.rotation.x += b.spin.x * dt;
+      b.mesh.rotation.y += b.spin.y * dt;
+      b.mesh.rotation.z += b.spin.z * dt;
+      // Into the sea (the group stands at the hull, over the water).
+      b.mesh.visible = group.position.y + b.mesh.position.y > SEA_TOP - 0.05;
+    }
+    return age < 1.6;
+  };
+  return { group, step };
+}
+
 /** A station as it stands on the deck. */
 function stationModel(station: Station): THREE.Object3D {
   const g = new THREE.Group();
@@ -482,6 +520,8 @@ class VoyageLayer {
     addEventListener("pointerup", this.onUp, true);
     addEventListener("pointercancel", this.onUp, true);
     this.stop = renderer.addTicker((dt, camera, clock) => this.tick(clock, dt, camera));
+    // For whoever is testing, in local dev: the layer from the console (a rock's strike played by hand, and so on).
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__gqVoyage = this;
   }
 
   dispose() {
@@ -1062,6 +1102,27 @@ class VoyageLayer {
     for (const u of units) if (u.side === "enemy" && !known.has(u.id)) sounds.sea("breach", hexToWorld(u.pos));
   }
 
+  /**
+   * A rock stove into her side by `at` (where it was in the water): the view jolts, timbers crack, and planks and
+   * splinters burst off her hull where it struck.
+   */
+  private holed(at: THREE.Vector3) {
+    const ship = this.ship;
+    if (!ship) return;
+    this.renderer.shake(ROCK_JOLT.by, ROCK_JOLT.seconds);
+    const where = { x: at.x, z: at.z };
+    audio.play(["zone.crate_break"], { at: where, gainDb: 6 });
+    // The spot on her side nearest it (her own frame is turned about: along her is the map's -z from her middle).
+    const along = Math.max(ship.lines.aft + 0.3, Math.min(ship.lines.fore - 0.3, this.middle.z - at.z));
+    const side = at.x >= this.middle.x ? 1 : -1;
+    const high = (DECK_TOP - SEA_TOP) * 0.55;
+    const x = this.middle.x + side * ship.lines.sideAt(along, high);
+    const hit = new THREE.Vector3(x, SEA_TOP + high, this.middle.z - along);
+    const burst = splinters(hit, new THREE.Vector3(side, 0, 0));
+    this.group.add(burst.group);
+    this.bursts.push(burst);
+  }
+
   /** What is adrift now, in the ship's frame. */
   field(): Drifting[] {
     // (What has met her hull is gone from the sea: a rock broken on her, a raft run aboard, a squid come up.)
@@ -1214,9 +1275,11 @@ class VoyageLayer {
       if (seen.has(n) || this.reeling.has(n)) continue;
       // Gone because it met her hull: it breaks on her, or comes aboard, in a burst of spray.
       if (this.voyage?.struck.includes(n)) {
-        const burst = splash(model.position.clone().setY(SEA_TOP), model.userData.kind === "rock");
+        const rock = model.userData.kind === "rock";
+        const burst = splash(model.position.clone().setY(SEA_TOP), rock);
         this.group.add(burst.group);
         this.bursts.push(burst);
+        if (rock) this.holed(model.position);
       }
       this.group.remove(model);
       this.adrift.delete(n);
