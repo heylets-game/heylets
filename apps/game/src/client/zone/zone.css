@@ -95,3 +95,6 @@
 .zone-ask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 14, 0.45); z-index: 30; }
 .zone-ask .panel { max-width: 340px; text-align: center; }
 .zone-ask-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+/* An enemy's traits on its card (EnemyDef weakTo, regen: enemyTraits). */
+.zone-tip-trait { margin-top: 2px; font-size: 12px; }
+.zone-tip-trait strong { color: #ffcf8a; font-weight: 600; }

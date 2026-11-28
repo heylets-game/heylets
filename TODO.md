@@ -26,6 +26,12 @@ line off once it is done.
 - Ship numbers (`SHIPS` in `packages/world/src/voyage/ships.ts`) and the Brig's and Galleon's costs in
   `projects.ts` are first guesses: tune them once voyages are played.
 
+- The bestiary (PR #660, branch `claude/sparring-ring-mechanics-647bb6`, `packages/world/src/bestiary.ts`) builds an
+  enemy's passive lines by hand. Have it use `enemyTraits` (`packages/world/src/enemytraits.ts`) for weaknesses
+  (`weakTo`) and regeneration, so the squid's "Weak to fire and ice" and "Mends in water" show there too.
+- Heroes have no ice damage yet (`element: "ice"` is only on enemy frost abilities and ice on the ground), so the
+  squid's ice weakness only bites from those. Tag a hero ability or item `element: "ice"` when there is one.
+
 ## UI
 
 - The keepers' rooms (Talk on the strip over the bottom bar) could use the top bar the hut and the pub have,

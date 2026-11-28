@@ -44,7 +44,7 @@ export type LogEntry =
   | { k: "note"; id: number; text: string; tone?: "good" | "bad" | "dim"; mods?: RollMod[] }
   /** A d20: an attack, a save, a shove, initiative. */
   | { k: "roll"; id: number; who: string; side: LogSide; roll: Roll; target?: string }
-  | { k: "hit"; id: number; actor?: string; side: LogSide; target: string; what: string; amount: number; dice?: Rolled; crit?: boolean; blocked?: number }
+  | { k: "hit"; id: number; actor?: string; side: LogSide; target: string; what: string; amount: number; dice?: Rolled; crit?: boolean; blocked?: number; /** Of an element the target is weak to (fire on a squid): hurt the more for it. */ weak?: string }
   | { k: "miss"; id: number; actor: string; side: LogSide; target: string; what: string }
   | { k: "heal"; id: number; actor?: string; target: string; what: string; amount: number; dice?: Rolled }
   /** Something a crewmate (or you) said. */
@@ -231,7 +231,7 @@ export function logLine(e: LogEntry): string {
     case "turn": return `${e.name}'s turn`;
     case "note": return e.text;
     case "roll": return e.roll.kind === "initiative" ? `${e.who} rolls ${e.roll.total} for initiative` : `${e.who}: ${e.roll.label} ${e.roll.total} vs ${e.roll.vs}, ${rollOutcome(e.roll).word.toLowerCase()}${((t) => (t ? ` (${t})` : ""))(swingText(e.roll, swingsOf(e.roll)))}`;
-    case "hit": return e.actor ? `${e.actor} hits ${e.target} with ${e.what} for ${e.amount}${e.crit ? " (critical)" : ""}` : `${e.target} takes ${e.amount} from ${e.what}`;
+    case "hit": return (e.actor ? `${e.actor} hits ${e.target} with ${e.what} for ${e.amount}${e.crit ? " (critical)" : ""}` : `${e.target} takes ${e.amount} from ${e.what}`) + (e.weak ? ` (weak to ${e.weak})` : "");
     case "miss": return `${e.actor} misses ${e.target} with ${e.what}`;
     case "heal": return e.actor && e.actor !== e.target ? `${e.actor} heals ${e.target} for ${e.amount} with ${e.what}` : `${e.target} recovers ${e.amount} from ${e.what}`;
     case "chat": return `${e.who}: ${e.text}`;
@@ -270,6 +270,7 @@ const Row = memo(function Row({ e, fresh }: { e: LogEntry; fresh: boolean }) {
               : <span><span className="fl-tgt">{e.target}</span> takes damage <span className="fl-what">from {e.what}</span></span>}
             <strong className="fl-amt" title={`${e.amount} damage`}>{e.amount}</strong>
           </div>
+          {e.weak && <div className="fl-math"><span className="fl-mod weak" title={`${e.target} takes more from ${e.weak}`}>Weak to {e.weak}</span></div>}
           {e.dice
             ? <div className="fl-math"><DiceSum dice={e.dice} blocked={e.blocked} /></div>
             : !!e.blocked && <div className="fl-math"><span className="fl-mod blk">({e.blocked} blocked)</span></div>}

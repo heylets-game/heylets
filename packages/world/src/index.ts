@@ -41,6 +41,7 @@ export * from "./tide";
 export * from "./trade";
 export * from "./carry";
 export * from "./catalogue";
+export * from "./enemytraits";
 export * from "./classabilities";
 export * from "./zone";
 export * from "./roomedges";

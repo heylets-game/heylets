@@ -9,7 +9,7 @@
 import type { VoyageOptions, VoyageState } from "../voyage/voyage";
 import type { Salvage } from "../voyage/seathings";
 import type { HexPos, Stats } from "@gantt-quest/core";
-import type { EffectKind, Inflict } from "../content";
+import type { EffectKind, Element, Inflict } from "../content";
 import type { Dice } from "./rules";
 import type { ItemDef, Outfit, Perks } from "../gear";
 import type { ResourceKind, Resources } from "../hut";
@@ -640,7 +640,7 @@ export type ZoneEvent =
    * `dice`: what was rolled for it, where dice were. `splash`: not struck itself, but caught by the shock of the same
    * blow landing on someone beside it (EnemyAbilityDef `splash`).
    */
-  | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; dice?: Rolled; splash?: boolean }
+  | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
   | { t: "miss"; actor: string; target: string; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string }
   | { t: "heal"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; dice?: Rolled }
   /** Someone drops off a height (shoved off it, or leaping from too high): how many levels. The harm follows as a `hit` by "fall". */
@@ -651,7 +651,7 @@ export type ZoneEvent =
   | { t: "sunk"; id: string; by: string | null; from: HexPos; into: HexPos; pit: "water" | "lava" | "void" }
   /** A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone). */
   | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[] }
-  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number }
+  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element }
   /** Weather made over some hexes, or (`kind` null) cleared from them. */
   | { t: "weather"; kind: WeatherKind | null; hexes: HexPos[]; by: string }
   | { t: "skip"; id: string; kind: Condition }
