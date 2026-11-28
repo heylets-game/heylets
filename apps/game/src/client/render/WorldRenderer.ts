@@ -140,6 +140,8 @@ export interface RenderState {
   props?: SceneProp[];
   /** Inside a building: no sea or sky around the map, and the camera starts closer. */
   indoors?: boolean;
+  /** The camera starts as low as it may be tipped (a ship's deck at sea), looking out across the map more than down on it. */
+  lowView?: boolean;
   /** Inside a hut with its hanging lamp put out: the room is lit by its own candles, lanterns and fires. */
   lampOff?: boolean;
   /** With `lampOff`: a room kept dim for the mood of it, each small light a pool with dark between (the apothecary's shop). */
@@ -1747,6 +1749,7 @@ export class WorldRenderer {
       if (state.indoors) this.userDist = this.camDist = state.map.grid.cols > 10 ? 21 : 15;
       // And from lower down than the open air is, so you look across the room at its far wall more than down on its floor.
       if (state.indoors) this.userPitch = this.pitch = this.pitchGoal = INDOOR_PITCH;
+      else if (state.lowView) this.userPitch = this.pitch = this.pitchGoal = MIN_PITCH;
       // A map of the world is looked at from a long way up, and by one unchanging light: it is there to be read.
       this.maxZoom = state.far ? FAR_MAX_ZOOM : MAX_ZOOM;
       if (state.far) this.userDist = this.camDist = FAR_ZOOM;

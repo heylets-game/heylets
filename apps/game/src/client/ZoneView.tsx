@@ -2197,7 +2197,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       ],
       // Lit tiles are a turn's movement; walking freely, nothing is lit.
       freeRoam: !fighting,
-      ...(state.options.voyage ? { openSea: true } : {}),
+      // At sea: the open sea round her, and the camera starting as low as it goes, looking out over her deck.
+      ...(state.options.voyage ? { openSea: true, lowView: true } : {}),
       // Underground, light comes only from torches (held, or lying where they were thrown) and fire.
       lights: state.options.biome === "caves" ? Object.keys(state.lights ?? {}).map((k) => { const [q, r] = k.split(",").map(Number); return { q, r }; }) : undefined,
       reach,
