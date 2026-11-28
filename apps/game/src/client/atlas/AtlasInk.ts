@@ -33,12 +33,15 @@ import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 const INK = "#3a2614";
 const CHALK = "#f6ead0";
 /**
- * How high over the world's floor the ink lies: halfway between the water's surface (0.14) and the lowest land
- * (0.35), and its three sheets a clear step apart. Any closer, and seen from as far off as the atlas is, the depth
- * buffer cannot tell them from the water or from each other, and they flicker through one another.
+ * How high over the world's floor the ink lies: right on the water's surface (0.14), under the route lines that
+ * run across it and meeting the islands where the water does, so nothing new crosses a coast. Seen from as far
+ * off as the atlas is, the depth buffer cannot tell a sheet that close from the water, so each is drawn with a
+ * depth offset (`ON_TOP`) that wins it the water every time. The sheets write no depth of their own: which is over
+ * which is their draw order, not their height.
  */
-const INK_Y = 0.25;
-const INK_STEP = 0.02;
+const INK_Y = 0.146;
+const INK_STEP = 0.001;
+const ON_TOP = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 } as const;
 /** How many world units one tile of the wash covers, and how many tiles across the sheet is. */
 const WASH_TILE = 11;
 const WASH_TILES = 30;
@@ -500,6 +503,7 @@ export class AtlasInk {
         fragmentShader: CHART_FRAG,
         transparent: true,
         depthWrite: false,
+        ...ON_TOP,
         uniforms: { uCoast: { value: this.coast }, uOrigin: { value: new THREE.Vector2() }, uSize: { value: this.size }, uRoses: { value: Array.from({ length: ROSES }, () => new THREE.Vector3()) } },
       }),
     );
@@ -514,11 +518,11 @@ export class AtlasInk {
     tile.anisotropy = 4;
     this.wash = new THREE.Mesh(
       new THREE.PlaneGeometry(WASH_TILE * WASH_TILES, WASH_TILE * WASH_TILES).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: tile, transparent: true, opacity: WASH_INK, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: tile, transparent: true, opacity: WASH_INK, depthWrite: false, ...ON_TOP }),
     );
     this.wash.position.y = INK_Y;
     this.wash.frustumCulled = false;
-    this.wash.renderOrder = 1;
+    this.wash.renderOrder = 2;
     renderer.addObject(this.wash);
     renderer.addObject(this.devices);
     this.stop = renderer.addTicker(() => {
@@ -603,13 +607,13 @@ export class AtlasInk {
         }
         if (!clear) continue;
         const text = id === "name" ? rng.pick(SEA_NAMES) : "";
-        const mesh = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.texture(id, text), transparent: true, opacity: DEVICE_INK, depthWrite: false }));
+        const mesh = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.texture(id, text), transparent: true, opacity: DEVICE_INK, depthWrite: false, ...ON_TOP }));
         const at = hexToWorld(hex);
         if (id === "rose") roses.push({ x: at.x, z: at.z, far: Math.hypot(hex.q - centre.q, hex.r - centre.r) });
         mesh.position.set(at.x, INK_Y + INK_STEP, at.z);
         mesh.scale.set(device.span, 1, device.span);
         if (device.turns) mesh.rotation.y = rng.next() * Math.PI * 2;
-        mesh.renderOrder = 2;
+        mesh.renderOrder = 3;
         this.devices.add(mesh);
       }
     }
