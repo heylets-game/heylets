@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, leeway, LANE, LANE_MS, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -35,7 +35,9 @@ function sailOn(node: string) {
 import { buildLowPoly } from "../render/gearModels";
 import { ReadyChip, VOYAGE_GLYPHS, VoyageBar, toneOf, type VoyageStation } from "../ui/VoyageBar";
 import { HelmWheel } from "../ui/HelmWheel";
-import { tileTop, type WorldRenderer } from "../render/WorldRenderer";
+import { enemySize, tileTop, type WorldRenderer } from "../render/WorldRenderer";
+import { makeFigure, type Figure } from "../render/figures";
+import { lookFor } from "../render/sprites";
 import { buildShip, hullSpec, sway, type ShipBuild } from "../render/shipHull";
 import { BoatWake } from "../render/wake";
 import { BOAT_PAINT, beam } from "../render/rowboat";
@@ -159,7 +161,10 @@ const RIPPLE = new THREE.MeshBasicMaterial({ color: "#dff3ff", transparent: true
 const SPRAY = new THREE.MeshBasicMaterial({ color: "#f2fbff" });
 
 /** What each thing adrift looks like: a few plain solids, sat in the water. One entry per kind (voyage/seathings.ts). */
-const MODELS: Record<SeaThingId, () => THREE.Object3D> = {
+/** Where the band stands on a raft (its own frame), the pole being at 0.2, 0.35: as many as it carries, up to these. */
+const RAFT_SPOTS: readonly [number, number][] = [[-0.5, -0.45], [0.45, -0.5], [-0.45, 0.55], [0.6, 0.85]];
+/** A thing adrift as drawn; `crew` the kinds aboard it, where it carries any (a raiders' raft). */
+const MODELS: Record<SeaThingId, (crew?: readonly string[]) => THREE.Object3D> = {
   driftwood: () => {
     const g = new THREE.Group();
     const log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.1, 7), WOOD);
@@ -227,7 +232,7 @@ const MODELS: Record<SeaThingId, () => THREE.Object3D> = {
   },
   // A raiders' raft (voyage/trouble.ts): logs lashed side by side, a pole stepped in them with a torn sail on it, and
   // the band standing on it, dark against the sea, so it reads from far off as trouble coming down its lane.
-  raft: () => {
+  raft: (crew) => {
     const g = new THREE.Group();
     for (let i = 0; i < 6; i++) {
       const log = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 2.2 + (i % 2) * 0.25, 7), i % 2 ? DARK_WOOD : WOOD);
@@ -248,7 +253,23 @@ const MODELS: Record<SeaThingId, () => THREE.Object3D> = {
     yard.position.set(0.2, 2.2, 0.38);
     g.add(yard);
     g.add(tornSail(1.2, 1.35, 0.2, 2.17, 0.4));
-    // The band: figures in dark coats, one with a blade raised.
+    // The band that will come aboard, as they will be seen on her deck, standing on the logs facing the way it drifts
+    // (toward her): each a figure as the map draws it, kept in `userData.crew` for the layer to pose each frame.
+    if (crew && crew.length > 0) {
+      const figures: Figure[] = [];
+      crew.slice(0, RAFT_SPOTS.length).forEach((kind, i) => {
+        const figure = makeFigure(kind, lookFor(kind));
+        figure.setSize(enemySize(kind));
+        const [x, z] = RAFT_SPOTS[i];
+        figure.root.position.set(x, 0.2, z);
+        figure.root.rotation.y = (i % 2 ? -1 : 1) * 0.25;
+        g.add(figure.root);
+        figures.push(figure);
+      });
+      g.userData.crew = figures;
+      return g;
+    }
+    // (Who is on it not known: figures in dark coats, one with a blade raised.)
     for (const [x, z, h] of [[-0.55, -0.35, 1], [0.05, -0.6, 0.92], [-0.35, 0.55, 0.96]]) {
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.62 * h, 6), RAIDER);
       body.position.set(x, 0.2 + 0.31 * h, z);
@@ -1139,6 +1160,19 @@ class VoyageLayer {
     return new THREE.Vector3(this.middle.x + side * (ship.lines.sideAt(along, 0.05) + BOARD_FROM), SEA_TOP + 0.1, lands.z);
   }
 
+  /**
+   * Who is aboard a thing adrift, where that is known: a raft of the stretch's trouble carries the band that will
+   * board her (voyage/trouble.ts says who leads it; zone/gen.ts groupKinds makes up the rest for the heroes here, as
+   * the map does when it comes aboard).
+   */
+  private crewOf(thing: Drifting): string[] | undefined {
+    if (!this.voyage || thing.n < TROUBLE_N) return undefined;
+    const planned = troublePlan(seaOf(this.voyage))[thing.n - TROUBLE_N];
+    if (!planned || planned.trouble.what !== "board") return undefined;
+    const heroes = this.units.filter((u) => u.side === "hero").length;
+    return groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, heroes)));
+  }
+
   /** What is adrift now, in the ship's frame. */
   field(): Drifting[] {
     // (What has met her hull is gone from the sea: a rock broken on her, a raft run aboard, a squid come up.)
@@ -1271,7 +1305,7 @@ class VoyageLayer {
       seen.add(thing.n);
       let model = this.adrift.get(thing.n);
       if (!model) {
-        model = MODELS[thing.kind]();
+        model = MODELS[thing.kind](this.crewOf(thing));
         model.userData.turn = (thing.n * 2.399) % (Math.PI * 2);
         this.adrift.set(thing.n, model);
         this.group.add(model);
@@ -1286,6 +1320,8 @@ class VoyageLayer {
       model.rotation.y = this.turned + (heading ? 0 : model.userData.turn) + (fixed ? 0 : Math.sin(beat * 0.5) * (heading ? 0.08 : 0.25));
       model.userData.kind = thing.kind;
       for (const c of model.children) if (c.userData.ripple) c.scale.setScalar(1 + ((clock * 0.8 + thing.n) % 1) * 0.8);
+      // Its band, standing easy as the raft rides the swell.
+      for (const f of (model.userData.crew as Figure[] | undefined) ?? []) f.update({ time: clock + thing.n, stride: 0, walking: false, lean: 0, lying: false });
     }
     for (const [n, model] of this.adrift) {
       if (seen.has(n) || this.reeling.has(n)) continue;

@@ -384,6 +384,25 @@ describe("a cannon", () => {
   });
 });
 
+describe("a cannon's kill", () => {
+  it("pays the fight's XP when it finishes the last of them", () => {
+    let state = sailTo(seaWith("surface"), 60_000);
+    const squid = state.units.find((u) => u.side === "enemy")!;
+    const side = shipFrame(SLOOP, squid.pos).x > 0 ? 1 : -1;
+    const cannon = stationsOn(SLOOP).find((s) => s.kind === "cannon" && s.side === side)!;
+    for (const op of [{ op: "sandbox", on: true }, { op: "place", unit: "ann", at: cannon.pos }, { op: "set_turn", unit: "ann" }, { op: "sandbox", on: false }]) {
+      const step = stepZone(state, { type: "dev", by: "ann", dev: op } as ZoneAction);
+      if (!step.ok) throw new Error(step.error);
+      state = step.state;
+    }
+    state = structuredClone(state);
+    state.units.find((u) => u.id === squid.id)!.hp = 1;
+    const paid: ZoneEffect[] = [];
+    must(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, target: squid.id }, [], paid);
+    expect(paid.filter((e) => e.type === "grant" && e.heroId === "ann").reduce((n, e) => n + (e.type === "grant" ? e.xp : 0), 0)).toBeGreaterThan(0);
+  });
+});
+
 describe("going down", () => {
   it("keeps the first half of the hold, rounded down, and pays it out with no experience", () => {
     const voyage = newVoyage(SLOOP, "seed");
