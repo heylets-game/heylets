@@ -720,6 +720,11 @@ interface Unit {
   /** Brief attack lunge, decays to zero. */
   kick: THREE.Vector3;
   /**
+   * Working something with both hands where it stands (a ship's harpoon gun, setManning): the figure stands at `at`
+   * instead of its hex's middle, faces `face` (radians, as `turn`), and holds the grip pose.
+   */
+  manning?: { at: THREE.Vector3; face: number };
+  /**
    * A leap at a target under way (signatureMoves.ts pounceAt): begun at `at` on the render clock, along `way` (a unit
    * length), at a target `far` off, `air` seconds off the ground. `from`: it set off from there, not from its hex (a
    * Lunge from further off), and settles onto its hex after.
@@ -2320,6 +2325,24 @@ export class WorldRenderer {
     if (!unit || unit.lying || unit.path.length > 0) return 0;
     this.face(unit, at.x, at.z);
     return unit.figure.work(how);
+  }
+
+  /**
+   * A unit working something with both hands (a ship's harpoon gun): stood at `at` (a world point at its feet), off
+   * its hex's middle, facing `face` (radians, as a unit's turn), in the grip pose with what it holds put away. Told
+   * again as the thing turns; null lets it go back to its hex. Walking anywhere, it walks as ever.
+   */
+  setManning(id: string, man: { at: THREE.Vector3; face: number } | null) {
+    const unit = this.units.get(id);
+    if (!unit) return;
+    if (!man) {
+      unit.manning = undefined;
+      return;
+    }
+    if (unit.manning) {
+      unit.manning.at.copy(man.at);
+      unit.manning.face = man.face;
+    } else unit.manning = { at: man.at.clone(), face: man.face };
   }
 
   /**
@@ -6506,7 +6529,9 @@ export class WorldRenderer {
           unit.bob *= Math.exp(-dt * 18);
         }
         unit.stride = 0;
-        const goal = this.restSpot.copy(unit.goal).add(unit.kick);
+        // Manning something (a gun's handle): stood at it, off its hex's middle, and turned the way it points.
+        const goal = unit.manning ? this.restSpot.copy(unit.manning.at) : this.restSpot.copy(unit.goal).add(unit.kick);
+        if (unit.manning) unit.turnGoal = unit.manning.face;
         const pounce = unit.pounce;
         if (pounce && this.clock - pounce.at >= pounceOver(pounce.air)) unit.pounce = undefined;
         // Held for a leap that never came (its blow was not played): it goes on to its hex.
@@ -6578,7 +6603,7 @@ export class WorldRenderer {
       if (unit.dying !== undefined && this.clock >= unit.dying) this.topple(id);
       const rowing = this.rowingPose(unit, p, dt);
       if (rowing === undefined) unit.oarPull = undefined;
-      unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position) });
+      unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position), grip: !!unit.manning && unit.path.length === 0 });
       const ground = p.y;
       unit.feet.set(p.x, ground, p.z);
       if (touched) this.touchdown(unit);

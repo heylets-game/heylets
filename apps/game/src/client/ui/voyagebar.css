@@ -127,3 +127,13 @@ body:has(.voyage-bar.compact) .zone-tip { top: 150px; }
   .voyage-bar.compact .vb-name { flex-basis: auto; }
   body:has(.voyage-bar.compact) .zone-tip { top: 250px; }
 }
+
+/* A harpoon being drawn back (zone/Voyage.tsx): a small bar by the pointer, filling as it is held, bright when full. */
+.harpoon-power {
+  position: absolute; z-index: 8; width: 84px; height: 9px; transform: translateX(-50%); pointer-events: none;
+  background: rgba(20, 10, 8, 0.8); border: 1px solid #1c0d0e; border-radius: 5px; box-shadow: 0 0 0 1px var(--t-rim, #6b3524), 0 3px 8px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.harpoon-power > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f0c766, #ff6a3d); }
+.harpoon-power.full > span { background: linear-gradient(90deg, #ffd27a, #ff3d2e); box-shadow: 0 0 8px #ff6a3d; }
+.harpoon-power[hidden] { display: none; }

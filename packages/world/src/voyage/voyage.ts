@@ -276,7 +276,10 @@ export function looseHarpoon(v: VoyageOptions, voyage: VoyageState, seed: string
   if (voyage.hold.length >= voyage.holdMax) return { error: "The hold is full." };
   voyage.ready[station.id] = voyage.t + def.reload;
   const sea = seaOf(voyage);
-  const hit = harpoonHit(sea, voyage.t, voyage.steers, new Set(voyage.taken), shipFrame(v, station.pos), aim, def.reach!, def.slack);
+  // The harpoon flies as far as it was aimed (a shot loosed before it was fully drawn falls short: the client's
+  // power bar), never further than the gun reaches; it takes the first thing it meets on the way.
+  const reach = Math.min(def.reach!, Math.hypot(aim.x, aim.y));
+  const hit = harpoonHit(sea, voyage.t, voyage.steers, new Set(voyage.taken), shipFrame(v, station.pos), aim, reach, def.slack);
   if (!hit) return { miss: true };
   const needs = SEA_THINGS[hit.kind].harpoons ?? 1;
   const lines = (voyage.held[hit.n] ?? 0) + 1;

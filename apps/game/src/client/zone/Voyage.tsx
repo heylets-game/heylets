@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DECK_RISE, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DECK_RISE, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -39,6 +39,7 @@ import { tileTop, type WorldRenderer } from "../render/WorldRenderer";
 import { buildShip, hullSpec, sway, type ShipBuild } from "../render/shipHull";
 import { BoatWake } from "../render/wake";
 import { BowWave } from "../render/bowWave";
+import { AimArc } from "../render/aimArc";
 
 const SQRT3 = Math.sqrt(3);
 const SEA_TOP = tileTop({ q: 0, r: 0, biome: "water", h: 0 });
@@ -61,6 +62,15 @@ const RIG_SEE_THROUGH = 0.2;
 /** A mounted harpoon gun: how large the hand weapon's model is built for the deck, and the colour of its trim. */
 const GUN_SCALE = 0.07;
 const GUN_TRIM = "#c9a24a";
+/** How high a harpoon gun's swivel sits on its post, and how far round from straight out over the rail it turns. */
+const SWIVEL_Y = 0.56;
+const SWIVEL_MAX = 1.35;
+/** Where whoever mans a harpoon gun stands, behind its handle (in the swivel's own frame, outboard being +x). */
+const MAN_AT = -1.0;
+/** How long a harpoon takes to draw to its full reach, held down (ms): let go sooner and it flies that share of the way. */
+const DRAW_MS = 1100;
+/** The least share of the way a harpoon flies, however quickly it is let go. */
+const DRAW_MIN = 0.12;
 /** How near a tap must fall to something adrift to be taken as aimed at it, in hexes. */
 const TAP_NEAR = 1.4;
 
@@ -306,9 +316,22 @@ function stationModel(station: Station): THREE.Object3D {
   // with its harpoon pointing out over the rail: the same thing a hero carries, as a ship mounts it.
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 0.55, 6), IRON);
   post.position.y = 0.27;
+  g.add(post);
+  // The yoke and the gun on it turn on the post (`swivel`, set by VoyageLayer to follow the aim).
+  const swivel = new THREE.Group();
+  swivel.position.y = SWIVEL_Y;
+  g.add(swivel);
+  g.userData.swivel = swivel;
   const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.3), IRON);
-  yoke.position.y = 0.56;
-  g.add(post, yoke);
+  swivel.add(yoke);
+  // A handle out the back of it for whoever works it, a crossbar to grip with both hands.
+  const tiller = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), DARK_WOOD);
+  tiller.rotation.z = Math.PI / 2;
+  tiller.position.set(-station.side * 0.38, 0.1, 0);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.36, 6), DARK_WOOD);
+  grip.rotation.x = Math.PI / 2;
+  grip.position.set(-station.side * 0.62, 0.1, 0);
+  swivel.add(tiller, grip);
   const built = buildLowPoly("harpoon-gun", GUN_TRIM);
   if (built) {
     const gun = built.model;
@@ -319,8 +342,8 @@ function stationModel(station: Station): THREE.Object3D {
     gun.rotation.order = "ZYX";
     gun.rotation.y = station.side > 0 ? Math.PI : 0;
     gun.rotation.z = (-station.side * Math.PI) / 2 + station.side * 0.12;
-    gun.position.set(station.side * 0.12, 0.7, 0);
-    g.add(gun);
+    gun.position.set(station.side * 0.12, 0.7 - SWIVEL_Y, 0);
+    swivel.add(gun);
   }
   // Pushed out to the rail.
   g.position.x = station.side * 0.42;
@@ -345,6 +368,7 @@ class VoyageLayer {
   /** Her hull and rig round the deck (render/shipHull.ts), the foam at her bow, her wake, and where the middle of her deck is. */
   private ship: ShipBuild | null = null;
   private bow: BowWave | null = null;
+  private readonly lantern = new THREE.PointLight("#ffc46b", 0, 9, 1.6);
   private readonly wake = new BoatWake();
   private middle = new THREE.Vector3();
   private laid = -Infinity;
@@ -355,18 +379,49 @@ class VoyageLayer {
   /** Who is about the map (heroes on deck, enemies on it or in the water): a sail in front of one of them, or of anything adrift, is seen through. */
   private units: Unit[] = [];
   private readonly corner = new THREE.Vector3();
+  /**
+   * Aiming a harpoon by hand: the guns your hero stands at (with whether each is ready and how to loose it), the arc
+   * and reticle drawn for it, where the pointer is over the water, and a shot being drawn (held down).
+   */
+  private guns: { station: Station; ready: boolean }[] = [];
+  private fire: ((station: Station, aim: { x: number; y: number }) => void) | null = null;
+  private readonly aim = new AimArc();
+  private readonly models = new Map<string, THREE.Object3D>();
+  private pointer: { x: number; y: number; client: { x: number; y: number } } | null = null;
+  private drawing: { station: Station; since: number; pointerId: number } | null = null;
+  /** Whose hero is at a gun and working it (WorldRenderer.setManning), and which way the gun points (world, a unit). */
+  private manned: string | null = null;
+  private pointing = new THREE.Vector3();
+  private camera: THREE.PerspectiveCamera | null = null;
+  private readonly ray = new THREE.Raycaster();
+  private readonly sea = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_TOP);
+  private readonly power: HTMLDivElement = Object.assign(document.createElement("div"), { className: "harpoon-power" });
   /** Spray where something met her hull, while it lasts. */
   private bursts: { group: THREE.Group; step: (dt: number) => boolean }[] = [];
   private readonly box = new THREE.Box2();
 
   constructor(private readonly renderer: WorldRenderer) {
     renderer.addObject(this.group);
-    this.group.add(this.wake.group);
+    this.group.add(this.wake.group, this.aim.group);
+    this.power.innerHTML = "<span></span>";
+    this.power.hidden = true;
+    renderer.canvas.parentElement?.appendChild(this.power);
+    // Before the map's own handlers (the canvas's): a press on the water by a gun is the gun's, not a walk or a pan.
+    addEventListener("pointermove", this.onMove, true);
+    addEventListener("pointerdown", this.onDown, true);
+    addEventListener("pointerup", this.onUp, true);
+    addEventListener("pointercancel", this.onUp, true);
     this.stop = renderer.addTicker((dt, camera, clock) => this.tick(clock, dt, camera));
   }
 
   dispose() {
     this.stop();
+    removeEventListener("pointermove", this.onMove, true);
+    removeEventListener("pointerdown", this.onDown, true);
+    removeEventListener("pointerup", this.onUp, true);
+    removeEventListener("pointercancel", this.onUp, true);
+    this.power.remove();
+    if (this.manned) this.renderer.setManning(this.manned, null);
     this.renderer.setDecked(null);
     this.renderer.setStandPicks([]);
     this.renderer.setSeaFlow(0, 0);
@@ -423,6 +478,11 @@ class VoyageLayer {
     ship.group.add(this.bow.group);
     this.group.add(ship.group);
     this.ship = ship;
+    // Her stern lantern casts a warm light round the stern and the helm, brighter as night comes on (see `sail`).
+    if (ship.lantern) {
+      this.lantern.position.copy(ship.lantern);
+      ship.group.add(this.lantern);
+    }
     // The water hexes her hull covers (beside the deck, under her bow and stern) are decked over: whatever comes up
     // there (a squid surfacing against her side) is aboard, standing on her deck, not bobbing in the sea.
     this.renderer.setDecked((x, z) => {
@@ -449,6 +509,7 @@ class VoyageLayer {
       model.position.y = DECK_TOP;
       this.group.add(model);
       stands.push({ id: station.id, root: model, at: station.pos });
+      this.models.set(station.id, model);
       if (station.kind === "cannon") {
         const z = this.middle.z - at.z;
         const port = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.38), dark);
@@ -459,6 +520,149 @@ class VoyageLayer {
     }
     this.renderer.setStandPicks(stands);
   }
+
+  /** The guns your hero stands at, and how to loose one (zone/zone.ts `harpoon`): told by the view each time it draws. */
+  setGuns(guns: { station: Station; ready: boolean }[], fire: (station: Station, aim: { x: number; y: number }) => void, self?: string) {
+    // Leaving the gun: whoever manned it lets go and goes back to their hex.
+    if (this.manned && (guns.length === 0 || this.manned !== self)) {
+      this.renderer.setManning(this.manned, null);
+      this.manned = null;
+    }
+    if (guns.length > 0 && self) this.manned = self;
+    this.guns = guns;
+    this.fire = fire;
+    if (this.drawing && !guns.some((g) => g.station.id === this.drawing!.station.id)) this.drawing = null;
+  }
+
+  /** A point on the water under the pointer, in the ship's frame; null off the water or the canvas. */
+  private frameAt(client: { x: number; y: number }): { x: number; y: number } | null {
+    const canvas = this.renderer.canvas;
+    if (!this.camera || !this.v) return null;
+    const box = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((client.x - box.left) / box.width) * 2 - 1, -((client.y - box.top) / box.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const hit = this.ray.ray.intersectPlane(this.sea, new THREE.Vector3());
+    if (!hit) return null;
+    const mid = framePage(this.v, { x: 0, y: 0 });
+    return { x: hit.x / SQRT3 - mid.x, y: mid.y - hit.z / SQRT3 };
+  }
+
+  /** The gun the pointer is on the side of, with where the shot would land: in reach, drawn `share` of the way. */
+  private aimed(share = 1): { gun: { station: Station; ready: boolean }; land: { x: number; y: number } } | null {
+    if (!this.v || !this.pointer) return null;
+    const p = this.pointer;
+    // Only out over the water beside her, on the gun's own side.
+    if (Math.abs(p.x) <= hullOf(this.v).widthAt(Math.max(-hullOf(this.v).aft, Math.min(hullOf(this.v).fore, p.y)))) return null;
+    const gun = this.guns.find((g) => g.station.side * p.x > 0);
+    if (!gun) return null;
+    const from = shipFrame(this.v, gun.station.pos);
+    const [dx, dy] = [p.x - from.x, p.y - from.y];
+    const far = Math.hypot(dx, dy);
+    if (!(far > 0)) return null;
+    const reach = Math.min(far, STATIONS.harpoon.reach ?? far) * share;
+    return { gun, land: { x: from.x + (dx / far) * reach, y: from.y + (dy / far) * reach } };
+  }
+
+  /** Where a point of a gun's swivel is in the world (x outboard along the barrel, y up, from the top of its post). */
+  private onSwivel(station: Station, x: number, y: number): THREE.Vector3 {
+    const swivel = this.models.get(station.id)?.userData.swivel as THREE.Object3D | undefined;
+    if (!swivel) return new THREE.Vector3();
+    swivel.updateWorldMatrix(true, false);
+    return new THREE.Vector3(station.side * x, y, 0).applyMatrix4(swivel.matrixWorld);
+  }
+
+  /** Where a gun's muzzle is, in the world: out over the rail along its barrel, at its height. */
+  private muzzle(station: Station): THREE.Vector3 {
+    return this.onSwivel(station, 0.95, 0.16);
+  }
+
+  /**
+   * Turn a gun to point along `dx, dz` (world), no further round than it goes; and stand whoever mans it behind its
+   * handle, facing down the barrel.
+   */
+  private train(station: Station, dx: number, dz: number) {
+    const swivel = this.models.get(station.id)?.userData.swivel as THREE.Object3D | undefined;
+    if (!swivel) return;
+    // Its barrel lies along +x to starboard, -x to port; turned by `turn` about the post it points (side cos, -side sin).
+    const s = station.side;
+    const turn = Math.max(-SWIVEL_MAX, Math.min(SWIVEL_MAX, Math.atan2(-dz * s, dx * s)));
+    swivel.rotation.y += (turn - swivel.rotation.y) * 0.35;
+    this.pointing.set(s * Math.cos(swivel.rotation.y), 0, -s * Math.sin(swivel.rotation.y));
+    if (!this.manned) return;
+    const at = this.onSwivel(station, MAN_AT, 0).setY(DECK_TOP);
+    this.renderer.setManning(this.manned, { at, face: Math.atan2(this.pointing.x, this.pointing.z) });
+  }
+
+  /** The share of the way a shot held down since `since` would fly. */
+  private drawn(since: number): number {
+    return Math.max(DRAW_MIN, Math.min(1, (performance.now() - since) / DRAW_MS));
+  }
+
+  private aimTick(clock: number) {
+    const share = this.drawing ? this.drawn(this.drawing.since) : 1;
+    const aimed = this.aimed(share);
+    // The gun your hero mans follows the aim (or lies straight out over the rail with nothing aimed at), and they
+    // turn with it at its handle.
+    const gun = this.drawing ? this.guns.find((g) => g.station.id === this.drawing!.station.id) : (aimed?.gun ?? this.guns[0]);
+    if (gun && this.v) {
+      const to = aimed && aimed.gun.station.id === gun.station.id ? worldOf(this.v, aimed.land) : null;
+      const from = this.models.get(gun.station.id)?.position;
+      if (to && from) this.train(gun.station, to.x - from.x, to.z - from.z);
+      else this.train(gun.station, gun.station.side, 0);
+    }
+    const showing = aimed && (!this.drawing || aimed.gun.station.id === this.drawing.station.id);
+    if (!showing || !this.v) {
+      this.aim.hide();
+      this.power.hidden = true;
+      return;
+    }
+    // The reticle sits where the pointer aims (in reach); the arc out to it shows only while a shot is drawn back,
+    // filling from the gun toward it as the power builds (and the shot lands where it has filled to).
+    const target = this.aimed(1)?.land ?? aimed.land;
+    const land = worldOf(this.v, target);
+    this.aim.set(this.muzzle(aimed.gun.station), new THREE.Vector3(land.x, SEA_TOP, land.z), aimed.gun.ready || !!this.drawing, this.drawing ? share : 0);
+    this.aim.update(clock);
+    // The power bar, by the pointer, while a shot is drawn.
+    this.power.hidden = !this.drawing;
+    if (this.drawing && this.pointer) {
+      const box = this.renderer.canvas.getBoundingClientRect();
+      this.power.style.left = `${this.pointer.client.x - box.left}px`;
+      this.power.style.top = `${this.pointer.client.y - box.top + 26}px`;
+      (this.power.firstElementChild as HTMLElement).style.width = `${share * 100}%`;
+      this.power.classList.toggle("full", share >= 1);
+    }
+  }
+
+  private onMove = (e: PointerEvent) => {
+    const frame = this.frameAt({ x: e.clientX, y: e.clientY });
+    this.pointer = frame ? { ...frame, client: { x: e.clientX, y: e.clientY } } : null;
+  };
+
+  private onDown = (e: PointerEvent) => {
+    if (e.button !== 0 || e.target !== this.renderer.canvas || this.guns.length === 0) return;
+    this.onMove(e);
+    const aimed = this.aimed();
+    if (!aimed || !aimed.gun.ready) return;
+    // The press is the gun's: drawing the harpoon back, not a walk or a pan of the map.
+    e.stopPropagation();
+    e.preventDefault();
+    this.drawing = { station: aimed.gun.station, since: performance.now(), pointerId: e.pointerId };
+  };
+
+  private onUp = (e: PointerEvent) => {
+    const drawing = this.drawing;
+    if (!drawing || e.pointerId !== drawing.pointerId) return;
+    e.stopPropagation();
+    e.preventDefault();
+    this.drawing = null;
+    if (e.type === "pointercancel" || !this.v) return;
+    this.onMove(e);
+    const aimed = this.aimed(this.drawn(drawing.since));
+    if (!aimed || aimed.gun.station.id !== drawing.station.id) return;
+    const from = shipFrame(this.v, drawing.station.pos);
+    this.loose(from, aimed.land);
+    this.fire?.(drawing.station, { x: aimed.land.x - from.x, y: aimed.land.y - from.y });
+  };
 
   /** What is adrift now, in the ship's frame. */
   field(): Drifting[] {
@@ -491,6 +695,8 @@ class VoyageLayer {
     sway(ship, still ? 0 : clock, 0.3 + 0.7 * this.way);
     const night = this.renderer.night;
     this.bow?.setNight(night);
+    // A lamp is a little light by day and a lot by night, with a flame's flicker.
+    this.lantern.intensity = (0.4 + 3.6 * night) * (0.92 + 0.08 * Math.sin(clock * 11) * Math.sin(clock * 3.7));
     this.bow?.update(still ? 0 : clock, this.way, 0.03);
     this.wake.setNight(night);
     if (this.running && clock - this.laid >= WAKE_EVERY) {
@@ -560,6 +766,8 @@ class VoyageLayer {
 
   private tick(clock: number, dt: number, camera: THREE.PerspectiveCamera) {
     const stamp = performance.now();
+    this.camera = camera;
+    this.aimTick(clock);
     this.bursts = this.bursts.filter((b) => b.step(dt) || (this.group.remove(b.group), false));
     this.sail(clock, dt, camera);
     for (let i = this.lines.length - 1; i >= 0; i--) {
@@ -713,13 +921,22 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
 
   const tip =
     (state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
-    : near("harpoon").length > 0 ? "Tap something adrift on your gun's side to harpoon it. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water coming your way."
+    : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
+    : near("harpoon").length > 0 ? "Step up to the harpoon gun to man it."
     : cannon ? "At a cannon: when something comes up out of the water on this side, fire on it."
     : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks and raiders, or close on salvage."
     : helm ? "Step up to the wheel to steer her."
     : "Stand at a harpoon gun by the bow, a cannon amidships, or the helm at the stern.");
 
   const harpoons = near("harpoon");
+  // The guns your hero stands at are aimed by hand (VoyageLayer): out of a fight, while she sails.
+  // (Manned from its own hex, as the wheel is: clicking a gun walks your hero there.)
+  const manned = self ? harpoons.filter((s) => hexDistance(self.pos, s.pos) === 0) : [];
+  layer.current?.setGuns(voyage.outcome || state.encounter || !self ? [] : manned.map((s) => ({ station: s, ready: ready(s) })), (gun, aim) => {
+    if (!self) return;
+    if (voyage.hold.length >= voyage.holdMax) return void setHint("The hold is full.");
+    send({ type: "harpoon", unit: self.id, station: gun.id, aim });
+  }, self?.id);
   const hullShare = voyage.hull / voyage.hullMax;
   // The ship she is: by her id, or for a voyage set out before voyages kept it, by her deck.
   const shipName = (SHIPS.find((s) => s.id === v.ship) ?? SHIPS.find((s) => s.deck.rows === v.deck.rows && s.deck.cols === v.deck.cols) ?? SHIPS[0]).name;

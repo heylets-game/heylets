@@ -127,6 +127,17 @@ describe("a harpoon gun", () => {
     expect(fails(state, { type: "harpoon", by: "ann", unit: "ann", station: "harpoon-starboard", aim })).toMatch(/hauled in/);
   });
 
+  it("falls short when loosed before it is fully drawn: it flies only as far as it was aimed", () => {
+    const { state: before, gun, thing } = inReach();
+    const far = Math.hypot(thing.x - gun.x, thing.y - gun.y);
+    // Aimed straight at it, but drawn to well short of where it is.
+    const short = (far - 1.5) / far;
+    const aim = { x: (thing.x - gun.x) * short, y: (thing.y - gun.y) * short };
+    const events: ZoneEvent[] = [];
+    const state = must(before, { type: "harpoon", by: "ann", unit: "ann", station: "harpoon-starboard", aim }, events);
+    expect(state.voyage!.taken).not.toContain(thing.n);
+  });
+
   it("misses when aimed at open water, will not fire across the deck, and wants its gunner beside it", () => {
     const { state: before, gun, thing } = inReach();
     const events: ZoneEvent[] = [];
