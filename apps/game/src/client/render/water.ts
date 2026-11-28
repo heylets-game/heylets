@@ -202,45 +202,25 @@ export const SEA_CREST_MAX = 0.6;
 /** How far below its middle the deepest trough can go: the flat far sea is laid that much lower, out of the way. */
 export const SEA_TROUGH = 1.15;
 
-const VERT_HEAD = /* glsl */ `
-#ifdef WATER_TILES
-attribute vec3 aWater;
-varying vec2 vWaterTile;
-varying float vGround;
-varying vec2 vWaterLocal;
-varying float vWaterTop;
-#endif
+/** What a vertex shader needs to lift a surface with the open sea's swell: its uniforms and the swell itself. */
+const SEA_LIFT_HEAD = /* glsl */ `
 uniform float waterFancy;
 uniform float waterOpen;
 uniform float waterSmooth;
 uniform float waterFine;
 uniform vec4 waterSea;
 uniform vec4 waterRun;
-varying vec3 vWaterPos;
 // The open sea's swell, as the fragments shade it (FRAG_HEAD has the same): here to lift the surface by it.
 float waterHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
-${SEA_SWELL}
-void main() {`;
-
-// The ground's hexes are drawn a little small, which leaves a dark seam between them, and the water hexes stand a
-// touch above the open sea. Water hexes are grown to meet each other and lowered to the sea's level, so it is
-// all one unbroken surface.
-const VERT_BEGIN = /* glsl */ `#include <begin_vertex>
-#ifdef WATER_TILES
-if (aWater.x > 0.5) {
-  if (waterFancy > 0.5 || waterOpen > 0.5) transformed.xz *= 1.0 / 0.985;
-  // Flattened to a sheet at the hex's top (y = 0 in a hex's own space), facing straight up: neither the side of a
-  // hex nor the rounding of its rim shows, so water has no hexes in it.
-  transformed.y = 0.0;
-  #ifndef FLAT_SHADED
-  vNormal = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
-  #endif
-}
-#endif
-// The open sea's surface lifted and dropped by its own swell (smooth water, fancy graphics): on the dense sheet round
-// the view (WorldRenderer seaGrid) and on the water hexes, all from the one seaHeight, so they meet.
+${SEA_SWELL}`;
+/**
+ * The open sea's surface lifted and dropped by its own swell (smooth water, fancy graphics): the dense sheet round
+ * the view (WorldRenderer seaGrid), the water hexes, and anything that rides on the water (addSeaLift), all from the
+ * one seaHeight at each vertex's own place in the world, so they meet.
+ */
+const SEA_LIFT_BODY = /* glsl */ `
 if (waterOpen > 0.5 && waterSmooth > 0.5 && waterFancy > 0.5) {
   #ifdef WATER_TILES
   if (aWater.x > 0.5) {
@@ -258,6 +238,35 @@ if (waterOpen > 0.5 && waterSmooth > 0.5 && waterFancy > 0.5) {
   }
   #endif
 }`;
+
+const VERT_HEAD = /* glsl */ `
+#ifdef WATER_TILES
+attribute vec3 aWater;
+varying vec2 vWaterTile;
+varying float vGround;
+varying vec2 vWaterLocal;
+varying float vWaterTop;
+#endif
+${SEA_LIFT_HEAD}
+varying vec3 vWaterPos;
+void main() {`;
+
+// The ground's hexes are drawn a little small, which leaves a dark seam between them, and the water hexes stand a
+// touch above the open sea. Water hexes are grown to meet each other and lowered to the sea's level, so it is
+// all one unbroken surface.
+const VERT_BEGIN = /* glsl */ `#include <begin_vertex>
+#ifdef WATER_TILES
+if (aWater.x > 0.5) {
+  if (waterFancy > 0.5 || waterOpen > 0.5) transformed.xz *= 1.0 / 0.985;
+  // Flattened to a sheet at the hex's top (y = 0 in a hex's own space), facing straight up: neither the side of a
+  // hex nor the rounding of its rim shows, so water has no hexes in it.
+  transformed.y = 0.0;
+  #ifndef FLAT_SHADED
+  vNormal = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
+  #endif
+}
+#endif
+${SEA_LIFT_BODY}`;
 
 const VERT_BODY = /* glsl */ `#include <project_vertex>
 {
@@ -816,6 +825,25 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
   }
   #endif
 }`;
+
+/**
+ * Teaches something drawn on the water (foam at a bow, a wake) to ride the open sea's swell with it: lifted and
+ * dropped as the sea's surface is where each of its points lies. `sea` is the water it rides on (its sea's state
+ * is read from there, so the two always agree). Its own "up" must be the world's.
+ */
+export function addSeaLift(material: THREE.Material, sea: THREE.Material) {
+  const own = sea.userData.openSea as { open: { value: number }; sea: { value: THREE.Vector4 }; run: { value: THREE.Vector4 } } | undefined;
+  const fine = sea.userData.fine as { value: number } | undefined;
+  if (!own || !fine) return;
+  const before = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    Object.assign(shader.uniforms, { waterFancy: UNIFORMS.waterFancy, waterSmooth: UNIFORMS.waterSmooth, waterOpen: own.open, waterSea: own.sea, waterRun: own.run, waterFine: fine });
+    shader.vertexShader = shader.vertexShader.replace("void main() {", `${SEA_LIFT_HEAD}\nvoid main() {`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${SEA_LIFT_BODY}`);
+  };
+  material.customProgramCacheKey = () => `sea-lifted-${material.type}`;
+  material.needsUpdate = true;
+}
 
 /**
  * Teaches a material the fancy water. `tiles` is for the ground's hexes, which carry `waterAttribute` as `aWater`

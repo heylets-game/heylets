@@ -676,6 +676,9 @@ class VoyageLayer {
     }
     this.bow = new BowWave({ sideAt: (z) => ship.lines.sideAt(z, 0), stem: ship.lines.fore - 0.05, length: (ship.lines.fore - ship.lines.aft) * 0.55, wide: 0.75 });
     ship.group.add(this.bow.group);
+    // The foam at her bow and her wake ride the swell, as the sea under them does.
+    this.renderer.rideSea(this.bow.group);
+    this.renderer.rideSea(this.wake.material);
     this.group.add(ship.group);
     this.ship = ship;
     // Seen in the water under her, with fancy graphics on.

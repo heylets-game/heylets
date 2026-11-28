@@ -55,7 +55,7 @@ import { HoverGlow } from "./hoverGlow";
 import { buildTownDressing, type TownDressing } from "./townDressing";
 import { WaterMirror } from "./mirror";
 import { SEA_TROUGH, waterSmooth } from "./water";
-import { GROUND_KIND, addFancyWater, addWaterRipple, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
+import { GROUND_KIND, addFancyWater, addSeaLift, addWaterRipple, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
 import { easeSea, roughen, roughness, seaFromSky, seaState, type SeaState } from "./seaState";
 import { audio } from "../audio/engine";
 import { ghostModel, propModel, tintGhost, type LightKind } from "./props";
@@ -4502,6 +4502,24 @@ export class WorldRenderer {
   private seaSlap: ((bow: { x: number; z: number }, strength: number) => void) | null = null;
   setSeaSlap(fn: ((bow: { x: number; z: number }, strength: number) => void) | null) {
     this.seaSlap = fn;
+  }
+
+  /**
+   * Have everything drawn under `what` (or that material) ride this view's open sea: lifted and dropped with its swell where it lies
+   * (foam at a ship's bow, her wake). Each material is taught once; anything added under it later is not.
+   */
+  rideSea(what: THREE.Object3D | THREE.Material) {
+    const sea = this.sea.material as THREE.Material;
+    const teach = (m: THREE.Material) => {
+      if (m.userData.ridesSea) return;
+      m.userData.ridesSea = true;
+      addSeaLift(m, sea);
+    };
+    if (what instanceof THREE.Material) return teach(what);
+    what.traverse((o) => {
+      const look = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const m of Array.isArray(look) ? look : look ? [look] : []) teach(m);
+    });
   }
 
   /** Where a hull meets the open sea (a ship's bow): each swell is heard slapping her there as it runs past. Null for none. */
