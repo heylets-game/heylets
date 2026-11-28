@@ -31,7 +31,7 @@ It runs entirely on Cloudflare: Workers, Durable Objects, D1, Workers AI and Ema
 - **Loot:** bodies and chests are searched and shared first come, first served; clearing the place pays every hero a bounty of their own.
 - **The caverns** under the Harbor are played the same way, by torchlight.
 
-**Heroes:** eight classes, each with a passive, two weapons, class abilities chosen for a few slots, and a signature weapon. The classes are Lighthouse Paladin, Stormcall Mage, Smuggler Rogue, Reef Druid, Shanty Bard, Starchart Sage, Tidewall Warden and Wreck Warlock. Characters persist and level up, and sign-in is by email code, so guests can save their progress.
+**Heroes:** eight classes, each with a passive, three or four weapons of its own, and class abilities chosen for a few slots. The classes are Lighthouse Paladin, Stormcall Mage, Smuggler Rogue, Reef Druid, Shanty Bard, Starchart Sage, Tidewall Warden and Wreck Warlock. Characters persist and level up, and sign-in is by email code, so guests can save their progress.
 
 **For admins:** an admin page (`#admin`) renames things, recolours sprites and swaps item icons without code changes. It's presentation only and never changes the rules.
 

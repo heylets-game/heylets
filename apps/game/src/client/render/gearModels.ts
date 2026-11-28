@@ -918,7 +918,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
     },
   },
 
-  // ---- signature weapons: each class's own, dropped by lairs and bosses ----
+  // ---- each class's third weapon, drawn like another of its own ----
   "ballast-flail": {
     // The Chainshot Flail: a short haft, and on three chains from its cap three small iron cannon balls.
     lean: -0.35,

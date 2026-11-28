@@ -71,10 +71,8 @@ export interface HeroClass {
   id: string;
   name: string;
   blurb: string;
-  /** First entry is the starting weapon; the rest drop as loot. */
+  /** Every weapon the class can use, each as likely as the next to drop. The first is the one a new hero starts with. */
   weapons: string[];
-  /** A rarer weapon with the class's signature ability. Drops only where loot is good (lairs and bosses). */
-  signature: string;
   /** Something the class always does in a fight, if it has one. Shown when choosing a class. */
   passive?: string;
 }
@@ -89,60 +87,52 @@ export const HERO_CLASSES: HeroClass[] = [
     id: "qa_paladin",
     name: "Lighthouse Paladin",
     blurb: "Tough front-liner. Hits hard with Strength and shrugs off blows.",
-    weapons: ["mace", "greatsword"],
-    signature: "ballast_flail",
+    weapons: ["mace", "greatsword", "ballast_flail"],
   },
   {
     id: "devops_mage",
     name: "Stormcall Mage",
     blurb: "Fragile caster. Burns enemies and patches up allies with Intelligence.",
-    weapons: ["staff", "tome"],
-    signature: "barometer_rod",
+    weapons: ["staff", "tome", "barometer_rod"],
   },
   {
     id: "refactor_rogue",
     name: "Smuggler Rogue",
     blurb: "Fast and precise. Opens wounds with Dexterity and usually acts first.",
-    weapons: ["daggers", "shortbow"],
-    signature: "gaff_hook",
+    weapons: ["daggers", "shortbow", "gaff_hook"],
   },
   {
     id: "backend_druid",
     name: "Reef Druid",
     blurb: "Hardy healer. Mends allies and tangles enemies with Wisdom, and regrows like coral.",
-    weapons: ["root_staff", "sickle"],
-    signature: "coral_staff",
+    weapons: ["root_staff", "sickle", "coral_staff"],
     passive: `Deep roots: heals ${DRUID_REGEN} HP at the start of each of its turns in a fight.`,
   },
   {
     id: "frontend_bard",
     name: "Shanty Bard",
     blurb: "Makes everyone better. Plays the party up and the enemy down with Intelligence.",
-    weapons: ["lute", "flute", "accordion"],
-    signature: "ships_bell",
+    weapons: ["lute", "flute", "accordion", "ships_bell"],
     passive: `Encore: while the Bard is standing, every other hero's attacks do +${BARD_AURA} damage.`,
   },
   {
     id: "staff_sage",
     name: "Starchart Sage",
     blurb: "Raw power. The hardest-hitting spells of any class, and little else to fall back on.",
-    weapons: ["orb", "scepter"],
-    signature: "astrolabe",
+    weapons: ["orb", "scepter", "astrolabe"],
   },
   {
     id: "sre_warden",
     name: "Tidewall Warden",
     blurb: "The wall. Draws every blow onto itself and hits back with Strength and the weight of its armor.",
-    weapons: ["maul", "pager_axe"],
-    signature: "boarding_pike",
+    weapons: ["maul", "pager_axe", "boarding_pike"],
     passive: "Night watch: starts every fight guarded (half damage) until its second turn.",
   },
   {
     id: "data_warlock",
     name: "Wreck Warlock",
     blurb: "Curses, drowns and drains with Intelligence.",
-    weapons: ["grimoire", "void_staff"],
-    signature: "bilge_chalice",
+    weapons: ["grimoire", "void_staff", "bilge_chalice"],
     passive: "Riptide: every critical hit also drags the target under: a stack of Drowning.",
   },
 ];
@@ -298,7 +288,6 @@ export const ABILITIES: Record<string, AbilityDef> = {
   sailor_pistol: { id: "sailor_pistol", name: "Pistol", stat: "dex", target: "enemy", damage: 7, blurb: "A drowned gunner's pistol, somehow still dry enough to fire. Reaches 4 hexes." },
   sailor_scimitar: { id: "sailor_scimitar", name: "Scimitar", stat: "str", target: "enemy", damage: 8, blurb: "A drowned sailor's scimitar, rusted but sharp enough." },
   stoke_the_fire: { id: "stoke_the_fire", name: "Stoke the Fire", stat: "str", target: "all_enemies", damage: 6, targetEffect: { effect: "burning" }, blurb: "Flame bursts off you: every enemy beside you is struck and set Burning." },
-  // Signature abilities: one per class, on its signature weapon.
 };
 
 export interface WeaponDef {
@@ -328,7 +317,7 @@ export const WEAPONS: Record<string, WeaponDef> = {
   pager_axe: { id: "pager_axe", name: "Foghorn Axe", classId: "sre_warden", abilities: ["disarming_chop", "raise_guard"] },
   maul: { id: "maul", name: "Ship's Anchor", classId: "sre_warden", abilities: ["sturdy_blow", "stand_strong"] },
   grimoire: { id: "grimoire", name: "Drowned Grimoire", classId: "data_warlock", abilities: ["hex", "soul_drain"] },
-  // Signature weapons: each class's own ability plus a staple, drawn like a weapon the class already has.
+  // Drawn like another weapon of the class (looksLike), with no shape of their own.
   ballast_flail: { id: "ballast_flail", name: "Chainshot Flail", classId: "qa_paladin", abilities: ["flail_strike", "armor_crush"], looksLike: "mace" },
   barometer_rod: { id: "barometer_rod", name: "Barometer Rod", classId: "devops_mage", abilities: ["waterbolt", "lightning_strike"], looksLike: "staff" },
   gaff_hook: { id: "gaff_hook", name: "Gaff Hook", classId: "refactor_rogue", abilities: ["tear", "snag"], looksLike: "daggers" },

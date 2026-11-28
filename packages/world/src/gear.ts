@@ -110,7 +110,7 @@ export const WEAPON_ICON: Record<string, string> = {
   pistol: "pistol",
   blunderbuss: "blunderbuss",
   harpoon_gun: "harpoon-gun",
-  // Signature weapons, each with an icon of its own (saved items were moved over by migration 0031).
+  // Each class's third weapon, with an icon of its own (saved items were moved over by migration 0031).
   ballast_flail: "ballast-flail",
   barometer_rod: "barometer-rod",
   gaff_hook: "gaff-hook",
@@ -424,9 +424,8 @@ export function rollItem(rng: Rng, classId: string, quality: number, tier: numbe
   const statBonus = rollStatBonus(rng, classId, rarity, tier);
 
   if (kind === "weapon") {
-    // Good loot (lairs and bosses) can also be the class's signature weapon. Same one draw either way.
-    const cls = heroClass(classId);
-    const own = cls ? (quality >= 0.5 ? [...cls.weapons, cls.signature] : cls.weapons) : Object.keys(WEAPONS);
+    // Any of the class's weapons, each as likely as the next.
+    const own = heroClass(classId)?.weapons ?? Object.keys(WEAPONS);
     // A ship's gun turns up about one weapon drop in five, whatever the class.
     const gun = rng.chance(GUN_CHANCE) && guns;
     const pick = rng.pick(gun ? SHIPS_GUNS : own);

@@ -50,25 +50,21 @@ describe("hero classes", () => {
   });
 });
 
-describe("signature weapons", () => {
-  it("every class has a signature weapon of its own, with its own ability first", () => {
-    for (const c of HERO_CLASSES) {
-      const w = WEAPONS[c.signature];
-      expect(w?.classId).toBe(c.id);
-      expect(ABILITIES[w.abilities[0]]).toBeTruthy();
-      expect(WEAPONS[w.looksLike!]).toBeTruthy();
+describe("weapon drops", () => {
+  it("rolls each of a class's weapons about as often as the next, however good the loot", () => {
+    for (const quality of [0, 0.9]) {
+      const count: Record<string, number> = {};
+      for (let seed = 0; seed < 3000; seed++) {
+        const ref = rollItem(makeRng(seed), "qa_paladin", quality, 3, "main_hand", undefined, false).ref;
+        count[ref] = (count[ref] ?? 0) + 1;
+      }
+      const weapons = HERO_CLASSES.find((c) => c.id === "qa_paladin")!.weapons;
+      expect(Object.keys(count).sort()).toEqual([...weapons].sort());
+      for (const w of weapons) expect(count[w], `${w} at ${quality}`).toBeGreaterThan(3000 / weapons.length * 0.85);
     }
   });
 
-  it("drops only from good loot", () => {
-    const sig = new Set(HERO_CLASSES.map((c) => c.signature));
-    let low = 0;
-    let high = 0;
-    for (let seed = 0; seed < 400; seed++) {
-      if (sig.has(rollItem(makeRng(seed), "qa_paladin", 0.2, 3, "main_hand").ref)) low += 1;
-      if (sig.has(rollItem(makeRng(seed), "qa_paladin", 0.6, 3, "main_hand").ref)) high += 1;
-    }
-    expect(low).toBe(0);
-    expect(high).toBeGreaterThan(50);
+  it("draws a weapon with no shape of its own like another of the class's", () => {
+    for (const w of Object.values(WEAPONS)) if (w.looksLike) expect(WEAPONS[w.looksLike]?.classId, w.id).toBe(w.classId);
   });
 });
