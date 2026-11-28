@@ -64,7 +64,7 @@ export type GearTrait =
   | "hover" | "sure_footed" | "long_jump" | "blink" | "swift" | "light_step"
   | "lamp" | "clear_head"
   | "fireproof" | "thorns" | "ghostly"
-  | "steady" | "trailblazer" | "fleet";
+  | "steady" | "fleet";
 /** The traits a piece (or all a hero wears) has, each with its strength (1 for a trait with no number). */
 export type Traits = Partial<Record<GearTrait, number>>;
 
@@ -95,7 +95,6 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   thorns: { name: "Thorns", min: 2, max: 4, blurb: (n) => `Enemies that hit you in melee take ${n} damage` },
   ghostly: { name: "Ghostly", min: 1, max: 2, blurb: (n) => (n === 1 ? "The first attack against you each fight misses" : `The first ${n} attacks against you each fight miss`) },
   steady: { name: "Steady", min: 1, max: 1, blurb: () => "Can't be knocked Prone" },
-  trailblazer: { name: "Trailblazer", min: 1, max: 1, blurb: () => "Forest costs no extra walking" },
   fleet: { name: "Fleet", min: 1, max: 2, blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
 };
 
@@ -168,7 +167,6 @@ export const GEAR_TUNING = {
    * Each trait: what it costs to buy (at its `min`) and each further step of its strength; the least rarity a piece
    * must be to have it at all (`rarity`, never common: a common piece has no traits), and for a strength above its
    * `min`, the least rarity for each step in turn (`stepRarity`; a step it doesn't name needs what the one before did).
-   * Trailblazer is still a PLACEHOLDER (cost 1, from uncommon).
    */
   traits: {
     long_jump: { cost: 10, stepCost: 5, rarity: "uncommon" },
@@ -184,7 +182,6 @@ export const GEAR_TUNING = {
     clear_head: { cost: 15, stepCost: 0, rarity: "epic" },
     fireproof: { cost: 15, stepCost: 0, rarity: "rare" },
     steady: { cost: 12, stepCost: 0, rarity: "rare" },
-    trailblazer: { cost: 1, stepCost: 0, rarity: "uncommon" },
   } as Record<GearTrait, TraitTuning>,
   /** How a trait's further steps weigh when its own odds don't say. */
   traitGrowth: "medium" as GearRank,

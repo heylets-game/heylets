@@ -634,7 +634,7 @@ describe("turns", () => {
     expect(state.encounter!.turnNo).toBeGreaterThan(turn);
   });
 
-  it("charges 2 for forest and 1 more to climb, buying a stride at a time", () => {
+  it("charges 1 for trees, as for open ground, and 1 more to climb, buying a stride at a time", () => {
     let state = board((t) => { tileEdit(at(7, 6), { biome: "forest" })(t); tileEdit(at(6, 5), { elev: 1 })(t); });
     state.aiOff = true;
     hero(state, "ann", "qa_paladin", at(5, 6));
@@ -643,12 +643,12 @@ describe("turns", () => {
     const budget = () => state.encounter!.budgets.ann;
     budget().stride = 2;
     expect(budget()).toMatchObject({ ap: AP_TURN, move: 0 });
-    // Into the forest: 2, a stride's worth.
+    // Into the trees: 1, half a stride.
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(7, 6) });
-    expect(budget()).toMatchObject({ ap: AP_TURN - 1, move: 0 });
-    // One step back and up, onto open ground a level up: 1 + 1, another AP.
+    expect(budget()).toMatchObject({ ap: AP_TURN - 1, move: 1 });
+    // One step back and up, onto open ground a level up: 1 + 1, the stride's 1 left and another AP.
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 5) });
-    expect(budget()).toMatchObject({ ap: AP_TURN - 2, move: 0 });
+    expect(budget()).toMatchObject({ ap: AP_TURN - 2, move: 1 });
     expect(COMMON_ACTIONS).not.toHaveProperty("dash");
   });
 
@@ -697,10 +697,9 @@ describe("attacks", () => {
     expect(attackContext(state, ann, foe, { melee: true }).adv).toBe(1);
     expect(attackContext(state, ann, foe, far).adv).toBe(-1);
     foe.conditions = [];
-    // High ground, and a target among trees.
+    // High ground; a target among trees has no cover (trees are only scenery).
     expect(attackContext(state, { ...ann, pos: at(5, 5) }, foe, far).mods).toBe(2);
-    expect(attackContext(state, ann, { ...foe, pos: at(9, 5) }, far).mods).toBe(-2);
-    expect(attackContext(state, ann, { ...foe, pos: at(9, 5) }, { melee: true }).mods).toBe(0);
+    expect(attackContext(state, ann, { ...foe, pos: at(9, 5) }, far).mods).toBe(0);
   });
 
   it("makes shooting with an enemy beside you harder", () => {

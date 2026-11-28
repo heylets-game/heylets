@@ -179,7 +179,7 @@ function generateCaveFloor(seed: string, asked: ZoneOptions): ZonePlan {
   }
   // Rock: outcrops (or, underground, pillars and walls) that bar the way and block sight.
   for (let i = 0; i < count([0, 3, 6, 10][options.obstacles] + (caves ? 4 : 0)); i++) for (const p of clump(rng.pick(inner), rng.int(2, 5))) at(p).biome = "rock";
-  // Trees: slow going, and cover from a shot.
+  // Trees: only scenery in a fight, open ground like the rest (geometry.ts FIGHT_MOVE_COST).
   const woods = options.biome === "woods" ? 8 + options.obstacles * 3 : options.biome === "meadow" ? 3 + options.obstacles * 2 : options.biome === "shore" ? 2 : 0;
   for (let i = 0; i < count(woods); i++) for (const p of clump(rng.pick(inner), rng.int(4, 10))) if (at(p).biome === ground) at(p).biome = "forest";
   // Open water: inlets on a shore, a pond or a pool elsewhere.

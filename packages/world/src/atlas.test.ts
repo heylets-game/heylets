@@ -469,7 +469,7 @@ describe("the land a place stands on", () => {
         } else if (ground === "shore") expect(plan.scene!.backdrop, kind).toBe(node.clime === "ash" ? "lava" : options.site === "cove" ? "sea" : "mist");
         else expect(plan.scene!.backdrop, kind).not.toBe("sea");
         if (node.clime === "mire") expect(biomes.has("mud"), kind).toBe(true);
-        // Whatever ground is laid costs what open ground costs to cross (only trees cost more, and water and rock bar the way).
+        // Whatever ground is laid costs what open ground costs to cross (trees more on the map, but not in a fight; water and rock bar the way).
         for (const b of biomes) if (b !== "forest" && b !== "water" && b !== "rock") expect(MOVE_COST[b], `${kind} ${b}`).toBe(1);
       }
     }

@@ -513,7 +513,6 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (!opts.melee) {
     if (rise > 0) add("High ground", 2, "high ground");
     if (rise < 0) add("Uphill", -2, "shooting uphill");
-    if (tileAt(state.map, nearOf(target, attacker.pos))?.biome === "forest") add("Trees", -2, "the target is among trees");
   } else if (Math.abs(rise) >= 2) {
     // Only a ladder joins two that far apart: whoever holds the top of it has the better of it.
     if (rise > 0) add("Ladder", 2, "striking down a ladder");

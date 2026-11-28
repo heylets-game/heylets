@@ -3500,7 +3500,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               <strong>{hoverProp ? hoverProp.name : hoverPit === "lava" ? "Lava" : ground.biome === "plains" ? "Open ground" : ground.biome === "forest" ? "Trees" : ground.biome === "cave" ? "Cave floor" : ground.biome === "rock" ? "Rock" : ground.biome === "water" ? "Deep water" : ground.biome === "paved" ? "Paved stone" : ground.biome === "dock" ? "Planking" : ground.biome === "sand" ? "Sand" : "Ground"}</strong>
               <span className="muted">
                 {(ground.elev ?? 0) > 0 ? ` · ${ground.elev} up` : ""}
-                {hoverProp ? `${hoverProp.blocks ? " · bars the way" : ""}${hoverProp.hides ? " · blocks the view" : ""}` : ground.biome === "forest" ? " · 2 to cross, cover from shots" : ground.biome === "rock" ? " · blocks the way and the view" : ""}
+                {hoverProp ? `${hoverProp.blocks ? " · bars the way" : ""}${hoverProp.hides ? " · blocks the view" : ""}` : ground.biome === "rock" ? " · blocks the way and the view" : ""}
                 {hoverPit ? " · nobody walks in: whoever is knocked in is lost, unless they catch the edge" : ""}
               </span>
               {hoverProp && <div className="muted">{hoverProp.blurb}</div>}

@@ -65,10 +65,11 @@ describe("what of the moment a roll carries", () => {
     const { state, ann, wolf } = setUp({ wolfIn: "forest" });
     wolf.conditions.push({ kind: "exposed", rounds: 2 }, { kind: "sundered", rounds: 2 });
     const roll = attackRoll(ctxOf(state), ann, wolf, { label: "Shot", bonus: 3, melee: false });
-    expect(roll.mods).toEqual([{ name: "High ground", n: 2 }, { name: "Trees", n: -2 }]);
+    // Trees are only scenery: no cover.
+    expect(roll.mods).toEqual([{ name: "High ground", n: 2 }]);
     expect(roll.vsMods?.map((m) => m.name)).toEqual(["Sundered"]);
     expect(roll.advWhy).toEqual(["Exposed"]);
-    expect(roll.bonus).toBe(3);
+    expect(roll.bonus).toBe(3 + 2);
     expect(roll.vs).toBe(defenceOf(wolf, state));
   });
 
