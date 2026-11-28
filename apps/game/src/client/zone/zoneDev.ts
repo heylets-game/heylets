@@ -27,6 +27,11 @@ export interface ZoneDevState {
   anywhere: boolean;
   /** The camera never moves of itself (WorldRenderer.setStill). This viewer's alone, and remembered on this device (setCameraStill). */
   cameraStill: boolean;
+  /**
+   * The open sea pushed to one kind of weather's (render/seaState.ts SEA_STATES), whatever the sky is doing: for
+   * seeing a ship in heavy seas. Null: the sea the weather makes. This viewer's alone (WorldRenderer.pushSea).
+   */
+  sea: "fair" | "overcast" | "rain" | "storm" | null;
 }
 
 
@@ -61,7 +66,7 @@ const recallStill = (): boolean => {
   }
 };
 
-let state: ZoneDevState = { open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null, anywhere: false, cameraStill: recallStill() };
+let state: ZoneDevState = { open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null, anywhere: false, cameraStill: recallStill(), sea: null };
 const listeners = new Set<() => void>();
 
 export function setZoneDev(next: Partial<ZoneDevState>): void {

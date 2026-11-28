@@ -187,6 +187,16 @@ export function MapsTab() {
             <label title="On a voyage: no squid surface and no boarders come over the rail, so the ship can be tried out. Rocks and salvage still drift by."><input type="checkbox" checked={dev.flags.calmSea} onChange={(e) => send({ op: "calm_sea", on: e.target.checked })} /> Calm seas (no squid or boarders)</label>
             <label><input type="checkbox" checked={dev.flags.timerOff} onChange={(e) => send({ op: "timer", off: e.target.checked })} /> No turn timer</label>
             <label title="Nobody is followed and no shot is framed: the camera goes only where you pan it. Yours alone, remembered on this device."><input type="checkbox" checked={dev.cameraStill} onChange={(e) => setCameraStill(e.target.checked)} /> No camera follow</label>
+            <label title="The open sea (on a voyage) as one kind of weather makes it, whatever the sky is doing. Yours alone.">
+              Sea{" "}
+              <select value={dev.sea ?? ""} onChange={(e) => setZoneDev({ sea: (e.target.value || null) as typeof dev.sea })}>
+                <option value="">as the weather has it</option>
+                <option value="fair">fair</option>
+                <option value="overcast">overcast</option>
+                <option value="rain">rain</option>
+                <option value="storm">heavy seas (storm)</option>
+              </select>
+            </label>
           </div>
           </DevSection>
           <DevSection id="maps.place" title="Enemies & ground" open>

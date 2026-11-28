@@ -314,6 +314,10 @@ function stationModel(station: Station): THREE.Object3D {
     const gun = built.model;
     // Its barrel runs up its own height: tipped over to lie level, muzzle outboard, a little above the rail.
     gun.scale.setScalar(GUN_SCALE);
+    // Laid over the other way, a gun would lie on its back: the starboard one is first turned half about its own
+    // barrel, so both sit right way up (the turn about the barrel is made first, then the lay over: "ZYX").
+    gun.rotation.order = "ZYX";
+    gun.rotation.y = station.side > 0 ? Math.PI : 0;
     gun.rotation.z = (-station.side * Math.PI) / 2 + station.side * 0.12;
     gun.position.set(station.side * 0.12, 0.7, 0);
     g.add(gun);

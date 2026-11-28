@@ -175,6 +175,7 @@ import { label } from "./labels";
 import { FLOURISH, GUARDS, SONG_MOOD, SOUND_KIND, SUMMONS, THROW_COLOR, aimKind, fxFor } from "./zone/abilityFx";
 import { HERO_JOIN_WORDS, JOIN_WORDS, bandName, heroJoinUnit, joinCauseUnit } from "./zone/joinCause";
 import { RETORTS, enemyAbilityNamed, ownRoute } from "./zone/ownMoves";
+import { SEA_STATES } from "./render/seaState";
 import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
 import { believe, foreseeWalk, giveUp, settle, standing, type Ahead } from "./zone/ahead";
@@ -2127,6 +2128,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   }, []);
   // The dev switch for a camera that never moves of itself (the Maps tab).
   useEffect(() => renderer.current?.setStill(dev.cameraStill), [dev.cameraStill]);
+  // The dev toolbox's sea: pushed all the way to one kind of weather's, or left to the sky.
+  useEffect(() => renderer.current?.pushSea(dev.sea ? SEA_STATES[dev.sea] : null), [dev.sea]);
 
   // The dev toolbox's way in: while this zone is on screen it can send dev actions and arm a tool.
   const send = zone.send;
