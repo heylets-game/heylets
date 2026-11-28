@@ -140,6 +140,18 @@ export function boardingProblem(ship: ShipDef, units: readonly { id: string; sid
   return ashoreProblem(ship, ashore, arriving.length);
 }
 
+/**
+ * Why the crew's ship cannot set out for a place this far out, in words for the crew; or null if she can: it lies
+ * beyond her reach (`reachProblem`), or her hull is holed through and wants mending first. `hull` is what is left
+ * of it.
+ */
+export function sailProblem(ship: ShipDef, hull: number, ring: number, place: string): string | null {
+  const far = reachProblem(ship, ring, place);
+  if (far) return far;
+  if (cleanHull(ship, hull) <= 0) return `The ${ship.name}'s hull is holed through. Mend her with wood at the works before she sails again.`;
+  return null;
+}
+
 // ---------- the hull ----------
 
 /** How much hull one piece of wood mends. (A tuning value, like the ships' own numbers.) */

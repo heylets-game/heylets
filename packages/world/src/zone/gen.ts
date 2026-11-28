@@ -73,13 +73,14 @@ export function zoneOptions(raw: unknown): ZoneOptions {
 
 /** A voyage's ship as it came off the wire, made safe; or null if it is none. */
 function cleanVoyage(raw: unknown): ZoneOptions["voyage"] | null {
-  const v = (raw && typeof raw === "object" ? raw : null) as { deck?: { cols?: unknown; rows?: unknown }; hull?: unknown; sound?: unknown; hold?: unknown; ms?: unknown } | null;
+  const v = (raw && typeof raw === "object" ? raw : null) as { ship?: unknown; deck?: { cols?: unknown; rows?: unknown }; hull?: unknown; sound?: unknown; hold?: unknown; ms?: unknown } | null;
   if (!v || !v.deck) return null;
   const hull = whole(v.hull, 10, 1000, 60);
   return {
+    ...(typeof v.ship === "string" && /^[a-z]{1,20}$/.test(v.ship) ? { ship: v.ship } : {}),
     deck: { cols: whole(v.deck.cols, 3, 5, 3), rows: whole(v.deck.rows, 6, 14, 8) },
     hull,
-    ...(typeof v.sound === "number" ? { sound: whole(v.sound, 1, hull, hull) } : {}),
+    ...(typeof v.sound === "number" ? { sound: whole(v.sound, 0, hull, hull) } : {}),
     hold: whole(v.hold, 1, 60, 8),
     ...(typeof v.ms === "number" ? { ms: whole(v.ms, 20_000, 600_000, 150_000) } : {}),
   };

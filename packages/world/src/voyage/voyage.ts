@@ -31,6 +31,8 @@ import { SEA_THINGS, haulOf, type Salvage } from "./seathings";
 
 /** What a map's options say of the ship a voyage is sailed on (voyage/ships.ts `ShipDef` has these). */
 export interface VoyageOptions {
+  /** Which of the crew's ships she is (voyage/ships.ts `SHIPS`): whose hull the voyage wears, and what is drawn. Left out: the Sloop. */
+  ship?: string;
   /** Her deck, in hexes: columns across, rows from stern to bow. */
   deck: { cols: number; rows: number };
   /** How much her hull takes, and how much it had left when she set out. */

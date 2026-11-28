@@ -8,7 +8,7 @@
 // hull where there is none. Nothing wears a hull yet (the sea encounters
 // will); this file reads it, and mends it with a hero's wood.
 
-import { checkMend, cleanHull, crewShip, projectById, type CrewShip, type ShipDef } from "@gantt-quest/world";
+import { checkMend, cleanHull, crewShip, projectById, shipById, type CrewShip, type ShipDef } from "@gantt-quest/world";
 
 /** The ship a crew sails (the best it owns) and how her hull stands. */
 export async function shipOf(db: D1Database, crewId: string): Promise<{ ship: ShipDef; hull: number }> {
@@ -19,6 +19,23 @@ export async function shipOf(db: D1Database, crewId: string): Promise<{ ship: Sh
   const ship = crewShip((built.results as { project_id: string }[]).map((r) => r.project_id).filter((id) => !!projectById(id)));
   const row = (hulls.results as { ship_id: string; hull: number }[]).find((r) => r.ship_id === ship.id);
   return { ship, hull: cleanHull(ship, row?.hull) };
+}
+
+/**
+ * A voyage has worn a ship's hull by `damage` (how much less she came home with than she set out with): taken off
+ * what the yard has for her, never below nothing. Off whatever stands now, so mending done while she was out is kept.
+ */
+export async function wearShip(db: D1Database, crewId: string, shipId: string, damage: number): Promise<void> {
+  const ship = shipById(shipId);
+  if (!ship || !(damage > 0)) return;
+  const worn = Math.round(damage);
+  await db
+    .prepare(
+      `INSERT INTO crew_ships (crew_id, ship_id, hull, updated_at) VALUES (?1, ?2, MAX(0, ?3 - ?4), ?5)
+       ON CONFLICT(crew_id, ship_id) DO UPDATE SET hull = MAX(0, crew_ships.hull - ?4), updated_at = ?5`,
+    )
+    .bind(crewId, ship.id, ship.hull, worn, Date.now())
+    .run();
 }
 
 /** A crew's ship as its Harbor is told of it. */
