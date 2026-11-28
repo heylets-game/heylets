@@ -13,6 +13,7 @@
 // The numbers it is all made with are in one table, GEAR_TUNING.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
+import type { Rarity } from "./gear";
 import type { Rng } from "./rng";
 
 // ---------- ranks ----------
@@ -60,7 +61,7 @@ const tidy = (n: number): number => Math.round(n * 100) / 100;
 /** A special bonus a piece of gear can have besides its numbers (Spring heels, Thorns). */
 export type GearTrait =
   | "hover" | "sure_footed" | "long_jump" | "blink" | "swift" | "light_step"
-  | "quick" | "lamp" | "clear_head"
+  | "lamp" | "clear_head"
   | "fireproof" | "thorns" | "ghostly"
   | "steady" | "trailblazer" | "fleet";
 /** The traits a piece (or all a hero wears) has, each with its strength (1 for a trait with no number). */
@@ -81,11 +82,10 @@ export interface TraitDef {
 export const TRAITS: Record<GearTrait, TraitDef> = {
   hover: { name: "Hover", min: 1, max: 1, blurb: () => "Floats above the ground: nothing on it touches you but fire, and oil and slime don't slow you" },
   sure_footed: { name: "Sure-footed", min: 1, max: 1, blurb: () => "Never slip on ice, and oil and slime don't slow you" },
-  long_jump: { name: "Spring heels", min: 1, max: 2, blurb: (n) => `Jump reaches ${n} ${n === 1 ? "hex" : "hexes"} farther and costs 1 AP less` },
+  long_jump: { name: "Spring heels", min: 1, max: 3, blurb: (n) => `Jump reaches ${n} ${n === 1 ? "hex" : "hexes"} farther and costs 1 AP less` },
   blink: { name: "Blink", min: 5, max: 7, blurb: (n) => `Jump can teleport you up to ${n} hexes for ${BLINK_AP} AP, past anything in the way` },
-  swift: { name: "Swift", min: 1, max: 2, blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
+  swift: { name: "Swift", min: 1, max: 3, blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
   light_step: { name: "Light step", min: 1, max: 1, blurb: () => "Walking away from an enemy draws no free attack" },
-  quick: { name: "Quick off the mark", min: 1, max: 4, blurb: (n) => `+${n} to going first in a fight` },
   lamp: { name: "Lamp", min: 1, max: 1, blurb: () => "Lights the dark around you, like a lantern that never burns down" },
   clear_head: { name: "Clear head", min: 1, max: 1, blurb: () => "Can't be Stunned" },
   fireproof: { name: "Fireproof", min: 1, max: 1, blurb: () => "Can't be set Burning (fire on the ground still scorches as you cross)" },
@@ -151,18 +151,38 @@ export const GEAR_TUNING = {
   stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1, wis: 1 } as Record<StatKey, number>,
   /** What each extra costs a step of, and how much a step adds. */
   extras: {
-    defence: { cost: 1, step: 1 },
-    to_hit: { cost: 1, step: 1 },
-    saves: { cost: 1, step: 1 },
+    defence: { cost: 3, step: 1 },
+    to_hit: { cost: 3, step: 1 },
+    saves: { cost: 3, step: 1 },
     damage: { cost: 1, step: 1 },
-    healing: { cost: 1, step: 1 },
-    max_hp: { cost: 1, step: 1 },
-    initiative: { cost: 1, step: 1 },
-    crit: { cost: 1, step: 0.05 },
-    save_dc: { cost: 1, step: 1 },
+    healing: { cost: 2, step: 1 },
+    max_hp: { cost: 1, step: 2 },
+    initiative: { cost: 3, step: 1 },
+    crit: { cost: 3, step: 0.01 },
+    save_dc: { cost: 3, step: 1 },
   } as Record<GearExtra, { cost: number; step: number }>,
-  /** What each trait costs to buy (at its `min`), and each further step of its strength. */
-  traits: Object.fromEntries(GEAR_TRAITS.map((t) => [t, { cost: 1, stepCost: 1 }])) as Record<GearTrait, { cost: number; stepCost: number }>,
+  /**
+   * Each trait: what it costs to buy (at its `min`) and each further step of its strength; the least rarity a piece
+   * must be to have it at all (`rarity`, never common: a common piece has no traits), and for a strength above its
+   * `min`, the least rarity for each step in turn (`stepRarity`; a step it doesn't name needs what the one before did).
+   * The traits with no strength are still PLACEHOLDERS (cost 1, from uncommon).
+   */
+  traits: {
+    long_jump: { cost: 10, stepCost: 5, rarity: "uncommon" },
+    blink: { cost: 15, stepCost: 5, rarity: "rare" },
+    swift: { cost: 15, stepCost: 7, rarity: "uncommon", stepRarity: ["rare", "epic"] },
+    thorns: { cost: 7, stepCost: 3, rarity: "uncommon" },
+    ghostly: { cost: 20, stepCost: 10, rarity: "epic", stepRarity: ["legendary"] },
+    fleet: { cost: 25, stepCost: 15, rarity: "epic" },
+    hover: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    sure_footed: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    light_step: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    lamp: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    clear_head: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    fireproof: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    steady: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    trailblazer: { cost: 1, stepCost: 0, rarity: "uncommon" },
+  } as Record<GearTrait, TraitTuning>,
   /** How a trait's further steps weigh when its own odds don't say. */
   traitGrowth: "medium" as GearRank,
   /** Each group's share of the drops for a slot (GearProfile.group): the universal weapons, a fifth of the weapons found. */
@@ -170,6 +190,33 @@ export const GEAR_TUNING = {
   /** The chance a drop is one of the pieces that favour the hero it is for, when there are any (and any others). */
   favoured: 0.75,
 };
+
+/** What a trait costs and which rarities can have it (GEAR_TUNING.traits). */
+export interface TraitTuning {
+  cost: number;
+  stepCost: number;
+  rarity: Exclude<Rarity, "common">;
+  stepRarity?: readonly Rarity[];
+}
+
+/** The rarities in order, for comparing (gear.ts RARITIES, which this can't import without a loop). */
+const RARITY_RANK: Record<Rarity, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
+
+/** The least rarity a piece must be to have `trait` at strength `n` (GEAR_TUNING.traits). */
+export function traitFloor(trait: GearTrait, n: number): Rarity {
+  const tune = GEAR_TUNING.traits[trait];
+  let floor: Rarity = tune.rarity;
+  for (let step = 1; step <= n - TRAITS[trait].min; step++) floor = tune.stepRarity?.[step - 1] ?? floor;
+  return floor;
+}
+
+/** The strongest `trait` can be on a piece of `rarity`: 0 if it can't be had there at all. */
+export function traitCeiling(trait: GearTrait, rarity: Rarity): number {
+  const def = TRAITS[trait];
+  let n = 0;
+  for (let k = def.min; k <= def.max; k++) if (RARITY_RANK[traitFloor(trait, k)] <= RARITY_RANK[rarity]) n = k;
+  return n;
+}
 
 /** The rating a piece of this rarity (its index, 0 for common) and tier has to spend (GEAR_TUNING.rating). */
 export function gearRating(rarityIndex: number, tier: number): number {
@@ -190,28 +237,34 @@ export interface GearRoll {
 /** Room for the error in adding fractions: a cost of 0.3 is paid out of 0.3 left. */
 const EPS = 1e-9;
 
+/** What a piece has already and keeps when it is made again (spendRating `kept`). */
+export type KeptGear = Partial<Pick<GearRoll, "traits" | "extras">>;
+
 /**
- * Spend `rating` on what `profile` allows: its traits first, each on its own chance if the budget can pay for it, then
- * point by point on its stats, its extras and steps of the traits it got, each draw weighted by rank, until nothing
- * left can be paid for. `allTraits` buys every trait on its list, at its most, whatever the chance or the budget
- * (the dev toolbox's way of making a piece to try). `kept` are traits the piece has already, at their strength, paid
- * for out of the rating before anything else (gear.ts rerollItem: old gear keeps its traits); the rest of its list
- * is bought as for any piece, and kept ones can grow as bought ones do.
+ * Spend `rating` on what `profile` allows a piece of `rarity`: its traits first, each on its own chance if the budget
+ * can pay for it and the rarity is high enough (traitFloor), then point by point on its stats, its extras and steps of
+ * the traits it got (as far as the rarity allows, traitCeiling), each draw weighted by rank, until nothing left can be
+ * paid for. `allTraits` buys every trait on its list the rarity allows, at the most it allows, whatever the chance or
+ * the budget (the dev toolbox's way of making a piece to try). `kept` is what the piece has already, at its strength,
+ * paid for out of the rating before anything else (reroll.ts: old gear keeps its traits, and what a trait turned
+ * into); the rest of its list is bought as for any piece, and a kept trait can grow as a bought one does.
  */
-export function spendRating(rng: Rng, profile: GearProfile, rating: number, allTraits = false, kept: Traits = {}): GearRoll {
+export function spendRating(rng: Rng, profile: GearProfile, rating: number, rarity: Rarity, opts: { allTraits?: boolean; kept?: KeptGear } = {}): GearRoll {
   const t = GEAR_TUNING;
-  const out: GearRoll = { statBonus: {}, extras: {}, traits: { ...kept } };
-  let left = rating - ratingSpent({ statBonus: {}, traits: kept });
+  const kept = opts.kept ?? {};
+  const out: GearRoll = { statBonus: {}, extras: { ...kept.extras }, traits: { ...kept.traits } };
+  let left = rating - ratingSpent({ statBonus: {}, ...kept });
   for (const odds of profile.traits ?? []) {
     if (out.traits[odds.trait] !== undefined) continue;
-    const def = TRAITS[odds.trait];
-    if (allTraits) {
-      out.traits[odds.trait] = def.max;
+    const top = traitCeiling(odds.trait, rarity);
+    if (top === 0) continue;
+    if (opts.allTraits) {
+      out.traits[odds.trait] = top;
       continue;
     }
     const cost = t.traits[odds.trait].cost;
     if (cost <= left + EPS && rng.chance(odds.chance)) {
-      out.traits[odds.trait] = def.min;
+      out.traits[odds.trait] = TRAITS[odds.trait].min;
       left -= cost;
     }
   }
@@ -230,7 +283,7 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, allT
     }
     for (const odds of profile.traits ?? []) {
       const n = out.traits[odds.trait];
-      if (n !== undefined && n < TRAITS[odds.trait].max) offer(odds.grow ?? t.traitGrowth, t.traits[odds.trait].stepCost, () => (out.traits[odds.trait] = n + 1));
+      if (n !== undefined && n < traitCeiling(odds.trait, rarity)) offer(odds.grow ?? t.traitGrowth, t.traits[odds.trait].stepCost, () => (out.traits[odds.trait] = n + 1));
     }
     if (buys.length === 0) break;
     let r = rng.next() * buys.reduce((a, b) => a + b.weight, 0);

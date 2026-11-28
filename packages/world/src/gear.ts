@@ -14,7 +14,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import { WEAPONS, heroClass } from "./content";
 import { atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, TRAITS, extraText, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_EXTRAS, GEAR_TRAITS, TRAITS, extraText, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -172,7 +172,7 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "tricorn", name: "Tricorn", icon: "tricorn" },
     { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat" },
     { ref: "bandana", name: "Bandana", icon: "bandana" },
-    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", traits: [{ trait: "quick", chance: 1 }] },
+    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", extras: { initiative: "medium" } },
     { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", traits: [{ trait: "lamp", chance: 1 }] },
     { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", traits: [{ trait: "clear_head", chance: 1 }] },
   ],
@@ -331,7 +331,13 @@ export function profileOfRef(ref: string): GearProfile | undefined {
 
 /** An item's extras and traits as a saved row keeps them (`extras_json`, `traits_json`, null for none), back on the item. */
 export function savedGear(row: { extras_json?: string | null; traits_json?: string | null }): Pick<ItemDef, "extras" | "traits"> {
-  return madeOf({ extras: row.extras_json ? (JSON.parse(row.extras_json) as Extras) : undefined, traits: row.traits_json ? (JSON.parse(row.traits_json) as Traits) : undefined });
+  // Only extras and traits there still are: one taken out of the game since the row was saved is not read back.
+  const known = <K extends string>(json: string | null | undefined, keys: readonly K[]): Partial<Record<K, number>> | undefined => {
+    if (!json) return undefined;
+    const all = JSON.parse(json) as Record<string, number>;
+    return Object.fromEntries(Object.entries(all).filter(([k]) => (keys as readonly string[]).includes(k))) as Partial<Record<K, number>>;
+  };
+  return madeOf({ extras: known(row.extras_json, GEAR_EXTRAS), traits: known(row.traits_json, GEAR_TRAITS) });
 }
 
 /** An item's extras and traits as a row is saved with them (savedGear reads them back): JSON, or null for none. */
@@ -367,7 +373,7 @@ export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1
 
 /** A weapon of this rarity and tier, made from its profile (spendRating). */
 function makeWeapon(rng: Rng, weaponId: string, rarity: Rarity, tier: number, allTraits = false): ItemDef {
-  const made = spendRating(rng, weaponProfile(weaponId), gearRating(rarityIndex(rarity), tier), allTraits);
+  const made = spendRating(rng, weaponProfile(weaponId), gearRating(rarityIndex(rarity), tier), rarity, { allTraits });
   return weaponItem(weaponId, rarity, tier, made.statBonus, made);
 }
 
@@ -400,7 +406,7 @@ export function rollItem(rng: Rng, classId: string, quality: number, tier: numbe
     return makeWeapon(rng, pickFavoured(rng, usable.map(weaponProfile), classId).id, rarity, tier);
   }
   const base = pickFavoured(rng, BASES[slot].filter((b) => madeIn(b, rarity)), classId);
-  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier)));
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity));
 }
 
 /** Whether a base is ever made in this rarity. */
@@ -440,7 +446,7 @@ export function itemOfRef(rng: Rng, _classId: string, ref: string, rarity: Rarit
   // Starting clothes are never made this way; a base is never made below its floor.
   if (!base) return undefined;
   if (!madeIn(base, rarity)) rarity = base.min!;
-  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), true));
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity, { allTraits: true }));
 }
 
 // ---------- what gear does ----------

@@ -17,8 +17,9 @@ line off once it is done.
 
 ## Gear
 
-- Set the gear rating's numbers in `GEAR_TUNING` (`packages/world/src/gearstats.ts`): the rating by rarity and tier, the
-  weight of each rank, and the cost of each stat, a step of each extra and each trait. All are placeholders.
+- Set the rest of `GEAR_TUNING` (`packages/world/src/gearstats.ts`): the
+  weight of each rank, and the cost of the traits with no strength (hover, sure_footed, light_step, lamp, clear_head,
+  fireproof, steady, trailblazer) and their rarity floors. Those are placeholders; the rest is set.
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
 - Give every weapon and base its own profile (`WEAPON_GEAR` and `BASES` in `packages/world/src/gear.ts`): its stat

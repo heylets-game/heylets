@@ -316,7 +316,7 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
   if (enc.order.includes(unit.id)) return;
   if (enc.init[unit.id] === undefined) {
     // A Lookout's Cap: quicker off the mark.
-    const bonus = unit.side === "hero" ? heroInitiative(unit.stats ?? { int_stat: 5 }) + traitOf(unit, "quick") + extraOf(unit, "initiative") : (ENEMIES[unit.kind]?.init ?? 0);
+    const bonus = unit.side === "hero" ? heroInitiative(unit.stats ?? { int_stat: 5 }) + extraOf(unit, "initiative") : (ENEMIES[unit.kind]?.init ?? 0);
     const roll = d20(ctx.rng, { kind: "initiative", id: unit.id, label: "Initiative", bonus, vs: 0, adv: 0 });
     ctx.events.push({ t: "roll", roll });
     enc.init[unit.id] = roll.total;
