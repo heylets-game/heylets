@@ -70,7 +70,8 @@ const SWIVEL_MAX = 1.35;
 const MAN_AT = -1.0;
 /** A harpoon in flight: how long it takes, at least and for each world unit it flies; how long the catch takes hauling in. */
 const FLIGHT = { base: 0.2, perUnit: 0.035 };
-const HAUL_S = 1.0;
+/** The least a catch takes hauling in, however late the bolt strikes: otherwise it comes in as long as the gun takes to load again. */
+const HAUL_MIN_S = 0.6;
 /** How long a line holds in something that wants another before it is let go, and an empty line takes coming back. */
 const HOLD_S = 0.5;
 const BACK_S = 0.5;
@@ -94,6 +95,10 @@ interface HarpoonShot {
   flight: number;
   t: number;
   phase: "fly" | "wait" | "haul" | "hold" | "back";
+  /** When the gun is loaded again (voyage time, ms): the line is in at that moment, haul or no haul. */
+  readyAt: number;
+  /** How long the line coming in (`haul` or `back`) takes, worked out from `readyAt` as it starts. */
+  span: number;
   result?: { n?: number; haul: boolean };
   /** What it struck, as drawn: hauled in with it. */
   catch?: THREE.Object3D;
@@ -432,6 +437,11 @@ class VoyageLayer {
   private readonly ray = new THREE.Raycaster();
   private readonly sea = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_TOP);
   private readonly power: HTMLDivElement = Object.assign(document.createElement("div"), { className: "harpoon-power" });
+  /**
+   * Over each harpoon gun while its line is hauled in: a ring filling round as it comes in, gone once the gun is ready
+   * again, facing the camera.
+   */
+  private reloads = new Map<string, { group: THREE.Group; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }>();
   /** Harpoons loosed and on their way, by gun (one each: a gun is not loosed again until its line is in). */
   private shots = new Map<string, HarpoonShot>();
   /** Things struck and being hauled in, kept off the sea's own drawing until they are aboard. */
@@ -705,6 +715,41 @@ class VoyageLayer {
     this.fire?.(drawing.station, { x: aimed.land.x - from.x, y: aimed.land.y - from.y });
   };
 
+  /** The reload rings over the guns: how far each line is hauled in, from when it was loosed to when it is ready. */
+  private reloadTick(camera: THREE.Camera) {
+    if (!this.v || !this.voyage) return;
+    const now = this.now();
+    const reload = STATIONS.harpoon.reload;
+    for (const station of stationsOn(this.v)) {
+      if (station.kind !== "harpoon") continue;
+      const left = (this.voyage.ready[station.id] ?? 0) - now;
+      let shown = this.reloads.get(station.id);
+      if (left <= 0 || this.voyage.outcome) {
+        if (shown) shown.group.visible = false;
+        continue;
+      }
+      if (!shown) {
+        const group = new THREE.Group();
+        const back = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.28, 24), new THREE.MeshBasicMaterial({ color: "#1c0d0e", transparent: true, opacity: 0.7, depthWrite: false }));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.28, 24, 1, 0, 0.01), new THREE.MeshBasicMaterial({ color: "#f6e2a1", transparent: true, opacity: 0.95, depthWrite: false }));
+        ring.position.z = 0.001;
+        group.add(back, ring);
+        group.renderOrder = 4;
+        this.group.add(group);
+        shown = { group, ring };
+        this.reloads.set(station.id, shown);
+      }
+      const done = Math.max(0, Math.min(1, 1 - left / reload));
+      // Filled round from the top, clockwise, as the line comes in.
+      shown.ring.geometry.dispose();
+      shown.ring.geometry = new THREE.RingGeometry(0.2, 0.28, 24, 1, Math.PI / 2 - done * Math.PI * 2, done * Math.PI * 2);
+      shown.group.visible = true;
+      const model = this.models.get(station.id);
+      if (model) shown.group.position.copy(model.position).add(new THREE.Vector3(0, 1.45, 0));
+      shown.group.quaternion.copy(camera.quaternion);
+    }
+  }
+
   /** Loose a harpoon from a gun's muzzle toward `to` (a world point on the water). */
   private shoot(station: Station, to: THREE.Vector3, mine: boolean): HarpoonShot {
     this.shots.get(station.id) && this.endShot(this.shots.get(station.id)!);
@@ -727,7 +772,7 @@ class VoyageLayer {
     rope.frustumCulled = false;
     this.group.add(bolt, rope);
     const far = Math.hypot(to.x - from.x, to.z - from.z);
-    const shot: HarpoonShot = { station, mine, from, to: to.clone(), flight: FLIGHT.base + far * FLIGHT.perUnit, t: 0, phase: "fly", at: from.clone(), bolt, rope };
+    const shot: HarpoonShot = { station, mine, from, to: to.clone(), flight: FLIGHT.base + far * FLIGHT.perUnit, t: 0, phase: "fly", readyAt: this.now() + STATIONS.harpoon.reload, span: BACK_S, at: from.clone(), bolt, rope };
     this.shots.set(station.id, shot);
     audio.play(["zone.throw"], { at: { x: from.x, z: from.z } });
     return shot;
@@ -793,7 +838,7 @@ class VoyageLayer {
         }
       } else if (shot.phase === "haul") {
         // Hauled in to the gun, skimming the water and lifted out of it at the last.
-        const k = Math.min(1, shot.t / HAUL_S);
+        const k = Math.min(1, shot.t / shot.span);
         const e = k * k * (3 - 2 * k);
         p.copy(shot.at).lerp(muzzle, e);
         p.y += Math.sin(Math.PI * e) * 0.35;
@@ -811,9 +856,9 @@ class VoyageLayer {
         }
       } else if (shot.phase === "hold") {
         if (shot.catch) p.copy(shot.catch.position).setY(SEA_TOP + 0.15);
-        if (shot.t > HOLD_S) this.backFrom(shot);
+        if (shot.t > Math.min(HOLD_S, this.lineLeft(shot) - 0.3)) this.backFrom(shot);
       } else {
-        const k = Math.min(1, shot.t / BACK_S);
+        const k = Math.min(1, shot.t / shot.span);
         p.copy(shot.at).lerp(muzzle, k);
         p.y += Math.sin(Math.PI * k) * 0.2;
         if (k >= 1) {
@@ -821,10 +866,11 @@ class VoyageLayer {
           continue;
         }
       }
-      // The line from the gun to the bolt.
+      // The line from the gun to the bolt, made fast at its tail.
+      const tail = shot.bolt.localToWorld(new THREE.Vector3(0, 0, -0.35));
       const line = shot.rope.geometry.getAttribute("position") as THREE.BufferAttribute;
       line.setXYZ(0, muzzle.x, muzzle.y, muzzle.z);
-      line.setXYZ(1, p.x, p.y, p.z);
+      line.setXYZ(1, tail.x, tail.y, tail.z);
       line.needsUpdate = true;
     }
   }
@@ -849,6 +895,8 @@ class VoyageLayer {
       shot.at.copy(at);
       shot.t = 0;
       shot.phase = shot.result.haul ? "haul" : "hold";
+      // A catch comes in for as long as the gun takes to load again: it is aboard as the gun is ready.
+      if (shot.phase === "haul") shot.span = Math.max(HAUL_MIN_S, this.lineLeft(shot));
       return;
     }
     audio.play(["gather.fish.splash"], { at: where });
@@ -859,6 +907,14 @@ class VoyageLayer {
     shot.at.copy(shot.bolt.position);
     shot.t = 0;
     shot.phase = "back";
+    shot.span = Math.max(BACK_S * 0.5, this.lineLeft(shot));
+  }
+
+  /** How long until a shot's gun is loaded again, in seconds: from the server's word once it has come, else from when it was loosed. */
+  private lineLeft(shot: HarpoonShot): number {
+    const ready = this.voyage?.ready[shot.station.id];
+    const at = ready !== undefined && ready > shot.readyAt - STATIONS.harpoon.reload ? ready : shot.readyAt;
+    return Math.max(0, (at - this.now()) / 1000);
   }
 
   private endShot(shot: HarpoonShot) {
@@ -980,6 +1036,7 @@ class VoyageLayer {
     this.camera = camera;
     this.aimTick(clock);
     this.shotsTick(dt);
+    this.reloadTick(camera);
     this.bursts = this.bursts.filter((b) => b.step(dt) || (this.group.remove(b.group), false));
     this.sail(clock, dt, camera);
     for (let i = this.lines.length - 1; i >= 0; i--) {
