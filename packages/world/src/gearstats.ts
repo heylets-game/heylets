@@ -195,6 +195,18 @@ export const GEAR_TUNING = {
     fireproof: { cost: 15, stepCost: 0, rarity: "rare" },
     steady: { cost: 12, stepCost: 0, rarity: "rare" },
   } as Record<GearTrait, TraitTuning>,
+  /**
+   * How many different extras and traits a piece of each rarity can have, at most (each extra at as many steps as it
+   * is bought, each trait at whatever strength it grows to). What a piece is made again with (spendRating `kept`) it
+   * keeps even past these; only no more are added.
+   */
+  kinds: {
+    common: { extras: 1, traits: 0 },
+    uncommon: { extras: 2, traits: 1 },
+    rare: { extras: 2, traits: 1 },
+    epic: { extras: 3, traits: 2 },
+    legendary: { extras: 3, traits: 3 },
+  } as Record<Rarity, { extras: number; traits: number }>,
   /** How a trait's further steps weigh when its own odds don't say. */
   traitGrowth: "medium" as GearRank,
   /** Each group's share of the drops for a slot (GearProfile.group): the universal weapons, a fifth of the weapons found. */
@@ -266,8 +278,11 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, rari
   const kept = opts.kept ?? {};
   const out: GearRoll = { statBonus: {}, extras: { ...kept.extras }, traits: { ...kept.traits } };
   let left = rating - ratingSpent({ statBonus: {}, ...kept });
+  const most = t.kinds[rarity];
+  const count = (on: object) => Object.keys(on).length;
   for (const odds of profile.traits ?? []) {
     if (out.traits[odds.trait] !== undefined) continue;
+    if (count(out.traits) >= most.traits) break;
     const top = traitCeiling(odds.trait, rarity);
     if (top === 0) continue;
     if (opts.allTraits) {
@@ -292,6 +307,7 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, rari
     for (const [extra, rank] of Object.entries(profile.extras ?? {}) as [GearExtra, GearRank][]) {
       const { cost, step, cap } = t.extras[extra];
       if (cap !== undefined && (out.extras[extra] ?? 0) + step > cap + EPS) continue;
+      if (out.extras[extra] === undefined && count(out.extras) >= most.extras) continue;
       offer(rank, cost, () => (out.extras[extra] = tidy((out.extras[extra] ?? 0) + step)));
     }
     for (const odds of profile.traits ?? []) {

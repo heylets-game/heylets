@@ -304,6 +304,22 @@ describe("spending a gear rating", () => {
     expect(many({ traits: [{ trait: "hover", chance: 1 }] }, GEAR_TUNING.traits.hover.cost - 0.5, 50).every((m) => !m.traits.hover)).toBe(true);
   });
 
+  it("has no more kinds of extra and trait than its rarity allows", () => {
+    const profile: GearProfile = {
+      extras: { defence: "high", to_hit: "high", damage: "high", healing: "high", max_hp: "high" },
+      traits: [{ trait: "thorns", chance: 1 }, { trait: "steady", chance: 1 }, { trait: "fireproof", chance: 1 }, { trait: "swift", chance: 1 }],
+    };
+    const rng = makeRng(5);
+    for (const rarity of ["common", "uncommon", "rare", "epic", "legendary"] as const) {
+      const most = GEAR_TUNING.kinds[rarity];
+      for (let i = 0; i < 50; i++) {
+        const m = spendRating(rng, profile, 200, rarity);
+        expect(Object.keys(m.extras).length).toBe(most.extras);
+        expect(Object.keys(m.traits).length).toBe(Math.min(most.traits, 4));
+      }
+    }
+  });
+
   it("never puts more on a piece than an extra's cap", () => {
     for (const m of many({ extras: { throw_range: "extreme", shove: "extreme" } }, 60, 100)) {
       expect(m.extras.throw_range).toBe(GEAR_TUNING.extras.throw_range.cap);
