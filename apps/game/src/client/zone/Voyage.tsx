@@ -43,6 +43,9 @@ import { BoatWake } from "../render/wake";
 import { BOAT_PAINT, beam } from "../render/rowboat";
 import { BowWave } from "../render/bowWave";
 import { AimArc } from "../render/aimArc";
+import { GunSmoke } from "../render/gunSmoke";
+import { Recoils, type RecoilRig, type RecoilSpec } from "../render/recoil";
+import { WIND_DIR } from "../render/wind";
 import { audio } from "../audio/engine";
 import { hexToWorld } from "../render/places/placing";
 import { sounds } from "../audio/gameSounds";
@@ -81,6 +84,13 @@ const MAN_AT = -1.0;
 const HELM_STAND = 0.5;
 /** Where a cannon's muzzle is, from its model's place (outboard, up), and how long a sunk raft takes going down (seconds). */
 const CANNON_MUZZLE = { x: 0.72, y: 0.43 };
+/** How a ship's cannon recoils (render/recoil.ts): thrown back about a third of a hex, its muzzle up, and run out again. */
+const CANNON_RECOIL: RecoilSpec = { distance: 0.55, kick: 0.22, back: 0.08, home: 1.0 };
+/** How high a cannon's trunnions stand on its carriage: the barrel kicks up about them. */
+const TRUNNION_Y = 0.34;
+/** How hard the wind carries gun smoke off (world units a second), and how much of her way through the water it goes astern with. */
+const SMOKE_WIND = 0.35;
+const SMOKE_ASTERN = 0.7;
 const RAFT_SINK_S = 1.6;
 /** How far out from her side, over the water, raiders spring from to come over her rail. */
 const BOARD_FROM = 0.45;
@@ -397,56 +407,39 @@ function splinters(at: THREE.Vector3, out: THREE.Vector3): { group: THREE.Group;
   return { group, step };
 }
 
-/** A cannon's smoke: a few grey puffs out from the muzzle, swelling and thinning as they rise. */
-function smoke(at: THREE.Vector3, out: THREE.Vector3): { group: THREE.Group; step: (dt: number) => boolean } {
-  const group = new THREE.Group();
-  group.position.copy(at);
-  const puffs: { mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshLambertMaterial>; v: THREE.Vector3 }[] = [];
-  for (let i = 0; i < 7; i++) {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16 + Math.random() * 0.1, 6, 5), new THREE.MeshLambertMaterial({ color: "#d9d6cf", transparent: true, opacity: 0.85, depthWrite: false }));
-    const v = out.clone().multiplyScalar(1.4 + Math.random() * 1.6).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.6));
-    puffs.push({ mesh, v });
-    group.add(mesh);
-  }
-  let age = 0;
-  const step = (dt: number) => {
-    age += dt;
-    const k = Math.min(1, age / 1.6);
-    for (const p of puffs) {
-      p.v.multiplyScalar(Math.exp(-dt * 2.5));
-      p.v.y += dt * 0.4;
-      p.mesh.position.addScaledVector(p.v, dt);
-      p.mesh.scale.setScalar(1 + k * 2.2);
-      p.mesh.material.opacity = 0.85 * (1 - k);
-    }
-    return age < 1.6;
-  };
-  return { group, step };
-}
-
 /** A station as it stands on the deck. */
 function stationModel(station: Station): THREE.Object3D {
   const g = new THREE.Group();
   if (station.kind === "cannon") {
-    // A cannon on a wooden carriage, its muzzle out over the rail.
+    // A cannon on a wooden carriage, its muzzle out over the rail. The carriage and all on it (`gun`) is thrown back
+    // when she fires, and the barrel (`bore`, turned about its trunnions) kicks up: render/recoil.ts, by userData.recoil.
+    const gun = new THREE.Group();
     const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.5), DARK_WOOD);
     carriage.position.y = 0.16;
-    g.add(carriage);
+    gun.add(carriage);
     for (const z of [-0.2, 0.2]) {
       for (const x of [-0.2, 0.2]) {
         const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10), WOOD);
         wheel.rotation.x = Math.PI / 2;
         wheel.position.set(x, 0.1, z + Math.sign(z) * 0.04);
-        g.add(wheel);
+        gun.add(wheel);
       }
     }
+    const bore = new THREE.Group();
+    bore.position.set(0, TRUNNION_Y, 0);
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 0.9, 10), IRON);
     barrel.rotation.z = (-station.side * Math.PI) / 2 + station.side * 0.12;
-    barrel.position.set(station.side * 0.22, 0.38, 0);
+    barrel.position.set(station.side * 0.22, 0.38 - TRUNNION_Y, 0);
     const lip = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 12), IRON);
     lip.rotation.y = Math.PI / 2;
-    lip.position.set(station.side * 0.66, 0.43, 0);
-    g.add(barrel, lip);
+    lip.position.set(station.side * 0.66, 0.43 - TRUNNION_Y, 0);
+    bore.add(barrel, lip);
+    gun.add(bore);
+    g.add(gun);
+    g.userData.recoil = { slide: gun, along: new THREE.Vector3(-station.side, 0, 0), tilt: bore, axis: "z", sign: station.side } satisfies RecoilRig;
+    // Where its touch-hole is, on top of the breech (in the bore's frame): a puff of smoke comes from it as she fires.
+    g.userData.touch = new THREE.Vector3(-station.side * 0.12, 0.17, 0);
+    g.userData.bore = bore;
     g.position.x = station.side * 0.38;
     return g;
   }
@@ -565,7 +558,7 @@ class VoyageLayer {
 
   constructor(private readonly renderer: WorldRenderer) {
     renderer.addObject(this.group);
-    this.group.add(this.wake.group, this.aim.group);
+    this.group.add(this.wake.group, this.aim.group, this.smoke.group);
     this.power.innerHTML = "<span></span>";
     this.power.hidden = true;
     renderer.canvas.parentElement?.appendChild(this.power);
@@ -589,6 +582,7 @@ class VoyageLayer {
     if (this.manned) this.renderer.setManning(this.manned, null);
     this.renderer.setDecked(null);
     this.renderer.setMirror([]);
+    this.smoke.dispose();
     this.renderer.setStandPicks([]);
     this.renderer.setSeaFlow(0, 0);
     this.renderer.setSeaBow(null);
@@ -1262,17 +1256,22 @@ class VoyageLayer {
    * A cannon fired from `station` at `to` (a world point): smoke and a kick at the muzzle, a boom, and the ball out on
    * a shallow arc; `hit` when it gets there. Any cannon shot, in a fight or at something coming down on her.
    */
+  private readonly smoke = new GunSmoke();
+  private readonly recoils = new Recoils();
   private balls: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; flight: number; hit?: () => void }[] = [];
+  private readonly smokeDrift = new THREE.Vector3();
   fireCannon(station: Station, to: THREE.Vector3, hit?: () => void) {
     const model = this.models.get(station.id);
     if (!model) return hit?.();
     const out = new THREE.Vector3(station.side, 0, 0);
     const from = model.position.clone().add(new THREE.Vector3(station.side * CANNON_MUZZLE.x, CANNON_MUZZLE.y, 0));
     sounds.sea("cannon", { x: from.x, z: from.z });
-    const puff = smoke(from, out);
-    this.group.add(puff.group);
-    this.bursts.push(puff);
-    this.renderer.shake(0.1, 0.25);
+    // The boom, the flash, the kick and the smoke, all on the one frame.
+    const bore = model.userData.bore as THREE.Object3D | undefined;
+    const touch = bore && model.userData.touch ? bore.localToWorld((model.userData.touch as THREE.Vector3).clone()) : undefined;
+    this.smoke.fire(from, out, touch);
+    this.recoils.fire(model, CANNON_RECOIL);
+    this.renderer.shake(0.12, 0.3);
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), BOLT);
     mesh.position.copy(from);
     this.group.add(mesh);
@@ -1504,6 +1503,10 @@ class VoyageLayer {
     this.aimTick(clock);
     this.shotsTick(dt);
     this.ballsTick(dt);
+    this.recoils.tick(dt);
+    // Smoke goes off on the wind, and astern as fast as the air goes by her while she has way on.
+    this.smokeDrift.set(WIND_DIR.x * SMOKE_WIND, 0, WIND_DIR.z * SMOKE_WIND + WAY * this.way * SMOKE_ASTERN);
+    this.smoke.tick(dt, this.smokeDrift);
     this.foresee();
     this.tetherTick();
     this.reloadTick(camera);
