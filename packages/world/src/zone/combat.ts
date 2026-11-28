@@ -13,7 +13,7 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
-import { damageDice, healAmount, healDiceFor, tacticFor } from "./abilityscale";
+import { abilitySaveDc, abilityToHit, damageDice, healAmount, healDiceFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
 import { seenByHeroes } from "./light";
@@ -430,7 +430,7 @@ function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number): void {
  */
 function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { hexes: number; stun: number }): boolean {
   const { state } = ctx;
-  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + statBonus(statOf(unit, def.stat)), melee: true });
+  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + abilityToHit(unit, def.id), melee: true });
   if (!roll.ok) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id });
     return false;
@@ -845,8 +845,8 @@ export const damageRoll = (state: ZoneState, unit: Unit, def: AbilityDef): Dice 
 /** An ability's healing as `unit` would roll it now: its dice, grown by the healer. */
 export const healRoll = (unit: Unit, def: AbilityDef): Dice => healDiceFor(unit, def);
 
-/** The save an ability of `unit`'s asks for: 8, practice, the ability's stat, and what the user's gear adds to it. */
-const saveDc = (unit: Unit, def: AbilityDef): number => 8 + proficiency(unit.level) + statBonus(statOf(unit, def.stat)) + extraOf(unit, "save_dc");
+/** The save an ability of `unit`'s asks for: 8, practice, what it grows by (abilitySaveDc: by default the ability's stat), and what the user's gear adds to it. */
+const saveDc = (unit: Unit, def: AbilityDef): number => 8 + proficiency(unit.level) + abilitySaveDc(unit, def.id) + extraOf(unit, "save_dc");
 
 /** Why an ability for fights alone (onlyInFights) cannot be used out of one. */
 export const FIGHTS_ONLY = "That is for a fight.";
@@ -864,7 +864,7 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, save: bool
 /** One attack roll with an ability against one target. Returns whether it landed. */
 function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: Unit): boolean {
   const melee = tactic.reach === "melee";
-  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + statBonus(statOf(unit, def.stat)) + (tactic.toHit ?? 0), melee });
+  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + abilityToHit(unit, def.id) + (tactic.toHit ?? 0), melee });
   if (!roll.ok) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id });
     return false;
@@ -970,7 +970,7 @@ export function previewAttack(state: ZoneState, unit: Unit, ability: string, tar
   const tactic = tacticFor(unit, ability);
   if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind) return null;
   const c = attackContext(state, unit, target, { melee: tactic.reach === "melee" });
-  const bonus = proficiency(unit.level) + statBonus(statOf(unit, def.stat)) + (tactic.toHit ?? 0) + c.mods;
+  const bonus = proficiency(unit.level) + abilityToHit(unit, def.id) + (tactic.toHit ?? 0) + c.mods;
   const vs = defenceOf(target, state);
   return { chance: hitChance(bonus, vs, c.adv), bonus, vs, adv: c.adv, notes: c.notes };
 }

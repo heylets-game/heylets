@@ -312,9 +312,14 @@ export const SHIPS_GUNS: string[] = Object.values(WEAPONS).filter((w) => !w.clas
 /**
  * What pieces of each weapon can be made with (gearstats.ts GearProfile), by weapon id, over what every weapon has
  * (weaponProfile): the stats of DEFAULT_STATS, the favour of its own class, and for one with no class the
- * "universal" group (GEAR_TUNING.groups: a fifth of the weapons found, between them). Empty until each is set.
+ * "universal" group (GEAR_TUNING.groups: a fifth of the weapons found, between them). One not in it has only those.
  */
-export const WEAPON_GEAR: Record<string, GearProfile> = {};
+export const WEAPON_GEAR: Record<string, GearProfile> = {
+  mace: {
+    stats: { str: "very_high", vit: "high", agi: "low", wis: "high" },
+    extras: { to_hit: "medium", damage: "medium", healing: "low", max_hp: "low", save_dc: "low", shove: "low" },
+  },
+};
 
 /** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class, or the universal group for one with none. */
 export function weaponProfile(weaponId: string): GearProfile & { id: string } {

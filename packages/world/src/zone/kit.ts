@@ -356,8 +356,14 @@ export const TACTICS: Record<string, Tactic> = {
   // A torch swung in the hand hits with the torch, not the weapon put away for it: its stat and level, no weapon.
   torch_swing: melee({ scales: [{ what: "damage", by: "str", add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "damage", by: "level", add: 1, per: 2 }] }),
   // Paladin
-  bash: melee(),
-  recover: { ...guard(), cooldown: 1 },
+  bash: melee({
+    scales: [
+      { what: "damage", by: "str", add: 1, per: 2 },
+      { what: "to_hit", by: "str", add: 1, per: 5 },
+      { what: "save_dc", by: { str: 1, wis: 1 }, add: 1, per: 10 },
+    ],
+  }),
+  recover: { ...guard(), cooldown: 1, scales: [{ what: "heal", by: { vit: 2, wis: 1 }, add: 1, per: 4 }] },
   block: { ...guard(), shield: BLOCK, cooldown: 1 },
   flail_strike: melee(),
   armor_crush: melee({ cost: 1, cooldown: 1 }),
