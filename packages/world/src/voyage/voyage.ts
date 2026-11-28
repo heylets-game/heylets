@@ -75,13 +75,17 @@ export interface StationDef {
   /** For a gun: how far it reaches, in hexes; and how far off a thing's edge a shot may pass and still take it (the moment between eye and clock). */
   reach?: number;
   slack?: number;
+  /** A cannon's reach (hexes) on what is coming down on her out of a fight, which it sees from further off than a fight's. */
+  farReach?: number;
 }
 export const STATIONS: Record<StationKind, StationDef> = {
   harpoon: { name: "Harpoon gun", blurb: "Loose a line at something adrift and haul it aboard.", reload: 2400, reach: 7.5, slack: 0.3 },
   helm: { name: "Helm", blurb: "Put her over to port or starboard: clear of a rock, or nearer the salvage.", reload: LANE_MS },
   // A cannon fires at what is in the water on its side, in a fight: once a round however many work it, and for a
   // turn's action from whoever does. No roll to hit: a ball fired at something that close finds it.
-  cannon: { name: "Cannon", blurb: "Fire at whatever is in the water on her side: once a round, for an action.", reload: 0, reach: 7 },
+  // Out of a fight it fires on what is coming down on her (a raiders' raft) and is loaded again in `reload` ms.
+  // TUNING: a raft is in its far reach for about five seconds before it meets her, room for two shots from one gun.
+  cannon: { name: "Cannon", blurb: "Fire at whatever is in the water on her side: once a round, for an action.", reload: 2600, reach: 7, farReach: 10, slack: 0.4 },
 };
 
 export interface Station {
@@ -98,6 +102,8 @@ export interface VoyageState {
   sea: string;
   /** Time at sea so far, in ms: it stands still while a fight is on. */
   t: number;
+  /** How many cannonballs each thing adrift has taken (by its number), until it sinks: blastAdrift. */
+  battered?: Record<string, number>;
   /** The server's clock when `t` was last counted (null until the room first tells the time). */
   now: number | null;
   /** How long the stretch runs. */
@@ -264,6 +270,38 @@ export function cannonProblem(v: VoyageOptions, voyage: VoyageState, station: St
   return null;
 }
 
+/** A cannon fired on something adrift (a raft coming down on her): it is hit, and sunk once enough balls have struck it. */
+export type Blast = { hit: Drifting; sunk: boolean; left: number } | { error: string };
+
+/**
+ * Fire a cannon on thing `n` adrift, out of a fight: something sturdy enough to fire on (seathings.ts `sturdy`), on
+ * the gun's side and in its reach, where it is now. It is hit; once as many balls as it takes have struck it, it is
+ * sunk and gone (it never meets her: `struck`). The gun is loaded again in its reload.
+ */
+export function blastAdrift(v: VoyageOptions, voyage: VoyageState, station: Station, n: number): Blast {
+  const def = STATIONS.cannon;
+  if ((voyage.ready[station.id] ?? 0) > voyage.t) return { error: "The cannon is being loaded." };
+  if (voyage.taken.includes(n) || voyage.struck.includes(n)) return { error: "There is nothing there to fire at." };
+  const thing = driftAt(seaOf(voyage), n, voyage.t, voyage.steers);
+  const sturdy = thing ? SEA_THINGS[thing.kind].sturdy : undefined;
+  if (!thing || !sturdy) return { error: "There is nothing there worth a cannonball." };
+  const from = shipFrame(v, station.pos);
+  if (thing.x * station.side <= 0) return { error: "That gun does not bear on the other side." };
+  if (Math.hypot(thing.x - from.x, thing.y - from.y) > (def.farReach ?? def.reach!) + SEA_THINGS[thing.kind].size + (def.slack ?? 0)) return { error: "That is out of the cannon's reach." };
+  voyage.ready[station.id] = voyage.t + def.reload;
+  const battered = { ...(voyage.battered ?? {}) };
+  const hits = (battered[n] ?? 0) + 1;
+  if (hits < sturdy) {
+    battered[n] = hits;
+    voyage.battered = battered;
+    return { hit: thing, sunk: false, left: sturdy - hits };
+  }
+  delete battered[n];
+  voyage.battered = battered;
+  voyage.struck = [...voyage.struck, n];
+  return { hit: thing, sunk: true, left: 0 };
+}
+
 /** The damage a cannonball does, by how dangerous the water is: a strong hit that grows with the level. */
 export const cannonDice = (level: number) => ({ n: 2, d: 8, plus: 2 + Math.floor(level / 2) });
 
@@ -272,7 +310,9 @@ export function stationProblem(v: VoyageOptions, voyage: VoyageState, station: S
   if (!station) return "There is no such station aboard.";
   if (voyage.outcome) return "The voyage is over.";
   if (hexDistance(at, station.pos) > 1) return `Stand at the ${STATIONS[station.kind].name.toLowerCase()} to work it.`;
-  if ((voyage.ready[station.id] ?? 0) > voyage.t) return station.kind === "harpoon" ? "The line is still being hauled in." : "She is still coming round.";
+  // (A cannon's loading is its own business: once a round in a fight, its reload at sea: blastAdrift. Time at sea
+  // stands still in a fight, so a reload begun before one would hold it the whole fight.)
+  if (station.kind !== "cannon" && (voyage.ready[station.id] ?? 0) > voyage.t) return station.kind === "harpoon" ? "The line is still being hauled in." : "She is still coming round.";
   return null;
 }
 

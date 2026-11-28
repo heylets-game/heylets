@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
+import { SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -79,6 +79,9 @@ const SWIVEL_MAX = 1.35;
 const MAN_AT = -1.0;
 /** Where whoever takes the helm stands, aft of the wheel (world units); and how far the wheel spins for each radian she turns. */
 const HELM_STAND = 0.5;
+/** Where a cannon's muzzle is, from its model's place (outboard, up), and how long a sunk raft takes going down (seconds). */
+const CANNON_MUZZLE = { x: 0.72, y: 0.43 };
+const RAFT_SINK_S = 1.6;
 /** How far out from her side, over the water, raiders spring from to come over her rail. */
 const BOARD_FROM = 0.45;
 /** How hard the view jolts when a rock strikes her, and for how long (seconds). */
@@ -388,6 +391,33 @@ function splinters(at: THREE.Vector3, out: THREE.Vector3): { group: THREE.Group;
       b.mesh.rotation.z += b.spin.z * dt;
       // Into the sea (the group stands at the hull, over the water).
       b.mesh.visible = group.position.y + b.mesh.position.y > SEA_TOP - 0.05;
+    }
+    return age < 1.6;
+  };
+  return { group, step };
+}
+
+/** A cannon's smoke: a few grey puffs out from the muzzle, swelling and thinning as they rise. */
+function smoke(at: THREE.Vector3, out: THREE.Vector3): { group: THREE.Group; step: (dt: number) => boolean } {
+  const group = new THREE.Group();
+  group.position.copy(at);
+  const puffs: { mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshLambertMaterial>; v: THREE.Vector3 }[] = [];
+  for (let i = 0; i < 7; i++) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16 + Math.random() * 0.1, 6, 5), new THREE.MeshLambertMaterial({ color: "#d9d6cf", transparent: true, opacity: 0.85, depthWrite: false }));
+    const v = out.clone().multiplyScalar(1.4 + Math.random() * 1.6).add(new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.6));
+    puffs.push({ mesh, v });
+    group.add(mesh);
+  }
+  let age = 0;
+  const step = (dt: number) => {
+    age += dt;
+    const k = Math.min(1, age / 1.6);
+    for (const p of puffs) {
+      p.v.multiplyScalar(Math.exp(-dt * 2.5));
+      p.v.y += dt * 0.4;
+      p.mesh.position.addScaledVector(p.v, dt);
+      p.mesh.scale.setScalar(1 + k * 2.2);
+      p.mesh.material.opacity = 0.85 * (1 - k);
     }
     return age < 1.6;
   };
@@ -969,6 +999,22 @@ class VoyageLayer {
   events(events: ZoneEvent[], self: string | undefined) {
     if (!this.v) return;
     for (const ev of events) {
+      // A cannon fired on something coming down on her: the shot, and what it did when it gets there.
+      if (ev.t === "blasted") {
+        const station = stationsOn(this.v).find((s) => s.id === ev.station);
+        const model = this.adrift.get(ev.n);
+        if (ev.sunk) this.doomed.add(ev.n);
+        if (station && model) this.fireCannon(station, model.position.clone().setY(SEA_TOP + 0.3), () => this.blasted(ev.n, !!ev.sunk));
+        else this.blasted(ev.n, !!ev.sunk);
+        continue;
+      }
+      // A cannon fired in a fight, at someone in the water.
+      if (ev.t === "cannon") {
+        const station = stationsOn(this.v).find((s) => s.id === ev.station);
+        const at = this.renderer.whereIs(ev.target);
+        if (station && at) this.fireCannon(station, new THREE.Vector3(at.x, SEA_TOP + 0.4, at.z));
+        continue;
+      }
       // Raiders come over her rail: each springs up from her side, by the water, onto the deck where it lands.
       if (ev.t === "boarded" && ev.what === "board") {
         for (const id of ev.units) this.renderer.arriveFrom(id, (lands) => this.overTheRail(lands));
@@ -1185,7 +1231,8 @@ class VoyageLayer {
     if (!was.outcome && now.outcome === "through") sounds.sea("bell", { x: this.middle.x, z: this.middle.z + 2 });
     // (A thing harpooned is heard with its shot, as the bolt strikes it and as it comes over the rail: `shotsTick`.)
     // (One already seen meeting her here has been heard: foresee.)
-    for (const n of now.struck) if (!was.struck.includes(n) && !this.foreseen.has(n)) sounds.sea("strike", spot(n));
+    // (A raft sunk by a cannon is heard with its shot: blasted.)
+    for (const n of now.struck) if (!was.struck.includes(n) && !this.foreseen.has(n) && !this.doomed.has(n)) sounds.sea("strike", spot(n));
     const known = new Set(unitsWere.map((u) => u.id));
     for (const u of units) if (u.side === "enemy" && !known.has(u.id)) sounds.sea("breach", hexToWorld(u.pos));
   }
@@ -1209,6 +1256,78 @@ class VoyageLayer {
     const burst = splinters(hit, new THREE.Vector3(side, 0, 0));
     this.group.add(burst.group);
     this.bursts.push(burst);
+  }
+
+  /**
+   * A cannon fired from `station` at `to` (a world point): smoke and a kick at the muzzle, a boom, and the ball out on
+   * a shallow arc; `hit` when it gets there. Any cannon shot, in a fight or at something coming down on her.
+   */
+  private balls: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; flight: number; hit?: () => void }[] = [];
+  fireCannon(station: Station, to: THREE.Vector3, hit?: () => void) {
+    const model = this.models.get(station.id);
+    if (!model) return hit?.();
+    const out = new THREE.Vector3(station.side, 0, 0);
+    const from = model.position.clone().add(new THREE.Vector3(station.side * CANNON_MUZZLE.x, CANNON_MUZZLE.y, 0));
+    sounds.sea("cannon", { x: from.x, z: from.z });
+    const puff = smoke(from, out);
+    this.group.add(puff.group);
+    this.bursts.push(puff);
+    this.renderer.shake(0.1, 0.25);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), BOLT);
+    mesh.position.copy(from);
+    this.group.add(mesh);
+    this.balls.push({ mesh, from, to: to.clone(), t: 0, flight: 0.22 + from.distanceTo(to) * 0.035, hit });
+  }
+  private ballsTick(dt: number) {
+    this.balls = this.balls.filter((b) => {
+      b.t += dt;
+      const k = Math.min(1, b.t / b.flight);
+      b.mesh.position.copy(b.from).lerp(b.to, k);
+      b.mesh.position.y += Math.sin(Math.PI * k) * (0.2 + b.from.distanceTo(b.to) * 0.05);
+      if (k < 1) return true;
+      this.group.remove(b.mesh);
+      b.hit?.();
+      return false;
+    });
+  }
+
+  /**
+   * Something adrift a cannonball struck (`blasted`): splinters fly off it; sunk, it breaks up and goes down with
+   * whoever was on it, slowly, with spray, and is gone.
+   */
+  private doomed = new Set<number>();
+  private blasted(n: number, sunk: boolean) {
+    const model = this.adrift.get(n);
+    if (!model) return;
+    const at = model.position.clone().setY(SEA_TOP + 0.25);
+    const away = new THREE.Vector3(Math.sign(at.x - this.middle.x) || 1, 0, 0);
+    for (let i = 0; i < (sunk ? 2 : 1); i++) {
+      const bits = splinters(at, away);
+      this.group.add(bits.group);
+      this.bursts.push(bits);
+    }
+    audio.play(["zone.crate_break"], { at: { x: at.x, z: at.z }, gainDb: sunk ? 6 : 2 });
+    const spray = splash(at.clone().setY(SEA_TOP), false);
+    this.group.add(spray.group);
+    this.bursts.push(spray);
+    if (!sunk) return;
+    // Down she goes: lower and lower, listing, until under.
+    let age = 0;
+    const tilt = (Math.random() - 0.5) * 0.8;
+    this.bursts.push({
+      group: new THREE.Group(),
+      step: (dt) => {
+        age += dt;
+        model.position.y = SEA_TOP - age * 0.55;
+        model.rotation.z = tilt * Math.min(1, age);
+        model.rotation.x = 0.4 * Math.min(1, age);
+        if (age < RAFT_SINK_S) return true;
+        this.group.remove(model);
+        this.adrift.delete(n);
+        this.doomed.delete(n);
+        return false;
+      },
+    });
   }
 
   /** Where someone coming aboard to land at `lands` springs from: her side abreast of it, low by the water. */
@@ -1384,6 +1503,7 @@ class VoyageLayer {
     this.turned += (this.heading() - this.turned) * Math.min(1, dt * HEADING.EASE);
     this.aimTick(clock);
     this.shotsTick(dt);
+    this.ballsTick(dt);
     this.foresee();
     this.tetherTick();
     this.reloadTick(camera);
@@ -1421,7 +1541,7 @@ class VoyageLayer {
       for (const f of (model.userData.crew as Figure[] | undefined) ?? []) f.update({ time: clock + thing.n, stride: 0, walking: false, lean: 0, lying: false });
     }
     for (const [n, model] of this.adrift) {
-      if (seen.has(n) || this.reeling.has(n)) continue;
+      if (seen.has(n) || this.reeling.has(n) || this.doomed.has(n)) continue;
       // Gone because it met her hull: it breaks on her, or comes aboard, in a burst of spray.
       if (this.voyage?.struck.includes(n)) {
         const rock = model.userData.kind === "rock";
@@ -1511,6 +1631,15 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     if (voyage.outcome) return true;
     if (state.encounter) return setHint("Not with boarders on the deck."), true;
     const tap = shipFrame(v, pos);
+    // At a cannon: a tap on something worth firing on (a raft coming down on her) on its side fires on it.
+    const atCannon = near("cannon").find((s) => s.side * tap.x > 0);
+    if (atCannon) {
+      const raft = (layer.current?.field() ?? []).filter((d) => SEA_THINGS[d.kind].sturdy && Math.hypot(d.x - tap.x, d.y - tap.y) <= TAP_NEAR + SEA_THINGS[d.kind].size)[0];
+      if (!raft) return setHint("A cannon is for raiders: tap a raft coming down on this side."), true;
+      if (!ready(atCannon)) return setHint("The cannon is being loaded."), true;
+      send({ type: "cannon", unit: self.id, station: atCannon.id, adrift: raft.n });
+      return true;
+    }
     // The gun on the side tapped, if the hero is standing at it.
     const gun = near("harpoon").find((s) => s.side * tap.x > 0);
     if (!gun) return setHint("Stand at a harpoon gun, then tap something adrift on its side of the ship."), true;
@@ -1536,7 +1665,15 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
         .filter((c) => c.d <= (STATIONS.cannon.reach ?? 0))
         .sort((a, b) => a.d - b.d)[0]?.u
     : undefined;
-  const loaded = !!cannon && (!state.encounter || voyage.fired?.[cannon.id] !== state.encounter.round);
+  // Out of a fight: the nearest thing coming down on her worth firing on (a raiders' raft), on its side and in reach.
+  const prey = cannon && !state.encounter
+    ? (layer.current?.field() ?? [])
+        .filter((d) => SEA_THINGS[d.kind].sturdy && d.x * cannon.side > 0)
+        .map((d) => ({ d, far: Math.hypot(d.x - shipFrame(v, cannon.pos).x, d.y - shipFrame(v, cannon.pos).y) }))
+        .filter((c) => c.far <= (STATIONS.cannon.farReach ?? 0) + SEA_THINGS[c.d.kind].size)
+        .sort((a, b) => a.far - b.far)[0]?.d
+    : undefined;
+  const loaded = !!cannon && (state.encounter ? voyage.fired?.[cannon.id] !== state.encounter.round : ready(cannon));
   const over = lanesOver(voyage);
   const steer = (dir: -1 | 1) => send({ type: "steer", unit: self!.id, dir });
   const now = layer.current?.now() ?? voyage.t;
@@ -1549,7 +1686,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     (state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
     : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Wreckage takes two harpoons: the first holds it, the next hauls it in. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
     : near("harpoon").length > 0 ? "Step up to the harpoon gun to man it."
-    : cannon ? "At a cannon: when something comes up out of the water on this side, fire on it."
+    : cannon ? `At a cannon: fire on a raiders' raft coming down on this side before it reaches her (${SEA_THINGS.raft.sturdy} hits sink it), or on whatever comes up out of the water.`
     : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks and raiders, or close on salvage."
     : helm ? "Step up to the wheel to steer her."
     : "Stand at a harpoon gun by the bow, a cannon amidships, or the helm at the stern.");
@@ -1576,9 +1713,15 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
           icon: VOYAGE_GLYPHS.cannon,
           body: (
             <>
-              <button className={mark && loaded ? "danger" : ""} disabled={!mark || !loaded} title={!mark ? "Nothing in the water on this side, within reach." : !loaded ? "Fired this round: she is being loaded." : `${STATIONS.cannon.blurb} At ${mark.name}.`} onClick={() => mark && send({ type: "cannon", unit: self!.id, station: cannon.id, target: mark.id })}>
-                {mark ? `Fire at the ${mark.name}` : "Fire"}
-              </button>
+              {state.encounter ? (
+                <button className={mark && loaded ? "danger" : ""} disabled={!mark || !loaded} title={!mark ? "Nothing in the water on this side, within reach." : !loaded ? "Fired this round: she is being loaded." : `${STATIONS.cannon.blurb} At ${mark.name}.`} onClick={() => mark && send({ type: "cannon", unit: self!.id, station: cannon.id, target: mark.id })}>
+                  {mark ? `Fire at the ${mark.name}` : "Fire"}
+                </button>
+              ) : (
+                <button className={prey && loaded ? "danger" : ""} disabled={!prey || !loaded} title={!prey ? "No raft of raiders in reach on this side." : !loaded ? "She is being loaded." : `Fire on the raft before it reaches her: ${SEA_THINGS[prey.kind].sturdy} hits sink it.`} onClick={() => prey && send({ type: "cannon", unit: self!.id, station: cannon.id, adrift: prey.n })}>
+                  {prey ? "Fire on the raft" : "Fire"}
+                </button>
+              )}
               <ReadyChip ready={loaded} yes="Loaded" no="Loading" />
             </>
           ),

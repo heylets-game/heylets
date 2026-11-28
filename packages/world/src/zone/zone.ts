@@ -32,7 +32,9 @@ import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkTh
 import { checkStrike } from "./strikes";
 import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, usesLeft, type Ctx } from "./engine";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
-import { cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, putOver, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { TROUBLE_N } from "../voyage/drift";
+import { troublePlan } from "../voyage/trouble";
+import { blastAdrift, cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, putOver, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { checkLoot, checkOpen, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
@@ -434,6 +436,16 @@ const SEA_CATCHUP_MS = 12_000;
 const VOYAGE_XP = [14, 5];
 /** And so much more for every haul brought home in the hold: the more salvage, the more XP. */
 export const HAUL_XP = 5;
+
+/**
+ * Who is aboard the stretch's trouble `n` (voyage/trouble.ts): the band that leads it and the rest made up for the
+ * heroes here, as `board` brings them on; none for anything else adrift. The client draws a raft's crew from it.
+ */
+export function troubleBand(state: Pick<ZoneState, "voyage" | "options" | "sizedFor">, n: number): string[] {
+  if (!state.voyage || n < TROUBLE_N) return [];
+  const planned = troublePlan(seaOf(state.voyage))[n - TROUBLE_N];
+  return planned ? groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, state.sizedFor ?? state.options.party))) : [];
+}
 
 /**
  * On a voyage, the room has told the time: time at sea runs on (unless a fight holds the ship fast), with what
@@ -1427,7 +1439,30 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     const station = stationsOn(v).find((s) => s.id === action.station && s.kind === "cannon");
     const wrong = stationProblem(v, voyage, station, unit.pos);
     if (wrong) return wrong;
-    const target = unitById(state, action.target);
+    if (action.adrift !== undefined) {
+      // Out of a fight, at something coming down on her: a raiders' raft, sunk before it can reach her.
+      if (state.encounter) return "Not with boarders on the deck.";
+      if (voyage.outcome) return "The voyage is over.";
+      const shot = blastAdrift(v, voyage, station!, action.adrift);
+      if ("error" in shot) return shot.error;
+      const told = { t: "blasted" as const, id: unit.id, station: station!.id, n: shot.hit.n, kind: shot.hit.kind, left: shot.left };
+      if (!shot.sunk) {
+        ctx.events.push(told);
+        return null;
+      }
+      // Sunk with all hands: each hero is paid what its band would have been worth beaten on the deck.
+      const band = troubleBand(state, shot.hit.n);
+      const xp = Math.round(band.reduce((n, kind) => n + (ENEMIES[kind]?.xp ?? 0), 0) * (state.options.tier ? 1 + 0.15 * Math.max(0, state.options.level - 1) : 1));
+      ctx.events.push({ ...told, sunk: true, ...(xp > 0 ? { xp } : {}) });
+      if (xp > 0) {
+        for (const h of state.units.filter((u) => u.side === "hero" && !u.controller)) {
+          ctx.effects.push({ type: "grant", heroId: h.id, xp, resources: {} });
+          ctx.events.push({ t: "spoils", id: h.id, xp, resources: {} });
+        }
+      }
+      return null;
+    }
+    const target = unitById(state, action.target ?? "");
     if (!target || target.side !== "enemy" || target.down) return "There is nothing there to fire at.";
     const round = state.encounter ? state.encounter.round : null;
     const off = cannonProblem(v, voyage, station!, target.pos, tileAt(state.map, target.pos)?.biome, round);

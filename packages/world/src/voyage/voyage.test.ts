@@ -403,6 +403,50 @@ describe("a cannon's kill", () => {
   });
 });
 
+describe("a cannon on a raft", () => {
+  it("sinks a raiders' raft coming down on her before it boards, and pays each hero what its band was worth", () => {
+    let state = seaWith("board");
+    const n = TROUBLE_N;
+    // Sail on, a little at a time, until the raft is in a cannon's reach on its side.
+    const cannonFor = (x: number) => stationsOn(SLOOP).find((s) => s.kind === "cannon" && s.side === (x > 0 ? 1 : -1))!;
+    let raft = driftAt(seaOf(state.voyage!), n, state.voyage!.t, state.voyage!.steers);
+    for (let i = 0; i < 400; i++) {
+      raft = driftAt(seaOf(state.voyage!), n, state.voyage!.t, state.voyage!.steers);
+      if (raft && raft.y < shipFrame(SLOOP, cannonFor(raft.x).pos).y + 6.8 + 2) break;
+      state = must(state, { type: "time", now: state.voyage!.now! + 250 });
+    }
+    expect(raft).toBeTruthy();
+    const cannon = cannonFor(raft!.x);
+    for (const op of [{ op: "place", unit: "ann", at: cannon.pos }]) {
+      const step = stepZone(state, { type: "dev", by: "ann", dev: op } as ZoneAction);
+      if (!step.ok) throw new Error(step.error);
+      state = step.state;
+    }
+    const fire = { type: "cannon", by: "ann", unit: "ann", station: cannon.id, adrift: n } as const;
+    const events: ZoneEvent[] = [];
+    state = must(state, fire, events);
+    expect(events).toContainEqual(expect.objectContaining({ t: "blasted", n, left: 1 }));
+    // Loaded again only after a while.
+    expect(fails(state, fire)).toMatch(/being loaded/);
+    state = must(state, { type: "time", now: state.voyage!.now! + STATIONS.cannon.reload });
+    const paid: ZoneEffect[] = [];
+    const sunk: ZoneEvent[] = [];
+    state = must(state, fire, sunk, paid);
+    expect(sunk).toContainEqual(expect.objectContaining({ t: "blasted", n, sunk: true }));
+    expect(state.voyage!.struck).toContain(n);
+    expect(paid.some((e) => e.type === "grant" && e.heroId === "ann" && e.xp > 0)).toBe(true);
+    // Nobody comes over the rail from it, in the time it would have taken to reach her (and before the stretch's next trouble).
+    state = sailTo(state, state.voyage!.t + 8000);
+    expect(state.units.filter((u) => u.side === "enemy")).toEqual([]);
+  });
+
+  it("is no use against a rock or salvage", () => {
+    const state = atSea();
+    const cannon = stationsOn(SLOOP).find((s) => s.kind === "cannon")!;
+    expect(fails(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, adrift: 0 } as ZoneAction)).toBeTruthy();
+  });
+});
+
 describe("going down", () => {
   it("keeps the first half of the hold, rounded down, and pays it out with no experience", () => {
     const voyage = newVoyage(SLOOP, "seed");

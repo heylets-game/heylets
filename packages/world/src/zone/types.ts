@@ -530,7 +530,8 @@ export type ZoneAction =
   /** On a voyage: loose a harpoon from a gun the hero stands at, along `aim` (in the ship's frame: starboard, ahead; any length). */
   | { type: "harpoon"; by: string; unit: string; station: string; aim: { x: number; y: number } }
   /** On a voyage: fire a cannon the hero stands at, at something in the water on its side. In a fight it costs an action. */
-  | { type: "cannon"; by: string; unit: string; station: string; target: string }
+  /** At an enemy in the water (`target`, in a fight), or at something adrift coming down on her (`adrift`, its number in the sea, out of one). */
+  | { type: "cannon"; by: string; unit: string; station: string; target?: string; adrift?: number }
   /** On a voyage: put the helm over a lane, to port (-1) or starboard (1), from beside it. */
   | { type: "steer"; by: string; unit: string; dir: -1 | 1 }
   /** The server's own, never a client's: the time now, so time out of a fight can pass (zone/clock.ts). */
@@ -740,6 +741,8 @@ export type ZoneEvent =
   | { t: "boarded"; group: string; units: string[]; what?: "board" | "surface" }
   /** A cannon was fired from a station by a hero, at a unit in the water. */
   | { t: "cannon"; id: string; station: string; target: string }
+  /** A cannon fired on something adrift: thing `n` hit, `left` more balls to sink it, or sunk (and what its band was worth to each hero). */
+  | { t: "blasted"; id: string; station: string; n: number; kind: string; left: number; sunk?: true; xp?: number }
   /** The voyage is over: through the stretch (each hero's share of the hold is paid), or sunk. */
   | { t: "voyage_over"; outcome: "through" | "sunk" };
 

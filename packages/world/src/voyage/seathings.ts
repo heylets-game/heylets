@@ -29,6 +29,8 @@ export interface SeaThingDef {
   haul?: (rng: Rng, level: number) => Salvage[];
   /** What it takes off the hull when it strikes the ship. Left out: it bumps along the side and does no harm. */
   hull?: number;
+  /** How many cannonballs sink it (fired on before it reaches her: voyage.ts blastAdrift). Left out: no use firing on it. */
+  sturdy?: number;
 }
 
 /** What a crate may hold. */
@@ -50,7 +52,7 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
   rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 8 },
   // Trouble (voyage/trouble.ts): never rolled among what drifts by (weight 0), but sent on its own plan. Steered
   // round, it goes by; met, it comes aboard.
-  raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0 },
+  raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0, sturdy: 2 },
   lurker: { id: "lurker", name: "Something under the water", size: 0.9, pace: 0.85, weight: 0 },
 };
 
