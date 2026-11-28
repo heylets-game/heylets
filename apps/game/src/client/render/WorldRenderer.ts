@@ -3684,10 +3684,22 @@ export class WorldRenderer {
     if (this.terrain.instanceColor) this.terrain.instanceColor.needsUpdate = true;
   }
 
-  /** World position for something standing on a hex. */
+  /** World position for something standing on a hex: on whatever a view has decked over the water there, if it has. */
   private standAt(pos: HexPos): THREE.Vector3 {
     const { x, z } = hexToWorld(pos);
-    return new THREE.Vector3(x, tileTop(this.state ? tileAt(this.state.map, pos) : undefined), z);
+    const tile = this.state ? tileAt(this.state.map, pos) : undefined;
+    const over = tile?.biome === "water" ? this.decked?.(x, z) : null;
+    return new THREE.Vector3(x, over ?? tileTop(tile), z);
+  }
+
+  /**
+   * Water a view has decked over with something of its own (a ship's hull built round a map's deck): the height of
+   * the deck at a point, or null where there is none. Whoever stands on such water stands on that deck, and a
+   * creature of the sea there is out of the water. Null for none.
+   */
+  private decked: ((x: number, z: number) => number | null) | null = null;
+  setDecked(deck: ((x: number, z: number) => number | null) | null) {
+    this.decked = deck;
   }
 
   /**
@@ -4296,6 +4308,11 @@ export class WorldRenderer {
 
   removeObject(obj: THREE.Object3D) {
     this.scene.remove(obj);
+  }
+
+  /** Whether a point of the map is over open water: a creature of the sea there swims, and on anything else stands. */
+  private afloat(at: THREE.Vector3): boolean {
+    return !!this.state && tileAt(this.state.map, worldToHex(at.x, at.z - 0.25))?.biome === "water" && (this.decked?.(at.x, at.z) ?? null) === null;
   }
 
   /** Run `fn` every frame before drawing, with the frame's time step, the camera and the render clock. Returns the way to stop. */
@@ -6425,7 +6442,7 @@ export class WorldRenderer {
       if (unit.dying !== undefined && this.clock >= unit.dying) this.topple(id);
       const rowing = this.rowingPose(unit, p, dt);
       if (rowing === undefined) unit.oarPull = undefined;
-      unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id) });
+      unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position) });
       const ground = p.y;
       unit.feet.set(p.x, ground, p.z);
       if (touched) this.touchdown(unit);

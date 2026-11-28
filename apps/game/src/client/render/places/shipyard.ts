@@ -14,6 +14,7 @@ import { HARBOR_BERTHS, HARBOR_SLIPWAY, SHIPS } from "@gantt-quest/world";
 import type { BuildingGlow } from "../ambience";
 import { beam } from "../rowboat";
 import { shipModel, shipSize } from "../ship";
+import { sway } from "../shipHull";
 import { foldByLook, type PlaceModel } from "./kit";
 
 /** The crew's ship, moored, and the slipway. */
@@ -49,7 +50,7 @@ export const ship: PlaceModel = (poi, kit) => {
   const size = afloat.size;
   const rider = new THREE.Group();
   const sternZ = 1.2;
-  rider.position.set(0, sea, sternZ + size.length / 2);
+  rider.position.set(0, sea, sternZ - size.aft);
   rider.add(afloat.group);
   berth.add(rider);
   // A gangplank from the planking up over her stern, with a rope rail on one hand.
@@ -73,6 +74,7 @@ export const ship: PlaceModel = (poi, kit) => {
   kit.live.push({
     update(time) {
       if (still) return;
+      sway(afloat, time, 0.35);
       rider.position.y = sea + Math.sin(time * 0.7) * 0.03;
       rider.rotation.z = Math.sin(time * 0.5) * 0.014;
       rider.rotation.x = Math.sin(time * 0.6 + 1) * 0.008;
@@ -115,7 +117,7 @@ export const ship: PlaceModel = (poi, kit) => {
   const fill = Math.max(0, Math.min(1, poi.fill ?? 0));
   if (next) {
     const building = shipSize(next);
-    const depth = 0.3 + building.beam * 0.1;
+    const depth = building.draft;
     // Her stern at the head of the ways, her bow toward the water, lying to the slope with her keel on the blocks.
     const cradle = new THREE.Group();
     const mid = onWays(0.5 + building.length / 2);
@@ -128,7 +130,10 @@ export const ship: PlaceModel = (poi, kit) => {
       put(beam(v(p.x - 0.2, p.y + 0.05, p.z), v(p.x + 0.2, p.y + 0.05, p.z), 0.16, 0.1, pale));
     }
     if (fill > 0) {
-      cradle.add(shipModel(next, { built: fill }).group);
+      const hull = shipModel(next, { built: fill }).group;
+      // (Her origin is the middle of her main deck: shifted so the middle of her length lies on the cradle's.)
+      hull.position.z = -(building.aft + building.fore) / 2;
+      cradle.add(hull);
       // Shores against her bilges, each side, and a builder's ladder up to her rail once her sides are planked.
       for (let k = 0; k < 3; k++) {
         const z = (k - 1) * building.length * 0.28;

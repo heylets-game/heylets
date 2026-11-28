@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DRIFT_PACE, LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -34,9 +34,28 @@ function sailOn(node: string) {
 }
 import { buildLowPoly } from "../render/gearModels";
 import { tileTop, type WorldRenderer } from "../render/WorldRenderer";
+import { buildShip, hullSpec, sway, type ShipBuild } from "../render/shipHull";
+import { BoatWake } from "../render/wake";
+import { BowWave } from "../render/bowWave";
 
 const SQRT3 = Math.sqrt(3);
 const SEA_TOP = tileTop({ q: 0, r: 0, biome: "water", h: 0 });
+const DECK_TOP = tileTop({ q: 0, r: 0, biome: "dock", h: 0 });
+/** How fast she seems to go, in world units a second: as fast as the sea runs astern past her (drift.ts), a hex's step being √3. */
+const WAY = DRIFT_PACE * SQRT3;
+/** How often her wake is laid, in seconds. */
+const WAKE_EVERY = 0.09;
+/** A sail between the camera and a figure on deck is faded to this, and how fast it fades (a share a second). */
+const SAIL_SEE_THROUGH = 0.22;
+const SAIL_FADE_RATE = 5;
+/**
+ * How near the camera comes to her nearest mast before her rig (masts, spars, rigging) and all her canvas begin to
+ * fade, and how near before they are as faded as they go: close in, they stand between the camera and the deck.
+ */
+const RIG_FADE_FROM = 17;
+const RIG_FADE_TO = 10;
+/** How see-through her rig goes, close in. */
+const RIG_SEE_THROUGH = 0.2;
 /** A mounted harpoon gun: how large the hand weapon's model is built for the deck, and the colour of its trim. */
 const GUN_SCALE = 0.07;
 const GUN_TRIM = "#c9a24a";
@@ -186,6 +205,9 @@ function stationModel(station: Station): THREE.Object3D {
   return g;
 }
 
+/** Whoever asked for less motion: her sails and foam hold still. */
+const REDUCED_MOTION = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** The drift field and the stations, in the map view's scene. */
 class VoyageLayer {
   private readonly group = new THREE.Group();
@@ -198,14 +220,30 @@ class VoyageLayer {
   private told = 0;
   private running = false;
   private stood = false;
+  /** Her hull and rig round the deck (render/shipHull.ts), the foam at her bow, her wake, and where the middle of her deck is. */
+  private ship: ShipBuild | null = null;
+  private bow: BowWave | null = null;
+  private readonly wake = new BoatWake();
+  private middle = new THREE.Vector3();
+  private laid = -Infinity;
+  /** How see-through her rig is now, easing toward what the camera's distance asks. */
+  private rigAlpha = 1;
+  /** How much way she seems to have on, easing up and down as she stands still for a fight and sails on. */
+  private way = 0;
+  /** Who is about the map (heroes on deck, enemies on it or in the water): a sail in front of one of them, or of anything adrift, is seen through. */
+  private units: Unit[] = [];
+  private readonly corner = new THREE.Vector3();
+  private readonly box = new THREE.Box2();
 
   constructor(private readonly renderer: WorldRenderer) {
     renderer.addObject(this.group);
-    this.stop = renderer.addTicker((_dt, _camera, clock) => this.tick(clock));
+    this.group.add(this.wake.group);
+    this.stop = renderer.addTicker((dt, camera, clock) => this.tick(clock, dt, camera));
   }
 
   dispose() {
     this.stop();
+    this.renderer.setDecked(null);
     this.renderer.removeObject(this.group);
   }
 
@@ -215,18 +253,77 @@ class VoyageLayer {
     return this.voyage.t + (this.running ? performance.now() - this.told : 0);
   }
 
-  set(v: VoyageOptions, voyage: VoyageState, running: boolean) {
+  set(v: VoyageOptions, voyage: VoyageState, running: boolean, units: Unit[]) {
     if (!this.voyage || this.voyage.t !== voyage.t || this.running !== running) this.told = performance.now();
-    [this.v, this.voyage, this.running] = [v, voyage, running];
+    [this.v, this.voyage, this.running, this.units] = [v, voyage, running, units];
     if (this.stood) return;
     this.stood = true;
+    this.dress(v);
+  }
+
+  /**
+   * Build her round the map's deck: the hull and rig (drawn for the deck's size, as the Harbor draws her), the foam
+   * at her bow, and her stations stood against the rail.
+   */
+  private dress(v: VoyageOptions) {
+    // The middle of the deck as the map lays it: its rows staggered half a hex, squared off half a hex past its
+    // outermost hexes (roomedges.ts), so halfway between its outermost hexes' middles both ways.
+    const [lo, hi] = [new THREE.Vector2(Infinity, Infinity), new THREE.Vector2(-Infinity, -Infinity)];
+    for (let r = DECK_MARGIN; r < DECK_MARGIN + v.deck.rows; r++) {
+      for (let c = DECK_MARGIN; c < DECK_MARGIN + v.deck.cols; c++) {
+        const at = new THREE.Vector2((c - Math.floor(r / 2) + r / 2) * SQRT3, r * 1.5);
+        lo.min(at);
+        hi.max(at);
+      }
+    }
+    this.middle.set((lo.x + hi.x) / 2, SEA_TOP, (lo.y + hi.y) / 2);
+    const spec = hullSpec(v.deck, { plan: 1, freeboard: DECK_TOP - SEA_TOP });
+    const ship = buildShip(spec, { open: true, sails: "set" });
+    // Her bow is toward the map's first row (-z): she is turned about.
+    ship.group.position.copy(this.middle);
+    ship.group.rotation.y = Math.PI;
+    // Her rig fades when the camera comes close (see `sail`), so its materials are drawn see-through from the start.
+    ship.rig.traverse((o) => {
+      if (o instanceof THREE.Mesh) (o.material as THREE.Material).transparent = true;
+    });
+    for (const sail of ship.sails) {
+      // Each sail fades on its own: drawn after the deck and the figures on it.
+      sail.renderOrder = 2;
+      sail.userData.alpha = 1;
+      sail.geometry.computeBoundingBox();
+    }
+    this.bow = new BowWave({ sideAt: (z) => ship.lines.sideAt(z, 0), stem: ship.lines.fore - 0.05, length: (ship.lines.fore - ship.lines.aft) * 0.55, wide: 0.75 });
+    ship.group.add(this.bow.group);
+    this.group.add(ship.group);
+    this.ship = ship;
+    // The water hexes her hull covers (beside the deck, under her bow and stern) are decked over: whatever comes up
+    // there (a squid surfacing against her side) is aboard, standing on her deck, not bobbing in the sea.
+    this.renderer.setDecked((x, z) => {
+      const along = this.middle.z - z;
+      if (along < ship.lines.aft || along > ship.lines.fore) return null;
+      const station = ship.lines.at(along);
+      return Math.abs(x - this.middle.x) <= ship.lines.sideAt(along, station.level) ? SEA_TOP + station.level : null;
+    });
+
+    // Her stations, stood on the deck where their hexes are. A gun is set against her rail on its own side, with its
+    // muzzle out over it (wherever on that side its hex lies: the rows are staggered), and the cannon's barrel run
+    // out through a port in her side.
+    const inboard = spec.deck.half;
+    const dark = new THREE.MeshLambertMaterial({ color: "#211b17", flatShading: true });
     for (const station of stationsOn(v)) {
       const model = stationModel(station);
       const at = worldOf(v, shipFrame(v, station.pos));
-      model.position.x += at.x;
+      model.position.x = station.side === 0 ? model.position.x + at.x : this.middle.x + station.side * (inboard - (station.kind === "cannon" ? 0.32 : 0.4));
       model.position.z = at.z;
-      model.position.y = tileTop({ q: 0, r: 0, biome: "dock", h: 0 });
+      model.position.y = DECK_TOP;
       this.group.add(model);
+      if (station.kind === "cannon") {
+        const z = this.middle.z - at.z;
+        const port = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.38), dark);
+        // (In her own frame, turned about: her starboard is -x there.)
+        port.position.set(-station.side * (ship.lines.sideAt(z, DECK_TOP - SEA_TOP + 0.33) + 0.01), DECK_TOP - SEA_TOP + 0.33, z);
+        ship.group.add(port);
+      }
     }
   }
 
@@ -244,8 +341,89 @@ class VoyageLayer {
     this.lines.push({ line, until: performance.now() + 450 });
   }
 
-  private tick(clock: number) {
+  /**
+   * Her canvas, her foam and her wake, each frame. The deck never moves (the map's hexes are picked where they lie),
+   * so it is these that say she is under way: sails drawing, foam at the bow, a wake running astern at the pace the
+   * sea goes by. In a fight, or once she is through, she has way off her and they ease away.
+   */
+  private sail(clock: number, dt: number, camera: THREE.PerspectiveCamera) {
+    const ship = this.ship;
+    if (!ship) return;
+    const still = REDUCED_MOTION;
+    this.way += ((this.running ? 1 : 0) - this.way) * Math.min(1, dt * 1.5);
+    sway(ship, still ? 0 : clock, 0.3 + 0.7 * this.way);
+    const night = this.renderer.night;
+    this.bow?.setNight(night);
+    this.bow?.update(still ? 0 : clock, this.way, 0.03);
+    this.wake.setNight(night);
+    if (this.running && clock - this.laid >= WAKE_EVERY) {
+      this.laid = clock;
+      const lines = ship.lines;
+      const transom = lines.at(lines.aft);
+      // From her transom (astern is +z on the map), carried off astern as fast as the sea runs.
+      this.wake.lay("stern", this.middle.x, SEA_TOP, this.middle.z - lines.aft + 0.3, Math.PI, 1, clock, { out: transom.half * 0.8, spread: 0.26, life: 4, arm: 0.3, wash: transom.half * 1.1, drift: { x: 0, z: WAY } });
+    }
+    this.wake.update(clock);
+
+    // A sail between the camera and anyone on the map is seen through, and all of them when the camera is close.
+    // Close in, her rig fades as a whole, and every sail with it.
+    const close = Math.max(0, Math.min(1, (RIG_FADE_FROM - this.mastDistance(camera.position)) / (RIG_FADE_FROM - RIG_FADE_TO)));
+    const rigGoal = 1 - close * (1 - RIG_SEE_THROUGH);
+    this.rigAlpha += (rigGoal - this.rigAlpha) * Math.min(1, dt * SAIL_FADE_RATE);
+    ship.rig.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const material = o.material as THREE.MeshLambertMaterial;
+      material.opacity = this.rigAlpha;
+      material.depthWrite = this.rigAlpha > 0.98;
+    });
+    const near = close > 0.5;
+    // Everyone on the map, and everything adrift: a harpoon is aimed by sight, so what is in the water must not be hidden.
+    const figures = [
+      ...this.units.filter((u) => !u.down).map((u) => this.corner.set((u.pos.q + u.pos.r / 2) * SQRT3, DECK_TOP + 0.8, u.pos.r * 1.5).project(camera).clone()),
+      ...[...this.adrift.values()].map((m) => m.position.clone().setY(SEA_TOP + 0.3).project(camera)),
+    ];
+    for (const sail of ship.sails) {
+      const box = sail.geometry.boundingBox!;
+      this.box.makeEmpty();
+      sail.updateWorldMatrix(true, false);
+      for (let i = 0; i < 8; i++) {
+        this.corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(sail.matrixWorld).project(camera);
+        this.box.expandByPoint(new THREE.Vector2(this.corner.x, this.corner.y));
+      }
+      this.box.expandByScalar(0.04);
+      const hides = near || figures.some((f) => f.z < 1 && this.box.containsPoint(new THREE.Vector2(f.x, f.y)) && f.z > this.depthOf(sail, camera));
+      const goal = hides ? SAIL_SEE_THROUGH : 1;
+      const alpha = (sail.userData.alpha += (goal - sail.userData.alpha) * Math.min(1, dt * SAIL_FADE_RATE));
+      const material = sail.material as THREE.MeshLambertMaterial;
+      material.opacity = alpha;
+      material.depthWrite = alpha > 0.98;
+    }
+  }
+
+  /** How far `eye` is from the nearest of her masts, from the deck to the masthead. */
+  private mastDistance(eye: THREE.Vector3): number {
+    const ship = this.ship;
+    if (!ship) return Infinity;
+    const spec = ship.lines.spec;
+    let best = Infinity;
+    for (const z of spec.masts) {
+      // (Her own frame is turned about on the map: her +z is the map's -z.)
+      const foot = DECK_TOP;
+      const y = Math.max(foot, Math.min(foot + spec.tall, eye.y));
+      best = Math.min(best, Math.hypot(eye.x - this.middle.x, eye.y - y, eye.z - (this.middle.z - z)));
+    }
+    return best;
+  }
+
+  /** How deep into the view a sail's middle is (as `project` gives it): a figure is hidden by it only from behind it. */
+  private depthOf(sail: THREE.Mesh, camera: THREE.Camera): number {
+    sail.geometry.boundingBox!.getCenter(this.corner).applyMatrix4(sail.matrixWorld);
+    return this.corner.project(camera).z;
+  }
+
+  private tick(clock: number, dt: number, camera: THREE.PerspectiveCamera) {
     const stamp = performance.now();
+    this.sail(clock, dt, camera);
     for (let i = this.lines.length - 1; i >= 0; i--) {
       if (this.lines[i].until > stamp) continue;
       this.group.remove(this.lines[i].line);
@@ -326,8 +504,8 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   useEffect(() => {
     if (!v || !voyage || !renderer.current) return;
     layer.current ??= new VoyageLayer(renderer.current);
-    layer.current.set(v, voyage, running);
-  }, [v, voyage, running, renderer]);
+    layer.current.set(v, voyage, running, state?.units ?? []);
+  }, [v, voyage, running, renderer, state?.units]);
   useEffect(() => () => {
     layer.current?.dispose();
     layer.current = null;
