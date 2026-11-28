@@ -15,6 +15,8 @@ const TOUCH = 3;
 /** How long a puff lingers (seconds, a little either way each), and how long the flash shows. */
 const LIFE = 3.4;
 const FLASH_S = 0.09;
+/** How long a wisp of a trail lingers (seconds). */
+const TRAIL_LIFE = 0.9;
 
 const GEOMETRY = new THREE.IcosahedronGeometry(1, 1);
 
@@ -81,7 +83,12 @@ export class GunSmoke {
     if (touch) for (let i = 0; i < TOUCH; i++) this.puff(touch.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.9 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3), 0.12 + Math.random() * 0.06, 1.4);
   }
 
-  private puff(at: THREE.Vector3, v: THREE.Vector3, size: number, carried: number) {
+  /** A wisp of smoke left behind something flying (a cannonball's trail): small, slow, gone soon. */
+  trail(at: THREE.Vector3) {
+    this.puff(at.clone(), new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.15, (Math.random() - 0.5) * 0.2), 0.05 + Math.random() * 0.03, 0.6, TRAIL_LIFE);
+  }
+
+  private puff(at: THREE.Vector3, v: THREE.Vector3, size: number, carried: number, life = LIFE) {
     let p: Puff;
     if (this.puffs.length >= PUFFS) {
       // The oldest gives way.
@@ -96,7 +103,7 @@ export class GunSmoke {
     p.mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
     p.v.copy(v);
     p.age = 0;
-    p.life = LIFE * (0.8 + Math.random() * 0.4);
+    p.life = life * (0.8 + Math.random() * 0.4);
     p.size = size;
     p.carried = carried;
     p.mesh.visible = true;

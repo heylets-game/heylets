@@ -84,6 +84,11 @@ const MAN_AT = -1.0;
 const HELM_STAND = 0.5;
 /** Where a cannon's muzzle is, from its model's place (outboard, up), and how long a sunk raft takes going down (seconds). */
 const CANNON_MUZZLE = { x: 0.72, y: 0.43 };
+/**
+ * A cannonball in flight (fireCannon): how big, how long it takes (at least, and for each world unit it goes), how
+ * high it arcs (at least, and for each unit), and how often it leaves a wisp of smoke behind it (seconds).
+ */
+const BALL = { size: 0.13, flight: 0.45, perUnit: 0.07, rise: 0.5, risePerUnit: 0.1, wisp: 0.025 };
 /** How far a cannon's turntable turns either way from square out over the rail (radians). */
 const CANNON_TRAIN = 1.35;
 /** Where whoever mans a cannon stands, inboard of its breech (world units from its turntable's middle). */
@@ -118,6 +123,8 @@ const SMOKE_ASTERN = 0.7;
 const RAFT_SINK_S = 1.6;
 /** How heavy a sea (a slap's strength, 0 to 1) throws spray up her sides; and each drop's shape, made once. */
 const SPRAY_FROM = 0.3;
+/** A cannonball's plunge into the sea: drops in its spout, drops in its splash, and how fast the spout goes up. */
+const PLUNGE = { spout: 26, out: 18, up: 7.5 };
 const SPRAY_DROP = new THREE.IcosahedronGeometry(0.045, 0);
 /** Spray lit as the sea is (not glowing of itself): grey-white in the dark. */
 const SPRAY_LIT = new THREE.MeshLambertMaterial({ color: "#dfe9ee", transparent: true, opacity: 0.85 });
@@ -472,6 +479,52 @@ function hullSpray(at: THREE.Vector3, out: THREE.Vector3, strength: number): { g
       b.mesh.scale.multiplyScalar(1 + dt * 0.3);
     }
     return age < 1.4;
+  };
+  return { group, step };
+}
+
+/**
+ * A cannonball going into the sea: a tall spout of white water thrown straight up and falling back, a wide ring of
+ * spray thrown out from it, and a ring of foam spreading on the water.
+ */
+function plunge(at: THREE.Vector3): { group: THREE.Group; step: (dt: number) => boolean } {
+  const group = new THREE.Group();
+  group.position.copy(at);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.7, 28), new THREE.MeshBasicMaterial({ color: "#eef6f8", transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.05;
+  group.add(ring);
+  const drops: { mesh: THREE.Mesh; v: THREE.Vector3 }[] = [];
+  // The spout: tight, fast and straight up.
+  for (let i = 0; i < PLUNGE.spout; i++) {
+    const mesh = new THREE.Mesh(SPRAY_DROP, SPRAY_LIT);
+    mesh.scale.setScalar(1.4 + Math.random() * 1.6);
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * 0.35;
+    drops.push({ mesh, v: new THREE.Vector3(Math.cos(a) * r, PLUNGE.up * (0.55 + Math.random() * 0.45), Math.sin(a) * r) });
+    group.add(mesh);
+  }
+  // The splash: out all round, low.
+  for (let i = 0; i < PLUNGE.out; i++) {
+    const mesh = new THREE.Mesh(SPRAY_DROP, SPRAY_LIT);
+    mesh.scale.setScalar(1 + Math.random() * 1.2);
+    const a = (i / PLUNGE.out) * Math.PI * 2 + Math.random() * 0.3;
+    const speed = 2.2 + Math.random() * 2;
+    drops.push({ mesh, v: new THREE.Vector3(Math.cos(a) * speed, 1.6 + Math.random() * 2, Math.sin(a) * speed) });
+    group.add(mesh);
+  }
+  let age = 0;
+  const step = (dt: number) => {
+    age += dt;
+    const k = Math.min(1, age / 1.6);
+    ring.scale.setScalar(1 + k * 3.2);
+    (ring.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - k);
+    for (const d of drops) {
+      d.v.y -= 9 * dt;
+      d.mesh.position.addScaledVector(d.v, dt);
+      d.mesh.visible = d.mesh.position.y > -0.15;
+    }
+    return age < 2;
   };
   return { group, step };
 }
@@ -1102,10 +1155,28 @@ class VoyageLayer {
     // The press is the gun's: drawing the harpoon back, not a walk or a pan of the map.
     e.stopPropagation();
     e.preventDefault();
+    // A cannon is not drawn back: it fires the moment it is pressed, where it is aimed (and its letting go is swallowed).
+    if (aimed.gun.station.kind === "cannon" && this.v) {
+      // (Just fired, before the room has said so: not loaded, whatever the view still thinks.)
+      if (performance.now() - (this.firedAt.get(aimed.gun.station.id) ?? -Infinity) < FIRED_HOLD_MS) return;
+      this.firedAt.set(aimed.gun.station.id, performance.now());
+      this.loaded.delete(aimed.gun.station.id);
+      const from = shipFrame(this.v, aimed.gun.station.pos);
+      this.fire?.(aimed.gun.station, { x: aimed.land.x - from.x, y: aimed.land.y - from.y });
+      this.swallowUp = e.pointerId;
+      return;
+    }
     this.drawing = { station: aimed.gun.station, since: performance.now(), pointerId: e.pointerId };
   };
 
+  private swallowUp: number | null = null;
   private onUp = (e: PointerEvent) => {
+    if (this.swallowUp === e.pointerId) {
+      this.swallowUp = null;
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
     const drawing = this.drawing;
     if (!drawing || e.pointerId !== drawing.pointerId) return;
     e.stopPropagation();
@@ -1236,10 +1307,10 @@ class VoyageLayer {
         const landed = () => {
           if (n !== undefined) return this.blasted(n, gone);
           if (!to) return;
-          const spray = splash(to.clone().setY(SEA_TOP), false);
-          this.group.add(spray.group);
-          this.bursts.push(spray);
-          sounds.sea("splash", { x: to.x, z: to.z });
+          const spout = plunge(to.clone().setY(SEA_TOP));
+          this.group.add(spout.group);
+          this.bursts.push(spout);
+          sounds.sea("splash", { x: to.x, z: to.z }, 4);
         };
         if (to) this.fireCannon(station, to, landed);
         else landed();
@@ -1501,7 +1572,7 @@ class VoyageLayer {
    */
   private readonly smoke = new GunSmoke();
   private readonly recoils = new Recoils();
-  private balls: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; flight: number; hit?: () => void }[] = [];
+  private balls: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; flight: number; hit?: () => void; wisp: number }[] = [];
   private readonly smokeDrift = new THREE.Vector3();
   fireCannon(station: Station, to: THREE.Vector3, hit?: () => void) {
     const model = this.models.get(station.id);
@@ -1525,17 +1596,27 @@ class VoyageLayer {
     this.smoke.fire(from, out, touch);
     this.recoils.fire(model, CANNON_RECOIL);
     this.renderer.shake(0.12, 0.3);
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), BOLT);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL.size, 10, 8), BOLT);
+    // Hot from the gun: a dull red glow on it, so it is seen against a dark sea.
+    const glow = new THREE.Sprite(EMBER_LOOK);
+    glow.scale.setScalar(BALL.size * 5);
+    mesh.add(glow);
     mesh.position.copy(from);
     this.group.add(mesh);
-    this.balls.push({ mesh, from, to: to.clone(), t: 0, flight: 0.22 + from.distanceTo(to) * 0.035, hit });
+    this.balls.push({ mesh, from, to: to.clone(), t: 0, flight: BALL.flight + from.distanceTo(to) * BALL.perUnit, hit, wisp: 0 });
   }
   private ballsTick(dt: number) {
     this.balls = this.balls.filter((b) => {
       b.t += dt;
       const k = Math.min(1, b.t / b.flight);
       b.mesh.position.copy(b.from).lerp(b.to, k);
-      b.mesh.position.y += Math.sin(Math.PI * k) * (0.2 + b.from.distanceTo(b.to) * 0.05);
+      b.mesh.position.y += Math.sin(Math.PI * k) * (BALL.rise + b.from.distanceTo(b.to) * BALL.risePerUnit);
+      // A thin trail of smoke behind it.
+      b.wisp -= dt;
+      if (b.wisp <= 0) {
+        b.wisp = BALL.wisp;
+        this.smoke.trail(b.mesh.position);
+      }
       if (k < 1) return true;
       this.group.remove(b.mesh);
       b.hit?.();
