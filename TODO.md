@@ -10,6 +10,8 @@ line off once it is done.
 
 ## Enemies
 
+- The bestiary (`packages/world/src/bestiary.ts`) writes its regen line by hand; use `enemyTraits(def)`
+  (`enemytraits.ts`) so a squid's weakness to fire and ice, and its mending in water, show on its page.
 - Adjust scaling for enemy abilities: how each one's numbers grow with level (`scales` in
   `packages/world/src/zone/enemyabilities.ts`, rates in `rules.ts` SCALE_RATES).
 
