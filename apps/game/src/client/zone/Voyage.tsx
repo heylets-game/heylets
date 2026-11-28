@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -101,6 +101,8 @@ const WAIT_S = 0.8;
  * and sails only, since the deck is the map's own tiles and stays level.
  */
 const HEADING = { LEAD: 450, MAX: 0.26, EASE: 5, HEEL: 0.06 };
+/** How many points a held line is drawn through, sagging between the gun and what it holds. */
+const TETHER_POINTS = 12;
 const BOLT = new THREE.MeshLambertMaterial({ color: "#3d3a38" });
 const BOLT_TIP = new THREE.MeshLambertMaterial({ color: "#c9c2b4" });
 
@@ -1036,7 +1038,15 @@ class VoyageLayer {
         }
       } else if (shot.phase === "hold") {
         if (shot.catch) p.copy(shot.catch.position).setY(SEA_TOP + 0.15);
-        if (shot.t > Math.min(HOLD_S, this.lineLeft(shot) - 0.3)) this.backFrom(shot);
+        // Made fast in something that wants another line (wreckage): the harpoon stays in it, its line out to the
+        // gun (`tetherTick`) until the next one hauls it in. With nothing to stay in, it comes back.
+        if (shot.t > HOLD_S) {
+          if (shot.catch && this.adrift.has(shot.result?.n ?? -1)) {
+            this.stick(shot);
+            continue;
+          }
+          this.backFrom(shot);
+        }
       } else {
         const k = Math.min(1, shot.t / shot.span);
         p.copy(shot.at).lerp(muzzle, k);
@@ -1084,6 +1094,55 @@ class VoyageLayer {
     this.backFrom(shot);
   }
 
+  /** Leave a shot's harpoon stuck in what it struck: it rides with it, and the shot is over. */
+  private stick(shot: HarpoonShot) {
+    shot.catch!.attach(shot.bolt);
+    this.group.remove(shot.rope);
+    shot.rope.geometry.dispose();
+    if (this.shots.get(shot.station.id) === shot) this.shots.delete(shot.station.id);
+  }
+
+  /**
+   * A line from a harpoon gun out to whatever is held on harpoons and wants more to bring in (voyage `held`), sagging
+   * toward the water: so it is plain the first one took, and that another will haul it aboard.
+   */
+  private tethers = new Map<number, THREE.Line>();
+  private tetherTick() {
+    const [v, voyage] = [this.v, this.voyage];
+    const held = voyage?.held ?? {};
+    for (const [n, line] of this.tethers) {
+      if (held[n] && this.adrift.has(n) && !this.reeling.has(n)) continue;
+      this.group.remove(line);
+      line.geometry.dispose();
+      this.tethers.delete(n);
+    }
+    if (!v) return;
+    for (const [key, lines] of Object.entries(held)) {
+      const n = Number(key);
+      const model = this.adrift.get(n);
+      if (!model || lines <= 0 || this.reeling.has(n) || this.shots.size > 0 && [...this.shots.values()].some((s) => s.result?.n === n && s.phase !== "hold")) continue;
+      const side = model.position.x >= this.middle.x ? 1 : -1;
+      const gun = stationsOn(v).find((s) => s.kind === "harpoon" && s.side === side);
+      if (!gun) continue;
+      let line = this.tethers.get(n);
+      if (!line) {
+        line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: TETHER_POINTS }, () => new THREE.Vector3())), ROPE);
+        line.frustumCulled = false;
+        this.group.add(line);
+        this.tethers.set(n, line);
+      }
+      const [a, b] = [this.muzzle(gun), model.position.clone().setY(SEA_TOP + 0.15)];
+      const points = line.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < TETHER_POINTS; i++) {
+        const k = i / (TETHER_POINTS - 1);
+        const at = a.clone().lerp(b, k);
+        at.y -= Math.sin(Math.PI * k) * 0.35;
+        points.setXYZ(i, at.x, Math.max(SEA_TOP + 0.02, at.y), at.z);
+      }
+      points.needsUpdate = true;
+    }
+  }
+
   private backFrom(shot: HarpoonShot) {
     shot.at.copy(shot.bolt.position);
     shot.t = 0;
@@ -1125,7 +1184,8 @@ class VoyageLayer {
     // Through: the ship's bell, ding ding, from her stern.
     if (!was.outcome && now.outcome === "through") sounds.sea("bell", { x: this.middle.x, z: this.middle.z + 2 });
     // (A thing harpooned is heard with its shot, as the bolt strikes it and as it comes over the rail: `shotsTick`.)
-    for (const n of now.struck) if (!was.struck.includes(n)) sounds.sea("strike", spot(n));
+    // (One already seen meeting her here has been heard: foresee.)
+    for (const n of now.struck) if (!was.struck.includes(n) && !this.foreseen.has(n)) sounds.sea("strike", spot(n));
     const known = new Set(unitsWere.map((u) => u.id));
     for (const u of units) if (u.side === "enemy" && !known.has(u.id)) sounds.sea("breach", hexToWorld(u.pos));
   }
@@ -1176,7 +1236,42 @@ class VoyageLayer {
   /** What is adrift now, in the ship's frame. */
   field(): Drifting[] {
     // (What has met her hull is gone from the sea: a rock broken on her, a raft run aboard, a squid come up.)
-    return this.voyage ? driftField(seaOf(this.voyage), this.now(), this.voyage.steers, new Set([...this.voyage.taken, ...this.voyage.struck])) : [];
+    return this.voyage ? driftField(seaOf(this.voyage), this.now(), this.voyage.steers, new Set([...this.voyage.taken, ...this.voyage.struck, ...this.foreseen])) : [];
+  }
+
+  /**
+   * What has met her hull by now, worked out here as the room will (the sea is the same everywhere: drift.ts
+   * hullStrikes), so a rock breaks on her the moment it reaches her side rather than when the room's next word comes
+   * (it only sails on every few seconds). Each is shown meeting her once: `foreseen` remembers it until the room says.
+   */
+  private foreseen = new Set<number>();
+  private lookedTo = -1;
+  private foresee() {
+    const [v, voyage] = [this.v, this.voyage];
+    if (!v || !voyage || !this.running) {
+      this.lookedTo = -1;
+      return;
+    }
+    const t = this.now();
+    if (this.lookedTo < 0 || this.lookedTo > t) this.lookedTo = t;
+    if (t <= this.lookedTo) return;
+    const met = new Set([...voyage.taken, ...voyage.struck, ...this.foreseen]);
+    for (const thing of hullStrikes(seaOf(voyage), this.lookedTo, t, voyage.steers, hullOf(v), met)) {
+      this.foreseen.add(thing.n);
+      const model = this.adrift.get(thing.n);
+      if (!model) continue;
+      const rock = model.userData.kind === "rock";
+      const burst = splash(model.position.clone().setY(SEA_TOP), rock);
+      this.group.add(burst.group);
+      this.bursts.push(burst);
+      if (rock) {
+        sounds.sea("strike", { x: model.position.x, z: model.position.z });
+        this.holed(model.position);
+      }
+      this.group.remove(model);
+      this.adrift.delete(thing.n);
+    }
+    this.lookedTo = t;
   }
 
   /** A harpoon's line, from a gun to a point of the ship's frame: shown for a moment. */
@@ -1289,6 +1384,8 @@ class VoyageLayer {
     this.turned += (this.heading() - this.turned) * Math.min(1, dt * HEADING.EASE);
     this.aimTick(clock);
     this.shotsTick(dt);
+    this.foresee();
+    this.tetherTick();
     this.reloadTick(camera);
     this.helmTick();
     this.bursts = this.bursts.filter((b) => b.step(dt) || (this.group.remove(b.group), false));
@@ -1450,7 +1547,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
 
   const tip =
     (state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
-    : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
+    : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Wreckage takes two harpoons: the first holds it, the next hauls it in. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
     : near("harpoon").length > 0 ? "Step up to the harpoon gun to man it."
     : cannon ? "At a cannon: when something comes up out of the water on this side, fire on it."
     : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks and raiders, or close on salvage."
