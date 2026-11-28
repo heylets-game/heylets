@@ -45,7 +45,7 @@ import { worldToHex } from "../render/footsteps";
 import { WorldRenderer, type RenderState } from "../render/WorldRenderer";
 import { uiZoom } from "../uiScale";
 import { AtlasCloud, CLOUD_TOP } from "./AtlasCloud";
-import { AtlasInk } from "./AtlasInk";
+import { AtlasInk, INK_TOP } from "./AtlasInk";
 import { AtlasLayer, type AtlasMark, type AtlasRoute, type Rise } from "./AtlasLayer";
 import { dragSource, useDropTarget } from "../dragDrop";
 import { joinOk } from "../joinWarning";
@@ -283,7 +283,8 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     // On the ground where the cloud has lifted (or is thin enough to see through), on top of the cloud elsewhere.
     const rise: Rise = (x, z) => {
       const ground = view.groundAt(x, z);
-      return ground && over.over(worldToHex(x, z)) < 0.5 ? { y: ground.top, aloft: false } : { y: CLOUD_TOP + 0.04, aloft: true };
+      // (On the water, over the ink that lies on it: AtlasInk.ts INK_TOP.)
+      return ground && over.over(worldToHex(x, z)) < 0.5 ? { y: ground.biome === "water" ? Math.max(ground.top, INK_TOP) : ground.top, aloft: false } : { y: CLOUD_TOP + 0.04, aloft: true };
     };
     const marks = near.map<AtlasMark>((n) => ({
       id: n.id,

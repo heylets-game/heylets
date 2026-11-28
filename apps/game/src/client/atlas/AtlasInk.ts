@@ -33,15 +33,16 @@ import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 const INK = "#3a2614";
 const CHALK = "#f6ead0";
 /**
- * How high over the world's floor the ink lies: right on the water's surface (0.14), under the route lines that
- * run across it and meeting the islands where the water does, so nothing new crosses a coast. Seen from as far
- * off as the atlas is, the depth buffer cannot tell a sheet that close from the water, so each is drawn with a
- * depth offset (`ON_TOP`) that wins it the water every time. The sheets write no depth of their own: which is over
- * which is their draw order, not their height.
+ * How high over the world's floor the ink lies: well clear of the water's surface (0.14), under the lowest land
+ * (0.35). Any nearer the water and, seen from as far off as the atlas is, the depth buffer cannot always tell the
+ * two apart: whole stretches of water flash up through the ink for a frame. What stands on the water and is to be
+ * seen over the ink (the routes, the passages' marks) is lifted to `INK_TOP` (AtlasView `rise`). The sheets write
+ * no depth of their own: which is over which is their draw order, not their height.
  */
-const INK_Y = 0.146;
-const INK_STEP = 0.001;
-const ON_TOP = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 } as const;
+const INK_Y = 0.24;
+const INK_STEP = 0.004;
+/** The top of the ink: whatever stands on the water at least this high shows over it. */
+export const INK_TOP = INK_Y + INK_STEP + 0.02;
 /** How many world units one tile of the wash covers, and how many tiles across the sheet is. */
 const WASH_TILE = 11;
 const WASH_TILES = 30;
@@ -157,7 +158,9 @@ function waves(pen: Pen, x: number, y: number, size: number, crests: number, rng
     for (let i = 0; i < crests; i++) {
       const at = x + i * size;
       p.moveTo(at, y);
-      p.quadraticCurveTo(at + size * 0.5, y - size * 0.62, at + size, y);
+      // Each a little trough, open to the sky: the wave marks of an old chart (the sheet lies with the canvas's top
+      // toward the far side, so a curve drawn down on the canvas is a curve down on the sea).
+      p.quadraticCurveTo(at + size * 0.5, y + size * 0.62, at + size, y);
     }
   }, rng);
 }
@@ -503,7 +506,6 @@ export class AtlasInk {
         fragmentShader: CHART_FRAG,
         transparent: true,
         depthWrite: false,
-        ...ON_TOP,
         uniforms: { uCoast: { value: this.coast }, uOrigin: { value: new THREE.Vector2() }, uSize: { value: this.size }, uRoses: { value: Array.from({ length: ROSES }, () => new THREE.Vector3()) } },
       }),
     );
@@ -518,7 +520,7 @@ export class AtlasInk {
     tile.anisotropy = 4;
     this.wash = new THREE.Mesh(
       new THREE.PlaneGeometry(WASH_TILE * WASH_TILES, WASH_TILE * WASH_TILES).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: tile, transparent: true, opacity: WASH_INK, depthWrite: false, ...ON_TOP }),
+      new THREE.MeshBasicMaterial({ map: tile, transparent: true, opacity: WASH_INK, depthWrite: false }),
     );
     this.wash.position.y = INK_Y;
     this.wash.frustumCulled = false;
@@ -607,7 +609,7 @@ export class AtlasInk {
         }
         if (!clear) continue;
         const text = id === "name" ? rng.pick(SEA_NAMES) : "";
-        const mesh = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.texture(id, text), transparent: true, opacity: DEVICE_INK, depthWrite: false, ...ON_TOP }));
+        const mesh = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.texture(id, text), transparent: true, opacity: DEVICE_INK, depthWrite: false }));
         const at = hexToWorld(hex);
         if (id === "rose") roses.push({ x: at.x, z: at.z, far: Math.hypot(hex.q - centre.q, hex.r - centre.r) });
         mesh.position.set(at.x, INK_Y + INK_STEP, at.z);
