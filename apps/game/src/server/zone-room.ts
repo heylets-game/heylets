@@ -128,6 +128,8 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
   if (a.type === "cannon") {
     if (!text(a.station)) return null;
     if (Number.isInteger(a.adrift) && (a.adrift as number) >= 0) return { type: "cannon", by, unit: a.unit, station: a.station, adrift: a.adrift as number };
+    const aim = (a.aim && typeof a.aim === "object" ? a.aim : null) as { x?: unknown; y?: unknown } | null;
+    if (aim && Number.isFinite(aim.x) && Number.isFinite(aim.y)) return { type: "cannon", by, unit: a.unit, station: a.station, aim: { x: Number(aim.x), y: Number(aim.y) } };
     return target ? { type: "cannon", by, unit: a.unit, station: a.station, target } : null;
   }
   if (a.type === "throw") return text(a.item) && isHex(a.at) ? { type: "throw", by, unit: a.unit, item: a.item as never, at: hex(a.at)! } : null;

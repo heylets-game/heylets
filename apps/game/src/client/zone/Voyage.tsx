@@ -85,7 +85,9 @@ const HELM_STAND = 0.5;
 /** Where a cannon's muzzle is, from its model's place (outboard, up), and how long a sunk raft takes going down (seconds). */
 const CANNON_MUZZLE = { x: 0.72, y: 0.43 };
 /** How far a cannon's turntable turns either way from square out over the rail (radians). */
-const CANNON_TRAIN = 0.75;
+const CANNON_TRAIN = 1.35;
+/** Where whoever mans a cannon stands, inboard of its breech (world units from its turntable's middle). */
+const CANNON_MAN_AT = 0.85;
 /** A loaded cannon's lit match (fuseTick): sparks a second off it, its glow's size and a spark's, the most at once, and a reload's burst. */
 const SPARKS = { rate: 7, ember: 0.22, size: 0.07, max: 60, burst: 14 };
 /** How long after a cannon fires its view is not believed that it is loaded (ms): until the room's word has come. */
@@ -929,6 +931,8 @@ class VoyageLayer {
       this.manned = null;
     }
     if (guns.length > 0 && self) this.manned = self;
+    // A cannon nobody mans now swings back square.
+    for (const id of [...this.cannonAims.keys()]) if (!guns.some((g) => g.station.id === id)) this.cannonAims.delete(id);
     this.guns = guns;
     this.fire = fire;
     if (this.drawing && !guns.some((g) => g.station.id === this.drawing!.station.id)) this.drawing = null;
@@ -985,7 +989,8 @@ class VoyageLayer {
     const [dx, dy] = [p.x - from.x, p.y - from.y];
     const far = Math.hypot(dx, dy);
     if (!(far > 0)) return null;
-    const reach = Math.min(far, STATIONS.harpoon.reach ?? far) * share;
+    const def = STATIONS[gun.station.kind];
+    const reach = Math.min(far, def.farReach ?? def.reach ?? far) * share;
     return { gun, land: { x: from.x + (dx / far) * reach, y: from.y + (dy / far) * reach } };
   }
 
@@ -999,6 +1004,11 @@ class VoyageLayer {
 
   /** Where a gun's muzzle is, in the world: out over the rail along its barrel, at its height. */
   private muzzle(station: Station): THREE.Vector3 {
+    if (station.kind === "cannon") {
+      const model = this.models.get(station.id);
+      const bore = model?.userData.bore as THREE.Object3D | undefined;
+      if (bore && model?.userData.muzzle) return bore.localToWorld((model.userData.muzzle as THREE.Vector3).clone());
+    }
     return this.onSwivel(station, 0.95, 0.16);
   }
 
@@ -1007,6 +1017,7 @@ class VoyageLayer {
    * handle, facing down the barrel.
    */
   private train(station: Station, dx: number, dz: number) {
+    if (station.kind === "cannon") return this.trainCannon(station, dx, dz);
     const swivel = this.models.get(station.id)?.userData.swivel as THREE.Object3D | undefined;
     if (!swivel) return;
     // Its barrel lies along +x to starboard, -x to port; turned by `turn` about the post it points (side cos, -side sin).
@@ -1019,13 +1030,30 @@ class VoyageLayer {
     this.renderer.setManning(this.manned, { at, face: Math.atan2(this.pointing.x, this.pointing.z) });
   }
 
+  /**
+   * A cannon your hero mans, trained to point along `dx, dz` (its turntable eases round: trainCannons); and they stand
+   * behind its breech, weapon put away, hands out to it, facing down the barrel.
+   */
+  private trainCannon(station: Station, dx: number, dz: number) {
+    const model = this.models.get(station.id);
+    if (!model) return;
+    this.cannonAims.set(station.id, { x: model.position.x + dx, z: model.position.z + dz });
+    const pivot = model.userData.pivot as THREE.Object3D | undefined;
+    if (!this.manned || !pivot) return;
+    pivot.updateWorldMatrix(true, false);
+    const at = pivot.localToWorld(new THREE.Vector3(-station.side * CANNON_MAN_AT, 0, 0)).setY(this.v ? deckTop(this.v, station.pos) : DECK_TOP);
+    const turn = pivot.rotation.y;
+    this.renderer.setManning(this.manned, { at, face: Math.atan2(station.side * Math.cos(turn), -station.side * Math.sin(turn)) });
+  }
+
   /** The share of the way a shot held down since `since` would fly. */
   private drawn(since: number): number {
     return Math.max(DRAW_MIN, Math.min(1, (performance.now() - since) / DRAW_MS));
   }
 
   private aimTick(clock: number) {
-    const share = this.drawing ? this.drawn(this.drawing.since) : 1;
+    // (A cannon is not drawn back: it fires where it is aimed.)
+    const share = this.drawing && this.drawing.station.kind !== "cannon" ? this.drawn(this.drawing.since) : 1;
     const aimed = this.aimed(share);
     // The gun your hero mans follows the aim (or lies straight out over the rail with nothing aimed at), and they
     // turn with it at its handle.
@@ -1046,10 +1074,12 @@ class VoyageLayer {
     // filling from the gun toward it as the power builds (and the shot lands where it has filled to).
     const target = this.aimed(1)?.land ?? aimed.land;
     const land = this.seaAt(target);
-    this.aim.set(this.muzzle(aimed.gun.station), new THREE.Vector3(land.x, SEA_TOP, land.z), aimed.gun.ready || !!this.drawing, this.drawing ? share : 0);
+    // (A cannon's arc shows whole while it is loaded: there is nothing to draw back.)
+    const fill = aimed.gun.station.kind === "cannon" ? (aimed.gun.ready ? 1 : 0) : this.drawing ? share : 0;
+    this.aim.set(this.muzzle(aimed.gun.station), new THREE.Vector3(land.x, SEA_TOP, land.z), aimed.gun.ready || !!this.drawing, fill);
     this.aim.update(clock);
     // The power bar, by the pointer, while a shot is drawn.
-    this.power.hidden = !this.drawing;
+    this.power.hidden = !this.drawing || this.drawing.station.kind === "cannon";
     if (this.drawing && this.pointer) {
       const box = this.renderer.canvas.getBoundingClientRect();
       this.power.style.left = `${this.pointer.client.x - box.left}px`;
@@ -1087,7 +1117,9 @@ class VoyageLayer {
     if (!aimed || aimed.gun.station.id !== drawing.station.id) return;
     const from = shipFrame(this.v, drawing.station.pos);
     const land = this.seaAt(aimed.land);
-    this.shoot(drawing.station, new THREE.Vector3(land.x, SEA_TOP, land.z), true);
+    // A harpoon is seen flying at once (its strike is told after); a cannon's shot is played when the room says it
+    // was fired (events), with what it hit.
+    if (drawing.station.kind === "harpoon") this.shoot(drawing.station, new THREE.Vector3(land.x, SEA_TOP, land.z), true);
     this.fire?.(drawing.station, { x: aimed.land.x - from.x, y: aimed.land.y - from.y });
   };
 
@@ -1190,13 +1222,27 @@ class VoyageLayer {
       // A cannon fired on something coming down on her: the shot, and what it did when it gets there.
       if (ev.t === "blasted") {
         const station = stationsOn(this.v).find((s) => s.id === ev.station);
-        const model = this.adrift.get(ev.n);
+        if (!station) continue;
+        const n = ev.n;
+        const model = n === undefined ? undefined : this.adrift.get(n);
         const gone = ev.sunk ? "sunk" : ev.broke ? "broke" : null;
-        if (gone) this.doomed.add(ev.n);
+        if (gone && n !== undefined) this.doomed.add(n);
         // Its pieces are not seen until the ball has burst it.
         for (const p of ev.broke ?? []) this.unborn.add(p);
-        if (station && model) this.fireCannon(station, model.position.clone().setY(SEA_TOP + 0.3), () => this.blasted(ev.n, gone));
-        else this.blasted(ev.n, gone);
+        // Where the ball goes: what it hit, or the spot it was fired at (and into the sea).
+        const from = shipFrame(this.v, station.pos);
+        const spot = ev.aim ? this.seaAt({ x: from.x + ev.aim.x, y: from.y + ev.aim.y }) : null;
+        const to = model ? model.position.clone().setY(SEA_TOP + 0.3) : spot ? new THREE.Vector3(spot.x, SEA_TOP, spot.z) : null;
+        const landed = () => {
+          if (n !== undefined) return this.blasted(n, gone);
+          if (!to) return;
+          const spray = splash(to.clone().setY(SEA_TOP), false);
+          this.group.add(spray.group);
+          this.bursts.push(spray);
+          sounds.sea("splash", { x: to.x, z: to.z });
+        };
+        if (to) this.fireCannon(station, to, landed);
+        else landed();
         continue;
       }
       // A cannon fired in a fight, at someone in the water.
@@ -1926,18 +1972,15 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   // The guns your hero stands at are aimed by hand (VoyageLayer): out of a fight, while she sails.
   // (Manned from its own hex, as the wheel is: clicking a gun walks your hero there.)
   const manned = self ? harpoons.filter((s) => hexDistance(self.pos, s.pos) === 0) : [];
-  // The cannon your hero mans trains on what it would fire at: its mark in a fight, the nearest thing worth a ball out of one.
-  {
-    const aimAt = cannon ? (state.encounter ? (mark ? hexToWorld(mark.pos) : null) : prey ? layer.current?.seaPoint(prey) : null) : null;
-    layer.current?.setCannonAims(cannon && aimAt ? [{ id: cannon.id, at: aimAt }] : []);
-  }
   // Which of her cannons are loaded, for the lit match on each (VoyageLayer.fuseTick): once a round in a fight, by
   // its reload out of one, none once she is through.
-  layer.current?.setLoaded(
-    voyage.outcome ? [] : stationsOn(v).filter((s) => s.kind === "cannon" && (state.encounter ? voyage.fired?.[s.id] !== state.encounter.round : ready(s))).map((s) => s.id),
-  );
-  layer.current?.setGuns(voyage.outcome || state.encounter || !self ? [] : manned.map((s) => ({ station: s, ready: ready(s) })), (gun, aim) => {
+  const loadedNow = (s: Station) => (state.encounter ? voyage.fired?.[s.id] !== state.encounter.round : ready(s));
+  layer.current?.setLoaded(voyage.outcome ? [] : stationsOn(v).filter((s) => s.kind === "cannon" && loadedNow(s)).map((s) => s.id));
+  // The guns your hero mans, aimed by hand: a harpoon gun out of a fight; a cannon whenever, at any spot on her side.
+  const manning = !self || voyage.outcome ? [] : [...(state.encounter ? [] : manned), ...(cannon && hexDistance(self.pos, cannon.pos) === 0 ? [cannon] : [])];
+  layer.current?.setGuns(manning.map((s) => ({ station: s, ready: s.kind === "cannon" ? loadedNow(s) : ready(s) })), (gun, aim) => {
     if (!self) return;
+    if (gun.kind === "cannon") return void send({ type: "cannon", unit: self.id, station: gun.id, aim });
     if (voyage.hold.length >= voyage.holdMax) return void setHint("The hold is full.");
     send({ type: "harpoon", unit: self.id, station: gun.id, aim });
   }, self?.id);

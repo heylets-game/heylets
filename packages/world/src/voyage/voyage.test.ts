@@ -486,6 +486,33 @@ describe("a cannon on a raft", () => {
     expect(state.voyage!.taken.some((n) => pieces.includes(n))).toBe(true);
   });
 
+  it("fires at any spot on its side: a miss goes into the sea and still has to be loaded again, a hit is what is there", () => {
+    let state = seaWith("board");
+    const n = TROUBLE_N;
+    let raft = driftAt(seaOf(state.voyage!), n, state.voyage!.t, state.voyage!.steers);
+    for (let i = 0; i < 400 && !(raft && raft.y < 9); i++) {
+      state = must(state, { type: "time", now: state.voyage!.now! + 250 });
+      raft = driftAt(seaOf(state.voyage!), n, state.voyage!.t, state.voyage!.steers);
+    }
+    const cannon = stationsOn(SLOOP).find((s) => s.kind === "cannon" && s.side === (raft!.x > 0 ? 1 : -1))!;
+    state = must(state, { type: "dev", by: "ann", dev: { op: "place", unit: "ann", at: cannon.pos } } as ZoneAction);
+    const from = shipFrame(SLOOP, cannon.pos);
+    // Out over empty water, astern: a miss.
+    const missed: ZoneEvent[] = [];
+    state = must(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, aim: { x: cannon.side * 4, y: -5 } }, missed);
+    expect(missed).toContainEqual(expect.objectContaining({ t: "blasted", station: cannon.id, aim: expect.any(Object) }));
+    expect(missed.some((e) => e.t === "blasted" && e.n !== undefined)).toBe(false);
+    expect(fails(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, aim: { x: cannon.side * 4, y: -5 } })).toMatch(/being loaded/);
+    // Never back across her own deck.
+    expect(fails(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, aim: { x: -cannon.side * 4, y: 0 } })).toMatch(/other side/);
+    // Loaded again, at the raft where it is: a hit.
+    state = must(state, { type: "time", now: state.voyage!.now! + STATIONS.cannon.reload });
+    raft = driftAt(seaOf(state.voyage!), n, state.voyage!.t, state.voyage!.steers)!;
+    const hit: ZoneEvent[] = [];
+    state = must(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, aim: { x: raft.x - from.x, y: raft.y - from.y } }, hit);
+    expect(hit).toContainEqual(expect.objectContaining({ t: "blasted", n, left: 1 }));
+  });
+
   it("is no use against a rock or salvage", () => {
     const state = atSea();
     const cannon = stationsOn(SLOOP).find((s) => s.kind === "cannon")!;
