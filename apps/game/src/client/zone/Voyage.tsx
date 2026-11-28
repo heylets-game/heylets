@@ -39,12 +39,16 @@ import { tileTop, type WorldRenderer } from "../render/WorldRenderer";
 import { buildShip, hullSpec, sway, type ShipBuild } from "../render/shipHull";
 import { BoatWake } from "../render/wake";
 import { BowWave } from "../render/bowWave";
+import { hexToWorld } from "../render/places/placing";
+import { sounds } from "../audio/gameSounds";
 
 const SQRT3 = Math.sqrt(3);
 const SEA_TOP = tileTop({ q: 0, r: 0, biome: "water", h: 0 });
 const DECK_TOP = tileTop({ q: 0, r: 0, biome: "dock", h: 0 });
 /** How fast she seems to go, in world units a second: as fast as the sea runs astern past her (drift.ts), a hex's step being √3. */
 const WAY = DRIFT_PACE * SQRT3;
+/** How fast a harpoon flies, world units a second: how long after the gun's clack its splash is heard. */
+const HARPOON_SPEED = 18;
 /** How often her wake is laid, in seconds. */
 const WAKE_EVERY = 0.09;
 /** A sail between the camera and a figure on deck is faded to this, and how fast it fades (a share a second). */
@@ -259,6 +263,7 @@ class VoyageLayer {
 
   set(v: VoyageOptions, voyage: VoyageState, running: boolean, units: Unit[]) {
     if (!this.voyage || this.voyage.t !== voyage.t || this.running !== running) this.told = performance.now();
+    if (this.voyage && this.v) this.hear(this.voyage, voyage, this.units, units);
     [this.v, this.voyage, this.running, this.units] = [v, voyage, running, units];
     if (this.stood) return;
     this.stood = true;
@@ -332,6 +337,27 @@ class VoyageLayer {
     }
   }
 
+  /**
+   * The sounds of what the sea brought since the last word from the map's room, from what changed in it: each thing
+   * hauled aboard splashes where it was and lands wet on the deck, each rock that struck her booms through the hull,
+   * and anything that comes up out of the water to join a fight breaks the surface. Nothing on first coming aboard.
+   */
+  private hear(was: VoyageState, now: VoyageState, unitsWere: Unit[], units: Unit[]) {
+    const spot = (n: number) => {
+      const p = this.adrift.get(n)?.position;
+      return p ? { x: p.x, z: p.z } : { x: this.middle.x, z: this.middle.z };
+    };
+    const deck = { x: this.middle.x, z: this.middle.z };
+    for (const n of now.taken) {
+      if (was.taken.includes(n)) continue;
+      sounds.sea("splash", spot(n));
+      sounds.sea("haul", deck, 0, 0.35);
+    }
+    for (const n of now.struck) if (!was.struck.includes(n)) sounds.sea("strike", spot(n));
+    const known = new Set(unitsWere.map((u) => u.id));
+    for (const u of units) if (u.side === "enemy" && !known.has(u.id)) sounds.sea("breach", hexToWorld(u.pos));
+  }
+
   /** What is adrift now, in the ship's frame. */
   field(): Drifting[] {
     return this.voyage ? driftField(seaOf(this.voyage), this.now(), this.voyage.steers, new Set(this.voyage.taken)) : [];
@@ -342,6 +368,9 @@ class VoyageLayer {
     if (!this.v) return;
     const [a, b] = [worldOf(this.v, from), worldOf(this.v, to)];
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a.x, 0.9, a.z), new THREE.Vector3(b.x, SEA_TOP + 0.1, b.z)]), ROPE);
+    // The gun's clack, and the harpoon going in where it was aimed as it gets there.
+    sounds.sea("harpoon", a);
+    sounds.sea("splash", b, -3, Math.hypot(b.x - a.x, b.z - a.z) / HARPOON_SPEED);
     this.group.add(line);
     this.lines.push({ line, until: performance.now() + 450 });
   }
