@@ -9,10 +9,11 @@ const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: n
   level,
 });
 
-/** `ability`'s tactic with `scales` for the length of `run`, put back after. */
-function withScales(ability: string, scales: AbilityScale[], run: () => void): void {
+/** `ability`'s tactic with `scales` (none at all: undefined) for the length of `run`, put back after. */
+function withScales(ability: string, scales: AbilityScale[] | undefined, run: () => void): void {
   const before = TACTICS[ability];
-  TACTICS[ability] = { ...before, scales };
+  const { scales: _own, ...rest } = before;
+  TACTICS[ability] = scales ? { ...rest, scales } : rest;
   try {
     run();
   } finally {
@@ -56,7 +57,7 @@ describe("how an ability grows", () => {
     expect(grown(scales, "heal", hero({ str: 9 }, 4), 6)).toBe(6);
   });
 
-  it("grows as every ability always has when it does not say: stat and half the level into its damage", () => {
+  it("grows as every ability always has when it does not say: stat and half the level into its damage", () => withScales("flail_strike", undefined, () => {
     const user = hero({ str: 9 }, 6);
     const made = diceFor(Math.max(2, ABILITIES.flail_strike.damage! - 2) + statBonus(9) + 3);
     expect(damageDice(user, ABILITIES.flail_strike)).toEqual(made);
@@ -68,12 +69,12 @@ describe("how an ability grows", () => {
     expect(abilityToHit(hero({ str: 14 }, 6), "flail_strike")).toBe(statBonus(14));
     expect(abilitySaveDc(hero({ str: 14 }, 6), "flail_strike")).toBe(statBonus(14));
     expect(defaultScales(ABILITIES.flail_strike, TACTICS.flail_strike).map((s) => s.what).sort()).toEqual(["damage", "damage", "save_dc", "to_hit"]);
-  });
+  }));
 
-  it("is dice alone: nothing of the hero's is left to add on top", () => {
+  it("is dice alone: nothing of the hero's is left to add on top", () => withScales("flail_strike", undefined, () => {
     const dice = damageDice(hero({ str: 12 }, 10), ABILITIES.flail_strike);
     expect(dice).toEqual(diceFor(Math.max(2, ABILITIES.flail_strike.damage! - 2) + statBonus(12) + 5));
-  });
+  }));
 
   it("keeps dice set outright while nothing grows them, and makes them again from their average when something does", () => {
     expect(damageDice(hero({ dex: 4 }, 1), ABILITIES.pickpocket)).toEqual(abilityDice(ABILITIES.pickpocket));
@@ -104,6 +105,15 @@ describe("how an ability grows", () => {
     expect(damageDice(user, ABILITIES.cleave)).toEqual(diceFor(Math.max(2, ABILITIES.cleave.damage! - 2) + 5));
     expect(abilityToHit(user, "cleave")).toBe(2);
     expect(tacticFor(user, "block").shield?.shield).toBe(TACTICS.block.shield!.shield + 9 + 2);
+  });
+
+  it("the flail's Strike and Armor Crush ask a save that grows with Wisdom, and less with Strength", () => {
+    const user = hero({ str: 23, wis: 11 }, 3);
+    for (const id of ["flail_strike", "armor_crush"]) {
+      expect(abilitySaveDc(user, id)).toBe(2 + 2);
+      expect(abilityToHit(user, id)).toBe(4);
+      expect(damageDice(user, ABILITIES[id])).toEqual(diceFor(Math.max(2, ABILITIES[id].damage! - 2) + 11));
+    }
   });
 
   it("Bash and Recover grow as they say", () => {

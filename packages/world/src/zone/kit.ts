@@ -370,8 +370,8 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   recover: { ...guard(), cooldown: 1, scales: [{ what: "heal", by: { vit: 2, wis: 1 }, add: 1, per: 4 }] },
   block: { ...guard(), shield: BLOCK, cooldown: 1, scales: [{ what: "shield.shield", by: "vit", add: 1 }, { what: "shield.shield", by: "wis", add: 1, per: 3 }] },
-  flail_strike: melee(),
-  armor_crush: melee({ cost: 1, cooldown: 1 }),
+  flail_strike: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "wis", add: 1, per: 5 }, { what: "save_dc", by: "str", add: 1, per: 10 }] }),
+  armor_crush: melee({ cost: 1, cooldown: 1, scales: [...standardScaling("str"), { what: "save_dc", by: "wis", add: 1, per: 5 }, { what: "save_dc", by: "str", add: 1, per: 10 }] }),
   cleave: melee({ shape: "arc", scales: standardScaling("str") }),
   // Paladin class abilities
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "beacon", rounds: 4 }, cooldown: 1 },
