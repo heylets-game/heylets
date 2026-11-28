@@ -35,7 +35,15 @@ const UNIFORMS = {
   waterMirrorMap: { value: null as THREE.Texture | null },
   waterMirrorMatrix: { value: new THREE.Matrix4() },
   waterMirrorOn: { value: 0 },
+  // The open sea drawn smooth (1, as it is) or in flat facets (0): a dev switch keeps the facets to compare.
+  waterSmooth: { value: 1 },
 };
+
+/** Draw the open sea smooth, its swell shaded pixel by pixel (as it is), or in flat facets: a dev switch (MapsTab). */
+export const waterSmooth = () => UNIFORMS.waterSmooth.value > 0.5;
+export function setWaterSmooth(on: boolean) {
+  UNIFORMS.waterSmooth.value = on ? 1 : 0;
+}
 
 /** The reflection the water shows this frame (mirror.ts), or null for none. */
 export function setWaterMirror(map: THREE.Texture | null, matrix: THREE.Matrix4) {
@@ -228,6 +236,7 @@ uniform vec3 waterRipples[${RIPPLES}];
 uniform sampler2D waterMirrorMap;
 uniform mat4 waterMirrorMatrix;
 uniform float waterMirrorOn;
+uniform float waterSmooth;
 varying vec3 vWaterPos;
 #ifdef WATER_TILES
 varying vec2 vWaterTile;
@@ -442,8 +451,9 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
     // How much of the sky the waves show: less on a heavy, dark sea, which would otherwise wash out pale.
     float skyShow = 1.0;
     if (waterOpen > 0.5) {
-      // The open sea under way, drawn low-poly: a sheet of flat triangles riding with the sea as it runs astern,
-      // each tilted by the waves under its corners, so the swell shows as facets catching the light and the sky.
+      // The open sea under way: its swell shaded smooth, slope and height taken at each spot (waterSmooth). With the
+      // dev switch off it is drawn low-poly instead, a sheet of flat triangles riding with the sea as it runs astern,
+      // each tilted by the waves under its corners.
       vec2 s = pix - waterRun.zw;
       vec2 g = vec2(s.x - s.y * 0.57735, s.y * 1.1547) / SEA_FACET;
       vec2 gi = floor(g);
@@ -464,6 +474,16 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
       float reach = 1.1 * waterSea.x + 0.5 * waterSea.y + 0.05;
       float facet = clamp((h.x + h.y + h.z) / 3.0 / reach * 0.5 + 0.5, 0.0, 1.0);
       crest = clamp(dot(w, h) / reach * 0.5 + 0.5, 0.0, 1.0);
+      // Smooth (waterSmooth): the same swell, its slope and height taken at the spot itself rather than a facet's.
+      if (waterSmooth > 0.5) {
+        const float E = 0.07;
+        float here = seaHeight(s);
+        float dx = seaHeight(s + vec2(E, 0.0)) - seaHeight(s - vec2(E, 0.0));
+        float dz = seaHeight(s + vec2(0.0, E)) - seaHeight(s - vec2(0.0, E));
+        tilt = normalize(vec3(-dx / (2.0 * E), 1.0, -dz / (2.0 * E)));
+        facet = clamp(here / reach * 0.5 + 0.5, 0.0, 1.0);
+        crest = facet;
+      }
       float t = waterRun.x;
       // Glints sparkle on small ripples over each facet.
       vec3 fine = vec3(0.0);

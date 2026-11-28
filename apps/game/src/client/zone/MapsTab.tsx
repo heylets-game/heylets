@@ -18,6 +18,7 @@ import { ABILITIES, ENEMY_DEV_MAX_LEVEL, KIT_MAX_LEVEL, MAX_PARTY, CLIMES, DEFAU
 import { api, PROFILE } from "../api";
 import { DevSection } from "../DevSection";
 import { setCameraStill, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
+import { setWaterSmooth, waterSmooth } from "../render/water";
 
 const SIZES: ZoneSize[] = ["small", "medium", "large"];
 const BIOMES: ZoneBiome[] = ["meadow", "woods", "caves", "shore"];
@@ -36,6 +37,7 @@ const recall = (): Record<string, unknown> => {
 
 export function MapsTab() {
   const dev = useZoneDev();
+  const [smooth, setSmooth] = useState(waterSmooth);
   // `site` and `clime` empty: whatever suits the ground. `tier` 0: not a place on the atlas (no spoils when it is cleared).
   const [options, setOptions] = useState(() => ({ ...DEFAULT_ZONE_OPTIONS, lead: "", seed: "", site: "", clime: "", tier: 0, stone: 0, ...recall() }));
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -197,6 +199,7 @@ export function MapsTab() {
                 <option value="storm">heavy seas (storm)</option>
               </select>
             </label>
+            <label title="The open sea shaded smooth, pixel by pixel, as it is; off, in flat triangles, as it was. Yours alone, for comparing (needs Fancy graphics)."><input type="checkbox" checked={smooth} onChange={(e) => { setSmooth(e.target.checked); setWaterSmooth(e.target.checked); }} /> Smooth water</label>
           </div>
           </DevSection>
           <DevSection id="maps.place" title="Enemies & ground" open>
