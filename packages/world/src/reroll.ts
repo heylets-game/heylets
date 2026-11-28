@@ -6,7 +6,7 @@
 
 import type { ItemDef } from "./gear";
 import { profileOfRef, rarityIndex } from "./gear";
-import { gearRating, spendRating } from "./gearstats";
+import { gearBudget, spendRating } from "./gearstats";
 import { makeRng } from "./rng";
 import { smithied } from "./smithy";
 
@@ -20,7 +20,7 @@ export function rerollItem(item: ItemDef, seed: number): ItemDef {
   const profile = profileOfRef(item.ref);
   const made = Object.keys(item.statBonus).length > 0 || item.extras || item.traits;
   if (!profile || !made) return item;
-  const roll = spendRating(makeRng(seed), profile, gearRating(rarityIndex(item.rarity), item.tier), item.rarity, { kept: { traits: item.traits, extras: item.extras } });
+  const roll = spendRating(makeRng(seed), profile, gearBudget(rarityIndex(item.rarity), item.tier), item.rarity, { kept: { traits: item.traits, extras: item.extras } });
   const { extras: _e, traits: _t, ...rest } = item;
   let out: ItemDef = {
     ...rest,

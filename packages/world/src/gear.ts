@@ -5,7 +5,7 @@
 // legs; trinkets in the boots, ring and amulet slots. Whatever the kind, what
 // a piece gives is stat points, extras (Defence, to hit, damage and the like)
 // and traits, made from what its weapon or base allows (gearstats.ts). Its
-// rarity and tier set how much it has to spend on them (gearRating). A piece's
+// rarity and tier set how much it has to spend on them (gearBudget). A piece's
 // tier is the level it was made for, with no top to it; a hero wears gear up to
 // TIER_REACH tiers above their level, and any tier at all once they are as high as heroes go.
 
@@ -14,7 +14,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import { WEAPONS, heroClass } from "./content";
 import { atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_EXTRAS, GEAR_TRAITS, TRAITS, extraText, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_EXTRAS, GEAR_TRAITS, TRAITS, extraText, gearBudget, pickFavoured, ratingSpent, spendRating, sumExtras, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -378,7 +378,7 @@ export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1
 
 /** A weapon of this rarity and tier, made from its profile (spendRating). */
 function makeWeapon(rng: Rng, weaponId: string, rarity: Rarity, tier: number, allTraits = false): ItemDef {
-  const made = spendRating(rng, weaponProfile(weaponId), gearRating(rarityIndex(rarity), tier), rarity, { allTraits });
+  const made = spendRating(rng, weaponProfile(weaponId), gearBudget(rarityIndex(rarity), tier), rarity, { allTraits });
   return weaponItem(weaponId, rarity, tier, made.statBonus, made);
 }
 
@@ -411,7 +411,7 @@ export function rollItem(rng: Rng, classId: string, quality: number, tier: numbe
     return makeWeapon(rng, pickFavoured(rng, usable.map(weaponProfile), classId).id, rarity, tier);
   }
   const base = pickFavoured(rng, BASES[slot].filter((b) => madeIn(b, rarity)), classId);
-  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity));
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearBudget(rarityIndex(rarity), tier), rarity));
 }
 
 /** Whether a base is ever made in this rarity. */
@@ -451,7 +451,7 @@ export function itemOfRef(rng: Rng, _classId: string, ref: string, rarity: Rarit
   // Starting clothes are never made this way; a base is never made below its floor.
   if (!base) return undefined;
   if (!madeIn(base, rarity)) rarity = base.min!;
-  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity, { allTraits: true }));
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearBudget(rarityIndex(rarity), tier), rarity, { allTraits: true }));
 }
 
 // ---------- what gear does ----------

@@ -5,10 +5,11 @@
 // likely each is, the classes it favours, and for some a group with a share of the drops of its own (the universal
 // weapons, which any class can use, are a fifth of the weapons found).
 //
-// A piece is made by spending a budget, its gear rating (gearRating: from its rarity and tier only), on what its
-// profile allows. Its traits are bought first, each on its own chance if the budget can pay for it; what is left goes
-// point by point to its stats, its extras and further strength of the traits it got, each draw weighted by rank,
-// until nothing more can be paid for.
+// A piece is made by spending two budgets on what its profile allows (gearBudget): its gear rating on its stats (from
+// its rarity and tier), and one on its extras and traits (from its rarity alone). The second goes first: its traits,
+// each on its own chance if it can pay for it, then point by point its extras and further strength of the traits it
+// got, each draw weighted by rank, until nothing more can be paid for. What is left of it goes to the stats, spent
+// point by point the same way. A piece's rarity sets how many kinds of extra and trait it can have (GEAR_TUNING.kinds).
 //
 // The numbers it is all made with are in one table, GEAR_TUNING.
 
@@ -153,6 +154,8 @@ export const GEAR_TUNING = {
    * the same.
    */
   rating: { perTier: 5, rarityMult: [0, 0.05, 0.1, 0.15, 0.2] },
+  /** What a piece has to spend on its extras and traits, for each step of rarity: common 1×, uncommon 2×… legendary 5× (gearBudget). */
+  extraBudget: 5,
   /** How much each rank weighs in a draw. */
   weight: { none: 0, very_low: 1, low: 2, medium: 3, high: 4, very_high: 5, extreme: 6 } as Record<GearRank, number>,
   /** What a point of each stat costs. */
@@ -242,7 +245,7 @@ export function traitCeiling(trait: GearTrait, rarity: Rarity): number {
   return n;
 }
 
-/** The rating a piece of this rarity (its index, 0 for common) and tier has to spend (GEAR_TUNING.rating). */
+/** The rating a piece of this rarity (its index, 0 for common) and tier has to spend on its stats (GEAR_TUNING.rating). */
 export function gearRating(rarityIndex: number, tier: number): number {
   const r = GEAR_TUNING.rating;
   const mult = r.rarityMult[Math.min(Math.max(0, rarityIndex), r.rarityMult.length - 1)];
@@ -264,20 +267,36 @@ const EPS = 1e-9;
 /** What a piece has already and keeps when it is made again (spendRating `kept`). */
 export type KeptGear = Partial<Pick<GearRoll, "traits" | "extras">>;
 
+/** What a piece has to spend: on its stats, and on its extras and traits (gearBudget). */
+export interface GearBudget {
+  stats: number;
+  extras: number;
+}
+
 /**
- * Spend `rating` on what `profile` allows a piece of `rarity`: its traits first, each on its own chance if the budget
- * can pay for it and the rarity is high enough (traitFloor), then point by point on its stats, its extras and steps of
- * the traits it got (as far as the rarity allows, traitCeiling), each draw weighted by rank, until nothing left can be
- * paid for. `allTraits` buys every trait on its list the rarity allows, at the most it allows, whatever the chance or
- * the budget (the dev toolbox's way of making a piece to try). `kept` is what the piece has already, at its strength,
- * paid for out of the rating before anything else (reroll.ts: old gear keeps its traits, and what a trait turned
- * into); the rest of its list is bought as for any piece, and a kept trait can grow as a bought one does.
+ * What a piece of this rarity (its index, 0 for common) and tier has to spend: its gear rating on its stats
+ * (gearRating), and GEAR_TUNING.extraBudget for each step of rarity on its extras and traits.
  */
-export function spendRating(rng: Rng, profile: GearProfile, rating: number, rarity: Rarity, opts: { allTraits?: boolean; kept?: KeptGear } = {}): GearRoll {
+export function gearBudget(rarityIndex: number, tier: number): GearBudget {
+  return { stats: gearRating(rarityIndex, tier), extras: GEAR_TUNING.extraBudget * (Math.max(0, rarityIndex) + 1) };
+}
+
+/**
+ * Spend `budget` on what `profile` allows a piece of `rarity`. Its extras and traits budget first: its traits, each on
+ * its own chance if that can pay for it and the rarity is high enough (traitFloor), then point by point on its extras
+ * and steps of the traits it got (as far as the rarity allows, traitCeiling), each draw weighted by rank, until nothing
+ * left can be paid for. What it could not spend goes to the stats, and the stats budget with it is spent point by point
+ * on the stats the same way. No more kinds of extra or trait than the rarity allows (GEAR_TUNING.kinds).
+ * `allTraits` buys every trait on its list the rarity allows, at the most it allows, whatever the chance or the budget
+ * (the dev toolbox's way of making a piece to try). `kept` is what the piece has already, at its strength, paid for
+ * before anything else, out of the extras budget and then the stats' (reroll.ts: old gear keeps its traits, and what a
+ * trait turned into); the rest of its list is bought as for any piece, and a kept trait can grow as a bought one does.
+ */
+export function spendRating(rng: Rng, profile: GearProfile, budget: GearBudget, rarity: Rarity, opts: { allTraits?: boolean; kept?: KeptGear } = {}): GearRoll {
   const t = GEAR_TUNING;
   const kept = opts.kept ?? {};
   const out: GearRoll = { statBonus: {}, extras: { ...kept.extras }, traits: { ...kept.traits } };
-  let left = rating - ratingSpent({ statBonus: {}, ...kept });
+  let left = budget.extras - ratingSpent({ statBonus: {}, ...kept });
   const most = t.kinds[rarity];
   const count = (on: object) => Object.keys(on).length;
   for (const odds of profile.traits ?? []) {
@@ -295,15 +314,23 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, rari
       left -= cost;
     }
   }
-  const stats = profile.stats ?? DEFAULT_STATS;
   interface Buy { weight: number; cost: number; buy: () => void }
-  for (;;) {
-    const buys: Buy[] = [];
-    const offer = (rank: GearRank | undefined, cost: number, buy: () => void) => {
-      const weight = rank ? t.weight[rank] : 0;
-      if (weight > 0 && cost > 0 && cost <= left + EPS) buys.push({ weight, cost, buy });
-    };
-    for (const [stat, rank] of Object.entries(stats) as [StatKey, GearRank][]) offer(rank, t.stats[stat], () => (out.statBonus[stat] = (out.statBonus[stat] ?? 0) + 1));
+  /** Draw from what `offers` puts up, weighted by rank, until nothing it puts up can be paid for out of `left`. */
+  const spend = (offers: (offer: (rank: GearRank | undefined, cost: number, buy: () => void) => void) => void) => {
+    for (;;) {
+      const buys: Buy[] = [];
+      offers((rank, cost, buy) => {
+        const weight = rank ? t.weight[rank] : 0;
+        if (weight > 0 && cost > 0 && cost <= left + EPS) buys.push({ weight, cost, buy });
+      });
+      if (buys.length === 0) return;
+      let r = rng.next() * buys.reduce((a, b) => a + b.weight, 0);
+      const pick = buys.find((b) => (r -= b.weight) < 0) ?? buys[buys.length - 1];
+      pick.buy();
+      left -= pick.cost;
+    }
+  };
+  spend((offer) => {
     for (const [extra, rank] of Object.entries(profile.extras ?? {}) as [GearExtra, GearRank][]) {
       const { cost, step, cap } = t.extras[extra];
       if (cap !== undefined && (out.extras[extra] ?? 0) + step > cap + EPS) continue;
@@ -314,12 +341,13 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, rari
       const n = out.traits[odds.trait];
       if (n !== undefined && n < traitCeiling(odds.trait, rarity)) offer(odds.grow ?? t.traitGrowth, t.traits[odds.trait].stepCost, () => (out.traits[odds.trait] = n + 1));
     }
-    if (buys.length === 0) break;
-    let r = rng.next() * buys.reduce((a, b) => a + b.weight, 0);
-    const pick = buys.find((b) => (r -= b.weight) < 0) ?? buys[buys.length - 1];
-    pick.buy();
-    left -= pick.cost;
-  }
+  });
+  // What the extras could not use (or, below 0, what what was kept cost past it) goes to the stats.
+  left += budget.stats;
+  const stats = profile.stats ?? DEFAULT_STATS;
+  spend((offer) => {
+    for (const [stat, rank] of Object.entries(stats) as [StatKey, GearRank][]) offer(rank, t.stats[stat], () => (out.statBonus[stat] = (out.statBonus[stat] ?? 0) + 1));
+  });
   return out;
 }
 
