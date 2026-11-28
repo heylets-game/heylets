@@ -49,6 +49,8 @@ import { AtlasInk, INK_TOP } from "./AtlasInk";
 import { AtlasLayer, type AtlasMark, type AtlasRoute, type Rise } from "./AtlasLayer";
 import { dragSource, useDropTarget } from "../dragDrop";
 import { joinOk } from "../joinWarning";
+import { TopBar, type TopBarItem } from "../ui/TopBar";
+import { ANCHOR, LEAVE, SACK, WRENCH } from "../ui/menuIcons";
 import "./atlas.css";
 
 type Known = Extract<ChartNode, { state: "harbor" | "cleared" | "open" | "beyond" }>;
@@ -86,6 +88,8 @@ const OPENING_MS = 3600;
 /** How far to the side of its place the panel for it stands, in pixels, and how near the edge of the view it may come. */
 const PANEL_OUT = 34;
 const PANEL_EDGE = 10;
+/** And kept this far down from the top of the screen, clear of the atlas's bar (ui/TopBar.tsx). */
+const PANEL_TOP = 64;
 /** Where a place picked before setting out is remembered, so coming back lands on it. */
 const FOCUS_KEY = "gq.atlas.at";
 
@@ -343,7 +347,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         if (p) {
           const [x, y] = [p.x / z, p.y / z];
           const left = x + PANEL_OUT + box.offsetWidth > wide - PANEL_EDGE && x - PANEL_OUT - box.offsetWidth > PANEL_EDGE;
-          const top = Math.max(PANEL_EDGE, Math.min(tall - box.offsetHeight - PANEL_EDGE, y - box.offsetHeight / 2));
+          const top = Math.max(PANEL_TOP, Math.min(tall - box.offsetHeight - PANEL_EDGE, y - box.offsetHeight / 2));
           box.style.transform = `translate(${Math.round(left ? x - PANEL_OUT - box.offsetWidth : x + PANEL_OUT)}px, ${Math.round(top)}px)`;
           box.classList.toggle("left", left);
         }
@@ -468,13 +472,29 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     onLeave();
   };
 
+  const findHarbor = () => {
+    const home = byId.get(ATLAS_HOME);
+    if (home) show(home);
+  };
+  const barItems: TopBarItem[] = [
+    { key: "home", label: "Find the Harbor", icon: ANCHOR, title: "Bring the Harbor back to the middle", run: findHarbor },
+    { key: "bag", label: "Sea bag", icon: SACK, title: "Your sea bag (I): drag a charter from it into a place's slot", active: bag, run: () => setBag((open) => !open) },
+    ...(me.devTools && chart
+      ? [
+          { key: "dev-stone", label: "Dev: charter", icon: WRENCH, title: "Dev: find a charter", disabled: busy, run: () => void dev("stone") },
+          { key: "dev-reset", label: "Dev: wipe", icon: WRENCH, title: "Dev: wipe the atlas", disabled: busy, run: () => void dev("reset") },
+        ]
+      : []),
+    { key: "close", label: "Close atlas", icon: LEAVE, title: "Back to the Harbor, at the ship's pier", primary: true, run: close, end: true },
+  ];
+
   return (
     <div className={`run atlas-view ${hovered ? "pointing" : ""} ${opening ? "opening" : ""}`} ref={root}>
       <div className="stage" ref={mount} />
       <div className="atlas-vignette" aria-hidden />
       {sea && (
-        <aside className="panel" style={{ position: "absolute", left: 16, top: 96, zIndex: 5, maxWidth: 300 }}>
-          <strong>{PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].name}</strong>
+        <aside className="atlas-sea timber" aria-live="polite">
+          <h3>{PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].name}</h3>
           <p className="muted">{PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].blurb}</p>
           {sea.state === "cleared" ? (
             <p className="good">Cleared: the ship sails straight through.</p>
@@ -519,21 +539,19 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         ))}
       </div>
 
-      <header className="atlas-top">
-        <div className="atlas-heading">
-          <span className="win-plate atlas-title">The Atlas</span>
-          {chart && <span className="atlas-reckoning">{cleared === 0 ? "Nothing cleared yet" : `${cleared} cleared · ${furthest} ${furthest === 1 ? "ring" : "rings"} out`}</span>}
-          {!shown && (error ?? unreached) && <span className="atlas-reckoning bad" role="alert">{error ?? unreached}</span>}
-          {!chart && !unreached && <span className="atlas-reckoning">Unrolling the atlas…</span>}
+      {/* The atlas's bar, in the wood every walk-in place has (ui/TopBar.tsx): how far the crew has got under its
+          name, then finding the Harbor, the sea bag, and the way back down to the ship. */}
+      <TopBar
+        className="atlas-bar"
+        title="The Atlas"
+        subtitle={chart ? (cleared === 0 ? "Nothing cleared yet" : `${cleared} cleared · ${furthest} ${furthest === 1 ? "ring" : "rings"} out`) : unreached ? undefined : "Unrolling the atlas…"}
+        items={barItems}
+      />
+      {!shown && (error ?? unreached) && (
+        <div className="atlas-top">
+          <span className="atlas-reckoning bad" role="alert">{error ?? unreached}</span>
         </div>
-        <button className="atlas-close" onClick={close} title="Back to the Harbor, at the ship's pier">Close atlas</button>
-        <div className="atlas-corner">
-          <button className="small" onClick={() => { const home = byId.get(ATLAS_HOME); if (home) show(home); }} title="Bring the Harbor back to the middle">Find the Harbor</button>
-          <button className="small" onClick={() => setBag((open) => !open)} title="Your sea bag (I): drag a charter from it into a place's slot">{bag ? "Close the bag" : "Sea bag"}</button>
-          {me.devTools && chart && <button className="small" disabled={busy} onClick={() => void dev("stone")}>Dev: find a charter</button>}
-          {me.devTools && chart && <button className="small" disabled={busy} onClick={() => void dev("reset")}>Dev: wipe the atlas</button>}
-        </div>
-      </header>
+      )}
 
       {/* The sea bag, beside the atlas: a lodestone goes from it into the slot of the place picked. */}
       {bag && me.character && (
@@ -551,7 +569,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       {/* The place picked: a small panel beside it, that goes with it as the map moves. */}
       {shown && (
         <div className="atlas-panel-at" ref={panel}>
-          <section className="atlas-panel panel" aria-live="polite" aria-label={shown.name}>
+          <section className="atlas-panel timber" aria-live="polite" aria-label={shown.name}>
             <button className="atlas-panel-shut" onClick={() => setPicked(null)} aria-label="Put it away" title="Put it away">×</button>
             <h3>{shown.name}</h3>
             {shown.kind === "harbor" ? (
