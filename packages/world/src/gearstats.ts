@@ -27,7 +27,7 @@ export type GearRank = (typeof GEAR_RANKS)[number];
 // ---------- extras ----------
 
 /** Numbers a piece can add to besides the six stats: each one of the numbers the stats add to in a fight, directly. */
-export const GEAR_EXTRAS = ["defence", "to_hit", "saves", "damage", "healing", "max_hp", "initiative", "crit", "save_dc", "throw_range", "shove"] as const;
+export const GEAR_EXTRAS = ["defence", "to_hit", "saves", "healing", "max_hp", "initiative", "crit", "save_dc", "throw_range", "shove"] as const;
 export type GearExtra = (typeof GEAR_EXTRAS)[number];
 /** What a piece (or all a hero wears) adds to each extra. */
 export type Extras = Partial<Record<GearExtra, number>>;
@@ -37,7 +37,6 @@ export const EXTRA_LABEL: Record<GearExtra, string> = {
   defence: "Defence",
   to_hit: "to hit",
   saves: "to saves",
-  damage: "damage",
   healing: "healing",
   max_hp: "max HP",
   initiative: "Initiative",
@@ -168,7 +167,6 @@ export const GEAR_TUNING = {
     defence: { cost: 3, step: 1, cap: 4 },
     to_hit: { cost: 3, step: 1, cap: 4 },
     saves: { cost: 3, step: 1, cap: 4 },
-    damage: { cost: 1, step: 1 },
     healing: { cost: 2, step: 1 },
     max_hp: { cost: 1, step: 2 },
     initiative: { cost: 3, step: 1 },

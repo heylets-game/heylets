@@ -50,13 +50,6 @@ describe("gear extras in a fight", () => {
     expect(saveBonus(u, "agi")).toBe(saveBonus(plain, "agi") + 1);
   });
 
-  it("damage: added to the hero's damage as the moment's is", () => {
-    const state = board();
-    const u = hero(state, at(4, 6), { damage: 2 });
-    const plain = hero(board(), at(4, 6));
-    expect(damageRoll(state, u, ABILITIES.bash).plus).toBe(damageRoll(board(), plain, ABILITIES.bash).plus + 2);
-  });
-
   it("critical hit multiplier: on top of what Dexterity adds", () => {
     const u = hero(board(), at(4, 6), { crit: 0.25 });
     const plain = hero(board(), at(4, 6));

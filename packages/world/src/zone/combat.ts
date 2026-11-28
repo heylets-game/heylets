@@ -801,8 +801,6 @@ function damageMods(state: ZoneState, unit: Unit): RollMod[] {
   const song = songDamage(state, unit);
   if (song) out.push({ name: "Lively Shanty", n: song });
   if (has(unit, "rallied")) out.push({ name: "Rallied", n: RALLY.damage });
-  const gear = extraOf(unit, "damage");
-  if (gear) out.push({ name: "Gear", n: gear });
   return out;
 }
 
@@ -811,7 +809,7 @@ const momentDamage = (state: ZoneState, unit: Unit): number => damageMods(state,
 
 /**
  * Damage dice as `unit` rolls them: `dice` (the ability's, grown by the hero: abilityscale.ts damageDice), what the
- * moment adds (damageMods, the hero's gear among it) and `more` besides (`also`: what that is). A critical hit multiplies the dice by `unit`'s
+ * moment adds (damageMods) and `more` besides (`also`: what that is). A critical hit multiplies the dice by `unit`'s
  * critMultiplier, Dexterity raising it.
  */
 const rollDamage = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = [], crit = false): Rolled =>
