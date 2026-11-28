@@ -8,8 +8,8 @@
 // the seed a node's map and its dice are made from is rolled afresh and never
 // leaves the server.
 
-import { MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, reachProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type Lodestone, type ZoneMod } from "@gantt-quest/world";
-import { shipOf } from "./db/ships";
+import { MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Lodestone, type ZoneMod } from "@gantt-quest/world";
+import { crewShipState, shipOf } from "./db/ships";
 import { spendStone } from "./lodestones";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, type ZoneRow } from "./zones";
 
@@ -37,6 +37,8 @@ export interface Chart {
   nodes: ChartNode[];
   /** The sea passages on the routes out of the Harbor and out of everywhere the crew has cleared. */
   passages: (AtlasPassageView & { zone?: string; here?: string[] })[];
+  /** The crew's ship and how her hull stands: what the atlas says is in reach, and whether she can sail. */
+  ship: CrewShip;
 }
 
 const rowsOf = async (db: D1Database, crewId: string) =>
@@ -91,7 +93,7 @@ export async function chartFor(db: D1Database, crewId: string): Promise<Chart> {
     const code = p.state === "open" ? open.get(p.id)?.zone_code : null;
     return code && sailing.has(code) ? { ...p, zone: code, here: places.filter((m) => m.zone?.code === code).map((m) => m.name) } : p;
   });
-  return { seed: atlasSeed(crewId), nodes, passages };
+  return { seed: atlasSeed(crewId), nodes, passages, ship: await crewShipState(db, crewId) };
 }
 
 /** What a passage is called on a map made for it. */
@@ -103,7 +105,7 @@ const passageName = (passage: AtlasPassage): string => (passage.kind === "calm" 
  */
 async function passageShip(db: D1Database, crewId: string) {
   const { ship, hull } = await shipOf(db, crewId);
-  return { ship, voyage: { deck: ship.deck, hull: ship.hull, sound: hull, hold: ship.hold } };
+  return { ship, voyage: { ship: ship.id, deck: ship.deck, hull: ship.hull, sound: hull, hold: ship.hold } };
 }
 
 /**
@@ -119,7 +121,8 @@ async function passageWay(db: D1Database, crewId: string, passage: AtlasPassage)
   if (!passageOpen(atlasSeed(crewId), new Set(rows.filter((r) => r.status === "cleared").map((r) => r.node)), passage.id)) return { error: "No route runs to that water yet. Clear a landfall beside it first.", status: 409 };
   const live = await liveZone(db, mine?.zone_code ?? null);
   if (!live) {
-    const tooFar = reachProblem((await shipOf(db, crewId)).ship, passage.ring, passageName(passage));
+    const { ship, hull } = await shipOf(db, crewId);
+    const tooFar = sailProblem(ship, hull, passage.ring, passageName(passage));
     if (tooFar) return { error: tooFar, status: 409 };
   }
   return { live, attempts: mine?.attempts ?? 0 };
@@ -182,8 +185,8 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
   const barred = wayProblem(seed, rows, node, set);
   if (barred) return { error: barred, status: 409 };
-  const { ship } = await shipOf(db, crewId);
-  const tooFar = reachProblem(ship, node.ring, node.name);
+  const { ship, hull } = await shipOf(db, crewId);
+  const tooFar = sailProblem(ship, hull, node.ring, node.name);
   if (tooFar) return { error: tooFar, status: 409 };
   if (!set && needsStone(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
   // Out of the pack before the map is made: a stone is never used twice.
@@ -229,8 +232,8 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
   const barred = wayProblem(seed, rows, node, set);
   if (barred) return { error: barred, status: 409 };
-  const { ship } = await shipOf(db, crewId);
-  const tooFar = reachProblem(ship, node.ring, node.name);
+  const { ship, hull } = await shipOf(db, crewId);
+  const tooFar = sailProblem(ship, hull, node.ring, node.name);
   if (tooFar) return { error: tooFar, status: 409 };
   if (!set && needsStone(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
   return { node: node.id, place: node.name, site: nodePlace(seed, node), level: node.level, most: ship.heroes };

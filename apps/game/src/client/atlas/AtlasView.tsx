@@ -33,7 +33,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, PASSAGES, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
+import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, PASSAGES, STARTING_SHIP, sailProblem, shipById, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
 import { HARBOR_SHIP, musterOpen } from "@gantt-quest/world";
 import { MusterPanel, useMuster } from "./Muster";
 import { api, type Chart, type ChartNode, type Me } from "../api";
@@ -227,6 +227,10 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   const seas = useRef(passages);
   seas.current = passages;
   const sea = passages.find((p) => p.id === picked) ?? null;
+  /** Why the crew's ship cannot set out for somewhere this far out (too far, or her hull holed), or null: the server's own rule (voyage/ships.ts). */
+  const shipDef = shipById(chart?.ship?.id) ?? STARTING_SHIP;
+  const cannotSail = (ring: number, place: string) => (chart?.ship ? sailProblem(shipDef, chart.ship.hull, ring, place) : null);
+  const seaBarred = sea && !sea.zone ? cannotSail(sea.ring, PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].name) : null;
   const at = useRef({ near, centre });
   at.current = { near, centre };
   /** The place standing on a hex of the world, or on one beside it. */
@@ -400,6 +404,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   /** What the place carries: its own, and what the lodestone in its slot adds (the one its map was made with, or the one put in now). */
   const carried = shown ? stoneOn(shown, (begun ? shown.stone : inSlot) ?? []) : { mods: [], added: [] };
   const needs = !!shown && (shown.state === "open" || shown.state === "beyond") && needsStone(shown);
+  const shownBarred = shown && shown.kind !== "harbor" && (shown.state === "open" || shown.state === "beyond") ? cannotSail(shown.ring, shown.name) : null;
   // The harder the map, the better it pays; and its boons are a share more of that.
   const sum = modsOf({ mods: carried.mods });
   const pay = shown && shown.kind !== "harbor" ? bountyPay(atlasTier(shown), sum.pay, sum) : null;
@@ -476,10 +481,11 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
           ) : (
             <>
               <p className="atlas-line">Level <strong>{sea.level}</strong> · sailed on the ship's deck · no charter needed</p>
+              {seaBarred && <p className="atlas-line bad">{seaBarred}</p>}
               <p className="atlas-line muted">{sea.here?.length ? `${sea.here.join(", ")} ${sea.here.length === 1 ? "is" : "are"} out there now.` : "Harpoon what drifts past, steer round the rocks, and hold the deck against boarders. Sail it through and the places past it open."}</p>
               {error && <p className="bad" role="alert">{error}</p>}
               <p className="atlas-go">
-                <button className="primary" disabled={busy || (!sea.zone && mustering)} onClick={() => void setOut(sea)}>{sea.zone ? "Join them" : "Set sail"}</button>
+                <button className="primary" disabled={busy || (!sea.zone && (mustering || !!seaBarred))} onClick={() => void setOut(sea)}>{sea.zone ? "Join them" : "Set sail"}</button>
                 {me.devTools && <button className="small" disabled={busy} onClick={() => void dev("clear", sea.id)}>Dev: beat it</button>}
               </p>
             </>
@@ -620,6 +626,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                       )}
                     </div>
                     {!begun && !inSlot && <p className="atlas-line muted">{!needs ? "No charter needed beside the Harbor." : held.length > 0 ? "Lay a charter in the slot to set out." : "It needs a charter, and you carry none. One can be drawn up at Charter & Trade in the Harbor."}</p>}
+                    {!begun && shownBarred && <p className="atlas-line bad">{shownBarred}</p>}
                     {shown.state === "beyond" && !begun && (
                       <p className="atlas-line bad">
                         {(inSlot ? modsOf({ mods: inSlot }).soundings : 0) > 0
@@ -634,7 +641,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     )}
                     {error && <p className="bad" role="alert">{error}</p>}
                     <p className="atlas-go">
-                      <button className="primary" disabled={busy || (!begun && (mustering || (needs && !inSlot)))} title={!begun && mustering ? "A muster is on: answer it first" : undefined} onClick={() => void setOut(shown)}>{begun ? "Join them" : "Set out"}</button>
+                      <button className="primary" disabled={busy || (!begun && (mustering || !!shownBarred || (needs && !inSlot)))} title={!begun && mustering ? "A muster is on: answer it first" : undefined} onClick={() => void setOut(shown)}>{begun ? "Join them" : "Set out"}</button>
                       {me.devTools && <button className="small" disabled={busy} onClick={() => void dev("clear", shown.id)}>Dev: clear it</button>}
                     </p>
                   </>

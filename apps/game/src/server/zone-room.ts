@@ -43,7 +43,7 @@ import { DurableObject } from "cloudflare:workers";
 import { boardingProblem, shipById, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
-import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, type Env } from "./db";
+import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, wearShip, type Env } from "./db";
 import { isDev } from "./dev";
 import { clearNode } from "./atlas";
 import { clearPresence, getZoneRow, saveZoneStatement, setPresence, zoneStatus } from "./zones";
@@ -157,7 +157,8 @@ function usedBy(prev: ZoneState, next: ZoneState, id: string, sign: 1 | -1 = 1):
 export class ZoneRoom extends DurableObject<Env> {
   private zone: ZoneState | null = null;
   /** On a zone the atlas made: whose chart and which node of it, and whether that node has been marked cleared from here. */
-  private landfall: { crewId: string; node: string; told: boolean } | null = null;
+  /** A map made for the crew's chart: whose, for which node, and whether the chart (`told`) and, for a voyage, the ship's hull (`worn`) have been told how it ended. */
+  private landfall: { crewId: string; node: string; told: boolean; worn: boolean } | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   /** Whether each player here was last written down as fighting, so presence is only rewritten when it changes. */
   private fighting = new Map<string, boolean>();
@@ -185,7 +186,7 @@ export class ZoneRoom extends DurableObject<Env> {
     if (!row) throw new Error(`zone ${zoneCode} not found`);
     // A saved zone is brought up to date: a cave gets a mouth, an enemy its abilities (loadZone).
     this.zone = row.state_json ? loadZone(JSON.parse(row.state_json) as ZoneState) : createZone(row.code, row.seed, zoneOptions(JSON.parse(row.options_json)));
-    this.landfall = row.kind === "atlas" && row.crew_id && row.node ? { crewId: row.crew_id, node: row.node, told: row.status === "cleared" } : null;
+    this.landfall = row.kind === "atlas" && row.crew_id && row.node ? { crewId: row.crew_id, node: row.node, told: row.status === "cleared", worn: row.status === "cleared" || row.status === "lost" } : null;
     if (code) await this.ctx.storage.put("code", code);
     return this.zone;
   }
@@ -429,6 +430,14 @@ export class ZoneRoom extends DurableObject<Env> {
     if (landfall && !landfall.told && zoneStatus(next) === "cleared") {
       landfall.told = true;
       await clearNode(db, landfall.crewId, landfall.node);
+      charted = landfall.crewId;
+    }
+    // A voyage over, whichever way: what it took off her hull is taken off the yard's, once.
+    const voyage = next.voyage;
+    if (landfall && !landfall.worn && voyage?.outcome && next.options.voyage) {
+      landfall.worn = true;
+      const v = next.options.voyage;
+      await wearShip(db, landfall.crewId, v.ship ?? "sloop", Math.min(v.hull, v.sound ?? v.hull) - voyage.hull);
       charted = landfall.crewId;
     }
     for (const playerId of await this.notePresence()) news.add(playerId);

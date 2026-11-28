@@ -274,3 +274,49 @@ describe("migration 0069", () => {
     expect(old.prepare("SELECT COUNT(*) AS n FROM crew_ships").get()).toEqual({ n: 0 });
   });
 });
+
+describe("a voyage's wear on the hull", () => {
+  it("comes off what the yard has for her, never below nothing, and mending done meanwhile is kept", async () => {
+    const { wearShip } = await import("../src/server/db/ships");
+    await wearShip(db, CREW, "sloop", 20);
+    expect((await shipOf(db, CREW)).hull).toBe(sloop.hull - 20);
+    await wearShip(db, CREW, "sloop", 15);
+    expect((await shipOf(db, CREW)).hull).toBe(sloop.hull - 35);
+    await wearShip(db, CREW, "sloop", 500);
+    expect((await shipOf(db, CREW)).hull).toBe(0);
+    // Nothing worn is nothing done; a ship nobody has is not written.
+    await wearShip(db, CREW, "sloop", 0);
+    await wearShip(db, CREW, "nonesuch", 10);
+    expect(sql.prepare("SELECT COUNT(*) AS n FROM crew_ships WHERE crew_id = ?").get(CREW)).toMatchObject({ n: 1 });
+  });
+
+  it("keeps a holed ship in harbour until she is mended, and the chart says so", async () => {
+    const { wearShip } = await import("../src/server/db/ships");
+    const { chartFor } = await import("../src/server/atlas");
+    await wearShip(db, CREW, "sloop", sloop.hull);
+    const beside = node(atlasNodeById(atlasSeed(CREW), ATLAS_HOME)!.links[0]);
+    const refused = await openNode(db, CREW, "ann", beside.id, 1);
+    expect(refused).toMatchObject({ status: 409 });
+    expect("error" in refused && refused.error).toMatch(/holed/);
+    expect(await scoutNode(db, CREW, beside.id)).toMatchObject({ status: 409 });
+    expect((await chartFor(db, CREW)).ship).toEqual({ id: "sloop", hull: 0 });
+    // Mended a little, she sails again.
+    sql.prepare("INSERT INTO resources (player_id, kind, qty) VALUES ('ann', 'wood', 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = 1").run();
+    expect(await mendShip(db, CREW, "ann")).toMatchObject({ wood: 1 });
+    expect(await openNode(db, CREW, "ann", beside.id, 1)).toMatchObject({ fresh: true });
+  });
+
+  it("is told which ship sails a passage, and starts the voyage with her hull as it stands", async () => {
+    const { wearShip } = await import("../src/server/db/ships");
+    const { place, through } = wayTo(3);
+    for (const n of through) await clearNode(db, CREW, n.id);
+    const water = atlasPassages(atlasSeed(CREW), new Set(through.map((n) => n.id))).find((p) => p.state === "open" && p.ring <= sloop.reach!);
+    if (!water) return;
+    await wearShip(db, CREW, "sloop", 12);
+    const went = await openNode(db, CREW, "ann", water.id, 1);
+    if ("error" in went) throw new Error(went.error);
+    const options = JSON.parse((await getZoneRow(db, went.code))!.options_json) as ZoneOptions;
+    expect(options.voyage).toMatchObject({ ship: "sloop", hull: sloop.hull, sound: sloop.hull - 12 });
+    void place;
+  });
+});
