@@ -22,7 +22,7 @@ import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "
 import { classAbilitiesOf, poolFor, withClassAbilities } from "../classabilities";
 import { ABILITIES, DRUID_REGEN, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear";
-import { tileAt } from "../map";
+import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
 import { addStats, maxHpFor } from "../progression";
 import { makeRng, seedFromString } from "../rng";
@@ -175,8 +175,17 @@ function renameConditions(state: ZoneState): ZoneState {
   return state;
 }
 
-/** A saved zone, brought up to date as it is loaded: conditions under their new names (renameConditions), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), and room for the big ones (makeRoom). */
-export const loadZone = (state: ZoneState): ZoneState => makeRoom(ensureEnemyAbilities(ensureMouth(renameConditions(state))));
+/** Ground a zone no longer has, and what it is now: a zone's woods were forest, and are thick undergrowth (map.ts Biome). */
+const RETIRED_GROUND: Partial<Record<Biome, Biome>> = { forest: "undergrowth" };
+
+/** A zone saved with ground it no longer has (RETIRED_GROUND) has what that ground is now. Returns the same state, changed in place. */
+export function renameGround(state: ZoneState): ZoneState {
+  for (const t of state.map.tiles) t.biome = RETIRED_GROUND[t.biome] ?? t.biome;
+  return state;
+}
+
+/** A saved zone, brought up to date as it is loaded: ground and conditions under their new names (renameGround, renameConditions), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), and room for the big ones (makeRoom). */
+export const loadZone = (state: ZoneState): ZoneState => makeRoom(ensureEnemyAbilities(ensureMouth(renameConditions(renameGround(state)))));
 
 export function createZone(code: string, seed: string, options: ZoneOptions): ZoneState {
   const plan = options.delve ? generateDelve(seed, options) : generateZone(seed, options);

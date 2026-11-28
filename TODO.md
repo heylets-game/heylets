@@ -39,6 +39,11 @@ line off once it is done.
   sea bag's buttons. Move them to the new wood (`ui/WoodWindow.tsx`, theme.css `.timber`), as the menus, the account
   window and the chat are.
 
+## Tests
+
+- `packages/world/src/banter.test.ts` "talks about what the crew has been up to" can pass its 5 s limit when the whole
+  world suite runs at once (it passes alone). Speed it up or give it a longer timeout.
+
 ## Release notes
 
 - A `Release-note: skip` on any one commit in a PR hides the whole squash-merged PR from the notice board (Atlas #500,
