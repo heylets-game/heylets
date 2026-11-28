@@ -42,6 +42,7 @@ import {
   CRATE_HP,
   ENEMIES,
   enemyTraits,
+  stationsOn,
   ENEMY_ABILITIES,
   clusterHexes,
   retortDice,
@@ -2968,10 +2969,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The landing lights up under the pointer (a glowing outline, and a hand for the pointer) whenever a click on it
   // would take the hero to it and through: out of a fight, with nothing picked to aim. Like the town's.
   const overGate = !!hover && !!state && !!act && !pick && !dev.tool && tileAt(state.map, hover)?.prop === "landing" && !state.encounter?.order.includes(act.id);
+  // On a ship, a gun or the helm lights up under the pointer the same way: a click walks your hero to it.
+  const overStation = !overGate && !!hover && !!state?.options.voyage && !!act && !pick && !dev.tool && !state.voyage?.outcome
+    ? stationsOn(state.options.voyage).find((s) => s.pos.q === hover.q && s.pos.r === hover.r && !(act.pos.q === s.pos.q && act.pos.r === s.pos.r))
+    : undefined;
   useEffect(() => {
-    renderer.current?.setGlow(overGate ? hover : null);
+    renderer.current?.setGlow(overGate ? hover : overStation ? { stand: overStation.id } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overGate, hover?.q, hover?.r]);
+  }, [overGate, overStation?.id, hover?.q, hover?.r]);
   /**
    * Going somewhere from the middle of a fight (off the map, or to a crewmate): the hero flees it first, and
    * goes once the server has them out of it, or stays if it says no. Nobody leaves a hero behind in a fight.

@@ -90,7 +90,8 @@ export function setOpenSea(material: THREE.Material, open: number, sea: SeaState
   const own = material.userData.openSea as { open: { value: number }; sea: { value: THREE.Vector4 }; run: { value: THREE.Vector4 } } | undefined;
   if (!own) return;
   own.open.value = open;
-  own.sea.value.set(sea.swell, sea.chop, sea.whitecaps, sea.streaks);
+  // (The fourth is spare: gale streaks were drawn with it, and taken out as they did not run with the water.)
+  own.sea.value.set(sea.swell, sea.chop, sea.whitecaps, 0);
   own.run.value.set(waves, sea.gloom, driftX, driftZ);
 }
 
@@ -202,7 +203,7 @@ uniform float waterStars;
 uniform vec3 waterMoon;
 uniform float waterWet;
 uniform float waterFine;
-// The open sea (setOpenSea): whether this is it, its swell, chop, whitecaps and streaks, and its waves' clock, its
+// The open sea (setOpenSea): whether this is it, its swell, chop and whitecaps (and a spare), and its waves' clock, its
 // gloom and how far it has run past (x, z).
 uniform float waterOpen;
 uniform vec4 waterSea;
@@ -470,14 +471,6 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
       float gusts = waterNoise(s * 0.16 + vec2(t * 0.05, -t * 0.09)) * 0.6 + waterNoise(s * 0.45 - vec2(0.0, t * 0.3)) * 0.4;
       float capAt = mix(1.0, 0.76, waterSea.z) + 0.22 * (0.5 - gusts);
       foam = waterStep(capAt, crest);
-      // In a gale, long streaks of foam lie down the wind.
-      if (waterSea.w > 0.02) {
-        // Straight lanes down the wind, a little wavering, each broken into long dashes of its own.
-        float lane = s.x * 1.3 + 0.35 * waterNoise(vec2(s.y * 0.18, s.x * 0.4));
-        float dash = step(0.58, waterNoise(vec2(floor(lane + 0.5) * 7.3, s.y * 0.3 - t * 0.05)));
-        float streak = waterLine(waterNearest(lane), 0.025 + 0.03 * waterSea.w) * dash;
-        foam = max(foam, streak * smoothstep(0.3, 0.6, waterNoise(s * 0.11 + 3.0)) * waterSea.w * 0.55);
-      }
       // Rain rings, fainter than on still water: a rough sea breaks them up.
       foam = max(foam, waterDrops(pix) * 0.3);
       skyShow = 1.0 - 0.55 * waterRun.y;

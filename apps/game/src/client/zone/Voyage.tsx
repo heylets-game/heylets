@@ -368,6 +368,7 @@ class VoyageLayer {
   dispose() {
     this.stop();
     this.renderer.setDecked(null);
+    this.renderer.setStandPicks([]);
     this.renderer.setSeaFlow(0, 0);
     this.renderer.setSeaBow(null);
     this.renderer.removeObject(this.group);
@@ -436,6 +437,8 @@ class VoyageLayer {
     // out through a port in her side.
     const inboard = spec.deck.half;
     const dark = new THREE.MeshLambertMaterial({ color: "#211b17", flatShading: true });
+    // Each station is worked by standing at it: pointing at it lights it up, and a click walks there (ZoneView).
+    const stands: { id: string; root: THREE.Object3D; at: HexPos }[] = [];
     for (const station of stationsOn(v)) {
       const model = stationModel(station);
       const at = worldOf(v, shipFrame(v, station.pos));
@@ -445,6 +448,7 @@ class VoyageLayer {
       model.position.z = at.z;
       model.position.y = DECK_TOP;
       this.group.add(model);
+      stands.push({ id: station.id, root: model, at: station.pos });
       if (station.kind === "cannon") {
         const z = this.middle.z - at.z;
         const port = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.38), dark);
@@ -453,6 +457,7 @@ class VoyageLayer {
         ship.group.add(port);
       }
     }
+    this.renderer.setStandPicks(stands);
   }
 
   /** What is adrift now, in the ship's frame. */

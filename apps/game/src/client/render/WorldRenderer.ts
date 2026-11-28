@@ -69,7 +69,7 @@ import { PUFFS, footfalls, stepGround, worldToHex, type PuffLook } from "./foots
 import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, sleepZTexture, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
-type GlowTarget = string | HexPos | { prop: string | number } | null;
+type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
 
 /** Spells fly as a coloured bolt; these are their colours, by ability name. */
 const SPELL_COLOR: Record<string, string> = {
@@ -4109,6 +4109,16 @@ export class WorldRenderer {
     this.tableLamps.flare(id, amount, fade);
   }
 
+  /**
+   * Things a view stands on the map that are worked by standing at them (a ship's guns and helm): pointing anywhere
+   * on one means its hex (`at`), so a click walks there, and it can be lit up under the pointer (`setGlow({ stand })`).
+   * Set again to replace them all; none, to clear them.
+   */
+  setStandPicks(picks: { id: string; root: THREE.Object3D; at: HexPos }[]) {
+    this.standPicks = picks;
+  }
+  private standPicks: { id: string; root: THREE.Object3D; at: HexPos }[] = [];
+
   /** A point of interest's model, by id: for a title hung over it, a glow round it, or a game that hides it and stands its own there (a pub table). */
   poiObject(id: string): THREE.Object3D | undefined {
     return this.poiGroup.children.find((g) => g.userData.poiId === id);
@@ -4120,7 +4130,7 @@ export class WorldRenderer {
    * battle map's landing (the longboat) is on, or a prop (`{ prop: id }`). One structure at a time; nothing is drawn for it while none is lit.
    */
   setGlow(what: GlowTarget) {
-    const name = (w: GlowTarget) => (w === null ? "" : typeof w === "string" ? `place ${w}` : "prop" in w ? `prop ${w.prop}` : `gate ${key(w)}`);
+    const name = (w: GlowTarget) => (w === null ? "" : typeof w === "string" ? `place ${w}` : "prop" in w ? `prop ${w.prop}` : "stand" in w ? `stand ${w.stand}` : `gate ${key(w)}`);
     if (name(what) === name(this.glowWhat)) return;
     this.glowWhat = what;
     this.renderer.domElement.style.cursor = what === null ? "" : "pointer";
@@ -4166,6 +4176,7 @@ export class WorldRenderer {
       return (model?.userData.lit as THREE.Object3D | undefined) ?? model ?? null;
     }
     if ("prop" in what) return this.propModels.get(what.prop) ?? null;
+    if ("stand" in what) return this.standPicks.find((p) => p.id === what.stand)?.root ?? null;
     const at = hexToWorld(what);
     for (const pick of this.scenery?.picks ?? []) {
       const p = pick.getWorldPosition(this.glowAt);
@@ -5600,6 +5611,18 @@ export class WorldRenderer {
           this.pickedPlace = (o.userData.poiId as string | undefined) ?? null;
           return { ...(o.userData.door as HexPos) };
         }
+      }
+    }
+    // Something worked by standing at it (a ship's gun or helm, setStandPicks): pointing at it means its hex.
+    if (this.standPicks.length > 0) {
+      const onStand = this.raycaster.intersectObjects(this.standPicks.map((p) => p.root), true)[0];
+      if (onStand && (!hit || onStand.distance < hit.distance)) {
+        const pick = this.standPicks.find((p) => {
+          let o: THREE.Object3D | null = onStand.object;
+          while (o && o !== p.root) o = o.parent;
+          return !!o;
+        });
+        if (pick) return { ...pick.at };
       }
     }
     // The landing on a map (the longboat, a mooring post) stands up off its hex: pointing anywhere on it means that hex, not the
