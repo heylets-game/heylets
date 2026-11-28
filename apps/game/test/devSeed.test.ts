@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CARRY_BASE, GEAR_BASES, STACK_MAX, WEAPONS, gearRating, itemCells, ratingSpent, itemOfRef, makeRng, slotOfRef } from "@gantt-quest/world";
+import { CARRY_BASE, GEAR_BASES, STACK_MAX, WEAPONS, gearBudget, itemCells, ratingSpent, itemOfRef, makeRng, slotOfRef } from "@gantt-quest/world";
 import { carryState } from "../src/server/db";
 import { SEED_MAX, isDev, seedGear, seedGold, seedMaterial } from "../src/server/dev";
 import { addHero, openDb, type Row } from "./d1";
@@ -75,7 +75,8 @@ describe("seeding gear", () => {
     const got = await seedGear(db, "ann", { ref: "hauberk", rarity: "legendary", level: 1 });
     if (typeof got === "string") throw new Error(got);
     expect(got.item).toMatchObject({ kind: "armor", slot: "body", rarity: "legendary" });
-    expect(ratingSpent(got.item)).toBeLessThanOrEqual(gearRating(4, 1));
+    const b = gearBudget(4, 1);
+    expect(ratingSpent(got.item)).toBeLessThanOrEqual(b.stats + b.extras);
     expect(ratingSpent(got.item)).toBeGreaterThan(0);
     const ring = await seedGear(db, "ann", { ref: "ring" });
     expect(typeof ring === "string" ? ring : ring.item).toMatchObject({ kind: "trinket", slot: "ring", rarity: "common" });

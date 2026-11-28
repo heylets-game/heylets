@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, it } from "vitest";
-import { gearRating, rarityIndex, ratingSpent, savedGear } from "@gantt-quest/world";
+import { gearBudget, rarityIndex, ratingSpent, savedGear } from "@gantt-quest/world";
 import { rerollOldGear } from "../src/server/db";
 import { addHero, openDb } from "./d1";
 
@@ -32,7 +32,8 @@ it("makes a player's marked gear again from its profile, keeping its traits, onc
   expect(got.reroll).toBe(0);
   const item = { statBonus: JSON.parse(got.stat_bonus_json), ...savedGear(got) };
   expect(item.traits?.thorns).toBeGreaterThanOrEqual(3);
-  expect(ratingSpent(item)).toBeLessThanOrEqual(gearRating(rarityIndex("epic"), 8) + 1e-9);
+  const b = gearBudget(rarityIndex("epic"), 8);
+  expect(ratingSpent(item)).toBeLessThanOrEqual(b.stats + b.extras + 1e-9);
   expect(item.statBonus).not.toEqual({ str: 9 });
   // Gear made since is left alone, and it is all done once.
   expect(JSON.parse(row("inventory", fresh).stat_bonus_json)).toEqual({ str: 9 });
