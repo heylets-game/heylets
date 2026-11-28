@@ -578,15 +578,19 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
         if (set) sails.push(sail([tackAt, headAt, clew], "x", canvas(0.03), 0.1));
       }
     }
-    // A pennant streaming from the mainmast's head, and her colours at a staff over the transom.
+    // A pennant streaming from the mainmast's head, and her colours at a staff over the transom: both blown aft, as
+    // the wind she makes as she sails comes from ahead (each flag is made streaming toward +z, so turned about).
     const mainZ = spec.masts[mainIndex];
     const mainTop = lines.at(mainZ).level + spec.tall;
     flags.push(flag(1.6 * u, 0.22 * u, "#b9433d", true));
     flags[0].mesh.position.set(0, mainTop + 0.12 * u, mainZ);
+    flags[0].mesh.rotation.y = Math.PI;
     const staffFoot = v(0, stern.top, stern.z + 0.14 * u);
     rig.add(beam(staffFoot, staffFoot.clone().add(v(0, 1.1 * u, -0.22 * u)), 0.05 * u, 0.05 * u, spar));
     flags.push(flag(0.62 * u, 0.4 * u, "#b9433d", false));
-    flags[1].mesh.position.set(0, stern.top + 0.85 * u, stern.z + 0.11 * u);
+    // Hoisted on the staff, which leans aft as it rises.
+    flags[1].mesh.position.set(0, stern.top + 0.85 * u, stern.z + (0.14 - 0.22 * (0.85 / 1.1)) * u);
+    flags[1].mesh.rotation.y = Math.PI;
     for (const f of flags) moving.add(f.mesh);
     for (const s of sails) moving.add(s);
 
