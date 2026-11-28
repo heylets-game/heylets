@@ -5,6 +5,7 @@ import { MAX_PARTY, zoneOptions } from "@gantt-quest/world";
 import { enterProblem } from "../atlas";
 import { crewFor, getCharacter } from "../db";
 import { createZoneRow, crewPlaces, crewPlacesOf, getZoneRow, openCave, teleportTo } from "../zones";
+import { shipOf } from "../db/ships";
 import { partyOf } from "../party";
 import { harborParty, inTown, othersOn, type GameApp } from "./shared";
 
@@ -54,9 +55,14 @@ export function zoneRoutes(app: GameApp): void {
     const code = c.req.param("code").toUpperCase();
     const zone = await getZoneRow(c.env.DB, code);
     if (!zone) return c.text("No map with that code.", 404);
-    const barred = enterProblem(zone, zone.kind === "atlas" ? ((await crewFor(c.env.DB, c.get("player").id))?.id ?? null) : null);
+    const crewId = zone.kind === "atlas" ? ((await crewFor(c.env.DB, c.get("player").id))?.id ?? null) : null;
+    const barred = enterProblem(zone, crewId);
     if (barred) return c.text(barred, 403);
     const headers = new Headers(c.req.raw.headers);
+    // A landfall or a voyage is reached by the crew's ship: no more go ashore than she carries (zone-room.ts). Said
+    // here, where the crew is known; never taken from the client.
+    if (crewId) headers.set("x-zone-ship", (await shipOf(c.env.DB, crewId)).ship.id);
+    else headers.delete("x-zone-ship");
     headers.set("x-zone-code", code);
     headers.set("x-player-id", c.get("player").id);
     // The rest of the player's party walks on with them, on this one connection (party.ts).
