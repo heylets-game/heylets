@@ -416,6 +416,13 @@ const DOWN_MARK: Badge = { kind: "downed", color: "#ff7a68", rounds: 0 };
 const MARK = { tall: 0.64, bob: 0.07, speed: 2.6 };
 /** How long a shove that knocks someone off their feet keeps them down, at least, before they get up (longer if Prone). */
 const FLOORED_S = 1.4;
+/**
+ * Going overboard and being hauled back (WorldRenderer.overboard), seconds: the fall in, how long under, how long
+ * afloat with their head out, and the scramble back up onto the brink. ZoneView waits it out (dwell "sunk").
+ */
+export const SINK = { fall: 0.7, under: 0.6, afloat: 0.9, climb: 0.7 };
+/** Where open water's surface is drawn, for whoever goes into it. */
+const SEA_LEVEL = 0.14;
 /** The turn, about y, from `from` to `to` by the shorter way round. */
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** The camera's usual tilt (about 47° above the horizon) and how far it may be tipped. */
@@ -729,6 +736,8 @@ interface Unit {
    * instead of its hex's middle, faces `face` (radians, as `turn`), and holds the grip pose.
    */
   manning?: { at: THREE.Vector3; face: number };
+  /** Kept somewhere off its hex for a while, with nothing to walk (under the water, gone overboard): where. */
+  holdAt?: THREE.Vector3;
   /**
    * A leap at a target under way (signatureMoves.ts pounceAt): begun at `at` on the render clock, along `way` (a unit
    * length), at a target `far` off, `air` seconds off the ground. `from`: it set off from there, not from its hex (a
@@ -2099,6 +2108,7 @@ export class WorldRenderer {
     if (!unit) return;
     const { x, z } = hexToWorld(into);
     const from = unit.root.position.clone();
+    if (!gone) return this.overboard(unit, from, new THREE.Vector3(x, 0, z), splash);
     const under = new THREE.Vector3(x, -1.6, z);
     unit.path = [new THREE.Vector3(x, from.y, z), under, ...(gone ? [] : [from])];
     unit.rush = 3.2;
@@ -2111,6 +2121,46 @@ export class WorldRenderer {
     else this.knockDown(unit, new THREE.Vector3(from.x - x, 0, from.z - z), FLOORED_S + fallFor * 2);
     // Until it is under (or back), nothing else lays it out or clears it away.
     unit.sinkUntil = this.clock + fallFor * (gone ? 1 : 2) + 0.1;
+  }
+
+  /**
+   * Someone who goes in and is hauled back out (a hero shoved off a ship's side, into deep water): played whole and
+   * unhurried. They tip over the edge and fall in with a splash, go under, come up again, and are back on the brink
+   * they went from, knocked flat. SINK says how long each part takes.
+   */
+  private overboard(unit: Unit, from: THREE.Vector3, at: THREE.Vector3, splash?: (at: THREE.Vector3) => void) {
+    unit.dying = undefined;
+    unit.felled = undefined;
+    unit.leaps?.clear();
+    const water = SEA_LEVEL;
+    const edge = new THREE.Vector3(at.x, from.y + 0.2, at.z);
+    const under = new THREE.Vector3(at.x, water - 1.1, at.z);
+    const up = new THREE.Vector3(at.x, water - 0.45, at.z);
+    // Over the edge and down, at a falling pace.
+    unit.path = [edge, under];
+    unit.holdAt = under;
+    const fall = (edge.distanceTo(from) + edge.y - under.y) / 4.2;
+    unit.rush = fall / SINK.fall;
+    unit.bob = 0.2;
+    const t = this.clock;
+    this.pending.push({ at: t + SINK.fall * 0.75, run: () => splash?.(new THREE.Vector3(at.x, water, at.z)) });
+    // Under a moment, then up with their head out of the water.
+    this.pending.push({ at: t + SINK.fall + SINK.under, run: () => {
+      unit.path = [up];
+      unit.holdAt = up;
+      unit.rush = 0.35;
+    } });
+    // Hauled back up onto the brink: a scramble up and over, landing flat.
+    this.pending.push({ at: t + SINK.fall + SINK.under + SINK.afloat, run: () => {
+      unit.rush = undefined;
+      unit.holdAt = undefined;
+      const back = from.clone();
+      unit.path = [back];
+      (unit.leaps ??= new Map()).set(back, true);
+      splash?.(new THREE.Vector3(at.x, water, at.z));
+    } });
+    this.pending.push({ at: t + SINK.fall + SINK.under + SINK.afloat + SINK.climb, run: () => this.knockDown(unit, new THREE.Vector3(from.x - at.x, 0, from.z - at.z), FLOORED_S) });
+    unit.sinkUntil = t + SINK.fall + SINK.under + SINK.afloat + SINK.climb + 0.1;
   }
 
   /** A unit gone from where it stands and on another hex at once (a blink): whatever it was walking is dropped. */
@@ -6604,7 +6654,7 @@ export class WorldRenderer {
         }
         unit.stride = 0;
         // Manning something (a gun's handle): stood at it, off its hex's middle, and turned the way it points.
-        const goal = unit.manning ? this.restSpot.copy(unit.manning.at) : this.restSpot.copy(unit.goal).add(unit.kick);
+        const goal = unit.manning ? this.restSpot.copy(unit.manning.at) : unit.holdAt ? this.restSpot.copy(unit.holdAt) : this.restSpot.copy(unit.goal).add(unit.kick);
         if (unit.manning) unit.turnGoal = unit.manning.face;
         const pounce = unit.pounce;
         if (pounce && this.clock - pounce.at >= pounceOver(pounce.air)) unit.pounce = undefined;

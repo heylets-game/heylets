@@ -287,7 +287,7 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
  * like anyone who has fallen.
  */
 export function sink(ctx: Ctx, unit: Unit, into: HexPos, pit: Pit, by: string | null): void {
-  ctx.events.push({ t: "sunk", id: unit.id, by, from: unit.pos, into, pit });
+  ctx.events.push({ t: "sunk", id: unit.id, by, from: unit.pos, into, pit, ...(unit.side === "enemy" ? {} : { hauled: true as const }) });
   if (unit.side === "enemy") unit.lost = pit;
   strikeDown(ctx, unit);
 }

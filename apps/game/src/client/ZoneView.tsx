@@ -166,7 +166,7 @@ import { DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signatureMoves"
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
-import { WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
+import { SINK, WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
 import { HudBar, type HudSlot } from "./ui/Hud";
 import { PixelIcon } from "./PixelIcon";
 import { EmoteWheel } from "./EmoteWheel";
@@ -348,6 +348,8 @@ function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carrie
     case "up": case "fight_join": case "round": case "alert": return 240;
     case "burst": case "reaction": return 300;
     case "shoved": return 400;
+    // Gone in: an enemy is gone as it goes under; a hero goes in, comes up and is hauled out, waited out whole.
+    case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;
     // The crouch, the leap and the landing: what follows waits for the feet to come down.
     case "jumped": return 700;
     case "blinked": return ev.phase ? 650 : 450;

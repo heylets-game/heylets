@@ -998,7 +998,7 @@ describe("knocked into a pit", () => {
       expect(sunk, what).not.toBeNull();
       const [save] = rolls(sunk!.events, "Catch the edge");
       expect(save, what).toMatchObject({ id: "ann", ok: false, vs: edgeDc(unit(state, foe)) });
-      expect(sunk!.events, what).toContainEqual({ t: "sunk", id: "ann", by: foe, from: at(6, 6), into: pit, pit: what });
+      expect(sunk!.events, what).toContainEqual({ t: "sunk", id: "ann", by: foe, from: at(6, 6), into: pit, pit: what, hauled: true });
       const ann = unit(sunk!.state, "ann");
       expect(ann, what).toMatchObject({ down: true, hp: 0, pos: at(6, 6) });
       expect(ann.lost, what).toBeUndefined();
@@ -1366,7 +1366,7 @@ describe("the enemy uses the ground", () => {
       }
       throw new Error("she never went in");
     })();
-    expect(sunk.events).toContainEqual({ t: "sunk", id: "ann", by: foe, from: at(7, 6), into: at(8, 6), pit: "water" });
+    expect(sunk.events).toContainEqual({ t: "sunk", id: "ann", by: foe, from: at(7, 6), into: at(8, 6), pit: "water", hauled: true });
     // The only hero in it is down: the fight is lost, and she wakes at the start like anyone beaten.
     expect(sunk.events).toContainEqual({ t: "fight_end", outcome: "defeat" });
     expect(unit(sunk.state, "ann")).toMatchObject({ down: false, hp: unit(sunk.state, "ann").maxHp });
