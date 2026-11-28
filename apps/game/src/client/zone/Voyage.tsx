@@ -21,6 +21,17 @@ import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
 import { LANES, STATIONS, driftField, framePage, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
+import { api } from "../api";
+
+/** Go on from a beaten passage to the place past it: the atlas, opened with that place picked (AtlasView's FOCUS_KEY). */
+function sailOn(node: string) {
+  try {
+    sessionStorage.setItem("gq.atlas.at", node);
+  } catch {
+    // Storage is off: the atlas opens on the Harbor.
+  }
+  location.hash = "atlas";
+}
 import { buildLowPoly } from "../render/gearModels";
 import { tileTop, type WorldRenderer } from "../render/WorldRenderer";
 
@@ -283,12 +294,33 @@ export interface VoyageHooks {
  * A voyage's part of the map view: its sea in the scene, its taps, and its strip. `self` is the hero the player
  * is acting as; `send` sends an action to the map's room.
  */
-export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: ZoneView | null, self: Unit | undefined, send: (action: ZoneSend) => unknown): VoyageHooks {
+export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: ZoneView | null, self: Unit | undefined, send: (action: ZoneSend) => unknown, code: string, onLeave: () => void): VoyageHooks {
   const layer = useRef<VoyageLayer | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [, beat] = useState(0);
   const v = state?.options.voyage;
   const voyage = state?.voyage;
+  // The place past this water, if the passage leads anywhere not yet cleared: where "Sail on" goes. Read off the
+  // crew's chart once, while the passage is still under way (once beaten its map is no longer listed there).
+  const [beyond, setBeyond] = useState<{ id: string; name: string } | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!v || asked.current) return;
+    asked.current = true;
+    api
+      .atlas()
+      .then((chart) => {
+        const passage = chart.passages.find((p) => p.zone === code);
+        if (!passage) return;
+        const far = passage.ends
+          .map((id) => chart.nodes.find((n) => n.id === id))
+          .find((n) => n && (n.state === "open" || n.state === "beyond"));
+        if (far && "name" in far) setBeyond({ id: far.id, name: far.name });
+      })
+      .catch(() => {
+        // No chart to be had: the strip offers the way home only.
+      });
+  }, [v, code]);
   const running = !!voyage && !voyage.outcome && !state?.encounter;
 
   useEffect(() => {
@@ -394,7 +426,17 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
         </button>
       )}
       {voyage.outcome === "through" && <strong style={{ color: "#bfe3a0" }}>Through! The hold has been shared out.</strong>}
-      {voyage.outcome === "sunk" && <strong style={{ color: "#f0a48f" }}>Her hull has given way. The hold is lost: leave the map and she limps home.</strong>}
+      {voyage.outcome === "sunk" && <strong style={{ color: "#f0a48f" }}>Her hull has given way. Half the hold went down with her; the rest is shared out, and she limps home.</strong>}
+      {voyage.outcome && (
+        <span style={{ flexBasis: "100%", display: "flex", gap: 8, justifyContent: "center" }}>
+          {voyage.outcome === "through" && beyond && (
+            <button className="primary small" title={`Open the atlas on ${beyond.name}: lay in a charter there and set out.`} onClick={() => sailOn(beyond.id)}>
+              Sail on to {beyond.name}
+            </button>
+          )}
+          <button className="small" onClick={onLeave}>Back to the Harbor</button>
+        </span>
+      )}
       {!voyage.outcome && <span style={{ flexBasis: "100%", textAlign: "center", opacity: 0.85 }}>{tip}</span>}
     </div>
   );

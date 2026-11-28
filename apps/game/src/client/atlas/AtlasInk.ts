@@ -32,8 +32,17 @@ import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 /** The ink (iron gall, gone brown), the bare paper a chartmaker leaves for a highlight. */
 const INK = "#3a2614";
 const CHALK = "#f6ead0";
-/** How high over the world's floor the ink lies: just clear of the water's surface, under the lowest land. */
-const INK_Y = 0.168;
+/**
+ * How high over the world's floor the ink lies: well clear of the water's surface (0.14), under the lowest land
+ * (0.35). Any nearer the water and, seen from as far off as the atlas is, the depth buffer cannot always tell the
+ * two apart: whole stretches of water flash up through the ink for a frame. What stands on the water and is to be
+ * seen over the ink (the routes, the passages' marks) is lifted to `INK_TOP` (AtlasView `rise`). The sheets write
+ * no depth of their own: which is over which is their draw order, not their height.
+ */
+const INK_Y = 0.24;
+const INK_STEP = 0.004;
+/** The top of the ink: whatever stands on the water at least this high shows over it. */
+export const INK_TOP = INK_Y + INK_STEP + 0.02;
 /** How many world units one tile of the wash covers, and how many tiles across the sheet is. */
 const WASH_TILE = 11;
 const WASH_TILES = 30;
@@ -149,7 +158,9 @@ function waves(pen: Pen, x: number, y: number, size: number, crests: number, rng
     for (let i = 0; i < crests; i++) {
       const at = x + i * size;
       p.moveTo(at, y);
-      p.quadraticCurveTo(at + size * 0.5, y - size * 0.62, at + size, y);
+      // Each a little trough, open to the sky: the wave marks of an old chart (the sheet lies with the canvas's top
+      // toward the far side, so a curve drawn down on the canvas is a curve down on the sea).
+      p.quadraticCurveTo(at + size * 0.5, y + size * 0.62, at + size, y);
     }
   }, rng);
 }
@@ -498,7 +509,7 @@ export class AtlasInk {
         uniforms: { uCoast: { value: this.coast }, uOrigin: { value: new THREE.Vector2() }, uSize: { value: this.size }, uRoses: { value: Array.from({ length: ROSES }, () => new THREE.Vector3()) } },
       }),
     );
-    this.chart.position.y = INK_Y - 0.004;
+    this.chart.position.y = INK_Y - INK_STEP;
     this.chart.frustumCulled = false;
     this.chart.renderOrder = 1;
     renderer.addObject(this.chart);
@@ -513,7 +524,7 @@ export class AtlasInk {
     );
     this.wash.position.y = INK_Y;
     this.wash.frustumCulled = false;
-    this.wash.renderOrder = 1;
+    this.wash.renderOrder = 2;
     renderer.addObject(this.wash);
     renderer.addObject(this.devices);
     this.stop = renderer.addTicker(() => {
@@ -521,7 +532,7 @@ export class AtlasInk {
       const { x, z } = hexToWorld(renderer.focus());
       this.wash.position.set(Math.round(x / WASH_TILE) * WASH_TILE, INK_Y, Math.round(z / WASH_TILE) * WASH_TILE);
       // The chart paints by where each spot is in the world, so it may simply go with the camera.
-      this.chart.position.set(x, INK_Y - 0.004, z);
+      this.chart.position.set(x, INK_Y - INK_STEP, z);
     });
   }
 
@@ -601,10 +612,10 @@ export class AtlasInk {
         const mesh = new THREE.Mesh(this.flat, new THREE.MeshBasicMaterial({ map: this.texture(id, text), transparent: true, opacity: DEVICE_INK, depthWrite: false }));
         const at = hexToWorld(hex);
         if (id === "rose") roses.push({ x: at.x, z: at.z, far: Math.hypot(hex.q - centre.q, hex.r - centre.r) });
-        mesh.position.set(at.x, INK_Y + 0.004, at.z);
+        mesh.position.set(at.x, INK_Y + INK_STEP, at.z);
         mesh.scale.set(device.span, 1, device.span);
         if (device.turns) mesh.rotation.y = rng.next() * Math.PI * 2;
-        mesh.renderOrder = 2;
+        mesh.renderOrder = 3;
         this.devices.add(mesh);
       }
     }

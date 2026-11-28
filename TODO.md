@@ -62,8 +62,8 @@ line off once it is done.
   never moves: a `swims` flag that lets sea creatures move through the water ring is still to do.
 - The harpoon is a tap on what is adrift (`zone/Voyage.tsx`): the sweeping aim, a line drawn to what was struck and a
   reel-in (`SpellFx.harpoon`) are not done, and a second line into wreckage shows nothing while it holds.
-- After a passage is beaten the party goes home: "Sail on to an island beyond" (open the next map from the deck) is
-  not built. A sunk ship only says so in the strip; nobody is sent home, and half the hold is not kept.
+- "Sail on" after a passage opens the atlas on the island past it: a charter is still laid in there and the crew
+  set out afresh (a muster). Sailing straight on, with the same crew and no trip through the atlas, is not built.
 - A passage's mark on the atlas is a place's marker (`AtlasLayer`): it wants its own (a buoy), and the ship is not
   drawn sailing the route. A silent run past a passage has no night-sail moment.
 - Tune, now that rocks are rarer and softer (weight 3, 6 hull): the share of routes with salvage waters (`PASSAGES`), the

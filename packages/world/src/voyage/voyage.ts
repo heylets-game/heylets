@@ -15,7 +15,8 @@
 // fast. As it runs, rocks that drift into the hull strike it, boarders come
 // over the rail at set moments of the stretch, and when the stretch is run
 // (and the deck is clear) the ship is through: the hold is shared out.
-// If the hull gives first she is sunk: the hold is lost.
+// If the hull gives first she is sunk: half the hold is lost with her, and
+// the crew are paid what is left and sent home.
 //
 // A new station is a line in STATIONS and a place for it in `stationsOn`.
 // The reducer's part (who may do what, the fight with boarders, paying out)
@@ -65,6 +66,8 @@ export const SEA_EVENTS: readonly SeaEvent[] = [
 ];
 /** The boardings among them (kept for whoever only wants to know when boarders come). */
 export const BOARDINGS = SEA_EVENTS.filter((e) => e.what === "board").map((e) => e.at);
+/** The share of the hold a crew keeps when the ship goes down (the hauls first brought aboard): the rest is lost with her. */
+export const SUNK_KEEPS = 0.5;
 /** The most lanes the helm may carry her off her course, either way. */
 export const LANES = 2;
 
@@ -285,8 +288,9 @@ export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms:
     out.struck.push({ thing, hull });
   }
   if (voyage.hull <= 0) {
+    // She goes down, and half of what was hauled aboard goes with her: the first half, brought up in the boats.
     voyage.outcome = "sunk";
-    voyage.hold = [];
+    voyage.hold = voyage.hold.slice(0, Math.floor(voyage.hold.length * SUNK_KEEPS));
     return out;
   }
   // One at a time: whatever comes starts a fight, and the sea stands still until it is won.
