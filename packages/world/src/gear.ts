@@ -319,6 +319,10 @@ export const WEAPON_GEAR: Record<string, GearProfile> = {
     stats: { str: "very_high", vit: "medium", wis: "medium" },
     extras: { to_hit: "medium", healing: "low", max_hp: "low", save_dc: "low", shove: "low" },
   },
+  greatsword: {
+    stats: { str: "very_high", vit: "high", wis: "medium" },
+    extras: { to_hit: "medium", max_hp: "medium", shove: "low" },
+  },
 };
 
 /** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class, or the universal group for one with none. */
