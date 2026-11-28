@@ -10,6 +10,8 @@ line off once it is done.
 
 ## Enemies
 
+- The bestiary (`packages/world/src/bestiary.ts`) writes its regen line by hand; use `enemyTraits(def)`
+  (`enemytraits.ts`) so a squid's weakness to fire and ice, and its mending in water, show on its page.
 - Adjust scaling for enemy abilities: how each one's numbers grow with level (`scales` in
   `packages/world/src/zone/enemyabilities.ts`, rates in `rules.ts` SCALE_RATES).
 
@@ -26,6 +28,12 @@ line off once it is done.
 - Ship numbers (`SHIPS` in `packages/world/src/voyage/ships.ts`) and the Brig's and Galleon's costs in
   `projects.ts` are first guesses: tune them once voyages are played.
 
+- The bestiary (PR #660, branch `claude/sparring-ring-mechanics-647bb6`, `packages/world/src/bestiary.ts`) builds an
+  enemy's passive lines by hand. Have it use `enemyTraits` (`packages/world/src/enemytraits.ts`) for weaknesses
+  (`weakTo`) and regeneration, so the squid's "Weak to fire and ice" and "Mends in water" show there too.
+- Heroes have no ice damage yet (`element: "ice"` is only on enemy frost abilities and ice on the ground), so the
+  squid's ice weakness only bites from those. Tag a hero ability or item `element: "ice"` when there is one.
+
 ## UI
 
 - The keepers' rooms (Talk on the strip over the bottom bar) could use the top bar the hut and the pub have,
@@ -33,6 +41,8 @@ line off once it is done.
 - Windows still in the old pixel frame and orange buttons: the party picker (`PartyPicker.tsx`), the hero sheet, the
   sea bag's buttons. Move them to the new wood (`ui/WoodWindow.tsx`, theme.css `.timber`), as the menus, the account
   window and the chat are.
+- At phone width the logbook scrolls 14px sideways on every page: its close button (`book.css` `.book-close`,
+  `right: -14px`) hangs outside the book, which then scrolls. Tuck it inside the book below 980px.
 
 ## Charters
 

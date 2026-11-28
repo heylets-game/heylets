@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, type AbilityDef, type EffectKind, type Inflict, type Retort } from "../content";
+import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, type AbilityDef, type EffectKind, type Element, type Inflict, type Retort } from "../content";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
 import { BLINK_AP } from "../gear";
@@ -669,6 +669,8 @@ export const POTION_EDGE = 0.5;
 
 export interface ThrowableDef {
   name: string;
+  /** What its hits are made of, if more than a blow (content.ts Element). */
+  element?: Element;
   blurb: string;
   /** How far from where it lands it reaches. */
   radius: number;
@@ -688,7 +690,7 @@ export interface ThrowableDef {
 export const THROWABLES: Record<Throwable, ThrowableDef> = {
   healing: { name: "Healing potion", blurb: "Drink it, or throw it: it heals whoever it lands on, and half as much everyone on the six hexes around.", radius: 1, heal: POTION_DICE, drink: true },
   poison: { name: "Poison flask", blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it. Fire sets it off.", radius: 1, surface: { kind: "poison", rounds: 4 } },
-  fire: { name: "Fire bomb", blurb: "Bursts into flame: damage to everyone near, and fire left burning for 2 rounds.", radius: 1, damage: { n: 2, d: 6, plus: 0 }, surface: { kind: "fire", rounds: 2 } },
+  fire: { name: "Fire bomb", element: "fire", blurb: "Bursts into flame: damage to everyone near, and fire left burning for 2 rounds.", radius: 1, damage: { n: 2, d: 6, plus: 0 }, surface: { kind: "fire", rounds: 2 } },
   oil: { name: "Oil flask", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
   water: { name: "Water skin", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: 3 } },
   acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. No pool is left behind.", radius: 1, damage: { n: 1, d: 6, plus: 0 }, condition: { kind: "exposed", rounds: 2 } },

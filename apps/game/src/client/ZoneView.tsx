@@ -41,6 +41,7 @@ import {
   conditionText,
   CRATE_HP,
   ENEMIES,
+  enemyTraits,
   ENEMY_ABILITIES,
   clusterHexes,
   retortDice,
@@ -1405,7 +1406,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // The log's line for it: the roll that decided it (if it has a card), then what it did.
         const logged = () => {
           if (card) logAdd({ k: "roll", who: name(card.id), side: sideOf(card.id), roll: card, ...(card.target ? { target: name(card.target) } : {}) });
-          if (ev.t === "hit") logAdd({ k: "hit", ...(ev.actor ? { actor: name(ev.actor) } : {}), side: sideOf(ev.actor), target: name(ev.target), what: ev.what === "fall" ? "the fall" : what, amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.crit ? { crit: true } : {}), ...(ev.blocked ? { blocked: ev.blocked } : {}) });
+          if (ev.t === "hit") logAdd({ k: "hit", ...(ev.actor ? { actor: name(ev.actor) } : {}), side: sideOf(ev.actor), target: name(ev.target), what: ev.what === "fall" ? "the fall" : what, amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.crit ? { crit: true } : {}), ...(ev.blocked ? { blocked: ev.blocked } : {}), ...(ev.weak ? { weak: ev.weak } : {}) });
           else logAdd({ k: "miss", actor: name(ev.actor), side: sideOf(ev.actor), target: name(ev.target), what });
         };
         const color = mine?.look.color ?? "#dfe9ff";
@@ -3154,6 +3155,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         </div>
       ))}
       {u.side === "enemy" && <div className="muted">{u.abilities.map((id) => ENEMY_ABILITIES[id]?.name ?? id).join(", ")}</div>}
+      {/* What it is weak to and how it mends (EnemyDef weakTo, regen), as the bestiary says it. */}
+      {u.side === "enemy" && ENEMIES[u.kind.split("|")[0]] && enemyTraits(ENEMIES[u.kind.split("|")[0]]).map((t) => (
+        <div key={t.id} className="zone-tip-trait" title={t.text}>
+          <strong>{t.name}</strong> <span className="muted">· {t.text}</span>
+        </div>
+      ))}
       {/* Its passive that bites back (EnemyDef retort), with what it hurts for at its level. */}
       {u.side === "enemy" && ENEMIES[u.kind]?.retort && (() => {
         const retort = ENEMIES[u.kind]!.retort!;
@@ -3264,28 +3271,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             Pick the mushrooms
           </button>
         )}
-        {/* Out of a cave the way you came in: only at its mouth. Any other map can be left from anywhere. */}
-        {(!caves || atMouth) && (
-          // In the middle of a fight it is the way out for one who could flee it: they flee, then go.
-          <button
-            className="small"
-            disabled={fighting && !!fleeBlock}
-            title={!fighting ? "Back up to the Harbor. The map stays as you left it." : fleeBlock ? `Not in the middle of a fight, unless you could flee it. ${fleeBlock}` : `Flee the fight (${costName(fleeCost)}) and go back up to the Harbor.`}
-            onClick={fighting ? fleeAndLeave : leave}
-          >
-            {caves ? "Leave the cave" : "Leave the map"}
-          </button>
-        )}
-        {fighting && myTurn && (
-          <button
-            className="small"
-            disabled={!!fleeBlock}
-            title={fleeBlock ?? `${costName(fleeCost)}: out of the fight and free to walk. It goes on without you, and an enemy in it coming within ${FLEE_RANGE} hexes brings you back.`}
-            onClick={() => common("flee")}
-          >
-            Flee
-          </button>
-        )}
+        {/* Leaving the map is in the options menu (OptionsMenu, below), and fleeing a fight is on the hotbar: neither
+            has a button of its own here. */}
         {crateBeside && (!fighting || myTurn) && (
           <button className="small" disabled={!crateHit || !canPay(tacticOf(crateHit).cost)} title={crateHit ? `${ABILITIES[crateHit].name}${fighting ? `, for ${costName(tacticOf(crateHit).cost)}` : ""}: every blow at a crate lands` : "Nothing you have reaches it"} onClick={() => crateHit && use(crateHit, { target: crateBeside.id })}>
             Break the crate

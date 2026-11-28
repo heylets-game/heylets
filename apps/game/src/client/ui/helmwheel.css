@@ -1,0 +1,58 @@
+/* The ship's wheel over the hotbar while a hero stands at the helm (ui/HelmWheel.tsx): carved timber, brass studs
+   and hub, and a brass plate fixed to each side of the rim to put her over. */
+.helm-wheel {
+  position: absolute; left: 50%; bottom: calc(var(--hud-all-h, 190px) / var(--ui-z, 1) + 54px); transform: translateX(-50%); z-index: 7;
+  display: grid; grid-template-columns: auto 132px auto; grid-template-rows: auto auto; align-items: center; justify-items: center;
+  pointer-events: none; filter: brightness(calc(0.82 + 0.18 * var(--env-level, 1))) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+  animation: hw-in 0.25s ease-out;
+}
+.helm-wheel > * { pointer-events: auto; }
+@keyframes hw-in { from { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.92); } }
+
+.hw-svg { grid-column: 2; grid-row: 1; width: 132px; height: auto; overflow: visible; }
+.hw-turn { transform-origin: 60px 64px; transition: transform 0.9s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.helm-wheel.turning .hw-turn { animation: hw-spin 1.8s ease-out; }
+@keyframes hw-spin { 30% { filter: brightness(1.12); } }
+.hw-spoke { stroke: #5a3420; stroke-width: 5; stroke-linecap: round; }
+.hw-handle { stroke: #8a5634; stroke-width: 6.5; stroke-linecap: round; }
+.hw-knob { fill: #a86e42; stroke: #2a140c; stroke-width: 1.2; }
+.hw-rim-shadow { fill: none; stroke: #1c0d0e; stroke-width: 11; }
+.hw-rim { fill: none; stroke: #7a4a2c; stroke-width: 8; }
+.hw-rim-inner { fill: none; stroke: rgba(255, 214, 170, 0.22); stroke-width: 1; }
+.hw-stud { fill: #e9c873; stroke: #6b4a12; stroke-width: 0.6; }
+.hw-hub { fill: #c9a24a; stroke: #3a240c; stroke-width: 2; }
+.hw-boss { fill: #f6e2a1; stroke: #6b4a12; stroke-width: 1; }
+
+.hw-pip { fill: rgba(0, 0, 0, 0.6); stroke: rgba(214, 150, 96, 0.55); stroke-width: 1; transition: fill 0.3s; }
+.hw-pip.mid { stroke: #f6e2a1; }
+.hw-pip.on { fill: #f6e2a1; stroke: #6b4a12; filter: drop-shadow(0 0 3px rgba(246, 226, 161, 0.9)); }
+
+/* The plates: brass, scrolled at their outer end, fixed to the rim at the level of the hub. */
+.helm-wheel .hw-plate {
+  grid-row: 1; margin-top: 18px; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; cursor: pointer;
+  font-family: var(--font-head); font-size: 15px; letter-spacing: 0.05em; color: #2a1406; text-shadow: 0 1px 0 rgba(255, 247, 214, 0.6);
+  background: linear-gradient(180deg, #fbe7a6 0%, #e0b04a 48%, #b9852c 52%, #d9a640 100%);
+  border: 2px solid #3a240c; box-shadow: inset 0 1px 0 #fff7d6, inset 0 -2px 0 rgba(90, 50, 10, 0.5), 0 0 0 1px #c9a24a, 0 3px 0 #1c0d0e;
+  transition: transform 0.08s, filter 0.15s;
+}
+.hw-plate.port { grid-column: 1; margin-right: -14px; border-radius: 20px 6px 6px 20px; padding-right: 20px; }
+.hw-plate.starboard { grid-column: 3; margin-left: -14px; border-radius: 6px 20px 20px 6px; padding-left: 20px; flex-direction: row-reverse; }
+/* (Stated in full, over the game's own button hover, which would paint a plate copper.) */
+.helm-wheel .hw-plate:hover:not(:disabled) { color: #2a1406; background: linear-gradient(180deg, #fff1bf 0%, #ebbd58 48%, #c48f32 52%, #e3b04a 100%); border-color: #3a240c; }
+.hw-plate:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 3px rgba(90, 50, 10, 0.6), 0 0 0 1px #c9a24a, 0 1px 0 #1c0d0e; }
+.hw-plate:disabled { cursor: default; filter: grayscale(0.7) brightness(0.62); }
+.hw-arrow { font-size: 13px; }
+
+.hw-caption {
+  grid-column: 1 / 4; grid-row: 2; margin-top: 2px; padding: 2px 10px; font-size: 12px; color: var(--t-brass-hi, #f6e2a1); white-space: nowrap;
+  background: rgba(28, 13, 14, 0.82); border: 1px solid var(--t-rim, #6b3524); border-radius: 9px; text-shadow: 0 1px 0 #000;
+}
+
+@media (prefers-reduced-motion: reduce) { .helm-wheel, .helm-wheel.turning .hw-turn { animation: none; } .hw-turn { transition: none; } }
+@media (max-width: 760px), (max-height: 520px) {
+  .helm-wheel { grid-template-columns: auto 108px auto; bottom: calc(var(--hud-all-h, 150px) / var(--ui-z, 1) + 48px); }
+  .hw-svg { width: 108px; }
+  .hw-plate { height: 44px; padding: 0 10px; font-size: 13px; }
+  .hw-plate.port { padding-right: 18px; }
+  .hw-plate.starboard { padding-left: 18px; }
+}

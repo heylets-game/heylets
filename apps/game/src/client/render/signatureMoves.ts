@@ -1829,6 +1829,110 @@ function acidSplash(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: Mo
   }, wait);
 }
 
+const INK = "#14121c";
+const INK_SHEEN = "#3b3a58";
+const INK_DROP = "#2a2836";
+
+/** An Ink Spit's gob: seconds in the air, how high it arcs, and how long the ink it leaves on the ground lasts. */
+export const INK_SPIT = { flight: 0.34, arc: 0.55, stains: 3.2 };
+
+/**
+ * Blots of ink lying flat on the ground round `at`, `spread` out, that sit a while and fade (`seconds` in all):
+ * one big splat and smaller ones flung round it. For any ink, mud or blood left where something burst.
+ */
+function inkBlots(at: THREE.Vector3, spread: number, seconds: number, n = 7) {
+  return (group: THREE.Object3D) => {
+    const blots: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const far = i === 0 ? 0 : spread * (0.35 + Math.random() * 0.65);
+      const size = i === 0 ? spread * 0.42 : spread * (0.08 + Math.random() * 0.12);
+      const blot = new THREE.Mesh(new THREE.CircleGeometry(1, 9), new THREE.MeshBasicMaterial({ color: i % 3 === 2 ? INK_DROP : INK, transparent: true, opacity: 0.85, depthWrite: false }));
+      blot.rotation.x = -Math.PI / 2;
+      blot.rotation.z = Math.random() * Math.PI;
+      // A splat is never round: stretched out along the way it was flung.
+      blot.scale.set(size * (1 + Math.random() * 0.5), size, 1);
+      blot.position.set(at.x + Math.cos(a) * far, at.y + 0.012 + i * 0.001, at.z + Math.sin(a) * far * 0.8);
+      group.add(blot);
+      blots.push(blot);
+    }
+    let age = 0;
+    return (dt: number) => {
+      age += dt;
+      // It spreads a touch as it soaks in, then fades over the last third.
+      const k = Math.min(1, age / 0.25);
+      const fade = Math.max(0, Math.min(1, (seconds - age) / (seconds / 3)));
+      for (const b of blots) {
+        b.material.opacity = 0.85 * fade;
+        b.scale.z = 1;
+        if (k < 1) b.scale.multiplyScalar(1 + dt * 0.8);
+      }
+      if (age < seconds) return true;
+      for (const b of blots) {
+        group.remove(b);
+        b.geometry.dispose();
+        b.material.dispose();
+      }
+      return false;
+    };
+  };
+}
+
+/**
+ * A Spitting Squid's Ink Spit: it rears back as dark ink gathers at its mouth, then spits a black gob at the target
+ * in a low arc, dripping ink as it flies: it bursts on them in a black splash with an oily sheen, ink flung out
+ * every way, and splats of ink left on the ground (or the deck) round them a while before they fade.
+ */
+function inkSpit(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const flip = dir < 0;
+  const gather = 0.28;
+  // Rearing back: ink beading up and drawn in to its mouth.
+  for (let s = 0; s < gather; s += 0.05) {
+    stage.later(() => {
+      const mouth = upFigure(figure, 0.22);
+      const a = Math.random() * Math.PI * 2;
+      stage.spawnFx("drop", Math.random() < 0.5 ? INK : INK_SHEEN, Math.cos(a) < 0, { from: offset(mouth, Math.cos(a) * 0.35, 0.15, Math.sin(a) * 0.25), to: mouth, life: 0.18, size: [0.3, 0.12], spin: 0, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    const from = upFigure(figure, 0.22);
+    const { flight, arc, stains } = INK_SPIT;
+    stage.sound();
+    stage.spawnFx("splash", INK, flip, { from, to: offset(from, 0, 0.2, 0), life: 0.16, size: [0.45, 0.8], spin: 0, fade: true });
+    stage.spawnFx("drop", crit ? CRIT_GLINT : INK, flip, { from, to: hitAt, life: flight, size: [0.5, 0.62], spin: dir * 4, fade: false, arc, onEnd: () => land() });
+    // Drips falling off it all along its arc.
+    for (let s = 0.03; s < flight; s += 0.035) {
+      stage.later(() => {
+        const k = s / flight;
+        const at = from.clone().lerp(hitAt, k);
+        at.y += arc * 4 * k * (1 - k);
+        stage.spawnFx("drop", Math.random() < 0.6 ? INK : INK_DROP, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.15, -0.5, 0), life: 0.32, size: [0.28, 0.16], spin: 0, fade: true });
+      }, s);
+    }
+    const land = () => {
+      const floor = hitAt.clone().setY(hitAt.y - 0.45);
+      stage.spawnFx("splash", INK, flip, { from: hitAt, to: offset(hitAt, dir * 0.2, 0.18, 0), life: 0.3, size: [0.8, 1.6], spin: 0, fade: true });
+      stage.spawnFx("splash", INK_SHEEN, !flip, { from: hitAt, to: offset(hitAt, -dir * 0.2, 0.15, 0), life: 0.26, size: [0.7, 1.4], spin: 0, fade: true });
+      // Ink flung out every way, landing in splats round them.
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + Math.random() * 0.5;
+        const far = 0.45 + Math.random() * 0.6;
+        stage.spawnFx("drop", i % 3 === 0 ? INK_SHEEN : INK, Math.cos(a) < 0, { from: hitAt, to: offset(floor, Math.cos(a) * far, 0, Math.sin(a) * far * 0.7), life: 0.36 + Math.random() * 0.18, size: [0.32, 0.18], spin: 0, fade: true, arc: 0.35 + Math.random() * 0.3 });
+      }
+      // And running down them a moment after.
+      for (let k = 0; k < 4; k++) {
+        stage.later(() => {
+          const at = offset(hitAt, (Math.random() - 0.5) * 0.4, (Math.random() - 0.2) * 0.3, 0.05);
+          stage.spawnFx("drop", INK, Math.random() < 0.5, { from: at, to: at.clone().setY(floor.y), life: 0.38, size: [0.22, 0.14], spin: 0, fade: true });
+        }, 0.08 + k * 0.08);
+      }
+      stage.later(() => stage.lay(inkBlots(floor, 0.9, stains)), 0.3);
+      stage.jolt();
+      onImpact();
+    };
+  }, gather);
+}
+
 /**
  * A Cave Slime's Acid Armor, biting back at whoever struck it by hand: acid spurts off its body at them, a few gobs
  * that splash on them in green, and they are left hissing, steam rising off them. Told as the acid lands.
@@ -3382,6 +3486,7 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   brood_swarm: { who: "broodmother", blurb: "Rears and arches its abdomen high, dark pulses shuddering over it, then its young pour out of it in streams, tiny black specks with red eyes tumbling down silk threads to where each Spiderling will stand, bunching up there into a dark knot with a puff of silk.", play: broodSwarm },
   engulf: { who: "slime", blurb: "Draws itself up tall and thin, ooze running off it, then pours itself forward over the target, flattened and spread wide: a green flash, a ring of slime spreading at their feet, bubbles rising through it as it churns them about; then it lets go with a wet splat, gobs flung off every way, and slime dripping off them.", play: engulf },
   acid_splash: { who: "slime", blurb: "Squashes down low and springs up tall, tipping forward to spit a gob of acid in an arc from its crown, dripping as it flies: it bursts on the hexes where it lands, green rings rolling out, acid splashed up and flung out every way, and the ground left hissing and steaming.", play: acidSplash },
+  ink_spit: { who: "squid", blurb: "Rears back as ink gathers at its mouth, then spits a black gob in a low arc, dripping ink as it flies: it bursts on the target in a black splash with an oily sheen, ink flung out every way, and splats of ink left on the ground round them a while before they fade.", play: inkSpit },
   "Acid Armor": { who: "slime", blurb: "Biting back at whoever struck it by hand: acid spurts off its body at them, splashing on them in green, and they are left hissing with steam rising off them.", play: acidArmor },
   memento_mori: { who: "skeleton", blurb: "Tips its skull slowly over to one side and starts to twitch, jerking this way and that worse and worse, as black shadow gathers into it from all round and its hollow eyes glint pale violet; at its worst, still twitching: a black burst at its chest, slow black rings rolling out over the ground one hex all round, then deep violet ones, a dark ring through the air and dark wisps creeping out low; each hero beside it gets black wisps circling their head and a shiver.", play: mementoMori },
   bat_bite: { who: "bat", blurb: "Flicks up and back, then darts in: its needle fangs snap shut once, quick as a sting, with a small pale flash and violet sparks spitting out either side.", play: batBite },

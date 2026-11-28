@@ -614,7 +614,7 @@ export function bubbleTexture(text: string): { texture: THREE.CanvasTexture; wid
 
 // ---------- battle effects ----------
 
-export type FxKind = "slash" | "bolt" | "arrow" | "burst" | "spark" | "mote" | "dust" | "fleck" | "splash" | "rock" | "note" | "notes" | "bang" | "streak";
+export type FxKind = "slash" | "bolt" | "arrow" | "burst" | "spark" | "mote" | "dust" | "fleck" | "splash" | "rock" | "note" | "notes" | "bang" | "streak" | "drop";
 
 const fxCache = new Map<string, THREE.CanvasTexture>();
 
@@ -782,6 +782,15 @@ export function fxTexture(kind: FxKind, color: string, flip = false): THREE.Canv
       dot(3, 12, "#ffffff");
       dot(9, 11, "#ffffff");
     }
+  } else if (kind === "drop") {
+    // A drop of something wet (ink, water, blood), all in its colour: a round bead with a short tail, and a white
+    // glint on it so even a black one reads as wet.
+    for (const [x, y, w] of [[7, 3, 2], [6, 4, 4], [5, 5, 6], [4, 6, 8], [4, 7, 8], [4, 8, 8], [4, 9, 8], [5, 10, 6], [6, 11, 4]] as const) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, 1);
+    }
+    dot(6, 6, "#ffffff");
+    dot(7, 6, "#d9d6e8");
   } else if (kind === "mote") {
     // One XP mote: a solid 4x4 pixel, a white glint in its corner, in the middle of the tile.
     ctx.fillStyle = color;

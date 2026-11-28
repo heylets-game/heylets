@@ -161,9 +161,18 @@ export type AbilityTarget = "enemy" | "all_enemies" | "ally" | "self";
  */
 export const onlyInFights = (def: Pick<AbilityDef, "target">): boolean => def.target === "self" || def.target === "ally";
 
+/**
+ * What a hit is made of, where it is more than a blow: fire (a torch, a fire bomb, Burning, burning ground) or ice
+ * (frost, ice on the ground). An enemy may be weak to one (EnemyDef `weakTo`). Nothing else reads it yet.
+ */
+export type Element = "fire" | "ice";
+export const ELEMENT_NAME: Record<Element, string> = { fire: "fire", ice: "ice" };
+
 export interface AbilityDef {
   id: string;
   name: string;
+  /** What its hits are made of, if more than a blow (see Element). */
+  element?: Element;
   stat: StatKey;
   target: AbilityTarget;
   /** How hard it hits. A fight rolls dice sized from this (zone/kit.ts abilityDice) and adds the hero's stat, weapon and level. */
@@ -184,7 +193,7 @@ export interface AbilityDef {
 export const ABILITIES: Record<string, AbilityDef> = {
   // Bare hands: what a hero has with no weapon. Weak on purpose, and never on a weapon.
   // A lit torch swung in the main hand (zones only): the weapon is put away while it is held.
-  torch_swing: { id: "torch_swing", name: "Torch Swing", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "burning" }, blurb: "A swing of a lit torch. Whoever it hits may catch fire." },
+  torch_swing: { id: "torch_swing", element: "fire", name: "Torch Swing", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "burning" }, blurb: "A swing of a lit torch. Whoever it hits may catch fire." },
   // Paladin weapons. Mace: Bash and Recover. Greatsword: Cleave and Block. Flail: Strike and Armor Crush.
   bash: { id: "bash", name: "Bash", stat: "str", target: "enemy", damage: 8, saveOr: { effect: "prone", turns: 1 }, blurb: "A heavy blow with the mace. On a hit, the target must save or be knocked Prone." },
   recover: { id: "recover", name: "Recover", stat: "vit", target: "self", heal: 7, blurb: "Catch your breath and heal yourself a fair amount." },
@@ -256,7 +265,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   // Paladin. The two auras are conditions on the Paladin in a fight (zone/kit.ts AURAS).
   beacon_aura: { id: "beacon_aura", name: "Beacon Aura", stat: "vit", target: "self", blurb: "For 4 turns you shine: you light the dark around you, and you and allies within 2 hexes get +2 to hit." },
   healing_aura: { id: "healing_aura", name: "Healing Aura", stat: "vit", target: "self", blurb: "For 4 turns, at the start of each of your turns, you and every ally within 2 hexes heal a little." },
-  branding_strike: { id: "branding_strike", name: "Branding Strike", stat: "str", target: "enemy", damage: 11, targetEffect: { effect: "burning" }, blurb: "A searing blow that hits harder than most, and sets the target Burning." },
+  branding_strike: { id: "branding_strike", element: "fire", name: "Branding Strike", stat: "str", target: "enemy", damage: 11, targetEffect: { effect: "burning" }, blurb: "A searing blow that hits harder than most, and sets the target Burning." },
   soothing_rain: { id: "soothing_rain", name: "Soothing Rain", stat: "int_stat", target: "ally", blurb: "A rain cloud over 3 hexes for 3 turns. It lays water under itself, and heals your side a little as it comes, as each of you starts a turn in it, and the first time on a turn each of you walks into it." },
   chain_lightning: { id: "chain_lightning", name: "Chain Lightning", stat: "int_stat", target: "enemy", damage: 9, blurb: "Lightning strikes an enemy, then leaps to the nearest enemy within 2 hexes it has not struck yet, and on, as long as there is one and it keeps hitting: a miss ends it. +3 against anything Wet." },
   roar_of_thunder: { id: "roar_of_thunder", name: "Roar of Thunder", stat: "int_stat", target: "enemy", saveOr: { effect: "stunned", turns: 1 }, blurb: "A thunderclap that never misses: the enemy is thrown a hex back from you, and must save or be Stunned." },
@@ -280,7 +289,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   windgod_shanty: { id: "windgod_shanty", name: "Wind-god's Shanty", stat: "int_stat", target: "self", blurb: "Strike up a shanty to the wind-god for 4 turns: you and every ally within 2 hexes move 1 further for each AP of movement and cannot be Slowed. An ally in it can join the song (1 AP, once): it reaches a hex further, they Disengage (no blows drawn moving away this turn), and everyone in it moves 1 further for each AP until your next turn. One shanty at a time." },
   chorus: { id: "chorus", name: "Chorus", stat: "int_stat", target: "all_enemies", damage: 8, targetEffect: { effect: "slowed", turns: 2 }, blurb: "A roar of voices over 7 hexes: every enemy in it is struck (half if they brace) and those who fail are Slowed. Your allies in it are not hurt: each one sings along, for +3 damage." },
   lead_by_example: { id: "lead_by_example", name: "Lead by Example", stat: "int_stat", target: "enemy", damage: 13, blurb: "A heavy blow of sound at an enemy. If it lands, the ally nearest the target is Inspired: advantage on their next attack." },
-  falling_star: { id: "falling_star", name: "Falling Star", stat: "int_stat", target: "enemy", damage: 13, targetEffect: { effect: "burning" }, blurb: "Bring a star down on an enemy up to 7 hexes off: a heavy blow that, if it lands, sets them Burning and lights them with Guiding Light for 3 turns (every attack on them has advantage)." },
+  falling_star: { id: "falling_star", element: "fire", name: "Falling Star", stat: "int_stat", target: "enemy", damage: 13, targetEffect: { effect: "burning" }, blurb: "Bring a star down on an enemy up to 7 hexes off: a heavy blow that, if it lands, sets them Burning and lights them with Guiding Light for 3 turns (every attack on them has advantage)." },
   constellation: { id: "constellation", name: "Constellation", stat: "int_stat", target: "self", damage: 5, blurb: "Draw lines of starlight from you to the nearest ally within 4 hexes, from them to the next, and on through every ally it can reach. Your side is untouched; every enemy a line crosses takes a little damage and is lit with Guiding Light for 3 turns." },
   new_moon: { id: "new_moon", name: "New Moon", stat: "int_stat", target: "all_enemies", damage: 15, blurb: "Put out every Guiding Light at once, wherever it is: each enemy that was lit takes heavy damage, no roll to dodge it." },
   chart_a_course: { id: "chart_a_course", name: "Chart a Course", stat: "int_stat", target: "self", blurb: "Mark a hex up to 8 off with a red X for 4 turns: you and your allies move 1 further for each AP of movement, on steps that bring you nearer the mark. A new mark takes the place of the old." },
@@ -297,7 +306,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   the_black_spot: { id: "the_black_spot", name: "The Black Spot", stat: "int_stat", target: "enemy", blurb: "Press the Black Spot on an enemy up to 5 hexes off, no roll, for 4 turns: it attacks with disadvantage, and takes a stack of Drowning at the end of each of its turns. If it falls before the Spot runs out, the Spot passes to the nearest of its side." },
   sailor_pistol: { id: "sailor_pistol", name: "Pistol", stat: "dex", target: "enemy", damage: 7, blurb: "A drowned gunner's pistol, somehow still dry enough to fire. Reaches 4 hexes." },
   sailor_scimitar: { id: "sailor_scimitar", name: "Scimitar", stat: "str", target: "enemy", damage: 8, blurb: "A drowned sailor's scimitar, rusted but sharp enough." },
-  stoke_the_fire: { id: "stoke_the_fire", name: "Stoke the Fire", stat: "str", target: "all_enemies", damage: 6, targetEffect: { effect: "burning" }, blurb: "Flame bursts off you: every enemy beside you is struck and set Burning." },
+  stoke_the_fire: { id: "stoke_the_fire", element: "fire", name: "Stoke the Fire", stat: "str", target: "all_enemies", damage: 6, targetEffect: { effect: "burning" }, blurb: "Flame bursts off you: every enemy beside you is struck and set Burning." },
   // Signature abilities: one per class, on its signature weapon.
 };
 
@@ -374,8 +383,13 @@ export interface EnemyDef {
   size?: 1 | 3;
   /** The abilities it starts with, by id (zone/enemyabilities.ts ENEMY_ABILITIES). Each enemy carries its own copy. */
   abilities: string[];
-  /** Grows back `amount` HP at the start of each of its turns, unless it has the effect `unless` on it (a troll and fire). */
-  regen?: { amount: number; unless: EffectKind; name: string };
+  /**
+   * Grows back `amount` HP at the start of each of its turns, unless it has the effect `unless` on it (a troll and
+   * fire); with `where: "water"`, only while it is in water, open sea or a wet patch (a squid; zone/engine.ts regenOf).
+   */
+  regen?: { amount: number; unless: EffectKind; name: string; where?: "water" };
+  /** Takes this many times the damage from hits of an element (Element): a squid and fire or ice, half as much again. */
+  weakTo?: Partial<Record<Element, number>>;
   /** What hurts whoever lands a blow on it up close (a slime's Acid Armor; combat.ts thorns). */
   retort?: Retort;
   /** Ground it is at home on: what slows anyone else there quickens it instead (a spider on web; zone/surfaces.ts). */
@@ -395,6 +409,10 @@ export interface Retort {
   /** What it says on the enemy's card. */
   blurb: string;
 }
+
+/** HP a Spitting Squid grows back at the start of each of its turns while in water, and how much more fire and ice hurt it. */
+export const SQUID_REGEN = 3;
+export const SQUID_WEAKNESS = 1.5;
 
 /** HP a troll grows back at the start of each of its turns, when it is not Burning. */
 export const TROLL_REGEN = 3;
@@ -448,6 +466,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
   squid: {
     kind: "squid", name: "Spitting Squid", hp: 16, defence: 11, move: 0, save: 1, init: 2, xp: 12,
     abilities: ["ink_spit", "lash"],
+    // A sea creature: fire and ice both go through it, and in the water its wounds close (fire stops them as a troll's).
+    weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
+    regen: { amount: SQUID_REGEN, unless: "burning", name: "Regenerate", where: "water" },
   },
   archer: {
     kind: "archer", name: "Archer", hp: 13, defence: 12, move: 2, save: 0, init: 1, xp: 13,

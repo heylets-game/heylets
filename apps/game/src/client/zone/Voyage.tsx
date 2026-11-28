@@ -33,7 +33,8 @@ function sailOn(node: string) {
   location.hash = "atlas";
 }
 import { buildLowPoly } from "../render/gearModels";
-import { LanePips, ReadyChip, VOYAGE_GLYPHS, VoyageBar, toneOf, type VoyageStation } from "../ui/VoyageBar";
+import { ReadyChip, VOYAGE_GLYPHS, VoyageBar, toneOf, type VoyageStation } from "../ui/VoyageBar";
+import { HelmWheel } from "../ui/HelmWheel";
 import { tileTop, type WorldRenderer } from "../render/WorldRenderer";
 import { buildShip, hullSpec, sway, type ShipBuild } from "../render/shipHull";
 import { BoatWake } from "../render/wake";
@@ -317,7 +318,8 @@ class VoyageLayer {
       const model = stationModel(station);
       const at = worldOf(v, shipFrame(v, station.pos));
       model.position.x = station.side === 0 ? model.position.x + at.x : this.middle.x + station.side * (inboard - (station.kind === "cannon" ? 0.32 : 0.4));
-      model.position.z = at.z;
+      // The wheel stands forward in its hex, so whoever takes it stands at the hex's middle, behind it (the bow is -z).
+      model.position.z = at.z - (station.kind === "helm" ? 0.55 : 0);
       model.position.y = DECK_TOP;
       this.group.add(model);
       if (station.kind === "cannon") {
@@ -569,16 +571,17 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const things = hauls.reduce((n, s) => n + (s.t === "res" ? s.n : 0), 0);
 
   const tip =
-    hint ??
     (state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
     : near("harpoon").length > 0 ? "Tap something adrift on your gun's side to harpoon it. Rocks are no use: steer round them."
     : cannon ? "At a cannon: when something comes up out of the water on this side, fire on it."
-    : helm ? "At the helm: put her over to dodge rocks or close on salvage."
+    : helm && hexDistance(self!.pos, helm.pos) === 0 ? "At the wheel: put her over to port or starboard to dodge rocks or close on salvage."
+    : helm ? "Step up to the wheel to steer her."
     : "Stand at a harpoon gun by the bow, a cannon amidships, or the helm at the stern.");
 
   const harpoons = near("harpoon");
   const hullShare = voyage.hull / voyage.hullMax;
-  const shipName = SHIPS.find((s) => s.id === v.ship)?.name ?? SHIPS[0].name;
+  // The ship she is: by her id, or for a voyage set out before voyages kept it, by her deck.
+  const shipName = (SHIPS.find((s) => s.id === v.ship) ?? SHIPS.find((s) => s.deck.rows === v.deck.rows && s.deck.cols === v.deck.cols) ?? SHIPS[0]).name;
   // The station the hero stands at, with its controls: the helm and a cannon have buttons; a harpoon gun is aimed
   // by a tap on the water, so it only says whether its line is in.
   const station: VoyageStation | null = voyage.outcome
@@ -596,34 +599,27 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
             </>
           ),
         }
-      : helm && !state.encounter
-        ? {
-            name: STATIONS.helm.name,
-            icon: VOYAGE_GLYPHS.wheel,
-            body: (
-              <>
-                <button disabled={!ready(helm) || over <= -LANES} title={STATIONS.helm.blurb} onClick={() => steer(-1)}>◀ Port</button>
-                <LanePips over={over} lanes={LANES} />
-                <button disabled={!ready(helm) || over >= LANES} title={STATIONS.helm.blurb} onClick={() => steer(1)}>Starboard ▶</button>
-              </>
-            ),
-          }
-        : harpoons.length > 0 && !state.encounter
+      : harpoons.length > 0 && !state.encounter
           ? { name: STATIONS.harpoon.name, icon: VOYAGE_GLYPHS.harpoon, body: <ReadyChip ready={harpoons.some(ready)} yes="Line ready" no="Hauling in" /> }
           : null;
 
-  const hud = (
+  // The wheel shows only to a hero standing on the helm itself (the rules let a hero work it from beside it too, but
+  // steering is done at the wheel): over the hotbar, while she sails and no one has boarded.
+  const atWheel = !!helm && !!self && hexDistance(self.pos, helm.pos) === 0 && !state.encounter && !voyage.outcome;
+
+  const bar = (
     <VoyageBar
       name={state.options.name ?? "At sea"}
       subtitle={`Aboard the ${shipName}`}
-      low={!!state.encounter}
+      compact={!!state.encounter}
       gauges={[
         { key: "hull", label: "Hull", icon: VOYAGE_GLYPHS.ship, value: `${voyage.hull}/${voyage.hullMax}`, share: hullShare, tone: toneOf(hullShare), title: "How much more her hull will take. Rocks that drift into her take it off: steer round them at the helm." },
         { key: "hold", label: "Hold", icon: VOYAGE_GLYPHS.crate, value: `${voyage.hold.length}/${voyage.holdMax}`, share: voyage.hold.length / voyage.holdMax, tone: "sea", title: `What has been hauled aboard: ${gold} gold and ${things} of materials so far. It is shared out when she is through.` },
       ]}
       {...(voyage.outcome ? {} : { course: 1 - left })}
       station={station}
-      tip={voyage.outcome ? null : tip}
+      help={voyage.outcome ? null : tip}
+      notice={hint}
       outcome={
         voyage.outcome
           ? {
@@ -645,5 +641,12 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
       }
     />
   );
+  const hud = (
+    <>
+      {bar}
+      {atWheel && <HelmWheel over={over} lanes={LANES} ready={ready(helm!)} canPort={over > -LANES} canStarboard={over < LANES} onPort={() => steer(-1)} onStarboard={() => steer(1)} />}
+    </>
+  );
+
   return { click, hud };
 }

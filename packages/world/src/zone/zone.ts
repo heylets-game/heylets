@@ -30,7 +30,7 @@ import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
-import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regrow, removeCondition, tick, tickStacks, unseen, usesLeft, type Ctx } from "./engine";
+import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, usesLeft, type Ctx } from "./engine";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
 import { cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, putOver, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
@@ -674,8 +674,8 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // Aqueous Regeneration comes again.
   regrow(ctx, unit);
   // A troll's wounds close at the start of each of its turns, unless it is on fire.
-  const grows = unit.side === "enemy" ? ENEMIES[unit.kind]?.regen : undefined;
-  if (grows && unit.hp < unit.maxHp && !has(unit, grows.unless)) heal(ctx, unit, grows.amount, { actor: unit.id, what: grows.name });
+  const grows = regenOf(ctx.state, unit);
+  if (grows) heal(ctx, unit, grows.amount, { actor: unit.id, what: grows.name });
   standInSurface(ctx, unit);
   // Drowning takes its toll (the Curse of Drowning first, for a turn started in water).
   drowningAtStart(ctx, unit);
