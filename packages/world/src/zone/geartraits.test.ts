@@ -8,7 +8,7 @@ import { ENEMIES } from "../content";
 import { BLINK_AP, type Traits } from "../gearstats";
 import type { Tile } from "../map";
 import { makeRng } from "../rng";
-import { addCondition, attackRoll, type Ctx } from "./engine";
+import { addCondition, attackRoll, saveRoll, type Ctx } from "./engine";
 import { standInSurface } from "./surfaces";
 import { stepCost } from "./geometry";
 import { AP_TURN, COMMON_ACTIONS, JUMP_RANGE, enemyStrikes } from "./kit";
@@ -206,8 +206,27 @@ describe("Courier's Shoes (swift) and Windrunner Leggings (fleet)", () => {
 });
 
 describe("what gear keeps off", () => {
-  it("Storm Crown: no Stun; Stoker's Apron: no Burning; Sea-Legs Slops: no fall", () => {
-    const cases = [["clear_head", "stunned"], ["fireproof", "burning"], ["steady", "prone"]] as const;
+  it("Storm Crown: a clear head saves against Stun and Reeling with advantage, and nothing else", () => {
+    const state = board();
+    const u = ann(state, at(4, 6), { clear_head: 1 });
+    const ctx = ctxOf(state);
+    for (const against of ["stunned", "reeling"] as const) {
+      const r = saveRoll(ctx, u, "vit", 12, "Resist", { against });
+      expect(r.adv).toBe(1);
+      expect(r.advWhy).toContain("Clear head");
+    }
+    expect(saveRoll(ctx, u, "vit", 12, "Resist", { against: "slowed" }).adv).toBe(0);
+    expect(saveRoll(ctx, u, "vit", 12, "Resist").adv).toBe(0);
+    delete u.traits;
+    expect(saveRoll(ctx, u, "vit", 12, "Resist", { against: "stunned" }).adv).toBe(0);
+    // It no longer keeps a Stun off by itself.
+    inAFight(state, "ann");
+    addCondition(ctx, u, "stunned", 2);
+    expect(has(state, "ann", "stunned")).toBe(true);
+  });
+
+  it("Stoker's Apron: no Burning; Sea-Legs Slops: no fall", () => {
+    const cases = [["fireproof", "burning"], ["steady", "prone"]] as const;
     for (const [perk, kind] of cases) {
       const state = board();
       ann(state, at(4, 6), { [perk]: 1 });

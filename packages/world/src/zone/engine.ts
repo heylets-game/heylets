@@ -8,6 +8,7 @@ import type { Rng } from "../rng";
 import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
 import { ABILITIES, EFFECT_TICK, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
+import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, enemyDefence, enemySave } from "./kit";
 import { inDark } from "./light";
 import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
@@ -89,7 +90,6 @@ const burnStacks = (c: UnitCondition): { rounds: number; fresh?: boolean }[] => 
 
 /** Whether a trait of a hero's gear keeps this condition off them. */
 export function gearWards(unit: Unit, kind: Condition): boolean {
-  if (kind === "stunned") return traitOf(unit, "clear_head") > 0;
   if (kind === "burning") return traitOf(unit, "fireproof") > 0;
   if (kind === "prone") return traitOf(unit, "steady") > 0;
   if (kind === "slowed") return traitOf(unit, "fleet") > 0;
@@ -618,11 +618,17 @@ export function spendLuck(ctx: Ctx, unit: Unit): void {
  */
 export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired"]);
 
-/** Roll a save against a difficulty and say so. `disadvantage`: it is made with disadvantage, for this reason (a short name). */
-export function saveRoll(ctx: Ctx, unit: Unit, stat: StatKey, vs: number, label: string, disadvantage?: string): Roll {
+/**
+ * Roll a save against a difficulty and say so. `disadvantage`: it is made with disadvantage, for this reason (a short
+ * name). `against`: the condition it keeps off, so that a trait of the unit's gear that is good against it gives
+ * advantage (gearstats.ts TraitDef advantageAgainst).
+ */
+export function saveRoll(ctx: Ctx, unit: Unit, stat: StatKey, vs: number, label: string, opts: { disadvantage?: string; against?: Condition } = {}): Roll {
   // Within a Terror Aura of the other side's, every save is made with disadvantage.
-  const worse = [disadvantage, dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
-  const { adv, advWhy } = advantageOf([], worse);
+  const worse = [opts.disadvantage, dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
+  const against = opts.against;
+  const better = against ? GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name) : [];
+  const { adv, advWhy } = advantageOf(better, worse);
   const roll = d20(ctx.rng, { kind: "save", id: unit.id, label, bonus: saveBonus(unit, stat), vs, adv, ...momentOf({ mods: saveMods(unit), advWhy }) });
   ctx.events.push({ t: "roll", roll });
   return roll;

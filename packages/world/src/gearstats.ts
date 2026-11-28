@@ -13,6 +13,7 @@
 // The numbers it is all made with are in one table, GEAR_TUNING.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
+import type { EffectKind } from "./content";
 import type { Rarity } from "./gear";
 import type { Rng } from "./rng";
 
@@ -77,6 +78,8 @@ export interface TraitDef {
   /** The strength it is bought at, and the most further steps of it can take it to. Both 1 for a trait with no number. */
   min: number;
   max: number;
+  /** Conditions its wearer saves against with advantage, the trait's name given as why (zone/engine.ts saveRoll). */
+  advantageAgainst?: readonly EffectKind[];
 }
 
 export const TRAITS: Record<GearTrait, TraitDef> = {
@@ -87,7 +90,7 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   swift: { name: "Swift", min: 1, max: 3, blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
   light_step: { name: "Light step", min: 1, max: 1, blurb: () => "Walking away from an enemy draws no free attack" },
   lamp: { name: "Lamp", min: 1, max: 1, blurb: () => "Lights the dark around you, like a lantern that never burns down" },
-  clear_head: { name: "Clear head", min: 1, max: 1, blurb: () => "Can't be Stunned" },
+  clear_head: { name: "Clear head", min: 1, max: 1, advantageAgainst: ["stunned", "reeling"], blurb: () => "Advantage on saves against being Stunned or Reeling" },
   fireproof: { name: "Fireproof", min: 1, max: 1, blurb: () => "Can't be set Burning (fire on the ground still scorches as you cross)" },
   thorns: { name: "Thorns", min: 2, max: 4, blurb: (n) => `Enemies that hit you in melee take ${n} damage` },
   ghostly: { name: "Ghostly", min: 1, max: 2, blurb: (n) => (n === 1 ? "The first attack against you each fight misses" : `The first ${n} attacks against you each fight miss`) },
@@ -165,7 +168,7 @@ export const GEAR_TUNING = {
    * Each trait: what it costs to buy (at its `min`) and each further step of its strength; the least rarity a piece
    * must be to have it at all (`rarity`, never common: a common piece has no traits), and for a strength above its
    * `min`, the least rarity for each step in turn (`stepRarity`; a step it doesn't name needs what the one before did).
-   * The traits with no strength are still PLACEHOLDERS (cost 1, from uncommon).
+   * Sure-footed and Trailblazer are still PLACEHOLDERS (cost 1, from uncommon).
    */
   traits: {
     long_jump: { cost: 10, stepCost: 5, rarity: "uncommon" },
@@ -174,13 +177,13 @@ export const GEAR_TUNING = {
     thorns: { cost: 7, stepCost: 3, rarity: "uncommon" },
     ghostly: { cost: 20, stepCost: 10, rarity: "epic", stepRarity: ["legendary"] },
     fleet: { cost: 25, stepCost: 15, rarity: "epic" },
-    hover: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    hover: { cost: 15, stepCost: 0, rarity: "epic" },
     sure_footed: { cost: 1, stepCost: 0, rarity: "uncommon" },
-    light_step: { cost: 1, stepCost: 0, rarity: "uncommon" },
-    lamp: { cost: 1, stepCost: 0, rarity: "uncommon" },
-    clear_head: { cost: 1, stepCost: 0, rarity: "uncommon" },
-    fireproof: { cost: 1, stepCost: 0, rarity: "uncommon" },
-    steady: { cost: 1, stepCost: 0, rarity: "uncommon" },
+    light_step: { cost: 20, stepCost: 0, rarity: "legendary" },
+    lamp: { cost: 10, stepCost: 0, rarity: "rare" },
+    clear_head: { cost: 15, stepCost: 0, rarity: "epic" },
+    fireproof: { cost: 15, stepCost: 0, rarity: "rare" },
+    steady: { cost: 12, stepCost: 0, rarity: "rare" },
     trailblazer: { cost: 1, stepCost: 0, rarity: "uncommon" },
   } as Record<GearTrait, TraitTuning>,
   /** How a trait's further steps weigh when its own odds don't say. */

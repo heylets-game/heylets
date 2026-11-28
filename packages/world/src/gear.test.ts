@@ -296,7 +296,7 @@ describe("spending a gear rating", () => {
       expect(m.traits.thorns).toBeGreaterThanOrEqual(TRAITS.thorns.min);
       expect(m.traits).not.toHaveProperty("steady");
     }
-    const half = many({ traits: [{ trait: "hover", chance: 0.5 }] }, 10);
+    const half = many({ traits: [{ trait: "hover", chance: 0.5 }] }, GEAR_TUNING.traits.hover.cost + 5);
     const got = half.filter((m) => m.traits.hover).length / half.length;
     expect(got).toBeGreaterThan(0.4);
     expect(got).toBeLessThan(0.6);

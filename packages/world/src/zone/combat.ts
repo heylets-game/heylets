@@ -856,7 +856,7 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, save: bool
   if (target.down) return;
   if (def.saveOr) {
     const effect = def.saveOr.effect;
-    if (!save || !saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`).ok) inflict(ctx, target, def.saveOr);
+    if (!save || !saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`, { against: effect }).ok) inflict(ctx, target, def.saveOr);
   }
   if (def.targetEffect && !target.down) inflict(ctx, target, def.targetEffect);
 }
@@ -911,7 +911,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
 /** Binding Kelp: no blow and no roll to hit, but the enemy saves or is held: Slowed, or Stunned if it stands in water. */
 function bind(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, turns: { slowed: number; stunned: number }): boolean {
   const effect = inWater(ctx.state, target) ? "stunned" : "slowed";
-  if (!saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`).ok) addCondition(ctx, target, effect, turns[effect]);
+  if (!saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`, { against: effect }).ok) addCondition(ctx, target, effect, turns[effect]);
   return true;
 }
 
@@ -1599,7 +1599,7 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
       damage(ctx, unit, rolled.total, { actor: holder.id, what: strike.name, ability: strike.id, dice: rolled });
     }
     const leave = strike.saveOr;
-    if (unit.down || !leave || saveRoll(ctx, unit, SAVE_STAT[leave.effect], 8 + strike.potency, `Resist ${strike.name}`).ok) continue;
+    if (unit.down || !leave || saveRoll(ctx, unit, SAVE_STAT[leave.effect], 8 + strike.potency, `Resist ${strike.name}`, { against: leave.effect }).ok) continue;
     const had = has(unit, leave.effect);
     inflict(ctx, unit, leave);
     if (start && !had) {
@@ -1629,7 +1629,7 @@ function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | 
     // Nothing it leaves takes hold on one out of the fight (engine.ts takesHold), so they are asked for no save.
     if (victim.down || !attack.saveOr || !inPlay(ctx, victim)) return;
     const effect = attack.saveOr.effect;
-    if (!save || !saveRoll(ctx, victim, SAVE_STAT[effect], dc, `Resist ${attack.name}`).ok) {
+    if (!save || !saveRoll(ctx, victim, SAVE_STAT[effect], dc, `Resist ${attack.name}`, { against: effect }).ok) {
       inflict(ctx, victim, attack.saveOr);
       if (attack.kit.tether) fetter(ctx, victim, attack.kit.tether);
     } else if (attack.kit.onSave) inflict(ctx, victim, attack.kit.onSave);
@@ -1690,7 +1690,7 @@ function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | 
   // One that is only saved against (`saves`): no roll to hit. They save against what it leaves (Agility, if it leaves
   // nothing), taking half and none of it on a success; on a failure, all of it and what it leaves.
   if (attack.kit.saves) {
-    const saved = saveRoll(ctx, target, attack.saveOr ? SAVE_STAT[attack.saveOr.effect] : "agi", dc, attack.name).ok;
+    const saved = saveRoll(ctx, target, attack.saveOr ? SAVE_STAT[attack.saveOr.effect] : "agi", dc, attack.name, { against: attack.saveOr?.effect }).ok;
     if (!attack.harmless) {
       const dice = rollShown(ctx.rng, attack.dice);
       damage(ctx, target, saved ? Math.floor(dice.total / 2) : dice.total, { actor: enemy.id, what: attack.name, ability: attack.id, dice, halved: saved });

@@ -181,7 +181,7 @@ function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: Dice, dc
   const rolled = rollShown(ctx.rng, dice);
   // Whoever stands on it, in the fight or not, as any area attack hits (bar a hero whose player is away).
   for (const victim of state.units.filter((u) => u.side !== by.side && !u.down && !u.away && !flies(u) && hexes.some((p) => covers(u, p)))) {
-    const saved = saveRoll(ctx, victim, "agi", dc, name).ok;
+    const saved = saveRoll(ctx, victim, "agi", dc, name, { against: saveOr?.effect }).ok;
     damage(ctx, victim, saved ? Math.floor(rolled.total / 2) : rolled.total, { actor: by.id, what: name, ability, dice: rolled, halved: saved });
     if (!saved && saveOr && !victim.down) inflict(ctx, victim, saveOr);
   }
