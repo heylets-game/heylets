@@ -143,7 +143,7 @@ export const DEFAULT_STATS: Readonly<Partial<Record<StatKey, GearRank>>> = { str
 // ---------- the numbers ----------
 
 /**
- * Every number gear is made with. PLACEHOLDERS for now (a rating like the old stat points, ranks weighted 0 to 6,
+ * Every number gear is made with. PLACEHOLDERS for now (a rating like the old stat points, ranks weighted 1 to 26, 5 a step,
  * everything costing 1), to be set.
  */
 export const GEAR_TUNING = {
@@ -156,7 +156,7 @@ export const GEAR_TUNING = {
   /** What a piece has to spend on its extras and traits, for each step of rarity: common 1×, uncommon 2×… legendary 5× (gearBudget). */
   extraBudget: 5,
   /** How much each rank weighs in a draw. */
-  weight: { none: 0, very_low: 1, low: 2, medium: 3, high: 4, very_high: 5, extreme: 6 } as Record<GearRank, number>,
+  weight: { none: 0, very_low: 1, low: 6, medium: 11, high: 16, very_high: 21, extreme: 26 } as Record<GearRank, number>,
   /** What a point of each stat costs. */
   stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1, wis: 1 } as Record<StatKey, number>,
   /**
