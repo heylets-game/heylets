@@ -162,22 +162,65 @@ export const crate: PlaceModel = (poi, kit) => {
   if (!poi.cleared) g.userData.door = poi.pos;
 };
 
-/** The alarm bell: a brass bell hung from a timber frame, hanging straight down whether or not it has been rung. */
+/**
+ * The alarm bell: a cast brass bell, waisted and flared to a thick lip, hung from a yoke under the crossbeam of a
+ * braced timber frame with a little pitched cap over the beam. The posts stand in footing stones, and a pull rope
+ * hangs from the clapper. It hangs straight down whether or not it has been rung.
+ */
 export const bell: PlaceModel = (poi, kit) => {
   const { g, add, lambert } = kit;
   const wood = lambert("#5a4128");
-  const brass = lambert("#c9a23c");
-  // Two posts and a crossbeam over them.
-  for (const x of [-0.34, 0.34]) add(new THREE.BoxGeometry(0.12, 1.25, 0.12), wood, x, 0.62, 0, 0);
-  add(new THREE.BoxGeometry(0.9, 0.12, 0.14), wood, 0, 1.25, 0, 0);
-  // The bell, hung from the beam by its crown; a clapper under it.
+  const dark = lambert("#45311f");
+  const stone = lambert("#77736a");
+  const brass = new THREE.MeshLambertMaterial({ color: "#c9a23c", side: THREE.DoubleSide });
+  const band = lambert("#9a7a2a");
+  const rope = lambert("#a89068");
+  const top = 1.3;
+  // Two posts, each set in a heap of footing stones.
+  for (const x of [-0.38, 0.38]) {
+    add(new THREE.BoxGeometry(0.12, top, 0.12), wood, x, top / 2, 0);
+    add(new THREE.DodecahedronGeometry(0.13, 0), stone, x, 0.05, 0.02).scale.set(1.3, 0.55, 1.2);
+    add(new THREE.DodecahedronGeometry(0.08, 0), stone, x + Math.sign(x) * 0.1, 0.03, -0.08).scale.set(1, 0.6, 1);
+    // A brace from post to beam either side.
+    const brace = add(new THREE.BoxGeometry(0.06, 0.34, 0.07), dark, x * 0.74, top - 0.17, 0);
+    brace.rotation.z = Math.sign(x) * 0.78;
+  }
+  // The crossbeam, a little past the posts, and a pitched cap of two boards over it to keep the rain off.
+  add(new THREE.BoxGeometry(1.02, 0.12, 0.15), wood, 0, top, 0);
+  for (const side of [-1, 1]) {
+    const board = add(new THREE.BoxGeometry(1.12, 0.03, 0.17), dark, 0, top + 0.1, side * 0.06);
+    board.rotation.x = side * 0.55;
+  }
+  // The yoke the bell hangs from.
+  add(new THREE.BoxGeometry(0.2, 0.07, 0.12), dark, 0, top - 0.095, 0);
+  // The bell, hung by its crown: a turned profile, narrow at the shoulder, flaring to a thick lip.
   const hung = new THREE.Group();
-  hung.position.set(0, 1.19, 0);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.3, 0.42, 14), brass);
-  body.position.y = -0.3;
-  const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), lambert("#3a3226"));
-  clapper.position.y = -0.55;
-  hung.add(body, clapper);
+  hung.position.set(0, top - 0.13, 0);
+  const profile = [
+    [0.0, 0.0], [0.09, 0.0], [0.13, -0.03], [0.15, -0.09], [0.155, -0.18], [0.17, -0.27],
+    [0.21, -0.35], [0.28, -0.41], [0.3, -0.44], [0.27, -0.45], [0.24, -0.42],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(profile, 16), brass);
+  // A raised band round the shoulder and another above the lip.
+  const shoulder = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.014, 4, 16), band);
+  shoulder.rotation.x = Math.PI / 2;
+  shoulder.position.y = -0.1;
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.016, 4, 18), band);
+  lip.rotation.x = Math.PI / 2;
+  lip.position.y = -0.385;
+  // The crown's loop, through the yoke.
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.014, 4, 8), band);
+  crown.position.y = 0.02;
+  // The clapper: a rod and a ball just inside the mouth, and the pull rope hanging from it, knotted at the end.
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 4), lambert("#3a3226"));
+  rod.position.y = -0.2;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), lambert("#3a3226"));
+  ball.position.y = -0.38;
+  const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.5, 4), rope);
+  pull.position.y = -0.66;
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 5, 4), rope);
+  knot.position.y = -0.9;
+  hung.add(body, shoulder, lip, crown, rod, ball, pull, knot);
   g.add(hung);
   // Swung back and forth as it is rung (WorldRenderer ringBell).
   g.userData.hung = hung;

@@ -170,7 +170,7 @@ describe("a map's modifiers", () => {
 
   it("Tangled and Craggy, out in the open: more in the way, and more high ground", () => {
     // What is in the way: trees to push through, and whatever stands on a hex and bars it (boulders, stones, dead trees).
-    const blocked = (s: ZoneState) => s.map.tiles.filter((t) => t.biome === "rock" || t.biome === "forest" || propOf(t)?.blocks).length;
+    const blocked = (s: ZoneState) => s.map.tiles.filter((t) => t.biome === "rock" || t.biome === "undergrowth" || propOf(t)?.blocks).length;
     const high = (s: ZoneState) => s.map.tiles.filter((t) => (t.elev ?? 0) > 0).length;
     let [plainBlocked, tangled, plainHigh, craggy] = [0, 0, 0, 0];
     // On each of the open-air places this ground may be (left to itself, one map in six here is under a roof: below).

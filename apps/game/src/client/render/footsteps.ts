@@ -15,6 +15,7 @@ export function stepGround(biome: Biome | undefined, path = false): StepGround |
   switch (biome) {
     case "plains":
     case "forest":
+    case "undergrowth":
       return "grass";
     case "hills":
     case "cobble":

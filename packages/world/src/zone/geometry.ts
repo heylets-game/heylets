@@ -435,19 +435,15 @@ export function stepCost(state: ZoneState, unit: Unit, from: HexPos, to: HexPos,
   return { cost, stop };
 }
 
-/**
- * What each ground costs to walk onto in a zone: as on the map (map.ts MOVE_COST), but trees are only scenery here,
- * open ground like any other (no extra walking, and no cover: engine.ts attackContext).
- */
-const FIGHT_MOVE_COST: Record<keyof typeof MOVE_COST, number> = { ...MOVE_COST, forest: 1 };
-
 function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: ReadonlySet<string>, footing?: Footing, fromElev?: number, toKey: string = posKey(to)): { cost: number; stop: boolean } {
   const tile = footing ? footing.tiles.get(toKey) : tileAt(state.map, to);
   const air = footing ? footing.air : flies(unit);
   const none = { cost: Infinity, stop: false };
   if (!tile || tile.built || propOf(tile)?.blocks || shut?.has(toKey) || (footing ? footing.blocked.has(toKey) : blockerAt(state, to))) return none;
-  let cost = air ? (SIGHT_BLOCKERS.has(tile.biome) ? Infinity : 1) : FIGHT_MOVE_COST[tile.biome];
+  let cost = air ? (SIGHT_BLOCKERS.has(tile.biome) ? Infinity : 1) : MOVE_COST[tile.biome];
   if (!Number.isFinite(cost)) return none;
+  // Pathfinder's Breeches: slow ground (thick undergrowth) is open ground to the wearer.
+  if (!air && cost > 1 && traitOf(unit, "trailblazer") > 0) cost = 1;
   if (!air) {
     const climb = (tile.elev ?? 0) - (fromElev ?? elevOf(state.map, from));
     if (Math.abs(climb) >= 2) {

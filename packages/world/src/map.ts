@@ -20,6 +20,8 @@ import type { BedLook } from "./garden";
  * `dock`, `cobble`, `mud` and `rampart` belong to the Harbor: the wooden pier
  * surface, its streets, its wet ground, and the line of great boulders that
  * bounds it, a low bank heaped with stones (which cannot be climbed). `floor` and `wall` make up the inside of a hut.
+ * `undergrowth` is thick brush on a zone's map, ferns and bushes to wade through: slow going, as forest is on the
+ * world's. A zone has it where the world has woods (zone/gen.ts, zone/lay.ts); trees stand only on the world's maps.
  * `cave` and `rock` are the Haunted Caverns: a stone floor, and the living rock around it.
  * `gate` is a locked door across a cave tunnel: it cannot be walked through until it is opened,
  * when it becomes cave floor.
@@ -27,11 +29,12 @@ import type { BedLook } from "./garden";
  * ground the party has not seen yet.
  * `paved` is laid stone on a zone's map: the floor of a ruin, a courtyard, the walk along the top of a wall.
  */
-export type Biome = "plains" | "forest" | "hills" | "water" | "dock" | "cobble" | "mud" | "rampart" | "floor" | "wall" | "cave" | "rock" | "gate" | "fog" | "sand" | "paved";
+export type Biome = "plains" | "forest" | "undergrowth" | "hills" | "water" | "dock" | "cobble" | "mud" | "rampart" | "floor" | "wall" | "cave" | "rock" | "gate" | "fog" | "sand" | "paved";
 
 export const MOVE_COST: Record<Biome, number> = {
   plains: 1,
   forest: 2,
+  undergrowth: 2,
   hills: 2,
   water: Infinity,
   dock: 1,
@@ -251,7 +254,7 @@ export function findPath(
   return { path, cost: end.cost };
 }
 
-export const BASE_HEIGHT: Record<Biome, number> = { sand: 0.22, water: 0.05, plains: 0.3, forest: 0.4, hills: 0.75, dock: 0.1, cobble: 0.26, mud: 0.2, rampart: 0.7, floor: 0.1, wall: 0.9, cave: 0.18, rock: 1.4, gate: 0.18, fog: 0.3, paved: 0.3 };
+export const BASE_HEIGHT: Record<Biome, number> = { sand: 0.22, water: 0.05, plains: 0.3, forest: 0.4, undergrowth: 0.3, hills: 0.75, dock: 0.1, cobble: 0.26, mud: 0.2, rampart: 0.7, floor: 0.1, wall: 0.9, cave: 0.18, rock: 1.4, gate: 0.18, fog: 0.3, paved: 0.3 };
 
 /**
  * Lay what `table` lists about a map (how many of each, and which ground each

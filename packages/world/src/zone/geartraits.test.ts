@@ -241,11 +241,14 @@ describe("what gear keeps off", () => {
     }
   });
 
-  it("trees are scenery in a zone: open ground to anyone", () => {
+  it("Pathfinder's Breeches: thick undergrowth is open ground", () => {
     const state = board((t) => {
-      if (same(t, at(5, 6))) t.biome = "forest";
+      if (same(t, at(5, 6))) t.biome = "undergrowth";
     });
-    expect(stepCost(state, ann(state, at(4, 6)), at(4, 6), at(5, 6)).cost).toBe(1);
+    const u = ann(state, at(4, 6), { trailblazer: 1 });
+    expect(stepCost(state, u, at(4, 6), at(5, 6)).cost).toBe(1);
+    delete u.traits;
+    expect(stepCost(state, u, at(4, 6), at(5, 6)).cost).toBe(2);
   });
 });
 

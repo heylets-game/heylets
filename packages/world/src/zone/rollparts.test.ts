@@ -12,7 +12,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 const ctxOf = (state: ZoneState, seed = 7): Ctx => ({ state, rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 
 /** Ann on a rise at (2,6) and a wolf three hexes off at (5,6), both in a fight. `edit` changes the ground under the wolf. */
-function setUp(o: { wolfIn?: "forest" } = {}) {
+function setUp(o: { wolfIn?: "undergrowth" } = {}) {
   const annAt = at(2, 6);
   const wolfAt = at(5, 6);
   const state = flatBoard({
@@ -62,10 +62,10 @@ describe("what of the moment damage dice carry", () => {
 
 describe("what of the moment a roll carries", () => {
   it("a shot carries its bonuses and penalties, the target's Defence of the moment, and why it had advantage", () => {
-    const { state, ann, wolf } = setUp({ wolfIn: "forest" });
+    const { state, ann, wolf } = setUp({ wolfIn: "undergrowth" });
     wolf.conditions.push({ kind: "exposed", rounds: 2 }, { kind: "sundered", rounds: 2 });
     const roll = attackRoll(ctxOf(state), ann, wolf, { label: "Shot", bonus: 3, melee: false });
-    // Trees are only scenery: no cover.
+    // Undergrowth gives no cover.
     expect(roll.mods).toEqual([{ name: "High ground", n: 2 }]);
     expect(roll.vsMods?.map((m) => m.name)).toEqual(["Sundered"]);
     expect(roll.advWhy).toEqual(["Exposed"]);

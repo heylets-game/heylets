@@ -419,17 +419,17 @@ const COMBAT_LIFT = 0.15;
 /** Camera distance per unit of zoom, kept from when the tilt was fixed. */
 const CAMERA_REACH = Math.hypot(0.72, 0.78);
 const PLAYER_COLORS = ["#ffd23f", "#5ce1e6", "#ff7ab6", "#9dff6b"];
-const BIOME_COLOR: Record<string, string> = { plains: "#7cb856", forest: "#4c9a52", hills: "#a39672", water: "#3f86dc", dock: "#9a7748", cobble: "#6f7279", mud: "#5f5140", rampart: "#6c6f55", floor: "#b08a5c", wall: "#6e5a48", cave: "#4a4552", rock: "#2a2730", gate: "#4a4552", fog: "#2b3140", sand: "#e2d09a", paved: "#8b8f98" };
+const BIOME_COLOR: Record<string, string> = { plains: "#7cb856", forest: "#4c9a52", undergrowth: "#4a8a42", hills: "#a39672", water: "#3f86dc", dock: "#9a7748", cobble: "#6f7279", mud: "#5f5140", rampart: "#6c6f55", floor: "#b08a5c", wall: "#6e5a48", cave: "#4a4552", rock: "#2a2730", gate: "#4a4552", fog: "#2b3140", sand: "#e2d09a", paved: "#8b8f98" };
 /**
  * How the ground is painted in each climate that is not the greenwood (Tile.clime): the same kinds of ground,
  * in that climate's own colours. Snowfields and blue ice in the frost; sand, scrub and red rock in the dunes;
  * moss, mud and dark water in the mire; cinders and black rock in the ashlands.
  */
 const CLIME_COLOR: Record<Exclude<Clime, "greenwood">, Partial<Record<Biome, string>>> = {
-  frost: { plains: "#e6edf4", forest: "#cfdbe6", hills: "#a3afbf", sand: "#b9dcec", water: "#2b5a8a", rock: "#8793a4", paved: "#9aa6b8" },
-  dunes: { plains: "#d9aa66", forest: "#c2965a", hills: "#ad5c38", sand: "#ead29a", water: "#2f9ea4", rock: "#874830", paved: "#cdab7c" },
-  mire: { plains: "#586a3a", forest: "#3f5238", hills: "#625d4c", sand: "#66553a", water: "#3b5a44", rock: "#3a372e", paved: "#69725f" },
-  ash: { plains: "#58525d", forest: "#443d46", hills: "#36303a", sand: "#29232b", water: "#3b3340", rock: "#221e26", paved: "#4d4751" },
+  frost: { plains: "#e6edf4", forest: "#cfdbe6", undergrowth: "#cfdbe6", hills: "#a3afbf", sand: "#b9dcec", water: "#2b5a8a", rock: "#8793a4", paved: "#9aa6b8" },
+  dunes: { plains: "#d9aa66", forest: "#c2965a", undergrowth: "#c2965a", hills: "#ad5c38", sand: "#ead29a", water: "#2f9ea4", rock: "#874830", paved: "#cdab7c" },
+  mire: { plains: "#586a3a", forest: "#3f5238", undergrowth: "#3f5238", hills: "#625d4c", sand: "#66553a", water: "#3b5a44", rock: "#3a372e", paved: "#69725f" },
+  ash: { plains: "#58525d", forest: "#443d46", undergrowth: "#443d46", hills: "#36303a", sand: "#29232b", water: "#3b3340", rock: "#221e26", paved: "#4d4751" },
 };
 /** The ashlands' lowest ground is molten: far brighter than anything lit can be, so it glows where there is glow to be had. */
 const MOLTEN = new THREE.Color(1.5, 0.4, 0.07);
@@ -451,7 +451,7 @@ const groundKind = (t: Tile): number => {
   if (!t.clime) return GROUND_KIND[t.biome] ?? 0;
   if (t.biome === "water") return 0;
   if (t.clime === "ash" && t.biome === "sand" && t.h < MOLTEN_BELOW) return 0;
-  return t.clime === "mire" && (t.biome === "plains" || t.biome === "forest") ? 2 : 3;
+  return t.clime === "mire" && (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth") ? 2 : 3;
 };
 /** How the water of a climate is told to the shader (see water.ts): 0 the sea as it is, 1 cold, 2 dark and still, 3 clear and green. */
 const WATER_KIND: Partial<Record<Clime, number>> = { frost: 1, mire: 2, dunes: 3 };
@@ -2962,7 +2962,7 @@ export class WorldRenderer {
     const land = this.tiles.filter((t) => t.biome !== "water");
     // For the night life: where the grass is, and where the land lies.
     this.nightLife.setGrass(
-      this.tiles.filter((t) => (t.biome === "plains" || t.biome === "forest") && !t.built).map((t) => {
+      this.tiles.filter((t) => (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth") && !t.built).map((t) => {
         const { x, z } = hexToWorld(t);
         return new THREE.Vector3(x, tileTop(t), z);
       }),
@@ -3131,6 +3131,26 @@ export class WorldRenderer {
           const a = turn + 3.6 + i * 1.3 + n(330 + i) * 0.5;
           const d = 0.55 + n(340 + i) * 0.2;
           rock(Math.sin(a) * d, Math.cos(a) * d * 0.9, 0.16 + n(350 + i) * 0.14, 0.18 + n(360 + i) * 0.16, 370 + i * 5);
+        }
+      } else if (t.biome === "undergrowth") {
+        // Thick undergrowth: bushes and ferns crowded over the hex, nothing taller than a hero's waist.
+        const brush = (kind: "bush" | "fern", dx: number, dz: number, size: number, salt: number) => {
+          const tint = tintOf(n(salt + 3), n(salt + 4));
+          if (clime && TREE_TINT[clime]) tint.multiply(TREE_TINT[clime]!);
+          trees.push({ x: x + dx, y: top, z: z + dz, yaw: n(salt + 2) * Math.PI * 2, tint, size, kind });
+        };
+        const turn = n(420) * Math.PI * 2;
+        const bushes = 3 + Math.floor(n(421) * 1.99);
+        for (let i = 0; i < bushes; i++) {
+          const a = turn + (i / bushes) * Math.PI * 2 + (n(430 + i) - 0.5) * 0.7;
+          const d = 0.38 + n(440 + i) * 0.26;
+          brush("bush", Math.sin(a) * d, Math.cos(a) * d * 0.92, 0.42 + n(450 + i) * 0.2, 460 + i * 5);
+        }
+        const ferns = 4 + Math.floor(n(422) * 2.99);
+        for (let i = 0; i < ferns; i++) {
+          const a = turn + ((i + 0.5) / ferns) * Math.PI * 2 + (n(500 + i) - 0.5) * 0.8;
+          const d = i === 0 ? n(510) * 0.15 : 0.2 + n(510 + i) * 0.5;
+          brush("fern", Math.sin(a) * d, Math.cos(a) * d * 0.92, 0.48 + n(520 + i) * 0.22, 530 + i * 5);
         }
       } else if (t.biome === "forest") {
         // Open woods: two trees, room to walk between.
@@ -3506,7 +3526,7 @@ export class WorldRenderer {
       const lava = t.clime === "ash" && t.biome === "water";
       if (lava) c.copy(MOLTEN_DEEP).lerp(MOLTEN, noise(t.q, t.r, 61));
       // In a wet, walled port the green is tired.
-      if (this.sodden && (t.biome === "plains" || t.biome === "forest")) c.lerp(DRAB, 0.5);
+      if (this.sodden && (t.biome === "plains" || t.biome === "forest" || t.biome === "undergrowth")) c.lerp(DRAB, 0.5);
       // The Harbor's shore: damp sand and shingle, paler and warmer than mud, no two hexes quite one shade.
       if (this.mapCode === "harbor" && t.biome === "mud") c.set("#8f7f62").offsetHSL(0, 0, (noise(t.q, t.r, 41) - 0.5) * 0.05);
       // And its piers stand on piles (townDressing.ts): what shows under a deck, between them, is wet shadow, not a block of planks.

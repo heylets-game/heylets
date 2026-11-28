@@ -61,6 +61,7 @@ export const AUDIO: AudioManifest = {
     footstep: step("grass", "grass"),
     "footstep.plains": step("grass", "grass"),
     "footstep.forest": step("grass", "grass"),
+    "footstep.undergrowth": step("grass", "grass"),
     "footstep.hills": step("stone", "stone"),
     "footstep.cobble": step("stone", "stone"),
     "footstep.rampart": step("stone", "stone"),

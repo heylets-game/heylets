@@ -298,7 +298,7 @@ describe("what stands on it", () => {
   it("is more of it the more cluttered the place is asked to be", () => {
     const clutter = (obstacles: number) => {
       let n = 0;
-      for (let seed = 0; seed < 10; seed++) n += count(lay(`clutter-${seed}`, { obstacles, site: "wilds" }).map.tiles, (t) => !!propOf(t)?.blocks || t.biome === "forest");
+      for (let seed = 0; seed < 10; seed++) n += count(lay(`clutter-${seed}`, { obstacles, site: "wilds" }).map.tiles, (t) => !!propOf(t)?.blocks || t.biome === "undergrowth");
       return n;
     };
     expect(clutter(3)).toBeGreaterThan(clutter(0) * 1.3);

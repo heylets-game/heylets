@@ -360,12 +360,12 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     if (c) for (const p of clump(c, rng.int(3, siteId === "fen" ? 12 : 8), lowland)) at(p)!.biome = "water";
   }
 
-  // ---------- woods ----------
+  // ---------- woods: thick undergrowth ----------
 
   const grows = (p: HexPos) => open(p) && at(p)!.biome === "plains";
   for (let i = 0; i < count(site.woods * (8 + options.obstacles * 3) * (options.biome === "woods" ? 1.5 : 1)); i++) {
     const c = somewhere(grows);
-    if (c) for (const p of clump(c, rng.int(4, 10), grows)) at(p)!.biome = "forest";
+    if (c) for (const p of clump(c, rng.int(4, 10), grows)) at(p)!.biome = "undergrowth";
   }
 
   // The start: open, level ground, so there is room to walk before anything happens.
@@ -507,7 +507,7 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     camp: (c) => {
       const R = 3;
       const piece: Piece = { kind: "camp", centre: c, radius: PIECE_RADIUS.camp, posts: [], chests: [] };
-      for (const p of disk(c, R + 1)) if (at(p)) lay(p, { biome: at(p)!.biome === "water" || at(p)!.biome === "dock" ? "plains" : at(p)!.biome === "forest" ? "plains" : at(p)!.biome, elev: 0 });
+      for (const p of disk(c, R + 1)) if (at(p)) lay(p, { biome: at(p)!.biome === "water" || at(p)!.biome === "dock" ? "plains" : at(p)!.biome === "undergrowth" ? "plains" : at(p)!.biome, elev: 0 });
       const fence = ring(c, R);
       const s = facing(c, R);
       const gaps = new Set([s * R + 1, (s + 3) * R + 1].map((i) => posKey(wrap(fence, i))));
@@ -555,7 +555,7 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
         return flip ? { u: -u, v: -v } : { u, v };
       };
       const body = disk(c, 6).filter((p) => at(p) && Math.abs(uv(p).u) <= 5.6 && Math.abs(uv(p).v) <= 3.2);
-      for (const p of body) lay(p, { biome: at(p)!.biome === "water" ? "plains" : at(p)!.biome === "forest" ? "plains" : at(p)!.biome, elev: Math.min(1, elev(p)) });
+      for (const p of body) lay(p, { biome: at(p)!.biome === "water" ? "plains" : at(p)!.biome === "undergrowth" ? "plains" : at(p)!.biome, elev: Math.min(1, elev(p)) });
       const nearest = (u: number, v: number) => body.filter((p) => !at(p)?.prop).sort((a, b) => Math.hypot(uv(a).u - u, uv(a).v - v) - Math.hypot(uv(b).u - u, uv(b).v - v))[0];
       for (let i = -3; i <= 3; i++) for (const side of [-1, 1]) {
         if (rng.chance(0.12)) continue;
@@ -572,7 +572,7 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     // Huts on legs over a pool, joined to the shore and each other by boardwalks a hex wide.
     stilts: (c) => {
       const piece: Piece = { kind: "stilts", centre: c, radius: PIECE_RADIUS.stilts, posts: [], chests: [] };
-      for (const p of disk(c, 5)) if (at(p)) lay(p, { biome: at(p)!.biome === "forest" ? "plains" : at(p)!.biome, elev: 0 });
+      for (const p of disk(c, 5)) if (at(p)) lay(p, { biome: at(p)!.biome === "undergrowth" ? "plains" : at(p)!.biome, elev: 0 });
       for (const p of disk(c, 4)) lay(p, { biome: "water", elev: 0 });
       for (const p of disk(c, 1)) lay(p, { biome: "dock", elev: 0 });
       const s = facing(c, 4);
@@ -594,7 +594,7 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     // A paved island in a pool of lava (water, anywhere but the ashlands), a level above it, reached by two causeways.
     forge: (c) => {
       const piece: Piece = { kind: "forge", centre: c, radius: PIECE_RADIUS.forge, posts: [], chests: [] };
-      for (const p of disk(c, 5)) if (at(p)) lay(p, { biome: at(p)!.biome === "forest" ? "plains" : at(p)!.biome, elev: 0 });
+      for (const p of disk(c, 5)) if (at(p)) lay(p, { biome: at(p)!.biome === "undergrowth" ? "plains" : at(p)!.biome, elev: 0 });
       for (const p of disk(c, 4)) lay(p, { biome: "water", elev: 0 });
       for (const p of disk(c, 2)) lay(p, { biome: "paved", elev: 1 });
       const s = facing(c, 4);
@@ -614,7 +614,7 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     // A ruined tower on a knoll two levels up: a ramp up the side that faces the start, a ladder round the back.
     watch: (c) => {
       const piece: Piece = { kind: "watch", centre: c, radius: PIECE_RADIUS.watch, posts: [], chests: [] };
-      for (const p of disk(c, 3)) if (at(p)) lay(p, { biome: at(p)!.biome === "water" || at(p)!.biome === "forest" ? "plains" : at(p)!.biome, elev: 0 });
+      for (const p of disk(c, 3)) if (at(p)) lay(p, { biome: at(p)!.biome === "water" || at(p)!.biome === "undergrowth" ? "plains" : at(p)!.biome, elev: 0 });
       for (const p of disk(c, 2)) lay(p, { biome: "paved", elev: 2 });
       const [one, two, three] = [ring(c, 1), ring(c, 2), ring(c, 3)];
       const s = facing(c, 3);
@@ -663,7 +663,7 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     // A hollow ringed with boulders and old bones, two ways in, and whatever sleeps there in the middle of it.
     den: (c) => {
       const piece: Piece = { kind: "den", centre: c, radius: PIECE_RADIUS.den, posts: [], chests: [] };
-      for (const p of disk(c, 4)) if (at(p)) lay(p, { biome: at(p)!.biome === "water" || at(p)!.biome === "forest" ? "plains" : at(p)!.biome, elev: 0 });
+      for (const p of disk(c, 4)) if (at(p)) lay(p, { biome: at(p)!.biome === "water" || at(p)!.biome === "undergrowth" ? "plains" : at(p)!.biome, elev: 0 });
       const s = facing(c, 4);
       const rim = ring(c, 4);
       const ways = new Set([s * 4 + 1, s * 4 + 2, (s + 3) * 4 + 2].map((i) => posKey(wrap(rim, i))));
@@ -702,7 +702,7 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     // One thing alone, or (boulders, spires, columns) two or three together.
     const many = ["boulder", "ice_spire", "basalt", "mushrooms", "ribs"].includes(prop) ? rng.int(1, 3) : 1;
     for (const p of clump(c, many, strewn)) {
-      at(p)!.biome = at(p)!.biome === "forest" ? "plains" : at(p)!.biome;
+      at(p)!.biome = at(p)!.biome === "undergrowth" ? "plains" : at(p)!.biome;
       stand(p, prop);
     }
   }

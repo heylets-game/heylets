@@ -634,8 +634,8 @@ describe("turns", () => {
     expect(state.encounter!.turnNo).toBeGreaterThan(turn);
   });
 
-  it("charges 1 for trees, as for open ground, and 1 more to climb, buying a stride at a time", () => {
-    let state = board((t) => { tileEdit(at(7, 6), { biome: "forest" })(t); tileEdit(at(6, 5), { elev: 1 })(t); });
+  it("charges 2 for thick undergrowth and 1 more to climb, buying a stride at a time", () => {
+    let state = board((t) => { tileEdit(at(7, 6), { biome: "undergrowth" })(t); tileEdit(at(6, 5), { elev: 1 })(t); });
     state.aiOff = true;
     hero(state, "ann", "qa_paladin", at(5, 6));
     enemy(state, "dummy", at(7 + ALERT_RANGE, 6));
@@ -643,12 +643,12 @@ describe("turns", () => {
     const budget = () => state.encounter!.budgets.ann;
     budget().stride = 2;
     expect(budget()).toMatchObject({ ap: AP_TURN, move: 0 });
-    // Into the trees: 1, half a stride.
+    // Into the undergrowth: 2, a stride's worth.
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(7, 6) });
-    expect(budget()).toMatchObject({ ap: AP_TURN - 1, move: 1 });
-    // One step back and up, onto open ground a level up: 1 + 1, the stride's 1 left and another AP.
+    expect(budget()).toMatchObject({ ap: AP_TURN - 1, move: 0 });
+    // One step back and up, onto open ground a level up: 1 + 1, another AP.
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 5) });
-    expect(budget()).toMatchObject({ ap: AP_TURN - 2, move: 1 });
+    expect(budget()).toMatchObject({ ap: AP_TURN - 2, move: 0 });
     expect(COMMON_ACTIONS).not.toHaveProperty("dash");
   });
 
@@ -680,7 +680,7 @@ describe("attacks", () => {
   });
 
   it("gives advantage and disadvantage for the reasons it says, and they cancel", () => {
-    const state = board((t) => { tileEdit(at(5, 5), { elev: 1 })(t); tileEdit(at(9, 5), { biome: "forest" })(t); });
+    const state = board((t) => { tileEdit(at(5, 5), { elev: 1 })(t); tileEdit(at(9, 5), { biome: "undergrowth" })(t); });
     const ann = hero(state, "ann", "refactor_rogue", at(5, 6));
     const foe = enemy(state, "bandit", at(9, 6));
     const far = { melee: false };
@@ -697,7 +697,7 @@ describe("attacks", () => {
     expect(attackContext(state, ann, foe, { melee: true }).adv).toBe(1);
     expect(attackContext(state, ann, foe, far).adv).toBe(-1);
     foe.conditions = [];
-    // High ground; a target among trees has no cover (trees are only scenery).
+    // High ground; a target in thick undergrowth has no cover.
     expect(attackContext(state, { ...ann, pos: at(5, 5) }, foe, far).mods).toBe(2);
     expect(attackContext(state, ann, { ...foe, pos: at(9, 5) }, far).mods).toBe(0);
   });
