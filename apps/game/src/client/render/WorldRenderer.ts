@@ -54,6 +54,7 @@ import { FLOOR_RANGE, FightCamera, SHOT_BOX, type Box, type Lens, type ShotEnd }
 import { HoverGlow } from "./hoverGlow";
 import { buildTownDressing, type TownDressing } from "./townDressing";
 import { WaterMirror } from "./mirror";
+import { SEA_TROUGH, waterSmooth } from "./water";
 import { GROUND_KIND, addFancyWater, addWaterRipple, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
 import { easeSea, roughen, roughness, seaFromSky, seaState, type SeaState } from "./seaState";
 import { audio } from "../audio/engine";
@@ -538,6 +539,9 @@ export { hexToWorld };
 export const tileTop = (t: Tile | undefined) => (!t ? 0.2 : t.biome === "water" ? 0.14 : 0.35 + t.h * 1.1);
 /** A room's floor, which wall pieces' heights are measured from. */
 const FLOOR_TOP = tileTop({ q: 0, r: 0, biome: "floor", h: BASE_HEIGHT.floor });
+/** Where the sea's surface lies; and the fine sheet of it laid round the view on the open sea (world units across, cells each way). */
+const SEA_Y = 0.1;
+const SEA_GRID = { size: 96, cells: 192 };
 /** How high over the water any deck a view lays over it may stand (setDecked), and how finely a ray is marched through that band to find it. */
 const DECKED_ABOVE = 2.2;
 const DECKED_STEPS = 48;
@@ -1171,6 +1175,7 @@ export class WorldRenderer {
   private unitGlow = new HoverGlow();
   private unitGlowId: string | null = null;
   private sea: THREE.Mesh;
+  private seaGrid: THREE.Mesh;
   private unitGroup = new THREE.Group();
   private fxGroup = new THREE.Group();
   /** The foam left behind boats on the water. */
@@ -1401,13 +1406,21 @@ export class WorldRenderer {
 
     // Far bigger than anything the camera can see the end of: it is kept under the camera (see frame), and its far
     // reaches are lost in the mist.
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: "#3577cf" }));
+    // (Laid flat in its geometry, so its own "up" is the world's: the open sea's swell lifts it along that, water.ts.)
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#3577cf" }));
     addFancyWater(sea.material);
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.y = 0.1;
+    sea.position.y = SEA_Y;
     sea.receiveShadow = true;
     this.scene.add(sea);
     this.sea = sea;
+    // Round the view, out on the open sea with fancy graphics: a fine sheet of the same water, so its swell can lift
+    // and drop the surface itself (water.ts SEA_LIFT). The flat sea is laid under its deepest trough meanwhile.
+    this.seaGrid = new THREE.Mesh(new THREE.PlaneGeometry(SEA_GRID.size, SEA_GRID.size, SEA_GRID.cells, SEA_GRID.cells).rotateX(-Math.PI / 2), sea.material);
+    this.seaGrid.position.y = SEA_Y;
+    this.seaGrid.receiveShadow = true;
+    this.seaGrid.visible = false;
+    this.seaGrid.frustumCulled = false;
+    this.scene.add(this.seaGrid);
 
     this.hoverRing = this.buildHoverMarker();
     this.hoverRing.visible = false;
@@ -6539,6 +6552,15 @@ export class WorldRenderer {
     // The sea goes with the camera, so it has no edge to come to, and the distance is lost in mist the colour of the sky.
     this.sea.position.x = Math.round(this.target.x);
     this.sea.position.z = Math.round(this.target.z);
+    // Its swell lifting the surface itself round the view (moved a whole cell at a time, so the waves stay put on it).
+    const lifting = !!this.state?.openSea && fancy.get() && waterSmooth();
+    this.seaGrid.visible = lifting;
+    this.sea.position.y = lifting ? SEA_Y - SEA_TROUGH : SEA_Y;
+    if (lifting) {
+      const cell = SEA_GRID.size / SEA_GRID.cells;
+      this.seaGrid.position.x = Math.round(this.target.x / cell) * cell;
+      this.seaGrid.position.z = Math.round(this.target.z / cell) * cell;
+    }
     const mist = this.scene.fog as THREE.Fog | null;
     if (mist) {
       const sky = this.scene.background as THREE.Color;

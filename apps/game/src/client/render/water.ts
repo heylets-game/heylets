@@ -166,6 +166,31 @@ export function shoreSide(dx: number, dz: number): number {
   return ((Math.round(turn / (Math.PI / 3)) % 6) + 6) % 6;
 }
 
+/** Smooth noise, and the open sea's height at a point of it (s: world xz, carried with the sea's run): shared by the vertices (which are lifted by it) and the fragments (shaded by it), so the two agree. */
+const SEA_SWELL_NOISE = /* glsl */ `float waterNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), f.x), mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+const SEA_SWELL_HEIGHT = /* glsl */ `float seaHeight(vec2 s) {
+  float t = waterRun.x;
+  float h = waterSea.x * (0.62 * sin(dot(s, vec2(0.12, 0.99)) * 0.9 - t * 1.2) + 0.38 * sin(dot(s, vec2(-0.42, 0.91)) * 1.37 - t * 1.45 + 1.3));
+  h += waterSea.y * (0.17 * sin(dot(s, vec2(0.71, 0.7)) * 2.6 - t * 2.0 + 0.4) + 0.13 * sin(dot(s, vec2(-0.83, 0.56)) * 3.1 - t * 2.3 + 2.2) + 0.09 * sin(dot(s, vec2(0.26, -0.97)) * 3.6 - t * 2.5 + 4.1));
+  return h + (waterSea.x + waterSea.y) * 0.34 * (waterNoise(s * 0.3 + vec2(0.0, -t * 0.22)) - 0.5);
+}
+`;
+const SEA_SWELL = SEA_SWELL_NOISE + SEA_SWELL_HEIGHT;
+/**
+ * How far the open sea's surface is lifted and dropped by its swell, world units for each of seaHeight's: the
+ * surface itself rises and falls in heavy seas, not only its shading (fancy graphics, smooth water). Whatever is
+ * drawn over the water there (a ship's hull) has the waves rise and fall along it.
+ */
+export const SEA_LIFT = 0.36;
+/** How far below its middle the deepest trough can go: the flat far sea is laid that much lower, out of the way. */
+export const SEA_TROUGH = 0.7;
+
 const VERT_HEAD = /* glsl */ `
 #ifdef WATER_TILES
 attribute vec3 aWater;
@@ -173,10 +198,19 @@ varying vec2 vWaterTile;
 varying float vGround;
 varying vec2 vWaterLocal;
 varying float vWaterTop;
+#endif
 uniform float waterFancy;
 uniform float waterOpen;
-#endif
+uniform float waterSmooth;
+uniform float waterFine;
+uniform vec4 waterSea;
+uniform vec4 waterRun;
 varying vec3 vWaterPos;
+// The open sea's swell, as the fragments shade it (FRAG_HEAD has the same): here to lift the surface by it.
+float waterHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+${SEA_SWELL}
 void main() {`;
 
 // The ground's hexes are drawn a little small, which leaves a dark seam between them, and the water hexes stand a
@@ -193,7 +227,23 @@ if (aWater.x > 0.5) {
   vNormal = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
   #endif
 }
-#endif`;
+#endif
+// The open sea's surface lifted and dropped by its own swell (smooth water, fancy graphics): on the dense sheet round
+// the view (WorldRenderer seaGrid) and on the water hexes, all from the one seaHeight, so they meet.
+if (waterOpen > 0.5 && waterSmooth > 0.5 && waterFancy > 0.5) {
+  #ifdef WATER_TILES
+  if (aWater.x > 0.5) {
+  #endif
+    vec4 liftAt = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+    liftAt = instanceMatrix * liftAt;
+    #endif
+    vec3 liftWorld = (modelMatrix * liftAt).xyz;
+    transformed.y += seaHeight(liftWorld.xz * waterFine - waterRun.zw) * ${SEA_LIFT.toFixed(3)};
+  #ifdef WATER_TILES
+  }
+  #endif
+}`;
 
 const VERT_BODY = /* glsl */ `#include <project_vertex>
 {
@@ -242,6 +292,8 @@ varying vec3 vWaterPos;
 varying vec2 vWaterTile;
 varying vec2 vWaterLocal;
 #endif
+// How far up a wave (0 trough, 1 crest) the open sea's foam begins, at the least: only the peaks break white.
+const float WATER_PEAK = 0.86;
 // The size of one step of the water's tone.
 const float WATER_STEP = 0.1;
 // Spray and stars sit in cells this many to a world unit, one fleck at most to a cell.
@@ -346,12 +398,7 @@ float waterDrops(vec2 at) {
   float d = length(at - centre);
   return waterLineW(abs(d - (0.06 + 0.34 * u)), 0.05, waterPx(at)) * step(u, 0.75) * (1.0 - u);
 }
-float waterNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), f.x), mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${SEA_SWELL_NOISE}
 // One train of waves: adds its slope (x, y) and its height (z).
 void waterTrain(inout vec3 sum, vec2 p, vec2 dir, float tight, float speed, float steep) {
   float phase = dot(p, dir) * tight + waterTime * speed;
@@ -360,12 +407,7 @@ void waterTrain(inout vec3 sum, vec2 p, vec2 dir, float tight, float speed, floa
 // The height of the open sea at a spot in its own frame (it runs past the ship, so the spot rides with it): two long
 // swells and three short trains of chop, all running astern (+z) or across, roughened by slow noise so no two
 // waves are alike. Only its slope is ever drawn: the surface stays flat, so nothing on it has to bob.
-float seaHeight(vec2 s) {
-  float t = waterRun.x;
-  float h = waterSea.x * (0.62 * sin(dot(s, vec2(0.12, 0.99)) * 0.9 - t * 1.2) + 0.38 * sin(dot(s, vec2(-0.42, 0.91)) * 1.37 - t * 1.45 + 1.3));
-  h += waterSea.y * (0.17 * sin(dot(s, vec2(0.71, 0.7)) * 2.6 - t * 2.0 + 0.4) + 0.13 * sin(dot(s, vec2(-0.83, 0.56)) * 3.1 - t * 2.3 + 2.2) + 0.09 * sin(dot(s, vec2(0.26, -0.97)) * 3.6 - t * 2.5 + 4.1));
-  return h + (waterSea.x + waterSea.y) * 0.34 * (waterNoise(s * 0.3 + vec2(0.0, -t * 0.22)) - 0.5);
-}
+${SEA_SWELL_HEIGHT}
 // The size of one flat facet of the open sea, in world units (a hex is about 1.7 across).
 const float SEA_FACET = 0.58;
 vec2 seaCorner(vec2 c) {
@@ -517,17 +559,15 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
         float front = -dot(slope, run) / reach;
         vec2 q = vec2(dot(s, along) * 0.32, dot(s, run) * 2.4 - t * 0.5);
         float fray = waterNoise(q) * 0.65 + waterNoise(q * 2.7 + 7.1) * 0.35;
-        float level = capAt + 0.04;
+        // Only the very peaks break: however rough the sea, nothing below PEAK of the way up a wave is white.
+        float level = max(capAt + 0.04, WATER_PEAK);
         float steep = clamp(front, 0.0, 1.0);
         // The lip: a bright line along the front of the crest where it tips over, broader where the face is steeper,
         // broken where the fray thins.
-        float rim = waterLine(abs(crest - level), 0.03 + 0.07 * steep) * waterStep(-0.05, front) * waterStep(0.32, fray);
+        float rim = waterLine(abs(crest - level), 0.025 + 0.05 * steep) * waterStep(-0.05, front) * waterStep(0.32, fray);
         // On top of the crest: foam in streaks running along it, not a sheet.
         float top = waterStep(level, crest) * waterStep(0.56 - 0.12 * steep, fray);
-        // The lace left behind: thin veins on the back slope just below the crest.
-        float behind = waterStep(0.0, -front) * waterStep(capAt - 0.22, crest) * (1.0 - waterStep(level, crest));
-        float lace = waterLine(abs(fract(fray * 3.2 + crest * 2.0) - 0.5), 0.045) * behind;
-        foam = max(max(rim, top * 0.85), lace * 0.5);
+        foam = max(rim, top * 0.9);
       }
       // Rain rings, fainter than on still water: a rough sea breaks them up.
       foam = max(foam, waterDrops(pix) * 0.3);
