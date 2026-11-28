@@ -176,9 +176,15 @@ const SEA_SWELL_NOISE = /* glsl */ `float waterNoise(vec2 p) {
 `;
 const SEA_SWELL_HEIGHT = /* glsl */ `float seaHeight(vec2 s) {
   float t = waterRun.x;
-  float h = waterSea.x * (0.62 * sin(dot(s, vec2(0.12, 0.99)) * 0.9 - t * 1.2) + 0.38 * sin(dot(s, vec2(-0.42, 0.91)) * 1.37 - t * 1.45 + 1.3));
-  h += waterSea.y * (0.17 * sin(dot(s, vec2(0.71, 0.7)) * 2.6 - t * 2.0 + 0.4) + 0.13 * sin(dot(s, vec2(-0.83, 0.56)) * 3.1 - t * 2.3 + 2.2) + 0.09 * sin(dot(s, vec2(0.26, -0.97)) * 3.6 - t * 2.5 + 4.1));
-  return h + (waterSea.x + waterSea.y) * 0.34 * (waterNoise(s * 0.3 + vec2(0.0, -t * 0.22)) - 0.5);
+  // The rougher the sea (its chop), the less orderly: the crests are bent out of line, the swell comes in sets of
+  // bigger and smaller waves, a cross-swell runs over it, and the whole is broken up more. A calm stays regular.
+  float rough = clamp(waterSea.y, 0.0, 1.0);
+  vec2 bent = s + rough * 2.6 * (vec2(waterNoise(s * 0.09 + vec2(t * 0.04, 0.0)), waterNoise(s * 0.09 + vec2(17.3, -t * 0.035))) - 0.5);
+  float sets = 1.0 + rough * 0.75 * (waterNoise(bent * 0.045 + vec2(0.0, -t * 0.05)) * 2.0 - 1.0);
+  float h = waterSea.x * sets * (0.62 * sin(dot(bent, vec2(0.12, 0.99)) * 0.9 - t * 1.2) + 0.38 * sin(dot(bent, vec2(-0.42, 0.91)) * 1.37 - t * 1.45 + 1.3));
+  h += waterSea.x * rough * 0.32 * sin(dot(bent, vec2(0.93, -0.37)) * 0.68 - t * 1.05 + 2.7);
+  h += waterSea.y * (0.17 * sin(dot(bent, vec2(0.71, 0.7)) * 2.6 - t * 2.0 + 0.4) + 0.13 * sin(dot(bent, vec2(-0.83, 0.56)) * 3.1 - t * 2.3 + 2.2) + 0.09 * sin(dot(bent, vec2(0.26, -0.97)) * 3.6 - t * 2.5 + 4.1));
+  return h + (waterSea.x + waterSea.y) * (0.34 + 0.3 * rough) * (waterNoise(bent * 0.3 + vec2(0.0, -t * 0.22)) - 0.5);
 }
 `;
 const SEA_SWELL = SEA_SWELL_NOISE + SEA_SWELL_HEIGHT;
@@ -187,9 +193,14 @@ const SEA_SWELL = SEA_SWELL_NOISE + SEA_SWELL_HEIGHT;
  * surface itself rises and falls in heavy seas, not only its shading (fancy graphics, smooth water). Whatever is
  * drawn over the water there (a ship's hull) has the waves rise and fall along it.
  */
-export const SEA_LIFT = 0.36;
+export const SEA_LIFT = 0.62;
+/**
+ * The highest a crest is lifted (world units): it rounds off toward this, so even the biggest swell stays under a
+ * ship's deck (a Sloop's stands about 0.75 over the water) and never comes up through it. Troughs go as deep as they go.
+ */
+export const SEA_CREST_MAX = 0.6;
 /** How far below its middle the deepest trough can go: the flat far sea is laid that much lower, out of the way. */
-export const SEA_TROUGH = 0.7;
+export const SEA_TROUGH = 1.15;
 
 const VERT_HEAD = /* glsl */ `
 #ifdef WATER_TILES
@@ -239,7 +250,10 @@ if (waterOpen > 0.5 && waterSmooth > 0.5 && waterFancy > 0.5) {
     liftAt = instanceMatrix * liftAt;
     #endif
     vec3 liftWorld = (modelMatrix * liftAt).xyz;
-    transformed.y += seaHeight(liftWorld.xz * waterFine - waterRun.zw) * ${SEA_LIFT.toFixed(3)};
+    float lift = seaHeight(liftWorld.xz * waterFine - waterRun.zw) * ${SEA_LIFT.toFixed(3)};
+    // Crests rounded off under the deck's height (SEA_CREST_MAX); troughs as deep as they come.
+    const float CREST = ${SEA_CREST_MAX.toFixed(3)};
+    transformed.y += lift > 0.0 ? CREST * (1.0 - exp(-lift / CREST)) : lift;
   #ifdef WATER_TILES
   }
   #endif
@@ -564,10 +578,11 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
         float steep = clamp(front, 0.0, 1.0);
         // The lip: a bright line along the front of the crest where it tips over, broader where the face is steeper,
         // broken where the fray thins.
-        float rim = waterLine(abs(crest - level), 0.025 + 0.05 * steep) * waterStep(-0.05, front) * waterStep(0.32, fray);
-        // On top of the crest: foam in streaks running along it, not a sheet.
-        float top = waterStep(level, crest) * waterStep(0.56 - 0.12 * steep, fray);
-        foam = max(rim, top * 0.9);
+        float rim = waterLine(abs(crest - level), 0.014 + 0.026 * steep) * waterStep(-0.05, front) * waterStep(0.4, fray);
+        // On top of the crest: foam in a few streaks running along it, not a sheet.
+        float top = waterStep(level + 0.03, crest) * waterStep(0.66 - 0.1 * steep, fray);
+        // Not pure white: foam on the sea is the sea's own colour whitened, so it never outshines the light on it.
+        foam = max(rim, top) * 0.72;
       }
       // Rain rings, fainter than on still water: a rough sea breaks them up.
       foam = max(foam, waterDrops(pix) * 0.3);

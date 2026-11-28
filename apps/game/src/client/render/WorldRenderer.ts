@@ -4495,6 +4495,15 @@ export class WorldRenderer {
     this.seaFlow.z = z;
   }
 
+  /**
+   * Told each time a swell's crest strikes the hull (slapHull): where (her bow), and how hard, 0 to about 1. Whoever
+   * drew the hull shows it (spray up her side). Null for none.
+   */
+  private seaSlap: ((bow: { x: number; z: number }, strength: number) => void) | null = null;
+  setSeaSlap(fn: ((bow: { x: number; z: number }, strength: number) => void) | null) {
+    this.seaSlap = fn;
+  }
+
   /** Where a hull meets the open sea (a ship's bow): each swell is heard slapping her there as it runs past. Null for none. */
   setSeaBow(x: number | null, z = 0) {
     if (x === null) this.seaBow = null;
@@ -4562,6 +4571,8 @@ export class WorldRenderer {
       const sea = this.seaNow;
       // A calm sea's slaps are soft; the second swell is the smaller.
       sounds.sea("slap", bow, -14 + 14 * sea.swell - i * 4);
+      // And seen: whoever drew the hull throws spray off it (setSeaSlap), the heavier the sea the more.
+      this.seaSlap?.(bow, Math.max(0, sea.swell - i * 0.3) * (0.5 + 0.5 * sea.whitecaps));
       if (Math.random() < sea.whitecaps * 0.5) sounds.sea("crash", { x: bow.x + (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 3), z: bow.z + Math.random() * 6 }, -10 + 10 * sea.whitecaps);
     });
   }

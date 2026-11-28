@@ -92,6 +92,11 @@ const TRUNNION_Y = 0.34;
 const SMOKE_WIND = 0.35;
 const SMOKE_ASTERN = 0.7;
 const RAFT_SINK_S = 1.6;
+/** How heavy a sea (a slap's strength, 0 to 1) throws spray up her sides; and each drop's shape, made once. */
+const SPRAY_FROM = 0.3;
+const SPRAY_DROP = new THREE.IcosahedronGeometry(0.045, 0);
+/** Spray lit as the sea is (not glowing of itself): grey-white in the dark. */
+const SPRAY_LIT = new THREE.MeshLambertMaterial({ color: "#dfe9ee", transparent: true, opacity: 0.85 });
 /** How far out from her side, over the water, raiders spring from to come over her rail. */
 const BOARD_FROM = 0.45;
 /** How hard the view jolts when a rock strikes her, and for how long (seconds). */
@@ -407,6 +412,39 @@ function splinters(at: THREE.Vector3, out: THREE.Vector3): { group: THREE.Group;
   return { group, step };
 }
 
+/**
+ * Spray off a ship's side where a sea strikes it: drops and a sheet of white water thrown up her side and out,
+ * some of it over the rail, falling back. `strength` 0 to 1: how heavy the sea (a calm throws almost none).
+ */
+function hullSpray(at: THREE.Vector3, out: THREE.Vector3, strength: number): { group: THREE.Group; step: (dt: number) => boolean } {
+  const group = new THREE.Group();
+  group.position.copy(at);
+  const bits: { mesh: THREE.Mesh; v: THREE.Vector3 }[] = [];
+  const count = Math.round(6 + 18 * strength);
+  for (let i = 0; i < count; i++) {
+    const mesh = new THREE.Mesh(SPRAY_DROP, SPRAY_LIT);
+    mesh.scale.setScalar(0.6 + Math.random() * (0.5 + 0.5 * strength));
+    // Up her side, mostly; some thrown out over the water, some inboard over the rail; spread along her.
+    const up = (2.2 + Math.random() * 2.8) * (0.6 + strength);
+    const v = out.clone().multiplyScalar((Math.random() * 1.6 - 0.35) * (0.7 + strength)).add(new THREE.Vector3(0, up, (Math.random() - 0.5) * 2.2));
+    mesh.position.set(0, Math.random() * 0.3, (Math.random() - 0.5) * 0.8);
+    bits.push({ mesh, v });
+    group.add(mesh);
+  }
+  let age = 0;
+  const step = (dt: number) => {
+    age += dt;
+    for (const b of bits) {
+      b.v.y -= 9 * dt;
+      b.mesh.position.addScaledVector(b.v, dt);
+      b.mesh.visible = group.position.y + b.mesh.position.y > SEA_TOP - 0.3;
+      b.mesh.scale.multiplyScalar(1 + dt * 0.3);
+    }
+    return age < 1.4;
+  };
+  return { group, step };
+}
+
 /** A station as it stands on the deck. */
 function stationModel(station: Station): THREE.Object3D {
   const g = new THREE.Group();
@@ -582,6 +620,7 @@ class VoyageLayer {
     if (this.manned) this.renderer.setManning(this.manned, null);
     this.renderer.setDecked(null);
     this.renderer.setMirror([]);
+    this.renderer.setSeaSlap(null);
     this.smoke.dispose();
     this.renderer.setStandPicks([]);
     this.renderer.setSeaFlow(0, 0);
@@ -648,6 +687,18 @@ class VoyageLayer {
     }
     // The water hexes her hull covers (beside the deck, under her bow and stern) are decked over: whatever comes up
     // there (a squid surfacing against her side) is aboard, standing on her deck, not bobbing in the sea.
+    // Heavy seas striking her: spray up her bows, both sides, and further aft the heavier it is.
+    this.renderer.setSeaSlap((_bow, strength) => {
+      if (strength < SPRAY_FROM || REDUCED_MOTION) return;
+      for (const side of [-1, 1] as const) {
+        if (Math.random() > 0.35 + strength) continue;
+        const along = ship.lines.fore * (0.25 + Math.random() * 0.6) - (strength > 0.7 ? Math.random() * ship.lines.fore : 0);
+        const at = new THREE.Vector3(this.middle.x + side * (ship.lines.sideAt(along, 0.05) + 0.05), SEA_TOP + 0.15, this.middle.z - along);
+        const spray = hullSpray(at, new THREE.Vector3(side, 0, 0), strength);
+        this.group.add(spray.group);
+        this.bursts.push(spray);
+      }
+    });
     this.renderer.setDecked((x, z) => {
       const along = this.middle.z - z;
       if (along < ship.lines.aft || along > ship.lines.fore) return null;
