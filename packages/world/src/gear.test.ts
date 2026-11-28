@@ -330,7 +330,8 @@ describe("spending a gear rating", () => {
 
   it("holds what everything worn adds to an extra to its cap", () => {
     const worn = [{ extras: { throw_range: 2, shove: 2 } }, { extras: { throw_range: 2, shove: 1, defence: 2 } }, { extras: { defence: 3 } }];
-    expect(sumExtras(...worn.map((w) => w.extras))).toEqual({ throw_range: 3, shove: 2, defence: 5 });
+    expect(sumExtras(...worn.map((w) => w.extras))).toEqual({ throw_range: 3, shove: 2, defence: 4 });
+    expect(sumExtras({ to_hit: 3, saves: 3, save_dc: 3 }, { to_hit: 3, saves: 1, save_dc: 2 })).toEqual({ to_hit: 4, saves: 4, save_dc: 4 });
   });
 
   it("spends its extras budget on extras and traits, and what that cannot use on its stats", () => {
