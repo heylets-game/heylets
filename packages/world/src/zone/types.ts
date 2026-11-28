@@ -395,6 +395,8 @@ export interface ZoneState {
   aiOff?: boolean;
   /** Dev switch: a hero brought to 0 HP stays on their feet, and goes on fighting at 0. */
   undying?: boolean;
+  /** Dev switch: on a voyage the sea sends no trouble (voyage.ts SEA_EVENTS: no squid, no boarders); rocks and salvage still drift by. */
+  calmSea?: boolean;
   /** Dev switch: a turn in a fight has no time limit (the server sets no deadline). */
   timerOff?: boolean;
   /**
@@ -473,6 +475,8 @@ export type DevOp =
   | { op: "next_turn"; round?: boolean }
   /** Heroes cannot go down: 0 HP does nothing. */
   | { op: "undying"; on: boolean }
+  /** Calm seas on a voyage: none of the sea's trouble comes while it is on (ZoneState calmSea). */
+  | { op: "calm_sea"; on: boolean }
   /** No time limit on a turn in a fight. */
   | { op: "timer"; off: boolean }
   /** Heroes take no turns (ZoneState.heroesIdle). */

@@ -453,7 +453,8 @@ function sail(ctx: Ctx, now: number): void {
     ctx.events.push({ t: "voyage_over", outcome: "sunk" });
     return;
   }
-  for (const event of passed.events) board(ctx, event);
+  // (Counted as come all the same with the dev switch on: turned off again, the sea does not send them all at once.)
+  if (!state.calmSea) for (const event of passed.events) board(ctx, event);
   if (state.encounter || state.units.some((u) => u.side === "enemy" && !u.down) || !stretchRun(voyage)) return;
   // Through: the hold is shared out among the heroes aboard, and each is the better for the passage.
   voyage.outcome = "through";
@@ -1168,6 +1169,9 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
   } else if (op.op === "undying") {
     if (op.on) state.undying = true;
     else delete state.undying;
+  } else if (op.op === "calm_sea") {
+    if (op.on) state.calmSea = true;
+    else delete state.calmSea;
   } else if (op.op === "timer") {
     if (op.off) state.timerOff = true;
     else delete state.timerOff;

@@ -33,12 +33,14 @@ export interface ZoneDevState {
 export interface ZoneDevFlags {
   aiOff: boolean;
   undying: boolean;
+  /** No squid or boarders on a voyage (ZoneState calmSea). */
+  calmSea: boolean;
   timerOff: boolean;
   heroesIdle: boolean;
   sandbox: boolean;
 }
 
-export const NO_FLAGS: ZoneDevFlags = { aiOff: false, undying: false, timerOff: false, heroesIdle: false, sandbox: false };
+export const NO_FLAGS: ZoneDevFlags = { aiOff: false, undying: false, calmSea: false, timerOff: false, heroesIdle: false, sandbox: false };
 
 export interface KitHero {
   id: string;

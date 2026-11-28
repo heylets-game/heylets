@@ -158,6 +158,22 @@ describe("the stretch", () => {
     expect(fails(state, { type: "steer", by: "ann", unit: "ann", dir: 1 })).toMatch(/boarders/);
   });
 
+  it("sends nothing at all on calm seas (a dev switch), and sails her through, rocks and all", () => {
+    const events: ZoneEvent[] = [];
+    let state = must(atSea(), { type: "dev", by: "ann", dev: { op: "calm_sea", on: true } });
+    expect(state.calmSea).toBe(true);
+    state = sailTo(state, SLOOP.ms! + VOYAGE_TAIL_MS + 6000, events);
+    expect(events.some((e) => e.t === "boarded")).toBe(false);
+    expect(state.units.some((u) => u.side === "enemy")).toBe(false);
+    expect(state.voyage!.outcome).toBe("through");
+    // Turned off again, the sea does not send everything it held back at once.
+    const off = must(atSea(), { type: "dev", by: "ann", dev: { op: "calm_sea", on: true } });
+    const past = sailTo(off, SEA_EVENTS[1].at * SLOOP.ms! + 1000);
+    const later = sailTo(must(past, { type: "dev", by: "ann", dev: { op: "calm_sea", on: false } }), SEA_EVENTS[1].at * SLOOP.ms! + 4000, events);
+    expect(later.calmSea).toBeUndefined();
+    expect(later.encounter).toBeNull();
+  });
+
   it("brings boarders over the rail onto the deck at their own moment", () => {
     const events: ZoneEvent[] = [];
     let state = atSea();
