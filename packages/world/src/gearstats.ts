@@ -165,15 +165,15 @@ export const GEAR_TUNING = {
    * piece and on everything a hero wears together.
    */
   extras: {
-    defence: { cost: 3, step: 1 },
-    to_hit: { cost: 3, step: 1 },
-    saves: { cost: 3, step: 1 },
+    defence: { cost: 3, step: 1, cap: 4 },
+    to_hit: { cost: 3, step: 1, cap: 4 },
+    saves: { cost: 3, step: 1, cap: 4 },
     damage: { cost: 1, step: 1 },
     healing: { cost: 2, step: 1 },
     max_hp: { cost: 1, step: 2 },
     initiative: { cost: 3, step: 1 },
     crit: { cost: 3, step: 0.01 },
-    save_dc: { cost: 3, step: 1 },
+    save_dc: { cost: 3, step: 1, cap: 4 },
     throw_range: { cost: 3, step: 1, cap: 3 },
     shove: { cost: 3, step: 1, cap: 2 },
   } as Record<GearExtra, { cost: number; step: number; cap?: number }>,
