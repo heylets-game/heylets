@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DECK_RISE, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DECK_RISE, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -40,6 +40,7 @@ import { buildShip, hullSpec, sway, type ShipBuild } from "../render/shipHull";
 import { BoatWake } from "../render/wake";
 import { BowWave } from "../render/bowWave";
 import { AimArc } from "../render/aimArc";
+import { audio } from "../audio/engine";
 
 const SQRT3 = Math.sqrt(3);
 const SEA_TOP = tileTop({ q: 0, r: 0, biome: "water", h: 0 });
@@ -67,6 +68,41 @@ const SWIVEL_Y = 0.56;
 const SWIVEL_MAX = 1.35;
 /** Where whoever mans a harpoon gun stands, behind its handle (in the swivel's own frame, outboard being +x). */
 const MAN_AT = -1.0;
+/** A harpoon in flight: how long it takes, at least and for each world unit it flies; how long the catch takes hauling in. */
+const FLIGHT = { base: 0.2, perUnit: 0.035 };
+const HAUL_S = 1.0;
+/** How long a line holds in something that wants another before it is let go, and an empty line takes coming back. */
+const HOLD_S = 0.5;
+const BACK_S = 0.5;
+/** How long a shot waits at the end of its flight for the server to say what it struck, before it is taken as a miss. */
+const WAIT_S = 0.8;
+const BOLT = new THREE.MeshLambertMaterial({ color: "#3d3a38" });
+const BOLT_TIP = new THREE.MeshLambertMaterial({ color: "#c9c2b4" });
+
+/**
+ * A harpoon loosed, on screen: it flies the arc from the gun's muzzle (`fly`), strikes what it struck with a thwack
+ * and hauls it in to the gun over a second (`haul`), or holds in something that wants another line a moment (`hold`),
+ * or splashes into the water; and an empty line comes back (`back`). What it struck is the server's to say
+ * (`result`, from the `harpooned` event); until it is known the bolt flies on to where it was aimed.
+ */
+interface HarpoonShot {
+  station: Station;
+  /** Yours: told what it struck by your own shot's event. Another's is made from theirs, its result already known. */
+  mine: boolean;
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  flight: number;
+  t: number;
+  phase: "fly" | "wait" | "haul" | "hold" | "back";
+  result?: { n?: number; haul: boolean };
+  /** What it struck, as drawn: hauled in with it. */
+  catch?: THREE.Object3D;
+  /** Where the bolt was when this phase began. */
+  at: THREE.Vector3;
+  bolt: THREE.Group;
+  rope: THREE.Line;
+}
+
 /** How long a harpoon takes to draw to its full reach, held down (ms): let go sooner and it flies that share of the way. */
 const DRAW_MS = 1100;
 /** The least share of the way a harpoon flies, however quickly it is let go. */
@@ -396,6 +432,10 @@ class VoyageLayer {
   private readonly ray = new THREE.Raycaster();
   private readonly sea = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_TOP);
   private readonly power: HTMLDivElement = Object.assign(document.createElement("div"), { className: "harpoon-power" });
+  /** Harpoons loosed and on their way, by gun (one each: a gun is not loosed again until its line is in). */
+  private shots = new Map<string, HarpoonShot>();
+  /** Things struck and being hauled in, kept off the sea's own drawing until they are aboard. */
+  private readonly reeling = new Set<number>();
   /** Spray where something met her hull, while it lasts. */
   private bursts: { group: THREE.Group; step: (dt: number) => boolean }[] = [];
   private readonly box = new THREE.Box2();
@@ -660,9 +700,180 @@ class VoyageLayer {
     const aimed = this.aimed(this.drawn(drawing.since));
     if (!aimed || aimed.gun.station.id !== drawing.station.id) return;
     const from = shipFrame(this.v, drawing.station.pos);
-    this.loose(from, aimed.land);
+    const land = worldOf(this.v, aimed.land);
+    this.shoot(drawing.station, new THREE.Vector3(land.x, SEA_TOP, land.z), true);
     this.fire?.(drawing.station, { x: aimed.land.x - from.x, y: aimed.land.y - from.y });
   };
+
+  /** Loose a harpoon from a gun's muzzle toward `to` (a world point on the water). */
+  private shoot(station: Station, to: THREE.Vector3, mine: boolean): HarpoonShot {
+    this.shots.get(station.id) && this.endShot(this.shots.get(station.id)!);
+    const from = this.muzzle(station);
+    const bolt = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 5), BOLT);
+    shaft.rotation.x = Math.PI / 2;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 5), BOLT_TIP);
+    tip.rotation.x = Math.PI / 2;
+    tip.position.z = 0.42;
+    for (const s of [-1, 1]) {
+      const barb = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.14), BOLT_TIP);
+      barb.position.set(s * 0.06, 0, 0.27);
+      barb.rotation.y = -s * 0.5;
+      bolt.add(barb);
+    }
+    bolt.add(shaft, tip);
+    bolt.position.copy(from);
+    const rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, from]), ROPE);
+    rope.frustumCulled = false;
+    this.group.add(bolt, rope);
+    const far = Math.hypot(to.x - from.x, to.z - from.z);
+    const shot: HarpoonShot = { station, mine, from, to: to.clone(), flight: FLIGHT.base + far * FLIGHT.perUnit, t: 0, phase: "fly", at: from.clone(), bolt, rope };
+    this.shots.set(station.id, shot);
+    audio.play(["zone.throw"], { at: { x: from.x, z: from.z } });
+    return shot;
+  }
+
+  /** What a gun's shot struck, from the server: `n` hauled in (`haul`), a line made fast in `n`, or nothing. */
+  private struck(shot: HarpoonShot, n: number | undefined, haul: boolean) {
+    shot.result = { ...(n !== undefined ? { n } : {}), haul };
+    const model = n !== undefined ? this.adrift.get(n) : undefined;
+    if (!model) return;
+    // The bolt goes to it where it is now, and a catch is kept from the sea's drawing until it is aboard.
+    shot.catch = model;
+    if (haul) this.reeling.add(n!);
+  }
+
+  /** The `harpooned` events of an update: your own shot told what it struck, anyone else's shot played whole. */
+  events(events: ZoneEvent[], self: string | undefined) {
+    if (!this.v) return;
+    for (const ev of events) {
+      if (ev.t !== "harpooned") continue;
+      const station = stationsOn(this.v).find((s) => s.id === ev.station);
+      if (!station) continue;
+      const haul = !!ev.haul && ev.haul.length > 0;
+      const pending = this.shots.get(station.id);
+      if (ev.id === self && pending && pending.mine && !pending.result) {
+        this.struck(pending, ev.n, haul);
+        continue;
+      }
+      // Someone else's (or yours, from another tab): loosed now along their aim.
+      const from = shipFrame(this.v, station.pos);
+      const end = worldOf(this.v, { x: from.x + ev.aim.x, y: from.y + ev.aim.y });
+      this.struck(this.shoot(station, new THREE.Vector3(end.x, SEA_TOP, end.z), false), ev.n, haul);
+    }
+  }
+
+  /** Where a bolt is `k` of the way along its flight's arc, and which way it points. */
+  private alongArc(shot: HarpoonShot, k: number, out: THREE.Vector3): THREE.Vector3 {
+    const reach = Math.hypot(shot.to.x - shot.from.x, shot.to.z - shot.from.z);
+    const high = 0.25 + reach * 0.16;
+    out.copy(shot.from).lerp(shot.to, k);
+    out.y += high * 4 * k * (1 - k);
+    return out;
+  }
+
+  private shotsTick(dt: number) {
+    for (const shot of [...this.shots.values()]) {
+      shot.t += dt;
+      const p = shot.bolt.position;
+      const muzzle = this.muzzle(shot.station);
+      if (shot.phase === "fly") {
+        // Homing on what it struck, once that is known: it is struck where it is.
+        if (shot.catch) shot.to.copy(shot.catch.position).setY(SEA_TOP + 0.15);
+        const k = Math.min(1, shot.t / shot.flight);
+        const ahead = this.alongArc(shot, Math.min(1, k + 0.02), new THREE.Vector3());
+        this.alongArc(shot, k, p);
+        if (ahead.distanceToSquared(p) > 1e-6) shot.bolt.lookAt(ahead);
+        if (k >= 1) this.arrive(shot);
+      } else if (shot.phase === "wait") {
+        if (shot.result) this.arrive(shot);
+        else if (shot.t > WAIT_S) {
+          shot.result = { haul: false };
+          this.arrive(shot);
+        }
+      } else if (shot.phase === "haul") {
+        // Hauled in to the gun, skimming the water and lifted out of it at the last.
+        const k = Math.min(1, shot.t / HAUL_S);
+        const e = k * k * (3 - 2 * k);
+        p.copy(shot.at).lerp(muzzle, e);
+        p.y += Math.sin(Math.PI * e) * 0.35;
+        if (shot.catch) {
+          shot.catch.position.copy(p).add(new THREE.Vector3(0, -0.15, 0));
+          shot.catch.rotation.y += dt * 4;
+          shot.catch.scale.setScalar(1 - 0.5 * Math.max(0, e - 0.7) / 0.3);
+        }
+        shot.bolt.lookAt(shot.at.x, shot.at.y, shot.at.z);
+        if (k >= 1) {
+          // Aboard: into the hold.
+          audio.play(["gather.fish.splash"], { at: { x: muzzle.x, z: muzzle.z } });
+          this.endShot(shot);
+          continue;
+        }
+      } else if (shot.phase === "hold") {
+        if (shot.catch) p.copy(shot.catch.position).setY(SEA_TOP + 0.15);
+        if (shot.t > HOLD_S) this.backFrom(shot);
+      } else {
+        const k = Math.min(1, shot.t / BACK_S);
+        p.copy(shot.at).lerp(muzzle, k);
+        p.y += Math.sin(Math.PI * k) * 0.2;
+        if (k >= 1) {
+          this.endShot(shot);
+          continue;
+        }
+      }
+      // The line from the gun to the bolt.
+      const line = shot.rope.geometry.getAttribute("position") as THREE.BufferAttribute;
+      line.setXYZ(0, muzzle.x, muzzle.y, muzzle.z);
+      line.setXYZ(1, p.x, p.y, p.z);
+      line.needsUpdate = true;
+    }
+  }
+
+  /** The bolt at the end of its flight: it strikes what it struck (a thwack, a splash of spray), or the water. */
+  private arrive(shot: HarpoonShot) {
+    if (!shot.result) {
+      shot.phase = "wait";
+      shot.t = 0;
+      return;
+    }
+    const at = shot.bolt.position;
+    const where = { x: at.x, z: at.z };
+    const spray = splash(at.clone().setY(SEA_TOP), false);
+    this.group.add(spray.group);
+    this.bursts.push(spray);
+    if (shot.result.n !== undefined && shot.catch) {
+      // A thwack: it bites, and what it bit jolts.
+      audio.play(["impact.ranged"], { at: where });
+      shot.catch.scale.setScalar(1.25);
+      setTimeout(() => shot.catch?.scale.setScalar(1), 120);
+      shot.at.copy(at);
+      shot.t = 0;
+      shot.phase = shot.result.haul ? "haul" : "hold";
+      return;
+    }
+    audio.play(["gather.fish.splash"], { at: where });
+    this.backFrom(shot);
+  }
+
+  private backFrom(shot: HarpoonShot) {
+    shot.at.copy(shot.bolt.position);
+    shot.t = 0;
+    shot.phase = "back";
+  }
+
+  private endShot(shot: HarpoonShot) {
+    this.group.remove(shot.bolt, shot.rope);
+    shot.rope.geometry.dispose();
+    if (shot.result?.haul && shot.result.n !== undefined) {
+      this.reeling.delete(shot.result.n);
+      const model = this.adrift.get(shot.result.n);
+      if (model) {
+        this.group.remove(model);
+        this.adrift.delete(shot.result.n);
+      }
+    }
+    if (this.shots.get(shot.station.id) === shot) this.shots.delete(shot.station.id);
+  }
 
   /** What is adrift now, in the ship's frame. */
   field(): Drifting[] {
@@ -768,6 +979,7 @@ class VoyageLayer {
     const stamp = performance.now();
     this.camera = camera;
     this.aimTick(clock);
+    this.shotsTick(dt);
     this.bursts = this.bursts.filter((b) => b.step(dt) || (this.group.remove(b.group), false));
     this.sail(clock, dt, camera);
     for (let i = this.lines.length - 1; i >= 0; i--) {
@@ -799,7 +1011,7 @@ class VoyageLayer {
       for (const c of model.children) if (c.userData.ripple) c.scale.setScalar(1 + ((clock * 0.8 + thing.n) % 1) * 0.8);
     }
     for (const [n, model] of this.adrift) {
-      if (seen.has(n)) continue;
+      if (seen.has(n) || this.reeling.has(n)) continue;
       // Gone because it met her hull: it breaks on her, or comes aboard, in a burst of spray.
       if (this.voyage?.struck.includes(n)) {
         const burst = splash(model.position.clone().setY(SEA_TOP), model.userData.kind === "rock");
@@ -818,6 +1030,8 @@ export interface VoyageHooks {
   click(pos: HexPos): boolean;
   /** What the voyage shows over the map: nothing, on a map that is no voyage. */
   hud: ReactNode;
+  /** An update's events, for what the voyage plays of them itself (a harpoon's flight and its catch hauled in). */
+  onEvents(events: ZoneEvent[]): void;
 }
 
 /**
@@ -874,7 +1088,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     return () => clearTimeout(id);
   }, [hint]);
 
-  if (!v || !voyage || !state) return { click: () => false, hud: null };
+  if (!v || !voyage || !state) return { click: () => false, hud: null, onEvents: () => {} };
   const stations = stationsOn(v);
   const near = (kind: Station["kind"]) => (self ? stations.filter((s) => s.kind === kind && hexDistance(self.pos, s.pos) <= 1) : []);
   const ready = (s: Station) => (voyage.ready[s.id] ?? 0) <= (layer.current?.now() ?? voyage.t);
@@ -1006,5 +1220,5 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     </>
   );
 
-  return { click, hud };
+  return { click, hud, onEvents: (events) => layer.current?.events(events, self?.id) };
 }

@@ -164,7 +164,7 @@ import * as THREE from "three";
 import { SpellFx, WAVE_PACE } from "./render/SpellFx";
 import { DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signatureMoves";
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
-import { useVoyage } from "./zone/Voyage";
+import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
 import { WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
 import { HudBar, type HudSlot } from "./ui/Hud";
@@ -543,6 +543,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const [chartAsk, setChartAsk] = useState(false);
   const [pick, setPick] = useState<Pick | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
+  const voyageNow = useRef<VoyageHooks | null>(null);
   // The hex under the pointer as soon as the renderer says, before the state catches up: for spotSeen.
   const hoverNow = useRef<HexPos | null>(null);
   /**
@@ -676,6 +677,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     renderer.current?.say(id, text);
     logAdd({ k: "chat", who, text, ...(id === youNow.current ? { mine: true } : {}) });
   }, onUpdate: (next, events, prev, ack) => {
+    // What a voyage plays of its own (a harpoon's flight, and its catch hauled in).
+    voyageNow.current?.onEvents(events);
     for (const u of next.units) names.current.set(u.id, u.name);
     mapNow.current = next.map;
     youNow.current = next.you;
@@ -2138,6 +2141,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // How the voyage strip leaves the map: the map's own way home (`leave`, below), once it is known.
   const goHome = useRef<() => void>(() => {});
   const voyage = useVoyage(renderer, state, self, send, code, () => goHome.current());
+  // (The update handler is made once: it reaches the voyage's latest through this.)
+  voyageNow.current = voyage;
   useEffect(() => {
     setZoneDev({ open: { code, send: (op) => send({ type: "dev", dev: op }) } });
     return () => setZoneDev({ open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null });
