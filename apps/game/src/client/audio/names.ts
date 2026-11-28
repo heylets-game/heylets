@@ -35,6 +35,10 @@ export type ZoneSound = (typeof ZONE_SOUNDS)[number];
 export const SURFACE_SOUNDS = ["poison", "fire", "oil", "water", "ice", "slime", "web"] as const;
 export const ZONE_CONDITION_SOUNDS = ["poisoned", "prone", "wet"] as const;
 
+/** The open sea against a ship under way: a wave slapping her hull, a crest breaking near her. */
+export const SEA_SOUNDS = ["slap", "crash"] as const;
+export type SeaSound = (typeof SEA_SOUNDS)[number];
+
 /** The pub's game tables. */
 export const TABLE_SOUNDS = ["shake", "roll", "settle", "hold", "reveal", "coins", "kraken"] as const;
 export type TableSound = (typeof TABLE_SOUNDS)[number];
@@ -73,6 +77,8 @@ export const soundName = {
   levelUp: () => ["level_up"],
   /** A lightning strike and its thunder, in a storm. The flash on screen follows the take that plays. */
   thunder: () => ["weather.thunder"],
+  /** The open sea against the ship. */
+  sea: (what: SeaSound) => [`sea.${what}`],
   /** Felling: the axe biting a trunk or a log (by how well a split was struck), and a tree coming down. */
   chop: (grade: "perfect" | "good" | "miss") => [`gather.chop.${grade}`, "gather.chop"],
   fall: (what: "timber") => [`gather.${what}`],
@@ -134,6 +140,7 @@ export function soundNames(): Set<string> {
   [soundName.pick(true), soundName.rockBreak(), soundName.find("ore"), soundName.find("gem")].forEach(add);
   for (const f of FISHING_SOUNDS) add(soundName.fishing(f));
   for (const t of TABLE_SOUNDS) add(soundName.table(t));
+  for (const s of SEA_SOUNDS) add(soundName.sea(s));
   add(soundName.tableWin());
   return names;
 }

@@ -53,7 +53,9 @@ import { CombatView, cutawayButton, type CutSpot } from "./cutaway";
 import { FLOOR_RANGE, FightCamera, SHOT_BOX, type Box, type Lens, type ShotEnd } from "./fightCamera";
 import { HoverGlow } from "./hoverGlow";
 import { buildTownDressing, type TownDressing } from "./townDressing";
-import { GROUND_KIND, addFancyWater, addWaterRipple, setGroundFine, setGroundWet, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
+import { GROUND_KIND, addFancyWater, addWaterRipple, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
+import { easeSea, roughen, roughness, seaFromSky, seaState, type SeaState } from "./seaState";
+import { audio } from "../audio/engine";
 import { ghostModel, propModel, tintGhost, type LightKind } from "./props";
 import { LAMP_TABLES, TableLamps } from "./tableLamps";
 import { LID_OPEN, chestMouth, crateMiddle, restingLid, sharedShape } from "./caveProps";
@@ -551,6 +553,14 @@ const round = (n: number) => Math.round(n * 1000) / 1000;
 const ROOF_TIME = 0.5;
 /** What is heard of the sky there: nothing. And how far toward the night's glow the picture is finished (see post.ts). */
 const ROOF_SKY = { time: 0.5, night: 0, rain: 0, storm: 0 };
+/**
+ * The open sea's two long swells, as the water's shader has them (`seaHeight` in water.ts: keep the two alike):
+ * the way each runs (dx, dz), how tight (k), how fast on the waves' clock (w), and where it starts.
+ */
+const SEA_SWELLS = [
+  { dx: 0.12, dz: 0.99, k: 0.9, w: 1.2, shift: 0 },
+  { dx: -0.42, dz: 0.91, k: 1.37, w: 1.45, shift: 1.3 },
+];
 const ROOF_GLOW = 0.8;
 /** Still water under a roof or under ground, where there is no sky in it. */
 const DARK_WATER = "#16303f";
@@ -1166,6 +1176,22 @@ export class WorldRenderer {
   private units = new Map<string, Unit>();
   /** The sea's daytime colour for this map; night deepens it toward navy. */
   private seaBase = new THREE.Color("#3577cf");
+  /**
+   * The open sea on a map played at sea (RenderState.openSea): how it is running now, eased toward what the
+   * weather and any push make it (seaState.ts); how fast it runs past (world units a second, set by whoever
+   * sails the ship); and how far it has run since the map was drawn, which its waves ride on.
+   */
+  private seaNow = seaState();
+  private seaGoal = seaState();
+  private seaPush: { push: Partial<SeaState>; weight: number } | null = null;
+  private seaFlow = { x: 0, z: 0 };
+  private seaRun = { x: 0, z: 0 };
+  /** The waves' own clock: it runs at the sea's pace, so a change of pace speeds them up and never jumps them. */
+  private seaClock = 0;
+  private seaFresh = true;
+  /** Where a hull meets the sea (a ship's bow), for the slap of each wave on it; and which crest of each swell last went by. */
+  private seaBow: { x: number; z: number } | null = null;
+  private seaCrests = [NaN, NaN];
   /** How dark the tiles were last painted for, in steps, so they are only repainted when night moves on. */
   private paintedNight = -1;
   /**
@@ -2976,6 +3002,9 @@ export class WorldRenderer {
     this.land.z = spots.reduce((n, s) => n + s.z, 0) / Math.max(1, spots.length);
     this.land.reach = Math.max(2, ...spots.map((s) => Math.hypot(s.x - this.land.x, s.z - this.land.z)));
     this.wake.clear();
+    this.seaRun.x = this.seaRun.z = 0;
+    this.seaFresh = true;
+    this.seaBow = null;
     this.deep = new Set(
       this.tiles
         .filter((t) => {
@@ -4294,6 +4323,86 @@ export class WorldRenderer {
   /** The minigame being played, if any. */
   get playing(): WorldMinigame | null {
     return this.minigame?.game ?? null;
+  }
+
+  /**
+   * How fast the open sea runs past, world units a second (a ship that stands still on the map while the sea goes
+   * by): its waves ride on it. Call it every frame or once; it holds until changed. Nothing on still water.
+   */
+  setSeaFlow(x: number, z: number) {
+    this.seaFlow.x = x;
+    this.seaFlow.z = z;
+  }
+
+  /** Where a hull meets the open sea (a ship's bow): each swell is heard slapping her there as it runs past. Null for none. */
+  setSeaBow(x: number | null, z = 0) {
+    if (x === null) this.seaBow = null;
+    else {
+      this.seaBow ??= { x, z };
+      this.seaBow.x = x;
+      this.seaBow.z = z;
+    }
+  }
+
+  /**
+   * Make the open sea rougher than the weather has it, `weight` (0 to 1) of the way toward `push` (a squall, a
+   * kraken's churn), or let it go back to the weather's with null. The change is eased in over a few seconds.
+   */
+  pushSea(push: Partial<SeaState> | null, weight = 1) {
+    this.seaPush = push ? { push, weight } : null;
+  }
+
+  /** How the open sea is running right now (read only): nothing to say on still water. */
+  get openSea(): Readonly<SeaState> {
+    return this.seaNow;
+  }
+
+  /** The open sea, each frame: its state follows the weather and any push, and its waves are carried past. */
+  private stepOpenSea(dt: number) {
+    const open = this.state?.openSea ? 1 : 0;
+    if (open) {
+      const a = this.ambience;
+      seaFromSky(this.seaGoal, a.overcast, a.raining, a.storming);
+      if (this.seaPush) roughen(this.seaGoal, this.seaPush.push, this.seaPush.weight);
+      // A new map starts with its sea as it is: only changes after that are eased.
+      easeSea(this.seaNow, this.seaGoal, this.seaFresh ? 1 : dt, 4);
+      this.seaFresh = false;
+      if (!this.still) {
+        this.seaRun.x += this.seaFlow.x * dt;
+        this.seaRun.z += this.seaFlow.z * dt;
+        this.seaClock += this.seaNow.pace * dt;
+      }
+      // The sound of the sea follows it too (audio/manifest.ts, the "sea" parameter). A backdrop is never at sea.
+      if (!this.opts.backdrop) {
+        audio.setParam("sea", roughness(this.seaNow));
+        this.slapHull();
+      }
+    }
+    setOpenSea(this.sea.material as THREE.Material, open, this.seaNow, this.seaClock, this.seaRun.x, this.seaRun.z);
+    if (this.terrain) setOpenSea(this.terrain.material as THREE.Material, open, this.seaNow, this.seaClock, this.seaRun.x, this.seaRun.z);
+  }
+
+  /**
+   * Each crest of the two long swells, as it runs past the bow, is heard against her hull; in a rough sea now
+   * and then one breaks beside her. The swells are the shader's own (`seaHeight` in water.ts), so a slap is heard
+   * as a wave is seen to reach her.
+   */
+  private slapHull() {
+    const bow = this.seaBow;
+    if (!bow) return;
+    const sx = bow.x - this.seaRun.x;
+    const sz = bow.z - this.seaRun.z;
+    SEA_SWELLS.forEach((w, i) => {
+      const phase = (sx * w.dx + sz * w.dz) * w.k - this.seaClock * w.w + w.shift;
+      const crest = Math.floor((phase - Math.PI / 2) / (Math.PI * 2));
+      const was = this.seaCrests[i];
+      this.seaCrests[i] = crest;
+      if (Number.isNaN(was) || crest === was) return;
+      const sea = this.seaNow;
+      // A calm sea's slaps are soft; the second swell is the smaller.
+      sounds.sea("slap", bow, -14 + 14 * sea.swell - i * 4);
+      if (Math.random() < sea.whitecaps * 0.5) sounds.sea("crash", { x: bow.x + (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 3), z: bow.z + Math.random() * 6 }, -10 + 10 * sea.whitecaps);
+    });
   }
 
   /** How dark it is outdoors, 0 (day) to 1 (dead of night). */
@@ -6253,7 +6362,7 @@ export class WorldRenderer {
     const across = Math.hypot(moon.x, moon.z) || 1;
     const offshore = this.land.reach + 4;
     setWaterNight(clearSky, this.land.x + (moon.x / across) * offshore, this.land.z + (moon.z / across) * offshore, Math.max(0, (clearSky - 0.55) / 0.45));
-    this.ambience.smoothSea = fancy.get();
+    this.ambience.smoothSea = fancy.get() || !!this.state?.openSea;
     // The sea goes with the camera, so it has no edge to come to, and the distance is lost in mist the colour of the sky.
     this.sea.position.x = Math.round(this.target.x);
     this.sea.position.z = Math.round(this.target.z);
@@ -6275,6 +6384,7 @@ export class WorldRenderer {
     // The HUD's trim and the health orb are lit by the same sun or moon, from wherever the camera stands.
     reportEnv(this.ambience.sunDir, this.yaw, this.ambience.sunGlint(this.litRim), this.scene.background as THREE.Color);
     this.wake.update(this.clock);
+    this.stepOpenSea(dt);
     updateWater(fancy.get(), this.clock, this.ambience.sunDir, this.ambience.sunGlint(this.litRim), (this.sea.material as THREE.MeshLambertMaterial).color, this.scene.background as THREE.Color, this.ambience.raining);
     const step = Math.round(night * 10);
     if (step !== this.paintedNight) {

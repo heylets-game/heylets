@@ -204,6 +204,11 @@ export const AUDIO: AudioManifest = {
     "table.kraken": { files: "sfx/table/kraken_#", fallback: built("boss_down"), gainDb: -4, pitch: [-3, -1], reverb: -6, cooldown: 1 },
     "table.win": { files: "music/stingers/table_win", fallback: built("victory"), group: "music", cooldown: 2 },
 
+    // ----- the open sea, from a ship's deck -----
+    // A wave against her hull, as each swell runs past her bow; a crest breaking near her, in a rough sea.
+    "sea.slap": { files: "sfx/sea/slap_#", fallback: "synth/sea/slap_#", gainDb: -8, pitch: [-2, 1], volume: [-3, 0], reverb: -14, maxVoices: 3 },
+    "sea.crash": { files: "sfx/sea/crash_#", fallback: "synth/sea/crash_#", gainDb: -10, pitch: [-2, 1], volume: [-4, 0], reverb: -10, maxVoices: 2, cooldown: 0.8 },
+
     // Stingers follow the Music slider.
     "stinger.battle_start": { files: "music/stingers/battle_start", group: "music" },
     // A boss's first appearance.
@@ -268,6 +273,11 @@ export const AUDIO: AudioManifest = {
     // The storm's own rain, laid over the rain bed in a storm only: it follows "storm", which stays at 0
     // in a plain downpour however hard it rains. The thunder ("weather.thunder") comes with it.
     rainstorm: { file: "ambience/rainstorm", gainDb: 2, fadeIn: 3, fadeOut: 3, follow: { param: "storm", curve: [[0.1, 0], [0.7, 1]] } },
+    // The open sea under a ship, by how rough it is ("sea": render/seaState.ts): a long easy wash of waves in a calm,
+    // giving way to a rough sea breaking all round as the weather worsens. Built in (audio/synth.ts) until a
+    // recording is bounced to ambience/sea_calm and ambience/sea_rough and named here instead.
+    waves: { file: "synth/sea/swell_1", gainDb: -4, fadeIn: 3, fadeOut: 3, follow: { param: "sea", curve: [[0, 0.8], [0.45, 1], [0.8, 0.55], [1, 0.4]] } },
+    rough_waves: { file: "synth/sea/surge_1", gainDb: -5, fadeIn: 3, fadeOut: 3, follow: { param: "sea", curve: [[0.3, 0], [0.6, 0.6], [1, 1]] } },
   },
 
   scenes: {
@@ -283,6 +293,10 @@ export const AUDIO: AudioManifest = {
     // Under the rocks: no sky, no weather, and no music between fights. Silent until the caverns have an atmosphere of their own.
     caverns: { music: null },
     battle: { music: "battle", ambience: ["day", "night", "rain", "rainstorm"] },
+    // Under way on a voyage: no birds or crickets, only the sea and the weather.
+    voyage: { music: null, ambience: ["waves", "rough_waves", "rain", "rainstorm"] },
+    // A fight on deck: the battle music over the sea.
+    sea_battle: { music: "battle", ambience: ["waves", "rough_waves", "rain", "rainstorm"] },
   },
 };
 

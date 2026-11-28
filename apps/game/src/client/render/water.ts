@@ -10,6 +10,7 @@
 // and does nothing while the setting is off, so the plain sea is exactly as it was.
 
 import * as THREE from "three";
+import type { SeaState } from "./seaState";
 
 const STANDING = 12;
 const RIPPLES = 8;
@@ -77,6 +78,22 @@ export function setGroundFine(ground: THREE.Material, fine: number) {
   if (own) own.value = fine;
 }
 
+/**
+ * The open sea under way, for one view's water (each ground and sea has its own, like `setGroundWet`): `open` 0 is
+ * still water as everywhere else, 1 the open sea a ship sails through, with waves running astern and whitecaps by
+ * `sea` (seaState.ts). `driftX, driftZ` is how far the sea has run past since the place was drawn, in world units:
+ * the waves ride on it, so they go by at the sea's own pace. The open sea is drawn whether or not the fancy
+ * graphics are on: without its waves a ship under way looks to stand on a pond. `waves` is the waves' own clock,
+ * which runs at the sea's pace (so a change of pace never makes them jump).
+ */
+export function setOpenSea(material: THREE.Material, open: number, sea: SeaState, waves: number, driftX: number, driftZ: number) {
+  const own = material.userData.openSea as { open: { value: number }; sea: { value: THREE.Vector4 }; run: { value: THREE.Vector4 } } | undefined;
+  if (!own) return;
+  own.open.value = open;
+  own.sea.value.set(sea.swell, sea.chop, sea.whitecaps, sea.streaks);
+  own.run.value.set(waves, sea.gloom, driftX, driftZ);
+}
+
 let nextRipple = 0;
 /** Opens a ring on the water at a spot, as from a footstep at the water's edge. */
 export function addWaterRipple(x: number, z: number) {
@@ -137,6 +154,7 @@ varying float vGround;
 varying vec2 vWaterLocal;
 varying float vWaterTop;
 uniform float waterFancy;
+uniform float waterOpen;
 #endif
 varying vec3 vWaterPos;
 void main() {`;
@@ -147,7 +165,7 @@ void main() {`;
 const VERT_BEGIN = /* glsl */ `#include <begin_vertex>
 #ifdef WATER_TILES
 if (aWater.x > 0.5) {
-  if (waterFancy > 0.5) transformed.xz *= 1.0 / 0.985;
+  if (waterFancy > 0.5 || waterOpen > 0.5) transformed.xz *= 1.0 / 0.985;
   // Flattened to a sheet at the hex's top (y = 0 in a hex's own space), facing straight up: neither the side of a
   // hex nor the rounding of its rim shows, so water has no hexes in it.
   transformed.y = 0.0;
@@ -184,6 +202,11 @@ uniform float waterStars;
 uniform vec3 waterMoon;
 uniform float waterWet;
 uniform float waterFine;
+// The open sea (setOpenSea): whether this is it, its swell, chop, whitecaps and streaks, and its waves' clock, its
+// gloom and how far it has run past (x, z).
+uniform float waterOpen;
+uniform vec4 waterSea;
+uniform vec4 waterRun;
 #ifdef WATER_TILES
 varying float vWaterTop;
 varying float vGround;
@@ -310,6 +333,20 @@ void waterTrain(inout vec3 sum, vec2 p, vec2 dir, float tight, float speed, floa
   float phase = dot(p, dir) * tight + waterTime * speed;
   sum += vec3(dir * cos(phase) * steep, sin(phase) * steep);
 }
+// The height of the open sea at a spot in its own frame (it runs past the ship, so the spot rides with it): two long
+// swells and three short trains of chop, all running astern (+z) or across, roughened by slow noise so no two
+// waves are alike. Only its slope is ever drawn: the surface stays flat, so nothing on it has to bob.
+float seaHeight(vec2 s) {
+  float t = waterRun.x;
+  float h = waterSea.x * (0.62 * sin(dot(s, vec2(0.12, 0.99)) * 0.9 - t * 1.2) + 0.38 * sin(dot(s, vec2(-0.42, 0.91)) * 1.37 - t * 1.45 + 1.3));
+  h += waterSea.y * (0.17 * sin(dot(s, vec2(0.71, 0.7)) * 2.6 - t * 2.0 + 0.4) + 0.13 * sin(dot(s, vec2(-0.83, 0.56)) * 3.1 - t * 2.3 + 2.2) + 0.09 * sin(dot(s, vec2(0.26, -0.97)) * 3.6 - t * 2.5 + 4.1));
+  return h + (waterSea.x + waterSea.y) * 0.34 * (waterNoise(s * 0.3 + vec2(0.0, -t * 0.22)) - 0.5);
+}
+// The size of one flat facet of the open sea, in world units (a hex is about 1.7 across).
+const float SEA_FACET = 0.58;
+vec2 seaCorner(vec2 c) {
+  return SEA_FACET * vec2(c.x + 0.5 * c.y, 0.866 * c.y);
+}
 void main() {
   vec3 waterShine = vec3(0.0);`;
 
@@ -370,13 +407,81 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
   }
   #endif
   #ifdef WATER_TILES
-  float waterIs = step(0.5, vWaterTile.x) * waterFancy;
+  float waterIs = step(0.5, vWaterTile.x) * max(waterFancy, waterOpen);
   #else
-  float waterIs = waterFancy;
+  float waterIs = max(waterFancy, waterOpen);
   #endif
   if (waterIs > 0.5) {
     // Everything is worked out at the spot itself, and every hard edge is softened over a screen pixel.
     vec2 pix = vWaterPos.xz * waterFine;
+    vec3 eye = normalize(cameraPosition - vWaterPos);
+    vec3 tilt;
+    // The tilt the sun's and moon's glints are worked from: finer than the water's own, on the open sea.
+    vec3 glintTilt;
+    float crest;
+    vec3 sea;
+    vec3 clear;
+    float shallow = 0.0;
+    float caustic = 0.0;
+    float foam = 0.0;
+    // How much of the sky the waves show: less on a heavy, dark sea, which would otherwise wash out pale.
+    float skyShow = 1.0;
+    if (waterOpen > 0.5) {
+      // The open sea under way, drawn low-poly: a sheet of flat triangles riding with the sea as it runs astern,
+      // each tilted by the waves under its corners, so the swell shows as facets catching the light and the sky.
+      vec2 s = pix - waterRun.zw;
+      vec2 g = vec2(s.x - s.y * 0.57735, s.y * 1.1547) / SEA_FACET;
+      vec2 gi = floor(g);
+      vec2 gf = fract(g);
+      float upper = step(1.0, gf.x + gf.y);
+      vec2 c0 = gi + vec2(upper);
+      vec2 c1 = gi + vec2(1.0, 0.0);
+      vec2 c2 = gi + vec2(0.0, 1.0);
+      vec3 w = upper > 0.5 ? vec3(gf.x + gf.y - 1.0, 1.0 - gf.y, 1.0 - gf.x) : vec3(1.0 - gf.x - gf.y, gf.x, gf.y);
+      vec2 s0 = seaCorner(c0);
+      vec2 s1 = seaCorner(c1);
+      vec2 s2 = seaCorner(c2);
+      vec3 h = vec3(seaHeight(s0), seaHeight(s1), seaHeight(s2));
+      vec3 n = cross(vec3(s1.x - s0.x, h.y - h.x, s1.y - s0.y), vec3(s2.x - s0.x, h.z - h.x, s2.y - s0.y));
+      tilt = normalize(n * sign(n.y));
+      // How high the sea stands here, 0 (a trough) to 1 (a crest): flat over each facet for its colour, and
+      // straight across it for the whitecaps, so their edges are a facet's straight lines.
+      float reach = 1.1 * waterSea.x + 0.5 * waterSea.y + 0.05;
+      float facet = clamp((h.x + h.y + h.z) / 3.0 / reach * 0.5 + 0.5, 0.0, 1.0);
+      crest = clamp(dot(w, h) / reach * 0.5 + 0.5, 0.0, 1.0);
+      float t = waterRun.x;
+      // Glints sparkle on small ripples over each facet.
+      vec3 fine = vec3(0.0);
+      waterTrain(fine, s, vec2(0.6, 0.8), 5.5, 3.0, 0.05 + 0.05 * waterSea.y);
+      waterTrain(fine, s, vec2(-0.9, 0.44), 7.9, 3.6, 0.04 + 0.04 * waterSea.y);
+      glintTilt = normalize(tilt + vec3(-fine.x, 0.0, -fine.y));
+
+      // Out at sea the water is deeper and bluer than in the shallows, and goes slate grey under a heavy sky.
+      float lum = dot(waterBase, vec3(0.2126, 0.7152, 0.0722));
+      vec3 deep = mix(waterBase * vec3(0.74, 0.9, 0.98), vec3(lum) * vec3(0.42, 0.56, 0.58), waterRun.y * 0.85);
+      clear = deep;
+      // The light through a crest: a greener, paler blue near the top of each wave.
+      vec3 thin = deep * vec3(0.86, 1.3, 1.22) + vec3(0.0, 0.035, 0.04);
+      float tone = clamp(0.78 + 0.32 * facet + 1.6 * (dot(tilt, waterSunDir) - waterSunDir.y), 0.6, 1.45);
+      sea = mix(deep, thin, smoothstep(0.55, 0.92, facet)) * tone;
+
+      // Whitecaps: the tops of the highest waves break white, more of them the rougher the sea, in patches that
+      // drift and come and go, so a crest breaks, runs on a while, and settles.
+      float gusts = waterNoise(s * 0.16 + vec2(t * 0.05, -t * 0.09)) * 0.6 + waterNoise(s * 0.45 - vec2(0.0, t * 0.3)) * 0.4;
+      float capAt = mix(1.0, 0.76, waterSea.z) + 0.22 * (0.5 - gusts);
+      foam = waterStep(capAt, crest);
+      // In a gale, long streaks of foam lie down the wind.
+      if (waterSea.w > 0.02) {
+        // Straight lanes down the wind, a little wavering, each broken into long dashes of its own.
+        float lane = s.x * 1.3 + 0.35 * waterNoise(vec2(s.y * 0.18, s.x * 0.4));
+        float dash = step(0.58, waterNoise(vec2(floor(lane + 0.5) * 7.3, s.y * 0.3 - t * 0.05)));
+        float streak = waterLine(waterNearest(lane), 0.025 + 0.03 * waterSea.w) * dash;
+        foam = max(foam, streak * smoothstep(0.3, 0.6, waterNoise(s * 0.11 + 3.0)) * waterSea.w * 0.55);
+      }
+      // Rain rings, fainter than on still water: a rough sea breaks them up.
+      foam = max(foam, waterDrops(pix) * 0.3);
+      skyShow = 1.0 - 0.55 * waterRun.y;
+    } else {
     // Four trains of long, slow waves crossing each other, on a surface bent by slow noise so the
     // pattern never lines up or repeats.
     vec2 p = pix + 2.4 * vec2(waterNoise(pix * 0.21 + waterTime * 0.03), waterNoise(pix * 0.21 + 31.7 - waterTime * 0.025));
@@ -386,13 +491,13 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
     waterTrain(waves, p, vec2(-0.5, 0.866), 1.9, 1.0, 0.08);
     waterTrain(waves, p, vec2(0.2, -0.98), 3.3, 1.4, 0.06);
     waterTrain(waves, p, vec2(-0.954, -0.3), 5.6, 1.9, 0.04);
-    vec3 tilt = normalize(vec3(-waves.x, 1.0, -waves.y));
-    float crest = waves.z / 0.28 * 0.5 + 0.5;
+    tilt = normalize(vec3(-waves.x, 1.0, -waves.y));
+    glintTilt = tilt;
+    crest = waves.z / 0.28 * 0.5 + 0.5;
     // No two stretches of sea alike: a slow, patchy swell lifts some of it and sinks the rest, and wide
     // drifting pools of deeper water lie under it all.
     crest = clamp(crest + (waterNoise(p * 0.8 + waterTime * 0.08) - 0.5) * 0.7, 0.0, 1.0);
     float deep = waterNoise(pix * 0.16 + waterTime * 0.012) * 0.6 + waterNoise(pix * 0.41 - waterTime * 0.02) * 0.4;
-    vec3 eye = normalize(cameraPosition - vWaterPos);
 
     // The water's own colour: clear and a little green, gently deeper in the troughs and brighter on
     // slopes that face the light, in flat steps of tone.
@@ -400,8 +505,8 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
     // Depth: dark pools between the swells, and a pale lip along the top of each wave.
     tone *= 0.8 + 0.34 * smoothstep(0.25, 0.75, deep);
     tone += 0.16 * waterStep(0.86, crest);
-    vec3 clear = mix(vec3(dot(waterBase, vec3(0.2126, 0.7152, 0.0722))), waterBase, 1.2) * vec3(0.86, 1.14, 1.08) * 1.12;
-    vec3 sea = clear * (waterBands(tone / WATER_STEP) * WATER_STEP);
+    clear = mix(vec3(dot(waterBase, vec3(0.2126, 0.7152, 0.0722))), waterBase, 1.2) * vec3(0.86, 1.14, 1.08) * 1.12;
+    sea = clear * (waterBands(tone / WATER_STEP) * WATER_STEP);
     #ifdef WATER_TILES
     // Water of another climate (a hex of water says which, where a hex of land says what ground it is): cold and
     // grey-blue in the frost, dark and still in the mire, clear and green in the dunes.
@@ -409,8 +514,6 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
     else if (vGround > 1.5) sea *= vec3(0.5, 0.72, 0.42);
     else if (vGround > 0.5) sea *= vec3(0.7, 0.84, 0.98);
     #endif
-    float shallow = 0.0;
-    float caustic = 0.0;
 
     #ifdef WATER_TILES
     // How far this spot is from the nearest side that touches land.
@@ -448,27 +551,7 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
     }
 
     // Foam, all of it white: breaking waves out at sea, then the shore's own.
-    float foam = max(waterSplash(pix, 3.4, 9.0, 3.1), waterDrops(pix) * 0.8);
-    // The sea breaks round whatever stands in it: a ragged collar of foam at its edge, and a fainter
-    // ring that drifts out from it now and then.
-    float collar = waterNoise(pix * 3.1 + waterTime * 0.3);
-    for (int i = 0; i < ${STANDING}; i++) {
-      vec4 it = waterStanding[i];
-      if (it.w <= 0.0) continue;
-      vec2 off = pix - it.xy;
-      off.x -= clamp(off.x, -it.z, it.z);
-      float d = length(off) - it.w;
-      foam = max(foam, waterLine(abs(d - 0.05 * collar), 0.05 + 0.04 * collar));
-      float out_ = fract(waterTime * 0.16 + float(i) * 0.37);
-      foam = max(foam, waterLine(abs(d - 0.12 - 0.5 * out_), 0.035) * (1.0 - out_) * 0.55 * waterStep(0.35, collar));
-    }
-    // Rings where a foot came down at the water's edge.
-    for (int i = 0; i < ${RIPPLES}; i++) {
-      float age = waterTime - waterRipples[i].z;
-      if (age < 0.0 || age > 1.4) continue;
-      float d = length(pix - waterRipples[i].xy);
-      foam = max(foam, waterLine(abs(d - 0.08 - 0.34 * age), 0.045) * (1.0 - age / 1.4) * 0.8);
-    }
+    foam = max(waterSplash(pix, 3.4, 9.0, 3.1), waterDrops(pix) * 0.8);
     #ifdef WATER_TILES
     // A solid line against the land, and rings of it drifting out from the shore, thinning as they go.
     foam = max(foam, 1.0 - waterStepW(0.07 + 0.08 * ragged, edge, px));
@@ -490,10 +573,31 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
       }
     }
     #endif
+    }
+    // The sea breaks round whatever stands in it: a ragged collar of foam at its edge, and a fainter
+    // ring that drifts out from it now and then.
+    float collar = waterNoise(pix * 3.1 + waterTime * 0.3);
+    for (int i = 0; i < ${STANDING}; i++) {
+      vec4 it = waterStanding[i];
+      if (it.w <= 0.0) continue;
+      vec2 off = pix - it.xy;
+      off.x -= clamp(off.x, -it.z, it.z);
+      float d = length(off) - it.w;
+      foam = max(foam, waterLine(abs(d - 0.05 * collar), 0.05 + 0.04 * collar));
+      float out_ = fract(waterTime * 0.16 + float(i) * 0.37);
+      foam = max(foam, waterLine(abs(d - 0.12 - 0.5 * out_), 0.035) * (1.0 - out_) * 0.55 * waterStep(0.35, collar));
+    }
+    // Rings where a foot came down at the water's edge.
+    for (int i = 0; i < ${RIPPLES}; i++) {
+      float age = waterTime - waterRipples[i].z;
+      if (age < 0.0 || age > 1.4) continue;
+      float d = length(pix - waterRipples[i].xy);
+      foam = max(foam, waterLine(abs(d - 0.08 - 0.34 * age), 0.045) * (1.0 - age / 1.4) * 0.8);
+    }
     sea = mix(sea, vec3(0.9, 0.96, 1.0), foam * 0.9);
 
     // Slopes leaning away from the eye show the sky instead of the water.
-    float mirror = clamp(0.9 * pow(1.0 - max(dot(tilt, eye), 0.0), 2.0), 0.0, 0.45) * (1.0 - 0.6 * caustic);
+    float mirror = clamp(0.9 * pow(1.0 - max(dot(tilt, eye), 0.0), 2.0), 0.0, 0.45) * (1.0 - 0.6 * caustic) * skyShow;
     diffuseColor.rgb = sea * (1.0 - mirror);
     waterShine = waterSky * mirror * 0.85;
     // The caustics are light themselves, so the sky's reflection does not hide them: they glow in the colour of
@@ -503,7 +607,7 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
 
     // The path of light toward the sun or moon: crisp sparkles, and a soft sheen around them.
     // The reflections stay smooth: they are light on the water, not the water's own paint.
-    float sun = max(dot(tilt, normalize(waterSunDir + eye)), 0.0);
+    float sun = max(dot(glintTilt, normalize(waterSunDir + eye)), 0.0);
     // The sheen is kept faint, and fainter still over a caustic, so a low sun or moon never washes the web out.
     waterShine += waterGlint * (waterStep(0.3, pow(sun, 260.0)) * 1.6 + pow(sun, 36.0) * 0.07 * (1.0 - 0.7 * caustic));
 
@@ -604,10 +708,12 @@ export function addFancyWater(material: THREE.MeshLambertMaterial, tiles = false
   if (tiles) material.defines = { ...material.defines, WATER_TILES: "" };
   const wet = { value: 0 };
   const fine = { value: 1 };
+  const openSea = { open: { value: 0 }, sea: { value: new THREE.Vector4() }, run: { value: new THREE.Vector4(1, 0, 0, 0) } };
   material.userData.wet = wet;
   material.userData.fine = fine;
+  material.userData.openSea = openSea;
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, UNIFORMS, { waterWet: wet, waterFine: fine });
+    Object.assign(shader.uniforms, UNIFORMS, { waterWet: wet, waterFine: fine, waterOpen: openSea.open, waterSea: openSea.sea, waterRun: openSea.run });
     shader.vertexShader = shader.vertexShader
       .replace("void main() {", VERT_HEAD)
       .replace("#include <begin_vertex>", VERT_BEGIN)
