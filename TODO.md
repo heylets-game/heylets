@@ -23,8 +23,6 @@ line off once it is done.
 - Give every weapon and base its own profile (`WEAPON_GEAR` and `BASES` in `packages/world/src/gear.ts`): its stat
   and extra ranks, its traits with their chances, and the classes it favours. All still have the placeholder profile:
   every stat at medium, no extras, today's power as their one trait.
-- Gear extras cover every number the stats add to in a fight except Strength's throw range and grapples
-  (`throwRange`, `combat.ts`). Add extras for them if gear should raise those.
 
 ## Enemies
 

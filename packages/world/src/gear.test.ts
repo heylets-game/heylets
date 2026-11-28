@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GARB_HAT, GEAR_BASES, LANTERN_HELM_ICON, SHIPS_GUNS, itemOfRef, parseGarbIcon, rarityIndex, starterGarb, traitLines, traitsOf, wearsLanternHelm, weaponProfile } from "./gear";
 import { rerollItem } from "./reroll";
-import { GEAR_TUNING, TRAITS, traitCeiling, traitFloor, gearRating, pickFavoured, ratingSpent, spendRating, type GearProfile } from "./gearstats";
+import { GEAR_TUNING, TRAITS, traitCeiling, traitFloor, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, type GearProfile } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
   ABILITIES,
@@ -302,6 +302,18 @@ describe("spending a gear rating", () => {
     expect(got).toBeLessThan(0.6);
     // Too dear for what there is to spend: never.
     expect(many({ traits: [{ trait: "hover", chance: 1 }] }, GEAR_TUNING.traits.hover.cost - 0.5, 50).every((m) => !m.traits.hover)).toBe(true);
+  });
+
+  it("never puts more on a piece than an extra's cap", () => {
+    for (const m of many({ extras: { throw_range: "extreme", shove: "extreme" } }, 60, 100)) {
+      expect(m.extras.throw_range).toBe(GEAR_TUNING.extras.throw_range.cap);
+      expect(m.extras.shove).toBe(GEAR_TUNING.extras.shove.cap);
+    }
+  });
+
+  it("holds what everything worn adds to an extra to its cap", () => {
+    const worn = [{ extras: { throw_range: 2, shove: 2 } }, { extras: { throw_range: 2, shove: 1, defence: 2 } }, { extras: { defence: 3 } }];
+    expect(sumExtras(...worn.map((w) => w.extras))).toEqual({ throw_range: 3, shove: 2, defence: 5 });
   });
 
   it("spends nothing it does not have, and stops when nothing more can be paid for", () => {

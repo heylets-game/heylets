@@ -657,7 +657,7 @@ export const conditionText = (c: UnitCondition, nameOf?: (id: string) => string 
 export const COMMON_ACTIONS: Record<CommonAction, { name: string; cost: number; blurb: string }> = {
   disengage: { name: "Disengage", cost: 2, blurb: "Moving away from enemies draws no opportunity attacks this turn. Once a fight." },
   help: { name: "Help", cost: 2, blurb: "Get a fallen ally beside you back on their feet with 1 HP." },
-  shove: { name: "Shove", cost: 1, blurb: "An attack that does no harm: on a hit, push an enemy beside you one hex away: into fire, out of reach, off a height (they fall: a d4 for each level past the first, and land flat), or into deep water, lava or off the edge of the land, where they are lost. Toward a drop or a pit they roll to catch the edge." },
+  shove: { name: "Shove", cost: 1, blurb: "An attack that does no harm: on a hit, push an enemy beside you one hex away (further with gear that adds to Shove distance): into fire, out of reach, off a height (they fall: a d4 for each level past the first, and land flat), or into deep water, lava or off the edge of the land, where they are lost. Toward a drop or a pit they roll to catch the edge." },
   jump: { name: "Jump", cost: 2, blurb: "Leap up to two hexes, over whatever lies between: up a ledge two levels high, or down one. Further down than two levels is a fall." },
   join: { name: "Join the Song", cost: 1, blurb: "Join an ally's shanty you are standing in, once a shanty: it reaches a hex further, and you get its joining lift (Lively: advantage on your next attack; Dour: Guarded; Wind-god's: Disengaged), and everyone in it gets a little more of what it gives until the Bard's next turn." },
   flee: { name: "Flee", cost: 2, blurb: "Get out of the fight, once no enemy in it is within 2 hexes of you. You walk free and it goes on without you; an enemy coming that close again brings you back into it." },
@@ -746,8 +746,8 @@ export function cleanItems(raw: Partial<Record<string, number>> | undefined): Pa
   return out;
 }
 
-/** How far a hero can throw: 5 hexes, and their Strength's statBonus further (`strBonus`), never under 3. */
-export const throwRange = (strBonus: number): number => Math.max(3, 5 + strBonus);
+/** How far a hero can throw: 5 hexes, and their Strength's statBonus further (`strBonus`), never under 3; then what their gear adds (`extra`, the throw_range extra). */
+export const throwRange = (strBonus: number, extra = 0): number => Math.max(3, 5 + strBonus) + extra;
 /** How far anyone can jump, in hexes, whatever their Strength (further in Springheel Boots: jumpRange). */
 export const JUMP_RANGE = 2;
 /** How far this unit can jump: Springheel Boots add their reach. */

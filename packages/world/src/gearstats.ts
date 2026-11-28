@@ -26,7 +26,7 @@ export type GearRank = (typeof GEAR_RANKS)[number];
 // ---------- extras ----------
 
 /** Numbers a piece can add to besides the six stats: each one of the numbers the stats add to in a fight, directly. */
-export const GEAR_EXTRAS = ["defence", "to_hit", "saves", "damage", "healing", "max_hp", "initiative", "crit", "save_dc"] as const;
+export const GEAR_EXTRAS = ["defence", "to_hit", "saves", "damage", "healing", "max_hp", "initiative", "crit", "save_dc", "throw_range", "shove"] as const;
 export type GearExtra = (typeof GEAR_EXTRAS)[number];
 /** What a piece (or all a hero wears) adds to each extra. */
 export type Extras = Partial<Record<GearExtra, number>>;
@@ -42,17 +42,22 @@ export const EXTRA_LABEL: Record<GearExtra, string> = {
   initiative: "Initiative",
   crit: "critical hit multiplier",
   save_dc: "to the saves your abilities ask for",
+  throw_range: "throw range",
+  shove: "Shove distance",
 };
 
 /** An extra as it reads on a piece: "+2 Defence", "+0.1 critical hit multiplier". */
 export const extraText = (extra: GearExtra, n: number): string => `${n < 0 ? "-" : "+"}${Math.abs(n)} ${EXTRA_LABEL[extra]}`;
 
-/** Extras added up. */
+/** Extras added up, each held to its cap (GEAR_TUNING.extras): however many pieces add to one, it never goes past that. */
 export function sumExtras(...all: (Extras | undefined)[]): Extras {
   const out: Extras = {};
-  for (const one of all) for (const k of GEAR_EXTRAS) if (one?.[k]) out[k] = tidy((out[k] ?? 0) + one[k]!);
+  for (const one of all) for (const k of GEAR_EXTRAS) if (one?.[k]) out[k] = capped(k, tidy((out[k] ?? 0) + one[k]!));
   return out;
 }
+
+/** An extra held to its cap, if it has one (GEAR_TUNING.extras). */
+const capped = (extra: GearExtra, n: number): number => Math.min(n, GEAR_TUNING.extras[extra].cap ?? Infinity);
 
 /** Fractions kept to two places, so that steps of 0.05 add up to what they should. */
 const tidy = (n: number): number => Math.round(n * 100) / 100;
@@ -152,7 +157,10 @@ export const GEAR_TUNING = {
   weight: { none: 0, very_low: 1, low: 2, medium: 3, high: 4, very_high: 5, extreme: 6 } as Record<GearRank, number>,
   /** What a point of each stat costs. */
   stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1, wis: 1 } as Record<StatKey, number>,
-  /** What each extra costs a step of, and how much a step adds. */
+  /**
+   * What each extra costs a step of, and how much a step adds; and for some, the most it can come to (`cap`), on one
+   * piece and on everything a hero wears together.
+   */
   extras: {
     defence: { cost: 3, step: 1 },
     to_hit: { cost: 3, step: 1 },
@@ -163,7 +171,9 @@ export const GEAR_TUNING = {
     initiative: { cost: 3, step: 1 },
     crit: { cost: 3, step: 0.01 },
     save_dc: { cost: 3, step: 1 },
-  } as Record<GearExtra, { cost: number; step: number }>,
+    throw_range: { cost: 3, step: 1, cap: 3 },
+    shove: { cost: 3, step: 1, cap: 2 },
+  } as Record<GearExtra, { cost: number; step: number; cap?: number }>,
   /**
    * Each trait: what it costs to buy (at its `min`) and each further step of its strength; the least rarity a piece
    * must be to have it at all (`rarity`, never common: a common piece has no traits), and for a strength above its
@@ -280,7 +290,8 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, rari
     };
     for (const [stat, rank] of Object.entries(stats) as [StatKey, GearRank][]) offer(rank, t.stats[stat], () => (out.statBonus[stat] = (out.statBonus[stat] ?? 0) + 1));
     for (const [extra, rank] of Object.entries(profile.extras ?? {}) as [GearExtra, GearRank][]) {
-      const { cost, step } = t.extras[extra];
+      const { cost, step, cap } = t.extras[extra];
+      if (cap !== undefined && (out.extras[extra] ?? 0) + step > cap + EPS) continue;
       offer(rank, cost, () => (out.extras[extra] = tidy((out.extras[extra] ?? 0) + step)));
     }
     for (const odds of profile.traits ?? []) {

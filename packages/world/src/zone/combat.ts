@@ -1812,7 +1812,8 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
     const target = unitById(ctx.state, aim.target!)!;
     const roll = attackRoll(ctx, unit, target, { label: "Shove", bonus: shoveBonus(ctx.state, unit), melee: true });
     giveAway(ctx, unit);
-    if (roll.ok) push(ctx, unit.pos, target, unit.id);
+    // A hex, and a hex more for each their gear adds (the "shove" extra).
+    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"));
     else ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: "shove" });
   } else if (what === "jump" && isBlink(ctx.state, unit, aim.at)) {
     // Phase Treads: there at once, crossing nothing, drawing no blow on the way.
@@ -1858,7 +1859,7 @@ export function checkThrow(state: ZoneState, unit: Unit, item: Throwable, at: He
   // A torch already lit in the hand can be thrown with none left in the pack.
   if (carried(unit, item) + smuggled(unit, item) <= 0 && !(THROWABLES[item].light && (unit.torch ?? 0) > 0)) return `You have no ${THROWABLES[item].name.toLowerCase()} left.`;
   if (!tileAt(state.map, at)) return "Pick a hex.";
-  if (hexDistance(unit.pos, at) > throwRange(statBonus(statOf(unit, "str")))) return "Too far to throw.";
+  if (hexDistance(unit.pos, at) > throwRange(statBonus(statOf(unit, "str")), extraOf(unit, "throw_range"))) return "Too far to throw.";
   return sees(state.map, unit.pos, at) ? null : "There is no clear line to it.";
 }
 
