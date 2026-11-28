@@ -306,24 +306,27 @@ export function rollRarity(rng: Rng, quality: number): Rarity {
   return "common";
 }
 
-/** Weapons with no class: any hero can use them. */
+/** Weapons with no class, the universal weapons: any hero can use them, and they share the "universal" group's drops. */
 export const SHIPS_GUNS: string[] = Object.values(WEAPONS).filter((w) => !w.classId).map((w) => w.id);
 
 /**
  * What pieces of each weapon can be made with (gearstats.ts GearProfile), by weapon id, over what every weapon has
- * (weaponProfile): the stats of DEFAULT_STATS, and the favour of its own class. The ship's guns favour no class and
- * have a share of the drops of their own: a fifth of the weapons found, between them.
+ * (weaponProfile): the stats of DEFAULT_STATS, the favour of its own class, and for one with no class the
+ * "universal" group (GEAR_TUNING.groups: a fifth of the weapons found, between them). Empty until each is set.
  */
-export const WEAPON_GEAR: Record<string, GearProfile> = {
-  pistol: { dropChance: 0.2 / 3 },
-  blunderbuss: { dropChance: 0.2 / 3 },
-  harpoon_gun: { dropChance: 0.2 / 3 },
-};
+export const WEAPON_GEAR: Record<string, GearProfile> = {};
 
-/** What pieces of a weapon can be made with: its WEAPON_GEAR, and the favour of the class it belongs to unless that says otherwise. */
+/** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class, or the universal group for one with none. */
 export function weaponProfile(weaponId: string): GearProfile & { id: string } {
   const cls = WEAPONS[weaponId]?.classId;
-  return { ...(cls ? { favours: [cls] } : {}), ...WEAPON_GEAR[weaponId], id: weaponId };
+  return { ...(cls ? { favours: [cls] } : { group: "universal" as const }), ...WEAPON_GEAR[weaponId], id: weaponId };
+}
+
+/** What a piece with this ref is made from: its weapon's profile or its base. Undefined for starting clothes and anything else. */
+export function profileOfRef(ref: string): GearProfile | undefined {
+  const slot = slotOfRef(ref);
+  if (!slot) return undefined;
+  return slot === "main_hand" ? weaponProfile(ref) : BASES[slot].find((b) => b.ref === ref);
 }
 
 /** An item's extras and traits as a saved row keeps them (`extras_json`, `traits_json`, null for none), back on the item. */

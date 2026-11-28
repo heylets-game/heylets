@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GARB_HAT, GEAR_BASES, LANTERN_HELM_ICON, SHIPS_GUNS, WEAPON_GEAR, itemOfRef, parseGarbIcon, rarityIndex, starterGarb, traitLines, traitsOf, wearsLanternHelm, weaponProfile } from "./gear";
+import { GARB_HAT, GEAR_BASES, LANTERN_HELM_ICON, SHIPS_GUNS, itemOfRef, parseGarbIcon, rarityIndex, starterGarb, traitLines, traitsOf, wearsLanternHelm, weaponProfile } from "./gear";
+import { rerollItem } from "./reroll";
 import { GEAR_TUNING, TRAITS, gearRating, pickFavoured, ratingSpent, spendRating, type GearProfile } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
@@ -46,7 +47,7 @@ describe("item generation", () => {
       // Its rating spent, whatever its kind: never more than its rarity and tier give, and too little left for another stat point.
       const rating = gearRating(rarityIndex(item.rarity), level);
       expect(ratingSpent(item)).toBeLessThanOrEqual(rating + 1e-9);
-      expect(rating - ratingSpent(item)).toBeLessThan(GEAR_TUNING.statCost);
+      expect(rating - ratingSpent(item)).toBeLessThan(Math.min(...Object.values(GEAR_TUNING.stats)));
       expect(item).not.toHaveProperty("power");
       expect(equipProblem(item, classId, level)).toBeNull();
     }
@@ -73,8 +74,8 @@ describe("item generation", () => {
 
   it("has a rating by rarity and tier alone, more for either", () => {
     const r = GEAR_TUNING.rating;
-    expect(gearRating(0, 1)).toBe(r.base + Math.floor(1 / r.tiersPerPoint));
-    expect(gearRating(2, 1)).toBe(gearRating(0, 1) + 2 * r.perRarity);
+    expect(gearRating(0, 1)).toBe(r.byRarity[0] + Math.floor(1 / r.tiersPerPoint));
+    expect(gearRating(2, 1)).toBe(r.byRarity[2] + Math.floor(1 / r.tiersPerPoint));
     expect(gearRating(0, r.tiersPerPoint)).toBe(gearRating(0, 0) + 1);
     expect(gearRating(4, 20)).toBeGreaterThan(gearRating(3, 20));
     // The starting kit carries none.
@@ -303,7 +304,7 @@ describe("spending a gear rating", () => {
 
   it("spends nothing it does not have, and stops when nothing more can be paid for", () => {
     const m = spendRating(makeRng(1), { stats: { str: "low" } }, 3.5);
-    expect(m.statBonus.str).toBe(Math.floor(3.5 / GEAR_TUNING.statCost));
+    expect(m.statBonus.str).toBe(Math.floor(3.5 / GEAR_TUNING.stats.str));
     expect(spendRating(makeRng(1), { stats: {} }, 10)).toEqual({ statBonus: {}, extras: {}, traits: {} });
   });
 });
@@ -329,13 +330,44 @@ describe("which piece drops", () => {
     for (const k of ["a", "b", "c", "d"]) expect(none(k)).toBeCloseTo(0.25, 1);
   });
 
-  it("gives a piece with a drop chance of its own that share first: the ship's guns are a fifth of the weapons found", () => {
-    const gunShare = SHIPS_GUNS.reduce((a, id) => a + (WEAPON_GEAR[id]?.dropChance ?? 0), 0);
-    expect(gunShare).toBeCloseTo(0.2, 5);
+  it("gives a group its share first, evenly within it: the universal weapons are a fifth of the weapons found", () => {
+    const gunShare = GEAR_TUNING.groups.universal;
+    expect(gunShare).toBe(0.2);
+    for (const id of SHIPS_GUNS) expect(weaponProfile(id).group).toBe("universal");
+    expect(weaponProfile("staff").group).toBeUndefined();
     const rng = makeRng(4);
     const of = share(6000, () => (SHIPS_GUNS.includes(rollItem(rng, "devops_mage", 0.3, 3, "main_hand").ref) ? "gun" : "own"));
     expect(of("gun")).toBeCloseTo(gunShare, 1);
     expect(weaponProfile("staff").favours).toEqual(["devops_mage"]);
     expect(weaponProfile("pistol").favours).toBeUndefined();
+  });
+});
+
+describe("old gear made again from its profile", () => {
+  const old = (over: Partial<ItemDef> = {}): ItemDef => item({ ref: "barnacle_mail", slot: "body", kind: "armor", rarity: "epic", tier: 8, statBonus: { str: 9 }, ...over });
+
+  it("keeps what it is and the traits it had, and spends the rest of its rating afresh", () => {
+    const was = old({ traits: { thorns: 3 }, name: "Masterwork Barnacle Mail" });
+    const now = rerollItem(was, 41);
+    expect(now).toMatchObject({ ref: was.ref, rarity: was.rarity, tier: was.tier, name: was.name, slot: was.slot });
+    expect(now.traits?.thorns).toBeGreaterThanOrEqual(3);
+    expect(ratingSpent(now)).toBeLessThanOrEqual(gearRating(rarityIndex("epic"), 8) + 1e-9);
+    expect(now.statBonus).not.toEqual(was.statBonus);
+    // The same piece always comes out the same.
+    expect(rerollItem(was, 41)).toEqual(now);
+  });
+
+  it("puts the smithy's steps back on its best stat", () => {
+    const now = rerollItem(old({ upgrades: 2 }), 7);
+    const plain = rerollItem(old(), 7);
+    const total = (i: ItemDef) => Object.values(i.statBonus).reduce((a, v) => a + (v ?? 0), 0);
+    expect(total(now)).toBe(total(plain) + 2);
+    expect(now.upgrades).toBe(2);
+  });
+
+  it("leaves a piece made with nothing (the starting kit) and one with no profile as they are", () => {
+    expect(rerollItem(weaponItem("staff"), 1)).toEqual(weaponItem("staff"));
+    const garb = starterGarb("qa_paladin")[0];
+    expect(rerollItem(garb, 1)).toEqual(garb);
   });
 });

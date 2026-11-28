@@ -33,6 +33,7 @@ export * from "./projects";
 export * from "./pub";
 export * from "./apothecary";
 export * from "./smithy";
+export * from "./reroll";
 export * from "./keepers";
 export * from "./galley";
 export * from "./salesman";

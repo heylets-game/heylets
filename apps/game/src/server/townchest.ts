@@ -152,7 +152,7 @@ export async function chestPutGear(db: D1Database, crewId: string, playerId: str
   const res = await db.batch([
     db
       .prepare(
-        `INSERT INTO town_gear (id, tab_id, ${GEAR_COLS}, put_by, put_at) SELECT id, ?1, ${GEAR_COLS}, ?3, ?4 FROM inventory
+        `INSERT INTO town_gear (id, tab_id, ${GEAR_COLS}, reroll, put_by, put_at) SELECT id, ?1, ${GEAR_COLS}, reroll, ?3, ?4 FROM inventory
          WHERE id = ?2 AND player_id = ?3 AND equipped = 0 AND stored_in IS NULL AND ${usedSql(tab.id)} + ${cells} <= ${TOWN_TAB_CELLS}`,
       )
       .bind(tab.id, itemId, playerId, Date.now()),
@@ -173,7 +173,7 @@ export async function chestTakeGear(db: D1Database, crewId: string, playerId: st
   const res = await db.batch([
     db
       .prepare(
-        `INSERT INTO inventory (id, player_id, ${GEAR_COLS}, equipped, created_at) SELECT id, ?1, ${GEAR_COLS}, 0, ?3 FROM town_gear
+        `INSERT INTO inventory (id, player_id, ${GEAR_COLS}, reroll, equipped, created_at) SELECT id, ?1, ${GEAR_COLS}, reroll, 0, ?3 FROM town_gear
          WHERE id = ?2 AND tab_id IN (SELECT id FROM town_tabs WHERE crew_id = ?4) AND ${packHasRoomSql(carry.limit, itemCells(piece))}`,
       )
       .bind(playerId, gearId, Date.now(), crewId),

@@ -2,7 +2,8 @@
 //
 // Every weapon and every armor or trinket base has a profile (GearProfile): a rank for each stat and each extra
 // (GEAR_RANKS: how likely the roll is to spend on it, never how much it may have), the traits it can have and how
-// likely each is, the classes it favours, and for some (the ship's guns) a share of the drops of their own.
+// likely each is, the classes it favours, and for some a group with a share of the drops of its own (the universal
+// weapons, which any class can use, are a fifth of the weapons found).
 //
 // A piece is made by spending a budget, its gear rating (gearRating: from its rarity and tier only), on what its
 // profile allows. Its traits are bought first, each on its own chance if the budget can pay for it; what is left goes
@@ -118,9 +119,15 @@ export interface GearProfile {
   traits?: readonly TraitOdds[];
   /** The classes it favours: a drop for a hero of one is that much likelier to be it (GEAR_TUNING.favoured). */
   favours?: readonly string[];
-  /** Its own share of the drops for its slot, 0 to 1, taken before the favoured ones are chosen from (a ship's gun's). */
-  dropChance?: number;
+  /**
+   * A group with a share of the drops of its own (GEAR_TUNING.groups): that share of the drops for a slot is one of
+   * the group's pieces there, evenly, before the favoured ones are chosen from. A piece added to the group shares it.
+   */
+  group?: GearGroup;
 }
+
+/** Groups of pieces with a share of the drops of their own (GearProfile.group). */
+export type GearGroup = "universal";
 
 /** The stats of a piece whose profile sets none: all six alike. Stands in until each item has its own. */
 export const DEFAULT_STATS: Readonly<Partial<Record<StatKey, GearRank>>> = { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" };
@@ -132,12 +139,15 @@ export const DEFAULT_STATS: Readonly<Partial<Record<StatKey, GearRank>>> = { str
  * everything costing 1), to be set.
  */
 export const GEAR_TUNING = {
-  /** A piece's gear rating: `base`, `perRarity` for each rarity above common, and 1 more for every `tiersPerPoint` tiers. */
-  rating: { base: 1, perRarity: 1, tiersPerPoint: 4 },
+  /**
+   * A piece's gear rating: `byRarity` for its rarity (common, uncommon, rare, epic, legendary), and 1 more for every
+   * `tiersPerPoint` tiers of it, rounded down.
+   */
+  rating: { byRarity: [1, 2, 3, 4, 5], tiersPerPoint: 4 },
   /** How much each rank weighs in a draw. */
   weight: { none: 0, very_low: 1, low: 2, medium: 3, high: 4, very_high: 5, extreme: 6 } as Record<GearRank, number>,
-  /** What a point of any stat costs. */
-  statCost: 1,
+  /** What a point of each stat costs. */
+  stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1, wis: 1 } as Record<StatKey, number>,
   /** What each extra costs a step of, and how much a step adds. */
   extras: {
     defence: { cost: 1, step: 1 },
@@ -154,6 +164,8 @@ export const GEAR_TUNING = {
   traits: Object.fromEntries(GEAR_TRAITS.map((t) => [t, { cost: 1, stepCost: 1 }])) as Record<GearTrait, { cost: number; stepCost: number }>,
   /** How a trait's further steps weigh when its own odds don't say. */
   traitGrowth: "medium" as GearRank,
+  /** Each group's share of the drops for a slot (GearProfile.group): the universal weapons, a fifth of the weapons found. */
+  groups: { universal: 0.2 } as Record<GearGroup, number>,
   /** The chance a drop is one of the pieces that favour the hero it is for, when there are any (and any others). */
   favoured: 0.75,
 };
@@ -161,7 +173,8 @@ export const GEAR_TUNING = {
 /** The rating a piece of this rarity (its index, 0 for common) and tier has to spend (GEAR_TUNING.rating). */
 export function gearRating(rarityIndex: number, tier: number): number {
   const r = GEAR_TUNING.rating;
-  return r.base + r.perRarity * rarityIndex + Math.floor(Math.max(0, tier) / r.tiersPerPoint);
+  const i = Math.min(Math.max(0, rarityIndex), r.byRarity.length - 1);
+  return r.byRarity[i] + Math.floor(Math.max(0, tier) / r.tiersPerPoint);
 }
 
 // ---------- making a piece ----------
@@ -180,13 +193,16 @@ const EPS = 1e-9;
  * Spend `rating` on what `profile` allows: its traits first, each on its own chance if the budget can pay for it, then
  * point by point on its stats, its extras and steps of the traits it got, each draw weighted by rank, until nothing
  * left can be paid for. `allTraits` buys every trait on its list, at its most, whatever the chance or the budget
- * (the dev toolbox's way of making a piece to try).
+ * (the dev toolbox's way of making a piece to try). `kept` are traits the piece has already, at their strength, paid
+ * for out of the rating before anything else (gear.ts rerollItem: old gear keeps its traits); the rest of its list
+ * is bought as for any piece, and kept ones can grow as bought ones do.
  */
-export function spendRating(rng: Rng, profile: GearProfile, rating: number, allTraits = false): GearRoll {
+export function spendRating(rng: Rng, profile: GearProfile, rating: number, allTraits = false, kept: Traits = {}): GearRoll {
   const t = GEAR_TUNING;
-  let left = rating;
-  const out: GearRoll = { statBonus: {}, extras: {}, traits: {} };
+  const out: GearRoll = { statBonus: {}, extras: {}, traits: { ...kept } };
+  let left = rating - ratingSpent({ statBonus: {}, traits: kept });
   for (const odds of profile.traits ?? []) {
+    if (out.traits[odds.trait] !== undefined) continue;
     const def = TRAITS[odds.trait];
     if (allTraits) {
       out.traits[odds.trait] = def.max;
@@ -206,7 +222,7 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, allT
       const weight = rank ? t.weight[rank] : 0;
       if (weight > 0 && cost > 0 && cost <= left + EPS) buys.push({ weight, cost, buy });
     };
-    for (const [stat, rank] of Object.entries(stats) as [StatKey, GearRank][]) offer(rank, t.statCost, () => (out.statBonus[stat] = (out.statBonus[stat] ?? 0) + 1));
+    for (const [stat, rank] of Object.entries(stats) as [StatKey, GearRank][]) offer(rank, t.stats[stat], () => (out.statBonus[stat] = (out.statBonus[stat] ?? 0) + 1));
     for (const [extra, rank] of Object.entries(profile.extras ?? {}) as [GearExtra, GearRank][]) {
       const { cost, step } = t.extras[extra];
       offer(rank, cost, () => (out.extras[extra] = tidy((out.extras[extra] ?? 0) + step)));
@@ -227,24 +243,25 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, allT
 /** What a piece's stats, extras and traits cost to make (GEAR_TUNING), all told: what it is worth (gear.ts itemPrice). */
 export function ratingSpent(item: { statBonus: Partial<Stats>; extras?: Extras; traits?: Traits }): number {
   const t = GEAR_TUNING;
-  let n = Object.values(item.statBonus).reduce((a, v) => a + (v ?? 0), 0) * t.statCost;
+  let n = 0;
+  for (const [stat, v] of Object.entries(item.statBonus) as [StatKey, number][]) n += (v ?? 0) * t.stats[stat];
   for (const [extra, v] of Object.entries(item.extras ?? {}) as [GearExtra, number][]) n += (v / t.extras[extra].step) * t.extras[extra].cost;
   for (const [trait, v] of Object.entries(item.traits ?? {}) as [GearTrait, number][]) n += t.traits[trait].cost + Math.max(0, v - TRAITS[trait].min) * t.traits[trait].stepCost;
   return tidy(n);
 }
 
 /**
- * One of `candidates` for a drop for a hero of `classId`: first, those with a share of their own (dropChance) on
- * that share each; else, on GEAR_TUNING.favoured, one of the rest that favours the class (when some do and some don't),
- * or one of those that don't. Evenly within each.
+ * One of `candidates` for a drop for a hero of `classId`: first, each group among them (GearProfile.group) on its share
+ * (GEAR_TUNING.groups), one of its pieces evenly; else, on GEAR_TUNING.favoured, one of the rest that favours the
+ * class (when some do and some don't), or one of those that don't. Evenly within each.
  */
 export function pickFavoured<T extends GearProfile>(rng: Rng, candidates: readonly T[], classId: string): T {
-  const own = candidates.filter((c) => c.dropChance !== undefined);
-  if (own.length > 0) {
+  const groups = [...new Set(candidates.flatMap((c) => (c.group ? [c.group] : [])))];
+  if (groups.length > 0) {
     let r = rng.next();
-    for (const c of own) if ((r -= c.dropChance!) < 0) return c;
+    for (const g of groups) if ((r -= GEAR_TUNING.groups[g]) < 0) return rng.pick(candidates.filter((c) => c.group === g));
   }
-  const rest = candidates.filter((c) => c.dropChance === undefined);
+  const rest = candidates.filter((c) => !c.group);
   const pool = rest.length > 0 ? rest : candidates;
   const fav = pool.filter((c) => c.favours?.includes(classId));
   const other = pool.filter((c) => !c.favours?.includes(classId));
