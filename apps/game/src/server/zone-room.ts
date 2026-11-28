@@ -40,7 +40,7 @@
 // written on the socket itself, which outlives the room's hibernation.
 
 import { DurableObject } from "cloudflare:workers";
-import { EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
+import { boardingProblem, shipById, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
 import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, type Env } from "./db";
@@ -230,13 +230,21 @@ export class ZoneRoom extends DurableObject<Env> {
     const party: string[] = [];
     // The party's key: the same whichever of them the player went in as, so it is one party's share of the spoils.
     const key = asked.length > 0 ? [playerId, ...asked].sort()[0] : "";
+    const ship = shipById(request.headers.get("x-zone-ship"));
     const error = await this.serial(async () => {
-      await this.load(code);
+      const zone = await this.load(code);
+      const bench = new Set((await this.ctx.storage.get<string[]>("bench")) ?? []);
+      // The crew's ship carries so many (voyage/ships.ts): the player and their party come ashore whole, or not at
+      // all, if that would be more. Back from a dropped connection, they are never turned away.
+      if (ship) {
+        const arriving = [playerId, ...asked.filter((id) => !bench.has(id) || zone.units.some((u) => u.id === id))];
+        const full = boardingProblem(ship, zone.units, arriving);
+        if (full) return full;
+      }
       const refused = await this.walkOn(playerId, near, key);
       if (refused) return refused;
       // The party comes on beside the hero the player went in as. One who cannot is left behind; the rest still come.
       // So is one a muster left behind, unless they are on the map already.
-      const bench = new Set((await this.ctx.storage.get<string[]>("bench")) ?? []);
       for (const id of asked) {
         if (bench.has(id) && !this.zone?.units.some((u) => u.id === id)) continue;
         if (!(await this.walkOn(id, playerId, key))) party.push(id);

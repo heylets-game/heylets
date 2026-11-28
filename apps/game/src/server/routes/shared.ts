@@ -6,9 +6,10 @@ import type { Hono } from "hono";
 import type { HexPos } from "@gantt-quest/core";
 import { crewFor, homeCrewOf, hutHeaders, hutRoomOf, type Env, type Player } from "../db";
 import type { Standing } from "../gather";
-import { MAX_PARTY } from "@gantt-quest/world";
+import { MAX_PARTY, ashoreProblem } from "@gantt-quest/world";
+import { shipOf } from "../db/ships";
 import { partyOf } from "../party";
-import { crewPlaces } from "../zones";
+import { crewPlaces, getZoneRow } from "../zones";
 
 /** What every handler is given: the Worker's bindings, and (past the sign-in check) the player asking. */
 export type AppEnv = { Bindings: Env; Variables: { player: Player } };
@@ -39,9 +40,15 @@ export async function inTown(env: Env, crewId: string): Promise<Set<string>> {
  * there bigger, and its enemies with it (zone.ts growGroups), so the player is asked first.
  */
 export async function othersOn(db: D1Database, crewId: string, playerId: string, code: string): Promise<JoinNews> {
-  const [places, party] = await Promise.all([crewPlaces(db, crewId), partyOf(db, playerId)]);
+  const [places, party, zone] = await Promise.all([crewPlaces(db, crewId), partyOf(db, playerId), getZoneRow(db, code)]);
   const mine = new Set([playerId, ...party]);
   const there = places.filter((m) => m.zone?.code === code && !mine.has(m.id)).length;
+  // A landfall or a voyage takes no more than the crew's ship carries, and a party goes ashore whole or not at all
+  // (zone-room.ts says the same at the door). Already ashore, the player is not arriving.
+  if (zone?.kind === "atlas" && !places.some((m) => m.id === playerId && m.zone?.code === code)) {
+    const full = ashoreProblem((await shipOf(db, crewId)).ship, there, mine.size);
+    if (full) return { others: there > 0, full };
+  }
   // Not all of the party fits: the map takes so many, and the last of them would be turned away (zone.ts MAP_FULL).
   const room = Math.max(0, MAX_PARTY - there);
   return { others: there > 0, ...(mine.size > room ? { room, bringing: mine.size } : {}) };
@@ -53,6 +60,8 @@ export async function othersOn(db: D1Database, crewId: string, playerId: string,
  */
 export interface JoinNews {
   others: boolean;
+  /** The map takes nobody more of this party, and why (the crew's ship carries no more): said, and not gone onto. */
+  full?: string;
   room?: number;
   bringing?: number;
 }
