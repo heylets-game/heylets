@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
+import { DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, lanesOver, leeway, LANE, LANE_MS, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -84,6 +84,14 @@ const HOLD_S = 0.5;
 const BACK_S = 0.5;
 /** How long a shot waits at the end of its flight for the server to say what it struck, before it is taken as a miss. */
 const WAIT_S = 0.8;
+/**
+ * How she turns into a lane: the sea is swung round her (she stands still on the map, so it is the sea that turns, as
+ * it looks from her own deck) by as much as she heads off her course, which follows how fast the helm is carrying her
+ * across `LEAD` ms ahead, so her bow comes round before she moves over: `MAX` (radians) at the fastest a lane's turn
+ * carries her, eased toward at `EASE` a second. She heels into the turn with it, `HEEL` (radians) at the most: her hull
+ * and rig only, since the deck is the map's own tiles and stays level.
+ */
+const HEADING = { LEAD: 450, MAX: 0.26, EASE: 5, HEEL: 0.06 };
 const BOLT = new THREE.MeshLambertMaterial({ color: "#3d3a38" });
 const BOLT_TIP = new THREE.MeshLambertMaterial({ color: "#c9c2b4" });
 
@@ -635,6 +643,30 @@ class VoyageLayer {
     if (this.drawing && !guns.some((g) => g.station.id === this.drawing!.station.id)) this.drawing = null;
   }
 
+  /** How far her bow is off her course now (radians, to starboard +): see HEADING. */
+  private turned = 0;
+  private heading(): number {
+    if (!this.voyage || REDUCED_MOTION) return 0;
+    const at = this.now() + HEADING.LEAD;
+    const across = (leeway(this.voyage.steers, at + 60) - leeway(this.voyage.steers, at - 60)) / 0.12;
+    // A lane's turn eases in and out (drift.ts leeway): it carries her across fastest halfway, at 1.5 lanes over its time.
+    const fastest = (1.5 * LANE) / (LANE_MS / 1000);
+    return Math.max(-HEADING.MAX, Math.min(HEADING.MAX, (across / fastest) * HEADING.MAX));
+  }
+  /** Swing a world point round the middle of her deck by `by` (radians): the sea as it looks with her bow `by` off her course. */
+  private swing<T extends { x: number; z: number }>(p: T, by: number): T {
+    if (by === 0) return p;
+    const [dx, dz] = [p.x - this.middle.x, p.z - this.middle.z];
+    const [c, s] = [Math.cos(by), Math.sin(by)];
+    p.x = this.middle.x + dx * c + dz * s;
+    p.z = this.middle.z - dx * s + dz * c;
+    return p;
+  }
+  /** Where a point of the sea (in her frame) is drawn: swung round by her heading. */
+  private seaAt(at: { x: number; y: number }): { x: number; z: number } {
+    return this.swing(worldOf(this.v!, at), this.turned);
+  }
+
   /** A point on the water under the pointer, in the ship's frame; null off the water or the canvas. */
   private frameAt(client: { x: number; y: number }): { x: number; y: number } | null {
     const canvas = this.renderer.canvas;
@@ -644,6 +676,8 @@ class VoyageLayer {
     this.ray.setFromCamera(ndc, this.camera);
     const hit = this.ray.ray.intersectPlane(this.sea, new THREE.Vector3());
     if (!hit) return null;
+    // The sea as drawn is swung round by her heading (`turned`): back to the rules' own frame.
+    this.swing(hit, -this.turned);
     const mid = framePage(this.v, { x: 0, y: 0 });
     return { x: hit.x / SQRT3 - mid.x, y: mid.y - hit.z / SQRT3 };
   }
@@ -706,7 +740,7 @@ class VoyageLayer {
     // turn with it at its handle.
     const gun = this.drawing ? this.guns.find((g) => g.station.id === this.drawing!.station.id) : (aimed?.gun ?? this.guns[0]);
     if (gun && this.v) {
-      const to = aimed && aimed.gun.station.id === gun.station.id ? worldOf(this.v, aimed.land) : null;
+      const to = aimed && aimed.gun.station.id === gun.station.id ? this.seaAt(aimed.land) : null;
       const from = this.models.get(gun.station.id)?.position;
       if (to && from) this.train(gun.station, to.x - from.x, to.z - from.z);
       else this.train(gun.station, gun.station.side, 0);
@@ -720,7 +754,7 @@ class VoyageLayer {
     // The reticle sits where the pointer aims (in reach); the arc out to it shows only while a shot is drawn back,
     // filling from the gun toward it as the power builds (and the shot lands where it has filled to).
     const target = this.aimed(1)?.land ?? aimed.land;
-    const land = worldOf(this.v, target);
+    const land = this.seaAt(target);
     this.aim.set(this.muzzle(aimed.gun.station), new THREE.Vector3(land.x, SEA_TOP, land.z), aimed.gun.ready || !!this.drawing, this.drawing ? share : 0);
     this.aim.update(clock);
     // The power bar, by the pointer, while a shot is drawn.
@@ -761,7 +795,7 @@ class VoyageLayer {
     const aimed = this.aimed(this.drawn(drawing.since));
     if (!aimed || aimed.gun.station.id !== drawing.station.id) return;
     const from = shipFrame(this.v, drawing.station.pos);
-    const land = worldOf(this.v, aimed.land);
+    const land = this.seaAt(aimed.land);
     this.shoot(drawing.station, new THREE.Vector3(land.x, SEA_TOP, land.z), true);
     this.fire?.(drawing.station, { x: aimed.land.x - from.x, y: aimed.land.y - from.y });
   };
@@ -854,7 +888,7 @@ class VoyageLayer {
       }
       // Someone else's (or yours, from another tab): loosed now along their aim.
       const from = shipFrame(this.v, station.pos);
-      const end = worldOf(this.v, { x: from.x + ev.aim.x, y: from.y + ev.aim.y });
+      const end = this.seaAt({ x: from.x + ev.aim.x, y: from.y + ev.aim.y });
       this.struck(this.shoot(station, new THREE.Vector3(end.x, SEA_TOP, end.z), false), ev.n, haul);
     }
   }
@@ -1008,7 +1042,7 @@ class VoyageLayer {
   /** A harpoon's line, from a gun to a point of the ship's frame: shown for a moment. */
   loose(from: { x: number; y: number }, to: { x: number; y: number }) {
     if (!this.v) return;
-    const [a, b] = [worldOf(this.v, from), worldOf(this.v, to)];
+    const [a, b] = [worldOf(this.v, from), this.seaAt(to)];
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a.x, 0.9, a.z), new THREE.Vector3(b.x, SEA_TOP + 0.1, b.z)]), ROPE);
     // The gun's clack, and the harpoon going in where it was aimed as it gets there.
     sounds.sea("harpoon", a);
@@ -1028,7 +1062,10 @@ class VoyageLayer {
     const still = REDUCED_MOTION;
     this.way += ((this.running ? 1 : 0) - this.way) * Math.min(1, dt * 1.5);
     // The sea's waves run astern as fast as she goes, and each slaps her bow (astern is +z, so her bow is toward -z).
-    this.renderer.setSeaFlow(0, WAY * this.way);
+    // Heeled into the turn (her own frame is turned about: her starboard, the map's +x, is her -x).
+    ship.group.rotation.z = (this.turned / HEADING.MAX) * HEADING.HEEL;
+    // The sea runs astern of her as she heads: off her quarter while she turns into a lane.
+    this.renderer.setSeaFlow(WAY * this.way * Math.sin(this.turned), WAY * this.way * Math.cos(this.turned));
     this.renderer.setSeaBow(this.middle.x, this.middle.z - ship.lines.fore);
     sway(ship, still ? 0 : clock, 0.3 + 0.7 * this.way);
     const night = this.renderer.night;
@@ -1042,7 +1079,7 @@ class VoyageLayer {
       const lines = ship.lines;
       const transom = lines.at(lines.aft);
       // From her transom (astern is +z on the map), carried off astern as fast as the sea runs.
-      this.wake.lay("stern", this.middle.x, SEA_TOP, this.middle.z - lines.aft + 0.3, Math.PI, 1, clock, { out: transom.half * 0.8, spread: 0.26, life: 4, arm: 0.3, wash: transom.half * 1.1, drift: { x: 0, z: WAY } });
+      this.wake.lay("stern", this.middle.x, SEA_TOP, this.middle.z - lines.aft + 0.3, Math.PI, 1, clock, { out: transom.half * 0.8, spread: 0.26, life: 4, arm: 0.3, wash: transom.half * 1.1, drift: { x: WAY * Math.sin(this.turned), z: WAY * Math.cos(this.turned) } });
     }
     this.wake.update(clock);
 
@@ -1105,6 +1142,7 @@ class VoyageLayer {
   private tick(clock: number, dt: number, camera: THREE.PerspectiveCamera) {
     const stamp = performance.now();
     this.camera = camera;
+    this.turned += (this.heading() - this.turned) * Math.min(1, dt * HEADING.EASE);
     this.aimTick(clock);
     this.shotsTick(dt);
     this.reloadTick(camera);
@@ -1127,14 +1165,14 @@ class VoyageLayer {
         this.adrift.set(thing.n, model);
         this.group.add(model);
       }
-      const at = worldOf(this.v, thing);
+      const at = this.seaAt(thing);
       // Riding the swell, each on its own beat.
       const beat = clock * 1.6 + thing.n * 1.7;
       const fixed = thing.kind === "rock" || thing.kind === "lurker";
       // Trouble comes down bow first, as if it meant to (it is turned about with the sea's run: astern is +z).
       const heading = thing.kind === "raft" || thing.kind === "lurker";
       model.position.set(at.x, SEA_TOP + (fixed ? 0 : 0.03 + Math.sin(beat) * 0.035), at.z);
-      model.rotation.y = (heading ? 0 : model.userData.turn) + (fixed ? 0 : Math.sin(beat * 0.5) * (heading ? 0.08 : 0.25));
+      model.rotation.y = this.turned + (heading ? 0 : model.userData.turn) + (fixed ? 0 : Math.sin(beat * 0.5) * (heading ? 0.08 : 0.25));
       model.userData.kind = thing.kind;
       for (const c of model.children) if (c.userData.ripple) c.scale.setScalar(1 + ((clock * 0.8 + thing.n) % 1) * 0.8);
     }
