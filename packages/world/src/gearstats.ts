@@ -95,7 +95,7 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   thorns: { name: "Thorns", min: 2, max: 4, blurb: (n) => `Enemies that hit you in melee take ${n} damage` },
   ghostly: { name: "Ghostly", min: 1, max: 2, blurb: (n) => (n === 1 ? "The first attack against you each fight misses" : `The first ${n} attacks against you each fight miss`) },
   steady: { name: "Steady", min: 1, max: 1, blurb: () => "Can't be knocked Prone" },
-  fleet: { name: "Fleet", min: 1, max: 2, blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
+  fleet: { name: "Freedom of Movement", min: 1, max: 2, blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
 };
 
 export const GEAR_TRAITS = Object.keys(TRAITS) as GearTrait[];

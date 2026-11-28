@@ -184,7 +184,7 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps" },
     { ref: "kilt", name: "Kilt", icon: "kilt" },
     { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", traits: [{ trait: "steady", chance: 1 }] },
-    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", traits: [{ trait: "fleet", chance: 1 }] },
+    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", traits: [{ trait: "swift", chance: 1 }] },
     { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", traits: [{ trait: "fleet", chance: 1 }] },
   ],
   boots: [
