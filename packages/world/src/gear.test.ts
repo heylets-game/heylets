@@ -75,7 +75,9 @@ describe("item generation", () => {
   it("has a rating by rarity and tier alone, more for either", () => {
     const r = GEAR_TUNING.rating;
     expect(gearRating(0, 1)).toBe(r.perTier);
-    expect(gearRating(2, 4)).toBeCloseTo(4 * r.perTier * (1 + r.rarityMult[2]), 5);
+    expect(gearRating(2, 4)).toBe(Math.round(4 * r.perTier * (1 + r.rarityMult[2])));
+    // Whole numbers, a half rounded up: at tier 1, 5 5 6 6 6.
+    expect([0, 1, 2, 3, 4].map((i) => gearRating(i, 1))).toEqual([5, 5, 6, 6, 6]);
     expect(gearRating(0, 0)).toBe(0);
     expect(gearRating(4, 20)).toBeGreaterThan(gearRating(3, 20));
     // The starting kit carries none.
