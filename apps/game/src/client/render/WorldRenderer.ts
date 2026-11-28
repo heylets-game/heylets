@@ -1981,6 +1981,31 @@ export class WorldRenderer {
   }
 
   /**
+   * A unit that has just come onto the map arrives by leaping onto its hex from somewhere off it (boarders coming
+   * over a ship's rail): `from` gives the spot it springs from, for where it lands. Told before its figure is made,
+   * the figure is made there; told after, it is put back there. Either way it then leaps home (leapUnit's arc).
+   */
+  arriveFrom(id: string, from: (lands: THREE.Vector3) => THREE.Vector3) {
+    const unit = this.units.get(id);
+    if (!unit) {
+      this.arriving.set(id, { from, at: this.clock });
+      return;
+    }
+    if (unit.path.length > 0) return;
+    this.springFrom(unit, from(unit.goal));
+  }
+  private arriving = new Map<string, { from: (lands: THREE.Vector3) => THREE.Vector3; at: number }>();
+  /** Put a unit at `from` and leap it home to its goal. */
+  private springFrom(unit: Unit, from: THREE.Vector3) {
+    unit.root.position.copy(from);
+    unit.feet.copy(from);
+    const at = unit.goal.clone();
+    unit.path.push(at);
+    (unit.leaps ??= new Map()).set(at, true);
+    unit.turn = unit.turnGoal = Math.atan2(at.x - from.x, at.z - from.z);
+  }
+
+  /**
    * A unit dashes to a hex in a straight line, through whoever is on `through` (the hexes it passes on the way), with
    * no steps and no leap: a Cave Bat's Fell Swoop, `name`, played as its own move as it goes (signatureMoves.ts), each
    * one it passes jolted as it goes through them. Whatever it was walking is dropped.
@@ -5277,6 +5302,14 @@ export class WorldRenderer {
         this.units.set(id, unit);
       }
       unit.goal.copy(w.pos);
+      // Arriving by a leap from off its hex (arriveFrom): told shortly before it was made.
+      {
+        const coming = this.arriving.get(id);
+        if (coming) {
+          this.arriving.delete(id);
+          if (!seen && this.clock - coming.at < 3) this.springFrom(unit, coming.from(unit.goal));
+        }
+      }
       unit.pace = w.pace;
       unit.seated = w.seat !== undefined;
       // Where the room keeps who is sat on the floor, it says; found sat, they are drawn sat.

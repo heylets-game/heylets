@@ -77,6 +77,8 @@ const SWIVEL_MAX = 1.35;
 const MAN_AT = -1.0;
 /** Where whoever takes the helm stands, aft of the wheel (world units); and how far the wheel spins for each radian she turns. */
 const HELM_STAND = 0.5;
+/** How far out from her side, over the water, raiders spring from to come over her rail. */
+const BOARD_FROM = 0.45;
 /** How hard the view jolts when a rock strikes her, and for how long (seconds). */
 const ROCK_JOLT = { by: 0.45, seconds: 0.6 };
 const HELM_SPIN = 6;
@@ -944,6 +946,11 @@ class VoyageLayer {
   events(events: ZoneEvent[], self: string | undefined) {
     if (!this.v) return;
     for (const ev of events) {
+      // Raiders come over her rail: each springs up from her side, by the water, onto the deck where it lands.
+      if (ev.t === "boarded" && ev.what === "board") {
+        for (const id of ev.units) this.renderer.arriveFrom(id, (lands) => this.overTheRail(lands));
+        continue;
+      }
       if (ev.t !== "harpooned") continue;
       const station = stationsOn(this.v).find((s) => s.id === ev.station);
       if (!station) continue;
@@ -1121,6 +1128,15 @@ class VoyageLayer {
     const burst = splinters(hit, new THREE.Vector3(side, 0, 0));
     this.group.add(burst.group);
     this.bursts.push(burst);
+  }
+
+  /** Where someone coming aboard to land at `lands` springs from: her side abreast of it, low by the water. */
+  private overTheRail(lands: THREE.Vector3): THREE.Vector3 {
+    const ship = this.ship;
+    if (!ship) return lands.clone();
+    const along = Math.max(ship.lines.aft + 0.3, Math.min(ship.lines.fore - 0.3, this.middle.z - lands.z));
+    const side = lands.x >= this.middle.x ? 1 : -1;
+    return new THREE.Vector3(this.middle.x + side * (ship.lines.sideAt(along, 0.05) + BOARD_FROM), SEA_TOP + 0.1, lands.z);
   }
 
   /** What is adrift now, in the ship's frame. */
