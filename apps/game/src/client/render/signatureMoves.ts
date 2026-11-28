@@ -1830,7 +1830,7 @@ function acidSplash(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: Mo
 }
 
 const INK = "#14121c";
-const INK_SHEEN = "#4a4766";
+const INK_SHEEN = "#3b3a58";
 const INK_DROP = "#2a2836";
 
 /** An Ink Spit's gob: seconds in the air, how high it arcs, and how long the ink it leaves on the ground lasts. */
@@ -1891,7 +1891,7 @@ function inkSpit(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveC
     stage.later(() => {
       const mouth = upFigure(figure, 0.22);
       const a = Math.random() * Math.PI * 2;
-      stage.spawnFx("mote", Math.random() < 0.5 ? INK : INK_SHEEN, Math.cos(a) < 0, { from: offset(mouth, Math.cos(a) * 0.35, 0.15, Math.sin(a) * 0.25), to: mouth, life: 0.18, size: [0.3, 0.12], spin: 0, fade: true });
+      stage.spawnFx("drop", Math.random() < 0.5 ? INK : INK_SHEEN, Math.cos(a) < 0, { from: offset(mouth, Math.cos(a) * 0.35, 0.15, Math.sin(a) * 0.25), to: mouth, life: 0.18, size: [0.3, 0.12], spin: 0, fade: true });
     }, s);
   }
   stage.later(() => {
@@ -1899,31 +1899,31 @@ function inkSpit(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveC
     const { flight, arc, stains } = INK_SPIT;
     stage.sound();
     stage.spawnFx("splash", INK, flip, { from, to: offset(from, 0, 0.2, 0), life: 0.16, size: [0.45, 0.8], spin: 0, fade: true });
-    stage.spawnFx("burst", crit ? CRIT_GLINT : INK, flip, { from, to: hitAt, life: flight, size: [0.6, 0.75], spin: dir * 6, fade: false, arc, onEnd: () => land() });
+    stage.spawnFx("drop", crit ? CRIT_GLINT : INK, flip, { from, to: hitAt, life: flight, size: [0.5, 0.62], spin: dir * 4, fade: false, arc, onEnd: () => land() });
     // Drips falling off it all along its arc.
     for (let s = 0.03; s < flight; s += 0.035) {
       stage.later(() => {
         const k = s / flight;
         const at = from.clone().lerp(hitAt, k);
         at.y += arc * 4 * k * (1 - k);
-        stage.spawnFx("fleck", Math.random() < 0.6 ? INK : INK_DROP, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.15, -0.5, 0), life: 0.32, size: [0.28, 0.16], spin: 0, fade: true });
+        stage.spawnFx("drop", Math.random() < 0.6 ? INK : INK_DROP, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.15, -0.5, 0), life: 0.32, size: [0.28, 0.16], spin: 0, fade: true });
       }, s);
     }
     const land = () => {
       const floor = hitAt.clone().setY(hitAt.y - 0.45);
       stage.spawnFx("splash", INK, flip, { from: hitAt, to: offset(hitAt, dir * 0.2, 0.18, 0), life: 0.3, size: [0.8, 1.6], spin: 0, fade: true });
-      stage.spawnFx("burst", INK_SHEEN, !flip, { from: hitAt, to: hitAt, life: 0.22, size: [0.7, 1.7], spin: 0.5, fade: true });
+      stage.spawnFx("splash", INK_SHEEN, !flip, { from: hitAt, to: offset(hitAt, -dir * 0.2, 0.15, 0), life: 0.26, size: [0.7, 1.4], spin: 0, fade: true });
       // Ink flung out every way, landing in splats round them.
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2 + Math.random() * 0.5;
         const far = 0.45 + Math.random() * 0.6;
-        stage.spawnFx("fleck", i % 3 === 0 ? INK_SHEEN : INK, Math.cos(a) < 0, { from: hitAt, to: offset(floor, Math.cos(a) * far, 0, Math.sin(a) * far * 0.7), life: 0.36 + Math.random() * 0.18, size: [0.32, 0.18], spin: 0, fade: true, arc: 0.35 + Math.random() * 0.3 });
+        stage.spawnFx("drop", i % 3 === 0 ? INK_SHEEN : INK, Math.cos(a) < 0, { from: hitAt, to: offset(floor, Math.cos(a) * far, 0, Math.sin(a) * far * 0.7), life: 0.36 + Math.random() * 0.18, size: [0.32, 0.18], spin: 0, fade: true, arc: 0.35 + Math.random() * 0.3 });
       }
       // And running down them a moment after.
       for (let k = 0; k < 4; k++) {
         stage.later(() => {
           const at = offset(hitAt, (Math.random() - 0.5) * 0.4, (Math.random() - 0.2) * 0.3, 0.05);
-          stage.spawnFx("fleck", INK, Math.random() < 0.5, { from: at, to: at.clone().setY(floor.y), life: 0.38, size: [0.22, 0.14], spin: 0, fade: true });
+          stage.spawnFx("drop", INK, Math.random() < 0.5, { from: at, to: at.clone().setY(floor.y), life: 0.38, size: [0.22, 0.14], spin: 0, fade: true });
         }, 0.08 + k * 0.08);
       }
       stage.later(() => stage.lay(inkBlots(floor, 0.9, stains)), 0.3);
