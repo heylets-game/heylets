@@ -477,7 +477,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
           <strong>{PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].name}</strong>
           <p className="muted">{PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].blurb}</p>
           {sea.state === "cleared" ? (
-            <p className="good">Beaten: the ship sails straight through.</p>
+            <p className="good">Cleared: the ship sails straight through.</p>
           ) : (
             <>
               <p className="atlas-line">Level <strong>{sea.level}</strong> · sailed on the ship's deck · no charter needed</p>
@@ -486,7 +486,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
               {error && <p className="bad" role="alert">{error}</p>}
               <p className="atlas-go">
                 <button className="primary" disabled={busy || (!sea.zone && (mustering || !!seaBarred))} onClick={() => void setOut(sea)}>{sea.zone ? "Join them" : "Set sail"}</button>
-                {me.devTools && <button className="small" disabled={busy} onClick={() => void dev("clear", sea.id)}>Dev: beat it</button>}
+                {me.devTools && <button className="small" disabled={busy} onClick={() => void dev("clear", sea.id)}>Dev: clear it</button>}
               </p>
             </>
           )}
@@ -630,8 +630,8 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     {shown.state === "beyond" && !begun && (
                       <p className="atlas-line bad">
                         {(inSlot ? modsOf({ mods: inSlot }).soundings : 0) > 0
-                          ? "Waters lie on the way that nobody has beaten. The pilot's soundings on this charter may see the ship past them."
-                          : "Waters lie on the way that nobody has beaten. Sail them first (their mark is on the route), or lay in a charter with a pilot's soundings."}
+                          ? "Waters lie on the way that nobody has cleared. The pilot's soundings on this charter may see the ship past them."
+                          : "Waters lie on the way that nobody has cleared. Clear them first (their mark is on the route), or lay in a charter with a pilot's soundings."}
                       </p>
                     )}
                     {pay && (

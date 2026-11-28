@@ -116,8 +116,8 @@ async function passageShip(db: D1Database, crewId: string) {
 async function passageWay(db: D1Database, crewId: string, passage: AtlasPassage): Promise<{ live: string | null; attempts: number } | { error: string; status: 400 | 409 }> {
   const rows = await rowsOf(db, crewId);
   const mine = rows.find((r) => r.node === passage.id);
-  if (passage.kind === "calm") return { error: "That water is calm: there is nothing there to beat.", status: 409 };
-  if (mine?.status === "cleared") return { error: "That water is beaten already: the ship sails straight through.", status: 409 };
+  if (passage.kind === "calm") return { error: "That water is calm: there is nothing there to clear.", status: 409 };
+  if (mine?.status === "cleared") return { error: "That water is cleared already: the ship sails straight through.", status: 409 };
   if (!passageOpen(atlasSeed(crewId), new Set(rows.filter((r) => r.status === "cleared").map((r) => r.node)), passage.id)) return { error: "No route runs to that water yet. Clear a landfall beside it first.", status: 409 };
   const live = await liveZone(db, mine?.zone_code ?? null);
   if (!live) {
@@ -157,7 +157,7 @@ function wayProblem(seed: string, rows: readonly { node: string; status: string 
   const way = atlasWay(seed, new Set(rows.filter((r) => r.status === "cleared").map((r) => r.node)), node.id, charter ?? []);
   if (!way) return "No route runs there yet. Clear a landfall beside it first.";
   if (way.way === "open" || !way.by || way.by.kind === "calm") return null;
-  return `${PASSAGES[way.by.kind].name} lie on the way to ${node.name}. Beat them first, or lay in a charter with a pilot's soundings on it.`;
+  return `${PASSAGES[way.by.kind].name} lie on the way to ${node.name}. Clear them first, or lay in a charter with a pilot's soundings on it.`;
 }
 
 /**
@@ -264,7 +264,7 @@ export async function devClearNode(db: D1Database, crewId: string, nodeId: unkno
   const cleared = new Set((await rowsOf(db, crewId)).filter((r) => r.status === "cleared").map((r) => r.node));
   const passage = atlasPassageById(seed, nodeId);
   if (passage) {
-    if (!passageOpen(seed, cleared, passage.id)) return "There is nothing to beat on that water, or no way to it yet.";
+    if (!passageOpen(seed, cleared, passage.id)) return "There is nothing to clear on that water, or no way to it yet.";
     await clearNode(db, crewId, passage.id);
     return null;
   }
