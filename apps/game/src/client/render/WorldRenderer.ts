@@ -3866,6 +3866,16 @@ export class WorldRenderer {
   }
 
   /**
+   * How far past what the camera looks at the view stays sharp and clear of haze, as a multiple of the usual (1): a
+   * view where what is far off matters asks for more (a ship at sea, watching what comes down on her). Fancy
+   * graphics only (post.ts); 1 again when that view is done.
+   */
+  private viewDepth = 1;
+  setViewDepth(depth: number) {
+    this.viewDepth = depth;
+  }
+
+  /**
    * Where the pointer's ray first meets water a view has decked over, nearer than `before` along it: that deck is
    * what is seen there, so pointing at it means the water hex under it (whoever stands there stands on it). Marched
    * through the band of heights a deck can have, which is short.
@@ -7001,7 +7011,7 @@ export class WorldRenderer {
       // In a room the flash is only what comes in at the windows.
       this.air.flash = this.opts.backdrop ? this.lentFlash : this.storm.flash * (this.ambience.openSky ? 1 : 0.4);
       // (Under a roof the fires glow as they do at night.)
-      this.post.render(this.scene, this.camera, focus, this.roofed ? ROOF_GLOW : this.ambience.night, this.air, !!this.state?.far);
+      this.post.render(this.scene, this.camera, focus, this.roofed ? ROOF_GLOW : this.ambience.night, this.air, !!this.state?.far, this.viewDepth);
     }
     else this.renderer.render(this.scene, this.camera);
     surface.forEach((o, i) => (o.visible = shown[i]));

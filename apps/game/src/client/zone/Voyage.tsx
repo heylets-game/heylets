@@ -134,6 +134,8 @@ const SPRAY_LIT = new THREE.MeshLambertMaterial({ color: "#dfe9ee", transparent:
 const BOARD_FROM = 0.45;
 /** How hard the view jolts when a rock strikes her, and for how long (seconds). */
 const ROCK_JOLT = { by: 0.45, seconds: 0.6 };
+/** How much further out than usual the view stays sharp and clear at sea (WorldRenderer.setViewDepth). TUNING. */
+const SEA_VIEW_DEPTH = 3;
 const HELM_SPIN = 6;
 /** A harpoon in flight: how long it takes, at least and for each world unit it flies; how long the catch takes hauling in. */
 const FLIGHT = { base: 0.2, perUnit: 0.035 };
@@ -747,6 +749,7 @@ class VoyageLayer {
     if (this.manned) this.renderer.setManning(this.manned, null);
     this.renderer.setDecked(null);
     this.renderer.setMirror([]);
+    this.renderer.setViewDepth(1);
     this.renderer.setSeaSlap(null);
     this.smoke.dispose();
     this.renderer.setStandPicks([]);
@@ -810,6 +813,8 @@ class VoyageLayer {
     this.ship = ship;
     // Seen in the water under her, with fancy graphics on.
     this.renderer.setMirror([ship.group], SEA_TOP);
+    // What comes down on her is seen sharp from far off: a powder keg in her lane, a raft.
+    this.renderer.setViewDepth(SEA_VIEW_DEPTH);
     // Her stern lantern casts a warm light round the stern and the helm, brighter as night comes on (see `sail`).
     if (ship.lantern) {
       this.lantern.position.copy(ship.lantern);
