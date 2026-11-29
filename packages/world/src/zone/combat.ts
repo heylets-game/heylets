@@ -819,18 +819,25 @@ const rollDamage = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = [], crit
 
 /**
  * What the moment adds to a hero's damage as a share of what it comes to (a percentage each, a short name each), on
- * top of damageMods: Rallied (Hornpipe), by the percentage the Bard who rallied them gave it.
+ * top of damageMods: Rallied (Hornpipe), by the percentage the Bard who rallied them gave it, never less than RALLY.atLeast.
  */
-function damageShares(unit: Unit): { name: string; pct: number }[] {
+function damageShares(unit: Unit): Share[] {
   const rally = unit.conditions.find((c) => c.kind === "rallied");
-  return rally ? [{ name: "Rallied", pct: rally.amount ?? RALLY.pct }] : [];
+  return rally ? [{ name: "Rallied", pct: rally.amount ?? RALLY.pct, atLeast: RALLY.atLeast }] : [];
 }
 
-/** `rolled` raised by each share of what it came to (rounded down), shown with its other parts of the moment. */
-function addShares(rolled: Rolled, shares: { name: string; pct: number }[]): void {
+/** A share more of what a roll came to: `pct` percent of it, rounded down, never less than `atLeast` (0 unless said). */
+interface Share {
+  name: string;
+  pct: number;
+  atLeast?: number;
+}
+
+/** `rolled` raised by each share of what it came to, shown with its other parts of the moment. */
+function addShares(rolled: Rolled, shares: Share[]): void {
   const base = rolled.total;
-  for (const { name, pct } of shares) {
-    const n = Math.floor((base * pct) / 100 + 1e-9);
+  for (const { name, pct, atLeast = 0 } of shares) {
+    const n = Math.max(atLeast, Math.floor((base * pct) / 100 + 1e-9));
     if (n <= 0) continue;
     rolled.plus += n;
     rolled.total += n;

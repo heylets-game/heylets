@@ -5499,7 +5499,7 @@ describe("Bard weapons", () => {
     expect(blow.dice.d).toBe(own.d);
     const rally = blow.dice.mods?.find((m) => m.name === "Rallied")?.n ?? 0;
     const pct = tacticFor(unit(after.state, "ann"), "hornpipe").rally!.pct;
-    expect(rally).toBe(Math.floor(((blow.dice.total - rally) * pct) / 100 + 1e-9));
+    expect(rally).toBe(Math.max(RALLY.atLeast, Math.floor(((blow.dice.total - rally) * pct) / 100 + 1e-9)));
     expect(blow.dice.plus).toBe(own.plus + rally);
   });
 

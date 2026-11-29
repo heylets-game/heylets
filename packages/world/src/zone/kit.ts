@@ -279,8 +279,11 @@ export const SHANTY = {
 /** Chorus: extra damage for each of the Bard's allies standing in it. */
 export const CHORUS_PER_ALLY = 3;
 /** Hornpipe: who it reaches round the Bard, how long a Rally waits to be used, and what it adds to the blow that uses it. */
-/** Hornpipe: everyone of the Bard's side within `range` is Rallied for `rounds`, their next attack `pct`% harder (the Bard's own, grown: its `rally.pct`). */
-export const RALLY = { range: 2, rounds: 1, pct: 10 };
+/**
+ * Hornpipe: everyone of the Bard's side within `range` is Rallied for `rounds`, their next attack `pct`% harder (the
+ * Bard's own, grown: its `rally.pct`), and never by less than `atLeast`.
+ */
+export const RALLY = { range: 2, rounds: 1, pct: 10, atLeast: 1 };
 
 /** Revitalizing Splash: how many hexes it covers, and the rounds of water it leaves on them. */
 export const SPLASH = { hexes: 4, water: 3 };
