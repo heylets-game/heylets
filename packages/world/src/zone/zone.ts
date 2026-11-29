@@ -577,9 +577,12 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // A Druid mends a little every turn.
   if (unit.kind === "backend_druid" && unit.hp < unit.maxHp) heal(ctx, unit, DRUID_REGEN, { actor: unit.id, what: "regen" });
   // A Healing Aura mends the bearer and everyone of theirs standing beside them.
-  if (has(unit, "mending")) {
+  const mending = unit.conditions.find((c) => c.kind === "mending");
+  if (mending) {
+    // What the healer's aura adds to each heal, from their stats as they raised it (Tactic `aura.heal`).
+    const dice = { ...AURAS.heal, plus: AURAS.heal.plus + (mending.amount ?? 0) };
     for (const u of ctx.state.units) {
-      if (u.side === unit.side && !u.down && u.hp < u.maxHp && hexDistance(u.pos, unit.pos) <= AURAS.range) heal(ctx, u, rollDice(ctx.rng, AURAS.heal), { actor: unit.id, what: "healing_aura" });
+      if (u.side === unit.side && !u.down && u.hp < u.maxHp && hexDistance(u.pos, unit.pos) <= AURAS.range) heal(ctx, u, rollDice(ctx.rng, dice), { actor: unit.id, what: "healing_aura" });
     }
   }
   // Aqueous Regeneration comes again.

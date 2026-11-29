@@ -1367,7 +1367,7 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     retune(ctx);
   }
   if (def.targetEffect) inflict(ctx, target, def.targetEffect);
-  if (tactic.aura) addCondition(ctx, unit, tactic.aura.kind, tactic.aura.rounds);
+  if (tactic.aura) addCondition(ctx, unit, tactic.aura.kind, tactic.aura.rounds, tactic.aura.heal || undefined);
   if (tactic.steady) addUses(ctx, target, "inspired", tactic.steady);
   // Wind's Blessing: more movement for each AP, now for one in the middle of their turn, else on their next.
   if (tactic.tailwind && !moveMore(state, target, tactic.tailwind)) {

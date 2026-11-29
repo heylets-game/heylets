@@ -166,6 +166,11 @@ describe("how an ability grows", () => {
     expect(tacticOf("moonlight").dice).toBeUndefined();
   });
 
+  it("Healing Aura's heal grows with Vitality and Wisdom together, 1 for every 8", () => {
+    expect(tacticFor(hero({ vit: 9, wis: 7 }), "healing_aura").aura?.heal).toBe(1);
+    expect(tacticFor(hero({ vit: 10, wis: 6 }), "healing_aura").aura?.heal).toBe(2);
+  });
+
   it("Bash and Recover grow as they say", () => {
     const user = hero({ str: 12, wis: 9, vit: 7 }, 5);
     expect(damageDice(user, ABILITIES.bash)).toEqual(diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + 6));

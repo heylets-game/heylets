@@ -33304,6 +33304,7 @@ exports[`golden B: hero abilities > healing_aura 1`] = `
         "what": "healing_aura",
       },
       {
+        "amount": 1,
         "kind": "mending",
         "rounds": 4,
         "t": "condition",
@@ -33317,7 +33318,7 @@ exports[`golden B: hero abilities > healing_aura 1`] = `
           [
             "mending",
             4,
-            null,
+            1,
           ],
         ],
         "down": false,
@@ -33384,6 +33385,7 @@ exports[`golden B: hero abilities > healing_aura 1`] = `
         "what": "healing_aura",
       },
       {
+        "amount": 1,
         "kind": "mending",
         "rounds": 4,
         "t": "condition",
@@ -33397,7 +33399,7 @@ exports[`golden B: hero abilities > healing_aura 1`] = `
           [
             "mending",
             4,
-            null,
+            1,
           ],
         ],
         "down": false,
@@ -33464,6 +33466,7 @@ exports[`golden B: hero abilities > healing_aura 1`] = `
         "what": "healing_aura",
       },
       {
+        "amount": 1,
         "kind": "mending",
         "rounds": 4,
         "t": "condition",
@@ -33477,7 +33480,7 @@ exports[`golden B: hero abilities > healing_aura 1`] = `
           [
             "mending",
             4,
-            null,
+            1,
           ],
         ],
         "down": false,

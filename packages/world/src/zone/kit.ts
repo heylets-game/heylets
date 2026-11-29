@@ -11,7 +11,7 @@ import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
 import { BLINK_AP } from "../gearstats";
 import { modsOf } from "./mods";
-import { DEFAULT_SCALE, POINTS_PER_BONUS, diceFor, scaled, type Dice } from "./rules";
+import { DEFAULT_SCALE, POINTS_PER_BONUS, diceFor, diceText, scaled, type Dice } from "./rules";
 import type { CommonAction, Condition, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
 
 /**
@@ -139,7 +139,11 @@ export interface Tactic {
   /** Extra damage while the user stands in water (the sea turtle's Bite). */
   wading?: number;
   /** Puts this condition on the user for `rounds` of their own turns: an aura, worked by the condition itself (see AURAS). */
-  aura?: { kind: Condition; rounds: number };
+  /**
+   * Self: leaves the user with `kind` for `rounds`. `heal`: what a healing aura adds to every heal it gives (AURAS.heal),
+   * carried on the condition from the user's grown tactic, so it can grow.
+   */
+  aura?: { kind: Condition; rounds: number; heal?: number };
   /**
    * Shields the user, and every ally within `range` of them, with `shield` points plus the user's level (Bolstered), and `water`
    * more for each one standing in water. A shield lasts until blows spend it or the fight ends.
@@ -411,7 +415,7 @@ export const TACTICS: Record<string, Tactic> = {
   cleave: melee({ shape: "arc", scales: standardScaling("str") }),
   // Paladin class abilities
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "beacon", rounds: 4 }, cooldown: 1 },
-  healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4 }, cooldown: 1 },
+  healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4, heal: 0 }, cooldown: 1, scales: [{ what: "aura.heal", by: "vit", add: 1, per: 8 }, { what: "aura.heal", by: "wis", add: 1, per: 8 }] },
   branding_strike: melee({ cooldown: 3 }),
   stoke_the_fire: melee({ shape: "adjacent", cooldown: 3 }),
   bolster: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 4, shield: BOLSTER },
@@ -732,6 +736,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   fumbling: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit is", "rolls to hit is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   inspired: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   lucky: (c) => `A coin in the town well: ${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit, one for each coin, has")} advantage.`,
+  mending: (c) => `At the start of each of its turns, it and every ally within ${plural(AURAS.range, "hex", "hexes")} heal ${diceText({ ...AURAS.heal, plus: AURAS.heal.plus + (c.amount ?? 0) })}.`,
   frenzied: (c) => `Driven on by a howl: ${nextOf(c.amount ?? c.rounds, "attack has", "attacks has")} advantage, and every one that draws blood leaves a stack of Bleeding.`,
   drowning: (c) => {
     const n = c.amount ?? 1;
