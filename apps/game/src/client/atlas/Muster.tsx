@@ -37,9 +37,10 @@ export interface MusterState {
 /**
  * The crew's muster for the player `me`. `pushed`: the muster as the Harbor's socket last told it (undefined where
  * there is no socket). `poll`: how often to ask for it, in ms (0: never). `onStart`: called once when a muster this
- * player is ready for starts, with the map's code, just before they are taken there.
+ * player is ready for starts, with the map's code, just before they are taken there. `go`: how they are taken there,
+ * in place of going straight onto the map (the atlas sails the crew's ship there first, then goes on).
  */
-export function useMuster(me: string | null, { pushed, poll = 0, onStart }: { pushed?: Muster | null; poll?: number; onStart?: (muster: Muster) => void }): MusterState {
+export function useMuster(me: string | null, { pushed, poll = 0, onStart, go }: { pushed?: Muster | null; poll?: number; onStart?: (muster: Muster) => void; go?: (muster: Muster) => void }): MusterState {
   const [muster, setMuster] = useState<Muster | null>(pushed ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +68,8 @@ export function useMuster(me: string | null, { pushed, poll = 0, onStart }: { pu
   // It has started, and this player said they were coming: off they go, once.
   const started = useRef(onStart);
   started.current = onStart;
+  const going = useRef(go);
+  going.current = go;
   useEffect(() => {
     if (!muster?.code || !me || !isReady(muster, me) || muster.left?.includes(me)) return;
     try {
@@ -76,7 +79,8 @@ export function useMuster(me: string | null, { pushed, poll = 0, onStart }: { pu
       // Storage is off: they are taken there each time it is told, which is once or twice.
     }
     started.current?.(muster);
-    location.hash = `zone/${muster.code}`;
+    if (going.current) going.current(muster);
+    else location.hash = `zone/${muster.code}`;
   }, [muster, me]);
   const say = useCallback((answer: MusterAnswer, left?: string[]) => {
     setBusy(true);

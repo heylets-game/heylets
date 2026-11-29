@@ -17,14 +17,9 @@ line off once it is done.
 
 ## Ships
 
-- A map's own limit is still six heroes (zone.ts `MAX_PARTY`, `othersOn` in `server/routes/shared.ts`, `sailTo` in
-  `HarborView.tsx`): heroes who sail out to a map after it was made can take it past what the crew's ship carries.
-  Carry the ship's number on the map's options and hold joining to it.
 - The fountain makes no sound (the waygate's burst had one): add running water near it in `audio/manifest.ts`.
 - The middle pier head is the ship's now: "Cast a line" there is only the second button, and only while the crew
   has no map open. Give `Here` more than one `also`, or move the ship's boarding hex one step back along the pier.
-- The atlas does not yet show which places are past the ship's reach (PR 2 owns `AtlasLayer.ts`): mark them, and
-  say which ship is needed, instead of only refusing on setting out (`reachProblem` in `voyage/ships.ts`).
 - Ship numbers (`SHIPS` in `packages/world/src/voyage/ships.ts`) and the Brig's and Galleon's costs in
   `projects.ts` are first guesses: tune them once voyages are played.
 
@@ -64,18 +59,12 @@ line off once it is done.
 
 ## Voyages
 
-- A passage is sailed on the crew's own ship with her hull as the yard keeps it (`passageShip` in
-  `apps/game/src/server/atlas.ts`), but what the voyage takes off her hull is not written back to `crew_ships` when
-  it ends (`apps/game/src/server/db/ships.ts`).
-- Stations still to build (`STATIONS` in `packages/world/src/voyage/voyage.ts`): pump, crow's nest. Hull hits only take
-  hull off: no breaches to mend with planks yet, and nobody goes overboard. The spitting squid (`squid` in `content.ts`)
-  never moves: a `swims` flag that lets sea creatures move through the water ring is still to do.
-- The harpoon is a tap on what is adrift (`zone/Voyage.tsx`): the sweeping aim, a line drawn to what was struck and a
-  reel-in (`SpellFx.harpoon`) are not done, and a second line into wreckage shows nothing while it holds.
-- "Sail on" after a passage opens the atlas on the island past it: a charter is still laid in there and the crew
-  set out afresh (a muster). Sailing straight on, with the same crew and no trip through the atlas, is not built.
-- A passage's mark on the atlas is a place's marker (`AtlasLayer`): it wants its own (a buoy), and the ship is not
-  drawn sailing the route. A silent run past a passage has no night-sail moment.
+- Stations still to build (`STATIONS` in `packages/world/src/voyage/voyage.ts`): a crow's nest. A hero shoved
+  overboard climbs straight back: the plan's rule (hauled back at the stern next round, hurt and Slowed) is not built.
+  The spitting squid (`squid` in `content.ts`) never moves: a `swims` flag that lets sea creatures move through the
+  water ring is still to do.
+- The crew's ship on the atlas (`atlas/AtlasSea.ts`) sails straight along the routes' dashes, so she crosses the
+  islands they cross: she could keep to the water, round the coasts.
 - A major sea trouble (a kraken, a giant squid): `SEA_TROUBLE` in `packages/world/src/voyage/trouble.ts` already
   sends a single major trouble in place of the minor ones a quarter of the time, but none is written: it wants the
   enemy (a boss in `content.ts` ENEMIES, its model in `render/figures.ts`) and how it looks coming (a `SEA_THINGS`
