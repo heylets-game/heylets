@@ -99,9 +99,11 @@ export interface KeeperFitting {
   /** Drawn this far (in world units, along +x and +z) from the middle of its hex: the keeper's workpiece is pulled in to within their reach. */
   x?: number;
   z?: number;
+  /** Stood back against the walls beside it (the client slides it to them). Every fitting but a workpiece pulled in to its keeper. */
+  flush: boolean;
 }
 
-const fit = (id: number, model: string, col: number, row: number, facing = 0, pull?: { x: number; z: number }): KeeperFitting => ({ id, model, ...at(col, row), facing, ...pull });
+const fit = (id: number, model: string, col: number, row: number, facing = 0, pull?: { x: number; z: number }): KeeperFitting => ({ id, model, ...at(col, row), facing, ...pull, flush: !pull });
 
 /** How a keeper keeps busy: hammering at their anvil, stirring their cauldron, chopping at their block, or grinding a stone on their wheel, which is the fitting `fitting`. */
 export interface KeeperWork {

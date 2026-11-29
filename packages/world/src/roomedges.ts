@@ -174,3 +174,18 @@ export function onFloorPart(cut: EdgeCut, dx: number, dz: number, clear = 0): bo
   if (cut.cut === "end") return dz * cut.room >= clear;
   return dx * cut.rx >= clear && dz * cut.rz >= clear;
 }
+
+/**
+ * The outline of a wall hex's column as it stands, round the hex's middle, in hex radii: the whole hexagon, or
+ * what is left of it once the floor has its part (`edgeFills`). Its edges are the column's faces, the straight
+ * ones included, so whoever draws the column or dresses its faces (wall panels, paper) works from the same shape.
+ */
+export function wallOutline(cut?: EdgeCut): [number, number][] {
+  const a = Math.sqrt(3) / 2;
+  if (!cut) return [[0, -1], [a, -0.5], [a, 0.5], [0, 1], [-a, 0.5], [-a, -0.5]];
+  if (cut.cut === "side") return [[0, -1], [-cut.room * a, -0.5], [-cut.room * a, 0.5], [0, 1]];
+  if (cut.cut === "end") return [[-a, 0], [-a, -cut.room / 2], [0, -cut.room], [a, -cut.room / 2], [a, 0]];
+  // All of the hex but the quarter inside the room, from the hex's middle (the room's corner).
+  const { rx, rz } = cut;
+  return [[0, 0], [0, rz], [-rx * a, rz / 2], [-rx * a, -rz / 2], [0, -rz], [rx * a, -rz / 2], [rx * a, 0]];
+}

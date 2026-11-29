@@ -106,7 +106,9 @@ line off once it is done.
   `cutColumn` and `wallSide` in `WorldRenderer.ts` and the floor fill in `render/ambience.ts`). Furniture stands on
   the floor half by its footprint (`onCutFloor` in `hutroom.ts`), anchored on the floor hex beside it: it cannot be
   anchored on the half itself, small things cannot be set down there, and nobody walks there. Corners are squared
-  (a quarter of the corner hex goes to the floor); a wall with floor on both sides of it is left whole. A corner's
-  face along the side wall takes wallpaper but nothing can be hung on it. Several
+  (a quarter of the corner hex goes to the floor); a wall with floor on both sides of it is left whole. Paper and
+  panelling follow the walls as drawn (`wallSheets` in `hutroom.ts`), so they also cover the stretches by each
+  corner that face only a cut wall's floor half, but nothing can be hung on those (a wall piece hangs on a hex side
+  that faces a floor hex, `wallFaces`). Several
   hex sides share one straight face (a third each on a side wall, half each on a back or front wall), so two wide
   things hung on neighbouring sides of one wall hex can overlap.

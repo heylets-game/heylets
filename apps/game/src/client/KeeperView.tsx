@@ -119,7 +119,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
       // A forge stands on stone: the smithy is flagged; the apothecary and the galley keep their boards.
       floor: shop === "smithy" ? "flags" : "planks",
       props: [
-        ...place.fittings.map((f) => ({ id: f.id, model: f.model, pos: { q: f.q, r: f.r }, facing: f.facing, x: f.x, z: f.z })),
+        ...place.fittings.map((f) => ({ id: f.id, model: f.model, pos: { q: f.q, r: f.r }, facing: f.facing, x: f.x, z: f.z, flush: f.flush })),
         // What hangs on the walls (the smith's weapons), each on its wall hex's side facing the room.
         ...keeperWallPieces(shop).map((w) => ({ id: w.id, model: w.model, pos: w.pos, facing: w.side, mount: true, x: 0, y: w.y })),
       ],

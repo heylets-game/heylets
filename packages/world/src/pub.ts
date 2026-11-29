@@ -71,19 +71,21 @@ export interface PubFitting {
   q: number;
   r: number;
   facing: number;
+  /** Stood back against the walls beside it (the client slides it to them): a keg or the hearth, not a table out in the room. */
+  flush?: boolean;
 }
 
-const fit = (id: number, model: string, col: number, row: number, facing = 0): PubFitting => ({ id, model, ...at(col, row), facing });
+const fit = (id: number, model: string, col: number, row: number, facing = 0, flush = false): PubFitting => ({ id, model, ...at(col, row), facing, ...(flush ? { flush } : {}) });
 
 /** The furniture. It never moves, and it is walked around. */
 export const PUB_FITTINGS: PubFitting[] = [
   fit(1, "bar", 2, 2),
   fit(2, "bar", 3, 2),
   fit(3, "bar", 4, 2),
-  fit(4, "keg", 1, 1),
-  fit(5, "keg", 5, 1),
+  fit(4, "keg", 1, 1, 0, true),
+  fit(5, "keg", 5, 1, 0, true),
   // The great fireplace, built into the corner where the back wall meets the side wall, facing out across the room.
-  fit(6, "pub_hearth", 9, 1, 1),
+  fit(6, "pub_hearth", 9, 1, 1, true),
   fit(7, "table", 8, 3),
   fit(8, "chair", 7, 3, 1),
   fit(9, "chair", 9, 3, 4),
@@ -93,7 +95,7 @@ export const PUB_FITTINGS: PubFitting[] = [
   fit(13, "table", 9, 6),
   fit(14, "chair", 8, 6, 1),
   // The salesmen's sea chest, beside the corner they take.
-  fit(15, "chest", 10, 6, 5),
+  fit(15, "chest", 10, 6, 5, true),
   // A timber pillar at the end of the bar, holding up the roof, with notices pinned to it. 
   fit(16, "pillar", 5, 2),
 ];
