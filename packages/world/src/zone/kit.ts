@@ -456,8 +456,18 @@ export const TACTICS: Record<string, Tactic> = {
   rejuvenate: mend(5, { cooldown: 1, echo: 1, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
   sea_slash: melee({ surface: { kind: "water", rounds: 3, self: true }, scales: standardScaling("wis") }),
   binding_kelp: spell(4, { cost: 1, bind: { slowed: 1, stunned: 1 }, cooldown: 1, scales: [{ what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
-  coral_burst: spell(3, { shape: "cone", length: 3 }),
-  restore: mend(5, { cost: 1, cooldown: 2, cleanse: true }),
+  coral_burst: spell(3, {
+    shape: "cone",
+    length: 3,
+    scales: [
+      { what: "save_dc", by: "wis", add: 1, per: 10 },
+      { what: "save_dc", by: "vit", add: 1, per: 10 },
+      { what: "save_or.stacks", by: "wis", add: 1, per: 10 },
+      { what: "save_or.stacks", by: "vit", add: 1, per: 10 },
+      { what: "save_or.stacks", by: "agi", add: 1, per: 10 },
+    ],
+  }),
+  restore: mend(5, { cost: 1, cooldown: 2, cleanse: true, scales: [{ what: "heal", by: "wis", add: 1, per: 4 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
   // Druid class abilities
   coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral" }),
   aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS }),
