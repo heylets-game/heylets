@@ -61,6 +61,7 @@ export function zoneOptions(raw: unknown): ZoneOptions {
     party: whole(o.party, 1, PARTY_SIZES.length, d.party),
     level: whole(o.level, 1, 40, d.level),
     ...(o.delve === true ? { delve: true } : {}),
+    ...(o.isle === true ? { isle: true } : {}),
     ...(cleanMods(o.mods).length > 0 ? { mods: cleanMods(o.mods) } : {}),
     ...(typeof o.tier === "number" && Number.isFinite(o.tier) && o.tier >= 1 ? { tier: Math.min(ATLAS_TIERS, Math.round(o.tier)) } : {}),
     ...(typeof o.name === "string" && o.name.trim() ? { name: o.name.trim().slice(0, 40) } : {}),

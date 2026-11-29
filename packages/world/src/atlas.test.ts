@@ -292,7 +292,7 @@ describe("the climates", () => {
           // Its map's ground is all of that climate, and what lies round its land is the climate's own too.
           const plan = generateZone(`${seed}:${node.id}`, options);
           expect(plan.map.tiles.every((t) => t.clime === node.clime), node.id).toBe(true);
-          expect(plan.scene, node.id).toEqual({ site: options.site, backdrop: backdropOf(options.site as SiteId, node.clime, options.biome) });
+          expect(plan.scene, node.id).toEqual({ site: options.site, backdrop: backdropOf(options.site as SiteId, node.clime, options.biome, true) });
         }
       }
       expect(Object.keys(laid).sort(), seed).toEqual(CLIMES.filter((c) => c !== "greenwood").sort());
@@ -464,13 +464,11 @@ describe("the land a place stands on", () => {
           expect(biomes.has("plains"), kind).toBe(false);
           expect(biomes.has("sand"), kind).toBe(true);
         }
-        // A shore stands in the sea, with a beach where the land meets it. (The ashlands have no sea: theirs stands
-        // in the fire. Nor is the mire's open water: its shore is mud and black pools, in the mist, save at a cove.)
-        if (ground === "shore" && node.clime !== "ash" && node.clime !== "mire") {
-          expect(plan.scene!.backdrop, kind).toBe("sea");
-          expect(plan.map.tiles.filter((t) => t.biome === "sand").length, kind).toBeGreaterThan(12);
-        } else if (ground === "shore") expect(plan.scene!.backdrop, kind).toBe(node.clime === "ash" ? "lava" : options.site === "cove" ? "sea" : "mist");
-        else expect(plan.scene!.backdrop, kind).not.toBe("sea");
+        // Every landfall is an island the party rows to: it stands in the sea, the ashlands' and the mire's too. A
+        // shore is beach all round; anywhere else there is a short beach where the boat comes in.
+        expect(options.isle, kind).toBe(true);
+        expect(plan.scene!.backdrop, kind).toBe("sea");
+        expect(plan.map.tiles.filter((t) => t.biome === "sand").length, kind).toBeGreaterThan(ground === "shore" ? 12 : 3);
         if (node.clime === "mire") expect(biomes.has("mud"), kind).toBe(true);
         // Whatever ground is laid costs what open ground costs to cross (only trees cost more, and water and rock bar the way).
         for (const b of biomes) if (b !== "forest" && b !== "water" && b !== "rock") expect(MOVE_COST[b], `${kind} ${b}`).toBe(1);
@@ -508,7 +506,7 @@ describe("lookouts and lairs", () => {
     for (const site of ["crag", "citadel"]) {
       for (const lookout of of(site).slice(0, 2)) {
         const state = createZone("TEST", `lookout:${lookout.id}`, nodeOptions(seed, lookout, 2));
-        expect(state.scene, lookout.id).toEqual({ site, backdrop: backdropOf(site as SiteId, lookout.clime, lookout.biome) });
+        expect(state.scene, lookout.id).toEqual({ site, backdrop: backdropOf(site as SiteId, lookout.clime, lookout.biome, true) });
         expect(siteInside(state.scene!.site), lookout.id).toBe(site === "citadel");
         // Nobody on a lookout is a boss, wherever it is held from.
         expect(state.units.some((u) => u.side === "enemy" && ENEMIES[u.kind].boss), lookout.id).toBe(false);
@@ -541,7 +539,7 @@ describe("lookouts and lairs", () => {
       for (const lair of of(site).slice(0, 4)) {
         const options = nodeOptions(seed, lair, 3);
         const state = createZone("TEST", `lair:${lair.id}`, options);
-        expect(state.scene, lair.id).toEqual({ site, backdrop: backdropOf(site as SiteId, lair.clime, lair.biome) });
+        expect(state.scene, lair.id).toEqual({ site, backdrop: backdropOf(site as SiteId, lair.clime, lair.biome, true) });
         expect(siteOpen(state.scene!.site), lair.id).toBe(site === "den");
         const foes = state.units.filter((u) => u.side === "enemy");
         const bosses = foes.filter((u) => ENEMIES[u.kind].boss);

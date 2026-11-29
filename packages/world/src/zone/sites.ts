@@ -75,7 +75,24 @@ export interface SiteDef {
   chasm?: boolean;
   /** What stands about on open ground, besides trees: props (props.ts), picked at random. */
   scatter: string[];
+  /** How its land meets the sea, where the sea lies round it (`shoreOf`). Left out: as any other place does. */
+  shore?: Shore;
 }
+
+/**
+ * How a place's land meets the sea round it: how many hexes of open water are drawn out from the land, and where
+ * the low ground turns to sand. `beach` "all" is a coast that is beach all round; a number is a stretch of beach
+ * that far either way from where the party's boat comes in, and the rest of the shore is whatever the land is.
+ */
+export interface Shore {
+  sea: number;
+  beach: "all" | number;
+}
+
+/** A place on the shore: the sea along its edge, and sand all the way round. */
+export const COAST_SHORE: Shore = { sea: 2, beach: "all" };
+/** An island the party rows to (ZoneOptions `isle`): the sea all round, and a short beach where the boat is drawn up. */
+export const ISLE_SHORE: Shore = { sea: 2, beach: 3 };
 
 export const SITES = {
   wilds: { name: "Wilds", blurb: "Open country, with something camped in it.", backdrop: "mist", pieces: ["camp", "henge", "watch", "camp"], factions: ["wolves", "raiders", "spiders", "coven"], woods: 0.5, water: 0.25, scatter: ["boulder", "boulder", "great_tree", "dead_tree"] },
@@ -87,7 +104,7 @@ export const SITES = {
   icefield: { name: "Icefield", blurb: "Snow over stone, and a shrine nobody has swept in an age.", backdrop: "frost", pieces: ["henge", "watch", "keep", "camp"], factions: ["frost", "frostdead", "raiders", "frost"], woods: 0.3, water: 0.1, scatter: ["ice_spire", "ice_spire", "boulder", "standing_stone", "crystal"] },
   fen: { name: "Fen", blurb: "Black water, boardwalks, and huts on legs.", backdrop: "mist", pieces: ["stilts", "henge", "stilts", "camp"], factions: ["fen", "coven", "spiders", "fen"], woods: 0.35, water: 0.9, scatter: ["dead_tree", "mushrooms", "mushrooms", "boulder"] },
   caldera: { name: "Caldera", blurb: "Cinders, black glass, and the glow from below.", backdrop: "lava", pieces: ["forge", "hall", "watch", "camp"], factions: ["ash", "cult", "giants", "ash"], woods: 0.05, water: 0.6, chasm: true, scatter: ["basalt", "basalt", "boulder", "dead_tree", "obelisk"] },
-  cove: { name: "Cove", blurb: "A landing, and whoever got there first.", backdrop: "sea", pieces: ["camp", "watch", "keep", "camp"], factions: ["raiders", "cult", "giants", "raiders"], woods: 0.2, water: 0.2, scatter: ["boulder", "barrels", "dead_tree", "cart"] },
+  cove: { name: "Cove", blurb: "A landing, and whoever got there first.", backdrop: "sea", pieces: ["camp", "watch", "keep", "camp"], factions: ["raiders", "cult", "giants", "raiders"], woods: 0.2, water: 0.2, scatter: ["boulder", "barrels", "dead_tree", "cart"], shore: COAST_SHORE },
   crag: { name: "Crag", blurb: "A hill in steps, and whoever holds the top sees everything.", backdrop: "mist", pieces: ["crag", "camp", "watch"], factions: ["raiders", "wolves", "giants"], woods: 0.2, water: 0.05, scatter: ["boulder", "boulder", "standing_stone", "dead_tree"] },
   den: { name: "Den", blurb: "Something big sleeps here, and its own kind keep it company.", backdrop: "mist", pieces: ["den", "camp", "henge"], factions: ["wolves", "spiders", "coven"], woods: 0.4, water: 0.15, scatter: ["boulder", "ribs", "dead_tree", "great_tree"] },
   citadel: { name: "Stronghold", blurb: "Inside the walls: guardrooms, a gallery, and a great hall with somebody in the high seat.", backdrop: "dark", inside: "halls", pieces: [], factions: ["raiders", "giants", "cult", "raiders"], woods: 0, water: 0, scatter: ["barrels", "table", "weapon_rack", "statue", "bookshelf", "cage"] },
@@ -156,17 +173,31 @@ export function siteFor(biome: ZoneBiome | SiteGround, clime: Clime | undefined,
 
 /**
  * What lies under and round a site's land, in a climate; and, where the map's ground is given, on that ground.
+ * On an island the party rowed to (`isle`) it is the sea, always, unless the place is under a roof or under ground.
  * A place on the shore stands in the sea whatever it is (save in the ashlands, which have none: what lies round
  * the land there is the fire; and in the mire, whose shore is black pools in the mist, not open water). Anywhere
  * else it is the climate's own, or where the climate has none (the greenwood and the mire) the site's: mist, or
  * the abyss under a ruin. The sea, lava and the dark are a site's for good.
  */
-export function backdropOf(site: SiteId, clime: Clime | undefined, ground?: ZoneBiome): Backdrop {
+export function backdropOf(site: SiteId, clime: Clime | undefined, ground?: ZoneBiome, isle?: boolean): Backdrop {
   const own = SITES[site].backdrop;
-  if (own === "sea" || own === "lava" || own === "dark") return own;
+  if (own === "dark") return own;
+  // An island the party rowed to is in the sea whatever it is, the ashlands' and the mire's too: the boat came by water.
+  if (isle) return "sea";
+  if (own === "sea" || own === "lava") return own;
   if (own !== "abyss" && ground === "shore" && clime !== "ash" && clime !== "mire") return "sea";
   // A climate with a sky of its own keeps it over an abyss too: ruins in the dunes are ruins in the sun.
   return (clime && CLIME_BACKDROP[clime]) || own;
+}
+
+/**
+ * How a site's land meets the sea, if the sea lies round it (`backdropOf`), or null where it does not: the site's
+ * own shore if it has one, a short beach at the landing on an island rowed to, and otherwise a coast of sand.
+ */
+export function shoreOf(site: SiteId, clime: Clime | undefined, ground?: ZoneBiome, isle?: boolean): Shore | null {
+  if (backdropOf(site, clime, ground, isle) !== "sea") return null;
+  const own: SiteDef = SITES[site];
+  return own.shore ?? (isle && ground !== "shore" ? ISLE_SHORE : COAST_SHORE);
 }
 
 /** What each climate's country is called when a place in it is named; in the greenwood, by the ground the place stands on. */
