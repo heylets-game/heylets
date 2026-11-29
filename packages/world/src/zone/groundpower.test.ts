@@ -4,7 +4,7 @@ import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../te
 import { makeRng } from "../rng";
 import { throwableFor, tacticFor } from "./abilityscale";
 import { THROWABLES, TACTICS } from "./kit";
-import { GROUND, placeSurface, standInSurface } from "./surfaces";
+import { GROUND, groundBonusText, placeSurface, standInSurface } from "./surfaces";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
@@ -67,6 +67,14 @@ describe("ground grown by its maker", () => {
     placeSurface(ctx, [beside], "fire", 2, "ann", { damage: 4 });
     expect(ctx.state.surfaces[posKey(pos)]).toMatchObject({ kind: "fire", power: { damage: 4 } });
     expect(ticks(ctx, foe).some((t) => t.amount === (GROUND.fire!.damage as number) + 4)).toBe(true);
+  });
+
+  it("says what its maker grew it by, for its hover card, and nothing for ground as its kind is", () => {
+    expect(groundBonusText({ kind: "fire" })).toBeUndefined();
+    expect(groundBonusText({ kind: "fire", power: { damage: 3, applies: 2 } })).toBe("Stronger for whoever laid it: +3 damage, +2 stacks of Burning.");
+    expect(groundBonusText({ kind: "ice", power: { dc: 2, applies: 1 } })).toBe("Stronger for whoever laid it: +1 turns of Prone, +2 to the save against it.");
+    // Water hurts no one: a damage bonus on it says nothing.
+    expect(groundBonusText({ kind: "water", power: { damage: 4 } })).toBeUndefined();
   });
 
   it("an ability's ground grows with its user, from a part that counts what it leaves out as 0", () => {

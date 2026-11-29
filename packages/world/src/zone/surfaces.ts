@@ -81,6 +81,31 @@ function groundHurt(ctx: Ctx, kind: SurfaceKind, power: GroundPower | undefined)
 /** How much of what `kind` of ground leaves it leaves, grown by `power`: never less than 1. */
 const groundApplies = (kind: SurfaceKind, power: GroundPower | undefined): number => Math.max(1, (GROUND[kind]?.applies?.amount ?? 1) + (power?.applies ?? 0));
 
+/** How what a kind of ground leaves is counted, for its bonus line (groundBonusText). */
+const APPLIES_AS: Partial<Record<Condition, string>> = {
+  burning: "stacks of Burning",
+  poisoned: "turns of Poisoned",
+  wet: "turns of Wet",
+  slowed: "turns of Slowed",
+  prone: "turns of Prone",
+};
+
+/**
+ * What a hex of ground does over what its kind always does, from whoever laid it (GroundSurface `power`), as a line for
+ * its hover card: "Stronger for its maker: +3 damage, +2 stacks of Burning." Undefined for ground as its kind is.
+ */
+export function groundBonusText(ground: Pick<GroundSurface, "kind" | "power">): string | undefined {
+  const p = ground.power;
+  if (!p) return undefined;
+  const of = GROUND[ground.kind];
+  const parts = [
+    p.damage && of?.damage !== undefined ? `${p.damage > 0 ? "+" : ""}${p.damage} damage` : "",
+    p.applies && of?.applies ? `${p.applies > 0 ? "+" : ""}${p.applies} ${APPLIES_AS[of.applies.kind] ?? of.applies.kind}` : "",
+    p.dc && of?.dc !== undefined ? `${p.dc > 0 ? "+" : ""}${p.dc} to the save against it` : "",
+  ].filter(Boolean);
+  return parts.length > 0 ? `Stronger for whoever laid it: ${parts.join(", ")}.` : undefined;
+}
+
 /** What a save against `kind` of ground must reach, grown by `power`. */
 const groundDc = (kind: SurfaceKind, power: GroundPower | undefined): number => (GROUND[kind]?.dc ?? 0) + (power?.dc ?? 0);
 
