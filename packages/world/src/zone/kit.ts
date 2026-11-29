@@ -167,8 +167,11 @@ export interface Tactic {
    * a blow lands first, and the move after it is the user's choice (no `at`, no move).
    */
   blink?: { range: number; carry?: boolean };
-  /** Pickpocket: gold equal to the user's level from an enemy whose pockets are not picked yet. Used Unseen it is no blow, just the gold, and does not give the user away. */
-  steal?: boolean;
+  /**
+   * Pickpocket: gold equal to the user's level and `gold` more (which can grow: "steal.gold") from an enemy whose
+   * pockets are not picked yet. Used Unseen it is no blow, just the gold, and does not give the user away.
+   */
+  steal?: { gold: number };
   /** Makes the user and every ally within `range` of them Unseen for `rounds` of each one's turns. */
   hide?: { range: number; rounds: number };
   /** Slips the user and the ally a fire bomb each (the user two, used on themselves), good for `rounds` of each one's turns (Contraband). */
@@ -500,7 +503,18 @@ export const TACTICS: Record<string, Tactic> = {
   // Rogue class abilities
   smugglers_route: { cost: 1, reach: "spell", range: ROUTE_RANGE, shape: "self", cooldown: 4, blink: { range: ROUTE_RANGE, carry: true } },
   sneak: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 5, hide: SNEAK },
-  pickpocket: melee({ cost: 1, steal: true, cooldown: 1, dice: { n: 1, d: 6, plus: 0 } }),
+  pickpocket: melee({
+    cost: 1,
+    steal: { gold: 0 },
+    cooldown: 1,
+    dice: { n: 1, d: 6, plus: 0 },
+    scales: [
+      { what: "damage", by: "dex", add: 1, per: 4 },
+      { what: "to_hit", by: "dex", add: 1, per: 5 },
+      { what: "steal.gold", by: "dex", add: 1, per: 5 },
+      { what: "steal.gold", by: "agi", add: 1, per: 10 },
+    ],
+  }),
   tactical_retreat: melee({ cooldown: 3, blink: { range: RETREAT_RANGE }, dice: { n: 2, d: 6, plus: 0 } }),
   contraband: mend(5, { cost: 1, cooldown: 4, smuggle: CONTRABAND }),
   // Druid

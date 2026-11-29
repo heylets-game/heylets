@@ -544,10 +544,11 @@ function inspireNearest(ctx: Ctx, unit: Unit, target: Unit): void {
 }
 
 /** Pickpocket: gold equal to the user's level, from an enemy whose pockets are not picked yet. A stand-in shows it but banks none. */
-function pocket(ctx: Ctx, unit: Unit, target: Unit): void {
+/** `extra`: the gold a hand takes over the user's level (Tactic `steal.gold`, as the user grows it). */
+function pocket(ctx: Ctx, unit: Unit, target: Unit, extra = 0): void {
   if (target.picked || target.side !== "enemy") return;
   target.picked = true;
-  const gold = Math.max(1, unit.level);
+  const gold = Math.max(1, unit.level + extra);
   if (!unit.controller) ctx.effects.push({ type: "grant", heroId: unit.id, xp: 0, resources: {}, gold });
   ctx.events.push({ t: "spoils", id: unit.id, xp: 0, resources: {}, gold });
 }
@@ -1191,7 +1192,7 @@ function useSingle({ ctx, unit, def, tactic, aim, wasUnseen }: AbilityUse): bool
   if (shoved && tactic.knockSave) shoved = !saveRoll(ctx, target, "str", saveDc(unit, def), `Resist ${def.name}`).ok;
   if (shoved) knockBack(ctx, unit, target, tactic.knockback ?? 0);
   if (landed && tactic.pull && !target.down) pull(ctx, unit, target, tactic.pull);
-  if (tactic.steal && landed) pocket(ctx, unit, target);
+  if (tactic.steal && landed) pocket(ctx, unit, target, tactic.steal.gold);
   if (tactic.inspire && landed) inspireNearest(ctx, unit, target);
   if (tactic.curse && landed) layCurse(ctx, unit, target, "drowning_curse", tactic.curse.rounds);
   if (tactic.blackSpot && landed) layCurse(ctx, unit, target, "black_spot", tactic.blackSpot.rounds);

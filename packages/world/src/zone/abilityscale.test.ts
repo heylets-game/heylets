@@ -77,8 +77,15 @@ describe("how an ability grows", () => {
   }));
 
   it("keeps dice set outright while nothing grows them, and makes them again from their average when something does", () => {
-    expect(damageDice(hero({ dex: 4 }, 1), ABILITIES.pickpocket)).toEqual(abilityDice(ABILITIES.pickpocket));
-    expect(damageDice(hero({ dex: 11 }, 4), ABILITIES.pickpocket)).toEqual(diceFor(3.5 + statBonus(11) + 2));
+    // Pickpocket's 1d6 grows 1 for every 4 Dexterity, and not with level.
+    expect(damageDice(hero({ dex: 3 }, 5), ABILITIES.pickpocket)).toEqual(abilityDice(ABILITIES.pickpocket));
+    expect(damageDice(hero({ dex: 11 }, 4), ABILITIES.pickpocket)).toEqual(diceFor(3.5 + 2));
+  });
+
+  it("Pickpocket takes 1 more gold for every 5 Dexterity and every 10 Agility, together", () => {
+    expect(tacticFor(hero({ dex: 0, agi: 0 }), "pickpocket").steal).toEqual({ gold: 0 });
+    // 10 Dexterity and 10 Agility: 2 for the Dexterity, 1 for the Agility.
+    expect(tacticFor(hero({ dex: 10, agi: 10 }), "pickpocket").steal).toEqual({ gold: 3 });
   });
 
   it("grows a number its own scales say nothing of as every ability's does", () => {

@@ -36877,7 +36877,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
         "what": "pickpocket",
       },
       {
-        "gold": 3,
+        "gold": 4,
         "id": "ann",
         "resources": {},
         "t": "spoils",
@@ -36987,7 +36987,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
         "what": "pickpocket",
       },
       {
-        "gold": 3,
+        "gold": 4,
         "id": "ann",
         "resources": {},
         "t": "spoils",
@@ -37097,7 +37097,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
         "what": "pickpocket",
       },
       {
-        "gold": 3,
+        "gold": 4,
         "id": "ann",
         "resources": {},
         "t": "spoils",

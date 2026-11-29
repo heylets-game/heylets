@@ -3703,7 +3703,8 @@ describe("the Rogue's class abilities", () => {
       expect(first.state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
       const hit = first.events.some((e) => e.t === "hit" && e.target === dummy);
       const gold = first.effects.filter((e) => e.type === "grant").map((e) => e.gold);
-      expect(gold).toEqual(hit ? [3] : []);
+      // Her level, and what her Dexterity and Agility add.
+      expect(gold).toEqual(hit ? [3 + tacticFor(unit(state, "ann"), "pickpocket").steal!.gold] : []);
       if (!hit) {
         missed += 1;
         continue;
@@ -3729,7 +3730,7 @@ describe("the Rogue's class abilities", () => {
     const s = step(state, use("pickpocket", { target: dummy }));
     expect(s.events.some((e) => e.t === "roll")).toBe(false);
     expect(unit(s.state, dummy).hp).toBe(hp);
-    expect(s.effects).toEqual([{ type: "grant", heroId: "ann", xp: 0, resources: {}, gold: 1 }]);
+    expect(s.effects).toEqual([{ type: "grant", heroId: "ann", xp: 0, resources: {}, gold: unit(state, "ann").level + tacticFor(unit(state, "ann"), "pickpocket").steal!.gold }]);
     expect(has(s.state, "ann", "invisible")).toBe(true);
   });
 
