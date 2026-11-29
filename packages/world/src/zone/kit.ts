@@ -84,6 +84,8 @@ export interface Tactic {
    * left out counts from 0. None: ground as its kind always is.
    */
   ground?: GroundPower;
+  /** The kinds of ground `ground` is for, of those it lays: the rest are as their kind always is (Unholy Waters: its fire, not its water). Every kind unless said. */
+  groundKinds?: readonly SurfaceKind[];
   /**
    * More damage against one with this condition, as a percentage of what the blow does (`pct`: 10 is a tenth more,
    * rounded down). Its `against.pct` can grow (`scales`), as Shock's does with Dexterity.
@@ -615,7 +617,22 @@ export const TACTICS: Record<string, Tactic> = {
   curse_of_drowning: spell(5, { cost: 1, cooldown: 4, sure: true, curse: DROWNING_CURSE, dice: { n: 1, d: 4, plus: 2 } }),
   summon_sunken_sailors: { cost: 3, reach: "spell", range: 3, shape: "self", cooldown: 5, summon: "sunken_sailors" },
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, redSky: RED_SKY }),
-  unholy_waters: spell(5, { cost: 1, shape: "blast", radius: 1, cooldown: 3, unholy: UNHOLY_WATERS }),
+  unholy_waters: spell(5, {
+    cost: 1,
+    shape: "blast",
+    radius: 1,
+    cooldown: 3,
+    unholy: UNHOLY_WATERS,
+    // Its fire grows with the Warlock: the water it lays is as water always is.
+    ground: {},
+    groundKinds: ["fire"],
+    scales: [
+      { what: "ground.damage", by: "int_stat", add: 1, per: 4 },
+      { what: "ground.damage", by: "dex", add: 1, per: 6 },
+      { what: "ground.applies", by: "int_stat", add: 1, per: 5 },
+      { what: "ground.applies", by: "dex", add: 1, per: 5 },
+    ],
+  }),
   the_black_spot: spell(5, { cooldown: 5, sure: true, blackSpot: BLACK_SPOT }),
   // The sunken sailors' own
   sailor_pistol: shot(4),

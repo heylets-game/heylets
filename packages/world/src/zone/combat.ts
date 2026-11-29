@@ -19,7 +19,7 @@ import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollSho
 import { seenByHeroes } from "./light";
 import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, letGoTorch, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
-import { FIELD_KINDS, type Budget, type CommonAction, type FieldKind, type RollMod, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
+import { FIELD_KINDS, type Budget, type CommonAction, type FieldKind, type GroundPower, type RollMod, type SurfaceKind, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
 import { layCurse, drown } from "./drowning";
@@ -917,6 +917,10 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, save: bool
   if (sure && !target.down) inflict(ctx, target, sure);
 }
 
+/** What `tactic` grows ground of `kind` it lays by (Tactic `ground`), unless its `groundKinds` leave that kind out. */
+const groundOf = (tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
+  !tactic.groundKinds || tactic.groundKinds.includes(kind) ? tactic.ground : undefined;
+
 /** One attack roll with an ability against one target. Returns whether it landed. */
 function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: Unit): boolean {
   const melee = tactic.reach === "melee";
@@ -961,7 +965,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   // On a big one, what it leaves goes on the hex of it nearest the one who struck.
   const struck = nearOf(target, unit.pos);
   if (tactic.ignites) ignite(ctx, struck, unit.id);
-  if (tactic.surface) placeSurface(ctx, tactic.surface.self ? [struck, unit.pos] : [struck], tactic.surface.kind, tactic.surface.rounds, unit.id, tactic.ground);
+  if (tactic.surface) placeSurface(ctx, tactic.surface.self ? [struck, unit.pos] : [struck], tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
   return true;
 }
 
@@ -1002,7 +1006,7 @@ const cratesBeside = (state: ZoneState, unit: Unit) => cratesOn(state, hexNeighb
 function smash(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, crate: Poi): void {
   hurtCrate(ctx, crate, rollDice(ctx.rng, damageDice(unit, def)) + momentDamage(ctx.state, unit), { actor: unit.id, what: def.id });
   if (tactic.ignites) ignite(ctx, crate.pos, unit.id);
-  if (tactic.surface) placeSurface(ctx, [crate.pos], tactic.surface.kind, tactic.surface.rounds, unit.id, tactic.ground);
+  if (tactic.surface) placeSurface(ctx, [crate.pos], tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
 }
 
 /**
@@ -1099,7 +1103,7 @@ function useSplash({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolea
   const keys = new Set(area.map(posKey));
   const mended = rollHeal(ctx, unit, healDiceFor(unit, def));
   for (const u of state.units.filter((x) => x.side === unit.side && caught(x, keys))) heal(ctx, u, mended.total, { actor: unit.id, what: def.id, dice: mended });
-  placeSurface(ctx, area, "water", tactic.splash!.water, unit.id, tactic.ground);
+  placeSurface(ctx, area, "water", tactic.splash!.water, unit.id, groundOf(tactic, "water"));
   return true;
 }
 
@@ -1161,9 +1165,9 @@ function useUnholy({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
   const area = abilityArea(state, unit, ability, aim.at, undefined, aim.lean);
   const held = new Set(foesOf(state, unit).map((u) => posKey(u.pos)));
   const burning = area.filter((p) => held.has(posKey(p)));
-  placeSurface(ctx, area.filter((p) => !held.has(posKey(p))), "water", tactic.unholy!.water, unit.id, tactic.ground);
+  placeSurface(ctx, area.filter((p) => !held.has(posKey(p))), "water", tactic.unholy!.water, unit.id, groundOf(tactic, "water"));
   clearSurfaces(ctx, burning.filter((p) => ["water", "ice"].includes(state.surfaces[posKey(p)]?.kind ?? "")));
-  placeSurface(ctx, burning, "fire", tactic.unholy!.fire, unit.id, tactic.ground);
+  placeSurface(ctx, burning, "fire", tactic.unholy!.fire, unit.id, groundOf(tactic, "fire"));
   return true;
 }
 
@@ -1223,7 +1227,7 @@ function useSweep({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean
   });
   if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, line)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
   // It leaves the line awash: whoever ends up on it is soaked.
-  if (tactic.surface) placeSurface(ctx, line, tactic.surface.kind, tactic.surface.rounds, unit.id, tactic.ground);
+  if (tactic.surface) placeSurface(ctx, line, tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
   return true;
 }
 
@@ -1323,7 +1327,7 @@ function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean 
   if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, area)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
   landed = true;
   if (tactic.ignites) for (const pos of area) ignite(ctx, pos, unit.id);
-  if (tactic.surface) placeSurface(ctx, area, tactic.surface.kind, tactic.surface.rounds, unit.id, tactic.ground);
+  if (tactic.surface) placeSurface(ctx, area, tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
   return landed;
 }
 
