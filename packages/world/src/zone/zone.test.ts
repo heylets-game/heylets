@@ -5528,7 +5528,8 @@ describe("Sage weapons", () => {
     expect(tacticOf("st_elmos_fire").cooldown).toBe(3);
     expect(tacticOf("rust_armor").cooldown).toBe(2);
     expect(tacticOf("st_elmos_fire").cost).toBe(BONUS_AP);
-    expect(abilityDiceFor(ABILITIES.starbeam)).toEqual({ n: 1, d: 6, plus: 3 });
+    // Starbeam's dice are made from its damage, as every ability's are.
+    expect(tacticOf("starbeam").dice).toBeUndefined();
     expect(ABILITIES.rust_armor.saveOr).toEqual({ effect: "sundered", turns: 3 });
   });
 

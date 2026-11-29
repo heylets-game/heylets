@@ -1351,7 +1351,7 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     addCondition(ctx, target, "north_star", tactic.northStar.rounds);
   }
   if (tactic.regen) addCondition(ctx, target, "regenerating", tactic.regen.rounds);
-  if (tactic.starlit) addCondition(ctx, target, "north_star", tactic.starlit);
+  if (tactic.starlit) addCondition(ctx, target, "north_star", tactic.starlit, tactic.starlitStacks);
   if (tactic.sicken) addCondition(ctx, unit, "poisoned", tactic.sicken);
   if (tactic.standStrong) {
     const { shield, perFoe } = tactic.standStrong;

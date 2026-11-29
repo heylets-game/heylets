@@ -149,6 +149,11 @@ describe("how an ability grows", () => {
     expect(healAmount(user, ABILITIES.clarion_call, TACTICS.clarion_call.ripple, TACTICS.clarion_call.rippleGrowth)).toBe(TACTICS.clarion_call.ripple! - 1 + 4.5);
   });
 
+  it("St. Elmo's Fire leaves more Burning a blow with Wisdom and Intelligence together", () => {
+    // 2 × 9 Wisdom + 4 Intelligence = 22: 1 stack and +2.
+    expect(tacticFor(hero({ wis: 9, int_stat: 4 }), "st_elmos_fire").starlitStacks).toBe(3);
+  });
+
   it("Bash and Recover grow as they say", () => {
     const user = hero({ str: 12, wis: 9, vit: 7 }, 5);
     expect(damageDice(user, ABILITIES.bash)).toEqual(diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + 6));
