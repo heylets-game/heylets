@@ -488,7 +488,7 @@ export const TACTICS: Record<string, Tactic> = {
   peal: spell(4, { knockback: 1, knockSave: true }),
   clarion_call: mend(5, { cooldown: 2, ripple: 6 }),
   bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
-  hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY, scales: [{ what: "rally.pct", by: "agi", add: 0.5, per: 5 }] },
+  hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY, scales: [{ what: "rally.pct", by: "int_stat", add: 0.5, per: 5 }, { what: "rally.pct", by: "agi", add: 0.5, per: 5 }] },
   // Bard class abilities
   lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty" },
   dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty" },
