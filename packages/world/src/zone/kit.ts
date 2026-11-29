@@ -411,8 +411,18 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   bow_shot: shot(7, { scales: standardScaling("dex") }),
   take_aim: { ...guard(), steady: 1, cooldown: 1 },
-  tear: melee(),
-  snag: shot(3, { cooldown: 1 }),
+  tear: melee({
+    scales: [
+      ...standardScaling("dex"),
+      { what: "save_dc", by: "agi", add: 1, per: 5 },
+      { what: "save_or.stacks", by: "int_stat", add: 1, per: 10 },
+      { what: "save_or.stacks", by: "agi", add: 1, per: 10 },
+    ],
+  }),
+  snag: shot(3, {
+    cooldown: 1,
+    scales: [...standardScaling("dex"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }],
+  }),
   // Ship's guns
   pistol_shot: shot(6),
   pistol_whip: melee({ cost: 1, cooldown: 1 }),

@@ -48828,15 +48828,15 @@ exports[`golden B: hero abilities > tear 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             1,
           ],
-          "plus": 2,
-          "total": 3,
+          "plus": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -48886,7 +48886,7 @@ exports[`golden B: hero abilities > tear 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -48949,15 +48949,15 @@ exports[`golden B: hero abilities > tear 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             4,
           ],
-          "plus": 2,
-          "total": 6,
+          "plus": 3,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -49020,7 +49020,7 @@ exports[`golden B: hero abilities > tear 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -49083,15 +49083,15 @@ exports[`golden B: hero abilities > tear 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             1,
           ],
-          "plus": 2,
-          "total": 3,
+          "plus": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -49141,7 +49141,7 @@ exports[`golden B: hero abilities > tear 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
