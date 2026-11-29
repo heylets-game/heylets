@@ -869,6 +869,8 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
       { what: "save_dc", by: "dex", add: 1, per: 10 },
       { what: "ground.applies", by: "int_stat", add: 1, per: 5 },
       { what: "ground.applies", by: "agi", add: 1, per: 5 },
+      { what: "ground.damage", by: "dex", add: 1, per: 8 },
+      { what: "ground.damage", by: "agi", add: 1, per: 8 },
     ],
   },
   oil: { name: "Oil flask", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
