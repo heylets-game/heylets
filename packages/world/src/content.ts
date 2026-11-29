@@ -288,7 +288,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   the_black_spot: { id: "the_black_spot", name: "The Black Spot", stat: "int_stat", target: "enemy", blurb: "Press the Black Spot on an enemy up to 5 hexes off, no roll, for 4 turns: it attacks with disadvantage, and takes a stack of Drowning at the end of each of its turns. If it falls before the Spot runs out, the Spot passes to the nearest of its side." },
   sailor_pistol: { id: "sailor_pistol", name: "Pistol", stat: "dex", target: "enemy", damage: 7, blurb: "A drowned gunner's pistol, somehow still dry enough to fire. Reaches 4 hexes." },
   sailor_scimitar: { id: "sailor_scimitar", name: "Scimitar", stat: "str", target: "enemy", damage: 8, blurb: "A drowned sailor's scimitar, rusted but sharp enough." },
-  stoke_the_fire: { id: "stoke_the_fire", name: "Stoke the Fire", stat: "str", target: "all_enemies", damage: 6, targetEffect: { effect: "burning" }, blurb: "Flame bursts off you: every enemy beside you is struck and set Burning." },
+  stoke_the_fire: { id: "stoke_the_fire", name: "Stoke the Fire", stat: "str", target: "all_enemies", damage: 6, saveOr: { effect: "burning", stacks: 1 }, blurb: "Flame bursts off you: every enemy beside you takes damage (half if they brace), and those that fail to brace are set Burning, a stack more for every 8 Wisdom." },
 };
 
 export interface WeaponDef {
