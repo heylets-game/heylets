@@ -454,8 +454,8 @@ export const TACTICS: Record<string, Tactic> = {
   // Druid
   thornlash: spell(5, { scales: [...standardScaling("wis"), { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   rejuvenate: mend(5, { cooldown: 1, echo: 1, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
-  sea_slash: melee({ surface: { kind: "water", rounds: 3, self: true } }),
-  binding_kelp: spell(4, { cost: 1, bind: { slowed: 1, stunned: 1 }, cooldown: 1 }),
+  sea_slash: melee({ surface: { kind: "water", rounds: 3, self: true }, scales: standardScaling("wis") }),
+  binding_kelp: spell(4, { cost: 1, bind: { slowed: 1, stunned: 1 }, cooldown: 1, scales: [{ what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   coral_burst: spell(3, { shape: "cone", length: 3 }),
   restore: mend(5, { cost: 1, cooldown: 2, cleanse: true }),
   // Druid class abilities
