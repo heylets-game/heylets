@@ -88,6 +88,21 @@ describe("ground grown by its maker", () => {
     }
   });
 
+  it("Unholy Waters grows the fire it lays with the Warlock, and leaves its water as water is", () => {
+    const user = { stats: { str: 5, int_stat: 12, vit: 5, agi: 5, dex: 6, wis: 5 }, level: 3 };
+    // Damage: 3 × 12 + 2 × 6 = 48, +4 for every 12. Burning: 12 + 6 = 18, +3 for every 5.
+    expect(tacticFor(user, "unholy_waters").ground).toEqual({ damage: 4, applies: 3 });
+    expect(TACTICS.unholy_waters.groundKinds).toEqual(["fire"]);
+    const { state, foe } = board();
+    unit(state, "ann").stats = { ...unit(state, "ann").stats!, int_stat: 12, dex: 6 };
+    unit(state, "ann").abilities = ["unholy_waters"];
+    const after = must(state, { type: "use", by: "ann", unit: "ann", ability: "unholy_waters", at: unit(state, foe).pos });
+    const tiles = Object.values(after.surfaces);
+    expect(tiles.filter((t) => t.kind === "fire").every((t) => t.power?.damage === 4 && t.power?.applies === 3)).toBe(true);
+    expect(tiles.filter((t) => t.kind === "water").every((t) => t.power === undefined)).toBe(true);
+    expect(tiles.some((t) => t.kind === "fire") && tiles.some((t) => t.kind === "water")).toBe(true);
+  });
+
   it("a thrown flask grows with its thrower: its blast, the save against it and the ground it leaves", () => {
     const thrower = { stats: { str: 10, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 };
     // With no scales of its own it is as it is.
