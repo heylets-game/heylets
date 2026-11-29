@@ -146,12 +146,18 @@ describe("how an ability grows", () => {
     const user = hero({ int_stat: 12, agi: 9 }, 3);
     // Intelligence and Agility together: 3 × 12 + 2 × 9 = 54, +9 for every 6.
     expect(healAmount(user, ABILITIES.clarion_call)).toBe(Math.max(2, ABILITIES.clarion_call.heal! - 1) + 9);
-    expect(healAmount(user, ABILITIES.clarion_call, TACTICS.clarion_call.ripple, TACTICS.clarion_call.rippleGrowth)).toBe(TACTICS.clarion_call.ripple! - 1 + 4.5);
+    expect(healAmount(user, ABILITIES.clarion_call, TACTICS.clarion_call.ripple, TACTICS.clarion_call.besideGrowth)).toBe(TACTICS.clarion_call.ripple! - 1 + 4.5);
   });
 
   it("St. Elmo's Fire leaves more Burning a blow with Wisdom and Intelligence together", () => {
     // 2 × 9 Wisdom + 4 Intelligence = 22: 1 stack and +2.
     expect(tacticFor(hero({ wis: 9, int_stat: 4 }), "st_elmos_fire").starlitStacks).toBe(3);
+  });
+
+  it("Water Burst's spray gets half the growth of its blow", () => {
+    const user = hero({ wis: 12 }, 3);
+    expect(damageDice(user, ABILITIES.water_burst)).toEqual(diceFor(Math.max(2, ABILITIES.water_burst.damage! - 2) + 6));
+    expect(damageDice(user, ABILITIES.water_burst, 2, TACTICS.water_burst.besideGrowth)).toEqual(diceFor(2 + 3));
   });
 
   it("Bash and Recover grow as they say", () => {
