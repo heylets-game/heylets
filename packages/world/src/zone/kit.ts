@@ -438,7 +438,7 @@ export const TACTICS: Record<string, Tactic> = {
     shield: BOLSTER,
     scales: [{ what: "shield.shield", by: "vit", add: 1, per: 4 }, { what: "shield.shield", by: "wis", add: 1, per: 4 }],
   },
-  show_the_way: mend(5, { cost: 1, cooldown: 3, clearWay: true }),
+  show_the_way: mend(5, { cost: 1, cooldown: 3, clearWay: true, scales: [{ what: "heal", by: "vit", add: 1, per: 6 }, { what: "heal", by: "wis", add: 1, per: 6 }] }),
   // Mage
   shock: spell(6, {
     against: VS_WET,
