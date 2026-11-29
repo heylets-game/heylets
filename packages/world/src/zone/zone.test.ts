@@ -14,7 +14,7 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, sameHex, seesFor, solid, stepCost, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statOf } from "./rules";
@@ -4158,9 +4158,11 @@ describe("the Bard's shanties", () => {
   it("Lively Shanty: +2 to hit and more damage for the Bard and allies within 2, not one further off", () => {
     let { state, dummy } = party();
     const before = { ann: hitMods(state, "ann", dummy), bo: hitMods(state, "bo", dummy), cy: hitMods(state, "cy", dummy) };
+    // Its +2, and what the Bard grows it by (carried on the song).
+    const lift = SHANTY.lively.hit + (tacticFor(unit(state, "ann"), "lively_shanty").song?.hit ?? 0);
     state = must(state, sing("lively_shanty"));
-    expect(hitMods(state, "ann", dummy)).toBe(before.ann + 2);
-    expect(hitMods(state, "bo", dummy)).toBe(before.bo + 2);
+    expect(hitMods(state, "ann", dummy)).toBe(before.ann + lift);
+    expect(hitMods(state, "bo", dummy)).toBe(before.bo + lift);
     expect(hitMods(state, "cy", dummy)).toBe(before.cy);
     expect(songsOn(state, unit(state, "bo"))).toHaveLength(1);
   });
@@ -4219,15 +4221,17 @@ describe("the Bard's shanties", () => {
   it("Dour Shanty: +2 Defence within reach; joining Guards you and adds +1 for everyone in it until the Bard's next turn", () => {
     let { state } = party();
     const before = { ann: defenceOf(unit(state, "ann"), state), bo: defenceOf(unit(state, "bo"), state), cy: defenceOf(unit(state, "cy"), state) };
+    // Its +2, and what the Bard grows it by (carried on the song).
+    const lift = SHANTY.dour.defence + (tacticFor(unit(state, "ann"), "dour_shanty").song?.defence ?? 0);
     state = must(state, sing("dour_shanty"));
-    expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + 2);
+    expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + lift);
     expect(defenceOf(unit(state, "cy"), state)).toBe(before.cy);
     state = must(state, join("bo"));
     expect(has(state, "bo", "guarded")).toBe(true);
-    expect(defenceOf(unit(state, "ann"), state)).toBe(before.ann + 3);
-    expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + 3);
+    expect(defenceOf(unit(state, "ann"), state)).toBe(before.ann + lift + 1);
+    expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + lift + 1);
     state = nextTurn(state);
-    expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + 2);
+    expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + lift);
     // The hex it widened by stays.
     expect(shantyRadius(song(state))).toBe(3);
   });
@@ -4604,16 +4608,19 @@ describe("the Warden's wall", () => {
   it("Endure: a Bonus action, 2 turns to wait; a high shield on the Warden, and Guarded, the same in water or out", () => {
     let { state } = party();
     expect(ABILITIES.against_the_waves.name).toBe("Endure");
+    // 10, and 1 more for every 2 of her Vitality.
+    const own = ENDURE.shield + Math.floor(unit(state, "ann").stats!.vit / 2);
+    expect(tacticFor(unit(state, "ann"), "against_the_waves").shield?.shield).toBe(own);
     state = must(state, use("against_the_waves"));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
     expect(unit(state, "ann").cooldowns.against_the_waves).toBe(3);
-    expect(shieldOf(unit(state, "ann"))).toBe(ENDURE.shield + 1);
+    expect(shieldOf(unit(state, "ann"))).toBe(own);
     expect(has(state, "ann", "guarded")).toBe(true);
     expect(shieldOf(unit(state, "bo"))).toBe(0);
     ({ state } = party());
     state = paint(state, "water", [at(5, 6)]);
     state = must(state, use("against_the_waves"));
-    expect(shieldOf(unit(state, "ann"))).toBe(ENDURE.shield + 1);
+    expect(shieldOf(unit(state, "ann"))).toBe(own);
   });
 
   /** Overwhelm tried over seeds until it hits, or misses. */
@@ -4727,6 +4734,9 @@ describe("the Warden's wall", () => {
   });
 
   it("Bulwark Strike: an Action, 2 turns to wait; shields first, on top of what is there, then hits harder for the shield, up to its highest roll", () => {
+    // The shield it gives first: 4, and 1 more for every 4 of her Vitality.
+    const own = tacticFor(unit(party().state, "ann"), "bulwark_strike").bulwark!.shield;
+    expect(own).toBe(BULWARK.shield + Math.floor(unit(party().state, "ann").stats!.vit / 4));
     const blow = (shield: number) => {
       for (let seed = 1; seed < 60; seed++) {
         let { state, foes } = party();
@@ -4735,7 +4745,7 @@ describe("the Warden's wall", () => {
         const events: ZoneEvent[] = [];
         state = must(state, use("bulwark_strike", { target: foes[0] }), events);
         expect(unit(state, "ann").cooldowns.bulwark_strike).toBe(3);
-        expect(shieldOf(unit(state, "ann"))).toBe(shield + 4 + 1);
+        expect(shieldOf(unit(state, "ann"))).toBe(shield + own);
         const hit = events.find((e) => e.t === "hit" && e.what === "bulwark_strike");
         if (hit?.t === "hit" && !hit.crit) return { seed, amount: hit.amount, dice: hit.dice! };
       }
@@ -4746,12 +4756,12 @@ describe("the Warden's wall", () => {
     const walled = blow(1000);
     expect(braced.seed).toBe(bare.seed);
     expect(walled.seed).toBe(bare.seed);
-    // Half the shield carried (the 4 + level it gives first included), but never more than the most the blow could
+    // Half the shield carried (the shield it gives first included), but never more than the most the blow could
     // roll without it (BULWARK.upTo): a shield far too big adds just that.
     const { n, d } = damageDice(unit(party().state, "ann"), ABILITIES.bulwark_strike);
-    const plus = bare.dice.plus - Math.floor(5 * BULWARK.perShield);
+    const plus = bare.dice.plus - Math.floor(own * BULWARK.perShield);
     expect(walled.dice.plus - plus).toBe(n * d + plus);
-    expect(braced.amount - bare.amount).toBe(Math.floor(25 * BULWARK.perShield) - Math.floor(5 * BULWARK.perShield));
+    expect(braced.amount - bare.amount).toBe(Math.floor((20 + own) * BULWARK.perShield) - Math.floor(own * BULWARK.perShield));
   });
 
   it("Taunt: 2 AP, 3 turns to wait; every enemy within 2 hexes of the Warden is Taunted by them for 2 of its turns", () => {

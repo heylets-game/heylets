@@ -205,6 +205,21 @@ describe("how an ability grows", () => {
     expect(tacticFor(hero({ vit: 10, wis: 6 }), "healing_aura").aura?.heal).toBe(2);
   });
 
+  it("the class abilities set all at once grow what enemies grow against, and nothing that lasts or reaches", () => {
+    const sage = hero({ wis: 12, int_stat: 10, vit: 8, agi: 10, str: 10 }, 5);
+    // A condition's numbers, carried from the caster: Coral Armor's Defence and cut, a shanty's lift, Aqueous Regeneration's heals to come.
+    expect(tacticFor(sage, "coral_armor").armor).toMatchObject({ defence: TACTICS.coral_armor.armor!.defence + 1, cut: 4, rounds: TACTICS.coral_armor.armor!.rounds });
+    expect(tacticFor(sage, "lively_shanty").song).toEqual({ hit: 2, damage: 2 });
+    expect(tacticFor(sage, "dour_shanty").song).toEqual({ defence: 2 });
+    expect(tacticFor(sage, "aqueous_regeneration").regen).toMatchObject({ bonus: 4, rounds: TACTICS.aqueous_regeneration.regen!.rounds });
+    // Shields from Vitality, not level.
+    expect(tacticFor(sage, "against_the_waves").shield?.shield).toBe(TACTICS.against_the_waves.shield!.shield + 4);
+    expect(tacticFor(sage, "bulwark_strike").bulwark?.shield).toBe(TACTICS.bulwark_strike.bulwark!.shield + 2);
+    // Ranges and turns stay as they are.
+    expect(tacticFor(hero({ wis: 40, int_stat: 40 }, 20), "chart_a_course").chart).toEqual(TACTICS.chart_a_course.chart);
+    for (const id of ["windgod_shanty", "chart_a_course", "fortify", "taunt", "red_sky_at_morning"]) expect(ABILITIES[id].stat, id).toBeUndefined();
+  });
+
   it("Bash and Recover grow as they say", () => {
     const user = hero({ str: 12, wis: 9, vit: 7 }, 5);
     expect(damageDice(user, ABILITIES.bash)).toEqual(diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + 6));

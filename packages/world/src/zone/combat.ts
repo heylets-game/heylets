@@ -19,7 +19,7 @@ import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollSho
 import { seenByHeroes } from "./light";
 import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, letGoTorch, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
-import { FIELD_KINDS, type Budget, type CommonAction, type FieldKind, type GroundPower, type RollMod, type SurfaceKind, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
+import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type GroundPower, type RollMod, type SurfaceKind, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
 import { layCurse, drown } from "./drowning";
@@ -988,8 +988,9 @@ function thorns(ctx: Ctx, attacker: Unit, target: Unit): void {
     damage(ctx, attacker, rolled.total, { actor: target.id, what: retort.name, dice: rolled });
     if (attacker.down) return;
   }
-  if (has(target, "coral_armor")) {
-    const rolled = rollShown(ctx.rng, CORAL_ARMOR.thorns);
+  const armor = target.conditions.find((c) => c.kind === "coral_armor");
+  if (armor) {
+    const rolled = rollShown(ctx.rng, CORAL_ARMOR.thorns, armor.carried?.cut ?? 0);
     damage(ctx, attacker, rolled.total, { actor: target.id, what: "coral_armor", dice: rolled });
   }
   const barbs = traitOf(target, "thorns");
@@ -1342,6 +1343,17 @@ function useBlink({ ctx, unit, aim }: AbilityUse): boolean {
   return true;
 }
 
+/**
+ * Put the numbers an ability grew onto the condition of `kind` it left on `unit` (UnitCondition `carried`), for what
+ * the condition does to read in place of its kind's own. Numbers of 0 or none are left off; nothing is kept for none.
+ */
+function carry(unit: Unit, kind: Condition, numbers: Record<string, number | undefined>): void {
+  const c = unit.conditions.find((x) => x.kind === kind);
+  if (!c) return;
+  const kept = Object.fromEntries(Object.entries(numbers).filter((e): e is [string, number] => typeof e[1] === "number"));
+  if (Object.keys(kept).length > 0) c.carried = { ...c.carried, ...kept };
+}
+
 /** Everything else: what a hero does for themselves or their side (heals, shields, shanties, taunts, hiding). */
 function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
   const { state } = ctx;
@@ -1368,9 +1380,10 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
       damage(ctx, foe, rolled.total, { actor: unit.id, what: def.id, dice: rolled });
       if (!foe.down) addCondition(ctx, foe, "guiding_light", tactic.guide ?? 0);
     }
-    addCondition(ctx, target, "north_star", tactic.northStar.rounds);
+    addCondition(ctx, target, "north_star", tactic.northStar.rounds, tactic.starlitStacks);
   }
-  if (tactic.regen) addCondition(ctx, target, "regenerating", tactic.regen.rounds);
+  // Its heals to come, grown by the Druid now (AQUEOUS `bonus`): carried on it, as the amount it adds to each.
+  if (tactic.regen) addCondition(ctx, target, "regenerating", tactic.regen.rounds, tactic.regen.bonus || undefined);
   if (tactic.starlit) addCondition(ctx, target, "north_star", tactic.starlit, tactic.starlitStacks);
   if (tactic.sicken) addCondition(ctx, unit, "poisoned", tactic.sicken);
   if (tactic.standStrong) {
@@ -1378,12 +1391,16 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     const beside = Math.floor((shield * perFoePct) / 100 + 1e-9) * foesOf(state, unit).filter((u) => gap(u, unit) <= 1).length;
     addShield(ctx, unit, shield + beside, [{ name: "Foes beside", n: beside }]);
   }
-  if (tactic.armor) addCondition(ctx, target, "coral_armor", tactic.armor.rounds);
+  if (tactic.armor) {
+    addCondition(ctx, target, "coral_armor", tactic.armor.rounds);
+    carry(target, "coral_armor", { defence: tactic.armor.defence, cut: tactic.armor.cut });
+  }
   if (tactic.shanty) {
     // One shanty at a time: the new one starts afresh, nobody joined yet.
     for (const kind of SHANTIES) removeCondition(unit, kind);
     addCondition(ctx, unit, tactic.shanty, SHANTY.rounds);
     Object.assign(shantyOf(unit)!, { joined: [], joinedOwn: [], surge: 0 });
+    if (tactic.song) carry(unit, tactic.shanty, tactic.song);
     retune(ctx);
   }
   const sure = targetEffectFor(unit, def);

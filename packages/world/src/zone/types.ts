@@ -58,6 +58,11 @@ export interface UnitCondition {
   surge?: number;
   /** Taunted: the unit that taunted it. The Curse of Drowning and the Black Spot: who laid it. */
   by?: string;
+  /**
+   * Numbers its maker grew, read by what it does in place of its kind's own (kit.ts): Coral Armor's `defence` and
+   * `cut`, a shanty's `hit`, `damage` and `defence`. Each one left out is as its kind always is.
+   */
+  carried?: Record<string, number>;
 }
 
 /** What a hero carries to use in a zone: thrown at a hex, and (a healing potion) drunk. */

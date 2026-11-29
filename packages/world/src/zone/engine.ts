@@ -233,7 +233,8 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   const wall = state ? wallDefence(state, unit) : 0;
   if (wall) out.push({ name: "Wall", n: wall });
   if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.torchHand !== "main" && unit.outfit?.off_hand) out.push({ name: "Shield set aside", n: -SHIELD_SET_ASIDE });
-  if (has(unit, "coral_armor")) out.push({ name: "Coral Armor", n: CORAL_ARMOR.defence });
+  const armor = unit.conditions.find((c) => c.kind === "coral_armor");
+  if (armor) out.push({ name: "Coral Armor", n: armor.carried?.defence ?? CORAL_ARMOR.defence });
   if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
   const gear = extraOf(unit, "defence");
   if (gear) out.push({ name: "Gear", n: gear });
@@ -249,9 +250,12 @@ export const inWater = (state: ZoneState, unit: Unit): boolean => span(unit).som
  */
 export function regrow(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
-  if (has(unit, "regenerating") && unit.hp < unit.maxHp) {
+  const regen = unit.conditions.find((c) => c.kind === "regenerating");
+  if (regen && unit.hp < unit.maxHp) {
     const water = inWater(ctx.state, unit) ? AQUEOUS.water : 0;
-    const rolled = rollShown(ctx.rng, AQUEOUS.tick, water, false, water ? [{ name: "In water", n: water }] : []);
+    // What the Druid grew it by when they laid it on (combat.ts useSupport), on every heal that comes again.
+    const grown = regen.amount ?? 0;
+    const rolled = rollShown(ctx.rng, AQUEOUS.tick, water + grown, false, water ? [{ name: "In water", n: water }] : []);
     heal(ctx, unit, rolled.total, { actor: null, what: "aqueous_regeneration", dice: rolled });
   }
   const again = unit.conditions.find((c) => c.kind === "rejuvenating");

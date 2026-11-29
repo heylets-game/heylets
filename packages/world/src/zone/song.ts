@@ -49,14 +49,14 @@ function best(state: Pick<ZoneState, "units">, unit: Unit, kind: ShantyKind, wor
 
 /** Added to a unit's rolls to hit: a Lively Shanty, and its lift from those who joined since the Bard's turn. */
 export const songHit = (state: Pick<ZoneState, "units">, unit: Unit): number =>
-  best(state, unit, "lively_shanty", (s) => SHANTY.lively.hit + SHANTY.lively.surge * (s.song.surge ?? 0));
+  best(state, unit, "lively_shanty", (s) => SHANTY.lively.hit + (s.song.carried?.hit ?? 0) + SHANTY.lively.surge * (s.song.surge ?? 0));
 
-/** Added to a unit's damage: a Lively Shanty, by the Bard's level. */
-export const songDamage = (state: Pick<ZoneState, "units">, unit: Unit): number => best(state, unit, "lively_shanty", (s) => SHANTY.lively.damage(s.bard.level));
+/** Added to a unit's damage: a Lively Shanty, by the Bard's level and what they grew it by (carried on the song). */
+export const songDamage = (state: Pick<ZoneState, "units">, unit: Unit): number => best(state, unit, "lively_shanty", (s) => SHANTY.lively.damage(s.bard.level) + (s.song.carried?.damage ?? 0));
 
 /** Added to a unit's Defence: a Dour Shanty, and its lift from those who joined since the Bard's turn. */
 export const songDefence = (state: Pick<ZoneState, "units">, unit: Unit): number =>
-  best(state, unit, "dour_shanty", (s) => SHANTY.dour.defence + SHANTY.dour.perJoin * (s.song.surge ?? 0));
+  best(state, unit, "dour_shanty", (s) => SHANTY.dour.defence + (s.song.carried?.defence ?? 0) + SHANTY.dour.perJoin * (s.song.surge ?? 0));
 
 /** Added to a unit's movement: a Wind-god's Shanty, and its lift from those who joined since the Bard's turn. */
 export const songMove = (state: Pick<ZoneState, "units">, unit: Unit): number =>

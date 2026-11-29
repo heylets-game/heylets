@@ -20509,7 +20509,7 @@ exports[`golden B: hero abilities > against_the_waves 1`] = `
         "what": "against_the_waves",
       },
       {
-        "amount": 13,
+        "amount": 14,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -20529,7 +20529,7 @@ exports[`golden B: hero abilities > against_the_waves 1`] = `
           [
             "bolstered",
             1,
-            13,
+            14,
           ],
           [
             "guarded",
@@ -20601,7 +20601,7 @@ exports[`golden B: hero abilities > against_the_waves 1`] = `
         "what": "against_the_waves",
       },
       {
-        "amount": 13,
+        "amount": 14,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -20621,7 +20621,7 @@ exports[`golden B: hero abilities > against_the_waves 1`] = `
           [
             "bolstered",
             1,
-            13,
+            14,
           ],
           [
             "guarded",
@@ -20693,7 +20693,7 @@ exports[`golden B: hero abilities > against_the_waves 1`] = `
         "what": "against_the_waves",
       },
       {
-        "amount": 13,
+        "amount": 14,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -20713,7 +20713,7 @@ exports[`golden B: hero abilities > against_the_waves 1`] = `
           [
             "bolstered",
             1,
-            13,
+            14,
           ],
           [
             "guarded",
@@ -20799,11 +20799,218 @@ exports[`golden B: hero abilities > aqueous_regeneration 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            7,
+            4,
+            1,
           ],
-          "plus": 2,
+          "plus": 3,
+          "total": 8,
+        },
+        "t": "heal",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "amount": 2,
+        "kind": "regenerating",
+        "rounds": 3,
+        "t": "condition",
+        "target": "ann",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "regenerating",
+            3,
+            2,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "at": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    "events": [
+      {
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "ann",
+        "name": "Aqueous Regeneration",
+        "t": "used",
+        "target": undefined,
+        "what": "aqueous_regeneration",
+      },
+      {
+        "actor": "ann",
+        "amount": 0,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+            2,
+          ],
+          "plus": 3,
+          "total": 10,
+        },
+        "t": "heal",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "amount": 2,
+        "kind": "regenerating",
+        "rounds": 3,
+        "t": "condition",
+        "target": "ann",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "regenerating",
+            3,
+            2,
+          ],
+        ],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "at": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    "events": [
+      {
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "ann",
+        "name": "Aqueous Regeneration",
+        "t": "used",
+        "target": undefined,
+        "what": "aqueous_regeneration",
+      },
+      {
+        "actor": "ann",
+        "amount": 0,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+            1,
+          ],
+          "plus": 3,
           "total": 9,
         },
         "t": "heal",
@@ -20811,6 +21018,7 @@ exports[`golden B: hero abilities > aqueous_regeneration 1`] = `
         "what": "aqueous_regeneration",
       },
       {
+        "amount": 2,
         "kind": "regenerating",
         "rounds": 3,
         "t": "condition",
@@ -20824,209 +21032,7 @@ exports[`golden B: hero abilities > aqueous_regeneration 1`] = `
           [
             "regenerating",
             3,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "at": {
-        "q": 2,
-        "r": 6,
-      },
-    },
-    "events": [
-      {
-        "at": {
-          "q": 2,
-          "r": 6,
-        },
-        "id": "ann",
-        "name": "Aqueous Regeneration",
-        "t": "used",
-        "target": undefined,
-        "what": "aqueous_regeneration",
-      },
-      {
-        "actor": "ann",
-        "amount": 0,
-        "dice": {
-          "d": 10,
-          "faces": [
-            8,
-          ],
-          "plus": 2,
-          "total": 10,
-        },
-        "t": "heal",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "kind": "regenerating",
-        "rounds": 3,
-        "t": "condition",
-        "target": "ann",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [
-          [
-            "regenerating",
-            3,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "at": {
-        "q": 2,
-        "r": 6,
-      },
-    },
-    "events": [
-      {
-        "at": {
-          "q": 2,
-          "r": 6,
-        },
-        "id": "ann",
-        "name": "Aqueous Regeneration",
-        "t": "used",
-        "target": undefined,
-        "what": "aqueous_regeneration",
-      },
-      {
-        "actor": "ann",
-        "amount": 0,
-        "dice": {
-          "d": 10,
-          "faces": [
-            8,
-          ],
-          "plus": 2,
-          "total": 10,
-        },
-        "t": "heal",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "kind": "regenerating",
-        "rounds": 3,
-        "t": "condition",
-        "target": "ann",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [
-          [
-            "regenerating",
-            3,
-            null,
+            2,
           ],
         ],
         "down": false,
@@ -24658,7 +24664,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
         "what": "bulwark_strike",
       },
       {
-        "amount": 7,
+        "amount": 6,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -24685,12 +24691,13 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 11,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
             1,
+            4,
           ],
           "mods": [
             {
@@ -24699,7 +24706,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
             },
           ],
           "plus": 6,
-          "total": 7,
+          "total": 11,
         },
         "t": "hit",
         "target": "e101",
@@ -24713,7 +24720,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
           [
             "bolstered",
             1,
-            7,
+            6,
           ],
         ],
         "down": false,
@@ -24737,7 +24744,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 889,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -24780,7 +24787,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
         "what": "bulwark_strike",
       },
       {
-        "amount": 7,
+        "amount": 6,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -24810,9 +24817,10 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
         "amount": 10,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            4,
+            2,
+            2,
           ],
           "mods": [
             {
@@ -24835,7 +24843,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
           [
             "bolstered",
             1,
-            7,
+            6,
           ],
         ],
         "down": false,
@@ -24902,7 +24910,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
         "what": "bulwark_strike",
       },
       {
-        "amount": 7,
+        "amount": 6,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -24929,12 +24937,13 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
           "mods": [
             {
@@ -24943,7 +24952,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
             },
           ],
           "plus": 6,
-          "total": 7,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -24957,7 +24966,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
           [
             "bolstered",
             1,
-            7,
+            6,
           ],
         ],
         "down": false,
@@ -24981,7 +24990,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -26225,7 +26234,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -26265,7 +26274,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -26300,7 +26309,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": true,
           "total": 20,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -26415,7 +26424,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -26455,7 +26464,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 6,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -26495,7 +26504,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -26616,7 +26625,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -26654,28 +26663,33 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "kept": 10,
           "kind": "save",
           "label": "Chorus",
-          "ok": true,
+          "ok": false,
           "total": 10,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 10,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             8,
           ],
-          "halved": true,
           "plus": 2,
           "total": 10,
         },
         "t": "hit",
         "target": "e102",
         "what": "chorus",
+      },
+      {
+        "kind": "slowed",
+        "rounds": 2,
+        "t": "condition",
+        "target": "e102",
       },
       {
         "roll": {
@@ -26691,7 +26705,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 2,
-          "vs": 10,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -26757,9 +26771,15 @@ exports[`golden B: hero abilities > chorus 1`] = `
         },
       },
       {
-        "conditions": [],
+        "conditions": [
+          [
+            "slowed",
+            2,
+            null,
+          ],
+        ],
         "down": false,
-        "hp": 895,
+        "hp": 890,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -29323,15 +29343,15 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 9,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
-          "plus": 1,
-          "total": 7,
+          "plus": 2,
+          "total": 9,
         },
         "t": "hit",
         "target": "e101",
@@ -29386,7 +29406,7 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 891,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -29430,15 +29450,15 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 1,
-          "total": 7,
+          "plus": 2,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -29493,7 +29513,7 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -29537,15 +29557,15 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 1,
-          "total": 7,
+          "plus": 2,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -29600,7 +29620,7 @@ exports[`golden B: hero abilities > curse_of_drowning 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35881,6 +35901,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
         "target": "e101",
       },
       {
+        "amount": 2,
         "kind": "north_star",
         "rounds": 3,
         "t": "condition",
@@ -35894,7 +35915,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
           [
             "north_star",
             3,
-            null,
+            2,
           ],
         ],
         "down": false,
@@ -35996,6 +36017,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
         "target": "e101",
       },
       {
+        "amount": 2,
         "kind": "north_star",
         "rounds": 3,
         "t": "condition",
@@ -36009,7 +36031,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
           [
             "north_star",
             3,
-            null,
+            2,
           ],
         ],
         "down": false,
@@ -36111,6 +36133,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
         "target": "e101",
       },
       {
+        "amount": 2,
         "kind": "north_star",
         "rounds": 3,
         "t": "condition",
@@ -36124,7 +36147,7 @@ exports[`golden B: hero abilities > north_star 1`] = `
           [
             "north_star",
             3,
-            null,
+            2,
           ],
         ],
         "down": false,
@@ -39904,12 +39927,13 @@ exports[`golden B: hero abilities > revitalizing_splash 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            7,
+            4,
+            1,
           ],
-          "plus": 3,
-          "total": 10,
+          "plus": 2,
+          "total": 7,
         },
         "t": "heal",
         "target": "ann",
@@ -40056,12 +40080,13 @@ exports[`golden B: hero abilities > revitalizing_splash 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
+            5,
+            2,
           ],
-          "plus": 3,
-          "total": 11,
+          "plus": 2,
+          "total": 9,
         },
         "t": "heal",
         "target": "ann",
@@ -40208,12 +40233,13 @@ exports[`golden B: hero abilities > revitalizing_splash 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
+            5,
+            1,
           ],
-          "plus": 3,
-          "total": 11,
+          "plus": 2,
+          "total": 8,
         },
         "t": "heal",
         "target": "ann",
@@ -86064,11 +86090,12 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 11,
+        "amount": 10,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            7,
+            4,
+            1,
           ],
           "mods": [
             {
@@ -86076,7 +86103,207 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
               "name": "In water",
             },
           ],
-          "plus": 4,
+          "plus": 5,
+          "total": 10,
+        },
+        "t": "heal",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "amount": 2,
+        "kind": "regenerating",
+        "rounds": 3,
+        "t": "condition",
+        "target": "ann",
+      },
+    ],
+    "surfaces": [
+      [
+        "1,6",
+        "water",
+      ],
+    ],
+    "units": [
+      {
+        "conditions": [
+          [
+            "wet",
+            2,
+            null,
+          ],
+          [
+            "regenerating",
+            3,
+            2,
+          ],
+        ],
+        "down": false,
+        "hp": 15,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Aqueous Regeneration",
+        "t": "used",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "actor": "ann",
+        "amount": 12,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+            2,
+          ],
+          "mods": [
+            {
+              "n": 2,
+              "name": "In water",
+            },
+          ],
+          "plus": 5,
+          "total": 12,
+        },
+        "t": "heal",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "amount": 2,
+        "kind": "regenerating",
+        "rounds": 3,
+        "t": "condition",
+        "target": "ann",
+      },
+    ],
+    "surfaces": [
+      [
+        "1,6",
+        "water",
+      ],
+    ],
+    "units": [
+      {
+        "conditions": [
+          [
+            "wet",
+            2,
+            null,
+          ],
+          [
+            "regenerating",
+            3,
+            2,
+          ],
+        ],
+        "down": false,
+        "hp": 17,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Aqueous Regeneration",
+        "t": "used",
+        "target": "ann",
+        "what": "aqueous_regeneration",
+      },
+      {
+        "actor": "ann",
+        "amount": 11,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+            1,
+          ],
+          "mods": [
+            {
+              "n": 2,
+              "name": "In water",
+            },
+          ],
+          "plus": 5,
           "total": 11,
         },
         "t": "heal",
@@ -86084,6 +86311,7 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
         "what": "aqueous_regeneration",
       },
       {
+        "amount": 2,
         "kind": "regenerating",
         "rounds": 3,
         "t": "condition",
@@ -86107,207 +86335,11 @@ exports[`golden E: the parts of the moment > a heal in water 1`] = `
           [
             "regenerating",
             3,
-            null,
+            2,
           ],
         ],
         "down": false,
         "hp": 16,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Aqueous Regeneration",
-        "t": "used",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "actor": "ann",
-        "amount": 12,
-        "dice": {
-          "d": 10,
-          "faces": [
-            8,
-          ],
-          "mods": [
-            {
-              "n": 2,
-              "name": "In water",
-            },
-          ],
-          "plus": 4,
-          "total": 12,
-        },
-        "t": "heal",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "kind": "regenerating",
-        "rounds": 3,
-        "t": "condition",
-        "target": "ann",
-      },
-    ],
-    "surfaces": [
-      [
-        "1,6",
-        "water",
-      ],
-    ],
-    "units": [
-      {
-        "conditions": [
-          [
-            "wet",
-            2,
-            null,
-          ],
-          [
-            "regenerating",
-            3,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 17,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Aqueous Regeneration",
-        "t": "used",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "actor": "ann",
-        "amount": 12,
-        "dice": {
-          "d": 10,
-          "faces": [
-            8,
-          ],
-          "mods": [
-            {
-              "n": 2,
-              "name": "In water",
-            },
-          ],
-          "plus": 4,
-          "total": 12,
-        },
-        "t": "heal",
-        "target": "ann",
-        "what": "aqueous_regeneration",
-      },
-      {
-        "kind": "regenerating",
-        "rounds": 3,
-        "t": "condition",
-        "target": "ann",
-      },
-    ],
-    "surfaces": [
-      [
-        "1,6",
-        "water",
-      ],
-    ],
-    "units": [
-      {
-        "conditions": [
-          [
-            "wet",
-            2,
-            null,
-          ],
-          [
-            "regenerating",
-            3,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 17,
         "id": "ann",
         "pos": {
           "q": 1,
@@ -86362,7 +86394,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
         "what": "bulwark_strike",
       },
       {
-        "amount": 7,
+        "amount": 6,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -86389,12 +86421,13 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 11,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
             1,
+            4,
           ],
           "mods": [
             {
@@ -86403,7 +86436,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
             },
           ],
           "plus": 6,
-          "total": 7,
+          "total": 11,
         },
         "t": "hit",
         "target": "e101",
@@ -86427,7 +86460,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
           [
             "bolstered",
             1,
-            7,
+            6,
           ],
         ],
         "down": false,
@@ -86451,7 +86484,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 889,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -86481,7 +86514,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
         "what": "bulwark_strike",
       },
       {
-        "amount": 7,
+        "amount": 6,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -86511,9 +86544,10 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
         "amount": 10,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            4,
+            2,
+            2,
           ],
           "mods": [
             {
@@ -86546,7 +86580,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
           [
             "bolstered",
             1,
-            7,
+            6,
           ],
         ],
         "down": false,
@@ -86600,7 +86634,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
         "what": "bulwark_strike",
       },
       {
-        "amount": 7,
+        "amount": 6,
         "kind": "bolstered",
         "rounds": 1,
         "t": "condition",
@@ -86627,12 +86661,13 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
             1,
+            3,
           ],
           "mods": [
             {
@@ -86641,7 +86676,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
             },
           ],
           "plus": 6,
-          "total": 7,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -86665,7 +86700,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
           [
             "bolstered",
             1,
-            7,
+            6,
           ],
         ],
         "down": false,
@@ -86689,7 +86724,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,

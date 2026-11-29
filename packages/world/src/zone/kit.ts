@@ -188,6 +188,8 @@ export interface Tactic {
   echo?: number;
   /** Heals at once, then again at the start of each of the ally's turns for some rounds, more for one standing in water (Aqueous Regeneration). */
   regen?: typeof AQUEOUS;
+  /** A shanty: what it gives over its kind's own (SHANTY), the Bard's, grown and carried on the song: `hit` and `damage` (Lively), `defence` (Dour). */
+  song?: { hit?: number; damage?: number; defence?: number };
   /** Raises the ally's Defence, and cuts whoever lands a blow on them up close, for some rounds of their turns (Coral Armor). */
   armor?: typeof CORAL_ARMOR;
   /** Heals the caster's side on a cluster of `hexes` hexes about the one aimed at, and leaves water there (Revitalizing Splash). No harm to anyone. */
@@ -294,9 +296,11 @@ export const WEATHER = {
 };
 
 /** Aqueous Regeneration: the heal again at the start of each of the ally's turns for `rounds`, and `water` more on each heal for one standing in water. */
-export const AQUEOUS = { rounds: 3, tick: { n: 1, d: 4, plus: 2 } satisfies Dice, water: 2 };
+/** Aqueous Regeneration: its heal comes again for `rounds`, `tick` each time, `water` more in water, and `bonus` more (the Druid's, grown). */
+export const AQUEOUS = { rounds: 3, tick: { n: 1, d: 4, plus: 2 } satisfies Dice, water: 2, bonus: 0 };
 /** Coral Armor: `defence` more, for `rounds` of the wearer's turns; whoever lands a blow on them up close takes `thorns`. */
-export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: { n: 1, d: 4, plus: 1 } satisfies Dice };
+/** Coral Armor: `defence` more for `rounds`, and `thorns` (and `cut` more: the Druid's, grown) to whoever lands a blow on it up close. */
+export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: { n: 1, d: 4, plus: 1 } satisfies Dice, cut: 0 };
 /**
  * The Bard's shanties (song.ts): sung for `rounds` of the Bard's turns, reaching `radius` hexes and a hex more for each
  * ally who joins. Lively: `hit` to hit and `damage(the Bard's level)` more damage. Dour: `defence`. Wind-god's: `move`
@@ -544,9 +548,9 @@ export const TACTICS: Record<string, Tactic> = {
   restore: mend(5, { cost: 1, cooldown: 2, cleanse: true, scales: [{ what: "heal", by: "wis", add: 1, per: 4 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
   // Druid class abilities
   coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral", scales: [{ what: "damage", by: "wis", add: 1, per: 8 }, { what: "damage", by: "vit", add: 1, per: 10 }] }),
-  aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS }),
-  coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR }),
-  revitalizing_splash: spell(5, { shape: "blast", cooldown: 3, splash: SPLASH }),
+  aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }, { what: "regen.bonus", by: "wis", add: 1, per: 4 }, { what: "regen.bonus", by: "vit", add: 1, per: 8 }] }),
+  coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR, scales: [{ what: "armor.defence", by: "wis", add: 1, per: 10 }, { what: "armor.cut", by: "wis", add: 1, per: 4 }, { what: "armor.cut", by: "vit", add: 1, per: 8 }] }),
+  revitalizing_splash: spell(5, { shape: "blast", cooldown: 3, splash: SPLASH, scales: [{ what: "heal", by: "wis", add: 1, per: 3 }, { what: "heal", by: "vit", add: 1, per: 6 }] }),
   summon_sea_turtle: { cost: 3, reach: "spell", range: 3, shape: "self", cooldown: 5, summon: "sea_turtle" },
   // The sea turtle's own
   turtle_bite: melee({ wading: 4 }),
@@ -560,11 +564,11 @@ export const TACTICS: Record<string, Tactic> = {
   bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY, scales: [{ what: "rally.pct", by: "int_stat", add: 0.5, per: 5 }, { what: "rally.pct", by: "agi", add: 0.5, per: 5 }] },
   // Bard class abilities
-  lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty" },
-  dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty" },
+  lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: {}, scales: [{ what: "song.hit", by: "int_stat", add: 1, per: 10 }, { what: "song.hit", by: "agi", add: 1, per: 10 }, { what: "song.damage", by: "int_stat", add: 1, per: 5 }] },
+  dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty", song: {}, scales: [{ what: "song.defence", by: "int_stat", add: 1, per: 10 }, { what: "song.defence", by: "agi", add: 1, per: 10 }] },
   windgod_shanty: { ...guard(), cooldown: 5, shanty: "windgod_shanty" },
-  chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY }),
-  lead_by_example: spell(5, { cooldown: 3, inspire: true }),
+  chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "agi", add: 1, per: 10 }, { what: "chorus", by: "agi", add: 1, per: 10 }] }),
+  lead_by_example: spell(5, { cooldown: 3, inspire: true, scales: standardScaling("int_stat") }),
   // Sage
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, guide: GUIDING_LIGHT.rounds, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
   focus_light: spell(5, {
@@ -583,11 +587,11 @@ export const TACTICS: Record<string, Tactic> = {
   water_burst: spell(5, { spray: 4, besideGrowth: 0.5, scales: standardScaling("wis") }),
   rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
   // Sage class abilities
-  falling_star: spell(7, { cooldown: 4, ignites: true, guide: GUIDING_LIGHT.rounds }),
-  constellation: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 3, guide: GUIDING_LIGHT.rounds, constellation: CONSTELLATION },
-  new_moon: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 5, newMoon: true },
+  falling_star: spell(7, { cooldown: 4, ignites: true, guide: GUIDING_LIGHT.rounds, scales: [...standardScaling("wis"), { what: "target_effect.stacks", by: "wis", add: 1, per: 10 }, { what: "target_effect.stacks", by: "int_stat", add: 1, per: 10 }] }),
+  constellation: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 3, guide: GUIDING_LIGHT.rounds, constellation: CONSTELLATION, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }] },
+  new_moon: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 5, newMoon: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "damage", by: "int_stat", add: 1, per: 6 }] },
   chart_a_course: { cost: 1, reach: "spell", range: CHART.range, shape: "blast", radius: 0, cooldown: 3, chart: CHART },
-  north_star: mend(6, { cooldown: 4, guide: GUIDING_LIGHT.rounds, northStar: NORTH_STAR }),
+  north_star: mend(6, { cooldown: 4, guide: GUIDING_LIGHT.rounds, northStar: NORTH_STAR, starlitStacks: 1, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
   // Warden
   // Warden class abilities
   sturdy_blow: melee({ ward: STURDY, scales: [...standardScaling("str"), { what: "ward.shield", by: "vit", add: 1, per: 4 }] }),
@@ -601,10 +605,10 @@ export const TACTICS: Record<string, Tactic> = {
   },
   goading_strike: melee({ goad: TAUNT.rounds, scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 5 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   throw_pike: shot(3, { pull: 2, cooldown: 3, scales: standardScaling("str") }),
-  against_the_waves: { ...guard(), cooldown: 3, shield: ENDURE },
-  overwhelm: melee({ cost: 1, cooldown: 3, overwhelm: OVERWHELM }),
+  against_the_waves: { ...guard(), cooldown: 3, shield: ENDURE, scales: [{ what: "shield.shield", by: "vit", add: 1, per: 2 }] },
+  overwhelm: melee({ cost: 1, cooldown: 3, overwhelm: OVERWHELM, scales: [{ what: "to_hit", by: "str", add: 1, per: 5 }] }),
   fortify: spell(5, { shape: "blast", radius: 0, cooldown: 4, weather: "wall", fortify: FORTIFY }),
-  bulwark_strike: melee({ cooldown: 3, bulwark: BULWARK }),
+  bulwark_strike: melee({ cooldown: 3, bulwark: BULWARK, scales: [...standardScaling("str"), { what: "bulwark.shield", by: "vit", add: 1, per: 4 }] }),
   taunt: { ...guard(), cost: 2, cooldown: 4, taunt: TAUNT },
   // Warlock
   hex: spell(6, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "dex", add: 1, per: 5 }] }),
@@ -614,7 +618,7 @@ export const TACTICS: Record<string, Tactic> = {
   drink_deeply: { ...guard(), cooldown: 3, sicken: 2, scales: [{ what: "heal", by: "dex", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
   pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, drowns: 1, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "dex", add: 1, per: 5 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
   // Warlock class abilities
-  curse_of_drowning: spell(5, { cost: 1, cooldown: 4, sure: true, curse: DROWNING_CURSE, dice: { n: 1, d: 4, plus: 2 } }),
+  curse_of_drowning: spell(5, { cost: 1, cooldown: 4, sure: true, curse: DROWNING_CURSE, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }] }),
   summon_sunken_sailors: { cost: 3, reach: "spell", range: 3, shape: "self", cooldown: 5, summon: "sunken_sailors" },
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, redSky: RED_SKY }),
   unholy_waters: spell(5, {
@@ -804,12 +808,13 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   slowing_field: (c) => `Every foe within ${plural(c.amount ?? 2, "hex", "hexes")} of it is Slowed: as their turn starts in it, or as they step into it.`,
   blizzard_aura: (c) => `A blizzard whirls round it: every foe within ${plural(c.amount ?? 1, "hex", "hexes")} of it is cut by the ice as their turn starts there or the first time in a turn they step in, and must save or be Reeling.`,
   rallied: (c) => `${c.amount ?? RALLY.pct}% more damage on its next attack.`,
+  coral_armor: (c) => `+${c.carried?.defence ?? CORAL_ARMOR.defence} Defence, and whoever lands a blow on it up close is cut for ${diceText({ ...CORAL_ARMOR.thorns, plus: CORAL_ARMOR.thorns.plus + (c.carried?.cut ?? 0) })}.`,
   contraband: (c) => `${plural(c.amount ?? 1, "smuggled fire bomb")} in the pack, to throw before they are found out.`,
   taunted: (_c, by) => `Goaded${by ? ` by ${by}` : ""}: it attacks no one but ${by ?? "the one who taunted it"}, and comes at them if it cannot reach them yet.`,
   black_spot: (_c, by) => `${CONDITION_INFO.black_spot.blurb}${by ? ` Laid by ${by}.` : ""}`,
   drowning_curse: (_c, by) => `${CONDITION_INFO.drowning_curse.blurb}${by ? ` Laid by ${by}.` : ""}`,
-  lively_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.lively.hit + (c.surge ?? 0) * SHANTY.lively.surge} to hit and a little more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`,
-  dour_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.dour.defence + (c.surge ?? 0) * SHANTY.dour.perJoin} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`,
+  lively_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.lively.hit + (c.carried?.hit ?? 0) + (c.surge ?? 0) * SHANTY.lively.surge} to hit and a little more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`,
+  dour_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.dour.defence + (c.carried?.defence ?? 0) + (c.surge ?? 0) * SHANTY.dour.perJoin} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`,
   windgod_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: ${SHANTY.windgod.move + (c.surge ?? 0) * SHANTY.windgod.perJoin} more movement for each AP, and none of them can be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more until the Bard's next turn.`,
 };
 
