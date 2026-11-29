@@ -341,7 +341,7 @@ export const WEAPON_GEAR: Record<string, GearProfile> = {
   },
   shortbow: {
     stats: { dex: "very_high", agi: "high", int_stat: "low" },
-    extras: { to_hit: "very_high", initiative: "high", crit: "high" },
+    extras: { to_hit: "very_high", initiative: "high", crit: "high", throw_range: "low" },
   },
   gaff_hook: {
     stats: { dex: "very_high", agi: "high", int_stat: "high" },
