@@ -440,7 +440,32 @@ export function maxReach(attack: EnemyStrike): number | null {
   }
 }
 
-export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend } satisfies Record<string, Behaviour>;
+/** What each point of hull a strike at the ship would take off her is worth (behaviour `hull`), against each HP of a blow. */
+export const HULL_WORTH = 1.2;
+
+/**
+ * A strike at the ship, not at anyone aboard (EnemyAbilityDef `hull`, a Kraken's Crushing Hold): worth HULL_WORTH for
+ * each point it would take off her, on a voyage that is not over, from where it is in reach of her deck (hullReach), and
+ * only while one of the other side is in the fight. It is aimed at nobody.
+ */
+const hull: Behaviour = {
+  riskFree: true,
+  reaches: () => false,
+  value(look, from, attack, targets) {
+    const dice = attack.kit.hull;
+    if (!dice || targets.length === 0 || !hullReach(look.state, from, attack.range)) return null;
+    return bestOf(look, attack, [{ target: null, worth: diceAverage(dice) * HULL_WORTH }]);
+  },
+};
+
+/** Whether the ship's deck is within `range` hexes of `from`, on a voyage still under way: where a strike at her hull reaches her. */
+export function hullReach(state: ZoneState, from: HexPos, range: number): boolean {
+  if (!state.options.voyage || !state.voyage || state.voyage.outcome) return false;
+  for (const t of state.map.tiles) if (t.biome !== "water" && hexDistance(t, from) <= range) return true;
+  return false;
+}
+
+export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hull } satisfies Record<string, Behaviour>;
 
 export type BehaviourId = keyof typeof BEHAVIOURS;
 

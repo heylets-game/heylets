@@ -89,11 +89,8 @@ export function hullSpec(deck: { cols: number; rows: number }, scale: HullScale)
   // so whoever stands on a hex beside it stands clear of it. Rows are counted from the bow.
   const fore = length / 2;
   const between = (i: number) => fore - ROW_STEP * k - (i + 0.5) * ROW_STEP * k;
-  const first = count === 1 ? Math.floor(deck.rows * 0.3) : Math.round(deck.rows * 0.22);
-  // (Forward of her raised deck aft, a row clear of its break.)
-  const last = Math.min(Math.round(deck.rows * 0.7), deck.rows - plan.quarter - 2);
-  const masts: number[] = [];
-  for (let m = 0; m < count; m++) masts.push(between(count === 1 ? first : Math.round(first + ((last - first) * m) / (count - 1))));
+  // (Where, the rules' own: shipPlan `mastRows`, so a mast the rules know of stands where it is drawn.)
+  const masts = plan.mastRows.slice(0, count).map(between);
   masts.sort((a, b) => a - b);
   const stern = plan.stern * unit;
   const bow = plan.bow * unit;

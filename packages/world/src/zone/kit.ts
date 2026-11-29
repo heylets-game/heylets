@@ -757,9 +757,11 @@ export function commonCostFor(unit: Pick<Unit, "kind" | "perks">, what: CommonAc
 // ---------- enemies ----------
 
 /** What an enemy's ability does besides its damage, when it lands. */
-export type EnemyAttackKit = Omit<EnemyAbilityDef, "id" | "name" | "damage" | "potency" | "weight" | "cost" | "cooldown" | "behaviour" | "heal" | "aftershock" | "scales" | "shape" | "range"> & {
+export type EnemyAttackKit = Omit<EnemyAbilityDef, "id" | "name" | "damage" | "potency" | "weight" | "cost" | "cooldown" | "behaviour" | "heal" | "aftershock" | "scales" | "shape" | "range" | "hull"> & {
   /** What it heals each of its side it lands on (EnemyAbilityDef `heal`), grown with level. */
   heal?: Dice;
+  /** What it takes off the hull of the ship it is beside (EnemyAbilityDef `hull`), grown with level. */
+  hull?: Dice;
   /** Its second shaking (EnemyAbilityDef `aftershock`), its damage grown with level as the first's is. */
   aftershock?: { dice: Dice; saveOr?: Inflict };
 };
@@ -822,6 +824,9 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   bat: { fly: true },
   // It never moves: it stays where it surfaced, and shoots from there.
   squid: { mind: SHOOTER },
+  // A kraken and its arms never move: what each can reach from where it came up is all it does.
+  kraken: { mind: SHOOTER },
+  kraken_arm: { mind: SHOOTER },
   skeleton: {},
   slime: {},
   haunt: {},
@@ -911,8 +916,9 @@ function buildStrike(id: string, level: number, more: number): EnemyStrike | und
   if (!a || a.aura) return undefined;
   const burst = a.shape === "burst";
   // What the ability says besides its numbers goes into its kit as written; the numbers that grow with level are worked out here.
-  const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, behaviour: _behaviour, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, ...rest } = a;
+  const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, behaviour: _behaviour, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, hull: _hull, ...rest } = a;
   const heal = a.heal ? Object.freeze(diceFor(scaled(a.heal, a.scales?.heal ?? DEFAULT_SCALE, level))) : undefined;
+  const hull = a.hull ? Object.freeze(diceFor(scaled(a.hull, a.scales?.damage ?? DEFAULT_SCALE, level))) : undefined;
   const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(diceFor(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, level) + edge)), saveOr: a.aftershock.saveOr }) : undefined;
   return Object.freeze({
     id,
@@ -931,6 +937,7 @@ function buildStrike(id: string, level: number, more: number): EnemyStrike | und
     kit: Object.freeze({
       ...rest,
       ...(heal ? { heal } : {}),
+      ...(hull ? { hull } : {}),
       ...(aftershock ? { aftershock } : {}),
     }),
   });

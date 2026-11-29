@@ -106,6 +106,7 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
     if (d.op === "leak") return { type: "dev", by, dev: { op: "leak" } };
     if (d.op === "stock") return { type: "dev", by, dev: { op: "stock", wood: Number(d.wood) || 9 } };
     if (d.op === "calm_sea") return { type: "dev", by, dev: { op: "calm_sea", on: !!d.on } };
+    if (d.op === "trouble") return text(d.lead) ? { type: "dev", by, dev: { op: "trouble", lead: d.lead } } : null;
     if (d.op === "heroes_idle") return { type: "dev", by, dev: { op: "heroes_idle", on: !!d.on } };
     if (d.op === "timer") return { type: "dev", by, dev: { op: "timer", off: !!d.off } };
     if (d.op === "kit" && text(d.unit) && text(d.classId) && text(d.weapon) && Array.isArray(d.abilities)) {

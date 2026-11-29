@@ -43,6 +43,7 @@ import {
   ENEMIES,
   enemyTraits,
   stationsOn,
+  mastSteps,
   ENEMY_ABILITIES,
   clusterHexes,
   retortDice,
@@ -162,7 +163,7 @@ import { OptionsMenu } from "./OptionsMenu";
 import { LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
 import { SpellFx, WAVE_PACE } from "./render/SpellFx";
-import { DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signatureMoves";
+import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signatureMoves";
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
@@ -1726,6 +1727,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         later(() => {
           for (const id of ev.units) view?.floatOver(id, words.float, "#ffb070");
         });
+      } else if (ev.t === "hull_crushed") {
+        // Something beside her crushed her hull itself (a Kraken's Crushing Hold): how much, in the log.
+        say(`${name(ev.id)}'s ${ev.name} takes ${ev.hull} off her hull.`, "bad");
       } else if (ev.t === "fight_start") {
         // The view goes to the middle of it, and the screen says a fight is on while the dice come up.
         const fighters = ev.units.map(find).filter((u): u is Unit => !!u);
@@ -2010,6 +2014,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
 
   // The state as it is believed to be: the server's last, with what has been done since and not yet answered.
   const state = useMemo(() => (zone.state ? believe(zone.state, ahead) : null), [zone.state, ahead]);
+  /** The fight's round now, for what lasts so many rounds (an arm round her mast: Unit `grip`). */
+  const roundNow = useRef(-1);
+  roundNow.current = state?.encounter?.round ?? -1;
+  /** Her deck at sea, for where her masts are drawn (a grip's coils go round the drawn mast, not its hex). */
+  const shipNow = useRef(state?.options.voyage);
+  shipNow.current = state?.options.voyage;
   // The fight as shown: the one just ended, held till its end has been played out (heldFight), else the state's.
   const enc = heldFight ?? state?.encounter ?? null;
   // Which of your own you are playing: your hero, one of your party, or a stand-in or creature whose turn it is.
@@ -2265,17 +2275,67 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         }
         // One chain for each of them, ever: fettered again somewhere else, a new one is driven in there, and drawing it
         // takes the old one away (SpellFx.fetter, under the same key).
-        const spot = u.conditions.find((c) => c.kind === "fettered" && c.at)?.at;
+        const held = u.conditions.find((c) => c.kind === "fettered" && c.at);
+        const spot = held?.at;
         const key = `fetter:${id}`;
-        const where = spot ? `${spot.q},${spot.r}` : "";
+        const where = spot ? `${spot.q},${spot.r}|${held?.by ?? ""}` : "";
         if (spot && (!fxs.holds(key) || chainedAt.current.get(id) !== where) && follow()) {
           chainedAt.current.set(id, where);
-          fxs.fetter({ key, follow, holding: () => !!standing(id)?.conditions.some((c) => c.kind === "fettered") }, point(spot), FETTER.iron, FETTER.glow);
+          const bind = { key, follow, holding: () => !!standing(id)?.conditions.some((c) => c.kind === "fettered") };
+          // Held by an arm (a Kraken's Constrict): its coils round them, reaching from where it stands. Else a chain to a stake.
+          const holder = held?.by;
+          if (held?.look === "coil" && holder) fxs.coil(bind, COIL);
+          else fxs.fetter(bind, point(spot), FETTER.iron, FETTER.glow);
         }
       }
     };
-    keep();
-    const every = setInterval(keep, 700);
+    // Whoever holds someone in its coils (a Kraken's arm) stays reached out to them until they are free or it wears off.
+    const holders = new Map<string, string>();
+    const keepHolds = () => {
+      const shown = shownNow.current;
+      const view = renderer.current;
+      if (!shown || !view) return;
+      // Who holds what: a hero in its coils, or her mast it has wrapped itself round (Mast Grip, while it lasts).
+      const now = new Map<string, { x: number; y: number; z: number }>();
+      for (const u of shown.units) {
+        const c = !u.down && u.hp > 0 ? u.conditions.find((c) => c.kind === "fettered" && c.look === "coil" && c.by) : undefined;
+        const feet = c?.by ? view.unitFeet(u.id) : null;
+        if (c?.by && feet) now.set(c.by, { x: feet.x, y: feet.y, z: feet.z });
+      }
+      const round = roundNow.current;
+      const fxs = spells.current;
+      for (const u of shown.units) {
+        if (u.down || !u.grip || round > u.grip.until || now.has(u.id)) continue;
+        // A mast is stepped between two rows (voyage.ts mastSteps): halfway between the hexes either side of it.
+        const step = shipNow.current ? mastSteps(shipNow.current).find((m) => m.aft.q === u.grip!.at.q && m.aft.r === u.grip!.at.r) : undefined;
+        const a = hexToWorld(u.grip.at);
+        const b = step ? hexToWorld(step.fore) : a;
+        const at = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+        const mast = { x: at.x, y: view.groundAt(a.x, a.z)?.top ?? 0, z: at.z };
+        // The arm reaches for the middle of its coils, not the deck at the mast's foot.
+        now.set(u.id, { ...mast, y: mast.y + 0.58 });
+        // Its coils round the mast, for as long as it holds on.
+        const key = `grip:${u.id}`;
+        const id = u.id;
+        if (fxs && !fxs.holds(key)) {
+          const gripping = () => {
+            const me = shownNow.current?.units.find((x) => x.id === id && !x.down);
+            return !!me?.grip && roundNow.current <= me.grip.until;
+          };
+          fxs.coil({ key, follow: () => new THREE.Vector3(mast.x, mast.y + 0.35, mast.z), holding: gripping }, COIL);
+        }
+      }
+      for (const [by, at] of now) view.setHolding(by, at);
+      for (const by of holders.keys()) if (!now.has(by)) view.setHolding(by, null);
+      holders.clear();
+      for (const by of now.keys()) holders.set(by, by);
+    };
+    const keepAll = () => {
+      keep();
+      keepHolds();
+    };
+    keepAll();
+    const every = setInterval(keepAll, 700);
     return () => clearInterval(every);
   }, [picture]);
 

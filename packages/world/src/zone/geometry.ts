@@ -92,9 +92,28 @@ export const caught = (unit: Placed, keys: ReadonlySet<string>): boolean => span
  * at `aAt`, `b` at `bAt`.
  */
 export function reaches(map: WorldMap, a: Placed, b: Placed, aAt: HexPos = a.pos, bAt: HexPos = b.pos): boolean {
+  // One whose body stands over the hexes round it (EnemyDef `struckFrom`: a Kraken's arm over a ship's rail) is reached
+  // by hand from that far off, by the other side.
+  const long = a.side !== b.side ? (ENEMIES[b.kind]?.struckFrom ?? 0) : 0;
+  if (long > 1 && hexDistance(aAt, bAt) <= long) return true;
   if (!big(a) && !big(b)) return strikes(map, aAt, bAt);
   const theirs = span(b, bAt);
   return span(a, aAt).some((p) => theirs.some((q) => strikes(map, p, q)));
+}
+
+/**
+ * Whether a blow by hand from `a` (standing at `aAt`) reaches `b`, though it is not beside them, because of what `b`
+ * is or is doing: its body stands over the hexes round it (EnemyDef `struckFrom`: a Kraken's head and arms over a
+ * ship's rail); it has hold of one of `a`'s side (Fettered by it: a Kraken's arm's Constrict), and `a` stands beside
+ * them; or it is wrapped round her mast (Unit `grip`, while it lasts), and `a` stands beside the mast.
+ */
+export function reachedByHand(state: ZoneState, a: Placed, b: Unit, aAt: HexPos = a.pos): boolean {
+  if (a.side === b.side || b.down) return false;
+  const long = ENEMIES[b.kind]?.struckFrom ?? 0;
+  if (long > 1 && hexDistance(aAt, b.pos) <= long) return true;
+  const holds = state.units.some((u) => !u.down && u.side === a.side && u.conditions.some((c) => c.kind === "fettered" && c.by === b.id) && hexDistance(aAt, u.pos) <= 1);
+  if (holds) return true;
+  return !!b.grip && !!state.encounter && state.encounter.round <= b.grip.until && hexDistance(aAt, b.grip.at) <= 1;
 }
 
 /** How far apart two units are: between their nearest hexes (`a` anchored at `aAt`). */

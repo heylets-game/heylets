@@ -103,7 +103,7 @@ const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 const isBig = (kind: string) => kind === "brute" || kind === "bear" || kind === "snow_bear" || kind === "ogre" || kind === "troll";
 /** How tall an enemy is drawn. The Pack Leader is half as big again as the wolves it leads, and a Great Bear half again a Cave Bear. */
 /** How big an enemy of a kind is drawn (a figure's size, setSize). */
-export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "alpha" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
+export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "alpha" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
 
 /** Seconds between one pickup told over a hero's head and the next. */
 const PICKUP_GAP = 0.55;
@@ -2399,6 +2399,31 @@ export class WorldRenderer {
     if (wait > 0) this.later(then, wait);
     else then();
     return false;
+  }
+
+  /** Which way units still to be drawn are to face when they are (faceOnArrival): a spot each. */
+  private readonly arrivalFacing = new Map<string, { x: number; z: number }>();
+
+  /**
+   * Turn a unit to face a spot of the world: at once if it is drawn, or as it first is (a creature come up beside a
+   * ship, facing her).
+   */
+  faceOnArrival(id: string, at: { x: number; z: number }) {
+    const unit = this.units.get(id);
+    if (unit) this.face(unit, at.x, at.z);
+    else this.arrivalFacing.set(id, { x: at.x, z: at.z });
+  }
+
+  /**
+   * A unit holding someone (a Kraken's arm with a hero in its coils), turned to them and kept reached out to them; or,
+   * with null, let go.
+   */
+  setHolding(id: string, toward: { x: number; y: number; z: number } | null) {
+    const unit = this.units.get(id);
+    if (!unit) return;
+    // How far off they are, across and up, from where it stands: what it reaches out to.
+    unit.figure.setHolding(toward ? { across: Math.hypot(toward.x - unit.goal.x, toward.z - unit.goal.z), up: toward.y - unit.goal.y } : null);
+    if (toward && !unit.lying) this.face(unit, toward.x, toward.z);
   }
 
   /** A heal or a blessing given: the giver turns to whoever it is for (if not themselves) and plays it, or casts it. */
@@ -5402,8 +5427,10 @@ export class WorldRenderer {
         for (const f of flamesIn(figure.root)) this.liveFlames.add(f);
         figure.root.position.copy(w.pos);
         this.unitGroup.add(figure.root);
-        // New arrivals face the camera, turned a little so what they carry shows.
-        const turn = turned.get(id) ?? this.yaw + 0.35;
+        // New arrivals face the camera, turned a little so what they carry shows; or the way they were told to (faceOnArrival).
+        const toward = this.arrivalFacing.get(id);
+        this.arrivalFacing.delete(id);
+        const turn = turned.get(id) ?? (toward ? Math.atan2(toward.x - w.pos.x, toward.z - w.pos.z) : this.yaw + 0.35);
         unit = { figure, root: figure.root, size: w.size, turn, turnGoal: turn, lying: false, shadowAt: w.pos.clone(), shadowTurn: turn, shadowSize: 0, ring: null, label: null, labelText: "", goal: w.pos.clone(), path: [], kick: new THREE.Vector3(), lean: 0, stride: 0, bob: 0, kind: spriteKey(w.kind, w.outfit, w.asleep, w.rod), asleep: false, nextZ: 0, zCount: 0, glowUntil: 0, glowing: false, head: w.size + 0.3, stack: 0, feet: w.pos.clone(), ...(w.outfit?.boots?.ref === "phase_treads" ? { phase: true } : {}) };
         // Someone found on a stool is found sitting.
         if (w.seat !== undefined) unit.sit = 1;

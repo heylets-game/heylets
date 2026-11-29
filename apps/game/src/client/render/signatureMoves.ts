@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { ENEMY_ABILITIES, type EnemyAbilityDef, type FieldKind } from "@gantt-quest/world";
-import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, SLICES_APART, type Figure } from "./figures";
+import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, KRAKEN_LOOK, litLikeFigure, SLICES_APART, type Figure } from "./figures";
 import type { FxKind } from "./sprites";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths, type CrackOpts } from "./cracks";
 import { AMBER, CRIMSON, FROST_WHITE, PALE_GOLD, PARCHMENT, SAND, WARM_WHITE, WHITE, YELLOW } from "./fxPalette";
@@ -1933,6 +1933,97 @@ function inkSpit(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveC
   }, gather);
 }
 
+/** The sea off a kraken's arm, and the arm itself, for its moves. */
+const SEA_SPRAY = "#e6f3f7";
+const SEA_DEEP = "#5f8fa8";
+const KRAKEN_SKIN = "#6e4470";
+
+/**
+ * A Kraken's arm's Lash: it draws itself up and back away from the ship, high and slow, sea water streaming off it and
+ * trembling at the top (figures.ts TENTACLE_LASH), then whips down over her rail onto the target: a crack, a burst of
+ * spray off it, the deck jolting. The blow is told as it lands.
+ */
+function tentacleLash(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("lash");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0.15, wait);
+  // Drawn up out of the sea: water streaming off it all the way up.
+  for (let s = 0.05; s < lands - 0.1; s += 0.06) {
+    stage.later(() => {
+      const from = upFigure(figure, 0.3 + Math.random() * 0.6);
+      stage.spawnFx("drop", Math.random() < 0.6 ? SEA_SPRAY : SEA_DEEP, Math.random() < 0.5, { from: offset(from, (Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.3), to: offset(from, (Math.random() - 0.5) * 0.3, -1.2, 0), life: 0.45, size: [0.26, 0.14], spin: 0, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    stage.sound();
+    // The crack of it landing, and the sea it carried flung off every way.
+    stage.spawnFx("splash", crit ? CRIT_GLINT : SEA_SPRAY, dir < 0, { from: hitAt, to: offset(hitAt, dir * 0.2, 0.25, 0), life: 0.32, size: [0.9, 1.8], spin: 0, fade: true });
+    stage.spawnFx("burst", KRAKEN_SKIN, false, { from: hitAt, to: hitAt, life: 0.2, size: [0.6, 1.4], spin: 0.3, fade: true });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      stage.spawnFx("drop", i % 3 ? SEA_SPRAY : SEA_DEEP, Math.cos(a) < 0, { from: hitAt, to: offset(hitAt, Math.cos(a) * 0.9, -0.3, Math.sin(a) * 0.6), life: 0.4, size: [0.3, 0.16], spin: 0, fade: true, arc: 0.4 });
+    }
+    stage.jolt();
+    stage.shake?.(0.08, 0.25);
+    onImpact();
+  }, lands);
+}
+
+/**
+ * A Kraken's arm's Constrict: it gathers itself back and reaches out slowly over the deck, sea running off it, and closes
+ * on the target (figures.ts TENTACLE_COIL): a squeeze of spray off them as it takes hold. What holds them after is drawn
+ * by their hold (SpellFx.coil). Told as it closes on them.
+ */
+function tentacleWrap(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("coil");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0.15, wait);
+  for (let s = 0.05; s < lands - 0.1; s += 0.08) {
+    stage.later(() => {
+      const from = upFigure(figure, 0.5 + Math.random() * 0.4);
+      stage.spawnFx("drop", SEA_SPRAY, Math.random() < 0.5, { from, to: offset(from, 0, -1, 0), life: 0.45, size: [0.24, 0.13], spin: 0, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    stage.sound();
+    stage.spawnFx("burst", crit ? CRIT_GLINT : KRAKEN_SKIN, false, { from: hitAt, to: hitAt, life: 0.3, size: [0.7, 1.3], spin: 0.6, fade: true });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      stage.spawnFx("drop", SEA_SPRAY, Math.cos(a) < 0, { from: hitAt, to: offset(hitAt, Math.cos(a) * 0.5, 0.3, Math.sin(a) * 0.4), life: 0.3, size: [0.22, 0.12], spin: 0, fade: true });
+    }
+    stage.jolt();
+    onImpact();
+    // It wraps round them as it closes, whether or not it keeps hold: coils tightening and then loosening away. One
+    // that keeps hold is wound round them after for as long as it does (SpellFx.coil).
+    stage.lay((group) => {
+      const skins = [litLikeFigure(new THREE.MeshLambertMaterial({ color: COIL.skin, transparent: true }))];
+      const ring = new THREE.TorusGeometry(0.34, 0.11, 8, 22);
+      const rings = [0.32, 0.58, 0.84].map((up) => {
+        const m = new THREE.Mesh(ring, skins[0]);
+        m.position.set(hitAt.x, hitAt.y - 0.45 + up, hitAt.z);
+        group.add(m);
+        return m;
+      });
+      let age = 0;
+      return (dt) => {
+        age += dt;
+        const k = age < 0.25 ? age / 0.25 : Math.max(0, 1 - (age - 0.9) / 0.4);
+        rings.forEach((m, i) => {
+          m.rotation.set(Math.PI / 2 + Math.sin(age * 6 + i) * 0.2, 0, age * (i % 2 ? 2 : -2));
+          m.scale.setScalar(1.5 - 0.5 * Math.min(1, age / 0.25) + Math.max(0, age - 0.9) * 0.6);
+        });
+        for (const m of skins) m.opacity = k;
+        if (age < 1.3) return true;
+        for (const m of rings) group.remove(m);
+        ring.dispose();
+        for (const m of skins) m.dispose();
+        return false;
+      };
+    });
+  }, lands);
+  void dir;
+}
+
 /**
  * A Cave Slime's Acid Armor, biting back at whoever struck it by hand: acid spurts off its body at them, a few gobs
  * that splash on them in green, and they are left hissing, steam rising off them. Told as the acid lands.
@@ -2241,6 +2332,9 @@ const ICE_DEEP = "#4f8fc4";
 export const DREAD = { color: "#7b5cc4", deep: "#1a1024" };
 /** A Ghastly Fetter's grave-iron, and the pale violet glow on it (SpellFx.fetter, while it holds). */
 export const FETTER = { iron: "#4a4658", glow: "#b8a8ff" };
+/** A Kraken's arm wound round whoever it holds (SpellFx.coil): its skin and its suckers. */
+/** The coils a kraken's arm winds round someone, or round her mast: the kraken's own skin and suckers (figures.ts). */
+export const COIL = { skin: KRAKEN_LOOK.skin, pale: KRAKEN_LOOK.pale };
 
 /** Where a figure's feet are, and the way along the ground from them toward `at` (straight ahead, if `at` is right on them). */
 function aheadOf(figure: Figure, at: THREE.Vector3): { feet: THREE.Vector3; ahead: THREE.Vector3 } {
@@ -3486,6 +3580,8 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   brood_swarm: { who: "broodmother", blurb: "Rears and arches its abdomen high, dark pulses shuddering over it, then its young pour out of it in streams, tiny black specks with red eyes tumbling down silk threads to where each Spiderling will stand, bunching up there into a dark knot with a puff of silk.", play: broodSwarm },
   engulf: { who: "slime", blurb: "Draws itself up tall and thin, ooze running off it, then pours itself forward over the target, flattened and spread wide: a green flash, a ring of slime spreading at their feet, bubbles rising through it as it churns them about; then it lets go with a wet splat, gobs flung off every way, and slime dripping off them.", play: engulf },
   acid_splash: { who: "slime", blurb: "Squashes down low and springs up tall, tipping forward to spit a gob of acid in an arc from its crown, dripping as it flies: it bursts on the hexes where it lands, green rings rolling out, acid splashed up and flung out every way, and the ground left hissing and steaming.", play: acidSplash },
+  arm_lash: { who: "kraken_arm", blurb: "Draws itself up and back away from the ship, high and slow, sea water streaming off it and trembling at the top, then whips down over the rail onto the target with a crack and a burst of spray.", play: tentacleLash },
+  constrict: { who: "kraken_arm", blurb: "Gathers itself back and reaches out slowly over the deck, sea running off it, and closes round the target: its coils stay wound round them while it holds them.", play: tentacleWrap },
   ink_spit: { who: "squid", blurb: "Rears back as ink gathers at its mouth, then spits a black gob in a low arc, dripping ink as it flies: it bursts on the target in a black splash with an oily sheen, ink flung out every way, and splats of ink left on the ground round them a while before they fade.", play: inkSpit },
   "Acid Armor": { who: "slime", blurb: "Biting back at whoever struck it by hand: acid spurts off its body at them, splashing on them in green, and they are left hissing with steam rising off them.", play: acidArmor },
   memento_mori: { who: "skeleton", blurb: "Tips its skull slowly over to one side and starts to twitch, jerking this way and that worse and worse, as black shadow gathers into it from all round and its hollow eyes glint pale violet; at its worst, still twitching: a black burst at its chest, slow black rings rolling out over the ground one hex all round, then deep violet ones, a dark ring through the air and dark wisps creeping out low; each hero beside it gets black wisps circling their head and a shiver.", play: mementoMori },

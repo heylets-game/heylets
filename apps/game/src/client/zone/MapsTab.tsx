@@ -14,7 +14,7 @@
 // server refuses outside a development deployment.
 
 import { useEffect, useState } from "react";
-import { ABILITIES, ENEMY_DEV_MAX_LEVEL, KIT_MAX_LEVEL, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@gantt-quest/world";
+import { SEA_TROUBLE, ABILITIES, ENEMY_DEV_MAX_LEVEL, KIT_MAX_LEVEL, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@gantt-quest/world";
 import { api, PROFILE } from "../api";
 import { DevSection } from "../DevSection";
 import { setCameraStill, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
@@ -188,6 +188,9 @@ export function MapsTab() {
             <label><input type="checkbox" checked={dev.flags.undying} onChange={(e) => send({ op: "undying", on: e.target.checked })} /> Heroes cannot die</label>
             <label title="On a voyage: no squid surface and no boarders come over the rail, so the ship can be tried out. Rocks and salvage still drift by."><input type="checkbox" checked={dev.flags.calmSea} onChange={(e) => send({ op: "calm_sea", on: e.target.checked })} /> Calm seas (no squid or boarders)</label>
             <button className="small" title="On a voyage: spring a leak in her hull, as a rock would, to try the hold." onClick={() => send({ op: "leak" })}>Spring a leak</button>
+            {SEA_TROUBLE.map((t) => (
+              <button key={t.lead} className="small" title={`On a voyage: ${t.what === "board" ? "a raft of" : "what leads it"} (${t.lead}) meets her starboard side now, as the sea would send it.`} onClick={() => send({ op: "trouble", lead: t.lead })}>Send {ENEMIES[t.lead]?.name ?? t.lead}</button>
+            ))}
             <button className="small" title="On a voyage: put 9 wood into her hold, to patch leaks with." onClick={() => send({ op: "stock", wood: 9 })}>Wood to the hold</button>
             <button className="small" title="On a voyage: a powder keg adrift dead ahead of her, in her lane: steer round it, or fire on it." onClick={() => send({ op: "adrift", kind: "powder", x: 0, y: 12 })}>Powder keg ahead</button>
             <button className="small" title="On a voyage: a powder keg off her starboard bow, beside a crate and a wreck, to fire on with the cannon." onClick={() => { for (const [kind, x, y] of [["powder", 5, 9], ["crate", 5.9, 9.3], ["wreckage", 4.3, 9.8]] as const) send({ op: "adrift", kind, x, y }); }}>Keg among salvage</button>

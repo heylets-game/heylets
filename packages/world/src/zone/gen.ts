@@ -94,8 +94,13 @@ function cleanVoyage(raw: unknown): ZoneOptions["voyage"] | null {
 export function groupKinds(lead: string, party: number): string[] {
   if (lead === "wolf" || lead === "bandit" || lead === "bear") return bandKinds(lead as RoamerLead, party);
   if (lead === "shade" || lead === "bat" || lead === "skeleton" || lead === "slime") return cavernBand(lead as CavernLead, party);
-  // A boss stands alone. Anything else brings its own kind, or a bandit to hold the line for one that shoots.
-  if (ENEMIES[lead]?.boss) return [lead];
+  // A boss stands alone, or with what it brings (its `retinue`). Anything else brings its own kind, or a bandit to hold
+  // the line for one that shoots.
+  const boss = ENEMIES[lead];
+  if (boss?.boss) {
+    const more = boss.retinue ? boss.retinue.count[Math.max(0, Math.min(boss.retinue.count.length - 1, party - 1))] : 0;
+    return [lead, ...Array.from({ length: more }, () => boss.retinue!.kind)];
+  }
   const second = lead === "archer" ? "bandit" : lead === "brute" ? "bandit" : lead;
   return [lead, ...(party >= 2 ? [second] : []), ...(party >= 4 ? [lead] : []), ...(party >= 6 ? [second] : [])];
 }

@@ -33,6 +33,12 @@ export interface KinCall {
   share?: number;
 }
 
+/**
+ * How a hold that fetters someone is drawn (EnemyAbilityDef `tether`): a chain to a stake driven in where they stand
+ * (a Haunt's Ghastly Fetter, the default), or the arm of whoever holds them coiled round them (a Kraken's Constrict).
+ */
+export type TetherLook = "chain" | "coil";
+
 export interface EnemyAbilityDef {
   id: string;
   /** What its hits are made of, if more than a blow (content.ts Element). */
@@ -132,7 +138,7 @@ export interface EnemyAbilityDef {
    * than `reach` hexes, by their own doing, from where they stood when it first took hold of them (geometry.ts
    * fetterBars). Fettered again while it holds, it is chained where it stands now, and it lasts the longer.
    */
-  tether?: { reach: number; turns: number };
+  tether?: { reach: number; turns: number; look?: TetherLook };
   /**
    * A dash: its user throws itself straight at the hex it is aimed at, up to `range` hexes (combat.ts dashWay), on
    * through whoever is in the way, and comes to rest on the furthest hex of that line it can stand on. Nobody is
@@ -156,6 +162,18 @@ export interface EnemyAbilityDef {
    * one beside it with a drop or a pit at their back, `rally` for a call to its own side, `summon` for calling more of it, `mend` for healing its own side. When not said, it follows the shape.
    */
   behaviour?: string;
+  /**
+   * Strikes the ship it is beside, not anyone aboard (a Kraken's Crushing Hold): on a voyage, from within `range`
+   * hexes of her deck, it takes this much off her hull (at level 1, grown by `scales.damage`, then turned into dice).
+   * It is aimed at nobody, needs no roll, and is no use anywhere but at sea. A hull it holes through sinks her.
+   */
+  hull?: number;
+  /**
+   * With `hull`: it takes hold of her nearest mast as it strikes (a Kraken's arm's Mast Grip), for `rounds` of the fight
+   * (the round it does so and so many more). While it holds the mast, whoever stands beside the mast can strike it by
+   * hand (zone/geometry.ts reachedByHand).
+   */
+  grip?: { rounds: number };
   /** How much its user favours it, beside its other abilities: a multiplier on what it is worth (ai.ts bestAttack). */
   weight: number;
   /** How its numbers grow with level. */
@@ -199,6 +217,20 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   ink_spit: { id: "ink_spit", name: "Ink Spit", damage: 5, potency: 3, range: 5, saveOr: { effect: "fumbling" }, weight: 2 },
   // And at anyone beside it at the rail: a tentacle across the deck.
   lash: { id: "lash", name: "Lash", damage: 6, potency: 3, weight: 1 },
+  // ---- the kraken ----
+  // Its beak, at whoever stands nearest the rail it has hold of: a terrible bite that tears.
+  crushing_beak: { id: "crushing_beak", name: "Crushing Beak", damage: 13, potency: 5, range: 4, saveOr: { effect: "bleeding", stacks: 2 }, onSave: { effect: "bleeding" }, weight: 2 },
+  // A cloud of ink blown across the deck: everyone under it saves or fumbles their next blows.
+  ink_cloud: { id: "ink_cloud", name: "Ink Cloud", damage: 4, potency: 4, range: 6, spread: { shape: "cluster", size: 7 }, saveOr: { effect: "fumbling" }, cooldown: 3, weight: 2 },
+  // Its arms tighten round her: her timbers groan and give. Nobody aboard is struck, but the ship is.
+  crushing_hold: { id: "crushing_hold", name: "Crushing Hold", damage: 0, potency: 0, range: 4, hull: 6, cooldown: 2, behaviour: "hull", weight: 2 },
+  // An arm across the deck at whoever is within its reach.
+  arm_lash: { id: "arm_lash", name: "Lash", damage: 7, potency: 4, range: 4, weight: 1 },
+  // An arm lands across her deck and wraps round her mast, her timbers groaning: and there it is, in reach of anyone
+  // beside the mast, until it lets go.
+  mast_grip: { id: "mast_grip", name: "Mast Grip", damage: 0, potency: 0, range: 4, hull: 2, grip: { rounds: 2 }, cooldown: 4, behaviour: "hull", weight: 3 },
+  // An arm wraps round a hero and holds them where they stand.
+  constrict: { id: "constrict", name: "Constrict", damage: 5, potency: 4, range: 3, saveOr: { effect: "slowed", turns: 1 }, tether: { reach: 0, turns: 2, look: "coil" }, cooldown: 2, weight: 2 },
   volley: { id: "volley", name: "Volley", damage: 6, potency: 4, range: 6, weight: 1 },
   // An archer's favourite: a sheaf of arrows loosed high, to come down on a hex and every hex round it. Nobody is
   // aimed at, so there is no roll to hit: everyone under it makes an Agility save for half. It takes all a turn's

@@ -21,7 +21,7 @@
 
 import * as THREE from "three";
 import { inkLine } from "./fancy";
-import { OUTLINE } from "./figures";
+import { litLikeFigure, OUTLINE } from "./figures";
 import { fxTexture, type FxKind } from "./sprites";
 import { flickerFlame, torchFlame } from "./torchFlame";
 import type { WorldRenderer } from "./WorldRenderer";
@@ -55,6 +55,13 @@ export type SongMood = "lively" | "dour" | "wind";
 export type SoundKind = "plain" | "heavy" | "bell" | "discord";
 
 /** Vines caught round someone (see SpellFx.wrap): where their feet are now (null once they are gone), and whether they are still caught. */
+/** The colours of a great arm's coils (SpellFx.coil): its skin, the bands between (else its skin), and its suckers. */
+export interface CoilLook {
+  skin: string;
+  under?: string;
+  pale: string;
+}
+
 export interface Binding {
   /** Who is caught: vines caught round them again send the old ones withering. */
   key: string;
@@ -2484,6 +2491,58 @@ export class SpellFx {
           const at = links[Math.floor(Math.random() * FETTER_LINKS)].position.clone();
           this.fling(at, glow, 1, { out: 0.15, up: 0.5, fall: -0.2, life: 0.9, size: 0.3 });
         }
+      }
+      if (k <= 0 && gone >= 0 && this.bound.get(bind.key) === release) this.bound.delete(bind.key);
+      return gone < 0 || k > 0;
+    });
+  }
+
+  /**
+   * Coils of a great arm wound round someone it holds (Fettered by a Kraken's arm's Constrict), for as long as
+   * `bind.holding()` says: three coils round them that tighten and writhe, pale suckers on them. The arm itself reaches
+   * out to them (WorldRenderer.setHolding). They loosen, drop and fade when they are free.
+   */
+  coil(bind: Binding, look: CoilLook) {
+    let released = false;
+    const release = () => {
+      released = true;
+    };
+    this.bound.get(bind.key)?.();
+    this.bound.set(bind.key, release);
+    // Lit as the arm is (figures.ts), so the coils are the colour of the arm they belong to, by night too; banded as it is, if it is.
+    const paint = (color: string) => litLikeFigure(new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0 }));
+    const skins = [paint(look.skin), paint(look.under ?? look.skin)];
+    const cups = paint(look.pale);
+    const bead = new THREE.SphereGeometry(1, 8, 6);
+    const ring = new THREE.TorusGeometry(0.34, 0.11, 8, 22);
+    const coils = [0.32, 0.58, 0.84].map((_, n) => {
+      const g = this.add(new THREE.Group());
+      g.add(new THREE.Mesh(ring, skins[n % 2]));
+      for (let i = 0; i < 5; i++) {
+        const cup = new THREE.Mesh(bead, cups);
+        const a = (i / 5) * Math.PI * 2;
+        cup.position.set(Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0.08);
+        cup.scale.setScalar(0.04);
+        g.add(cup);
+      }
+      return g;
+    });
+    (coils[0].children[0] as THREE.Mesh).userData.ownGeometry = true;
+    (coils[0].children[1] as THREE.Mesh).userData.ownGeometry = true;
+    let gone = -1;
+    this.run(coils, (age) => {
+      const feet = bind.follow();
+      if (gone < 0 && (released || !feet || (age > GRACE && !bind.holding()))) gone = age;
+      const k = gone < 0 ? Math.min(1, age / 0.25) : Math.max(0, 1 - (age - gone) / 0.6);
+      for (const m of [...skins, cups]) m.opacity = k;
+      if (feet) {
+        // Wound tight round them and writhing, each its own way; loosening and dropping as it lets go.
+        const slack = gone < 0 ? 0 : (age - gone) * 0.8;
+        coils.forEach((c, i) => {
+          c.position.set(feet.x, feet.y + [0.32, 0.58, 0.84][i] - slack * 0.4, feet.z);
+          c.rotation.set(Math.PI / 2 + Math.sin(age * 2 + i) * 0.18, 0, age * (i % 2 ? 0.6 : -0.6));
+          c.scale.setScalar(1 + slack + Math.sin(age * 5 + i * 1.7) * 0.05);
+        });
       }
       if (k <= 0 && gone >= 0 && this.bound.get(bind.key) === release) this.bound.delete(bind.key);
       return gone < 0 || k > 0;

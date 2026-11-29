@@ -150,13 +150,21 @@ const FIGURE_LIGHT = `outgoingLight = max(outgoingLight, diffuseColor.rgb * 0.32
 
 /** Lit like the furniture, with the figures' floor of light and form shading (see FIGURE_LIGHT). */
 function bodyMaterial(): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  return litLikeFigure(new THREE.MeshLambertMaterial({ vertexColors: true }), "gq-figure-body");
+}
+
+/**
+ * Lights a Lambert material as a figure is lit (its floor of light at night and its form shading), so something drawn
+ * outside a figure but meant as part of it, such as the coils a kraken's arm winds round someone (SpellFx.coil),
+ * looks the same colour as it beside it. `key` names its shader for three's cache.
+ */
+export function litLikeFigure(m: THREE.MeshLambertMaterial, key = "gq-figure-lit"): THREE.MeshLambertMaterial {
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>${SOFTEN}`)
       .replace("#include <opaque_fragment>", FIGURE_LIGHT);
   };
-  m.customProgramCacheKey = () => "gq-figure-body";
+  m.customProgramCacheKey = () => key;
   return m;
 }
 
@@ -1558,6 +1566,11 @@ interface Anim {
   afloat: boolean;
   /** Both hands on something before them (a harpoon gun's handle): standing, arms forward, what was in hand put away. */
   grip: boolean;
+  /**
+   * Holding someone it has hold of (a Kraken's arm wound round a hero): where they are from it, in the world's units,
+   * across the ground and up, to keep reached out to until let go. Null: holding nobody.
+   */
+  holding: { across: number; up: number } | null;
 }
 
 /**
@@ -1584,7 +1597,7 @@ const GET_UP_HIPS = -1;
  * `n` counts the figure's actions, so two flinches in a row need not be the same.
  */
 interface Act {
-  kind: "strike" | "stab" | "pounce" | "heavy" | "twin" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "howl" | "breathe" | "flare" | "rake" | "roar" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "dive" | "cast" | "play" | "fire" | "guard" | "taunt" | "hit" | "hammer" | "stir" | "jump" | Emote;
+  kind: "strike" | "stab" | "pounce" | "heavy" | "twin" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "howl" | "breathe" | "flare" | "rake" | "roar" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "lash" | "coil" | "dive" | "cast" | "play" | "fire" | "guard" | "taunt" | "hit" | "hammer" | "stir" | "jump" | Emote;
   t: number;
   n: number;
   /** A jump's seconds off the ground (see JUMP), or how long a dive is held (see DIVE). */
@@ -1925,6 +1938,31 @@ const OOZE_ACTS = new Set<Act["kind"]>(["engulf", "spit"]);
  * its fangs into the target (`gape` below 0), holds there a moment and draws back by `over`. A Giant Spider's
  * Venomous Bite (signatureMoves.ts).
  */
+/**
+ * A great tentacle's slap (a Kraken's arm's Lash): it draws itself up and back, high and slow, trembling at the top, and
+ * then whips down over the rail onto the target, holds there a moment, and rises away. `pose` is how far it leans:
+ * below 0 drawn back away from the ship, above 0 thrown forward over her deck.
+ */
+export const TENTACLE_LASH = {
+  hit: 1.55,
+  over: 2.4,
+  pose: [[0, 0], [0.5, -0.5], [1.25, -0.9], [1.4, -0.95], [1.55, 0.78], [1.85, 0.72], [2.4, 0]] as Keys,
+  lift: [[0, 0], [1.25, 1], [1.45, 1.1], [1.55, -0.3], [2.4, 0]] as Keys,
+  shake: [[0, 0], [1, 0], [1.25, 1], [1.45, 1], [1.5, 0]] as Keys,
+};
+/**
+ * A great tentacle's grip (a Kraken's arm's Constrict): it gathers itself back, reaches out slowly over the deck, and
+ * closes on the target, writhing as it squeezes. Its hold is drawn after by what holds them (SpellFx.coil).
+ */
+export const TENTACLE_COIL = {
+  hit: 1.3,
+  over: 2.2,
+  pose: [[0, 0], [0.55, -0.6], [1.1, 0.62], [1.3, 0.7], [1.9, 0.62], [2.2, 0.62]] as Keys,
+  twist: [[0, 0], [1.1, 0], [1.35, 1], [1.9, 1], [2.2, 0]] as Keys,
+  /** How far it stays reached out over the deck while it holds someone (Anim.holding). */
+  hold: 0.62,
+};
+
 export const FANG = {
   hit: 0.36,
   over: 0.85,
@@ -1949,6 +1987,8 @@ export const WEB = {
 };
 /** The moves a spider (Rig.spins) plays as animations of its own. */
 const SPIN_ACTS = new Set<Act["kind"]>(["fang", "web"]);
+/** What a great tentacle plays as animations of its own (TENTACLE_LASH, TENTACLE_COIL). */
+const TENTACLE_ACTS = new Set<Act["kind"]>(["lash", "coil"]);
 
 /** The blows a beast with claws (Rig.claws) plays as animations of its own. */
 const CLAW_ACTS = new Set<Act["kind"]>(["claw", "flurry", "rake", "roar"]);
@@ -2625,7 +2665,7 @@ const RECORDER_LENGTH = 6.4;
 const HAMMER = { hit: 0.4, over: 0.86, up: [[0, 0.25], [0.3, 1], [0.4, 0], [0.48, 0.18], [0.86, 0.25]] as Keys };
 const STIR = { over: 30, turns: 25 };
 /** How long each kind of action lasts. */
-const ACT_OVER: Record<Act["kind"], number> = { strike: SWING.over, stab: THRUST.over, slices: SLICES.over, slam: SLAM.over, drop: SEAT_DROP.over, pound: POUND.over, channel: CHANNEL.over, spook: SPOOK.over, claw: CLAW.over, flurry: FLURRY.over, howl: HOWL.over, breathe: BREATHE.over, flare: FLARE.over, rake: RAKE.over, roar: ROAR.over, grasp: GRASP.over, wail: WAIL.over, hurl: HURL.over, engulf: ENGULF.over, spit: SPIT.over, fang: FANG.over, web: WEB.over, dive: DIVE.into + DIVE.flare + DIVE.settle, pounce: POUNCE.over, heavy: SWEEP.over, twin: TWIN.over, cast: CAST.over, play: PLAY.over, fire: FIRE.ends, guard: GUARD.over, taunt: TAUNT.over, hit: FLINCH.over, hammer: HAMMER.over, stir: STIR.over, jump: JUMP.spring + JUMP.land, ...EMOTE_OVER };
+const ACT_OVER: Record<Act["kind"], number> = { strike: SWING.over, stab: THRUST.over, slices: SLICES.over, slam: SLAM.over, drop: SEAT_DROP.over, pound: POUND.over, channel: CHANNEL.over, spook: SPOOK.over, claw: CLAW.over, flurry: FLURRY.over, howl: HOWL.over, breathe: BREATHE.over, flare: FLARE.over, rake: RAKE.over, roar: ROAR.over, grasp: GRASP.over, wail: WAIL.over, hurl: HURL.over, engulf: ENGULF.over, spit: SPIT.over, fang: FANG.over, web: WEB.over, lash: TENTACLE_LASH.over, coil: TENTACLE_COIL.over, dive: DIVE.into + DIVE.flare + DIVE.settle, pounce: POUNCE.over, heavy: SWEEP.over, twin: TWIN.over, cast: CAST.over, play: PLAY.over, fire: FIRE.ends, guard: GUARD.over, taunt: TAUNT.over, hit: FLINCH.over, hammer: HAMMER.over, stir: STIR.over, jump: JUMP.spring + JUMP.land, ...EMOTE_OVER };
 /** When each kind of blow lands. */
 const ACT_HIT = { strike: SWING.hit, stab: THRUST.hit, slices: SLICES.hit, slam: SLAM.hit, pounce: POUNCE.hit, heavy: SWEEP.hit, twin: TWIN.hit };
 /**
@@ -2673,6 +2713,8 @@ interface Rig {
   oozes?: boolean;
   /** A spider: it plays its fang strike and its silk throw (see FANG, WEB) as animations of its own, and is leant into the rest. */
   spins?: boolean;
+  /** A great tentacle: it plays its slap and its grip (see TENTACLE_LASH, TENTACLE_COIL) as animations of its own. */
+  tentacle?: boolean;
   /** Its ordinary strike, where what it carries does not cut (see LIGHT): a leaping stab, or a straight thrust. */
   light?: "pounce" | "stab";
   /** It carries an instrument, and plays it (see Figure.play). */
@@ -10617,6 +10659,223 @@ function squid(top: THREE.Group): Rig {
   return { parts: [body], animate, clean: true };
 }
 
+/**
+ * A kraken's colours, one skin for its body, its arms and the coils they wind round what they hold (SpellFx.coil): its
+ * skin, its dark mottling (and the middles of its suckers), and its pale suckers.
+ */
+export const KRAKEN_LOOK = { skin: "#5d3a5e", dark: "#35203a", pale: "#c99ab0" } as const;
+
+/**
+ * A kraken, up out of the deep beside a ship: a great domed mantle, mottled and ridged, two huge eyes under heavy brows
+ * at the waterline, a hooked beak between them, and the roots of its arms spread out round it in the water. It rides
+ * the swell low and slow, and rears up to strike.
+ */
+function kraken(top: THREE.Group): Rig {
+  const { skin, dark, pale } = KRAKEN_LOOK;
+  const body = new Part(top, 0, 0, 0);
+  // The mantle: broad at the water, swelling, then narrowing to a blunt crown leaning back.
+  body.loft(skin, [[-1, 6.2, 5.6], [3, 7.4, 6.8], [8, 7, 6.4], [13, 5.6, 5.2], [17.5, 3.6, 3.4], [20.5, 1.6, 1.5], [21.6, 0.3, 0.3]], 12, 0, 0, -1.2);
+  // Ridges down its back, and dark mottling.
+  for (let i = 0; i < 5; i++) body.ball(dark, 0.9 - i * 0.08, 0, 6 + i * 3.1, -6.1 + i * 0.6, 1, [0.6, 1.6, 0.6]);
+  for (let i = 0; i < 9; i++) spot(body, dark, 1 - (i % 3) * 0.2, 0.25, 0.4, (i % 2 ? 1 : -1) * (2 + (i % 4)), 4 + i * 1.6, -5.4 + (i % 3) * 0.6);
+  // The eyes: huge, amber, slit-pupilled, under heavy brows.
+  for (const s of [-1, 1]) {
+    body.ball("#e8b44a", 1.7, s * 3.4, 4.2, 5.3, 1, [1, 1, 0.55]);
+    body.ball(OUTLINE, 1.1, s * 3.45, 4.2, 6.1, 1, [0.35, 1, 0.4]);
+    body.ball(dark, 1.4, s * 3.2, 5.9, 5.4, 1, [1.6, 0.45, 0.8]);
+  }
+  // The beak, hooked down, between and below the eyes.
+  body.shape("#2b2420", [[-1.1, 2.6, 6.4], [1.1, 2.6, 6.4], [0, 0.4, 7.6]], 0, 0, 0);
+  body.shape("#2b2420", [[-0.8, 1.2, 6.6], [0.8, 1.2, 6.6], [0, -0.6, 7.2]], 0, 0, 0);
+  // The roots of its arms, thick, spread out round it at the waterline.
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
+    const [x, z] = [Math.cos(a), Math.sin(a)];
+    strut(body, skin, [x * 5, 0, z * 5], [x * 10, -0.4, z * 10], 1.5);
+    strut(body, skin, [x * 10, -0.4, z * 10], [x * 13.5, 0.8, z * 13.5], 1);
+    body.ball(pale, 0.5, x * 8, 0.9, z * 8, 1, [1, 0.6, 1]);
+  }
+  const animate = (a: Anim) => {
+    if (a.lying) {
+      top.rotation.set(0.5, 0, HALF_PI * 0.4);
+      top.position.set(0, -8, 0);
+      return;
+    }
+    // Low in the water, rising and falling slowly with the swell; it rears up and forward to strike.
+    top.rotation.set(-a.strike * 0.25 + Math.sin(a.t * 0.7) * 0.03, 0, Math.sin(a.t * 0.5) * 0.04);
+    top.position.set(0, Math.sin(a.t * 0.9) * 0.6 - 2 + a.strike * 2, 0);
+  };
+  return { parts: [body], animate, clean: true };
+}
+
+/**
+ * One of a kraken's arms, up out of the water beside a ship: a great tentacle rising and curling over at its tip, its
+ * suckers along the inside of the curl. It sways, and whips forward to strike.
+ */
+function krakenArm(top: THREE.Group): Rig {
+  // One skin, its body's (KRAKEN_LOOK), from the water to its tip.
+  const { skin, dark, pale } = KRAKEN_LOOK;
+  const body = new Part(top, 0, 0, 0);
+  // Its line: up out of the water a little behind where it stands, high over her rail, and arching on over the deck,
+  // its tip hanging down toward whoever it is reaching for (the way it faces). A long reach, so it clears the bulwark.
+  const N = 32;
+  /**
+   * Where segment `i` starts along it (0 where it breaks the surface, 1 at its tip): set closer together low down, so its
+   * rise out of the water curves smoothly, and starting well under the surface, so its foot is never seen.
+   */
+  const DEEP = 0.22;
+  const tOf = (i: number) => -DEEP + (1 + DEEP) * Math.pow(i / N, 1.2);
+  /** How many of its segments, at the tip, hang loose: they trail the rest as it moves. */
+  const LOOSE = 10;
+  const at = (t: number): THREE.Vector3 => {
+    // Below the surface (t under 0) it runs on straight down into the deep.
+    if (t < 0) return new THREE.Vector3(0, t * 60 - 2, -5 + t * 8);
+    const up = Math.sin(t * Math.PI * 0.78) * 34 + t * 4;
+    const reach = -5 + t * 26 - Math.pow(t, 3) * 4;
+    return new THREE.Vector3(Math.sin(t * 4) * 1.4, up - 2, reach);
+  };
+  // Each segment is a part of its own, drawn along its own length from its foot, and posed every frame: where its foot
+  // is, which way it lies, and how long it is drawn (never thicker). So the arm can be laid along any line: its own
+  // shape as it stands and strikes, its loose tip trailing; or, holding someone, out of the sea and over her rail down
+  // onto them (`held`).
+  const UP_Y = new THREE.Vector3(0, 1, 0);
+  const segs: { part: Part; a: THREE.Vector3; dir: THREE.Vector3; len: number }[] = [];
+  for (let i = 0; i < N; i++) {
+    const [t0, t1] = [tOf(i), tOf(i + 1)];
+    const thick = 3.6 * (1 - Math.max(0, t0) * 0.72);
+    const [a, b] = [at(t0), at(t1)];
+    const along = b.clone().sub(a);
+    const len = along.length();
+    const part = new Part(body.joint, a.x, a.y, a.z);
+    part.skin.quaternion.setFromUnitVectors(UP_Y, along.clone().normalize());
+    strut(part, skin, [0, 0, 0], [0, len, 0], thick);
+    // Suction cups in two rows down the inside of its curve, in the segment's own frame (its length along y, the
+    // inside of the curve toward +z): smaller toward the tip, each a pale ring with a dark middle.
+    if (i >= 1) {
+      for (const [k, side] of [[0.3, -1], [0.75, 1]] as const) {
+        const cup = thick * 0.34;
+        part.ball(pale, cup, side * thick * 0.42, len * k, thick * 0.82, 1, [1, 0.7, 1]);
+        part.ball(dark, cup * 0.45, side * thick * 0.42, len * k, thick * 0.82 + cup * 0.4, 1, [1, 0.6, 1]);
+      }
+    }
+    if (i === N - 1) strut(part, skin, [0, len, 0], [0, len + 3, 1.5], 0.45);
+    segs.push({ part, a, dir: along.normalize(), len });
+  }
+  const FIRST_LOOSE = N - LOOSE;
+  // How each loose segment trails: a lagging copy of the arm's lean, each further up slower; its bend is the gap.
+  const trail = Array.from({ length: LOOSE }, () => 0);
+  let was = -1;
+  /** How far it leans as drawn: its moves' poses as they go, and eased between them. */
+  let shown = 0;
+  /** How far it has gone over to holding someone (0: its own shape; 1: laid over her rail onto them). */
+  let holdK = 0;
+  const q = new THREE.Quaternion();
+  const q2 = new THREE.Quaternion();
+  const v = new THREE.Vector3();
+  const w = new THREE.Vector3();
+  /** Turn a direction about the arm's crosswise axis (x), as a lean forward is turned. */
+  const tip = (d: THREE.Vector3, by: number) => v.set(d.x, d.y * Math.cos(by) - d.z * Math.sin(by), d.y * Math.sin(by) + d.z * Math.cos(by));
+  /** Its own shape, its loose tip bent by `bends` (one for each loose segment, adding up), into `out`: each segment's foot and way. */
+  const ownShape = (bends: number[], out: { at: THREE.Vector3; dir: THREE.Vector3; len: number }[]) => {
+    let turned = 0;
+    const end = new THREE.Vector3();
+    segs.forEach((g, i) => {
+      if (i < FIRST_LOOSE) {
+        out[i].at.copy(g.a);
+        out[i].dir.copy(g.dir);
+      } else {
+        turned += bends[i - FIRST_LOOSE];
+        out[i].at.copy(end);
+        out[i].dir.copy(tip(g.dir, turned));
+      }
+      out[i].len = g.len;
+      end.copy(out[i].at).addScaledVector(out[i].dir, g.len);
+    });
+  };
+  /** Holding someone `ahead` across and `up` high from its foot (in its own units): laid out of the sea, barely over her rail, and down onto them. */
+  const heldShape = (ahead: number, up: number, out: { at: THREE.Vector3; dir: THREE.Vector3; len: number }[]) => {
+    // A smooth curve: from deep under the water below it, up out of the sea, cresting a little above them a short way
+    // out from them (the rail), and coming down onto their middle.
+    const p0 = new THREE.Vector3(0, -16, -6);
+    const p1 = new THREE.Vector3(0, up + 6, ahead * 0.15);
+    const p2 = new THREE.Vector3(0, up + 9, ahead * 0.75);
+    const p3 = new THREE.Vector3(0, up, ahead);
+    const point = (u: number, o: THREE.Vector3) => {
+      const r = 1 - u;
+      return o.set(0, 0, 0).addScaledVector(p0, r * r * r).addScaledVector(p1, 3 * r * r * u).addScaledVector(p2, 3 * r * u * u).addScaledVector(p3, u * u * u);
+    };
+    // Its segments laid along it end to end, each its own share of the curve's length (as long a share as it has of the arm's).
+    const SAMPLES = 64;
+    const pts = Array.from({ length: SAMPLES + 1 }, (_, k) => point(k / SAMPLES, new THREE.Vector3()));
+    const cum = [0];
+    for (let k = 1; k <= SAMPLES; k++) cum.push(cum[k - 1] + pts[k].distanceTo(pts[k - 1]));
+    const total = cum[SAMPLES];
+    const whole = segs.reduce((n, g) => n + g.len, 0);
+    const atLength = (d: number, o: THREE.Vector3) => {
+      let k = 1;
+      while (k < SAMPLES && cum[k] < d) k++;
+      const f = (d - cum[k - 1]) / Math.max(1e-6, cum[k] - cum[k - 1]);
+      return o.copy(pts[k - 1]).lerp(pts[k], Math.max(0, Math.min(1, f)));
+    };
+    let gone = 0;
+    segs.forEach((g, i) => {
+      const from = (gone / whole) * total;
+      gone += g.len;
+      const to = (gone / whole) * total;
+      atLength(from, out[i].at);
+      atLength(to, w);
+      out[i].len = Math.max(0.01, w.distanceTo(out[i].at));
+      out[i].dir.copy(w).sub(out[i].at).normalize();
+    });
+  };
+  const own = segs.map(() => ({ at: new THREE.Vector3(), dir: new THREE.Vector3(), len: 0 }));
+  const hold = segs.map(() => ({ at: new THREE.Vector3(), dir: new THREE.Vector3(), len: 0 }));
+  const animate = (a: Anim) => {
+    const dt = was < 0 ? 0 : Math.min(0.1, Math.max(0, a.t - was));
+    was = a.t;
+    const lash = a.act?.kind === "lash" ? a.act.t : -1;
+    const coil = a.act?.kind === "coil" ? a.act.t : -1;
+    // Holding someone (and doing nothing else), it lays itself over her rail onto them and holds still.
+    const held = !a.lying && !!a.holding && lash < 0 && coil < 0;
+    holdK += ((held ? 1 : 0) - holdK) * Math.min(1, dt * 3);
+    // Its slap (TENTACLE_LASH) and its grip (TENTACLE_COIL) are posed from their keys: drawn back away from her, then
+    // thrown forward over her deck. Anything else it leans into; holding someone, it stands straight, its line laid out.
+    const want = a.lying ? -HALF_PI * 0.7 : lash >= 0 ? along(TENTACLE_LASH.pose, lash) : coil >= 0 ? along(TENTACLE_COIL.pose, coil) : held ? 0 : a.strike * 0.45;
+    shown = lash >= 0 || coil >= 0 ? want : shown + (want - shown) * Math.min(1, dt * 3);
+    const lean = shown;
+    const shake = lash >= 0 ? along(TENTACLE_LASH.shake, lash) * Math.sin(a.t * 40) * 0.04 : 0;
+    const twist = coil >= 0 ? along(TENTACLE_COIL.twist, coil) * Math.sin(a.t * 9) * 0.18 : 0;
+    const lift = lash >= 0 ? along(TENTACLE_LASH.lift, lash) * 3 : 0;
+    // Its idle sway and bob, gone while it holds someone: then it holds still, locked on them.
+    const idle = 1 - holdK;
+    const sway = Math.sin(a.t * 1.3) * 0.07 * idle;
+    top.rotation.set(lean + shake + sway, Math.sin(a.t * 0.6) * 0.12 * idle + twist, Math.sin(a.t * 1.1) * 0.06 * idle + shake);
+    top.position.set(0, a.lying ? -10 : Math.sin(a.t * 1.5) * 0.5 * idle - 2 + lift, 0);
+    // The loose tip trails the arm: drawn back, it hangs on forward a moment then follows back further; thrown forward,
+    // it lags and then whips over. A little droop of its own weight, and a ripple running up it.
+    const bends = trail.map((_, i) => {
+      trail[i] += (lean - trail[i]) * Math.min(1, dt * Math.max(1.2, 5.5 - i * 0.45));
+      return (trail[i] - lean) * (0.5 + i * 0.12) * 0.35 + 0.02 + Math.sin(a.t * 2.4 - i * 0.7) * 0.02 * idle;
+    });
+    ownShape(bends, own);
+    if (holdK > 0.001 && a.holding) {
+      // Where they are, in its own frame (its foot is set 2 down as it stands), to their middle.
+      heldShape(a.holding.across * a.scale, (a.holding.up + 0.5) * a.scale + 2, hold);
+    }
+    segs.forEach((g, i) => {
+      const o = own[i];
+      const h = holdK > 0.001 && a.holding ? hold[i] : o;
+      v.copy(o.at).lerp(h.at, holdK);
+      g.part.joint.position.copy(v);
+      q.setFromUnitVectors(UP_Y, o.dir);
+      q2.setFromUnitVectors(UP_Y, h.dir);
+      g.part.skin.quaternion.copy(q).slerp(q2, holdK);
+      g.part.skin.scale.set(1, (o.len + (h.len - o.len) * holdK) / g.len, 1);
+    });
+  };
+  return { parts: [body, ...segs.map((g) => g.part)], animate, clean: true, tentacle: true };
+}
+
 function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep: boolean): Rig {
   if (outfit) return person(top, look, outfit, asleep);
   switch (kind) {
@@ -10632,6 +10891,10 @@ function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | und
       return dummy(top);
     case "squid":
       return squid(top);
+    case "kraken":
+      return kraken(top);
+    case "kraken_arm":
+      return krakenArm(top);
     case "shade":
       return ghost(top);
     case "haunt":
@@ -11149,12 +11412,14 @@ export interface Figure {
    * returns the seconds until the blow lands, for whatever it hits to wait; a creature lunges at once, as it always
    * did, and this returns 0.
    */
-  strike(how?: "light" | "stab" | "heavy" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "rake" | "roar" | "breathe" | "flare" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web"): number;
+  strike(how?: "light" | "stab" | "heavy" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "rake" | "roar" | "breathe" | "flare" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "lash" | "coil"): number;
   /**
    * How bright what glows on it is (eyes, gems, lamps), as a share of its own: 1 as made, more to flare it up (a
    * Guardian channelling). Greyed when down all the same.
    */
   setGlow(k: number): void;
+  /** Holding someone (a Kraken's arm with a hero in its coils), where they are from it; or null, let go. A rig that has a hold of its own keeps it. */
+  setHolding(at: { across: number; up: number } | null): void;
   /** Where the glowing pieces of the part tagged `tag` are (Part.glowTag), in the world, as it stands now; null if it has none. */
   glowAt(tag: string): THREE.Vector3 | null;
   /**
@@ -11332,6 +11597,8 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
   /** Whether what the hands hold is put away (at the oars). */
   let heldAway = false;
   /** The strike or hit asked for (it begins on the next frame), the one under way, and how many there have been. */
+  /** Whom it holds, where they are from it (setHolding). */
+  let holding: { across: number; up: number } | null = null;
   let asked: Act["kind"] | null = null;
   let action: { kind: Act["kind"]; at: number; n: number; air: number } | null = null;
   /** How long the jump asked for is off the ground. */
@@ -11401,7 +11668,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
     const want = p.walking ? Math.sin(p.stride * 3.6) : 0;
     swing += (want - swing) * Math.min(1, dt * 20);
     const rowing = p.rowing !== undefined && !!rig.hands && !p.lying;
-    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind))) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands };
+    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind)) || (rig.tentacle && TENTACLE_ACTS.has(action.kind))) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands, holding: p.lying ? null : holding };
     // A rig with no animations of its own is leant into a blow, and a little into a hit, easing off as it always has.
     if (action && !rig.acts && !anim.act) anim.strike = Math.max(anim.strike, Math.min(1, (action.kind === "hit" ? 0.5 : 1.8) * Math.exp(-8 * since)));
     if (sling) stow(sling, p.walking, Math.max(anim.strike, anim.act && anim.act.kind !== "hit" ? 1 : 0), dt);
@@ -11556,6 +11823,11 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
       }
       if (how === "web") return 0;
       if (how === "fang") how = "light";
+      if ((how === "lash" || how === "coil") && rig.tentacle) {
+        asked = how;
+        return how === "lash" ? TENTACLE_LASH.hit : TENTACLE_COIL.hit;
+      }
+      if (how === "lash" || how === "coil") how = "light";
       if (how === "drop") {
         if (!rig.acts) return 0;
         asked = "drop";
@@ -11671,6 +11943,9 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
       if (!mesh) return null;
       if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
       return mesh.geometry.boundingBox!.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+    },
+    setHolding(at) {
+      holding = at;
     },
     setGlow(k) {
       glowK = Math.max(0, k);
