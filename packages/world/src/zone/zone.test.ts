@@ -18,7 +18,7 @@ import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, BULWARK, RALLY, SUMMON_AP_TURN, AU
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown } from "./rules";
-import { damageDice, healDiceFor } from "./abilityscale";
+import { damageDice, healDiceFor, tacticFor } from "./abilityscale";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
 import { litHexes } from "./light";
@@ -5484,7 +5484,7 @@ describe("Bard weapons", () => {
     expect(tacticOf("hornpipe").cooldown).toBe(2);
   });
 
-  it("Rallied: +2 damage on the next attack, then it is spent", () => {
+  it("Rallied: a share more damage on the next attack, then it is spent", () => {
     let { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["hornpipe", "dissonance"];
     unit(state, foe).hp = 999;
@@ -5494,10 +5494,13 @@ describe("Bard weapons", () => {
     expect(has(after.state, "ann", "rallied")).toBe(false);
     const blow = after.events.find((e) => e.t === "hit" && e.target === foe);
     if (blow?.t !== "hit" || !blow.dice) throw new Error("no blow");
-    // Dissonance's dice grown by the Bard (INT, weapon, half level), and the Rally's +2 on top.
+    // Dissonance's dice grown by the Bard, and the Rally's share of what they came to on top, shown as Rallied.
     const own = damageDice(unit(after.state, "ann"), ABILITIES.dissonance);
     expect(blow.dice.d).toBe(own.d);
-    expect(blow.dice.plus).toBe(own.plus + RALLY.damage);
+    const rally = blow.dice.mods?.find((m) => m.name === "Rallied")?.n ?? 0;
+    const pct = tacticFor(unit(after.state, "ann"), "hornpipe").rally!.pct;
+    expect(rally).toBe(Math.floor(((blow.dice.total - rally) * pct) / 100 + 1e-9));
+    expect(blow.dice.plus).toBe(own.plus + rally);
   });
 
   it("Clarion Call: a good heal on the target, and a lesser one on every ally beside it, but none further off", () => {

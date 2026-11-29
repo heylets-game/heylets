@@ -22433,15 +22433,15 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
           "plus": 2,
-          "total": 6,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -22486,7 +22486,7 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 894,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -22548,15 +22548,15 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -22601,7 +22601,7 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -22663,15 +22663,15 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -22716,7 +22716,7 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -33801,12 +33801,14 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
         "what": "hornpipe",
       },
       {
+        "amount": 10,
         "kind": "rallied",
         "rounds": 1,
         "t": "condition",
         "target": "ann",
       },
       {
+        "amount": 10,
         "kind": "rallied",
         "rounds": 1,
         "t": "condition",
@@ -33820,7 +33822,7 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
           [
             "rallied",
             1,
-            null,
+            10,
           ],
         ],
         "down": false,
@@ -33836,7 +33838,7 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
           [
             "rallied",
             1,
-            null,
+            10,
           ],
         ],
         "down": false,
@@ -33893,12 +33895,14 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
         "what": "hornpipe",
       },
       {
+        "amount": 10,
         "kind": "rallied",
         "rounds": 1,
         "t": "condition",
         "target": "ann",
       },
       {
+        "amount": 10,
         "kind": "rallied",
         "rounds": 1,
         "t": "condition",
@@ -33912,7 +33916,7 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
           [
             "rallied",
             1,
-            null,
+            10,
           ],
         ],
         "down": false,
@@ -33928,7 +33932,7 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
           [
             "rallied",
             1,
-            null,
+            10,
           ],
         ],
         "down": false,
@@ -33985,12 +33989,14 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
         "what": "hornpipe",
       },
       {
+        "amount": 10,
         "kind": "rallied",
         "rounds": 1,
         "t": "condition",
         "target": "ann",
       },
       {
+        "amount": 10,
         "kind": "rallied",
         "rounds": 1,
         "t": "condition",
@@ -34004,7 +34010,7 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
           [
             "rallied",
             1,
-            null,
+            10,
           ],
         ],
         "down": false,
@@ -34020,7 +34026,7 @@ exports[`golden B: hero abilities > hornpipe 1`] = `
           [
             "rallied",
             1,
-            null,
+            10,
           ],
         ],
         "down": false,
@@ -76800,15 +76806,15 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
           "plus": 2,
-          "total": 6,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -76853,7 +76859,7 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
       {
         "conditions": [],
         "down": false,
-        "hp": 894,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -76905,15 +76911,15 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -76958,7 +76964,7 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -77010,15 +77016,15 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -77063,7 +77069,7 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -84289,7 +84295,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 8,
         "crit": false,
         "dice": {
           "d": 6,
@@ -84297,14 +84303,8 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
             1,
             4,
           ],
-          "mods": [
-            {
-              "n": 2,
-              "name": "Rallied",
-            },
-          ],
-          "plus": 5,
-          "total": 10,
+          "plus": 3,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -84354,7 +84354,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 890,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -84404,7 +84404,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 7,
         "crit": false,
         "dice": {
           "d": 6,
@@ -84412,14 +84412,8 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
             2,
             2,
           ],
-          "mods": [
-            {
-              "n": 2,
-              "name": "Rallied",
-            },
-          ],
-          "plus": 5,
-          "total": 9,
+          "plus": 3,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -84469,7 +84463,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 891,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -84519,7 +84513,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 7,
         "crit": false,
         "dice": {
           "d": 6,
@@ -84527,14 +84521,8 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
             1,
             3,
           ],
-          "mods": [
-            {
-              "n": 2,
-              "name": "Rallied",
-            },
-          ],
-          "plus": 5,
-          "total": 9,
+          "plus": 3,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -84596,7 +84584,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
           ],
         ],
         "down": false,
-        "hp": 891,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
