@@ -952,7 +952,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning");
   // Water Burst: the drench reaches whoever stands beside the target, no roll to hit.
   if (tactic.spray) {
-    const spray = damageDice(unit, def, Math.max(2, tactic.spray - 2));
+    const spray = damageDice(unit, def, Math.max(2, tactic.spray - 2), tactic.besideGrowth);
     splashAround(ctx, unit.side, target, { amount: { roll: () => rollDamage(ctx, unit, spray) }, actor: unit.id, what: def.id, minGap: 0 });
   }
   if (melee) thorns(ctx, unit, target);
@@ -1339,7 +1339,7 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     const mended = rollHeal(ctx, unit, healDiceFor(unit, def, base, share));
     return heal(ctx, u, mended.total, { actor: unit.id, what: def.id, dice: mended });
   };
-  if (tactic.ripple) for (const u of state.units) if (u.side === unit.side && !u.down && u.id !== target.id && gap(u, target) <= 1) healed(u, tactic.ripple, tactic.rippleGrowth);
+  if (tactic.ripple) for (const u of state.units) if (u.side === unit.side && !u.down && u.id !== target.id && gap(u, target) <= 1) healed(u, tactic.ripple, tactic.besideGrowth);
   if (tactic.soothe) for (const u of state.units) if (u.side === unit.side && !u.down && gap(u, unit) <= tactic.soothe.range) healed(u, def.heal ?? 0);
   if (tactic.northStar) {
     // The blow round the ally first, then the star: what it strikes now is not set alight by it.

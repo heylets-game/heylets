@@ -215,19 +215,20 @@ const damageBase = (def: AbilityDef): number => {
 
 /**
  * The dice `unit` hurts with, with `def`, from `base` (the ability's own damage when not given: damageBase; a Water
- * Burst's spray, say, when it is): grown as the ability grows its damage, then made into dice. Dice the tactic sets
+ * Burst's spray, say, when it is): grown as the ability grows its damage, by `share` of that growth (all of it unless
+ * said: a spray gets what Tactic `besideGrowth` says), then made into dice. Dice the tactic sets
  * outright are kept as they are while nothing grows them.
  */
-export function damageDice(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, base?: number): Dice {
+export function damageDice(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, base?: number, share = 1): Dice {
   const from = base ?? damageBase(def);
-  const amount = grown(scalesOf(def.id), "damage", unit, from);
+  const amount = from + (grown(scalesOf(def.id), "damage", unit, from) - from) * share;
   const set = base === undefined ? TACTICS[def.id]?.dice : undefined;
   return set && amount === from ? set : diceFor(amount);
 }
 
 /**
  * The number a heal's dice are made from, `heal` (the ability's own when not given) grown as the ability grows its heals,
- * by `share` of that growth (all of it unless said: a Clarion Call's ripple gets half, Tactic `rippleGrowth`).
+ * by `share` of that growth (all of it unless said: a Clarion Call's ripple gets half, Tactic `besideGrowth`).
  */
 export function healAmount(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal = def.heal ?? 0, share = 1): number {
   const base = Math.max(2, heal - 1);

@@ -111,8 +111,11 @@ export interface Tactic {
   soothe?: { range: number };
   /** Ally: every other ally beside the target heals this much too, scaled as a heal is (Clarion Call). */
   ripple?: number;
-  /** The share of the heal's growth the ripple gets: 0.5 is half as much (Clarion Call). All of it unless said. */
-  rippleGrowth?: number;
+  /**
+   * The share of the ability's growth what it does to those beside its target gets: a Clarion Call's ripple, a Water
+   * Burst's spray. 0.5 is half as much. All of it unless said.
+   */
+  besideGrowth?: number;
   /** With `knockback`: the target saves (Strength) against being knocked back (Peal). */
   knockSave?: boolean;
   /** Single: no blow, but the enemy saves or is held for these turns: Slowed, or Stunned if it stands in water (Binding Kelp). */
@@ -490,7 +493,7 @@ export const TACTICS: Record<string, Tactic> = {
   blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 5 }] }),
   soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, soothe: { range: 2 }, scales: [{ what: "heal", by: "agi", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
   peal: spell(4, { knockback: 1, knockSave: true, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
-  clarion_call: mend(5, { cooldown: 2, ripple: 6, rippleGrowth: 0.5, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }, { what: "heal", by: "agi", add: 1, per: 3 }] }),
+  clarion_call: mend(5, { cooldown: 2, ripple: 6, besideGrowth: 0.5, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }, { what: "heal", by: "agi", add: 1, per: 3 }] }),
   bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY, scales: [{ what: "rally.pct", by: "int_stat", add: 0.5, per: 5 }, { what: "rally.pct", by: "agi", add: 0.5, per: 5 }] },
   // Bard class abilities
@@ -504,8 +507,8 @@ export const TACTICS: Record<string, Tactic> = {
   focus_light: spell(5, { cost: 1, kindleLit: true, cooldown: 1, dice: { n: 1, d: 4, plus: 2 } }),
   starbeam: spell(6, { guide: GUIDING_LIGHT.rounds, guideSave: true, scales: [...standardScaling("wis"), { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
   st_elmos_fire: mend(4, { cost: 1, cooldown: 3, starlit: NORTH_STAR.rounds, starlitStacks: 1, scales: [{ what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
-  water_burst: spell(5, { spray: 4 }),
-  rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true }),
+  water_burst: spell(5, { spray: 4, besideGrowth: 0.5, scales: standardScaling("wis") }),
+  rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
   // Sage class abilities
   falling_star: spell(7, { cooldown: 4, ignites: true, guide: GUIDING_LIGHT.rounds }),
   constellation: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 3, guide: GUIDING_LIGHT.rounds, constellation: CONSTELLATION },

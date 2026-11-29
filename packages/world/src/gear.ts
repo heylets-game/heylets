@@ -379,6 +379,10 @@ export const WEAPON_GEAR: Record<string, GearProfile> = {
     stats: { wis: "very_high", int_stat: "high", dex: "low", agi: "low" },
     extras: { to_hit: "high", saves: "low", initiative: "low", crit: "medium", save_dc: "medium" },
   },
+  scepter: {
+    stats: { wis: "very_high", int_stat: "high", agi: "very_low", dex: "low" },
+    extras: { defence: "low", to_hit: "high", saves: "low", crit: "low", save_dc: "medium" },
+  },
   greatsword: {
     stats: { str: "very_high", vit: "high", wis: "medium" },
     extras: { to_hit: "medium", max_hp: "medium", shove: "low" },
