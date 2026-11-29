@@ -31,7 +31,7 @@ import type { StatKey } from "@gantt-quest/core";
 import { api, type Me } from "./api";
 import { LogbookButton } from "./Logbook";
 import { ChangeLook, LOOK_CHANGED } from "./ChangeLook";
-import { Icon, ItemDetail, ItemTile } from "./items";
+import { Icon, ItemDetail, ItemTile, abilityStatText } from "./items";
 import { blurb, itemName, label } from "./labels";
 import { spriteDataUrl, withLook } from "./render/sprites";
 import "./heroSheet.css";
@@ -287,7 +287,7 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
           {abilities.length > 0 ? (
             <ul className="abilities">
               {abilities.map((a) => ABILITIES[a] && (
-                <li key={a}><strong>{label("ability", a)}</strong> <span className="muted">{STAT_LABEL[ABILITIES[a].stat]} · {blurb("ability", a)}</span></li>
+                <li key={a}><strong>{label("ability", a)}</strong> <span className="muted">{abilityStatText(ABILITIES[a])}{blurb("ability", a)}</span></li>
               ))}
             </ul>
           ) : <p className="muted">No abilities.</p>}

@@ -409,7 +409,7 @@ export const TACTICS: Record<string, Tactic> = {
       { what: "save_or.stacks", by: "agi", add: 1, per: 5 },
     ],
   }),
-  bow_shot: shot(7),
+  bow_shot: shot(7, { scales: standardScaling("dex") }),
   take_aim: { ...guard(), steady: 1, cooldown: 1 },
   tear: melee(),
   snag: shot(3, { cooldown: 1 }),
