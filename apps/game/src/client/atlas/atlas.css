@@ -141,3 +141,39 @@
 @media (prefers-reduced-motion: reduce) { .atlas-view button.atlas-slot.wanting { animation: none; } }
 
 .atlas-what.site { color: #f3e9cf; background: #4d5a3c; }
+
+/* A place past what the crew's ship can reach: its tag says which ship is needed. */
+.atlas-what.far {
+  color: #d6ccf2;
+  background: rgba(70, 58, 110, 0.85);
+}
+
+/* The crew's ship is sailing out: a line along the foot of the chart. */
+.atlas-sailing {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  font-size: 15px;
+  white-space: nowrap;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* A silent run: the chart goes dark round the ship, as if night had fallen, and lifts again once she is in. */
+.atlas-night {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 55%, rgba(6, 10, 30, 0.35) 0%, rgba(4, 7, 22, 0.82) 70%, rgba(2, 4, 14, 0.94) 100%);
+  transition: opacity 0.6s ease;
+}
+.atlas-night.on {
+  opacity: 1;
+}
