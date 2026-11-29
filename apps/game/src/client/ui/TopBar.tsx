@@ -22,7 +22,10 @@
 // (OptionsMenu): the strip's view must clear what it shows on Escape itself.
 //
 // Written for any walk-in place, not the hut alone: the pub or a keeper's room
-// can hand it their own tabs.
+// can hand it their own tabs. `help` is what to do here, kept off the screen
+// until asked for: a small knob beside the name shows it on hover or a tap.
+// `sign` hangs the place's name on a carved board with brass studs, from two
+// chains, like a shop's sign over its door.
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { PixelIcon } from "../PixelIcon";
@@ -58,6 +61,10 @@ interface Props {
   open?: string | null;
   onOpen?(key: string | null): void;
   strip?: ReactNode;
+  /** What to do here: shown under the bar from a knob beside the name, on hover, focus or a tap. */
+  help?: ReactNode;
+  /** The name on a carved, hung sign, not a plain plate. */
+  sign?: boolean;
   className?: string;
 }
 
@@ -65,13 +72,28 @@ const NO_DROP = () => {};
 /** More tabs than this and a narrow phone has no room left for the place's name (topbar.css). */
 const CROWDED = 4;
 
-export function TopBar({ title, subtitle, items, open = null, onOpen = NO_DROP, strip, className = "" }: Props) {
+export function TopBar({ title, subtitle, items, open = null, onOpen = NO_DROP, strip, help, sign = false, className = "" }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const drop = useRef<HTMLDivElement>(null);
   const tabs = useRef(new Map<string, HTMLButtonElement>());
   const shown = items.find((i) => i.key === open && i.panel !== undefined) ?? null;
   /** Where the open drop starts, in the bar's own pixels: under its tab, kept on the screen. */
   const [x, setX] = useState(0);
+  /** The help, held open by a tap (a hover or focus shows it too, in topbar.css). */
+  const [helping, setHelping] = useState(false);
+  useEffect(() => {
+    if (!helping) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element).closest?.(".top-help")) setHelping(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setHelping(false);
+    document.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [helping]);
 
   useLayoutEffect(() => {
     const bar = root.current;
@@ -121,12 +143,18 @@ export function TopBar({ title, subtitle, items, open = null, onOpen = NO_DROP, 
   };
 
   return (
-    <div className={`top-bar ${shown ? "dropped" : ""} ${items.length > CROWDED ? "crowded" : ""} ${className}`} ref={root}>
+    <div className={`top-bar ${shown ? "dropped" : ""} ${items.length > CROWDED ? "crowded" : ""} ${sign ? "signed" : ""} ${className}`} ref={root}>
       <div className="top-row timber">
         <span className="top-name">
           <strong>{title}</strong>
           {subtitle && <small>{subtitle}</small>}
         </span>
+        {help && (
+          <span className={`top-help ${helping ? "open" : ""}`}>
+            <button className="top-help-knob" aria-label="What to do here" aria-expanded={helping} onClick={() => setHelping((h) => !h)}>?</button>
+            <span className="top-help-tip timber" role="tooltip">{help}</span>
+          </span>
+        )}
         <span className="top-tabs">{items.filter((i) => !i.end).map(tab)}</span>
         <span className="top-tabs end">{items.filter((i) => i.end).map(tab)}</span>
       </div>

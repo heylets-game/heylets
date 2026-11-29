@@ -4,7 +4,7 @@
 
 export const HATS = ["helm", "wizard", "hood", "horns", "leaves", "feather", "tricorn", "circlet", "brim", "turban", "kerchief", "watchcap", "greathelm", "diver", "coral", "lamphelm", "none"] as const;
 export type Hat = (typeof HATS)[number];
-export const LOOK_WEAPONS = ["sword", "staff", "daggers", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "cutlass", "pager_axe", "blunderbuss", "coral_staff", "mace", "maul", "root_staff", "none"] as const;
+export const LOOK_WEAPONS = ["sword", "staff", "daggers", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "pager_axe", "blunderbuss", "coral_staff", "mace", "maul", "root_staff", "none"] as const;
 export type Weapon = (typeof LOOK_WEAPONS)[number];
 
 export interface Look {
@@ -127,10 +127,9 @@ export const LOOKS: Record<string, Look> = {
   // The galley's cook: a big, weathered man with small beady eyes, a great red nose and a heavy black mustache, in a slate shirt under a stained linen
   // apron, a cook's cloth cap wound round his head, and the cleaver he is never seen without.
   keeper_cook: { skin: "#c98f68", hair: "#2a1c14", body: "#5f6f7a", legs: "#4a3a2e", accent: "#7a3a22", hat: "turban", hatColor: "#ece7d8", weapon: "cleaver", mustache: "walrus", apron: "#e2d9c2", nose: "bulbous", eyes: "beady" },
-  // The lapidary: a spare, grey-haired woman with narrow eyes, a brass loupe over one of them on a leather band, in a
-  // blue-grey shirt with the sleeves off under a canvas apron pale with stone dust, and in her hand the dop she holds
-  // a stone to the wheel with.
-  keeper_lapidary: { skin: "#e3bd9c", hair: "#7c828f", hairStyle: "bun", body: "#4f6478", legs: "#3a3d48", accent: "#7fd0ff", hat: "none", weapon: "dop", sleeveless: true, apron: "#b9b3a4", loupe: "#c79a3e", eyes: "narrow", boots: "#2a2622" },
+  // The chartmaker (the lapidary, in the code): a spare, grey-haired woman with narrow eyes, in a blue-grey shirt with
+  // the sleeves off under a canvas apron, and in her hand the magnifying glass she goes over a chart with.
+  keeper_lapidary: { skin: "#e3bd9c", hair: "#7c828f", hairStyle: "bun", body: "#4f6478", legs: "#3a3d48", accent: "#7fd0ff", hat: "none", weapon: "magnifier", sleeveless: true, apron: "#b9b3a4", eyes: "narrow", boots: "#2a2622" },
   // The fishmonger at the shack by the pier (packages/world/src/fishmonger.ts): an old sailor gone ashore, in a
   // yellow oilskin raincoat with the hood up over a navy jersey, a grizzled full beard and a scowl, and black sea
   // boots; empty-handed. (Old Moss wears oilskins too, but a sou'wester and no hood or beard.)

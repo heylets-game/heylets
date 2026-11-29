@@ -18,14 +18,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } fr
 import * as THREE from "three";
 import { type HexPos } from "@gantt-quest/core";
 import { useOwnLook } from "./ownLook";
-import { KEEPER_PLACES, dealerTalk, keeperPath, keeperRoom, keeperTalk, keeperWallPieces, outfitOf, type Conversation, type KeeperHouse, type KeeperPartner } from "@gantt-quest/world";
+import { KEEPER_PLACES, dealerTalk, fittingHexes, keeperPath, keeperRoom, keeperTalk, keeperWallPieces, outfitOf, type Conversation, type KeeperHouse, type KeeperPartner } from "@gantt-quest/world";
 import { api, type ApothecaryView, type GalleyView, type Me, type SmithyView } from "./api";
 import { useAudioScene } from "./audio/useAudioScene";
 import { InventoryScreen } from "./InventoryScreen";
 import { toOwned } from "./items";
 import { Logbook } from "./Logbook";
 import { OptionsMenu } from "./OptionsMenu";
-import { LEAVE } from "./ui/menuIcons";
+import { DOOR, LEAVE, TALK } from "./ui/menuIcons";
+import { TopBar } from "./ui/TopBar";
 import { audio } from "./audio/engine";
 import { SpellFx } from "./render/SpellFx";
 import { WorldRenderer, hexToWorld, type RenderState } from "./render/WorldRenderer";
@@ -119,7 +120,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
       // A forge stands on stone: the smithy is flagged; the apothecary and the galley keep their boards.
       floor: shop === "smithy" ? "flags" : "planks",
       props: [
-        ...place.fittings.map((f) => ({ id: f.id, model: f.model, pos: { q: f.q, r: f.r }, facing: f.facing, x: f.x, z: f.z, flush: f.flush })),
+        ...place.fittings.map((f) => ({ id: f.id, model: f.model, pos: { q: f.q, r: f.r }, facing: f.facing, x: f.x, z: f.z, angle: f.angle, flush: f.flush, covers: f.covers ? fittingHexes(f) : undefined })),
         // What hangs on the walls (the smith's weapons), each on its wall hex's side facing the room.
         ...keeperWallPieces(shop).map((w) => ({ id: w.id, model: w.model, pos: w.pos, facing: w.side, mount: true, x: 0, y: w.y })),
       ],
@@ -158,7 +159,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     const { how } = place.work;
     const piece = place.fittings.find((f) => f.id === place.work.fitting)!;
     const spot = hexToWorld(piece);
-    const at = { x: spot.x + (piece.x ?? 0), z: spot.z + (piece.z ?? 0) };
+    const at = { x: spot.x + (piece.x ?? 0) + (place.work.spot?.x ?? 0), z: spot.z + (piece.z ?? 0) + (place.work.spot?.z ?? 0) };
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const later = (fn: () => void, ms: number) => {
       const t = setTimeout(() => {
@@ -168,13 +169,13 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
       timers.add(t);
     };
     // A blow about once a second; a stir runs half a minute, asked again just before it ends. Holding a stone to
-    // the wheel is the same going round and round as a stir, with a dop in the hand for a paddle.
-    const round = how === "stir" || how === "grind";
+    // the wheel is the same going round and round as a stir; peering over a chart is as long, the glass going round.
+    const round = how === "stir" || how === "grind" || how === "peer";
     const beat = round ? 29_000 : how === "chop" ? 1300 : 1150;
     const go = () => {
       // Nobody is in to see or hear it, or they have put it down to talk to you: looked at again in a second.
       if (away.current || chatting.current) return later(go, 1000);
-      const wait = r.work(keeper.id, round ? "stir" : "hammer", at);
+      const wait = r.work(keeper.id, how === "peer" ? "peer" : round ? "stir" : "hammer", at);
       if (!round && wait > 0) {
         later(() => {
           // Off the work on the anvil's face, which stands on the floor (its top, not 0). A cleaver strikes no sparks.
@@ -286,7 +287,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     if (!r || talk.active) return;
     const k = partnerDealing && atPartner ? atPartner.pos : place.keeperPos;
     const phone = typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
-    r.lookAt(dealing || partnerDealing ? (phone ? { q: k.q - 2, r: k.r + 3 } : { q: k.q - 1, r: k.r }) : { q: place.keeperPos.q, r: place.keeperPos.r + 1 });
+    r.lookAt(dealing || partnerDealing ? (phone ? { q: k.q - 2, r: k.r + 3 } : { q: k.q - 1, r: k.r }) : place.look ?? { q: place.keeperPos.q, r: place.keeperPos.r + 1 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dealing, partnerDealing, atPartner, place, !!talk.active]);
 
@@ -325,14 +326,25 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
           way back ("Step away"). It comes back as you step away. */}
       {talk.node}
 
+      {/* The room's name on its sign in the top left, what to do here behind its knob, and the ways to talk and to
+          leave. Put away with the bottom bar. */}
+      {!dealing && !partnerDealing && !talk.active && (
+        <TopBar
+          sign
+          title={place.title}
+          help={<>Click {keeper.short} to walk up: {shop === "lapidary" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : "buy, have work done, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</>}
+          items={[
+            ...(refused ? [] : [
+              { key: "keeper", label: `Talk to ${keeper.short}`, icon: TALK, title: `Walk up to ${keeper.name}, ${keeper.trade}`, primary: !atPartner && !atDoor, run: () => talkTo.current() },
+              ...partners.map((p) => ({ key: p.keeper.id, label: `Talk to ${p.keeper.short}`, icon: TALK, title: `Walk up to ${p.keeper.name}, ${p.keeper.trade}`, primary: atPartner === p, run: () => talkTo.current(p) })),
+            ]),
+            { key: "leave", label: "Leave", icon: DOOR, title: "Leave: back to the Harbor", primary: atDoor, run: onLeave, end: true },
+          ]}
+          className="keeper-top"
+        />
+      )}
       {!dealing && !partnerDealing && !talk.active && <HudBar
         me={me}
-        place={
-          atDoor ? <span>The door back to the Harbor.</span>
-            : atKeeper ? <span>With {keeper.name}, {keeper.trade}.</span>
-            : atPartner ? <span>With {atPartner.keeper.name}, {atPartner.keeper.trade}.</span>
-            : <span className="muted">{place.title}. Click {keeper.short} to walk up: {shop === "lapidary" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : "buy, have work done, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</span>
-        }
         onBag={() => (bag ? closeBag() : setBag(true))}
         onBook={() => setBook(true)}
         menu={
@@ -350,11 +362,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
             }}
           />
         }
-      >
-        {!refused && <button className={atPartner ? "" : "primary"} onClick={() => talkTo.current()}>Talk to {keeper.short}</button>}
-        {!refused && partners.map((p) => <button key={p.keeper.id} className={atPartner === p ? "primary" : ""} onClick={() => talkTo.current(p)}>Talk to {p.keeper.short}</button>)}
-        <button className={atDoor ? "primary" : ""} onClick={onLeave}>Leave</button>
-      </HudBar>}
+      />}
       {bag && <InventoryScreen key={me.player.id} me={me} refresh={refresh} onClose={closeBag} onLogbook={() => { closeBag(); setBook(true); }} />}
       {book && <Logbook key={me.player.id} me={me} refresh={refresh} onClose={() => setBook(false)} />}
       {atDoor && !refused && <TileAction renderer={renderer} pos={pos} unitId={you} label="Leave" run={onLeave} />}
