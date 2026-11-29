@@ -37246,7 +37246,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 2,
           "crit": false,
           "d20": [
             13,
@@ -37257,7 +37257,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
           "label": "Pistol Whip",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -37267,7 +37267,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
         "amount": 3,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
           ],
@@ -37349,7 +37349,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 2,
           "crit": false,
           "d20": [
             15,
@@ -37360,22 +37360,22 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
           "label": "Pistol Whip",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 17,
           "vs": 12,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 6,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
-            2,
+            4,
           ],
           "plus": 2,
-          "total": 4,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -37407,7 +37407,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -37452,7 +37452,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 2,
           "crit": false,
           "d20": [
             15,
@@ -37463,7 +37463,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
           "label": "Pistol Whip",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 17,
           "vs": 12,
         },
         "t": "roll",
@@ -37473,7 +37473,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
         "amount": 3,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
           ],

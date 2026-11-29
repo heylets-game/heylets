@@ -440,8 +440,8 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [...standardScaling("dex"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }],
   }),
   // Ship's guns
-  pistol_shot: shot(6),
-  pistol_whip: melee({ cost: 1, cooldown: 1 }),
+  pistol_shot: shot(6, { scales: standardScaling("dex") }),
+  pistol_whip: melee({ cost: 1, cooldown: 1, scales: [...standardScaling("dex"), { what: "damage", by: "str", add: 1, per: 4 }] }),
   scattershot: shot(3, { shape: "cone", length: 3, cooldown: 2 }),
   butt_stroke: melee(),
   harpoon_shot: shot(6, { pull: 2, cooldown: 3 }),
