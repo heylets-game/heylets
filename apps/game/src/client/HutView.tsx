@@ -12,9 +12,11 @@
 //
 // Decorating is a mode of its own, the owner's alone ("Decorate" in the top
 // bar): Storage, picking pieces up, setting them down, turning them, putting
-// them away. There, clicking a placed piece picks it up, and what can be done
-// with it (turn it, put it back, put it away, open it) is in a strip under the
-// bar. Leaving the mode lets go of anything carried.
+// them away. There, clicking a piece selects it, and it stays selected (ringed,
+// its buttons in the strip over the hero's bar) until its X is pressed or
+// another piece is clicked: turned where it stands, moved (carried to a new
+// spot, and still selected once it is set down), put away or opened. Leaving
+// the mode lets go of it.
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FISH, formatLength, formatWeight } from "@gantt-quest/world";
@@ -112,7 +114,9 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   const mount = useRef<HTMLDivElement>(null);
   const renderer = useRef<WorldRenderer | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
-  /** A furnishing picked up to be put down on the next floor hex clicked. */
+  /** The furnishing selected while decorating: its buttons show until it is let go (X), whether or not it is being carried. */
+  const [selected, setSelected] = useState<number | null>(null);
+  /** The selected furnishing, while it is carried to be put down on the next spot clicked. */
   const [holding, setHolding] = useState<number | null>(null);
   /**
    * Whether this player has put the hanging lamp out, for mood light from the
@@ -198,6 +202,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   const storedWall = stored.filter((f) => isMounted(f.defId));
   const storedSmall = stored.filter((f) => isSmall(f.defId));
   const held = furnishings.find((f) => f.id === holding) ?? null;
+  const chosen = furnishings.find((f) => f.id === selected) ?? null;
 
   const scene = useMemo<RenderState | null>(() => {
     if (!you || !room) return null;
@@ -231,7 +236,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
           model: def?.model ?? f.defId,
           pos: { q: f.q, r: f.r },
           ...(mount ? { facing: f.facing, angle: 0 } : turned),
-          selected: f.id === holding,
+          selected: f.id === selected,
           fish: f.fish ? { species: f.fish.species, mm: f.fish.mm } : undefined,
           small,
           mount: !!mount,
@@ -265,8 +270,8 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
     } else if (decorating && holding !== null) {
       // While something is carried a click sets it down (`place`), so this is not reached; nothing to do if it is.
     } else if (decorating && piece) {
-      // Decorating, a click on a piece picks it up.
-      pick(piece.id);
+      // Decorating, a click on a piece selects it; on the selected one, picks it up to move it.
+      choose(piece.id);
     } else {
       hut.send({ type: "move", to: pos });
     }
@@ -333,8 +338,21 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
    */
   const turnBy = useRef<(dir: 1 | -1, free: boolean, by?: number) => void>(() => {});
   turnBy.current = (dir, free, by = FINE) => {
-    if (!held || isMounted(held.defId)) return;
-    setTurn((from) => (free ? wrapAngle(from + dir * by) : snapTurn(from, dir, snapStep(held.defId))));
+    if (held) {
+      if (isMounted(held.defId)) return;
+      return setTurn((from) => (free ? wrapAngle(from + dir * by) : snapTurn(from, dir, snapStep(held.defId))));
+    }
+    // Not carried: the selected piece turns where it stands, shown at once and sent when the turning stops.
+    const piece = decorating ? placed.find((f) => f.id === selected) : undefined;
+    if (!piece || isMounted(piece.defId)) return;
+    const now = turning?.id === piece.id ? turning.angle : turnOf(piece);
+    const angle = free ? wrapAngle(now + dir * by) : snapTurn(now, dir, snapStep(piece.defId));
+    // Big pieces can be too long to turn where they stand: say so, and leave it as it is.
+    if (!isSmall(piece.defId) && piece.onId === null) {
+      const problem = floorTrouble(piece, piece, { x: piece.x, z: piece.z, angle }, furnishings.filter((f) => f.id !== piece.id && f.onId !== piece.id), true);
+      if (problem) return setRefusal(problem);
+    }
+    setTurning({ id: piece.id, angle });
   };
   /** The wheel, while carrying: snapped, a notch per click (not too fast on a trackpad); free, as far as it moves. */
   const lastWheel = useRef(0);
@@ -358,9 +376,9 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
       usePiece.current(id);
       return true;
     }
-    // While something is carried the click sets it down; otherwise it picks this piece up.
+    // While something is carried the click sets it down; otherwise it selects this piece (or moves the selected one).
     if (holding !== null) return false;
-    pick(id);
+    choose(id);
     return true;
   };
 
@@ -395,7 +413,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
       if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
       // By code as well as key: Alt with a bracket types another character on a Mac.
       const dir = e.code === "BracketLeft" || e.key === "[" ? -1 : e.code === "BracketRight" || e.key === "]" ? 1 : 0;
-      if (e.key === "Escape") (setHolding(null), setOpened(null));
+      if (e.key === "Escape") (setHolding(null), setSelected(null), setOpened(null));
       else if (dir) {
         e.preventDefault();
         turnBy.current(dir, snapRef.current === e.altKey);
@@ -586,6 +604,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   /** Leave edit mode: whatever was being carried goes back where it was, as Cancel does. */
   const toggleEditing = () => {
     setHolding(null);
+    setSelected(null);
     setPending(null);
     // Starting: Storage drops open on a computer, where it leaves the room in view; a phone opens it when asked.
     // Done: the drops that belong to decorating close.
@@ -597,13 +616,24 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
   const bed = placed.find((f) => FURNISHINGS[f.defId]?.bed);
   const restFromBar = () => (bed ? usePiece.current(bed.id) : void restAtHome());
 
+  /** Select a piece and pick it up to put it down somewhere (from storage, a chest, or the room); again, put it back. */
   const pick = (id: number) => {
     const piece = furnishings.find((f) => f.id === id);
-    if (piece) setTurn(turnOf(piece));
+    if (piece) setTurn(turning?.id === id ? turning.angle : turnOf(piece));
+    setSelected(id);
     setHolding((h) => (h === id ? null : id));
     // Out of the way, so the room is in view to put it down.
     setDrop(null);
   };
+  /** A click on a piece in the room while decorating: select it, or (already selected) pick it up to move it. */
+  const choose = (id: number) => {
+    if (selected === id) return pick(id);
+    setHolding(null);
+    setSelected(id);
+    setDrop(null);
+  };
+  /** Let go of the selected piece: one being carried goes back where it was, as Escape does. */
+  const letGo = () => (setHolding(null), setSelected(null));
   /** What is kept in or stands on a piece: a container must be empty before the stall takes it. */
   const contentsOf = (id: number) =>
     furnishings.filter((f) => f.inId === id || f.onId === id).length +
@@ -614,6 +644,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
     if (selling !== f.id) return setSelling(f.id);
     setSelling(null);
     if (holding === f.id) setHolding(null);
+    if (selected === f.id) setSelected(null);
     setBusy(true);
     setNote(null);
     void api
@@ -659,9 +690,13 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
 
   /** The carried piece where it stood in the room, if it was standing there (not just out of storage). */
   const from = held ? placed.find((f) => f.id === held.id) ?? null : null;
-  /** Put the carried piece back where it stood, keeping any turn it was given; one out of storage goes back there. */
+  /**
+   * Put the carried piece back where it stood, keeping any turn it was given, and still selected; one out of storage
+   * goes back there, and is let go.
+   */
   const putBack = () => {
     if (!held) return;
+    if (!from) return letGo();
     if (from && !isMounted(from.defId) && Math.abs(wrapAngle(turn - turnOf(from))) > 1e-4) {
       // Big pieces can be too long to turn where they stand: say so, and keep hold of it.
       if (!isSmall(from.defId) && from.onId === null) {
@@ -672,14 +707,17 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
     }
     setHolding(null);
   };
-  /** What else can be done with a carried piece that stood in the room: open it, hang a fish on it, put it away. */
+  /** The selected piece where it stands in the room, if it does (not one just out of storage). */
+  const standing = chosen ? placed.find((f) => f.id === chosen.id) ?? null : null;
+  /** What else can be done with the selected piece standing in the room: move it, open it, hang a fish on it, put it away. */
   const carryActions: ToolAction[] = [];
-  if (from && decorating) {
-    if (defOf(from)?.storage) carryActions.push({ key: "open", icon: "open", title: "Open: put it back and see what it holds", run: () => (setHolding(null), setOpened(from.id)) });
-    if (from.defId === "mounted_fish") carryActions.push({ key: "fish", icon: "fish", title: from.fish ? "Change the fish, or take it down" : "Hang a fish from your trophy chest", run: () => (setHolding(null), setHanging(from.id)) });
-    const onTop = placed.filter((f) => f.onId === from.id);
+  if (standing && decorating) {
+    if (!held) carryActions.push({ key: "move", icon: "move", label: "Move", title: "Move: pick it up and click where it should go (or click it again)", run: () => pick(standing.id) });
+    if (defOf(standing)?.storage) carryActions.push({ key: "open", icon: "open", label: "Open", title: "Open: see what it holds", run: () => (letGo(), setOpened(standing.id)) });
+    if (standing.defId === "mounted_fish") carryActions.push({ key: "fish", icon: "fish", label: "Fish", title: standing.fish ? "Change the fish, or take it down" : "Hang a fish from your trophy chest", run: () => (letGo(), setHanging(standing.id)) });
+    const onTop = placed.filter((f) => f.onId === standing.id);
     const riders = onTop.length > 0 ? ` (and what stands on it: ${onTop.map((f) => f.label).join(", ")})` : "";
-    carryActions.push({ key: "away", icon: "away", title: `Put away: back into storage${riders}`, run: () => (hut.send({ type: "pick_up", id: from.id }), setHolding(null)) });
+    carryActions.push({ key: "away", icon: "away", label: "Put away", title: `Put away: back into storage${riders}`, run: () => (hut.send({ type: "pick_up", id: standing.id }), letGo()) });
   }
 
   /** The game menu, for the bottom bar's cog (or the corner's, before the bar is up). */
@@ -822,27 +860,50 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
     </div>
   );
 
-  /** While a piece is carried: how to put it down and turn it, and what else to do with it, under the top bar where the room stays in view. */
-  const stripButton = (t: ToolAction) => (
-    <button key={t.key} className={t.active ? "selected" : ""} title={t.title} aria-label={t.title} aria-pressed={t.key === "snap" ? !!t.active : undefined} onClick={t.run}>
-      {t.icon === "snap" ? (t.active ? "Snap" : "Free") : <PixelIcon rows={ICON[t.icon]} />}
+  /**
+   * While a piece is carried: how to put it down and turn it, and what else to do with it, in the strip over the hero's
+   * bar at the bottom (as the Harbor's place buttons are), clear of the room. The ghost stays where it was aimed while
+   * the pointer is on these, so a turn shows as it is made.
+   */
+  /** A button of the selected piece's bar: its icon, and its word where it has one. */
+  const barButton = (t: ToolAction, cls = "") => (
+    <button key={t.key} className={`${cls} ${t.label ? "hc-labelled" : ""}`} title={t.title} aria-label={t.title} onClick={t.run}>
+      <PixelIcon rows={ICON[t.icon]} />
+      {t.label && <span>{t.label}</span>}
     </button>
   );
-  const carryStrip = held && decorating ? (
-    <>
-      {isMounted(held.defId) ? (
-        <span className="grow">Point at a back or side wall and click to hang the <strong>{held.label}</strong> there.</span>
-      ) : (
-        <>
-          <span className="grow" title={`${isSmall(held.defId) ? "It goes anywhere in a hex, or on a table, shelf or other top." : "It goes anywhere inside a hex, against a wall or another piece."} [ and ] or Shift + wheel turn it${snap ? " to the notches; hold Alt to turn freely" : " freely; hold Alt to snap"}.`}>
-            Click to set the <strong>{held.label}</strong> down.
-          </span>
-          <span className="hut-turn">{turnTools(held.defId).map(stripButton)}</span>
-        </>
+  const choosing = !!chosen && decorating;
+  const turnHint = `[ and ] or Shift + wheel turn it${snap ? " to the notches; hold Alt to turn freely" : " freely; hold Alt to snap"}.`;
+  /** The selected piece's name, and a line under it saying what to do with it now. */
+  const carryText = !chosen ? null : (
+    <span className="hc-name" title={held && !isMounted(held.defId) ? `${isSmall(held.defId) ? "It goes anywhere in a hex, or on a table, shelf or other top." : "It goes anywhere inside a hex, against a wall or another piece."} ${turnHint}` : isMounted(chosen.defId) ? undefined : turnHint}>
+      <strong>{chosen.label}</strong>
+      <small>{held ? (isMounted(held.defId) ? "Click a back or side wall to hang it" : "Click where it should go") : isMounted(chosen.defId) ? "Move it, or put it away" : "Turn it here, or move it"}</small>
+    </span>
+  );
+  const turnable = !isMounted(chosen?.defId ?? "") && !!(held || standing);
+  const turns = chosen ? turnTools(chosen.defId).filter((t) => t.key !== "snap") : [];
+  // Marked so Escape lets go of the piece (this view's own handler) before it opens the game menu.
+  const carryButtons = choosing && chosen ? (
+    <span className="hut-carry" data-closes-on-escape>
+      {turnable && (
+        <span className="hc-group">
+          <span className="hc-seg" role="group" aria-label="Turn it">{turns.map((t) => barButton(t))}</span>
+          <button className="hc-chip" aria-pressed={snap} title={snap ? "Snapping on: turns go to the notches. Click to turn freely." : "Snapping off: turns are free. Click to snap to the notches."} onClick={toggleSnap}>Snap</button>
+        </span>
       )}
-      {carryActions.length > 0 && <span className="hut-turn">{carryActions.map(stripButton)}</span>}
-      <button onClick={putBack} title={from ? "Put it back where it stood, turned as it is now (Esc puts it back as it was)" : "Put it back in storage (Esc)"}>{from ? "Put back" : "Cancel"}</button>
-    </>
+      {(carryActions.length > 0 || held) && (
+        <span className="hc-group">
+          {carryActions.map((t) => barButton(t))}
+          {held && <button title={from ? "Put it back where it stood, turned as it is now" : "Put it back in storage"} onClick={putBack}>{from ? "Put back" : "Cancel"}</button>}
+        </span>
+      )}
+      <span className="hc-group">
+        <button className="hc-close" title="Done with this piece: let go of it (Esc)" aria-label="Let go of it" onClick={letGo}>
+          <PixelIcon rows={ICON.close} />
+        </button>
+      </span>
+    </span>
   ) : null;
 
   /** The top bar: the hut's panels as drops, decorating, the lamp and the door. Storage and the finishes only while decorating. */
@@ -877,7 +938,7 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
         </HudCorner>
       )}
 
-      {you && <TopBar title={title} subtitle={tier !== null ? hutTier(tier).name : undefined} items={barItems} open={drop} onOpen={setDrop} strip={carryStrip} className="hut-bar" />}
+      {you && <TopBar title={title} subtitle={tier !== null ? hutTier(tier).name : undefined} items={barItems} open={drop} onOpen={setDrop} className="hut-bar" />}
 
       {refusal ? <div className="toast" role="status">{refusal}</div>
         : notice && <div key={notice.n} className={`toast fade ${notice.ok ? "note" : ""}`} role="status">{notice.text}</div>}
@@ -905,9 +966,9 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
       <HudBar
         me={me}
         place={
-          <span className={atDoor ? "" : "muted"}>
+          choosing ? carryText : <span className={atDoor ? "" : "muted"}>
             {atDoor ? "The door back to the Harbor."
-              : decorating ? "Decorating: click a piece to pick it up, or take one out of Storage. Done when you are finished."
+              : decorating ? "Decorating: click a piece to select it, or take one out of Storage. Done when you are finished."
               : canEdit ? "Click a hex to walk, or a piece to use it: sleep in the bed, open a chest, change at the wardrobe, sit on a stool."
               : `Click a piece to look at it, or a stool to sit on it. Only ${owner?.name ?? "the owner"} can move the furniture.`}
           </span>
@@ -918,7 +979,9 @@ export function HutView({ ownerId, me, refresh, onLeave }: { ownerId: string; me
         onBag={() => (bagOpen ? closeBag() : setBag(true))}
         onBook={() => setBook(true)}
         menu={menu}
-      />
+      >
+        {carryButtons}
+      </HudBar>
       {bagOpen && me.character && (
         <InventoryScreen
           key={me.player.id}

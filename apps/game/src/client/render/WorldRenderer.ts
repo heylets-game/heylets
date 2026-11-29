@@ -68,6 +68,7 @@ import { PLACE_MODELS } from "./places";
 import { placeKit, type LivePart } from "./places/kit";
 import { bedsSig } from "./places/garden";
 import { SQRT3, UP, hexToWorld, placeOf, yawOf } from "./places/placing";
+import { buildHexGrid, disposeHexGrid } from "./hexGrid";
 import { nearWater, openEar, sounds } from "../audio/gameSounds";
 import type { AttackStyle, Fighter } from "../audio/names";
 import { PUFFS, footfalls, stepGround, worldToHex, type PuffLook } from "./footsteps";
@@ -1189,6 +1190,9 @@ export class WorldRenderer {
   private surfaces: THREE.Mesh[] = [];
   private ghost: THREE.Group | null = null;
   private ghostSig = "";
+  /** While a piece is carried, the floor's hexes drawn faintly under it (hexGrid.ts), so the hex it is placed by can be seen. */
+  private holdGrid: THREE.LineSegments | null = null;
+  private holdGridKey = "";
   /** The prop under the pointer, for its tooltip. */
   private hoverProp: string | number | null = null;
   /** The place whose model is under the pointer, as last told to `onHoverPlace`. */
@@ -1665,6 +1669,8 @@ export class WorldRenderer {
     this.carried?.release();
     this.noWait();
     cancelAnimationFrame(this.raf);
+    disposeHexGrid(this.holdGrid);
+    this.holdGrid = null;
     this.mirror.dispose();
     this.veil?.dispose();
     this.unhearLooks?.();
@@ -5027,9 +5033,24 @@ export class WorldRenderer {
 
   // ---------- carrying a piece: the ghost that follows the pointer ----------
 
+  /** Show the floor's hex outlines while something is carried (a floor piece or a small thing), gone when it is put down. */
+  private updateHoldGrid(on: boolean) {
+    const state = this.state;
+    const floor = on && state ? state.map.tiles.filter((t) => t.biome === "floor") : [];
+    const id = floor.length ? `${state!.code}:${floor.length}` : "";
+    if (id === this.holdGridKey) return;
+    this.holdGridKey = id;
+    disposeHexGrid(this.holdGrid);
+    this.holdGrid = null;
+    if (!state || !floor.length) return;
+    this.holdGrid = buildHexGrid(floor, (hex) => tileTop(tileAt(state.map, hex)));
+    this.scene.add(this.holdGrid);
+  }
+
   /** The ghost of whatever is being carried, rebuilt when that changes. */
   private updateGhost() {
     const holding = this.state?.holding ?? null;
+    this.updateHoldGrid(!!holding);
     const sig = holding ? `${holding.model}:${JSON.stringify(holding.footprint ?? null)}` : "";
     if (sig !== this.ghostSig) {
       this.ghostSig = sig;
@@ -5042,6 +5063,8 @@ export class WorldRenderer {
         });
         this.ghost = null;
       }
+      // A new piece in hand has been aimed nowhere yet.
+      this.ghostAt = null;
       if (holding) {
         this.ghost = ghostModel(holding.model);
         const fp = holding.footprint;
@@ -5103,8 +5126,7 @@ export class WorldRenderer {
     let x = px - mid.x;
     let z = pz - mid.z;
     const d = Math.hypot(x, z);
-    // Furniture goes anywhere in its hex too, but settles in the middle when brought near it, the way it always stood.
-    if (!holding.small && d < 0.15) return { pos, x: 0, z: 0 };
+    // Wherever the pointer is is where it goes: nothing pulls it to the middle of a hex (the floor shows no hexes).
     const reach = holding.small ? SMALL_REACH : BIG_REACH;
     if (d > reach) [x, z] = [(x / d) * reach, (z / d) * reach];
     return { pos, x: round(x), z: round(z) };
@@ -5170,11 +5192,18 @@ export class WorldRenderer {
     return { pos, x: round(x), z: 0, wall: { side, y: round(y) } };
   }
 
+  /**
+   * Where the carried piece was last aimed while the pointer was over the room. With the pointer off the canvas (on
+   * the buttons that turn it, say), the ghost stays there rather than vanishing, so a turn can be seen as it is made.
+   */
+  private ghostAt: PlaceTarget | null = null;
+
   private placeGhost() {
     const ghost = this.ghost;
     const holding = this.state?.holding;
     if (!ghost || !holding) return;
-    const target = this.aim();
+    if (this.pointer.inside) this.ghostAt = this.aim();
+    const target = this.ghostAt;
     ghost.visible = !!target;
     if (!target) return;
     const base = target.on !== undefined ? this.propModels.get(target.on) : undefined;
