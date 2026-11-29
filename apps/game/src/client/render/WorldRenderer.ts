@@ -2421,7 +2421,7 @@ export class WorldRenderer {
    * or stirs the pot there. Returns the seconds until a hammer lands, for its sparks and its ring; 0 for a stir,
    * or for a unit that is not there, is down, or is walking.
    */
-  work(unitId: string, how: "hammer" | "stir", at: { x: number; z: number }): number {
+  work(unitId: string, how: "hammer" | "stir" | "peer", at: { x: number; z: number }): number {
     const unit = this.units.get(unitId);
     if (!unit || unit.lying || unit.path.length > 0) return 0;
     this.face(unit, at.x, at.z);

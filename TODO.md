@@ -31,8 +31,6 @@ line off once it is done.
 
 ## UI
 
-- The keepers' rooms (Talk on the strip over the bottom bar) could use the top bar the hut and the pub have,
-  `apps/game/src/client/ui/TopBar.tsx`: the room's name, what to do here, and Leave.
 - Windows still in the old pixel frame and orange buttons: the party picker (`PartyPicker.tsx`), the hero sheet, the
   sea bag's buttons. Move them to the new wood (`ui/WoodWindow.tsx`, theme.css `.timber`), as the menus, the account
   window and the chat are.
@@ -44,12 +42,19 @@ line off once it is done.
 - Lodestones are shown to players as charters, but the internal names and stored kinds still say lodestone
   (`consumables.kind`, `town_tabs.kind`, `atlas_nodes.stone`, the `lodebearing` mod id, file and export names). They
   could be renamed, with a data migration.
-- The chartmaker's room and the atlas's node markers are still modelled as cut stones and gem shelves
-  (`render/lapidary.ts`, `render/lapidaryProps.ts`, `client/atlas/AtlasLayer.ts`). They want parchment, ink and seals.
+- The chartmaker's walls (`lapidaryWallTexture` in `render/groundArt.ts`, stencilled with cut stones),
+  `render/lapidary.ts` and the atlas's node markers (`client/atlas/AtlasLayer.ts`) are still modelled as stones. They
+  want parchment, ink and seals, as the room's fittings now have (`render/lapidaryProps.ts`).
 - A crew's town-chest tab made before the rename is still named "Lodestones" (`town_tabs.name` is stored when the
   tabs are first made). Rename the ones nobody renamed themselves, with a data migration.
 - Writing a boon into a charter still costs what it did as a stone (the `lodebearing` row of `ATTUNE_MATERIALS` in
   `packages/world/src/stonecraft.ts` is stone, iron and gems). Decide whether parchment wants other makings.
+
+## Tests
+
+- `packages/world/src/atlas.test.ts` "has a map environment for every kind of tile the atlas can draw under a
+  place" failed once in a full `pnpm --filter @gantt-quest/world test` run and passes on its own: find what makes it
+  flaky (a timeout under load, or an order dependency).
 
 ## Release notes
 
