@@ -245,8 +245,11 @@ export const BULWARK = { shield: 4, perShield: 0.5, upTo: 1 };
 export const TAUNT = { range: 2, rounds: 2 };
 /** Sturdy Blow (the maul): a shield of `shield` plus the user's level, on top of any they have, hit or miss. */
 export const STURDY = { shield: 3 };
-/** Stand Strong (the maul): a shield of `shield` plus the user's level and `perFoe` for each enemy beside them, on top of any they have. */
-export const STAND_STRONG = { shield: 3, perFoe: 3 };
+/**
+ * Stand Strong (the maul): a shield of `shield` (grown by the user's Vitality), and `perFoePct`% of it more for each
+ * enemy beside them (rounded down), on top of any they have.
+ */
+export const STAND_STRONG = { shield: 3, perFoePct: 50 };
 /** Against the Waves (the axe): a shield of `shield` (grown by the user's Vitality), `waterPct`% more standing in water. */
 export const AGAINST_WAVES = { range: 0, shield: 4, waterPct: 20 };
 
@@ -527,8 +530,8 @@ export const TACTICS: Record<string, Tactic> = {
   north_star: mend(6, { cooldown: 4, guide: GUIDING_LIGHT.rounds, northStar: NORTH_STAR }),
   // Warden
   // Warden class abilities
-  sturdy_blow: melee({ ward: STURDY }),
-  stand_strong: { ...guard(), standStrong: STAND_STRONG, cooldown: 1 },
+  sturdy_blow: melee({ ward: STURDY, scales: [...standardScaling("str"), { what: "ward.shield", by: "vit", add: 1, per: 4 }] }),
+  stand_strong: { ...guard(), standStrong: STAND_STRONG, cooldown: 1, scales: [{ what: "standStrong.shield", by: "vit", add: 1, per: 2 }] },
   disarming_chop: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 5 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   raise_guard: {
     ...guard(),

@@ -5639,7 +5639,7 @@ describe("Warden weapons", () => {
   it("Sturdy Blow: a shield, hit or miss, on top of any already there", () => {
     const { state, foe } = duel("dummy", "sre_warden", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["sturdy_blow"];
-    const shield = STURDY.shield + unit(state, "ann").level;
+    const shield = STURDY.shield + Math.floor(unit(state, "ann").stats!.vit / 4);
     let missed = false;
     for (let seed = 1; seed < 60 && !missed; seed++) {
       const tryState = structuredClone(state);
@@ -5660,7 +5660,8 @@ describe("Warden weapons", () => {
     const beside = state.units.filter((u) => u.side === "enemy" && adjacent(u.pos, unit(state, "ann").pos)).length;
     expect(beside).toBe(2);
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "stand_strong" });
-    expect(shieldOf(unit(state, "ann"))).toBe(STAND_STRONG.shield + unit(state, "ann").level + STAND_STRONG.perFoe * beside);
+    const own = STAND_STRONG.shield + Math.floor(unit(state, "ann").stats!.vit / 2);
+    expect(shieldOf(unit(state, "ann"))).toBe(own + Math.floor((own * STAND_STRONG.perFoePct) / 100) * beside);
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
   });
 
