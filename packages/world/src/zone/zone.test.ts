@@ -5770,7 +5770,7 @@ describe("Warlock weapons", () => {
     expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "pull_of_the_deep", at: at(13, 6) })).toMatch(/range/i);
   });
 
-  it("Soul Drain: heals the Warlock half the damage it deals", () => {
+  it("Soul Drain: heals the Warlock a share of the damage it deals, growing with Dexterity and Intelligence", () => {
     const { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["soul_drain"];
     unit(state, "ann").hp = 1;
@@ -5778,8 +5778,11 @@ describe("Warlock weapons", () => {
     const blow = after.events.find((e) => e.t === "hit" && e.target === foe);
     const healed = after.events.find((e) => e.t === "heal" && e.target === "ann");
     if (blow?.t !== "hit" || healed?.t !== "heal") throw new Error("no drain");
-    expect(ABILITIES.soul_drain.drain).toEqual({ share: 0.5 });
-    expect(healed.amount).toBe(Math.min(unit(state, "ann").maxHp - 1, Math.max(1, Math.round(blow.amount * 0.5))));
+    // 40%, and a percent more for every 4 Dexterity and every 8 Intelligence together.
+    const pct = tacticFor(unit(state, "ann"), "soul_drain").drainPct!;
+    const { dex, int_stat } = unit(state, "ann").stats!;
+    expect(pct).toBe(40 + Math.floor((2 * dex + int_stat) / 8));
+    expect(healed.amount).toBe(Math.min(unit(state, "ann").maxHp - 1, Math.max(1, Math.round((blow.amount * pct) / 100))));
   });
 
   it("gives the chalice Vile Splash and Drink Deeply, Drink Deeply on a cooldown", () => {
