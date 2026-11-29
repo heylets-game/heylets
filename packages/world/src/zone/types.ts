@@ -145,6 +145,8 @@ export interface Weather {
   side: Side;
   /** Rain and coral: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
   touched: Record<string, number>;
+  /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownDice). Its WEATHER heal when not set. */
+  heal?: Dice;
   /**
    * A quake: the shaking still to come as its maker's next turn begins (weather.ts quakeAtTurn), as the ability that
    * made it (its name, for the log) rolls it, the DC of the Agility save against it, and where its maker stood (its

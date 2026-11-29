@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
-import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, damageDice, healAmount, defaultScales, growthOf, grown, healDiceFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
-import { TACTICS, abilityDice, tacticOf } from "./kit";
-import { SCALE_RATES, diceFor, statBonus } from "./rules";
+import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, damageDice, healAmount, defaultScales, growthOf, grown, grownDice, healDiceFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
+import { TACTICS, WEATHER, abilityDice, tacticOf } from "./kit";
+import { SCALE_RATES, diceAverage, diceFor, statBonus } from "./rules";
 
 const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
   stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5, ...over },
@@ -152,6 +152,14 @@ describe("how an ability grows", () => {
     // An ability that says nothing of it leaves what it always has.
     expect(targetEffectFor(hero({ int_stat: 40 }), ABILITIES.chorus)).toEqual(ABILITIES.chorus.targetEffect);
     expect(targetEffectFor(user, ABILITIES.bash)).toBeUndefined();
+  });
+
+  it("Soothing Rain: the rain heals 1 more for every 6 Intelligence of whoever made it", () => {
+    const base = WEATHER.rain.heal;
+    expect(grownDice(hero({ int_stat: 5 }), "soothing_rain", "heal", base)).toEqual(base);
+    expect(grownDice(hero({ int_stat: 12 }), "soothing_rain", "heal", base)).toEqual(diceFor(diceAverage(base) + 2));
+    // An ability that grows no heal leaves the dice as they are.
+    expect(grownDice(hero({ int_stat: 40 }), "trade_winds", "heal", base)).toEqual(base);
   });
 
   it("Clarion Call's ripple heal gets half the growth of its main heal", () => {

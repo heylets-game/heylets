@@ -1086,7 +1086,7 @@ function useCrate({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
 /** Weather laid over an area (a Soothing Rain, Trade Winds, a Coral Field). */
 function useWeather({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
   const { state } = ctx;
-  makeWeather(ctx, tactic.weather!, abilityArea(state, unit, ability, aim.at, undefined, aim.lean), unit);
+  makeWeather(ctx, tactic.weather!, abilityArea(state, unit, ability, aim.at, undefined, aim.lean), unit, ability);
   return true;
 }
 

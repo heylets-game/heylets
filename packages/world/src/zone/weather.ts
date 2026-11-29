@@ -17,6 +17,7 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { addCondition, damage, heal, inPlay, inflict, saveRoll, type Ctx } from "./engine";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
 import { FORTIFY, WEATHER } from "./kit";
+import { grownDice } from "./abilityscale";
 import { tileAt } from "../map";
 import { rollDice, rollShown, type Dice } from "./rules";
 import { placeSurface } from "./surfaces";
@@ -91,7 +92,7 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number): void {
   if (w.kind === "rain") {
     if (!friend || w.touched[unit.id] === turn) return;
     w.touched[unit.id] = turn;
-    if (unit.hp < unit.maxHp) heal(ctx, unit, rollDice(ctx.rng, WEATHER.rain.heal), { actor: w.by, what: "soothing_rain" });
+    if (unit.hp < unit.maxHp) heal(ctx, unit, rollDice(ctx.rng, w.heal ?? WEATHER.rain.heal), { actor: w.by, what: "soothing_rain" });
     return;
   }
   if (w.kind === "coral") {
@@ -113,10 +114,15 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number): void {
 /** The turn a unit's rain heal counts against: its turn in a fight, or once for good out of one. */
 const turnOf = (state: ZoneState, unit: Unit) => (state.encounter && inFight(state, unit.id) ? state.encounter.turnNo : -1);
 
-/** Make a weather over some hexes, and have it act on everyone already under it. */
-export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit): void {
+/**
+ * Make a weather over some hexes, and have it act on everyone already under it. `ability`: the one that made it, whose
+ * growth it carries (a rain's heal, grown as that ability's `heal` grows for its maker).
+ */
+export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string): void {
   const state = ctx.state;
   const w: Weather = { kind, hexes, rounds: WEATHER[kind].rounds, fresh: true, by: by.id, side: by.side, touched: {} };
+  const heals = (WEATHER[kind] as { heal?: Dice }).heal;
+  if (heals && ability) w.heal = grownDice(by, ability, "heal", heals);
   state.weather = [...(state.weather ?? []), w];
   ctx.events.push({ t: "weather", kind, hexes, by: by.id });
   if (kind === "rain") wetGround(ctx, w);

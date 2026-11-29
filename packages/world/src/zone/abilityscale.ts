@@ -248,6 +248,17 @@ export function healAmount(unit: Pick<Unit, "stats" | "level">, def: AbilityDef,
 /** The dice `unit` heals with, with `def`: from its `heal` (or `heal` given, a Clarion Call's ripple), grown, then made into dice. */
 export const healDiceFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal?: number, share?: number): Dice => diceFor(healAmount(unit, def, heal, share));
 
+/**
+ * Dice an ability leaves to something else to roll later (a weather's heal, a field's cuts), from `base` (the dice it
+ * rolls when nothing grows them), grown by the ability's scales of `what` for `unit`: `base` itself while nothing grows
+ * them, else made from their average grown (rules.ts diceFor).
+ */
+export function grownDice(unit: Pick<Unit, "stats" | "level">, ability: string, what: ScaledNumber, base: Dice): Dice {
+  const from = diceAverage(base);
+  const amount = grown(scalesOf(ability), what, unit, from);
+  return amount === from ? base : diceFor(amount);
+}
+
 /** What `unit`'s ability adds to its roll to hit besides proficiency: its `to_hit` growth (by default, its stat's bonus). */
 export const abilityToHit = (unit: Pick<Unit, "stats" | "level">, ability: string): number => Math.floor(grown(scalesOf(ability), "to_hit", unit, 0));
 
