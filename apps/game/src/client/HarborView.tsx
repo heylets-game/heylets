@@ -862,7 +862,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
         also: outThere || openMap ? { label: "Open the atlas", run: () => (location.hash = "atlas") } : lastMap ? { label: "Sail back out", run: () => sailTo(lastMap) } : gatherHere === "fishing" ? { label: "Cast a line", run: () => setGather("fishing") } : undefined,
       }
     : atFountain ? {
-        title: <>The fountain <span className="muted">· the old waygate's ring, with water falling through it. The crew sails now: the {crewShip.name} lies at the middle pier.</span></>,
+        title: <>The fountain <span className="muted">· a ring of old carved stone, with water falling through it from nowhere. Nobody remembers who raised it, or what it was for. The {crewShip.name} waits at the middle pier.</span></>,
         label: "Show me the ship",
         run: () => renderer.current?.lookAt(HARBOR_SHIP),
       }

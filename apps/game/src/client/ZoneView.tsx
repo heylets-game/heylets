@@ -2173,6 +2173,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           setHover(p);
         },
         onHoverSpot: (at) => spotSeen.current(at),
+        // A right-click on the map lets go of the pick; a right-drag only turns the view and keeps it.
+        onRightClick: () => setPick(null),
       },
       { grow: true },
     );
@@ -3445,7 +3447,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   return (
     <div
       className={`run zone-view ${picking ? "picking" : ""} ${fighting ? "in-fight" : ""} ${myTurn ? "my-turn" : ""}`}
-      onContextMenu={(e) => { if (pick) { e.preventDefault(); setPick(null); } }}
+      // A right-click off the map (on the hotbar, say) lets go of the pick. On the map the renderer says (onRightClick,
+      // above), since only it knows whether the press turned the view, and this event comes before that is known.
+      onContextMenu={(e) => {
+        if (!pick) return;
+        e.preventDefault();
+        if (!mount.current?.contains(e.target as Node)) setPick(null);
+      }}
       onPointerMove={(e) => { if (cursor.current) cursor.current.style.transform = `translate(${e.clientX + 18}px, ${e.clientY + 14}px)`; }}
       onPointerDownCapture={(e) => {
         pointerAt.current = { x: e.clientX, y: e.clientY };

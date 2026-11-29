@@ -1000,6 +1000,12 @@ export interface RendererCallbacks {
   onHexClick(pos: HexPos, place?: string, unit?: string): void;
   onHover(pos: HexPos | null): void;
   /**
+   * A right-click on the map that was only a click: the button let go without the view having been turned by it.
+   * For letting go of whatever is being aimed. A right-drag turns the view and calls nothing (the browser's
+   * `contextmenu` cannot tell the two apart: on a Mac it fires as the button goes down).
+   */
+  onRightClick?(): void;
+  /**
    * Where on the ground the pointer is, exactly, in hexes along q and r (fractions of one: not rounded to a hex), each
    * time it moves; null off the ground. For a shape that turns with the pointer (nearestHexes).
    */
@@ -6268,7 +6274,9 @@ export class WorldRenderer {
     // A right-click, or a Shift/Alt click, is the start of a turn, not an order to walk; a middle click only pans.
     // Only the main button (or a finger) gives an order: to walk, strike, aim or place.
     const wasClick = this.pointer.down && !this.pointer.dragged && !this.rotating && this.pointer.button === 0 && e.type === "pointerup";
+    const wasRightClick = this.pointer.down && !this.pointer.dragged && this.pointer.button === 2 && e.type === "pointerup";
     this.pointer.down = false;
+    if (wasRightClick) this.callbacks.onRightClick?.();
     const press = this.press;
     this.press = "tap";
     this.cancelHold();
