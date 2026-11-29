@@ -302,7 +302,10 @@ export function throwableFor(unit: Pick<Unit, "stats" | "level">, def: Throwable
   const scales = def.scales ?? [];
   const dice = (base: Dice | undefined, what: ScaledNumber): Dice | undefined => {
     if (!base || !scales.some((s) => s.what === what)) return base;
-    return diceFor(grown(scales, what, unit, diceAverage(base)));
+    // Its own dice while nothing grows them, as an ability's (damageDice, grownDice).
+    const from = diceAverage(base);
+    const amount = grown(scales, what, unit, from);
+    return amount === from ? base : diceFor(amount);
   };
   const ground = (["damage", "applies", "dc"] as const).reduce<GroundPower>((out, k) => {
     const n = Math.floor(grown(scales, `ground.${k}`, unit, def.ground?.[k] ?? 0) + 1e-9);

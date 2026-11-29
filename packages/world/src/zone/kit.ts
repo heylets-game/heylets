@@ -857,7 +857,20 @@ export interface ThrowableDef {
 export const THROWABLES: Record<Throwable, ThrowableDef> = {
   healing: { name: "Healing potion", blurb: "Drink it, or throw it: it heals whoever it lands on, and half as much everyone on the six hexes around.", radius: 1, heal: POTION_DICE, drink: true },
   poison: { name: "Poison flask", blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it. Fire sets it off.", radius: 1, surface: { kind: "poison", rounds: 4 } },
-  fire: { name: "Fire bomb", blurb: "Bursts into flame: damage to everyone near, and fire left burning for 2 rounds.", radius: 1, damage: { n: 2, d: 6, plus: 0 }, surface: { kind: "fire", rounds: 2 } },
+  fire: {
+    name: "Fire bomb",
+    blurb: "Bursts into flame: damage to everyone near, and fire left burning for 2 rounds.",
+    radius: 1,
+    damage: { n: 2, d: 6, plus: 0 },
+    surface: { kind: "fire", rounds: 2 },
+    scales: [
+      { what: "damage", by: "dex", add: 1, per: 4 },
+      { what: "save_dc", by: "agi", add: 1, per: 5 },
+      { what: "save_dc", by: "dex", add: 1, per: 10 },
+      { what: "ground.applies", by: "int_stat", add: 1, per: 5 },
+      { what: "ground.applies", by: "agi", add: 1, per: 5 },
+    ],
+  },
   oil: { name: "Oil flask", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
   water: { name: "Water skin", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: 3 } },
   acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. No pool is left behind.", radius: 1, damage: { n: 1, d: 6, plus: 0 }, condition: { kind: "exposed", rounds: 2 } },
