@@ -417,7 +417,18 @@ export const TACTICS: Record<string, Tactic> = {
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "beacon", rounds: 4 }, cooldown: 1 },
   healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4, heal: 0 }, cooldown: 1, scales: [{ what: "aura.heal", by: "vit", add: 1, per: 8 }, { what: "aura.heal", by: "wis", add: 1, per: 8 }] },
   branding_strike: melee({ cooldown: 3, scales: [...standardScaling("str"), { what: "target_effect.stacks", by: "wis", add: 1, per: 5 }] }),
-  stoke_the_fire: melee({ shape: "adjacent", cooldown: 3 }),
+  // A burst round the user that everyone in it saves against for half, Burning only on a failed save.
+  stoke_the_fire: spell(0, {
+    shape: "burst",
+    radius: 1,
+    cooldown: 3,
+    scales: [
+      { what: "damage", by: "str", add: 1, per: 4 },
+      { what: "save_or.stacks", by: "wis", add: 1, per: 8 },
+      { what: "save_dc", by: "vit", add: 1, per: 5 },
+      { what: "save_dc", by: "wis", add: 1, per: 10 },
+    ],
+  }),
   bolster: {
     cost: 2,
     reach: "spell",

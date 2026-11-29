@@ -2797,11 +2797,14 @@ describe("crates", () => {
   });
 
   it("is caught by a sweep all round, a swing, a blast and a thrown bomb", () => {
-    // A sweep with nothing but a crate beside you still swings.
+    // A sweep with nothing but a crate beside you still swings. No ability in the book sweeps all round just now
+    // (Stoke the Fire is a burst), so this one is made up for the test.
+    ABILITIES.test_sweep = { ...ABILITIES.cleave, id: "test_sweep", target: "all_enemies" };
+    TACTICS.test_sweep = { cost: 2, reach: "melee", range: 1, shape: "adjacent" };
     let state = beside("qa_paladin", 60);
-    unit(state, "ann").abilities = ["stoke_the_fire", "cleave"];
+    unit(state, "ann").abilities = ["test_sweep", "cleave"];
     let events: ZoneEvent[] = [];
-    must(state, { type: "use", by: "ann", unit: "ann", ability: "stoke_the_fire" }, events);
+    must(state, { type: "use", by: "ann", unit: "ann", ability: "test_sweep" }, events);
     expect(hits(events, "crate1")).toHaveLength(1);
     // So does a swing at it, but not one the other way.
     events = [];
@@ -2809,7 +2812,9 @@ describe("crates", () => {
     expect(hits(events, "crate1")).toHaveLength(1);
     expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "cleave", at: at(4, 6) })).toMatch(/No enemy is in that swing/);
     poi(state, "crate1").pos = at(9, 9);
-    expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "stoke_the_fire" })).toMatch(/No enemy is next to you/);
+    expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "test_sweep" })).toMatch(/No enemy is next to you/);
+    delete ABILITIES.test_sweep;
+    delete TACTICS.test_sweep;
 
     state = board();
     const mage = hero(state, "ann", "devops_mage", at(3, 6));
@@ -3183,8 +3188,8 @@ describe("the Paladin's class abilities", () => {
     expect(ABILITIES.branding_strike.damage!).toBeGreaterThan(ABILITIES.bash.damage!);
   });
 
-  it("Stoke the Fire: strikes every enemy beside the Paladin and sets the ones it hits Burning, and nothing further off", () => {
-    let hits = 0;
+  it("Stoke the Fire: every enemy beside the Paladin braces for half, and those that fail are set Burning, nothing further off", () => {
+    let burnt = 0;
     for (let seed = 1; seed <= 12; seed++) {
       let { state, dummy, spare } = party();
       const second = enemy(state, "dummy", spare).id;
@@ -3195,14 +3200,17 @@ describe("the Paladin's class abilities", () => {
       const events: ZoneEvent[] = [];
       state = must(state, { type: "use", by: "ann", unit: "ann", ability: "stoke_the_fire" }, events);
       for (const id of [dummy, second]) {
-        const hit = events.some((e) => e.t === "hit" && e.target === id);
-        if (hit) hits++;
-        expect(unit(state, id).conditions.some((c) => c.kind === "burning"), `seed ${seed} ${id}`).toBe(hit);
+        const save = events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.kind === "save" && e.roll.id === id && e.roll.label === "Stoke the Fire");
+        expect(save, `seed ${seed} ${id}`).toBeDefined();
+        expect(events.some((e) => e.t === "hit" && e.target === id)).toBe(true);
+        const burning = unit(state, id).conditions.some((c) => c.kind === "burning");
+        expect(burning, `seed ${seed} ${id}`).toBe(!save!.roll.ok);
+        if (burning) burnt++;
       }
-      expect(events.some((e) => (e.t === "roll" && e.roll.target === far) || (e.t === "hit" && e.target === far))).toBe(false);
+      expect(events.some((e) => (e.t === "roll" && (e.roll.target === far || e.roll.id === far)) || (e.t === "hit" && e.target === far))).toBe(false);
       expect(unit(state, far).conditions).toEqual([]);
     }
-    expect(hits).toBeGreaterThan(0);
+    expect(burnt).toBeGreaterThan(0);
   });
 
   const wardOf = (state: ZoneState, id: string) => unit(state, id).conditions.find((c) => c.kind === "bolstered")?.amount;
