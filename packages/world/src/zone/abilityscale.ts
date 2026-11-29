@@ -90,17 +90,14 @@ const SHIELD_PARTS = ["shield", "ward", "bulwark", "standStrong"] as const satis
 /**
  * How an ability grows when it does not say. Damage: the stat's bonus (+1 for every POINTS_PER_BONUS points, as
  * rules.ts statBonus) and half the user's level. A heal: the stat's bonus and half the level. To hit and the save it
- * asks for: the stat's bonus. A shield: the level.
+ * asks for: the stat's bonus. A shield: the level. An ability with no stat grows with none, only with level.
  */
 export function defaultScales(def: Pick<AbilityDef, "stat" | "damage" | "heal">, tactic: Tactic): AbilityScale[] {
-  const out: AbilityScale[] = [
-    { what: "to_hit", by: def.stat, add: 1, per: POINTS_PER_BONUS, atLeast: 0 },
-    { what: "save_dc", by: def.stat, add: 1, per: POINTS_PER_BONUS, atLeast: 0 },
-  ];
-  if (def.damage || tactic.dice || tactic.spray) {
-    out.push({ what: "damage", by: def.stat, add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "damage", by: "level", add: 1, per: 2 });
-  }
-  if (def.heal || tactic.ripple) out.push({ what: "heal", by: def.stat, add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "heal", by: "level", add: 1, per: 2 });
+  const stat = def.stat;
+  const byStat = (what: ScaledNumber): AbilityScale[] => (stat ? [{ what, by: stat, add: 1, per: POINTS_PER_BONUS, atLeast: 0 }] : []);
+  const out: AbilityScale[] = [...byStat("to_hit"), ...byStat("save_dc")];
+  if (def.damage || tactic.dice || tactic.spray) out.push(...byStat("damage"), { what: "damage", by: "level", add: 1, per: 2 });
+  if (def.heal || tactic.ripple) out.push(...byStat("heal"), { what: "heal", by: "level", add: 1, per: 2 });
   for (const part of SHIELD_PARTS) if (tactic[part]) out.push({ what: `${part}.shield`, by: "level", add: 1 });
   return out;
 }

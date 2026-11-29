@@ -154,7 +154,8 @@ export const onlyInFights = (def: Pick<AbilityDef, "target">): boolean => def.ta
 export interface AbilityDef {
   id: string;
   name: string;
-  stat: StatKey;
+  /** The stat it goes by: what it grows with unless it says otherwise (zone/abilityscale.ts). None for one that grows with nothing (Take Aim). */
+  stat?: StatKey;
   target: AbilityTarget;
   /** How hard it hits. A fight grows this with the hero (zone/abilityscale.ts: their stat, weapon and level, unless the ability says otherwise) and rolls dice made from it. */
   damage?: number;
@@ -192,7 +193,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   stab: { id: "stab", name: "Stab", stat: "dex", target: "enemy", damage: 8, blurb: "A quick stab with the knives. Made with advantage, it finds a gap: 10% more damage, and half a percent more again for each point of Dexterity." },
   eviscerate: { id: "eviscerate", name: "Eviscerate", stat: "dex", target: "enemy", damage: 14, saveOr: { effect: "bleeding" }, blurb: "Open them up with both knives: a heavy blow, and on a hit the target must save or start Bleeding, a stack more for every 10 Dexterity and every 5 Agility." },
   bow_shot: { id: "bow_shot", name: "Shot", stat: "dex", target: "enemy", damage: 7, blurb: "An arrow from the shortbow." },
-  take_aim: { id: "take_aim", name: "Take Aim", stat: "dex", target: "self", blurb: "Steady your hand. Your next roll to hit has advantage." },
+  take_aim: { id: "take_aim", name: "Take Aim", target: "self", blurb: "Steady your hand. Your next roll to hit has advantage." },
   // Ship's guns, for anyone. Pistol: Pistol Shot and Pistol Whip. Blunderbuss: Scattershot and Butt Stroke. Harpoon gun: Harpoon and Barbed Line.
   pistol_shot: { id: "pistol_shot", name: "Pistol Shot", stat: "dex", target: "enemy", damage: 8, blurb: "A shot from the pistol, reaching 6 hexes." },
   pistol_whip: { id: "pistol_whip", name: "Pistol Whip", stat: "str", target: "enemy", damage: 5, blurb: "Crack the butt across an enemy beside you." },
