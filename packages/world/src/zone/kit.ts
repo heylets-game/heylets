@@ -97,6 +97,8 @@ export interface Tactic {
   guideSave?: boolean;
   /** Ally: leaves the ally with North Star for this many of their turns, no strike (St. Elmo's Fire). */
   starlit?: number;
+  /** With `starlit`: how many stacks of Burning each blow of theirs leaves, carried on their North Star (1 unless said; it can grow). */
+  starlitStacks?: number;
   /** Single: landed, every other enemy beside the target takes a little damage too, no roll, this much before bonuses (Water Burst). */
   spray?: number;
   /** Blast: covers this many hexes in a clump about the one aimed at, in place of a radius (Rust Armor). */
@@ -500,8 +502,8 @@ export const TACTICS: Record<string, Tactic> = {
   // Sage
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, guide: GUIDING_LIGHT.rounds, dice: { n: 1, d: 4, plus: 2 } }),
   focus_light: spell(5, { cost: 1, kindleLit: true, cooldown: 1, dice: { n: 1, d: 4, plus: 2 } }),
-  starbeam: spell(6, { guide: GUIDING_LIGHT.rounds, guideSave: true, dice: { n: 1, d: 6, plus: 3 } }),
-  st_elmos_fire: mend(4, { cost: 1, cooldown: 3, starlit: NORTH_STAR.rounds }),
+  starbeam: spell(6, { guide: GUIDING_LIGHT.rounds, guideSave: true, scales: [...standardScaling("wis"), { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
+  st_elmos_fire: mend(4, { cost: 1, cooldown: 3, starlit: NORTH_STAR.rounds, starlitStacks: 1, scales: [{ what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
   water_burst: spell(5, { spray: 4 }),
   rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true }),
   // Sage class abilities

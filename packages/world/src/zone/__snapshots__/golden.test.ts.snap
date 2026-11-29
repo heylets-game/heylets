@@ -45494,6 +45494,7 @@ exports[`golden B: hero abilities > st_elmos_fire 1`] = `
         "what": "st_elmos_fire",
       },
       {
+        "amount": 2,
         "kind": "north_star",
         "rounds": 3,
         "t": "condition",
@@ -45507,7 +45508,7 @@ exports[`golden B: hero abilities > st_elmos_fire 1`] = `
           [
             "north_star",
             3,
-            null,
+            2,
           ],
         ],
         "down": false,
@@ -45580,6 +45581,7 @@ exports[`golden B: hero abilities > st_elmos_fire 1`] = `
         "what": "st_elmos_fire",
       },
       {
+        "amount": 2,
         "kind": "north_star",
         "rounds": 3,
         "t": "condition",
@@ -45593,7 +45595,7 @@ exports[`golden B: hero abilities > st_elmos_fire 1`] = `
           [
             "north_star",
             3,
-            null,
+            2,
           ],
         ],
         "down": false,
@@ -45666,6 +45668,7 @@ exports[`golden B: hero abilities > st_elmos_fire 1`] = `
         "what": "st_elmos_fire",
       },
       {
+        "amount": 2,
         "kind": "north_star",
         "rounds": 3,
         "t": "condition",
@@ -45679,7 +45682,7 @@ exports[`golden B: hero abilities > st_elmos_fire 1`] = `
           [
             "north_star",
             3,
-            null,
+            2,
           ],
         ],
         "down": false,

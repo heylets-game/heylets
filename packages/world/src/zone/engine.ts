@@ -422,7 +422,8 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   if (target.hp <= 0) fall(ctx, target);
   // North Star: whatever its bearer strikes on the other side catches fire.
   const by = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor) : undefined;
-  if (by && by.side !== target.side && has(by, "north_star")) addStacks(ctx, target, "burning");
+  const star = by && by.side !== target.side ? by.conditions.find((c) => c.kind === "north_star") : undefined;
+  if (star) addStacks(ctx, target, "burning", star.amount ?? 1);
   // What its bearer's attacks are spurred on with (SPURS: a Frenzy's Bleeding) is left on whoever they draw blood from.
   if (by && by.side !== target.side && dealt > 0) for (const [, spur] of spursOn(by)) if (spur.leaves) addStacks(ctx, target, spur.leaves);
   return dealt;
