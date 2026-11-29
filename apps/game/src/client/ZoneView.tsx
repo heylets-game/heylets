@@ -42,6 +42,7 @@ import {
   CRATE_HP,
   ENEMIES,
   enemyTraits,
+  stationsOn,
   ENEMY_ABILITIES,
   clusterHexes,
   retortDice,
@@ -163,9 +164,9 @@ import * as THREE from "three";
 import { SpellFx, WAVE_PACE } from "./render/SpellFx";
 import { DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signatureMoves";
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
-import { useVoyage } from "./zone/Voyage";
+import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
-import { WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
+import { SINK, WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
 import { HudBar, type HudSlot } from "./ui/Hud";
 import { PixelIcon } from "./PixelIcon";
 import { EmoteWheel } from "./EmoteWheel";
@@ -175,6 +176,7 @@ import { label } from "./labels";
 import { FLOURISH, GUARDS, SONG_MOOD, SOUND_KIND, SUMMONS, THROW_COLOR, aimKind, fxFor } from "./zone/abilityFx";
 import { HERO_JOIN_WORDS, JOIN_WORDS, bandName, heroJoinUnit, joinCauseUnit } from "./zone/joinCause";
 import { RETORTS, enemyAbilityNamed, ownRoute } from "./zone/ownMoves";
+import { SEA_STATES } from "./render/seaState";
 import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
 import { believe, foreseeWalk, giveUp, settle, standing, type Ahead } from "./zone/ahead";
@@ -346,6 +348,8 @@ function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carrie
     case "up": case "fight_join": case "round": case "alert": return 240;
     case "burst": case "reaction": return 300;
     case "shoved": return 400;
+    // Gone in: an enemy is gone as it goes under; a hero goes in, comes up and is hauled out, waited out whole.
+    case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;
     // The crouch, the leap and the landing: what follows waits for the feet to come down.
     case "jumped": return 700;
     case "blinked": return ev.phase ? 650 : 450;
@@ -541,6 +545,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const [chartAsk, setChartAsk] = useState(false);
   const [pick, setPick] = useState<Pick | null>(null);
   const [hover, setHover] = useState<HexPos | null>(null);
+  const voyageNow = useRef<VoyageHooks | null>(null);
   // The hex under the pointer as soon as the renderer says, before the state catches up: for spotSeen.
   const hoverNow = useRef<HexPos | null>(null);
   /**
@@ -674,6 +679,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     renderer.current?.say(id, text);
     logAdd({ k: "chat", who, text, ...(id === youNow.current ? { mine: true } : {}) });
   }, onUpdate: (next, events, prev, ack) => {
+    // What a voyage plays of its own (a harpoon's flight, and its catch hauled in).
+    voyageNow.current?.onEvents(events);
     for (const u of next.units) names.current.set(u.id, u.name);
     mapNow.current = next.map;
     youNow.current = next.you;
@@ -2014,8 +2021,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   useEffect(() => {
     setZoneDev({ heroes: mine.filter((u) => !u.summon && !!state && (ownHero(state, u.id) || ownHero(state, u.controller))).map((u) => ({ id: u.id, name: u.name, classId: u.kind, level: u.level, weapon: u.outfit?.main_hand?.ref, abilities: u.torchHand === "main" ? (u.stowed ?? []) : u.abilities })) });
   }, [mineKey]);
-  const flags = { aiOff: !!state?.aiOff, undying: !!state?.undying, timerOff: !!state?.timerOff, heroesIdle: !!state?.heroesIdle, sandbox: !!state?.sandbox };
-  useEffect(() => setZoneDev({ flags }), [flags.aiOff, flags.undying, flags.timerOff, flags.heroesIdle, flags.sandbox]);
+  const flags = { aiOff: !!state?.aiOff, undying: !!state?.undying, calmSea: !!state?.calmSea, timerOff: !!state?.timerOff, heroesIdle: !!state?.heroesIdle, sandbox: !!state?.sandbox };
+  useEffect(() => setZoneDev({ flags }), [flags.aiOff, flags.undying, flags.calmSea, flags.timerOff, flags.heroesIdle, flags.sandbox]);
   // In the sandbox, anyone in the fight may act whenever the dev likes.
   const ready = (u: Unit) => !!enc && !u.down && (sandboxed(u) || (enc.acting.includes(u.id) && !enc.done.includes(u.id)));
   const act = mine.find((u) => u.id === playAs && (!enc || !enc.order.includes(u.id) || ready(u))) ?? mine.find(ready) ?? mine.find((u) => u.id === state?.you) ?? mine[0];
@@ -2127,6 +2134,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   }, []);
   // The dev switch for a camera that never moves of itself (the Maps tab).
   useEffect(() => renderer.current?.setStill(dev.cameraStill), [dev.cameraStill]);
+  // The dev toolbox's sea: pushed all the way to one kind of weather's, or left to the sky.
+  useEffect(() => renderer.current?.pushSea(dev.sea ? SEA_STATES[dev.sea] : null), [dev.sea]);
 
   // The dev toolbox's way in: while this zone is on screen it can send dev actions and arm a tool.
   const send = zone.send;
@@ -2134,6 +2143,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // How the voyage strip leaves the map: the map's own way home (`leave`, below), once it is known.
   const goHome = useRef<() => void>(() => {});
   const voyage = useVoyage(renderer, state, self, send, code, () => goHome.current());
+  // (The update handler is made once: it reaches the voyage's latest through this.)
+  voyageNow.current = voyage;
   useEffect(() => {
     setZoneDev({ open: { code, send: (op) => send({ type: "dev", dev: op }) } });
     return () => setZoneDev({ open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null });
@@ -2197,7 +2208,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       ],
       // Lit tiles are a turn's movement; walking freely, nothing is lit.
       freeRoam: !fighting,
-      ...(state.options.voyage ? { openSea: true } : {}),
+      // At sea: the open sea round her, and the camera starting as low as it goes, looking out over her deck.
+      ...(state.options.voyage ? { openSea: true, lowView: true } : {}),
       // Underground, light comes only from torches (held, or lying where they were thrown) and fire.
       lights: state.options.biome === "caves" ? Object.keys(state.lights ?? {}).map((k) => { const [q, r] = k.split(",").map(Number); return { q, r }; }) : undefined,
       reach,
@@ -2699,8 +2711,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   };
 
   click.current = (pos, clicked, chosen) => {
-    // On a voyage a tap on the water is a harpoon's, not a walk's.
-    if (!clicked && voyage.click(pos)) return;
+    // On a voyage a tap on the water is a harpoon's, not a walk's: unless something is being aimed or placed, or someone
+    // is there (a squid come up beside her stands on the water, and a click on it is an attack).
+    const someoneThere = !!z && unitsAt(z, pos).some((u) => !u.lost && !u.down);
+    if (!clicked && !pick && !dev.tool && !someoneThere && voyage.click(pos)) return;
     // Any click is a new order: a walk up to the landing (or to something to search) that was under way no longer ends there.
     gateNext.current = null;
     lootNext.current = null;
@@ -2964,10 +2978,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The landing lights up under the pointer (a glowing outline, and a hand for the pointer) whenever a click on it
   // would take the hero to it and through: out of a fight, with nothing picked to aim. Like the town's.
   const overGate = !!hover && !!state && !!act && !pick && !dev.tool && tileAt(state.map, hover)?.prop === "landing" && !state.encounter?.order.includes(act.id);
+  // On a ship, a gun or the helm lights up under the pointer the same way: a click walks your hero to it.
+  const overStation = !overGate && !!hover && !!state?.options.voyage && !!act && !pick && !dev.tool && !state.voyage?.outcome
+    ? stationsOn(state.options.voyage).find((s) => s.pos.q === hover.q && s.pos.r === hover.r && !(act.pos.q === s.pos.q && act.pos.r === s.pos.r))
+    : undefined;
   useEffect(() => {
-    renderer.current?.setGlow(overGate ? hover : null);
+    renderer.current?.setGlow(overGate ? hover : overStation ? { stand: overStation.id } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overGate, hover?.q, hover?.r]);
+  }, [overGate, overStation?.id, hover?.q, hover?.r]);
   /**
    * Going somewhere from the middle of a fight (off the map, or to a crewmate): the hero flees it first, and
    * goes once the server has them out of it, or stays if it says no. Nobody leaves a hero behind in a fight.

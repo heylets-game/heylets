@@ -341,6 +341,8 @@ export const api = {
   teleport: (to: string) => request<{ zone: string | null; name: string } & JoinNews>("/api/crew/teleport", { to }),
   /** The crew's chart: the Harbor, what is cleared, what is open, the fog beyond, and who is out on what. */
   atlas: () => request<Chart>("/api/atlas"),
+  /** Make landfall where a voyage was bound, once she is through: the map there to go to. */
+  landfall: (code: string) => request<{ code: string; fresh: boolean }>("/api/atlas/landfall", { code }),
   /** Set out for a place (the map the crew is fighting through there, or a fresh one), with the lodestone put into its slot (what it carries, joined with "+"; "" for a plain one). It comes out of your pack. */
   openNode: (node: string, stone?: string) => request<{ code: string; fresh: boolean } & JoinNews>("/api/atlas/open", { node, stone }),
   /**

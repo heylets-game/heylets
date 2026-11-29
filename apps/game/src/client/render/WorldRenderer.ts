@@ -53,7 +53,9 @@ import { CombatView, cutawayButton, type CutSpot } from "./cutaway";
 import { FLOOR_RANGE, FightCamera, SHOT_BOX, type Box, type Lens, type ShotEnd } from "./fightCamera";
 import { HoverGlow } from "./hoverGlow";
 import { buildTownDressing, type TownDressing } from "./townDressing";
-import { GROUND_KIND, addFancyWater, addWaterRipple, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
+import { WaterMirror } from "./mirror";
+import { SEA_TROUGH, waterSmooth } from "./water";
+import { GROUND_KIND, addFancyWater, addSeaLift, addWaterRipple, setGroundFine, setGroundWet, setOpenSea, setWaterNight, setWaterStanding, shoreSide, updateWater, waterAttribute, type Standing } from "./water";
 import { easeSea, roughen, roughness, seaFromSky, seaState, type SeaState } from "./seaState";
 import { audio } from "../audio/engine";
 import { ghostModel, propModel, tintGhost, type LightKind } from "./props";
@@ -69,7 +71,7 @@ import { PUFFS, footfalls, stepGround, worldToHex, type PuffLook } from "./foots
 import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, sleepZTexture, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
 
 /** What `setGlow` lights: a place by id, a map's landing by its hex, or a prop by id. */
-type GlowTarget = string | HexPos | { prop: string | number } | null;
+type GlowTarget = string | HexPos | { prop: string | number } | { stand: string } | null;
 
 /** Spells fly as a coloured bolt; these are their colours, by ability name. */
 const SPELL_COLOR: Record<string, string> = {
@@ -100,7 +102,8 @@ const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 /** Rank-and-file drawn a size up: the heavy hitters. */
 const isBig = (kind: string) => kind === "brute" || kind === "bear" || kind === "snow_bear" || kind === "ogre" || kind === "troll";
 /** How tall an enemy is drawn. The Pack Leader is half as big again as the wolves it leads, and a Great Bear half again a Cave Bear. */
-const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "alpha" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
+/** How big an enemy of a kind is drawn (a figure's size, setSize). */
+export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "alpha" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
 
 /** Seconds between one pickup told over a hero's head and the next. */
 const PICKUP_GAP = 0.55;
@@ -140,6 +143,8 @@ export interface RenderState {
   props?: SceneProp[];
   /** Inside a building: no sea or sky around the map, and the camera starts closer. */
   indoors?: boolean;
+  /** The camera starts as low as it may be tipped (a ship's deck at sea), looking out across the map more than down on it. */
+  lowView?: boolean;
   /** Inside a hut with its hanging lamp put out: the room is lit by its own candles, lanterns and fires. */
   lampOff?: boolean;
   /** With `lampOff`: a room kept dim for the mood of it, each small light a pool with dark between (the apothecary's shop). */
@@ -412,6 +417,13 @@ const DOWN_MARK: Badge = { kind: "downed", color: "#ff7a68", rounds: 0 };
 const MARK = { tall: 0.64, bob: 0.07, speed: 2.6 };
 /** How long a shove that knocks someone off their feet keeps them down, at least, before they get up (longer if Prone). */
 const FLOORED_S = 1.4;
+/**
+ * Going overboard and being hauled back (WorldRenderer.overboard), seconds: the fall in, how long under, how long
+ * afloat with their head out, and the scramble back up onto the brink. ZoneView waits it out (dwell "sunk").
+ */
+export const SINK = { fall: 0.7, under: 0.6, afloat: 0.9, climb: 0.7 };
+/** Where open water's surface is drawn, for whoever goes into it. */
+const SEA_LEVEL = 0.14;
 /** The turn, about y, from `from` to `to` by the shorter way round. */
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** The camera's usual tilt (about 47° above the horizon) and how far it may be tipped. */
@@ -527,6 +539,12 @@ export { hexToWorld };
 export const tileTop = (t: Tile | undefined) => (!t ? 0.2 : t.biome === "water" ? 0.14 : 0.35 + t.h * 1.1);
 /** A room's floor, which wall pieces' heights are measured from. */
 const FLOOR_TOP = tileTop({ q: 0, r: 0, biome: "floor", h: BASE_HEIGHT.floor });
+/** Where the sea's surface lies; and the fine sheet of it laid round the view on the open sea (world units across, cells each way). */
+const SEA_Y = 0.1;
+const SEA_GRID = { size: 96, cells: 192 };
+/** How high over the water any deck a view lays over it may stand (setDecked), and how finely a ray is marched through that band to find it. */
+const DECKED_ABOVE = 2.2;
+const DECKED_STEPS = 48;
 /** How high the hover marker's column of light rises, in world units. */
 const HOVER_BEAM = 1.5;
 
@@ -717,6 +735,13 @@ interface Unit {
   path: THREE.Vector3[];
   /** Brief attack lunge, decays to zero. */
   kick: THREE.Vector3;
+  /**
+   * Working something with both hands where it stands (a ship's harpoon gun, setManning): the figure stands at `at`
+   * instead of its hex's middle, faces `face` (radians, as `turn`), and holds the grip pose.
+   */
+  manning?: { at: THREE.Vector3; face: number };
+  /** Kept somewhere off its hex for a while, with nothing to walk (under the water, gone overboard): where. */
+  holdAt?: THREE.Vector3;
   /**
    * A leap at a target under way (signatureMoves.ts pounceAt): begun at `at` on the render clock, along `way` (a unit
    * length), at a target `far` off, `air` seconds off the ground. `from`: it set off from there, not from its hex (a
@@ -945,6 +970,11 @@ export interface WorldMinigame {
   hover?(ndc: THREE.Vector2, camera: THREE.Camera): void;
   /** A key pressed; true if the game used it. */
   key?(e: KeyboardEvent): boolean;
+  /**
+   * True for a game played under the water's surface (a ship's hold): once the camera has gone below the waterline,
+   * the sea and the ground's water are not drawn, so neither shows through its floor.
+   */
+  underwater?: boolean;
   /** Where the head of this unit's seat is, in the world, if the game draws the unit itself (a table's players): their chat bubble is set beside it, rather than over the hex they all stand on. Null for a unit it does not draw, or for you. */
   bubbleAnchor?(unitId: string): THREE.Vector3 | null;
 }
@@ -1150,6 +1180,7 @@ export class WorldRenderer {
   private unitGlow = new HoverGlow();
   private unitGlowId: string | null = null;
   private sea: THREE.Mesh;
+  private seaGrid: THREE.Mesh;
   private unitGroup = new THREE.Group();
   private fxGroup = new THREE.Group();
   /** The foam left behind boats on the water. */
@@ -1380,13 +1411,21 @@ export class WorldRenderer {
 
     // Far bigger than anything the camera can see the end of: it is kept under the camera (see frame), and its far
     // reaches are lost in the mist.
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: "#3577cf" }));
+    // (Laid flat in its geometry, so its own "up" is the world's: the open sea's swell lifts it along that, water.ts.)
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#3577cf" }));
     addFancyWater(sea.material);
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.y = 0.1;
+    sea.position.y = SEA_Y;
     sea.receiveShadow = true;
     this.scene.add(sea);
     this.sea = sea;
+    // Round the view, out on the open sea with fancy graphics: a fine sheet of the same water, so its swell can lift
+    // and drop the surface itself (water.ts SEA_LIFT). The flat sea is laid under its deepest trough meanwhile.
+    this.seaGrid = new THREE.Mesh(new THREE.PlaneGeometry(SEA_GRID.size, SEA_GRID.size, SEA_GRID.cells, SEA_GRID.cells).rotateX(-Math.PI / 2), sea.material);
+    this.seaGrid.position.y = SEA_Y;
+    this.seaGrid.receiveShadow = true;
+    this.seaGrid.visible = false;
+    this.seaGrid.frustumCulled = false;
+    this.scene.add(this.seaGrid);
 
     this.hoverRing = this.buildHoverMarker();
     this.hoverRing.visible = false;
@@ -1602,6 +1641,7 @@ export class WorldRenderer {
     this.carried?.release();
     this.noWait();
     cancelAnimationFrame(this.raf);
+    this.mirror.dispose();
     this.veil?.dispose();
     this.unhearLooks?.();
     this.unhearEmotes?.();
@@ -1747,6 +1787,7 @@ export class WorldRenderer {
       if (state.indoors) this.userDist = this.camDist = state.map.grid.cols > 10 ? 21 : 15;
       // And from lower down than the open air is, so you look across the room at its far wall more than down on its floor.
       if (state.indoors) this.userPitch = this.pitch = this.pitchGoal = INDOOR_PITCH;
+      else if (state.lowView) this.userPitch = this.pitch = this.pitchGoal = MIN_PITCH;
       // A map of the world is looked at from a long way up, and by one unchanging light: it is there to be read.
       this.maxZoom = state.far ? FAR_MAX_ZOOM : MAX_ZOOM;
       if (state.far) this.userDist = this.camDist = FAR_ZOOM;
@@ -1968,6 +2009,31 @@ export class WorldRenderer {
   }
 
   /**
+   * A unit that has just come onto the map arrives by leaping onto its hex from somewhere off it (boarders coming
+   * over a ship's rail): `from` gives the spot it springs from, for where it lands. Told before its figure is made,
+   * the figure is made there; told after, it is put back there. Either way it then leaps home (leapUnit's arc).
+   */
+  arriveFrom(id: string, from: (lands: THREE.Vector3) => THREE.Vector3) {
+    const unit = this.units.get(id);
+    if (!unit) {
+      this.arriving.set(id, { from, at: this.clock });
+      return;
+    }
+    if (unit.path.length > 0) return;
+    this.springFrom(unit, from(unit.goal));
+  }
+  private arriving = new Map<string, { from: (lands: THREE.Vector3) => THREE.Vector3; at: number }>();
+  /** Put a unit at `from` and leap it home to its goal. */
+  private springFrom(unit: Unit, from: THREE.Vector3) {
+    unit.root.position.copy(from);
+    unit.feet.copy(from);
+    const at = unit.goal.clone();
+    unit.path.push(at);
+    (unit.leaps ??= new Map()).set(at, true);
+    unit.turn = unit.turnGoal = Math.atan2(at.x - from.x, at.z - from.z);
+  }
+
+  /**
    * A unit dashes to a hex in a straight line, through whoever is on `through` (the hexes it passes on the way), with
    * no steps and no leap: a Cave Bat's Fell Swoop, `name`, played as its own move as it goes (signatureMoves.ts), each
    * one it passes jolted as it goes through them. Whatever it was walking is dropped.
@@ -2060,6 +2126,7 @@ export class WorldRenderer {
     if (!unit) return;
     const { x, z } = hexToWorld(into);
     const from = unit.root.position.clone();
+    if (!gone) return this.overboard(unit, from, new THREE.Vector3(x, 0, z), splash);
     const under = new THREE.Vector3(x, -1.6, z);
     unit.path = [new THREE.Vector3(x, from.y, z), under, ...(gone ? [] : [from])];
     unit.rush = 3.2;
@@ -2072,6 +2139,46 @@ export class WorldRenderer {
     else this.knockDown(unit, new THREE.Vector3(from.x - x, 0, from.z - z), FLOORED_S + fallFor * 2);
     // Until it is under (or back), nothing else lays it out or clears it away.
     unit.sinkUntil = this.clock + fallFor * (gone ? 1 : 2) + 0.1;
+  }
+
+  /**
+   * Someone who goes in and is hauled back out (a hero shoved off a ship's side, into deep water): played whole and
+   * unhurried. They tip over the edge and fall in with a splash, go under, come up again, and are back on the brink
+   * they went from, knocked flat. SINK says how long each part takes.
+   */
+  private overboard(unit: Unit, from: THREE.Vector3, at: THREE.Vector3, splash?: (at: THREE.Vector3) => void) {
+    unit.dying = undefined;
+    unit.felled = undefined;
+    unit.leaps?.clear();
+    const water = SEA_LEVEL;
+    const edge = new THREE.Vector3(at.x, from.y + 0.2, at.z);
+    const under = new THREE.Vector3(at.x, water - 1.1, at.z);
+    const up = new THREE.Vector3(at.x, water - 0.45, at.z);
+    // Over the edge and down, at a falling pace.
+    unit.path = [edge, under];
+    unit.holdAt = under;
+    const fall = (edge.distanceTo(from) + edge.y - under.y) / 4.2;
+    unit.rush = fall / SINK.fall;
+    unit.bob = 0.2;
+    const t = this.clock;
+    this.pending.push({ at: t + SINK.fall * 0.75, run: () => splash?.(new THREE.Vector3(at.x, water, at.z)) });
+    // Under a moment, then up with their head out of the water.
+    this.pending.push({ at: t + SINK.fall + SINK.under, run: () => {
+      unit.path = [up];
+      unit.holdAt = up;
+      unit.rush = 0.35;
+    } });
+    // Hauled back up onto the brink: a scramble up and over, landing flat.
+    this.pending.push({ at: t + SINK.fall + SINK.under + SINK.afloat, run: () => {
+      unit.rush = undefined;
+      unit.holdAt = undefined;
+      const back = from.clone();
+      unit.path = [back];
+      (unit.leaps ??= new Map()).set(back, true);
+      splash?.(new THREE.Vector3(at.x, water, at.z));
+    } });
+    this.pending.push({ at: t + SINK.fall + SINK.under + SINK.afloat + SINK.climb, run: () => this.knockDown(unit, new THREE.Vector3(from.x - at.x, 0, from.z - at.z), FLOORED_S) });
+    unit.sinkUntil = t + SINK.fall + SINK.under + SINK.afloat + SINK.climb + 0.1;
   }
 
   /** A unit gone from where it stands and on another hex at once (a blink): whatever it was walking is dropped. */
@@ -2317,6 +2424,24 @@ export class WorldRenderer {
     if (!unit || unit.lying || unit.path.length > 0) return 0;
     this.face(unit, at.x, at.z);
     return unit.figure.work(how);
+  }
+
+  /**
+   * A unit working something with both hands (a ship's harpoon gun): stood at `at` (a world point at its feet), off
+   * its hex's middle, facing `face` (radians, as a unit's turn), in the grip pose with what it holds put away. Told
+   * again as the thing turns; null lets it go back to its hex. Walking anywhere, it walks as ever.
+   */
+  setManning(id: string, man: { at: THREE.Vector3; face: number } | null) {
+    const unit = this.units.get(id);
+    if (!unit) return;
+    if (!man) {
+      unit.manning = undefined;
+      return;
+    }
+    if (unit.manning) {
+      unit.manning.at.copy(man.at);
+      unit.manning.face = man.face;
+    } else unit.manning = { at: man.at.clone(), face: man.face };
   }
 
   /**
@@ -3732,6 +3857,46 @@ export class WorldRenderer {
   }
 
   /**
+   * What a view wants seen reflected in the water (a ship's hull and rig, at sea), lying at `level` (world y): drawn
+   * into the fancy water with "Fancy graphics" on (mirror.ts). None to stop.
+   */
+  private mirror = new WaterMirror();
+  setMirror(roots: THREE.Object3D[], level = 0) {
+    this.mirror.set(roots, level);
+  }
+
+  /**
+   * How far past what the camera looks at the view stays sharp and clear of haze, as a multiple of the usual (1): a
+   * view where what is far off matters asks for more (a ship at sea, watching what comes down on her). Fancy
+   * graphics only (post.ts); 1 again when that view is done.
+   */
+  private viewDepth = 1;
+  setViewDepth(depth: number) {
+    this.viewDepth = depth;
+  }
+
+  /**
+   * Where the pointer's ray first meets water a view has decked over, nearer than `before` along it: that deck is
+   * what is seen there, so pointing at it means the water hex under it (whoever stands there stands on it). Marched
+   * through the band of heights a deck can have, which is short.
+   */
+  private deckedHit(ray: THREE.Ray, before: number): HexPos | null {
+    if (!this.decked || !this.state || Math.abs(ray.direction.y) < 1e-4) return null;
+    const along = (y: number) => (y - ray.origin.y) / ray.direction.y;
+    const [from, to] = [Math.max(0, along(DECKED_ABOVE)), Math.min(before, along(tileTop({ q: 0, r: 0, biome: "water", h: 0 })))];
+    if (!(to > from)) return null;
+    const p = new THREE.Vector3();
+    for (let i = 0; i <= DECKED_STEPS; i++) {
+      ray.at(from + ((to - from) * i) / DECKED_STEPS, p);
+      const top = this.decked(p.x, p.z);
+      if (top === null || p.y > top) continue;
+      const hex = worldToHex(p.x, p.z);
+      return tileAt(this.state.map, hex)?.biome === "water" ? hex : null;
+    }
+    return null;
+  }
+
+  /**
    * Where a unit of this kind (a sprite key) stands with its anchor on `pos`: the middle of its hex, or for one that
    * stands on three (ENEMIES `size`) the middle of all three, on the highest of them.
    */
@@ -4106,6 +4271,16 @@ export class WorldRenderer {
     this.tableLamps.flare(id, amount, fade);
   }
 
+  /**
+   * Things a view stands on the map that are worked by standing at them (a ship's guns and helm): pointing anywhere
+   * on one means its hex (`at`), so a click walks there, and it can be lit up under the pointer (`setGlow({ stand })`).
+   * Set again to replace them all; none, to clear them.
+   */
+  setStandPicks(picks: { id: string; root: THREE.Object3D; at: HexPos }[]) {
+    this.standPicks = picks;
+  }
+  private standPicks: { id: string; root: THREE.Object3D; at: HexPos }[] = [];
+
   /** A point of interest's model, by id: for a title hung over it, a glow round it, or a game that hides it and stands its own there (a pub table). */
   poiObject(id: string): THREE.Object3D | undefined {
     return this.poiGroup.children.find((g) => g.userData.poiId === id);
@@ -4117,7 +4292,7 @@ export class WorldRenderer {
    * battle map's landing (the longboat) is on, or a prop (`{ prop: id }`). One structure at a time; nothing is drawn for it while none is lit.
    */
   setGlow(what: GlowTarget) {
-    const name = (w: GlowTarget) => (w === null ? "" : typeof w === "string" ? `place ${w}` : "prop" in w ? `prop ${w.prop}` : `gate ${key(w)}`);
+    const name = (w: GlowTarget) => (w === null ? "" : typeof w === "string" ? `place ${w}` : "prop" in w ? `prop ${w.prop}` : "stand" in w ? `stand ${w.stand}` : `gate ${key(w)}`);
     if (name(what) === name(this.glowWhat)) return;
     this.glowWhat = what;
     this.renderer.domElement.style.cursor = what === null ? "" : "pointer";
@@ -4163,6 +4338,7 @@ export class WorldRenderer {
       return (model?.userData.lit as THREE.Object3D | undefined) ?? model ?? null;
     }
     if ("prop" in what) return this.propModels.get(what.prop) ?? null;
+    if ("stand" in what) return this.standPicks.find((p) => p.id === what.stand)?.root ?? null;
     const at = hexToWorld(what);
     for (const pick of this.scenery?.picks ?? []) {
       const p = pick.getWorldPosition(this.glowAt);
@@ -4334,6 +4510,33 @@ export class WorldRenderer {
     this.seaFlow.z = z;
   }
 
+  /**
+   * Told each time a swell's crest strikes the hull (slapHull): where (her bow), and how hard, 0 to about 1. Whoever
+   * drew the hull shows it (spray up her side). Null for none.
+   */
+  private seaSlap: ((bow: { x: number; z: number }, strength: number) => void) | null = null;
+  setSeaSlap(fn: ((bow: { x: number; z: number }, strength: number) => void) | null) {
+    this.seaSlap = fn;
+  }
+
+  /**
+   * Have everything drawn under `what` (or that material) ride this view's open sea: lifted and dropped with its swell where it lies
+   * (foam at a ship's bow, her wake). Each material is taught once; anything added under it later is not.
+   */
+  rideSea(what: THREE.Object3D | THREE.Material) {
+    const sea = this.sea.material as THREE.Material;
+    const teach = (m: THREE.Material) => {
+      if (m.userData.ridesSea) return;
+      m.userData.ridesSea = true;
+      addSeaLift(m, sea);
+    };
+    if (what instanceof THREE.Material) return teach(what);
+    what.traverse((o) => {
+      const look = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      for (const m of Array.isArray(look) ? look : look ? [look] : []) teach(m);
+    });
+  }
+
   /** Where a hull meets the open sea (a ship's bow): each swell is heard slapping her there as it runs past. Null for none. */
   setSeaBow(x: number | null, z = 0) {
     if (x === null) this.seaBow = null;
@@ -4401,6 +4604,8 @@ export class WorldRenderer {
       const sea = this.seaNow;
       // A calm sea's slaps are soft; the second swell is the smaller.
       sounds.sea("slap", bow, -14 + 14 * sea.swell - i * 4);
+      // And seen: whoever drew the hull throws spray off it (setSeaSlap), the heavier the sea the more.
+      this.seaSlap?.(bow, Math.max(0, sea.swell - i * 0.3) * (0.5 + 0.5 * sea.whitecaps));
       if (Math.random() < sea.whitecaps * 0.5) sounds.sea("crash", { x: bow.x + (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 3), z: bow.z + Math.random() * 6 }, -10 + 10 * sea.whitecaps);
     });
   }
@@ -5205,6 +5410,14 @@ export class WorldRenderer {
         this.units.set(id, unit);
       }
       unit.goal.copy(w.pos);
+      // Arriving by a leap from off its hex (arriveFrom): told shortly before it was made.
+      {
+        const coming = this.arriving.get(id);
+        if (coming) {
+          this.arriving.delete(id);
+          if (!seen && this.clock - coming.at < 3) this.springFrom(unit, coming.from(unit.goal));
+        }
+      }
       unit.pace = w.pace;
       unit.seated = w.seat !== undefined;
       // Where the room keeps who is sat on the floor, it says; found sat, they are drawn sat.
@@ -5586,6 +5799,11 @@ export class WorldRenderer {
     const hit = this.raycaster.intersectObject(this.terrain)[0];
     this.pickedOn = this.terrain;
     this.pickedGround = hit;
+    // Water decked over (a ship's hull past her deck's tiles): pointing at that deck means the hex under it.
+    {
+      const over = this.deckedHit(this.raycaster.ray, hit?.distance ?? Infinity);
+      if (over) return over;
+    }
     // A building stands up out of several hexes: pointing at it means its door, not the ground behind its roof.
     {
       const places = this.poiGroup.children.filter((g) => g.userData.door && g.visible);
@@ -5597,6 +5815,18 @@ export class WorldRenderer {
           this.pickedPlace = (o.userData.poiId as string | undefined) ?? null;
           return { ...(o.userData.door as HexPos) };
         }
+      }
+    }
+    // Something worked by standing at it (a ship's gun or helm, setStandPicks): pointing at it means its hex.
+    if (this.standPicks.length > 0) {
+      const onStand = this.raycaster.intersectObjects(this.standPicks.map((p) => p.root), true)[0];
+      if (onStand && (!hit || onStand.distance < hit.distance)) {
+        const pick = this.standPicks.find((p) => {
+          let o: THREE.Object3D | null = onStand.object;
+          while (o && o !== p.root) o = o.parent;
+          return !!o;
+        });
+        if (pick) return { ...pick.at };
       }
     }
     // The landing on a map (the longboat, a mooring post) stands up off its hex: pointing anywhere on it means that hex, not the
@@ -6366,6 +6596,15 @@ export class WorldRenderer {
     // The sea goes with the camera, so it has no edge to come to, and the distance is lost in mist the colour of the sky.
     this.sea.position.x = Math.round(this.target.x);
     this.sea.position.z = Math.round(this.target.z);
+    // Its swell lifting the surface itself round the view (moved a whole cell at a time, so the waves stay put on it).
+    const lifting = !!this.state?.openSea && fancy.get() && waterSmooth();
+    this.seaGrid.visible = lifting;
+    this.sea.position.y = lifting ? SEA_Y - SEA_TROUGH : SEA_Y;
+    if (lifting) {
+      const cell = SEA_GRID.size / SEA_GRID.cells;
+      this.seaGrid.position.x = Math.round(this.target.x / cell) * cell;
+      this.seaGrid.position.z = Math.round(this.target.z / cell) * cell;
+    }
     const mist = this.scene.fog as THREE.Fog | null;
     if (mist) {
       const sky = this.scene.background as THREE.Color;
@@ -6480,7 +6719,9 @@ export class WorldRenderer {
           unit.bob *= Math.exp(-dt * 18);
         }
         unit.stride = 0;
-        const goal = this.restSpot.copy(unit.goal).add(unit.kick);
+        // Manning something (a gun's handle): stood at it, off its hex's middle, and turned the way it points.
+        const goal = unit.manning ? this.restSpot.copy(unit.manning.at) : unit.holdAt ? this.restSpot.copy(unit.holdAt) : this.restSpot.copy(unit.goal).add(unit.kick);
+        if (unit.manning) unit.turnGoal = unit.manning.face;
         const pounce = unit.pounce;
         if (pounce && this.clock - pounce.at >= pounceOver(pounce.air)) unit.pounce = undefined;
         // Held for a leap that never came (its blow was not played): it goes on to its hex.
@@ -6513,8 +6754,11 @@ export class WorldRenderer {
       if (unit.path.length > 0) unit.floorSat = false;
       const onFloor = !!unit.floorSat && !flat && !unit.seated && !unit.boat?.visible;
       if (onFloor || unit.floor) unit.floor = onFloor ? Math.min(1, (unit.floor ?? 0) + dt / SIT_S) : Math.max(0, (unit.floor ?? 0) - dt / STAND_S);
-      // Your own hero, standing idle, looks toward the pointer; with the bag open they turn to face you.
-      if (id === this.state?.you && unit.path.length === 0 && !unit.asleep && !flat && !this.minigame) {
+      // Your own hero, standing idle, looks toward the pointer; with the bag open they turn to face you. (Not while
+      // manning something: they face the way it points, set above.)
+      if (unit.manning && unit.path.length === 0) {
+        // (Nothing more: the station has them.)
+      } else if (id === this.state?.you && unit.path.length === 0 && !unit.asleep && !flat && !this.minigame) {
         if (this.faceFront) unit.turnGoal = this.yaw;
         else if (this.gaze && this.pointer.inside && !this.gazeHeld) {
           const dx = this.gaze.x - p.x;
@@ -6552,7 +6796,7 @@ export class WorldRenderer {
       if (unit.dying !== undefined && this.clock >= unit.dying) this.topple(id);
       const rowing = this.rowingPose(unit, p, dt);
       if (rowing === undefined) unit.oarPull = undefined;
-      unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position) });
+      unit.figure.update({ time: this.clock, stride: unit.stride, walking: unit.path.length > 0 && !unit.rush && !unit.leap, lean: unit.lean, lying: flat, rowing, sitting: unit.boatKind === "rowboat" && unit.boat?.visible ? 1 : unit.sit || undefined, floor: unit.floor || undefined, talking: this.talking.has(id), afloat: this.afloat(unit.root.position), grip: !!unit.manning && unit.path.length === 0 });
       const ground = p.y;
       unit.feet.set(p.x, ground, p.z);
       if (touched) this.touchdown(unit);
@@ -6749,6 +6993,13 @@ export class WorldRenderer {
       if (!this.resting) this.veil?.draw(this.renderer, 1, this.clock, this.fine * 2);
       return;
     }
+    // Under the water (a game played in a ship's hold), the surface is not seen from below: the sea and the ground
+    // (whose water hexes would cross the room) are left out of this frame.
+    const under = !!this.minigame?.game.underwater && this.camera.position.y < SEA_Y;
+    const surface = under ? [this.sea, this.seaGrid, this.terrain].filter((o): o is THREE.Mesh => !!o) : [];
+    const shown = surface.map((o) => o.visible);
+    for (const o of surface) o.visible = false;
+    if (this.mirror.on && !under) this.mirror.render(this.renderer, this.scene, this.camera, this.clock, fancy.get());
     if (this.post) {
       this.air.outdoors = this.ambience.openSky && !this.roofed;
       this.air.clock = this.clock;
@@ -6760,9 +7011,10 @@ export class WorldRenderer {
       // In a room the flash is only what comes in at the windows.
       this.air.flash = this.opts.backdrop ? this.lentFlash : this.storm.flash * (this.ambience.openSky ? 1 : 0.4);
       // (Under a roof the fires glow as they do at night.)
-      this.post.render(this.scene, this.camera, focus, this.roofed ? ROOF_GLOW : this.ambience.night, this.air, !!this.state?.far);
+      this.post.render(this.scene, this.camera, focus, this.roofed ? ROOF_GLOW : this.ambience.night, this.air, !!this.state?.far, this.viewDepth);
     }
     else this.renderer.render(this.scene, this.camera);
+    surface.forEach((o, i) => (o.visible = shown[i]));
     // The glow round whatever structure the pointer is on, over the finished frame. (A place built again since it
     // was lit is found again here; with nothing lit this is two comparisons.)
     if (this.glowWhat !== null && !this.hoverGlow.lit) this.hoverGlow.set(this.glowRoot());

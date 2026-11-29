@@ -69,7 +69,8 @@ const taper = (t: number) => (t >= 1 ? 0 : Math.min(1, t * 14) * Math.pow(1 - t,
 export class BoatWake {
   readonly group = new THREE.Group();
   private trails = new Map<string, Trail>();
-  private material = new THREE.MeshBasicMaterial({ color: FOAM.clone(), transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  /** Every ribbon's look, one for the whole wake (so it can be taught to ride the sea: WorldRenderer.rideSea). */
+  readonly material = new THREE.MeshBasicMaterial({ color: FOAM.clone(), transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
   /** How far into the night it is, 0 (day) to 1. */
   setNight(night: number) {

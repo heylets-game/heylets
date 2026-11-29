@@ -31,7 +31,26 @@ const UNIFORMS = {
   waterStanding: { value: Array.from({ length: STANDING }, () => new THREE.Vector4(0, 0, 0, 0)) },
   // Rings opening where something touched the water: where (x, z) and when (on the water's clock).
   waterRipples: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector3(0, 0, -99)) },
+  // A reflection laid over the water (mirror.ts): its texture, from a water point to it, and whether there is one.
+  waterMirrorMap: { value: null as THREE.Texture | null },
+  waterMirrorMatrix: { value: new THREE.Matrix4() },
+  waterMirrorOn: { value: 0 },
+  // The open sea drawn smooth (1, as it is) or in flat facets (0): a dev switch keeps the facets to compare.
+  waterSmooth: { value: 1 },
 };
+
+/** Draw the open sea smooth, its swell shaded pixel by pixel (as it is), or in flat facets: a dev switch (MapsTab). */
+export const waterSmooth = () => UNIFORMS.waterSmooth.value > 0.5;
+export function setWaterSmooth(on: boolean) {
+  UNIFORMS.waterSmooth.value = on ? 1 : 0;
+}
+
+/** The reflection the water shows this frame (mirror.ts), or null for none. */
+export function setWaterMirror(map: THREE.Texture | null, matrix: THREE.Matrix4) {
+  UNIFORMS.waterMirrorMap.value = map;
+  UNIFORMS.waterMirrorOn.value = map ? 1 : 0;
+  UNIFORMS.waterMirrorMatrix.value.copy(matrix);
+}
 
 /** Something standing in the water for the sea to foam round: rocks, a wreck. */
 export type Standing = { x: number; z: number; /** Half its length along x; 0 for something round. */ half: number; /** How far from its middle line its edge is. */ radius: number };
@@ -90,7 +109,8 @@ export function setOpenSea(material: THREE.Material, open: number, sea: SeaState
   const own = material.userData.openSea as { open: { value: number }; sea: { value: THREE.Vector4 }; run: { value: THREE.Vector4 } } | undefined;
   if (!own) return;
   own.open.value = open;
-  own.sea.value.set(sea.swell, sea.chop, sea.whitecaps, sea.streaks);
+  // (The fourth is spare: gale streaks were drawn with it, and taken out as they did not run with the water.)
+  own.sea.value.set(sea.swell, sea.chop, sea.whitecaps, 0);
   own.run.value.set(waves, sea.gloom, driftX, driftZ);
 }
 
@@ -146,6 +166,79 @@ export function shoreSide(dx: number, dz: number): number {
   return ((Math.round(turn / (Math.PI / 3)) % 6) + 6) % 6;
 }
 
+/** Smooth noise, and the open sea's height at a point of it (s: world xz, carried with the sea's run): shared by the vertices (which are lifted by it) and the fragments (shaded by it), so the two agree. */
+const SEA_SWELL_NOISE = /* glsl */ `float waterNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), f.x), mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+const SEA_SWELL_HEIGHT = /* glsl */ `float seaHeight(vec2 s) {
+  float t = waterRun.x;
+  // The rougher the sea (its chop), the less orderly: the crests are bent out of line, the swell comes in sets of
+  // bigger and smaller waves, a cross-swell runs over it, and the whole is broken up more. A calm stays regular.
+  float rough = clamp(waterSea.y, 0.0, 1.0);
+  vec2 bent = s + rough * 2.6 * (vec2(waterNoise(s * 0.09 + vec2(t * 0.04, 0.0)), waterNoise(s * 0.09 + vec2(17.3, -t * 0.035))) - 0.5);
+  float sets = 1.0 + rough * 0.75 * (waterNoise(bent * 0.045 + vec2(0.0, -t * 0.05)) * 2.0 - 1.0);
+  float h = waterSea.x * sets * (0.62 * sin(dot(bent, vec2(0.12, 0.99)) * 0.9 - t * 1.2) + 0.38 * sin(dot(bent, vec2(-0.42, 0.91)) * 1.37 - t * 1.45 + 1.3));
+  h += waterSea.x * rough * 0.32 * sin(dot(bent, vec2(0.93, -0.37)) * 0.68 - t * 1.05 + 2.7);
+  h += waterSea.y * (0.17 * sin(dot(bent, vec2(0.71, 0.7)) * 2.6 - t * 2.0 + 0.4) + 0.13 * sin(dot(bent, vec2(-0.83, 0.56)) * 3.1 - t * 2.3 + 2.2) + 0.09 * sin(dot(bent, vec2(0.26, -0.97)) * 3.6 - t * 2.5 + 4.1));
+  return h + (waterSea.x + waterSea.y) * (0.34 + 0.3 * rough) * (waterNoise(bent * 0.3 + vec2(0.0, -t * 0.22)) - 0.5);
+}
+`;
+const SEA_SWELL = SEA_SWELL_NOISE + SEA_SWELL_HEIGHT;
+/**
+ * How far the open sea's surface is lifted and dropped by its swell, world units for each of seaHeight's: the
+ * surface itself rises and falls in heavy seas, not only its shading (fancy graphics, smooth water). Whatever is
+ * drawn over the water there (a ship's hull) has the waves rise and fall along it.
+ */
+export const SEA_LIFT = 0.62;
+/**
+ * The highest a crest is lifted (world units): it rounds off toward this, so even the biggest swell stays under a
+ * ship's deck (a Sloop's stands about 0.75 over the water) and never comes up through it. Troughs go as deep as they go.
+ */
+export const SEA_CREST_MAX = 0.6;
+/** How far below its middle the deepest trough can go: the flat far sea is laid that much lower, out of the way. */
+export const SEA_TROUGH = 1.15;
+
+/** What a vertex shader needs to lift a surface with the open sea's swell: its uniforms and the swell itself. */
+const SEA_LIFT_HEAD = /* glsl */ `
+uniform float waterFancy;
+uniform float waterOpen;
+uniform float waterSmooth;
+uniform float waterFine;
+uniform vec4 waterSea;
+uniform vec4 waterRun;
+// The open sea's swell, as the fragments shade it (FRAG_HEAD has the same): here to lift the surface by it.
+float waterHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+${SEA_SWELL}`;
+/**
+ * The open sea's surface lifted and dropped by its own swell (smooth water, fancy graphics): the dense sheet round
+ * the view (WorldRenderer seaGrid), the water hexes, and anything that rides on the water (addSeaLift), all from the
+ * one seaHeight at each vertex's own place in the world, so they meet.
+ */
+const SEA_LIFT_BODY = /* glsl */ `
+if (waterOpen > 0.5 && waterSmooth > 0.5 && waterFancy > 0.5) {
+  #ifdef WATER_TILES
+  if (aWater.x > 0.5) {
+  #endif
+    vec4 liftAt = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+    liftAt = instanceMatrix * liftAt;
+    #endif
+    vec3 liftWorld = (modelMatrix * liftAt).xyz;
+    float lift = seaHeight(liftWorld.xz * waterFine - waterRun.zw) * ${SEA_LIFT.toFixed(3)};
+    // Crests rounded off under the deck's height (SEA_CREST_MAX); troughs as deep as they come.
+    const float CREST = ${SEA_CREST_MAX.toFixed(3)};
+    transformed.y += lift > 0.0 ? CREST * (1.0 - exp(-lift / CREST)) : lift;
+  #ifdef WATER_TILES
+  }
+  #endif
+}`;
+
 const VERT_HEAD = /* glsl */ `
 #ifdef WATER_TILES
 attribute vec3 aWater;
@@ -153,9 +246,8 @@ varying vec2 vWaterTile;
 varying float vGround;
 varying vec2 vWaterLocal;
 varying float vWaterTop;
-uniform float waterFancy;
-uniform float waterOpen;
 #endif
+${SEA_LIFT_HEAD}
 varying vec3 vWaterPos;
 void main() {`;
 
@@ -173,7 +265,8 @@ if (aWater.x > 0.5) {
   vNormal = normalize( normalMatrix * vec3( 0.0, 1.0, 0.0 ) );
   #endif
 }
-#endif`;
+#endif
+${SEA_LIFT_BODY}`;
 
 const VERT_BODY = /* glsl */ `#include <project_vertex>
 {
@@ -202,7 +295,7 @@ uniform float waterStars;
 uniform vec3 waterMoon;
 uniform float waterWet;
 uniform float waterFine;
-// The open sea (setOpenSea): whether this is it, its swell, chop, whitecaps and streaks, and its waves' clock, its
+// The open sea (setOpenSea): whether this is it, its swell, chop and whitecaps (and a spare), and its waves' clock, its
 // gloom and how far it has run past (x, z).
 uniform float waterOpen;
 uniform vec4 waterSea;
@@ -213,11 +306,17 @@ varying float vGround;
 #endif
 uniform vec4 waterStanding[${STANDING}];
 uniform vec3 waterRipples[${RIPPLES}];
+uniform sampler2D waterMirrorMap;
+uniform mat4 waterMirrorMatrix;
+uniform float waterMirrorOn;
+uniform float waterSmooth;
 varying vec3 vWaterPos;
 #ifdef WATER_TILES
 varying vec2 vWaterTile;
 varying vec2 vWaterLocal;
 #endif
+// How far up a wave (0 trough, 1 crest) the open sea's foam begins, at the least: only the peaks break white.
+const float WATER_PEAK = 0.86;
 // The size of one step of the water's tone.
 const float WATER_STEP = 0.1;
 // Spray and stars sit in cells this many to a world unit, one fleck at most to a cell.
@@ -322,12 +421,7 @@ float waterDrops(vec2 at) {
   float d = length(at - centre);
   return waterLineW(abs(d - (0.06 + 0.34 * u)), 0.05, waterPx(at)) * step(u, 0.75) * (1.0 - u);
 }
-float waterNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), f.x), mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${SEA_SWELL_NOISE}
 // One train of waves: adds its slope (x, y) and its height (z).
 void waterTrain(inout vec3 sum, vec2 p, vec2 dir, float tight, float speed, float steep) {
   float phase = dot(p, dir) * tight + waterTime * speed;
@@ -336,12 +430,7 @@ void waterTrain(inout vec3 sum, vec2 p, vec2 dir, float tight, float speed, floa
 // The height of the open sea at a spot in its own frame (it runs past the ship, so the spot rides with it): two long
 // swells and three short trains of chop, all running astern (+z) or across, roughened by slow noise so no two
 // waves are alike. Only its slope is ever drawn: the surface stays flat, so nothing on it has to bob.
-float seaHeight(vec2 s) {
-  float t = waterRun.x;
-  float h = waterSea.x * (0.62 * sin(dot(s, vec2(0.12, 0.99)) * 0.9 - t * 1.2) + 0.38 * sin(dot(s, vec2(-0.42, 0.91)) * 1.37 - t * 1.45 + 1.3));
-  h += waterSea.y * (0.17 * sin(dot(s, vec2(0.71, 0.7)) * 2.6 - t * 2.0 + 0.4) + 0.13 * sin(dot(s, vec2(-0.83, 0.56)) * 3.1 - t * 2.3 + 2.2) + 0.09 * sin(dot(s, vec2(0.26, -0.97)) * 3.6 - t * 2.5 + 4.1));
-  return h + (waterSea.x + waterSea.y) * 0.34 * (waterNoise(s * 0.3 + vec2(0.0, -t * 0.22)) - 0.5);
-}
+${SEA_SWELL_HEIGHT}
 // The size of one flat facet of the open sea, in world units (a hex is about 1.7 across).
 const float SEA_FACET = 0.58;
 vec2 seaCorner(vec2 c) {
@@ -427,8 +516,9 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
     // How much of the sky the waves show: less on a heavy, dark sea, which would otherwise wash out pale.
     float skyShow = 1.0;
     if (waterOpen > 0.5) {
-      // The open sea under way, drawn low-poly: a sheet of flat triangles riding with the sea as it runs astern,
-      // each tilted by the waves under its corners, so the swell shows as facets catching the light and the sky.
+      // The open sea under way: its swell shaded smooth, slope and height taken at each spot (waterSmooth). With the
+      // dev switch off it is drawn low-poly instead, a sheet of flat triangles riding with the sea as it runs astern,
+      // each tilted by the waves under its corners.
       vec2 s = pix - waterRun.zw;
       vec2 g = vec2(s.x - s.y * 0.57735, s.y * 1.1547) / SEA_FACET;
       vec2 gi = floor(g);
@@ -449,6 +539,19 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
       float reach = 1.1 * waterSea.x + 0.5 * waterSea.y + 0.05;
       float facet = clamp((h.x + h.y + h.z) / 3.0 / reach * 0.5 + 0.5, 0.0, 1.0);
       crest = clamp(dot(w, h) / reach * 0.5 + 0.5, 0.0, 1.0);
+      // Smooth (waterSmooth): the same swell, its slope and height taken at the spot itself rather than a facet's.
+      // (Its slope, kept for the breaking crests below.)
+      vec2 slope = vec2(0.0);
+      if (waterSmooth > 0.5) {
+        const float E = 0.07;
+        float here = seaHeight(s);
+        float dx = seaHeight(s + vec2(E, 0.0)) - seaHeight(s - vec2(E, 0.0));
+        float dz = seaHeight(s + vec2(0.0, E)) - seaHeight(s - vec2(0.0, E));
+        slope = vec2(dx, dz) / (2.0 * E);
+        tilt = normalize(vec3(-slope.x, 1.0, -slope.y));
+        facet = clamp(here / reach * 0.5 + 0.5, 0.0, 1.0);
+        crest = facet;
+      }
       float t = waterRun.x;
       // Glints sparkle on small ripples over each facet.
       vec3 fine = vec3(0.0);
@@ -470,13 +573,25 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
       float gusts = waterNoise(s * 0.16 + vec2(t * 0.05, -t * 0.09)) * 0.6 + waterNoise(s * 0.45 - vec2(0.0, t * 0.3)) * 0.4;
       float capAt = mix(1.0, 0.76, waterSea.z) + 0.22 * (0.5 - gusts);
       foam = waterStep(capAt, crest);
-      // In a gale, long streaks of foam lie down the wind.
-      if (waterSea.w > 0.02) {
-        // Straight lanes down the wind, a little wavering, each broken into long dashes of its own.
-        float lane = s.x * 1.3 + 0.35 * waterNoise(vec2(s.y * 0.18, s.x * 0.4));
-        float dash = step(0.58, waterNoise(vec2(floor(lane + 0.5) * 7.3, s.y * 0.3 - t * 0.05)));
-        float streak = waterLine(waterNearest(lane), 0.025 + 0.03 * waterSea.w) * dash;
-        foam = max(foam, streak * smoothstep(0.3, 0.6, waterNoise(s * 0.11 + 3.0)) * waterSea.w * 0.55);
+      if (waterSmooth > 0.5) {
+        // Breaking crests: white along the top of each wave where it stands highest, spilling down its steep front
+        // face as it tumbles, frayed into streaks that run along the crest; and behind it, on the back of the wave,
+        // thin broken veins of the foam it leaves. (The swell runs the way its longest wave does: seaHeight.)
+        vec2 run = normalize(vec2(0.12, 0.99));
+        vec2 along = vec2(-run.y, run.x);
+        float front = -dot(slope, run) / reach;
+        vec2 q = vec2(dot(s, along) * 0.32, dot(s, run) * 2.4 - t * 0.5);
+        float fray = waterNoise(q) * 0.65 + waterNoise(q * 2.7 + 7.1) * 0.35;
+        // Only the very peaks break: however rough the sea, nothing below PEAK of the way up a wave is white.
+        float level = max(capAt + 0.04, WATER_PEAK);
+        float steep = clamp(front, 0.0, 1.0);
+        // The lip: a bright line along the front of the crest where it tips over, broader where the face is steeper,
+        // broken where the fray thins.
+        float rim = waterLine(abs(crest - level), 0.014 + 0.026 * steep) * waterStep(-0.05, front) * waterStep(0.4, fray);
+        // On top of the crest: foam in a few streaks running along it, not a sheet.
+        float top = waterStep(level + 0.03, crest) * waterStep(0.66 - 0.1 * steep, fray);
+        // Not pure white: foam on the sea is the sea's own colour whitened, so it never outshines the light on it.
+        foam = max(rim, top) * 0.72;
       }
       // Rain rings, fainter than on still water: a rough sea breaks them up.
       foam = max(foam, waterDrops(pix) * 0.3);
@@ -600,6 +715,17 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
     float mirror = clamp(0.9 * pow(1.0 - max(dot(tilt, eye), 0.0), 2.0), 0.0, 0.45) * (1.0 - 0.6 * caustic) * skyShow;
     diffuseColor.rgb = sea * (1.0 - mirror);
     waterShine = waterSky * mirror * 0.85;
+    // What stands over the water seen in it (mirror.ts): dimmer than itself and tinted by the sea, broken up by the
+    // waves, and stronger where the water is seen at a slant.
+    if (waterMirrorOn > 0.5) {
+      vec4 mp = waterMirrorMatrix * vec4(vWaterPos, 1.0);
+      vec2 muv = mp.xy / mp.w + tilt.xz * 0.05;
+      vec4 seen = texture2D(waterMirrorMap, muv);
+      float slant = 0.45 + 0.4 * pow(1.0 - max(dot(eye, vec3(0.0, 1.0, 0.0)), 0.0), 1.5);
+      float k = seen.a * slant * (1.0 - foam) * (1.0 - 0.5 * caustic);
+      diffuseColor.rgb *= 1.0 - k;
+      waterShine = mix(waterShine, seen.rgb * mix(vec3(1.0), sea * 1.6, 0.35) * 0.75, k);
+    }
     // The caustics are light themselves, so the sky's reflection does not hide them: they glow in the colour of
     // the sun or moon, stronger the higher it stands, and warm where a lantern or fire reaches (below).
     vec3 causticGlow = caustic * clear * (0.6 + 0.8 * mirror / 0.45);
@@ -699,6 +825,25 @@ const FRAG_BODY = /* glsl */ `#include <color_fragment>
   }
   #endif
 }`;
+
+/**
+ * Teaches something drawn on the water (foam at a bow, a wake) to ride the open sea's swell with it: lifted and
+ * dropped as the sea's surface is where each of its points lies. `sea` is the water it rides on (its sea's state
+ * is read from there, so the two always agree). Its own "up" must be the world's.
+ */
+export function addSeaLift(material: THREE.Material, sea: THREE.Material) {
+  const own = sea.userData.openSea as { open: { value: number }; sea: { value: THREE.Vector4 }; run: { value: THREE.Vector4 } } | undefined;
+  const fine = sea.userData.fine as { value: number } | undefined;
+  if (!own || !fine) return;
+  const before = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    Object.assign(shader.uniforms, { waterFancy: UNIFORMS.waterFancy, waterSmooth: UNIFORMS.waterSmooth, waterOpen: own.open, waterSea: own.sea, waterRun: own.run, waterFine: fine });
+    shader.vertexShader = shader.vertexShader.replace("void main() {", `${SEA_LIFT_HEAD}\nvoid main() {`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${SEA_LIFT_BODY}`);
+  };
+  material.customProgramCacheKey = () => `sea-lifted-${material.type}`;
+  material.needsUpdate = true;
+}
 
 /**
  * Teaches a material the fancy water. `tiles` is for the ground's hexes, which carry `waterAttribute` as `aWater`

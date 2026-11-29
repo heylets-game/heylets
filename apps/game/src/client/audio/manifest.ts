@@ -215,6 +215,12 @@ export const AUDIO: AudioManifest = {
     "sea.haul": { files: "sfx/sea/haul_#", fallback: "synth/sea/haul_#", gainDb: 1, pitch: [-2, 1], reverb: -12 },
     "sea.strike": { files: "sfx/sea/strike_#", fallback: "synth/sea/strike_#", gainDb: 0, pitch: [-1, 1], reverb: -6, cooldown: 0.3 },
     "sea.breach": { files: "sfx/sea/breach_#", fallback: "synth/sea/breach_#", gainDb: -1, pitch: [-2, 0], reverb: -6, cooldown: 0.5 },
+    // The ship's bell rung twice (ding ding) as she comes through a passage: the course is clear and she has made it.
+    // A ship's cannon fired.
+    "sea.cannon": { files: "sfx/sea/cannon_#", fallback: "synth/sea/cannon_#", gainDb: 2, pitch: [-2, 1], reverb: -4, cooldown: 0.1 },
+    // A keg of powder adrift going up in a fireball.
+    "sea.blast": { files: "sfx/sea/blast_#", fallback: "synth/sea/blast_#", gainDb: 3, pitch: [-2, 1], reverb: -3, cooldown: 0.15 },
+    "sea.bell": { files: "sfx/sea/bell_#", fallback: "synth/sea/bell_#", gainDb: -2, reverb: -8, cooldown: 2 },
 
     // Stingers follow the Music slider.
     "stinger.battle_start": { files: "music/stingers/battle_start", group: "music" },

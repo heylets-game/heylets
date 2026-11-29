@@ -9,7 +9,7 @@
 import type { ResourceKind } from "../hut";
 import type { Rng } from "../rng";
 
-export type SeaThingId = "driftwood" | "crate" | "barrel" | "bottle" | "wreckage" | "rock";
+export type SeaThingId = "driftwood" | "crate" | "barrel" | "bottle" | "wreckage" | "rock" | "raft" | "lurker" | "powder";
 
 /** Something hauled aboard, as the hold keeps it: gold, or so much of a material. */
 export type Salvage = { t: "gold"; n: number } | { t: "res"; kind: ResourceKind; n: number };
@@ -29,6 +29,27 @@ export interface SeaThingDef {
   haul?: (rng: Rng, level: number) => Salvage[];
   /** What it takes off the hull when it strikes the ship. Left out: it bumps along the side and does no harm. */
   hull?: number;
+  /**
+   * What a cannon does to it (fired on out of a fight: voyage.ts blastAdrift): `hits` balls to it, and then it
+   * `sinks` (gone, before it can reach her) or `breaks` into so many `pieces` of another thing adrift (`into`), each
+   * to be hauled in on its own. Left out: no use firing on it.
+   */
+  cannon?: { hits: number; does: "sinks" } | { hits: number; does: "breaks"; into: SeaThingId; pieces: number };
+  /**
+   * It goes up in a fireball when anything strikes it: a cannonball, a harpoon, or her hull (voyage.ts burst). What
+   * else is adrift within `reach` hexes goes with it (sunk, or broken as a cannon would leave it; another such thing
+   * goes up in turn), but for what `blastProof` stands; and if her hull is within `reach` she loses `hull` and springs
+   * a leak.
+   */
+  blast?: { reach: number; hull: number };
+  /** A blast leaves it be (a rock; something under the water). */
+  blastProof?: true;
+  /**
+   * How many of it a stretch of sea brings, `min` to `max` (drift.ts plannedThings), spread out along it, rather than
+   * rolled at random among the rest (its `weight` then 0): for something there should be a few of on every trip,
+   * never none and never a crowd. They come down anywhere from her path out to the edge of the field.
+   */
+  perTrip?: { min: number; max: number };
 }
 
 /** What a crate may hold. */
@@ -42,10 +63,20 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
   barrel: { id: "barrel", name: "Barrel", size: 0.45, pace: 1.15, weight: 5, haul: (rng, level) => [gold(rng, 8, 18, level)] },
   bottle: { id: "bottle", name: "Bottle", size: 0.3, pace: 1.3, weight: 2, haul: (rng, level) => [gold(rng, 14, 30, level), { t: "res", kind: "gem", n: rng.chance(0.25) ? 1 : 0 }] },
   wreckage: {
-    id: "wreckage", name: "Wreckage", size: 0.9, pace: 0.8, weight: 3, harpoons: 2,
+    id: "wreckage", name: "Wreckage", size: 0.9, pace: 0.8, weight: 3, harpoons: 2, cannon: { hits: 1, does: "breaks", into: "driftwood", pieces: 4 },
     haul: (rng, level) => [{ t: "res", kind: "wood", n: rng.int(5, 9) }, { t: "res", kind: "iron", n: rng.int(2, 4) }, gold(rng, 6, 14, level)],
   },
-  rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 6 },
+  // TUNING: about one rock every half minute, half of them in her way; one that strikes her costs a Sloop an eighth
+  // of her hull, so a stretch sailed with nobody at the helm costs her about a third and a helmsman none.
+  rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 8, blastProof: true },
+  // A keg of gunpowder, banded red. Fired on from well off, it is a fireball and a way through whatever was round it;
+  // let into her side, it holes her worse than a rock.
+  // TUNING: two to four on a stretch; set off against her it costs a Sloop a fifth of her hull.
+  powder: { id: "powder", name: "Powder keg", size: 0.45, pace: 1, weight: 0, perTrip: { min: 2, max: 4 }, cannon: { hits: 1, does: "sinks" }, blast: { reach: 1.8, hull: 12 } },
+  // Trouble (voyage/trouble.ts): never rolled among what drifts by (weight 0), but sent on its own plan. Steered
+  // round, it goes by; met, it comes aboard.
+  raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0, cannon: { hits: 2, does: "sinks" } },
+  lurker: { id: "lurker", name: "Something under the water", size: 0.9, pace: 0.85, weight: 0, blastProof: true },
 };
 
 export const SEA_THING_IDS = Object.keys(SEA_THINGS) as SeaThingId[];

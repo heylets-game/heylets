@@ -54,7 +54,7 @@ export type SynthTable = "shake" | "tumble" | "settle" | "hold" | "coins";
  * the splashes of what happens on the water: a harpoon loosed (`harpoon`) and going in (`splash`), something hauled
  * up dripping onto the deck (`haul`), a rock striking her hull (`strike`), and a creature surfacing (`breach`).
  */
-export type SynthSea = "swell" | "surge" | "slap" | "crash" | "harpoon" | "splash" | "haul" | "strike" | "breach";
+export type SynthSea = "swell" | "surge" | "slap" | "crash" | "harpoon" | "splash" | "haul" | "strike" | "breach" | "bell" | "cannon" | "blast";
 
 /** How many takes of each: steps vary most, stings least. */
 const STEP_TAKES = 6;
@@ -63,8 +63,8 @@ const STING_TAKES = 2;
 const TABLE_TAKES = 4;
 const TABLE_LENGTH: Record<SynthTable, number> = { shake: 0.5, tumble: 0.75, settle: 0.12, hold: 0.18, coins: 0.7 };
 /** How long each sea sound is, in seconds (a bed is one turn of its loop), and how many takes of it. */
-const SEA_LENGTH: Record<SynthSea, number> = { swell: 16, surge: 12, slap: 1.1, crash: 2.6, harpoon: 0.7, splash: 0.9, haul: 1.4, strike: 1.6, breach: 2.4 };
-const SEA_TAKES: Record<SynthSea, number> = { swell: 1, surge: 1, slap: 4, crash: 3, harpoon: 3, splash: 4, haul: 3, strike: 3, breach: 2 };
+const SEA_LENGTH: Record<SynthSea, number> = { swell: 16, surge: 12, slap: 1.1, crash: 2.6, harpoon: 0.7, splash: 0.9, haul: 1.4, strike: 1.6, breach: 2.4, bell: 3.2, cannon: 2.4, blast: 3.4 };
+const SEA_TAKES: Record<SynthSea, number> = { swell: 1, surge: 1, slap: 4, crash: 3, harpoon: 3, splash: 4, haul: 3, strike: 3, breach: 2, bell: 1, cannon: 2, blast: 2 };
 const SEA_BEDS: ReadonlySet<SynthSea> = new Set(["swell", "surge"]);
 const STINGS: ReadonlySet<SynthCombat> = new Set(["boss", "victory", "defeat", "boss_down", "initiative"]);
 
@@ -780,7 +780,32 @@ function drops(r: Render, at: number, n: number, over: number, gain: number) {
 
 /** A sea one-shot: a wave against the hull, a crest breaking near her, or a splash of something on the water. */
 function seaShot(r: Render, sound: Exclude<SynthSea, "swell" | "surge">) {
-  if (sound === "harpoon") {
+  if (sound === "cannon") {
+    // A ship's gun fired: a hard crack of powder, a deep boom that falls away, and the rumble rolling off over the water.
+    noiseAt(r, 0.001, { filter: "lowpass", freq: 5200 * wobble(r, 0.1), freqTo: 700, q: 0.7, decay: 0.09, gain: 0.95 });
+    toneAt(r, 0.003, { type: "sine", freq: 95 * wobble(r, 0.08), freqTo: 38, attack: 0.004, decay: 0.55, gain: 0.95 });
+    toneAt(r, 0.003, { type: "triangle", freq: 160 * wobble(r, 0.08), freqTo: 55, decay: 0.25, gain: 0.5, cut: 900 });
+    noiseAt(r, 0.06, { filter: "lowpass", freq: 420 * wobble(r, 0.15), freqTo: 120, q: 0.6, attack: 0.05, decay: 1.4, gain: 0.55 });
+  } else if (sound === "blast") {
+    // A keg of powder going up: a sharp crack, a huge low whump that shakes the air, the roar of the fire rolling up
+    // and out, and bits of the keg and the sea falling back.
+    noiseAt(r, 0.001, { filter: "lowpass", freq: 6500 * wobble(r, 0.1), freqTo: 900, q: 0.7, decay: 0.12, gain: 1 });
+    toneAt(r, 0.004, { type: "sine", freq: 70 * wobble(r, 0.08), freqTo: 26, attack: 0.006, decay: 1.1, gain: 1 });
+    toneAt(r, 0.004, { type: "triangle", freq: 130 * wobble(r, 0.08), freqTo: 40, decay: 0.45, gain: 0.55, cut: 700 });
+    noiseAt(r, 0.04, { filter: "lowpass", freq: 900 * wobble(r, 0.15), freqTo: 180, q: 0.6, attack: 0.08, decay: 2.2, gain: 0.7 });
+    for (let i = 0; i < 6; i++) noiseAt(r, 0.05 + r.rnd() * 0.5, { filter: "bandpass", freq: 1200 + r.rnd() * 2200, q: 3, decay: 0.05, gain: 0.25 });
+    drops(r, 0.7, 10, 1.4, 0.12);
+  } else if (sound === "bell") {
+    // A ship's bell struck twice, close together (ding ding): a small bronze bell, bright, each stroke a tap of the
+    // clapper and its out-of-tune partials ringing on, the second over the first and left to die away.
+    const strike = 880 * wobble(r, 0.02);
+    const partials: [number, number, number][] = [[0.5, 0.12, 1.6], [1, 0.34, 2.2], [1.2, 0.16, 1.4], [1.5, 0.1, 1.0], [2, 0.14, 0.9], [2.5, 0.06, 0.6], [3, 0.04, 0.4]];
+    for (const [i, at] of [0.01, 0.34].entries()) {
+      const hard = i === 0 ? 1 : 0.92;
+      noiseAt(r, at, { filter: "bandpass", freq: 3800, q: 2, decay: 0.015, gain: 0.3 * hard });
+      for (const [ratio, gain, decay] of partials) toneAt(r, at, { type: "sine", freq: strike * ratio * wobble(r, 0.002), attack: 0.002, decay: i === 0 ? decay * 0.6 : decay, gain: gain * hard });
+    }
+  } else if (sound === "harpoon") {
     // The gun's spring let go (a hard, wooden clack and a twang), and the line paying out after the harpoon.
     noiseAt(r, 0.002, { filter: "bandpass", freq: 1800 * wobble(r, 0.1), q: 2, decay: 0.05, gain: 0.7 });
     toneAt(r, 0.004, { type: "triangle", freq: 210 * wobble(r, 0.08), freqTo: 150, decay: 0.28, gain: 0.32, cut: 1400 });

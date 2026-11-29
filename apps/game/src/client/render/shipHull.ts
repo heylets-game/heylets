@@ -15,8 +15,9 @@
 // bulwark with a rail along the top, curving ahead of the deck to a pointed
 // bow under a raised forecastle and running back past it to a square
 // transom. A longer deck steps more masts (one on a Sloop, two on a Brig,
-// three on a Galleon), and a ship with more masts has a raised deck aft (a
-// quarterdeck, then a high poop). A one-master is rigged fore-and-aft (a
+// three on a Galleon), and every ship has a raised deck aft over her last
+// rows (the rules' QUARTERDECK, walked on at sea), running back over her
+// stern. A one-master is rigged fore-and-aft (a
 // gaff mainsail and a jib), a bigger ship square-rigged, with a gaff sail on
 // her mizzen when she has three masts. So a ship added to the catalogue is
 // drawn without a line being written here.
@@ -27,6 +28,7 @@
 // a few control stations, sampled finely along her length.
 
 import * as THREE from "three";
+import { BOW_LINES, QUARTERDECK, shipPlan, sternWidth } from "@gantt-quest/world";
 import { foldByLook } from "./places/kit";
 import { BOAT_PAINT, beam } from "./rowboat";
 
@@ -45,6 +47,8 @@ export interface HullSpec {
   /** How far her forecastle (over the bow) and her raised deck aft stand over the main deck: 0 for none. */
   forecastle: number;
   poop: number;
+  /** Where her raised deck aft begins (z): its break, between the main deck's last row and the raised deck's first. */
+  quarter: number;
   /** How deep her keel lies under the water amidships. */
   draft: number;
   /** Where each mast is stepped (z), aft first; and the tallest one's height over the deck. */
@@ -73,29 +77,36 @@ const HEX_WIDE = SQRT3;
 export function hullSpec(deck: { cols: number; rows: number }, scale: HullScale): HullSpec {
   const k = scale.plan;
   const rise = scale.rise ?? k;
-  const half = ((deck.cols + 0.5) * HEX_WIDE * k) / 2;
-  const length = ((deck.rows - 1) * ROW_STEP + 2 * ROW_STEP) * k;
+  // Her plan is the rules' own (voyage.ts shipPlan, in hexes of her frame), so what strikes her drawn side strikes
+  // her: a hex's step is HEX_WIDE world units at this scale.
+  const plan = shipPlan(deck);
+  const unit = HEX_WIDE * k;
+  const half = plan.half * unit;
+  const length = plan.deckHalf * 2 * unit;
   // A mast for every two rows of deck past six: one on a Sloop, two on a Brig, three on a Galleon.
-  const count = Math.max(1, Math.floor((deck.rows - 6) / 2));
+  const count = plan.masts;
   // Each mast is stepped on the centre line between two rows, as far from every hex's middle as the deck allows,
   // so whoever stands on a hex beside it stands clear of it. Rows are counted from the bow.
   const fore = length / 2;
   const between = (i: number) => fore - ROW_STEP * k - (i + 0.5) * ROW_STEP * k;
   const first = count === 1 ? Math.floor(deck.rows * 0.3) : Math.round(deck.rows * 0.22);
-  const last = Math.round(deck.rows * 0.7);
+  // (Forward of her raised deck aft, a row clear of its break.)
+  const last = Math.min(Math.round(deck.rows * 0.7), deck.rows - plan.quarter - 2);
   const masts: number[] = [];
   for (let m = 0; m < count; m++) masts.push(between(count === 1 ? first : Math.round(first + ((last - first) * m) / (count - 1))));
   masts.sort((a, b) => a - b);
-  const stern = (0.55 + 0.85 * (count - 1)) * k;
-  const bow = half * 1.35;
+  const stern = plan.stern * unit;
+  const bow = plan.bow * unit;
   return {
     deck: { half, aft: -length / 2, fore, y: scale.freeboard },
-    side: 0.3 * k,
+    side: plan.side * unit,
     stern,
     bow,
     bulwark: 0.55 * rise,
     forecastle: 0.32 * rise,
-    poop: count >= 3 ? 0.72 * rise : count === 2 ? 0.38 * rise : 0,
+    // As high over the main deck as the map draws its raised rows (a tile's top is 1.1 to each of its `h`).
+    poop: QUARTERDECK.rise * 1.1 * rise,
+    quarter: -length / 2 + (0.75 + 1.5 * plan.quarter) * k,
     draft: 1.5 * k,
     masts,
     tall: (length + bow + stern) * 0.7 + (count - 1) * 0.6 * k,
@@ -130,6 +141,12 @@ export interface Station {
   top: number;
   keel: number;
   level: number;
+  /**
+   * How full she is under the water here, as a share of her breadth at the waterline: 1 amidships, falling away
+   * toward her stern (her run, up to the sternpost) and her forefoot, so below the water she is a ship's shape and
+   * not a box. The deeper, the more of it (section).
+   */
+  run: number;
 }
 
 /** Her lines as curves of z, and the stations they are drawn through. */
@@ -146,8 +163,23 @@ export interface Lines {
   sideAt(z: number, y: number): number;
 }
 
-/** The shape of her side, from the rail down to the keel: how far out (a share of her half-width there) at each mark. */
-const OUT = { rail: 0.95, cap: 0.96, wale: 1.02, plank: 1, boot: 0.975, bilge: 0.9, floor: 0.55 } as const;
+/**
+ * The shape of her side, from the rail down to the keel: how far out (a share of her half-width there) at each mark.
+ * Her side stands near upright to the wale, then turns in through the waterline (the boot-top) and on round under
+ * her, so the turn of her bilge shows above the water.
+ */
+const OUT = { rail: 0.95, cap: 0.96, wale: 1.02, plank: 1, turn: 0.985, boot: 0.955, under: 0.915 } as const;
+/**
+ * Her bottom, from just under the waterline to the keel: a round bilge, turning in steadily all the way down (never a
+ * straight wall), sampled in BILGE.steps; `fall` how soon it turns in and `round` how full it stays.
+ */
+const BILGE = { steps: 7, fall: 1, round: 0.5 } as const;
+/**
+ * How she fines away under the water toward her ends (Station.run): to `post` of her breadth at the sternpost,
+ * over the last `aft` (in hexes' units) of her length astern of her deck's end and forward of it; and to `forefoot`
+ * at her stem (her bow is fine already: this is how much finer still below).
+ */
+const UNDERWATER = { post: 0.12, aft: 2.4, forefoot: 0.5 } as const;
 
 export function hullLines(spec: HullSpec): Lines {
   const { deck, unit } = spec;
@@ -155,22 +187,28 @@ export function hullLines(spec: HullSpec): Lines {
   const aft = deck.aft - spec.stern;
   const fore = deck.fore + spec.bow;
   const masts = spec.masts.length;
+  // Through the rules' own lines (voyage.ts BOW_LINES, sternWidth), so her drawn outline is the one rocks meet.
+  const sternAt = sternWidth(masts);
   const half = smooth(
-    [aft, deck.aft, 0, deck.fore, deck.fore + spec.bow * 0.4, deck.fore + spec.bow * 0.75, fore],
-    [B * (masts >= 2 ? 0.9 : 0.84), B * 0.99, B, B * 0.97, B * 0.74, B * 0.38, 0],
+    [aft, deck.aft, 0, ...BOW_LINES.map(([f]) => deck.fore + spec.bow * f)],
+    [B * sternAt.transom, B * sternAt.deck, B, ...BOW_LINES.map(([, w]) => B * w)],
   );
   const poopTop = deck.y + spec.poop;
   const castle = deck.y + spec.forecastle;
   const top = smooth(
-    [aft, deck.aft, deck.aft + 1.6 * unit, 0, deck.fore - 1.2 * unit, deck.fore, fore],
+    [aft, spec.quarter, spec.quarter + 1.2 * unit, 0, deck.fore - 1.2 * unit, deck.fore, fore],
     [poopTop + spec.bulwark * 1.25, poopTop + spec.bulwark, deck.y + spec.bulwark * (spec.poop ? 1.15 : 1.04), deck.y + spec.bulwark, deck.y + spec.bulwark * 1.04, castle + spec.bulwark * 0.95, castle + spec.bulwark * 1.75],
   );
   const d = spec.draft;
-  const keel = smooth([aft, deck.aft, 0, deck.fore, deck.fore + spec.bow * 0.5, fore], [-0.25 * d, -0.8 * d, -d, -0.95 * d, -0.62 * d, -0.04 * d]);
-  const level = (z: number) => (z < deck.aft - 1e-6 ? poopTop : z > deck.fore + 1e-6 ? castle : deck.y);
-  const at = (z: number): Station => ({ z, half: Math.max(0, half(z)), top: top(z), keel: keel(z), level: level(z) });
+  // Her keel has rocker, as a ship's does: deepest amidships, sweeping up forward into her stem and aft to a short
+  // sternpost under her counter, so her stern overhangs the water rather than standing in it.
+  const keel = smooth([aft, deck.aft, 0, deck.fore, deck.fore + spec.bow * 0.5, fore], [-0.08 * d, -0.5 * d, -d, -0.78 * d, -0.38 * d, -0.02 * d]);
+  const level = (z: number) => (z < spec.quarter - 1e-6 ? poopTop : z > deck.fore + 1e-6 ? castle : deck.y);
+  // Under the water she fines away to her sternpost aft and her forefoot forward (UNDERWATER).
+  const run = smooth([aft, deck.aft + UNDERWATER.aft * unit, 0, deck.fore, fore], [UNDERWATER.post, 1, 1, 1, UNDERWATER.forefoot]);
+  const at = (z: number): Station => ({ z, half: Math.max(0, half(z)), top: top(z), keel: keel(z), level: level(z), run: Math.max(0.05, run(z)) });
   // Finely along her, and exactly at the deck's ends, where the raised decks begin.
-  const zs = new Set<number>([deck.aft, deck.fore]);
+  const zs = new Set<number>([deck.aft, spec.quarter, deck.fore]);
   const n = Math.max(24, Math.round((fore - aft) / (0.45 * unit)));
   for (let i = 0; i <= n; i++) zs.add(aft + ((fore - aft) * i) / n);
   const stations = [...zs].sort((a, b) => a - b).map(at);
@@ -205,12 +243,15 @@ function section(s: Station, spec: HullSpec): [number, number][] {
     [w * OUT.plank, waleTop],
     [w * OUT.wale, (waleTop + waleBottom) / 2],
     [w * OUT.plank, waleBottom],
-    [w * OUT.plank, (waleBottom + bootTop) / 2],
+    [w * OUT.turn, waleBottom + (bootTop - waleBottom) * 0.6],
     [w * OUT.boot, bootTop],
-    [w * OUT.boot, bootBottom],
-    [w * OUT.bilge, s.keel * 0.45],
-    [w * OUT.floor, s.keel * 0.85],
-    [0, s.keel],
+    [w * OUT.under, bootBottom],
+    ...Array.from({ length: BILGE.steps }, (_, k): [number, number] => {
+      const t = (k + 1) / BILGE.steps;
+      // Finer the deeper toward her ends (her run aft, her forefoot), full amidships.
+      const fine = 1 + (s.run - 1) * Math.min(1, t * 1.6);
+      return [w * OUT.under * fine * Math.pow(Math.max(0, 1 - Math.pow(t, BILGE.fall)), BILGE.round), bootBottom + (s.keel - bootBottom) * t];
+    }),
   ];
 }
 
@@ -223,11 +264,13 @@ function bands(masts: number): THREE.Color[] {
   const bottom = BOAT_PAINT.bottom;
   // A bigger ship wears a broad pale band along her bulwark, as a man-of-war wears her chequer.
   const upper = masts >= 2 ? BOAT_PAINT.stripe : top;
-  return [BOAT_PAINT.stripe, shade(upper, 0.93), upper, shade(wale, 1.15), wale, shade(top, 0.9), top, boot, shade(bottom, 0.95), bottom, shade(bottom, 0.85)];
+  // Her bottom's strakes, one to each step of the bilge, alternating a shade and darker toward the keel.
+  const under = Array.from({ length: BILGE.steps }, (_, k) => shade(bottom, (k % 2 ? 1 : 0.95) * (1 - 0.12 * (k / BILGE.steps))));
+  return [BOAT_PAINT.stripe, shade(upper, 0.93), upper, shade(wale, 1.15), wale, shade(top, 0.9), top, boot, ...under];
 }
 
 /** Which of a section's bands are below the waterline, for a hull half planked on the slipway (the boot-top down). */
-const LOWER_BANDS = [7, 8, 9, 10];
+const LOWER_BANDS = Array.from({ length: BILGE.steps + 1 }, (_, k) => 7 + k);
 
 const lambert = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMaterial({ color, flatShading: true });
 
@@ -422,10 +465,14 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
         if (eb - ea > 0.2 * u) put(hull, new THREE.BoxGeometry(0.025 * u, 0.006, eb - ea - 0.08 * u), dark, x, y + 0.004, (ea + eb) / 2);
       }
     };
-    decking(deck.aft, deck.fore, opts.open ? deck.y - 0.015 : deck.y, planks);
-    if (!opts.open) seams(deck.aft + 0.1 * u, deck.fore - 0.1 * u, deck.y);
-    decking(lines.aft, deck.aft, stern.level, spec.poop ? raised : planks);
-    if (spec.poop) seams(lines.aft + 0.12 * u, deck.aft - 0.1 * u, stern.level);
+    // (At sea the map's own tiles are her main deck and her raised deck aft: under them, a margin round their edges.)
+    decking(spec.quarter, deck.fore, opts.open ? deck.y - 0.015 : deck.y, planks);
+    if (!opts.open) seams(spec.quarter + 0.1 * u, deck.fore - 0.1 * u, deck.y);
+    // (At sea the raised deck's own tiles are its deck: a sheet under them would stand out over the lower deck's hexes
+    // where their zigzag edge meets its straight one.)
+    if (!opts.open) decking(deck.aft, spec.quarter, stern.level, raised);
+    decking(lines.aft, deck.aft, stern.level, raised);
+    seams(lines.aft + 0.12 * u, (opts.open ? deck.aft : spec.quarter) - 0.1 * u, stern.level);
     decking(deck.fore, lines.fore, deck.y + spec.forecastle, raised);
     seams(deck.fore + 0.1 * u, deck.fore + spec.bow * 0.7, deck.y + spec.forecastle);
 
@@ -444,7 +491,8 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
       const steps = Math.max(1, Math.round(rise / (0.18 * u)));
       for (let k = 0; k < steps; k++) put(hull, new THREE.BoxGeometry(0.7 * u, rise / steps, 0.2 * u), dark, 0, deck.y + (rise / steps) * (k + 0.5), z + facing * (0.12 + (steps - 1 - k) * 0.2) * u);
     };
-    brk(deck.aft, spec.poop, 1);
+    // (At sea the raised deck's own tiles make its break, edge and all, where the hexes meet.)
+    if (!opts.open) brk(spec.quarter, spec.poop, 1);
     brk(deck.fore, spec.forecastle, -1);
 
     // ---- her rail, capping the bulwarks round from the transom to the stem ----

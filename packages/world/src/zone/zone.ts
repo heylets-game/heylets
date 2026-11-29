@@ -32,9 +32,12 @@ import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkTh
 import { checkStrike } from "./strikes";
 import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, usesLeft, type Ctx } from "./engine";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
-import { cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, putOver, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { TROUBLE_N, driftField } from "../voyage/drift";
+import { SEA_THINGS } from "../voyage/seathings";
+import { troublePlan } from "../voyage/trouble";
+import { STATIONS, blastAdrift, cannonDice, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
-import { checkLoot, checkOpen, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
+import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
 import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, meet, noWayThere, pathIn, perkOf, roomAt, sameHex, sees, solid, span, unitAt, unitById, zoneReach } from "./geometry";
 import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ENEMY_MOVE_AP, FLEE_RANGE, ITEM_AP, STROLL_GRACE_MS, STROLL_STEP_MS, SUMMONS, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, unitStrike, commonCostFor, enemyMove, tacticOf } from "./kit";
@@ -432,6 +435,20 @@ function flee(ctx: Ctx, unit: Unit): void {
 const SEA_CATCHUP_MS = 12_000;
 /** What sailing a stretch through is worth to each hero, besides the hold: so much, and so much more a level of the water. */
 const VOYAGE_XP = [14, 5];
+/** And so much more for every haul brought home in the hold: the more salvage, the more XP. */
+export const HAUL_XP = 5;
+/** How near where a cannonball lands an enemy in the water must be for it to be hit (hexes, her frame). */
+const CANNON_NEAR = 0.9;
+
+/**
+ * Who is aboard the stretch's trouble `n` (voyage/trouble.ts): the band that leads it and the rest made up for the
+ * heroes here, as `board` brings them on; none for anything else adrift. The client draws a raft's crew from it.
+ */
+export function troubleBand(state: Pick<ZoneState, "voyage" | "options" | "sizedFor">, n: number): string[] {
+  if (!state.voyage || n < TROUBLE_N) return [];
+  const planned = troublePlan(seaOf(state.voyage))[n - TROUBLE_N];
+  return planned ? groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, state.sizedFor ?? state.options.party))) : [];
+}
 
 /**
  * On a voyage, the room has told the time: time at sea runs on (unless a fight holds the ship fast), with what
@@ -447,18 +464,50 @@ function sail(ctx: Ctx, now: number): void {
   if (was === null || voyage.outcome || state.encounter) return;
   const passed = passSea(v, voyage, state.seed, Math.min(SEA_CATCHUP_MS, Math.max(0, now - was)));
   for (const { thing, hull } of passed.struck) ctx.events.push({ t: "hull_struck", n: thing.n, kind: thing.kind, hull });
+  burstOut(ctx, passed.bursts);
   if (voyage.outcome === "sunk") {
-    // What was saved of the hold is shared out all the same; nobody is the better for the passage.
-    payHold(ctx, 0);
-    ctx.events.push({ t: "voyage_over", outcome: "sunk" });
+    sunk(ctx);
     return;
   }
-  for (const event of passed.events) board(ctx, event);
+  // (Counted as come all the same with the dev switch on: turned off again, the sea does not send them all at once.)
+  if (!state.calmSea) for (const event of passed.events) board(ctx, event);
   if (state.encounter || state.units.some((u) => u.side === "enemy" && !u.down) || !stretchRun(voyage)) return;
   // Through: the hold is shared out among the heroes aboard, and each is the better for the passage.
   voyage.outcome = "through";
-  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.level);
+  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.level + HAUL_XP * voyage.hold.length);
   ctx.events.push({ t: "voyage_over", outcome: "through" });
+}
+
+/** She has gone down: what was saved of the hold is shared out all the same; nobody is the better for the passage. */
+function sunk(ctx: Ctx): void {
+  payHold(ctx, 0);
+  ctx.events.push({ t: "voyage_over", outcome: "sunk" });
+}
+
+/**
+ * Powder gone up (voyage.ts `burst`): told, each blast; a raiders' raft caught in one is sunk with all hands, and
+ * paid for as a cannon's would be; and she goes down if it holed her through.
+ */
+function burstOut(ctx: Ctx, bursts: Burst[]): void {
+  const { state } = ctx;
+  for (const b of bursts) {
+    ctx.events.push({ t: "blew_up", n: b.n, kind: b.kind, x: b.x, y: b.y, hull: b.hull, caught: b.caught, ...(b.broke.length > 0 ? { broke: b.broke.map((p) => p.n) } : {}) });
+    for (const n of b.caught) payBand(ctx, n);
+  }
+  if (bursts.length > 0 && state.voyage && founder(state.voyage)) sunk(ctx);
+}
+
+/** Thing `n` adrift sunk before it met her: if it carried a band (a raiders' raft), each hero is paid what that band would have been worth beaten on the deck. The xp paid. */
+function payBand(ctx: Ctx, n: number): number {
+  const { state } = ctx;
+  const band = troubleBand(state, n);
+  const xp = Math.round(band.reduce((sum, kind) => sum + (ENEMIES[kind]?.xp ?? 0), 0) * (state.options.tier ? 1 + 0.15 * Math.max(0, state.options.level - 1) : 1));
+  if (xp <= 0) return 0;
+  for (const h of state.units.filter((u) => u.side === "hero" && !u.controller)) {
+    ctx.effects.push({ type: "grant", heroId: h.id, xp, resources: {} });
+    ctx.events.push({ t: "spoils", id: h.id, xp, resources: {} });
+  }
+  return xp;
 }
 
 /** The hold shared out among the heroes aboard, and so much experience each besides. Nothing is paid of nothing. */
@@ -474,8 +523,8 @@ function payHold(ctx: Ctx, xp: number): void {
 }
 
 /**
- * The sea's trouble comes (voyage/voyage.ts SEA_EVENTS): a band over the rail onto the deck, as far from the heroes
- * as it allows; or creatures surfacing in the water beside the hull, as near the deck as there is room. Either way,
+ * Trouble that met her comes aboard (voyage/trouble.ts): a band over the rail onto the deck where its raft struck; or
+ * creatures surfacing in the water beside the hull where they met her, as near the deck as there is room. Either way,
  * a fight with whoever is aboard.
  */
 function board(ctx: Ctx, event: SeaEvent): void {
@@ -487,14 +536,19 @@ function board(ctx: Ctx, event: SeaEvent): void {
   const deck = state.map.tiles.filter((t) => onDeck(v, t)).map((t) => ({ q: t.q, r: t.r }));
   const nearDeck = (p: HexPos) => Math.min(...deck.map((d) => hexDistance(d, p)));
   const far = (p: HexPos) => Math.min(...heroes.map((h) => hexDistance(h.pos, p)));
+  // Where it met her, in her frame: they come aboard there, over the rail it struck or up out of the water beside it.
+  const met = (p: HexPos) => {
+    const f = shipFrame(v, p);
+    return Math.hypot(f.x - event.x, f.y - event.y);
+  };
   const free =
     event.what === "board"
-      ? deck.filter((t) => !unitAt(state, t)).sort((a, b) => far(b) - far(a) || a.r - b.r || a.q - b.q)
-      : // Right beside the hull (and, failing room, a hex further out): the nearest a hero first.
+      ? deck.filter((t) => !unitAt(state, t)).sort((a, b) => met(a) - met(b) || far(b) - far(a) || a.r - b.r || a.q - b.q)
+      : // Right beside the hull (and, failing room, a hex further out), where it met her.
         state.map.tiles
           .filter((t) => t.biome === "water" && !unitAt(state, t) && nearDeck(t) <= 2)
           .map((t) => ({ q: t.q, r: t.r }))
-          .sort((a, b) => nearDeck(a) - nearDeck(b) || far(a) - far(b) || a.r - b.r || a.q - b.q);
+          .sort((a, b) => nearDeck(a) - nearDeck(b) || met(a) - met(b) || a.r - b.r || a.q - b.q);
   const id = `${event.what}${voyage.boarded}`;
   state.groups[id] = { alerted: false };
   const came: string[] = [];
@@ -1168,6 +1222,19 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
   } else if (op.op === "undying") {
     if (op.on) state.undying = true;
     else delete state.undying;
+  } else if (op.op === "stock") {
+    if (!state.voyage) return "There is no ship here.";
+    state.voyage.hold = [...state.voyage.hold, [{ t: "res", kind: "wood", n: Math.max(1, Math.min(99, Math.round(op.wood))) }]];
+  } else if (op.op === "adrift") {
+    if (!state.voyage) return "There is no ship here.";
+    if (!SEA_THINGS[op.kind]) return "There is no such thing at sea.";
+    layAdrift(state.voyage, op.kind, op.x, op.y);
+  } else if (op.op === "leak") {
+    if (!state.voyage) return "There is no ship here.";
+    springLeak(state.voyage, state.seed, { n: -1, kind: "rock", x: (state.voyage.sprung ?? 0) % 2 ? 1 : -1, y: ((state.voyage.sprung ?? 0) % 3) * 2.5 - 2.5 });
+  } else if (op.op === "calm_sea") {
+    if (op.on) state.calmSea = true;
+    else delete state.calmSea;
   } else if (op.op === "timer") {
     if (op.off) state.timerOff = true;
     else delete state.timerOff;
@@ -1406,8 +1473,11 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     if (wrong) return wrong;
     if (action.type === "take") return take(ctx, unit, spot!, { index: action.index, uid: action.uid });
     // A body: the others beside it are gone through with it (lootGroup), all in the one window.
-    for (const s of lootGroup(state, spot!)) if (!checkLoot(state, unit, s)) look(ctx, unit, s);
+    const group = lootGroup(state, spot!);
+    for (const s of group) if (!checkLoot(state, unit, s)) look(ctx, unit, s);
     ctx.events.push({ t: "looked", id: unit.id, spot: spot!.id });
+    // (One found with nothing on it is gone at once, where the dead are cleared away.)
+    clearEmptied(ctx, group);
     return null;
   }
   if (action.type === "cannon") {
@@ -1416,7 +1486,67 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     const station = stationsOn(v).find((s) => s.id === action.station && s.kind === "cannon");
     const wrong = stationProblem(v, voyage, station, unit.pos);
     if (wrong) return wrong;
-    const target = unitById(state, action.target);
+    // Aimed at a spot: it hits what is there (something adrift out of a fight, an enemy in the water in one), or nothing.
+    let adrift = action.adrift;
+    let targetId = action.target;
+    let aimedAt: { x: number; y: number } | undefined;
+    if (action.aim) {
+      const from = shipFrame(v, station!.pos);
+      const len = Math.hypot(action.aim.x, action.aim.y);
+      if (!(len > 0)) return "That gun does not bear on the other side.";
+      const far = Math.min(len, STATIONS.cannon.farReach ?? STATIONS.cannon.reach!);
+      const land = { x: from.x + (action.aim.x / len) * far, y: from.y + (action.aim.y / len) * far };
+      // It bears on its own side of her: anywhere out that side, ahead or astern, never across her.
+      if (land.x * station!.side <= 0) return "That gun does not bear on the other side.";
+      aimedAt = { x: land.x - from.x, y: land.y - from.y };
+      if (state.encounter) {
+        const there = state.units.find((u) => u.side === "enemy" && !u.down && tileAt(state.map, u.pos)?.biome === "water" && Math.hypot(shipFrame(v, u.pos).x - land.x, shipFrame(v, u.pos).y - land.y) <= CANNON_NEAR);
+        targetId = there?.id;
+      } else {
+        if (voyage.outcome) return "The voyage is over.";
+        const gone = new Set([...voyage.taken, ...voyage.struck]);
+        const hit = driftField(seaOf(voyage), voyage.t, voyage.steers, gone)
+          .filter((d) => SEA_THINGS[d.kind].cannon && Math.hypot(d.x - land.x, d.y - land.y) <= SEA_THINGS[d.kind].size + (STATIONS.cannon.slack ?? 0))
+          .sort((a, b) => Math.hypot(a.x - land.x, a.y - land.y) - Math.hypot(b.x - land.x, b.y - land.y))[0];
+        adrift = hit?.n;
+      }
+      // Nothing there: the ball goes into the sea, and the gun has to be loaded again all the same.
+      if (adrift === undefined && targetId === undefined) {
+        if (state.encounter) {
+          const round = state.encounter.round;
+          if (voyage.fired?.[station!.id] === round) return "That cannon has fired this round: it is being loaded.";
+          const cost = spend(budget, ACTION_AP);
+          if (cost) return cost;
+          voyage.fired = { ...(voyage.fired ?? {}), [station!.id]: round };
+        } else {
+          if ((voyage.ready[station!.id] ?? 0) > voyage.t) return "The cannon is being loaded.";
+          voyage.ready[station!.id] = voyage.t + STATIONS.cannon.reload;
+        }
+        ctx.events.push({ t: "blasted", id: unit.id, station: station!.id, aim: aimedAt });
+        return null;
+      }
+    }
+    if (adrift !== undefined) {
+      // Out of a fight, at something coming down on her: a raiders' raft, sunk before it can reach her.
+      if (state.encounter) return "Not with boarders on the deck.";
+      if (voyage.outcome) return "The voyage is over.";
+      const shot = blastAdrift(v, voyage, station!, adrift);
+      if ("error" in shot) return shot.error;
+      const told = { t: "blasted" as const, id: unit.id, station: station!.id, ...(aimedAt ? { aim: aimedAt } : {}), n: shot.hit.n, kind: shot.hit.kind, left: shot.left, ...(shot.broke ? { broke: shot.broke.map((p) => p.n) } : {}) };
+      if (!shot.sunk) {
+        ctx.events.push(told);
+        return null;
+      }
+      // Sunk with all hands: each hero is paid what its band would have been worth beaten on the deck (told after
+      // the shot, so the shot comes first).
+      const at = ctx.events.length;
+      const xp = payBand(ctx, shot.hit.n);
+      ctx.events.splice(at, 0, { ...told, sunk: true, ...(xp > 0 ? { xp } : {}) });
+      // Powder: up it goes, with whatever was round it.
+      if (shot.burst) burstOut(ctx, shot.burst);
+      return null;
+    }
+    const target = unitById(state, targetId ?? "");
     if (!target || target.side !== "enemy" || target.down) return "There is nothing there to fire at.";
     const round = state.encounter ? state.encounter.round : null;
     const off = cannonProblem(v, voyage, station!, target.pos, tileAt(state.map, target.pos)?.biome, round);
@@ -1429,6 +1559,17 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     damage(ctx, target, rolled.total, { actor: unit.id, what: "Cannon", dice: rolled });
     // A shot out of a fight starts one with whatever it was fired at.
     if (!state.encounter && target.group && !target.down) engage(ctx, [target.group], { kind: "struck", by: unit.id });
+    return null;
+  }
+  if (action.type === "patch") {
+    const [v, voyage] = [state.options.voyage, state.voyage];
+    if (!v || !voyage) return "There is no ship here.";
+    if (state.encounter) return "Not with boarders on the deck.";
+    const wrong = stationProblem(v, voyage, stationsOn(v).find((s) => s.kind === "hatch"), unit.pos);
+    if (wrong) return wrong;
+    const refused = patchLeak(voyage, action.leak);
+    if (refused) return refused;
+    ctx.events.push({ t: "patched", id: unit.id, leak: action.leak });
     return null;
   }
   if (action.type === "harpoon" || action.type === "steer") {
@@ -1450,7 +1591,10 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     const told = { t: "harpooned" as const, id: unit.id, station: station!.id, aim: action.aim };
     if ("hauled" in shot) ctx.events.push({ ...told, n: shot.hauled.n, kind: shot.hauled.kind, haul: shot.haul });
     else if ("held" in shot) ctx.events.push({ ...told, n: shot.held.n, kind: shot.held.kind, needs: shot.needs });
-    else ctx.events.push(told);
+    else if ("burst" in shot) {
+      ctx.events.push({ ...told, n: shot.burst[0]?.n, kind: shot.burst[0]?.kind });
+      burstOut(ctx, shot.burst);
+    } else ctx.events.push(told);
     return null;
   }
   if (action.type === "forage") {

@@ -646,10 +646,10 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     {!begun && !inSlot && <p className="atlas-line muted">{!needs ? "No charter needed beside the Harbor." : held.length > 0 ? "Lay a charter in the slot to set out." : "It needs a charter, and you carry none. One can be drawn up at Charter & Trade in the Harbor."}</p>}
                     {!begun && shownBarred && <p className="atlas-line bad">{shownBarred}</p>}
                     {shown.state === "beyond" && !begun && (
-                      <p className="atlas-line bad">
+                      <p className="atlas-line">
                         {(inSlot ? modsOf({ mods: inSlot }).soundings : 0) > 0
                           ? "Waters lie on the way that nobody has cleared. The pilot's soundings on this charter may see the ship past them."
-                          : "Waters lie on the way that nobody has cleared. Clear them first (their mark is on the route), or lay in a charter with a pilot's soundings."}
+                          : "Waters lie on the way that nobody has cleared: setting out sails them first, and once through them the ship makes landfall here."}
                       </p>
                     )}
                     {pay && (

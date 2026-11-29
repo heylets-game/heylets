@@ -4,7 +4,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ATLAS_HOME, GEM_PRICE, PLAIN_STONE_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsStone, rerollCost, stoneItem, temperCost, type ZoneMod, type ZoneOptions, atlasPassage, atlasWay } from "@gantt-quest/world";
-import { atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, openNode, scoutNode } from "../src/server/atlas";
+import { atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, makeLandfall, openNode, scoutNode } from "../src/server/atlas";
 import { applyZoneGrant, carryState, sellMaterial } from "../src/server/db";
 import { sellGems } from "../src/server/lapidary";
 import { attuneStone, cutStone, fuseStones, gainStone, lodestonesOf, rerollStone, temperStone } from "../src/server/lodestones";
@@ -670,18 +670,23 @@ describe("ranks and boons", () => {
 });
 
 describe("a sea passage on the way", () => {
-  it("bars a place past it until it is beaten, and says so; a charter with a pilot's soundings slips past and leaves it unbeaten", async () => {
+  it("sets out on the water first for a place past it, bound there; a charter with a pilot's soundings slips past and leaves it unbeaten", async () => {
     const { from, node, passage } = barred();
     await went(from);
     await clearNode(db, CREW, from);
     expect((await states()).get(node)).toBe("beyond");
     expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)).toMatchObject({ state: "open", kind: "salvage" });
-    // A plain charter will not do: the refusal names the water in the way.
+    // A plain charter: the ship sets out on the passage, bound for the place past it, the charter spent and carried.
     give("ann");
-    const refused = await openNode(db, CREW, "ann", node, 2, "");
-    expect(refused).toMatchObject({ status: 409 });
-    expect("error" in refused && refused.error).toMatch(/Salvage waters lie on the way/);
-    expect(await scoutNode(db, CREW, node, "")).toEqual(refused);
+    const scouted = await scoutNode(db, CREW, node, "");
+    expect(scouted).toMatchObject({ node, site: "Open sea" });
+    expect("place" in scouted && scouted.place).toMatch(/by Salvage waters/);
+    const bound = await openNode(db, CREW, "ann", node, 2, "");
+    if ("error" in bound) throw new Error(bound.error);
+    const voyage = (await getZoneRow(db, bound.code))!;
+    expect(voyage).toMatchObject({ node: passage });
+    expect((JSON.parse(voyage.options_json) as ZoneOptions).voyage?.bound).toMatchObject({ node, stone: "" });
+    await db.prepare("DELETE FROM atlas_nodes WHERE crew_id = ? AND node = ?").bind(CREW, passage).run();
     // Soundings on the charter: the ship slips past, and the passage is as it was.
     give("ann", ["piloted"]);
     const slipped = await openNode(db, CREW, "ann", node, 2, "piloted");
@@ -696,6 +701,25 @@ describe("a sea passage on the way", () => {
     expect((await states()).get(node)).toBe("open");
     expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)!.state).toBe("cleared");
     expect(await went(node)).toMatchObject({ fresh: true });
+  });
+});
+
+describe("making landfall past a passage", () => {
+  it("lands the crew at the place they set out for once through the water, with the charter carried, spending nothing more", async () => {
+    const { from, node, passage } = barred();
+    await clearNode(db, CREW, from);
+    give("ann");
+    const bound = await openNode(db, CREW, "ann", node, 2, "");
+    if ("error" in bound) throw new Error(bound.error);
+    // Not through yet: no landfall.
+    expect(await makeLandfall(db, CREW, "ann", bound.code)).toMatchObject({ status: 409 });
+    await clearNode(db, CREW, passage);
+    const landed = await makeLandfall(db, CREW, "ann", bound.code);
+    if ("error" in landed) throw new Error(landed.error);
+    expect(landed.fresh).toBe(true);
+    expect(await getZoneRow(db, landed.code)).toMatchObject({ kind: "atlas", node });
+    // The rest of the crew asking after: the same map.
+    expect(await makeLandfall(db, CREW, "bob", bound.code)).toMatchObject({ code: landed.code, fresh: false });
   });
 });
 

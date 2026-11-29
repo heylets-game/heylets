@@ -14,8 +14,6 @@ export interface SeaState {
   chop: number;
   /** How much of the crests break into whitecaps. */
   whitecaps: number;
-  /** Long streaks of foam blown down the wind, as in a gale. */
-  streaks: number;
   /** How fast the waves run, 1 at a fair breeze. */
   pace: number;
   /** How far the water's blue goes to a dark slate grey under a heavy sky. */
@@ -25,16 +23,16 @@ export interface SeaState {
 /** The sea in each kind of weather. The weather blends between them; a passage may name one to push toward. */
 export const SEA_STATES = {
   /** Fair: a long, easy swell, the odd whitecap. */
-  fair: { swell: 0.32, chop: 0.22, whitecaps: 0.12, streaks: 0, pace: 0.9, gloom: 0 },
+  fair: { swell: 0.32, chop: 0.22, whitecaps: 0.12, pace: 0.9, gloom: 0 },
   /** Overcast: the wind picks up and more of it breaks. */
-  overcast: { swell: 0.5, chop: 0.42, whitecaps: 0.32, streaks: 0.05, pace: 1.05, gloom: 0.3 },
+  overcast: { swell: 0.5, chop: 0.42, whitecaps: 0.32, pace: 1.05, gloom: 0.3 },
   /** Rain: a lumpy, grey sea. */
-  rain: { swell: 0.68, chop: 0.62, whitecaps: 0.5, streaks: 0.3, pace: 1.2, gloom: 0.55 },
-  /** A storm: heavy seas streaked with foam. */
-  storm: { swell: 1, chop: 0.85, whitecaps: 0.85, streaks: 0.85, pace: 1.45, gloom: 0.85 },
+  rain: { swell: 0.68, chop: 0.62, whitecaps: 0.5, pace: 1.2, gloom: 0.55 },
+  /** A storm: heavy seas, breaking white. */
+  storm: { swell: 1, chop: 0.85, whitecaps: 0.85, pace: 1.45, gloom: 0.85 },
 } satisfies Record<string, SeaState>;
 
-const KEYS = ["swell", "chop", "whitecaps", "streaks", "pace", "gloom"] as const;
+const KEYS = ["swell", "chop", "whitecaps", "pace", "gloom"] as const;
 
 /** A sea state to fill in place (no allocation each frame). */
 export const seaState = (from: SeaState = SEA_STATES.fair): SeaState => ({ ...from });

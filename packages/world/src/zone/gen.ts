@@ -61,6 +61,7 @@ export function zoneOptions(raw: unknown): ZoneOptions {
     party: whole(o.party, 1, PARTY_SIZES.length, d.party),
     level: whole(o.level, 1, 40, d.level),
     ...(o.delve === true ? { delve: true } : {}),
+    ...(o.isle === true ? { isle: true } : {}),
     ...(cleanMods(o.mods).length > 0 ? { mods: cleanMods(o.mods) } : {}),
     ...(typeof o.tier === "number" && Number.isFinite(o.tier) && o.tier >= 1 ? { tier: Math.min(ATLAS_TIERS, Math.round(o.tier)) } : {}),
     ...(typeof o.name === "string" && o.name.trim() ? { name: o.name.trim().slice(0, 40) } : {}),
@@ -73,7 +74,7 @@ export function zoneOptions(raw: unknown): ZoneOptions {
 
 /** A voyage's ship as it came off the wire, made safe; or null if it is none. */
 function cleanVoyage(raw: unknown): ZoneOptions["voyage"] | null {
-  const v = (raw && typeof raw === "object" ? raw : null) as { ship?: unknown; deck?: { cols?: unknown; rows?: unknown }; hull?: unknown; sound?: unknown; hold?: unknown; ms?: unknown } | null;
+  const v = (raw && typeof raw === "object" ? raw : null) as { ship?: unknown; deck?: { cols?: unknown; rows?: unknown }; hull?: unknown; sound?: unknown; hold?: unknown; ms?: unknown; bound?: { node?: unknown; name?: unknown; stone?: unknown } } | null;
   if (!v || !v.deck) return null;
   const hull = whole(v.hull, 10, 1000, 60);
   return {
@@ -83,6 +84,9 @@ function cleanVoyage(raw: unknown): ZoneOptions["voyage"] | null {
     ...(typeof v.sound === "number" ? { sound: whole(v.sound, 0, hull, hull) } : {}),
     hold: whole(v.hold, 1, 60, 8),
     ...(typeof v.ms === "number" ? { ms: whole(v.ms, 20_000, 600_000, 150_000) } : {}),
+    ...(v.bound && typeof v.bound.node === "string" && /^[-\w,|]{1,40}$/.test(v.bound.node) && typeof v.bound.name === "string"
+      ? { bound: { node: v.bound.node, name: v.bound.name.slice(0, 60), ...(typeof v.bound.stone === "string" && v.bound.stone.length <= 200 ? { stone: v.bound.stone } : {}) } }
+      : {}),
   };
 }
 

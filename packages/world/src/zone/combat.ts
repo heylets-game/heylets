@@ -250,6 +250,12 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
   const into = shiftInto(state, target.pos, dest, target);
   if (!into) return "blocked";
   const was = target.pos;
+  // Over a ship's side there is no edge to catch: the sea is a sheer drop from her rail, and whoever goes over it is
+  // lost to it at once (a voyage's water: voyage/voyage.ts). Anywhere else they roll to catch the edge.
+  if (into.how === "pit" && state.options.voyage) {
+    sink(ctx, target, dest, into.pit, by);
+    return "lost";
+  }
   if (into.how !== "open") {
     const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
     const vs = dc ?? edgeDc(unitById(state, by));
@@ -281,7 +287,7 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
  * like anyone who has fallen.
  */
 export function sink(ctx: Ctx, unit: Unit, into: HexPos, pit: Pit, by: string | null): void {
-  ctx.events.push({ t: "sunk", id: unit.id, by, from: unit.pos, into, pit });
+  ctx.events.push({ t: "sunk", id: unit.id, by, from: unit.pos, into, pit, ...(unit.side === "enemy" ? {} : { hauled: true as const }) });
   if (unit.side === "enemy") unit.lost = pit;
   strikeDown(ctx, unit);
 }
@@ -1756,7 +1762,9 @@ export function checkCommon(state: ZoneState, unit: Unit, what: CommonAction, ai
     if (!target || target.side === unit.side || target.down) return "Pick an enemy.";
     return reaches(state.map, unit, target) ? null : "You have to be next to it.";
   }
-  // Jump: a leap, or in Phase Treads a blink where no leap would get there.
+  // Jump: a leap, or in Phase Treads a blink where no leap would get there. Nothing that cannot move leaps (a squid
+  // has no legs to come aboard on: EnemyDef move 0).
+  if (unit.side === "enemy" && ENEMIES[unit.kind.split("|")[0]]?.move === 0) return "It cannot move.";
   if (!aim.at || sameHex(aim.at, unit.pos)) return "Pick a hex to jump to.";
   const leap = leapWrong(state, unit, aim.at);
   return leap && !isBlink(state, unit, aim.at) ? leap : null;

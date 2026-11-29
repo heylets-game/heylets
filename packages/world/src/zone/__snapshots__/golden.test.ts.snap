@@ -62403,6 +62403,7 @@ exports[`golden C: enemy turns with the AI on > brute 1`] = `
         "q": -3,
         "r": 6,
       },
+      "hauled": true,
       "id": "ann",
       "into": {
         "q": -4,
@@ -86643,6 +86644,7 @@ exports[`golden D: terrain, pushes, falls, wet > stone fist into a wall 1`] = `
           "q": 2,
           "r": 6,
         },
+        "hauled": true,
         "id": "ann",
         "into": {
           "q": 1,
@@ -86789,6 +86791,7 @@ exports[`golden D: terrain, pushes, falls, wet > stone fist into a wall 1`] = `
           "q": 2,
           "r": 6,
         },
+        "hauled": true,
         "id": "ann",
         "into": {
           "q": 1,

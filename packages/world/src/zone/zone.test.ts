@@ -239,12 +239,14 @@ describe("zone generation", () => {
             expect(state.scene, where).toBeUndefined();
           } else {
             if (!indoors) {
-              // Round the start, what land there is lies level and open: nothing stands on it but the landing the party came ashore by, beside them.
+              // Round the start, what land there is lies level and open: nothing stands on it but the landing the party
+              // came ashore by, beside them. Where the sea lies round the land they came in from it, so it is at their backs.
+              const sea = state.scene?.backdrop === "sea";
               const round = state.map.tiles.filter((t) => hexDistance(t, state.start) <= options.clear);
               for (const t of round) {
                 expect(t.elev ?? 0, where).toBe(0);
                 if (t.prop) expect([t.prop, hexDistance(t, state.start)], where).toEqual(["landing", 1]);
-                else expect(solid(t), where).toBe(false);
+                else expect(solid(t) && !(sea && t.biome === "water"), where).toBe(false);
               }
               // And there is a fair stretch of it: as much as two hexes all round would be, at the least.
               expect(round.filter((t) => !solid(t)).length, where).toBeGreaterThanOrEqual(19);

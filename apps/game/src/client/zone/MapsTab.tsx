@@ -18,6 +18,7 @@ import { ABILITIES, ENEMY_DEV_MAX_LEVEL, KIT_MAX_LEVEL, MAX_PARTY, CLIMES, DEFAU
 import { api, PROFILE } from "../api";
 import { DevSection } from "../DevSection";
 import { setCameraStill, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
+import { setWaterSmooth, waterSmooth } from "../render/water";
 
 const SIZES: ZoneSize[] = ["small", "medium", "large"];
 const BIOMES: ZoneBiome[] = ["meadow", "woods", "caves", "shore"];
@@ -36,6 +37,7 @@ const recall = (): Record<string, unknown> => {
 
 export function MapsTab() {
   const dev = useZoneDev();
+  const [smooth, setSmooth] = useState(waterSmooth);
   // `site` and `clime` empty: whatever suits the ground. `tier` 0: not a place on the atlas (no spoils when it is cleared).
   const [options, setOptions] = useState(() => ({ ...DEFAULT_ZONE_OPTIONS, lead: "", seed: "", site: "", clime: "", tier: 0, stone: 0, ...recall() }));
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -184,8 +186,24 @@ export function MapsTab() {
             <label><input type="checkbox" checked={dev.flags.aiOff} onChange={(e) => send({ op: "ai", off: e.target.checked })} /> Enemy takes no turns</label>
             <label title="Every hero turn ends by itself after 1s."><input type="checkbox" checked={dev.flags.heroesIdle} onChange={(e) => send({ op: "heroes_idle", on: e.target.checked })} /> Heroes skip turns</label>
             <label><input type="checkbox" checked={dev.flags.undying} onChange={(e) => send({ op: "undying", on: e.target.checked })} /> Heroes cannot die</label>
+            <label title="On a voyage: no squid surface and no boarders come over the rail, so the ship can be tried out. Rocks and salvage still drift by."><input type="checkbox" checked={dev.flags.calmSea} onChange={(e) => send({ op: "calm_sea", on: e.target.checked })} /> Calm seas (no squid or boarders)</label>
+            <button className="small" title="On a voyage: spring a leak in her hull, as a rock would, to try the hold." onClick={() => send({ op: "leak" })}>Spring a leak</button>
+            <button className="small" title="On a voyage: put 9 wood into her hold, to patch leaks with." onClick={() => send({ op: "stock", wood: 9 })}>Wood to the hold</button>
+            <button className="small" title="On a voyage: a powder keg adrift dead ahead of her, in her lane: steer round it, or fire on it." onClick={() => send({ op: "adrift", kind: "powder", x: 0, y: 12 })}>Powder keg ahead</button>
+            <button className="small" title="On a voyage: a powder keg off her starboard bow, beside a crate and a wreck, to fire on with the cannon." onClick={() => { for (const [kind, x, y] of [["powder", 5, 9], ["crate", 5.9, 9.3], ["wreckage", 4.3, 9.8]] as const) send({ op: "adrift", kind, x, y }); }}>Keg among salvage</button>
             <label><input type="checkbox" checked={dev.flags.timerOff} onChange={(e) => send({ op: "timer", off: e.target.checked })} /> No turn timer</label>
             <label title="Nobody is followed and no shot is framed: the camera goes only where you pan it. Yours alone, remembered on this device."><input type="checkbox" checked={dev.cameraStill} onChange={(e) => setCameraStill(e.target.checked)} /> No camera follow</label>
+            <label title="The open sea (on a voyage) as one kind of weather makes it, whatever the sky is doing. Yours alone.">
+              Sea{" "}
+              <select value={dev.sea ?? ""} onChange={(e) => setZoneDev({ sea: (e.target.value || null) as typeof dev.sea })}>
+                <option value="">as the weather has it</option>
+                <option value="fair">fair</option>
+                <option value="overcast">overcast</option>
+                <option value="rain">rain</option>
+                <option value="storm">heavy seas (storm)</option>
+              </select>
+            </label>
+            <label title="The open sea shaded smooth, pixel by pixel, as it is; off, in flat triangles, as it was. Yours alone, for comparing (needs Fancy graphics)."><input type="checkbox" checked={smooth} onChange={(e) => { setSmooth(e.target.checked); setWaterSmooth(e.target.checked); }} /> Smooth water</label>
           </div>
           </DevSection>
           <DevSection id="maps.place" title="Enemies & ground" open>
