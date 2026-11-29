@@ -1335,11 +1335,11 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     if (tactic.echo) addCondition(ctx, target, "rejuvenating", tactic.echo, amount);
   }
   // A heal that spreads: to every ally beside the one it is aimed at (Clarion Call), or round the user (Soothing Tone).
-  const healed = (u: Unit, base: number) => {
-    const mended = rollHeal(ctx, unit, healDiceFor(unit, def, base));
+  const healed = (u: Unit, base: number, share?: number) => {
+    const mended = rollHeal(ctx, unit, healDiceFor(unit, def, base, share));
     return heal(ctx, u, mended.total, { actor: unit.id, what: def.id, dice: mended });
   };
-  if (tactic.ripple) for (const u of state.units) if (u.side === unit.side && !u.down && u.id !== target.id && gap(u, target) <= 1) healed(u, tactic.ripple);
+  if (tactic.ripple) for (const u of state.units) if (u.side === unit.side && !u.down && u.id !== target.id && gap(u, target) <= 1) healed(u, tactic.ripple, tactic.rippleGrowth);
   if (tactic.soothe) for (const u of state.units) if (u.side === unit.side && !u.down && gap(u, unit) <= tactic.soothe.range) healed(u, def.heal ?? 0);
   if (tactic.northStar) {
     // The blow round the ally first, then the star: what it strikes now is not set alight by it.

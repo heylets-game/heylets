@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
-import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, damageDice, defaultScales, growthOf, grown, healDiceFor, tacticFor, type AbilityScale } from "./abilityscale";
+import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, damageDice, healAmount, defaultScales, growthOf, grown, healDiceFor, tacticFor, type AbilityScale } from "./abilityscale";
 import { TACTICS, abilityDice, tacticOf } from "./kit";
 import { SCALE_RATES, diceFor, statBonus } from "./rules";
 
@@ -140,6 +140,13 @@ describe("how an ability grows", () => {
     expect(saveOrFor(hero({ dex: 0, agi: 0 }), ABILITIES.eviscerate)).toEqual({ effect: "bleeding", stacks: 1 });
     // An ability that says nothing of it leaves what it always has.
     expect(saveOrFor(hero({ str: 40 }), ABILITIES.bash)).toEqual(ABILITIES.bash.saveOr);
+  });
+
+  it("Clarion Call's ripple heal gets half the growth of its main heal", () => {
+    const user = hero({ int_stat: 12, agi: 9 }, 3);
+    // Intelligence and Agility together: 3 × 12 + 2 × 9 = 54, +9 for every 6.
+    expect(healAmount(user, ABILITIES.clarion_call)).toBe(Math.max(2, ABILITIES.clarion_call.heal! - 1) + 9);
+    expect(healAmount(user, ABILITIES.clarion_call, TACTICS.clarion_call.ripple, TACTICS.clarion_call.rippleGrowth)).toBe(TACTICS.clarion_call.ripple! - 1 + 4.5);
   });
 
   it("Bash and Recover grow as they say", () => {
