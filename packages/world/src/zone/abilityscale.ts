@@ -106,6 +106,43 @@ const defaults = new Map<string, readonly AbilityScale[]>();
 /** An ability's own scales with the defaults for what they leave out, kept by the list they were made from. */
 const merged = new WeakMap<readonly AbilityScale[], readonly AbilityScale[]>();
 
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+
+/** A flat scale's sources as weights, each point of one counting for that many (ScaleBy). */
+const weightsOf = (by: ScaleBy): Partial<Record<ScaleSource, number>> => (typeof by === "string" ? { [by]: 1 } : by);
+
+/**
+ * Scales that grow the same number with stats are counted together: every flat one of a number (`add`, the same
+ * amount a step, counting from 0, with no least or most) that goes by stats alone is made one, its stats added up
+ * before the steps are counted. Each stat keeps its own rate by its weight: +1 for every 5 Wisdom and +1 for every
+ * 10 Strength is +1 for every 10 of twice the Wisdom and the Strength together. Level is not a stat, and keeps
+ * its own count.
+ */
+export function pooled(scales: readonly AbilityScale[]): AbilityScale[] {
+  const poolable = (s: AbilityScale): boolean =>
+    s.add !== undefined && s.from === undefined && s.atLeast === undefined && s.atMost === undefined && !("level" in weightsOf(s.by)) && Number.isInteger(s.per ?? 1);
+  const out: AbilityScale[] = [];
+  const done = new Set<AbilityScale>();
+  for (const s of scales) {
+    if (done.has(s)) continue;
+    const group = poolable(s) ? scales.filter((o) => !done.has(o) && poolable(o) && o.what === s.what && o.add === s.add) : [s];
+    for (const g of group) done.add(g);
+    if (group.length === 1) {
+      out.push(s);
+      continue;
+    }
+    // Every scale's step brought to one size (the least each `per` goes into), and each stat weighted to keep its rate.
+    const pers = group.map((g) => Math.max(1, g.per ?? 1));
+    const per = pers.reduce((a, b) => (a * b) / gcd(a, b));
+    const by: Partial<Record<ScaleSource, number>> = {};
+    group.forEach((g, i) => {
+      for (const [src, w] of Object.entries(weightsOf(g.by)) as [ScaleSource, number][]) by[src] = (by[src] ?? 0) + (w * per) / pers[i];
+    });
+    out.push({ what: s.what, by, add: s.add!, per });
+  }
+  return out;
+}
+
 /**
  * How an ability grows: what its tactic says (`scales`), number by number; a number it says nothing of grows as
  * every ability's does (defaultScales). An ability that sets its damage's growth still hits and asks its save as
@@ -123,7 +160,7 @@ export function scalesOf(ability: string): readonly AbilityScale[] {
   let out = merged.get(own);
   if (!out) {
     const said = new Set(own.map((s) => s.what));
-    out = Object.freeze([...own, ...base.filter((s) => !said.has(s.what))]);
+    out = Object.freeze(pooled([...own, ...base.filter((s) => !said.has(s.what))]));
     merged.set(own, out);
   }
   return out;

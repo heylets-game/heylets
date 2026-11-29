@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
-import { abilitySaveDc, abilityToHit, countOf, saveOrFor, damageDice, defaultScales, growthOf, grown, healDiceFor, tacticFor, type AbilityScale } from "./abilityscale";
+import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, damageDice, defaultScales, growthOf, grown, healDiceFor, tacticFor, type AbilityScale } from "./abilityscale";
 import { TACTICS, abilityDice, tacticOf } from "./kit";
 import { SCALE_RATES, diceFor, statBonus } from "./rules";
 
@@ -87,6 +87,18 @@ describe("how an ability grows", () => {
       expect(abilityToHit(hero({ str: 10 }), "flail_strike")).toBe(statBonus(10));
     });
     withScales("mend", [], () => expect(healDiceFor(hero({ int_stat: 3 }, 4), ABILITIES.mend)).toEqual(diceFor(Math.max(2, ABILITIES.mend.heal! - 1) + 2)));
+  });
+
+  it("counts every stat that grows the same number together, each keeping its rate", () => {
+    // +1 for every 5 Wisdom and every 10 Strength: +1 for every 10 of twice the Wisdom and the Strength.
+    expect(pooled([{ what: "save_dc", by: "wis", add: 1, per: 5 }, { what: "save_dc", by: "str", add: 1, per: 10 }])).toEqual([{ what: "save_dc", by: { wis: 2, str: 1 }, add: 1, per: 10 }]);
+    // 7 Wisdom and 7 Strength: apart, +1 and +0; together, 21 of 10, +2.
+    withScales("flail_strike", [{ what: "save_dc", by: "wis", add: 1, per: 5 }, { what: "save_dc", by: "str", add: 1, per: 10 }], () => expect(abilitySaveDc(hero({ wis: 7, str: 7 }), "flail_strike")).toBe(2));
+    // Level keeps its own count, and so does another number or another size of step.
+    const apart: AbilityScale[] = [{ what: "damage", by: "str", add: 1, per: 2 }, { what: "damage", by: "level", add: 1, per: 2 }, { what: "to_hit", by: "str", add: 1, per: 5 }, { what: "damage", by: "dex", add: 2, per: 5 }];
+    expect(pooled(apart)).toEqual(apart);
+    // Rally: half a percent for every 5 of Intelligence and Agility together.
+    expect(tacticFor(hero({ int_stat: 7, agi: 8 }), "hornpipe").rally?.pct).toBe(11.5);
   });
 
   it("counts several stats together, each point worth its weight", () => {
