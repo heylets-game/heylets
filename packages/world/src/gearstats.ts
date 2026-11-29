@@ -168,7 +168,7 @@ export const GEAR_TUNING = {
     to_hit: { cost: 3, step: 1, cap: 4 },
     saves: { cost: 3, step: 1, cap: 4 },
     healing: { cost: 3, step: 2 },
-    max_hp: { cost: 3, step: 6 },
+    max_hp: { cost: 3, step: 9 },
     initiative: { cost: 3, step: 1 },
     crit: { cost: 3, step: 0.05 },
     save_dc: { cost: 3, step: 1, cap: 4 },
