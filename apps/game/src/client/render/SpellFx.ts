@@ -67,6 +67,8 @@ export interface Binding {
   key: string;
   follow: () => THREE.Vector3 | null;
   holding: () => boolean;
+  /** Whether what binds them has reached them yet (a great arm stretched right out to them): until it has, nothing shows. Unsaid: at once. */
+  ready?: () => boolean;
 }
 
 interface Live {
@@ -2530,10 +2532,13 @@ export class SpellFx {
     (coils[0].children[0] as THREE.Mesh).userData.ownGeometry = true;
     (coils[0].children[1] as THREE.Mesh).userData.ownGeometry = true;
     let gone = -1;
+    // When the arm had reached them, and they began to show: before that (bind.ready), none of it is drawn.
+    let shown = -1;
     this.run(coils, (age) => {
       const feet = bind.follow();
       if (gone < 0 && (released || !feet || (age > GRACE && !bind.holding()))) gone = age;
-      const k = gone < 0 ? Math.min(1, age / 0.25) : Math.max(0, 1 - (age - gone) / 0.6);
+      if (shown < 0 && gone < 0 && (!bind.ready || bind.ready())) shown = age;
+      const k = shown < 0 ? 0 : gone < 0 ? Math.min(1, (age - shown) / 0.25) : Math.max(0, 1 - (age - gone) / 0.6);
       for (const m of [...skins, cups]) m.opacity = k;
       if (feet) {
         // Wound tight round them and writhing, each its own way; loosening and dropping as it lets go.

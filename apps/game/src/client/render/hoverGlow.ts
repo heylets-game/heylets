@@ -88,6 +88,15 @@ function standing(o: THREE.Object3D): "shown" | "hidden" | "gone" {
   }
 }
 
+/** A glow's two colours, in the screen's own (sRGB) 0 to 1: its line round the silhouette, and the lamplight about it. */
+export interface GlowColours {
+  line: [number, number, number];
+  lamp: [number, number, number];
+}
+
+/** Polished brass for the line, lamplight for the glow: what the pointer is on, that a click goes into. */
+export const BRASS_GLOW: GlowColours = { line: [1, 0.86, 0.5], lamp: [1, 0.66, 0.22] };
+
 export class HoverGlow {
   private target: THREE.WebGLRenderTarget | null = null;
   /** Draws whatever structure is lit, and nothing else: the structure is handed to it for the one draw (see `draw`). */
@@ -98,6 +107,8 @@ export class HoverGlow {
   private geometry = new THREE.BufferGeometry();
   private material: THREE.ShaderMaterial;
   private root: THREE.Object3D | null = null;
+  /** Cuts away what of the lit thing is below this height (the sea's surface, for one in the water), so only what shows is outlined. */
+  private cut = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   /** The lit structure's pieces that are drawn into the mask, and those that are only counted in how far it reaches (a landing's unseen box). */
   private solid: THREE.Mesh[] = [];
   private unseen: THREE.Mesh[] = [];
@@ -113,7 +124,7 @@ export class HoverGlow {
   private clearWas = new THREE.Color();
   private scissorWas = new THREE.Vector4();
 
-  constructor() {
+  constructor(colours: GlowColours = BRASS_GLOW) {
     this.maskScene.overrideMaterial = this.white;
     this.maskScene.matrixWorldAutoUpdate = false;
     // One triangle that covers the screen.
@@ -127,9 +138,8 @@ export class HoverGlow {
         px: { value: new THREE.Vector2(1, 1) },
         wide: { value: 1 },
         power: { value: 0 },
-        // Polished brass for the line, lamplight for the glow.
-        line: { value: new THREE.Vector3(1, 0.86, 0.5) },
-        lamp: { value: new THREE.Vector3(1, 0.66, 0.22) },
+        line: { value: new THREE.Vector3(...colours.line) },
+        lamp: { value: new THREE.Vector3(...colours.lamp) },
       },
       // Laid over what is there: the line nearly hides what is under it (so it reads against a bright noon), and the
       // glow mostly adds to it (so it reads at night).
@@ -157,12 +167,18 @@ export class HoverGlow {
    * Light a structure (everything under `root`), or with null let the lit one go out. Its solid pieces are only
    * marked, to be drawn into the mask: nothing of it is built again.
    */
-  set(root: THREE.Object3D | null) {
+  set(root: THREE.Object3D | null, opts: { above?: number } = {}) {
     if (!root) {
       this.goal = 0;
       return;
     }
     this.goal = 1;
+    // Under the water it is out of sight, and the outline would show it through the sea (the mask is drawn with no depth).
+    if (opts.above === undefined) this.white.clippingPlanes = [];
+    else {
+      this.cut.constant = -opts.above;
+      this.white.clippingPlanes = [this.cut];
+    }
     if (root === this.root) return;
     this.release();
     this.root = root;
@@ -171,8 +187,8 @@ export class HoverGlow {
       const material = (Array.isArray(o.material) ? o.material[0] : o.material) as THREE.Material | undefined;
       if (!material) return;
       if (!material.visible) return void this.unseen.push(o);
-      // Light, glass and haze are no part of its outline.
-      if (material.transparent) return;
+      // Light, glass and haze are no part of its outline, nor what only throws its shadow (a figure's still shape at rest, figures.ts castShape).
+      if (material.transparent || !material.colorWrite) return;
       o.layers.enable(GLOW_LAYER);
       this.solid.push(o);
     });

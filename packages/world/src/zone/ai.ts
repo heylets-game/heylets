@@ -40,7 +40,7 @@ import { behaviourOf, maxReach, type Look } from "./behaviours";
 import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
 import { apForMove, checkCommon, doCommon, enemyAct, leavesReach, walk, walkAp } from "./combat";
 import { has, unseen, type Ctx } from "./engine";
-import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, pathIn, sameHex, stepCost, unitById, zoneReach, type Reached } from "./geometry";
+import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, mayAim, pathIn, sameHex, stepCost, unitById, zoneReach, type Reached } from "./geometry";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ACTION_AP, AP_MAX, COMMON_ACTIONS, ENEMY_WHIM, jumpRange, mindOf, unitStrikes, type EnemyStrike, type Mind } from "./kit";
 import { seedFromString } from "../rng";
@@ -94,7 +94,10 @@ function bestAttack(state: ZoneState, enemy: Unit, pos: HexPos, blows: EnemyStri
   for (const attack of blows) {
     const reach = maxReach(attack);
     if (reach !== null && nearest > reach) continue;
-    const use = behaviourOf(attack).value(look, pos, attack, heroes);
+    // Only those it may aim this at just now (geometry.ts mayAim: one held to her rail).
+    const aimed = heroes.filter((h) => mayAim(state, enemy, attack, h));
+    if (aimed.length === 0) continue;
+    const use = behaviourOf(attack).value(look, pos, attack, aimed);
     if (!use) continue;
     // A shove is worth something only with a drop or a pit behind someone: then it is taken on that alone, favourite or not.
     const favour = attack.behaviour === "shove" ? 1 : attack.weight / heaviest;
@@ -332,7 +335,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
       const key = posKey(pos);
       let can = blowAt.get(key);
       if (can === undefined) {
-        can = t.blows.some((a) => behaviourOf(a).reaches({ state, enemy, mind }, pos, a, targets));
+        can = t.blows.some((a) => behaviourOf(a).reaches({ state, enemy, mind }, pos, a, targets.filter((h) => mayAim(state, enemy, a, h))));
         blowAt.set(key, can);
       }
       return can;

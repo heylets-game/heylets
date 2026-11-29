@@ -497,6 +497,9 @@ function lootLine(item: LootSpot["loot"][string][number]): string {
 
 type CrewPlaces = Awaited<ReturnType<typeof api.crewPlaces>>["members"];
 
+/** How far a great arm must have stretched out to what it holds before its coils show round them (WorldRenderer.holdReached). */
+const HOLD_REACHED = 0.95;
+
 export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me; refresh(): Promise<unknown>; onLeave(): void }) {
   const mount = useRef<HTMLDivElement>(null);
   const renderer = useRef<WorldRenderer | null>(null);
@@ -2284,7 +2287,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           const bind = { key, follow, holding: () => !!standing(id)?.conditions.some((c) => c.kind === "fettered") };
           // Held by an arm (a Kraken's Constrict): its coils round them, reaching from where it stands. Else a chain to a stake.
           const holder = held?.by;
-          if (held?.look === "coil" && holder) fxs.coil(bind, COIL);
+          // Its coils show only once the arm has stretched right out to them (WorldRenderer.holdReached), not while it is still reaching.
+          if (held?.look === "coil" && holder) fxs.coil({ ...bind, ready: () => (renderer.current?.holdReached(holder) ?? 1) >= HOLD_REACHED }, COIL);
           else fxs.fetter(bind, point(spot), FETTER.iron, FETTER.glow);
         }
       }
@@ -2322,7 +2326,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             const me = shownNow.current?.units.find((x) => x.id === id && !x.down);
             return !!me?.grip && roundNow.current <= me.grip.until;
           };
-          fxs.coil({ key, follow: () => new THREE.Vector3(mast.x, mast.y + 0.35, mast.z), holding: gripping }, COIL);
+          fxs.coil({ key, follow: () => new THREE.Vector3(mast.x, mast.y + 0.35, mast.z), holding: gripping, ready: () => (renderer.current?.holdReached(id) ?? 1) >= HOLD_REACHED }, COIL);
         }
       }
       for (const [by, at] of now) view.setHolding(by, at);
@@ -2645,6 +2649,19 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const charting = !!z && !!act && pick?.kind === "ability" && !!tacticOf(pick.id).chart && !!hover;
     layer.current?.setCompass(charting ? { from: act!.pos, at: hover!, wrong: !!checkAbility(z!, act!, pick!.id, { at: hover! }) } : null);
   }, [z, act, pick, hover]);
+
+  // Who the picked ability would land on, if clicked where the pointer is: outlined whole, so a blow that reaches
+  // further than its hex shows (a Kraken's arm over the deck, struck from beside the friend it holds).
+  useEffect(() => {
+    const view = renderer.current;
+    if (!view) return;
+    const ability = pick?.kind === "ability" ? pick.id : null;
+    const there = z && act && ability && hover ? unitOn(hover) : undefined;
+    const tactic = ability ? tacticOf(ability) : undefined;
+    const aimsAt = !!z && !!act && !!ability && !!there && !!tactic && tactic.shape !== "blast" && tactic.shape !== "self" && there.id !== act.id && !there.down;
+    view.setAimGlow(aimsAt && !checkAbility(z, act, ability, { target: there.id }) ? there.id : null);
+  }, [z, act, pick, hover]);
+  useEffect(() => () => renderer.current?.setAimGlow(null), []);
 
   // ---------- acting ----------
 

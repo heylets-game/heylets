@@ -1571,6 +1571,13 @@ interface Anim {
    * across the ground and up, to keep reached out to until let go. Null: holding nobody.
    */
   holding: { across: number; up: number } | null;
+  /**
+   * Whoever it is striking at (Figure.aimAt), where the blow is to land from it, in the world's units, across the
+   * ground and up: for a move that reaches out to them (a Kraken's Crushing Beak, KRAKEN_SNAP). Null: nobody said.
+   */
+  aim: { across: number; up: number } | null;
+  /** Out of it for good (dead: drawn dimmed, Figure.setDim), not only lying down for now. */
+  down: boolean;
 }
 
 /**
@@ -1597,7 +1604,7 @@ const GET_UP_HIPS = -1;
  * `n` counts the figure's actions, so two flinches in a row need not be the same.
  */
 interface Act {
-  kind: "strike" | "stab" | "pounce" | "heavy" | "twin" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "howl" | "breathe" | "flare" | "rake" | "roar" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "lash" | "coil" | "dive" | "cast" | "play" | "fire" | "guard" | "taunt" | "hit" | "hammer" | "stir" | "jump" | Emote;
+  kind: "strike" | "stab" | "pounce" | "heavy" | "twin" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "howl" | "breathe" | "flare" | "rake" | "roar" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "lash" | "coil" | "snap" | "dive" | "cast" | "play" | "fire" | "guard" | "taunt" | "hit" | "hammer" | "stir" | "jump" | Emote;
   t: number;
   n: number;
   /** A jump's seconds off the ground (see JUMP), or how long a dive is held (see DIVE). */
@@ -1985,6 +1992,22 @@ export const WEB = {
   brace: [[0, 0], [0.3, 1], [0.62, 1], [1.0, 0]] as Keys,
   shake: [[0, 0], [0.38, 0], [0.42, 1], [0.6, 1], [0.72, 0]] as Keys,
 };
+/**
+ * A great sea beast's bite (Rig.snaps: a Kraken's Crushing Beak): it rears up out of the water and back, water
+ * streaming off it, its beak gaping and trembling at the top (`rise`, `pitch` back, `gape`, `shake`); then it heaves
+ * itself forward over her rail at whoever it bites (`reach`, out to Anim.aim) with its head still a little back (`pitch`),
+ * the beak snapping shut at `hit`; holds there a moment, and slides back down into the sea.
+ */
+export const KRAKEN_SNAP = {
+  hit: 1.5,
+  over: 2.5,
+  rise: [[0, 0], [0.9, 1], [1.3, 1.15], [1.5, 0.6], [1.9, 0.6], [2.5, 0]] as Keys,
+  reach: [[0, 0], [1.25, 0], [1.5, 1], [1.9, 1], [2.5, 0]] as Keys,
+  pitch: [[0, 0], [0.9, -0.35], [1.3, -0.42], [1.5, -0.12], [1.9, -0.12], [2.5, 0]] as Keys,
+  gape: [[0, 0], [0.9, 0.7], [1.3, 1], [1.44, 1], [1.5, 0], [2.5, 0]] as Keys,
+  shake: [[0, 0], [1, 0], [1.15, 1], [1.35, 1], [1.45, 0]] as Keys,
+};
+
 /** The moves a spider (Rig.spins) plays as animations of its own. */
 const SPIN_ACTS = new Set<Act["kind"]>(["fang", "web"]);
 /** What a great tentacle plays as animations of its own (TENTACLE_LASH, TENTACLE_COIL). */
@@ -2665,7 +2688,7 @@ const RECORDER_LENGTH = 6.4;
 const HAMMER = { hit: 0.4, over: 0.86, up: [[0, 0.25], [0.3, 1], [0.4, 0], [0.48, 0.18], [0.86, 0.25]] as Keys };
 const STIR = { over: 30, turns: 25 };
 /** How long each kind of action lasts. */
-const ACT_OVER: Record<Act["kind"], number> = { strike: SWING.over, stab: THRUST.over, slices: SLICES.over, slam: SLAM.over, drop: SEAT_DROP.over, pound: POUND.over, channel: CHANNEL.over, spook: SPOOK.over, claw: CLAW.over, flurry: FLURRY.over, howl: HOWL.over, breathe: BREATHE.over, flare: FLARE.over, rake: RAKE.over, roar: ROAR.over, grasp: GRASP.over, wail: WAIL.over, hurl: HURL.over, engulf: ENGULF.over, spit: SPIT.over, fang: FANG.over, web: WEB.over, lash: TENTACLE_LASH.over, coil: TENTACLE_COIL.over, dive: DIVE.into + DIVE.flare + DIVE.settle, pounce: POUNCE.over, heavy: SWEEP.over, twin: TWIN.over, cast: CAST.over, play: PLAY.over, fire: FIRE.ends, guard: GUARD.over, taunt: TAUNT.over, hit: FLINCH.over, hammer: HAMMER.over, stir: STIR.over, jump: JUMP.spring + JUMP.land, ...EMOTE_OVER };
+const ACT_OVER: Record<Act["kind"], number> = { strike: SWING.over, stab: THRUST.over, slices: SLICES.over, slam: SLAM.over, drop: SEAT_DROP.over, pound: POUND.over, channel: CHANNEL.over, spook: SPOOK.over, claw: CLAW.over, flurry: FLURRY.over, howl: HOWL.over, breathe: BREATHE.over, flare: FLARE.over, rake: RAKE.over, roar: ROAR.over, grasp: GRASP.over, wail: WAIL.over, hurl: HURL.over, engulf: ENGULF.over, spit: SPIT.over, fang: FANG.over, web: WEB.over, lash: TENTACLE_LASH.over, coil: TENTACLE_COIL.over, snap: KRAKEN_SNAP.over, dive: DIVE.into + DIVE.flare + DIVE.settle, pounce: POUNCE.over, heavy: SWEEP.over, twin: TWIN.over, cast: CAST.over, play: PLAY.over, fire: FIRE.ends, guard: GUARD.over, taunt: TAUNT.over, hit: FLINCH.over, hammer: HAMMER.over, stir: STIR.over, jump: JUMP.spring + JUMP.land, ...EMOTE_OVER };
 /** When each kind of blow lands. */
 const ACT_HIT = { strike: SWING.hit, stab: THRUST.hit, slices: SLICES.hit, slam: SLAM.hit, pounce: POUNCE.hit, heavy: SWEEP.hit, twin: TWIN.hit };
 /**
@@ -2715,6 +2738,21 @@ interface Rig {
   spins?: boolean;
   /** A great tentacle: it plays its slap and its grip (see TENTACLE_LASH, TENTACLE_COIL) as animations of its own. */
   tentacle?: boolean;
+  /**
+   * It is drawn far from the shape it stands in at rest (a great tentacle laid over a deck onto someone): its own
+   * pieces throw its shadow, as they lie, in place of the one still shape at rest every other figure throws (castShape).
+   */
+  reshapes?: boolean;
+  /**
+   * It never falls as a ragdoll (a great tentacle is a chain of loose segments, and a ragdoll would throw them about
+   * every way): lying, its own `animate` draws it, sinking where it is once it is down (Anim.down), slumped if only
+   * knocked flat.
+   */
+  sinks?: boolean;
+  /** How far it has gone over to holding what it holds (Anim.holding): 0 not at all, 1 reached right out to it. */
+  holdReached?: () => number;
+  /** A great sea beast with a beak: it plays its bite (see KRAKEN_SNAP) as an animation of its own, out to Anim.aim. */
+  snaps?: boolean;
   /** Its ordinary strike, where what it carries does not cut (see LIGHT): a leaping stab, or a straight thrust. */
   light?: "pounce" | "stab";
   /** It carries an instrument, and plays it (see Figure.play). */
@@ -10678,34 +10716,106 @@ function kraken(top: THREE.Group): Rig {
   // Ridges down its back, and dark mottling.
   for (let i = 0; i < 5; i++) body.ball(dark, 0.9 - i * 0.08, 0, 6 + i * 3.1, -6.1 + i * 0.6, 1, [0.6, 1.6, 0.6]);
   for (let i = 0; i < 9; i++) spot(body, dark, 1 - (i % 3) * 0.2, 0.25, 0.4, (i % 2 ? 1 : -1) * (2 + (i % 4)), 4 + i * 1.6, -5.4 + (i % 3) * 0.6);
-  // The eyes: huge, amber, slit-pupilled, under heavy brows.
+  // The eyes: huge, a hot amber, slit-pupilled and glaring: a heavy lid slants down across the top of each toward
+  // the middle, under a ridged brow slanting the same way, so it scowls; a red rim round the bottom of each.
   for (const s of [-1, 1]) {
-    body.ball("#e8b44a", 1.7, s * 3.4, 4.2, 5.3, 1, [1, 1, 0.55]);
-    body.ball(OUTLINE, 1.1, s * 3.45, 4.2, 6.1, 1, [0.35, 1, 0.4]);
-    body.ball(dark, 1.4, s * 3.2, 5.9, 5.4, 1, [1.6, 0.45, 0.8]);
+    body.ball("#f29a2e", 1.7, s * 3.4, 4.2, 5.3, 1, [1, 1, 0.55]);
+    body.ball("#b8321e", 1.75, s * 3.4, 3.95, 5.2, 1, [1, 0.75, 0.5]);
+    body.ball("#f29a2e", 1.45, s * 3.4, 4.3, 5.55, 1, [1, 0.95, 0.5]);
+    body.ball(OUTLINE, 1.15, s * 3.45, 4.15, 6.15, 1, [0.2, 1, 0.35]);
+    // The lid, low at the inner corner and higher at the outer, its edge cutting across the eye.
+    strut(body, dark, [s * 5.3, 5.8, 5.4], [s * 1.7, 4.75, 6.05], 0.8, 0.7);
+    // The brow over it, the same slant, standing out from the head.
+    strut(body, dark, [s * 5.8, 6.7, 5.0], [s * 1.4, 5.35, 6.1], 0.95, 0.8);
   }
-  // The beak, hooked down, between and below the eyes.
-  body.shape("#2b2420", [[-1.1, 2.6, 6.4], [1.1, 2.6, 6.4], [0, 0.4, 7.6]], 0, 0, 0);
-  body.shape("#2b2420", [[-0.8, 1.2, 6.6], [0.8, 1.2, 6.6], [0, -0.6, 7.2]], 0, 0, 0);
-  // The roots of its arms, thick, spread out round it at the waterline.
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + 0.2;
-    const [x, z] = [Math.cos(a), Math.sin(a)];
-    strut(body, skin, [x * 5, 0, z * 5], [x * 10, -0.4, z * 10], 1.5);
-    strut(body, skin, [x * 10, -0.4, z * 10], [x * 13.5, 0.8, z * 13.5], 1);
-    body.ball(pale, 0.5, x * 8, 0.9, z * 8, 1, [1, 0.6, 1]);
+  // The beak, hooked down, between and below the eyes: its two halves on parts of their own, to gape and snap shut.
+  const upper = new Part(body.joint, 0, 2.6, 6.4);
+  upper.shape("#2b2420", [[-1.1, 0, 0], [1.1, 0, 0], [0, -2.2, 1.2]], 0, 0, 0);
+  const lower = new Part(body.joint, 0, 1.2, 6.6);
+  lower.shape("#2b2420", [[-0.8, 0, 0], [0.8, 0, 0], [0, -1.8, 0.6]], 0, 0, 0);
+  /** How far short of whoever it bites its beak closes, in the world's units. */
+  const SNAP_SHORT = 0.7;
+  /** Where its beak closes, in its own frame: what its bite brings to whoever it bites. */
+  const BEAK = { y: 1.0, z: 7.4 };
+  // Its lesser arms, spread round it in the water: each thick at the root and tapering to a fine tip that curls up out
+  // of the sea, suckers along the inside of the curl, a chain of segments bent joint by joint (posed in `animate`, so
+  // they writhe). None in front of its face, where its beak is.
+  // (Its body sits 2 down in the water, so the sea is about 2 up its body: they root just under that, from its side,
+  // and lie along the surface. Its eyes are a little either side of its front, so `gap` keeps them clear of those.)
+  const SMALL = { count: 8, segs: 9, len: 1.7, root: 1.7, tip: 0.26, gap: 1.35, out: 6.2, up: 1.85 };
+  const small: { segs: Part[]; curl: number; dip: number; phase: number }[] = [];
+  for (let i = 0; i < SMALL.count; i++) {
+    const a = Math.PI / 2 + SMALL.gap + ((Math.PI * 2 - SMALL.gap * 2) * i) / (SMALL.count - 1);
+    // Laid out along the water, away from its body: its own +y runs outward, its -z up.
+    const holder = new THREE.Group();
+    holder.position.set(Math.cos(a) * SMALL.out, SMALL.up, Math.sin(a) * SMALL.out);
+    holder.rotation.y = Math.PI / 2 - a;
+    body.joint.add(holder);
+    const segs: Part[] = [];
+    let parent: THREE.Object3D = holder;
+    for (let j = 0; j < SMALL.segs; j++) {
+      const part = new Part(parent, 0, j === 0 ? 0 : SMALL.len, 0);
+      if (j === 0) part.joint.rotation.x = Math.PI / 2;
+      const [r0, r1] = [j / SMALL.segs, (j + 1) / SMALL.segs].map((k) => SMALL.root + (SMALL.tip - SMALL.root) * k);
+      strut(part, skin, [0, 0, 0], [0, SMALL.len * 1.08, 0], r0, r1);
+      // Suckers in a row down the inside of its curl, smaller toward the tip.
+      if (j >= 1) part.ball(pale, r0 * 0.38, 0, SMALL.len * 0.5, -r0 * 0.78, 1, [1, 0.7, 0.6]);
+      segs.push(part);
+      parent = part.joint;
+    }
+    // Each its own: how steeply it runs down into the sea from its root (`dip`, radians), and how far its tip curls back up.
+    small.push({ segs, curl: 0.75 + ((i * 37) % 10) / 20, dip: [0.3, 0.55, 0.4, 0.6, 0.25, 0.5, 0.45, 0.58][i % 8], phase: i * 1.7 });
   }
   const animate = (a: Anim) => {
+    // Its lesser arms writhe: each lies a little down into the sea at the root and curls up toward its tip, the curl
+    // and a sideways sway running along it as a slow wave. Limp, lying down.
+    for (const arm of small) {
+      arm.segs.forEach((part, j) => {
+        const k = j / (SMALL.segs - 1);
+        const wave = Math.sin(a.t * 1.3 + arm.phase - j * 0.55);
+        // Angled down into the sea from the root, so most of it is under the water and only some of it, and the curl
+        // of its tip, shows; the wave lifts a little more of it out now and then.
+        const bend = a.lying ? 0.04 : j === 0 ? arm.dip + wave * 0.05 : -(k * k * arm.curl * 0.3 + wave * 0.08 * (0.2 + k));
+        if (j === 0) part.joint.rotation.set(Math.PI / 2 + bend, 0, 0);
+        else part.joint.rotation.set(bend, 0, a.lying ? 0 : Math.sin(a.t * 0.9 + arm.phase + j * 0.4) * 0.07);
+      });
+    }
     if (a.lying) {
       top.rotation.set(0.5, 0, HALF_PI * 0.4);
       top.position.set(0, -8, 0);
       return;
     }
     // Low in the water, rising and falling slowly with the swell; it rears up and forward to strike.
-    top.rotation.set(-a.strike * 0.25 + Math.sin(a.t * 0.7) * 0.03, 0, Math.sin(a.t * 0.5) * 0.04);
-    top.position.set(0, Math.sin(a.t * 0.9) * 0.6 - 2 + a.strike * 2, 0);
+    const swell = Math.sin(a.t * 0.9) * 0.6 - 2;
+    const snap = a.act?.kind === "snap" ? a.act.t : -1;
+    if (snap < 0) {
+      top.rotation.set(-a.strike * 0.25 + Math.sin(a.t * 0.7) * 0.03, 0, Math.sin(a.t * 0.5) * 0.04);
+      top.position.set(0, swell + a.strike * 2, 0);
+      upper.joint.position.y = 2.6;
+      lower.joint.position.y = 1.2;
+      lower.joint.rotation.x = 0;
+      return;
+    }
+    // Its bite (KRAKEN_SNAP): reared up and back, then heaved forward over her rail, its beak brought to whoever it
+    // bites (Anim.aim, in its own units: it faces them), its head pitched down onto them.
+    const pitch = along(KRAKEN_SNAP.pitch, snap);
+    const rise = along(KRAKEN_SNAP.rise, snap) * 5;
+    const reach = along(KRAKEN_SNAP.reach, snap);
+    const shake = along(KRAKEN_SNAP.shake, snap) * Math.sin(a.t * 38) * 0.035;
+    const gape = along(KRAKEN_SNAP.gape, snap);
+    const [c, s] = [Math.cos(pitch), Math.sin(pitch)];
+    // Where its beak is with its head pitched so, and where it must be: at them, or a little ahead with nobody said.
+    const beak = { y: BEAK.y * c - BEAK.z * s, z: BEAK.y * s + BEAK.z * c };
+    // It bites at them from just in front, so its head does not swallow them from sight.
+    const to = a.aim ? { y: a.aim.up * a.scale, z: Math.max(0, a.aim.across - SNAP_SHORT) * a.scale } : { y: BEAK.y + 3, z: BEAK.z + 4 };
+    const restY = swell + rise;
+    top.rotation.set(pitch, 0, shake);
+    top.position.set(0, restY + (to.y - beak.y - restY) * reach, Math.max(0, to.z - beak.z) * reach);
+    upper.joint.position.y = 2.6 + gape * 0.5;
+    lower.joint.position.y = 1.2 - gape * 1.1;
+    lower.joint.rotation.x = -gape * 0.35;
   };
-  return { parts: [body], animate, clean: true };
+  return { parts: [body, upper, lower, ...small.flatMap((arm) => arm.segs)], animate, clean: true, snaps: true };
 }
 
 /**
@@ -10769,6 +10879,8 @@ function krakenArm(top: THREE.Group): Rig {
   let shown = 0;
   /** How far it has gone over to holding someone (0: its own shape; 1: laid over her rail onto them). */
   let holdK = 0;
+  /** How far it has sunk, down (Anim.down) and lying: 0 as it dies, 1 gone under. */
+  let sinking = 0;
   const q = new THREE.Quaternion();
   const q2 = new THREE.Quaternion();
   const v = new THREE.Vector3();
@@ -10850,7 +10962,10 @@ function krakenArm(top: THREE.Group): Rig {
     const idle = 1 - holdK;
     const sway = Math.sin(a.t * 1.3) * 0.07 * idle;
     top.rotation.set(lean + shake + sway, Math.sin(a.t * 0.6) * 0.12 * idle + twist, Math.sin(a.t * 1.1) * 0.06 * idle + shake);
-    top.position.set(0, a.lying ? -10 : Math.sin(a.t * 1.5) * 0.5 * idle - 2 + lift, 0);
+    // Dead (Rig.sinks), it goes limp and slides down into the sea where it stands, over a second and a half or so.
+    // Knocked flat and not down, it slumps back across the water and lies there.
+    sinking = a.lying && a.down ? Math.min(1, sinking + dt / 1.6) : 0;
+    top.position.set(0, a.lying ? -2 - sinking * sinking * 42 : Math.sin(a.t * 1.5) * 0.5 * idle - 2 + lift, 0);
     // The loose tip trails the arm: drawn back, it hangs on forward a moment then follows back further; thrown forward,
     // it lags and then whips over. A little droop of its own weight, and a ripple running up it.
     const bends = trail.map((_, i) => {
@@ -10873,7 +10988,7 @@ function krakenArm(top: THREE.Group): Rig {
       g.part.skin.scale.set(1, (o.len + (h.len - o.len) * holdK) / g.len, 1);
     });
   };
-  return { parts: [body, ...segs.map((g) => g.part)], animate, clean: true, tentacle: true };
+  return { parts: [body, ...segs.map((g) => g.part)], animate, clean: true, tentacle: true, reshapes: true, sinks: true, holdReached: () => holdK };
 }
 
 function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep: boolean): Rig {
@@ -11412,7 +11527,7 @@ export interface Figure {
    * returns the seconds until the blow lands, for whatever it hits to wait; a creature lunges at once, as it always
    * did, and this returns 0.
    */
-  strike(how?: "light" | "stab" | "heavy" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "rake" | "roar" | "breathe" | "flare" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "lash" | "coil"): number;
+  strike(how?: "light" | "stab" | "heavy" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "rake" | "roar" | "breathe" | "flare" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "lash" | "coil" | "snap"): number;
   /**
    * How bright what glows on it is (eyes, gems, lamps), as a share of its own: 1 as made, more to flare it up (a
    * Guardian channelling). Greyed when down all the same.
@@ -11420,6 +11535,10 @@ export interface Figure {
   setGlow(k: number): void;
   /** Holding someone (a Kraken's arm with a hero in its coils), where they are from it; or null, let go. A rig that has a hold of its own keeps it. */
   setHolding(at: { across: number; up: number } | null): void;
+  /** Whoever it strikes at next, where the blow lands from it (Anim.aim); null: nobody. */
+  aimAt(at: { across: number; up: number } | null): void;
+  /** How far it has reached out to what it holds (setHolding): 1, all the way (or it has no way of reaching: it holds where it is). */
+  holdReached(): number;
   /** Where the glowing pieces of the part tagged `tag` are (Part.glowTag), in the world, as it stands now; null if it has none. */
   glowAt(tag: string): THREE.Vector3 | null;
   /**
@@ -11599,6 +11718,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
   /** The strike or hit asked for (it begins on the next frame), the one under way, and how many there have been. */
   /** Whom it holds, where they are from it (setHolding). */
   let holding: { across: number; up: number } | null = null;
+  let aimed: { across: number; up: number } | null = null;
   let asked: Act["kind"] | null = null;
   let action: { kind: Act["kind"]; at: number; n: number; air: number } | null = null;
   /** How long the jump asked for is off the ground. */
@@ -11668,7 +11788,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
     const want = p.walking ? Math.sin(p.stride * 3.6) : 0;
     swing += (want - swing) * Math.min(1, dt * 20);
     const rowing = p.rowing !== undefined && !!rig.hands && !p.lying;
-    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind)) || (rig.tentacle && TENTACLE_ACTS.has(action.kind))) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands, holding: p.lying ? null : holding };
+    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind)) || (rig.tentacle && TENTACLE_ACTS.has(action.kind)) || (rig.snaps && action.kind === "snap")) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands, holding: p.lying ? null : holding, aim: p.lying ? null : aimed, down: dim };
     // A rig with no animations of its own is leant into a blow, and a little into a hit, easing off as it always has.
     if (action && !rig.acts && !anim.act) anim.strike = Math.max(anim.strike, Math.min(1, (action.kind === "hit" ? 0.5 : 1.8) * Math.exp(-8 * since)));
     if (sling) stow(sling, p.walking, Math.max(anim.strike, anim.act && anim.act.kind !== "hit" ? 1 : 0), dt);
@@ -11777,8 +11897,12 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
   };
   update({ time: 0, stride: 0, walking: false, lean: 0, lying: false });
   last = -1;
-  const shadow = castShape(top, made);
-  if (shadow) top.add(shadow);
+  // Its shadow: one still shape at rest, or (one that is drawn far from that, Rig.reshapes) its own pieces as they lie.
+  if (rig.reshapes) top.traverse((o) => void (o instanceof THREE.Mesh && o.userData.body && (o.castShadow = true)));
+  else {
+    const shadow = castShape(top, made);
+    if (shadow) top.add(shadow);
+  }
   return {
     root,
     setSize: (size) => scaler.scale.setScalar(size / FRAME),
@@ -11828,6 +11952,13 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
         return how === "lash" ? TENTACLE_LASH.hit : TENTACLE_COIL.hit;
       }
       if (how === "lash" || how === "coil") how = "light";
+      if (how === "snap") {
+        if (rig.snaps) {
+          asked = "snap";
+          return KRAKEN_SNAP.hit;
+        }
+        how = "light";
+      }
       if (how === "drop") {
         if (!rig.acts) return 0;
         asked = "drop";
@@ -11919,7 +12050,8 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
       return rig.acts ? JUMP.spring : 0;
     },
     fall(push, onDown) {
-      if (fallen) return onDown?.();
+      // One that sinks (Rig.sinks) lies down in its own way, as its animate draws it lying: it is down at once.
+      if (fallen || rig.sinks) return onDown?.();
       // Into the figure's own space, along the ground; a blow from nowhere in particular knocks it any way.
       const dir = push ? push.clone() : new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5);
       dir.applyQuaternion(scaler.getWorldQuaternion(new THREE.Quaternion()).invert());
@@ -11946,6 +12078,12 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
     },
     setHolding(at) {
       holding = at;
+    },
+    aimAt(at) {
+      aimed = at;
+    },
+    holdReached() {
+      return rig.holdReached?.() ?? 1;
     },
     setGlow(k) {
       glowK = Math.max(0, k);

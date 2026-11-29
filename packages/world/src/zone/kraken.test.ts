@@ -7,8 +7,8 @@ import { newVoyage } from "../voyage/voyage";
 import { groupKinds } from "./gen";
 import { checkAbility, enemyAct } from "./combat";
 import { behaviourOf, hullReach } from "./behaviours";
-import { unitStrike } from "./kit";
-import { reachedByHand } from "./geometry";
+import { unitStrike, unitStrikes } from "./kit";
+import { atRail, mayAim, reachedByHand } from "./geometry";
 import { DECK_MARGIN, mastsOn, mastSteps, shipPlan } from "../voyage/voyage";
 import { SHIPS } from "../voyage/ships";
 import { hexDistance } from "@gantt-quest/core";
@@ -175,6 +175,45 @@ describe("a kraken", () => {
       enemyAct(ctx, arm, unitStrike(ctx.state, arm, "mast_grip")!, null);
       expect(arm.grip?.at).toEqual(mast);
     }
+  });
+
+  it("bites only at her rail while one of its arms holds the mast", () => {
+    const { state, id } = board();
+    state.encounter = { round: 3, order: [], init: {}, acting: [], done: [], budgets: {}, reacted: [], turnNo: 0, deadline: null };
+    const kraken = unit(state, id);
+    const ann = unit(state, "ann");
+    const arm = enemy(state, "kraken_arm", at(12, 2));
+    const stranger = enemy(state, "kraken_arm", at(12, 8));
+    kraken.group = arm.group = "surface1";
+    stranger.group = "surface2";
+    const beak = unitStrike(state, kraken, "crushing_beak")!;
+    // The sea starts at q 5: a step in from it she is inboard, beside it she is at the rail.
+    const inboard = { q: 3, r: 6 };
+    const rail = { q: 4, r: 6 };
+    expect(atRail(state.map, inboard)).toBe(false);
+    expect(atRail(state.map, rail)).toBe(true);
+    const aims = (pos: typeof rail) => {
+      ann.pos = pos;
+      return mayAim(state, kraken, beak, ann);
+    };
+    // Nobody holding on: it bites wherever she stands.
+    expect(aims(inboard)).toBe(true);
+    // An arm of another kraken holding on keeps nothing back.
+    stranger.grip = { at: at(2, 4), until: 4 };
+    expect(aims(inboard)).toBe(true);
+    // Its own arm holding the mast: at the rail only, and its bite is still to hand for that.
+    arm.grip = { at: at(2, 4), until: 4 };
+    expect(aims(inboard)).toBe(false);
+    expect(aims(rail)).toBe(true);
+    expect(unitStrikes(state, kraken).map((s) => s.id)).toContain("crushing_beak");
+    // What it does that is not kept to her rail is aimed as ever.
+    expect(mayAim(state, kraken, unitStrike(state, kraken, "ink_cloud")!, { ...ann, pos: inboard })).toBe(true);
+    // Once it lets go (or is cut down), it bites anywhere again.
+    state.encounter.round = 5;
+    expect(aims(inboard)).toBe(true);
+    state.encounter.round = 4;
+    arm.down = true;
+    expect(aims(inboard)).toBe(true);
   });
 
   it("lets a hero's own blow by hand (Bash) land on the head from four hexes off", () => {

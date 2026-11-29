@@ -174,6 +174,12 @@ export interface EnemyAbilityDef {
    * hand (zone/geometry.ts reachedByHand).
    */
   grip?: { rounds: number };
+  /**
+   * What becomes of it while it, or any of its own group (a Kraken's arms), has hold of the ship (`grip`, while it
+   * lasts): "never", not used at all; "rail", used only at someone at her rail (a deck hex beside the sea), as a Kraken
+   * held fast by its arms on her mast reaches no further aboard than her rail to bite.
+   */
+  whileGripping?: "never" | "rail";
   /** How much its user favours it, beside its other abilities: a multiplier on what it is worth (ai.ts bestAttack). */
   weight: number;
   /** How its numbers grow with level. */
@@ -219,7 +225,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   lash: { id: "lash", name: "Lash", damage: 6, potency: 3, weight: 1 },
   // ---- the kraken ----
   // Its beak, at whoever stands nearest the rail it has hold of: a terrible bite that tears.
-  crushing_beak: { id: "crushing_beak", name: "Crushing Beak", damage: 13, potency: 5, range: 4, saveOr: { effect: "bleeding", stacks: 2 }, onSave: { effect: "bleeding" }, weight: 2 },
+  crushing_beak: { id: "crushing_beak", name: "Crushing Beak", damage: 13, potency: 5, range: 4, saveOr: { effect: "bleeding", stacks: 2 }, onSave: { effect: "bleeding" }, whileGripping: "rail", weight: 2 },
   // A cloud of ink blown across the deck: everyone under it saves or fumbles their next blows.
   ink_cloud: { id: "ink_cloud", name: "Ink Cloud", damage: 4, potency: 4, range: 6, spread: { shape: "cluster", size: 7 }, saveOr: { effect: "fumbling" }, cooldown: 3, weight: 2 },
   // Its arms tighten round her: her timbers groan and give. Nobody aboard is struck, but the ship is.

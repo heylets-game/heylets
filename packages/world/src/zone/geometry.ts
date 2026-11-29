@@ -6,7 +6,8 @@
 import { hexDistance, hexNeighbors, inBounds, posKey, type HexPos } from "@gantt-quest/core";
 import { MOVE_COST, tileAt, tilesByKey, type Tile, type WorldMap } from "../map";
 import { crateAt } from "./crates";
-import { ENEMY_KIT } from "./kit";
+import { ENEMY_KIT, gripping, holdsShip } from "./kit";
+import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ENEMIES } from "../content";
 import { propOf } from "./props";
 import type { Side, Unit, Weather, ZoneState } from "./types";
@@ -107,13 +108,33 @@ export function reaches(map: WorldMap, a: Placed, b: Placed, aAt: HexPos = a.pos
  * ship's rail); it has hold of one of `a`'s side (Fettered by it: a Kraken's arm's Constrict), and `a` stands beside
  * them; or it is wrapped round her mast (Unit `grip`, while it lasts), and `a` stands beside the mast.
  */
+/** Whether a hex is at the rail: deck (or any ground) with the sea, or the map's edge, beside it. */
+export function atRail(map: WorldMap, pos: HexPos): boolean {
+  const here = tileAt(map, pos);
+  if (!here || here.biome === "water") return false;
+  // Every hex round it, off the map too (a hex off its edge is open water, as far as a rail goes).
+  const round: HexPos[] = [{ q: 1, r: 0 }, { q: -1, r: 0 }, { q: 0, r: 1 }, { q: 0, r: -1 }, { q: 1, r: -1 }, { q: -1, r: 1 }].map((d) => ({ q: pos.q + d.q, r: pos.r + d.r }));
+  return round.some((n) => {
+    const there = inBounds(n, map.grid) ? tileAt(map, n) : undefined;
+    return !there || there.biome === "water";
+  });
+}
+
+/**
+ * Whether this enemy may aim this ability at `target` just now: one its own having hold of the ship keeps to her rail
+ * (EnemyAbilityDef `whileGripping` "rail") is aimed only at someone standing at it while they hold on.
+ */
+export function mayAim(state: ZoneState, enemy: Unit, attack: { id: string }, target: Unit): boolean {
+  return ENEMY_ABILITIES[attack.id]?.whileGripping !== "rail" || !holdsShip(state, enemy) || atRail(state.map, target.pos);
+}
+
 export function reachedByHand(state: ZoneState, a: Placed, b: Unit, aAt: HexPos = a.pos): boolean {
   if (a.side === b.side || b.down) return false;
   const long = ENEMIES[b.kind]?.struckFrom ?? 0;
   if (long > 1 && hexDistance(aAt, b.pos) <= long) return true;
   const holds = state.units.some((u) => !u.down && u.side === a.side && u.conditions.some((c) => c.kind === "fettered" && c.by === b.id) && hexDistance(aAt, u.pos) <= 1);
   if (holds) return true;
-  return !!b.grip && !!state.encounter && state.encounter.round <= b.grip.until && hexDistance(aAt, b.grip.at) <= 1;
+  return gripping(state, b) && hexDistance(aAt, b.grip!.at) <= 1;
 }
 
 /** How far apart two units are: between their nearest hexes (`a` anchored at `aAt`). */

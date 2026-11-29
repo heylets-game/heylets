@@ -51,7 +51,10 @@ import { VoidBackdrop, type BackdropKind } from "./backdrop";
 import { CAVE_FLOOR, ZoneScenery } from "./zoneScenery";
 import { CombatView, cutawayButton, type CutSpot } from "./cutaway";
 import { FLOOR_RANGE, FightCamera, SHOT_BOX, type Box, type Lens, type ShotEnd } from "./fightCamera";
-import { HoverGlow } from "./hoverGlow";
+import { HoverGlow, type GlowColours } from "./hoverGlow";
+
+/** The outline round a figure a picked ability would strike: a hot red line and an ember glow, a blow's colours, not a click's brass. */
+const AIM_GLOW: GlowColours = { line: [1, 0.42, 0.34], lamp: [0.95, 0.2, 0.12] };
 import { buildTownDressing, type TownDressing } from "./townDressing";
 import { WaterMirror } from "./mirror";
 import { SEA_TROUGH, waterSmooth } from "./water";
@@ -422,6 +425,10 @@ const FLOORED_S = 1.4;
  * afloat with their head out, and the scramble back up onto the brink. ZoneView waits it out (dwell "sunk").
  */
 export const SINK = { fall: 0.7, under: 0.6, afloat: 0.9, climb: 0.7 };
+/** How long after you click a figure a blow of yours at it still lands where you clicked, in seconds (WorldRenderer.strikePoint). */
+const STRIKE_CLICK_S = 6;
+/** How much nearer than its middle the nearest part of a figure must be for a blow to land there instead, in world units. */
+const STRIKE_REACHED_NEARER = 1.2;
 /** Where open water's surface is drawn, for whoever goes into it. */
 const SEA_LEVEL = 0.14;
 /** The turn, about y, from `from` to `to` by the shorter way round. */
@@ -1179,6 +1186,9 @@ export class WorldRenderer {
   /** The halo round a figure the view points out (a which-one menu's row under the pointer; see `setUnitGlow`), and whose. */
   private unitGlow = new HoverGlow();
   private unitGlowId: string | null = null;
+  /** The glow round a figure the ability picked would strike if clicked (see `setAimGlow`), and whose: red, a blow's. */
+  private aimGlow = new HoverGlow(AIM_GLOW);
+  private aimGlowId: string | null = null;
   private sea: THREE.Mesh;
   private seaGrid: THREE.Mesh;
   private unitGroup = new THREE.Group();
@@ -1678,6 +1688,7 @@ export class WorldRenderer {
     this.post?.dispose();
     this.hoverGlow.dispose();
     this.unitGlow.dispose();
+    this.aimGlow.dispose();
     this.pathDot.geometry.dispose();
     this.pathDot.material.dispose();
     this.renderer.dispose();
@@ -2418,6 +2429,11 @@ export class WorldRenderer {
    * A unit holding someone (a Kraken's arm with a hero in its coils), turned to them and kept reached out to them; or,
    * with null, let go.
    */
+  /** How far this unit has reached out to what it holds (Figure.holdReached): 1, all the way; 0 for nobody there. */
+  holdReached(id: string): number {
+    return this.units.get(id)?.figure.holdReached() ?? 0;
+  }
+
   setHolding(id: string, toward: { x: number; y: number; z: number } | null) {
     const unit = this.units.get(id);
     if (!unit) return;
@@ -2723,8 +2739,10 @@ export class WorldRenderer {
     const ownSweep = !!signature?.sweeps;
     // It faces the first it catches, and stays so for the rest: turning to each would jerk it round mid-move.
     const caughtAlready = (playsOwn || ownSweep) && this.clock - (this.quakeAt.get(actorId) ?? -Infinity) <= 1;
-    if (!a.lying && !caughtAlready) a.turn = a.turnGoal = Math.atan2(t.goal.x - a.goal.x, t.goal.z - a.goal.z);
-    const hitAt = t.goal.clone().add(new THREE.Vector3(0, t.size * 0.4, 0.05));
+    const hitAt = this.strikePoint(actorId, a, targetId, t);
+    if (!a.lying && !caughtAlready) a.turn = a.turnGoal = Math.atan2(hitAt.x - a.goal.x, hitAt.z - a.goal.z);
+    // Where its blow is to land, for a move that reaches out to it (figures.ts Anim.aim).
+    a.figure.aimAt({ across: Math.hypot(hitAt.x - a.goal.x, hitAt.z - a.goal.z), up: hitAt.y - a.goal.y });
 
     if (QUAKES.has(ability)) {
       // It stays where it is and brings its weight down: dust rings out from its feet (once for the whole crew),
@@ -2812,6 +2830,31 @@ export class WorldRenderer {
       return land();
     }
     this.later(land, wait);
+  }
+
+  /**
+   * Where a blow from `a` at `t` lands, in the world. On most figures, its middle. On one that reaches far from where it
+   * stands (a Kraken's arm laid over the deck), the part struck: where you clicked it, for a blow of yours just
+   * clicked; else the part of it nearest whoever strikes.
+   */
+  private strikePoint(actorId: string, a: Unit, targetId: string, t: Unit): THREE.Vector3 {
+    const middle = t.goal.clone().add(new THREE.Vector3(0, t.size * 0.4, 0.05));
+    const clicked = this.clickedOn;
+    if (actorId === this.state?.you && clicked?.unit === targetId && this.clock - clicked.clock < STRIKE_CLICK_S) return clicked.at.clone();
+    let near: THREE.Vector3 | null = null;
+    let best = Infinity;
+    const at = new THREE.Vector3();
+    t.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !o.userData.body || !o.visible) return;
+      const g = o.geometry as THREE.BufferGeometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      at.copy(g.boundingSphere!.center).applyMatrix4(o.matrixWorld);
+      const d = (at.x - a.goal.x) ** 2 + (at.z - a.goal.z) ** 2;
+      if (d < best) [best, near] = [d, at.clone()];
+    });
+    // Only when it is well nearer than its middle: a figure standing whole on its hex is struck in the middle, as ever.
+    const toMiddle = (middle.x - a.goal.x) ** 2 + (middle.z - a.goal.z) ** 2;
+    return near && Math.sqrt(toMiddle) - Math.sqrt(best) > STRIKE_REACHED_NEARER ? near : middle;
   }
 
   /** The map lent to an enemy's own animation (signatureMoves.ts) of `ability`, from one unit at another (`t`). */
@@ -4328,7 +4371,23 @@ export class WorldRenderer {
   setUnitGlow(id: string | null) {
     if (id === this.unitGlowId) return;
     this.unitGlowId = id;
-    this.unitGlow.set(id === null ? null : (this.units.get(id)?.root ?? null));
+    this.unitGlow.set(id === null ? null : (this.units.get(id)?.root ?? null), this.glowCut(id));
+  }
+
+  /** How a figure's outline is cut: at the sea's surface for one standing in the water, so what is under it is not outlined. */
+  private glowCut(id: string | null): { above?: number } {
+    const unit = id === null ? undefined : this.units.get(id);
+    return unit && this.groundAt(unit.goal.x, unit.goal.z)?.biome === "water" ? { above: SEA_LEVEL } : {};
+  }
+
+  /**
+   * Outline one figure (by unit id) as the one the ability picked would land on if clicked, the whole of it however
+   * far it reaches (a Kraken's arm laid over the deck); or (null) let the outline fade. Apart from `setUnitGlow`.
+   */
+  setAimGlow(id: string | null) {
+    if (id === this.aimGlowId) return;
+    this.aimGlowId = id;
+    this.aimGlow.set(id === null ? null : (this.units.get(id)?.root ?? null), this.glowCut(id));
   }
 
   /**
@@ -5785,6 +5844,10 @@ export class WorldRenderer {
   private pickedPlace: string | null = null;
   /** The figure the last `pick` landed on, if it landed on one. */
   private pickedUnit: string | null = null;
+  /** Where on that figure the pointer met it, in the world. */
+  private pickedPoint: THREE.Vector3 | null = null;
+  /** The last figure clicked, where on it, and when: a blow of yours at it lands where you clicked (see `strikePoint`). */
+  private clickedOn: { unit: string; at: THREE.Vector3; clock: number } | null = null;
   /**
    * Where the last `pick`'s ray met the ground (undefined: nowhere), and the ground it was tried against: null when
    * the pick was settled before the ground was tried. For the frame loop, which wants the same hit for the hero's gaze.
@@ -5804,6 +5867,7 @@ export class WorldRenderer {
     // otherwise land on the ground behind. Clicking someone (other than yourself) means the hex they stand on.
     {
       this.pickedUnit = null;
+      this.pickedPoint = null;
       // Only figures that are shown: a ray meets hidden ones as well (three.js casts past `visible`), and one unseen
       // must not catch a click meant for whoever is drawn there.
       const entries = [...this.units.entries()].filter(([id, u]) => id !== this.state?.you && u.root.visible);
@@ -5813,6 +5877,7 @@ export class WorldRenderer {
       const unit = onFigure && others.find((u) => u.label === onFigure.object || within(u.root, onFigure.object));
       if (unit) {
         this.pickedUnit = entries.find(([, u]) => u === unit)?.[0] ?? null;
+        this.pickedPoint = onFigure.object === unit.label ? null : onFigure.point.clone();
         let best: Tile | null = null;
         let bestD = Infinity;
         for (const t of this.tiles) {
@@ -6217,6 +6282,7 @@ export class WorldRenderer {
       if (prop !== null && this.callbacks.onPropClick(prop)) return;
     }
     const pos = this.pick();
+    if (pos && this.pickedUnit && this.pickedPoint) this.clickedOn = { unit: this.pickedUnit, at: this.pickedPoint.clone(), clock: this.clock };
     if (pos) this.callbacks.onHexClick(pos, this.pickedPlace ?? undefined, this.pickedUnit ?? undefined);
   }
 
@@ -7046,8 +7112,10 @@ export class WorldRenderer {
     // was lit is found again here; with nothing lit this is two comparisons.)
     if (this.glowWhat !== null && !this.hoverGlow.lit) this.hoverGlow.set(this.glowRoot());
     if (!this.minigame) this.hoverGlow.draw(this.renderer, this.camera, dt, this.clock);
-    if (this.unitGlowId !== null && !this.unitGlow.lit) this.unitGlow.set(this.units.get(this.unitGlowId)?.root ?? null);
+    if (this.unitGlowId !== null && !this.unitGlow.lit) this.unitGlow.set(this.units.get(this.unitGlowId)?.root ?? null, this.glowCut(this.unitGlowId));
     if (!this.minigame) this.unitGlow.draw(this.renderer, this.camera, dt, this.clock);
+    if (this.aimGlowId !== null && !this.aimGlow.lit) this.aimGlow.set(this.units.get(this.aimGlowId)?.root ?? null, this.glowCut(this.aimGlowId));
+    if (!this.minigame) this.aimGlow.draw(this.renderer, this.camera, dt, this.clock);
     this.combat.clear();
     this.rise?.clear();
     this.reveal(dt);
