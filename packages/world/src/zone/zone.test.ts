@@ -3436,9 +3436,9 @@ describe("the Mage's class abilities", () => {
     expect(state.weather).toHaveLength(0);
   });
 
-  it("Chain Lightning: leaps to the nearest enemy within 2 hexes it has not struck, on and on, each struck once, until it misses", () => {
-    const lengths = new Set<number>();
-    for (let seed = 1; seed <= 24; seed++) {
+  it("Chain Lightning: leaps to every enemy it can reach within 2 hexes of the last, each saving once for half, and no further", () => {
+    const outcomes = new Set<boolean>();
+    for (let seed = 1; seed <= 12; seed++) {
       let { state, dummy } = party();
       state.rng = seed;
       const chain = [at(7, 6), at(9, 6), at(10, 6), at(8, 7)].map((p) => addDummy(state, p));
@@ -3446,21 +3446,18 @@ describe("the Mage's class abilities", () => {
       const apart = addDummy(state, at(13, 8));
       const events: ZoneEvent[] = [];
       state = must(state, { type: "use", by: "ann", unit: "ann", ability: "chain_lightning", target: chain[0] }, events);
-      const rolls = events.flatMap((e) => (e.t === "roll" && e.roll.kind === "attack" ? [e.roll] : []));
-      const struck = rolls.map((r) => r.target);
-      expect(struck[0]).toBe(chain[0]);
-      expect(new Set(struck).size).toBe(struck.length);
-      for (const id of struck) expect(chain).toContain(id);
-      expect(struck).not.toContain(apart);
-      expect(struck).not.toContain(dummy);
-      // Every strike but the last hit; the chain only stops short on a miss.
-      expect(rolls.slice(0, -1).every((r) => r.ok)).toBe(true);
-      if (rolls[rolls.length - 1].ok) expect(new Set(struck)).toEqual(new Set(chain));
-      lengths.add(struck.length);
+      expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
+      const saves = events.flatMap((e) => (e.t === "roll" && e.roll.kind === "save" && e.roll.label === "Chain Lightning" ? [e.roll] : []));
+      // Every one in the chain, once, whatever the dice: no miss breaks it.
+      expect(saves.map((r) => r.id)).toEqual(chain);
+      expect(saves.map((r) => r.id)).not.toContain(apart);
+      expect(saves.map((r) => r.id)).not.toContain(dummy);
+      const hits = events.filter((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.what === "chain_lightning");
+      expect(hits.map((h) => h.target)).toEqual(chain);
+      for (const [k, h] of hits.entries()) expect(!!h.dice?.halved).toBe(saves[k].ok);
+      for (const r of saves) outcomes.add(r.ok);
     }
-    // Over the seeds, it sometimes runs the whole chain and sometimes is cut short.
-    expect(lengths.has(4)).toBe(true);
-    expect([...lengths].some((n) => n < 4)).toBe(true);
+    expect(outcomes).toEqual(new Set([true, false]));
   });
 
   it("Roar of Thunder: never misses, always throws the enemy a hex back, and Stuns it unless it saves", () => {
