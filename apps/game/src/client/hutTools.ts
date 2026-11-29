@@ -25,6 +25,8 @@ export const ICON = {
   lamp: ["...##...", "...##...", "..####..", ".#....#.", ".#.##.#.", ".#.##.#.", "..####..", "...##..."],
   door: DOOR,
   check: ["........", ".......#", "......##", "#....##.", "##..##..", ".####...", "..##....", "........"],
+  /** Let go of the selected piece. */
+  close: ["##....##", "###..###", ".######.", "..####..", "..####..", ".######.", "###..###", "##....##"],
 };
 
 export interface ToolAction {
@@ -32,6 +34,8 @@ export interface ToolAction {
   icon: keyof typeof ICON;
   /** Shown as the tooltip, and read out by screen readers. */
   title: string;
+  /** A word or two beside the icon, where there is room for it (the selected piece's bar). Left out: the icon alone. */
+  label?: string;
   run(): void;
   active?: boolean;
 }
