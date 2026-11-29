@@ -62,7 +62,7 @@ describe("how an ability grows", () => {
     const made = diceFor(Math.max(2, ABILITIES.flail_strike.damage! - 2) + statBonus(9) + 3);
     expect(damageDice(user, ABILITIES.flail_strike)).toEqual(made);
     // A heal: the stat (never less than nothing) and half the level.
-    expect(healDiceFor(hero({ int_stat: 3 }, 4), ABILITIES.mend)).toEqual(diceFor(Math.max(2, ABILITIES.mend.heal! - 1) + 2));
+    withScales("mend", undefined, () => expect(healDiceFor(hero({ int_stat: 3 }, 4), ABILITIES.mend)).toEqual(diceFor(Math.max(2, ABILITIES.mend.heal! - 1) + 2)));
     // A shield: the level.
     expect(tacticFor(hero({}, 7), "raise_guard").shield?.shield).toBe(TACTICS.raise_guard.shield!.shield + 7);
     // To hit and the save it asks for: the stat's bonus.

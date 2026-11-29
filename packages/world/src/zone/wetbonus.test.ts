@@ -4,7 +4,8 @@ import { ABILITIES } from "../content";
 import { makeRng } from "../rng";
 import { resolveAbility } from "./combat";
 import type { Ctx } from "./engine";
-import { TACTICS } from "./kit";
+import { TACTICS, tacticOf } from "./kit";
+import { tacticFor } from "./abilityscale";
 import type { ZoneEvent } from "./types";
 
 // A wave or blast that does more to one who is Wet (Tactic `vsWet`) shows it with that one's dice, as a part of the
@@ -39,5 +40,31 @@ describe("a wave that does more to the Wet", () => {
       delete ABILITIES.test_wave;
       delete TACTICS.test_wave;
     }
+  });
+});
+
+describe("Shock does a share more to the Wet", () => {
+  it("10% more, half a percent more for each point of Dexterity, shown as Wet with its dice", () => {
+    expect(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 20, wis: 5 }, level: 3 }, "shock").against).toEqual({ condition: "wet", pct: 20 });
+    expect(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 0, wis: 5 }, level: 3 }, "shock").against?.pct).toBe(tacticOf("shock").against?.pct);
+    let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
+    state.aiOff = true;
+    const ann = standHero(state, "ann", at(4, 6), { classId: "devops_mage", level: 3, abilities: ["shock"], items: {} });
+    ann.stats = { ...ann.stats!, dex: 40, int_stat: 30 };
+    const wet = enemy(state, "bandit", at(6, 6), "g1", { hp: 900, maxHp: 900 }).id;
+    unit(state, wet).conditions.push({ kind: "wet", rounds: 9 });
+    state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
+    let seen = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const ctx: Ctx = { state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] };
+      resolveAbility(ctx, unit(ctx.state, "ann"), "shock", { target: wet });
+      const hit = ctx.events.find((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.target === wet);
+      if (!hit?.dice) continue;
+      seen++;
+      const extra = hit.dice.mods?.find((m) => m.name === "Wet")?.n ?? 0;
+      // 30% of what the blow came to before it, rounded down.
+      expect(extra).toBe(Math.floor((hit.dice.total - extra) * 0.3 + 1e-9));
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 });

@@ -34940,13 +34940,13 @@ exports[`golden B: hero abilities > mend 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
             1,
           ],
-          "plus": 3,
-          "total": 8,
+          "plus": 2,
+          "total": 9,
         },
         "t": "heal",
         "target": "ann",
@@ -35030,13 +35030,13 @@ exports[`golden B: hero abilities > mend 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
-            2,
+            6,
+            3,
           ],
-          "plus": 3,
-          "total": 10,
+          "plus": 2,
+          "total": 11,
         },
         "t": "heal",
         "target": "ann",
@@ -35120,12 +35120,12 @@ exports[`golden B: hero abilities > mend 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
             1,
           ],
-          "plus": 3,
+          "plus": 2,
           "total": 9,
         },
         "t": "heal",
@@ -79500,21 +79500,15 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 5,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            2,
+            3,
           ],
-          "mods": [
-            {
-              "n": 3,
-              "name": "Wet",
-            },
-          ],
-          "plus": 5,
-          "total": 7,
+          "plus": 2,
+          "total": 5,
         },
         "t": "hit",
         "target": "e101",
@@ -79552,7 +79546,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 895,
         "id": "e101",
         "pos": {
           "q": 2,

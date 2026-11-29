@@ -12,7 +12,7 @@ import { DEBUFFS, advantageOf, inPlay, UNTIMED_KEEPS, attackMade, addCondition, 
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { abilitySaveDc, abilityToHit, damageDice, healAmount, healDiceFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
@@ -834,6 +834,26 @@ const rollHeal = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = []): Rolle
   return rollShown(ctx.rng, dice, mods.reduce((n, m) => n + m.n, 0), false, mods);
 };
 
+/**
+ * What a blow of `tactic`'s adds against `victim` for a condition it has (Tactic `against`): its percentage of `base`,
+ * rounded down, shown under the condition's name. Nothing when it has no such condition.
+ */
+function againstMods(tactic: Tactic, victim: Unit, base: number): RollMod[] {
+  const a = tactic.against;
+  if (!a || !has(victim, a.condition)) return [];
+  const n = Math.floor((base * a.pct) / 100 + 1e-9);
+  return n > 0 ? [{ name: CONDITION_INFO[a.condition].name, n }] : [];
+}
+
+/** `rolled` raised by what its blow adds against `victim` (againstMods), shown with its other parts of the moment. */
+function addAgainst(rolled: Rolled, tactic: Tactic, victim: Unit): void {
+  for (const m of againstMods(tactic, victim, rolled.total)) {
+    rolled.plus += m.n;
+    rolled.total += m.n;
+    rolled.mods = [...(rolled.mods ?? []), m];
+  }
+}
+
 /** An ability's damage as `unit` would roll it now: its dice, grown by the hero, and what the moment adds in `plus`. What its tooltip shows. */
 export const damageRoll = (state: ZoneState, unit: Unit, def: AbilityDef): Dice => {
   const dice = damageDice(unit, def);
@@ -874,6 +894,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   if (tactic.wading && inWater(ctx.state, unit)) also.push({ name: "In water", n: tactic.wading });
   const dice = damageDice(unit, def);
   const rolled = rollDamage(ctx, unit, dice, also, roll.crit);
+  addAgainst(rolled, tactic, target);
   // Bulwark Strike: harder for the shield carried, but by no more than the most the blow could roll without it (no crit).
   if (tactic.bulwark) {
     const most = dice.n * dice.d + rolled.plus;
@@ -1156,7 +1177,7 @@ function useSweep({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean
   saveForHalf(ctx, swept, {
     stat: "agi", dc: saveDc(unit, def), label: def.name,
     amount: () => rolled,
-    more: (victim) => (tactic.vsWet && has(victim, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []),
+    more: (victim) => [...(tactic.vsWet && has(victim, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []), ...againstMods(tactic, victim, rolled)],
     hurt: { actor: unit.id, what: def.id, dice },
     onFail: (victim) => {
       if (!victim.down) sweepAlong(ctx, victim, line, unit.id);
@@ -1234,7 +1255,7 @@ function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean 
   saveForHalf(ctx, inIt, {
     stat: "agi", dc: saveDc(unit, def), label: def.name,
     amount: () => rolled,
-    more: (victim) => (tactic.vsWet && has(victim, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []),
+    more: (victim) => [...(tactic.vsWet && has(victim, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []), ...againstMods(tactic, victim, rolled)],
     hurt: { actor: unit.id, what: def.id, dice },
     onFail: (victim) => {
       afflict(ctx, unit, def, victim, false);
