@@ -411,6 +411,10 @@ export const WEAPON_GEAR: Record<string, GearProfile> = {
     stats: { int_stat: "very_high", dex: "very_high", vit: "very_low", agi: "very_low" },
     extras: { defence: "very_low", max_hp: "very_low", to_hit: "high", save_dc: "medium", crit: "low" },
   },
+  blunderbuss: {
+    stats: { dex: "very_high", str: "very_high", vit: "medium", agi: "very_low", wis: "very_low", int_stat: "very_low" },
+    extras: { defence: "medium", to_hit: "medium", save_dc: "medium", max_hp: "medium", saves: "low" },
+  },
   greatsword: {
     stats: { str: "very_high", vit: "high", wis: "medium" },
     extras: { to_hit: "medium", max_hp: "medium", shove: "low" },
