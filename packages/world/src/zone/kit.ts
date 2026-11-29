@@ -479,8 +479,8 @@ export const TACTICS: Record<string, Tactic> = {
   // Bard
   dissonance: spell(5, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   encore: mend(5, { cost: 1, steady: 1, cooldown: 1, scales: [{ what: "heal", by: "agi", add: 1, per: 4 }, { what: "heal", by: "int_stat", add: 1, per: 6 }] }),
-  blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true }),
-  soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, soothe: { range: 2 } },
+  blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 5 }] }),
+  soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, soothe: { range: 2 }, scales: [{ what: "heal", by: "agi", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
   peal: spell(4, { knockback: 1, knockSave: true }),
   clarion_call: mend(5, { cooldown: 2, ripple: 6 }),
   bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1 }),
