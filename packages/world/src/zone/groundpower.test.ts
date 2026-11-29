@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { posKey } from "@gantt-quest/core";
+import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
+import { makeRng } from "../rng";
+import { throwableFor, tacticFor } from "./abilityscale";
+import { THROWABLES, TACTICS } from "./kit";
+import { GROUND, placeSurface, standInSurface } from "./surfaces";
+import type { Ctx } from "./engine";
+import type { ZoneEvent, ZoneState } from "./types";
+
+// Ground can be grown by whoever lays it (GroundSurface `power`): more damage, more of what it leaves, a harder save.
+// An ability grows it through its Tactic `ground`, a thrown flask through its own `scales` with the thrower.
+
+const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
+
+function board() {
+  let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 1 }, flags: { shareTurns: true } });
+  state.aiOff = true;
+  Object.assign(standHero(state, "ann", at(3, 6), hero), { hp: 900, maxHp: 900 });
+  const foe = enemy(state, "bandit", at(8, 6), "g1", { hp: 900, maxHp: 900 }).id;
+  state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
+  return { state, foe };
+}
+
+const ticks = (ctx: Ctx, id: string) => ctx.events.filter((e): e is Extract<ZoneEvent, { t: "tick" }> => e.t === "tick" && e.target === id);
+const cond = (ctx: Ctx, id: string, kind: string) => unit(ctx.state, id).conditions.find((c) => c.kind === kind);
+
+describe("ground grown by its maker", () => {
+  it("fire as it always is: its own damage and a stack of Burning", () => {
+    const { state, foe } = board();
+    const ctx = ctxOf(state);
+    placeSurface(ctx, [unit(ctx.state, foe).pos], "fire", 3, "ann");
+    expect(ctx.state.surfaces[posKey(unit(ctx.state, foe).pos)].power).toBeUndefined();
+    expect(ticks(ctx, foe).map((t) => t.amount)).toEqual([GROUND.fire!.damage]);
+    expect(cond(ctx, foe, "burning")?.amount ?? 1).toBe(1);
+  });
+
+  it("fire with power: more damage and more Burning, each time it acts, and it says so on the hex", () => {
+    const { state, foe } = board();
+    const ctx = ctxOf(state);
+    const pos = unit(ctx.state, foe).pos;
+    placeSurface(ctx, [pos], "fire", 3, "ann", { damage: 3, applies: 2 });
+    expect(ctx.state.surfaces[posKey(pos)].power).toEqual({ damage: 3, applies: 2 });
+    expect(ticks(ctx, foe).map((t) => t.amount)).toEqual([(GROUND.fire!.damage as number) + 3]);
+    expect(cond(ctx, foe, "burning")?.amount).toBe(3);
+    standInSurface(ctx, unit(ctx.state, foe));
+    expect(ticks(ctx, foe).map((t) => t.amount)).toEqual([5, 5]);
+  });
+
+  it("poison and water leave more turns of what they leave", () => {
+    const { state, foe } = board();
+    const ctx = ctxOf(state);
+    placeSurface(ctx, [unit(ctx.state, foe).pos], "poison", 3, "ann", { applies: 3 });
+    expect(cond(ctx, foe, "poisoned")?.rounds).toBe(2 + 3);
+    const wet = ctxOf(state);
+    placeSurface(wet, [unit(wet.state, foe).pos], "water", 3, "ann", { applies: 1 });
+    expect(cond(wet, foe, "wet")?.rounds).toBe(2 + 1);
+  });
+
+  it("a fire set running through oil carries the power of the fire that lit it", () => {
+    const { state, foe } = board();
+    const ctx = ctxOf(state);
+    const pos = unit(ctx.state, foe).pos;
+    const beside = { q: pos.q + 1, r: pos.r };
+    placeSurface(ctx, [pos, beside], "oil", 4, null);
+    placeSurface(ctx, [beside], "fire", 2, "ann", { damage: 4 });
+    expect(ctx.state.surfaces[posKey(pos)]).toMatchObject({ kind: "fire", power: { damage: 4 } });
+    expect(ticks(ctx, foe).some((t) => t.amount === (GROUND.fire!.damage as number) + 4)).toBe(true);
+  });
+
+  it("an ability's ground grows with its user, from a part that counts what it leaves out as 0", () => {
+    const before = TACTICS.waterbolt;
+    TACTICS.waterbolt = { ...before, ground: {}, scales: [{ what: "ground.applies", by: "int_stat", add: 1, per: 5 }] };
+    try {
+      expect(tacticFor({ stats: { str: 5, int_stat: 12, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 }, "waterbolt").ground).toEqual({ applies: 2 });
+    } finally {
+      TACTICS.waterbolt = before;
+    }
+  });
+
+  it("a thrown flask grows with its thrower: its blast, the save against it and the ground it leaves", () => {
+    const thrower = { stats: { str: 10, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 };
+    // With no scales of its own it is as it is.
+    expect(throwableFor(thrower, THROWABLES.fire, 12)).toEqual({ damage: THROWABLES.fire.damage, heal: undefined, dc: 12 });
+    const bomb = {
+      ...THROWABLES.fire,
+      scales: [
+        { what: "damage" as const, by: "str" as const, add: 1, per: 2 },
+        { what: "save_dc" as const, by: "str" as const, add: 1, per: 5 },
+        { what: "ground.damage" as const, by: "str" as const, add: 1, per: 5 },
+      ],
+    };
+    const as = throwableFor(thrower, bomb, 12);
+    expect(as.dc).toBe(14);
+    expect(as.ground).toEqual({ damage: 2 });
+    expect(as.damage).not.toEqual(THROWABLES.fire.damage);
+  });
+});

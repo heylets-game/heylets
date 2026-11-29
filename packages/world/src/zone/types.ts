@@ -165,6 +165,19 @@ export interface GroundSurface {
   by: string | null;
   /** It does not wear off: the ground a map's modifier put there (zone/mods.ts). Whatever replaces it (water on fire) wears off as usual. */
   lasting?: boolean;
+  /** What its maker grew it by, over what ground of its kind does (surfaces.ts GROUND). None: as its kind always is. */
+  power?: GroundPower;
+}
+
+/**
+ * What a hex of ground is grown by, from whoever laid it (an ability's Tactic `ground`, a thrown flask's `ground`):
+ * `damage` more to its hurt, `applies` more of what it leaves (stacks of Burning, turns of Poisoned, Wet, Slowed or
+ * Prone), `dc` more to the save it asks (ice). Each 0 unless said.
+ */
+export interface GroundPower {
+  damage?: number;
+  applies?: number;
+  dc?: number;
 }
 
 /**
