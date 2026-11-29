@@ -404,8 +404,8 @@ export const TACTICS: Record<string, Tactic> = {
   butt_stroke: melee(),
   harpoon_shot: shot(6, { pull: 2, cooldown: 3 }),
   barbed_line: shot(3),
-  slicing_wind: spell(6, { stride: 1 }),
-  winds_blessing: mend(5, { cost: 1, tailwind: 1, cooldown: 1 }),
+  slicing_wind: spell(6, { stride: 1, scales: standardScaling("int_stat") }),
+  winds_blessing: mend(5, { cost: 1, tailwind: 1, cooldown: 1, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }, { what: "heal", by: "dex", add: 1, per: 4 }] }),
   waterbolt: spell(6, { surface: { kind: "water", rounds: 3 } }),
   lightning_strike: spell(5, { vsWet: 3, cooldown: 2 }),
   // Mage class abilities
