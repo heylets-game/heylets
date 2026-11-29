@@ -97,6 +97,8 @@ describe("how an ability grows", () => {
     // Level keeps its own count, and so does another number or another size of step.
     const apart: AbilityScale[] = [{ what: "damage", by: "str", add: 1, per: 2 }, { what: "damage", by: "level", add: 1, per: 2 }, { what: "to_hit", by: "str", add: 1, per: 5 }, { what: "damage", by: "dex", add: 2, per: 5 }];
     expect(pooled(apart)).toEqual(apart);
+    // Grown from a list made anywhere, not only an ability's own, the stats still count together.
+    expect(grown([{ what: "heal", by: "vit", add: 1, per: 4 }, { what: "heal", by: "wis", add: 1, per: 4 }], "heal", hero({ vit: 6, wis: 6 }), 0)).toBe(3);
     // Rally: half a percent for every 5 of Intelligence and Agility together.
     expect(tacticFor(hero({ int_stat: 7, agi: 8 }), "hornpipe").rally?.pct).toBe(11.5);
   });
