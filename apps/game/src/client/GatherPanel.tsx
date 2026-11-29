@@ -111,20 +111,23 @@ export function GatherPanel({ spot, pier, at, hole, vessel = null, gilded = fals
     setPaid(next.paid ?? null);
     setXp(next.xp ?? null);
   };
-  const run = async (call: () => Promise<GatherStatus & { paid?: Resources; xp?: XpResult }>) => {
+  /** Resolves true when the call went through. */
+  const run = async (call: () => Promise<GatherStatus & { paid?: Resources; xp?: XpResult }>): Promise<boolean> => {
     setBusy(true);
     setError(null);
     try {
       apply(await call());
+      return true;
     } catch (e) {
       setError((e as Error).message);
       // Whatever went wrong, show where the outing really stands.
       await api.gather().then(setStatus, () => undefined);
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  const step = (choice: GatherChoice) => run(() => api.gatherStep(choice));
+  const step = async (choice: GatherChoice) => void (await run(() => api.gatherStep(choice)));
 
   const latest = status?.outing ?? null;
   // An outing still open is shown wherever the player stands. One already finished at another spot is not:
@@ -162,8 +165,11 @@ export function GatherPanel({ spot, pier, at, hole, vessel = null, gilded = fals
     if (!status && !error) return null;
     if (!open || open.sitting) return <Fishing pier={from.spot} at={from.at} hole={from.at === atHex ? atHole : undefined} vessel={vessel} gilded={gilded} world={renderer.current} onRod={onRod} onClose={onClose} onStamina={onStamina} onPaid={onPaid} />;
   }
-  // Felling is played in the Harbor itself, through the hero's eyes: no panel over it.
-  if (outing?.felling && outing.spot === spot) {
+  // Felling is played in the Harbor itself, through the hero's eyes: no panel over it, before a round or after.
+  if (spot === "felling" && !status && !error) return null;
+  // Its own card says how to play and starts the outing (an old outing from before felling changed, or one open
+  // at another spot, falls through to the panel to be carried home).
+  if (spot === "felling" && status && (!outing || (outing.felling && outing.spot === spot))) {
     return (
       <FellingGame
         outing={outing}
@@ -174,7 +180,7 @@ export function GatherPanel({ spot, pier, at, hole, vessel = null, gilded = fals
         staminaLeft={left}
         renderer={renderer}
         step={step}
-        again={() => void run(() => api.gatherStart(spot))}
+        start={() => run(() => api.gatherStart(spot))}
         onClose={onClose}
       />
     );
