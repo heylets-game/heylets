@@ -550,8 +550,8 @@ export const TACTICS: Record<string, Tactic> = {
   hex: spell(6),
   soul_drain: spell(5, { cooldown: 3 }),
   sink: spell(6, { drowns: 1 }),
-  vile_splash: spell(5, { surface: { kind: "poison", rounds: 3 } }),
-  drink_deeply: { ...guard(), cooldown: 3, sicken: 2 },
+  vile_splash: spell(5, { surface: { kind: "poison", rounds: 3 }, scales: standardScaling("int_stat") }),
+  drink_deeply: { ...guard(), cooldown: 3, sicken: 2, scales: [{ what: "heal", by: "dex", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
   pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, drowns: 1 }),
   // Warlock class abilities
   curse_of_drowning: spell(5, { cost: 1, cooldown: 4, sure: true, curse: DROWNING_CURSE, dice: { n: 1, d: 4, plus: 2 } }),
