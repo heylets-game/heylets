@@ -1,5 +1,5 @@
 // Below deck: a ship's hold, as a stage in the world (WorldRenderer.startMinigame). Going down the hatch, the view
-// drops into it: planked floor, curved sides on their ribs, beams overhead, cargo stowed, a lantern swinging, and the
+// drops into it: planked floor, curved sides on their ribs, beams overhead, crates and casks stowed, a lantern swinging, and the
 // bilge water on the floor rising as she takes it on. Each leak in her hull is a split in the planking with the sea
 // spurting through; pointing at one lights it, and a click patches it (whoever drew the stage says what that does:
 // `onPatch`, the hold's wood spent in the rules). A patch is nailed over it with a few hammer blows.
@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import type { WorldMinigame } from "./WorldRenderer";
 import { audio } from "../audio/engine";
+import { crateBox } from "./caveProps";
 
 /** A leak as the stage draws it (voyage.ts Leak): which side, how far along (-1 aft to 1 forward), how low (0 to 1). */
 export interface HoldLeak {
@@ -38,7 +39,6 @@ const SPURT = { drops: 30, speed: 2.6 };
 const PLANK = new THREE.MeshLambertMaterial({ color: "#6a4a2e", flatShading: true });
 const PLANK_DARK = new THREE.MeshLambertMaterial({ color: "#4e3520", flatShading: true });
 const RIB = new THREE.MeshLambertMaterial({ color: "#3d2816", flatShading: true });
-const CARGO = new THREE.MeshLambertMaterial({ color: "#8a6a42", flatShading: true });
 const PATCH = new THREE.MeshLambertMaterial({ color: "#b48a56", flatShading: true });
 const HOLE = new THREE.MeshBasicMaterial({ color: "#0d1418" });
 const DROP = new THREE.MeshBasicMaterial({ color: "#a9c2c9", transparent: true, opacity: 0.75, depthWrite: false });
@@ -151,7 +151,28 @@ export class HoldStage implements WorldMinigame {
     for (const x of [-0.22, 0.22]) put(new THREE.BoxGeometry(0.05, HOLD.deep, 0.05), RIB, x, HOLD.deep / 2, 0.15, 0).rotation.x = -0.25;
     for (let y = 0.2; y < HOLD.deep; y += 0.25) put(new THREE.BoxGeometry(0.44, 0.03, 0.05), PLANK, 0, y, 0.15 + (HOLD.deep / 2 - y) * 0.25);
     // Cargo stowed along her sides: crates and casks.
-    for (const [x, z, w] of [[-1.25, -2.2, 0.5], [-1.2, -1.5, 0.4], [1.25, -2.4, 0.45], [1.2, 1.6, 0.5], [-1.25, 2.2, 0.42]]) put(new THREE.BoxGeometry(w, w, w), CARGO, x, w / 2 + 0.03, z);
+    // (Each crate: where it stands, its size, how it is turned, and a smaller one lashed on top of it, if any.)
+    const CRATES: [x: number, z: number, size: number, turn: number, top?: number][] = [
+      [-1.25, -2.2, 0.5, 0.08, 0.32],
+      [-1.2, -1.5, 0.4, -0.12],
+      [1.25, -2.4, 0.45, 0.1],
+      [1.2, 1.6, 0.5, -0.06, 0.34],
+      [-1.25, 2.2, 0.42, 0.15],
+    ];
+    for (const [x, z, size, turn, top] of CRATES) {
+      const crate = new THREE.Group();
+      crate.position.set(x, 0.03, z);
+      crate.rotation.y = turn;
+      crateBox(crate, size, 0);
+      if (top) {
+        const upper = new THREE.Group();
+        upper.position.set(0, size, 0);
+        upper.rotation.y = -turn * 3;
+        crateBox(upper, top, 0);
+        crate.add(upper);
+      }
+      this.room.add(crate);
+    }
     for (const [x, z] of [[1.25, -1.6], [-1.3, 1.4], [1.3, 2.4]]) put(new THREE.CylinderGeometry(0.2, 0.2, 0.46, 10), PLANK, x, 0.26, z);
   }
 
