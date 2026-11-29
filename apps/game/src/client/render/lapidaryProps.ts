@@ -47,8 +47,8 @@ function scroll(b: Builder, i: number, radius: number, length: number, x: number
 function scrollEnd(b: Builder, i: number, radius: number, length: number, x: number, y: number, z: number) {
   const roll = b.roll(PARCHMENT[i % PARCHMENT.length], radius, length, x, y, z, 7);
   roll.rotation.set(Math.PI / 2, 0, 0);
-  // The dark of the roll's hollow end.
-  b.post("#8a7650", radius * 0.45, radius * 0.45, 0.004, x, y, z + length / 2, 6).rotation.x = Math.PI / 2;
+  // The dark of the roll's hollow end, a hair proud of it so the two do not fight over the same depth.
+  b.post("#8a7650", radius * 0.45, radius * 0.45, 0.004, x, y, z + length / 2 + 0.004, 6).rotation.x = Math.PI / 2;
 }
 
 /**
@@ -476,7 +476,10 @@ export const LAPIDARY_MODELS: Record<string, (b: Builder) => void> = {
 /** The pigeonholes, shared by the plain rack and the one with a candle. */
 function scrollRack(b: Builder) {
   const [W, D, Z] = [0.98, 0.36, -0.14];
-  b.box(DARK_WOOD, W, 1.5, D, 0, 0, Z);
+  // Open-fronted: a back, two sides and a cupboard at the foot, so the holes and the charts in them show.
+  b.box(DARK_WOOD, W, 1.5, 0.03, 0, 0, Z - D / 2 + 0.015);
+  for (const x of [-W / 2 + 0.025, W / 2 - 0.025]) b.box(DARK_WOOD, 0.05, 1.5, D, x, 0, Z);
+  b.box(DARK_WOOD, W, 0.32, D, 0, 0, Z);
   b.box("#4a321c", W + 0.06, 0.06, D + 0.04, 0, 1.5, Z);
   // The cupboard at the foot.
   for (const x of [-0.23, 0.23]) {
@@ -492,14 +495,15 @@ function scrollRack(b: Builder) {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const [cx, cy] = [x0 + (c + 0.5) * cw, y0 + r * ch + 0.03];
-      // Two or three charts to a hole, one in four of them pulled a little way out.
+      // Two or three charts to a hole, standing out past the rack's face (level with it, their ends and the face
+      // flicker), one in four of them pulled a little further out.
       const n = 2 + ((r + c) % 2);
       for (let k = 0; k < n; k++) {
         const out = (r * 4 + c + k) % 5 === 0 ? 0.12 : 0;
-        scrollEnd(b, i++, 0.04, 0.32, cx - 0.05 + (k % 2) * 0.1, cy + 0.04 + Math.floor(k / 2) * 0.08, Z + 0.02 + out);
+        scrollEnd(b, i++, 0.04, 0.32, cx - 0.05 + (k % 2) * 0.1, cy + 0.04 + Math.floor(k / 2) * 0.08, Z + 0.09 + out);
       }
     }
   }
   // A chart that has slipped half out of a hole, its ribbon hanging.
-  b.box(RIBBONS[0], 0.02, 0.2, 0.005, x0 + 1.5 * cw, y0 + 2 * ch - 0.12, Z + D / 2 + 0.12);
+  b.box(RIBBONS[0], 0.02, 0.2, 0.005, x0 + 1.5 * cw, y0 + 2 * ch - 0.12, Z + D / 2 + 0.19);
 }
