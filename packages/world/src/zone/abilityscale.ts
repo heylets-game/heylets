@@ -225,13 +225,17 @@ export function damageDice(unit: Pick<Unit, "stats" | "level">, def: AbilityDef,
   return set && amount === from ? set : diceFor(amount);
 }
 
-/** The number a heal's dice are made from, `heal` (the ability's own when not given) grown as the ability grows its heals. */
-export function healAmount(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal = def.heal ?? 0): number {
-  return grown(scalesOf(def.id), "heal", unit, Math.max(2, heal - 1));
+/**
+ * The number a heal's dice are made from, `heal` (the ability's own when not given) grown as the ability grows its heals,
+ * by `share` of that growth (all of it unless said: a Clarion Call's ripple gets half, Tactic `rippleGrowth`).
+ */
+export function healAmount(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal = def.heal ?? 0, share = 1): number {
+  const base = Math.max(2, heal - 1);
+  return base + (grown(scalesOf(def.id), "heal", unit, base) - base) * share;
 }
 
 /** The dice `unit` heals with, with `def`: from its `heal` (or `heal` given, a Clarion Call's ripple), grown, then made into dice. */
-export const healDiceFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal?: number): Dice => diceFor(healAmount(unit, def, heal));
+export const healDiceFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal?: number, share?: number): Dice => diceFor(healAmount(unit, def, heal, share));
 
 /** What `unit`'s ability adds to its roll to hit besides proficiency: its `to_hit` growth (by default, its stat's bonus). */
 export const abilityToHit = (unit: Pick<Unit, "stats" | "level">, ability: string): number => Math.floor(grown(scalesOf(ability), "to_hit", unit, 0));
