@@ -41,7 +41,7 @@ export const LEVELUP_AUTO_ALLOC: Record<string, StatKey[]> = {
   staff_sage:     ["int_stat", "wis"],
   refactor_rogue: ["dex", "agi"],
   sre_warden:     ["vit", "str"],
-  data_warlock:   ["int_stat", "agi"],
+  data_warlock:   ["int_stat", "dex"],
 };
 
 // Free points awarded on a level that gives them (in addition to the auto-allocation above): every

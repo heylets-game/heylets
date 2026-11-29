@@ -940,7 +940,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
     if (extra > 0) rolled.mods = [...(rolled.mods ?? []), { name: "Shield", n: extra }];
   }
   const dealt = damage(ctx, target, rolled.total, { actor: unit.id, what: def.id, crit: roll.crit, dice: rolled });
-  drainInto(ctx, unit, dealt, def.drain, def.id);
+  drainInto(ctx, unit, dealt, tactic.drainPct !== undefined ? { ...def.drain, share: tactic.drainPct / 100 } : def.drain, def.id);
   // A Warlock's critical hits drag the target under (Riptide).
   if (roll.crit && unit.kind === "data_warlock") drown(ctx, target, 1);
   afflict(ctx, unit, def, target, true);

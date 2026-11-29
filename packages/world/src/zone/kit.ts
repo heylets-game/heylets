@@ -122,6 +122,8 @@ export interface Tactic {
   bind?: { slowed: number; stunned: number };
   /** Ally: takes every harmful condition off them (Restore). */
   cleanse?: boolean;
+  /** A share of what the blow dealt, as a percentage, that heals its user (Soul Drain: 40, growing with no top). Over its AbilityDef `drain`. */
+  drainPct?: number;
   /** Extra damage when the roll to hit had advantage. */
   edge?: number;
   /** A share more damage when the roll to hit had advantage, as a percentage of what the blow does (Stab: 10, growing with Dexterity). */
@@ -547,8 +549,8 @@ export const TACTICS: Record<string, Tactic> = {
   bulwark_strike: melee({ cooldown: 3, bulwark: BULWARK }),
   taunt: { ...guard(), cost: 2, cooldown: 4, taunt: TAUNT },
   // Warlock
-  hex: spell(6),
-  soul_drain: spell(5, { cooldown: 3 }),
+  hex: spell(6, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "dex", add: 1, per: 5 }] }),
+  soul_drain: spell(5, { cooldown: 3, drainPct: 40, scales: [...standardScaling("int_stat"), { what: "drainPct", by: "dex", add: 1, per: 4 }, { what: "drainPct", by: "int_stat", add: 1, per: 8 }] }),
   sink: spell(6, { drowns: 1 }),
   vile_splash: spell(5, { surface: { kind: "poison", rounds: 3 }, scales: standardScaling("int_stat") }),
   drink_deeply: { ...guard(), cooldown: 3, sicken: 2, scales: [{ what: "heal", by: "dex", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
