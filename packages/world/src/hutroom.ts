@@ -5,7 +5,7 @@
 // Durable Object checks each request against the rules here: where the walls
 // are, where a furnishing may stand, and that furniture is walked around.
 
-import { onFloorPart, squaredWalls } from "./roomedges";
+import { onFloorPart, squaredWalls, wallOutline, type WallCut } from "./roomedges";
 import type { HutFinish } from "./finishes";
 import { allHexesInGrid, posKey, type HexGrid, type HexPos } from "@gantt-quest/core";
 import { harborPoi, type HarborPlayer, type EmoteMessage, type EmoteRequest, type LookMessage, type LookRequest, type XpMessage } from "./harbor";
@@ -475,6 +475,65 @@ export function wallFaces(room: WorldMap): { pos: HexPos; side: number }[] {
     if (!tallWall(t)) continue;
     HEX_DIRS.forEach((d, side) => {
       if (!floorProblem(room, { q: t.q + d.q, r: t.r + d.r })) out.push({ pos: { q: t.q, r: t.r }, side });
+    });
+  }
+  return out;
+}
+
+/** A stretch of a back or side wall that faces the room's floor: from `x0, z0` to `x1, z1` (left to right as seen from the room), facing `nx, nz`. */
+export interface WallSheet {
+  pos: HexPos;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  nx: number;
+  nz: number;
+}
+
+/**
+ * Every stretch of a back or side wall that faces the room's floor, as the walls are drawn: each tall wall's
+ * column (`wallOutline`: a whole hex, or what is left of it where the room's walls are cut straight, `cuts`)
+ * dressed wherever the floor lies in front of it, the part a cut wall gave up counted as floor. So a room's
+ * walls are covered in one run from corner to corner, though some of the wall along it faces only another
+ * wall's floor half (where a row stops short), or only part of one of its own sides does. Not the doorway.
+ */
+export function wallSheets(room: WorldMap, cuts: ReadonlyMap<string, WallCut> = squaredWalls(room)): WallSheet[] {
+  const floorAt = (x: number, z: number) => {
+    const pos = hexAt(x, z);
+    if (!floorProblem(room, pos)) return true;
+    const cut = cuts.get(posKey(pos));
+    const mid = hexCentre(pos);
+    return !!cut && onFloorPart(cut, x - mid.x, z - mid.z);
+  };
+  // Each face is looked along in twelfths: where the floor in front of it starts or stops is always at a quarter,
+  // a third or a half of a face (another hex's corner or middle), and so at the end of a twelfth.
+  const PIECES = 12;
+  const out: WallSheet[] = [];
+  for (const t of room.tiles) {
+    if (!tallWall(t)) continue;
+    const pos = { q: t.q, r: t.r };
+    const mid = hexCentre(pos);
+    const outline = wallOutline(cuts.get(posKey(pos)));
+    // Which way round the outline runs, so each face's outward side is known (the corner's is not convex).
+    const turn = Math.sign(outline.reduce((s, [x, z], i) => s + x * outline[(i + 1) % outline.length][1] - outline[(i + 1) % outline.length][0] * z, 0));
+    outline.forEach(([ax, az], i) => {
+      const [bx, bz] = outline[(i + 1) % outline.length];
+      const len = Math.hypot(bx - ax, bz - az);
+      const [nx, nz] = [(turn * (bz - az)) / len, (-turn * (bx - ax)) / len];
+      const at = (k: number) => [mid.x + ax + ((bx - ax) * k) / PIECES, mid.z + az + ((bz - az) * k) / PIECES] as const;
+      let from = -1;
+      for (let k = 0; k <= PIECES; k++) {
+        const [px, pz] = at(k + 0.5);
+        const facing = k < PIECES && floorAt(px + nx * 0.02, pz + nz * 0.02);
+        if (facing && from < 0) from = k;
+        if (facing || from < 0) continue;
+        let [[x0, z0], [x1, z1]] = [at(from), at(k)];
+        // Left to right as seen from the room is along (nz, -nx).
+        if ((x1 - x0) * nz - (z1 - z0) * nx < 0) [x0, z0, x1, z1] = [x1, z1, x0, z0];
+        out.push({ pos, x0, z0, x1, z1, nx, nz });
+        from = -1;
+      }
     });
   }
   return out;
