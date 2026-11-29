@@ -44,6 +44,12 @@ export interface SeaThingDef {
   blast?: { reach: number; hull: number };
   /** A blast leaves it be (a rock; something under the water). */
   blastProof?: true;
+  /**
+   * How many of it a stretch of sea brings, `min` to `max` (drift.ts plannedThings), spread out along it, rather than
+   * rolled at random among the rest (its `weight` then 0): for something there should be a few of on every trip,
+   * never none and never a crowd. They come down anywhere from her path out to the edge of the field.
+   */
+  perTrip?: { min: number; max: number };
 }
 
 /** What a crate may hold. */
@@ -65,8 +71,8 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
   rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 8, blastProof: true },
   // A keg of gunpowder, banded red. Fired on from well off, it is a fireball and a way through whatever was round it;
   // let into her side, it holes her worse than a rock.
-  // TUNING: about one in sixteen of what drifts by; set off against her it costs a Sloop a fifth of her hull.
-  powder: { id: "powder", name: "Powder keg", size: 0.45, pace: 1, weight: 2, cannon: { hits: 1, does: "sinks" }, blast: { reach: 1.8, hull: 12 } },
+  // TUNING: two to four on a stretch; set off against her it costs a Sloop a fifth of her hull.
+  powder: { id: "powder", name: "Powder keg", size: 0.45, pace: 1, weight: 0, perTrip: { min: 2, max: 4 }, cannon: { hits: 1, does: "sinks" }, blast: { reach: 1.8, hull: 12 } },
   // Trouble (voyage/trouble.ts): never rolled among what drifts by (weight 0), but sent on its own plan. Steered
   // round, it goes by; met, it comes aboard.
   raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0, cannon: { hits: 2, does: "sinks" } },

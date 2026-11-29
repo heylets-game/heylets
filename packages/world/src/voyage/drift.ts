@@ -19,7 +19,7 @@
 // her (ahead is +), 0,0 at the middle of her deck.
 
 import { makeRng, seedFromString } from "../rng";
-import { SEA_THINGS, rollSeaThing, type SeaThingId } from "./seathings";
+import { SEA_THINGS, SEA_THING_IDS, rollSeaThing, type SeaThingId } from "./seathings";
 import { troublePlan } from "./trouble";
 
 /** The numbers of the trouble a stretch sends (voyage/trouble.ts), apart from everything else that drifts by. */
@@ -65,6 +65,38 @@ export interface Piece {
 }
 /** The numbers of what a voyage puts adrift itself (Piece), apart from everything the sea sends. */
 export const PIECES_N = 2_000_000;
+/** The numbers of what the sea sends by plan, so many a trip (seathings.ts `perTrip`: plannedThings). */
+export const PLANNED_N = 1_500_000;
+
+/** Of the things a stretch of sea brings by plan (`perTrip`), how far out from her path they may come, in hexes. */
+const PLANNED_OFF = { near: 0.2, far: DRIFT_FAR } as const;
+
+const plans = new Map<string, { kind: SeaThingId; at: number; x: number }[]>();
+/**
+ * What the sea sends a stretch by plan (seathings.ts `perTrip`): of each such kind, so many, each in its own share of
+ * the stretch (a little either way inside it), on either side, anywhere from her path out. The same every time for
+ * the same sea. Numbered PLANNED_N on, in this order.
+ */
+export function plannedThings(sea: { seed: string; ms: number }): { kind: SeaThingId; at: number; x: number }[] {
+  const key = `${sea.seed}|${sea.ms}`;
+  let plan = plans.get(key);
+  if (plan) return plan;
+  if (plans.size > 64) plans.clear();
+  const rng = makeRng(seedFromString(`${sea.seed}|planned`));
+  plan = [];
+  for (const id of SEA_THING_IDS) {
+    const per = SEA_THINGS[id].perTrip;
+    if (!per) continue;
+    const count = rng.int(per.min, per.max);
+    for (let i = 0; i < count; i++) {
+      const at = ((i + 0.15 + rng.next() * 0.7) / count) * sea.ms * 0.92;
+      const x = (rng.chance(0.5) ? -1 : 1) * (PLANNED_OFF.near + rng.next() * (PLANNED_OFF.far - PLANNED_OFF.near));
+      plan.push({ kind: id, at, x });
+    }
+  }
+  plans.set(key, plan);
+  return plan;
+}
 
 /** A turn of the helm: when, and which way (-1 to port, +1 to starboard). */
 export interface Steer {
@@ -85,6 +117,10 @@ function born(sea: Sea, n: number): { kind: SeaThingId; at: number; x: number; p
   if (n >= PIECES_N) {
     const piece = sea.pieces?.find((p) => p.n === n);
     return piece ? { kind: piece.kind, at: piece.at, x: piece.x, pace: DRIFT_PACE * SEA_THINGS[piece.kind].pace, ahead: piece.y } : null;
+  }
+  if (n >= PLANNED_N) {
+    const thing = plannedThings(sea)[n - PLANNED_N];
+    return thing ? { kind: thing.kind, at: thing.at, x: thing.x, pace: DRIFT_PACE * SEA_THINGS[thing.kind].pace } : null;
   }
   if (n >= TROUBLE_N) {
     const planned = troublePlan(sea)[n - TROUBLE_N];
@@ -140,6 +176,13 @@ export function driftField(sea: Sea, t: number, steers: readonly Steer[], taken:
     const at = driftAt(sea, p.n, t, steers);
     if (at) out.push(at);
   }
+  // What it sends so many of a trip (perTrip).
+  const plannedCount = plannedThings(sea).length;
+  for (let n = PLANNED_N; n < PLANNED_N + plannedCount; n++) {
+    if (taken.has(n)) continue;
+    const at = driftAt(sea, n, t, steers);
+    if (at) out.push(at);
+  }
   // And whatever trouble the stretch sends, on its own plan.
   const trouble = troublePlan(sea).length;
   for (let n = TROUBLE_N; n < TROUBLE_N + trouble; n++) {
@@ -153,7 +196,8 @@ export function driftField(sea: Sea, t: number, steers: readonly Steer[], taken:
 /**
  * A harpoon loosed at time `t` from `gun` along `aim` (any length: only its direction counts), reaching `reach`
  * hexes: the first thing it meets, or null if it meets none. A thing is met if the shot passes within the
- * thing's own size of its middle (plus `slack`, for the moment between the player's eye and the server's clock).
+ * thing's own size of its middle (plus `slack`: a forgiving aim, and the moment between the player's eye and the
+ * server's clock), or comes down short of it by no more than that.
  */
 export function harpoonHit(sea: Sea, t: number, steers: readonly Steer[], taken: ReadonlySet<number>, gun: { x: number; y: number }, aim: { x: number; y: number }, reach: number, slack = 0): Drifting | null {
   const len = Math.sqrt(aim.x * aim.x + aim.y * aim.y);
@@ -164,9 +208,11 @@ export function harpoonHit(sea: Sea, t: number, steers: readonly Steer[], taken:
   for (const thing of driftField(sea, t, steers, taken)) {
     const [dx, dy] = [thing.x - gun.x, thing.y - gun.y];
     const along = dx * ux + dy * uy;
-    if (along <= 0 || along > reach) continue;
+    const near = SEA_THINGS[thing.kind].size + slack;
+    // (A thing just past where it comes down is taken too, as one just off its line is.)
+    if (along <= 0 || along > reach + near) continue;
     const off = Math.abs(dx * uy - dy * ux);
-    if (off <= SEA_THINGS[thing.kind].size + slack && along < bestAlong) [best, bestAlong] = [thing, along];
+    if (off <= near && along < bestAlong) [best, bestAlong] = [thing, along];
   }
   return best;
 }

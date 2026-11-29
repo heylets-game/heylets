@@ -85,7 +85,7 @@ export interface StationDef {
   farReach?: number;
 }
 export const STATIONS: Record<StationKind, StationDef> = {
-  harpoon: { name: "Harpoon gun", blurb: "Loose a line at something adrift and haul it aboard.", reload: 2400, reach: 7.5, slack: 0.3 },
+  harpoon: { name: "Harpoon gun", blurb: "Loose a line at something adrift and haul it aboard.", reload: 2400, reach: 7.5, slack: 0.75 },
   helm: { name: "Helm", blurb: "Put her over to port or starboard: clear of a rock, or nearer the salvage.", reload: LANE_MS },
   // A cannon fires at what is in the water on its side, in a fight: once a round however many work it, and for a
   // turn's action from whoever does. No roll to hit: a ball fired at something that close finds it.

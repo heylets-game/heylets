@@ -254,7 +254,8 @@ describe("the stretch", () => {
 
   it("sends nothing aboard on calm seas (a dev switch), and sails her through, rocks and all", () => {
     const events: ZoneEvent[] = [];
-    let state = must(atSea(), { type: "dev", by: "ann", dev: { op: "calm_sea", on: true } });
+    // (Sturdy enough to take whatever she meets unsteered: rocks, and the powder kegs every stretch brings.)
+    let state = must(atSea({ ...SLOOP, hull: 1000 }), { type: "dev", by: "ann", dev: { op: "calm_sea", on: true } });
     expect(state.calmSea).toBe(true);
     state = sailTo(state, SLOOP.ms! + VOYAGE_TAIL_MS + 6000, events);
     expect(events.some((e) => e.t === "boarded")).toBe(false);
@@ -305,7 +306,8 @@ describe("the stretch", () => {
     const [emptyPaid, fullPaid]: ZoneEffect[][] = [[], []];
     sailedThrough({ ...SLOOP, hull: 1000 }, [], emptyPaid);
     sailedThrough({ ...SLOOP, hull: 1000 }, [], fullPaid, 3);
-    const xp = (paid: ZoneEffect[]) => (paid.find((e) => e.type === "grant" && e.heroId === "ann") as { xp: number }).xp;
+    // (The payout is the last grant: a raft a keg blew up on the way paid for itself before it.)
+    const xp = (paid: ZoneEffect[]) => (paid.findLast((e) => e.type === "grant" && e.heroId === "ann") as { xp: number }).xp;
     expect(xp(fullPaid) - xp(emptyPaid)).toBe(3 * HAUL_XP);
   });
 
@@ -586,7 +588,8 @@ describe("a powder keg", () => {
   /** A voyage some way out, with these laid adrift where it is now (in her frame), as pieces: their numbers in order. */
   function adrift(things: [SeaThingId, number, number][], v: VoyageOptions = SLOOP) {
     const voyage = newVoyage(v, "keg");
-    voyage.t = 20_000;
+    // Long past the stretch: the sea has nothing of its own about, only what is laid here.
+    voyage.t = voyage.ms + VOYAGE_TAIL_MS + 200_000;
     voyage.pieces = things.map(([kind, x, y], i): Piece => ({ n: PIECES_N + i, kind, at: voyage.t, x, y }));
     const at = (i: number) => driftAt(seaOf(voyage), PIECES_N + i, voyage.t, voyage.steers)!;
     return { voyage, at };

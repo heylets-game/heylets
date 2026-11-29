@@ -34,7 +34,8 @@ describe("the drift field", () => {
   });
 
   it("has every kind of thing in it somewhere, and leaves out what has been taken", () => {
-    const kinds = new Set(moments.flatMap((t) => driftField(sea, t, NONE).map((d) => d.kind)));
+    // (Over a few seas: a rare thing, a powder keg, may happen not to come on any one.)
+    const kinds = new Set(["try1", "try2", "try3"].flatMap((tr) => moments.flatMap((t) => driftField({ ...sea, seed: sea.seed.replace("try1", tr) }, t, NONE).map((d) => d.kind))));
     // Everything that drifts by at random (trouble comes on its own plan: voyage/trouble.ts).
     expect([...kinds].filter((k) => SEA_THINGS[k].weight > 0).sort()).toEqual(SEA_THING_IDS.filter((id) => SEA_THINGS[id].weight > 0).sort());
     const field = driftField(sea, 30_000, NONE);
@@ -79,8 +80,10 @@ describe("a harpoon", () => {
     expect(harpoonHit(sea, t, NONE, new Set(), gun, aim, 8)?.n).toBe(thing.n);
     // Any length of aim: only the direction counts.
     expect(harpoonHit(sea, t, NONE, new Set(), gun, { x: aim.x * 40, y: aim.y * 40 }, 8)?.n).toBe(thing.n);
-    // Too short a line, the other way, and no aim at all.
-    expect(harpoonHit(sea, t, NONE, new Set(), gun, aim, Math.hypot(aim.x, aim.y) - 0.1)).toBeNull();
+    // Just short of it still takes it (as near as one just off its line); well short, the other way, and no aim at all do not.
+    const size = SEA_THINGS[thing.kind].size;
+    expect(harpoonHit(sea, t, NONE, new Set(), gun, aim, Math.hypot(aim.x, aim.y) - size + 0.05)?.n).toBe(thing.n);
+    expect(harpoonHit(sea, t, NONE, new Set(), gun, aim, Math.hypot(aim.x, aim.y) - size - 0.1)?.n).not.toBe(thing.n);
     expect(harpoonHit(sea, t, NONE, new Set(), gun, { x: -aim.x, y: -aim.y }, 8)?.n).not.toBe(thing.n);
     expect(harpoonHit(sea, t, NONE, new Set(), gun, { x: 0, y: 0 }, 8)).toBeNull();
     // Already aboard: it is not there to hit.
@@ -150,5 +153,25 @@ describe("salvage", () => {
     }
     const goldOf = (level: number) => Array.from({ length: 60 }, (_, i) => haulOf("barrel", makeRng(i + 1), level)).flat().reduce((n, s) => n + (s.t === "gold" ? s.n : 0), 0);
     expect(goldOf(8)).toBeGreaterThan(goldOf(1) * 1.5);
+  });
+});
+
+describe("what the sea sends so many of a trip", () => {
+  it("brings that many on every stretch, spread out along it, never none and never a crowd: powder kegs", async () => {
+    const { PLANNED_N, plannedThings } = await import("./drift");
+    const per = SEA_THINGS.powder.perTrip!;
+    expect(SEA_THINGS.powder.weight).toBe(0);
+    for (let s = 0; s < 100; s++) {
+      const stretch: Sea = { seed: `stretch${s}`, ms: 150_000 };
+      const seen = new Set<number>();
+      for (let t = 0; t < stretch.ms + 30_000; t += 1000) for (const d of driftField(stretch, t, NONE)) if (d.kind === "powder") seen.add(d.n);
+      expect(seen.size).toBeGreaterThanOrEqual(per.min);
+      expect(seen.size).toBeLessThanOrEqual(per.max);
+      expect([...seen].every((n) => n >= PLANNED_N)).toBe(true);
+      // Spread out: each in its own share of the stretch, well apart from the next (never two at once).
+      const at = plannedThings(stretch).map((p) => p.at);
+      for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThan((0.3 * stretch.ms * 0.92) / at.length - 1);
+      expect(at[0]).toBeGreaterThan(0.1 * (stretch.ms / at.length));
+    }
   });
 });
