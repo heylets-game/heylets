@@ -468,7 +468,9 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
     // (At sea the map's own tiles are her main deck and her raised deck aft: under them, a margin round their edges.)
     decking(spec.quarter, deck.fore, opts.open ? deck.y - 0.015 : deck.y, planks);
     if (!opts.open) seams(spec.quarter + 0.1 * u, deck.fore - 0.1 * u, deck.y);
-    decking(deck.aft, spec.quarter, opts.open ? stern.level - 0.015 : stern.level, raised);
+    // (At sea the raised deck's own tiles are its deck: a sheet under them would stand out over the lower deck's hexes
+    // where their zigzag edge meets its straight one.)
+    if (!opts.open) decking(deck.aft, spec.quarter, stern.level, raised);
     decking(lines.aft, deck.aft, stern.level, raised);
     seams(lines.aft + 0.12 * u, (opts.open ? deck.aft : spec.quarter) - 0.1 * u, stern.level);
     decking(deck.fore, lines.fore, deck.y + spec.forecastle, raised);

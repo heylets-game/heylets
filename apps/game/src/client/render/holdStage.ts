@@ -21,10 +21,15 @@ export interface HoldLeak {
 export interface HoldHooks {
   onPatch(id: number): void;
   onLeave(): void;
+  /** The pointer is over a leak (a click would patch it), or not: for the cursor to say so. */
+  onPointing?(on: boolean): void;
 }
 
 /** The hold's size: half its breadth, half its length, its depth below the deck; and the camera's place and view. */
 const HOLD = { half: 1.9, long: 3.2, deep: 1.45, eyeAft: 2.9, eyeUp: 0.42, fov: 80 };
+/** The lantern's light and how far it reaches; and how much the hold rolls (side to side) and lifts as she rides the sea. */
+const LANTERN = { light: 1.6, reach: 9 };
+const ROLL = { side: 0.05, lift: 0.04 };
 /** How far under the water's surface the hold's ceiling is (world units): clear of the deck's hexes, which stand down to it. */
 const HOLD_TOP = 0.12;
 /** Drops in each leak's spurt at once, and how fast they come in. */
@@ -36,9 +41,13 @@ const RIB = new THREE.MeshLambertMaterial({ color: "#3d2816", flatShading: true 
 const CARGO = new THREE.MeshLambertMaterial({ color: "#8a6a42", flatShading: true });
 const PATCH = new THREE.MeshLambertMaterial({ color: "#b48a56", flatShading: true });
 const HOLE = new THREE.MeshBasicMaterial({ color: "#0d1418" });
-const DROP = new THREE.MeshBasicMaterial({ color: "#eef8fb", transparent: true, opacity: 0.9, depthWrite: false });
+const DROP = new THREE.MeshBasicMaterial({ color: "#a9c2c9", transparent: true, opacity: 0.75, depthWrite: false });
 const STAIN = new THREE.MeshLambertMaterial({ color: "#2a1f16", transparent: true, opacity: 0.8, depthWrite: false });
-const BILGE = new THREE.MeshLambertMaterial({ color: "#1d4150", transparent: true, opacity: 0.5, depthWrite: false });
+// Murky, and lit only a little: dark water in a dark hold, not a bright sheet under the lantern.
+const BILGE = new THREE.MeshLambertMaterial({ color: "#0e2229", emissive: "#06141a", transparent: true, opacity: 0.78, depthWrite: false });
+/** A ring on the bilge: each ring has its own copy, as each fades on its own; `opacity` is where it starts. */
+const RIPPLE = new THREE.MeshBasicMaterial({ color: "#6f8f99", transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+const RIPPLE_SHAPE = new THREE.RingGeometry(0.05, 0.065, 18);
 const GLOW = new THREE.MeshBasicMaterial({ color: "#ffd27a", transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
 const DROP_SHAPE = new THREE.SphereGeometry(0.035, 5, 4);
 
@@ -65,11 +74,16 @@ export function warmHold(parent: THREE.Object3D): THREE.Group {
 }
 
 export class HoldStage implements WorldMinigame {
+  /** Played below the waterline: the sea's surface is not drawn through the floor. */
+  readonly underwater = true;
   private readonly room = new THREE.Group();
   private readonly spots = new Map<number, Spot>();
   private readonly bilge: THREE.Mesh;
   private readonly lantern = new THREE.Group();
-  private readonly light = new THREE.PointLight("#ffc46b", 3.2, 7, 1.6);
+  private readonly light = new THREE.PointLight("#ffc46b", LANTERN.light, LANTERN.reach, 1.4);
+  /** Rings spreading on the bilge where each leak's jet falls into it. */
+  private ripples: { mesh: THREE.Mesh; age: number }[] = [];
+  private rippleDue = 0;
   private readonly ray = new THREE.Raycaster();
   private hovered: number | null = null;
   private clock = 0;
@@ -84,7 +98,7 @@ export class HoldStage implements WorldMinigame {
     this.bilge = new THREE.Mesh(new THREE.PlaneGeometry(HOLD.half * 1.7, HOLD.long * 2).rotateX(-Math.PI / 2), BILGE);
     this.bilge.position.y = 0.04;
     this.room.add(this.bilge);
-    this.lantern.position.set(0.35, HOLD.deep - 0.18, 0.4);
+    this.lantern.position.set(0.35, HOLD.deep - 0.18, -0.6);
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.14), new THREE.MeshBasicMaterial({ color: "#ffcf7a" }));
     box.position.y = -0.22;
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 4), RIB);
@@ -184,7 +198,30 @@ export class HoldStage implements WorldMinigame {
     this.clock += dt;
     // The lantern swinging as she rolls.
     this.lantern.rotation.z = Math.sin(this.clock * 1.3) * 0.16;
-    this.light.intensity = 3 + Math.sin(this.clock * 11) * 0.15 + Math.random() * 0.1;
+    this.light.intensity = LANTERN.light * (1 + Math.sin(this.clock * 11) * 0.05 + Math.random() * 0.03);
+    // Rings where the jets fall into the bilge.
+    this.rippleDue -= dt;
+    if (this.rippleDue <= 0) {
+      this.rippleDue = 0.22;
+      for (const spot of this.spots.values()) {
+        if (spot.patching) continue;
+        const ring = new THREE.Mesh(RIPPLE_SHAPE, RIPPLE.clone());
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.copy(spot.group.position).add(new THREE.Vector3(-spot.leak.side * (0.55 + Math.random() * 0.25), 0, (Math.random() - 0.5) * 0.3));
+        ring.position.y = this.bilge.position.y + 0.01;
+        this.room.add(ring);
+        this.ripples.push({ mesh: ring, age: 0 });
+      }
+    }
+    this.ripples = this.ripples.filter((r) => {
+      r.age += dt;
+      r.mesh.scale.setScalar(1 + r.age * 4);
+      (r.mesh.material as THREE.MeshBasicMaterial).opacity = RIPPLE.opacity * Math.max(0, 1 - r.age / 0.9);
+      if (r.age < 0.9) return true;
+      this.room.remove(r.mesh);
+      (r.mesh.material as THREE.Material).dispose();
+      return false;
+    });
     // The bilge rising as she takes on water.
     this.bilge.position.y += (0.04 + this.wet * 0.18 - this.bilge.position.y) * Math.min(1, dt * 0.8);
     this.bilge.position.y += Math.sin(this.clock * 1.7) * 0.0015;
@@ -231,8 +268,11 @@ export class HoldStage implements WorldMinigame {
     }
     void now;
     void aspect;
-    const eye = this.room.localToWorld(new THREE.Vector3(0, HOLD.deep * HOLD.eyeUp + 0.35, HOLD.eyeAft));
-    const look = this.room.localToWorld(new THREE.Vector3(0, 0.45, -HOLD.long));
+    // She rolls and lifts a little on the sea, and the hold with her.
+    const roll = Math.sin(this.clock * 0.9) * ROLL.side;
+    const lift = Math.sin(this.clock * 0.7 + 1) * ROLL.lift;
+    const eye = this.room.localToWorld(new THREE.Vector3(0, HOLD.deep * HOLD.eyeUp + 0.35 + lift, HOLD.eyeAft));
+    const look = this.room.localToWorld(new THREE.Vector3(roll * 4, 0.45 + lift * 0.5, -HOLD.long));
     return { eye, look, blend: 1, fov: HOLD.fov };
   }
 
@@ -247,7 +287,9 @@ export class HoldStage implements WorldMinigame {
   }
 
   hover(ndc: THREE.Vector2, camera: THREE.Camera) {
+    const was = this.hovered;
     this.hovered = this.leakAt(ndc, camera);
+    if ((was === null) !== (this.hovered === null)) this.hooks.onPointing?.(this.hovered !== null);
   }
 
   press(ndc: THREE.Vector2, camera: THREE.Camera) {

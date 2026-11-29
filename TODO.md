@@ -80,6 +80,8 @@ line off once it is done.
   sends a single major trouble in place of the minor ones a quarter of the time, but none is written: it wants the
   enemy (a boss in `content.ts` ENEMIES, its model in `render/figures.ts`) and how it looks coming (a `SEA_THINGS`
   entry and its model in `zone/Voyage.tsx` MODELS).
+- Leaks (`LEAKS` in `packages/world/src/voyage/voyage.ts`: how fast they drain, how many at once, the wood a patch
+  takes) are first guesses: tune them once voyages have been played.
 - Rocks, raiders and squid are balanced by first guesses (`ROCK_OFF` in `drift.ts`, the rock's `hull` in
   `seathings.ts`, `TRIP_TROUBLE` and `TROUBLE_OFF` in `trouble.ts`): tune them once voyages have been played.
 - The ship at sea (`render/shipHull.ts`, dressed in `zone/Voyage.tsx`) stands still: no bob or roll, since the map's

@@ -970,6 +970,11 @@ export interface WorldMinigame {
   hover?(ndc: THREE.Vector2, camera: THREE.Camera): void;
   /** A key pressed; true if the game used it. */
   key?(e: KeyboardEvent): boolean;
+  /**
+   * True for a game played under the water's surface (a ship's hold): once the camera has gone below the waterline,
+   * the sea and the ground's water are not drawn, so neither shows through its floor.
+   */
+  underwater?: boolean;
   /** Where the head of this unit's seat is, in the world, if the game draws the unit itself (a table's players): their chat bubble is set beside it, rather than over the hex they all stand on. Null for a unit it does not draw, or for you. */
   bubbleAnchor?(unitId: string): THREE.Vector3 | null;
 }
@@ -6978,7 +6983,13 @@ export class WorldRenderer {
       if (!this.resting) this.veil?.draw(this.renderer, 1, this.clock, this.fine * 2);
       return;
     }
-    if (this.mirror.on) this.mirror.render(this.renderer, this.scene, this.camera, this.clock, fancy.get());
+    // Under the water (a game played in a ship's hold), the surface is not seen from below: the sea and the ground
+    // (whose water hexes would cross the room) are left out of this frame.
+    const under = !!this.minigame?.game.underwater && this.camera.position.y < SEA_Y;
+    const surface = under ? [this.sea, this.seaGrid, this.terrain].filter((o): o is THREE.Mesh => !!o) : [];
+    const shown = surface.map((o) => o.visible);
+    for (const o of surface) o.visible = false;
+    if (this.mirror.on && !under) this.mirror.render(this.renderer, this.scene, this.camera, this.clock, fancy.get());
     if (this.post) {
       this.air.outdoors = this.ambience.openSky && !this.roofed;
       this.air.clock = this.clock;
@@ -6993,6 +7004,7 @@ export class WorldRenderer {
       this.post.render(this.scene, this.camera, focus, this.roofed ? ROOF_GLOW : this.ambience.night, this.air, !!this.state?.far);
     }
     else this.renderer.render(this.scene, this.camera);
+    surface.forEach((o, i) => (o.visible = shown[i]));
     // The glow round whatever structure the pointer is on, over the finished frame. (A place built again since it
     // was lit is found again here; with nothing lit this is two comparisons.)
     if (this.glowWhat !== null && !this.hoverGlow.lit) this.hoverGlow.set(this.glowRoot());

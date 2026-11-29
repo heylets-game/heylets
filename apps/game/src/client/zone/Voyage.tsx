@@ -2009,9 +2009,13 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     const world = renderer.current;
     if (!below || !world || !hatch || !self) return;
     const unit = self.id;
-    hold.current = world.startMinigame((g) => new HoldStage(g, { onPatch: (leak) => send({ type: "patch", unit, leak }), onLeave: () => climbUp.current() }), hatch.pos);
+    const point = (on: boolean) => {
+      world.canvas.style.cursor = on ? "pointer" : "";
+    };
+    hold.current = world.startMinigame((g) => new HoldStage(g, { onPatch: (leak) => send({ type: "patch", unit, leak }), onLeave: () => climbUp.current(), onPointing: point }), hatch.pos);
     return () => {
       hold.current = null;
+      point(false);
       world.endMinigame();
     };
   }, [below, renderer, hatch?.id]);

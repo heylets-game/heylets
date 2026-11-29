@@ -159,9 +159,9 @@ export interface Leak {
  * Her leaks: the most she has open at once (another hit opens none), how much hull each takes and how often (ms of
  * time at sea, which stands still in a fight), and how much wood from the hold a patch takes.
  *
- * TUNING VALUES, first guesses: a leak left open costs about a tenth of a Sloop's hull a minute.
+ * TUNING VALUES, first guesses: a leak left open costs four hull a minute, so four of them sink a whole Sloop in about four minutes.
  */
-export const LEAKS = { most: 4, drain: 1, every: 9_000, wood: 3 } as const;
+export const LEAKS = { most: 4, drain: 1, every: 15_000, wood: 3 } as const;
 
 // ---------- the deck ----------
 
