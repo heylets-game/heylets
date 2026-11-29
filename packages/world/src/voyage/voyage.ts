@@ -25,6 +25,7 @@
 
 import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@gantt-quest/core";
 import type { Tile, WorldMap } from "../map";
+import type { Unit, ZoneState } from "../zone/types";
 import { makeRng, seedFromString } from "../rng";
 import { LANE_MS, PIECES_N, TROUBLE_N, driftAt, driftField, harpoonHit, hullStrikes, leeway, type Drifting, type Piece, type Sea, type Steer } from "./drift";
 import { SEA_THINGS, haulOf, type Salvage } from "./seathings";
@@ -108,6 +109,8 @@ export interface Station {
 export interface VoyageState {
   /** What its sea is made from: its own, not the map's seed, so a client may be told it and draw the same sea. */
   sea: string;
+  /** How dangerous these waters are (the map's level): what trouble they may send (trouble.ts `from`). Left out: 1. */
+  level?: number;
   /** Time at sea so far, in ms: it stands still while a fight is on. */
   t: number;
   /** How many cannonballs each thing adrift has taken (by its number), until it sinks: blastAdrift. */
@@ -250,14 +253,59 @@ export interface ShipPlan {
   bow: number;
   stern: number;
   masts: number;
+  /**
+   * Where each mast is stepped, aft first: the row of her deck (counted from the bow) whose middle it stands nearest,
+   * on her centre line. One for a Sloop, two for a Brig, three for a Galleon; forward of her raised deck aft.
+   */
+  mastRows: number[];
   /** How many of her rows aft are her raised deck (QUARTERDECK). */
   quarter: number;
 }
 export function shipPlan(deck: { cols: number; rows: number }): ShipPlan {
   const masts = Math.max(1, Math.floor((deck.rows - 6) / 2));
   const half = (deck.cols + 0.5) / 2;
-  return { half, side: 0.3 / SQRT3, deckHalf: ((deck.rows - 1) * (SQRT3 / 2) + SQRT3) / 2, bow: half * 1.35, stern: (0.55 + 0.85 * (masts - 1)) / SQRT3, masts, quarter: Math.min(QUARTERDECK.rows, deck.rows - 3) };
+  const quarter = Math.min(QUARTERDECK.rows, deck.rows - 3);
+  // Stepped between rows, the first some way back from the bow and the last a row clear of the raised deck aft.
+  const first = masts === 1 ? Math.floor(deck.rows * 0.3) : Math.round(deck.rows * 0.22);
+  const last = Math.min(Math.round(deck.rows * 0.7), deck.rows - quarter - 2);
+  const mastRows = Array.from({ length: masts }, (_, m) => (masts === 1 ? first : Math.round(first + ((last - first) * m) / (masts - 1)))).sort((a, b) => b - a);
+  return { half, side: 0.3 / SQRT3, deckHalf: ((deck.rows - 1) * (SQRT3 / 2) + SQRT3) / 2, bow: half * 1.35, stern: (0.55 + 0.85 * (masts - 1)) / SQRT3, masts, mastRows, quarter };
 }
+
+/**
+ * Where each of her masts is stepped: on her centre line between two rows (shipPlan `mastRows`), so between the
+ * middle hex of the row ahead of it (`fore`) and the middle hex of the row aft (`aft`). A mast is drawn halfway
+ * between those two hexes' middles (render/shipHull.ts), not on either.
+ */
+export const mastSteps = (v: VoyageOptions): { fore: HexPos; aft: HexPos }[] => {
+  const col = DECK_MARGIN + Math.floor(v.deck.cols / 2);
+  return shipPlan(v.deck).mastRows.map((row) => ({ fore: hexAt(col, DECK_MARGIN + row), aft: hexAt(col, DECK_MARGIN + row + 1) }));
+};
+/**
+ * The hex mirroring `p` across her deck: as far to one side of her middle as `p` is to the other, in the same row. Off
+ * the deck, it is as far off her other side as `p` is off this one.
+ */
+export const acrossDeck = (v: VoyageOptions, p: HexPos): HexPos => hexAt(2 * DECK_MARGIN + v.deck.cols - 1 - colOf(p), p.r);
+/**
+ * Where it comes up, diving across her (EnemyAbilityDef `dive`): the free water hex nearest the one mirroring where it is
+ * across her deck (voyage.ts acrossDeck). Null off a voyage, once it is over, or with no water free.
+ */
+export function diveSpot(state: ZoneState, unit: Unit): HexPos | null {
+  const v = state.options.voyage;
+  if (!v || !state.voyage || state.voyage.outcome) return null;
+  const mirror = acrossDeck(v, unit.pos);
+  let best: HexPos | null = null;
+  let bestD = Infinity;
+  for (const t of state.map.tiles) {
+    if (t.biome !== "water" || (t.q === unit.pos.q && t.r === unit.pos.r) || state.units.some((u) => !u.down && u.pos.q === t.q && u.pos.r === t.r)) continue;
+    const d = hexDistance(t, mirror);
+    if (d < bestD || (d === bestD && best && (t.r < best.r || (t.r === best.r && t.q < best.q)))) [best, bestD] = [{ q: t.q, r: t.r }, d];
+  }
+  return best;
+}
+
+/** The hexes her masts stand on (beside): on her centre line, a row aft of each mast's step. */
+export const mastsOn = (v: VoyageOptions): HexPos[] => mastSteps(v).map((m) => m.aft);
 /** How wide her hull is (a share of her widest) along her bow, from the deck's end (0) to the stem (1): the drawing's curve goes through these. */
 export const BOW_LINES: readonly [number, number][] = [[0, 0.97], [0.4, 0.74], [0.75, 0.38], [1, 0]];
 /** How wide at the deck's after end and at her transom (a one-master's is narrower). */
@@ -282,12 +330,12 @@ export function hullOf(v: VoyageOptions): { half: number; fore: number; aft: num
 
 // ---------- the sea ----------
 
-export const newVoyage = (v: VoyageOptions, seed: string): VoyageState => ({
-  sea: `sea${seedFromString(`${seed}|sea`)}`, t: 0, now: null, ms: v.ms ?? VOYAGE_MS, steers: [], taken: [], struck: [], held: {}, hull: Math.min(v.hull, v.sound ?? v.hull), hullMax: v.hull, hold: [], holdMax: v.hold, ready: {}, boarded: 0,
+export const newVoyage = (v: VoyageOptions, seed: string, level?: number): VoyageState => ({
+  sea: `sea${seedFromString(`${seed}|sea`)}`, ...(level ? { level } : {}), t: 0, now: null, ms: v.ms ?? VOYAGE_MS, steers: [], taken: [], struck: [], held: {}, hull: Math.min(v.hull, v.sound ?? v.hull), hullMax: v.hull, hold: [], holdMax: v.hold, ready: {}, boarded: 0,
 });
 
 /** The sea a voyage is sailed through. */
-export const seaOf = (voyage: Pick<VoyageState, "sea" | "ms" | "pieces">): Sea => ({ seed: voyage.sea, ms: voyage.ms, ...(voyage.pieces ? { pieces: voyage.pieces } : {}) });
+export const seaOf = (voyage: Pick<VoyageState, "sea" | "ms" | "pieces" | "level">): Sea => ({ seed: voyage.sea, ms: voyage.ms, ...(voyage.level ? { level: voyage.level } : {}), ...(voyage.pieces ? { pieces: voyage.pieces } : {}) });
 
 /** How far the helm has put her over, in lanes: starboard is +. */
 export const lanesOver = (voyage: Pick<VoyageState, "steers">): number => voyage.steers.reduce((n, s) => n + s.dir, 0);

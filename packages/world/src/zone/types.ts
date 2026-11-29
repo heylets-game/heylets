@@ -51,13 +51,15 @@ export interface UnitCondition {
   stacks?: { rounds: number; fresh?: boolean }[];
   /** A course charted (Chart a Course): the hex marked. Fettered: the hex it is chained to. */
   at?: HexPos;
+  /** Fettered: how the hold is drawn (EnemyAbilityDef `tether` look; a chain when not said). Who holds them is `by`. */
+  look?: "chain" | "coil";
   /** A shanty: the allies who have joined it (each once), each widening it a hex. */
   joined?: string[];
   /** A shanty: the creatures called into the fight who have joined it (each once): only they get the lift of joining. */
   joinedOwn?: string[];
   /** A shanty: how many have joined it since the Bard's turn last began (the extra each joining gives lasts that long). */
   surge?: number;
-  /** Taunted: the unit that taunted it. The Curse of Drowning and the Black Spot: who laid it. */
+  /** Taunted: the unit that taunted it. The Curse of Drowning and the Black Spot: who laid it. Fettered: who holds them. */
   by?: string;
 }
 
@@ -65,6 +67,8 @@ export interface UnitCondition {
 export type Throwable = "healing" | "poison" | "fire" | "oil" | "water" | "acid" | "slime" | "torch";
 
 export interface Unit {
+  /** Holding fast to something on a ship (a Kraken's arm round her mast: Mast Grip): where, and the last round it holds. */
+  grip?: { at: HexPos; until: number };
   /** A hero's player id; `e<n>` for an enemy; `s<n>` for a stand-in crewmate. */
   id: string;
   side: Side;
@@ -482,6 +486,8 @@ export type DevOp =
   | { op: "undying"; on: boolean }
   /** Calm seas on a voyage: none of the sea's trouble comes while it is on (ZoneState calmSea). */
   | { op: "calm_sea"; on: boolean }
+  /** On a voyage: a trouble the sea sends (voyage/trouble.ts SEA_TROUBLE, by who leads it) meets her hull now, off her starboard side. */
+  | { op: "trouble"; lead: string }
   /** On a voyage: spring a leak in her hull, as if something had struck her (to try the hold out). */
   | { op: "leak" }
   /** On a voyage: put so much wood into her hold (to try patching). */
@@ -767,7 +773,11 @@ export type ZoneEvent =
   /** A cannon fired out over the water: at `aim` (from the gun, her frame); thing `n` hit (`left` more balls to sink it, or sunk, or broken), or nothing. */
   | { t: "blasted"; id: string; station: string; aim?: { x: number; y: number }; n?: number; kind?: string; left?: number; sunk?: true; broke?: number[]; xp?: number }
   /** The voyage is over: through the stretch (each hero's share of the hold is paid), or sunk. */
-  | { t: "voyage_over"; outcome: "through" | "sunk" };
+  | { t: "voyage_over"; outcome: "through" | "sunk" }
+  /** Something beside the ship struck her hull itself (a Kraken's Crushing Hold): so much off it, and by what. */
+  | { t: "hull_crushed"; id: string; hull: number; name: string }
+  /** It went under and came up again elsewhere in the water (EnemyAbilityDef `dive`). */
+  | { t: "dived"; id: string; from: HexPos; to: HexPos };
 
 /** Things the server must carry out: what a player's own hero earned, from a won fight or a chest. */
 export type ZoneEffect = {

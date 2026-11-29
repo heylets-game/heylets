@@ -9,7 +9,7 @@
 import type { ResourceKind } from "../hut";
 import type { Rng } from "../rng";
 
-export type SeaThingId = "driftwood" | "crate" | "barrel" | "bottle" | "wreckage" | "rock" | "raft" | "lurker" | "powder";
+export type SeaThingId = "driftwood" | "crate" | "barrel" | "bottle" | "wreckage" | "rock" | "raft" | "lurker" | "deep" | "powder";
 
 /** Something hauled aboard, as the hold keeps it: gold, or so much of a material. */
 export type Salvage = { t: "gold"; n: number } | { t: "res"; kind: ResourceKind; n: number };
@@ -77,6 +77,8 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
   // round, it goes by; met, it comes aboard.
   raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0, cannon: { hits: 2, does: "sinks" } },
   lurker: { id: "lurker", name: "Something under the water", size: 0.9, pace: 0.85, weight: 0, blastProof: true },
+  // A shadow under the water far bigger than a squid's, slow and steady: a kraken coming up from the deep.
+  deep: { id: "deep", name: "A great shadow under the water", size: 1.8, pace: 0.7, weight: 0, blastProof: true },
 };
 
 export const SEA_THING_IDS = Object.keys(SEA_THINGS) as SeaThingId[];

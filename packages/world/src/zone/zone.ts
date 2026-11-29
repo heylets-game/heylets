@@ -35,6 +35,7 @@ import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
 import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
 import { troublePlan } from "../voyage/trouble";
+import { SEA_TROUBLE } from "../voyage/trouble";
 import { STATIONS, blastAdrift, cannonDice, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
@@ -202,7 +203,7 @@ export function createZone(code: string, seed: string, options: ZoneOptions): Zo
   }
   // A ship's deck has no mouth to it, no room to be made and no bell: it is the sea's map, and keeps its own state.
   if (options.voyage) {
-    state.voyage = newVoyage(options.voyage, seed);
+    state.voyage = newVoyage(options.voyage, seed, options.level);
     return state;
   }
   ensureMouth(state);
@@ -546,7 +547,7 @@ function board(ctx: Ctx, event: SeaEvent): void {
       ? deck.filter((t) => !unitAt(state, t)).sort((a, b) => met(a) - met(b) || far(b) - far(a) || a.r - b.r || a.q - b.q)
       : // Right beside the hull (and, failing room, a hex further out), where it met her.
         state.map.tiles
-          .filter((t) => t.biome === "water" && !unitAt(state, t) && nearDeck(t) <= 2)
+          .filter((t) => t.biome === "water" && !unitAt(state, t) && nearDeck(t) <= Math.max(2, ...kinds.map((k) => ENEMIES[k]?.offshore ?? 1)))
           .map((t) => ({ q: t.q, r: t.r }))
           .sort((a, b) => nearDeck(a) - nearDeck(b) || met(a) - met(b) || a.r - b.r || a.q - b.q);
   const id = `${event.what}${voyage.boarded}`;
@@ -554,8 +555,11 @@ function board(ctx: Ctx, event: SeaEvent): void {
   const came: string[] = [];
   const taken: HexPos[] = [];
   for (const kind of kinds) {
-    // Not side by side when they surface: one to a stretch of the rail, where there is room.
-    const at = free.find((p) => !taken.some((t) => sameHex(t, p)) && (event.what === "board" || taken.every((t) => hexDistance(t, p) >= 3))) ?? free.find((p) => !taken.some((t) => sameHex(t, p)));
+    // Not side by side when they surface: one to a stretch of the rail, where there is room. A great one comes up as far
+    // off her side as it says (EnemyDef `offshore`), or as near that as there is water.
+    const off = event.what === "surface" ? (ENEMIES[kind]?.offshore ?? 1) : 0;
+    const spots = off > 1 ? [...free].sort((a, b) => Math.abs(nearDeck(a) - off) - Math.abs(nearDeck(b) - off) || met(a) - met(b)) : free;
+    const at = spots.find((p) => !taken.some((t) => sameHex(t, p)) && (event.what === "board" || taken.every((t) => hexDistance(t, p) >= 3))) ?? spots.find((p) => !taken.some((t) => sameHex(t, p)));
     if (!at) break;
     taken.push(at);
     const unit = enemyUnit(state, kind, at, id);
@@ -1232,6 +1236,12 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
   } else if (op.op === "leak") {
     if (!state.voyage) return "There is no ship here.";
     springLeak(state.voyage, state.seed, { n: -1, kind: "rock", x: (state.voyage.sprung ?? 0) % 2 ? 1 : -1, y: ((state.voyage.sprung ?? 0) % 3) * 2.5 - 2.5 });
+  } else if (op.op === "trouble") {
+    const trouble = SEA_TROUBLE.find((t) => t.lead === op.lead);
+    if (!state.voyage || !state.options.voyage) return "There is no ship here.";
+    if (!trouble) return "The sea sends nothing like that.";
+    state.voyage.boarded++;
+    board(ctx, { what: trouble.what, lead: trouble.lead, x: 2, y: 0 });
   } else if (op.op === "calm_sea") {
     if (op.on) state.calmSea = true;
     else delete state.calmSea;
@@ -1685,6 +1695,8 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
     const waiting = enc.acting.some((id) => !enc.done.includes(id) && !unitById(state, id)?.down);
     if (!waiting) advance(ctx);
   }
+  // Her hull holed through by something in the fight (a Kraken's Crushing Hold): she goes down.
+  if (state.voyage && founder(state.voyage)) sunk(ctx);
   // A called creature that has fallen is gone.
   for (const u of state.units.filter((x) => x.summon && x.down)) dismiss(ctx, u);
   topUp(ctx);

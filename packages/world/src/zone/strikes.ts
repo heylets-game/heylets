@@ -12,13 +12,14 @@ import { kinSpots } from "./summon";
 import type { Unit, ZoneState } from "./types";
 
 /**
- * What an enemy ability is aimed at: `self`, nothing (a burst round it, a call to its own side or for more of it); `hex`, a hex (one that
+ * What an enemy ability is aimed at: `self`, nothing (a burst round it, a call to its own side or for more of it, a blow at
+ * the ship's hull, a dive); `hex`, a hex (one that
  * lands on a clump of hexes or a blast of them, sweeps through rows of them, reaches over a cone or down a line of them, or dashes through a line of them); `unit`, one of the other side (a blow, a shot, a leap).
  */
 export type StrikeAim = "self" | "hex" | "unit";
 
 export const strikeAim = (attack: EnemyStrike): StrikeAim =>
-  attack.burst || attack.kit.rally || attack.kit.aftershock || attack.kit.field || attack.kit.summon ? "self" : spreads(attack.kit) || attack.kit.dash || attack.kit.heal ? "hex" : "unit";
+  attack.burst || attack.kit.rally || attack.kit.aftershock || attack.kit.field || attack.kit.summon || attack.kit.hull || attack.kit.dive ? "self" : spreads(attack.kit) || attack.kit.dash || attack.kit.heal ? "hex" : "unit";
 
 /** Why `enemy` cannot use `attack` on this aim from where it stands, in words, or null if it can. `anywhere`: range and line of sight are not asked. */
 export function checkStrike(state: ZoneState, enemy: Unit, attack: EnemyStrike, aim: { target?: Unit; at?: HexPos }, anywhere = false): string | null {

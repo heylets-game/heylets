@@ -396,6 +396,21 @@ export interface EnemyDef {
   homeGround?: SurfaceKind[];
   /** Ground that does nothing to it at all, as it walks on or stands in it (an ember hound in fire; zone/surfaces.ts). */
   groundImmune?: SurfaceKind[];
+  /**
+   * What comes with it, for a boss that does not stand alone (a Kraken's arms): so many of `kind` for a party of one to
+   * six (`count`, the party less one), beside it in its band (zone/gen.ts groupKinds).
+   */
+  retinue?: { kind: string; count: readonly number[] };
+  /**
+   * On a voyage, how many hexes off the ship's side it comes up when it surfaces (zone.ts `board`): 1 when not said,
+   * right against her hull. A great one (a Kraken) comes up further out, its arms between it and her.
+   */
+  offshore?: number;
+  /**
+   * Struck by hand from this many hexes off, not only from beside it: its body stands over where it is (a Kraken's arm
+   * arched over a ship's rail, its head reared up beside her). zone/geometry.ts `reaches`.
+   */
+  struckFrom?: number;
 }
 
 /**
@@ -413,6 +428,9 @@ export interface Retort {
 /** HP a Spitting Squid grows back at the start of each of its turns while in water, and how much more fire and ice hurt it. */
 export const SQUID_REGEN = 3;
 export const SQUID_WEAKNESS = 1.5;
+
+/** HP a Kraken grows back at the start of each of its turns while in water. */
+export const KRAKEN_REGEN = 4;
 
 /** HP a troll grows back at the start of each of its turns, when it is not Burning. */
 export const TROLL_REGEN = 3;
@@ -469,6 +487,30 @@ export const ENEMIES: Record<string, EnemyDef> = {
     // A sea creature: fire and ice both go through it, and in the water its wounds close (fire stops them as a troll's).
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
     regen: { amount: SQUID_REGEN, unless: "burning", name: "Regenerate", where: "water" },
+  },
+  // ---- what the deep sea sends ----
+  // A kraken: the great one, up out of the deep beside a ship with its arms round her. It never comes aboard. Its beak
+  // tears whoever stands at its rail, its ink fogs the deck, and every few turns its arms tighten and crush her timbers.
+  // Fire and ice go through it, and in the water its wounds close, as a squid's do. Its arms come up all round her.
+  kraken: {
+    kind: "kraken", name: "Kraken", hp: 96, defence: 12, move: 0, save: 3, init: 0, xp: 60, boss: true,
+    abilities: ["crushing_beak", "ink_cloud", "crushing_hold", "squid_toss", "deep_dive"],
+    weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
+    regen: { amount: KRAKEN_REGEN, unless: "burning", name: "Regenerate", where: "water" },
+    retinue: { kind: "kraken_arm", count: [2, 2, 3, 3, 4, 4] },
+    offshore: 3,
+    // (Three hexes off her side, and the half-hexes along her rail are no footing: four from where a hero can stand.)
+    struckFrom: 4,
+  },
+  // One of a kraken's arms, up out of the water beside her: it lashes across the deck, and wraps round whoever it can
+  // reach and holds them there. Cut it and it sinks away.
+  kraken_arm: {
+    kind: "kraken_arm", name: "Kraken Arm", hp: 20, defence: 11, move: 0, save: 1, init: 1, xp: 10,
+    abilities: ["constrict", "arm_lash", "mast_grip"],
+    weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
+    // A hex off her side, arching up over her rail onto the deck: whoever stands at the rail can strike it.
+    offshore: 2,
+    struckFrom: 3,
   },
   archer: {
     kind: "archer", name: "Archer", hp: 13, defence: 12, move: 2, save: 0, init: 1, xp: 13,

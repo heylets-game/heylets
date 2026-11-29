@@ -70,10 +70,18 @@ line off once it is done.
   water ring is still to do.
 - The crew's ship on the atlas (`atlas/AtlasSea.ts`) sails straight along the routes' dashes, so she crosses the
   islands they cross: she could keep to the water, round the coasts.
-- A major sea trouble (a kraken, a giant squid): `SEA_TROUBLE` in `packages/world/src/voyage/trouble.ts` already
-  sends a single major trouble in place of the minor ones a quarter of the time, but none is written: it wants the
-  enemy (a boss in `content.ts` ENEMIES, its model in `render/figures.ts`) and how it looks coming (a `SEA_THINGS`
-  entry and its model in `zone/Voyage.tsx` MODELS).
+- The kraken (`kraken` and `kraken_arm` in `packages/world/src/content.ts`, their abilities in
+  `zone/enemyabilities.ts`) is balanced by first guesses: its hp, how many arms a party meets (`retinue`), the
+  level it comes from (`from` in `voyage/trouble.ts`), what Crushing Hold and Mast Grip take off her hull, how
+  often an arm grips the mast and for how long, and how far each part can be struck by hand (`struckFrom`). Tune
+  them once played.
+- The kraken pulling itself aboard: while its arms hold the mast (Mast Grip) it bites only heroes at her rail
+  (`whileGripping: "rail"` on `crushing_beak`). Next, have it haul itself up onto the rail by those arms: the mast
+  arms drawn running from its body to the mast (not up out of the sea), two more arms reaching from the water up to
+  its body to anchor it, and its bite reaching across the deck again while it is aboard.
+- More major sea troubles (a giant squid): `SEA_TROUBLE` in `packages/world/src/voyage/trouble.ts` takes one as a
+  `size: "major"` entry, with its enemy, its `SEA_THINGS` look coming and its model in `zone/Voyage.tsx` MODELS, as
+  the kraken has.
 - Powder kegs (`powder` in `packages/world/src/voyage/seathings.ts`: how often, the blast's reach and what it costs her
   hull) are first guesses: tune them once played. A keg caught in a fight's water has no part in it yet.
 - Leaks (`LEAKS` in `packages/world/src/voyage/voyage.ts`: how fast they drain, how many at once, the wood a patch

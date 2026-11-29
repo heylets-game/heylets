@@ -9,7 +9,7 @@
 // up out of the water beside her (zone/zone.ts `board`).
 //
 // A trip meets a little or one big thing: one or two minor troubles, or a
-// single major one (a kraken, say: none is written yet). A new kind of
+// single major one (a kraken), in waters dangerous enough. A new kind of
 // trouble is a line in SEA_TROUBLE: what comes is ordinary enemies
 // (content.ts ENEMIES), so its fight is the engine's own.
 
@@ -25,12 +25,16 @@ export interface SeaTrouble {
   lead: string;
   /** A minor trouble may come once or twice a trip; a major one comes alone. */
   size: "minor" | "major";
+  /** The least level of water it comes in (the map's level: Sea `level`). Left out: any. */
+  from?: number;
 }
 
 export const SEA_TROUBLE: readonly SeaTrouble[] = [
   { thing: "raft", what: "board", lead: "bandit", size: "minor" },
   { thing: "raft", what: "board", lead: "skeleton", size: "minor" },
   { thing: "lurker", what: "surface", lead: "squid", size: "minor" },
+  // A kraken, up out of the deep with its arms round her: a boss fight on the deck, in deeper waters only.
+  { thing: "deep", what: "surface", lead: "kraken", size: "major", from: 3 },
 ];
 
 /**
@@ -57,8 +61,8 @@ export interface PlannedTrouble {
 const planned = new Map<string, PlannedTrouble[]>();
 
 /** What a stretch of sea (its seed and length) sends against her, in the order it comes into sight. */
-export function troublePlan(sea: { seed: string; ms: number }): PlannedTrouble[] {
-  const key = `${sea.seed}|${sea.ms}`;
+export function troublePlan(sea: { seed: string; ms: number; level?: number }): PlannedTrouble[] {
+  const key = `${sea.seed}|${sea.ms}|${sea.level ?? 1}`;
   let plan = planned.get(key);
   if (!plan) {
     if (planned.size > 64) planned.clear();
@@ -67,10 +71,11 @@ export function troublePlan(sea: { seed: string; ms: number }): PlannedTrouble[]
   return plan;
 }
 
-function makePlan(sea: { seed: string; ms: number }): PlannedTrouble[] {
+function makePlan(sea: { seed: string; ms: number; level?: number }): PlannedTrouble[] {
   const rng = makeRng(seedFromString(`${sea.seed}|trouble`));
-  const majors = SEA_TROUBLE.filter((t) => t.size === "major");
-  const minors = SEA_TROUBLE.filter((t) => t.size === "minor");
+  const here = (t: SeaTrouble) => (t.from ?? 1) <= (sea.level ?? 1);
+  const majors = SEA_TROUBLE.filter((t) => t.size === "major" && here(t));
+  const minors = SEA_TROUBLE.filter((t) => t.size === "minor" && here(t));
   const lane = () => (rng.chance(0.5) ? -1 : 1) * (TROUBLE_OFF.near + rng.next() * (TROUBLE_OFF.far - TROUBLE_OFF.near));
   if (majors.length > 0 && rng.chance(TRIP_TROUBLE.major)) return [{ trouble: rng.pick(majors), at: (0.35 + rng.next() * 0.2) * sea.ms, x: lane() }];
   if (minors.length === 0) return [];

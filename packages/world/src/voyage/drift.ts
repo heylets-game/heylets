@@ -48,6 +48,8 @@ export const LANE_MS = 1800;
 export interface Sea {
   seed: string;
   ms: number;
+  /** How dangerous the waters are (the map's level): what trouble they may send (trouble.ts). Left out: 1. */
+  level?: number;
   /** Things the voyage has put into the sea itself (a wreck broken by a cannon: its pieces), on top of what the sea sends. */
   pieces?: readonly Piece[];
 }

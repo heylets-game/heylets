@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { LEAKS, holdWood, SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
+import { ENEMIES, LEAKS, holdWood, SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -386,6 +386,30 @@ const MODELS: Record<SeaThingId, (crew?: readonly string[]) => THREE.Object3D> =
     ring.position.y = 0.02;
     ring.userData.ripple = true;
     g.add(ring);
+    return g;
+  },
+  // A kraken coming up: a great dark shape under the water, the tips of its arms breaking the surface all round it,
+  // and two wide rings of ripples spreading off it.
+  deep: () => {
+    const g = new THREE.Group();
+    const shape = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6).scale(1.5, 0.14, 2.1), DEEP);
+    shape.position.y = -0.1;
+    g.add(shape);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.3;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.55, 6), SQUID_SKIN);
+      tip.position.set(Math.sin(a) * 1.7, 0.12, Math.cos(a) * 2.2);
+      // Curling up out of the water, leaning outward.
+      tip.rotation.set(Math.cos(a) * 0.7, 0, -Math.sin(a) * 0.7);
+      g.add(tip);
+    }
+    for (const r of [1.9, 2.5]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.12, 36), RIPPLE);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.02;
+      ring.userData.ripple = true;
+      g.add(ring);
+    }
     return g;
   },
 };
@@ -764,9 +788,29 @@ class VoyageLayer {
     return this.voyage.t + (this.running ? performance.now() - this.told : 0);
   }
 
+  /** The creatures in the water already turned to face her (faceHer): each once, as it is first seen. */
+  private readonly facing = new Set<string>();
+
+  /**
+   * Whatever is up out of the water beside her faces her, as it is first seen (come up now, or found there on a
+   * reload): a boss (a kraken) fixes its eyes on her helm; the rest (its arms, a squid) face her amidships.
+   */
+  private faceHer(units: Unit[]) {
+    if (!this.v) return;
+    const helm = stationsOn(this.v).find((s) => s.kind === "helm");
+    const eyes = helm ? hexToWorld(helm.pos) : this.middle;
+    for (const u of units) {
+      if (u.side !== "enemy" || u.down || this.facing.has(u.id) || onDeck(this.v, u.pos)) continue;
+      this.facing.add(u.id);
+      const at = ENEMIES[u.kind]?.boss ? eyes : this.middle;
+      this.renderer.faceOnArrival(u.id, { x: at.x, z: at.z });
+    }
+  }
+
   set(v: VoyageOptions, voyage: VoyageState, running: boolean, units: Unit[]) {
     if (!this.voyage || this.voyage.t !== voyage.t || this.running !== running) this.told = performance.now();
     if (this.voyage && this.v) this.hear(this.voyage, voyage, this.units, units);
+    this.faceHer(units);
     [this.v, this.voyage, this.running, this.units] = [v, voyage, running, units];
     if (this.stood) return;
     this.stood = true;
@@ -1380,6 +1424,15 @@ class VoyageLayer {
         this.group.add(spray.group);
         this.bursts.push(spray);
         sounds.sea("splash", { x: over.x, z: over.z }, -2, 0.25);
+        continue;
+      }
+      // Something beside her crushed her hull itself (a Kraken's Crushing Hold): her timbers crack where it holds her.
+      if (ev.t === "hull_crushed") {
+        const at = this.renderer.whereIs(ev.id);
+        if (at) {
+          this.holed(new THREE.Vector3(at.x, SEA_TOP, at.z));
+          sounds.sea("strike", { x: at.x, z: at.z });
+        }
         continue;
       }
       if (ev.t === "blew_up") {
@@ -2011,9 +2064,9 @@ class VoyageLayer {
       const at = this.seaAt(thing);
       // Riding the swell, each on its own beat.
       const beat = clock * 1.6 + thing.n * 1.7;
-      const fixed = thing.kind === "rock" || thing.kind === "lurker";
+      const fixed = thing.kind === "rock" || thing.kind === "lurker" || thing.kind === "deep";
       // Trouble comes down bow first, as if it meant to (it is turned about with the sea's run: astern is +z).
-      const heading = thing.kind === "raft" || thing.kind === "lurker";
+      const heading = thing.kind === "raft" || thing.kind === "lurker" || thing.kind === "deep";
       model.position.set(at.x, SEA_TOP + (fixed ? 0 : 0.03 + Math.sin(beat) * 0.035), at.z);
       model.rotation.y = this.turned + (heading ? 0 : model.userData.turn) + (fixed ? 0 : Math.sin(beat * 0.5) * (heading ? 0.08 : 0.25));
       model.userData.kind = thing.kind;
