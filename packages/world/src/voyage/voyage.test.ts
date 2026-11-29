@@ -307,7 +307,7 @@ describe("the stretch", () => {
     sailedThrough({ ...SLOOP, hull: 1000 }, [], emptyPaid);
     sailedThrough({ ...SLOOP, hull: 1000 }, [], fullPaid, 3);
     // (The payout is the last grant: a raft a keg blew up on the way paid for itself before it.)
-    const xp = (paid: ZoneEffect[]) => (paid.findLast((e) => e.type === "grant" && e.heroId === "ann") as { xp: number }).xp;
+    const xp = (paid: ZoneEffect[]) => ([...paid].reverse().find((e) => e.type === "grant" && e.heroId === "ann") as { xp: number }).xp;
     expect(xp(fullPaid) - xp(emptyPaid)).toBe(3 * HAUL_XP);
   });
 
