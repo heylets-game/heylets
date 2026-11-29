@@ -182,7 +182,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   flail_strike: { id: "flail_strike", name: "Strike", stat: "str", target: "enemy", damage: 8, saveOr: { effect: "slowed", turns: 2 }, blurb: "A swing of the flail. On a hit, the target must save or be Slowed." },
   armor_crush: { id: "armor_crush", name: "Armor Crush", stat: "str", target: "enemy", damage: 4, saveOr: { effect: "sundered", turns: 2 }, blurb: "A quick blow at the joints of its armor. On a hit, the target must save or be Sundered, with 2 less Defence for 2 turns." },
   // Mage weapons. Staff: Shock and Mend. Logbook: Slicing Wind and Wind's Blessing. Rod: Waterbolt and Lightning Strike.
-  shock: { id: "shock", name: "Shock", stat: "int_stat", target: "enemy", damage: 7, blurb: "A bolt of lightning. Hits 3 harder on anything Wet." },
+  shock: { id: "shock", name: "Shock", stat: "int_stat", target: "enemy", damage: 7, blurb: "A bolt of lightning. Does 10% more to anything Wet, and half a percent more again for each point of Dexterity." },
   mend: { id: "mend", name: "Mend", stat: "int_stat", target: "ally", heal: 10, blurb: "Heal an ally (or yourself) a good amount." },
   slicing_wind: { id: "slicing_wind", name: "Slicing Wind", stat: "int_stat", target: "enemy", damage: 7, blurb: "A blade of wind at an enemy, and the gust carries you: 1 more movement for each AP for the rest of this turn." },
   winds_blessing: { id: "winds_blessing", name: "Wind's Blessing", stat: "int_stat", target: "ally", heal: 4, blurb: "Heal an ally (or yourself) a little, and put the wind at their back: 1 more movement for each AP, this turn if they are taking it, else their next." },

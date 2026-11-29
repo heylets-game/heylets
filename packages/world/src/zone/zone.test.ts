@@ -5090,7 +5090,7 @@ describe("Mage weapons", () => {
     for (const id of ["shock", "mend", "slicing_wind", "winds_blessing", "waterbolt"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(tacticOf("lightning_strike").cooldown).toBe(2);
     // Lightning hits harder on the Wet, and a Waterbolt leaves them Wet.
-    expect(tacticOf("shock").vsWet).toBeGreaterThan(0);
+    expect(tacticOf("shock").against).toEqual({ condition: "wet", pct: 10 });
     expect(tacticOf("lightning_strike").vsWet).toBeGreaterThan(0);
     expect(tacticOf("waterbolt").surface?.kind).toBe("water");
     expect(ABILITIES.lightning_strike.saveOr).toEqual({ effect: "stunned", turns: 1 });

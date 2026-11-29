@@ -76,6 +76,11 @@ export interface Tactic {
   ignites?: boolean;
   /** Extra damage against something Wet. */
   vsWet?: number;
+  /**
+   * More damage against one with this condition, as a percentage of what the blow does (`pct`: 10 is a tenth more,
+   * rounded down). Its `against.pct` can grow (`scales`), as Shock's does with Dexterity.
+   */
+  against?: { condition: Condition; pct: number };
   /** Self: leaves the user Poisoned for this many of their turns (Drink Deeply). */
   sicken?: number;
   /** Leaves this many stacks of Drowning on an enemy it gets through to that fails its save (Sink, Pull of the Deep). */
@@ -381,8 +386,11 @@ export const TACTICS: Record<string, Tactic> = {
   bolster: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 4, shield: BOLSTER },
   show_the_way: mend(5, { cost: 1, cooldown: 3, clearWay: true }),
   // Mage
-  shock: spell(6, { vsWet: 3 }),
-  mend: mend(5, { cooldown: 1 }),
+  shock: spell(6, {
+    against: { condition: "wet", pct: 10 },
+    scales: [...standardScaling("int_stat"), { what: "against.pct", by: "dex", add: 1, per: 2 }],
+  }),
+  mend: mend(5, { cooldown: 1, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }] }),
   stab: melee({ edge: 3 }),
   eviscerate: melee({ cooldown: 3 }),
   bow_shot: shot(7),
