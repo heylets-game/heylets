@@ -83452,21 +83452,15 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 6,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             3,
           ],
-          "mods": [
-            {
-              "n": 3,
-              "name": "Wet",
-            },
-          ],
-          "plus": 6,
-          "total": 9,
+          "plus": 3,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -83533,7 +83527,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           ],
         ],
         "down": false,
-        "hp": 891,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -86985,7 +86979,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 12,
+        "amount": 11,
         "crit": false,
         "dice": {
           "d": 8,
@@ -86995,12 +86989,12 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           ],
           "mods": [
             {
-              "n": 3,
+              "n": 1,
               "name": "Wet",
             },
           ],
-          "plus": 5,
-          "total": 12,
+          "plus": 4,
+          "total": 11,
         },
         "t": "hit",
         "target": "e101",
@@ -87067,7 +87061,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           ],
         ],
         "down": false,
-        "hp": 888,
+        "hp": 889,
         "id": "e101",
         "pos": {
           "q": 2,

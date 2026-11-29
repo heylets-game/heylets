@@ -209,6 +209,10 @@ export const standardScaling = (stat: StatKey): AbilityScale[] => [
   { what: "to_hit", by: stat, add: 1, per: 5 },
 ];
 
+/** The Mage's lightning against the Wet: 10% more damage (Tactic `against`), and half a percent more for each point of Dexterity (WET_GROWTH). */
+const VS_WET = { condition: "wet", pct: 10 } as const satisfies Tactic["against"];
+const WET_GROWTH: AbilityScale = { what: "against.pct", by: "dex", add: 1, per: 2 };
+
 const melee = (extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "melee", range: 1, shape: "single", ...extra });
 const shot = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "ranged", range, shape: "single", ...extra });
 const spell = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "spell", range, shape: "single", ...extra });
@@ -387,8 +391,8 @@ export const TACTICS: Record<string, Tactic> = {
   show_the_way: mend(5, { cost: 1, cooldown: 3, clearWay: true }),
   // Mage
   shock: spell(6, {
-    against: { condition: "wet", pct: 10 },
-    scales: [...standardScaling("int_stat"), { what: "against.pct", by: "dex", add: 1, per: 2 }],
+    against: VS_WET,
+    scales: [...standardScaling("int_stat"), WET_GROWTH],
   }),
   mend: mend(5, { cooldown: 1, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }] }),
   stab: melee({ edge: 3 }),
@@ -406,11 +410,15 @@ export const TACTICS: Record<string, Tactic> = {
   barbed_line: shot(3),
   slicing_wind: spell(6, { stride: 1, scales: standardScaling("int_stat") }),
   winds_blessing: mend(5, { cost: 1, tailwind: 1, cooldown: 1, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }, { what: "heal", by: "dex", add: 1, per: 4 }] }),
-  waterbolt: spell(6, { surface: { kind: "water", rounds: 3 } }),
-  lightning_strike: spell(5, { vsWet: 3, cooldown: 2 }),
+  waterbolt: spell(6, { surface: { kind: "water", rounds: 3 }, scales: standardScaling("int_stat") }),
+  lightning_strike: spell(5, {
+    against: VS_WET,
+    cooldown: 2,
+    scales: [...standardScaling("int_stat"), WET_GROWTH, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }],
+  }),
   // Mage class abilities
   soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain" }),
-  chain_lightning: spell(5, { shape: "chain", jumps: Infinity, cooldown: 3, vsWet: 3 }),
+  chain_lightning: spell(5, { shape: "chain", jumps: Infinity, cooldown: 3, against: VS_WET, scales: [WET_GROWTH] }),
   roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1 }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, weather: "wind" }),
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, sweep: true, surface: { kind: "water", rounds: 2 } }),
