@@ -57,6 +57,7 @@ import {
   siteInside,
   zoneCleared,
   SURFACE_INFO,
+  groundBonusText,
   WEATHER_INFO,
   THROWABLES,
   SMUGGLED,
@@ -3217,7 +3218,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // Weather and a surface on the hovered hex, in one shape for the hover card (rounds left, unless it lasts).
   const hexEffects: { key: string; name: string; color: string; rounds?: number; blurb: string }[] = [
     ...weather.map((w, i) => ({ key: `w${i}`, name: WEATHER_INFO[w.kind].name, color: WEATHER_INFO[w.kind].color, rounds: w.rounds, blurb: WEATHER_INFO[w.kind].blurb })),
-    ...(surface ? [{ key: "s", name: SURFACE_INFO[surface.kind].name, color: SURFACE_INFO[surface.kind].color, rounds: surface.lasting ? undefined : surface.rounds, blurb: SURFACE_INFO[surface.kind].blurb }] : []),
+    // A surface's own line, and what whoever laid it grew it by (shown with it while Alt is held).
+    ...(surface ? [{ key: "s", name: SURFACE_INFO[surface.kind].name, color: SURFACE_INFO[surface.kind].color, rounds: surface.lasting ? undefined : surface.rounds, blurb: [SURFACE_INFO[surface.kind].blurb, groundBonusText(surface)].filter(Boolean).join(" ") }] : []),
   ];
 
   // The shanties an ally is singing that the hero stands in and has not joined: each a call of its own over the turn bar.

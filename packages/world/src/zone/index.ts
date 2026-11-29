@@ -107,7 +107,7 @@ export { statBonus, POINTS_PER_BONUS, proficiency, heroMove, heroDefence, heroIn
 export { SPURS, UNTIMED, attackContext, defenceOf, has as hasCondition, shieldOf, unseen, usesLeft, type AttackContext } from "./engine";
 export { FIGHTS_ONLY, abilityArea, damageRoll, healRoll, carrySpot, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, crateBlow, isBlink, moveLeft, walkAp, apForMove, payMove, previewAttack, leavesReach, shiftInto, shoveDest, edgeDc, EDGE_DC, BARD_AURA_RANGE, type Aim, type Shift } from "./combat";
 export { chartOf, constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
-export { SURFACE_INFO, HARMFUL as HARMFUL_SURFACES } from "./surfaces";
+export { GROUND, SURFACE_INFO, HARMFUL as HARMFUL_SURFACES, groundBonusText } from "./surfaces";
 export { WEATHER_INFO, clusterHexes, wallHexes } from "./weather";
 export { summonsOf, summonSpots } from "./summon";
 export { breathDc, drowningStacks } from "./drowning";
