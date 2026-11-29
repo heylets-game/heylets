@@ -16,7 +16,7 @@ import "./camera.css";
 import { CAMERA_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
 import type { HexPos } from "@gantt-quest/core";
 import { hexDistance } from "@gantt-quest/core";
-import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@gantt-quest/world";
+import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@gantt-quest/world";
 import { fancy, fancyGrass, inkLine } from "./fancy";
 import { NightLife } from "./nightlife";
 import { Storm } from "./storm";
@@ -315,6 +315,8 @@ export interface SceneProp {
   covers?: HexPos[];
   /** Floor decor (a rug): walked over, and other pieces stand on it. */
   flat?: boolean;
+  /** Stood back against the room's walls: slid toward each straight wall close behind it until it touches (see `pushFlush`). */
+  flush?: boolean;
   /** The prop it stands on; then x/z/angle are in that prop's own frame. */
   on?: string | number;
   /** Its flat top, in its own frame, for small things to stand on. */
@@ -2483,7 +2485,7 @@ export class WorldRenderer {
    * or stirs the pot there. Returns the seconds until a hammer lands, for its sparks and its ring; 0 for a stir,
    * or for a unit that is not there, is down, or is walking.
    */
-  work(unitId: string, how: "hammer" | "stir", at: { x: number; z: number }): number {
+  work(unitId: string, how: "hammer" | "stir" | "peer", at: { x: number; z: number }): number {
     const unit = this.units.get(unitId);
     if (!unit || unit.lying || unit.path.length > 0) return 0;
     this.face(unit, at.x, at.z);
@@ -3529,16 +3531,9 @@ export class WorldRenderer {
 
   /** A cut wall column, its top at y = 0: what is left of the hex on the far side of its straight face. */
   private static cutColumn(cut: WallCut): THREE.BufferGeometry {
-    const a = (Math.sqrt(3) / 2) * TILE_RADIUS;
-    const R = TILE_RADIUS;
-    const room = cut.cut === "corner" ? 1 : cut.room;
-    // The top's outline: the half of the hex away from the room, cut down its middle (a side wall) or across it (an end wall).
-    // A corner keeps all of the hex but the quarter inside the room: listed from the hex's middle (the room's
-    // corner), so the fan below fills it though it bends there.
-    const top: [number, number][] =
-      cut.cut === "side" ? [[0, -R], [-room * a, -R / 2], [-room * a, R / 2], [0, R]]
-      : cut.cut === "end" ? [[-a, 0], [-a, (-room * R) / 2], [0, -room * R], [a, (-room * R) / 2], [a, 0]]
-      : [[0, 0], [0, cut.rz * R], [-cut.rx * a, (cut.rz * R) / 2], [-cut.rx * a, (-cut.rz * R) / 2], [0, -cut.rz * R], [cut.rx * a, (-cut.rz * R) / 2], [cut.rx * a, 0]];
+    // The top's outline: the part of the hex away from the room (roomedges.ts `wallOutline`), listed so the fan
+    // below fills it though a corner's bends at its first point.
+    const top = wallOutline(cut).map(([x, z]) => [x * TILE_RADIUS, z * TILE_RADIUS] as [number, number]);
     const v: number[] = [];
     const tri = (...pts: [number, number, number][]) => pts.forEach((p) => v.push(...p));
     for (let i = 1; i + 1 < top.length; i++) tri([top[0][0], 0, top[0][1]], [top[i][0], 0, top[i][1]], [top[i + 1][0], 0, top[i + 1][1]]);
@@ -3752,41 +3747,24 @@ export class WorldRenderer {
       this.panelMaterials.set(dressingKey(dressing), material);
     }
     const byWall = new Map<string, number[][]>();
-    for (const f of wallFaces(state.map)) {
-      const tile = tileAt(state.map, f.pos);
+    // Along the wall as it is drawn (hutroom.ts `wallSheets`), straight runs and corners and all. The sheet's
+    // pattern is laid by distance along the wall, one sheet to a unit, so it runs on unbroken from hex to hex.
+    const repeat = 2 * WALL_FACE_HALF;
+    for (const s of wallSheets(state.map, this.squared)) {
+      const tile = tileAt(state.map, s.pos);
       if (!tile) continue;
-      const at = this.wallSide(f.pos, f.side);
       const top = tileTop(tile) - TILE_FILLET;
       const lift = 0.006;
-      const [cx, cz] = [at.x + at.nx * lift, at.z + at.nz * lift];
-      const half = WALL_FACE_HALF;
+      const [tx, tz] = [s.nz, -s.nx];
+      const corner = (x: number, z: number, y: number, v: number) => [x + s.nx * lift, y, z + s.nz * lift, s.nx, 0, s.nz, (x * tx + z * tz) / repeat, v];
       // Two triangles, left to right as seen from the room, the sheet's foot on the floor.
-      const corner = (s: number, y: number, u: number, v: number) => [cx + at.tx * s * half, y, cz + at.tz * s * half, at.nx, 0, at.nz, u, v];
-      const a = corner(-1, FLOOR_TOP, 0, 0);
-      const b = corner(1, FLOOR_TOP, 1, 0);
-      const c = corner(1, top, 1, 1);
-      const d = corner(-1, top, 0, 1);
-      const list = byWall.get(key(f.pos)) ?? [];
+      const a = corner(s.x0, s.z0, FLOOR_TOP, 0);
+      const b = corner(s.x1, s.z1, FLOOR_TOP, 0);
+      const c = corner(s.x1, s.z1, top, 1);
+      const d = corner(s.x0, s.z0, top, 1);
+      const list = byWall.get(key(s.pos)) ?? [];
       list.push(a, b, c, a, c, d);
-      byWall.set(key(f.pos), list);
-    }
-    // A corner's other face, along the side wall: no side of its hex is hung there, but it is wall all the same.
-    for (const [k, cut] of this.squared) {
-      if (cut.cut !== "corner") continue;
-      const [q, r] = k.split(",").map(Number);
-      const tile = tileAt(state.map, { q, r });
-      if (!tile || tile.h < 0.9) continue;
-      const mid = hexToWorld({ q, r });
-      const top = tileTop(tile) - TILE_FILLET;
-      const x = mid.x + cut.rx * 0.006;
-      const [z0, z1] = [mid.z, mid.z + cut.rz * TILE_RADIUS];
-      // Left to right as seen from the room.
-      const [zl, zr] = cut.rx * cut.rz > 0 ? [z1, z0] : [z0, z1];
-      const corner = (z: number, y: number, u: number, v: number) => [x, y, z, cut.rx, 0, 0, u, v];
-      const [a, b, c, d] = [corner(zl, FLOOR_TOP, 0, 0), corner(zr, FLOOR_TOP, 1, 0), corner(zr, top, 1, 1), corner(zl, top, 0, 1)];
-      const list = byWall.get(k) ?? [];
-      list.push(a, b, c, a, c, d);
-      byWall.set(k, list);
+      byWall.set(key(s.pos), list);
     }
     for (const [wall, verts] of byWall) {
       const geometry = new THREE.BufferGeometry();
@@ -4856,10 +4834,46 @@ export class WorldRenderer {
     this.ambience.setSeaRocks(state.map.pois.filter((p) => p.kind === "rocks" || p.kind === "wreck").map((p) => this.standAt(p.pos)));
   }
 
+  /**
+   * Slide a piece standing on the floor back against the walls behind it: toward each straight wall (`sheets`,
+   * hutroom.ts `wallSheets`) that runs behind the piece within a row's step (1.5 hex radii) of it, until its model
+   * touches. The rooms' fittings are set in the middle of their hexes, but a room's walls are cut straight (roomedges.ts), so a row
+   * that stops short, or the row along the back, leaves a strip of floor behind what stands there. Measured from
+   * the model itself, so any piece in any room stands flush. Only square-on walls (along x or z) push: a slanted
+   * face of a whole hex would shove a piece sideways along the wall it stands against.
+   */
+  private pushFlush(g: THREE.Object3D, sheets: readonly WallSheet[]) {
+    // As far as a straight wall can lie behind the middle of the hex next to it, and no further: a piece out in
+    // the room is left where it is.
+    const REACH = 1.5 * TILE_RADIUS;
+    const CLEAR = 0.02;
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g, true);
+    if (box.isEmpty()) return;
+    // The nearest wall behind the piece each way (-x, +x, -z, +z), by how far it is from the piece's back.
+    const gaps = new Map<string, { gap: number; nx: number; nz: number }>();
+    for (const s of sheets) {
+      if (Math.abs(s.nx) < 0.99 && Math.abs(s.nz) < 0.99) continue;
+      const [nx, nz] = [Math.round(s.nx), Math.round(s.nz)];
+      // The piece's side toward the wall, and the stretch of wall it would meet.
+      const back = nx > 0 ? box.min.x - s.x0 : nx < 0 ? s.x0 - box.max.x : nz > 0 ? box.min.z - s.z0 : s.z0 - box.max.z;
+      const [lo, hi] = nx !== 0 ? [Math.min(s.z0, s.z1), Math.max(s.z0, s.z1)] : [Math.min(s.x0, s.x1), Math.max(s.x0, s.x1)];
+      const [plo, phi] = nx !== 0 ? [box.min.z, box.max.z] : [box.min.x, box.max.x];
+      if (Math.min(hi, phi) - Math.max(lo, plo) < 0.05 || back < -0.05 || back > REACH) continue;
+      const way = `${nx},${nz}`;
+      if (!gaps.has(way) || back < gaps.get(way)!.gap) gaps.set(way, { gap: back, nx, nz });
+    }
+    for (const { gap, nx, nz } of gaps.values()) {
+      if (gap <= CLEAR) continue;
+      g.position.x -= nx * (gap - CLEAR);
+      g.position.z -= nz * (gap - CLEAR);
+    }
+  }
+
   /** Furniture: rebuilt whenever a piece is added, moved, turned or selected. */
   private buildProps(state: RenderState) {
     const props = state.props ?? [];
-    const sig = props.map((p) => `${p.id}:${p.model}:${key(p.pos)}:${p.facing}:${p.selected ? 1 : 0}:${p.x ?? 0}:${p.z ?? 0}:${p.y ?? 0}:${p.angle ?? 0}:${p.on ?? ""}`).join("|");
+    const sig = props.map((p) => `${p.id}:${p.model}:${key(p.pos)}:${p.facing}:${p.selected ? 1 : 0}:${p.x ?? 0}:${p.z ?? 0}:${p.y ?? 0}:${p.angle ?? 0}:${p.on ?? ""}:${p.flush ? 1 : 0}`).join("|");
     if (sig === this.propSig) return;
     this.propSig = sig;
     this.propGroup.traverse((o) => {
@@ -4874,6 +4888,8 @@ export class WorldRenderer {
     const flames: THREE.Mesh[] = [];
     // Pieces on the floor first, then the small things standing on them, which are hung on their support so they turn and move with it.
     const ordered = [...props.filter((p) => p.on === undefined), ...props.filter((p) => p.on !== undefined)];
+    /** The room's walls as they are drawn, for the pieces that stand back against them: found once, when first wanted. */
+    let sheets: WallSheet[] | undefined;
     for (const prop of ordered) {
       const g = prop.fish ? fishMount(prop.fish) : propModel(prop.model);
       const base = prop.on !== undefined ? this.propModels.get(prop.on) : undefined;
@@ -4894,6 +4910,7 @@ export class WorldRenderer {
         g.position.set(at.x + (prop.x ?? 0), at.y, at.z + (prop.z ?? 0));
         g.rotation.y = yawOf(prop.facing, prop.angle);
         this.propGroup.add(g);
+        if (prop.flush) this.pushFlush(g, (sheets ??= state.indoors ? wallSheets(state.map, this.squared) : []));
       }
       g.userData.surface = prop.surface;
       this.propModels.set(prop.id, g);

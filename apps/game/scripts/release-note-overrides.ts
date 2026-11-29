@@ -7,6 +7,16 @@
 // release-notes.ts); this list is only for the past.
 
 export const OVERRIDES: Record<string, string[]> = {
+  // Charter & Trade as a shop (#688). Players knew the chartmaker as Tilda Glint from game-v2026.11.27.3, so her new
+  // name is given as a rename.
+  "0af37798e924b494edaf2394f2608992e2c0fb62": [
+    "Charter & Trade: an aisle up the middle, with Tilda's charters on the left and Hollis's goods on the right, each behind a counter",
+    "Charter & Trade: Hollis's racks are stacked with every material he trades",
+    "Charter & Trade: charts, scrolls and map tables everywhere on Tilda's side, drawn like the atlas",
+    "Charter & Trade: Tilda Glint is now Tilda Meridian, and pores over her charts with a magnifying glass",
+    "Hollis: buying, selling and contracts are laid out on shelves like the other shops",
+    "Shops: the room's name hangs on a sign in the top corner, with what to do there behind its ? button",
+  ],
   // The release after game-v2026.11.26 (#650). Left off the board by "Release-note: skip" on its dev-tool commits;
   // these are its notes, with each change shown as it ended up rather than every step on the way.
   "956b73b2f0a966950d7524d5db3835cdd8b9248d": [
@@ -184,6 +194,11 @@ export const OVERRIDES: Record<string, string[]> = {
 // release's Release-summary: trailers would make, so it also mends one that
 // reads badly. How to write one is in AGENTS.md ("Release notes").
 export const SUMMARIES: Record<string, string> = {
+  // The release after game-v2026.11.27.3: ships and voyages (#683 on), charters, the pub's meals, the Bestiary, and
+  // Charter & Trade as a shop (#688). Keyed by #688, so it holds whatever lands after it before the tag. Its
+  // Release-summary: trailers ran to some twenty sentences, and named the sea serpents #687 took off the chart.
+  "0af37798e924b494edaf2394f2608992e2c0fb62":
+    "All hands! Every crew now has a Sloop of its own at the middle pier and the atlas is open ocean: sail her out to islands of their own, steer past rocks, raiders and Spitting Squid, man her cannons and patch her leaks, and build a Brig and then a Galleon at the Shipyard to reach further. Lodestones are charters now, drawn up by Tilda Meridian in Charter & Trade, a proper shop on the docks with Hollis trading materials at his counter beside her. The pub serves meals that boost your stats until the day turns, and every logbook carries a Bestiary of the beasts you have fought.",
   // The release after game-v2026.11.27.2: the pub's top bar (#653), the wooden menus (#654) and these summaries (#656).
   "e194c45fc8cc817390b466ffa227d15f4527c7a8":
     "The menus have had a refit in fine new timber, with Sound, Graphics, Interface and Keys pages, and the crew chat can be hauled anywhere by its title. The pub hangs its name and Leave in a bar along the top, and on a phone the camera buttons fold away and your party shows as round portraits. Every notice on this board now opens with a word from the harbormaster.",

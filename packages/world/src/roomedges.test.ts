@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { FURNISHINGS } from "./hut";
-import { hexCentre, hutRoom, onCutFloor, placeProblem, hutFloor } from "./hutroom";
+import { FURNISHINGS, HUT_TIERS } from "./hut";
+import { hexCentre, hutRoom, onCutFloor, placeProblem, hutFloor, wallSheets } from "./hutroom";
+import { KEEPER_HOUSES, keeperRoom } from "./keepers";
+import { pubRoom } from "./pub";
 import { edgeFills, endNotches, sideNotches, squaredWalls } from "./roomedges";
 import type { Tile } from "./map";
 
@@ -102,5 +104,30 @@ describe("a room's cut walls", () => {
       expect(placeProblem(room, [], piece, { q, r }), k).toBe("That is a wall.");
     }
     expect(tried).toBeGreaterThan(0);
+  });
+});
+
+describe("a room's papered walls", () => {
+  const rooms = [...HUT_TIERS.map((t) => [`a tier ${t.tier} hut`, hutRoom(t.tier)] as const), ...KEEPER_HOUSES.map((k) => [`the ${k}`, keeperRoom(k)] as const), ["the pub", pubRoom()] as const];
+
+  it.each(rooms)("run unbroken along the back wall and down each side from the corner, in %s", (_, room) => {
+    const sheets = wallSheets(room);
+    // Each straight wall's stretches, merged: one run each, with no gap and nothing doubled.
+    const runs = (nx: number, nz: number) => {
+      const on = sheets.filter((s) => Math.round(s.nx) === nx && Math.round(s.nz) === nz);
+      const planes = new Set(on.map((s) => (nx !== 0 ? s.x0 : s.z0).toFixed(3)));
+      expect(planes.size, `walls facing ${nx},${nz}`).toBe(1);
+      const spans = on.map((s) => (nx !== 0 ? [Math.min(s.z0, s.z1), Math.max(s.z0, s.z1)] : [Math.min(s.x0, s.x1), Math.max(s.x0, s.x1)])).sort((a, b) => a[0] - b[0]);
+      for (let i = 1; i < spans.length; i++) expect(spans[i][0], `walls facing ${nx},${nz}`).toBeCloseTo(spans[i - 1][1], 6);
+      return { at: Number([...planes][0]), from: spans[0][0], to: spans[spans.length - 1][1] };
+    };
+    const [back, left, right] = [runs(0, 1), runs(1, 0), runs(-1, 0)];
+    // The back wall's paper reaches both side walls, and the side walls' starts at the back wall.
+    expect(back.from).toBeCloseTo(left.at, 3);
+    expect(back.to).toBeCloseTo(right.at, 3);
+    expect(left.from).toBeCloseTo(back.at, 3);
+    expect(right.from).toBeCloseTo(back.at, 3);
+    // Only square-on walls in a room cut straight.
+    expect(sheets.every((s) => Math.abs(s.nx) > 0.999 || Math.abs(s.nz) > 0.999)).toBe(true);
   });
 });

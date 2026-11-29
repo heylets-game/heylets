@@ -251,7 +251,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       freeRoam: true,
       indoors: true,
       props: [
-        ...PUB_FITTINGS.map((f) => ({ id: f.id, model: f.model, pos: { q: f.q, r: f.r }, facing: f.facing })),
+        ...PUB_FITTINGS.map((f) => ({ id: f.id, model: f.model, pos: { q: f.q, r: f.r }, facing: f.facing, flush: f.flush })),
         // The crew's record fish, each on its board on the wall.
         ...(wall?.mounts ?? []).flatMap((m) => {
           const spot = MOUNT_SPOTS[m.slot];

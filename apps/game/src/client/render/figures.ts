@@ -1604,7 +1604,7 @@ const GET_UP_HIPS = -1;
  * `n` counts the figure's actions, so two flinches in a row need not be the same.
  */
 interface Act {
-  kind: "strike" | "stab" | "pounce" | "heavy" | "twin" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "howl" | "breathe" | "flare" | "rake" | "roar" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "lash" | "coil" | "snap" | "dive" | "cast" | "play" | "fire" | "guard" | "taunt" | "hit" | "hammer" | "stir" | "jump" | Emote;
+  kind: "strike" | "stab" | "pounce" | "heavy" | "twin" | "slices" | "slam" | "drop" | "pound" | "channel" | "spook" | "claw" | "flurry" | "howl" | "breathe" | "flare" | "rake" | "roar" | "grasp" | "wail" | "hurl" | "engulf" | "spit" | "fang" | "web" | "lash" | "coil" | "snap" | "dive" | "cast" | "play" | "fire" | "guard" | "taunt" | "hit" | "hammer" | "stir" | "peer" | "jump" | Emote;
   t: number;
   n: number;
   /** A jump's seconds off the ground (see JUMP), or how long a dive is held (see DIVE). */
@@ -2687,8 +2687,14 @@ const RECORDER_LENGTH = 6.4;
  */
 const HAMMER = { hit: 0.4, over: 0.86, up: [[0, 0.25], [0.3, 1], [0.4, 0], [0.48, 0.18], [0.86, 0.25]] as Keys };
 const STIR = { over: 30, turns: 25 };
+/**
+ * Bent over a chart with a magnifying glass (`peer`): the glass held out over the page in the right hand and drawn
+ * slowly about it, `sweeps` loops in `over` seconds, the left hand on the edge of the counter, the head bent to follow
+ * it.
+ */
+const PEER = { over: 30, sweeps: 6 };
 /** How long each kind of action lasts. */
-const ACT_OVER: Record<Act["kind"], number> = { strike: SWING.over, stab: THRUST.over, slices: SLICES.over, slam: SLAM.over, drop: SEAT_DROP.over, pound: POUND.over, channel: CHANNEL.over, spook: SPOOK.over, claw: CLAW.over, flurry: FLURRY.over, howl: HOWL.over, breathe: BREATHE.over, flare: FLARE.over, rake: RAKE.over, roar: ROAR.over, grasp: GRASP.over, wail: WAIL.over, hurl: HURL.over, engulf: ENGULF.over, spit: SPIT.over, fang: FANG.over, web: WEB.over, lash: TENTACLE_LASH.over, coil: TENTACLE_COIL.over, snap: KRAKEN_SNAP.over, dive: DIVE.into + DIVE.flare + DIVE.settle, pounce: POUNCE.over, heavy: SWEEP.over, twin: TWIN.over, cast: CAST.over, play: PLAY.over, fire: FIRE.ends, guard: GUARD.over, taunt: TAUNT.over, hit: FLINCH.over, hammer: HAMMER.over, stir: STIR.over, jump: JUMP.spring + JUMP.land, ...EMOTE_OVER };
+const ACT_OVER: Record<Act["kind"], number> = { strike: SWING.over, stab: THRUST.over, slices: SLICES.over, slam: SLAM.over, drop: SEAT_DROP.over, pound: POUND.over, channel: CHANNEL.over, spook: SPOOK.over, claw: CLAW.over, flurry: FLURRY.over, howl: HOWL.over, breathe: BREATHE.over, flare: FLARE.over, rake: RAKE.over, roar: ROAR.over, grasp: GRASP.over, wail: WAIL.over, hurl: HURL.over, engulf: ENGULF.over, spit: SPIT.over, fang: FANG.over, web: WEB.over, lash: TENTACLE_LASH.over, coil: TENTACLE_COIL.over, snap: KRAKEN_SNAP.over, dive: DIVE.into + DIVE.flare + DIVE.settle, pounce: POUNCE.over, heavy: SWEEP.over, twin: TWIN.over, cast: CAST.over, play: PLAY.over, fire: FIRE.ends, guard: GUARD.over, taunt: TAUNT.over, hit: FLINCH.over, hammer: HAMMER.over, stir: STIR.over, peer: PEER.over, jump: JUMP.spring + JUMP.land, ...EMOTE_OVER };
 /** When each kind of blow lands. */
 const ACT_HIT = { strike: SWING.hit, stab: THRUST.hit, slices: SLICES.hit, slam: SLAM.hit, pounce: POUNCE.hit, heavy: SWEEP.hit, twin: TWIN.hit };
 /**
@@ -3253,7 +3259,7 @@ function biped(top: THREE.Group, parts: Part[], drawnElbow = ELBOW) {
     }
     const k = act.kind === "stab" ? THRUST : act.kind === "pounce" ? POUNCE : act.kind === "twin" ? TWIN : act.kind === "slices" ? SLICES : act.kind === "slam" ? SLAM : SWING;
     // Eased in over the first moments and back out over the last, so it starts and ends wherever the figure was.
-    const over = act.kind === "heavy" ? SWEEP.over : act.kind === "cast" ? CAST.over : act.kind === "play" ? PLAY.over : act.kind === "guard" ? GUARD.over : act.kind === "taunt" ? TAUNT.over : act.kind === "hammer" || act.kind === "stir" ? ACT_OVER[act.kind] : k.over;
+    const over = act.kind === "heavy" ? SWEEP.over : act.kind === "cast" ? CAST.over : act.kind === "play" ? PLAY.over : act.kind === "guard" ? GUARD.over : act.kind === "taunt" ? TAUNT.over : act.kind === "hammer" || act.kind === "stir" || act.kind === "peer" ? ACT_OVER[act.kind] : k.over;
     const fade = Math.min(1, Math.max(0, (over - t) / 0.18));
     const w = Math.min(1, t / 0.05) * fade * fade * (3 - 2 * fade);
     /**
@@ -3424,6 +3430,21 @@ function biped(top: THREE.Group, parts: Part[], drawnElbow = ELBOW) {
       sweep.dir.set(-0.2 * Math.cos(a), -0.68, 0.72 - 0.12 * Math.sin(a)).normalize();
       wield(w, false);
       if (levels.length === 0) reach(armL.joint, foreL.joint, -elbow, elbow - fist, sweep.grip.addScaledVector(sweep.dir, -2.6), sweep.poleL, w);
+      return;
+    }
+    if (act.kind === "peer") {
+      // Over the chart on her counter: nearly upright (a counter stands high to a figure this size), the glass held
+      // out ahead in the right hand and flat over the page a hand's breadth above it, drawn slowly round in loops;
+      // the left hand rests on the counter's edge and the head follows the glass.
+      const a = (t / PEER.over) * PEER.sweeps * Math.PI * 2;
+      const side = armR.joint.position.x;
+      bow(0.1 * w, 0.04 * Math.sin(a) * w);
+      head.joint.rotation.x += 0.3 * w;
+      head.joint.rotation.y += 0.14 * Math.sin(a) * w;
+      sweep.grip.set(side * 0.3 + 0.9 * Math.sin(a), 5.0 + 0.2 * Math.sin(2 * a), 3.6 + 0.5 * Math.cos(a));
+      sweep.dir.set(0, 0.05, 1).normalize();
+      wield(w, true);
+      if (levels.length === 0) reach(armL.joint, foreL.joint, -elbow, elbow - fist, sweep.grip.set(-side * 0.6, 5.0, 4.6), sweep.poleL, w);
       return;
     }
     if (act.kind === "wave") {
@@ -8416,6 +8437,15 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.ball("#3a2a22", 0.6, 0, 4.9, 0, 0);
       w.glowBall(look.accent, 0.42, 0, 5.5, 0);
       return { tilt: 0.3 };
+    case "magnifier":
+      // The chartmaker's magnifying glass: a turned handle with a brass ferrule, and a broad brass ring at its end
+      // with the glass in it, the ring's face across the handle's length so the glass lies flat over a chart held out.
+      w.cyl("#5a3d22", 0.36, 0.44, 3.4, 0, 1.1, 0, 6);
+      w.cyl(GEAR.gold, 0.5, 0.5, 0.5, 0, 3.0, 0, 6);
+      w.ring(GEAR.gold, 1.5, 0.3, 0, 4.7, 0, [0, HALF_PI, 0]);
+      w.cyl("#cfe8f2", 1.35, 1.35, 0.12, 0, 4.7, 0, 12, [0, 0, HALF_PI]);
+      w.glowBall("#ffffff", 0.22, 0.12, 5.1, 0.5);
+      return { tilt: 0.3 };
     case "paddle":
       // A brewer's paddle, taller than he is: a long shaft of pale, scrubbed ash, a dark band where it is gripped,
       // and a broad blade on the end, stained green where it goes into the brew. Pale so it shows against the
@@ -11594,7 +11624,7 @@ export interface Figure {
    * lands, for the sparks and the ring of it to wait; `stir` stirs a pot before it, round and round for half a
    * minute, and returns 0. A creature does nothing and returns 0.
    */
-  work(how: "hammer" | "stir"): number;
+  work(how: "hammer" | "stir" | "peer"): number;
   /** Put down whatever it was in the middle of (a blow, a stir, an emote) and stand easy: to turn and talk to someone. */
   rest(): void;
   /**

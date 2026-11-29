@@ -42,6 +42,41 @@
 .top-drop-body h4:first-child { margin-top: 0; }
 .top-drop-body p { margin: 0 0 6px; }
 
+/* What to do here: a brass knob beside the name, and the note it shows under the bar on hover, focus or a tap. */
+.top-help { position: relative; display: inline-flex; }
+.timber button.top-help-knob {
+  width: 22px; height: 22px; padding: 0; border-radius: 50%; font-family: var(--font-head); font-size: 14px; line-height: 1;
+  color: #2a1614; background: radial-gradient(circle at 35% 30%, #ffe7a8, var(--t-brass-hi, #e3b757) 45%, #8a5a1e);
+  box-shadow: 0 0 0 1px #3a2010, 0 2px 3px rgba(0, 0, 0, 0.6);
+}
+.top-help-tip {
+  display: none; position: absolute; top: calc(100% + 12px); left: -10px; z-index: 2; width: max-content; max-width: min(360px, calc(100vw / var(--ui-z, 1) - 24px));
+  padding: 8px 11px; font-size: 13px; line-height: 1.35; color: #eadbc4; white-space: normal;
+}
+.top-help:hover .top-help-tip, .top-help:focus-within .top-help-tip, .top-help.open .top-help-tip { display: block; animation: top-drop-in 0.12s ease-out; }
+
+/* The name on a shop's sign: a carved board in a double frame of brass, studs at its corners, hung from two chains. */
+.top-bar.signed .top-row { padding-left: 6px; margin-top: 10px; }
+.top-bar.signed .top-name {
+  position: relative; padding: 5px 16px 6px; margin-right: 2px; align-items: center;
+  background: linear-gradient(180deg, rgba(255, 220, 170, 0.14), rgba(0, 0, 0, 0.25)), var(--tex-wood, none) 0 0 / 96px 96px, #5a3420;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px #2a1408, inset 0 0 0 3px var(--t-brass-hi, #e3b757), inset 0 0 0 5px #3a1e0e, 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+.top-bar.signed .top-name strong { font-size: 19px; letter-spacing: 0.08em; color: #ffe2a0; text-shadow: 0 1px 0 #000, 0 0 6px rgba(255, 190, 90, 0.35); }
+.top-bar.signed .top-name::before, .top-bar.signed .top-name::after {
+  content: ""; position: absolute; top: -14px; width: 3px; height: 14px;
+  background: repeating-linear-gradient(180deg, #c79a3e 0 3px, #5a4020 3px 4px);
+}
+.top-bar.signed .top-name::before { left: 18px; }
+.top-bar.signed .top-name::after { right: 18px; }
+/* The brass studs in its corners. */
+.top-bar.signed .top-name > strong::before, .top-bar.signed .top-name > strong::after {
+  content: ""; position: absolute; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff0c0, #b8862e);
+}
+.top-bar.signed .top-name > strong::before { left: 7px; }
+.top-bar.signed .top-name > strong::after { right: 7px; }
+
 /* A line under the bar for what is happening now (what is being carried). */
 .top-strip { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 10px; max-width: 100%; box-sizing: border-box; font-size: 13px; }
 .top-strip > .grow { min-width: 0; }
@@ -61,6 +96,8 @@
   .top-drop { left: 0; width: auto; max-height: calc((100dvh - var(--hud-all-h, 150px)) / var(--ui-z, 1) - 60px); font-size: 13px; }
   .top-strip { flex-wrap: wrap; justify-content: flex-end; font-size: 12px; }
   .top-strip > .grow { flex: 1 1 100%; }
+  .top-bar.signed .top-name { padding: 3px 12px 4px; }
+  .top-bar.signed .top-name strong { font-size: 14px; }
 }
 @media (max-width: 420px) {
   /* Too narrow for the place's name beside many tabs (the hut's eight): the tabs say where you are well enough. */
