@@ -21507,7 +21507,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -21519,7 +21519,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "label": "Barbed Line",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -21604,7 +21604,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -21616,7 +21616,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "label": "Barbed Line",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 10,
           "vs": 12,
         },
         "t": "roll",
@@ -21701,7 +21701,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -21713,7 +21713,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "label": "Barbed Line",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -33010,7 +33010,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -33022,7 +33022,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -33107,7 +33107,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -33119,7 +33119,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 10,
           "vs": 12,
         },
         "t": "roll",
@@ -33204,7 +33204,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -33216,7 +33216,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -77153,7 +77153,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -77164,22 +77164,154 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 15,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
             1,
+            4,
           ],
           "plus": 2,
-          "total": 3,
+          "total": 7,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "harpoon_shot",
+      },
+      {
+        "from": {
+          "q": 5,
+          "r": 6,
+        },
+        "id": "ann",
+        "pulled": 1,
+        "t": "shoved",
+        "target": "e101",
+        "to": {
+          "q": 4,
+          "r": 6,
+        },
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "e101",
+          "kept": 20,
+          "kind": "save",
+          "label": "Catch the edge",
+          "ok": true,
+          "total": 20,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "at": {
+          "q": 3,
+          "r": 6,
+        },
+        "id": "e101",
+        "t": "held",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 893,
+        "id": "e101",
+        "pos": {
+          "q": 4,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Harpoon",
+        "t": "used",
+        "target": "e101",
+        "what": "harpoon_shot",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Harpoon",
+          "ok": true,
+          "target": "e101",
+          "total": 18,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            2,
+            2,
+          ],
+          "plus": 2,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -77290,7 +77422,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           ],
         ],
         "down": false,
-        "hp": 893,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -77322,7 +77454,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -77333,7 +77465,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 18,
           "vs": 12,
         },
         "t": "roll",
@@ -77343,79 +77475,80 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
+          "faces": [
+            1,
+            3,
+          ],
+          "plus": 2,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "harpoon_shot",
+      },
+      {
+        "from": {
+          "q": 5,
+          "r": 6,
+        },
+        "id": "ann",
+        "pulled": 1,
+        "t": "shoved",
+        "target": "e101",
+        "to": {
+          "q": 4,
+          "r": 6,
+        },
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            2,
+          ],
+          "id": "e101",
+          "kept": 2,
+          "kind": "save",
+          "label": "Catch the edge",
+          "ok": false,
+          "total": 2,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "from": {
+          "q": 4,
+          "r": 6,
+        },
+        "id": "ann",
+        "pulled": 2,
+        "t": "shoved",
+        "target": "e101",
+        "to": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "id": "e101",
+        "levels": 2,
+        "t": "fell",
+      },
+      {
+        "actor": "ann",
+        "amount": 4,
+        "crit": false,
+        "dice": {
+          "d": 4,
           "faces": [
             4,
           ],
-          "plus": 2,
-          "total": 6,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "harpoon_shot",
-      },
-      {
-        "from": {
-          "q": 5,
-          "r": 6,
-        },
-        "id": "ann",
-        "pulled": 1,
-        "t": "shoved",
-        "target": "e101",
-        "to": {
-          "q": 4,
-          "r": 6,
-        },
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            6,
-          ],
-          "id": "e101",
-          "kept": 6,
-          "kind": "save",
-          "label": "Catch the edge",
-          "ok": false,
-          "total": 6,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "from": {
-          "q": 4,
-          "r": 6,
-        },
-        "id": "ann",
-        "pulled": 2,
-        "t": "shoved",
-        "target": "e101",
-        "to": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "id": "e101",
-        "levels": 2,
-        "t": "fell",
-      },
-      {
-        "actor": "ann",
-        "amount": 3,
-        "crit": false,
-        "dice": {
-          "d": 4,
-          "faces": [
-            3,
-          ],
           "plus": 0,
-          "total": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -77459,7 +77592,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           ],
         ],
         "down": false,
-        "hp": 891,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 3,
@@ -77491,176 +77624,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Harpoon",
-          "ok": true,
-          "target": "e101",
-          "total": 17,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 3,
-        "crit": false,
-        "dice": {
-          "d": 10,
-          "faces": [
-            1,
-          ],
-          "plus": 2,
-          "total": 3,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "harpoon_shot",
-      },
-      {
-        "from": {
-          "q": 5,
-          "r": 6,
-        },
-        "id": "ann",
-        "pulled": 1,
-        "t": "shoved",
-        "target": "e101",
-        "to": {
-          "q": 4,
-          "r": 6,
-        },
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
-            10,
-          ],
-          "id": "e101",
-          "kept": 10,
-          "kind": "save",
-          "label": "Catch the edge",
-          "ok": false,
-          "total": 10,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "from": {
-          "q": 4,
-          "r": 6,
-        },
-        "id": "ann",
-        "pulled": 2,
-        "t": "shoved",
-        "target": "e101",
-        "to": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "id": "e101",
-        "levels": 2,
-        "t": "fell",
-      },
-      {
-        "actor": "ann",
-        "amount": 1,
-        "crit": false,
-        "dice": {
-          "d": 4,
-          "faces": [
-            1,
-          ],
-          "plus": 0,
-          "total": 1,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "fall",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 896,
-        "id": "e101",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Harpoon",
-        "t": "used",
-        "target": "e101",
-        "what": "harpoon_shot",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             19,
@@ -77671,7 +77635,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 21,
+          "total": 22,
           "vs": 12,
         },
         "t": "roll",
@@ -77681,9 +77645,10 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
         "amount": 6,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            4,
+            2,
+            2,
           ],
           "plus": 2,
           "total": 6,
@@ -77712,14 +77677,14 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "bonus": 0,
           "crit": false,
           "d20": [
-            5,
+            2,
           ],
           "id": "e101",
-          "kept": 5,
+          "kept": 2,
           "kind": "save",
           "label": "Catch the edge",
           "ok": false,
-          "total": 5,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -77829,7 +77794,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             14,
@@ -77840,191 +77805,23 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 17,
           "vs": 12,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 9,
         "crit": false,
         "dice": {
-          "d": 10,
+          "d": 6,
           "faces": [
-            8,
-          ],
-          "plus": 2,
-          "total": 10,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "harpoon_shot",
-      },
-      {
-        "from": {
-          "q": 5,
-          "r": 6,
-        },
-        "id": "ann",
-        "pulled": 1,
-        "t": "shoved",
-        "target": "e101",
-        "to": {
-          "q": 4,
-          "r": 6,
-        },
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 0,
-          "crit": false,
-          "d20": [
             5,
-          ],
-          "id": "e101",
-          "kept": 5,
-          "kind": "save",
-          "label": "Catch the edge",
-          "ok": false,
-          "total": 5,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "from": {
-          "q": 4,
-          "r": 6,
-        },
-        "id": "ann",
-        "pulled": 2,
-        "t": "shoved",
-        "target": "e101",
-        "to": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "id": "e101",
-        "levels": 2,
-        "t": "fell",
-      },
-      {
-        "actor": "ann",
-        "amount": 3,
-        "crit": false,
-        "dice": {
-          "d": 4,
-          "faces": [
-            3,
-          ],
-          "plus": 0,
-          "total": 3,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "fall",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 887,
-        "id": "e101",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Harpoon",
-        "t": "used",
-        "target": "e101",
-        "what": "harpoon_shot",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 2,
-          "crit": false,
-          "d20": [
-            11,
-          ],
-          "id": "ann",
-          "kept": 11,
-          "kind": "attack",
-          "label": "Harpoon",
-          "ok": true,
-          "target": "e101",
-          "total": 13,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 3,
-        "crit": false,
-        "dice": {
-          "d": 10,
-          "faces": [
-            1,
+            2,
           ],
           "plus": 2,
-          "total": 3,
+          "total": 9,
         },
         "t": "hit",
         "target": "e101",
@@ -78050,14 +77847,14 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "bonus": 0,
           "crit": false,
           "d20": [
-            14,
+            13,
           ],
           "id": "e101",
-          "kept": 14,
+          "kept": 13,
           "kind": "save",
           "label": "Catch the edge",
           "ok": true,
-          "total": 14,
+          "total": 13,
           "vs": 12,
         },
         "t": "roll",
@@ -78096,7 +77893,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 891,
         "id": "e101",
         "pos": {
           "q": 4,
@@ -78128,7 +77925,177 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            11,
+          ],
+          "id": "ann",
+          "kept": 11,
+          "kind": "attack",
+          "label": "Harpoon",
+          "ok": true,
+          "target": "e101",
+          "total": 14,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
+        "amount": 7,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            1,
+            4,
+          ],
+          "plus": 2,
+          "total": 7,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "harpoon_shot",
+      },
+      {
+        "from": {
+          "q": 5,
+          "r": 6,
+        },
+        "id": "ann",
+        "pulled": 1,
+        "t": "shoved",
+        "target": "e101",
+        "to": {
+          "q": 4,
+          "r": 6,
+        },
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 0,
+          "crit": false,
+          "d20": [
+            5,
+          ],
+          "id": "e101",
+          "kept": 5,
+          "kind": "save",
+          "label": "Catch the edge",
+          "ok": false,
+          "total": 5,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "from": {
+          "q": 4,
+          "r": 6,
+        },
+        "id": "ann",
+        "pulled": 2,
+        "t": "shoved",
+        "target": "e101",
+        "to": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "id": "e101",
+        "levels": 2,
+        "t": "fell",
+      },
+      {
+        "actor": "ann",
+        "amount": 3,
+        "crit": false,
+        "dice": {
+          "d": 4,
+          "faces": [
+            3,
+          ],
+          "plus": 0,
+          "total": 3,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "fall",
+      },
+      {
+        "kind": "prone",
+        "rounds": 1,
+        "t": "condition",
+        "target": "e101",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "prone",
+            1,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 890,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Harpoon",
+        "t": "used",
+        "target": "e101",
+        "what": "harpoon_shot",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 3,
           "crit": false,
           "d20": [
             1,
@@ -78139,7 +78106,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -78208,7 +78175,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 3,
           "crit": false,
           "d20": [
             4,
@@ -78219,7 +78186,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 6,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -78582,7 +78549,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 4,
+          "bonus": 5,
           "crit": false,
           "d20": [
             13,
@@ -78600,7 +78567,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           ],
           "ok": false,
           "target": "e101",
-          "total": 5,
+          "total": 6,
           "vs": 12,
         },
         "t": "roll",
@@ -78672,7 +78639,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 4,
+          "bonus": 5,
           "crit": false,
           "d20": [
             15,
@@ -78688,16 +78655,27 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
               "name": "High ground",
             },
           ],
-          "ok": false,
+          "ok": true,
           "target": "e101",
-          "total": 11,
+          "total": 12,
           "vs": 12,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "t": "miss",
+        "amount": 8,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            2,
+            4,
+          ],
+          "plus": 2,
+          "total": 8,
+        },
+        "t": "hit",
         "target": "e101",
         "what": "harpoon_shot",
       },
@@ -78727,7 +78705,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
       {
         "conditions": [],
         "down": false,
-        "hp": 900,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -78762,7 +78740,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 4,
+          "bonus": 5,
           "crit": false,
           "d20": [
             15,
@@ -78780,7 +78758,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           ],
           "ok": false,
           "target": "e101",
-          "total": 5,
+          "total": 6,
           "vs": 12,
         },
         "t": "roll",

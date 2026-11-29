@@ -42,6 +42,7 @@ line off once it is done.
 
 ## Tests
 
+- `packages/world/src/zone/golden.test.ts` "a pike drags a far enemy over an edge" fires the Harpoon (`harpoon_shot`), not the pike: rename it, or give the Boarding Pike its own.
 - `packages/world/src/banter.test.ts` "talks about what the crew has been up to" can pass its 5 s limit when the whole
   world suite runs at once (it passes alone). Speed it up or give it a longer timeout.
 

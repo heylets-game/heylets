@@ -219,6 +219,11 @@ export const standardScaling = (stat: StatKey): AbilityScale[] => [
   { what: "damage", by: stat, add: 1, per: 2 },
   { what: "to_hit", by: stat, add: 1, per: 5 },
 ];
+/** Half of standardScaling: +1 damage per 4 of `stat`, +1 to hit per 10. Give it two stats and they count together (pooled). */
+export const halfStandardScaling = (stat: StatKey): AbilityScale[] => [
+  { what: "damage", by: stat, add: 1, per: 4 },
+  { what: "to_hit", by: stat, add: 1, per: 10 },
+];
 
 /** The Mage's lightning against the Wet: 10% more damage (Tactic `against`), and half a percent more for each point of Dexterity (WET_GROWTH). */
 const VS_WET = { condition: "wet", pct: 10 } as const satisfies Tactic["against"];
@@ -448,8 +453,10 @@ export const TACTICS: Record<string, Tactic> = {
   pistol_whip: melee({ cost: 1, cooldown: 1, scales: [...standardScaling("dex"), { what: "damage", by: "str", add: 1, per: 4 }] }),
   scattershot: shot(3, { shape: "cone", length: 3, cooldown: 2 }),
   butt_stroke: melee(),
-  harpoon_shot: shot(6, { pull: 2, cooldown: 3 }),
-  barbed_line: shot(3),
+  harpoon_shot: shot(6, { pull: 2, cooldown: 3, scales: [...halfStandardScaling("str"), ...halfStandardScaling("dex")] }),
+  barbed_line: shot(3, {
+    scales: [...halfStandardScaling("str"), ...halfStandardScaling("dex"), ...(["str", "dex", "vit"] as const).map((by) => ({ what: "save_dc" as const, by, add: 1, per: 12 }))],
+  }),
   slicing_wind: spell(6, { stride: 1, scales: standardScaling("int_stat") }),
   winds_blessing: mend(5, { cost: 1, tailwind: 1, cooldown: 1, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }, { what: "heal", by: "dex", add: 1, per: 4 }] }),
   waterbolt: spell(6, { surface: { kind: "water", rounds: 3 }, scales: standardScaling("int_stat") }),
