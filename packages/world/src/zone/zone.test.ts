@@ -17,7 +17,7 @@ import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
 import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
-import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown } from "./rules";
+import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statOf } from "./rules";
 import { damageDice, healDiceFor, tacticFor } from "./abilityscale";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
@@ -3214,7 +3214,7 @@ describe("the Paladin's class abilities", () => {
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - ACTION_AP });
     // 10, and 1 more for every 4 of her Vitality and Wisdom together.
     const size = tacticFor(unit(state, "ann"), "bolster").shield!.shield;
-    expect(size).toBe(BOLSTER.shield + Math.floor(((unit(state, "ann").stats.vit ?? 0) + (unit(state, "ann").stats.wis ?? 0)) / 4));
+    expect(size).toBe(BOLSTER.shield + Math.floor((statOf(unit(state, "ann"), "vit") + statOf(unit(state, "ann"), "wis")) / 4));
     // The event says how big the shield is, for the bars to show it as the fight is played out.
     expect(events.filter((e) => e.t === "condition" && e.kind === "bolstered").map((e) => e.t === "condition" && [e.target, e.amount])).toEqual([["ann", size], ["bo", size]]);
     expect(wardOf(state, "ann")).toBe(size);
