@@ -9,7 +9,7 @@
 
 import * as THREE from "three";
 import { makeRng, seedFromString, type Rng } from "@gantt-quest/world";
-import { CHALK, INK, drawRose, inkCanvas, waves } from "./chartInk";
+import { CHALK, INK, INK_STRENGTH, drawRose, inkCanvas, waves } from "./chartInk";
 
 /** How many pixels across a chart is painted. */
 const SIZE = 256;
@@ -72,13 +72,13 @@ function paint(seed: string): HTMLCanvasElement {
         // Water lining along the coast, one line inside the next, fading out to sea.
         const band = Math.pow(d, 0.8) * 5;
         const line = 1 - Math.min(1, Math.abs((band % 1) - 0.5) / 0.12);
-        col = mix(col, [0.23, 0.15, 0.08], Math.max(0, line) * (d < 0.9 ? 0.45 : 0) * (1 - d / 0.9));
+        col = mix(col, [0.23, 0.15, 0.08], Math.max(0, line) * (d < 0.9 ? 0.45 : 0) * (1 - d / 0.9) * INK_STRENGTH);
       } else {
         // The land: paper, with a wash of green inland.
         col = mix(col, [0.55, 0.62, 0.36], Math.min(1, -d * 2.5) * 0.45);
       }
       // The coast itself, drawn firm.
-      col = mix(col, [0.23, 0.15, 0.08], Math.max(0, 1 - Math.abs(d) / 0.05) * 0.8);
+      col = mix(col, [0.23, 0.15, 0.08], Math.max(0, 1 - Math.abs(d) / 0.05) * 0.8 * INK_STRENGTH);
       const i = (y * SIZE + x) * 4;
       img.data[i] = col[0] * 255;
       img.data[i + 1] = col[1] * 255;
@@ -94,7 +94,7 @@ function paint(seed: string): HTMLCanvasElement {
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2;
     pen.strokeStyle = k % 4 === 0 ? "#8c3320" : INK;
-    pen.globalAlpha = 0.28;
+    pen.globalAlpha = 0.28 * INK_STRENGTH;
     pen.lineWidth = 0.8;
     pen.beginPath();
     pen.moveTo(rose[0], rose[1]);
@@ -109,7 +109,7 @@ function paint(seed: string): HTMLCanvasElement {
   pen.strokeStyle = pen.fillStyle = INK;
 
   // Wave ticks out on open water.
-  pen.globalAlpha = 0.55;
+  pen.globalAlpha = 0.55 * INK_STRENGTH;
   for (let k = 0; k < 9; k++) {
     const at = spotAtSea(rng, coast, 0.5);
     if (at) waves(pen, at[0] - 8, at[1], 6 + rng.next() * 3, rng.int(2, 3), rng);

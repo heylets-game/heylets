@@ -7,6 +7,8 @@ import type { Rng } from "@gantt-quest/world";
 /** The ink (iron gall, gone brown), the bare paper a chartmaker leaves for a highlight. */
 export const INK = "#3a2614";
 export const CHALK = "#f6ead0";
+/** How strongly a chart's ink shows, all of it (the wash, the devices, the coast and its lining, the rhumb lines): 1 is full. */
+export const INK_STRENGTH = 0.75;
 export type Pen = CanvasRenderingContext2D;
 
 

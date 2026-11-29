@@ -28,7 +28,7 @@ import * as THREE from "three";
 import type { HexPos } from "@gantt-quest/core";
 import { atlasLie, makeRng, seedFromString, type Rng } from "@gantt-quest/world";
 import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
-import { CHALK, INK, drawRose, inkCanvas as canvas, stroke, waves, type Pen } from "../render/chartInk";
+import { CHALK, INK, INK_STRENGTH, drawRose, inkCanvas as canvas, stroke, waves, type Pen } from "../render/chartInk";
 
 /**
  * How high over the world's floor the ink lies: well clear of the water's surface (0.14), under the lowest land
@@ -44,8 +44,6 @@ export const INK_TOP = INK_Y + INK_STEP + 0.02;
 /** How many world units one tile of the wash covers, and how many tiles across the sheet is. */
 const WASH_TILE = 11;
 const WASH_TILES = 30;
-/** How strongly the chart's ink shows, all of it (the wash, the devices, the coast and its lining, the rhumb lines): 1 is full. */
-const INK_STRENGTH = 0.75;
 /** How strongly the wash and the devices show over the water, before `INK_STRENGTH`. */
 const WASH_INK = 0.6 * INK_STRENGTH;
 const DEVICE_INK = 0.92 * INK_STRENGTH;
