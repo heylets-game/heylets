@@ -102,6 +102,8 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
     if (d.op === "sandbox") return { type: "dev", by, dev: { op: "sandbox", on: !!d.on } };
     if (d.op === "next_turn") return { type: "dev", by, dev: { op: "next_turn", ...(d.round ? { round: true } : {}) } };
     if (d.op === "undying") return { type: "dev", by, dev: { op: "undying", on: !!d.on } };
+    if (d.op === "leak") return { type: "dev", by, dev: { op: "leak" } };
+    if (d.op === "stock") return { type: "dev", by, dev: { op: "stock", wood: Number(d.wood) || 9 } };
     if (d.op === "calm_sea") return { type: "dev", by, dev: { op: "calm_sea", on: !!d.on } };
     if (d.op === "heroes_idle") return { type: "dev", by, dev: { op: "heroes_idle", on: !!d.on } };
     if (d.op === "timer") return { type: "dev", by, dev: { op: "timer", off: !!d.off } };
@@ -123,6 +125,7 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
     const aim = (a.aim && typeof a.aim === "object" ? a.aim : {}) as { x?: unknown; y?: unknown };
     return text(a.station) && Number.isFinite(aim.x) && Number.isFinite(aim.y) ? { type: "harpoon", by, unit: a.unit, station: a.station, aim: { x: Number(aim.x), y: Number(aim.y) } } : null;
   }
+  if (a.type === "patch") return Number.isInteger(a.leak) ? { type: "patch", by, unit: a.unit, leak: a.leak as number } : null;
   if (a.type === "steer") return a.dir === 1 || a.dir === -1 ? { type: "steer", by, unit: a.unit, dir: a.dir } : null;
   // At an enemy in the water (`target`), or at something adrift (`adrift`, its whole number in the sea).
   if (a.type === "cannon") {

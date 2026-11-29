@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
+import { LEAKS, holdWood, SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@gantt-quest/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 
@@ -43,6 +43,7 @@ import { BoatWake } from "../render/wake";
 import { BOAT_PAINT, beam } from "../render/rowboat";
 import { BowWave } from "../render/bowWave";
 import { AimArc } from "../render/aimArc";
+import { HoldStage, warmHold } from "../render/holdStage";
 import { GunSmoke } from "../render/gunSmoke";
 import { Recoils, type RecoilRig, type RecoilSpec } from "../render/recoil";
 import { WIND_DIR } from "../render/wind";
@@ -570,6 +571,21 @@ function stationModel(station: Station): THREE.Object3D {
     g.position.x = station.side * 0.38;
     return g;
   }
+  if (station.kind === "hatch") {
+    // A hatch in the deck: a raised coaming round a dark opening, the top of a ladder showing in it.
+    const coaming = new THREE.Group();
+    for (const [w, d, x, z] of [[0.9, 0.08, 0, 0.33], [0.9, 0.08, 0, -0.33], [0.08, 0.74, 0.41, 0], [0.08, 0.74, -0.41, 0]] as const) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), DARK_WOOD);
+      side.position.set(x, 0.06, z);
+      coaming.add(side);
+    }
+    const dark = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.02, 0.58), new THREE.MeshBasicMaterial({ color: "#120c08" }));
+    dark.position.y = 0.02;
+    const rung = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.05), WOOD);
+    rung.position.set(0, 0.05, 0.12);
+    g.add(coaming, dark, rung);
+    return g;
+  }
   if (station.kind === "helm") {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.7, 6), DARK_WOOD);
     post.position.y = 0.35;
@@ -799,6 +815,9 @@ class VoyageLayer {
     });
 
     this.quarterRail(v);
+    // The hold's look made ready now, out of sight, so going below the first time does not wait on it.
+    const warm = warmHold(this.group);
+    setTimeout(() => this.group.remove(warm), 4000);
 
     // Her stations, stood on the deck where their hexes are. A gun is set against her rail on its own side, with its
     // muzzle out over it (wherever on that side its hex lies: the rows are staggered), and the cannon's barrel run
@@ -1972,6 +1991,32 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     return () => clearTimeout(id);
   }, [hint]);
 
+  // Below deck: standing on the hatch takes your hero down into the hold (HoldStage), out of a fight, while she sails.
+  const hatch = v ? stationsOn(v).find((s) => s.kind === "hatch") : undefined;
+  const below = !!hatch && !!self && running && self.pos.q === hatch.pos.q && self.pos.r === hatch.pos.r;
+  const hold = useRef<HoldStage | null>(null);
+  const climbUp = useRef<() => void>(() => {});
+  climbUp.current = () => {
+    // Up the ladder onto the deck beside the hatch, wherever there is room.
+    if (!self || !hatch || !v || !state) return;
+    const taken = new Set(state.units.filter((u) => !u.down).map((u) => `${u.pos.q},${u.pos.r}`));
+    const room = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]]
+      .map(([dq, dr]) => ({ q: hatch.pos.q + dq, r: hatch.pos.r + dr }))
+      .find((p) => onDeck(v, p) && !taken.has(`${p.q},${p.r}`) && !stationsOn(v).some((s) => s.pos.q === p.q && s.pos.r === p.r));
+    if (room) send({ type: "move", unit: self.id, to: room });
+  };
+  useEffect(() => {
+    const world = renderer.current;
+    if (!below || !world || !hatch || !self) return;
+    const unit = self.id;
+    hold.current = world.startMinigame((g) => new HoldStage(g, { onPatch: (leak) => send({ type: "patch", unit, leak }), onLeave: () => climbUp.current() }), hatch.pos);
+    return () => {
+      hold.current = null;
+      world.endMinigame();
+    };
+  }, [below, renderer, hatch?.id]);
+  hold.current?.setLeaks(voyage?.leaks ?? []);
+
   if (!v || !voyage || !state) return { click: () => false, hud: null, onEvents: () => {} };
   const stations = stationsOn(v);
   const near = (kind: Station["kind"]) => (self ? stations.filter((s) => s.kind === kind && hexDistance(self.pos, s.pos) <= 1) : []);
@@ -2041,7 +2086,9 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const things = hauls.reduce((n, s) => n + (s.t === "res" ? s.n : 0), 0);
 
   const tip =
-    (state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
+    (below ? `In the hold: click a leak to patch it (${LEAKS.wood} wood from the hold). Climb up, or press Esc, to go back on deck.`
+    : !state.encounter && (voyage.leaks?.length ?? 0) > 0 && !near("hatch").length ? "She is leaking! Go below at the hatch amidships and patch her, or she will lose hull as she sails."
+    : state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
     : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Wreckage takes two harpoons: the first holds it, the next hauls it in. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
     : near("harpoon").length > 0 ? "Step up to the harpoon gun to man it."
     : cannon ? `At a cannon: fire on a raiders' raft before it reaches her (${SEA_THINGS.raft.cannon?.hits} hits sink it), on wreckage to blow it apart into driftwood to harpoon, or on whatever comes up out of the water.`
@@ -2070,9 +2117,25 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const shipName = (SHIPS.find((s) => s.id === v.ship) ?? SHIPS.find((s) => s.deck.rows === v.deck.rows && s.deck.cols === v.deck.cols) ?? SHIPS[0]).name;
   // The station the hero stands at, with its controls: the helm and a cannon have buttons; a harpoon gun is aimed
   // by a tap on the water, so it only says whether its line is in.
+  const leaks = voyage.leaks ?? [];
+  const wood = holdWood(voyage);
   const station: VoyageStation | null = voyage.outcome
     ? null
-    : cannon
+    : below
+      ? {
+          name: "Below deck",
+          icon: VOYAGE_GLYPHS.ship,
+          body: (
+            <>
+              <span className={leaks.length ? "bad" : "good"} title={`Each leak takes ${LEAKS.drain} hull every ${LEAKS.every / 1000}s until it is patched.`}>
+                {leaks.length ? `${leaks.length} leak${leaks.length === 1 ? "" : "s"}` : "Dry"}
+              </span>
+              <span title={`A patch takes ${LEAKS.wood} wood from the hold.`}>{wood} wood</span>
+              <button onClick={() => climbUp.current()}>Climb up</button>
+            </>
+          ),
+        }
+      : cannon
       ? {
           name: STATIONS.cannon.name,
           icon: VOYAGE_GLYPHS.cannon,

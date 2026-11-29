@@ -8,7 +8,7 @@ import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types
 import { must, fails, unit } from "../test/zoneBoard";
 import { TROUBLE_N, driftAt, driftField, hullStrikes } from "./drift";
 import { SEA_TROUBLE, TRIP_TROUBLE, troublePlan } from "./trouble";
-import { DECK_MARGIN, QUARTERDECK, onQuarterdeck, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
+import { DECK_MARGIN, LEAKS, QUARTERDECK, holdWood, onQuarterdeck, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
 
 const SLOOP: VoyageOptions = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8, ms: 60_000 };
 const T0 = 1_000_000;
@@ -53,7 +53,7 @@ describe("a ship's deck", () => {
 
   it("has a harpoon gun each side by the bow and the helm at the stern, all on the deck, and frames them by the ship", () => {
     const stations = stationsOn(SLOOP);
-    expect(stations.map((s) => s.kind).sort()).toEqual(["cannon", "cannon", "harpoon", "harpoon", "helm"]);
+    expect(stations.map((s) => s.kind).sort()).toEqual(["cannon", "cannon", "harpoon", "harpoon", "hatch", "helm"]);
     for (const s of stations) expect(onDeck(SLOOP, s.pos), s.id).toBe(true);
     const [port, star, helm] = ["harpoon-port", "harpoon-starboard", "helm"].map((id) => shipFrame(SLOOP, stations.find((s) => s.id === id)!.pos));
     expect(port.x).toBeLessThan(0);
@@ -517,6 +517,53 @@ describe("a cannon on a raft", () => {
     const state = atSea();
     const cannon = stationsOn(SLOOP).find((s) => s.kind === "cannon")!;
     expect(fails(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, adrift: 0 } as ZoneAction)).toBeTruthy();
+  });
+});
+
+describe("leaks", () => {
+  it("spring where something strikes her, no more than she can have open", () => {
+    const tough = { ...SLOOP, hull: 1000, ms: 400_000 };
+    const voyage = newVoyage(tough, "seed");
+    let hits = 0;
+    for (let t = 0; t < 420_000; t += 3000) hits += passSea(tough, voyage, "seed", 3000).struck.length;
+    expect(hits).toBeGreaterThan(0);
+    expect(voyage.leaks!.length).toBe(Math.min(LEAKS.most, hits + voyage.boarded));
+    for (const leak of voyage.leaks!) {
+      expect([-1, 1]).toContain(leak.side);
+      expect(Math.abs(leak.along)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("take hull off her while they are open, and none once the sea is past", () => {
+    const voyage = newVoyage(SLOOP, "seed");
+    // Long past the stretch: nothing more comes to strike her, only the leaks work.
+    voyage.t = voyage.ms + VOYAGE_TAIL_MS + 200_000;
+    voyage.leaks = [{ id: 1, side: 1, along: 0, low: 0.5 }, { id: 2, side: -1, along: 0.5, low: 0.3 }];
+    const hull = voyage.hull;
+    passSea(SLOOP, voyage, "seed", LEAKS.every * 3);
+    expect(voyage.hull).toBe(hull - 2 * 3 * LEAKS.drain);
+    voyage.leaks = [];
+    passSea(SLOOP, voyage, "seed", LEAKS.every * 3);
+    expect(voyage.hull).toBe(hull - 2 * 3 * LEAKS.drain);
+  });
+
+  it("are patched at the hatch with wood from the hold, and not without it", () => {
+    let state = atSea();
+    const hatch = stationsOn(SLOOP).find((s) => s.kind === "hatch")!;
+    state = must(state, { type: "dev", by: "ann", dev: { op: "place", unit: "ann", at: hatch.pos } } as ZoneAction);
+    state = structuredClone(state);
+    state.voyage!.leaks = [{ id: 7, side: 1, along: 0, low: 0.5 }];
+    state.voyage!.hold = [[{ t: "res", kind: "wood", n: 2 }], [{ t: "gold", n: 5 }, { t: "res", kind: "wood", n: 2 }]];
+    const events: ZoneEvent[] = [];
+    const patched = must(state, { type: "patch", by: "ann", unit: "ann", leak: 7 }, events);
+    expect(events).toContainEqual({ t: "patched", id: "ann", leak: 7 });
+    expect(patched.voyage!.leaks).toEqual([]);
+    expect(holdWood(patched.voyage!)).toBe(4 - LEAKS.wood);
+    expect(patched.voyage!.hold).toEqual([[{ t: "gold", n: 5 }, { t: "res", kind: "wood", n: 1 }]]);
+    // Not enough wood left for another.
+    const short = structuredClone(patched);
+    short.voyage!.leaks = [{ id: 8, side: -1, along: 0, low: 0.5 }];
+    expect(fails(short, { type: "patch", by: "ann", unit: "ann", leak: 8 })).toMatch(/takes 3 wood/);
   });
 });
 

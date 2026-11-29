@@ -187,6 +187,8 @@ export function MapsTab() {
             <label title="Every hero turn ends by itself after 1s."><input type="checkbox" checked={dev.flags.heroesIdle} onChange={(e) => send({ op: "heroes_idle", on: e.target.checked })} /> Heroes skip turns</label>
             <label><input type="checkbox" checked={dev.flags.undying} onChange={(e) => send({ op: "undying", on: e.target.checked })} /> Heroes cannot die</label>
             <label title="On a voyage: no squid surface and no boarders come over the rail, so the ship can be tried out. Rocks and salvage still drift by."><input type="checkbox" checked={dev.flags.calmSea} onChange={(e) => send({ op: "calm_sea", on: e.target.checked })} /> Calm seas (no squid or boarders)</label>
+            <button className="small" title="On a voyage: spring a leak in her hull, as a rock would, to try the hold." onClick={() => send({ op: "leak" })}>Spring a leak</button>
+            <button className="small" title="On a voyage: put 9 wood into her hold, to patch leaks with." onClick={() => send({ op: "stock", wood: 9 })}>Wood to the hold</button>
             <label><input type="checkbox" checked={dev.flags.timerOff} onChange={(e) => send({ op: "timer", off: e.target.checked })} /> No turn timer</label>
             <label title="Nobody is followed and no shot is framed: the camera goes only where you pan it. Yours alone, remembered on this device."><input type="checkbox" checked={dev.cameraStill} onChange={(e) => setCameraStill(e.target.checked)} /> No camera follow</label>
             <label title="The open sea (on a voyage) as one kind of weather makes it, whatever the sky is doing. Yours alone.">

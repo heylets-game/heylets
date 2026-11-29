@@ -35,7 +35,7 @@ import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
 import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
 import { troublePlan } from "../voyage/trouble";
-import { STATIONS, blastAdrift, cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, putOver, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { STATIONS, blastAdrift, cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { checkLoot, checkOpen, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
@@ -1191,6 +1191,12 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
   } else if (op.op === "undying") {
     if (op.on) state.undying = true;
     else delete state.undying;
+  } else if (op.op === "stock") {
+    if (!state.voyage) return "There is no ship here.";
+    state.voyage.hold = [...state.voyage.hold, [{ t: "res", kind: "wood", n: Math.max(1, Math.min(99, Math.round(op.wood))) }]];
+  } else if (op.op === "leak") {
+    if (!state.voyage) return "There is no ship here.";
+    springLeak(state.voyage, state.seed, { n: -1, kind: "rock", x: (state.voyage.sprung ?? 0) % 2 ? 1 : -1, y: ((state.voyage.sprung ?? 0) % 3) * 2.5 - 2.5 });
   } else if (op.op === "calm_sea") {
     if (op.on) state.calmSea = true;
     else delete state.calmSea;
@@ -1518,6 +1524,17 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     damage(ctx, target, rolled.total, { actor: unit.id, what: "Cannon", dice: rolled });
     // A shot out of a fight starts one with whatever it was fired at.
     if (!state.encounter && target.group && !target.down) engage(ctx, [target.group], { kind: "struck", by: unit.id });
+    return null;
+  }
+  if (action.type === "patch") {
+    const [v, voyage] = [state.options.voyage, state.voyage];
+    if (!v || !voyage) return "There is no ship here.";
+    if (state.encounter) return "Not with boarders on the deck.";
+    const wrong = stationProblem(v, voyage, stationsOn(v).find((s) => s.kind === "hatch"), unit.pos);
+    if (wrong) return wrong;
+    const refused = patchLeak(voyage, action.leak);
+    if (refused) return refused;
+    ctx.events.push({ t: "patched", id: unit.id, leak: action.leak });
     return null;
   }
   if (action.type === "harpoon" || action.type === "steer") {

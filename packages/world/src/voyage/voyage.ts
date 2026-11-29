@@ -71,7 +71,7 @@ export const SUNK_KEEPS = 0.5;
 /** The most lanes the helm may carry her off her course, either way. */
 export const LANES = 2;
 
-export type StationKind = "harpoon" | "helm" | "cannon";
+export type StationKind = "harpoon" | "helm" | "cannon" | "hatch";
 export interface StationDef {
   name: string;
   /** What working it does, in a line. */
@@ -91,6 +91,8 @@ export const STATIONS: Record<StationKind, StationDef> = {
   // turn's action from whoever does. No roll to hit: a ball fired at something that close finds it.
   // Out of a fight it fires on what is coming down on her (a raiders' raft) and is loaded again in `reload` ms.
   // TUNING: a raft is in its far reach for about five seconds before it meets her, room for two shots from one gun.
+  // Down into the hold, to patch the leaks with wood from it (patchLeak).
+  hatch: { name: "Hatch", blurb: "Go below and patch her leaks with wood from the hold.", reload: 0 },
   cannon: { name: "Cannon", blurb: "Fire at whatever is in the water on her side: once a round, for an action.", reload: 2600, reach: 7, farReach: 10, slack: 0.4 },
 };
 
@@ -135,7 +137,31 @@ export interface VoyageState {
   fired?: Record<string, number>;
   /** How it ended: she is through the stretch, or sunk. Missing while she sails. */
   outcome?: "through" | "sunk";
+  /** Leaks in her hull, open below (Leak): each takes hull off her as she sails until it is patched. */
+  leaks?: Leak[];
+  /** How many leaks she has ever sprung (each one's id), and the ms of seeping not yet taken off her hull. */
+  sprung?: number;
+  seep?: number;
 }
+
+/**
+ * A leak sprung in her hull, seen from her hold: its id, which side (-1 port, +1 starboard), how far along her
+ * (-1 aft to 1 forward) and how low (0 at the waterline, 1 by the keel). Where it is drawn; what it costs is LEAKS.
+ */
+export interface Leak {
+  id: number;
+  side: -1 | 1;
+  along: number;
+  low: number;
+}
+
+/**
+ * Her leaks: the most she has open at once (another hit opens none), how much hull each takes and how often (ms of
+ * time at sea, which stands still in a fight), and how much wood from the hold a patch takes.
+ *
+ * TUNING VALUES, first guesses: a leak left open costs about a tenth of a Sloop's hull a minute.
+ */
+export const LEAKS = { most: 4, drain: 1, every: 9_000, wood: 3 } as const;
 
 // ---------- the deck ----------
 
@@ -182,6 +208,8 @@ export function stationsOn(v: VoyageOptions): Station[] {
     { id: "cannon-port", kind: "cannon", pos: hexAt(DECK_MARGIN, mid), side: -1 },
     { id: "cannon-starboard", kind: "cannon", pos: hexAt(DECK_MARGIN + v.deck.cols - 1, mid), side: 1 },
     { id: "helm", kind: "helm", pos: hexAt(DECK_MARGIN + Math.floor(v.deck.cols / 2), DECK_MARGIN + v.deck.rows - 1), side: 0 },
+    // Amidships on her centre line, between the guns (clear of every ship's masts): down into the hold.
+    { id: "hatch", kind: "hatch", pos: hexAt(DECK_MARGIN + Math.floor(v.deck.cols / 2), mid), side: 0 },
   ];
 }
 
@@ -414,12 +442,25 @@ export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms:
     if (trouble) {
       voyage.boarded++;
       out.events.push({ what: trouble.what, lead: trouble.lead, x: thing.x, y: thing.y });
+      // A raft run against her side springs a plank.
+      if (trouble.what === "board") springLeak(voyage, seed, thing);
       continue;
     }
     const hull = SEA_THINGS[thing.kind].hull ?? 0;
     if (hull <= 0) continue;
     voyage.hull = Math.max(0, voyage.hull - hull);
     out.struck.push({ thing, hull });
+    springLeak(voyage, seed, thing);
+  }
+  // Her open leaks take hull off her as she sails, each so much every so often.
+  const open = voyage.leaks?.length ?? 0;
+  if (open > 0) {
+    voyage.seep = (voyage.seep ?? 0) + ms * open;
+    const whole = Math.floor(voyage.seep / LEAKS.every);
+    if (whole > 0) {
+      voyage.seep -= whole * LEAKS.every;
+      voyage.hull = Math.max(0, voyage.hull - whole * LEAKS.drain);
+    }
   }
   if (voyage.hull <= 0) {
     // She goes down, and half of what was hauled aboard goes with her: the first half, brought up in the boats.
@@ -428,6 +469,45 @@ export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms:
     return out;
   }
   return out;
+}
+
+/** Spring a leak where `thing` struck her (its side, how far along her), unless she has as many open as she can. */
+export function springLeak(voyage: VoyageState, seed: string, thing: Drifting): void {
+  const leaks = voyage.leaks ?? [];
+  if (leaks.length >= LEAKS.most) return;
+  const id = (voyage.sprung ?? 0) + 1;
+  const rng = makeRng(seedFromString(`${seed}|leak|${id}`));
+  const leak: Leak = { id, side: thing.x >= 0 ? 1 : -1, along: Math.max(-1, Math.min(1, thing.y / 6 + (rng.next() - 0.5) * 0.4)), low: 0.2 + rng.next() * 0.7 };
+  voyage.sprung = id;
+  voyage.leaks = [...leaks, leak];
+}
+
+/** How much wood there is in her hold, over every haul. */
+export const holdWood = (voyage: Pick<VoyageState, "hold">): number => voyage.hold.flat().reduce((n, s) => n + (s.t === "res" && s.kind === "wood" ? s.n : 0), 0);
+
+/**
+ * Patch leak `id` with wood from her hold (LEAKS.wood): taken from the hauls in turn, a haul with nothing left in
+ * it gone from the hold. Returns why not, or null.
+ */
+export function patchLeak(voyage: VoyageState, id: number): string | null {
+  const leak = voyage.leaks?.find((l) => l.id === id);
+  if (!leak) return "That leak is patched already.";
+  if (holdWood(voyage) < LEAKS.wood) return `A patch takes ${LEAKS.wood} wood from the hold, and there is not that much aboard.`;
+  let owed: number = LEAKS.wood;
+  voyage.hold = voyage.hold
+    .map((haul) =>
+      haul
+        .map((s) => {
+          if (owed <= 0 || s.t !== "res" || s.kind !== "wood") return s;
+          const took = Math.min(owed, s.n);
+          owed -= took;
+          return { ...s, n: s.n - took };
+        })
+        .filter((s) => s.n > 0),
+    )
+    .filter((haul) => haul.length > 0);
+  voyage.leaks = voyage.leaks!.filter((l) => l.id !== id);
+  return null;
 }
 
 /** Whether the stretch is run: the sea has no more to bring, and the last of it has drifted clear. */

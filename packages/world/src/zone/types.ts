@@ -477,6 +477,10 @@ export type DevOp =
   | { op: "undying"; on: boolean }
   /** Calm seas on a voyage: none of the sea's trouble comes while it is on (ZoneState calmSea). */
   | { op: "calm_sea"; on: boolean }
+  /** On a voyage: spring a leak in her hull, as if something had struck her (to try the hold out). */
+  | { op: "leak" }
+  /** On a voyage: put so much wood into her hold (to try patching). */
+  | { op: "stock"; wood: number }
   /** No time limit on a turn in a fight. */
   | { op: "timer"; off: boolean }
   /** Heroes take no turns (ZoneState.heroesIdle). */
@@ -535,6 +539,8 @@ export type ZoneAction =
    * or at a spot (`aim`, from the gun in her frame): whatever is there, if anything, is what it hits.
    */
   | { type: "cannon"; by: string; unit: string; station: string; target?: string; adrift?: number; aim?: { x: number; y: number } }
+  /** Below deck, at the hatch: patch leak `leak` with wood from the hold (voyage.ts patchLeak). */
+  | { type: "patch"; by: string; unit: string; leak: number }
   /** On a voyage: put the helm over a lane, to port (-1) or starboard (1), from beside it. */
   | { type: "steer"; by: string; unit: string; dir: -1 | 1 }
   /** The server's own, never a client's: the time now, so time out of a fight can pass (zone/clock.ts). */
@@ -548,7 +554,7 @@ export type ZoneAction =
   | { type: "dev"; by: string; dev: DevOp };
 
 /** Action types a player's client may send. `dev` is let through only on a development deployment. */
-export const ZONE_CLIENT_ACTIONS: ReadonlySet<ZoneAction["type"]> = new Set(["move", "use", "common", "throw", "drink", "light", "pickup", "stow", "open", "loot", "take", "unlock", "forage", "harpoon", "steer", "cannon", "end_turn", "dev"]);
+export const ZONE_CLIENT_ACTIONS: ReadonlySet<ZoneAction["type"]> = new Set(["move", "use", "common", "throw", "drink", "light", "pickup", "stow", "open", "loot", "take", "unlock", "forage", "harpoon", "steer", "cannon", "patch", "end_turn", "dev"]);
 
 /** One d20 roll, as shown on the roll card. */
 export interface Roll {
@@ -745,6 +751,8 @@ export type ZoneEvent =
   /** A cannon was fired from a station by a hero, at a unit in the water. */
   | { t: "cannon"; id: string; station: string; target: string }
   /** A cannon fired on something adrift: thing `n` hit, `left` more balls to sink it, or sunk (and what its band was worth to each hero). */
+  /** A leak below patched with wood from the hold, by `id`. */
+  | { t: "patched"; id: string; leak: number }
   /** A cannon fired out over the water: at `aim` (from the gun, her frame); thing `n` hit (`left` more balls to sink it, or sunk, or broken), or nothing. */
   | { t: "blasted"; id: string; station: string; aim?: { x: number; y: number }; n?: number; kind?: string; left?: number; sunk?: true; broke?: number[]; xp?: number }
   /** The voyage is over: through the stretch (each hero's share of the hold is paid), or sunk. */
