@@ -35260,15 +35260,15 @@ exports[`golden B: hero abilities > moonlight 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 9,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 9,
         },
         "t": "hit",
         "target": "e101",
@@ -35312,7 +35312,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 891,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35380,15 +35380,15 @@ exports[`golden B: hero abilities > moonlight 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -35432,7 +35432,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -35500,15 +35500,15 @@ exports[`golden B: hero abilities > moonlight 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 10,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 10,
         },
         "t": "hit",
         "target": "e101",
@@ -35552,7 +35552,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 890,
         "id": "e101",
         "pos": {
           "q": 2,

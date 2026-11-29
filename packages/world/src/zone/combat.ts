@@ -949,7 +949,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   if (tactic.goad && !target.down && !saveRoll(ctx, target, SAVE_STAT.taunted, saveDc(unit, def), `Resist ${def.name}`).ok) {
     tauntBy(ctx, target, tactic.goad, unit.id);
   }
-  if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning");
+  if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning", tactic.kindleLit);
   // Water Burst: the drench reaches whoever stands beside the target, no roll to hit.
   if (tactic.spray) {
     const spray = damageDice(unit, def, Math.max(2, tactic.spray - 2), tactic.besideGrowth);
