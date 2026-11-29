@@ -2459,12 +2459,25 @@ export class WorldRenderer {
     return this.units.get(id)?.figure.holdReached() ?? 0;
   }
 
-  setHolding(id: string, toward: { x: number; y: number; z: number } | null) {
+  setHolding(id: string, toward: { x: number; y: number; z: number } | null, from?: { x: number; y: number; z: number }) {
     const unit = this.units.get(id);
     if (!unit) return;
-    // How far off they are, across and up, from where it stands: what it reaches out to.
-    unit.figure.setHolding(toward ? { across: Math.hypot(toward.x - unit.goal.x, toward.z - unit.goal.z), up: toward.y - unit.goal.y } : null);
-    if (toward && !unit.lying) this.face(unit, toward.x, toward.z);
+    if (!toward) {
+      unit.figure.setHolding(null);
+      // Let go, it turns back to what it watches (a kraken to her helm).
+      if (unit.watches && !unit.lying) this.face(unit, unit.watches.x, unit.watches.z);
+      return;
+    }
+    // How far off they are, across and up, from where it stands: what it reaches out to. And, holding them from
+    // somewhere else (`from`: a kraken's body hauled up on her rail), where that is in its own frame as it will face.
+    const turn = Math.atan2(toward.x - unit.goal.x, toward.z - unit.goal.z);
+    const rel = from ? { x: from.x - unit.goal.x, z: from.z - unit.goal.z } : null;
+    unit.figure.setHolding({
+      across: Math.hypot(toward.x - unit.goal.x, toward.z - unit.goal.z),
+      up: toward.y - unit.goal.y,
+      ...(from && rel ? { from: { across: rel.x * Math.sin(turn) + rel.z * Math.cos(turn), side: rel.x * Math.cos(turn) - rel.z * Math.sin(turn), up: from.y - unit.goal.y } } : {}),
+    });
+    if (!unit.lying) this.face(unit, toward.x, toward.z);
   }
 
   /** A heal or a blessing given: the giver turns to whoever it is for (if not themselves) and plays it, or casts it. */

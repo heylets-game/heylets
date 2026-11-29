@@ -44,6 +44,7 @@ import {
   enemyTraits,
   stationsOn,
   mastSteps,
+  boardingHexes,
   ENEMY_ABILITIES,
   clusterHexes,
   retortDice,
@@ -499,6 +500,13 @@ function lootLine(item: LootSpot["loot"][string][number]): string {
 
 type CrewPlaces = Awaited<ReturnType<typeof api.crewPlaces>>["members"];
 
+/**
+ * Something great hauled up onto her rail (EnemyDef `climbs`), in the world's units: how far out from the middle of the
+ * hexes it comes up on its body's front lies (her rail), and where its body is from there (out, and up), for its arms on
+ * her mast to run from.
+ */
+const ABOARD_RAIL = 0.9;
+const ABOARD_BODY = { out: 0.8, up: 1.1 };
 /** The white of the sea thrown up where something great goes under, or comes up. */
 const SEA_FOAM = "#d8eef5";
 /** How far a great arm must have stretched out to what it holds before its coils show round them (WorldRenderer.holdReached). */
@@ -2053,6 +2061,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   /** Her deck at sea, for where her masts are drawn (a grip's coils go round the drawn mast, not its hex). */
   const shipNow = useRef(state?.options.voyage);
   shipNow.current = state?.options.voyage;
+  /** Whoever the view has been told holds something (WorldRenderer.setHolding), so each is told when it lets go. */
+  const holdersNow = useRef(new Set<string>());
+  /** The map as it is, for where something great hauls itself aboard (voyage.ts boardingHexes). */
+  const deckNow = useRef(state?.map);
+  deckNow.current = state?.map;
   // The fight as shown: the one just ended, held till its end has been played out (heldFight), else the state's.
   const enc = heldFight ?? state?.encounter ?? null;
   // Which of your own you are playing: your hero, one of your party, or a stand-in or creature whose turn it is.
@@ -2324,30 +2337,53 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       }
     };
     // Whoever holds someone in its coils (a Kraken's arm) stays reached out to them until they are free or it wears off.
-    const holders = new Map<string, string>();
+    // (Who was told to hold is kept from one picture to the next, so one let go between them is told so: holdersNow.)
+    const holders = holdersNow.current;
     const keepHolds = () => {
       const shown = shownNow.current;
       const view = renderer.current;
       if (!shown || !view) return;
-      // Who holds what: a hero in its coils, or her mast it has wrapped itself round (Mast Grip, while it lasts).
-      const now = new Map<string, { x: number; y: number; z: number }>();
+      // Who holds what: a hero in its coils, or her mast it has wrapped itself round (Mast Grip, while it lasts); and
+      // one hauled up onto her rail by its arms on her mast (EnemyDef `climbs`), what it is hauled to.
+      type Point = { x: number; y: number; z: number };
+      const now = new Map<string, { at: Point; from?: Point }>();
       for (const u of shown.units) {
         const c = !u.down && u.hp > 0 ? u.conditions.find((c) => c.kind === "fettered" && c.look === "coil" && c.by) : undefined;
         const feet = c?.by ? view.unitFeet(u.id) : null;
-        if (c?.by && feet) now.set(c.by, { x: feet.x, y: feet.y, z: feet.z });
+        if (c?.by && feet) now.set(c.by, { at: { x: feet.x, y: feet.y, z: feet.z } });
       }
       const round = roundNow.current;
+      const grips = (u: (typeof shown.units)[number]) => !u.down && !!u.grip && round <= u.grip.until;
+      /** Where each band's climber has its body, hauled up on her rail: its arms on her mast run from there. */
+      const bodies = new Map<string, Point>();
+      const deck = deckNow.current;
+      for (const u of shown.units) {
+        if (u.down || !u.group || !ENEMIES[u.kind]?.climbs || !deck || !shown.units.some((o) => o.group === u.group && grips(o))) continue;
+        // To the rail where it comes aboard (the middle of the hexes it comes up on), at her deck's height.
+        const landing = boardingHexes(deck, u.pos).map((p) => hexToWorld(p));
+        if (landing.length === 0) continue;
+        const mid = landing.reduce((m, p) => ({ x: m.x + p.x / landing.length, z: m.z + p.z / landing.length }), { x: 0, z: 0 });
+        const me = hexToWorld(u.pos);
+        const len = Math.hypot(me.x - mid.x, me.z - mid.z) || 1;
+        const [dx, dz] = [(me.x - mid.x) / len, (me.z - mid.z) / len];
+        const top = view.groundAt(mid.x, mid.z)?.top ?? 0;
+        const rail = { x: mid.x + dx * ABOARD_RAIL, y: top, z: mid.z + dz * ABOARD_RAIL };
+        now.set(u.id, { at: rail });
+        bodies.set(u.group, { x: rail.x + dx * ABOARD_BODY.out, y: top + ABOARD_BODY.up, z: rail.z + dz * ABOARD_BODY.out });
+      }
       const fxs = spells.current;
       for (const u of shown.units) {
-        if (u.down || !u.grip || round > u.grip.until || now.has(u.id)) continue;
+        if (!grips(u) || !u.grip || now.has(u.id)) continue;
         // A mast is stepped between two rows (voyage.ts mastSteps): halfway between the hexes either side of it.
         const step = shipNow.current ? mastSteps(shipNow.current).find((m) => m.aft.q === u.grip!.at.q && m.aft.r === u.grip!.at.r) : undefined;
         const a = hexToWorld(u.grip.at);
         const b = step ? hexToWorld(step.fore) : a;
         const at = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
         const mast = { x: at.x, y: view.groundAt(a.x, a.z)?.top ?? 0, z: at.z };
-        // The arm reaches for the middle of its coils, not the deck at the mast's foot.
-        now.set(u.id, { ...mast, y: mast.y + 0.58 });
+        // The arm reaches for the middle of its coils, not the deck at the mast's foot: from the water where it stands, or
+        // from its band's body hauled up on her rail.
+        const body = u.group ? bodies.get(u.group) : undefined;
+        now.set(u.id, { at: { ...mast, y: mast.y + 0.58 }, ...(body ? { from: body } : {}) });
         // Its coils round the mast, for as long as it holds on.
         const key = `grip:${u.id}`;
         const id = u.id;
@@ -2359,10 +2395,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           fxs.coil({ key, follow: () => new THREE.Vector3(mast.x, mast.y + 0.35, mast.z), holding: gripping, ready: () => (renderer.current?.holdReached(id) ?? 1) >= HOLD_REACHED }, COIL);
         }
       }
-      for (const [by, at] of now) view.setHolding(by, at);
-      for (const by of holders.keys()) if (!now.has(by)) view.setHolding(by, null);
+      for (const [by, { at, from }] of now) view.setHolding(by, at, from);
+      for (const by of holders) if (!now.has(by)) view.setHolding(by, null);
       holders.clear();
-      for (const by of now.keys()) holders.set(by, by);
+      for (const by of now.keys()) holders.add(by);
     };
     const keepAll = () => {
       keep();

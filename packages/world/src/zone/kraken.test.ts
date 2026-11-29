@@ -9,7 +9,7 @@ import { checkAbility, enemyAct } from "./combat";
 import { behaviourOf, hullReach } from "./behaviours";
 import { unitStrike, unitStrikes } from "./kit";
 import { atRail, mayAim, reachedByHand } from "./geometry";
-import { DECK_MARGIN, mastsOn, mastSteps, shipPlan } from "../voyage/voyage";
+import { DECK_MARGIN, boardingHexes, mastsOn, mastSteps, shipPlan } from "../voyage/voyage";
 import { createZone, standInHero, zoneOptions } from "../zone";
 import { SHIPS } from "../voyage/ships";
 import { hexDistance } from "@gantt-quest/core";
@@ -178,43 +178,32 @@ describe("a kraken", () => {
     }
   });
 
-  it("bites only at her rail while one of its arms holds the mast", () => {
+  it("hauled up onto her rail while its arms hold the mast, bites right across her deck", () => {
     const { state, id } = board();
     state.encounter = { round: 3, order: [], init: {}, acting: [], done: [], budgets: {}, reacted: [], turnNo: 0, deadline: null };
     const kraken = unit(state, id);
-    const ann = unit(state, "ann");
     const arm = enemy(state, "kraken_arm", at(12, 2));
     const stranger = enemy(state, "kraken_arm", at(12, 8));
     kraken.group = arm.group = "surface1";
     stranger.group = "surface2";
-    const beak = unitStrike(state, kraken, "crushing_beak")!;
-    // The sea starts at q 5: a step in from it she is inboard, beside it she is at the rail.
-    const inboard = { q: 3, r: 6 };
-    const rail = { q: 4, r: 6 };
-    expect(atRail(state.map, inboard)).toBe(false);
-    expect(atRail(state.map, rail)).toBe(true);
-    const aims = (pos: typeof rail) => {
-      ann.pos = pos;
-      return mayAim(state, kraken, beak, ann);
-    };
-    // Nobody holding on: it bites wherever she stands.
-    expect(aims(inboard)).toBe(true);
-    // An arm of another kraken holding on keeps nothing back.
+    expect(ENEMIES.kraken.climbs).toBe(true);
+    const reach = () => unitStrikes(state, kraken).find((s) => s.id === "crushing_beak")!.range;
+    const usual = reach();
+    // An arm of another kraken holding on is nothing to it.
     stranger.grip = { at: at(2, 4), until: 4 };
-    expect(aims(inboard)).toBe(true);
-    // Its own arm holding the mast: at the rail only, and its bite is still to hand for that.
+    expect(reach()).toBe(usual);
+    // Its own arm on the mast: up on her rail, it reaches right across her deck; and still at anyone at all.
     arm.grip = { at: at(2, 4), until: 4 };
-    expect(aims(inboard)).toBe(false);
-    expect(aims(rail)).toBe(true);
-    expect(unitStrikes(state, kraken).map((s) => s.id)).toContain("crushing_beak");
-    // What it does that is not kept to her rail is aimed as ever.
-    expect(mayAim(state, kraken, unitStrike(state, kraken, "ink_cloud")!, { ...ann, pos: inboard })).toBe(true);
-    // Once it lets go (or is cut down), it bites anywhere again.
+    expect(reach()).toBeGreaterThanOrEqual(6);
+    const ann = unit(state, "ann");
+    ann.pos = { q: 3, r: 6 };
+    expect(mayAim(state, kraken, unitStrike(state, kraken, "crushing_beak")!, ann)).toBe(true);
+    // Once it lets go (or the arm is cut down), back down in the water: its usual reach.
     state.encounter.round = 5;
-    expect(aims(inboard)).toBe(true);
+    expect(reach()).toBe(usual);
     state.encounter.round = 4;
     arm.down = true;
-    expect(aims(inboard)).toBe(true);
+    expect(reach()).toBe(usual);
   });
 
   it("tosses a spitting squid onto a random open hex of dry ground, never more than two out at once", () => {
@@ -282,6 +271,32 @@ describe("a kraken", () => {
     const look = { state: ctx.state, enemy: kraken } as Parameters<ReturnType<typeof behaviourOf>["value"]>[0];
     expect(behaviourOf(dive).value(look, kraken.pos, dive, [unit(ctx.state, "ann")])?.worth ?? 0).toBeGreaterThan(0);
     expect(behaviourOf(dive).value(look, kraken.pos, dive, [])).toBeNull();
+  });
+
+  it("shoves whoever stands where it hauls itself up onto her rail, as its arm first takes her mast", () => {
+    let state = createZone("SEA1", "aboard-seed", zoneOptions({ party: 2, level: 4, voyage: { ...SHIP, ms: 60_000 } }));
+    state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
+    state = must(state, { type: "time", now: 1_000_000 });
+    state = must(state, { type: "dev", by: "ann", dev: { op: "trouble", lead: "kraken" } });
+    const ctx = ctxOf(state);
+    ctx.state.encounter!.round = 1;
+    const kraken = ctx.state.units.find((u) => u.kind === "kraken")!;
+    const arms = ctx.state.units.filter((u) => u.kind === "kraken_arm");
+    const landing = boardingHexes(ctx.state.map, kraken.pos);
+    expect(landing.length).toBeGreaterThan(0);
+    const ann = unit(ctx.state, "ann");
+    ann.pos = { ...landing[0] };
+    const grip = unitStrike(ctx.state, arms[0], "mast_grip")!;
+    enemyAct(ctx, arms[0], grip, null);
+    const shoved = ctx.events.find((e) => e.t === "shoved" && e.target === "ann");
+    expect(shoved).toBeTruthy();
+    // Back off the rail, further from it than where it came up.
+    expect(hexDistance(ann.pos, kraken.pos)).toBeGreaterThan(hexDistance(landing[0], kraken.pos));
+    // Already up on her rail, another arm taking hold shoves nobody.
+    ann.pos = { ...landing[0] };
+    ctx.events.length = 0;
+    enemyAct(ctx, arms[1], unitStrike(ctx.state, arms[1], "mast_grip")!, null);
+    expect(ctx.events.some((e) => e.t === "shoved")).toBe(false);
   });
 
   it("lets a hero's own blow by hand (Bash) land on the head from four hexes off", () => {

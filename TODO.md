@@ -75,10 +75,6 @@ line off once it is done.
   level it comes from (`from` in `voyage/trouble.ts`), what Crushing Hold and Mast Grip take off her hull, how
   often an arm grips the mast and for how long, and how far each part can be struck by hand (`struckFrom`). Tune
   them once played.
-- The kraken pulling itself aboard: while its arms hold the mast (Mast Grip) it bites only heroes at her rail
-  (`whileGripping: "rail"` on `crushing_beak`). Next, have it haul itself up onto the rail by those arms: the mast
-  arms drawn running from its body to the mast (not up out of the sea), two more arms reaching from the water up to
-  its body to anchor it, and its bite reaching across the deck again while it is aboard.
 - More major sea troubles (a giant squid): `SEA_TROUBLE` in `packages/world/src/voyage/trouble.ts` takes one as a
   `size: "major"` entry, with its enemy, its `SEA_THINGS` look coming and its model in `zone/Voyage.tsx` MODELS, as
   the kraken has.

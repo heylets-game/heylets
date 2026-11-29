@@ -961,11 +961,19 @@ export const holdsShip = (state: Pick<ZoneState, "units" | "encounter">, unit: U
   state.units.some((u) => u.side === unit.side && (u.id === unit.id || (!!unit.group && u.group === unit.group)) && gripping(state, u));
 
 /**
- * What this enemy can do just now: its own abilities, those that are ready, on this map. One kept back while its own
- * have hold of the ship (EnemyAbilityDef `whileGripping` "never") waits until they let go.
+ * What this enemy can do just now: its own abilities, those that are ready, on this map. While its own have hold of
+ * the ship (EnemyAbilityDef `whileGripping`), one kept back waits until they let go ("never"), and one that reaches
+ * further then (`range`) does.
  */
-export const unitStrikes = (state: Pick<ZoneState, "options" | "units" | "encounter">, unit: Unit): EnemyStrike[] =>
-  abilityStrikes(unit.abilities, unit.level, modsOf(state.options).edge).filter((s) => !(unit.cooldowns[s.id] > 0) && !(ENEMY_ABILITIES[s.id]?.whileGripping === "never" && holdsShip(state, unit)));
+export const unitStrikes = (state: Pick<ZoneState, "options" | "units" | "encounter">, unit: Unit): EnemyStrike[] => {
+  const held = holdsShip(state, unit);
+  return abilityStrikes(unit.abilities, unit.level, modsOf(state.options).edge)
+    .filter((s) => !(unit.cooldowns[s.id] > 0) && !(ENEMY_ABILITIES[s.id]?.whileGripping === "never" && held))
+    .map((s) => {
+      const gripping = ENEMY_ABILITIES[s.id]?.whileGripping;
+      return held && typeof gripping === "object" ? { ...s, range: gripping.range } : s;
+    });
+};
 
 /** What a hero's attack has to roll to hit this kind, as its entry sets it. */
 export const enemyDefence = (kind: string): number => ENEMIES[kind]?.defence ?? 10;
