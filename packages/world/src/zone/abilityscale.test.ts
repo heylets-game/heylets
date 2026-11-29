@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
-import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, damageDice, healAmount, defaultScales, growthOf, grown, healDiceFor, tacticFor, type AbilityScale } from "./abilityscale";
+import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, damageDice, healAmount, defaultScales, growthOf, grown, healDiceFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { TACTICS, abilityDice, tacticOf } from "./kit";
 import { SCALE_RATES, diceFor, statBonus } from "./rules";
 
@@ -140,6 +140,18 @@ describe("how an ability grows", () => {
     expect(saveOrFor(hero({ dex: 0, agi: 0 }), ABILITIES.eviscerate)).toEqual({ effect: "bleeding", stacks: 1 });
     // An ability that says nothing of it leaves what it always has.
     expect(saveOrFor(hero({ str: 40 }), ABILITIES.bash)).toEqual(ABILITIES.bash.saveOr);
+  });
+
+  it("Branding Strike: hits with Strength, and sets more stacks of Burning with Wisdom", () => {
+    const user = hero({ str: 10, wis: 15 });
+    expect(abilityToHit(user, "branding_strike")).toBe(2);
+    expect(damageDice(user, ABILITIES.branding_strike)).toEqual(diceFor(Math.max(2, ABILITIES.branding_strike.damage! - 2) + 5));
+    // 1 stack, +3 for 15 Wisdom.
+    expect(targetEffectFor(user, ABILITIES.branding_strike)).toEqual({ effect: "burning", stacks: 4 });
+    expect(targetEffectFor(hero({ wis: 0 }), ABILITIES.branding_strike)).toEqual({ effect: "burning", stacks: 1 });
+    // An ability that says nothing of it leaves what it always has.
+    expect(targetEffectFor(hero({ int_stat: 40 }), ABILITIES.chorus)).toEqual(ABILITIES.chorus.targetEffect);
+    expect(targetEffectFor(user, ABILITIES.bash)).toBeUndefined();
   });
 
   it("Clarion Call's ripple heal gets half the growth of its main heal", () => {

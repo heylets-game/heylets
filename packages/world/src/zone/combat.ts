@@ -13,7 +13,7 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
-import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, healAmount, healDiceFor, tacticFor } from "./abilityscale";
+import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
 import { seenByHeroes } from "./light";
@@ -912,7 +912,8 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, save: bool
     const effect = saveOr.effect;
     if (!save || !saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`, { against: effect }).ok) inflict(ctx, target, saveOr);
   }
-  if (def.targetEffect && !target.down) inflict(ctx, target, def.targetEffect);
+  const sure = targetEffectFor(unit, def);
+  if (sure && !target.down) inflict(ctx, target, sure);
 }
 
 /** One attack roll with an ability against one target. Returns whether it landed. */
@@ -1366,7 +1367,8 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     Object.assign(shantyOf(unit)!, { joined: [], joinedOwn: [], surge: 0 });
     retune(ctx);
   }
-  if (def.targetEffect) inflict(ctx, target, def.targetEffect);
+  const sure = targetEffectFor(unit, def);
+  if (sure) inflict(ctx, target, sure);
   if (tactic.aura) addCondition(ctx, unit, tactic.aura.kind, tactic.aura.rounds, tactic.aura.heal || undefined);
   if (tactic.steady) addUses(ctx, target, "inspired", tactic.steady);
   // Wind's Blessing: more movement for each AP, now for one in the middle of their turn, else on their next.
