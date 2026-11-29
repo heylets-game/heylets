@@ -9,7 +9,7 @@
 import type { ResourceKind } from "../hut";
 import type { Rng } from "../rng";
 
-export type SeaThingId = "driftwood" | "crate" | "barrel" | "bottle" | "wreckage" | "rock" | "raft" | "lurker";
+export type SeaThingId = "driftwood" | "crate" | "barrel" | "bottle" | "wreckage" | "rock" | "raft" | "lurker" | "powder";
 
 /** Something hauled aboard, as the hold keeps it: gold, or so much of a material. */
 export type Salvage = { t: "gold"; n: number } | { t: "res"; kind: ResourceKind; n: number };
@@ -35,6 +35,15 @@ export interface SeaThingDef {
    * to be hauled in on its own. Left out: no use firing on it.
    */
   cannon?: { hits: number; does: "sinks" } | { hits: number; does: "breaks"; into: SeaThingId; pieces: number };
+  /**
+   * It goes up in a fireball when anything strikes it: a cannonball, a harpoon, or her hull (voyage.ts burst). What
+   * else is adrift within `reach` hexes goes with it (sunk, or broken as a cannon would leave it; another such thing
+   * goes up in turn), but for what `blastProof` stands; and if her hull is within `reach` she loses `hull` and springs
+   * a leak.
+   */
+  blast?: { reach: number; hull: number };
+  /** A blast leaves it be (a rock; something under the water). */
+  blastProof?: true;
 }
 
 /** What a crate may hold. */
@@ -53,11 +62,15 @@ export const SEA_THINGS: Record<SeaThingId, SeaThingDef> = {
   },
   // TUNING: about one rock every half minute, half of them in her way; one that strikes her costs a Sloop an eighth
   // of her hull, so a stretch sailed with nobody at the helm costs her about a third and a helmsman none.
-  rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 8 },
+  rock: { id: "rock", name: "Rock", size: 0.8, pace: 0.7, weight: 3, hull: 8, blastProof: true },
+  // A keg of gunpowder, banded red. Fired on from well off, it is a fireball and a way through whatever was round it;
+  // let into her side, it holes her worse than a rock.
+  // TUNING: about one in sixteen of what drifts by; set off against her it costs a Sloop a fifth of her hull.
+  powder: { id: "powder", name: "Powder keg", size: 0.45, pace: 1, weight: 2, cannon: { hits: 1, does: "sinks" }, blast: { reach: 1.8, hull: 12 } },
   // Trouble (voyage/trouble.ts): never rolled among what drifts by (weight 0), but sent on its own plan. Steered
   // round, it goes by; met, it comes aboard.
   raft: { id: "raft", name: "Raiders' raft", size: 1.1, pace: 0.75, weight: 0, cannon: { hits: 2, does: "sinks" } },
-  lurker: { id: "lurker", name: "Something under the water", size: 0.9, pace: 0.85, weight: 0 },
+  lurker: { id: "lurker", name: "Something under the water", size: 0.9, pace: 0.85, weight: 0, blastProof: true },
 };
 
 export const SEA_THING_IDS = Object.keys(SEA_THINGS) as SeaThingId[];

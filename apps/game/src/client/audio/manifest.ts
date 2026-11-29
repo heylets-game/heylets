@@ -218,6 +218,8 @@ export const AUDIO: AudioManifest = {
     // The ship's bell rung twice (ding ding) as she comes through a passage: the course is clear and she has made it.
     // A ship's cannon fired.
     "sea.cannon": { files: "sfx/sea/cannon_#", fallback: "synth/sea/cannon_#", gainDb: 2, pitch: [-2, 1], reverb: -4, cooldown: 0.1 },
+    // A keg of powder adrift going up in a fireball.
+    "sea.blast": { files: "sfx/sea/blast_#", fallback: "synth/sea/blast_#", gainDb: 3, pitch: [-2, 1], reverb: -3, cooldown: 0.15 },
     "sea.bell": { files: "sfx/sea/bell_#", fallback: "synth/sea/bell_#", gainDb: -2, reverb: -8, cooldown: 2 },
 
     // Stingers follow the Music slider.

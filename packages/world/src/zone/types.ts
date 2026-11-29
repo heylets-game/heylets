@@ -7,7 +7,7 @@
 // (the enemy's turn) and zone.ts (the reducer that ties them together).
 
 import type { VoyageOptions, VoyageState } from "../voyage/voyage";
-import type { Salvage } from "../voyage/seathings";
+import type { Salvage, SeaThingId } from "../voyage/seathings";
 import type { HexPos, Stats } from "@gantt-quest/core";
 import type { EffectKind, Element, Inflict } from "../content";
 import type { Dice } from "./rules";
@@ -481,6 +481,8 @@ export type DevOp =
   | { op: "leak" }
   /** On a voyage: put so much wood into her hold (to try patching). */
   | { op: "stock"; wood: number }
+  /** On a voyage: put a thing of this kind adrift at `x`, `y` in her frame (to try it: a powder keg ahead). */
+  | { op: "adrift"; kind: SeaThingId; x: number; y: number }
   /** No time limit on a turn in a fight. */
   | { op: "timer"; off: boolean }
   /** Heroes take no turns (ZoneState.heroesIdle). */
@@ -746,6 +748,8 @@ export type ZoneEvent =
   | { t: "steered"; id: string; dir: -1 | 1 }
   /** Something adrift struck the hull, and took so much off it. */
   | { t: "hull_struck"; n: number; kind: string; hull: number }
+  /** Powder adrift went up (voyage.ts burst): where, in her frame; what it took off her hull; what went with it, sunk (`caught`) or in pieces (`broke`). */
+  | { t: "blew_up"; n: number; kind: string; x: number; y: number; hull: number; caught: number[]; broke?: number[] }
   /** Boarders are over the rail (`what`: "board"), or something has surfaced beside the hull ("surface"). */
   | { t: "boarded"; group: string; units: string[]; what?: "board" | "surface" }
   /** A cannon was fired from a station by a hero, at a unit in the water. */

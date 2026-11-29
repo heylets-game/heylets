@@ -124,7 +124,7 @@ describe("the hull", () => {
 });
 
 describe("salvage", () => {
-  it("is worth something for everything but a rock, more in gold further out, and never an empty find", () => {
+  it("is worth something for everything but a rock or powder, more in gold further out, and never an empty find", () => {
     for (const id of SEA_THING_IDS) {
       const hauls = Array.from({ length: 40 }, (_, i) => haulOf(id, makeRng(i + 1), 1));
       // Trouble (a raiders' raft, a squid under the water) is no salvage, and does the hull no harm itself.
@@ -135,6 +135,12 @@ describe("salvage", () => {
       if (id === "rock") {
         expect(hauls.every((h) => h.length === 0)).toBe(true);
         expect(SEA_THINGS[id].hull).toBeGreaterThan(0);
+        continue;
+      }
+      // Powder is no salvage either: what it does is go up (voyage.ts burst), and hole her if it is against her.
+      if (SEA_THINGS[id].blast) {
+        expect(hauls.every((h) => h.length === 0)).toBe(true);
+        expect(SEA_THINGS[id].blast!.hull).toBeGreaterThan(0);
         continue;
       }
       for (const h of hauls) {

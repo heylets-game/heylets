@@ -6,9 +6,10 @@ import { shift } from "../zone/combat";
 import { makeRng } from "../rng";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "../zone/types";
 import { must, fails, unit } from "../test/zoneBoard";
-import { TROUBLE_N, driftAt, driftField, hullStrikes } from "./drift";
+import { PIECES_N, TROUBLE_N, driftAt, driftField, hullStrikes, type Piece } from "./drift";
+import { SEA_THINGS, type SeaThingId } from "./seathings";
 import { SEA_TROUBLE, TRIP_TROUBLE, troublePlan } from "./trouble";
-import { DECK_MARGIN, LEAKS, QUARTERDECK, holdWood, onQuarterdeck, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
+import { DECK_MARGIN, LEAKS, blastAdrift, burst, looseHarpoon, offHull, QUARTERDECK, holdWood, onQuarterdeck, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
 
 const SLOOP: VoyageOptions = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8, ms: 60_000 };
 const T0 = 1_000_000;
@@ -577,5 +578,74 @@ describe("going down", () => {
     for (let t = 0; t < 400_000 && !voyage.outcome; t += 3000) passSea(SLOOP, voyage, "seed", 3000);
     expect(voyage.outcome).toBe("sunk");
     expect(voyage.hold).toEqual([[{ t: "gold", n: 10 }]]);
+  });
+});
+
+describe("a powder keg", () => {
+  const KEG = SEA_THINGS.powder.blast!;
+  /** A voyage some way out, with these laid adrift where it is now (in her frame), as pieces: their numbers in order. */
+  function adrift(things: [SeaThingId, number, number][], v: VoyageOptions = SLOOP) {
+    const voyage = newVoyage(v, "keg");
+    voyage.t = 20_000;
+    voyage.pieces = things.map(([kind, x, y], i): Piece => ({ n: PIECES_N + i, kind, at: voyage.t, x, y }));
+    const at = (i: number) => driftAt(seaOf(voyage), PIECES_N + i, voyage.t, voyage.steers)!;
+    return { voyage, at };
+  }
+
+  it("goes up and takes what is round it: salvage gone, a wreck in pieces, a rock left be, another keg up in turn", () => {
+    const { voyage, at } = adrift([["powder", 5, 3], ["crate", 5.8, 3.3], ["wreckage", 4.4, 3.8], ["rock", 5.5, 2.3], ["powder", 6.5, 3.9], ["crate", 9, 9]]);
+    expect(offHull(SLOOP, at(0))).toBeGreaterThan(KEG.reach);
+    const hull = voyage.hull;
+    const bursts = burst(SLOOP, voyage, at(0));
+    expect(bursts.map((b) => b.n)).toEqual([PIECES_N, PIECES_N + 4]);
+    expect(bursts[0].caught).toEqual(expect.arrayContaining([PIECES_N + 1, PIECES_N + 2]));
+    expect(bursts[0].broke.length).toBe(4);
+    for (const n of [PIECES_N, PIECES_N + 1, PIECES_N + 2, PIECES_N + 4]) expect(voyage.struck).toContain(n);
+    // The rock is still there to strike her, and so is the crate well clear of it.
+    for (const n of [PIECES_N + 3, PIECES_N + 5]) expect(voyage.struck).not.toContain(n);
+    // She was clear of it all: no harm to her.
+    expect(voyage.hull).toBe(hull);
+    expect(bursts.every((b) => b.hull === 0)).toBe(true);
+  });
+
+  it("holes her when it goes up against her side, worse than a rock, and springs a leak", () => {
+    const hull = hullOf(SLOOP);
+    const { voyage } = adrift([["powder", 0, hull.fore + 2]]);
+    const was = voyage.hull;
+    let bursts: ReturnType<typeof passSea>["bursts"] = [];
+    for (let i = 0; i < 20 && bursts.length === 0; i++) bursts = passSea(SLOOP, voyage, "keg", 500).bursts;
+    expect(bursts[0]).toMatchObject({ n: PIECES_N, hull: KEG.hull });
+    expect(KEG.hull).toBeGreaterThan(SEA_THINGS.rock.hull!);
+    expect(voyage.hull).toBeLessThanOrEqual(was - KEG.hull);
+    expect(voyage.leaks!.length).toBeGreaterThan(0);
+  });
+
+  it("goes up when a cannon or a harpoon strikes it, and is no haul", () => {
+    const [cannon, harpoon] = ["cannon", "harpoon"].map((k) => stationsOn(SLOOP).find((s) => s.kind === k && s.side === 1)!);
+    const from = shipFrame(SLOOP, cannon.pos);
+    const shot = (() => {
+      const { voyage, at } = adrift([["powder", from.x + 4, from.y]]);
+      return { blast: blastAdrift(SLOOP, voyage, cannon, at(0).n), voyage };
+    })();
+    expect(shot.blast).toMatchObject({ sunk: true, burst: [{ n: PIECES_N }] });
+    const gun = shipFrame(SLOOP, harpoon.pos);
+    const { voyage, at } = adrift([["powder", gun.x + 4, gun.y]]);
+    const loosed = looseHarpoon(SLOOP, voyage, "keg", 1, harpoon, { x: at(0).x - gun.x, y: at(0).y - gun.y });
+    expect(loosed).toMatchObject({ burst: [{ n: PIECES_N }] });
+    expect(voyage.hold).toEqual([]);
+  });
+
+  it("sinks her if it holes her through, and is told", () => {
+    let state = atSea();
+    state = must(state, { type: "dev", by: "ann", dev: { op: "calm_sea", on: true } } as ZoneAction);
+    state = structuredClone(state);
+    const voyage = state.voyage!;
+    voyage.hull = 5;
+    voyage.pieces = [{ n: PIECES_N, kind: "powder", at: voyage.t, x: 0, y: hullOf(SLOOP).fore + 1 }];
+    const events: ZoneEvent[] = [];
+    state = sailTo(state, voyage.t + 10_000, events);
+    expect(events).toContainEqual(expect.objectContaining({ t: "blew_up", n: PIECES_N, hull: 5 }));
+    expect(events).toContainEqual({ t: "voyage_over", outcome: "sunk" });
+    expect(state.voyage!.outcome).toBe("sunk");
   });
 });

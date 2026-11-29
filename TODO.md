@@ -80,6 +80,8 @@ line off once it is done.
   sends a single major trouble in place of the minor ones a quarter of the time, but none is written: it wants the
   enemy (a boss in `content.ts` ENEMIES, its model in `render/figures.ts`) and how it looks coming (a `SEA_THINGS`
   entry and its model in `zone/Voyage.tsx` MODELS).
+- Powder kegs (`powder` in `packages/world/src/voyage/seathings.ts`: how often, the blast's reach and what it costs her
+  hull) are first guesses: tune them once played. A keg caught in a fight's water has no part in it yet.
 - Leaks (`LEAKS` in `packages/world/src/voyage/voyage.ts`: how fast they drain, how many at once, the wood a patch
   takes) are first guesses: tune them once voyages have been played.
 - Rocks, raiders and squid are balanced by first guesses (`ROCK_OFF` in `drift.ts`, the rock's `hull` in

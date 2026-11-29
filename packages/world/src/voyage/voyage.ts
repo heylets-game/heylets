@@ -26,7 +26,7 @@
 import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@gantt-quest/core";
 import type { Tile, WorldMap } from "../map";
 import { makeRng, seedFromString } from "../rng";
-import { LANE_MS, PIECES_N, TROUBLE_N, driftAt, harpoonHit, hullStrikes, leeway, type Drifting, type Piece, type Sea, type Steer } from "./drift";
+import { LANE_MS, PIECES_N, TROUBLE_N, driftAt, driftField, harpoonHit, hullStrikes, leeway, type Drifting, type Piece, type Sea, type Steer } from "./drift";
 import { SEA_THINGS, haulOf, type Salvage } from "./seathings";
 import { troublePlan } from "./trouble";
 
@@ -307,7 +307,7 @@ export function cannonProblem(v: VoyageOptions, voyage: VoyageState, station: St
 }
 
 /** A cannon fired on something adrift (a raft coming down on her): it is hit, and sunk once enough balls have struck it. */
-export type Blast = { hit: Drifting; sunk: boolean; broke?: Piece[]; left: number } | { error: string };
+export type Blast = { hit: Drifting; sunk: boolean; broke?: Piece[]; left: number; burst?: Burst[] } | { error: string };
 
 /**
  * Fire a cannon on thing `n` adrift, out of a fight: something worth firing on (seathings.ts `cannon`), on the
@@ -336,22 +336,94 @@ export function blastAdrift(v: VoyageOptions, voyage: VoyageState, station: Stat
   }
   delete battered[n];
   voyage.battered = battered;
+  // Powder goes up, and takes what is round it.
+  if (SEA_THINGS[thing.kind].blast) return { hit: thing, sunk: true, left: 0, burst: burst(v, voyage, thing) };
   voyage.struck = [...voyage.struck, n];
-  if (takes.does === "breaks") {
-    // Burst apart: its pieces scattered round where it was, each adrift on its own from now.
-    const rng = makeRng(seedFromString(`${voyage.sea}|broke|${n}`));
-    const leeway0 = leeway(voyage.steers, voyage.t);
-    const pieces: Piece[] = Array.from({ length: takes.pieces }, (_, i) => ({
-      n: PIECES_N + (voyage.pieces?.length ?? 0) + i,
-      kind: takes.into,
-      at: voyage.t,
-      x: thing.x + leeway0 + (rng.next() - 0.5) * BREAK_SPREAD,
-      y: thing.y + (rng.next() - 0.5) * BREAK_SPREAD,
-    }));
-    voyage.pieces = [...(voyage.pieces ?? []), ...pieces];
-    return { hit: thing, sunk: false, broke: pieces, left: 0 };
-  }
+  if (takes.does === "breaks") return { hit: thing, sunk: false, broke: breakUp(voyage, thing, takes.into, takes.pieces), left: 0 };
   return { hit: thing, sunk: true, left: 0 };
+}
+
+/** Burst `thing` apart into so many pieces of `into`, scattered round where it was, each adrift on its own from now. */
+function breakUp(voyage: VoyageState, thing: Drifting, into: Piece["kind"], count: number): Piece[] {
+  const rng = makeRng(seedFromString(`${voyage.sea}|broke|${thing.n}`));
+  return Array.from({ length: count }, () => layAdrift(voyage, into, thing.x + (rng.next() - 0.5) * BREAK_SPREAD, thing.y + (rng.next() - 0.5) * BREAK_SPREAD));
+}
+
+/** Put a `kind` adrift from now, at `x`, `y` in her frame (where it is seen now): a piece of the voyage's own (drift.ts Piece). */
+export function layAdrift(voyage: VoyageState, kind: Piece["kind"], x: number, y: number): Piece {
+  const piece: Piece = { n: PIECES_N + (voyage.pieces?.length ?? 0), kind, at: voyage.t, x: x + leeway(voyage.steers, voyage.t), y };
+  voyage.pieces = [...(voyage.pieces ?? []), piece];
+  return piece;
+}
+
+/**
+ * One thing that went up (seathings.ts `blast`): where it was in her frame, what it took with it (`caught`: sunk,
+ * or broken into `broke`), and the hull it cost her (0 if she was clear of it).
+ */
+export interface Burst {
+  n: number;
+  kind: Drifting["kind"];
+  x: number;
+  y: number;
+  caught: number[];
+  broke: Piece[];
+  hull: number;
+}
+
+/** How far a point of her frame is from her hull's outline (0 on it or inside it), in hexes. */
+export function offHull(v: VoyageOptions, at: { x: number; y: number }): number {
+  const hull = hullOf(v);
+  const half = hull.widthAt(Math.max(-hull.aft, Math.min(hull.fore, at.y)));
+  return Math.hypot(Math.max(0, Math.abs(at.x) - half), Math.max(0, at.y - hull.fore, -hull.aft - at.y));
+}
+
+/**
+ * `thing` goes up, where it is now (struck by a ball, a harpoon or her hull): gone, and with it whatever adrift is
+ * caught in the blast. Another powder keg caught goes up in turn. Her hull pays if she is within reach (and springs a
+ * leak); a hull holed through is the caller's to see to (`founder`). Each burst, the first first.
+ */
+export function burst(v: VoyageOptions, voyage: VoyageState, thing: Drifting): Burst[] {
+  const out: Burst[] = [];
+  const queue = [thing];
+  while (queue.length > 0) {
+    const it = queue.shift()!;
+    if (voyage.struck.includes(it.n) || voyage.taken.includes(it.n)) continue;
+    const blast = SEA_THINGS[it.kind].blast;
+    voyage.struck = [...voyage.struck, it.n];
+    delete voyage.held[it.n];
+    if (voyage.battered) delete voyage.battered[it.n];
+    if (!blast) continue;
+    const told: Burst = { n: it.n, kind: it.kind, x: it.x, y: it.y, caught: [], broke: [], hull: 0 };
+    out.push(told);
+    if (offHull(v, it) <= blast.reach) {
+      told.hull = Math.min(voyage.hull, blast.hull);
+      voyage.hull -= told.hull;
+      springLeak(voyage, voyage.sea, it);
+    }
+    const gone = new Set([...voyage.taken, ...voyage.struck]);
+    for (const near of driftField(seaOf(voyage), voyage.t, voyage.steers, gone)) {
+      const def = SEA_THINGS[near.kind];
+      if (def.blastProof || Math.hypot(near.x - it.x, near.y - it.y) > blast.reach + def.size * 0.5) continue;
+      // Another keg goes up in its own time; anything else is gone in this one (a wreck in pieces).
+      if (def.blast) {
+        queue.push(near);
+        continue;
+      }
+      voyage.struck = [...voyage.struck, near.n];
+      delete voyage.held[near.n];
+      told.caught.push(near.n);
+      if (def.cannon?.does === "breaks") told.broke.push(...breakUp(voyage, near, def.cannon.into, def.cannon.pieces));
+    }
+  }
+  return out;
+}
+
+/** If her hull is holed through, she goes down, and half of what was hauled aboard goes with her: the first half, brought up in the boats. */
+export function founder(voyage: VoyageState): boolean {
+  if (voyage.outcome || voyage.hull > 0) return false;
+  voyage.outcome = "sunk";
+  voyage.hold = voyage.hold.slice(0, Math.floor(voyage.hold.length * SUNK_KEEPS));
+  return true;
 }
 
 /** How widely a broken thing's pieces are scattered round where it was (hexes, across and along). */
@@ -372,7 +444,7 @@ export function stationProblem(v: VoyageOptions, voyage: VoyageState, station: S
 }
 
 /** What came of a harpoon: nothing, a line made fast in something that takes another, or a haul. */
-export type Shot = { miss: true } | { held: Drifting; needs: number } | { hauled: Drifting; haul: Salvage[] };
+export type Shot = { miss: true } | { held: Drifting; needs: number } | { hauled: Drifting; haul: Salvage[] } | { burst: Burst[] };
 
 /**
  * Loose a harpoon from a gun along `aim` (in the ship's frame: any length). The gun is reloading from now.
@@ -390,6 +462,8 @@ export function looseHarpoon(v: VoyageOptions, voyage: VoyageState, seed: string
   const reach = Math.min(def.reach!, Math.hypot(aim.x, aim.y));
   const hit = harpoonHit(sea, voyage.t, voyage.steers, new Set(voyage.taken), shipFrame(v, station.pos), aim, reach, def.slack);
   if (!hit) return { miss: true };
+  // A harpoon into a powder keg sets it off.
+  if (SEA_THINGS[hit.kind].blast) return { burst: burst(v, voyage, hit) };
   const needs = SEA_THINGS[hit.kind].harpoons ?? 1;
   const lines = (voyage.held[hit.n] ?? 0) + 1;
   if (lines < needs) {
@@ -420,6 +494,8 @@ export function putOver(voyage: VoyageState, station: Station, dir: -1 | 1): str
 export interface SeaPassed {
   struck: { thing: Drifting; hull: number }[];
   events: SeaEvent[];
+  /** Powder that went up against her, and what went with it. */
+  bursts: Burst[];
 }
 
 /**
@@ -428,13 +504,20 @@ export interface SeaPassed {
  * the deck being clear, which is the reducer's to know (`through`).
  */
 export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms: number): SeaPassed {
-  const out: SeaPassed = { struck: [], events: [] };
+  const out: SeaPassed = { struck: [], events: [], bursts: [] };
   if (voyage.outcome || ms <= 0) return out;
   const [from, to] = [voyage.t, voyage.t + ms];
   voyage.t = to;
   const sea = seaOf(voyage);
   const plan = troublePlan(sea);
   for (const thing of hullStrikes(sea, from, to, voyage.steers, hullOf(v), new Set([...voyage.taken, ...voyage.struck]))) {
+    // (Gone already: caught in a blast a moment ago.)
+    if (voyage.struck.includes(thing.n)) continue;
+    // Powder against her side goes up there.
+    if (SEA_THINGS[thing.kind].blast) {
+      out.bursts.push(...burst(v, voyage, thing));
+      continue;
+    }
     voyage.struck.push(thing.n);
     delete voyage.held[thing.n];
     // Trouble that met her comes aboard, one band at a time (a fight holds the sea still until it is won).
@@ -462,12 +545,7 @@ export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms:
       voyage.hull = Math.max(0, voyage.hull - whole * LEAKS.drain);
     }
   }
-  if (voyage.hull <= 0) {
-    // She goes down, and half of what was hauled aboard goes with her: the first half, brought up in the boats.
-    voyage.outcome = "sunk";
-    voyage.hold = voyage.hold.slice(0, Math.floor(voyage.hold.length * SUNK_KEEPS));
-    return out;
-  }
+  founder(voyage);
   return out;
 }
 

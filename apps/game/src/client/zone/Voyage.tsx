@@ -45,6 +45,7 @@ import { BowWave } from "../render/bowWave";
 import { AimArc } from "../render/aimArc";
 import { HoldStage, warmHold } from "../render/holdStage";
 import { GunSmoke } from "../render/gunSmoke";
+import { fireLight, fireball } from "../render/fireball";
 import { Recoils, type RecoilRig, type RecoilSpec } from "../render/recoil";
 import { WIND_DIR } from "../render/wind";
 import { audio } from "../audio/engine";
@@ -211,6 +212,8 @@ const DEEP = new THREE.MeshBasicMaterial({ color: "#0d1a24", transparent: true, 
 const SQUID_SKIN = new THREE.MeshLambertMaterial({ color: "#b8485a" });
 const RIPPLE = new THREE.MeshBasicMaterial({ color: "#dff3ff", transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
 const SPRAY = new THREE.MeshBasicMaterial({ color: "#f2fbff" });
+/** A powder keg's band: red, so it reads from far off as something to keep clear of (or to shoot). */
+const POWDER_RED = new THREE.MeshLambertMaterial({ color: "#c42a1c", emissive: "#3a0804" });
 
 /** What each thing adrift looks like: a few plain solids, sat in the water. One entry per kind (voyage/seathings.ts). */
 /** Where the band stands on a raft (its own frame), the pole being at 0.2, 0.35: as many as it carries, up to these. */
@@ -247,6 +250,25 @@ const MODELS: Record<SeaThingId, (crew?: readonly string[]) => THREE.Object3D> =
       g.add(hoop);
     }
     g.add(cask);
+    return g;
+  },
+  // A keg of gunpowder: a small cask lying in the water, iron-hooped, with a broad red band round its middle and its
+  // bung on top (voyage/seathings.ts `powder`: it goes up when struck).
+  powder: () => {
+    const g = new THREE.Group();
+    const cask = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.52, 10), DARK_WOOD);
+    cask.rotation.z = Math.PI / 2;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.235, 0.235, 0.2, 10), POWDER_RED);
+    band.rotation.z = Math.PI / 2;
+    for (const x of [-0.2, 0.2]) {
+      const hoop = new THREE.Mesh(new THREE.CylinderGeometry(0.232, 0.232, 0.04, 10), IRON);
+      hoop.rotation.z = Math.PI / 2;
+      hoop.position.x = x;
+      g.add(hoop);
+    }
+    const bung = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 6), IRON);
+    bung.position.y = 0.235;
+    g.add(cask, band, bung);
     return g;
   },
   bottle: () => {
@@ -701,7 +723,7 @@ class VoyageLayer {
 
   constructor(private readonly renderer: WorldRenderer) {
     renderer.addObject(this.group);
-    this.group.add(this.wake.group, this.aim.group, this.smoke.group);
+    this.group.add(this.wake.group, this.aim.group, this.smoke.group, this.flare);
     this.power.innerHTML = "<span></span>";
     this.power.hidden = true;
     renderer.canvas.parentElement?.appendChild(this.power);
@@ -1323,7 +1345,9 @@ class VoyageLayer {
         const from = shipFrame(this.v, station.pos);
         const spot = ev.aim ? this.seaAt({ x: from.x + ev.aim.x, y: from.y + ev.aim.y }) : null;
         const to = model ? model.position.clone().setY(SEA_TOP + 0.3) : spot ? new THREE.Vector3(spot.x, SEA_TOP, spot.z) : null;
+        if (n !== undefined && SEA_THINGS[ev.kind as SeaThingId]?.blast) this.aimedAt.add(n);
         const landed = () => {
+          if (n !== undefined && this.aimedAt.delete(n) && this.blowups.has(n)) return this.blowUp(this.blowups.get(n)!);
           if (n !== undefined) return this.blasted(n, gone);
           if (!to) return;
           const spout = plunge(to.clone().setY(SEA_TOP));
@@ -1342,6 +1366,14 @@ class VoyageLayer {
         if (station && at) this.fireCannon(station, new THREE.Vector3(at.x, SEA_TOP + 0.4, at.z));
         continue;
       }
+      // Powder gone up: at once, or when the ball or harpoon on its way to it gets there.
+      if (ev.t === "blew_up") {
+        this.doomed.add(ev.n);
+        for (const n of ev.caught) this.doomed.add(n);
+        if (this.aimedAt.has(ev.n)) this.blowups.set(ev.n, ev);
+        else this.blowUp(ev);
+        continue;
+      }
       // Raiders come over her rail: each springs up from her side, by the water, onto the deck where it lands.
       if (ev.t === "boarded" && ev.what === "board") {
         for (const id of ev.units) this.renderer.arriveFrom(id, (lands) => this.overTheRail(lands));
@@ -1351,6 +1383,7 @@ class VoyageLayer {
       const station = stationsOn(this.v).find((s) => s.id === ev.station);
       if (!station) continue;
       const haul = !!ev.haul && ev.haul.length > 0;
+      if (ev.n !== undefined && SEA_THINGS[ev.kind as SeaThingId]?.blast) this.aimedAt.add(ev.n);
       const pending = this.shots.get(station.id);
       if (ev.id === self && pending && pending.mine && !pending.result) {
         this.struck(pending, ev.n, haul);
@@ -1450,6 +1483,15 @@ class VoyageLayer {
     const spray = splash(at.clone().setY(SEA_TOP), false);
     this.group.add(spray.group);
     this.bursts.push(spray);
+    // Into a powder keg: it goes up, and the line comes back with nothing on it.
+    const n = shot.result.n;
+    if (n !== undefined && this.aimedAt.has(n)) {
+      this.aimedAt.delete(n);
+      const up = this.blowups.get(n);
+      if (up) this.blowUp(up);
+      this.backFrom(shot);
+      return;
+    }
     if (shot.result.n !== undefined && shot.catch) {
       // A thwack: it bites, and what it bit jolts.
       audio.play(["impact.ranged"], { at: where });
@@ -1559,7 +1601,9 @@ class VoyageLayer {
     // (A thing harpooned is heard with its shot, as the bolt strikes it and as it comes over the rail: `shotsTick`.)
     // (One already seen meeting her here has been heard: foresee.)
     // (A raft sunk by a cannon is heard with its shot: blasted.)
-    for (const n of now.struck) if (!was.struck.includes(n) && !this.foreseen.has(n) && !this.doomed.has(n)) sounds.sea("strike", spot(n));
+    // (Powder is heard going up: blowUp.)
+    const powder = (n: number) => !!SEA_THINGS[this.adrift.get(n)?.userData.kind as SeaThingId]?.blast;
+    for (const n of now.struck) if (!was.struck.includes(n) && !this.foreseen.has(n) && !this.doomed.has(n) && !powder(n)) sounds.sea("strike", spot(n));
     const known = new Set(unitsWere.map((u) => u.id));
     for (const u of units) if (u.side === "enemy" && !known.has(u.id)) sounds.sea("breach", hexToWorld(u.pos));
   }
@@ -1694,6 +1738,49 @@ class VoyageLayer {
     });
   }
 
+  /** Kegs a ball or a harpoon is on its way to: one that goes up (blew_up) waits in `blowups` until it gets there. */
+  private readonly aimedAt = new Set<number>();
+  private readonly blowups = new Map<number, Extract<ZoneEvent, { t: "blew_up" }>>();
+  /** Kegs already seen going up here (against her side: foresee), not to be shown going up twice. */
+  private readonly blownUp = new Set<number>();
+  /** The light the fireballs throw: always in the scene, at nothing until one goes up (render/fireball.ts). */
+  private readonly flare = fireLight();
+
+  /**
+   * Powder gone up (blew_up): a fireball where it was, and, if it was against her side, her hull holed; whatever it
+   * took with it is blown apart and gone (a wreck's pieces are the sea's own to draw from now).
+   */
+  private blowUp(ev: Extract<ZoneEvent, { t: "blew_up" }>) {
+    this.blowups.delete(ev.n);
+    const model = this.adrift.get(ev.n);
+    const spot = this.seaAt(ev);
+    const at = model ? model.position.clone() : new THREE.Vector3(spot.x, SEA_TOP, spot.z);
+    if (!this.blownUp.delete(ev.n)) this.flareUp(at, ev.hull > 0);
+    if (model) {
+      this.group.remove(model);
+      this.adrift.delete(ev.n);
+    }
+    this.doomed.delete(ev.n);
+    for (const n of ev.caught) {
+      this.blasted(n, "broke");
+      this.doomed.delete(n);
+    }
+  }
+
+  /** A fireball at `at` (a world point on the water), with its boom and a jolt; `holed`: it was against her side. */
+  private flareUp(at: THREE.Vector3, holed: boolean) {
+    const ball = fireball(at.clone().setY(SEA_TOP), 1, this.flare);
+    this.group.add(ball.group);
+    this.bursts.push(ball);
+    const spray = plunge(at.clone().setY(SEA_TOP));
+    this.group.add(spray.group);
+    this.bursts.push(spray);
+    sounds.sea("blast", { x: at.x, z: at.z });
+    const near = Math.hypot(at.x - this.middle.x, at.z - this.middle.z);
+    this.renderer.shake(holed ? ROCK_JOLT.by * 1.6 : Math.max(0.1, 0.45 - near * 0.03), holed ? ROCK_JOLT.seconds * 1.3 : 0.4);
+    if (holed) this.holed(at);
+  }
+
   /** Where someone coming aboard to land at `lands` springs from: her side abreast of it, low by the water. */
   private overTheRail(lands: THREE.Vector3): THREE.Vector3 {
     const ship = this.ship;
@@ -1743,6 +1830,14 @@ class VoyageLayer {
       this.foreseen.add(thing.n);
       const model = this.adrift.get(thing.n);
       if (!model) continue;
+      // Powder goes up against her side (what it takes with it is the room's to say: blew_up).
+      if (SEA_THINGS[thing.kind].blast) {
+        this.flareUp(model.position, true);
+        this.blownUp.add(thing.n);
+        this.group.remove(model);
+        this.adrift.delete(thing.n);
+        continue;
+      }
       const rock = model.userData.kind === "rock";
       const burst = splash(model.position.clone().setY(SEA_TOP), rock);
       this.group.add(burst.group);
@@ -1914,7 +2009,7 @@ class VoyageLayer {
     for (const [n, model] of this.adrift) {
       if (seen.has(n) || this.reeling.has(n) || this.doomed.has(n)) continue;
       // Gone because it met her hull: it breaks on her, or comes aboard, in a burst of spray.
-      if (this.voyage?.struck.includes(n)) {
+      if (this.voyage?.struck.includes(n) && !SEA_THINGS[model.userData.kind as SeaThingId]?.blast) {
         const rock = model.userData.kind === "rock";
         const burst = splash(model.position.clone().setY(SEA_TOP), rock);
         this.group.add(burst.group);
@@ -2030,6 +2125,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const worthABall = (d: Drifting) => !!SEA_THINGS[d.kind].cannon;
   const blastTitle = (d: Drifting) => {
     const c = SEA_THINGS[d.kind].cannon!;
+    if (SEA_THINGS[d.kind].blast) return "Fire on it well clear of her: it goes up, and takes what is round it.";
     return c.does === "sinks" ? `Fire on it before it reaches her: ${c.hits} hits sink it.` : `Blow it apart: it bursts into ${c.pieces} pieces of ${SEA_THINGS[c.into].name.toLowerCase()} to harpoon one by one.`;
   };
   const click = (pos: HexPos): boolean => {
@@ -2042,7 +2138,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
     const atCannon = near("cannon").find((s) => s.side * tap.x > 0);
     if (atCannon) {
       const raft = (layer.current?.field() ?? []).filter((d) => worthABall(d) && Math.hypot(d.x - tap.x, d.y - tap.y) <= TAP_NEAR + SEA_THINGS[d.kind].size)[0];
-      if (!raft) return setHint("A cannon is for raiders' rafts and wreckage: tap one on this side."), true;
+      if (!raft) return setHint("A cannon is for raiders' rafts, wreckage and powder kegs: tap one on this side."), true;
       if (!ready(atCannon)) return setHint("The cannon is being loaded."), true;
       send({ type: "cannon", unit: self.id, station: atCannon.id, adrift: raft.n });
       return true;

@@ -35,7 +35,7 @@ import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
 import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
 import { troublePlan } from "../voyage/trouble";
-import { STATIONS, blastAdrift, cannonDice, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { STATIONS, blastAdrift, cannonDice, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { checkLoot, checkOpen, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
@@ -464,10 +464,9 @@ function sail(ctx: Ctx, now: number): void {
   if (was === null || voyage.outcome || state.encounter) return;
   const passed = passSea(v, voyage, state.seed, Math.min(SEA_CATCHUP_MS, Math.max(0, now - was)));
   for (const { thing, hull } of passed.struck) ctx.events.push({ t: "hull_struck", n: thing.n, kind: thing.kind, hull });
+  burstOut(ctx, passed.bursts);
   if (voyage.outcome === "sunk") {
-    // What was saved of the hold is shared out all the same; nobody is the better for the passage.
-    payHold(ctx, 0);
-    ctx.events.push({ t: "voyage_over", outcome: "sunk" });
+    sunk(ctx);
     return;
   }
   // (Counted as come all the same with the dev switch on: turned off again, the sea does not send them all at once.)
@@ -477,6 +476,38 @@ function sail(ctx: Ctx, now: number): void {
   voyage.outcome = "through";
   payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.level + HAUL_XP * voyage.hold.length);
   ctx.events.push({ t: "voyage_over", outcome: "through" });
+}
+
+/** She has gone down: what was saved of the hold is shared out all the same; nobody is the better for the passage. */
+function sunk(ctx: Ctx): void {
+  payHold(ctx, 0);
+  ctx.events.push({ t: "voyage_over", outcome: "sunk" });
+}
+
+/**
+ * Powder gone up (voyage.ts `burst`): told, each blast; a raiders' raft caught in one is sunk with all hands, and
+ * paid for as a cannon's would be; and she goes down if it holed her through.
+ */
+function burstOut(ctx: Ctx, bursts: Burst[]): void {
+  const { state } = ctx;
+  for (const b of bursts) {
+    ctx.events.push({ t: "blew_up", n: b.n, kind: b.kind, x: b.x, y: b.y, hull: b.hull, caught: b.caught, ...(b.broke.length > 0 ? { broke: b.broke.map((p) => p.n) } : {}) });
+    for (const n of b.caught) payBand(ctx, n);
+  }
+  if (bursts.length > 0 && state.voyage && founder(state.voyage)) sunk(ctx);
+}
+
+/** Thing `n` adrift sunk before it met her: if it carried a band (a raiders' raft), each hero is paid what that band would have been worth beaten on the deck. The xp paid. */
+function payBand(ctx: Ctx, n: number): number {
+  const { state } = ctx;
+  const band = troubleBand(state, n);
+  const xp = Math.round(band.reduce((sum, kind) => sum + (ENEMIES[kind]?.xp ?? 0), 0) * (state.options.tier ? 1 + 0.15 * Math.max(0, state.options.level - 1) : 1));
+  if (xp <= 0) return 0;
+  for (const h of state.units.filter((u) => u.side === "hero" && !u.controller)) {
+    ctx.effects.push({ type: "grant", heroId: h.id, xp, resources: {} });
+    ctx.events.push({ t: "spoils", id: h.id, xp, resources: {} });
+  }
+  return xp;
 }
 
 /** The hold shared out among the heroes aboard, and so much experience each besides. Nothing is paid of nothing. */
@@ -1194,6 +1225,10 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
   } else if (op.op === "stock") {
     if (!state.voyage) return "There is no ship here.";
     state.voyage.hold = [...state.voyage.hold, [{ t: "res", kind: "wood", n: Math.max(1, Math.min(99, Math.round(op.wood))) }]];
+  } else if (op.op === "adrift") {
+    if (!state.voyage) return "There is no ship here.";
+    if (!SEA_THINGS[op.kind]) return "There is no such thing at sea.";
+    layAdrift(state.voyage, op.kind, op.x, op.y);
   } else if (op.op === "leak") {
     if (!state.voyage) return "There is no ship here.";
     springLeak(state.voyage, state.seed, { n: -1, kind: "rock", x: (state.voyage.sprung ?? 0) % 2 ? 1 : -1, y: ((state.voyage.sprung ?? 0) % 3) * 2.5 - 2.5 });
@@ -1499,16 +1534,13 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
         ctx.events.push(told);
         return null;
       }
-      // Sunk with all hands: each hero is paid what its band would have been worth beaten on the deck.
-      const band = troubleBand(state, shot.hit.n);
-      const xp = Math.round(band.reduce((n, kind) => n + (ENEMIES[kind]?.xp ?? 0), 0) * (state.options.tier ? 1 + 0.15 * Math.max(0, state.options.level - 1) : 1));
-      ctx.events.push({ ...told, sunk: true, ...(xp > 0 ? { xp } : {}) });
-      if (xp > 0) {
-        for (const h of state.units.filter((u) => u.side === "hero" && !u.controller)) {
-          ctx.effects.push({ type: "grant", heroId: h.id, xp, resources: {} });
-          ctx.events.push({ t: "spoils", id: h.id, xp, resources: {} });
-        }
-      }
+      // Sunk with all hands: each hero is paid what its band would have been worth beaten on the deck (told after
+      // the shot, so the shot comes first).
+      const at = ctx.events.length;
+      const xp = payBand(ctx, shot.hit.n);
+      ctx.events.splice(at, 0, { ...told, sunk: true, ...(xp > 0 ? { xp } : {}) });
+      // Powder: up it goes, with whatever was round it.
+      if (shot.burst) burstOut(ctx, shot.burst);
       return null;
     }
     const target = unitById(state, targetId ?? "");
@@ -1556,7 +1588,10 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     const told = { t: "harpooned" as const, id: unit.id, station: station!.id, aim: action.aim };
     if ("hauled" in shot) ctx.events.push({ ...told, n: shot.hauled.n, kind: shot.hauled.kind, haul: shot.haul });
     else if ("held" in shot) ctx.events.push({ ...told, n: shot.held.n, kind: shot.held.kind, needs: shot.needs });
-    else ctx.events.push(told);
+    else if ("burst" in shot) {
+      ctx.events.push({ ...told, n: shot.burst[0]?.n, kind: shot.burst[0]?.kind });
+      burstOut(ctx, shot.burst);
+    } else ctx.events.push(told);
     return null;
   }
   if (action.type === "forage") {
