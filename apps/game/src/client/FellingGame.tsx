@@ -83,8 +83,9 @@ function Callout({ hud }: { hud: FellingHud }) {
   return null;
 }
 
-export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, renderer, step, again, onClose }: {
-  outing: GatherView;
+export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, renderer, step, start, onClose }: {
+  /** The felling outing, from its start to what it paid; null before one is started (the card starts it). */
+  outing: GatherView | null;
   busy: boolean;
   error: string | null;
   paid: Resources | null;
@@ -92,11 +93,13 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
   staminaLeft: number;
   renderer: RefObject<WorldRenderer | null>;
   step(choice: GatherChoice): Promise<void>;
-  /** Start another outing here. */
-  again(): void;
+  /** Start an outing here (it costs a stamina); resolves true if it was started. */
+  start(): Promise<boolean>;
   onClose(): void;
 }) {
-  const f = outing.felling!;
+  // Before an outing is started there is only the card, as at the start of a round.
+  const f = outing?.felling ?? null;
+  const phase = f?.phase ?? "ready-chop";
   const [hud, setHud] = useState<FellingHud | null>(null);
   const scene = useRef<FellingScene | null>(null);
   /** The scene in use, as state too, so a new one (the view remade) is set up for the round the outing is on. */
@@ -147,31 +150,35 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
   useEffect(() => {
     const s = stage;
     if (!s) return;
-    if (handled.current.stage === s && handled.current.phase === f.phase) return;
-    handled.current = { stage: s, phase: f.phase };
-    if (f.phase === "ready-chop") {
+    if (handled.current.stage === s && handled.current.phase === phase) return;
+    handled.current = { stage: s, phase };
+    if (phase === "ready-chop") {
       if (hud?.mode === "over") s.reset();
-    } else if (f.phase === "chop") {
+    } else if (phase === "chop") {
       if (begun.current) s.startChop();
       else void step({ t: "chopped", chops: [] });
       begun.current = false;
-    } else if (f.phase === "ready-split" || f.phase === "split") {
+    } else if (phase === "ready-split" || phase === "split") {
       void step({ t: "bank" });
-    } else if (f.phase === "done") s.finished();
+    } else if (phase === "done") s.finished();
     // Only the phase moving on calls for anything here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [f.phase, outing, stage]);
+  }, [phase, outing, stage]);
 
-  const begin = () => {
+  /** The card's button: the outing is started first if there is none yet, then its round begins. */
+  const begin = async () => {
+    if (!outing && !(await start())) return;
     begun.current = true;
     void step({ t: "begin" });
   };
+  /** Another round from the result card: a new outing, which comes back to the card. */
+  const again = () => void start();
   const leave = () => scene.current?.leave();
 
   const mode = hud?.mode ?? "arrive";
-  const over = outing.status !== "active";
+  const over = !!outing && outing.status !== "active";
   const chopping = mode === "chop";
-  const paidOut = paid ?? outing.payout;
+  const paidOut = paid ?? outing?.payout ?? {};
   const haul = RESOURCE_KINDS.filter((k) => paidOut[k]).map((k) => [k, paidOut[k]!] as const);
 
   return (
@@ -184,16 +191,16 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
           </div>
         )}
         <span className="spacer" />
-        {!over && mode !== "leaving" && (
-          <button className="small" disabled={busy} onClick={() => void step({ t: "bank" })} title="Stop here and head home">Give up</button>
-        )}
+        {!over && mode !== "leaving" && (outing
+          ? <button className="small" disabled={busy} onClick={() => void step({ t: "bank" })} title="Stop here and head home">Give up</button>
+          : <button className="small" onClick={leave} title="Head back without felling">Leave</button>)}
       </div>
 
       {error && <p className="bad felling-error">{error}</p>}
 
       {chopping && hud && <Callout hud={hud} />}
 
-      {mode === "intro" && f.phase === "ready-chop" && (
+      {mode === "intro" && phase === "ready-chop" && (
         <div className="felling-card intro">
           <div className="fc-kicker"><span>Felling</span><span className="fc-time">{FELL_SECONDS}s</span></div>
           <h2 className="fc-title">Fell!</h2>
@@ -217,7 +224,9 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
           </ul>
           <p className="fc-keys"><Key k="Click" /> chop <span className="keys">· <Key k="↑" /><Key k="↓" /> angle · <Key k="Space" /> chop · <Key k="1" /><Key k="2" /><Key k="3" /> tree</span></p>
           <p className="fc-note">A tree still standing when time runs out gives nothing. Each log is a piece of firewood.</p>
-          <button className="primary big fc-go" disabled={busy} onClick={begin} autoFocus>Start felling</button>
+          {outing || staminaLeft > 0
+            ? <button className="primary big fc-go" disabled={busy} onClick={() => void begin()} autoFocus>Start felling{!outing && <small> · 1 stamina</small>}</button>
+            : <p className="fc-note">Worn out today. Rest or eat to go again.</p>}
         </div>
       )}
 
@@ -253,7 +262,7 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
 
       {mode === "over" && !over && <div className="felling-stamp" role="status">Time!</div>}
 
-      {over && mode !== "leaving" && (
+      {outing && over && mode !== "leaving" && (
         <div className={`felling-card result ${outing.status}`}>
           <div className="fc-kicker"><span>Felling</span><span>{outing.status === "banked" ? "Done" : "Lost"}</span></div>
           <h2 className="fc-title">{outing.status === "banked" ? "Back with the wood" : "Nothing comes home"}</h2>
@@ -270,7 +279,7 @@ export function FellingGame({ outing, busy, error, paid, xp, staminaLeft, render
               <p className="fc-note">Nothing to carry this time.</p>
             )}
           </div>
-          {f.felled.length > 0 && (
+          {f && f.felled.length > 0 && (
             <div className="fc-tally one">
               <section>
                 <h3>Felled</h3>
