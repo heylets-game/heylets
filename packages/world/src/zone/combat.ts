@@ -5,7 +5,7 @@
 // reducer's business (zone.ts); nothing here spends AP but walking. A hero's
 // blows, blasts and bombs reach crates too (crates.ts).
 
-import { diveSpot, mastsOn } from "../voyage/voyage";
+import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey } from "@gantt-quest/core";
 import { ABILITIES, BARD_AURA, ENEMIES, onlyInFights, type AbilityDef, type EffectKind } from "../content";
 import { tileAt, type Poi } from "../map";
@@ -13,7 +13,7 @@ import { DEBUFFS, advantageOf, inPlay, UNTIMED_KEEPS, attackMade, addCondition, 
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, perkOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityDice, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, healDice, reactionStrike, tacticOf, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityDice, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, healDice, holdsShip, reactionStrike, tacticOf, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { modsOf } from "./mods";
 import { d20, diceFor, hitChance, mod, proficiency, rollDice, rollShown, statOf, type Dice } from "./rules";
 import { seenByHeroes } from "./light";
@@ -1541,6 +1541,20 @@ function diveAcross(ctx: Ctx, enemy: Unit): void {
   ctx.events.push({ t: "dived", id: enemy.id, from, to: { ...to } });
 }
 
+/**
+ * Its own has taken hold of her (Mast Grip), and one of its band that climbs (EnemyDef `climbs`: a Kraken) hauls
+ * itself up onto her rail by it: whoever stands where it comes up (voyage.ts boardingHexes) is shoved back off the
+ * rail, straight away from it.
+ */
+function haulAboard(ctx: Ctx, gripper: Unit): void {
+  const { state } = ctx;
+  for (const climber of state.units.filter((u) => !u.down && u.side === gripper.side && !!u.group && u.group === gripper.group && ENEMIES[u.kind]?.climbs)) {
+    for (const at of boardingHexes(state.map, climber.pos)) {
+      for (const u of state.units.filter((u) => !u.down && u.side !== climber.side && sameHex(u.pos, at))) shift(ctx, u, shoveDest(climber.pos, u.pos), climber.id);
+    }
+  }
+}
+
 function strikeHull(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
   const voyage = ctx.state.voyage;
   ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id });
@@ -1553,7 +1567,9 @@ function strikeHull(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
   const grip = attack.kit.grip;
   if (grip && v && ctx.state.encounter) {
     const mast = mastsOn(v).sort((a, b) => hexDistance(a, enemy.pos) - hexDistance(b, enemy.pos))[0];
+    const aboard = holdsShip(ctx.state, enemy);
     if (mast) enemy.grip = { at: mast, until: ctx.state.encounter.round + grip.rounds };
+    if (mast && !aboard) haulAboard(ctx, enemy);
   }
   ctx.events.push({ t: "hull_crushed", id: enemy.id, hull: took, name: attack.name });
 }

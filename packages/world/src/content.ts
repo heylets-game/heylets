@@ -411,6 +411,12 @@ export interface EnemyDef {
    * arched over a ship's rail, its head reared up beside her). zone/geometry.ts `reaches`.
    */
   struckFrom?: number;
+  /**
+   * While its own have hold of her (a Kraken's arms on her mast, EnemyAbilityDef `grip`), it hauls itself up onto her
+   * rail by them: drawn there, the arms that hold her running from its body; its abilities that reach further then do
+   * (EnemyAbilityDef `whileGripping` `range`).
+   */
+  climbs?: boolean;
 }
 
 /**
@@ -498,6 +504,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
     regen: { amount: KRAKEN_REGEN, unless: "burning", name: "Regenerate", where: "water" },
     retinue: { kind: "kraken_arm", count: [2, 2, 3, 3, 4, 4] },
+    climbs: true,
     offshore: 3,
     // (Three hexes off her side, and the half-hexes along her rail are no footing: four from where a hero can stand.)
     struckFrom: 4,

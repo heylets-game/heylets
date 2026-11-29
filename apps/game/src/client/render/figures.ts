@@ -1570,7 +1570,7 @@ interface Anim {
    * Holding someone it has hold of (a Kraken's arm wound round a hero): where they are from it, in the world's units,
    * across the ground and up, to keep reached out to until let go. Null: holding nobody.
    */
-  holding: { across: number; up: number } | null;
+  holding: Holding | null;
   /**
    * Whoever it is striking at (Figure.aimAt), where the blow is to land from it, in the world's units, across the
    * ground and up: for a move that reaches out to them (a Kraken's Crushing Beak, KRAKEN_SNAP). Null: nobody said.
@@ -1578,6 +1578,17 @@ interface Anim {
   aim: { across: number; up: number } | null;
   /** Out of it for good (dead: drawn dimmed, Figure.setDim), not only lying down for now. */
   down: boolean;
+}
+
+/**
+ * What a figure holds, or hauls itself up to (Anim.holding), from where it stands, in the world's units: `across` the
+ * ground the way it faces and `up`; and, for one that holds it from somewhere else than where it stands (a Kraken's
+ * arm on her mast, run from its body hauled up on her rail), where that is: `across`, to its right `side`, and `up`.
+ */
+export interface Holding {
+  across: number;
+  up: number;
+  from?: { across: number; side: number; up: number };
 }
 
 /**
@@ -10728,6 +10739,13 @@ function squid(top: THREE.Group): Rig {
 }
 
 /**
+ * A Kraken hauled up onto a ship's rail by its arms on her mast (EnemyDef `climbs`), in its own units: where its body
+ * sits (`sit` above the rail's height, its front `front` back from the rail), how far it leans onto her deck, how far
+ * down its lesser arms hang, and its two anchoring arms (straight down, and stretched so much more long).
+ */
+const ABOARD = { sit: -3, front: 2.5, lean: 0.3, hangDip: 1.0, anchorDip: 1.35, anchorStretch: 1.6 };
+
+/**
  * A kraken's colours, one skin for its body, its arms and the coils they wind round what they hold (SpellFx.coil): its
  * skin, its dark mottling (and the middles of its suckers), and its pale suckers.
  */
@@ -10768,6 +10786,9 @@ function kraken(top: THREE.Group): Rig {
   /** When it was last drawn, and how far it has sunk, dead: 0 as it dies, 1 gone under. */
   let was = -1;
   let sinking = 0;
+  /** How far it is hauled up onto her rail (0 in the sea, 1 up), and where it was last hauled to, to ease back down from. */
+  let aboard = 0;
+  let last = { up: -2, z: 0 };
   /** Where its beak closes, in its own frame: what its bite brings to whoever it bites. */
   const BEAK = { y: 1.0, z: 7.4 };
   // Its lesser arms, spread round it in the water: each thick at the root and tapering to a fine tip that curls up out
@@ -10776,7 +10797,7 @@ function kraken(top: THREE.Group): Rig {
   // (Its body sits 2 down in the water, so the sea is about 2 up its body: they root just under that, from its side,
   // and lie along the surface. Its eyes are a little either side of its front, so `gap` keeps them clear of those.)
   const SMALL = { count: 8, segs: 9, len: 1.7, root: 1.7, tip: 0.26, gap: 1.35, out: 6.2, up: 1.85 };
-  const small: { segs: Part[]; curl: number; dip: number; phase: number }[] = [];
+  const small: { segs: Part[]; curl: number; dip: number; phase: number; anchor: boolean }[] = [];
   for (let i = 0; i < SMALL.count; i++) {
     const a = Math.PI / 2 + SMALL.gap + ((Math.PI * 2 - SMALL.gap * 2) * i) / (SMALL.count - 1);
     // Laid out along the water, away from its body: its own +y runs outward, its -z up.
@@ -10797,24 +10818,36 @@ function kraken(top: THREE.Group): Rig {
       parent = part.joint;
     }
     // Each its own: how steeply it runs down into the sea from its root (`dip`, radians), and how far its tip curls back up.
-    small.push({ segs, curl: 0.75 + ((i * 37) % 10) / 20, dip: [0.3, 0.55, 0.4, 0.6, 0.25, 0.5, 0.45, 0.58][i % 8], phase: i * 1.7 });
+    // The two at its back (nearest straight behind it) anchor it: hauled up on her rail, they reach down into the sea.
+    const anchor = Math.abs(Math.atan2(Math.sin(a - Math.PI * 1.5), Math.cos(a - Math.PI * 1.5))) < 0.45;
+    small.push({ segs, curl: 0.75 + ((i * 37) % 10) / 20, dip: [0.3, 0.55, 0.4, 0.6, 0.25, 0.5, 0.45, 0.58][i % 8], phase: i * 1.7, anchor });
   }
   const animate = (a: Anim) => {
+    const dt = was < 0 ? 0 : Math.min(0.1, Math.max(0, a.t - was));
+    was = a.t;
+    // Hauled up onto her rail (Anim.holding: a Kraken whose arms hold her mast, EnemyDef `climbs`), eased up and back.
+    aboard += ((!a.lying && a.holding ? 1 : 0) - aboard) * Math.min(1, dt * 1.4);
     // Its lesser arms writhe: each lies a little down into the sea at the root and curls up toward its tip, the curl
-    // and a sideways sway running along it as a slow wave. Limp, lying down.
+    // and a sideways sway running along it as a slow wave. Limp, lying down. Up on her rail, they hang down, and the
+    // two at its back reach right down into the sea, long and straight, to anchor it.
     for (const arm of small) {
+      const reachDown = arm.anchor ? aboard : 0;
+      const stretch = 1 + reachDown * ABOARD.anchorStretch;
       arm.segs.forEach((part, j) => {
         const k = j / (SMALL.segs - 1);
         const wave = Math.sin(a.t * 1.3 + arm.phase - j * 0.55);
         // Angled down into the sea from the root, so most of it is under the water and only some of it, and the curl
         // of its tip, shows; the wave lifts a little more of it out now and then.
-        const bend = a.lying ? 0.04 : j === 0 ? arm.dip + wave * 0.05 : -(k * k * arm.curl * 0.3 + wave * 0.08 * (0.2 + k));
+        const dip = arm.dip + aboard * ((arm.anchor ? ABOARD.anchorDip : ABOARD.hangDip) - arm.dip);
+        const bend = a.lying ? 0.04 : j === 0 ? dip + wave * 0.05 : -(k * k * arm.curl * 0.3 * (1 - reachDown) + wave * 0.08 * (0.2 + k));
         if (j === 0) part.joint.rotation.set(Math.PI / 2 + bend, 0, 0);
-        else part.joint.rotation.set(bend, 0, a.lying ? 0 : Math.sin(a.t * 0.9 + arm.phase + j * 0.4) * 0.07);
+        else {
+          part.joint.rotation.set(bend, 0, a.lying ? 0 : Math.sin(a.t * 0.9 + arm.phase + j * 0.4) * 0.07);
+          part.joint.position.y = SMALL.len * stretch;
+        }
+        part.skin.scale.y = stretch;
       });
     }
-    const dt = was < 0 ? 0 : Math.min(0.1, Math.max(0, a.t - was));
-    was = a.t;
     // Lying (Rig.sinks): knocked flat, it slumps back in the water; dead (Anim.down), it goes on to sink slowly out of
     // sight where it is, tipping back as it goes, over three seconds or so.
     if (a.lying) {
@@ -10824,12 +10857,16 @@ function kraken(top: THREE.Group): Rig {
       return;
     }
     sinking = 0;
-    // Low in the water, rising and falling slowly with the swell; it rears up and forward to strike.
+    // Low in the water, rising and falling slowly with the swell; it rears up and forward to strike. Hauled up on her
+    // rail, its body lies over it, leaning onto her deck (its front at the rail, its base at her deck's height).
     const swell = Math.sin(a.t * 0.9) * 0.6 - 2;
+    const hauled = a.holding ? { up: a.holding.up * a.scale + ABOARD.sit, z: Math.max(0, a.holding.across * a.scale - ABOARD.front) } : last;
+    last = hauled;
+    const base = { y: swell + (hauled.up - swell) * aboard, z: hauled.z * aboard, pitch: ABOARD.lean * aboard };
     const snap = a.act?.kind === "snap" ? a.act.t : -1;
     if (snap < 0) {
-      top.rotation.set(-a.strike * 0.25 + Math.sin(a.t * 0.7) * 0.03, 0, Math.sin(a.t * 0.5) * 0.04);
-      top.position.set(0, swell + a.strike * 2, 0);
+      top.rotation.set(base.pitch - a.strike * 0.25 + Math.sin(a.t * 0.7) * 0.03, 0, Math.sin(a.t * 0.5) * 0.04);
+      top.position.set(0, base.y + a.strike * 2, base.z);
       upper.joint.position.y = 2.6;
       lower.joint.position.y = 1.2;
       lower.joint.rotation.x = 0;
@@ -10837,7 +10874,7 @@ function kraken(top: THREE.Group): Rig {
     }
     // Its bite (KRAKEN_SNAP): reared up and back, then heaved forward over her rail, its beak brought to whoever it
     // bites (Anim.aim, in its own units: it faces them), its head pitched down onto them.
-    const pitch = along(KRAKEN_SNAP.pitch, snap);
+    const pitch = base.pitch + along(KRAKEN_SNAP.pitch, snap);
     const rise = along(KRAKEN_SNAP.rise, snap) * 5;
     const reach = along(KRAKEN_SNAP.reach, snap);
     const shake = along(KRAKEN_SNAP.shake, snap) * Math.sin(a.t * 38) * 0.035;
@@ -10847,9 +10884,9 @@ function kraken(top: THREE.Group): Rig {
     const beak = { y: BEAK.y * c - BEAK.z * s, z: BEAK.y * s + BEAK.z * c };
     // It bites at them from just in front, so its head does not swallow them from sight.
     const to = a.aim ? { y: a.aim.up * a.scale, z: Math.max(0, a.aim.across - SNAP_SHORT) * a.scale } : { y: BEAK.y + 3, z: BEAK.z + 4 };
-    const restY = swell + rise;
+    const restY = base.y + rise;
     top.rotation.set(pitch, 0, shake);
-    top.position.set(0, restY + (to.y - beak.y - restY) * reach, Math.max(0, to.z - beak.z) * reach);
+    top.position.set(0, restY + (to.y - beak.y - restY) * reach, base.z + Math.max(0, to.z - beak.z - base.z) * reach);
     upper.joint.position.y = 2.6 + gape * 0.5;
     lower.joint.position.y = 1.2 - gape * 1.1;
     lower.joint.rotation.x = -gape * 0.35;
@@ -10943,13 +10980,17 @@ function krakenArm(top: THREE.Group): Rig {
       end.copy(out[i].at).addScaledVector(out[i].dir, g.len);
     });
   };
-  /** Holding someone `ahead` across and `up` high from its foot (in its own units): laid out of the sea, barely over her rail, and down onto them. */
-  const heldShape = (ahead: number, up: number, out: { at: THREE.Vector3; dir: THREE.Vector3; len: number }[]) => {
-    // A smooth curve: from deep under the water below it, up out of the sea, cresting a little above them a short way
+  /**
+   * Holding someone `ahead` across and `up` high from its foot (in its own units): laid out of the sea, barely over her
+   * rail, and down onto them. Held from somewhere else (`from`, in its own units: a kraken's body hauled up on her
+   * rail), it runs from there instead, over and down onto them, and none of it is left in the sea.
+   */
+  const heldShape = (ahead: number, up: number, out: { at: THREE.Vector3; dir: THREE.Vector3; len: number }[], from?: THREE.Vector3) => {
+    // A smooth curve: from deep under the water below it (or from `from`), up, cresting a little above them a short way
     // out from them (the rail), and coming down onto their middle.
-    const p0 = new THREE.Vector3(0, -16, -6);
-    const p1 = new THREE.Vector3(0, up + 6, ahead * 0.15);
-    const p2 = new THREE.Vector3(0, up + 9, ahead * 0.75);
+    const p0 = from ? from.clone() : new THREE.Vector3(0, -16, -6);
+    const p1 = from ? new THREE.Vector3(from.x * 0.7, Math.max(from.y, up) + 6, from.z + (ahead - from.z) * 0.25) : new THREE.Vector3(0, up + 6, ahead * 0.15);
+    const p2 = from ? new THREE.Vector3(from.x * 0.2, up + 7, from.z + (ahead - from.z) * 0.75) : new THREE.Vector3(0, up + 9, ahead * 0.75);
     const p3 = new THREE.Vector3(0, up, ahead);
     const point = (u: number, o: THREE.Vector3) => {
       const r = 1 - u;
@@ -11014,7 +11055,8 @@ function krakenArm(top: THREE.Group): Rig {
     ownShape(bends, own);
     if (holdK > 0.001 && a.holding) {
       // Where they are, in its own frame (its foot is set 2 down as it stands), to their middle.
-      heldShape(a.holding.across * a.scale, (a.holding.up + 0.5) * a.scale + 2, hold);
+      const f = a.holding.from;
+      heldShape(a.holding.across * a.scale, (a.holding.up + 0.5) * a.scale + 2, hold, f ? new THREE.Vector3(f.side * a.scale, f.up * a.scale + 2, f.across * a.scale) : undefined);
     }
     segs.forEach((g, i) => {
       const o = own[i];
@@ -11573,7 +11615,7 @@ export interface Figure {
    */
   setGlow(k: number): void;
   /** Holding someone (a Kraken's arm with a hero in its coils), where they are from it; or null, let go. A rig that has a hold of its own keeps it. */
-  setHolding(at: { across: number; up: number } | null): void;
+  setHolding(at: Holding | null): void;
   /** Whoever it strikes at next, where the blow lands from it (Anim.aim); null: nobody. */
   aimAt(at: { across: number; up: number } | null): void;
   /** How far it has reached out to what it holds (setHolding): 1, all the way (or it has no way of reaching: it holds where it is). */
@@ -11756,7 +11798,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
   let heldAway = false;
   /** The strike or hit asked for (it begins on the next frame), the one under way, and how many there have been. */
   /** Whom it holds, where they are from it (setHolding). */
-  let holding: { across: number; up: number } | null = null;
+  let holding: Holding | null = null;
   let aimed: { across: number; up: number } | null = null;
   let asked: Act["kind"] | null = null;
   let action: { kind: Act["kind"]; at: number; n: number; air: number } | null = null;

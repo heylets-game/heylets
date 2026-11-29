@@ -304,6 +304,15 @@ export function diveSpot(state: ZoneState, unit: Unit): HexPos | null {
   return best;
 }
 
+/**
+ * Where something great beside her comes up onto her rail when it hauls itself aboard (EnemyDef `climbs`): the deck
+ * hexes nearest `at`, all those as near as the nearest.
+ */
+export function boardingHexes(map: Pick<WorldMap, "tiles">, at: HexPos): HexPos[] {
+  const deck = map.tiles.filter((t) => t.biome !== "water");
+  const near = Math.min(Infinity, ...deck.map((t) => hexDistance(t, at)));
+  return deck.filter((t) => hexDistance(t, at) === near).map((t) => ({ q: t.q, r: t.r }));
+}
 /** The hexes her masts stand on (beside): on her centre line, a row aft of each mast's step. */
 export const mastsOn = (v: VoyageOptions): HexPos[] => mastSteps(v).map((m) => m.aft);
 /** How wide her hull is (a share of her widest) along her bow, from the deck's end (0) to the stem (1): the drawing's curve goes through these. */
