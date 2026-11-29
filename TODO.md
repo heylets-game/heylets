@@ -17,7 +17,6 @@ line off once it is done.
 
 ## Gear
 
-- Set the weight of each rank in `GEAR_TUNING` (`packages/world/src/gearstats.ts`): a placeholder, 0 to 6.
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
 - Give every weapon and base its own profile (`WEAPON_GEAR` and `BASES` in `packages/world/src/gear.ts`): its stat
@@ -30,6 +29,10 @@ line off once it is done.
   `packages/world/src/zone/enemyabilities.ts`, rates in `rules.ts` SCALE_RATES).
 
 ## UI
+
+- The stat lines players read (`STAT_BLURB` in `packages/world/src/progression.ts`) are out of date: Dexterity's crit
+  share is shown as a percent of the dice, Intelligence claims persuading islanders and Dexterity searching caches
+  (nothing uses either), and the ability lists miss most of what now scales with each stat (`kit.ts` scales).
 
 - The keepers' rooms (Talk on the strip over the bottom bar) could use the top bar the hut and the pub have,
   `apps/game/src/client/ui/TopBar.tsx`: the room's name, what to do here, and Leave.
