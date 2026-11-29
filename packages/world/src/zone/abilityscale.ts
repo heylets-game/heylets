@@ -79,9 +79,10 @@ export function growthOf(scale: AbilityScale, unit: Pick<Unit, "stats" | "level"
   return Math.min(scale.atMost ?? Infinity, Math.max(scale.atLeast ?? -Infinity, n));
 }
 
-/** `base` grown by every scale of `scales` that grows `what`. Not rounded: what it is for decides that. */
+/** `base` grown by every scale of `scales` that grows `what`, its stats counted together (pooled). Not rounded: what it is for decides that. */
 export function grown(scales: readonly AbilityScale[], what: ScaledNumber, unit: Pick<Unit, "stats" | "level">, base: number): number {
-  return scales.reduce((n, s) => (s.what === what ? n + growthOf(s, unit, base) : n), base);
+  // Its stats counted together whatever list it is given (pooled): scalesOf's lists are pooled already, and pool to themselves.
+  return pooled(scales.filter((s) => s.what === what)).reduce((n, s) => n + growthOf(s, unit, base), base);
 }
 
 /** The parts of a tactic that are a shield, each grown by the user's level unless the ability says otherwise. */
