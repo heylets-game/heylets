@@ -279,7 +279,8 @@ export const SHANTY = {
 /** Chorus: extra damage for each of the Bard's allies standing in it. */
 export const CHORUS_PER_ALLY = 3;
 /** Hornpipe: who it reaches round the Bard, how long a Rally waits to be used, and what it adds to the blow that uses it. */
-export const RALLY = { range: 2, rounds: 1, damage: 2 };
+/** Hornpipe: everyone of the Bard's side within `range` is Rallied for `rounds`, their next attack `pct`% harder (the Bard's own, grown: its `rally.pct`). */
+export const RALLY = { range: 2, rounds: 1, pct: 10 };
 
 /** Revitalizing Splash: how many hexes it covers, and the rounds of water it leaves on them. */
 export const SPLASH = { hexes: 4, water: 3 };
@@ -483,8 +484,8 @@ export const TACTICS: Record<string, Tactic> = {
   soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, soothe: { range: 2 }, scales: [{ what: "heal", by: "agi", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
   peal: spell(4, { knockback: 1, knockSave: true }),
   clarion_call: mend(5, { cooldown: 2, ripple: 6 }),
-  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1 }),
-  hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY },
+  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
+  hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY, scales: [{ what: "rally.pct", by: "agi", add: 0.5, per: 5 }] },
   // Bard class abilities
   lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty" },
   dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty" },
@@ -640,7 +641,7 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   contraband: { name: "Contraband", blurb: "Smuggled fire bombs in the pack, to throw before they are found out.", color: "#ff8a3a" },
   regenerating: { name: "Regenerating", blurb: "Heals at the start of each of its turns, more when it stands in water.", color: "#5eead4" },
   rejuvenating: { name: "Rejuvenating", blurb: "Heals again at the start of its next turn.", color: "#8be38f" },
-  rallied: { name: "Rallied", blurb: `+${RALLY.damage} damage on its next attack.`, color: "#facc15" },
+  rallied: { name: "Rallied", blurb: `${RALLY.pct}% more damage on its next attack.`, color: "#facc15" },
   coral_armor: { name: "Coral Armor", blurb: `+${CORAL_ARMOR.defence} Defence, and whoever lands a blow on it up close is cut.`, color: "#ff8f7a" },
   lively_shanty: { name: "Lively Shanty", blurb: `Singing: allies within reach get +${SHANTY.lively.hit} to hit and a little more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`, color: "#ffb020" },
   dour_shanty: { name: "Dour Shanty", blurb: `Singing: allies within reach get +${SHANTY.dour.defence} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`, color: "#6f8fff" },
@@ -698,6 +699,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   tailwind: (c) => `The wind at its back: ${c.amount ?? 1} more movement for each AP on its next turn.`,
   slowing_field: (c) => `Every foe within ${plural(c.amount ?? 2, "hex", "hexes")} of it is Slowed: as their turn starts in it, or as they step into it.`,
   blizzard_aura: (c) => `A blizzard whirls round it: every foe within ${plural(c.amount ?? 1, "hex", "hexes")} of it is cut by the ice as their turn starts there or the first time in a turn they step in, and must save or be Reeling.`,
+  rallied: (c) => `${c.amount ?? RALLY.pct}% more damage on its next attack.`,
   contraband: (c) => `${plural(c.amount ?? 1, "smuggled fire bomb")} in the pack, to throw before they are found out.`,
   taunted: (_c, by) => `Goaded${by ? ` by ${by}` : ""}: it attacks no one but ${by ?? "the one who taunted it"}, and comes at them if it cannot reach them yet.`,
   black_spot: (_c, by) => `${CONDITION_INFO.black_spot.blurb}${by ? ` Laid by ${by}.` : ""}`,

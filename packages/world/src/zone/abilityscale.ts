@@ -146,7 +146,8 @@ function withNumber(tactic: Tactic, path: TacticNumber, n: number): Tactic {
 }
 
 /**
- * An ability's tactic as `unit` uses it: every number of it that grows (scalesOf) grown, rounded down, never below 0.
+ * An ability's tactic as `unit` uses it: every number of it that grows (scalesOf) grown, never below 0, rounded down:
+ * to a whole number, or to a hundredth for a number that grows by fractions (Hornpipe's 0.5% a step).
  * Damage and heals are not in it: they are worked out with the dice (damageDice, healDiceFor). The shared tactic
  * itself when nothing of it grows.
  */
@@ -160,7 +161,10 @@ export function tacticFor(unit: Pick<Unit, "stats" | "level">, ability: string):
     if (done.has(what)) continue;
     done.add(what);
     const base = numberAt(tactic, what as TacticNumber);
-    if (base !== undefined) out = withNumber(out, what as TacticNumber, Math.max(0, Math.floor(grown(scales, what, unit, base))));
+    if (base === undefined) continue;
+    const fine = scales.some((s) => s.what === what && s.add !== undefined && !Number.isInteger(s.add));
+    const n = grown(scales, what, unit, base);
+    out = withNumber(out, what as TacticNumber, Math.max(0, fine ? Math.floor(n * 100 + 1e-9) / 100 : Math.floor(n)));
   }
   return out;
 }

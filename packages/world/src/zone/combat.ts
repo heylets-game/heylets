@@ -800,7 +800,6 @@ function damageMods(state: ZoneState, unit: Unit): RollMod[] {
   if (state.units.some((u) => u.id !== unit.id && u.side === unit.side && u.kind === "frontend_bard" && !u.down && hexDistance(u.pos, unit.pos) <= BARD_AURA_RANGE)) out.push({ name: "Bard's tune", n: BARD_AURA });
   const song = songDamage(state, unit);
   if (song) out.push({ name: "Lively Shanty", n: song });
-  if (has(unit, "rallied")) out.push({ name: "Rallied", n: RALLY.damage });
   return out;
 }
 
@@ -812,8 +811,32 @@ const momentDamage = (state: ZoneState, unit: Unit): number => damageMods(state,
  * moment adds (damageMods) and `more` besides (`also`: what that is). A critical hit multiplies the dice by `unit`'s
  * critMultiplier, Dexterity raising it.
  */
-const rollDamage = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = [], crit = false): Rolled =>
-  rollShown(ctx.rng, dice, momentDamage(ctx.state, unit) + also.reduce((n, m) => n + m.n, 0), crit && { times: critMultiplier(unit), why: "Dexterity" }, [...damageMods(ctx.state, unit), ...also]);
+const rollDamage = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = [], crit = false): Rolled => {
+  const rolled = rollShown(ctx.rng, dice, momentDamage(ctx.state, unit) + also.reduce((n, m) => n + m.n, 0), crit && { times: critMultiplier(unit), why: "Dexterity" }, [...damageMods(ctx.state, unit), ...also]);
+  addShares(rolled, damageShares(unit));
+  return rolled;
+};
+
+/**
+ * What the moment adds to a hero's damage as a share of what it comes to (a percentage each, a short name each), on
+ * top of damageMods: Rallied (Hornpipe), by the percentage the Bard who rallied them gave it.
+ */
+function damageShares(unit: Unit): { name: string; pct: number }[] {
+  const rally = unit.conditions.find((c) => c.kind === "rallied");
+  return rally ? [{ name: "Rallied", pct: rally.amount ?? RALLY.pct }] : [];
+}
+
+/** `rolled` raised by each share of what it came to (rounded down), shown with its other parts of the moment. */
+function addShares(rolled: Rolled, shares: { name: string; pct: number }[]): void {
+  const base = rolled.total;
+  for (const { name, pct } of shares) {
+    const n = Math.floor((base * pct) / 100 + 1e-9);
+    if (n <= 0) continue;
+    rolled.plus += n;
+    rolled.total += n;
+    rolled.mods = [...(rolled.mods ?? []), { name, n }];
+  }
+}
 
 /**
  * What a healer's heals add or lose for the moment, on top of their dice, a short name each, shown with them
@@ -1365,8 +1388,8 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     }
   }
   if (tactic.rally) {
-    const { range, rounds } = tactic.rally;
-    for (const u of state.units) if (u.side === unit.side && !u.down && gap(u, unit) <= range) addCondition(ctx, u, "rallied", rounds);
+    const { range, rounds, pct } = tactic.rally;
+    for (const u of state.units) if (u.side === unit.side && !u.down && gap(u, unit) <= range) addCondition(ctx, u, "rallied", rounds, pct);
   }
   if (tactic.hide) {
     const { range, rounds } = tactic.hide;
