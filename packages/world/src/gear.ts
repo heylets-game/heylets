@@ -395,6 +395,10 @@ export const WEAPON_GEAR: Record<string, GearProfile> = {
     stats: { str: "very_high", vit: "very_high", wis: "low" },
     extras: { defence: "medium", to_hit: "high", saves: "low", save_dc: "low", max_hp: "medium", shove: "low", throw_range: "low" },
   },
+  harpoon_gun: {
+    stats: { str: "very_high", dex: "very_high", vit: "high", agi: "low", wis: "low", int_stat: "low" },
+    extras: { defence: "low", to_hit: "very_high", save_dc: "medium", max_hp: "very_low", saves: "low", initiative: "very_low" },
+  },
   pistol: {
     stats: { dex: "extreme", str: "high", vit: "low", agi: "low", wis: "low", int_stat: "low" },
     extras: { defence: "very_low", to_hit: "high", initiative: "low", crit: "low", throw_range: "medium" },
