@@ -329,7 +329,13 @@ export const SPLASH = { hexes: 4, water: 3 };
 /** A creature a hero can call into a fight (summon.ts): played by the hero's player, on the hero's initiative. Defence is 10, its Agility, and half its natural armor (rules.ts heroDefence). */
 export interface SummonDef {
   name: string;
-  hp: (level: number) => number;
+  /** Its HP before the caller grows it (`grows` "hp"). */
+  hp: number;
+  /**
+   * What grows with whoever calls it, by the caller's stats (abilityscale.ts summonGrowth): "hp" its HP, "defence" its
+   * Defence, "to_hit" every roll to hit it makes, "damage" every blow it lands. Its own stats stay as they are.
+   */
+  grows?: readonly AbilityScale[];
   move: number;
   armor: number;
   stats: Stats;
@@ -342,7 +348,13 @@ export interface SummonDef {
  */
 export const SEA_TURTLE: SummonDef = {
   name: "Sea Turtle",
-  hp: (level: number) => 34 + 4 * level,
+  hp: 38,
+  grows: [
+    { what: "hp", by: "vit", add: 1 },
+    { what: "defence", by: "vit", add: 1, per: 5 },
+    { what: "damage", by: "wis", add: 1, per: 4 },
+    { what: "to_hit", by: "wis", add: 1, per: 5 },
+  ],
   move: 1,
   armor: 12,
   stats: { str: 7, int_stat: 3, vit: 10, agi: 5, dex: 3, wis: 5 },
@@ -355,7 +367,14 @@ export const SEA_TURTLE: SummonDef = {
  */
 export const DROWNED_GUNNER: SummonDef = {
   name: "Drowned Gunner",
-  hp: (level: number) => 14 + 3 * level,
+  hp: 17,
+  grows: [
+    { what: "hp", by: "int_stat", add: 1, per: 2 },
+    { what: "defence", by: "int_stat", add: 1, per: 5 },
+    { what: "to_hit", by: "int_stat", add: 1, per: 5 },
+    { what: "damage", by: "int_stat", add: 1, per: 4 },
+    { what: "damage", by: "dex", add: 1, per: 4 },
+  ],
   move: 2,
   armor: 4,
   stats: { str: 4, int_stat: 3, vit: 5, agi: 6, dex: 9, wis: 5 },
@@ -363,7 +382,13 @@ export const DROWNED_GUNNER: SummonDef = {
 };
 export const DROWNED_CUTLASS: SummonDef = {
   name: "Drowned Cutlass",
-  hp: (level: number) => 22 + 4 * level,
+  hp: 26,
+  grows: [
+    { what: "hp", by: "int_stat", add: 1 },
+    { what: "defence", by: "int_stat", add: 1, per: 5 },
+    { what: "to_hit", by: "int_stat", add: 1, per: 5 },
+    { what: "damage", by: "int_stat", add: 1, per: 4 },
+  ],
   move: 2,
   armor: 8,
   stats: { str: 8, int_stat: 3, vit: 8, agi: 5, dex: 4, wis: 5 },

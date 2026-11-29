@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
-import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, damageDice, healAmount, defaultScales, growthOf, grown, grownDice, healDiceFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
-import { TACTICS, WEATHER, abilityDice, tacticOf } from "./kit";
+import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, summonGrowth, damageDice, healAmount, defaultScales, growthOf, grown, grownDice, healDiceFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
+import { DROWNED_CUTLASS, DROWNED_GUNNER, SEA_TURTLE, TACTICS, WEATHER, abilityDice, tacticOf } from "./kit";
 import { SCALE_RATES, diceAverage, diceFor, statBonus } from "./rules";
 
 const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
@@ -221,6 +221,17 @@ describe("how an ability grows", () => {
     // Ranges and turns stay as they are.
     expect(tacticFor(hero({ wis: 40, int_stat: 40 }, 20), "chart_a_course").chart).toEqual(TACTICS.chart_a_course.chart);
     for (const id of ["dour_shanty", "windgod_shanty", "chart_a_course", "fortify", "taunt", "red_sky_at_morning"]) expect(ABILITIES[id].stat, id).toBeUndefined();
+  });
+
+  it("a called creature grows with its caller's stats, not their level", () => {
+    const druid = hero({ vit: 12, wis: 13 }, 1);
+    // Sea turtle: HP 1 for every Vitality, Defence 1 for every 5; its bite 1 for every 4 Wisdom, to hit 1 for every 5.
+    expect(summonGrowth(druid, SEA_TURTLE.grows)).toEqual({ hp: 12, defence: 2, to_hit: 2, damage: 3 });
+    expect(summonGrowth(hero({ vit: 12, wis: 13 }, 20), SEA_TURTLE.grows)).toEqual(summonGrowth(druid, SEA_TURTLE.grows));
+    const warlock = hero({ int_stat: 12, dex: 8 }, 1);
+    // The cutlass: HP 1 for every Intelligence, its blows 1 for every 4. The gunner: HP 1 for every 2, its shots 1 for every 4 of Intelligence and Dexterity together.
+    expect(summonGrowth(warlock, DROWNED_CUTLASS.grows)).toEqual({ hp: 12, defence: 2, to_hit: 2, damage: 3 });
+    expect(summonGrowth(warlock, DROWNED_GUNNER.grows)).toEqual({ hp: 6, defence: 2, to_hit: 2, damage: 5 });
   });
 
   it("Bash and Recover grow as they say", () => {

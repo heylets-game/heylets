@@ -23,8 +23,6 @@ export const POINTS_PER_BONUS = 5;
  */
 export const statBonus = (stat: number): number => Math.floor(Math.max(0, stat) / POINTS_PER_BONUS);
 
-/** What practice adds to every attack and save difficulty: 2, and one more every four levels. */
-export const proficiency = (level: number): number => 2 + Math.floor((Math.max(1, level) - 1) / 4);
 
 export const statOf = (unit: Pick<Unit, "stats">, stat: StatKey): number => unit.stats?.[stat] ?? 5;
 

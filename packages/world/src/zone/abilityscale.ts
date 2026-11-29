@@ -35,11 +35,13 @@ export type TacticNumber = NumberKeys<Tactic> | PartNumbers<Tactic>;
  * Which of an ability's numbers grows: its damage (its AbilityDef `damage`, or its tactic's `dice`, and with it what
  * the ability hurts with besides: a Water Burst's spray), its heal (its `heal`, and the heals it spreads: Clarion
  * Call's ripple, Soothing Tone's), what it adds to its roll to hit (`to_hit`) or to the save it asks for (`save_dc`), each
- * on top of the user's proficiency, how many stacks or turns of its condition a failed save leaves (`save_or.stacks`,
+ * how many stacks or turns of its condition a failed save leaves (`save_or.stacks`,
  * `save_or.turns`: its AbilityDef `saveOr`), how many of the condition it leaves outright (`target_effect.stacks`,
  * `target_effect.turns`: its AbilityDef `targetEffect`), or a number of its tactic.
  */
 export type ScaledNumber =
+  | "hp"
+  | "defence"
   | "damage"
   | "heal"
   | "to_hit"
@@ -257,10 +259,10 @@ export function grownDice(unit: Pick<Unit, "stats" | "level">, ability: string, 
   return amount === from ? base : diceFor(amount);
 }
 
-/** What `unit`'s ability adds to its roll to hit besides proficiency: its `to_hit` growth (by default, its stat's bonus). */
+/** What `unit`'s ability adds to its roll to hit: its `to_hit` growth (by default, its stat's bonus). */
 export const abilityToHit = (unit: Pick<Unit, "stats" | "level">, ability: string): number => Math.floor(grown(scalesOf(ability), "to_hit", unit, 0));
 
-/** What `unit`'s ability adds to the save it asks for besides 8 and proficiency: its `save_dc` growth (by default, its stat's bonus). */
+/** What `unit`'s ability adds to the save it asks for, over 8: its `save_dc` growth (by default, its stat's bonus). */
 export const abilitySaveDc = (unit: Pick<Unit, "stats" | "level">, ability: string): number => Math.floor(grown(scalesOf(ability), "save_dc", unit, 0));
 
 /** `on` with its stacks or its turns grown by the scales of `prefix` (`save_or`, `target_effect`), rounded down, never below 1. */
@@ -314,4 +316,18 @@ export function throwableFor(unit: Pick<Unit, "stats" | "level">, def: Throwable
     dc: saveDc + Math.floor(grown(scales, "save_dc", unit, 0) + 1e-9),
     ...(Object.keys(ground).length > 0 ? { ground } : {}),
   };
+}
+
+/** What a creature called into a fight is grown by, from its caller's stats (kit.ts SummonDef `grows`). */
+export interface SummonGrowth {
+  hp: number;
+  defence: number;
+  to_hit: number;
+  damage: number;
+}
+
+/** What `caller` grows a creature they call by (SummonDef `grows`), each rounded down: its HP, Defence, rolls to hit and blows. */
+export function summonGrowth(caller: Pick<Unit, "stats" | "level">, grows: readonly AbilityScale[] | undefined): SummonGrowth {
+  const of = (what: ScaledNumber) => Math.max(0, Math.floor(grown(grows ?? [], what, caller, 0) + 1e-9));
+  return { hp: of("hp"), defence: of("defence"), to_hit: of("to_hit"), damage: of("damage") };
 }

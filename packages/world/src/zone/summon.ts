@@ -10,6 +10,7 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
 import { ENEMIES } from "../content";
 import { tileAt } from "../map";
+import { summonGrowth } from "./abilityscale";
 import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
 import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, type SummonCall } from "./kit";
@@ -105,7 +106,9 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos)
     const pos = spots[i];
     if (!pos) return;
     const def = SUMMONS[kind];
-    const hp = def.hp(caller.level);
+    // Grown by the caller's stats, not their level: its HP here, its Defence and rolls to hit as its extras, its blows on `summon`.
+    const grow = summonGrowth(caller, def.grows);
+    const hp = def.hp + grow.hp;
     const unit: Unit = {
       id: `t${++state.seq}`,
       side: caller.side,
@@ -123,7 +126,8 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos)
       cooldowns: {},
       items: {},
       controller: caller.controller ?? caller.id,
-      summon: { by: caller.id },
+      summon: { by: caller.id, ...(grow.damage ? { damage: grow.damage } : {}) },
+      ...(grow.defence || grow.to_hit ? { extras: { ...(grow.defence ? { defence: grow.defence } : {}), ...(grow.to_hit ? { to_hit: grow.to_hit } : {}) } } : {}),
     };
     state.units.push(unit);
     ctx.events.push({ t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } });

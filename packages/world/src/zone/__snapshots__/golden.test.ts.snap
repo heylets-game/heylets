@@ -21106,7 +21106,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -21117,7 +21117,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
           "label": "Armor Crush",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -21150,17 +21150,11 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
           "kept": 11,
           "kind": "save",
           "label": "Resist Armor Crush",
-          "ok": false,
+          "ok": true,
           "total": 11,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
-      },
-      {
-        "kind": "sundered",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
       },
     ],
     "surfaces": [],
@@ -21186,13 +21180,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "sundered",
-            2,
-            null,
-          ],
-        ],
+        "conditions": [],
         "down": false,
         "hp": 897,
         "id": "e101",
@@ -21239,7 +21227,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -21250,7 +21238,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
           "label": "Armor Crush",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -21285,7 +21273,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
           "label": "Resist Armor Crush",
           "ok": false,
           "total": 6,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -21372,7 +21360,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -21383,7 +21371,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
           "label": "Armor Crush",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -21416,17 +21404,11 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
           "kept": 10,
           "kind": "save",
           "label": "Resist Armor Crush",
-          "ok": false,
+          "ok": true,
           "total": 10,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
-      },
-      {
-        "kind": "sundered",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
       },
     ],
     "surfaces": [],
@@ -21452,13 +21434,7 @@ exports[`golden B: hero abilities > armor_crush 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "sundered",
-            2,
-            null,
-          ],
-        ],
+        "conditions": [],
         "down": false,
         "hp": 897,
         "id": "e101",
@@ -21513,7 +21489,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -21525,7 +21501,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "label": "Barbed Line",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -21610,7 +21586,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -21622,7 +21598,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "label": "Barbed Line",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -21707,7 +21683,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -21719,7 +21695,7 @@ exports[`golden B: hero abilities > barbed_line 1`] = `
           "label": "Barbed Line",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -21806,7 +21782,7 @@ exports[`golden B: hero abilities > bash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -21817,7 +21793,7 @@ exports[`golden B: hero abilities > bash 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -21853,7 +21829,7 @@ exports[`golden B: hero abilities > bash 1`] = `
           "label": "Resist Bash",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -21928,7 +21904,7 @@ exports[`golden B: hero abilities > bash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -21939,7 +21915,7 @@ exports[`golden B: hero abilities > bash 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -21975,7 +21951,7 @@ exports[`golden B: hero abilities > bash 1`] = `
           "label": "Resist Bash",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -22050,7 +22026,7 @@ exports[`golden B: hero abilities > bash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -22061,7 +22037,7 @@ exports[`golden B: hero abilities > bash 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -22097,7 +22073,7 @@ exports[`golden B: hero abilities > bash 1`] = `
           "label": "Resist Bash",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -22445,7 +22421,7 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
           "label": "Bellows Blast",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -22560,7 +22536,7 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
           "label": "Bellows Blast",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -22675,7 +22651,7 @@ exports[`golden B: hero abilities > bellows_blast 1`] = `
           "label": "Bellows Blast",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -22795,7 +22771,7 @@ exports[`golden B: hero abilities > binding_kelp 1`] = `
           "label": "Resist Binding Kelp",
           "ok": true,
           "total": 13,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -22881,7 +22857,7 @@ exports[`golden B: hero abilities > binding_kelp 1`] = `
           "label": "Resist Binding Kelp",
           "ok": true,
           "total": 15,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -22967,7 +22943,7 @@ exports[`golden B: hero abilities > binding_kelp 1`] = `
           "label": "Resist Binding Kelp",
           "ok": true,
           "total": 15,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -23064,7 +23040,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
           "label": "Blasting Tone",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -23098,7 +23074,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
           "label": "Blasting Tone",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -23207,7 +23183,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
           "label": "Blasting Tone",
           "ok": false,
           "total": 7,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -23241,7 +23217,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
           "label": "Blasting Tone",
           "ok": false,
           "total": 6,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -23349,7 +23325,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
           "label": "Blasting Tone",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -23381,21 +23357,22 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
           "kept": 10,
           "kind": "save",
           "label": "Blasting Tone",
-          "ok": false,
+          "ok": true,
           "total": 10,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 4,
         "crit": false,
         "dice": {
           "d": 8,
           "faces": [
             6,
           ],
+          "halved": true,
           "plus": 2,
           "total": 8,
         },
@@ -23439,7 +23416,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 892,
+        "hp": 896,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -24017,7 +23994,7 @@ exports[`golden B: hero abilities > bow_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -24029,7 +24006,7 @@ exports[`golden B: hero abilities > bow_shot 1`] = `
           "label": "Shot",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -24114,7 +24091,7 @@ exports[`golden B: hero abilities > bow_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -24126,7 +24103,7 @@ exports[`golden B: hero abilities > bow_shot 1`] = `
           "label": "Shot",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -24211,7 +24188,7 @@ exports[`golden B: hero abilities > bow_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -24223,7 +24200,7 @@ exports[`golden B: hero abilities > bow_shot 1`] = `
           "label": "Shot",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -24310,7 +24287,7 @@ exports[`golden B: hero abilities > branding_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -24321,7 +24298,7 @@ exports[`golden B: hero abilities > branding_strike 1`] = `
           "label": "Branding Strike",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -24427,7 +24404,7 @@ exports[`golden B: hero abilities > branding_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -24438,7 +24415,7 @@ exports[`golden B: hero abilities > branding_strike 1`] = `
           "label": "Branding Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -24544,7 +24521,7 @@ exports[`golden B: hero abilities > branding_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -24555,7 +24532,7 @@ exports[`golden B: hero abilities > branding_strike 1`] = `
           "label": "Branding Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -24673,7 +24650,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -24684,7 +24661,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
           "label": "Bulwark Strike",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -24796,7 +24773,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -24807,7 +24784,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
           "label": "Bulwark Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -24919,7 +24896,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -24930,7 +24907,7 @@ exports[`golden B: hero abilities > bulwark_strike 1`] = `
           "label": "Bulwark Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -25040,7 +25017,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -25051,7 +25028,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           "label": "Bludgeon",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -25087,7 +25064,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           "label": "Resist Bludgeon",
           "ok": true,
           "total": 20,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -25162,7 +25139,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -25173,7 +25150,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           "label": "Bludgeon",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -25207,17 +25184,11 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           "kept": 11,
           "kind": "save",
           "label": "Resist Bludgeon",
-          "ok": false,
+          "ok": true,
           "total": 11,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
       },
     ],
     "surfaces": [],
@@ -25243,13 +25214,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
+        "conditions": [],
         "down": false,
         "hp": 894,
         "id": "e101",
@@ -25296,7 +25261,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -25307,7 +25272,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           "label": "Bludgeon",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -25343,7 +25308,7 @@ exports[`golden B: hero abilities > butt_stroke 1`] = `
           "label": "Resist Bludgeon",
           "ok": false,
           "total": 2,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -25446,7 +25411,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -25480,7 +25445,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -25515,7 +25480,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": true,
           "total": 20,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -25618,7 +25583,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -25652,7 +25617,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": false,
           "total": 6,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -25686,7 +25651,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -25789,7 +25754,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -25823,7 +25788,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": true,
           "total": 10,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -25858,7 +25823,7 @@ exports[`golden B: hero abilities > chain_lightning 1`] = `
           "label": "Chain Lightning",
           "ok": false,
           "total": 2,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -26234,7 +26199,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -26274,7 +26239,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -26309,7 +26274,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -26424,7 +26389,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 7,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -26464,7 +26429,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 6,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -26504,7 +26469,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -26625,7 +26590,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -26663,33 +26628,28 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "kept": 10,
           "kind": "save",
           "label": "Chorus",
-          "ok": false,
+          "ok": true,
           "total": 10,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 10,
+        "amount": 5,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             8,
           ],
+          "halved": true,
           "plus": 2,
           "total": 10,
         },
         "t": "hit",
         "target": "e102",
         "what": "chorus",
-      },
-      {
-        "kind": "slowed",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e102",
       },
       {
         "roll": {
@@ -26705,7 +26665,7 @@ exports[`golden B: hero abilities > chorus 1`] = `
           "label": "Chorus",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -26771,15 +26731,9 @@ exports[`golden B: hero abilities > chorus 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "slowed",
-            2,
-            null,
-          ],
-        ],
+        "conditions": [],
         "down": false,
-        "hp": 890,
+        "hp": 895,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -27151,7 +27105,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -27162,7 +27116,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
           "label": "Cleave",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -27261,7 +27215,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -27272,7 +27226,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
           "label": "Cleave",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -27371,7 +27325,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -27382,7 +27336,7 @@ exports[`golden B: hero abilities > cleave 1`] = `
           "label": "Cleave",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -28235,7 +28189,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -28276,7 +28230,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -28311,7 +28265,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -28426,7 +28380,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 7,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -28467,7 +28421,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 6,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -28508,7 +28462,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -28629,7 +28583,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -28668,34 +28622,28 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "kept": 10,
           "kind": "save",
           "label": "Coral Burst",
-          "ok": false,
+          "ok": true,
           "total": 10,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 3,
         "crit": false,
         "dice": {
           "d": 6,
           "faces": [
             5,
           ],
+          "halved": true,
           "plus": 2,
           "total": 7,
         },
         "t": "hit",
         "target": "e102",
         "what": "coral_burst",
-      },
-      {
-        "amount": 2,
-        "kind": "bleeding",
-        "rounds": 3,
-        "t": "condition",
-        "target": "e102",
       },
       {
         "roll": {
@@ -28711,7 +28659,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           "label": "Coral Burst",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -28778,15 +28726,9 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "bleeding",
-            3,
-            2,
-          ],
-        ],
+        "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 897,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -29670,7 +29612,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -29681,7 +29623,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
           "label": "Disarming Chop",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -29717,7 +29659,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
           "label": "Resist Disarming Chop",
           "ok": true,
           "total": 20,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -29792,7 +29734,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -29803,7 +29745,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
           "label": "Disarming Chop",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -29837,18 +29779,11 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
           "kept": 11,
           "kind": "save",
           "label": "Resist Disarming Chop",
-          "ok": false,
+          "ok": true,
           "total": 11,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
-      },
-      {
-        "amount": 1,
-        "kind": "fumbling",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
       },
     ],
     "surfaces": [],
@@ -29874,13 +29809,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "fumbling",
-            1,
-            1,
-          ],
-        ],
+        "conditions": [],
         "down": false,
         "hp": 893,
         "id": "e101",
@@ -29927,7 +29856,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -29938,7 +29867,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
           "label": "Disarming Chop",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -29974,7 +29903,7 @@ exports[`golden B: hero abilities > disarming_chop 1`] = `
           "label": "Resist Disarming Chop",
           "ok": false,
           "total": 2,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -30070,7 +29999,7 @@ exports[`golden B: hero abilities > dissonance 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -30082,7 +30011,7 @@ exports[`golden B: hero abilities > dissonance 1`] = `
           "label": "Dissonance",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -30167,7 +30096,7 @@ exports[`golden B: hero abilities > dissonance 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -30179,7 +30108,7 @@ exports[`golden B: hero abilities > dissonance 1`] = `
           "label": "Dissonance",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -30264,7 +30193,7 @@ exports[`golden B: hero abilities > dissonance 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -30276,7 +30205,7 @@ exports[`golden B: hero abilities > dissonance 1`] = `
           "label": "Dissonance",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -31212,7 +31141,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -31223,7 +31152,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
           "label": "Eviscerate",
           "ok": true,
           "target": "e101",
-          "total": 15,
+          "total": 13,
           "vs": 12,
         },
         "t": "roll",
@@ -31259,7 +31188,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
           "label": "Resist Eviscerate",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -31334,7 +31263,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -31345,7 +31274,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
           "label": "Eviscerate",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -31381,7 +31310,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
           "label": "Resist Eviscerate",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -31456,7 +31385,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -31467,7 +31396,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
           "label": "Eviscerate",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -31503,7 +31432,7 @@ exports[`golden B: hero abilities > eviscerate 1`] = `
           "label": "Resist Eviscerate",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -31599,7 +31528,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -31611,7 +31540,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "label": "Falling Star",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -31696,7 +31625,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -31708,7 +31637,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "label": "Falling Star",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -31793,7 +31722,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -31805,7 +31734,7 @@ exports[`golden B: hero abilities > falling_star 1`] = `
           "label": "Falling Star",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -31892,7 +31821,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -31903,7 +31832,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
           "label": "Strike",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -31939,7 +31868,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
           "label": "Resist Strike",
           "ok": true,
           "total": 20,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -32014,7 +31943,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -32025,7 +31954,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
           "label": "Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -32059,17 +31988,11 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
           "kept": 11,
           "kind": "save",
           "label": "Resist Strike",
-          "ok": false,
+          "ok": true,
           "total": 11,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
-      },
-      {
-        "kind": "slowed",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
       },
     ],
     "surfaces": [],
@@ -32095,13 +32018,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "slowed",
-            2,
-            null,
-          ],
-        ],
+        "conditions": [],
         "down": false,
         "hp": 893,
         "id": "e101",
@@ -32148,7 +32065,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -32159,7 +32076,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
           "label": "Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -32195,7 +32112,7 @@ exports[`golden B: hero abilities > flail_strike 1`] = `
           "label": "Resist Strike",
           "ok": false,
           "total": 2,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -32290,7 +32207,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -32302,7 +32219,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "label": "Focus Light",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -32387,7 +32304,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -32399,7 +32316,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "label": "Focus Light",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -32484,7 +32401,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -32496,7 +32413,7 @@ exports[`golden B: hero abilities > focus_light 1`] = `
           "label": "Focus Light",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -32858,7 +32775,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -32869,7 +32786,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
           "label": "Goading Strike",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -32905,7 +32822,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
           "label": "Resist Goading Strike",
           "ok": true,
           "total": 20,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -32980,7 +32897,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -32991,7 +32908,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
           "label": "Goading Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -33025,17 +32942,11 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
           "kept": 11,
           "kind": "save",
           "label": "Resist Goading Strike",
-          "ok": false,
+          "ok": true,
           "total": 11,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
-      },
-      {
-        "kind": "taunted",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
       },
     ],
     "surfaces": [],
@@ -33061,13 +32972,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "taunted",
-            2,
-            null,
-          ],
-        ],
+        "conditions": [],
         "down": false,
         "hp": 893,
         "id": "e101",
@@ -33114,7 +33019,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -33125,7 +33030,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
           "label": "Goading Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -33161,7 +33066,7 @@ exports[`golden B: hero abilities > goading_strike 1`] = `
           "label": "Resist Goading Strike",
           "ok": false,
           "total": 2,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -33256,7 +33161,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -33268,7 +33173,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -33353,7 +33258,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -33365,7 +33270,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -33450,7 +33355,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -33462,7 +33367,7 @@ exports[`golden B: hero abilities > harpoon_shot 1`] = `
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -33800,7 +33705,7 @@ exports[`golden B: hero abilities > hex 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -33812,7 +33717,7 @@ exports[`golden B: hero abilities > hex 1`] = `
           "label": "Hex",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -33897,7 +33802,7 @@ exports[`golden B: hero abilities > hex 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -33909,7 +33814,7 @@ exports[`golden B: hero abilities > hex 1`] = `
           "label": "Hex",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -33994,7 +33899,7 @@ exports[`golden B: hero abilities > hex 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -34006,7 +33911,7 @@ exports[`golden B: hero abilities > hex 1`] = `
           "label": "Hex",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -34383,7 +34288,7 @@ exports[`golden B: hero abilities > lead_by_example 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -34395,7 +34300,7 @@ exports[`golden B: hero abilities > lead_by_example 1`] = `
           "label": "Lead by Example",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -34480,7 +34385,7 @@ exports[`golden B: hero abilities > lead_by_example 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -34492,7 +34397,7 @@ exports[`golden B: hero abilities > lead_by_example 1`] = `
           "label": "Lead by Example",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -34577,7 +34482,7 @@ exports[`golden B: hero abilities > lead_by_example 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -34589,7 +34494,7 @@ exports[`golden B: hero abilities > lead_by_example 1`] = `
           "label": "Lead by Example",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -34679,7 +34584,7 @@ exports[`golden B: hero abilities > lightning_strike 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -34691,7 +34596,7 @@ exports[`golden B: hero abilities > lightning_strike 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -34776,7 +34681,7 @@ exports[`golden B: hero abilities > lightning_strike 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -34788,7 +34693,7 @@ exports[`golden B: hero abilities > lightning_strike 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -34873,7 +34778,7 @@ exports[`golden B: hero abilities > lightning_strike 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -34885,7 +34790,7 @@ exports[`golden B: hero abilities > lightning_strike 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -35509,7 +35414,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           "label": "Moonlight",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -35629,7 +35534,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           "label": "Moonlight",
           "ok": false,
           "total": 7,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -35749,7 +35654,7 @@ exports[`golden B: hero abilities > moonlight 1`] = `
           "label": "Moonlight",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -36227,13 +36132,126 @@ exports[`golden B: hero abilities > overwhelm 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
           ],
           "id": "ann",
           "kept": 13,
+          "kind": "attack",
+          "label": "Overwhelm",
+          "ok": true,
+          "target": "e101",
+          "total": 14,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "from": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "ann",
+        "t": "shoved",
+        "target": "e101",
+        "to": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "from": {
+          "q": 3,
+          "r": 6,
+        },
+        "id": "ann",
+        "t": "shoved",
+        "target": "e101",
+        "to": {
+          "q": 4,
+          "r": 6,
+        },
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 4,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Overwhelm",
+        "t": "used",
+        "target": "e101",
+        "what": "overwhelm",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
           "kind": "attack",
           "label": "Overwhelm",
           "ok": true,
@@ -36340,7 +36358,7 @@ exports[`golden B: hero abilities > overwhelm 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -36351,120 +36369,7 @@ exports[`golden B: hero abilities > overwhelm 1`] = `
           "label": "Overwhelm",
           "ok": true,
           "target": "e101",
-          "total": 18,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "from": {
-          "q": 2,
-          "r": 6,
-        },
-        "id": "ann",
-        "t": "shoved",
-        "target": "e101",
-        "to": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "from": {
-          "q": 3,
-          "r": 6,
-        },
-        "id": "ann",
-        "t": "shoved",
-        "target": "e101",
-        "to": {
-          "q": 4,
-          "r": 6,
-        },
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e101",
-        "pos": {
-          "q": 4,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Overwhelm",
-        "t": "used",
-        "target": "e101",
-        "what": "overwhelm",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 3,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Overwhelm",
-          "ok": true,
-          "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -36574,7 +36479,7 @@ exports[`golden B: hero abilities > peal 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -36586,7 +36491,7 @@ exports[`golden B: hero abilities > peal 1`] = `
           "label": "Peal",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -36671,7 +36576,7 @@ exports[`golden B: hero abilities > peal 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -36683,7 +36588,7 @@ exports[`golden B: hero abilities > peal 1`] = `
           "label": "Peal",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -36768,7 +36673,7 @@ exports[`golden B: hero abilities > peal 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -36780,7 +36685,7 @@ exports[`golden B: hero abilities > peal 1`] = `
           "label": "Peal",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -36867,7 +36772,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -36878,7 +36783,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
           "label": "Pickpocket",
           "ok": true,
           "target": "e101",
-          "total": 15,
+          "total": 13,
           "vs": 12,
         },
         "t": "roll",
@@ -36977,7 +36882,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -36988,7 +36893,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
           "label": "Pickpocket",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -37087,7 +36992,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -37098,7 +37003,7 @@ exports[`golden B: hero abilities > pickpocket 1`] = `
           "label": "Pickpocket",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -37205,7 +37110,7 @@ exports[`golden B: hero abilities > pistol_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -37217,7 +37122,7 @@ exports[`golden B: hero abilities > pistol_shot 1`] = `
           "label": "Pistol Shot",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -37302,7 +37207,7 @@ exports[`golden B: hero abilities > pistol_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -37314,7 +37219,7 @@ exports[`golden B: hero abilities > pistol_shot 1`] = `
           "label": "Pistol Shot",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -37399,7 +37304,7 @@ exports[`golden B: hero abilities > pistol_shot 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -37411,7 +37316,7 @@ exports[`golden B: hero abilities > pistol_shot 1`] = `
           "label": "Pistol Shot",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -37498,7 +37403,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -37509,7 +37414,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
           "label": "Pistol Whip",
           "ok": true,
           "target": "e101",
-          "total": 15,
+          "total": 13,
           "vs": 12,
         },
         "t": "roll",
@@ -37601,7 +37506,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -37612,7 +37517,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
           "label": "Pistol Whip",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -37704,7 +37609,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -37715,7 +37620,7 @@ exports[`golden B: hero abilities > pistol_whip 1`] = `
           "label": "Pistol Whip",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -37829,7 +37734,7 @@ exports[`golden B: hero abilities > pull_of_the_deep 1`] = `
           "label": "Pull of the Deep",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -37950,7 +37855,7 @@ exports[`golden B: hero abilities > pull_of_the_deep 1`] = `
           "label": "Pull of the Deep",
           "ok": false,
           "total": 7,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -38071,7 +37976,7 @@ exports[`golden B: hero abilities > pull_of_the_deep 1`] = `
           "label": "Pull of the Deep",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -38180,7 +38085,7 @@ exports[`golden B: hero abilities > punch 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -38191,7 +38096,7 @@ exports[`golden B: hero abilities > punch 1`] = `
           "label": "Punch",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -38283,7 +38188,7 @@ exports[`golden B: hero abilities > punch 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -38294,7 +38199,7 @@ exports[`golden B: hero abilities > punch 1`] = `
           "label": "Punch",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -38386,7 +38291,7 @@ exports[`golden B: hero abilities > punch 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -38397,7 +38302,7 @@ exports[`golden B: hero abilities > punch 1`] = `
           "label": "Punch",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -40395,7 +40300,7 @@ exports[`golden B: hero abilities > roar_of_thunder 1`] = `
           "label": "Resist Roar of Thunder",
           "ok": true,
           "total": 13,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -40494,7 +40399,7 @@ exports[`golden B: hero abilities > roar_of_thunder 1`] = `
           "label": "Resist Roar of Thunder",
           "ok": true,
           "total": 15,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -40593,7 +40498,7 @@ exports[`golden B: hero abilities > roar_of_thunder 1`] = `
           "label": "Resist Roar of Thunder",
           "ok": true,
           "total": 15,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -40703,7 +40608,7 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           "label": "Rust Armor",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -40823,7 +40728,7 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           "label": "Rust Armor",
           "ok": false,
           "total": 7,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -40943,7 +40848,7 @@ exports[`golden B: hero abilities > rust_armor 1`] = `
           "label": "Rust Armor",
           "ok": false,
           "total": 1,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -41054,7 +40959,7 @@ exports[`golden B: hero abilities > sailor_pistol 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -41066,7 +40971,7 @@ exports[`golden B: hero abilities > sailor_pistol 1`] = `
           "label": "Pistol",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -41151,7 +41056,7 @@ exports[`golden B: hero abilities > sailor_pistol 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -41163,7 +41068,7 @@ exports[`golden B: hero abilities > sailor_pistol 1`] = `
           "label": "Pistol",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -41248,7 +41153,7 @@ exports[`golden B: hero abilities > sailor_pistol 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -41260,7 +41165,7 @@ exports[`golden B: hero abilities > sailor_pistol 1`] = `
           "label": "Pistol",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -41347,7 +41252,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -41358,7 +41263,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
           "label": "Scimitar",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -41450,7 +41355,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -41461,7 +41366,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
           "label": "Scimitar",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -41553,7 +41458,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -41564,7 +41469,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
           "label": "Scimitar",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -41678,7 +41583,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "label": "Scattershot",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -41714,7 +41619,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "label": "Scattershot",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -41750,7 +41655,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "label": "Scattershot",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -41860,7 +41765,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "label": "Scattershot",
           "ok": false,
           "total": 6,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -41895,7 +41800,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "label": "Scattershot",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -41931,7 +41836,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "label": "Scattershot",
           "ok": true,
           "total": 18,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -42039,15 +41944,15 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "kept": 10,
           "kind": "save",
           "label": "Scattershot",
-          "ok": false,
+          "ok": true,
           "total": 10,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 9,
+        "amount": 4,
         "crit": false,
         "dice": {
           "d": 8,
@@ -42055,6 +41960,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
             6,
             1,
           ],
+          "halved": true,
           "plus": 2,
           "total": 9,
         },
@@ -42076,7 +41982,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "label": "Scattershot",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -42111,7 +42017,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
           "label": "Scattershot",
           "ok": true,
           "total": 16,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -42159,7 +42065,7 @@ exports[`golden B: hero abilities > scattershot 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 891,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -42209,7 +42115,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -42220,7 +42126,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           "label": "Sea Slash",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -42360,7 +42266,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -42371,7 +42277,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           "label": "Sea Slash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -42511,7 +42417,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -42522,7 +42428,7 @@ exports[`golden B: hero abilities > sea_slash 1`] = `
           "label": "Sea Slash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -42670,7 +42576,7 @@ exports[`golden B: hero abilities > shock 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -42682,7 +42588,7 @@ exports[`golden B: hero abilities > shock 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -42767,7 +42673,7 @@ exports[`golden B: hero abilities > shock 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -42779,7 +42685,7 @@ exports[`golden B: hero abilities > shock 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -42864,7 +42770,7 @@ exports[`golden B: hero abilities > shock 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -42876,7 +42782,7 @@ exports[`golden B: hero abilities > shock 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -43238,7 +43144,7 @@ exports[`golden B: hero abilities > sink 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -43250,7 +43156,7 @@ exports[`golden B: hero abilities > sink 1`] = `
           "label": "Sink",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -43335,7 +43241,7 @@ exports[`golden B: hero abilities > sink 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -43347,7 +43253,7 @@ exports[`golden B: hero abilities > sink 1`] = `
           "label": "Sink",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -43432,7 +43338,7 @@ exports[`golden B: hero abilities > sink 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -43444,7 +43350,7 @@ exports[`golden B: hero abilities > sink 1`] = `
           "label": "Sink",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -43534,7 +43440,7 @@ exports[`golden B: hero abilities > slicing_wind 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -43546,7 +43452,7 @@ exports[`golden B: hero abilities > slicing_wind 1`] = `
           "label": "Slicing Wind",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -43631,7 +43537,7 @@ exports[`golden B: hero abilities > slicing_wind 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -43643,7 +43549,7 @@ exports[`golden B: hero abilities > slicing_wind 1`] = `
           "label": "Slicing Wind",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -43728,7 +43634,7 @@ exports[`golden B: hero abilities > slicing_wind 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -43740,7 +43646,7 @@ exports[`golden B: hero abilities > slicing_wind 1`] = `
           "label": "Slicing Wind",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -44132,7 +44038,7 @@ exports[`golden B: hero abilities > snag 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -44144,7 +44050,7 @@ exports[`golden B: hero abilities > snag 1`] = `
           "label": "Snag",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -44229,7 +44135,7 @@ exports[`golden B: hero abilities > snag 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -44241,7 +44147,7 @@ exports[`golden B: hero abilities > snag 1`] = `
           "label": "Snag",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -44326,7 +44232,7 @@ exports[`golden B: hero abilities > snag 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -44338,7 +44244,7 @@ exports[`golden B: hero abilities > snag 1`] = `
           "label": "Snag",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -45457,7 +45363,7 @@ exports[`golden B: hero abilities > soul_drain 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -45469,7 +45375,7 @@ exports[`golden B: hero abilities > soul_drain 1`] = `
           "label": "Soul Drain",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -45554,7 +45460,7 @@ exports[`golden B: hero abilities > soul_drain 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -45566,7 +45472,7 @@ exports[`golden B: hero abilities > soul_drain 1`] = `
           "label": "Soul Drain",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -45651,7 +45557,7 @@ exports[`golden B: hero abilities > soul_drain 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -45663,7 +45569,7 @@ exports[`golden B: hero abilities > soul_drain 1`] = `
           "label": "Soul Drain",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -46016,7 +45922,7 @@ exports[`golden B: hero abilities > stab 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -46027,7 +45933,7 @@ exports[`golden B: hero abilities > stab 1`] = `
           "label": "Stab",
           "ok": true,
           "target": "e101",
-          "total": 15,
+          "total": 13,
           "vs": 12,
         },
         "t": "roll",
@@ -46119,7 +46025,7 @@ exports[`golden B: hero abilities > stab 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -46130,7 +46036,7 @@ exports[`golden B: hero abilities > stab 1`] = `
           "label": "Stab",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -46222,7 +46128,7 @@ exports[`golden B: hero abilities > stab 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -46233,7 +46139,7 @@ exports[`golden B: hero abilities > stab 1`] = `
           "label": "Stab",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -46599,7 +46505,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -46611,7 +46517,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "label": "Starbeam",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -46696,7 +46602,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -46708,7 +46614,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "label": "Starbeam",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -46793,7 +46699,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -46805,7 +46711,7 @@ exports[`golden B: hero abilities > starbeam 1`] = `
           "label": "Starbeam",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -46903,7 +46809,7 @@ exports[`golden B: hero abilities > stoke_the_fire 1`] = `
           "label": "Stoke the Fire",
           "ok": false,
           "total": 1,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -47018,7 +46924,7 @@ exports[`golden B: hero abilities > stoke_the_fire 1`] = `
           "label": "Stoke the Fire",
           "ok": false,
           "total": 7,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -47133,7 +47039,7 @@ exports[`golden B: hero abilities > stoke_the_fire 1`] = `
           "label": "Stoke the Fire",
           "ok": false,
           "total": 1,
-          "vs": 12,
+          "vs": 10,
         },
         "t": "roll",
       },
@@ -47249,7 +47155,7 @@ exports[`golden B: hero abilities > sturdy_blow 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -47260,7 +47166,7 @@ exports[`golden B: hero abilities > sturdy_blow 1`] = `
           "label": "Sturdy Blow",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -47366,7 +47272,7 @@ exports[`golden B: hero abilities > sturdy_blow 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -47377,7 +47283,7 @@ exports[`golden B: hero abilities > sturdy_blow 1`] = `
           "label": "Sturdy Blow",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -47483,7 +47389,7 @@ exports[`golden B: hero abilities > sturdy_blow 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -47494,7 +47400,7 @@ exports[`golden B: hero abilities > sturdy_blow 1`] = `
           "label": "Sturdy Blow",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -47667,7 +47573,7 @@ exports[`golden B: hero abilities > summon_sea_turtle 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 46,
+        "hp": 47,
         "id": "t104",
         "pos": {
           "q": 1,
@@ -47761,7 +47667,7 @@ exports[`golden B: hero abilities > summon_sea_turtle 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 46,
+        "hp": 47,
         "id": "t104",
         "pos": {
           "q": 1,
@@ -47855,7 +47761,7 @@ exports[`golden B: hero abilities > summon_sea_turtle 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 46,
+        "hp": 47,
         "id": "t104",
         "pos": {
           "q": 1,
@@ -47963,7 +47869,7 @@ exports[`golden B: hero abilities > summon_sunken_sailors 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 34,
+        "hp": 30,
         "id": "t104",
         "pos": {
           "q": 1,
@@ -47973,7 +47879,7 @@ exports[`golden B: hero abilities > summon_sunken_sailors 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 23,
+        "hp": 19,
         "id": "t105",
         "pos": {
           "q": 0,
@@ -48076,7 +47982,7 @@ exports[`golden B: hero abilities > summon_sunken_sailors 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 34,
+        "hp": 30,
         "id": "t104",
         "pos": {
           "q": 1,
@@ -48086,7 +47992,7 @@ exports[`golden B: hero abilities > summon_sunken_sailors 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 23,
+        "hp": 19,
         "id": "t105",
         "pos": {
           "q": 0,
@@ -48189,7 +48095,7 @@ exports[`golden B: hero abilities > summon_sunken_sailors 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 34,
+        "hp": 30,
         "id": "t104",
         "pos": {
           "q": 1,
@@ -48199,7 +48105,7 @@ exports[`golden B: hero abilities > summon_sunken_sailors 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 23,
+        "hp": 19,
         "id": "t105",
         "pos": {
           "q": 0,
@@ -48229,7 +48135,7 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -48240,7 +48146,7 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
           "label": "Tactical Retreat",
           "ok": true,
           "target": "e101",
-          "total": 15,
+          "total": 13,
           "vs": 12,
         },
         "t": "roll",
@@ -48333,7 +48239,7 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -48344,7 +48250,7 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
           "label": "Tactical Retreat",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -48437,7 +48343,7 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -48448,7 +48354,7 @@ exports[`golden B: hero abilities > tactical_retreat 1`] = `
           "label": "Tactical Retreat",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -49111,7 +49017,7 @@ exports[`golden B: hero abilities > tear 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -49122,7 +49028,7 @@ exports[`golden B: hero abilities > tear 1`] = `
           "label": "Tear",
           "ok": true,
           "target": "e101",
-          "total": 15,
+          "total": 13,
           "vs": 12,
         },
         "t": "roll",
@@ -49157,7 +49063,7 @@ exports[`golden B: hero abilities > tear 1`] = `
           "label": "Resist Tear",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -49232,7 +49138,7 @@ exports[`golden B: hero abilities > tear 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -49243,7 +49149,7 @@ exports[`golden B: hero abilities > tear 1`] = `
           "label": "Tear",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -49278,7 +49184,7 @@ exports[`golden B: hero abilities > tear 1`] = `
           "label": "Resist Tear",
           "ok": false,
           "total": 6,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -49366,7 +49272,7 @@ exports[`golden B: hero abilities > tear 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -49377,7 +49283,7 @@ exports[`golden B: hero abilities > tear 1`] = `
           "label": "Tear",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -49412,7 +49318,7 @@ exports[`golden B: hero abilities > tear 1`] = `
           "label": "Resist Tear",
           "ok": true,
           "total": 10,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -49740,7 +49646,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -49752,7 +49658,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "label": "Thornlash",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -49837,7 +49743,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -49849,7 +49755,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "label": "Thornlash",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -49934,7 +49840,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -49946,7 +49852,7 @@ exports[`golden B: hero abilities > thornlash 1`] = `
           "label": "Thornlash",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -50036,7 +49942,7 @@ exports[`golden B: hero abilities > throw_pike 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -50048,7 +49954,7 @@ exports[`golden B: hero abilities > throw_pike 1`] = `
           "label": "Throw Pike",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -50133,7 +50039,7 @@ exports[`golden B: hero abilities > throw_pike 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -50145,7 +50051,7 @@ exports[`golden B: hero abilities > throw_pike 1`] = `
           "label": "Throw Pike",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -50230,7 +50136,7 @@ exports[`golden B: hero abilities > throw_pike 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -50242,7 +50148,7 @@ exports[`golden B: hero abilities > throw_pike 1`] = `
           "label": "Throw Pike",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -50346,7 +50252,7 @@ exports[`golden B: hero abilities > tidal_wave 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -50393,7 +50299,7 @@ exports[`golden B: hero abilities > tidal_wave 1`] = `
           "label": "Tidal Wave",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -50573,7 +50479,7 @@ exports[`golden B: hero abilities > tidal_wave 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -50620,7 +50526,7 @@ exports[`golden B: hero abilities > tidal_wave 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 6,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -50812,7 +50718,7 @@ exports[`golden B: hero abilities > tidal_wave 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -50859,7 +50765,7 @@ exports[`golden B: hero abilities > tidal_wave 1`] = `
           "label": "Tidal Wave",
           "ok": true,
           "total": 10,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -51027,7 +50933,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -51038,7 +50944,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           "label": "Torch Swing",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -51073,7 +50979,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           "label": "Resist Torch Swing",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -51148,7 +51054,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -51159,7 +51065,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           "label": "Torch Swing",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -51194,7 +51100,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           "label": "Resist Torch Swing",
           "ok": false,
           "total": 6,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -51282,7 +51188,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -51293,7 +51199,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           "label": "Torch Swing",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -51326,18 +51232,11 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           "kept": 10,
           "kind": "save",
           "label": "Resist Torch Swing",
-          "ok": false,
+          "ok": true,
           "total": 10,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
-      },
-      {
-        "amount": 1,
-        "kind": "burning",
-        "rounds": 2,
-        "t": "condition",
-        "target": "e101",
       },
     ],
     "surfaces": [],
@@ -51363,13 +51262,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
         },
       },
       {
-        "conditions": [
-          [
-            "burning",
-            2,
-            1,
-          ],
-        ],
+        "conditions": [],
         "down": false,
         "hp": 897,
         "id": "e101",
@@ -52077,7 +51970,7 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -52088,7 +51981,7 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
           "label": "Bite",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -52180,7 +52073,7 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -52191,7 +52084,7 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
           "label": "Bite",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -52283,7 +52176,7 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -52294,7 +52187,7 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
           "label": "Bite",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -53035,7 +52928,7 @@ exports[`golden B: hero abilities > vile_splash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -53047,7 +52940,7 @@ exports[`golden B: hero abilities > vile_splash 1`] = `
           "label": "Vile Splash",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -53132,7 +53025,7 @@ exports[`golden B: hero abilities > vile_splash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -53144,7 +53037,7 @@ exports[`golden B: hero abilities > vile_splash 1`] = `
           "label": "Vile Splash",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -53229,7 +53122,7 @@ exports[`golden B: hero abilities > vile_splash 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -53241,7 +53134,7 @@ exports[`golden B: hero abilities > vile_splash 1`] = `
           "label": "Vile Splash",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -53331,7 +53224,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -53343,7 +53236,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "label": "Water Burst",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -53428,7 +53321,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -53440,7 +53333,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "label": "Water Burst",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -53525,7 +53418,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -53537,7 +53430,7 @@ exports[`golden B: hero abilities > water_burst 1`] = `
           "label": "Water Burst",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -53627,7 +53520,7 @@ exports[`golden B: hero abilities > waterbolt 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -53639,7 +53532,7 @@ exports[`golden B: hero abilities > waterbolt 1`] = `
           "label": "Waterbolt",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -53724,7 +53617,7 @@ exports[`golden B: hero abilities > waterbolt 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -53736,7 +53629,7 @@ exports[`golden B: hero abilities > waterbolt 1`] = `
           "label": "Waterbolt",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -53821,7 +53714,7 @@ exports[`golden B: hero abilities > waterbolt 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -53833,7 +53726,7 @@ exports[`golden B: hero abilities > waterbolt 1`] = `
           "label": "Waterbolt",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -56779,7 +56672,7 @@ exports[`golden C: enemy turns with the AI on > bat 1`] = `
     {
       "roll": {
         "adv": 0,
-        "bonus": 3,
+        "bonus": 1,
         "crit": false,
         "d20": [
           13,
@@ -56790,7 +56683,7 @@ exports[`golden C: enemy turns with the AI on > bat 1`] = `
         "label": "Bash",
         "ok": true,
         "target": "e101",
-        "total": 16,
+        "total": 14,
         "vs": 13,
       },
       "t": "roll",
@@ -57497,7 +57390,7 @@ exports[`golden C: enemy turns with the AI on > bear 1`] = `
     {
       "roll": {
         "adv": 0,
-        "bonus": 3,
+        "bonus": 1,
         "crit": false,
         "d20": [
           3,
@@ -57508,7 +57401,7 @@ exports[`golden C: enemy turns with the AI on > bear 1`] = `
         "label": "Bash",
         "ok": false,
         "target": "e101",
-        "total": 6,
+        "total": 4,
         "vs": 11,
       },
       "t": "roll",
@@ -64117,7 +64010,7 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
     {
       "roll": {
         "adv": 0,
-        "bonus": 3,
+        "bonus": 1,
         "crit": false,
         "d20": [
           18,
@@ -64128,7 +64021,7 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
         "label": "Bash",
         "ok": true,
         "target": "e101",
-        "total": 21,
+        "total": 19,
         "vs": 12,
       },
       "t": "roll",
@@ -64164,7 +64057,7 @@ exports[`golden C: enemy turns with the AI on > frost_wolf 1`] = `
         "label": "Resist Bash",
         "ok": false,
         "total": 3,
-        "vs": 11,
+        "vs": 9,
       },
       "t": "roll",
     },
@@ -64432,7 +64325,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
     {
       "roll": {
         "adv": 0,
-        "bonus": 3,
+        "bonus": 1,
         "crit": false,
         "d20": [
           16,
@@ -64443,7 +64336,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         "label": "Bash",
         "ok": true,
         "target": "e101",
-        "total": 19,
+        "total": 17,
         "vs": 12,
       },
       "t": "roll",
@@ -64479,7 +64372,7 @@ exports[`golden C: enemy turns with the AI on > great_bear 1`] = `
         "label": "Resist Bash",
         "ok": true,
         "total": 19,
-        "vs": 11,
+        "vs": 9,
       },
       "t": "roll",
     },
@@ -68661,7 +68554,7 @@ exports[`golden C: enemy turns with the AI on > ogre 1`] = `
     {
       "roll": {
         "adv": 0,
-        "bonus": 3,
+        "bonus": 1,
         "crit": true,
         "d20": [
           20,
@@ -68672,7 +68565,7 @@ exports[`golden C: enemy turns with the AI on > ogre 1`] = `
         "label": "Bash",
         "ok": true,
         "target": "e101",
-        "total": 23,
+        "total": 21,
         "vs": 10,
       },
       "t": "roll",
@@ -68711,7 +68604,7 @@ exports[`golden C: enemy turns with the AI on > ogre 1`] = `
         "label": "Resist Bash",
         "ok": false,
         "total": 6,
-        "vs": 11,
+        "vs": 9,
       },
       "t": "roll",
     },
@@ -72714,7 +72607,7 @@ exports[`golden C: enemy turns with the AI on > spider 1`] = `
         "advWhy": [
           "Poisoned",
         ],
-        "bonus": 3,
+        "bonus": 1,
         "crit": false,
         "d20": [
           19,
@@ -72726,7 +72619,7 @@ exports[`golden C: enemy turns with the AI on > spider 1`] = `
         "label": "Bash",
         "ok": false,
         "target": "e101",
-        "total": 10,
+        "total": 8,
         "vs": 12,
       },
       "t": "roll",
@@ -77098,7 +76991,7 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
           "label": "Bellows Blast",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -77203,7 +77096,7 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
           "label": "Bellows Blast",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -77308,7 +77201,7 @@ exports[`golden D: terrain, pushes, falls, wet > a bellows blast knocks them bac
           "label": "Bellows Blast",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -77404,7 +77297,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -77415,7 +77308,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -77465,7 +77358,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Catch the edge",
           "ok": true,
           "total": 20,
-          "vs": 12,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -77535,7 +77428,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -77546,7 +77439,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -77594,52 +77487,19 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "kept": 11,
           "kind": "save",
           "label": "Catch the edge",
-          "ok": false,
+          "ok": true,
           "total": 11,
-          "vs": 12,
+          "vs": 11,
         },
         "t": "roll",
       },
       {
-        "from": {
-          "q": 4,
-          "r": 6,
-        },
-        "id": "ann",
-        "pulled": 2,
-        "t": "shoved",
-        "target": "e101",
-        "to": {
+        "at": {
           "q": 3,
           "r": 6,
         },
-      },
-      {
         "id": "e101",
-        "levels": 2,
-        "t": "fell",
-      },
-      {
-        "actor": "ann",
-        "amount": 4,
-        "crit": false,
-        "dice": {
-          "d": 4,
-          "faces": [
-            4,
-          ],
-          "plus": 0,
-          "total": 4,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "fall",
-      },
-      {
-        "kind": "prone",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
+        "t": "held",
       },
     ],
     "surfaces": [],
@@ -77665,18 +77525,12 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
         },
       },
       {
-        "conditions": [
-          [
-            "prone",
-            1,
-            null,
-          ],
-        ],
+        "conditions": [],
         "down": false,
-        "hp": 890,
+        "hp": 894,
         "id": "e101",
         "pos": {
-          "q": 3,
+          "q": 4,
           "r": 6,
         },
       },
@@ -77705,7 +77559,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -77716,7 +77570,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -77766,7 +77620,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Catch the edge",
           "ok": false,
           "total": 2,
-          "vs": 12,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -77875,7 +77729,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             19,
@@ -77886,7 +77740,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 22,
+          "total": 20,
           "vs": 12,
         },
         "t": "roll",
@@ -77936,7 +77790,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Catch the edge",
           "ok": false,
           "total": 2,
-          "vs": 12,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -78045,7 +77899,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             14,
@@ -78056,7 +77910,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 17,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -78106,7 +77960,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Catch the edge",
           "ok": true,
           "total": 13,
-          "vs": 12,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -78176,7 +78030,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             11,
@@ -78187,7 +78041,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": true,
           "target": "e101",
-          "total": 14,
+          "total": 12,
           "vs": 12,
         },
         "t": "roll",
@@ -78237,7 +78091,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Catch the edge",
           "ok": false,
           "total": 5,
-          "vs": 12,
+          "vs": 11,
         },
         "t": "roll",
       },
@@ -78346,7 +78200,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             1,
@@ -78357,7 +78211,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -78426,7 +78280,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             4,
@@ -78437,7 +78291,7 @@ exports[`golden D: terrain, pushes, falls, wet > a harpoon drags a far enemy ove
           "label": "Harpoon",
           "ok": false,
           "target": "e101",
-          "total": 7,
+          "total": 5,
           "vs": 12,
         },
         "t": "roll",
@@ -78514,7 +78368,7 @@ exports[`golden D: terrain, pushes, falls, wet > a peal knocks an enemy back 1`]
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -78526,7 +78380,7 @@ exports[`golden D: terrain, pushes, falls, wet > a peal knocks an enemy back 1`]
           "label": "Peal",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -78598,7 +78452,7 @@ exports[`golden D: terrain, pushes, falls, wet > a peal knocks an enemy back 1`]
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -78610,7 +78464,7 @@ exports[`golden D: terrain, pushes, falls, wet > a peal knocks an enemy back 1`]
           "label": "Peal",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -78682,7 +78536,7 @@ exports[`golden D: terrain, pushes, falls, wet > a peal knocks an enemy back 1`]
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -78694,7 +78548,7 @@ exports[`golden D: terrain, pushes, falls, wet > a peal knocks an enemy back 1`]
           "label": "Peal",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -78800,7 +78654,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 5,
+          "bonus": 3,
           "crit": false,
           "d20": [
             13,
@@ -78818,7 +78672,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           ],
           "ok": false,
           "target": "e101",
-          "total": 6,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -78890,7 +78744,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 5,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -78906,27 +78760,16 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
               "name": "High ground",
             },
           ],
-          "ok": true,
+          "ok": false,
           "target": "e101",
-          "total": 12,
+          "total": 10,
           "vs": 12,
         },
         "t": "roll",
       },
       {
         "actor": "ann",
-        "amount": 8,
-        "crit": false,
-        "dice": {
-          "d": 6,
-          "faces": [
-            2,
-            4,
-          ],
-          "plus": 2,
-          "total": 8,
-        },
-        "t": "hit",
+        "t": "miss",
         "target": "e101",
         "what": "harpoon_shot",
       },
@@ -78956,7 +78799,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
       {
         "conditions": [],
         "down": false,
-        "hp": 892,
+        "hp": 900,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -78991,7 +78834,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 5,
+          "bonus": 3,
           "crit": false,
           "d20": [
             15,
@@ -79009,7 +78852,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags a far enemy over a
           ],
           "ok": false,
           "target": "e101",
-          "total": 6,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -79086,7 +78929,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags an enemy 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -79098,7 +78941,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags an enemy 1`] = `
           "label": "Throw Pike",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -79180,7 +79023,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags an enemy 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -79192,7 +79035,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags an enemy 1`] = `
           "label": "Throw Pike",
           "ok": false,
           "target": "e101",
-          "total": 10,
+          "total": 8,
           "vs": 12,
         },
         "t": "roll",
@@ -79274,7 +79117,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags an enemy 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -79286,7 +79129,7 @@ exports[`golden D: terrain, pushes, falls, wet > a pike drags an enemy 1`] = `
           "label": "Throw Pike",
           "ok": false,
           "target": "e101",
-          "total": 4,
+          "total": 2,
           "vs": 12,
         },
         "t": "roll",
@@ -79373,7 +79216,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -79385,7 +79228,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -79469,7 +79312,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -79481,7 +79324,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -79565,7 +79408,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -79577,7 +79420,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -79661,7 +79504,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             19,
@@ -79673,7 +79516,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -79757,7 +79600,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             14,
@@ -79769,7 +79612,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "label": "Shock",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -79863,7 +79706,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             11,
@@ -79875,7 +79718,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -79959,7 +79802,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             1,
@@ -79971,7 +79814,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -80055,7 +79898,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             4,
@@ -80067,7 +79910,7 @@ exports[`golden D: terrain, pushes, falls, wet > a shock on the Wet 1`] = `
           "label": "Shock",
           "ok": false,
           "target": "e101",
-          "total": 6,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",
@@ -80813,7 +80656,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -80860,7 +80703,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81024,7 +80867,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81071,7 +80914,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 6,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81247,7 +81090,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81294,7 +81137,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": true,
           "total": 10,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81458,7 +81301,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81505,7 +81348,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 5,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81681,7 +81524,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": true,
           "total": 16,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81716,7 +81559,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 5,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81892,7 +81735,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -81939,7 +81782,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": true,
           "total": 14,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -82103,7 +81946,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 2,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -82150,7 +81993,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": true,
           "total": 20,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -82314,7 +82157,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": true,
           "total": 13,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -82349,7 +82192,7 @@ exports[`golden D: terrain, pushes, falls, wet > a tidal wave on the Wet 1`] = `
           "label": "Tidal Wave",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83333,7 +83176,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83367,7 +83210,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": true,
           "total": 11,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83469,7 +83312,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83503,7 +83346,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 6,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83604,7 +83447,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83638,7 +83481,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": true,
           "total": 10,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83740,7 +83583,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83774,7 +83617,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 5,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83875,7 +83718,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": true,
           "total": 16,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -83910,7 +83753,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 5,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -84011,7 +83854,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 1,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -84045,7 +83888,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": true,
           "total": 14,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -84147,7 +83990,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 2,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -84181,7 +84024,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": true,
           "total": 20,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -84283,7 +84126,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": true,
           "total": 13,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -84318,7 +84161,7 @@ exports[`golden D: terrain, pushes, falls, wet > chain lightning on the Wet 1`] 
           "label": "Chain Lightning",
           "ok": false,
           "total": 7,
-          "vs": 10,
+          "vs": 8,
         },
         "t": "roll",
       },
@@ -84832,7 +84675,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -84843,7 +84686,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -84885,7 +84728,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
           "label": "Resist Bash",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -84947,7 +84790,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -84958,7 +84801,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -85000,7 +84843,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
           "label": "Resist Bash",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -85062,7 +84905,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -85073,7 +84916,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -85115,7 +84958,7 @@ exports[`golden E: the parts of the moment > Rallied 1`] = `
           "label": "Resist Bash",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -85421,7 +85264,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -85432,7 +85275,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -85474,7 +85317,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
           "label": "Resist Bash",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -85546,7 +85389,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -85557,7 +85400,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -85599,7 +85442,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
           "label": "Resist Bash",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -85671,7 +85514,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -85682,7 +85525,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -85724,7 +85567,7 @@ exports[`golden E: the parts of the moment > a Bard's tune near 1`] = `
           "label": "Resist Bash",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -85816,7 +85659,7 @@ exports[`golden E: the parts of the moment > a Prone boss catching the edge 1`] 
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 0,
+          "bonus": -2,
           "crit": false,
           "d20": [
             13,
@@ -85834,7 +85677,7 @@ exports[`golden E: the parts of the moment > a Prone boss catching the edge 1`] 
           ],
           "ok": false,
           "target": "e101",
-          "total": 1,
+          "total": -1,
           "vs": 12,
         },
         "t": "roll",
@@ -85906,7 +85749,7 @@ exports[`golden E: the parts of the moment > a Prone boss catching the edge 1`] 
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 0,
+          "bonus": -2,
           "crit": false,
           "d20": [
             15,
@@ -85924,7 +85767,7 @@ exports[`golden E: the parts of the moment > a Prone boss catching the edge 1`] 
           ],
           "ok": false,
           "target": "e101",
-          "total": 7,
+          "total": 5,
           "vs": 12,
         },
         "t": "roll",
@@ -85996,7 +85839,7 @@ exports[`golden E: the parts of the moment > a Prone boss catching the edge 1`] 
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 0,
+          "bonus": -2,
           "crit": false,
           "d20": [
             15,
@@ -86014,7 +85857,7 @@ exports[`golden E: the parts of the moment > a Prone boss catching the edge 1`] 
           ],
           "ok": false,
           "target": "e101",
-          "total": 1,
+          "total": -1,
           "vs": 12,
         },
         "t": "roll",
@@ -86400,7 +86243,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             13,
@@ -86411,7 +86254,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
           "label": "Bulwark Strike",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -86520,7 +86363,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -86531,7 +86374,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
           "label": "Bulwark Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -86640,7 +86483,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "crit": false,
           "d20": [
             15,
@@ -86651,7 +86494,7 @@ exports[`golden E: the parts of the moment > a shield in water 1`] = `
           "label": "Bulwark Strike",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -86758,7 +86601,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "cancelled": {
             "adv": [
               "Exposed",
@@ -86777,7 +86620,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -86813,7 +86656,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
           "label": "Resist Bash",
           "ok": true,
           "total": 20,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -86887,7 +86730,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "cancelled": {
             "adv": [
               "Exposed",
@@ -86906,7 +86749,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -86942,7 +86785,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
           "label": "Resist Bash",
           "ok": true,
           "total": 11,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -87016,7 +86859,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
       {
         "roll": {
           "adv": 0,
-          "bonus": 3,
+          "bonus": 1,
           "cancelled": {
             "adv": [
               "Exposed",
@@ -87035,7 +86878,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
           "label": "Bash",
           "ok": true,
           "target": "e101",
-          "total": 18,
+          "total": 16,
           "vs": 12,
         },
         "t": "roll",
@@ -87071,7 +86914,7 @@ exports[`golden E: the parts of the moment > advantage and disadvantage cancel 1
           "label": "Resist Bash",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -87164,7 +87007,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -87176,7 +87019,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -87254,7 +87097,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -87266,7 +87109,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -87344,7 +87187,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -87356,7 +87199,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -87434,7 +87277,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             19,
@@ -87446,7 +87289,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 9,
+          "total": 7,
           "vs": 12,
         },
         "t": "roll",
@@ -87524,7 +87367,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             14,
@@ -87536,7 +87379,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Lightning Strike",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 14,
           "vs": 12,
         },
         "t": "roll",
@@ -87578,7 +87421,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Resist Lightning Strike",
           "ok": false,
           "total": 2,
-          "vs": 11,
+          "vs": 9,
         },
         "t": "roll",
       },
@@ -87660,7 +87503,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             11,
@@ -87672,7 +87515,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -87750,7 +87593,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             1,
@@ -87762,7 +87605,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 3,
+          "total": 1,
           "vs": 12,
         },
         "t": "roll",
@@ -87840,7 +87683,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "advWhy": [
             "Enemy beside",
           ],
-          "bonus": 2,
+          "bonus": 0,
           "crit": false,
           "d20": [
             4,
@@ -87852,7 +87695,7 @@ exports[`golden E: the parts of the moment > lightning on one who is Wet 1`] = `
           "label": "Lightning Strike",
           "ok": false,
           "target": "e101",
-          "total": 6,
+          "total": 4,
           "vs": 12,
         },
         "t": "roll",

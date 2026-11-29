@@ -15,7 +15,7 @@ import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, throwableFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
 import { modsOf } from "./mods";
-import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
+import { critMultiplier, d20, diceFor, hitChance, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
 import { seenByHeroes } from "./light";
 import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, letGoTorch, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
@@ -204,7 +204,7 @@ export const EDGE_DC = 12;
 /** What whoever `by` shoves must roll to catch the edge of a drop or a pit: harder against the strong, and against a boss's shove. */
 export function edgeDc(by: Unit | undefined): number {
   if (!by) return EDGE_DC;
-  if (by.side === "hero") return 10 + statBonus(statOf(by, "str")) + Math.floor(proficiency(by.level) / 2);
+  if (by.side === "hero") return 10 + statBonus(statOf(by, "str"));
   return 10 + enemySave(by.kind) + ENEMY_EDGE;
 }
 
@@ -430,7 +430,7 @@ function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number): void {
  */
 function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { hexes: number; stun: number }): boolean {
   const { state } = ctx;
-  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + abilityToHit(unit, def.id), melee: true });
+  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: abilityToHit(unit, def.id), melee: true });
   if (!roll.ok) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id });
     return false;
@@ -801,6 +801,8 @@ function damageMods(state: ZoneState, unit: Unit): RollMod[] {
   if (state.units.some((u) => u.id !== unit.id && u.side === unit.side && u.kind === "frontend_bard" && !u.down && hexDistance(u.pos, unit.pos) <= BARD_AURA_RANGE)) out.push({ name: "Bard's tune", n: BARD_AURA });
   const song = songDamage(state, unit);
   if (song) out.push({ name: "Lively Shanty", n: song });
+  // A creature called into the fight hits harder by what its caller grew it by (SummonDef `grows` "damage").
+  if (unit.summon?.damage) out.push({ name: "Caller", n: unit.summon.damage });
   return out;
 }
 
@@ -899,8 +901,8 @@ export const damageRoll = (state: ZoneState, unit: Unit, def: AbilityDef): Dice 
 /** An ability's healing as `unit` would roll it now: its dice, grown by the healer. */
 export const healRoll = (unit: Unit, def: AbilityDef): Dice => healDiceFor(unit, def);
 
-/** The save an ability of `unit`'s asks for: 8, practice, what it grows by (abilitySaveDc: by default the ability's stat), and what the user's gear adds to it. */
-const saveDc = (unit: Unit, def: AbilityDef): number => 8 + proficiency(unit.level) + abilitySaveDc(unit, def.id) + extraOf(unit, "save_dc");
+/** The save an ability of `unit`'s asks for: 8, what it grows by (abilitySaveDc: by default the ability's stat), and what the user's gear adds to it. */
+const saveDc = (unit: Unit, def: AbilityDef): number => 8 + abilitySaveDc(unit, def.id) + extraOf(unit, "save_dc");
 
 /** Why an ability for fights alone (onlyInFights) cannot be used out of one. */
 export const FIGHTS_ONLY = "That is for a fight.";
@@ -924,7 +926,7 @@ const groundOf = (tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
 /** One attack roll with an ability against one target. Returns whether it landed. */
 function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: Unit): boolean {
   const melee = tactic.reach === "melee";
-  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: proficiency(unit.level) + abilityToHit(unit, def.id) + (tactic.toHit ?? 0), melee });
+  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: abilityToHit(unit, def.id) + (tactic.toHit ?? 0), melee });
   if (!roll.ok) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id });
     return false;
@@ -1032,7 +1034,7 @@ export function previewAttack(state: ZoneState, unit: Unit, ability: string, tar
   const tactic = tacticFor(unit, ability);
   if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind || tactic.chainSave) return null;
   const c = attackContext(state, unit, target, { melee: tactic.reach === "melee" });
-  const bonus = proficiency(unit.level) + abilityToHit(unit, def.id) + (tactic.toHit ?? 0) + c.mods;
+  const bonus = abilityToHit(unit, def.id) + (tactic.toHit ?? 0) + c.mods;
   const vs = defenceOf(target, state);
   return { chance: hitChance(bonus, vs, c.adv), bonus, vs, adv: c.adv, notes: c.notes };
 }
@@ -1880,11 +1882,11 @@ export function isBlink(state: ZoneState, unit: Unit, at: HexPos | undefined): b
 }
 
 /**
- * What a Shove adds to its roll to hit: for a hero, as a blow with Strength (proficiency and STR); for an enemy, the best
+ * What a Shove adds to its roll to hit: for a hero, as a blow with Strength (its bonus); for an enemy, the best
  * to-hit of its own blows (its abilities that reach a hex and are no burst), ready or not, as the map has them.
  */
 export function shoveBonus(state: Pick<ZoneState, "options">, unit: Unit): number {
-  if (unit.stats) return proficiency(unit.level) + statBonus(statOf(unit, "str"));
+  if (unit.stats) return statBonus(statOf(unit, "str"));
   const blows = abilityStrikes(unit.abilities, unit.level, modsOf(state.options).edge).filter((s) => s.range === 1 && !s.burst);
   return blows.length > 0 ? Math.max(...blows.map((s) => s.potency)) : 0;
 }
