@@ -54,6 +54,28 @@
 .vb-chip.ready { color: #1f3a1a; background: #a7d88a; box-shadow: 0 0 0 1px #2f5a3c; }
 .vb-chip.busy { color: #f6e2a1; background: rgba(0, 0, 0, 0.45); box-shadow: 0 0 0 1px rgba(214, 150, 96, 0.35); }
 
+/* An alert under the bar (she is leaking): a small timber tag in red, pulsing; with "drip", water drops fall from it. */
+.vb-alerts { display: flex; flex-wrap: wrap; gap: 6px; }
+.vb-alert { position: relative; display: inline-flex; align-items: center; padding: 4px 16px; animation: vb-alert 1.4s ease-in-out infinite; }
+.vb-alert strong { font-family: var(--font-head); font-weight: normal; font-size: 18px; letter-spacing: 0.05em; color: #ffb4a0; text-shadow: 0 1px 0 #000; }
+@keyframes vb-alert { 50% { box-shadow: 0 0 0 1px var(--t-rim), 0 0 12px rgba(240, 110, 80, 0.55); } }
+/* The drops hang from its lower edge, swell, let go, and fall out of sight, one after another. */
+.vb-drops { position: absolute; left: 0; right: 0; top: 100%; height: 36px; pointer-events: none; }
+.vb-drops i {
+  position: absolute; top: -4px; width: 9px; height: 9px; border-radius: 0 50% 50% 50%; transform: rotate(45deg) scale(0.3);
+  background: radial-gradient(circle at 35% 35%, #e8f6ff, #6fb6e4 55%, #2f78ad); box-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+  opacity: 0; animation: vb-drip 1.8s ease-in infinite;
+}
+.vb-drops i:nth-child(1) { left: 22%; }
+.vb-drops i:nth-child(2) { left: 55%; animation-delay: 0.6s; }
+.vb-drops i:nth-child(3) { left: 80%; animation-delay: 1.2s; }
+@keyframes vb-drip {
+  0% { opacity: 0; transform: translateY(0) rotate(45deg) scale(0.3); }
+  15% { opacity: 1; }
+  40% { transform: translateY(0) rotate(45deg) scale(1); }
+  100% { opacity: 0; transform: translateY(34px) rotate(45deg) scale(0.9); }
+}
+
 /* How it ended. */
 .vb-outcome { flex-direction: column; align-items: center; gap: 6px; padding: 10px 18px; text-align: center; align-self: stretch; animation: vb-in 0.35s ease-out; }
 .vb-outcome strong { font-family: var(--font-head); font-weight: normal; font-size: 20px; letter-spacing: 0.04em; text-shadow: 0 1px 0 #000; }
@@ -62,13 +84,18 @@
 .vb-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 2px; }
 .timber .vb-actions button { height: 32px; padding: 0 14px; font-size: 14px; }
 @keyframes vb-in { from { opacity: 0; transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .vb-boat, .vb-gauge.bad .vb-meter > span, .vb-outcome { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .vb-boat, .vb-gauge.bad .vb-meter > span, .vb-outcome, .vb-alert { animation: none; }
+  /* The drops are the warning's point: they hang still under it rather than fall. */
+  .vb-drops i { animation: none; opacity: 1; transform: translateY(3px) rotate(45deg); }
+}
 
 /* A phone: the bar runs the width of the screen, the gauges keep their meters but lose their names. */
 @media (max-width: 760px), (max-height: 520px) {
   .voyage-bar { top: 6px; left: 6px; right: 6px; max-width: none; align-items: stretch; font-size: 12px; }
   .vb-station { justify-content: center; }
   .vb-tip { text-align: center; }
+  .vb-alerts { justify-content: center; }
   .vb-row { flex-wrap: wrap; justify-content: center; gap: 6px 10px; padding: 4px 8px; }
   .vb-name { flex-basis: 100%; justify-content: center; }
   .vb-name strong { font-size: 14px; }

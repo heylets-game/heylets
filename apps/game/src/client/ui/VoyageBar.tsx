@@ -9,7 +9,8 @@
 // says what to do where you stand. The second is the station your hero stands
 // at, if any, with whatever controls it has (zone/Voyage.tsx builds them), and
 // a passing word (why a tap did nothing). When the voyage is over a banner
-// takes its place: how it ended, and where next.
+// takes its place: how it ended, and where next. Alerts (she is leaking) hang
+// just under the first row, each with an effect of its own if it has one.
 //
 // The helm's controls are not here: they are a wheel over the hotbar while
 // your hero stands at it (ui/HelmWheel.tsx).
@@ -52,6 +53,17 @@ export interface VoyageStation {
   body: ReactNode;
 }
 
+/**
+ * A warning hung under the bar while something is wrong (she is leaking). `effect` animates it: "drip" lets water drops
+ * fall from it. Whoever shows the bar says what each alert is, as with the gauges.
+ */
+export interface VoyageAlert {
+  key: string;
+  text: ReactNode;
+  title?: string;
+  effect?: "drip";
+}
+
 interface Props {
   name: ReactNode;
   subtitle?: ReactNode;
@@ -59,6 +71,8 @@ interface Props {
   /** How much of the course is sailed, 0 to 1; left out once she is through or sunk. */
   course?: number;
   station?: VoyageStation | null;
+  /** Warnings under the first row, while they last. */
+  alerts?: VoyageAlert[];
   /** What to do where you stand: on the info icon's tooltip. */
   help?: ReactNode;
   /** A passing word under the bar (why a tap did nothing), shown while it lasts. */
@@ -72,7 +86,7 @@ interface Props {
 /** A tone for a share of something that runs out: well over a half, under a half, under a third. */
 export const toneOf = (share: number): VoyageGauge["tone"] => (share < 0.35 ? "bad" : share < 0.6 ? "warn" : "good");
 
-export function VoyageBar({ name, subtitle, gauges, course, station, help, notice, outcome, compact }: Props) {
+export function VoyageBar({ name, subtitle, gauges, course, station, alerts = [], help, notice, outcome, compact }: Props) {
   return (
     <div className={`voyage-bar ${compact ? "compact" : ""}`} role="status">
       <div className="vb-row timber">
@@ -116,6 +130,22 @@ export function VoyageBar({ name, subtitle, gauges, course, station, help, notic
           </span>
         )}
       </div>
+      {alerts.length > 0 && (
+        <div className="vb-alerts">
+          {alerts.map((a) => (
+            <span key={a.key} className={`vb-alert timber ${a.effect ?? ""}`} title={a.title} role="alert">
+              <strong>{a.text}</strong>
+              {a.effect === "drip" && (
+                <span className="vb-drops" aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
       {outcome ? (
         <div className={`vb-outcome timber ${outcome.tone}`}>
           <strong>{outcome.title}</strong>

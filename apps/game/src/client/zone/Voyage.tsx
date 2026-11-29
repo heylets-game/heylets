@@ -2340,6 +2340,12 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
       ]}
       {...(voyage.outcome ? {} : { course: 1 - left })}
       station={station}
+      alerts={!voyage.outcome && leaks.length > 0 ? [{
+        key: "leak",
+        text: `${leaks.length} Leak${leaks.length === 1 ? "" : "s"} below deck!`,
+        title: `She is taking on water: each leak takes ${LEAKS.drain} hull every ${LEAKS.every / 1000}s. Go below at the hatch amidships and patch it (${LEAKS.wood} wood from the hold).`,
+        effect: "drip",
+      }] : []}
       help={voyage.outcome ? null : tip}
       notice={hint}
       outcome={
