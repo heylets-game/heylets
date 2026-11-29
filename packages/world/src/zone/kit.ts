@@ -115,8 +115,10 @@ export interface Tactic {
   bind?: { slowed: number; stunned: number };
   /** Ally: takes every harmful condition off them (Restore). */
   cleanse?: boolean;
-  /** Extra damage when the roll to hit had advantage (Stab). */
+  /** Extra damage when the roll to hit had advantage. */
   edge?: number;
+  /** A share more damage when the roll to hit had advantage, as a percentage of what the blow does (Stab: 10, growing with Dexterity). */
+  edgePct?: number;
   /** Leaves the target (the user, for a self ability) this many stacks of Inspired, each a roll to hit with advantage (Take Aim, Second Wind). */
   steady?: number;
   /** Single: landed, drags the target this many hexes straight toward the user, as far as the way is open (Throw Pike). */
@@ -395,8 +397,18 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [...standardScaling("int_stat"), WET_GROWTH],
   }),
   mend: mend(5, { cooldown: 1, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }] }),
-  stab: melee({ edge: 3 }),
-  eviscerate: melee({ cooldown: 3 }),
+  stab: melee({ edgePct: 10, scales: [...standardScaling("dex"), { what: "edgePct", by: "dex", add: 1, per: 2 }] }),
+  eviscerate: melee({
+    cooldown: 3,
+    scales: [
+      { what: "damage", by: "dex", add: 1 },
+      { what: "to_hit", by: "dex", add: 1, per: 5 },
+      { what: "save_dc", by: "agi", add: 1, per: 5 },
+      { what: "save_dc", by: "int_stat", add: 1, per: 10 },
+      { what: "save_or.stacks", by: "dex", add: 1, per: 10 },
+      { what: "save_or.stacks", by: "agi", add: 1, per: 5 },
+    ],
+  }),
   bow_shot: shot(7),
   take_aim: { ...guard(), steady: 1, cooldown: 1 },
   tear: melee(),

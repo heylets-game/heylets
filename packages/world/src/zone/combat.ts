@@ -13,7 +13,7 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
-import { abilitySaveDc, abilityToHit, damageDice, healAmount, healDiceFor, tacticFor } from "./abilityscale";
+import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, healAmount, healDiceFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
 import { seenByHeroes } from "./light";
@@ -845,9 +845,14 @@ function againstMods(tactic: Tactic, victim: Unit, base: number): RollMod[] {
   return n > 0 ? [{ name: CONDITION_INFO[a.condition].name, n }] : [];
 }
 
-/** `rolled` raised by what its blow adds against `victim` (againstMods), shown with its other parts of the moment. */
-function addAgainst(rolled: Rolled, tactic: Tactic, victim: Unit): void {
-  for (const m of againstMods(tactic, victim, rolled.total)) {
+/**
+ * `rolled` raised by what its blow adds against `victim` (againstMods), and by its share more for being made with
+ * advantage (`edged`: Tactic `edgePct`), each a share of what it came to, shown with its other parts of the moment.
+ */
+function addAgainst(rolled: Rolled, tactic: Tactic, victim: Unit, edged = false): void {
+  const base = rolled.total;
+  const edge = edged && tactic.edgePct ? Math.floor((base * tactic.edgePct) / 100 + 1e-9) : 0;
+  for (const m of [...againstMods(tactic, victim, base), ...(edge > 0 ? [{ name: "Advantage", n: edge }] : [])]) {
     rolled.plus += m.n;
     rolled.total += m.n;
     rolled.mods = [...(rolled.mods ?? []), m];
@@ -872,9 +877,10 @@ export const FIGHTS_ONLY = "That is for a fight.";
 /** The conditions an ability leaves on a target it has got through to. */
 function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, save: boolean): void {
   if (target.down) return;
-  if (def.saveOr) {
-    const effect = def.saveOr.effect;
-    if (!save || !saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`, { against: effect }).ok) inflict(ctx, target, def.saveOr);
+  const saveOr = saveOrFor(unit, def);
+  if (saveOr) {
+    const effect = saveOr.effect;
+    if (!save || !saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`, { against: effect }).ok) inflict(ctx, target, saveOr);
   }
   if (def.targetEffect && !target.down) inflict(ctx, target, def.targetEffect);
 }
@@ -894,7 +900,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   if (tactic.wading && inWater(ctx.state, unit)) also.push({ name: "In water", n: tactic.wading });
   const dice = damageDice(unit, def);
   const rolled = rollDamage(ctx, unit, dice, also, roll.crit);
-  addAgainst(rolled, tactic, target);
+  addAgainst(rolled, tactic, target, roll.adv === 1);
   // Bulwark Strike: harder for the shield carried, but by no more than the most the blow could roll without it (no crit).
   if (tactic.bulwark) {
     const most = dice.n * dice.d + rolled.plus;

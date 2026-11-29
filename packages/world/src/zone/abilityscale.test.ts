@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
-import { abilitySaveDc, abilityToHit, countOf, damageDice, defaultScales, growthOf, grown, healDiceFor, tacticFor, type AbilityScale } from "./abilityscale";
+import { abilitySaveDc, abilityToHit, countOf, saveOrFor, damageDice, defaultScales, growthOf, grown, healDiceFor, tacticFor, type AbilityScale } from "./abilityscale";
 import { TACTICS, abilityDice, tacticOf } from "./kit";
 import { SCALE_RATES, diceFor, statBonus } from "./rules";
 
@@ -114,6 +114,18 @@ describe("how an ability grows", () => {
       expect(abilityToHit(user, id)).toBe(4);
       expect(damageDice(user, ABILITIES[id])).toEqual(diceFor(Math.max(2, ABILITIES[id].damage! - 2) + 11));
     }
+  });
+
+  it("the knives: Stab's share with advantage grows with Dexterity, and Eviscerate leaves more Bleeding", () => {
+    expect(tacticFor(hero({ dex: 20 }), "stab").edgePct).toBe(20);
+    const user = hero({ dex: 20, agi: 10, int_stat: 10 }, 3);
+    expect(damageDice(user, ABILITIES.eviscerate)).toEqual(diceFor(Math.max(2, ABILITIES.eviscerate.damage! - 2) + 20));
+    expect(abilitySaveDc(user, "eviscerate")).toBe(2 + 1);
+    // 1 stack, +2 for 20 Dexterity, +2 for 10 Agility.
+    expect(saveOrFor(user, ABILITIES.eviscerate)).toEqual({ effect: "bleeding", stacks: 5 });
+    expect(saveOrFor(hero({ dex: 0, agi: 0 }), ABILITIES.eviscerate)).toEqual({ effect: "bleeding", stacks: 1 });
+    // An ability that says nothing of it leaves what it always has.
+    expect(saveOrFor(hero({ str: 40 }), ABILITIES.bash)).toEqual(ABILITIES.bash.saveOr);
   });
 
   it("Bash and Recover grow as they say", () => {
