@@ -7,7 +7,7 @@
 // tune, Rallied) is left to combat.ts.
 
 import type { StatKey } from "@gantt-quest/core";
-import { ABILITIES, type AbilityDef } from "../content";
+import { ABILITIES, type AbilityDef, type Inflict } from "../content";
 import { TACTICS, tacticOf, type Tactic } from "./kit";
 import { POINTS_PER_BONUS, SCALE_RATES, diceAverage, diceFor, statOf, type Dice, type ScaleRate } from "./rules";
 import type { Unit } from "./types";
@@ -35,9 +35,10 @@ export type TacticNumber = NumberKeys<Tactic> | PartNumbers<Tactic>;
  * Which of an ability's numbers grows: its damage (its AbilityDef `damage`, or its tactic's `dice`, and with it what
  * the ability hurts with besides: a Water Burst's spray), its heal (its `heal`, and the heals it spreads: Clarion
  * Call's ripple, Soothing Tone's), what it adds to its roll to hit (`to_hit`) or to the save it asks for (`save_dc`), each
- * on top of the user's proficiency, or a number of its tactic.
+ * on top of the user's proficiency, how many stacks or turns of its condition a failed save leaves (`save_or.stacks`,
+ * `save_or.turns`: its AbilityDef `saveOr`), or a number of its tactic.
  */
-export type ScaledNumber = "damage" | "heal" | "to_hit" | "save_dc" | TacticNumber;
+export type ScaledNumber = "damage" | "heal" | "to_hit" | "save_dc" | "save_or.stacks" | "save_or.turns" | TacticNumber;
 
 interface ScaleBase {
   what: ScaledNumber;
@@ -157,7 +158,7 @@ export function tacticFor(unit: Pick<Unit, "stats" | "level">, ability: string):
   const scales = scalesOf(ability);
   let out = tactic;
   // Each number once, with every scale of it together, grown from what the ability gives it.
-  const done = new Set<ScaledNumber>(["damage", "heal", "to_hit", "save_dc"]);
+  const done = new Set<ScaledNumber>(["damage", "heal", "to_hit", "save_dc", "save_or.stacks", "save_or.turns"]);
   for (const { what } of scales) {
     if (done.has(what)) continue;
     done.add(what);
@@ -198,3 +199,15 @@ export const abilityToHit = (unit: Pick<Unit, "stats" | "level">, ability: strin
 
 /** What `unit`'s ability adds to the save it asks for besides 8 and proficiency: its `save_dc` growth (by default, its stat's bonus). */
 export const abilitySaveDc = (unit: Pick<Unit, "stats" | "level">, ability: string): number => Math.floor(grown(scalesOf(ability), "save_dc", unit, 0));
+
+/**
+ * What a failed save against `unit`'s ability leaves (its AbilityDef `saveOr`), its stacks or its turns grown
+ * (`save_or.stacks`, `save_or.turns`), rounded down, never below 1. Undefined for an ability with none.
+ */
+export function saveOrFor(unit: Pick<Unit, "stats" | "level">, def: AbilityDef): Inflict | undefined {
+  const on = def.saveOr;
+  if (!on) return undefined;
+  const scales = scalesOf(def.id);
+  if ("turns" in on) return { ...on, turns: Math.max(1, Math.floor(grown(scales, "save_or.turns", unit, on.turns))) };
+  return { ...on, stacks: Math.max(1, Math.floor(grown(scales, "save_or.stacks", unit, on.stacks ?? 1))) };
+}

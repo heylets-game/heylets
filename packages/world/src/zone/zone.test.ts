@@ -5150,7 +5150,7 @@ describe("Rogue weapons", () => {
     for (const id of ["stab", "bow_shot", "take_aim", "tear", "snag"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(tacticOf("eviscerate").cooldown).toBe(3);
     expect(tacticOf("take_aim").cost).toBe(BONUS_AP);
-    expect(tacticOf("stab").edge).toBeGreaterThan(0);
+    expect(tacticOf("stab").edgePct).toBe(10);
     expect(ABILITIES.tear.saveOr).toEqual({ effect: "bleeding" });
     expect(ABILITIES.snag.saveOr).toEqual({ effect: "slowed", turns: 2 });
   });
