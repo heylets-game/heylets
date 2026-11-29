@@ -1354,8 +1354,8 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
   if (tactic.starlit) addCondition(ctx, target, "north_star", tactic.starlit, tactic.starlitStacks);
   if (tactic.sicken) addCondition(ctx, unit, "poisoned", tactic.sicken);
   if (tactic.standStrong) {
-    const { shield, perFoe } = tactic.standStrong;
-    const beside = perFoe * foesOf(state, unit).filter((u) => gap(u, unit) <= 1).length;
+    const { shield, perFoePct } = tactic.standStrong;
+    const beside = Math.floor((shield * perFoePct) / 100 + 1e-9) * foesOf(state, unit).filter((u) => gap(u, unit) <= 1).length;
     addShield(ctx, unit, shield + beside, [{ name: "Foes beside", n: beside }]);
   }
   if (tactic.armor) addCondition(ctx, target, "coral_armor", tactic.armor.rounds);

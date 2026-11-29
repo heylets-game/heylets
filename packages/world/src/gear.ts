@@ -389,7 +389,11 @@ export const WEAPON_GEAR: Record<string, GearProfile> = {
   },
   pager_axe: {
     stats: { str: "very_high", vit: "high", wis: "low", int_stat: "low" },
-    extras: { defence: "medium", to_hit: "high", saves: "medium", max_hp: "medium", save_dc: "low" },
+    extras: { defence: "medium", to_hit: "high", saves: "medium", max_hp: "medium", save_dc: "low", shove: "low", throw_range: "low" },
+  },
+  maul: {
+    stats: { str: "very_high", vit: "very_high", wis: "low" },
+    extras: { defence: "medium", to_hit: "high", saves: "low", save_dc: "low", max_hp: "medium", shove: "low", throw_range: "low" },
   },
   boarding_pike: {
     stats: { str: "very_high", vit: "high", wis: "low" },
