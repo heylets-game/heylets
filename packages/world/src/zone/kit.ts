@@ -91,8 +91,8 @@ export interface Tactic {
   standStrong?: typeof STAND_STRONG;
   /** Single: a hit leaves the target Taunted by the user for this many of its turns, unless it saves (Goading Strike). */
   goad?: number;
-  /** Single: a hit also adds a stack of Burning to the target if it is lit by Guiding Light (Focus Light). */
-  kindleLit?: boolean;
+  /** Single: a hit also adds this many stacks of Burning to the target if it is lit by Guiding Light (Focus Light). It can grow. */
+  kindleLit?: number;
   /** With `guide`: the enemy saves against being lit (Starbeam). */
   guideSave?: boolean;
   /** Ally: leaves the ally with North Star for this many of their turns, no strike (St. Elmo's Fire). */
@@ -503,8 +503,18 @@ export const TACTICS: Record<string, Tactic> = {
   chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY }),
   lead_by_example: spell(5, { cooldown: 3, inspire: true }),
   // Sage
-  moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, guide: GUIDING_LIGHT.rounds, dice: { n: 1, d: 4, plus: 2 } }),
-  focus_light: spell(5, { cost: 1, kindleLit: true, cooldown: 1, dice: { n: 1, d: 4, plus: 2 } }),
+  moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, guide: GUIDING_LIGHT.rounds, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
+  focus_light: spell(5, {
+    cost: 1,
+    kindleLit: 1,
+    cooldown: 1,
+    scales: [
+      { what: "to_hit", by: "wis", add: 1, per: 5 },
+      { what: "damage", by: "wis", add: 1, per: 3 },
+      { what: "kindleLit", by: "wis", add: 1, per: 10 },
+      { what: "kindleLit", by: "int_stat", add: 1, per: 5 },
+    ],
+  }),
   starbeam: spell(6, { guide: GUIDING_LIGHT.rounds, guideSave: true, scales: [...standardScaling("wis"), { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
   st_elmos_fire: mend(4, { cost: 1, cooldown: 3, starlit: NORTH_STAR.rounds, starlitStacks: 1, scales: [{ what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
   water_burst: spell(5, { spray: 4, besideGrowth: 0.5, scales: standardScaling("wis") }),

@@ -160,6 +160,12 @@ describe("how an ability grows", () => {
     expect(damageDice(user, ABILITIES.water_burst, 2, TACTICS.water_burst.besideGrowth)).toEqual(diceFor(2 + 3));
   });
 
+  it("Focus Light leaves more Burning on the lit with Wisdom and Intelligence together", () => {
+    // 9 Wisdom + 2 × 8 Intelligence = 25: 1 stack and +2.
+    expect(tacticFor(hero({ wis: 9, int_stat: 8 }), "focus_light").kindleLit).toBe(3);
+    expect(tacticOf("moonlight").dice).toBeUndefined();
+  });
+
   it("Bash and Recover grow as they say", () => {
     const user = hero({ str: 12, wis: 9, vit: 7 }, 5);
     expect(damageDice(user, ABILITIES.bash)).toEqual(diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + 6));
