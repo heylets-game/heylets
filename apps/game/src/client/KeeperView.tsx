@@ -5,7 +5,9 @@
 // (or click them) and they put it down to talk to you, up close
 // (useConversation); ask to see what they sell and do, and they are back at it
 // while they deal with you and you haggle. The door at the front leads back to
-// the Harbor.
+// the Harbor. Some rooms have someone else working in them too, at a spot of
+// their own (`partners`): Hollis, the trader, at his counter in Charter &
+// Trade, who is walked up to and talked to the same way and opens his own board.
 //
 // Unlike the pub, nobody else is in here: the room is this player's own copy
 // and the walking is worked out in the browser (the rules are still
@@ -16,7 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } fr
 import * as THREE from "three";
 import { type HexPos } from "@gantt-quest/core";
 import { useOwnLook } from "./ownLook";
-import { KEEPER_PLACES, keeperPath, keeperRoom, keeperTalk, keeperWallPieces, outfitOf, type KeeperHouse } from "@gantt-quest/world";
+import { KEEPER_PLACES, dealerTalk, keeperPath, keeperRoom, keeperTalk, keeperWallPieces, outfitOf, type Conversation, type KeeperHouse, type KeeperPartner } from "@gantt-quest/world";
 import { api, type ApothecaryView, type GalleyView, type Me, type SmithyView } from "./api";
 import { useAudioScene } from "./audio/useAudioScene";
 import { InventoryScreen } from "./InventoryScreen";
@@ -32,11 +34,18 @@ import { TileAction } from "./TileAction";
 import { HudBar } from "./ui/Hud";
 import { ApothecaryKeeperPanel, GalleyKeeperPanel, SmithyKeeperPanel } from "./works/KeeperPanels";
 import { LapidaryKeeperPanel } from "./works/LapidaryPanel";
+import { DealerPanel, type DealerTab } from "./board/DealerPanel";
 import { useConversation } from "./useConversation";
 import "./hut.css";
 import "./pub.css";
 
 const same = (a: HexPos, b: HexPos) => a.q === b.q && a.r === b.r;
+
+/** What each kind of partner's business is: the word with them, and what the room says they do. A new kind is a line here and its panel below. */
+const PARTNER_DEALS: Record<KeeperPartner["deals"], { talk: () => Conversation; does: string }> = {
+  materials: { talk: dealerTalk, does: "buys and sells materials, and has supply contracts" },
+};
+const partnerTalk = (p: KeeperPartner) => PARTNER_DEALS[p.deals].talk();
 
 /**
  * `resting`: the player is somewhere else, and the shop is kept, built but put away: not drawn, its keeper not
@@ -49,6 +58,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
   away.current = resting;
   const place = KEEPER_PLACES[shop];
   const { keeper } = place;
+  const partners = useMemo(() => place.partners ?? [], [place]);
   const room = useMemo(() => keeperRoom(shop), [shop]);
   const door = useMemo(() => room.pois.find((p) => p.kind === "door")!.pos, [room]);
   const c = me.character!;
@@ -92,6 +102,8 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
         { id: you, classId: c.class_id, pos, label: c.name, outfit, level: c.level, xp: c.xp },
         // The keeper stands among their work and is drawn like anyone else.
         { id: keeper.id, classId: keeper.look, pos: place.keeperPos, label: keeper.name },
+        // And anyone who works here with them, at their own spot.
+        ...partners.map((p) => ({ id: p.keeper.id, classId: p.keeper.look, pos: p.pos, label: p.keeper.name })),
       ],
       freeRoam: true,
       indoors: true,
@@ -112,7 +124,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
         ...keeperWallPieces(shop).map((w) => ({ id: w.id, model: w.model, pos: w.pos, facing: w.side, mount: true, x: 0, y: w.y })),
       ],
     }),
-    [shop, you, room, c.class_id, c.name, c.level, c.xp, pos, outfit, keeper, place],
+    [shop, you, room, c.class_id, c.name, c.level, c.xp, pos, outfit, keeper, place, partners],
   );
   const latest = useRef(scene);
   latest.current = scene;
@@ -128,8 +140,12 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
 
   useEffect(() => {
     const r = new WorldRenderer(mount.current!, {
-      // Clicking the keeper walks you up to stand in front of them.
-      onHexClick: (to) => (same(to, place.keeperPos) ? talkTo.current() : walk.current(to)),
+      // Clicking the keeper (or a partner) walks you up to stand in front of them.
+      onHexClick: (to) => {
+        const partner = partnerOn.current(to);
+        if (partner) return talkTo.current(partner);
+        return same(to, place.keeperPos) ? talkTo.current() : walk.current(to);
+      },
       onHover: setHover,
     }, { resting: born.current });
     renderer.current = r;
@@ -194,6 +210,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     setBook(false);
     talk.close();
     setShopOpen(false);
+    setPartnerDeal(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resting, door, you]);
   // And brought back as they walk in, fading in over where they came from (render/handover.ts), with the shop
@@ -206,16 +223,40 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
 
   const atDoor = same(pos, door);
   const atKeeper = same(pos, place.stand);
+  /** The partner whose spot you stand in front of, if any. */
+  const atPartner = partners.find((p) => same(pos, p.stand)) ?? null;
+  /** The partner on a hex (their own, or the one in front of them), for a click. */
+  const partnerOn = useRef((_at: HexPos): KeeperPartner | undefined => undefined);
+  partnerOn.current = (at) => partners.find((p) => same(at, p.pos) || same(at, p.stand));
   const open = shop === "lapidary" || !!view?.built;
   /** Their panel was asked for (from the conversation); stepping away puts it away. */
   const [shopOpen, setShopOpen] = useState(false);
-  const talk = useConversation({ world: renderer, you, at: pos, onOpen: (what) => what === "shop" && setShopOpen(true), panelOpen: shopOpen, closePanels: () => setShopOpen(false) });
+  /** A partner's board (Hollis's trading or his contracts), asked for from a word with him. */
+  const [partnerDeal, setPartnerDeal] = useState<DealerTab | null>(null);
+  const talk = useConversation({
+    world: renderer,
+    you,
+    at: pos,
+    onOpen: (what) => {
+      if (what === "shop") setShopOpen(true);
+      else if (what === "trade" || what === "contracts") setPartnerDeal(what);
+    },
+    panelOpen: shopOpen || !!partnerDeal,
+    closePanels: () => {
+      setShopOpen(false);
+      setPartnerDeal(null);
+    },
+  });
   /** Talking: the keeper has put their work down. */
   const chatting = useRef(false);
   chatting.current = !!talk.active;
-  /** Walk up to the keeper, or, there already, talk. */
-  const talkTo = useRef(() => {});
-  talkTo.current = () => (same(posRef.current, place.stand) ? talk.begin(keeperTalk(shop)) : walk.current(place.stand));
+  /** Walk up to the keeper (or a partner), or, there already, talk. */
+  const talkTo = useRef((_p?: KeeperPartner) => {});
+  talkTo.current = (p) => {
+    const stand = p ? p.stand : place.stand;
+    if (!same(posRef.current, stand)) return walk.current(stand);
+    talk.begin(p ? partnerTalk(p) : keeperTalk(shop));
+  };
   // Walking up to the keeper: they turn to talk (or, with the shop not built, only a word of greeting). Walking away puts the panel away.
   useEffect(() => {
     if (!atKeeper) return setShopOpen(false);
@@ -223,9 +264,17 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     else renderer.current?.say(keeper.id, keeper.hello);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [atKeeper, keeper, shop]);
+  // And up to a partner: a word with them; walking away puts their board away.
+  useEffect(() => {
+    if (!atPartner) return setPartnerDeal(null);
+    talk.begin(partnerTalk(atPartner));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atPartner]);
   const say = useCallback((text: string) => renderer.current?.say(keeper.id, text), [keeper]);
   /** Dealing with the keeper: their panel is up, and the hotbar is put away so the list has the screen. */
   const dealing = open && atKeeper && shopOpen;
+  /** Dealing with a partner, their board up. */
+  const partnerDealing = !!atPartner && !!partnerDeal;
   // Done with the panel: back to talking to them (the camera never left).
   const panel = { reload, refresh, onSay: say, onDone: () => setShopOpen(false) };
   // While dealing, the camera brings the keeper clear of the panel so you can watch them work: to the right of it
@@ -235,11 +284,11 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     const r = renderer.current;
     // (In a conversation the camera is the conversation's.)
     if (!r || talk.active) return;
-    const k = place.keeperPos;
+    const k = partnerDealing && atPartner ? atPartner.pos : place.keeperPos;
     const phone = typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
-    r.lookAt(dealing ? (phone ? { q: k.q - 2, r: k.r + 3 } : { q: k.q - 1, r: k.r }) : { q: k.q, r: k.r + 1 });
+    r.lookAt(dealing || partnerDealing ? (phone ? { q: k.q - 2, r: k.r + 3 } : { q: k.q - 1, r: k.r }) : { q: place.keeperPos.q, r: place.keeperPos.r + 1 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dealing, place, !!talk.active]);
+  }, [dealing, partnerDealing, atPartner, place, !!talk.active]);
 
   const [bag, setBag] = useState(false);
   const [book, setBook] = useState(false);
@@ -249,7 +298,9 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     void reload();
   };
 
+  const hoverPartner = hover && partners.find((p) => same(hover, p.pos) || same(hover, p.stand));
   const tip = !hover ? null
+    : hoverPartner ? (same(hover, hoverPartner.pos) ? `${hoverPartner.keeper.name}, ${hoverPartner.keeper.trade}. Click to walk up: ${PARTNER_DEALS[hoverPartner.deals].does}.` : `Where you stand to deal with ${hoverPartner.keeper.short}`)
     : same(hover, place.keeperPos) ? `${keeper.name}, ${keeper.trade}. Click to walk up and talk.`
     : same(hover, place.stand) ? `Where you stand to deal with ${keeper.short}`
     : same(hover, door) ? "The door back to the Harbor"
@@ -268,17 +319,19 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
         : shop === "apothecary" ? <ApothecaryKeeperPanel view={view as ApothecaryView} setView={setView} {...panel} />
         : shop === "smithy" ? <SmithyKeeperPanel me={me} view={view as SmithyView} setView={setView} {...panel} />
         : <GalleyKeeperPanel onDone={panel.onDone} />)}
+      {partnerDealing && <DealerPanel tab={partnerDeal!} refresh={refresh} onClose={() => setPartnerDeal(null)} />}
 
       {/* Put away while dealing with the keeper, as at the pub's game tables: the panel has the screen, and its own
           way back ("Step away"). It comes back as you step away. */}
       {talk.node}
 
-      {!dealing && !talk.active && <HudBar
+      {!dealing && !partnerDealing && !talk.active && <HudBar
         me={me}
         place={
           atDoor ? <span>The door back to the Harbor.</span>
             : atKeeper ? <span>With {keeper.name}, {keeper.trade}.</span>
-            : <span className="muted">{place.title}. Click {keeper.short} to walk up: {shop === "lapidary" ? "cut and work lodestones, or sell gems." : shop === "galley" ? "he has nothing to sell." : "buy, have work done, or haggle."}</span>
+            : atPartner ? <span>With {atPartner.keeper.name}, {atPartner.keeper.trade}.</span>
+            : <span className="muted">{place.title}. Click {keeper.short} to walk up: {shop === "lapidary" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : "buy, have work done, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</span>
         }
         onBag={() => (bag ? closeBag() : setBag(true))}
         onBook={() => setBook(true)}
@@ -298,7 +351,8 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
           />
         }
       >
-        {!refused && <button className="primary" onClick={() => talkTo.current()}>Talk to {keeper.short}</button>}
+        {!refused && <button className={atPartner ? "" : "primary"} onClick={() => talkTo.current()}>Talk to {keeper.short}</button>}
+        {!refused && partners.map((p) => <button key={p.keeper.id} className={atPartner === p ? "primary" : ""} onClick={() => talkTo.current(p)}>Talk to {p.keeper.short}</button>)}
         <button className={atDoor ? "primary" : ""} onClick={onLeave}>Leave</button>
       </HudBar>}
       {bag && <InventoryScreen key={me.player.id} me={me} refresh={refresh} onClose={closeBag} onLogbook={() => { closeBag(); setBook(true); }} />}

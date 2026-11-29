@@ -1,5 +1,5 @@
 // The townsfolk talking among themselves: now and then two of them standing near each other (two regulars, or a
-// regular and Old Tam at his bar or Hollis by his pillar) have a few words, each line hung over the speaker's head.
+// regular and Old Tam at his bar) have a few words, each line hung over the speaker's head.
 //
 // Like where the regulars are (wander.ts), who talks when and what is said follows from the crew and the clock
 // alone, so everyone in a crew hears the same exchange at the same moment, and nothing is stored or sent. Two kinds
@@ -15,7 +15,7 @@
 
 import { hexDistance, type HexPos } from "@gantt-quest/core";
 import { harborSky } from "./gameclock";
-import { PUB_BARKEEP, PUB_BARKEEP_POS, PUB_DEALER, PUB_DEALER_POS } from "./pub";
+import { PUB_BARKEEP, PUB_BARKEEP_POS } from "./pub";
 import type { RegularId } from "./regulars";
 import { makeRng, seedFromString } from "./rng";
 import { regularAbout, regularsAbout } from "./wander";
@@ -40,9 +40,9 @@ const NEAR = 2;
 const NEAR_BAR = 3;
 const NEAR_OUT = 4;
 
-/** Who can talk: a regular by id, Old Tam or Hollis. */
-type Who = RegularId | "barkeep" | "dealer";
-const unitOf = (who: Who) => (who === "barkeep" ? PUB_BARKEEP.id : who === "dealer" ? PUB_DEALER.id : `regular:${who}`);
+/** Who can talk: a regular by id, or Old Tam. */
+type Who = RegularId | "barkeep";
+const unitOf = (who: Who) => (who === "barkeep" ? PUB_BARKEEP.id : `regular:${who}`);
 
 /** A line said in an exchange, and when (epoch ms), by the speaker's unit id in the scene. */
 export interface BanterLine {
@@ -87,7 +87,7 @@ export function gossipKey(g: Gossip): string {
 interface Exchange {
   lines: ["a" | "b", string][];
   pair?: [Who, Who];
-  a?: "regular" | "barkeep" | "dealer";
+  a?: "regular" | "barkeep";
   b?: "regular";
   when?: { night?: boolean; storm?: boolean; place?: "pub" | "harbor" };
 }
@@ -142,12 +142,6 @@ const EXCHANGES: Exchange[] = [
   { a: "barkeep", b: R, lines: [["a", "Stew's on."], ["b", "What's in it?"], ["a", "Don't ask."]] },
   { a: "barkeep", b: R, lines: [["a", "You paying for that?"], ["b", "Put it on the slate."], ["a", "The slate's full."]] },
   { a: "barkeep", b: R, lines: [["a", "Wipe your boots next time."], ["b", "I did."], ["a", "Wipe them harder."]] },
-  // Hollis, to a regular near his pillar.
-  { a: "dealer", b: R, lines: [["a", "Got any iron going spare?"], ["b", "Only my nerves."], ["a", "Prices on those are down."]] },
-  { a: "dealer", b: R, lines: [["b", "What's copper fetching today?"], ["a", "More than you'd think. Less than you'd hope."]] },
-  { a: "dealer", b: R, lines: [["a", "Bring me wood by Friday and I'll make it worth your while."], ["b", "What's Friday?"], ["a", "Soon."]] },
-  { a: "dealer", b: R, lines: [["a", "Copper's up."], ["b", "Is that good?"], ["a", "For me."]] },
-  { a: "dealer", b: R, lines: [["b", "Buy my old nails?"], ["a", "Bent ones go for half."], ["b", "They're all bent."]] },
 ];
 
 /**
@@ -216,16 +210,16 @@ interface Person {
   standing: boolean;
 }
 
-/** Who is about in a place at `t`: the day's regulars there, and in the pub Old Tam and Hollis, who never leave it. */
+/** Who is about in a place at `t`: the day's regulars there, and in the pub Old Tam, who never leaves it. */
 function folk(crewId: string, place: "pub" | "harbor", t: number): Person[] {
   const regs: Person[] = regularsAbout(crewId, t)
     .filter((r) => r.place === place)
     .map((r) => ({ who: r.id, pos: r.pos, standing: !r.walking }));
   if (place === "harbor") return regs;
-  return [{ who: "barkeep", pos: PUB_BARKEEP_POS, standing: true }, { who: "dealer", pos: PUB_DEALER_POS, standing: true }, ...regs];
+  return [{ who: "barkeep", pos: PUB_BARKEEP_POS, standing: true }, ...regs];
 }
 
-const isRegular = (who: Who): who is RegularId => who !== "barkeep" && who !== "dealer";
+const isRegular = (who: Who): who is RegularId => who !== "barkeep";
 const fits = (role: Exchange["a"], who: Who) => (role === "regular" ? isRegular(who) : role === who);
 
 /** Whether `p` will stand where it does now through to `until` (a regular might set off mid-sentence). */
@@ -260,7 +254,7 @@ function slotTalk(crewId: string, place: "pub" | "harbor", slot: number, gossip:
   const sky = harborSky(start);
   const day = Math.floor(start / DAY_MS);
 
-  // Every pair near enough, either way round (never Tam and Hollis alone together).
+  // Every pair near enough, either way round.
   const pairs: [Person, Person][] = [];
   for (const a of people) {
     for (const b of people) {

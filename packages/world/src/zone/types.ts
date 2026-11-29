@@ -6,8 +6,10 @@
 // (what each ability does on the tiles), surfaces.ts (the ground), ai.ts
 // (the enemy's turn) and zone.ts (the reducer that ties them together).
 
+import type { VoyageOptions, VoyageState } from "../voyage/voyage";
+import type { Salvage, SeaThingId } from "../voyage/seathings";
 import type { HexPos, Stats } from "@gantt-quest/core";
-import type { EffectKind, Inflict } from "../content";
+import type { EffectKind, Element, Inflict } from "../content";
 import type { Dice } from "./rules";
 import type { ItemDef, Outfit, Perks } from "../gear";
 import type { ResourceKind, Resources } from "../hut";
@@ -275,6 +277,16 @@ export interface ZoneOptions {
   stone?: number;
   /** The climate it lies in, on a map the atlas made (left out for the greenwood): its ground is painted to suit. */
   clime?: Clime;
+  /**
+   * An island the party comes to by boat (every place out under the sky on the atlas): the sea lies all round its
+   * land, and the party comes ashore on a beach with the boat drawn up behind them (zone/sites.ts `shoreOf`).
+   */
+  isle?: boolean;
+  /**
+   * A voyage (voyage/voyage.ts): the map is the deck of this ship with the sea round it, not a place. Nothing
+   * else here lays its ground; `level` is how dangerous the water is, and `party` how many the boarders are sized for.
+   */
+  voyage?: VoyageOptions;
 }
 
 /**
@@ -363,6 +375,8 @@ export interface ZoneState {
    * Server time, in ms, as the room told it. Missing until the room first tells the time.
    */
   clock?: { at: number; torchAt: number };
+  /** On a voyage's map: the sea, the hull and the hold (voyage/voyage.ts). */
+  voyage?: VoyageState;
   /**
    * Each hero's last walk out of a fight, while nothing has come of it (zone.ts, move): where it set off, the hexes
    * it went through, and when (server time). A walk clicked while it is still being played on screen may call it off
@@ -386,6 +400,8 @@ export interface ZoneState {
   aiOff?: boolean;
   /** Dev switch: a hero brought to 0 HP stays on their feet, and goes on fighting at 0. */
   undying?: boolean;
+  /** Dev switch: on a voyage no trouble comes aboard (voyage/trouble.ts: no squid, no boarders), even what meets her; rocks and salvage still drift by. */
+  calmSea?: boolean;
   /** Dev switch: a turn in a fight has no time limit (the server sets no deadline). */
   timerOff?: boolean;
   /**
@@ -464,6 +480,14 @@ export type DevOp =
   | { op: "next_turn"; round?: boolean }
   /** Heroes cannot go down: 0 HP does nothing. */
   | { op: "undying"; on: boolean }
+  /** Calm seas on a voyage: none of the sea's trouble comes while it is on (ZoneState calmSea). */
+  | { op: "calm_sea"; on: boolean }
+  /** On a voyage: spring a leak in her hull, as if something had struck her (to try the hold out). */
+  | { op: "leak" }
+  /** On a voyage: put so much wood into her hold (to try patching). */
+  | { op: "stock"; wood: number }
+  /** On a voyage: put a thing of this kind adrift at `x`, `y` in her frame (to try it: a powder keg ahead). */
+  | { op: "adrift"; kind: SeaThingId; x: number; y: number }
   /** No time limit on a turn in a fight. */
   | { op: "timer"; off: boolean }
   /** Heroes take no turns (ZoneState.heroesIdle). */
@@ -514,6 +538,18 @@ export type ZoneAction =
   | { type: "forage"; by: string; unit: string; poi: string }
   /** Unlock a locked door from beside it with a key off the ring, or force it without one. */
   | { type: "unlock"; by: string; unit: string; poi: string }
+  /** On a voyage: loose a harpoon from a gun the hero stands at, along `aim` (in the ship's frame: starboard, ahead; any length). */
+  | { type: "harpoon"; by: string; unit: string; station: string; aim: { x: number; y: number } }
+  /** On a voyage: fire a cannon the hero stands at, at something in the water on its side. In a fight it costs an action. */
+  /**
+   * At an enemy in the water (`target`, in a fight), at something adrift (`adrift`, its number in the sea, out of one),
+   * or at a spot (`aim`, from the gun in her frame): whatever is there, if anything, is what it hits.
+   */
+  | { type: "cannon"; by: string; unit: string; station: string; target?: string; adrift?: number; aim?: { x: number; y: number } }
+  /** Below deck, at the hatch: patch leak `leak` with wood from the hold (voyage.ts patchLeak). */
+  | { type: "patch"; by: string; unit: string; leak: number }
+  /** On a voyage: put the helm over a lane, to port (-1) or starboard (1), from beside it. */
+  | { type: "steer"; by: string; unit: string; dir: -1 | 1 }
   /** The server's own, never a client's: the time now, so time out of a fight can pass (zone/clock.ts). */
   | { type: "time"; now: number }
   | { type: "end_turn"; by: string; unit: string }
@@ -525,7 +561,7 @@ export type ZoneAction =
   | { type: "dev"; by: string; dev: DevOp };
 
 /** Action types a player's client may send. `dev` is let through only on a development deployment. */
-export const ZONE_CLIENT_ACTIONS: ReadonlySet<ZoneAction["type"]> = new Set(["move", "use", "common", "throw", "drink", "light", "pickup", "stow", "open", "loot", "take", "unlock", "forage", "end_turn", "dev"]);
+export const ZONE_CLIENT_ACTIONS: ReadonlySet<ZoneAction["type"]> = new Set(["move", "use", "common", "throw", "drink", "light", "pickup", "stow", "open", "loot", "take", "unlock", "forage", "harpoon", "steer", "cannon", "patch", "end_turn", "dev"]);
 
 /** One d20 roll, as shown on the roll card. */
 export interface Roll {
@@ -625,7 +661,7 @@ export type ZoneEvent =
    * `dice`: what was rolled for it, where dice were. `splash`: not struck itself, but caught by the shock of the same
    * blow landing on someone beside it (EnemyAbilityDef `splash`).
    */
-  | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; dice?: Rolled; splash?: boolean }
+  | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
   | { t: "miss"; actor: string; target: string; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string }
   | { t: "heal"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; dice?: Rolled }
   /** Someone drops off a height (shoved off it, or leaping from too high): how many levels. The harm follows as a `hit` by "fall". */
@@ -633,10 +669,11 @@ export type ZoneEvent =
   /** Someone knocked toward a drop or a pit (`at`) catches the edge, and stays where they are. */
   | { t: "held"; id: string; at: HexPos }
   /** Someone goes into a pit: deep water, lava, or over the edge of the land. An enemy is gone; a hero is hauled back to the brink, down. */
-  | { t: "sunk"; id: string; by: string | null; from: HexPos; into: HexPos; pit: "water" | "lava" | "void" }
+  /** `hauled`: they are pulled back out onto the brink (a hero), not gone for good (an enemy). */
+  | { t: "sunk"; id: string; by: string | null; from: HexPos; into: HexPos; pit: "water" | "lava" | "void"; hauled?: true }
   /** A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone). */
   | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[] }
-  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number }
+  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element }
   /** Weather made over some hexes, or (`kind` null) cleared from them. */
   | { t: "weather"; kind: WeatherKind | null; hexes: HexPos[]; by: string }
   | { t: "skip"; id: string; kind: Condition }
@@ -710,7 +747,27 @@ export type ZoneEvent =
   /** The last enemy group on the map is gone. */
   | { t: "cleared" }
   /** A map the atlas made has been cleared: its experience is paid (the `spoils` before this), and its spoils lie at `spot` for the taking. */
-  | { t: "bounty"; spot?: string };
+  | { t: "bounty"; spot?: string }
+  /** On a voyage. A harpoon loosed from a station by a hero: what it took (`n`, the thing's number in the sea), if anything, and whether that is aboard (`haul`) or wants another line (`needs`). */
+  | { t: "harpooned"; id: string; station: string; aim: { x: number; y: number }; n?: number; kind?: string; haul?: Salvage[]; needs?: number }
+  | { t: "steered"; id: string; dir: -1 | 1 }
+  /** Something adrift struck the hull, and took so much off it. */
+  | { t: "hull_struck"; n: number; kind: string; hull: number }
+  /** A body emptied of all it held is cleared away (zone/loot.ts clearsLooted): on a ship, put over the side. */
+  | { t: "cleared_body"; spot: string; pos: HexPos }
+  /** Powder adrift went up (voyage.ts burst): where, in her frame; what it took off her hull; what went with it, sunk (`caught`) or in pieces (`broke`). */
+  | { t: "blew_up"; n: number; kind: string; x: number; y: number; hull: number; caught: number[]; broke?: number[] }
+  /** Boarders are over the rail (`what`: "board"), or something has surfaced beside the hull ("surface"). */
+  | { t: "boarded"; group: string; units: string[]; what?: "board" | "surface" }
+  /** A cannon was fired from a station by a hero, at a unit in the water. */
+  | { t: "cannon"; id: string; station: string; target: string }
+  /** A cannon fired on something adrift: thing `n` hit, `left` more balls to sink it, or sunk (and what its band was worth to each hero). */
+  /** A leak below patched with wood from the hold, by `id`. */
+  | { t: "patched"; id: string; leak: number }
+  /** A cannon fired out over the water: at `aim` (from the gun, her frame); thing `n` hit (`left` more balls to sink it, or sunk, or broken), or nothing. */
+  | { t: "blasted"; id: string; station: string; aim?: { x: number; y: number }; n?: number; kind?: string; left?: number; sunk?: true; broke?: number[]; xp?: number }
+  /** The voyage is over: through the stretch (each hero's share of the hold is paid), or sunk. */
+  | { t: "voyage_over"; outcome: "through" | "sunk" };
 
 /** Things the server must carry out: what a player's own hero earned, from a won fight or a chest. */
 export type ZoneEffect = {

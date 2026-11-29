@@ -1554,6 +1554,10 @@ interface Anim {
   oars: number;
   /** A stage of getting up off the ground, for a rig that has them (see Rig.getUp); null otherwise. */
   getUp: GetUp | null;
+  /** In open water: a creature of the sea swims low in it and rides the swell; out of it (come aboard), it stands. */
+  afloat: boolean;
+  /** Both hands on something before them (a harpoon gun's handle): standing, arms forward, what was in hand put away. */
+  grip: boolean;
 }
 
 /**
@@ -3891,6 +3895,20 @@ function biped(top: THREE.Group, parts: Part[], drawnElbow = ELBOW) {
       armL.joint.rotation.set(reach + a.breath * 0.02, 0, 0.1 - 0.05 * k);
       armR.joint.rotation.set(rest.armR, 0, -0.1 - a.breath * 0.015);
       head.joint.rotation.x = a.breath * 0.02;
+      return;
+    }
+    if (a.grip) {
+      // Both hands on a handle before them at waist height (a harpoon gun's), standing square behind it, leaning in a
+      // little, breathing; what was in hand is put away meanwhile (see `heldAway`).
+      thighL.joint.rotation.set(-0.12, 0, 0.06);
+      thighR.joint.rotation.set(0.1, 0, -0.06);
+      shinL.joint.rotation.x = 0.16;
+      shinR.joint.rotation.x = 0.05;
+      armL.joint.rotation.set(-0.95 + a.breath * 0.02, 0, -0.18);
+      armR.joint.rotation.set(-0.95 - a.breath * 0.02, 0, 0.18);
+      foreL.joint.rotation.x = foreR.joint.rotation.x = -0.55;
+      top.rotation.x = 0.1;
+      head.joint.rotation.x = -0.06 + a.breath * 0.02;
       return;
     }
     thighL.joint.rotation.set(a.swing * 0.8, 0, 0);
@@ -10547,6 +10565,58 @@ function dummy(top: THREE.Group): Rig {
   return { parts: [body], animate };
 }
 
+/**
+ * A spitting squid, up out of the water beside a ship: a tall mantle with fins at its tip, two great eyes at the
+ * waterline, and arms curled out round its foot. In the water it rides the swell; aboard, it stands on its arms on
+ * the deck (Anim.afloat). It rears back to spit.
+ */
+function squid(top: THREE.Group): Rig {
+  const skin = "#b8485a";
+  const dark = "#7d2a3c";
+  const pale = "#e7a2a8";
+  const body = new Part(top, 0, 0, 0);
+  // The mantle, standing up out of the water and narrowing to a point.
+  body.loft(skin, [[0, 3.1, 3.1], [3, 3.6, 3.5], [7.5, 3.2, 3.1], [11.5, 2.2, 2.1], [14.5, 1.1, 1.05], [16, 0.25, 0.25]], 10);
+  // Fins at the tip, and dark spots down its back.
+  for (const s of [-1, 1]) body.shape(dark, [[0, 11, 0], [s * 3.4, 13.6, 0], [s * 2.6, 15.2, 0], [0, 15.6, 0]], 0, 0, -0.2);
+  for (let i = 0; i < 4; i++) spot(body, dark, 0.7 - i * 0.08, 0.2, 0.4, (i % 2 ? 1 : -1) * 0.9, 4.5 + i * 2.4, -2.9);
+  // Two great eyes, low on the mantle where it meets the water, and a pale mouth between them.
+  for (const s of [-1, 1]) {
+    body.ball("#f3ead8", 0.95, s * 1.8, 3, 2.75, 1, [1, 1, 0.6]);
+    body.ball(OUTLINE, 0.55, s * 1.85, 3, 3.25, 1, [1, 1, 0.5]);
+  }
+  body.ball(pale, 0.7, 0, 1.4, 3.1, 1, [1.2, 0.6, 0.6]);
+  // Arms curled out round its foot, at the waterline, and two longer tentacles reaching up.
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.3;
+    const [x, z] = [Math.cos(a), Math.sin(a)];
+    strut(body, skin, [x * 2.6, 0.6, z * 2.6], [x * 5.6, 0.2, z * 5.6], 0.55);
+    strut(body, skin, [x * 5.6, 0.2, z * 5.6], [x * 6.8, 1.4, z * 6.8], 0.4);
+  }
+  for (const s of [-1, 1]) {
+    strut(body, skin, [s * 3, 1.2, 1.4], [s * 6, 7, 2.4], 0.45);
+    strut(body, skin, [s * 6, 7, 2.4], [s * 5.2, 9.6, 3.2], 0.35);
+    body.ball(pale, 0.7, s * 5.2, 9.6, 3.2, 1, [1, 1.3, 1]);
+  }
+  const animate = (a: Anim) => {
+    if (a.lying) {
+      top.rotation.set(0, 0, HALF_PI * 0.9);
+      top.position.set(0, -2, 0);
+      return;
+    }
+    // In the water it rides the swell, sunk to its eyes. Come aboard, it stands up on its curled arms on the deck and
+    // sways where it stands. Either way it rears back as it spits.
+    if (a.afloat) {
+      top.rotation.set(-a.strike * 0.35 + Math.sin(a.t * 1.3) * 0.04, 0, Math.sin(a.t * 0.9) * 0.06);
+      top.position.set(0, Math.sin(a.t * 1.6) * 0.5 - 1, 0);
+    } else {
+      top.rotation.set(-a.strike * 0.35 + Math.sin(a.t * 1.1) * 0.03, 0, Math.sin(a.t * 0.8) * 0.05);
+      top.position.set(0, Math.abs(Math.sin(a.t * 1.4)) * 0.15, 0);
+    }
+  };
+  return { parts: [body], animate, clean: true };
+}
+
 function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep: boolean): Rig {
   if (outfit) return person(top, look, outfit, asleep);
   switch (kind) {
@@ -10560,6 +10630,8 @@ function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | und
       return bear(top, "#4a3426", "#2a1d15", "#8a7a6a", "#ff4d4d", "#3b291d");
     case "dummy":
       return dummy(top);
+    case "squid":
+      return squid(top);
     case "shade":
       return ghost(top);
     case "haunt":
@@ -11027,6 +11099,10 @@ export interface FigurePose {
   rowing?: number;
   /** Speaking: a townsperson's mouth opens and shuts (only a townsperson's face has a mouth that moves; see lowHead). */
   talking?: boolean;
+  /** Over open water (see Anim.afloat). */
+  afloat?: boolean;
+  /** Working something with both hands before them (see Anim.grip): a person only. */
+  grip?: boolean;
 }
 
 /** How far below a seat's top a seated figure's origin goes, as a share of its size: its hips, less half a thigh. */
@@ -11325,15 +11401,16 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
     const want = p.walking ? Math.sin(p.stride * 3.6) : 0;
     swing += (want - swing) * Math.min(1, dt * 20);
     const rowing = p.rowing !== undefined && !!rig.hands && !p.lying;
-    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind))) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null };
+    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind))) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands };
     // A rig with no animations of its own is leant into a blow, and a little into a hit, easing off as it always has.
     if (action && !rig.acts && !anim.act) anim.strike = Math.max(anim.strike, Math.min(1, (action.kind === "hit" ? 0.5 : 1.8) * Math.exp(-8 * since)));
     if (sling) stow(sling, p.walking, Math.max(anim.strike, anim.act && anim.act.kind !== "hit" ? 1 : 0), dt);
-    // At the oars, whatever was in hand is laid down in the boat; it is back in hand once they step ashore.
-    if (rig.hands && rowing !== heldAway) {
-      heldAway = rowing;
-      for (const hand of rig.hands) for (const held of hand.children) held.visible = !rowing;
-      for (const thing of rig.carried ?? []) thing.visible = !rowing;
+    // At the oars (or both hands on a gun's handle), whatever was in hand is put away; it is back in hand after.
+    const away = rowing || anim.grip;
+    if (rig.hands && away !== heldAway) {
+      heldAway = away;
+      for (const hand of rig.hands) for (const held of hand.children) held.visible = !away;
+      for (const thing of rig.carried ?? []) thing.visible = !away;
     }
     // Up off the ground (from a fall, or from lying down): it gets up from how it lay, not all at once.
     if (wasLying && !p.lying && !first) {

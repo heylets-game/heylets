@@ -558,6 +558,8 @@
 .fl-mod.even .against, .fr-who em.even .against { color: var(--f-bad); }
 .fl-math .fl-mod.half { color: #9ec9ff; }
 .fl-math .fl-mod.blk { color: #d6dde8; border: none; padding: 0; text-transform: none; font-size: 12px; }
+/* A hit of something the target is weak to (fire on a squid). */
+.fl-math .fl-mod.weak { color: #ffb36b; border-color: rgba(255, 179, 107, 0.5); }
 .fl-parts { display: flex; flex-wrap: wrap; gap: 3px 4px; margin-top: 3px; }
 .fl-part { padding: 0 6px 1px; font-size: 10.5px; }
 .fl-math .fl-mod.swung { color: #fff; background: color-mix(in srgb, var(--f-good) 30%, transparent); }

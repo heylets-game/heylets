@@ -3,7 +3,9 @@
 // stock for gold, and haggle; the galley's cook has nothing to sell. And
 // inside the Lapidary, which is the same kind of room with its own keeper,
 // but was never a crew project: it stands from the start, since nobody goes
-// out on the atlas without a lodestone (lapidary.ts).
+// out on the atlas without a lodestone (lapidary.ts). Charter & Trade is also
+// where Hollis Crane, the trader, keeps his board and his contracts (dealer.ts):
+// a second figure in the room, with his own spot (`partners`).
 //
 // The rooms work like the pub's (a fixed room, fixed fittings that are walked
 // around) but nobody else is in them: a customer walks about their own copy,
@@ -59,6 +61,35 @@ export interface Keeper {
   line: string;
 }
 
+/**
+ * Hollis Crane, the Harbor's trader in materials: he buys what is brought in, sells what is short, and offers supply
+ * contracts (dealer.ts). He works out of Charter & Trade, beside the chartmaker.
+ */
+export const DEALER = {
+  id: "dealer",
+  name: "Hollis Crane",
+  short: "Hollis",
+  trade: "the trader",
+  look: "dealer",
+  hello: "Wood, stone, iron, the lot. If it can be carried, I'll buy it, and if you're short, I'll sell it.",
+  line: "Prices move with the tide. Mine move a little faster.",
+} as const satisfies Keeper;
+
+/**
+ * Someone else who works out of a keeper's house, at a spot of their own: drawn standing there, walked up to and
+ * talked to like the keeper. What talking to them opens is their own business (`deals`), which the client knows how
+ * to show. A new kind of business is a new `deals` and its panel; a new partner anywhere is a line in `partners`.
+ */
+export interface KeeperPartner {
+  keeper: Keeper;
+  /** Where they stand. Nobody else does. */
+  pos: HexPos;
+  /** Where a customer stands to deal with them. */
+  stand: HexPos;
+  /** What they do for customers: "materials" is buying, selling and supply contracts (dealer.ts). */
+  deals: "materials";
+}
+
 export interface KeeperFitting {
   id: number;
   model: string;
@@ -93,6 +124,8 @@ export interface KeeperPlace {
   work: KeeperWork;
   /** Wall pieces to hang, one model each, spread along the back and side walls (see keeperWallPieces). */
   wall?: string[];
+  /** Others who work here too, each at a spot of their own. */
+  partners?: KeeperPartner[];
 }
 
 /** A piece hung on a wall: on the wall hex `pos`, on its side `side` that faces the floor, its top `y` up from the floor. */
@@ -228,8 +261,8 @@ export const KEEPER_PLACES: Record<KeeperHouse, KeeperPlace> = {
   },
   lapidary: {
     shop: "lapidary",
-    title: "The Lapidary",
-    keeper: { id: "keeper:lapidary", name: "Tilda Glint", short: "Tilda", trade: "the lapidary", look: "keeper_lapidary", hello: "Hold it up to the lamp. Let's see what you have.", line: "Every stone has a flaw. I charge for finding it." },
+    title: "Charter & Trade",
+    keeper: { id: "keeper:lapidary", name: "Tilda Glint", short: "Tilda", trade: "the chartmaker", look: "keeper_lapidary", hello: "Lay it flat under the lamp. Let's see what you have.", line: "Every chart has an error. I charge for finding it." },
     keeperPos: KEEPER_POS,
     stand: KEEPER_STAND,
     work: { how: "grind", fitting: 3 },
@@ -244,28 +277,34 @@ export const KEEPER_PLACES: Record<KeeperHouse, KeeperPlace> = {
       fit(3, "lap_wheel", 3, 2, 0, WORK_PULL),
       fit(4, "gem_table", 5, 2),
       // Shelves of rough stone and split geodes along the back wall, one of them with a candle on it; the bin
-      // of rough waiting to be cut down the side.
+      // of rough waiting to be cut in the near corner.
       fit(5, "stone_shelf", 1, 1),
       fit(6, "stone_shelf_lit", 6, 1),
-      fit(7, "rough_bin", 7, 2),
+      fit(7, "rough_bin", 1, 5),
       // The lamp is kept out here too: her work lamp, the case, the table's candle and a candle on a barrel light the shop.
       fit(8, "workbench_lit", 1, 3),
-      fit(9, "crate", 1, 5),
       fit(10, "barrel_lit", 6, 5),
+      // Hollis's end of the shop: a counter at his elbow, and sacks of what he has bought in down the side.
+      fit(11, "shop_counter", 7, 2),
+      fit(12, "sacks", 7, 4),
     ],
+    // Hollis at his counter at the far end, the other side of the chartmaker's table, facing the room.
+    partners: [{ keeper: DEALER, pos: at(6, 2), stand: at(6, 3), deals: "materials" }],
   },
 };
 
 /** A shop's room: the same every time. The hex in front of the keeper is a place to stand, not an obstacle. */
 export function keeperRoom(shop: KeeperHouse): WorldMap {
   const room = buildRoom(KEEPER_GRID);
-  return { ...room, pois: [...room.pois, harborPoi("keeper", "dealer", KEEPER_PLACES[shop].stand)] };
+  const place = KEEPER_PLACES[shop];
+  const partners = (place.partners ?? []).map((p) => harborPoi(p.keeper.id, "dealer", p.stand));
+  return { ...room, pois: [...room.pois, harborPoi("keeper", "dealer", place.stand), ...partners] };
 }
 
-/** A walkable route across a shop, or null. The fittings are walked around, and the keeper's spot is theirs alone. */
+/** A walkable route across a shop, or null. The fittings are walked around, and the keeper's spot (and any partner's) is theirs alone. */
 export function keeperPath(shop: KeeperHouse, room: WorldMap, from: HexPos, to: HexPos): HexPos[] | null {
   const place = KEEPER_PLACES[shop];
-  return hutPath(room, [...place.fittings, place.keeperPos], from, to);
+  return hutPath(room, [...place.fittings, place.keeperPos, ...(place.partners ?? []).map((p) => p.pos)], from, to);
 }
 
 // ---------- haggling ----------

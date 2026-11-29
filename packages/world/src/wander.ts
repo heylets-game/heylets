@@ -12,7 +12,7 @@ import { DAWN, DUSK, GAME_DAY_MS } from "./gameclock";
 import { gatherDay } from "./gather";
 import { HARBOR_BOARD, HARBOR_BRIDGE, HARBOR_GATHER, HARBOR_LIGHTHOUSE, HARBOR_PIERS, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WELL, HARBOR_WORKS, generateHarbor, harborPath } from "./harbor";
 import { tileAt, type WorldMap } from "./map";
-import { PUB_COUNTER, PUB_DEALER_STAND, PUB_GRID, PUB_LEADERBOARD, PUB_TRADER, pubPath, pubRoom } from "./pub";
+import { PUB_COUNTER, PUB_GRID, PUB_LEADERBOARD, PUB_TRADER, pubPath, pubRoom } from "./pub";
 import { regularsOn, type RegularId } from "./regulars";
 import { makeRng, seedFromString, type Rng } from "./rng";
 
@@ -71,7 +71,7 @@ function pubPlaces() {
   if (pub) return pub;
   const room = pubRoom();
   const door = room.pois.find((p) => p.kind === "door")!.pos;
-  const busy = [door, PUB_COUNTER, PUB_TRADER, PUB_DEALER_STAND, PUB_LEADERBOARD.stand, ...room.pois.map((p) => p.pos)];
+  const busy = [door, PUB_COUNTER, PUB_TRADER, PUB_LEADERBOARD.stand, ...room.pois.map((p) => p.pos)];
   const spots: HexPos[] = [];
   for (let r = 0; r < PUB_GRID.rows; r++) {
     for (let col = 0; col < PUB_GRID.cols; col++) {

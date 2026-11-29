@@ -24,17 +24,17 @@
 //
 // Nothing is shown of a place until it is clicked: then a small panel
 // stands beside it, and goes with it as the map is moved. It holds the
-// place's one slot, for a lodestone (packages/world/src/lodestone.ts): a
+// place's one slot, for a charter (a lodestone, in the code: packages/world/src/lodestone.ts): a
 // stone out of the hero's own pack is put into it before setting out, and is
 // spent as the map is made, with what it carries added to the place's own.
 // Anywhere but beside the Harbor there must be one. What a stone carries is
-// told by pointing at it. Stones are cut and worked down in the Harbor, at
-// the Lapidary, before coming up here.
+// told by pointing at it. They are drawn up and worked down in the Harbor,
+// at Charter & Trade, before coming up here.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
-import { HARBOR_WAYGATE, musterOpen } from "@gantt-quest/world";
+import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, PASSAGES, STARTING_SHIP, sailProblem, shipById, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
+import { HARBOR_SHIP, musterOpen } from "@gantt-quest/world";
 import { MusterPanel, useMuster } from "./Muster";
 import { api, type Chart, type ChartNode, type Me } from "../api";
 import { useAudioScene } from "../audio/useAudioScene";
@@ -45,12 +45,15 @@ import { worldToHex } from "../render/footsteps";
 import { WorldRenderer, type RenderState } from "../render/WorldRenderer";
 import { uiZoom } from "../uiScale";
 import { AtlasCloud, CLOUD_TOP } from "./AtlasCloud";
+import { AtlasInk, INK_TOP } from "./AtlasInk";
 import { AtlasLayer, type AtlasMark, type AtlasRoute, type Rise } from "./AtlasLayer";
 import { dragSource, useDropTarget } from "../dragDrop";
 import { joinOk } from "../joinWarning";
+import { TopBar, type TopBarItem } from "../ui/TopBar";
+import { ANCHOR, LEAVE, SACK, WRENCH } from "../ui/menuIcons";
 import "./atlas.css";
 
-type Known = Extract<ChartNode, { state: "harbor" | "cleared" | "open" }>;
+type Known = Extract<ChartNode, { state: "harbor" | "cleared" | "open" | "beyond" }>;
 const known = (n: ChartNode | undefined): n is Known => !!n && n.state !== "fogged";
 /** The climate a place lies in, as the card says it. */
 const CLIME: Record<Known["clime"], string> = { greenwood: "the Greenwood", frost: "the Frost", dunes: "the Dunes", mire: "the Mire", ash: "the Ashlands" };
@@ -85,6 +88,8 @@ const OPENING_MS = 3600;
 /** How far to the side of its place the panel for it stands, in pixels, and how near the edge of the view it may come. */
 const PANEL_OUT = 34;
 const PANEL_EDGE = 10;
+/** And kept this far down from the top of the screen, clear of the atlas's bar (ui/TopBar.tsx). */
+const PANEL_TOP = 64;
 /** Where a place picked before setting out is remembered, so coming back lands on it. */
 const FOCUS_KEY = "gq.atlas.at";
 
@@ -107,6 +112,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   const [centre, setCentre] = useState<HexPos | null>(null);
   const layer = useRef<AtlasLayer | null>(null);
   const cloud = useRef<AtlasCloud | null>(null);
+  const ink = useRef<AtlasInk | null>(null);
   /** Opened from the Harbor (not come back to from a map): it opens grandly, the title holding the screen while the cloud parts. */
   const [opening, setOpening] = useState(() => picked === null);
   /** The world is on the screen (it is made behind a veil first): the opening starts from here. */
@@ -220,13 +226,25 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     return steps;
   }, [byId, picked, routes]);
 
+  /** The sea passages with something on them, beaten or not: each is marked on its route and can be picked. */
+  const passages = useMemo(() => (chart?.passages ?? []).filter((p) => p.kind !== "calm"), [chart]);
+  const seas = useRef(passages);
+  seas.current = passages;
+  const sea = passages.find((p) => p.id === picked) ?? null;
+  /** Why the crew's ship cannot set out for somewhere this far out (too far, or her hull holed), or null: the server's own rule (voyage/ships.ts). */
+  const shipDef = shipById(chart?.ship?.id) ?? STARTING_SHIP;
+  const cannotSail = (ring: number, place: string) => (chart?.ship ? sailProblem(shipDef, chart.ship.hull, ring, place) : null);
+  const seaBarred = sea && !sea.zone ? cannotSail(sea.ring, PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].name) : null;
   const at = useRef({ near, centre });
   at.current = { near, centre };
   /** The place standing on a hex of the world, or on one beside it. */
   const placeAt = (pos: HexPos | null): string | null => {
     if (!pos) return null;
     const best = at.current.near.filter(known).map((n) => ({ n, d: hexDistance(n.hex, pos) })).sort((a, b) => a.d - b.d)[0];
-    return best && best.d <= 1 ? best.n.id : null;
+    if (best && best.d <= 1) return best.n.id;
+    // Or a sea passage's mark, halfway along its route.
+    const water = seas.current.map((p) => ({ p, d: hexDistance(p.hex, pos) })).sort((a, b) => a.d - b.d)[0];
+    return water && water.d <= 1 ? water.p.id : null;
   };
   const point = useRef(placeAt);
   point.current = placeAt;
@@ -239,10 +257,13 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     renderer.current = view;
     cloud.current = new AtlasCloud(view, ATLAS_VIEW);
     layer.current = new AtlasLayer(view);
+    ink.current = new AtlasInk(view, ATLAS_VIEW);
     // Dev server only: the cloud and the places, to poke at from the console.
     if (import.meta.env.DEV) (globalThis as { __gqAtlas?: unknown }).__gqAtlas = { cloud: cloud.current, layer: layer.current };
     return () => {
       layer.current?.dispose();
+      ink.current?.dispose();
+      ink.current = null;
       cloud.current?.dispose();
       layer.current = cloud.current = null;
       renderer.current = null;
@@ -266,10 +287,12 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     };
     view.setState(scene);
     over.set(world.clear, centre);
+    ink.current?.set(chart.seed, centre, ATLAS_VIEW, world.map.tiles);
     // On the ground where the cloud has lifted (or is thin enough to see through), on top of the cloud elsewhere.
     const rise: Rise = (x, z) => {
       const ground = view.groundAt(x, z);
-      return ground && over.over(worldToHex(x, z)) < 0.5 ? { y: ground.top, aloft: false } : { y: CLOUD_TOP + 0.04, aloft: true };
+      // (On the water, over the ink that lies on it: AtlasInk.ts INK_TOP.)
+      return ground && over.over(worldToHex(x, z)) < 0.5 ? { y: ground.biome === "water" ? Math.max(ground.top, INK_TOP) : ground.top, aloft: false } : { y: CLOUD_TOP + 0.04, aloft: true };
     };
     const marks = near.map<AtlasMark>((n) => ({
       id: n.id,
@@ -277,8 +300,10 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       look: n.state,
       ...(known(n) && (n.kind === "lookout" || n.kind === "lair") ? { crown: n.kind } : {}),
       // A mote for everything odd about it, what a lodestone has added among them.
-      ...(known(n) && n.state === "open" ? { motes: stoneOn(n, n.stone ?? []).mods.map((id) => modEffect(id).kind), busy: !!n.zone, danger: Math.min(1.2, (n.level - 1) * 0.12) } : {}),
+      ...(known(n) && (n.state === "open" || n.state === "beyond") ? { motes: stoneOn(n, n.stone ?? []).mods.map((id) => modEffect(id).kind), busy: !!n.zone, danger: Math.min(1.2, (n.level - 1) * 0.12) } : {}),
     }));
+    // A passage is marked as a place is: blue while it is there to be sailed, green once beaten.
+    for (const p of passages) marks.push({ id: p.id, hex: p.hex, look: p.state === "cleared" ? "cleared" : "open", ...(p.state === "open" ? { busy: !!p.zone, danger: Math.min(1.2, (p.level - 1) * 0.12) } : {}) });
     layer.current?.set(marks, routes.list, rise);
     if (looked.current) return;
     looked.current = true;
@@ -322,7 +347,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         if (p) {
           const [x, y] = [p.x / z, p.y / z];
           const left = x + PANEL_OUT + box.offsetWidth > wide - PANEL_EDGE && x - PANEL_OUT - box.offsetWidth > PANEL_EDGE;
-          const top = Math.max(PANEL_EDGE, Math.min(tall - box.offsetHeight - PANEL_EDGE, y - box.offsetHeight / 2));
+          const top = Math.max(PANEL_TOP, Math.min(tall - box.offsetHeight - PANEL_EDGE, y - box.offsetHeight / 2));
           box.style.transform = `translate(${Math.round(left ? x - PANEL_OUT - box.offsetWidth : x + PANEL_OUT)}px, ${Math.round(top)}px)`;
           box.classList.toggle("left", left);
         }
@@ -382,7 +407,8 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   const shownSite: SiteDef | null = chart && shown && shown.kind !== "harbor" && shown.kind !== "seacave" ? SITES[nodeSite(chart.seed, shown) as SiteId] : null;
   /** What the place carries: its own, and what the lodestone in its slot adds (the one its map was made with, or the one put in now). */
   const carried = shown ? stoneOn(shown, (begun ? shown.stone : inSlot) ?? []) : { mods: [], added: [] };
-  const needs = !!shown && shown.state === "open" && needsStone(shown);
+  const needs = !!shown && (shown.state === "open" || shown.state === "beyond") && needsStone(shown);
+  const shownBarred = shown && shown.kind !== "harbor" && (shown.state === "open" || shown.state === "beyond") ? cannotSail(shown.ring, shown.name) : null;
   // The harder the map, the better it pays; and its boons are a share more of that.
   const sum = modsOf({ mods: carried.mods });
   const pay = shown && shown.kind !== "harbor" ? bountyPay(atlasTier(shown), sum.pay, sum) : null;
@@ -398,7 +424,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   // ready for starts, the stone it took is gone from the pack.
   const muster = useMuster(me.player.id, { poll: MUSTER_POLL_MS, onStart: () => void refresh() });
   const mustering = !!muster.muster && musterOpen(muster.muster);
-  const setOut = async (n: Known) => {
+  const setOut = async (n: { id: string; zone?: string | null }) => {
     setBusy(true);
     setError(null);
     try {
@@ -437,19 +463,55 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   const show = (n: ChartNode) => renderer.current?.lookAt(n.hex);
   const close = () => {
     remember(null);
-    // Back in town where the atlas is opened from: at the waygate.
+    // Back in town where the atlas is opened from: aboard the ship, at her pier.
     try {
-      sessionStorage.setItem("gq.harborAt", `${HARBOR_WAYGATE.q},${HARBOR_WAYGATE.r}`);
+      sessionStorage.setItem("gq.harborAt", `${HARBOR_SHIP.q},${HARBOR_SHIP.r}`);
     } catch {
       // Storage is off: the middle of the square it is.
     }
     onLeave();
   };
 
+  const findHarbor = () => {
+    const home = byId.get(ATLAS_HOME);
+    if (home) show(home);
+  };
+  const barItems: TopBarItem[] = [
+    { key: "home", label: "Find the Harbor", icon: ANCHOR, title: "Bring the Harbor back to the middle", run: findHarbor },
+    { key: "bag", label: "Sea bag", icon: SACK, title: "Your sea bag (I): drag a charter from it into a place's slot", active: bag, run: () => setBag((open) => !open) },
+    ...(me.devTools && chart
+      ? [
+          { key: "dev-stone", label: "Dev: charter", icon: WRENCH, title: "Dev: find a charter", disabled: busy, run: () => void dev("stone") },
+          { key: "dev-reset", label: "Dev: wipe", icon: WRENCH, title: "Dev: wipe the atlas", disabled: busy, run: () => void dev("reset") },
+        ]
+      : []),
+    { key: "close", label: "Close atlas", icon: LEAVE, title: "Back to the Harbor, at the ship's pier", primary: true, run: close, end: true },
+  ];
+
   return (
     <div className={`run atlas-view ${hovered ? "pointing" : ""} ${opening ? "opening" : ""}`} ref={root}>
       <div className="stage" ref={mount} />
       <div className="atlas-vignette" aria-hidden />
+      {sea && (
+        <aside className="atlas-sea timber" aria-live="polite">
+          <h3>{PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].name}</h3>
+          <p className="muted">{PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].blurb}</p>
+          {sea.state === "cleared" ? (
+            <p className="good">Cleared: the ship sails straight through.</p>
+          ) : (
+            <>
+              <p className="atlas-line">Level <strong>{sea.level}</strong> · sailed on the ship's deck · no charter needed</p>
+              {seaBarred && <p className="atlas-line bad">{seaBarred}</p>}
+              <p className="atlas-line muted">{sea.here?.length ? `${sea.here.join(", ")} ${sea.here.length === 1 ? "is" : "are"} out there now.` : "Harpoon what drifts past, steer round the rocks, and hold the deck against boarders. Sail it through and the places past it open."}</p>
+              {error && <p className="bad" role="alert">{error}</p>}
+              <p className="atlas-go">
+                <button className="primary" disabled={busy || (!sea.zone && (mustering || !!seaBarred))} onClick={() => void setOut(sea)}>{sea.zone ? "Join them" : "Set sail"}</button>
+                {me.devTools && <button className="small" disabled={busy} onClick={() => void dev("clear", sea.id)}>Dev: clear it</button>}
+              </p>
+            </>
+          )}
+        </aside>
+      )}
       {muster.muster && <MusterPanel muster={muster.muster} me={me.player.id} onSay={muster.say} busy={muster.busy} error={muster.error} />}
       {opening && onScreen && (
         <div className="atlas-opening" aria-hidden>
@@ -463,7 +525,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
           <div key={n.id} className="atlas-tag-at" ref={(el) => { if (el) tags.current.set(n.id, el); else tags.current.delete(n.id); }}>
             <div className={`atlas-tag is-${n.state} is-${n.kind} ${picked === n.id ? "picked" : ""} ${hovered === n.id ? "pointed" : ""}`}>
               <span className="atlas-name">{n.name}</span>
-              {n.state === "open" && (
+              {(n.state === "open" || n.state === "beyond") && (
                 <span className="atlas-glance">
                   <span className="atlas-level">Lv {n.level}</span>
                   {n.kind === "lair" && <span className="atlas-what lair">Lair</span>}
@@ -477,21 +539,19 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         ))}
       </div>
 
-      <header className="atlas-top">
-        <div className="atlas-heading">
-          <span className="win-plate atlas-title">The Atlas</span>
-          {chart && <span className="atlas-reckoning">{cleared === 0 ? "Nothing cleared yet" : `${cleared} cleared · ${furthest} ${furthest === 1 ? "ring" : "rings"} out`}</span>}
-          {!shown && (error ?? unreached) && <span className="atlas-reckoning bad" role="alert">{error ?? unreached}</span>}
-          {!chart && !unreached && <span className="atlas-reckoning">Unrolling the atlas…</span>}
+      {/* The atlas's bar, in the wood every walk-in place has (ui/TopBar.tsx): how far the crew has got under its
+          name, then finding the Harbor, the sea bag, and the way back down to the ship. */}
+      <TopBar
+        className="atlas-bar"
+        title="The Atlas"
+        subtitle={chart ? (cleared === 0 ? "Nothing cleared yet" : `${cleared} cleared · ${furthest} ${furthest === 1 ? "ring" : "rings"} out`) : unreached ? undefined : "Unrolling the atlas…"}
+        items={barItems}
+      />
+      {!shown && (error ?? unreached) && (
+        <div className="atlas-top">
+          <span className="atlas-reckoning bad" role="alert">{error ?? unreached}</span>
         </div>
-        <button className="atlas-close" onClick={close} title="Back to the Harbor, at the waygate">Close atlas</button>
-        <div className="atlas-corner">
-          <button className="small" onClick={() => { const home = byId.get(ATLAS_HOME); if (home) show(home); }} title="Bring the Harbor back to the middle">Find the Harbor</button>
-          <button className="small" onClick={() => setBag((open) => !open)} title="Your sea bag (I): drag a lodestone from it into a place's slot">{bag ? "Close the bag" : "Sea bag"}</button>
-          {me.devTools && chart && <button className="small" disabled={busy} onClick={() => void dev("stone")}>Dev: find a lodestone</button>}
-          {me.devTools && chart && <button className="small" disabled={busy} onClick={() => void dev("reset")}>Dev: wipe the atlas</button>}
-        </div>
-      </header>
+      )}
 
       {/* The sea bag, beside the atlas: a lodestone goes from it into the slot of the place picked. */}
       {bag && me.character && (
@@ -501,7 +561,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
           onClose={() => setBag(false)}
           stones={{
             put: (stone) => setSlotted(stone),
-            blocked: () => (!shown || shown.kind === "harbor" || shown.state !== "open" ? "Pick a place on the atlas that is open to you first: its slot takes the stone." : begun ? "The crew has set out for it already: its slot is shut." : undefined),
+            blocked: () => (!shown || shown.kind === "harbor" || (shown.state !== "open" && shown.state !== "beyond") ? "Pick a place on the atlas that is open to you first: its slot takes the charter." : begun ? "The crew has set out for it already: its slot is shut." : undefined),
           }}
         />
       )}
@@ -509,7 +569,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       {/* The place picked: a small panel beside it, that goes with it as the map moves. */}
       {shown && (
         <div className="atlas-panel-at" ref={panel}>
-          <section className="atlas-panel panel" aria-live="polite" aria-label={shown.name}>
+          <section className="atlas-panel timber" aria-live="polite" aria-label={shown.name}>
             <button className="atlas-panel-shut" onClick={() => setPicked(null)} aria-label="Put it away" title="Put it away">×</button>
             <h3>{shown.name}</h3>
             {shown.kind === "harbor" ? (
@@ -526,9 +586,9 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     : null}
                   {/* The kind of place, named with its country: what the map will be. */}
                   {shownSite && chart && <span className="atlas-what site" title={shownSite.blurb}>{nodePlace(chart.seed, shown)}</span>}
-                  {shown.state === "open" && <strong className={shown.level > level + 1 ? "bad" : shown.level < level ? "good" : "atlas-even"} title={`What is there is level ${shown.level}; you are level ${level}`}>Level {shown.level}</strong>}
+                  {(shown.state === "open" || shown.state === "beyond") && <strong className={shown.level > level + 1 ? "bad" : shown.level < level ? "good" : "atlas-even"} title={`What is there is level ${shown.level}; you are level ${level}`}>Level {shown.level}</strong>}
                   {/* What is odd about the place itself, told by pointing at each. */}
-                  {shown.state === "open" && shown.mods.length > 0 && (
+                  {(shown.state === "open" || shown.state === "beyond") && shown.mods.length > 0 && (
                     <span className="atlas-own">
                       {shown.mods.map((id) => <i key={id} className={modEffect(id).kind} title={`${modName(id)}: ${modEffect(id).blurb}`} />)}
                     </span>
@@ -547,7 +607,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                         data-stone-slot
                         className={`atlas-slot ${inSlot || (begun && shown.stone) ? "filled" : ""} ${needs && !inSlot && !begun ? "wanting" : ""}`}
                         aria-disabled={begun || !inSlot}
-                        aria-label={begun ? "The slot is shut: the map is made" : inSlot ? `${stoneName(inSlot)}: take it out again` : "An empty slot for a lodestone"}
+                        aria-label={begun ? "The slot is shut: the map is made" : inSlot ? `${stoneName(inSlot)}: take it out again` : "An empty slot for a charter"}
                         onClick={() => !begun && setSlotted(null)}
                         onMouseEnter={() => setOver(begun ? (shown.stone ?? null) : inSlot)}
                         onMouseLeave={() => setOver(null)}
@@ -583,15 +643,23 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                         </div>
                       )}
                     </div>
-                    {!begun && !inSlot && <p className="atlas-line muted">{!needs ? "No lodestone needed beside the Harbor." : held.length > 0 ? "Put a lodestone in the slot to set out." : "It takes a lodestone, and you carry none. One can be cut at the Lapidary in the Harbor."}</p>}
+                    {!begun && !inSlot && <p className="atlas-line muted">{!needs ? "No charter needed beside the Harbor." : held.length > 0 ? "Lay a charter in the slot to set out." : "It needs a charter, and you carry none. One can be drawn up at Charter & Trade in the Harbor."}</p>}
+                    {!begun && shownBarred && <p className="atlas-line bad">{shownBarred}</p>}
+                    {shown.state === "beyond" && !begun && (
+                      <p className="atlas-line">
+                        {(inSlot ? modsOf({ mods: inSlot }).soundings : 0) > 0
+                          ? "Waters lie on the way that nobody has cleared. The pilot's soundings on this charter may see the ship past them."
+                          : "Waters lie on the way that nobody has cleared: setting out sails them first, and once through them the ship makes landfall here."}
+                      </p>
+                    )}
                     {pay && (
-                      <p className="atlas-line atlas-bounty" title={`${pay.gear >= 1 ? "With a piece of gear" : `And a ${Math.round(pay.gear * 100)}% chance of a piece of gear`}. Its spoils always hold a lodestone as good as the one that opened it (one in four times, a little better), and ${1 + (inSlot?.length ?? 0)} more ${inSlot?.length ? "chances" : "chance"} of another (about ${Math.round(Math.min(0.95, SPOIL_STONES.chance + SPOIL_STONES.perThing * (inSlot?.length ?? 0) + sum.stones) * 100)}% each). The more a stone carries, the more stones its place gives back.`}>
-                        Spoils <strong>{pay.xp} XP</strong> · <strong>{pay.gold[0]}–{pay.gold[1]} gold</strong> · <strong>1 to {2 + (inSlot?.length ?? 0)} lodestones</strong>
+                      <p className="atlas-line atlas-bounty" title={`${pay.gear >= 1 ? "With a piece of gear" : `And a ${Math.round(pay.gear * 100)}% chance of a piece of gear`}. Its spoils always hold a charter as good as the one that opened it (one in four times, a little better), and ${1 + (inSlot?.length ?? 0)} more ${inSlot?.length ? "chances" : "chance"} of another (about ${Math.round(Math.min(0.95, SPOIL_STONES.chance + SPOIL_STONES.perThing * (inSlot?.length ?? 0) + sum.stones) * 100)}% each). The more a charter says, the more charters its place gives back.`}>
+                        Spoils <strong>{pay.xp} XP</strong> · <strong>{pay.gold[0]}–{pay.gold[1]} gold</strong> · <strong>1 to {2 + (inSlot?.length ?? 0)} charters</strong>
                       </p>
                     )}
                     {error && <p className="bad" role="alert">{error}</p>}
                     <p className="atlas-go">
-                      <button className="primary" disabled={busy || (!begun && (mustering || (needs && !inSlot)))} title={!begun && mustering ? "A muster is on: answer it first" : undefined} onClick={() => void setOut(shown)}>{begun ? "Join them" : "Set out"}</button>
+                      <button className="primary" disabled={busy || (!begun && (mustering || !!shownBarred || (needs && !inSlot)))} title={!begun && mustering ? "A muster is on: answer it first" : undefined} onClick={() => void setOut(shown)}>{begun ? "Join them" : "Set out"}</button>
                       {me.devTools && <button className="small" disabled={busy} onClick={() => void dev("clear", shown.id)}>Dev: clear it</button>}
                     </p>
                   </>
@@ -603,7 +671,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
               <aside className="atlas-stone-card panel">
                 <strong>{stoneName(over)}</strong>
                 {over.length === 0 ? (
-                  <p className="muted">Carries nothing: it opens the place, and changes nothing about it.</p>
+                  <p className="muted">Says nothing: it opens the place, and changes nothing about it.</p>
                 ) : (
                   <ul>
                     {over.map((id) => {

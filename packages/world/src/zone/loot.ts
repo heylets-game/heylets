@@ -250,8 +250,25 @@ export function take(ctx: Ctx, hero: Unit, spot: LootSpot, which: { index?: numb
   }
   ctx.effects.push(...grants);
   ctx.events.push({ t: "took", id: hero.id, spot: spot.id, items: taken });
+  clearEmptied(ctx, [spot]);
   return null;
 }
+
+/** Of `spots`, the bodies with nothing left on them are cleared away, where the map has no room for the dead (clearsLooted). */
+export function clearEmptied(ctx: Ctx, spots: readonly LootSpot[]): void {
+  if (!clearsLooted(ctx.state.options)) return;
+  for (const spot of spots) {
+    if (spot.kind !== "body" || !spot.shared || spot.shared.length > 0) continue;
+    ctx.state.loot = (ctx.state.loot ?? []).filter((s) => s !== spot);
+    ctx.events.push({ t: "cleared_body", spot: spot.id, pos: { q: spot.pos.q, r: spot.pos.r } });
+  }
+}
+
+/**
+ * Whether a map clears a body away once nothing is left on it: a ship's deck, where the dead are put over the side
+ * (they would stand in the way of her guns and stations). Elsewhere the fallen lie where they fell.
+ */
+export const clearsLooted = (options: Pick<ZoneState["options"], "voyage">): boolean => !!options.voyage;
 
 /** Whether anything on the map is still to be opened. */
 export const unopened = (state: Pick<ZoneState, "map">): number => state.map.pois.filter((p) => p.kind === "cache" && !p.cleared).length;
@@ -261,7 +278,9 @@ export const unopened = (state: Pick<ZoneState, "map">): number => state.map.poi
  * fights, so it is cleared only once the last of those is open too; anywhere else a chest left shut is the
  * party's own loss.
  */
-export const zoneCleared = (state: Pick<ZoneState, "map" | "units" | "options">): boolean => !state.units.some((u) => u.side === "enemy") && (!state.options.delve || unopened(state) === 0);
+export const zoneCleared = (state: Pick<ZoneState, "map" | "units" | "options" | "voyage">): boolean =>
+  // A voyage is cleared when the ship is through its stretch of sea, and not before, however quiet the deck is.
+  state.options.voyage ? state.voyage?.outcome === "through" : !state.units.some((u) => u.side === "enemy") && (!state.options.delve || unopened(state) === 0);
 
 /**
  * What is left to take on the map for `hero`: the bodies and chests that still hold anything, and the spoils while

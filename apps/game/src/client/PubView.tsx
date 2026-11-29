@@ -1,14 +1,14 @@
 // Inside the pub: a room bigger than any hut, drawn by the same renderer,
 // where the crew sees each other. Walk up to Old Tam at the menu board to
-// order a meal or have a word; stand at the dice table to play. The dealer,
-// by the pillar at the end of the bar, buys and sells materials and offers supply contracts.
+// order a meal or have a word; stand at the dice table to play. (Hollis, who
+// buys and sells materials, works out of Charter & Trade now: KeeperView.)
 // Walking up to any of the pub's people starts a conversation, up close
 // (useConversation), and what they deal in opens from it.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject, useLayoutEffect } from "react";
 import { useAudioScene } from "./audio/useAudioScene";
 import { hexDistance, hexNeighbors, type HexPos } from "@gantt-quest/core";
-import { PUB_BARKEEP, PUB_BARKEEP_POS, PUB_COUNTER, PUB_DEALER, PUB_DEALER_POS, PUB_DEALER_STAND, PUB_FITTINGS, PUB_GRID, PUB_LEADERBOARD, PUB_SALESMAN_POS, PUB_SEATS, PUB_TRADER, dueIn, gatherDay, poiAt, pubMountSpots, pubPath, pubRoom, PUB_MOUNT_SLOTS, ROOM_WALL_HEIGHT, regularsOn, salesman, outfitOf, barkeepTalk, dealerTalk, regularTalk, salesmanTalk, type PubClientMessage, type RegularId, type XpMessage } from "@gantt-quest/world";
+import { PUB_BARKEEP, PUB_BARKEEP_POS, PUB_COUNTER, PUB_FITTINGS, PUB_GRID, PUB_LEADERBOARD, PUB_SALESMAN_POS, PUB_SEATS, PUB_TRADER, dueIn, gatherDay, poiAt, pubMountSpots, pubPath, pubRoom, PUB_MOUNT_SLOTS, ROOM_WALL_HEIGHT, regularsOn, salesman, outfitOf, barkeepTalk, regularTalk, salesmanTalk, type PubClientMessage, type RegularId, type XpMessage } from "@gantt-quest/world";
 import { toOwned } from "./items";
 import { withLook } from "./render/sprites";
 import { CatchPanel } from "./CatchPanel";
@@ -17,7 +17,6 @@ import { ChatInput } from "./ChatInput";
 import { api, type Me, type PubWall, type RegularsView } from "./api";
 import { PubMenu } from "./PubMenu";
 import { RegularPanel } from "./RegularPanel";
-import { DealerPanel, type DealerTab } from "./board/DealerPanel";
 import { DiceTable } from "./DiceTable";
 import { ShoalsTable } from "./ShoalsTable";
 import { CrewTable } from "./CrewTable";
@@ -178,9 +177,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
   }, [talkTo, loadRegs]);
   /** The regular just clicked: their panel opens once you are beside them. */
   const wantTalk = useRef<RegularId | null>(null);
-  /** The dealer's panel is open. It opens once you are beside them if you clicked them, and closes when you walk away. */
-  const [dealing, setDealing] = useState<DealerTab | null>(null);
-  const wantDeal = useRef(false);
   /** Old Tam or his board was just clicked: a word with him once you are at the bar. */
   const wantBar = useRef(false);
   /** The salesman was just clicked: a word with them once you are at their table. */
@@ -247,8 +243,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
         ...players.map((p) => ({ id: p.id, classId: p.classId, pos: p.pos, label: p.name, outfit: p.outfit, floorSit: !!p.sat, level: p.level, xp: p.xp })),
         // The barkeep stands behind his bar and is drawn like anyone else.
         { id: PUB_BARKEEP.id, classId: "npc", pos: PUB_BARKEEP_POS, label: PUB_BARKEEP.name },
-        // The dealer, by the pillar at the end of the bar.
-        { id: PUB_DEALER.id, classId: PUB_DEALER.look, pos: PUB_DEALER_POS, label: PUB_DEALER.name },
         // A traveling salesman, when one is in, takes the corner by the far wall.
         ...(seller ? [{ id: "salesman", classId: seller.look, pos: PUB_SALESMAN_POS, label: seller.name }] : []),
         // The day's regulars, each on their own spot.
@@ -288,7 +282,7 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
         const stool = PUB_FITTINGS.find((f) => f.id === id && PUB_SEATS.some((s) => same(s, f)));
         if (stool) {
           wantTalk.current = null;
-          wantDeal.current = wantBoard.current = false;
+          wantBoard.current = false;
           send.current({ type: "move", to: { q: stool.q, r: stool.r } });
           return true;
         }
@@ -310,9 +304,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
           if (beside[0]) return send.current({ type: "move", to: beside[0] });
           return;
         }
-        // Clicking the dealer (or the hex in front of them) walks you up, and opens their papers once there.
-        wantDeal.current = same(to, PUB_DEALER_POS) || same(to, PUB_DEALER_STAND);
-        if (wantDeal.current) return send.current({ type: "move", to: PUB_DEALER_STAND });
         // Clicking Old Tam (or the menu board in front of him) walks you up to the bar, and a word with him once there.
         wantBar.current = same(to, PUB_BARKEEP_POS) || same(to, PUB_COUNTER);
         if (wantBar.current) return send.current({ type: "move", to: PUB_COUNTER });
@@ -359,12 +350,11 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
     if (!resting) return;
     renderer.current?.setResting(true);
     wantTalk.current = null;
-    wantDeal.current = wantBoard.current = wantBar.current = wantTrade.current = false;
+    wantBoard.current = wantBar.current = wantTrade.current = false;
     setHover(null);
     setTalkTo(null);
     setStood(null);
     for (const close of [setSellingFish, setRecords, setReading, setBag, setBook, setBarOpen, setTrading]) close(false);
-    setDealing(null);
     setReadingFish(null);
     talk.close();
     heroSheet.close();
@@ -387,7 +377,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
   const atGame = atTable?.game ?? null;
   const atDoor = !!self && same(self.pos, DOOR);
   const atTrader = !!self && same(self.pos, PUB_TRADER);
-  const atDealer = !!self && same(self.pos, PUB_DEALER_STAND);
 
   /** A word with one of the pub's people, up close. What they deal in opens from it. */
   const talk = useConversation({
@@ -398,15 +387,12 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       if (what === "board") setBarOpen(true);
       else if (what === "fish") setSellingFish(true);
       else if (what === "records") setRecords(true);
-      // (The salesman's wares and Hollis's board both open from a "trade": whoever is stood beside.)
       else if (what === "trade" && atTrader) setTrading(true);
-      else if (what === "trade" || what === "contracts") setDealing(what);
       else if (what === "errand" && talkingRegular.current) setTalkTo(talkingRegular.current);
     },
-    panelOpen: barOpen || sellingFish || records || !!dealing || !!talkTo || trading,
+    panelOpen: barOpen || sellingFish || records || !!talkTo || trading,
     closePanels: () => {
       for (const shut of [setBarOpen, setSellingFish, setRecords, setTrading]) shut(false);
-      setDealing(null);
       setTalkTo(null);
     },
   });
@@ -421,10 +407,9 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
     if (!chatting && !wantTalk.current) setHoldFor(null);
   }, [chatting]);
   /** Start a word with one of them. */
-  const chat = (who: "barkeep" | "dealer" | "trader" | RegularId) => {
+  const chat = (who: "barkeep" | "trader" | RegularId) => {
     talkingRegular.current = null;
     if (who === "barkeep") return talk.begin(barkeepTalk(word));
-    if (who === "dealer") return talk.begin(dealerTalk());
     if (who === "trader") return seller && talk.begin(salesmanTalk(seller));
     const r = castRef.current.find((c) => c.id === who);
     if (!r) return;
@@ -455,21 +440,11 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
   const standFrom = (table: PubTable) => {
     setStood(table.game);
     const from = table.hex;
-    const away = hexNeighbors(from, PUB_GRID).filter((n) => ![PUB_COUNTER, ...TABLES.map((t) => t.hex), PUB_TRADER, PUB_DEALER_STAND].some((p) => same(p, n)) && !PUB_SEATS.some((s) => same(s, n)) && pubPath(ROOM, from, n));
+    const away = hexNeighbors(from, PUB_GRID).filter((n) => ![PUB_COUNTER, ...TABLES.map((t) => t.hex), PUB_TRADER].some((p) => same(p, n)) && !PUB_SEATS.some((s) => same(s, n)) && pubPath(ROOM, from, n));
     // The floor south of the table first, toward the room.
     away.sort((a, b) => b.r - a.r);
     if (away[0]) pub.send({ type: "move", to: away[0] });
   };
-  // Walking up to the dealer: a word with him if you clicked him, else only a greeting. Walking away puts his papers away.
-  useEffect(() => {
-    if (!atDealer) {
-      setDealing(null);
-      return;
-    }
-    if (wantDeal.current) chatRef.current("dealer");
-    else renderer.current?.say(PUB_DEALER.id, PUB_DEALER.hello);
-    wantDeal.current = false;
-  }, [atDealer]);
   const atBoard = !!self && same(self.pos, PUB_LEADERBOARD.stand);
   /** Clicking the board: open it if you are there, or walk up and open it once there. */
   const readBoard = useRef(() => {});
@@ -511,12 +486,10 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
   const tip = hoverRegular ? `${hoverRegular.name}, ${hoverRegular.trade}. Click to walk up and talk.`
     : hover && same(hover, PUB_BARKEEP_POS) ? `${PUB_BARKEEP.name}, the barkeep. Click to walk up and talk: the board, fish, and the crew's records.`
     : hover && seller && same(hover, PUB_SALESMAN_POS) ? `${seller.name}, ${seller.trade}. Click to walk up and trade.`
-    : hover && same(hover, PUB_DEALER_POS) ? `${PUB_DEALER.name}, ${PUB_DEALER.trade}. Click to walk up: he buys and sells materials, and has supply contracts.`
     : hover && onBoard(hover) ? "The leaderboard: the crew's wins at the game tables. Click to walk up and read it."
     : !hoverPoi ? null
     : hoverTable ? hoverTable.tip
     : hoverPoi.kind === "counter" ? "The menu board: click to walk up and have a word with the barkeep"
-    : hoverPoi.kind === "dealer" ? `Where you stand to deal with ${PUB_DEALER.name}: materials bought and sold, and supply contracts`
     : hoverPoi.kind === "trader" ? (seller ? `Trade with ${seller.name}, ${seller.trade}` : "The corner where traveling salesmen set up. Empty for now.")
     : hoverPoi.kind === "door" ? "The door back to the Harbor"
     : null;
@@ -524,14 +497,13 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
   /** What to do where you stand (a word with whoever is beside you, the board), for the top bar: the button over your head says the same. */
   const here: TopBarItem | null = holdingDice ? null
     : near ? { key: "here", label: `Talk to ${near.short}`, icon: TALK, primary: true, disabled: !!talking, run: () => chat(near.id) }
-    : atDealer ? { key: "here", label: `Talk to ${PUB_DEALER.short}`, icon: TALK, primary: true, disabled: !!dealing, run: () => chat("dealer") }
     : atCounter ? { key: "here", label: `Talk to ${PUB_BARKEEP.name}`, icon: TALK, primary: true, disabled: barOpen, run: () => chat("barkeep") }
     : atTrader && seller ? { key: "here", label: `Talk to ${seller.name}`, icon: TALK, primary: true, disabled: trading, run: () => chat("trader") }
     : atBoard ? { key: "here", label: "Read the board", icon: BOARD, primary: true, disabled: reading, run: () => setReading(true) }
     : null;
   /**
    * The pub's top bar: where you are, what to do here, and the door. The pub's own panels (the bar's menu, a
-   * salesman's wares, the dealer's board) open from a word with whoever keeps them, beside the two of you, so they
+   * salesman's wares) open from a word with whoever keeps them, beside the two of you, so they
    * stay out of the bar. A game in hand holds the door shut: walking out forfeits it.
    */
   const barItems: TopBarItem[] = [
@@ -570,7 +542,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       {you && sellingFish && <CatchPanel buyer="tam" onGold={() => void refresh()} onClose={() => setSellingFish(false)} />}
       {you && atTrader && seller && trading && <SalesmanPanel me={me} refresh={refresh} onClose={() => setTrading(false)} />}
       {you && atBoard && reading && <PubLeaderboard you={you} version={dicePhase} onClose={() => setReading(false)} />}
-      {you && atDealer && dealing && <DealerPanel tab={dealing} refresh={refresh} onClose={() => setDealing(null)} />}
       {you && talking && regs && <RegularPanel key={talking.regular} view={talking} handedIn={regs.handedIn} cap={regs.cap} reload={loadRegs} refresh={refresh} onClose={() => setTalkTo(null)} />}
       {you && seatedAt && seatedAt.panel(pub, { you, gold, lastXp: pub.lastXp, looks, world: renderer, host: { hex: seatedAt.hex, hide: players.filter((p) => same(p.pos, seatedAt.hex)).map((p) => p.id), onStand: () => standFrom(seatedAt) } })}
       {you && seatedAt && (() => {
@@ -612,10 +583,9 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
               : atTable ? <span>{atTable.place}</span>
               : atBoard ? <span>In front of the leaderboard.</span>
               : near ? <span>Beside {near.name}, {near.trade}.</span>
-              : atDealer ? <span>Beside {PUB_DEALER.name}, {PUB_DEALER.trade}.</span>
               : atTrader ? (seller ? <span>At {seller.name}'s table.</span> : <span className="muted">The corner is empty.{due && ` ${due.name} is due ${dueIn(visitor.next!.startsAt - visitor.now)}.`}</span>)
               : seller ? <span className="pub-visitor">{seller.name}, {seller.trade}, is in the corner by the far wall.</span>
-              : <span className="muted">Click a hex to walk. Order at the menu board; {PUB_DEALER.short}, by the pillar, buys and sells materials; the game tables are across the room, with their leaderboard on the back wall.</span>}
+              : <span className="muted">Click a hex to walk. Order at the menu board; the game tables are across the room, with their leaderboard on the back wall.</span>}
           </>
         }
         chips={pub.status !== "open" && !pub.error ? <span className="hud-chip bad">connecting…</span> : undefined}
@@ -641,7 +611,6 @@ export function PubView({ me, refresh, onLeave, resting = false }: { me: Me; ref
       {book && me.character && <Logbook key={me.player.id} me={me} refresh={refresh} onClose={() => setBook(false)} />}
       {atDoor && self && !holdingDice && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Leave" run={onLeave} />}
       {near && self && !talking && !holdingDice && !atBoard && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${near.short}`} run={() => chat(near.id)} />}
-      {atDealer && self && !dealing && !holdingDice && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${PUB_DEALER.short}`} run={() => chat("dealer")} />}
       {atCounter && self && !barOpen && !sellingFish && !records && !holdingDice && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${PUB_BARKEEP.name}`} run={() => chat("barkeep")} />}
       {atTrader && seller && self && !trading && !holdingDice && !talk.active && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label={`Talk to ${seller.name.split(" ")[0]}`} run={() => chat("trader")} />}
       {atBoard && self && !reading && !holdingDice && <TileAction renderer={renderer} pos={self.pos} unitId={self.id} label="Read the board" run={() => setReading(true)} />}

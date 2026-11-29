@@ -8,7 +8,8 @@
 //   - a slate-blue door with a brass knob and a diamond of glass in it;
 //   - a bow window beside the door, cut stones laid out on dark cloth behind
 //     its small panes, a few of them giving their own light;
-//   - a sign hung from an iron bracket, cut like a faceted gem;
+//   - a painted sign hung from an iron bracket: a sealed charter and a stack
+//     of gold, for charters and trade;
 //   - a cutting wheel on a trestle by the wall, rough stone stacked by it;
 //   - and upstairs a window that shows blue after dark: the lodestones.
 //
@@ -16,10 +17,36 @@
 // renderer scales and stands it (see PLACE in places/placing.ts).
 
 import * as THREE from "three";
-import type { BuildingGlow } from "./ambience";
+import { pixelTexture, stamp, type BuildingGlow } from "./ambience";
 
 /** Window glass that warms with the dusk (`warmPane` in places/kit.ts). */
 type WarmPane = (unlit: string, lit: string) => THREE.MeshBasicMaterial;
+
+/** Charter & Trade's painted sign: a rolled charter with a red wax seal, and a stack of gold, on a navy board with a gold edge. Made once and shared. */
+let chartSignTexture: THREE.CanvasTexture | null = null;
+function chartSign(): THREE.CanvasTexture {
+  chartSignTexture ??= pixelTexture(16, 14, (ctx) => {
+    ctx.fillStyle = "#22364d";
+    ctx.fillRect(0, 0, 16, 14);
+    stamp(ctx, [
+      "BBBBBBBBBBBBBBBB",
+      "B              B",
+      "B ppppppppp    B",
+      "B  PPPPPPP     B",
+      "B  PiiiiiP     B",
+      "B  PPPPPPP     B",
+      "B  PiiiiiP     B",
+      "B  PPPPPPP     B",
+      "B  PiiiPPP GGG B",
+      "B  PPPPPRR ggg B",
+      "B  PPPPPRR GGG B",
+      "B ppppppprpggg B",
+      "B        r GGG B",
+      "BBBBBBBBBBBBBBBB",
+    ], { B: "#d9b45a", p: "#c9b07e", P: "#efe2bf", i: "#5a4632", R: "#b23a2e", r: "#8a2a22", G: "#e8c25a", g: "#a8842e" });
+  });
+  return chartSignTexture;
+}
 
 /**
  * Build the Lapidary into `g`. Leaves on it what the renderer looks for on a building: its lit windows and
@@ -161,20 +188,15 @@ export function buildLapidary(g: THREE.Group, warmPane: WarmPane): void {
   add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 8), timber, 0, eave + 0.1, len / 2 - 0.02).rotation.x = Math.PI / 2;
   add(new THREE.CylinderGeometry(0.036, 0.036, 0.02, 8), lodeGlass, 0, eave + 0.1, len / 2 - 0.012).rotation.x = Math.PI / 2;
 
-  // The sign: an iron bracket out of the wall over the door, and hanging from it by two links a gem cut in wood
-  // and painted, its crown and its point, with a band of brass round its girdle. Its face is to the side, so it
-  // reads from along the lane.
+  // The sign: an iron bracket out of the wall over the door, and hanging from it by two links a painted board, a
+  // sealed charter and a stack of gold on navy (chartSign). Its faces are to the sides, so it reads from along the lane.
   const [sx, sy, sz] = [-0.3, 0.8, 0.34];
   add(box(0.03, 0.03, 0.3), iron, sx, sy, sz + 0.15);
   add(box(0.02, 0.1, 0.02), iron, sx, sy - 0.06, sz + 0.02).rotation.x = 0.7;
-  for (const dz of [0.12, 0.24]) add(box(0.008, 0.06, 0.008), iron, sx, sy - 0.04, sz + dz);
-  const crown = add(new THREE.CylinderGeometry(0.055, 0.105, 0.05, 6), lambert("#4f9fd0"), sx, sy - 0.095, sz + 0.18);
-  const point = add(new THREE.ConeGeometry(0.105, 0.14, 6), lambert("#3878b0"), sx, sy - 0.19, sz + 0.18);
-  point.rotation.x = Math.PI;
-  const girdle = add(new THREE.CylinderGeometry(0.11, 0.11, 0.014, 6), brass, sx, sy - 0.12, sz + 0.18);
-  for (const piece of [crown, point, girdle]) piece.scale.x = 0.32;
-  // The table of the gem catches the light: a pale facet on each face of the sign.
-  for (const s of [-1, 1]) add(box(0.004, 0.022, 0.07), lambert("#bfe6ff"), sx + s * 0.02, sy - 0.082, sz + 0.18);
+  for (const dz of [0.08, 0.28]) add(box(0.008, 0.05, 0.008), iron, sx, sy - 0.035, sz + dz);
+  add(box(0.022, 0.2, 0.25), timber, sx, sy - 0.16, sz + 0.18);
+  const face = new THREE.MeshLambertMaterial({ map: chartSign() });
+  for (const s of [-1, 1]) add(new THREE.PlaneGeometry(0.23, 0.18), face, sx + s * 0.012, sy - 0.16, sz + 0.18, (s * Math.PI) / 2);
 
   // A lantern on a bracket by the door, lit at dusk.
   const [lx, ly, lz] = [-0.37, 0.4, 0.38];

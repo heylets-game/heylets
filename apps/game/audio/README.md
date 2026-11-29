@@ -37,6 +37,11 @@ The game asks for sounds by name, most specific first, and plays the first one t
 | `down`, `flee.ok`, `flee.fail`, `trait.<trait>` → `trait` | Someone goes down; a flee; a class trait kicks in. |
 | `turn.yours`, `level_up`, `gold`, `loot.<rarity>` → `loot`, `key_item`, `pickup.<resource>` → `pickup`, `forage.<kind>` → `forage`, `search.found`, `search.empty`, `rest`, `discover` | Moments on a voyage, heard only by the hero they belong to. |
 | `table.shake`, `table.roll`, `table.settle`, `table.hold`, `table.reveal`, `table.coins`, `table.kraken`, `table.win` → `stinger.victory` | The pub's game tables: the dice cup shaken, dice thrown onto the felt, each die coming to rest, a ship or captain set aside, the Kraken taking a cargo, every die shown after a call, gold onto the pot (as a game starts, and to the winner), and your own win. Timed to the throw on screen. Each has a built-in take (`synth/table/…`) until a recording is added under `sfx/table/`. |
+| `sea.slap`, `sea.crash` | On a voyage: each long swell slapping the ship's bow as it is seen to reach her, softer in a calm, and now and then a crest breaking beside her in a rough sea. Built in (`synth/sea/slap`, `crash`) until recordings are bounced to `sfx/sea/slap_01.wav` and `sfx/sea/crash_01.wav`. |
+| `sea.blast` | On a voyage: a powder keg adrift going up in a fireball, shot, harpooned or run into. Built in (`synth/sea/blast`) until a recording is bounced to `sfx/sea/blast_01.wav`. |
+| `sea.cannon` | On a voyage: a ship's cannon fired, at an enemy in the water or a raiders' raft coming down on her. Built in (`synth/sea/cannon`) until a recording is bounced to `sfx/sea/cannon_01.wav`. |
+| `sea.bell` | On a voyage: the ship's bell struck twice (ding ding) as she comes through, the course clear. Built in (`synth/sea/bell`) until a recording is bounced to `sfx/sea/bell_01.wav`. |
+| `sea.harpoon`, `sea.splash`, `sea.haul`, `sea.strike`, `sea.breach` | On a voyage: a harpoon gun loosed, and its harpoon going into the water where it was aimed as it gets there; something hauled out of the water and landing wet on the deck; a rock striking the hull; a creature coming up out of the water to join a fight. Built in (`synth/sea/…`) until recordings are bounced to `sfx/sea/<name>_01.wav`. |
 | `weather.thunder` | Lightning strikes in a storm. A storm is its own weather: heavy rain with thunder, where a downpour is heavy rain without. The flash on screen follows the loudness of the take that plays, so bounce each strike, crack and rumble together, as one take: `sfx/weather/thunder_01.wav`, `thunder_02.wav`, and so on. |
 | `stinger.battle_start`, `stinger.victory`, `stinger.defeat`, `stinger.fled`, `stinger.ambush` | Musical stings. |
 | `zone.roll`, `zone.initiative`, `zone.turn.yours`, `zone.turn.enemy`, `zone.reaction`, `zone.shove`, `zone.fall`, `zone.jump`, `zone.throw`, `zone.shatter`, `zone.burst` | A fight on the tiles (a zone). A d20 is rolled for an attack, a save or a shove ; a fight breaks out and everyone rolls initiative; your turn starts, or an enemy's; someone strikes at an enemy leaving their reach; a shove; somebody knocked to the ground; a jump; something thrown from the pack, and it breaking where it lands; poison going up in flame. Each has a built-in sound until you bounce a file to `sfx/zone/<name>_01.wav` (the paths are in the manifest). |
@@ -58,7 +63,7 @@ battle: { file: "music/combat_1_loop", intro: "music/combat_1_start" },
 
 Compressed files carry a little padding at each end, so for a loop that must be seamless, bounce it with a second of its own tail before the start and a second of its head after the end, mark the inner region as the loop, and set `startAt: "loop"`.
 
-Each scene (`harbor`, `hut`, `pub`, `sailing`, `island`, `battle`, `title`) names one music loop and any number of atmosphere loops. Moving between scenes crossfades; a loop that both scenes share keeps playing.
+Each scene (`harbor`, `hut`, `pub`, `voyage`, `sea_battle`, `island`, `battle`, `title`) names one music loop and any number of atmosphere loops. Moving between scenes crossfades; a loop that both scenes share keeps playing.
 
 ## Indoors
 
@@ -83,6 +88,7 @@ The game keeps these values up to date, and any loop's level can follow one:
 | `storm` | 0 in any other weather to 1 in a full storm (heavy rain with thunder). A downpour without thunder leaves it at 0 |
 | `time` | The time of day: 0 midnight, 0.25 dawn, 0.5 noon, 0.75 dusk |
 | `shore` | How far you stand from the nearest water, in hexes: 0 at the edge, a large number with none in reach |
+| `sea` | On a voyage, how rough the open sea is: 0 a flat calm to 1 a storm. It follows the weather (and anything that churns the sea up) and changes smoothly. The `voyage` scene's beds `waves` and `rough_waves` cross over by it; they are built in (`synth/sea/swell_1`, `surge_1`) until recordings replace them in the manifest |
 
 All but `shore` describe the sky outside and hold indoors too, so a hut can have rain on its roof. A curve is a list of `[value, level]` points joined by straight lines, with level 0 silent and 1 full:
 

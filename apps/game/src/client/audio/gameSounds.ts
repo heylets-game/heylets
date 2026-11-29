@@ -3,7 +3,7 @@
 // asks the engine for the names in names.ts, most specific first.
 
 import { audio, type SeaArea, type StartedTake } from "./engine";
-import { soundName, type AttackStyle, type Fighter, type TableSound, type ZoneSound } from "./names";
+import { soundName, type AttackStyle, type Fighter, type SeaSound, type TableSound, type ZoneSound } from "./names";
 
 /** Where on the map it happens, for distance falloff. */
 type At = { x: number; z: number } | undefined;
@@ -52,6 +52,10 @@ export const sounds = {
   /** A moment of a fight on the tiles: the dice, initiative, a shove, a throw. */
   zone(what: ZoneSound, at?: At) {
     audio.play(soundName.zone(what), { at });
+  },
+  /** The open sea round the ship, and what happens on it: `gainDb` lower in a calm than in a heavy sea; `delay` in seconds. */
+  sea(what: SeaSound, at: At, gainDb = 0, delay = 0) {
+    audio.play(soundName.sea(what), { at, gainDb, delay });
   },
   /** A surface laid on the ground. */
   surface(kind: string, at?: At) {

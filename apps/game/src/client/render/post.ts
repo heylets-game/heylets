@@ -66,6 +66,8 @@ uniform float focus;
 uniform vec2 focusRange;
 uniform float dof;
 uniform float focusSlack;
+/** How far the view keeps sharp and clear, as a multiple of the usual (render's depth). */
+uniform float depth;
 uniform float bloom;
 uniform float grade;
 uniform float vignette;
@@ -157,7 +159,7 @@ void main() {
   c = c * (1.0 + flash * 2.2) + vec3(0.42, 0.5, 0.68) * flash * 0.16;
   // Haze: the far land and the horizon sink into the sky's colour.
   float away = length(spot - camPos);
-  c = mix(c, airSky, smoothstep(focus * 1.7, focus * 3.6, away) * airHaze * ground);
+  c = mix(c, airSky, smoothstep(focus * 1.7 * depth, focus * 3.6 * depth, away) * airHaze * ground);
 
   vec3 glow = texture2D(tBloom0, vUv).rgb * 0.5 + texture2D(tBloom1, vUv).rgb * 0.3 + texture2D(tBloom2, vUv).rgb * 0.2;
   c += glow * bloom;
@@ -308,6 +310,7 @@ export class PostFx {
       focusRange: { value: new THREE.Vector2() },
       dof: { value: 0 },
       focusSlack: { value: 0 },
+      depth: { value: 1 },
       bloom: { value: 0 },
       grade: { value: 0 },
       vignette: { value: 0 },
@@ -373,6 +376,8 @@ export class PostFx {
    * @param air the sky this frame, for cloud shadows, light shafts and haze
    * @param wide a map of the world, seen whole from high up: nearly all of it is kept sharp and clear, where a
    *   view from among the houses lets its distance blur and sink into the sky
+   * @param depth how far past what it looks at the view stays sharp and clear of haze, as a multiple of the usual:
+   *   more where what is far off matters (a ship at sea, watching what comes down on her)
    */
   /**
    * Compile a scene's shaders as this pass will draw it, ahead of the first frame and off the page's thread where
@@ -406,7 +411,7 @@ export class PostFx {
     return programsReady(r);
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, night: number, air: Air, wide = false) {
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, focus: number, night: number, air: Air, wide = false, depth = 1) {
     const p = this.params;
     const r = this.renderer;
     const layers = camera.layers.mask;
@@ -427,7 +432,8 @@ export class PostFx {
     u.near.value = camera.near;
     u.far.value = camera.far;
     u.focus.value = focus;
-    (u.focusRange.value as THREE.Vector2).set(p.focusNear, p.focusFar);
+    (u.focusRange.value as THREE.Vector2).set(p.focusNear * depth, p.focusFar * depth);
+    u.depth.value = depth;
     u.dof.value = p.dof * (wide ? 0.3 : 1);
     u.focusSlack.value = p.focusSlack;
     u.bloom.value = p.bloom + (p.bloomNight - p.bloom) * night;

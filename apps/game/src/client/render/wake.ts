@@ -29,6 +29,9 @@ const NIGHT_FOAM = new THREE.Color("#8fa3c4");
 interface Point {
   x: number;
   z: number;
+  /** How fast it drifts away from where it was laid (world units a second): a ship that stands still on the map while the sea runs past her. */
+  vx: number;
+  vz: number;
   /** The boat's heading when it was laid: 0 toward +z. */
   yaw: number;
   born: number;
@@ -36,9 +39,25 @@ interface Point {
   n: number;
 }
 
+/**
+ * How a trail is drawn, where it is not a rowboat's: how far out its arms start, how fast they open (world units a
+ * second), how long its points last (seconds), and how the water carries them off. All but the drift default to a
+ * rowboat's, scaled by `size`.
+ */
+export interface WakeLook {
+  out?: number;
+  spread?: number;
+  life?: number;
+  drift?: { x: number; z: number };
+  /** How wide an arm is when laid, and the churned stripe behind. */
+  arm?: number;
+  wash?: number;
+}
+
 interface Trail {
   points: Point[];
   size: number;
+  look: WakeLook;
   top: number;
   count: number;
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -50,7 +69,8 @@ const taper = (t: number) => (t >= 1 ? 0 : Math.min(1, t * 14) * Math.pow(1 - t,
 export class BoatWake {
   readonly group = new THREE.Group();
   private trails = new Map<string, Trail>();
-  private material = new THREE.MeshBasicMaterial({ color: FOAM.clone(), transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  /** Every ribbon's look, one for the whole wake (so it can be taught to ride the sea: WorldRenderer.rideSea). */
+  readonly material = new THREE.MeshBasicMaterial({ color: FOAM.clone(), transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
   /** How far into the night it is, 0 (day) to 1. */
   setNight(night: number) {
@@ -61,7 +81,7 @@ export class BoatWake {
    * The boat `id` has moved on: a point of its trail laid at its stern `x, z` on water whose top is `top`, the boat
    * heading `yaw`. `size` is 1 for a rowboat; a barrel churns less.
    */
-  lay(id: string, x: number, top: number, z: number, yaw: number, size: number, now: number) {
+  lay(id: string, x: number, top: number, z: number, yaw: number, size: number, now: number, look: WakeLook = {}) {
     let trail = this.trails.get(id);
     if (!trail) {
       const geometry = new THREE.BufferGeometry();
@@ -69,21 +89,23 @@ export class BoatWake {
       mesh.renderOrder = 1;
       mesh.frustumCulled = false;
       this.group.add(mesh);
-      trail = { points: [], size, top, count: 0, mesh };
+      trail = { points: [], size, look, top, count: 0, mesh };
       this.trails.set(id, trail);
     }
     trail.size = size;
+    trail.look = look;
     trail.top = top;
-    trail.points.push({ x, z, yaw, born: now, n: trail.count++ });
+    trail.points.push({ x, z, vx: look.drift?.x ?? 0, vz: look.drift?.z ?? 0, yaw, born: now, n: trail.count++ });
     if (trail.points.length > MAX_POINTS) trail.points.shift();
   }
 
   /** Age every trail to `now` and draw it again; a trail whose points have all gone is put away. */
   update(now: number) {
     for (const [id, trail] of this.trails) {
-      while (trail.points.length && now - trail.points[0].born > LIFE) trail.points.shift();
+      const life = trail.look.life ?? LIFE;
+      while (trail.points.length && now - trail.points[0].born > life) trail.points.shift();
       if (trail.points.length < 2) {
-        if (now - (trail.points[0]?.born ?? -Infinity) > LIFE) {
+        if (now - (trail.points[0]?.born ?? -Infinity) > life) {
           this.group.remove(trail.mesh);
           trail.mesh.geometry.dispose();
           this.trails.delete(id);
@@ -96,7 +118,8 @@ export class BoatWake {
   }
 
   private draw(trail: Trail, now: number) {
-    const { points, size } = trail;
+    const { points, size, look } = trail;
+    const life = look.life ?? LIFE;
     const y = trail.top + 0.03;
     const pos: number[] = [];
     const index: number[] = [];
@@ -104,13 +127,15 @@ export class BoatWake {
     const band = (edge: (p: Point, t: number) => { mx: number; mz: number; half: number; rx: number; rz: number } | null) => {
       let prev = -1;
       for (const p of points) {
-        const e = edge(p, (now - p.born) / LIFE);
+        const age = now - p.born;
+        const e = edge(p, age / life);
         if (!e || e.half <= 0.004) {
           prev = -1;
           continue;
         }
         const v = pos.length / 3;
-        pos.push(e.mx - e.rx * e.half, y, e.mz - e.rz * e.half, e.mx + e.rx * e.half, y, e.mz + e.rz * e.half);
+        const [mx, mz] = [e.mx + p.vx * age, e.mz + p.vz * age];
+        pos.push(mx - e.rx * e.half, y, mz - e.rz * e.half, mx + e.rx * e.half, y, mz + e.rz * e.half);
         if (prev >= 0) index.push(prev, prev + 1, v, prev + 1, v + 1, v);
         prev = v;
       }
@@ -120,8 +145,8 @@ export class BoatWake {
       band((p, t) => {
         if (t > 0.3 && Math.sin(p.n * 0.9 + side) < (t - 0.3) * 2 - 0.45) return null;
         const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
-        const out = (0.16 + SPREAD * t * LIFE) * size * side;
-        return { mx: p.x + rx * out, mz: p.z + rz * out, half: (ARM_WIDTH / 2) * size * taper(t) * (1 + 0.6 * t) * (1 + 0.2 * Math.sin(p.n * 1.9 + side)), rx, rz };
+        const out = ((look.out ?? 0.16 * size) + (look.spread ?? SPREAD * size) * t * life) * side;
+        return { mx: p.x + rx * out, mz: p.z + rz * out, half: ((look.arm ?? ARM_WIDTH * size) / 2) * taper(t) * (1 + 0.6 * t) * (1 + 0.2 * Math.sin(p.n * 1.9 + side)), rx, rz };
       });
     }
     // The churned stripe straight behind the boat: wide and scalloped, gone quickly.
@@ -130,7 +155,7 @@ export class BoatWake {
       if (w >= 1) return null;
       const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
       const scallop = 1 + 0.22 * Math.sin(p.n * 2.3);
-      return { mx: p.x, mz: p.z, half: (WASH_WIDTH / 2) * size * taper(w) * scallop, rx, rz };
+      return { mx: p.x, mz: p.z, half: ((look.wash ?? WASH_WIDTH * size) / 2) * taper(w) * scallop, rx, rz };
     });
     const geometry = trail.mesh.geometry;
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

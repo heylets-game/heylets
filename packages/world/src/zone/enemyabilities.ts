@@ -6,7 +6,7 @@
 // (`scales`), before the edge every enemy has (kit.ts ENEMY_EDGE) and the map's modifiers are added (kit.ts
 // enemyStrikes). Nothing about it is tied to a kind, so any enemy can be given any of them.
 
-import type { Inflict } from "../content";
+import type { Element, Inflict } from "../content";
 import type { ScaleRate } from "./rules";
 import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
@@ -35,6 +35,8 @@ export interface KinCall {
 
 export interface EnemyAbilityDef {
   id: string;
+  /** What its hits are made of, if more than a blow (content.ts Element). */
+  element?: Element;
   /** What it is called in the fight's log and on the enemy's card. */
   name: string;
   /** How hard it hits at level 1, before edge: grown by `scales.damage`, then turned into dice (rules.ts diceFor). 0: it does no harm (a shove). */
@@ -189,10 +191,14 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // A troll's quick bite, its teeth in whoever is beside it: what it tears off, it grows back half of.
   chomp: { id: "chomp", name: "Chomp", damage: 6, potency: 3, drain: { share: 0.5, unless: [{ has: "burning" }] }, cost: 1, cooldown: 2, weight: 1 },
   dark_bolt: { id: "dark_bolt", name: "Dark Bolt", damage: 7, potency: 4, range: 5, weight: 2 },
-  immolate: { id: "immolate", name: "Immolate", damage: 7, potency: 2, range: 5, spread: { shape: "cluster", size: 4 }, saveOr: { effect: "burning" }, surface: { kind: "fire", rounds: 2 }, cooldown: 3, weight: 2 },
+  immolate: { id: "immolate", element: "fire", name: "Immolate", damage: 7, potency: 2, range: 5, spread: { shape: "cluster", size: 4 }, saveOr: { effect: "burning" }, surface: { kind: "fire", rounds: 2 }, cooldown: 3, weight: 2 },
   beatdown: { id: "beatdown", name: "Beatdown", damage: 11, potency: 3, saveOr: { effect: "prone", turns: 1 }, weight: 1 },
   great_cleave: { id: "great_cleave", name: "Great Cleave", damage: 9, potency: 3, spread: { shape: "sweep", rows: 2 }, cooldown: 4, weight: 2 },
   battering_ram: { id: "battering_ram", name: "Battering Ram", damage: 6, potency: 4, push: 3, cooldown: 2, weight: 2 },
+  // A squid's (content.ts): from the water, at whoever is on deck within reach. It leaves them Fumbling.
+  ink_spit: { id: "ink_spit", name: "Ink Spit", damage: 5, potency: 3, range: 5, saveOr: { effect: "fumbling" }, weight: 2 },
+  // And at anyone beside it at the rail: a tentacle across the deck.
+  lash: { id: "lash", name: "Lash", damage: 6, potency: 3, weight: 1 },
   volley: { id: "volley", name: "Volley", damage: 6, potency: 4, range: 6, weight: 1 },
   // An archer's favourite: a sheaf of arrows loosed high, to come down on a hex and every hex round it. Nobody is
   // aimed at, so there is no roll to hit: everyone under it makes an Agility save for half. It takes all a turn's
@@ -220,7 +226,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // A guardian's hum: the air round it thickens, and whoever comes near wades through it, too slow to get away from
   // what it does next. It moves with it.
   slowing_field: { id: "slowing_field", name: "Slowing Field", damage: 0, potency: 0, cost: 2, cooldown: 4, field: { rounds: 3, radius: 2, kind: "slowing_field", slows: true }, behaviour: "field", weight: 2 },
-  chill_touch: { id: "chill_touch", name: "Chill Touch", damage: 5, potency: 3, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 2 },
+  chill_touch: { id: "chill_touch", element: "ice", name: "Chill Touch", damage: 5, potency: 3, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 2 },
   // A scream all round it: anyone it gets through to fumbles their next attack.
   wail: { id: "wail", name: "Wail", damage: 3, potency: 3, shape: "burst", saveOr: { effect: "fumbling", stacks: 1 }, cooldown: 3, weight: 3 },
   bat_bite: { id: "bat_bite", name: "Bite", damage: 6, potency: 4, weight: 2 },
@@ -240,7 +246,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   grave_grasp: { id: "grave_grasp", name: "Grave Grasp", damage: 10, potency: 5, spread: { shape: "cone", rows: 3 }, saveOr: { effect: "slowed", turns: 2 }, weight: 2 },
   // A Haunt's spear of ice, flung straight through five hexes and everyone on them, each saving for half. It has to
   // freeze another before it can throw again.
-  ice_spear: { id: "ice_spear", name: "Ice Spear", damage: 13, potency: 4, spread: { shape: "line", length: 5 }, cooldown: 2, weight: 2 },
+  ice_spear: { id: "ice_spear", element: "ice", name: "Ice Spear", damage: 13, potency: 4, spread: { shape: "line", length: 5 }, cooldown: 2, weight: 2 },
   // A Haunt's chain of grave-iron, flung at one hero from afar, with no missing them: whoever fails to shake it off is left reeling (an AP short
   // on each of their next three turns) and held within a hex of where it caught them while it holds. Quick to throw.
   ghastly_fetter: { id: "ghastly_fetter", name: "Ghastly Fetter", damage: 5, potency: 4, range: 5, cost: 1, cooldown: 3, saves: true, saveOr: { effect: "reeling", turns: 3, amount: 1 }, tether: { reach: 1, turns: 3 }, weight: 2 },
@@ -255,20 +261,20 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // Its young, called out of the nest to its side.
   brood_swarm: { id: "brood_swarm", name: "Brood Swarm", damage: 0, potency: 0, cost: 1, cooldown: 2, summon: { kind: "spiderling", count: 2, most: 14, share: 1 }, weight: 2 },
   spiderling_bite: { id: "spiderling_bite", name: "Bite", damage: 5, potency: 2, weight: 1 },
-  rime_bite: { id: "rime_bite", name: "Rime Bite", damage: 5, potency: 5, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 1 },
+  rime_bite: { id: "rime_bite", element: "ice", name: "Rime Bite", damage: 5, potency: 5, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 1 },
   // A Frost Wolf's breath: a cold blast over the three rows of a cone in front of it. Nobody is singled out, so there is
   // no roll to hit: everyone in it makes an Agility save, taking half and no Slowing on a success. It needs a few turns
   // to draw the cold back up.
-  frost_breath: { id: "frost_breath", name: "Frost Breath", damage: 7, potency: 4, spread: { shape: "cone", rows: 3 }, saveOr: { effect: "slowed", turns: 2 }, cooldown: 3, weight: 2.5 },
+  frost_breath: { id: "frost_breath", element: "ice", name: "Frost Breath", damage: 7, potency: 4, spread: { shape: "cone", rows: 3 }, saveOr: { effect: "slowed", turns: 2 }, cooldown: 3, weight: 2.5 },
   // An Ember Hound's pulse of fire round it: every hero beside it makes an Agility save, taking half on
   // a success, and the lot and a stack of Burning on a failure.
-  ember_burst: { id: "ember_burst", name: "Ember Burst", damage: 7, potency: 4, shape: "burst", range: 1, saveOr: { effect: "burning" }, cooldown: 3, weight: 2 },
+  ember_burst: { id: "ember_burst", element: "fire", name: "Ember Burst", damage: 7, potency: 4, shape: "burst", range: 1, saveOr: { effect: "burning" }, cooldown: 3, weight: 2 },
   searing_bite: { id: "searing_bite", name: "Searing Bite", damage: 5, potency: 5, saveOr: { effect: "burning" }, weight: 1 },
   // A Rime Wraith's everyday shot: a mote of frost sent drifting at its target from afar, slowing whoever it gets to.
-  frost_mote: { id: "frost_mote", name: "Frost Mote", damage: 6, potency: 4, range: 5, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 2 },
+  frost_mote: { id: "frost_mote", element: "ice", name: "Frost Mote", damage: 6, potency: 4, range: 5, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 2 },
   // A Rime Wraith's bomb of ice, thrown onto a clump of 3 hexes: everyone there saves for half, and the ground is
   // left iced over whether they get clear or not.
-  icy_bomb: { id: "icy_bomb", name: "Icy Bomb", damage: 8, potency: 4, range: 5, spread: { shape: "cluster", size: 3 }, surface: { kind: "ice", rounds: 3 }, cooldown: 3, weight: 2 },
+  icy_bomb: { id: "icy_bomb", element: "ice", name: "Icy Bomb", damage: 8, potency: 4, range: 5, spread: { shape: "cluster", size: 3 }, surface: { kind: "ice", rounds: 3 }, cooldown: 3, weight: 2 },
   // A Hedge Witch's everyday hex, from across the clearing: whoever it lands on is the worse at shaking off whatever
   // comes next (2 less on every save) until their next turn is over, unless they shake this off first.
   weakening_hex: { id: "weakening_hex", name: "Weakening Hex", damage: 6, potency: 4, range: 5, saveOr: { effect: "weakened", turns: 1, amount: 2 }, weight: 2 },

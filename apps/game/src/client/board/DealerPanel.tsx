@@ -1,9 +1,9 @@
-// Hollis Crane's panel, opened from a word with him by the pillar in the pub: trading materials at his board's
+// Hollis Crane's panel, opened from a word with him at his counter in Charter & Trade (KeeperView): trading materials at his board's
 // prices (packages/world/src/dealer.ts), and his supply contracts. The server keeps what is traded and held
 // (apps/game/src/server/dealer.ts).
 
 import { useCallback, useEffect, useState } from "react";
-import { DEALER_BUY_DAILY, DEALER_KINDS, DEALER_SELL_DAILY, CONTRACTS_PER_DAY, PUB_DEALER, dueIn, type DealerKind } from "@gantt-quest/world";
+import { DEALER_BUY_DAILY, DEALER_KINDS, DEALER_SELL_DAILY, CONTRACTS_PER_DAY, DEALER, dueIn, type DealerKind } from "@gantt-quest/world";
 import { api, type DealerView } from "../api";
 import { DragPanel } from "../DragPanel";
 import { RewardChips } from "../hutDrops";
@@ -67,12 +67,12 @@ export function DealerPanel({ tab: firstTab, refresh, onClose }: { tab: DealerTa
 
   const now = Date.now();
   return (
-    <DragPanel id="pub.dealer" title="Hollis Crane" className="story panel pub-bar dealer-panel" role="dialog" aria-label={`${PUB_DEALER.name}, ${PUB_DEALER.trade}`}>
+    <DragPanel id="pub.dealer" title="Hollis Crane" className="story panel pub-bar dealer-panel" role="dialog" aria-label={`${DEALER.name}, ${DEALER.trade}`}>
       <div className="regular-head">
-        <img className="regular-face" src={regularFace(PUB_DEALER.look)} alt="" />
+        <img className="regular-face" src={regularFace(DEALER.look)} alt="" />
         <div className="grow">
-          <h3>{PUB_DEALER.name} <span className="muted">· {PUB_DEALER.trade}</span></h3>
-          <p className="salesman-says">“{PUB_DEALER.line}”</p>
+          <h3>{DEALER.name} <span className="muted">· {DEALER.trade}</span></h3>
+          <p className="salesman-says">“{DEALER.line}”</p>
         </div>
         <button className="small" onClick={onClose}>Close</button>
       </div>

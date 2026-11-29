@@ -1,8 +1,8 @@
 // HTTP helpers for the Harbor screens.
 
 import type { StatKey } from "@gantt-quest/core";
-import type { FinishKind, Gossip, HutFinish, Muster, MusterAnswer, SowWith } from "@gantt-quest/world";
-import type { Appearance, BaitId, BoatId, RodId, CarryState, FishSpot, GatherChoice, HarborXpStatus, GatherSpot, HarborWorks, HutSummary, ItemDef, Lodestone, ProjectAmounts, PublicHero, Resources, SalesEntry, SalesmanId, SalesmanVisit, ShopEntry, Throwable, TradeSide } from "@gantt-quest/world";
+import type { CrewShip, FinishKind, Gossip, HutFinish, Muster, MusterAnswer, SowWith } from "@gantt-quest/world";
+import type { Appearance, BaitId, BestiaryRecord, BoatId, RodId, CarryState, FishSpot, GatherChoice, HarborXpStatus, GatherSpot, HarborWorks, HutSummary, ItemDef, Lodestone, ProjectAmounts, PublicHero, Resources, SalesEntry, SalesmanId, SalesmanVisit, ShopEntry, Throwable, TradeSide } from "@gantt-quest/world";
 import { devTools } from "./devTools";
 import { actAs, actingHero } from "./party";
 import type { JoinNews } from "./joinWarning";
@@ -268,6 +268,8 @@ export const api = {
   takeFlotsam: (id: string) => request<FlotsamTaken>("/api/flotsam/take", { id }),
   sellFish: (ids: string[], to: "market" | "tam") => request<FishStock & { sold: { id: string; gold: number }[] }>("/api/fish/sell", { ids, to }),
   moveFish: (id: string, to: "trophy" | "icebox") => request<FishStock>("/api/fish/move", { id, to }),
+  /** The bestiary: what you have faced and killed of each kind of enemy. */
+  bestiary: () => request<{ records: BestiaryRecord[] }>("/api/bestiary"),
   /** The Catch Book, with the crew's records. */
   catchBook: () => request<CatchBook>("/api/fish/book"),
   /** The pub's wall of record fish: hang yours, or take it down. */
@@ -290,7 +292,7 @@ export const api = {
   buyFromSalesman: (index: number) => request<{ got: SalesEntry }>("/api/pub/salesman/buy", { index }, salesmanHeader()),
   regulars: () => request<RegularsView>("/api/pub/regulars"),
   errand: (regular: string, action: "accept" | "handin" | "trade" | "drop") => request<Partial<ErrandPaid> & { ok?: true }>("/api/pub/errand", { regular, action }),
-  /** Hollis Crane, the dealer in materials: his board, what you have traded with him today, and his contracts. */
+  /** Hollis Crane, the trader in Charter & Trade: his board, what you have traded with him today, and his contracts. */
   dealer: () => request<DealerView>("/api/dealer"),
   dealerTrade: (side: "sell" | "buy", kind: string, qty: number) => request<{ gold: number; price: number; view: DealerView }>("/api/dealer/trade", { side, kind, qty }),
   dealerContract: (action: "take" | "deliver" | "drop", offer?: string) =>
@@ -306,6 +308,8 @@ export const api = {
   /** Ask a keeper to take something off a price: `ask` is one of HAGGLE_ASKS. One try a day for each thing. */
   haggle: (shop: string, key: string, ask: string) => request<HaggleResult>("/api/keeper/haggle", { shop, key, ask }),
   galley: () => request<GalleyView>("/api/galley"),
+  /** Mend the crew's ship with your own wood: as much as her hull needs, or as far as your wood goes. */
+  mendShip: () => request<{ wood: number; ship: CrewShip; stock: ProjectAmounts }>("/api/ship/mend", {}),
   giveToProject: (projectId: string, give: ProjectAmounts) => request<Works & { completed: boolean; xp?: XpResult }>("/api/projects/give", { projectId, give }),
   hut: () => request<Hut>("/api/hut"),
   craft: (defId: string) => request<{ ok: true; xp?: XpResult }>("/api/hut/craft", { defId }),
@@ -337,6 +341,8 @@ export const api = {
   teleport: (to: string) => request<{ zone: string | null; name: string } & JoinNews>("/api/crew/teleport", { to }),
   /** The crew's chart: the Harbor, what is cleared, what is open, the fog beyond, and who is out on what. */
   atlas: () => request<Chart>("/api/atlas"),
+  /** Make landfall where a voyage was bound, once she is through: the map there to go to. */
+  landfall: (code: string) => request<{ code: string; fresh: boolean }>("/api/atlas/landfall", { code }),
   /** Set out for a place (the map the crew is fighting through there, or a fresh one), with the lodestone put into its slot (what it carries, joined with "+"; "" for a plain one). It comes out of your pack. */
   openNode: (node: string, stone?: string) => request<{ code: string; fresh: boolean } & JoinNews>("/api/atlas/open", { node, stone }),
   /**
@@ -384,7 +390,7 @@ export const api = {
   benchAttune: (stone: string, mod: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "attune", stone, mod }),
   benchTemper: (stone: string, mod: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "temper", stone, mod }),
   benchReroll: (stone: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "reroll", stone }),
-  /** Cut a plain lodestone from stone and iron, into your pack. */
+  /** Draw up a blank charter (a plain lodestone) from fur and wood, into your pack. */
   cutStone: () => request<{ lodestones: HeldStone[] }>("/api/atlas/cut", {}),
   devAtlas: (op: "clear" | "reset" | "stone", node?: string) => request<Chart>("/api/dev/atlas", { op, node }),
   /** Down into the caves: the crew's cave still being fought through, or a fresh one. */

@@ -6,7 +6,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ATLAS_HOME, HARBOR_SPAWN, MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, MUSTER_PARTY, atlasNodeById, needsStone, stoneItem, type Muster, type MusterAnswer, type MusterMember, type ZoneMod, type ZoneOptions } from "@gantt-quest/world";
+import { ATLAS_HOME, HARBOR_SPAWN, MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, MUSTER_PARTY, atlasNodeById, atlasPassage, needsStone, stoneItem, type Muster, type MusterAnswer, type MusterMember, type ZoneMod, type ZoneOptions } from "@gantt-quest/world";
 import { atlasSeed, chartFor, clearNode, openNode, scoutNode } from "../src/server/atlas";
 import { lodestonesOf } from "../src/server/lodestones";
 import { CAVE_IDLE_MS, getZoneRow } from "../src/server/zones";
@@ -133,8 +133,8 @@ const seed = atlasSeed(CREW);
 const nodeOf = (id: string) => atlasNodeById(seed, id)!;
 /** A landfall beside the Harbor: it needs no lodestone. */
 const first = () => nodeOf(ATLAS_HOME).links[0];
-/** A place a ring out from `from`, which a route runs to once `from` is cleared: it needs a lodestone. */
-const beyond = (from: string) => nodeOf(from).links.find((id) => nodeOf(id).ring === 2)!;
+/** A place a ring out from `from`, which a route runs to over calm water once `from` is cleared: it needs a lodestone. */
+const beyond = (from: string) => nodeOf(from).links.find((id) => nodeOf(id).ring === 2 && atlasPassage(seed, from, id)!.kind === "calm")!;
 /** Clear the landfall beside the Harbor and give the place beyond it. */
 async function farPlace(): Promise<string> {
   const near = first();
@@ -155,6 +155,8 @@ beforeEach(() => {
   vi.setSystemTime(T0);
   ({ sql, db } = openDb({ answered }));
   for (const [who, crew] of [[ann, CREW], [bo, CREW], [cy, CREW], [dee, CREW], [eve, CREW], [fay, CREW], [{ id: "zed", name: "Zed" }, OTHER]] as const) addHero(sql, { ...who, crew, at: T0 });
+  // The crew sails a Galleon, which carries as many as a map takes: what a smaller ship changes has tests of its own (below).
+  sql.prepare("INSERT INTO crew_projects (crew_id, project_id, built_at) VALUES (?, 'galleon', ?)").run(CREW, T0);
   sockets = [];
   storage = new Map();
   alarm = null;
@@ -373,6 +375,36 @@ describe("answering a muster", () => {
     expect(await answer(gil, "ready")).toEqual({ status: 409, json: { error: "There is no muster to answer." } });
   });
 
+  it("with only the Sloop, starts as soon as four are ready: she carries no more", async () => {
+    sql.prepare("DELETE FROM crew_projects WHERE crew_id = ?").run(CREW);
+    for (const who of [ann, bo, cy, dee, eve]) inTown(who);
+    const muster = await called(ann, first());
+    expect(muster.most).toBe(4);
+    for (const who of [bo, cy]) expect((await answer(who, "ready")).json.muster).not.toHaveProperty("code");
+    const full = (await answer(dee, "ready")).json.muster!;
+    expect(full.ready).toEqual([ann, bo, cy, dee]);
+    expect(optionsOf(full.code!).party).toBe(4);
+    expect(await answer(eve, "ready")).toEqual({ status: 409, json: { error: "There is no muster to answer." } });
+  });
+
+  it("with only the Sloop, has the caller choose who stays ashore when parties make more than four", async () => {
+    sql.prepare("DELETE FROM crew_projects WHERE crew_id = ?").run(CREW);
+    // Bo plays a party of four: with Ann that is five heroes, for a ship that carries four.
+    sql.prepare("UPDATE players SET user_id = 'user-bo', party = 1 WHERE id = 'bo'").run();
+    for (let i = 1; i <= 3; i++) {
+      addHero(sql, { id: `bo${i}`, name: `Bo${i}`, crew: CREW, at: T0 + i });
+      sql.prepare("UPDATE players SET user_id = 'user-bo', party = 1 WHERE id = ?").run(`bo${i}`);
+    }
+    for (const who of [ann, bo]) inTown(who);
+    await called(ann, first());
+    const choosing = (await answer(bo, "ready")).json.muster!;
+    expect(choosing).not.toHaveProperty("code");
+    expect(choosing).toMatchObject({ choosing: true, most: 4, left: ["bo3"] });
+    // Ann takes the pick, and four set out.
+    const gone = (await ask("/answer", { who: ann, answer: "start", left: ["bo3"] })).json.muster!;
+    expect(optionsOf(gone.code!).party).toBe(4);
+  });
+
   it("the caller's start sets out with whoever is ready, and nobody else can say it", async () => {
     const [a, b, c, d] = [inTown(ann), inTown(bo), inTown(cy), inTown(dee)];
     const node = first();
@@ -527,7 +559,7 @@ describe("a muster and the lodestone", () => {
     const muster = await called(ann, far, "");
     vi.setSystemTime(T0 + 4000);
     const ended = (await answer(bo, "ready")).json.muster!;
-    expect(ended).toEqual({ ...muster, ready: [ann, bo], failed: expect.stringMatching(/You have no plain lodestone/), endedAt: T0 + 4000 });
+    expect(ended).toEqual({ ...muster, ready: [ann, bo], failed: expect.stringMatching(/You have no blank charter/), endedAt: T0 + 4000 });
     expect(ended).not.toHaveProperty("code");
     expect(zones()).toEqual([]);
     expect(nodeRow(far)).toBeUndefined();
@@ -551,7 +583,7 @@ describe("a muster and the lodestone", () => {
     await called(ann, far, "");
     sql.prepare("DELETE FROM consumables WHERE player_id = 'ann'").run();
     const ended = (await answer(bo, "ready")).json.muster!;
-    expect(ended.failed).toMatch(/You have no plain lodestone/);
+    expect(ended.failed).toMatch(/You have no blank charter/);
     expect(zones()).toEqual([]);
   });
 
@@ -560,11 +592,11 @@ describe("a muster and the lodestone", () => {
     inTown(bo);
     const far = await farPlace();
     // The worker's scouting refuses this before a muster is called; the room, asked all the same, makes nothing.
-    expect(await scoutNode(db, CREW, far)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a lodestone/) });
+    expect(await scoutNode(db, CREW, far)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a charter/) });
     const res = await ask("/call", { by: ann, to: { node: far, place: nodeOf(far).name } });
     expect(res.status).toBe(200);
     const ended = (await answer(bo, "ready")).json.muster!;
-    expect(ended.failed).toMatch(/needs a lodestone/);
+    expect(ended.failed).toMatch(/needs a charter/);
     expect(zones()).toEqual([]);
     expect(nodeRow(far)).toBeUndefined();
   });
@@ -644,7 +676,7 @@ describe("a muster's alarm", () => {
     await called(ann, far, "");
     vi.setSystemTime(T0 + MUSTER_MS);
     await room().alarm();
-    expect(kept()!.muster).toMatchObject({ failed: expect.stringMatching(/You have no plain lodestone/), endedAt: T0 + MUSTER_MS });
+    expect(kept()!.muster).toMatchObject({ failed: expect.stringMatching(/You have no blank charter/), endedAt: T0 + MUSTER_MS });
     expect(b.musters.at(-1)).toEqual(kept()!.muster);
     expect(zones()).toEqual([]);
     expect(alarm).toBe(T0 + MUSTER_MS + MUSTER_LINGER_MS);

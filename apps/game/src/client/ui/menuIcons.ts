@@ -243,6 +243,22 @@ export const LEAVE = [
   "######......",
 ];
 
+/** A sea bag, drawn shut with a cord: what a hero carries. */
+export const SACK = [
+  "....####....",
+  ".....##.....",
+  "...######...",
+  "....#..#....",
+  "...#....#...",
+  "..#......#..",
+  ".#........#.",
+  ".#........#.",
+  "#..........#",
+  "#..........#",
+  ".#........#.",
+  "..########..",
+];
+
 /** An anchor: the docks, and the Harbor's guide to them. */
 export const ANCHOR = [
   ".....##.....",

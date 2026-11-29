@@ -84,8 +84,10 @@ export interface ReverbZones {
  * They describe the sky outside, and hold indoors too.
  * "shore" is how far you stand from the nearest water, in hexes: 0 at the water's edge, and
  * a large number with no water in reach or indoors.
+ * "sea" is how rough the open sea is under a ship at sea, 0 a flat calm to 1 a storm (render/seaState.ts): it
+ * holds its last value ashore, so only a voyage's loops should follow it.
  */
-export type ParamName = "night" | "rain" | "storm" | "time" | "shore";
+export type ParamName = "night" | "rain" | "storm" | "time" | "shore" | "sea";
 
 /**
  * An automation curve: the level (0 silent to 1 full) at each value of a
@@ -158,7 +160,7 @@ export interface Loop {
 }
 
 /** The places the game can be, each with its own music and atmosphere. */
-export type SceneName = "title" | "harbor" | "hut" | "pub" | "island" | "caverns" | "battle";
+export type SceneName = "title" | "harbor" | "hut" | "pub" | "island" | "caverns" | "battle" | "voyage" | "sea_battle";
 
 /**
  * One piece of music for the day and another for the night, each a key of `music`. The change comes
