@@ -65,9 +65,9 @@ export interface ShipModel extends Pick<ShipBuild, "sails" | "flags"> {
 /**
  * A ship's model at the Harbor. `built` (0 to 1) draws her on the stocks, that far along: frames, then lower
  * planking, then the hull whole and decked. Without it she is finished and rigged, her sails furled, as she lies
- * at her pier.
+ * at her pier; `sails: "set"` draws them set and drawing instead, as she is under way (the atlas's ship, AtlasSea.ts).
  */
-export function shipModel(def: ShipDef, opts: { built?: number } = {}): ShipModel {
-  const built = buildShip(hullSpec(def.deck, MOORED), { ...(opts.built === undefined ? {} : { built: opts.built }), sails: "furled" });
+export function shipModel(def: ShipDef, opts: { built?: number; sails?: "set" | "furled" } = {}): ShipModel {
+  const built = buildShip(hullSpec(def.deck, MOORED), { ...(opts.built === undefined ? {} : { built: opts.built }), sails: opts.sails ?? "furled" });
   return { group: built.group, size: shipSize(def), sails: built.sails, flags: built.flags, ...(built.lantern ? { lantern: built.lantern } : {}) };
 }
