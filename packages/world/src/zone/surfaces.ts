@@ -10,8 +10,9 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
 import { addCondition, addStacks, has, inPlay, saveRoll, tick, type Ctx } from "./engine";
+import { rollDice, type Dice } from "./rules";
 import { flies, hovers, traitOf, solid, span } from "./geometry";
-import type { Condition, GroundSurface, SurfaceKind, Unit } from "./types";
+import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit } from "./types";
 import { ENEMIES } from "../content";
 import { TORCH_HELD_ROUNDS } from "./kit";
 
@@ -53,9 +54,35 @@ export const harms = (unit: Pick<Unit, "side" | "kind">, kind: SurfaceKind | und
 
 /** What a fire burning through oil or poison lasts. */
 const SPREAD_FIRE_ROUNDS = 2;
-const ICE_SAVE = 12;
-/** What fire does to whoever enters it or starts a turn in it, besides a stack of Burning. */
-export const FIRE_TILE_DAMAGE = 2;
+
+/**
+ * What each kind of ground does to whoever is caught in it, before what its maker grew it by (GroundSurface `power`):
+ * `damage` (a number, or dice to roll), `applies` (a condition and how much of it: stacks, or turns), `dc` for one it is
+ * saved against (ice: Agility, or Prone). Ground that is not here does none of these (oil, web: their own rules).
+ */
+export const GROUND: Partial<Record<SurfaceKind, { damage?: number | Dice; applies?: { kind: Condition; amount: number }; dc?: number }>> = {
+  fire: { damage: 2, applies: { kind: "burning", amount: 1 } },
+  poison: { damage: { n: 1, d: 4, plus: 0 }, applies: { kind: "poisoned", amount: 2 } },
+  water: { applies: { kind: "wet", amount: 2 } },
+  slime: { applies: { kind: "slowed", amount: 1 } },
+  ice: { dc: 12, applies: { kind: "prone", amount: 1 } },
+};
+
+/** What fire does to whoever enters it or starts a turn in it, besides its Burning (GROUND.fire). */
+export const FIRE_TILE_DAMAGE = GROUND.fire!.damage as number;
+
+/** What `kind` of ground hurts with, grown by `power`: its number, or its dice rolled. 0 for ground that does no harm. */
+function groundHurt(ctx: Ctx, kind: SurfaceKind, power: GroundPower | undefined): number {
+  const base = GROUND[kind]?.damage;
+  if (base === undefined) return 0;
+  return Math.max(0, (typeof base === "number" ? base : rollDice(ctx.rng, base)) + (power?.damage ?? 0));
+}
+
+/** How much of what `kind` of ground leaves it leaves, grown by `power`: never less than 1. */
+const groundApplies = (kind: SurfaceKind, power: GroundPower | undefined): number => Math.max(1, (GROUND[kind]?.applies?.amount ?? 1) + (power?.applies ?? 0));
+
+/** What a save against `kind` of ground must reach, grown by `power`. */
+const groundDc = (kind: SurfaceKind, power: GroundPower | undefined): number => (GROUND[kind]?.dc ?? 0) + (power?.dc ?? 0);
 
 const d = (ctx: Ctx, sides: number) => ctx.rng.int(1, sides);
 
@@ -63,7 +90,8 @@ const d = (ctx: Ctx, sides: number) => ctx.rng.int(1, sides);
  * What a surface does to a unit standing on it. `moving` is true as it walks on, false when its turn
  * starts there. Returns true if it must stop where it is (it slipped on ice).
  */
-function act(ctx: Ctx, unit: Unit, kind: SurfaceKind, moving: boolean): boolean {
+function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">, moving: boolean): boolean {
+  const { kind, power } = ground;
   // Out of a fight the ground does nobody any harm (inPlay).
   if (unit.down || flies(unit) || !inPlay(ctx, unit)) return false;
   // Cloudstep Boots float over all of it but the flames.
@@ -71,17 +99,17 @@ function act(ctx: Ctx, unit: Unit, kind: SurfaceKind, moving: boolean): boolean 
   if (groundImmune(unit, kind)) return false;
   const sure = traitOf(unit, "sure_footed") > 0;
   if (kind === "poison") {
-    tick(ctx, unit, "poison", d(ctx, 4));
-    addCondition(ctx, unit, "poisoned", 2);
+    tick(ctx, unit, "poison", groundHurt(ctx, kind, power));
+    addCondition(ctx, unit, "poisoned", groundApplies(kind, power));
   } else if (kind === "fire") {
-    // A little at once, and a stack of Burning every time it does.
-    tick(ctx, unit, "fire", FIRE_TILE_DAMAGE);
-    addStacks(ctx, unit, "burning");
+    // A little at once, and Burning every time it does.
+    tick(ctx, unit, "fire", groundHurt(ctx, kind, power));
+    addStacks(ctx, unit, "burning", groundApplies(kind, power));
   } else if (kind === "water") {
-    addCondition(ctx, unit, "wet", 2);
+    addCondition(ctx, unit, "wet", groundApplies(kind, power));
   } else if (kind === "slime" && moving && !sure) {
     // Already Slowed: each further hex of it changes nothing, so nothing is said (no word, no pause, step after step).
-    if (!has(unit, "slowed")) addCondition(ctx, unit, "slowed", 1);
+    if (!has(unit, "slowed")) addCondition(ctx, unit, "slowed", groundApplies(kind, power));
   } else if (HOLDS[kind] && (moving || HOLDS[kind].standing)) {
     // At home on it, quicker; anyone else, slower. Only for the turn it is in (or starting): out of it, its next turn
     // is its own pace again, as in a Slowing Field.
@@ -94,8 +122,8 @@ function act(ctx: Ctx, unit: Unit, kind: SurfaceKind, moving: boolean): boolean 
     const c = unit.conditions.find((x) => x.kind === effect);
     if (c) delete c.fresh;
   } else if (kind === "ice" && moving && !sure) {
-    if (!saveRoll(ctx, unit, "agi", ICE_SAVE, "Keep your feet").ok) {
-      addCondition(ctx, unit, "prone", 1);
+    if (!saveRoll(ctx, unit, "agi", groundDc(kind, power), "Keep your feet").ok) {
+      addCondition(ctx, unit, "prone", groundApplies(kind, power));
       return true;
     }
   }
@@ -118,13 +146,13 @@ export function enterSurface(ctx: Ctx, unit: Unit, flush?: () => void): boolean 
   const surface = underfoot(ctx.state, unit);
   if (!surface) return false;
   flush?.();
-  return act(ctx, unit, surface.kind, true);
+  return act(ctx, unit, surface, true);
 }
 
 /** A unit's turn starts: whatever it is standing in acts again. */
 export function standInSurface(ctx: Ctx, unit: Unit): void {
   const surface = underfoot(ctx.state, unit);
-  if (surface) act(ctx, unit, surface.kind, false);
+  if (surface) act(ctx, unit, surface, false);
 }
 
 const fromKey = (key: string): HexPos => {
@@ -155,16 +183,19 @@ function joined(surfaces: Record<string, GroundSurface>, grid: Ctx["state"]["map
  * - water on fire: both are gone. Poison on fire: it bursts, and the fire stays. Oil on fire feeds it.
  * - ice on water: ice; ice on fire: water.
  *
- * Whoever is standing on a hex that changed is acted on by what it now holds.
+ * Whoever is standing on a hex that changed is acted on by what it now holds. What is laid carries `power`, what its
+ * maker grew it by (GroundSurface `power`), and so does a fire it sets running through oil or poison; what it turns
+ * into otherwise (fire on ice leaving water) is as its kind always is.
  */
-export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, rounds: number, by: string | null): void {
+export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, rounds: number, by: string | null, power?: GroundPower): void {
   const { surfaces, map } = ctx.state;
   /** What each touched hex ends up holding. */
   const changed = new Map<string, { pos: HexPos; kind: SurfaceKind | null }>();
   const burst = new Map<string, HexPos>();
+  const grown = power && Object.values(power).some((n) => n) ? power : undefined;
   const set = (pos: HexPos, to: SurfaceKind | null, life = rounds) => {
     const key = posKey(pos);
-    if (to) surfaces[key] = { kind: to, rounds: life, by };
+    if (to) surfaces[key] = { kind: to, rounds: life, by, ...(to === kind && grown ? { power: { ...grown } } : {}) };
     else delete surfaces[key];
     changed.set(key, { pos, kind: to });
   };
@@ -214,9 +245,9 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
   for (const unit of ctx.state.units) {
     // A big one is caught once, however many of its hexes it is caught on.
     const keys = span(unit).map(posKey);
-    if (keys.some((key) => burst.has(key)) && !unit.down && !flies(unit) && inPlay(ctx, unit)) tick(ctx, unit, "fire", d(ctx, 6));
-    const now = keys.map((key) => changed.get(key)).find((c) => c?.kind);
-    if (now?.kind) act(ctx, unit, now.kind, false);
+    if (keys.some((key) => burst.has(key)) && !unit.down && !flies(unit) && inPlay(ctx, unit)) tick(ctx, unit, "fire", d(ctx, 6) + (kind === "fire" ? (grown?.damage ?? 0) : 0));
+    const now = keys.find((key) => changed.get(key)?.kind);
+    if (now) act(ctx, unit, surfaces[now], false);
   }
   const burning = [...changed.values()].filter((c) => c.kind === "fire").map((c) => c.pos);
   for (const crate of cratesOn(ctx.state, [...burning, ...burst.values()])) hurtCrate(ctx, crate, d(ctx, 6), { actor: by, what: "fire" });

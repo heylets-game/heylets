@@ -8,9 +8,9 @@
 
 import type { StatKey } from "@gantt-quest/core";
 import { ABILITIES, type AbilityDef, type Inflict } from "../content";
-import { TACTICS, tacticOf, type Tactic } from "./kit";
+import { TACTICS, tacticOf, type Tactic, type ThrowableDef } from "./kit";
 import { POINTS_PER_BONUS, SCALE_RATES, diceAverage, diceFor, statOf, type Dice, type ScaleRate } from "./rules";
-import type { Unit } from "./types";
+import type { GroundPower, Unit } from "./types";
 
 /** What an ability's number can grow with: one of the user's stats, or their level. */
 export type ScaleSource = StatKey | "level";
@@ -181,7 +181,8 @@ export function scalesOf(ability: string): readonly AbilityScale[] {
 function numberAt(tactic: Tactic, path: TacticNumber): number | undefined {
   const [part, key] = path.split(".");
   const at = (tactic as unknown as Record<string, unknown>)[part];
-  const n = key === undefined ? at : at && typeof at === "object" ? (at as Record<string, unknown>)[key] : undefined;
+  // A part the tactic has counts a number it leaves out as 0 (a `ground` with only its damage set grows its `applies` too).
+  const n = key === undefined ? at : at && typeof at === "object" ? ((at as Record<string, unknown>)[key] ?? 0) : undefined;
   return typeof n === "number" ? n : undefined;
 }
 
@@ -284,3 +285,33 @@ export const saveOrFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef):
  */
 export const targetEffectFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef): Inflict | undefined =>
   def.targetEffect ? grownInflict(unit, def.id, def.targetEffect, "target_effect") : undefined;
+
+/** What `unit` throws `def` with (kit.ts ThrowableDef `scales`): its blast's dice, the save against it, its heal and its ground, grown. */
+export interface ThrownAs {
+  damage?: Dice;
+  heal?: Dice;
+  dc: number;
+  ground?: GroundPower;
+}
+
+/**
+ * A thrown flask as `unit` throws it: what it is, grown by its `scales` with the thrower, as an ability's numbers are
+ * (grown, its stats counted together). A flask with no scales is as it is. `dc` is `saveDc` grown by its "save_dc".
+ */
+export function throwableFor(unit: Pick<Unit, "stats" | "level">, def: ThrowableDef, saveDc: number): ThrownAs {
+  const scales = def.scales ?? [];
+  const dice = (base: Dice | undefined, what: ScaledNumber): Dice | undefined => {
+    if (!base || !scales.some((s) => s.what === what)) return base;
+    return diceFor(grown(scales, what, unit, diceAverage(base)));
+  };
+  const ground = (["damage", "applies", "dc"] as const).reduce<GroundPower>((out, k) => {
+    const n = Math.floor(grown(scales, `ground.${k}`, unit, def.ground?.[k] ?? 0) + 1e-9);
+    return n ? { ...out, [k]: n } : out;
+  }, {});
+  return {
+    damage: dice(def.damage, "damage"),
+    heal: dice(def.heal, "heal"),
+    dc: saveDc + Math.floor(grown(scales, "save_dc", unit, 0) + 1e-9),
+    ...(Object.keys(ground).length > 0 ? { ground } : {}),
+  };
+}

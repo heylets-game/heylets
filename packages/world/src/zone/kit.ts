@@ -12,7 +12,7 @@ import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
 import { BLINK_AP } from "../gearstats";
 import { modsOf } from "./mods";
 import { DEFAULT_SCALE, POINTS_PER_BONUS, diceFor, diceText, scaled, type Dice } from "./rules";
-import type { CommonAction, Condition, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
+import type { CommonAction, Condition, GroundPower, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
 
 /**
  * - `single`: one enemy, an attack roll.
@@ -78,6 +78,12 @@ export interface Tactic {
   ignites?: boolean;
   /** Extra damage against something Wet. */
   vsWet?: number;
+  /**
+   * What every hex of ground it lays is grown by (types.ts GroundPower: more damage, more of what it leaves, a harder
+   * save), carried on the ground. Its numbers can grow (`scales`: "ground.damage", "ground.applies", "ground.dc"); one
+   * left out counts from 0. None: ground as its kind always is.
+   */
+  ground?: GroundPower;
   /**
    * More damage against one with this condition, as a percentage of what the blow does (`pct`: 10 is a tenth more,
    * rounded down). Its `against.pct` can grow (`scales`), as Shock's does with Dexterity.
@@ -838,6 +844,14 @@ export interface ThrowableDef {
   condition?: { kind: Condition; rounds: number };
   /** A torch: lit and held in the off hand instead of drunk, and thrown it lies burning where it lands (light.ts). */
   light?: boolean;
+  /** What the ground it leaves is grown by, before `scales` grow it (Tactic `ground`). */
+  ground?: GroundPower;
+  /**
+   * How it grows with whoever throws it, as an ability does (abilityscale.ts): "damage" its blast's dice, "save_dc" the
+   * save against it (THROW_SAVE), "heal" a potion's, and "ground.damage", "ground.applies", "ground.dc" the ground it
+   * leaves (throwableFor).
+   */
+  scales?: readonly AbilityScale[];
 }
 
 export const THROWABLES: Record<Throwable, ThrowableDef> = {
