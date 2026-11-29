@@ -5349,14 +5349,16 @@ describe("Bard weapons", () => {
     for (const id of ["dissonance", "blasting_tone", "soothing_tone", "peal", "clarion_call", "hornpipe"]) expect(tacticOf(id).cost, id).toBe(ACTION_AP);
   });
 
-  it("Dissonance: a hit leaves the target Fumbling, with no save, and its next attack is rolled with disadvantage", () => {
+  it("Dissonance: a hit makes the target save or be Fumbling, and then its next attack is rolled with disadvantage", () => {
     const { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["dissonance"];
     const after = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "dissonance", target: foe }, foe);
-    expect(unit(after.state, foe).conditions.some((c) => c.kind === "fumbling")).toBe(true);
+    const save = after.events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.kind === "save");
+    expect(save?.roll.label).toBe("Resist Dissonance");
+    const fumbling = unit(after.state, foe).conditions.some((c) => c.kind === "fumbling");
+    expect(fumbling).toBe(!save!.roll.ok);
     expect(unit(after.state, foe).conditions.some((c) => c.kind === "stunned")).toBe(false);
-    expect(after.events.some((e) => e.t === "roll" && e.roll.kind === "save")).toBe(false);
-    expect(attackContext(after.state, unit(after.state, foe), unit(after.state, "ann"), { melee: false }).adv).toBe(-1);
+    if (fumbling) expect(attackContext(after.state, unit(after.state, foe), unit(after.state, "ann"), { melee: false }).adv).toBe(-1);
   });
 
   it("Second Wind: a Bonus action that heals a little and leaves the target's next roll to hit with advantage", () => {

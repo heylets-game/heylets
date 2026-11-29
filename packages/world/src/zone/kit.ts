@@ -477,8 +477,8 @@ export const TACTICS: Record<string, Tactic> = {
   // The sea turtle's own
   turtle_bite: melee({ wading: 4 }),
   // Bard
-  dissonance: spell(5),
-  encore: mend(5, { cost: 1, steady: 1, cooldown: 1 }),
+  dissonance: spell(5, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
+  encore: mend(5, { cost: 1, steady: 1, cooldown: 1, scales: [{ what: "heal", by: "agi", add: 1, per: 4 }, { what: "heal", by: "int_stat", add: 1, per: 6 }] }),
   blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true }),
   soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, soothe: { range: 2 } },
   peal: spell(4, { knockback: 1, knockSave: true }),
