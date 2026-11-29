@@ -493,7 +493,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Mage class abilities
   soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain", scales: [{ what: "heal", by: "int_stat", add: 1, per: 6 }] }),
   chain_lightning: spell(5, { shape: "chain", jumps: Infinity, chainSave: true, cooldown: 3, against: VS_WET, scales: [{ what: "damage", by: "int_stat", add: 1, per: 6 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, WET_GROWTH] }),
-  roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1 }),
+  roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1, scales: [{ what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, weather: "wind" }),
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, sweep: true, surface: { kind: "water", rounds: 2 } }),
   // Rogue
