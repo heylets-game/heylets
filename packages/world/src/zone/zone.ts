@@ -37,7 +37,7 @@ import { SEA_THINGS } from "../voyage/seathings";
 import { troublePlan } from "../voyage/trouble";
 import { STATIONS, blastAdrift, cannonDice, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
-import { checkLoot, checkOpen, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
+import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
 import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, meet, noWayThere, pathIn, perkOf, roomAt, sameHex, sees, solid, span, unitAt, unitById, zoneReach } from "./geometry";
 import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ENEMY_MOVE_AP, FLEE_RANGE, ITEM_AP, STROLL_GRACE_MS, STROLL_STEP_MS, SUMMONS, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, unitStrike, commonCostFor, enemyMove, tacticOf } from "./kit";
@@ -1473,8 +1473,11 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     if (wrong) return wrong;
     if (action.type === "take") return take(ctx, unit, spot!, { index: action.index, uid: action.uid });
     // A body: the others beside it are gone through with it (lootGroup), all in the one window.
-    for (const s of lootGroup(state, spot!)) if (!checkLoot(state, unit, s)) look(ctx, unit, s);
+    const group = lootGroup(state, spot!);
+    for (const s of group) if (!checkLoot(state, unit, s)) look(ctx, unit, s);
     ctx.events.push({ t: "looked", id: unit.id, spot: spot!.id });
+    // (One found with nothing on it is gone at once, where the dead are cleared away.)
+    clearEmptied(ctx, group);
     return null;
   }
   if (action.type === "cannon") {

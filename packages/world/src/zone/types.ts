@@ -753,6 +753,8 @@ export type ZoneEvent =
   | { t: "steered"; id: string; dir: -1 | 1 }
   /** Something adrift struck the hull, and took so much off it. */
   | { t: "hull_struck"; n: number; kind: string; hull: number }
+  /** A body emptied of all it held is cleared away (zone/loot.ts clearsLooted): on a ship, put over the side. */
+  | { t: "cleared_body"; spot: string; pos: HexPos }
   /** Powder adrift went up (voyage.ts burst): where, in her frame; what it took off her hull; what went with it, sunk (`caught`) or in pieces (`broke`). */
   | { t: "blew_up"; n: number; kind: string; x: number; y: number; hull: number; caught: number[]; broke?: number[] }
   /** Boarders are over the rail (`what`: "board"), or something has surfaced beside the hull ("surface"). */

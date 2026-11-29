@@ -30,6 +30,8 @@ export interface HoldHooks {
 const HOLD = { half: 1.9, long: 3.2, deep: 1.45, eyeAft: 2.9, eyeUp: 0.42, fov: 80 };
 /** The lantern's light and how far it reaches; and how much the hold rolls (side to side) and lifts as she rides the sea. */
 const LANTERN = { light: 1.6, reach: 9 };
+/** How bright the ladder glows (warm), at rest and with the pointer on it. */
+const LADDER_GLOW = { idle: 0.08, hover: 0.45 };
 const ROLL = { side: 0.05, lift: 0.04 };
 /** How far under the water's surface the hold's ceiling is (world units): clear of the deck's hexes, which stand down to it. */
 const HOLD_TOP = 0.12;
@@ -85,7 +87,11 @@ export class HoldStage implements WorldMinigame {
   private ripples: { mesh: THREE.Mesh; age: number }[] = [];
   private rippleDue = 0;
   private readonly ray = new THREE.Raycaster();
-  private hovered: number | null = null;
+  private hovered: number | "ladder" | null = null;
+  /** The ladder up (its rails and rungs, and the box it is picked by), lit while the pointer is on it. */
+  private readonly ladder = new THREE.Group();
+  private ladderLook: THREE.MeshLambertMaterial[] = [];
+  private ladderPick!: THREE.Mesh;
   private clock = 0;
   private wet = 0;
 
@@ -147,9 +153,15 @@ export class HoldStage implements WorldMinigame {
       else for (const z of [-HOLD.long / 2 - 0.3, HOLD.long / 2 + 0.3]) put(new THREE.BoxGeometry(0.29, 0.05, HOLD.long - 0.6), PLANK_DARK, x + 0.15, HOLD.deep + 0.02, z);
     }
     for (const z of [-HOLD.long, HOLD.long]) put(new THREE.BoxGeometry(HOLD.half * 2.1, HOLD.deep + 0.1, 0.08), PLANK_DARK, 0, HOLD.deep / 2, z);
-    // A ladder up to the hatch.
-    for (const x of [-0.22, 0.22]) put(new THREE.BoxGeometry(0.05, HOLD.deep, 0.05), RIB, x, HOLD.deep / 2, 0.15, 0).rotation.x = -0.25;
-    for (let y = 0.2; y < HOLD.deep; y += 0.25) put(new THREE.BoxGeometry(0.44, 0.03, 0.05), PLANK, 0, y, 0.15 + (HOLD.deep / 2 - y) * 0.25);
+    // A ladder up to the hatch: the way out (a click on it climbs up), with looks of its own to light up.
+    this.ladderLook = [RIB.clone(), PLANK.clone()];
+    for (const x of [-0.22, 0.22]) this.ladder.add(put(new THREE.BoxGeometry(0.05, HOLD.deep, 0.05), this.ladderLook[0], x, HOLD.deep / 2, 0.15, 0)).children.at(-1)!.rotation.x = -0.25;
+    for (let y = 0.2; y < HOLD.deep; y += 0.25) this.ladder.add(put(new THREE.BoxGeometry(0.44, 0.03, 0.05), this.ladderLook[1], 0, y, 0.15 + (HOLD.deep / 2 - y) * 0.25));
+    // What a press finds it by: a box round the whole of it, unseen.
+    this.ladderPick = new THREE.Mesh(new THREE.BoxGeometry(0.7, HOLD.deep, 0.5), new THREE.MeshBasicMaterial({ visible: false }));
+    this.ladderPick.position.set(0, HOLD.deep / 2, 0.15);
+    this.ladder.add(this.ladderPick);
+    this.room.add(this.ladder);
     // Cargo stowed along her sides: crates and casks.
     // (Each crate: where it stands, its size, how it is turned, and a smaller one lashed on top of it, if any.)
     const CRATES: [x: number, z: number, size: number, turn: number, top?: number][] = [
@@ -219,6 +231,9 @@ export class HoldStage implements WorldMinigame {
     this.clock += dt;
     // The lantern swinging as she rolls.
     this.lantern.rotation.z = Math.sin(this.clock * 1.3) * 0.16;
+    // The ladder: a faint glow on it all the while, so the way out is found; bright under the pointer.
+    const lit = this.hovered === "ladder" ? LADDER_GLOW.hover : LADDER_GLOW.idle * (0.6 + 0.4 * Math.sin(this.clock * 2.4));
+    for (const m of this.ladderLook) m.emissive.setRGB(lit, lit * 0.72, lit * 0.35);
     this.light.intensity = LANTERN.light * (1 + Math.sin(this.clock * 11) * 0.05 + Math.random() * 0.03);
     // Rings where the jets fall into the bilge.
     this.rippleDue -= dt;
@@ -301,21 +316,24 @@ export class HoldStage implements WorldMinigame {
     return false;
   }
 
-  private leakAt(ndc: THREE.Vector2, camera: THREE.Camera): number | null {
+  /** What is under the pointer: a leak to patch (its id), the ladder up, or nothing. */
+  private under(ndc: THREE.Vector2, camera: THREE.Camera): number | "ladder" | null {
     this.ray.setFromCamera(ndc, camera);
-    const hit = this.ray.intersectObjects([...this.spots.values()].filter((s) => !s.patching).map((s) => s.pick), false)[0];
-    return hit ? (hit.object.userData.leak as number) : null;
+    const hit = this.ray.intersectObjects([...[...this.spots.values()].filter((s) => !s.patching).map((s) => s.pick), this.ladderPick], false)[0];
+    if (!hit) return null;
+    return hit.object === this.ladderPick ? "ladder" : (hit.object.userData.leak as number);
   }
 
   hover(ndc: THREE.Vector2, camera: THREE.Camera) {
     const was = this.hovered;
-    this.hovered = this.leakAt(ndc, camera);
+    this.hovered = this.under(ndc, camera);
     if ((was === null) !== (this.hovered === null)) this.hooks.onPointing?.(this.hovered !== null);
   }
 
   press(ndc: THREE.Vector2, camera: THREE.Camera) {
-    const id = this.leakAt(ndc, camera);
-    if (id !== null) this.hooks.onPatch(id);
+    const what = this.under(ndc, camera);
+    if (what === "ladder") this.hooks.onLeave();
+    else if (what !== null) this.hooks.onPatch(what);
   }
 
   key(e: KeyboardEvent): boolean {

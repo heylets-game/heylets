@@ -649,3 +649,18 @@ describe("a powder keg", () => {
     expect(state.voyage!.outcome).toBe("sunk");
   });
 });
+
+describe("the dead on her deck", () => {
+  it("are put over the side once there is nothing left on them, so they are not in the way of her guns", () => {
+    let state = structuredClone(atSea());
+    const ann = unit(state, "ann").pos;
+    const beside = state.map.tiles.find((t) => onDeck(SLOOP, t) && hexDistance(t, ann) === 1)!;
+    state.loot = [{ id: "e1", kind: "body", name: "Bandit", pos: { q: beside.q, r: beside.r }, unit: "bandit", level: 3, loot: {} }];
+    const events: ZoneEvent[] = [];
+    state = must(state, { type: "loot", by: "ann", unit: "ann", spot: "e1" }, events);
+    // (One that held nothing is gone as soon as it is looked into.)
+    if (state.loot!.some((s) => s.id === "e1")) state = must(state, { type: "take", by: "ann", unit: "ann", spot: "e1" }, events);
+    expect(state.loot!.some((s) => s.id === "e1")).toBe(false);
+    expect(events).toContainEqual({ t: "cleared_body", spot: "e1", pos: { q: beside.q, r: beside.r } });
+  });
+});

@@ -1372,6 +1372,16 @@ class VoyageLayer {
         continue;
       }
       // Powder gone up: at once, or when the ball or harpoon on its way to it gets there.
+      // A body emptied on her deck is put over the side: a splash in the water beside her, abreast of where it lay.
+      if (ev.t === "cleared_body") {
+        const lay = hexToWorld(ev.pos);
+        const over = this.overTheRail(new THREE.Vector3(lay.x, DECK_TOP, lay.z)).setY(SEA_TOP);
+        const spray = splash(over, false);
+        this.group.add(spray.group);
+        this.bursts.push(spray);
+        sounds.sea("splash", { x: over.x, z: over.z }, -2, 0.25);
+        continue;
+      }
       if (ev.t === "blew_up") {
         this.doomed.add(ev.n);
         for (const n of ev.caught) this.doomed.add(n);
@@ -2191,7 +2201,7 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
   const things = hauls.reduce((n, s) => n + (s.t === "res" ? s.n : 0), 0);
 
   const tip =
-    (below ? `In the hold: click a leak to patch it (${LEAKS.wood} wood from the hold). Climb up, or press Esc, to go back on deck.`
+    (below ? `In the hold: click a leak to patch it (${LEAKS.wood} wood from the hold). Click the ladder, or press Esc, to climb back on deck.`
     : !state.encounter && (voyage.leaks?.length ?? 0) > 0 && !near("hatch").length ? "She is leaking! Go below at the hatch amidships and patch her, or she will lose hull as she sails."
     : state.encounter ? (cannon && mark ? "At a cannon: fire on what is in the water (it takes an action, once a round)." : "Trouble aboard! Clear the deck, and fire on what is in the water from a cannon.")
     : near("harpoon").some((g) => hexDistance(self!.pos, g.pos) === 0) ? "Point at the water on your gun's side, hold to draw the harpoon back, and let go to loose it: the longer you hold, the further it flies. Wreckage takes two harpoons: the first holds it, the next hauls it in. Rocks are no use: steer round them, and round any raft of raiders or dark shape under the water."
@@ -2236,7 +2246,6 @@ export function useVoyage(renderer: RefObject<WorldRenderer | null>, state: Zone
                 {leaks.length ? `${leaks.length} leak${leaks.length === 1 ? "" : "s"}` : "Dry"}
               </span>
               <span title={`A patch takes ${LEAKS.wood} wood from the hold.`}>{wood} wood</span>
-              <button onClick={() => climbUp.current()}>Climb up</button>
             </>
           ),
         }
