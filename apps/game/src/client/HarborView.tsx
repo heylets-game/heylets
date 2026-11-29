@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAudioScene } from "./audio/useAudioScene";
 import { hexDistance, hexNeighbors, type HexPos } from "@gantt-quest/core";
-import { GATHER_SPOTS, GATHER_SPOT_IDS, HARBOR_APOTHECARY, HARBOR_LAPIDARY, HARBOR_BOARD, HARBOR_BUILDINGS, footing, HARBOR_CAVE, HARBOR_FOUNTAIN, HARBOR_SHIP, SHIPS, STARTING_SHIP, ashoreProblem, shipById, HARBOR_CHEST, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_SMITHY, HARBOR_GATHER, HARBOR_NAME, HARBOR_PLOTS, HARBOR_PLOT_FACING, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WORKS, PLOT_PRICE, RESOURCE_KINDS, SHACK_COST, binFill, binNeeds, builtProjects, BOOK_TITLE, fishFrom, harborDoor, tileAt, type FishSpot, FISH_SPOTS, HOLE_NAMES, holeFishNames, generateHarbor, projectById, projectProgress, harborPoi, hutTier, poiAt, salesman, gardenBeds, gardenCorner, gardenLooks, plotAt, gardenSpotAt, GARDEN_SPOTS, HARBOR_WELL, HARBOR_WELL_AT, bedProgress, nextReady, readyCount, growText, type GardenBed, type GatherSpot, type Resources, regular as regularOf, regularTalk, type RegularId, roofColor, DECORATOR, DECORATOR_SHUT, FINISHES_STALL, HARBOR_FINISHES, decoratorOpen, decoratorOpensAt, decoratorTalk, FISHMONGER, FISHMONGER_FACES, FISHMONGER_POS, isFishmongerAt, fishmongerAdvice, fishmongerTalk, fishmongerTip, bestHole } from "@gantt-quest/world";
+import { GATHER_SPOTS, GATHER_SPOT_IDS, HARBOR_APOTHECARY, HARBOR_LAPIDARY, HARBOR_BOARD, HARBOR_BUILDINGS, footing, HARBOR_CAVE, HARBOR_FOUNTAIN, HARBOR_SHIP, SHIPS, STARTING_SHIP, ashoreProblem, shipById, cleanHull, mendCost, HULL_PER_WOOD, HARBOR_CHEST, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_SMITHY, HARBOR_GATHER, HARBOR_NAME, HARBOR_PLOTS, HARBOR_PLOT_FACING, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WORKS, PLOT_PRICE, RESOURCE_KINDS, SHACK_COST, binFill, binNeeds, builtProjects, BOOK_TITLE, fishFrom, harborDoor, tileAt, type FishSpot, FISH_SPOTS, HOLE_NAMES, holeFishNames, generateHarbor, projectById, projectProgress, harborPoi, hutTier, poiAt, salesman, gardenBeds, gardenCorner, gardenLooks, plotAt, gardenSpotAt, GARDEN_SPOTS, HARBOR_WELL, HARBOR_WELL_AT, bedProgress, nextReady, readyCount, growText, type GardenBed, type GatherSpot, type Resources, regular as regularOf, regularTalk, type RegularId, roofColor, DECORATOR, DECORATOR_SHUT, FINISHES_STALL, HARBOR_FINISHES, decoratorOpen, decoratorOpensAt, decoratorTalk, FISHMONGER, FISHMONGER_FACES, FISHMONGER_POS, isFishmongerAt, fishmongerAdvice, fishmongerTalk, fishmongerTip, bestHole } from "@gantt-quest/world";
 import { FURNISHINGS as FURNITURE, MAX_PARTY, flotsamName, flotsamWithin } from "@gantt-quest/world";
 import type { Poi, Vessel, WorldMap } from "@gantt-quest/world";
 import { MusterPanel, useMuster } from "./atlas/Muster";
@@ -118,7 +118,8 @@ interface Here {
   quiet?: boolean;
   /** Shut for now: it says so and offers nothing. */
   closed?: boolean;
-  also?: { label: string; run(): void };
+  /** More buttons beside the main one, in the bar only: what else can be done here (open the atlas, mend the ship). */
+  also?: { label: string; run(): void; title?: string }[];
   /**
    * Done only by pressing its button, which also floats over the hero's head: for what spends or commits
    * something the player may not have meant (gold for a plot, materials into a bin), and for what is no way in.
@@ -290,6 +291,9 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   // The crew's ship (the best it owns, as the board says; the Sloop until it does), and the next one in the
   // catalogue, which is the hull on the slipway: drawn as far built as the crew has paid for her.
   const crewShip = shipById(board.ship?.id) ?? STARTING_SHIP;
+  // How her hull stands, and the wood it takes to make it sound: she can be mended at her pier as well as at the works.
+  const shipHull = cleanHull(crewShip, board.ship?.hull);
+  const hullNeeds = mendCost(crewShip, shipHull);
   const shipIndex = SHIPS.indexOf(crewShip);
   const nextHull = SHIPS[shipIndex + 1];
   const slipFill = nextHull?.project ? projectFill(nextHull.project) : 0;
@@ -770,6 +774,16 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
       api.gather().then((g) => setRestReadyAt(g.restReadyAt), () => undefined);
     }
   };
+  /** Mend the crew's ship with your own wood, at her pier (as the works' shipyard tab does). The board brings her new hull. */
+  const mendHull = async () => {
+    try {
+      const res = await api.mendShip();
+      say_(`You mended the ${crewShip.name}'s hull with ${res.wood} wood: ${res.ship.hull}/${crewShip.hull}.`);
+      void refresh();
+    } catch (e) {
+      say_((e as Error).message);
+    }
+  };
   const buyPlot = async (plot: number) => {
     try {
       await api.buyPlot(plot);
@@ -852,14 +866,17 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     // The ship is how the crew gets anywhere: aboard her the atlas is opened, and she takes a hero out to a map the
     // crew has open. (Her pier head is a place to fish from too: with nowhere to sail, that is the second button.)
     : atShip ? {
-        title: <>The {crewShip.name} <span className="muted">· {outThere ? `${outThere.name} is ashore from her${outThere.zone?.fighting ? ", in a fight" : ""}` : openMap ? `the crew has a landing at ${openMap.place}` : `the crew's ship: she carries ${crewShip.heroes} heroes to the places on the atlas`}</span></>,
+        title: <>The {crewShip.name} <span className="muted">· {outThere ? `${outThere.name} is ashore from her${outThere.zone?.fighting ? ", in a fight" : ""}` : openMap ? `the crew has a landing at ${openMap.place}` : `the crew's ship: she carries ${crewShip.heroes} heroes to the places on the atlas`}{hullNeeds > 0 ? ` · hull ${shipHull}/${crewShip.hull}` : ""}</span></>,
         label: outThere ? `Sail out to ${outThere.name}` : openMap ? `Sail out to ${openMap.place}` : "Open the atlas",
         run: () => (outThere?.zone ? sailTo(outThere.zone.code) : openMap ? sailTo(openMap.code) : (location.hash = "atlas")),
         // A click on the ship herself goes where the crew already is: the map it has open; with none, the atlas,
         // where the crew has been and where it could go next. (Sailing straight out to a crewmate, who may be in a
         // fight, is asked for with the button.)
         enter: () => (openMap ? sailTo(openMap.code) : (location.hash = "atlas")),
-        also: outThere || openMap ? { label: "Open the atlas", run: () => (location.hash = "atlas") } : lastMap ? { label: "Sail back out", run: () => sailTo(lastMap) } : gatherHere === "fishing" ? { label: "Cast a line", run: () => setGather("fishing") } : undefined,
+        also: [
+          ...(outThere || openMap ? [{ label: "Open the atlas", run: () => (location.hash = "atlas") }] : lastMap ? [{ label: "Sail back out", run: () => sailTo(lastMap) }] : gatherHere === "fishing" ? [{ label: "Cast a line", run: () => setGather("fishing") }] : []),
+          ...(hullNeeds > 0 ? [{ label: `Mend her · ${hullNeeds} wood`, title: `Mend her hull with your own wood: each piece mends ${HULL_PER_WOOD}, and she takes as much as she needs or as much as you have.`, run: mendHull }] : []),
+        ],
       }
     : atFountain ? {
         title: <>The fountain <span className="muted">· a ring of old carved stone, with water falling through it from nowhere. Nobody remembers who raised it, or what it was for. The {crewShip.name} waits at the middle pier.</span></>,
@@ -899,7 +916,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
         enter: atShack ? () => talkToMongerRef.current() : undefined,
         press: gatherHere === "fishing" && !atShack,
         // At the shack's door, Bram is a step away.
-        also: atShack ? { label: `Talk to ${FISHMONGER.short}`, run: () => talkToMongerRef.current() } : undefined,
+        also: atShack ? [{ label: `Talk to ${FISHMONGER.short}`, run: () => talkToMongerRef.current() }] : undefined,
       }
     : atPub ? { title: visitor ? <>The pub <span className="pub-visitor">· {visitor.name}, {visitor.trade}, is in</span></> : "The pub", label: "Go in", run: () => goInside("pub", "pub") }
     : atWorks ? { title: "The works", label: "See the crew's projects", run: () => setWorks(true) }
@@ -1092,7 +1109,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
         }
       >
         {here && !here.quiet && !here.closed && <button className="primary" onClick={here.run}>{here.label}</button>}
-        {here?.also && <button onClick={here.also.run}>{here.also.label}</button>}
+        {here?.also?.map((a) => <button key={a.label} title={a.title} onClick={a.run}>{a.label}</button>)}
       </HudBar>}
 
       {/* A place gone into by clicking it has no button over the hero: only what must be pressed (`press`) keeps one. */}

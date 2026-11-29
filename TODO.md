@@ -18,8 +18,9 @@ line off once it is done.
 ## Ships
 
 - The fountain makes no sound (the waygate's burst had one): add running water near it in `audio/manifest.ts`.
-- The middle pier head is the ship's now: "Cast a line" there is only the second button, and only while the crew
-  has no map open. Give `Here` more than one `also`, or move the ship's boarding hex one step back along the pier.
+- The middle pier head is the ship's now: "Cast a line" there shows only while the crew has no map open and no
+  sailing back is offered. `Here.also` in `HarborView.tsx` is a list now (the ship's "Mend her" sits in it): add
+  "Cast a line" there alongside the rest, or move the ship's boarding hex one step back along the pier.
 - Ship numbers (`SHIPS` in `packages/world/src/voyage/ships.ts`) and the Brig's and Galleon's costs in
   `projects.ts` are first guesses: tune them once voyages are played.
 
