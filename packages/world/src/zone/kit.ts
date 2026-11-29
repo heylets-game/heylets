@@ -374,11 +374,15 @@ export const NORTH_STAR = { rounds: 3 };
 
 /**
  * The Warlock's (drowning.ts). Drowning is stacks on an enemy, for `rounds` of its turns, each stack laid on starting the count
- * again for all of them. At the start of each of its turns it takes `tick` for every stack, then saves (Vitality) against `dc` and
+ * again for all of them. At the start of each of its turns it takes `tickPct`% of its max HP for every stack (drowningDamage), then saves (Vitality) against `dc` and
  * `perStack` more for every stack, or loses ACTION_AP of its AP. Curse of Drowning lasts `rounds` of the enemy's turns. The Black Spot lasts
  * `rounds`. Red Sky at Morning lasts `rounds`. Unholy Waters leaves `water` rounds of water and `fire` rounds of fire.
  */
-export const DROWNING = { rounds: 3, tick: 2, dc: 2, perStack: 2 };
+export const DROWNING = { rounds: 3, tickPct: 5, dc: 2, perStack: 2 };
+
+/** What Drowning takes at the start of a turn: DROWNING.tickPct% of the unit's max HP for each stack, rounded down, never less than 1 a stack. */
+export const drowningDamage = (unit: Pick<Unit, "maxHp">, stacks: number): number =>
+  stacks <= 0 ? 0 : Math.max(stacks, Math.floor((unit.maxHp * DROWNING.tickPct * stacks) / 100 + 1e-9));
 export const DROWNING_CURSE = { rounds: 3 };
 export const BLACK_SPOT = { rounds: 4 };
 export const RED_SKY = { rounds: 3 };
@@ -551,10 +555,10 @@ export const TACTICS: Record<string, Tactic> = {
   // Warlock
   hex: spell(6, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "dex", add: 1, per: 5 }] }),
   soul_drain: spell(5, { cooldown: 3, drainPct: 40, scales: [...standardScaling("int_stat"), { what: "drainPct", by: "dex", add: 1, per: 4 }, { what: "drainPct", by: "int_stat", add: 1, per: 8 }] }),
-  sink: spell(6, { drowns: 1 }),
+  sink: spell(6, { drowns: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "dex", add: 1, per: 5 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
   vile_splash: spell(5, { surface: { kind: "poison", rounds: 3 }, scales: standardScaling("int_stat") }),
   drink_deeply: { ...guard(), cooldown: 3, sicken: 2, scales: [{ what: "heal", by: "dex", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
-  pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, drowns: 1 }),
+  pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, drowns: 1, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "dex", add: 1, per: 5 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
   // Warlock class abilities
   curse_of_drowning: spell(5, { cost: 1, cooldown: 4, sure: true, curse: DROWNING_CURSE, dice: { n: 1, d: 4, plus: 2 } }),
   summon_sunken_sailors: { cost: 3, reach: "spell", range: 3, shape: "self", cooldown: 5, summon: "sunken_sailors" },
@@ -688,7 +692,7 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   north_star: { name: "North Star", blurb: "Every blow it lands sets the target Burning, one stack more if the blow would have set it Burning anyway.", color: "#ffd166" },
   taunted: { name: "Taunted", blurb: "Goaded: it attacks no one but the one who taunted it, and comes at them if it cannot reach them yet.", color: "#ff5a3c" },
   charted: { name: "Course Charted", blurb: `A mark on the map: it and its allies move ${CHART.speed} further each turn, on steps that bring them nearer the mark.`, color: "#ff4d4d" },
-  drowning: { name: "Drowning", blurb: `Loses ${DROWNING.tick} HP a stack at the start of each of its turns, then must hold its breath (harder for every stack) or lose ${ACTION_AP} AP. A new stack keeps them all going ${DROWNING.rounds} more turns.`, color: "#2fa4c9" },
+  drowning: { name: "Drowning", blurb: `Loses ${DROWNING.tickPct}% of its max HP a stack at the start of each of its turns, then must hold its breath (harder for every stack) or lose ${ACTION_AP} AP. A new stack keeps them all going ${DROWNING.rounds} more turns.`, color: "#2fa4c9" },
   drowning_curse: { name: "Curse of Drowning", blurb: "Takes a stack of Drowning each time it starts or ends a turn standing in water.", color: "#1f7fa0" },
   black_spot: { name: "The Black Spot", blurb: "Its attacks are rolled with disadvantage, and it takes a stack of Drowning at the end of each of its turns. If it falls with the Spot still on it, the Spot passes to the nearest of its side.", color: "#7a6a8f" },
   tailwind: { name: "Tailwind", blurb: "The wind at its back: more movement for each AP on its next turn.", color: "#bfe8ff" },
@@ -724,7 +728,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   frenzied: (c) => `Driven on by a howl: ${nextOf(c.amount ?? c.rounds, "attack has", "attacks has")} advantage, and every one that draws blood leaves a stack of Bleeding.`,
   drowning: (c) => {
     const n = c.amount ?? 1;
-    return `Loses ${DROWNING.tick * n} HP at the start of each of its turns (${DROWNING.tick} for each of its ${plural(n, "stack")}), then must hold its breath (a save of ${DROWNING.dc + DROWNING.perStack * n} or better) or lose ${ACTION_AP} AP. A new stack keeps them all going ${DROWNING.rounds} more turns.`;
+    return `Loses ${DROWNING.tickPct * n}% of its max HP at the start of each of its turns (${DROWNING.tickPct}% for each of its ${plural(n, "stack")}), then must hold its breath (a save of ${DROWNING.dc + DROWNING.perStack * n} or better) or lose ${ACTION_AP} AP. A new stack keeps them all going ${DROWNING.rounds} more turns.`;
   },
   tailwind: (c) => `The wind at its back: ${c.amount ?? 1} more movement for each AP on its next turn.`,
   slowing_field: (c) => `Every foe within ${plural(c.amount ?? 2, "hex", "hexes")} of it is Slowed: as their turn starts in it, or as they step into it.`,

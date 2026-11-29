@@ -13,7 +13,7 @@
 
 import { addCondition, has, inWater, removeCondition, saveRoll, tick, type Ctx } from "./engine";
 import { flies } from "./geometry";
-import { ACTION_AP, DROWNING, SAVE_STAT } from "./kit";
+import { ACTION_AP, DROWNING, SAVE_STAT, drowningDamage } from "./kit";
 import type { Budget, Unit, ZoneState } from "./types";
 
 /** The stacks of Drowning on a unit, 0 for none. */
@@ -37,7 +37,7 @@ export function drowningAtStart(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
   if (cursedInWater(ctx.state, unit)) drown(ctx, unit);
   const stacks = drowningStacks(unit);
-  if (stacks > 0) tick(ctx, unit, "drowning", DROWNING.tick * stacks);
+  if (stacks > 0) tick(ctx, unit, "drowning", drowningDamage(unit, stacks));
 }
 
 /** With its turn underway and its budget set: it holds its breath, or loses ACTION_AP of its AP. */
