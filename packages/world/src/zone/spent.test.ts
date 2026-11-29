@@ -29,7 +29,7 @@ const stacks = (state: ZoneState, id: string, kind: Condition) => {
 
 describe("Fumbling and Inspired", () => {
   it("are left as stacks by what leaves them, with no turns to them", () => {
-    for (const def of [ABILITIES.hex.saveOr, ABILITIES.disarming_chop.saveOr, ABILITIES.dissonance.targetEffect, ENEMY_ABILITIES.wail.saveOr]) {
+    for (const def of [ABILITIES.hex.saveOr, ABILITIES.disarming_chop.saveOr, ABILITIES.dissonance.saveOr, ENEMY_ABILITIES.wail.saveOr]) {
       expect(def).toEqual({ effect: "fumbling", stacks: 1 });
     }
   });
