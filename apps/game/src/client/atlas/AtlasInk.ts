@@ -16,11 +16,11 @@
 //               the camera a whole tile at a time, so the strokes stay where
 //               they are in the world.
 //   the devices what a chartmaker puts in an empty sea (DEVICES): a compass
-//               rose with its rhumb lines, a serpent, a whirlpool, a ship, a
-//               whale's back, rocks. Each is drawn once to a canvas and laid
-//               flat on open water, a few to a window, where the chart's
-//               seed says: the same sea has the same serpent in it every
-//               time, for every one of the crew.
+//               rose with its rhumb lines, a whirlpool, a ship, rocks, a
+//               sea's name. Each is drawn once to a canvas and laid flat on
+//               open water, a few to a window, where the chart's seed says:
+//               the same sea has the same ship in it every time, for every
+//               one of the crew.
 //
 // A new device is a line in DEVICES and a function that draws it.
 
@@ -46,9 +46,11 @@ export const INK_TOP = INK_Y + INK_STEP + 0.02;
 /** How many world units one tile of the wash covers, and how many tiles across the sheet is. */
 const WASH_TILE = 11;
 const WASH_TILES = 30;
-/** How strongly the wash and the devices show over the water. */
-const WASH_INK = 0.6;
-const DEVICE_INK = 0.92;
+/** How strongly the chart's ink shows, all of it (the wash, the devices, the coast and its lining, the rhumb lines): 1 is full. */
+const INK_STRENGTH = 0.75;
+/** How strongly the wash and the devices show over the water, before `INK_STRENGTH`. */
+const WASH_INK = 0.6 * INK_STRENGTH;
+const DEVICE_INK = 0.92 * INK_STRENGTH;
 /** Devices are tried for on a lattice this many hexes apart, and stand on this share of its points (where the sea is open). */
 const DEVICE_STEP = 7;
 const DEVICE_SHARE = 0.6;
@@ -106,18 +108,19 @@ void main() {
   // paler and greener in the shallows.
   vec3 col = mix(paper, vec3(0.27, 0.5, 0.68), 0.6 + 0.08 * mottle);
   col = mix(col, vec3(0.5, 0.76, 0.76), shallow * 0.6);
-  // Deep water: out in the middle of a stretch of sea, well clear of every coast, the wash darkens in soft pools.
-  float deep = smoothstep(2.8, 4.8, d) * smoothstep(0.3, 0.62, noise(w * 0.11 + 7.0));
-  col = mix(col, vec3(0.12, 0.3, 0.5), deep * 0.34);
+  // Deep water: out in the open sea between the islands, clear of the coasts' shallows, the wash darkens in broad soft pools.
+  float deep = smoothstep(1.5, 3.1, d) * smoothstep(0.08, 0.42, noise(w * 0.11 + 7.0));
+  col = mix(col, vec3(0.06, 0.18, 0.35), deep * 0.62);
 
   vec3 ink = vec3(0.23, 0.15, 0.08);
   // Water lining: fine lines along the coast, one inside the next, closer together near the land and fading out.
   float band = pow(max(d - 0.35, 0.0), 0.8) * 2.3;
-  float line = 1.0 - smoothstep(0.05, 0.13, abs(fract(band) - 0.5));
+  // Each a fine pen line: thin, and soft only at its very edge.
+  float line = 1.0 - smoothstep(0.022, 0.06, abs(fract(band) - 0.5));
   float reach = smoothstep(0.4, 0.6, d) * (1.0 - smoothstep(1.5, 2.7, d));
-  col = mix(col, ink, line * reach * (0.45 + 0.3 * noise(w * 3.0)));
+  col = mix(col, ink, line * reach * (0.45 + 0.3 * noise(w * 3.0)) * ${INK_STRENGTH.toFixed(3)});
   // The coast itself, drawn firm.
-  col = mix(col, ink, (1.0 - smoothstep(0.42, 0.56, d)) * 0.5);
+  col = mix(col, ink, (1.0 - smoothstep(0.42, 0.56, d)) * 0.5 * ${INK_STRENGTH.toFixed(3)});
 
   // Rhumb lines: sixteen from each rose, ruled right across the sea, every fourth in red.
   for (int i = 0; i < ${4}; i++) {
@@ -127,7 +130,7 @@ void main() {
     float off = len * abs(sin(a * 8.0)) / 8.0;
     float rule = (1.0 - smoothstep(0.018, 0.05, off)) * uRoses[i].z * smoothstep(1.6, 3.0, len) * (1.0 - smoothstep(34.0, 60.0, len));
     float red = step(0.92, abs(cos(a * 2.0)));
-    col = mix(col, mix(ink, vec3(0.55, 0.2, 0.12), red), rule * 0.34 * smoothstep(0.5, 0.9, d));
+    col = mix(col, mix(ink, vec3(0.55, 0.2, 0.12), red), rule * 0.34 * ${INK_STRENGTH.toFixed(3)} * smoothstep(0.5, 0.9, d));
   }
   gl_FragColor = vec4(col, 0.93);
   #include <colorspace_fragment>
@@ -199,7 +202,7 @@ function washTile(): HTMLCanvasElement {
 interface Device {
   span: number;
   weight: number;
-  /** Whether it may be turned any way round (a ship and a serpent keep their heads up the page). */
+  /** Whether it may be turned any way round (a ship keeps its masts up the page). */
   turns?: boolean;
   draw(pen: Pen, size: number, rng: Rng): void;
 }
@@ -264,71 +267,6 @@ const DEVICES: Record<string, Device> = {
         p.moveTo(c - r * 0.2, top + r * 0.03);
         p.lineTo(c + r * 0.2, top + r * 0.03);
       }, rng);
-    },
-  },
-  // A sea serpent: three humps of it out of the water, a head at one end and a tail at the other.
-  serpent: {
-    span: 8, weight: 2, draw(pen, s, rng) {
-      const y = s * 0.6;
-      const hump = s * 0.2;
-      for (let i = 0; i < 3; i++) {
-        const x = s * 0.16 + i * hump * 1.15;
-        const high = hump * (0.95 - i * 0.16);
-        pen.fillStyle = CHALK;
-        pen.globalAlpha = 0.5;
-        pen.beginPath();
-        pen.moveTo(x, y);
-        pen.bezierCurveTo(x, y - high * 1.3, x + hump, y - high * 1.3, x + hump, y);
-        pen.bezierCurveTo(x + hump * 0.78, y - high * 0.7, x + hump * 0.22, y - high * 0.7, x, y);
-        pen.fill();
-        pen.globalAlpha = 1;
-        pen.fillStyle = INK;
-        stroke(pen, 3.2, (p) => {
-          p.moveTo(x, y);
-          p.bezierCurveTo(x, y - high * 1.3, x + hump, y - high * 1.3, x + hump, y);
-        }, rng);
-        stroke(pen, 1.8, (p) => {
-          p.moveTo(x + hump * 0.14, y);
-          p.bezierCurveTo(x + hump * 0.22, y - high * 0.7, x + hump * 0.78, y - high * 0.7, x + hump * 0.86, y);
-        }, rng);
-        // Fins along its back.
-        for (let f = 1; f <= 3; f++) {
-          const t = f / 4;
-          const fx = x + hump * t;
-          const fy = y - high * 0.98 * Math.sin(Math.PI * t);
-          stroke(pen, 1.6, (p) => {
-            p.moveTo(fx - 4, fy);
-            p.lineTo(fx, fy - 9);
-            p.lineTo(fx + 4, fy);
-          }, rng);
-        }
-        waves(pen, x - 6, y + 7, hump * 0.36, 3, rng);
-      }
-      // The head, reared up at the left with an eye and a forked tongue.
-      const [hx, hy] = [s * 0.13, y - hump * 1.15];
-      stroke(pen, 3.2, (p) => {
-        p.moveTo(s * 0.16, y);
-        p.bezierCurveTo(s * 0.2, y - hump * 0.9, s * 0.2, hy - 6, hx, hy - 12);
-        p.bezierCurveTo(hx - 30, hy - 16, hx - 44, hy + 2, hx - 30, hy + 10);
-        p.bezierCurveTo(hx - 14, hy + 14, s * 0.1, hy + 18, s * 0.1, y);
-      }, rng);
-      pen.beginPath();
-      pen.arc(hx - 20, hy - 3, 2.6, 0, Math.PI * 2);
-      pen.fill();
-      stroke(pen, 1.5, (p) => {
-        p.moveTo(hx - 36, hy + 5);
-        p.lineTo(hx - 52, hy + 9);
-        p.moveTo(hx - 46, hy + 7.5);
-        p.lineTo(hx - 54, hy + 2);
-      }, rng);
-      // And the tail, curled out of the water at the right.
-      const tx = s * 0.16 + 3 * hump * 1.15 + 10;
-      stroke(pen, 2.6, (p) => {
-        p.moveTo(tx, y);
-        p.bezierCurveTo(tx + 6, y - 40, tx + 34, y - 44, tx + 30, y - 22);
-        p.bezierCurveTo(tx + 28, y - 12, tx + 18, y - 14, tx + 20, y - 22);
-      }, rng);
-      waves(pen, tx - 10, y + 7, 11, 3, rng);
     },
   },
   // A whirlpool: a spiral, with a few strokes thrown off its rim.
@@ -400,36 +338,6 @@ const DEVICES: Record<string, Device> = {
       pen.globalAlpha = 1;
       waves(pen, c - w * 1.2, y + 24, 12, 3, rng);
       waves(pen, c + w * 0.2, y + 28, 12, 3, rng);
-    },
-  },
-  // A whale's back, and its spout.
-  whale: {
-    span: 5.4, weight: 1, draw(pen, s, rng) {
-      const [c, y] = [s / 2, s * 0.64];
-      const w = s * 0.3;
-      pen.beginPath();
-      pen.moveTo(c - w, y);
-      pen.bezierCurveTo(c - w * 0.7, y - s * 0.26, c + w * 0.6, y - s * 0.24, c + w, y);
-      pen.closePath();
-      pen.globalAlpha = 0.85;
-      pen.fill();
-      pen.globalAlpha = 1;
-      // Its flukes, up behind it.
-      stroke(pen, 2.6, (p) => {
-        p.moveTo(c + w * 1.25, y);
-        p.quadraticCurveTo(c + w * 1.3, y - 30, c + w * 1.55, y - 44);
-        p.quadraticCurveTo(c + w * 1.3, y - 36, c + w * 1.32, y - 30);
-        p.quadraticCurveTo(c + w * 1.16, y - 40, c + w * 1.0, y - 42);
-        p.quadraticCurveTo(c + w * 1.2, y - 28, c + w * 1.25, y);
-      }, rng);
-      for (const lean of [-0.5, -0.15, 0.2, 0.55]) {
-        stroke(pen, 1.7, (p) => {
-          p.moveTo(c - w * 0.5, y - s * 0.2);
-          p.quadraticCurveTo(c - w * 0.5 + lean * 10, y - s * 0.34, c - w * 0.5 + lean * 46, y - s * 0.4 + Math.abs(lean) * 16);
-        }, rng);
-      }
-      waves(pen, c - w * 1.25, y + 8, 12, 3, rng);
-      waves(pen, c + w * 0.1, y + 10, 12, 3, rng);
     },
   },
   // Rocks awash: a few teeth of stone with the sea breaking on them.
@@ -600,7 +508,7 @@ export class AtlasInk {
         let pick = rng.next() * DEVICE_WEIGHT;
         const id = DEVICE_IDS.find((d) => (pick -= DEVICES[d].weight) < 0) ?? DEVICE_IDS[0];
         const device = DEVICES[id];
-        // Open water under it and all round it, as far as it reaches: no island cuts through a serpent.
+        // Open water under it and all round it, as far as it reaches: no island cuts through a ship.
         const room = Math.max(DEVICE_ROOM, Math.ceil(device.span / 5));
         let clear = open(hex);
         for (let a = 0; clear && a < 6; a++) {
