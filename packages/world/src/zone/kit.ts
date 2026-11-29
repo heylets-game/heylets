@@ -535,7 +535,7 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   restore: mend(5, { cost: 1, cooldown: 2, cleanse: true, scales: [{ what: "heal", by: "wis", add: 1, per: 4 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
   // Druid class abilities
-  coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral" }),
+  coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral", scales: [{ what: "damage", by: "wis", add: 1, per: 8 }, { what: "damage", by: "vit", add: 1, per: 10 }] }),
   aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS }),
   coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR }),
   revitalizing_splash: spell(5, { shape: "blast", cooldown: 3, splash: SPLASH }),

@@ -28852,7 +28852,7 @@ exports[`golden B: hero abilities > coral_field 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 7,
         "crit": false,
         "t": "hit",
         "target": "e101",
@@ -28880,7 +28880,7 @@ exports[`golden B: hero abilities > coral_field 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 6,
         "crit": false,
         "t": "hit",
         "target": "e103",
@@ -28924,7 +28924,7 @@ exports[`golden B: hero abilities > coral_field 1`] = `
           ],
         ],
         "down": false,
-        "hp": 895,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -28956,176 +28956,7 @@ exports[`golden B: hero abilities > coral_field 1`] = `
           ],
         ],
         "down": false,
-        "hp": 895,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "at": {
-        "q": 2,
-        "r": 6,
-      },
-    },
-    "events": [
-      {
-        "at": {
-          "q": 2,
-          "r": 6,
-        },
-        "id": "ann",
-        "name": "Coral Field",
-        "t": "used",
-        "target": undefined,
-        "what": "coral_field",
-      },
-      {
-        "by": "ann",
-        "hexes": [
-          {
-            "q": 1,
-            "r": 6,
-          },
-          {
-            "q": 1,
-            "r": 7,
-          },
-          {
-            "q": 2,
-            "r": 5,
-          },
-          {
-            "q": 2,
-            "r": 6,
-          },
-          {
-            "q": 2,
-            "r": 7,
-          },
-          {
-            "q": 3,
-            "r": 5,
-          },
-          {
-            "q": 3,
-            "r": 6,
-          },
-        ],
-        "kind": "coral",
-        "t": "weather",
-      },
-      {
-        "actor": "ann",
-        "amount": 6,
-        "crit": false,
-        "t": "hit",
-        "target": "e101",
-        "what": "coral_field",
-      },
-      {
-        "kind": "slowed",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e101",
-      },
-      {
-        "actor": "ann",
-        "amount": 3,
-        "crit": false,
-        "t": "hit",
-        "target": "e102",
-        "what": "coral_field",
-      },
-      {
-        "kind": "slowed",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e102",
-      },
-      {
-        "actor": "ann",
-        "amount": 3,
-        "crit": false,
-        "t": "hit",
-        "target": "e103",
-        "what": "coral_field",
-      },
-      {
-        "kind": "slowed",
-        "rounds": 1,
-        "t": "condition",
-        "target": "e103",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "slowed",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
         "hp": 894,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "slowed",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 897,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [
-          [
-            "slowed",
-            1,
-            null,
-          ],
-        ],
-        "down": false,
-        "hp": 897,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -29190,7 +29021,7 @@ exports[`golden B: hero abilities > coral_field 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 7,
         "crit": false,
         "t": "hit",
         "target": "e101",
@@ -29204,7 +29035,7 @@ exports[`golden B: hero abilities > coral_field 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 2,
+        "amount": 4,
         "crit": false,
         "t": "hit",
         "target": "e102",
@@ -29262,7 +29093,176 @@ exports[`golden B: hero abilities > coral_field 1`] = `
           ],
         ],
         "down": false,
-        "hp": 894,
+        "hp": 893,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "slowed",
+            1,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 896,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "slowed",
+            1,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 896,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "at": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    "events": [
+      {
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "ann",
+        "name": "Coral Field",
+        "t": "used",
+        "target": undefined,
+        "what": "coral_field",
+      },
+      {
+        "by": "ann",
+        "hexes": [
+          {
+            "q": 1,
+            "r": 6,
+          },
+          {
+            "q": 1,
+            "r": 7,
+          },
+          {
+            "q": 2,
+            "r": 5,
+          },
+          {
+            "q": 2,
+            "r": 6,
+          },
+          {
+            "q": 2,
+            "r": 7,
+          },
+          {
+            "q": 3,
+            "r": 5,
+          },
+          {
+            "q": 3,
+            "r": 6,
+          },
+        ],
+        "kind": "coral",
+        "t": "weather",
+      },
+      {
+        "actor": "ann",
+        "amount": 7,
+        "crit": false,
+        "t": "hit",
+        "target": "e101",
+        "what": "coral_field",
+      },
+      {
+        "kind": "slowed",
+        "rounds": 1,
+        "t": "condition",
+        "target": "e101",
+      },
+      {
+        "actor": "ann",
+        "amount": 2,
+        "crit": false,
+        "t": "hit",
+        "target": "e102",
+        "what": "coral_field",
+      },
+      {
+        "kind": "slowed",
+        "rounds": 1,
+        "t": "condition",
+        "target": "e102",
+      },
+      {
+        "actor": "ann",
+        "amount": 5,
+        "crit": false,
+        "t": "hit",
+        "target": "e103",
+        "what": "coral_field",
+      },
+      {
+        "kind": "slowed",
+        "rounds": 1,
+        "t": "condition",
+        "target": "e103",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "slowed",
+            1,
+            null,
+          ],
+        ],
+        "down": false,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -29294,7 +29294,7 @@ exports[`golden B: hero abilities > coral_field 1`] = `
           ],
         ],
         "down": false,
-        "hp": 896,
+        "hp": 895,
         "id": "e103",
         "pos": {
           "q": 2,

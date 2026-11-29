@@ -147,6 +147,8 @@ export interface Weather {
   touched: Record<string, number>;
   /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownDice). Its WEATHER heal when not set. */
   heal?: Dice;
+  /** A weather that hurts (coral): what it hurts with, as its maker grew it. Its WEATHER damage when not set. */
+  damage?: Dice;
   /**
    * A quake: the shaking still to come as its maker's next turn begins (weather.ts quakeAtTurn), as the ability that
    * made it (its name, for the log) rolls it, the DC of the Agility save against it, and where its maker stood (its

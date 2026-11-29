@@ -11,7 +11,7 @@ line off once it is done.
   (`scales` on its tactic in `packages/world/src/zone/kit.ts`; the shape is in `zone/abilityscale.ts`). Every ability
   still grows the way they all used to (`defaultScales`: stat, half the level and the weapon into damage).
 - Numbers an ability leaves to a condition or weather to use later cannot grow yet, because they are read from shared
-  constants when they tick: a Coral Field's cuts, Aqueous Regeneration's tick, Coral Armor's thorns, a Lively
+  constants when they tick: Aqueous Regeneration's tick, Coral Armor's thorns, a Lively
   Shanty's damage. Carry them on the condition or weather from the user's grown tactic, as a rain carries its heal
   (`Weather.heal`, set in `zone/weather.ts` makeWeather from `zone/abilityscale.ts` grownDice).
 

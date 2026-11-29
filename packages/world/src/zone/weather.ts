@@ -99,7 +99,7 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number): void {
     // It grows on the ground: what flies is over it.
     if (friend || flies(unit) || w.touched[unit.id] === turn) return;
     w.touched[unit.id] = turn;
-    damage(ctx, unit, rollDice(ctx.rng, WEATHER.coral.damage), { actor: w.by, what: "coral_field" });
+    damage(ctx, unit, rollDice(ctx.rng, w.damage ?? WEATHER.coral.damage), { actor: w.by, what: "coral_field" });
     addCondition(ctx, unit, "slowed", 1);
     return;
   }
@@ -116,13 +116,14 @@ const turnOf = (state: ZoneState, unit: Unit) => (state.encounter && inFight(sta
 
 /**
  * Make a weather over some hexes, and have it act on everyone already under it. `ability`: the one that made it, whose
- * growth it carries (a rain's heal, grown as that ability's `heal` grows for its maker).
+ * growth it carries (a rain's heal, grown as that ability's `heal` grows for its maker; a coral's cuts, as its `damage` does).
  */
 export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string): void {
   const state = ctx.state;
   const w: Weather = { kind, hexes, rounds: WEATHER[kind].rounds, fresh: true, by: by.id, side: by.side, touched: {} };
-  const heals = (WEATHER[kind] as { heal?: Dice }).heal;
-  if (heals && ability) w.heal = grownDice(by, ability, "heal", heals);
+  const made = WEATHER[kind] as { heal?: Dice; damage?: Dice };
+  if (made.heal && ability) w.heal = grownDice(by, ability, "heal", made.heal);
+  if (made.damage && ability) w.damage = grownDice(by, ability, "damage", made.damage);
   state.weather = [...(state.weather ?? []), w];
   ctx.events.push({ t: "weather", kind, hexes, by: by.id });
   if (kind === "rain") wetGround(ctx, w);
