@@ -1024,7 +1024,7 @@ export function crateBlow(state: ZoneState, unit: Unit, crateId: string): string
 export function previewAttack(state: ZoneState, unit: Unit, ability: string, target: Unit): { chance: number; bonus: number; vs: number; adv: -1 | 0 | 1; notes: string[] } | null {
   const def = ABILITIES[ability];
   const tactic = tacticFor(unit, ability);
-  if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind) return null;
+  if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind || tactic.chainSave) return null;
   const c = attackContext(state, unit, target, { melee: tactic.reach === "melee" });
   const bonus = proficiency(unit.level) + abilityToHit(unit, def.id) + (tactic.toHit ?? 0) + c.mods;
   const vs = defenceOf(target, state);
@@ -1255,7 +1255,7 @@ function useArc({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
   return landed;
 }
 
-/** A chain (Chain Lightning): from one to the next nearest, until a miss breaks it. */
+/** A chain (Chain Lightning): from one to the next nearest, until a miss breaks it, or to every one it can reach when it is saved against (Tactic `chainSave`). */
 function useChain({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
   const { state } = ctx;
   let landed = false;
@@ -1267,6 +1267,20 @@ function useChain({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
       .sort((a, b) => gap(a, last) - gap(b, last) || a.id.localeCompare(b.id))[0];
     if (!next) break;
     chain.push(next);
+  }
+  // Saved against for half: one roll of the dice for them all, and every one of them takes it, braced or not.
+  if (tactic.chainSave) {
+    const dice = rollDamage(ctx, unit, damageDice(unit, def));
+    const rolled = dice.total;
+    const reached = chain.filter((u) => !u.down);
+    saveForHalf(ctx, reached, {
+      stat: "agi", dc: saveDc(unit, def), label: def.name,
+      amount: () => rolled,
+      more: (victim) => againstMods(tactic, victim, rolled),
+      hurt: { actor: unit.id, what: def.id, dice },
+      onFail: (victim) => afflict(ctx, unit, def, victim, false),
+    });
+    return reached.length > 0;
   }
   // A miss breaks the chain: the lightning goes no further than the enemy that dodged it.
   for (const foe of chain) {

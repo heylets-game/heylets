@@ -53,6 +53,8 @@ export interface Tactic {
   length?: number;
   /** Chain: how many more targets after the first. */
   jumps?: number;
+  /** Chain: no roll to hit, and no miss to break it: everyone it reaches saves (Agility) for half (Chain Lightning). */
+  chainSave?: boolean;
   /**
    * The user's turns it is not ready for, counted from the one it is used in, each ticking off as that turn ends: 1 is
    * once a turn, 3 is not again until the third turn after. None (0): as often as the AP allow (a weapon's basic attack).
@@ -490,7 +492,7 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   // Mage class abilities
   soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain", scales: [{ what: "heal", by: "int_stat", add: 1, per: 6 }] }),
-  chain_lightning: spell(5, { shape: "chain", jumps: Infinity, cooldown: 3, against: VS_WET, scales: [WET_GROWTH] }),
+  chain_lightning: spell(5, { shape: "chain", jumps: Infinity, chainSave: true, cooldown: 3, against: VS_WET, scales: [{ what: "damage", by: "int_stat", add: 1, per: 6 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, WET_GROWTH] }),
   roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1, scales: [{ what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, weather: "wind" }),
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, sweep: true, surface: { kind: "water", rounds: 2 } }),
