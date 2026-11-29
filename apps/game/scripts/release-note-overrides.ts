@@ -7,6 +7,16 @@
 // release-notes.ts); this list is only for the past.
 
 export const OVERRIDES: Record<string, string[]> = {
+  // Charter & Trade as a shop (#688). Players knew the chartmaker as Tilda Glint from game-v2026.11.27.3, so her new
+  // name is given as a rename.
+  "0af37798e924b494edaf2394f2608992e2c0fb62": [
+    "Charter & Trade: an aisle up the middle, with Tilda's charters on the left and Hollis's goods on the right, each behind a counter",
+    "Charter & Trade: Hollis's racks are stacked with every material he trades",
+    "Charter & Trade: charts, scrolls and map tables everywhere on Tilda's side, drawn like the atlas",
+    "Charter & Trade: Tilda Glint is now Tilda Meridian, and pores over her charts with a magnifying glass",
+    "Hollis: buying, selling and contracts are laid out on shelves like the other shops",
+    "Shops: the room's name hangs on a sign in the top corner, with what to do there behind its ? button",
+  ],
   // The release after game-v2026.11.26 (#650). Left off the board by "Release-note: skip" on its dev-tool commits;
   // these are its notes, with each change shown as it ended up rather than every step on the way.
   "956b73b2f0a966950d7524d5db3835cdd8b9248d": [
