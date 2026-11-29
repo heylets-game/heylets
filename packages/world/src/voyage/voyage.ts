@@ -25,6 +25,7 @@
 
 import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@gantt-quest/core";
 import type { Tile, WorldMap } from "../map";
+import type { Unit, ZoneState } from "../zone/types";
 import { makeRng, seedFromString } from "../rng";
 import { LANE_MS, PIECES_N, TROUBLE_N, driftAt, driftField, harpoonHit, hullStrikes, leeway, type Drifting, type Piece, type Sea, type Steer } from "./drift";
 import { SEA_THINGS, haulOf, type Salvage } from "./seathings";
@@ -280,6 +281,29 @@ export const mastSteps = (v: VoyageOptions): { fore: HexPos; aft: HexPos }[] => 
   const col = DECK_MARGIN + Math.floor(v.deck.cols / 2);
   return shipPlan(v.deck).mastRows.map((row) => ({ fore: hexAt(col, DECK_MARGIN + row), aft: hexAt(col, DECK_MARGIN + row + 1) }));
 };
+/**
+ * The hex mirroring `p` across her deck: as far to one side of her middle as `p` is to the other, in the same row. Off
+ * the deck, it is as far off her other side as `p` is off this one.
+ */
+export const acrossDeck = (v: VoyageOptions, p: HexPos): HexPos => hexAt(2 * DECK_MARGIN + v.deck.cols - 1 - colOf(p), p.r);
+/**
+ * Where it comes up, diving across her (EnemyAbilityDef `dive`): the free water hex nearest the one mirroring where it is
+ * across her deck (voyage.ts acrossDeck). Null off a voyage, once it is over, or with no water free.
+ */
+export function diveSpot(state: ZoneState, unit: Unit): HexPos | null {
+  const v = state.options.voyage;
+  if (!v || !state.voyage || state.voyage.outcome) return null;
+  const mirror = acrossDeck(v, unit.pos);
+  let best: HexPos | null = null;
+  let bestD = Infinity;
+  for (const t of state.map.tiles) {
+    if (t.biome !== "water" || (t.q === unit.pos.q && t.r === unit.pos.r) || state.units.some((u) => !u.down && u.pos.q === t.q && u.pos.r === t.r)) continue;
+    const d = hexDistance(t, mirror);
+    if (d < bestD || (d === bestD && best && (t.r < best.r || (t.r === best.r && t.q < best.q)))) [best, bestD] = [{ q: t.q, r: t.r }, d];
+  }
+  return best;
+}
+
 /** The hexes her masts stand on (beside): on her centre line, a row aft of each mast's step. */
 export const mastsOn = (v: VoyageOptions): HexPos[] => mastSteps(v).map((m) => m.aft);
 /** How wide her hull is (a share of her widest) along her bow, from the deck's end (0) to the stem (1): the drawing's curve goes through these. */

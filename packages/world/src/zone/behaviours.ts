@@ -17,6 +17,7 @@ import { SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { diceAverage } from "./rules";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
+import { diveSpot } from "../voyage/voyage";
 import type { Unit, ZoneState } from "./types";
 
 /** What a behaviour is told: the place, and the enemy weighing it up. */
@@ -465,7 +466,23 @@ export function hullReach(state: ZoneState, from: HexPos, range: number): boolea
   return false;
 }
 
-export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hull } satisfies Record<string, Behaviour>;
+/** What going under and coming up across her (behaviour `dive`) is worth: about a blow's, so it is one of its turns now and then. */
+export const DIVE_WORTH = 6;
+
+/**
+ * Going under and coming up elsewhere (behaviour `dive`, EnemyAbilityDef `dive`): worth DIVE_WORTH while there is
+ * someone to fight and somewhere free to come up. It goes nowhere near anyone, and harms nobody.
+ */
+const dive: Behaviour = {
+  riskFree: true,
+  reaches: () => false,
+  value(look, _from, attack, targets) {
+    if (!attack.kit.dive || targets.length === 0 || !diveSpot(look.state, look.enemy)) return null;
+    return bestOf(look, attack, [{ target: null, worth: DIVE_WORTH }]);
+  },
+};
+
+export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hull, dive } satisfies Record<string, Behaviour>;
 
 export type BehaviourId = keyof typeof BEHAVIOURS;
 

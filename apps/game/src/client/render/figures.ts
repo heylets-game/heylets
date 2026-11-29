@@ -10735,6 +10735,9 @@ function kraken(top: THREE.Group): Rig {
   lower.shape("#2b2420", [[-0.8, 0, 0], [0.8, 0, 0], [0, -1.8, 0.6]], 0, 0, 0);
   /** How far short of whoever it bites its beak closes, in the world's units. */
   const SNAP_SHORT = 0.7;
+  /** When it was last drawn, and how far it has sunk, dead: 0 as it dies, 1 gone under. */
+  let was = -1;
+  let sinking = 0;
   /** Where its beak closes, in its own frame: what its bite brings to whoever it bites. */
   const BEAK = { y: 1.0, z: 7.4 };
   // Its lesser arms, spread round it in the water: each thick at the root and tapering to a fine tip that curls up out
@@ -10780,11 +10783,17 @@ function kraken(top: THREE.Group): Rig {
         else part.joint.rotation.set(bend, 0, a.lying ? 0 : Math.sin(a.t * 0.9 + arm.phase + j * 0.4) * 0.07);
       });
     }
+    const dt = was < 0 ? 0 : Math.min(0.1, Math.max(0, a.t - was));
+    was = a.t;
+    // Lying (Rig.sinks): knocked flat, it slumps back in the water; dead (Anim.down), it goes on to sink slowly out of
+    // sight where it is, tipping back as it goes, over three seconds or so.
     if (a.lying) {
-      top.rotation.set(0.5, 0, HALF_PI * 0.4);
-      top.position.set(0, -8, 0);
+      sinking = a.down ? Math.min(1, sinking + dt / 3.2) : 0;
+      top.rotation.set(-0.3 - sinking * 0.35, 0, 0.12 + sinking * 0.1);
+      top.position.set(0, -2.6 - sinking * sinking * 30, 0);
       return;
     }
+    sinking = 0;
     // Low in the water, rising and falling slowly with the swell; it rears up and forward to strike.
     const swell = Math.sin(a.t * 0.9) * 0.6 - 2;
     const snap = a.act?.kind === "snap" ? a.act.t : -1;
@@ -10815,7 +10824,7 @@ function kraken(top: THREE.Group): Rig {
     lower.joint.position.y = 1.2 - gape * 1.1;
     lower.joint.rotation.x = -gape * 0.35;
   };
-  return { parts: [body, upper, lower, ...small.flatMap((arm) => arm.segs)], animate, clean: true, snaps: true };
+  return { parts: [body, upper, lower, ...small.flatMap((arm) => arm.segs)], animate, clean: true, snaps: true, sinks: true };
 }
 
 /**

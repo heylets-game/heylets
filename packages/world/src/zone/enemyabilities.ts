@@ -31,6 +31,11 @@ export interface KinCall {
   count: number;
   most?: number;
   share?: number;
+  /**
+   * Flung, not called beside it: each lands on an open hex of dry ground within `reach` hexes of it, picked at random
+   * (a Kraken tossing a squid up onto her deck, anywhere on it). `most` still holds: no more than that out at once.
+   */
+  onto?: { reach: number };
 }
 
 /**
@@ -169,6 +174,12 @@ export interface EnemyAbilityDef {
    */
   hull?: number;
   /**
+   * It goes under and comes up again elsewhere in the water (a Kraken): `across` the ship, on the free water hex nearest
+   * the one mirroring where it was on her far side, as far off her as it was (behaviours.ts diveSpot). Aimed at nobody;
+   * it is no use off a voyage, or with nowhere free to come up.
+   */
+  dive?: { to: "across" };
+  /**
    * With `hull`: it takes hold of her nearest mast as it strikes (a Kraken's arm's Mast Grip), for `rounds` of the fight
    * (the round it does so and so many more). While it holds the mast, whoever stands beside the mast can strike it by
    * hand (zone/geometry.ts reachedByHand).
@@ -297,6 +308,10 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // whoever is (surfaces.ts).
   spin_web: { id: "spin_web", name: "Spin Web", damage: 0, potency: 4, range: 3, spread: { shape: "blast", radius: 2 }, surface: { kind: "web", rounds: 4 }, cooldown: 4, weight: 2 },
   // Its young, called out of the nest to its side.
+  // It goes under, and comes up on her other side: away from whoever had squared up to it, and at whoever had not.
+  deep_dive: { id: "deep_dive", name: "Dive", damage: 0, potency: 0, range: 0, dive: { to: "across" }, cooldown: 4, behaviour: "dive", weight: 2 },
+  // It flings one of the squid that cling to it up onto her deck, among the crew: one more to deal with, spitting ink.
+  squid_toss: { id: "squid_toss", name: "Squid Toss", damage: 0, potency: 0, cost: 1, cooldown: 3, summon: { kind: "squid", count: 1, most: 2, onto: { reach: 7 } }, weight: 2 },
   brood_swarm: { id: "brood_swarm", name: "Brood Swarm", damage: 0, potency: 0, cost: 1, cooldown: 2, summon: { kind: "spiderling", count: 2, most: 14, share: 1 }, weight: 2 },
   spiderling_bite: { id: "spiderling_bite", name: "Bite", damage: 5, potency: 2, weight: 1 },
   rime_bite: { id: "rime_bite", element: "ice", name: "Rime Bite", damage: 5, potency: 5, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 1 },

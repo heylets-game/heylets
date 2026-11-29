@@ -15,6 +15,7 @@ import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } fr
 import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, type SummonCall } from "./kit";
 import type { KinCall } from "./enemyabilities";
 import { modsOf } from "./mods";
+import type { Rng } from "../rng";
 import { enterSurface, harms } from "./surfaces";
 import type { Unit, ZoneState } from "./types";
 import { enterWeather } from "./weather";
@@ -168,6 +169,7 @@ export function kinSpots(state: ZoneState, caller: Unit, call: KinCall, from: He
   const out = summonsOf(state, caller.id).filter((u) => !u.down && u.kind === call.kind).length;
   const count = Math.min(call.count, call.most === undefined ? Infinity : Math.max(0, call.most - out));
   if (count <= 0) return [];
+  if (call.onto) return flungSpots(state, caller, call.onto.reach, from).slice(0, count);
   const mine = span(caller, from);
   const seen = new Set(mine.map(posKey));
   const open: HexPos[] = [];
@@ -191,6 +193,22 @@ export function kinSpots(state: ZoneState, caller: Unit, call: KinCall, from: He
 }
 
 /**
+ * Where what it flings can land (KinCall `onto`): open hexes of dry ground within `reach` of it, in a set order (row,
+ * then column); with `rng`, shuffled, so each lands anywhere there is room.
+ */
+function flungSpots(state: ZoneState, caller: Unit, reach: number, from: HexPos, rng?: Rng): HexPos[] {
+  const open = state.map.tiles
+    .filter((t) => t.biome !== "water" && !solid(t) && hexDistance(t, from) <= reach && !blockerAt(state, t) && unitsAt(state, t).every((u) => isDead(u)))
+    .map((t) => ({ q: t.q, r: t.r }))
+    .sort((a, b) => a.r - b.r || a.q - b.q);
+  if (rng) for (let i = open.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [open[i], open[j]] = [open[j], open[i]];
+  }
+  return open;
+}
+
+/**
  * An enemy calls more of its side (a Broodmother's Brood Swarm): the call's `count` of its `kind`, at its level, in its
  * group, on open hexes beside it (kinSpots: fewer if there is no room, or it has its `most` out). Each goes in the
  * order just behind it (joinBehind).
@@ -200,7 +218,9 @@ export function callKin(ctx: Ctx, caller: Unit, call: KinCall): Unit[] {
   const kind = call.kind;
   if (!ENEMIES[kind]) return [];
   const called: Unit[] = [];
-  for (const pos of kinSpots(state, caller, call)) {
+  // Flung (KinCall `onto`): each lands where the dice say, among the open hexes it can reach.
+  const spots = call.onto ? flungSpots(state, caller, call.onto.reach, caller.pos, ctx.rng).slice(0, kinSpots(state, caller, call).length) : kinSpots(state, caller, call);
+  for (const pos of spots) {
     const unit = enemyUnit(state, kind, { q: pos.q, r: pos.r }, caller.group ?? "", caller.level);
     unit.summon = { by: caller.id };
     state.units.push(unit);

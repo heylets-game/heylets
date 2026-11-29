@@ -425,6 +425,8 @@ const FLOORED_S = 1.4;
  * afloat with their head out, and the scramble back up onto the brink. ZoneView waits it out (dwell "sunk").
  */
 export const SINK = { fall: 0.7, under: 0.6, afloat: 0.9, climb: 0.7 };
+/** A dive under the water and up elsewhere (WorldRenderer.diveUnit): how long it takes, in seconds, and how far under it goes. */
+export const DIVE = { s: 2.4, depth: 7 };
 /** How long after you click a figure a blow of yours at it still lands where you clicked, in seconds (WorldRenderer.strikePoint). */
 const STRIKE_CLICK_S = 6;
 /** How much nearer than its middle the nearest part of a figure must be for a blow to land there instead, in world units. */
@@ -647,6 +649,10 @@ interface Unit {
   dustAt?: number;
   /** Going into a pit (see sink): until the render clock passes this, nothing else lays it out or clears it away. */
   sinkUntil?: number;
+  /** What it was set to keep its eyes on (faceOnArrival: a kraken on her helm): it turns back to it after a dive. */
+  watches?: { x: number; z: number };
+  /** Going under and coming up elsewhere (diveUnit): since when, where it comes up, and whether it has been moved there yet. */
+  dive?: { at: number; from: THREE.Vector3; to: THREE.Vector3; moved: boolean };
   /** Knocked off its feet: drawn lying until the render clock passes this. */
   floored?: number;
   /** Down in a fight, as last told. */
@@ -2193,6 +2199,21 @@ export class WorldRenderer {
   }
 
   /** A unit gone from where it stands and on another hex at once (a blink): whatever it was walking is dropped. */
+  /**
+   * Under the water and up again elsewhere (a Kraken's Dive): it sinks out of sight where it is, is moved while it is
+   * under, and rises where it comes up, its eyes on what it watches (faceOnArrival), else facing back the way it went
+   * (across her). DIVE.s long; DIVE.depth down.
+   */
+  diveUnit(id: string, to: HexPos) {
+    const unit = this.units.get(id);
+    if (!unit) return;
+    this.fight.setOff(id);
+    unit.path = [];
+    const at = this.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
+    // Where it goes down: where it is drawn now (its hex in the picture may already be the one it comes up on).
+    unit.dive = { at: this.clock, from: unit.root.position.clone(), to: at, moved: false };
+  }
+
   blinkUnit(id: string, to: HexPos) {
     const unit = this.units.get(id);
     if (!unit) return;
@@ -2421,8 +2442,10 @@ export class WorldRenderer {
    */
   faceOnArrival(id: string, at: { x: number; z: number }) {
     const unit = this.units.get(id);
-    if (unit) this.face(unit, at.x, at.z);
-    else this.arrivalFacing.set(id, { x: at.x, z: at.z });
+    if (unit) {
+      this.face(unit, at.x, at.z);
+      unit.watches = { x: at.x, z: at.z };
+    } else this.arrivalFacing.set(id, { x: at.x, z: at.z });
   }
 
   /**
@@ -5491,6 +5514,7 @@ export class WorldRenderer {
         this.arrivalFacing.delete(id);
         const turn = turned.get(id) ?? (toward ? Math.atan2(toward.x - w.pos.x, toward.z - w.pos.z) : this.yaw + 0.35);
         unit = { figure, root: figure.root, size: w.size, turn, turnGoal: turn, lying: false, shadowAt: w.pos.clone(), shadowTurn: turn, shadowSize: 0, ring: null, label: null, labelText: "", goal: w.pos.clone(), path: [], kick: new THREE.Vector3(), lean: 0, stride: 0, bob: 0, kind: spriteKey(w.kind, w.outfit, w.asleep, w.rod), asleep: false, nextZ: 0, zCount: 0, glowUntil: 0, glowing: false, head: w.size + 0.3, stack: 0, feet: w.pos.clone(), ...(w.outfit?.boots?.ref === "phase_treads" ? { phase: true } : {}) };
+        if (toward) unit.watches = toward;
         // Someone found on a stool is found sitting.
         if (w.seat !== undefined) unit.sit = 1;
         this.units.set(id, unit);
@@ -6836,6 +6860,25 @@ export class WorldRenderer {
         else if (Math.hypot(goal.x - p.x, goal.z - p.z) > 3.5) p.copy(goal);
         else p.lerp(goal, 1 - Math.exp(-dt * 14));
         unit.kick.multiplyScalar(Math.exp(-dt * 9));
+        // Diving (diveUnit): down out of sight, across while under, and up again, turned back toward where it went under.
+        const dive = unit.dive;
+        if (dive) {
+          const k = (this.clock - dive.at) / DIVE.s;
+          if (k >= 0.5 && !dive.moved) {
+            dive.moved = true;
+            unit.goal.copy(dive.to);
+            // Up again with its eyes on what it watches (a kraken on her helm), or back across the way it went.
+            const look = unit.watches ?? dive.from;
+            this.face(unit, look.x, look.z);
+          }
+          const there = dive.moved ? dive.to : dive.from;
+          p.x = there.x;
+          p.z = there.z;
+          const smooth = (x: number) => x * x * (3 - 2 * x);
+          const under = k < 0.4 ? smooth(k / 0.4) : k < 0.6 ? 1 : 1 - smooth(Math.min(1, (k - 0.6) / 0.4));
+          p.y = unit.goal.y - DIVE.depth * under;
+          if (k >= 1) unit.dive = undefined;
+        }
       }
       // At a stool: up onto it once they have walked to it, and off it again as they leave.
       const atSeat = !!unit.seated && unit.path.length === 0 && !unit.lying && Math.hypot(unit.goal.x - p.x, unit.goal.z - p.z) < 0.08;

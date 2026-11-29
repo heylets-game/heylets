@@ -5,7 +5,7 @@
 // reducer's business (zone.ts); nothing here spends AP but walking. A hero's
 // blows, blasts and bombs reach crates too (crates.ts).
 
-import { mastsOn } from "../voyage/voyage";
+import { diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey } from "@gantt-quest/core";
 import { ABILITIES, BARD_AURA, ENEMIES, onlyInFights, type AbilityDef, type EffectKind } from "../content";
 import { tileAt, type Poi } from "../map";
@@ -1493,6 +1493,7 @@ export function enemyAct(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Uni
   if (attack.kit.summon) return callForKin(ctx, enemy, attack);
   if (attack.kit.heal) return mendAllies(ctx, enemy, attack, at ?? target?.pos ?? enemy.pos);
   if (attack.kit.hull) return strikeHull(ctx, enemy, attack);
+  if (attack.kit.dive) return diveAcross(ctx, enemy);
   enemyAttack(ctx, enemy, attack, target, at);
   attackMade(ctx, enemy);
 }
@@ -1527,6 +1528,19 @@ function mendAllies(ctx: Ctx, enemy: Unit, attack: EnemyStrike, at: HexPos): voi
  * A strike at the ship it is beside (EnemyAbilityDef `hull`, a Kraken's Crushing Hold): its dice off her hull, never below
  * nothing. A hull holed through is the reducer's to see to (zone.ts: she founders). No attack: no Frenzy is spent.
  */
+/**
+ * It goes under and comes up across her (EnemyAbilityDef `dive`), where voyage.ts diveSpot says: there from now,
+ * and at home there (it keeps to where it came up).
+ */
+function diveAcross(ctx: Ctx, enemy: Unit): void {
+  const to = diveSpot(ctx.state, enemy);
+  if (!to) return;
+  const from = { ...enemy.pos };
+  enemy.pos = { ...to };
+  enemy.home = { ...to };
+  ctx.events.push({ t: "dived", id: enemy.id, from, to: { ...to } });
+}
+
 function strikeHull(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
   const voyage = ctx.state.voyage;
   ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id });

@@ -167,7 +167,7 @@ import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signature
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
-import { SINK, WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
+import { DIVE, SINK, WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
 import { HudBar, type HudSlot } from "./ui/Hud";
 import { PixelIcon } from "./PixelIcon";
 import { EmoteWheel } from "./EmoteWheel";
@@ -176,7 +176,7 @@ import { Icon } from "./items";
 import { label } from "./labels";
 import { FLOURISH, GUARDS, SONG_MOOD, SOUND_KIND, SUMMONS, THROW_COLOR, aimKind, fxFor } from "./zone/abilityFx";
 import { HERO_JOIN_WORDS, JOIN_WORDS, bandName, heroJoinUnit, joinCauseUnit } from "./zone/joinCause";
-import { RETORTS, enemyAbilityNamed, ownRoute } from "./zone/ownMoves";
+import { RETORTS, enemyAbilityNamed, ownMove, ownRoute } from "./zone/ownMoves";
 import { SEA_STATES } from "./render/seaState";
 import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
@@ -354,6 +354,8 @@ function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carrie
     // The crouch, the leap and the landing: what follows waits for the feet to come down.
     case "jumped": return 700;
     case "blinked": return ev.phase ? 650 : 450;
+    // Under and up again across her: what follows waits till it is up.
+    case "dived": return DIVE.s * 1000;
     case "seen": return 200;
     case "fight_start": return 1300;
     // The camera pans to the bell, and it swings and its waves pulse out before the place is seen to stir.
@@ -497,6 +499,8 @@ function lootLine(item: LootSpot["loot"][string][number]): string {
 
 type CrewPlaces = Awaited<ReturnType<typeof api.crewPlaces>>["members"];
 
+/** The white of the sea thrown up where something great goes under, or comes up. */
+const SEA_FOAM = "#d8eef5";
 /** How far a great arm must have stretched out to what it holds before its coils show round them (WorldRenderer.holdReached). */
 const HOLD_REACHED = 0.95;
 
@@ -923,6 +927,24 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             spells.current?.puff(point(ev.to, 0.3));
           });
         }
+        owe(ev.id);
+      } else if (ev.t === "dived") {
+        // Under the water and up across her (a Kraken's Dive): a heave of sea where it goes down, and where it comes up.
+        const u = find(ev.id);
+        if (u) u.pos = ev.to;
+        later(() => {
+          view?.diveUnit(ev.id, ev.to);
+          const fx = spells.current;
+          const splash = (p: HexPos) => {
+            const at = point(p, 0.15);
+            fx?.ring(at, 1.4, SEA_FOAM, 0.6);
+            fx?.burst(at, SEA_FOAM, 12);
+            sounds.sea("splash", { x: at.x, z: at.z });
+          };
+          splash(ev.from);
+          window.setTimeout(() => splash(ev.to), DIVE.s * 1000 * 0.55);
+        });
+        say(`${name(ev.id)} dives under her, and comes up on her other side.`);
         owe(ev.id);
       } else if (ev.t === "fell") {
         // Over an edge and down: the knock that sent them is already under way, and the harm of it follows.
@@ -1939,7 +1961,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // after), and otherwise as it is at the end of this (it is gone again by then if it fell in it).
         const called = next.units.find((u) => u.id === ev.id);
         if (called && !find(ev.id)) draft.units.push({ ...structuredClone(called), pos: { ...ev.at } });
-        say(`${name(ev.by)} calls a ${name(ev.id)}.`);
+        // One flung from afar (KinCall `onto`: a Kraken's Squid Toss) is thrown, not called.
+        const caller = find(ev.by);
+        say(`${name(ev.by)} ${caller && hexDistance(caller.pos, ev.at) > 1 ? "throws" : "calls"} a ${name(ev.id)}.`);
       } else if (ev.t === "dismissed") {
         draft.units = draft.units.filter((u) => u.id !== ev.id);
         say(`The ${name(ev.id)} is gone.`);
@@ -1954,6 +1978,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         framed?.();
       });
       let wait = dwell(ev, many[i], events[i + 1], ev.t === "roll" && carried.has(ev.roll));
+      // An enemy's move of its own that brings something only seen once it lands (SignatureMove `holds`) is waited out.
+      if (ev.t === "used") {
+        const by = draft.units.find((u) => u.id === ev.id);
+        const move = by ? ownMove(ev.name, by, ev.ability) : undefined;
+        if (move?.holds) wait = Math.max(wait, move.holds * 1000);
+      }
       // A Lunge's leap is waited on as part of its blow, not by itself.
       if (lungeBlow(events, i)) wait = 0;
       // Turns keep a pace that can be followed (TURN_BEAT), but nobody waits on an enemy still marching in from afar.

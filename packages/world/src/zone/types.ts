@@ -775,7 +775,9 @@ export type ZoneEvent =
   /** The voyage is over: through the stretch (each hero's share of the hold is paid), or sunk. */
   | { t: "voyage_over"; outcome: "through" | "sunk" }
   /** Something beside the ship struck her hull itself (a Kraken's Crushing Hold): so much off it, and by what. */
-  | { t: "hull_crushed"; id: string; hull: number; name: string };
+  | { t: "hull_crushed"; id: string; hull: number; name: string }
+  /** It went under and came up again elsewhere in the water (EnemyAbilityDef `dive`). */
+  | { t: "dived"; id: string; from: HexPos; to: HexPos };
 
 /** Things the server must carry out: what a player's own hero earned, from a won fight or a chest. */
 export type ZoneEffect = {

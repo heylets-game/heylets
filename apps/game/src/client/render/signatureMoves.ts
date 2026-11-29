@@ -178,6 +178,11 @@ export interface SignatureMove {
    * for the first, and as an `echo` for the rest, which are told once it has landed.
    */
   sweeps?: boolean;
+  /**
+   * How long, in seconds, the telling of the fight waits on it before going on, where what it brings is only to be seen
+   * once it has landed (a Kraken's Squid Toss: the squid is on the deck once it has flown there). None: the usual pause.
+   */
+  holds?: number;
   play(stage: MoveStage, ctx: MoveCtx): void;
   /**
    * Its second part, played on a later turn (an Earthquake's heave, told as the ability used `again`): the lab has a
@@ -2001,6 +2006,59 @@ function krakenBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: Mo
   }, lands);
 }
 
+/** A Squid Toss's timing, in seconds: the rear before it throws, and the flight. */
+const SQUID_TOSS = { wind: 0.6, flight: 0.75 };
+/** A Spitting Squid's skin (figures.ts squid), for one flung through the air. */
+const SQUID_SKIN = "#b8485a";
+const SQUID_DARK = "#7d2a3c";
+
+/**
+ * A Kraken's Squid Toss: it rears, water running off it, and flings a squid from among the ones clinging to it high
+ * through the air onto her deck (MoveCtx `calls`: where each will stand; in the lab, a few hexes ahead of it). Each
+ * tumbles over and over, trailing sea water, and lands with a wet slap and a splash, and there the squid is.
+ */
+function squidToss(stage: MoveStage, { figure, hitAt, crit, onImpact, calls }: MoveCtx) {
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const spots = calls?.length ? calls.map((p) => p.clone().setY(p.y + 0.1)) : [feet.clone().addScaledVector(ahead, HEX * 3).setY(feet.y + 0.1)];
+  const { flight } = SQUID_TOSS;
+  const wind = Math.max(SQUID_TOSS.wind, figure.strike("light"));
+  for (let s = 0.05; s < wind; s += 0.07) {
+    stage.later(() => {
+      const from = upFigure(figure, 0.4 + Math.random() * 0.5);
+      stage.spawnFx("drop", Math.random() < 0.6 ? SEA_SPRAY : SEA_DEEP, Math.random() < 0.5, { from, to: offset(from, (Math.random() - 0.5) * 0.4, -1.3, 0), life: 0.45, size: [0.26, 0.14], spin: 0, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    stage.sound();
+    const from = upFigure(figure, 0.75);
+    spots.forEach((spot, n) => {
+      const late = n * 0.15;
+      stage.later(() => {
+        // The squid itself, tumbling as it flies, high over her rail.
+        stage.spawnFx("rock", n % 2 ? SQUID_DARK : SQUID_SKIN, spot.x < from.x, { from, to: spot, life: flight, size: [1.4, 1.6], spin: (spot.x < from.x ? -1 : 1) * 12, fade: false, arc: 2.2 });
+        // Sea water shed off it as it goes.
+        for (let i = 1; i < 6; i++) {
+          const k = i / 6;
+          const along = from.clone().lerp(spot, k).setY(from.y + (spot.y - from.y) * k + 2.2 * 4 * k * (1 - k));
+          stage.later(() => stage.spawnFx("drop", SEA_SPRAY, Math.random() < 0.5, { from: along, to: offset(along, 0, -0.9, 0), life: 0.35, size: [0.2, 0.12], spin: 0, fade: true }), flight * k);
+        }
+      }, late);
+      // It slaps down on the deck: a splash, and wet thrown off it every way.
+      stage.later(() => {
+        stage.spawnFx("splash", crit ? CRIT_GLINT : SEA_SPRAY, false, { from: spot, to: offset(spot, 0, 0.3, 0), life: 0.32, size: [0.9, 1.6], spin: 0, fade: true });
+        stage.spawnFx("burst", SQUID_SKIN, false, { from: spot, to: offset(spot, 0, 0.2, 0), life: 0.22, size: [0.5, 1.2], spin: 0.3, fade: true });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          stage.spawnFx("drop", SEA_SPRAY, Math.cos(a) < 0, { from: spot, to: offset(spot, Math.cos(a) * 0.7, -0.1, Math.sin(a) * 0.5), life: 0.35, size: [0.22, 0.12], spin: 0, fade: true, arc: 0.4 });
+        }
+        stage.wave({ at: spot, radius: HEX * 0.5, life: 0.35, color: SEA_SPRAY, width: 0.08 });
+        stage.jolt();
+      }, late + flight);
+    });
+    stage.later(onImpact, (spots.length - 1) * 0.15 + flight + 0.05);
+  }, wind);
+}
+
 /**
  * A Kraken's arm's Constrict: it gathers itself back and reaches out slowly over the deck, sea running off it, and closes
  * on the target (figures.ts TENTACLE_COIL): a squeeze of spray off them as it takes hold. What holds them after is drawn
@@ -3587,6 +3645,7 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   brood_swarm: { who: "broodmother", blurb: "Rears and arches its abdomen high, dark pulses shuddering over it, then its young pour out of it in streams, tiny black specks with red eyes tumbling down silk threads to where each Spiderling will stand, bunching up there into a dark knot with a puff of silk.", play: broodSwarm },
   engulf: { who: "slime", blurb: "Draws itself up tall and thin, ooze running off it, then pours itself forward over the target, flattened and spread wide: a green flash, a ring of slime spreading at their feet, bubbles rising through it as it churns them about; then it lets go with a wet splat, gobs flung off every way, and slime dripping off them.", play: engulf },
   acid_splash: { who: "slime", blurb: "Squashes down low and springs up tall, tipping forward to spit a gob of acid in an arc from its crown, dripping as it flies: it bursts on the hexes where it lands, green rings rolling out, acid splashed up and flung out every way, and the ground left hissing and steaming.", play: acidSplash },
+  squid_toss: { who: "kraken", blurb: "Rears, sea water running off it, and flings a squid high through the air onto the deck, tumbling over and over and trailing water, to land with a wet slap and a splash where the Spitting Squid will stand.", holds: SQUID_TOSS.wind + SQUID_TOSS.flight, play: squidToss },
   crushing_beak: { who: "kraken", blurb: "Rears up out of the sea and back, water pouring off it and its beak gaping, then heaves itself forward over the rail and brings its beak down on the target, snapping shut with a crunch and a wash of sea over the deck, and slides back down.", play: krakenBite },
   arm_lash: { who: "kraken_arm", blurb: "Draws itself up and back away from the ship, high and slow, sea water streaming off it and trembling at the top, then whips down over the rail onto the target with a crack and a burst of spray.", play: tentacleLash },
   constrict: { who: "kraken_arm", blurb: "Gathers itself back and reaches out slowly over the deck, sea running off it, and closes round the target: its coils stay wound round them while it holds them.", play: tentacleWrap },

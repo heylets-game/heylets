@@ -494,7 +494,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Fire and ice go through it, and in the water its wounds close, as a squid's do. Its arms come up all round her.
   kraken: {
     kind: "kraken", name: "Kraken", hp: 96, defence: 12, move: 0, save: 3, init: 0, xp: 60, boss: true,
-    abilities: ["crushing_beak", "ink_cloud", "crushing_hold"],
+    abilities: ["crushing_beak", "ink_cloud", "crushing_hold", "squid_toss", "deep_dive"],
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
     regen: { amount: KRAKEN_REGEN, unless: "burning", name: "Regenerate", where: "water" },
     retinue: { kind: "kraken_arm", count: [2, 2, 3, 3, 4, 4] },

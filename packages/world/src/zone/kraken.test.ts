@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { at, flatBoard, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
+import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { ENEMIES } from "../content";
 import { troublePlan, SEA_TROUBLE } from "../voyage/trouble";
@@ -10,6 +10,7 @@ import { behaviourOf, hullReach } from "./behaviours";
 import { unitStrike, unitStrikes } from "./kit";
 import { atRail, mayAim, reachedByHand } from "./geometry";
 import { DECK_MARGIN, mastsOn, mastSteps, shipPlan } from "../voyage/voyage";
+import { createZone, standInHero, zoneOptions } from "../zone";
 import { SHIPS } from "../voyage/ships";
 import { hexDistance } from "@gantt-quest/core";
 import type { Ctx } from "./engine";
@@ -214,6 +215,73 @@ describe("a kraken", () => {
     state.encounter.round = 4;
     arm.down = true;
     expect(aims(inboard)).toBe(true);
+  });
+
+  it("tosses a spitting squid onto a random open hex of dry ground, never more than two out at once", () => {
+    const tossed = (seed: number) => {
+      const { state, id } = board();
+      state.encounter = { round: 1, order: [id, "ann"], init: {}, acting: [], done: [], budgets: {}, reacted: [], turnNo: 0, deadline: null };
+      const ctx = ctxOf(state, seed);
+      const kraken = unit(ctx.state, id);
+      const toss = unitStrike(ctx.state, kraken, "squid_toss")!;
+      expect(toss.behaviour).toBe("summon");
+      for (let i = 0; i < 3; i++) enemyAct(ctx, kraken, toss, null);
+      const landed = ctx.state.units.filter((u) => u.kind === "squid" && u.summon?.by === id);
+      expect(landed).toHaveLength(2);
+      expect(ctx.events.filter((e) => e.t === "summoned")).toHaveLength(2);
+      for (const squid of landed) {
+        const tile = ctx.state.map.tiles.find((t) => t.q === squid.pos.q && t.r === squid.pos.r)!;
+        expect(tile.biome).not.toBe("water");
+        expect(hexDistance(squid.pos, kraken.pos)).toBeLessThanOrEqual(7);
+        expect(ctx.state.units.filter((u) => !u.down && u.pos.q === squid.pos.q && u.pos.r === squid.pos.r)).toHaveLength(1);
+      }
+      // One goes down: the next toss may bring another, still no more than two.
+      landed[0].down = true;
+      landed[0].hp = 0;
+      enemyAct(ctx, kraken, toss, null);
+      enemyAct(ctx, kraken, toss, null);
+      expect(ctx.state.units.filter((u) => u.kind === "squid" && !u.down)).toHaveLength(2);
+      return landed.map((u) => `${u.pos.q},${u.pos.r}`).join(" ");
+    };
+    // Where they land is the dice's: not the same hexes every time.
+    expect(new Set([1, 2, 3, 4, 5, 6].map(tossed)).size).toBeGreaterThan(1);
+  });
+
+  it("dives under her and comes up on her other side, as far off her as it was", () => {
+    let state = createZone("SEA1", "dive-seed", zoneOptions({ party: 2, level: 4, voyage: { ...SHIP, ms: 60_000 } }));
+    state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
+    state = must(state, { type: "time", now: 1_000_000 });
+    state = must(state, { type: "dev", by: "ann", dev: { op: "trouble", lead: "kraken" } });
+    const ctx = ctxOf(state);
+    const kraken = ctx.state.units.find((u) => u.kind === "kraken")!;
+    const dive = unitStrike(ctx.state, kraken, "deep_dive")!;
+    expect(dive.behaviour).toBe("dive");
+    const deck = ctx.state.map.tiles.filter((t) => t.biome !== "water");
+    const offHer = (p: { q: number; r: number }) => Math.min(...deck.map((t) => hexDistance(t, p)));
+    const middle = DECK_MARGIN + (SHIP.deck.cols - 1) / 2;
+    const side = (p: { q: number; r: number }) => Math.sign(p.q + Math.floor(p.r / 2) - middle);
+    const was = { ...kraken.pos };
+    enemyAct(ctx, kraken, dive, null);
+    const dived = ctx.events.find((e) => e.t === "dived");
+    expect(dived && "to" in dived ? dived.to : null).toEqual(kraken.pos);
+    expect(side(kraken.pos)).toBe(-side(was));
+    expect(offHer(kraken.pos)).toBe(offHer(was));
+    expect(kraken.home).toEqual(kraken.pos);
+    // From her other side it does all it did from this one: her hull is in its reach, and so is whoever stands at the
+    // rail nearest it, for its beak and for a hero's blow by hand back at it.
+    expect(hullReach(ctx.state, kraken.pos, unitStrike(ctx.state, kraken, "crushing_hold")!.range)).toBe(true);
+    const rail = deck.filter((t) => side(t) === side(kraken.pos)).sort((a, b) => hexDistance(a, kraken.pos) - hexDistance(b, kraken.pos))[0];
+    const ann = unit(ctx.state, "ann");
+    ann.pos = { q: rail.q, r: rail.r };
+    expect(hexDistance(ann.pos, kraken.pos)).toBeLessThanOrEqual(unitStrike(ctx.state, kraken, "crushing_beak")!.range);
+    expect(reachedByHand(ctx.state, ann, kraken)).toBe(true);
+    // And back again.
+    enemyAct(ctx, kraken, dive, null);
+    expect(side(kraken.pos)).toBe(side(was));
+    // Worth a turn now and then, while there is someone to fight; never off a voyage.
+    const look = { state: ctx.state, enemy: kraken } as Parameters<ReturnType<typeof behaviourOf>["value"]>[0];
+    expect(behaviourOf(dive).value(look, kraken.pos, dive, [unit(ctx.state, "ann")])?.worth ?? 0).toBeGreaterThan(0);
+    expect(behaviourOf(dive).value(look, kraken.pos, dive, [])).toBeNull();
   });
 
   it("lets a hero's own blow by hand (Bash) land on the head from four hexes off", () => {
