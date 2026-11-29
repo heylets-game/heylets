@@ -278,6 +278,11 @@ export interface ZoneOptions {
   /** The climate it lies in, on a map the atlas made (left out for the greenwood): its ground is painted to suit. */
   clime?: Clime;
   /**
+   * An island the party comes to by boat (every place out under the sky on the atlas): the sea lies all round its
+   * land, and the party comes ashore on a beach with the boat drawn up behind them (zone/sites.ts `shoreOf`).
+   */
+  isle?: boolean;
+  /**
    * A voyage (voyage/voyage.ts): the map is the deck of this ship with the sea round it, not a place. Nothing
    * else here lays its ground; `level` is how dangerous the water is, and `party` how many the boarders are sized for.
    */

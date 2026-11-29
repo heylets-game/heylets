@@ -750,18 +750,19 @@ export function nodeOptions(seed: string, node: AtlasNode, party: number, more: 
   if (node.kind === "seacave") return zoneOptions({ ...base, size: "medium", biome: "caves", delve: true });
   const site = nodeSite(seed, node);
   const ground = LAND_GROUND[node.land];
+  // Every place but a sea cave is an island, come to by boat: the sea round it, and a beach where she is drawn up.
+  const isle = { ...base, site, isle: true };
   // High, broken ground: whoever holds the top has the best of it.
-  if (node.kind === "lookout") return zoneOptions({ ...base, site, size: "medium", biome: node.biome, groups: rng.int(3, 4), elevation: 3, obstacles: 1, clear: 4 });
+  if (node.kind === "lookout") return zoneOptions({ ...isle, size: "medium", biome: node.biome, groups: rng.int(3, 4), elevation: 3, obstacles: 1, clear: 4 });
   // The beast itself in its den, with a band of whatever else lives there about it, and more bands out on the
   // ground round it (never a second beast).
   if (node.kind === "lair") {
-    return zoneOptions({ ...base, site, size: "medium", biome: node.biome, groups: 3, kinds: [CLIME_BEAST[node.clime] ?? LAIR_BEAST[node.biome]], elevation: rng.int(1, 2), obstacles: rng.int(1, 2), clear: 4 });
+    return zoneOptions({ ...isle, size: "medium", biome: node.biome, groups: 3, kinds: [CLIME_BEAST[node.clime] ?? LAIR_BEAST[node.biome]], elevation: rng.int(1, 2), obstacles: rng.int(1, 2), clear: 4 });
   }
   const groups = near ? rng.int(2, 3) : rng.int(3, 5);
   const rise = rng.int(1, ground === "shore" ? 2 : 3);
   return zoneOptions({
-    ...base,
-    site,
+    ...isle,
     size: near ? "small" : "medium",
     biome: node.biome,
     groups,

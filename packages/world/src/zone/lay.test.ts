@@ -14,7 +14,7 @@ import { HEX_DIRS, MAX_ELEV, ladderBetween, pitAt, solid } from "./geometry";
 import { GROUP_EXTRAS } from "./kit";
 import { LAY_GRIDS, layZone, type Laid } from "./lay";
 import { PROPS, propOf } from "./props";
-import { FACTIONS, LAIR_INSIDE, LOOKOUT_INSIDE, SITES, SITE_GROUNDS, SITE_IDS, backdropOf, bandOf, factionsOf, placeName, siteFor, siteInside, siteOpen, type Faction, type FactionId, type SiteDef, type SiteId } from "./sites";
+import { FACTIONS, LAIR_INSIDE, LOOKOUT_INSIDE, SITES, SITE_GROUNDS, SITE_IDS, ISLE_SHORE, backdropOf, bandOf, factionsOf, placeName, shoreOf, siteFor, siteInside, siteOpen, type Faction, type FactionId, type SiteDef, type SiteId } from "./sites";
 import { createZone } from "./zone";
 import type { ZoneOptions, ZoneSize } from "./types";
 
@@ -170,6 +170,45 @@ describe("the land", () => {
     const keep = lay("no-sea", { site: "keep" });
     expect(keep.scene.backdrop).not.toBe("sea");
     expect(count(keep.map.tiles, (t) => t.biome === "water") / keep.map.tiles.length).toBeLessThan(0.1);
+  });
+
+  it("on an island the party rows to lies in the sea all round, whatever the place is, with a short beach where their boat is drawn up", () => {
+    let laid = 0;
+    for (const site of OPEN) {
+      for (const clime of CLIMES) {
+        for (const size of ["small", "medium"] as const) {
+          const plan = lay(`isle-${site}-${clime}-${size}`, { site, clime, size, isle: true });
+          const where = `${site} ${clime} ${size}`;
+          const tiles = tilesOf(plan);
+          laid++;
+          expect(plan.scene, where).toEqual({ site, backdrop: "sea" });
+          // Every hex of land has the sea, or more land, on all sides: the land never meets the edge of the world.
+          const ground = plan.map.tiles.filter((t) => t.biome !== "water");
+          expect(count(ground, (t) => around(t).some((n) => !tiles.has(posKey(n)) && inside(plan, n))), where).toBe(0);
+          // The boat is drawn up on sand at the water's edge, right behind where the party stands.
+          const landing = plan.map.tiles.find((t) => t.prop === "landing")!;
+          expect(landing, where).toBeTruthy();
+          expect(hexDistance(landing, plan.start), where).toBe(1);
+          expect(landing.biome, where).toBe("sand");
+          expect(around(landing).some((n) => tiles.get(posKey(n))?.biome === "water"), where).toBe(true);
+          // A few hexes of beach round her, and no more than a stretch of the coast (in the dunes it is all sand anyway).
+          const sand = plan.map.tiles.filter((t) => t.biome === "sand");
+          expect(count(sand, (t) => hexDistance(t, landing) <= 1), where).toBeGreaterThanOrEqual(3);
+          if (clime !== "dunes" && (SITES[site] as SiteDef).shore === undefined) for (const t of sand) expect(hexDistance(t, landing), `${where} ${posKey(t)}`).toBeLessThanOrEqual(ISLE_SHORE.beach as number);
+        }
+      }
+    }
+    expect(laid).toBe(OPEN.length * CLIMES.length * 2);
+    // How the land meets the sea is the site's own where it has one (a cove's beach runs all round), the island's
+    // short beach otherwise, and nothing where there is no sea. Under a roof or under ground an island is still the dark.
+    expect(shoreOf("keep", undefined, "meadow", true)).toEqual(ISLE_SHORE);
+    expect(shoreOf("cove", undefined, "shore", true)).toEqual({ sea: 2, beach: "all" });
+    expect(shoreOf("keep", undefined, "shore")).toEqual({ sea: 2, beach: "all" });
+    expect(shoreOf("keep", undefined, "meadow")).toBeNull();
+    for (const site of INSIDE) {
+      expect(backdropOf(site, undefined, "meadow", true), site).toBe("dark");
+      expect(shoreOf(site, undefined, "meadow", true), site).toBeNull();
+    }
   });
 
   it("is painted in its climate, hex for hex: the ashlands' pools are lava, the frost has sheets of ice that do not melt", () => {
