@@ -13,7 +13,7 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
-import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
+import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, throwableFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, proficiency, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
 import { seenByHeroes } from "./light";
@@ -961,7 +961,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   // On a big one, what it leaves goes on the hex of it nearest the one who struck.
   const struck = nearOf(target, unit.pos);
   if (tactic.ignites) ignite(ctx, struck, unit.id);
-  if (tactic.surface) placeSurface(ctx, tactic.surface.self ? [struck, unit.pos] : [struck], tactic.surface.kind, tactic.surface.rounds, unit.id);
+  if (tactic.surface) placeSurface(ctx, tactic.surface.self ? [struck, unit.pos] : [struck], tactic.surface.kind, tactic.surface.rounds, unit.id, tactic.ground);
   return true;
 }
 
@@ -1002,7 +1002,7 @@ const cratesBeside = (state: ZoneState, unit: Unit) => cratesOn(state, hexNeighb
 function smash(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, crate: Poi): void {
   hurtCrate(ctx, crate, rollDice(ctx.rng, damageDice(unit, def)) + momentDamage(ctx.state, unit), { actor: unit.id, what: def.id });
   if (tactic.ignites) ignite(ctx, crate.pos, unit.id);
-  if (tactic.surface) placeSurface(ctx, [crate.pos], tactic.surface.kind, tactic.surface.rounds, unit.id);
+  if (tactic.surface) placeSurface(ctx, [crate.pos], tactic.surface.kind, tactic.surface.rounds, unit.id, tactic.ground);
 }
 
 /**
@@ -1099,7 +1099,7 @@ function useSplash({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolea
   const keys = new Set(area.map(posKey));
   const mended = rollHeal(ctx, unit, healDiceFor(unit, def));
   for (const u of state.units.filter((x) => x.side === unit.side && caught(x, keys))) heal(ctx, u, mended.total, { actor: unit.id, what: def.id, dice: mended });
-  placeSurface(ctx, area, "water", tactic.splash!.water, unit.id);
+  placeSurface(ctx, area, "water", tactic.splash!.water, unit.id, tactic.ground);
   return true;
 }
 
@@ -1161,9 +1161,9 @@ function useUnholy({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
   const area = abilityArea(state, unit, ability, aim.at, undefined, aim.lean);
   const held = new Set(foesOf(state, unit).map((u) => posKey(u.pos)));
   const burning = area.filter((p) => held.has(posKey(p)));
-  placeSurface(ctx, area.filter((p) => !held.has(posKey(p))), "water", tactic.unholy!.water, unit.id);
+  placeSurface(ctx, area.filter((p) => !held.has(posKey(p))), "water", tactic.unholy!.water, unit.id, tactic.ground);
   clearSurfaces(ctx, burning.filter((p) => ["water", "ice"].includes(state.surfaces[posKey(p)]?.kind ?? "")));
-  placeSurface(ctx, burning, "fire", tactic.unholy!.fire, unit.id);
+  placeSurface(ctx, burning, "fire", tactic.unholy!.fire, unit.id, tactic.ground);
   return true;
 }
 
@@ -1223,7 +1223,7 @@ function useSweep({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean
   });
   if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, line)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
   // It leaves the line awash: whoever ends up on it is soaked.
-  if (tactic.surface) placeSurface(ctx, line, tactic.surface.kind, tactic.surface.rounds, unit.id);
+  if (tactic.surface) placeSurface(ctx, line, tactic.surface.kind, tactic.surface.rounds, unit.id, tactic.ground);
   return true;
 }
 
@@ -1323,7 +1323,7 @@ function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean 
   if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, area)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
   landed = true;
   if (tactic.ignites) for (const pos of area) ignite(ctx, pos, unit.id);
-  if (tactic.surface) placeSurface(ctx, area, tactic.surface.kind, tactic.surface.rounds, unit.id);
+  if (tactic.surface) placeSurface(ctx, area, tactic.surface.kind, tactic.surface.rounds, unit.id, tactic.ground);
   return landed;
 }
 
@@ -1985,8 +1985,10 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
   const area = blast(ctx.state.map, at, def.radius);
   const keys = new Set(area.map(posKey));
   const inIt = ctx.state.units.filter((u) => caught(u, keys));
-  if (def.heal) {
-    const dice = rollShown(ctx.rng, def.heal);
+  // As the thrower throws it: its blast, its heal, the save against it and the ground it leaves, grown with them.
+  const thrown = throwableFor(unit, def, THROW_SAVE);
+  if (thrown.heal) {
+    const dice = rollShown(ctx.rng, thrown.heal);
     const amount = dice.total;
     // It heals whoever it splashes, most of all whoever it lands on, and gets a fallen hero up. The enemy's dead stay dead.
     for (const u of inIt) {
@@ -1994,11 +1996,11 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
       heal(ctx, u, covers(u, at) ? amount : Math.ceil(amount * POTION_EDGE), { actor: unit.id, what: `throw:${item}`, ...(covers(u, at) ? { dice } : {}) });
     }
   }
-  if (def.damage) {
-    const dice = rollShown(ctx.rng, def.damage);
+  if (thrown.damage) {
+    const dice = rollShown(ctx.rng, thrown.damage);
     const rolled = dice.total;
     saveForHalf(ctx, inIt.filter((c) => !c.down), {
-      stat: "agi", dc: THROW_SAVE, label: def.name, amount: () => rolled,
+      stat: "agi", dc: thrown.dc, label: def.name, amount: () => rolled,
       hurt: { actor: unit.id, what: `throw:${item}`, dice },
       // What it leaves on them (acid's holes) only sticks to those who did not dodge it.
       onFail: (u) => {
@@ -2007,5 +2009,5 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
     });
     for (const box of cratesOn(ctx.state, area)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: `throw:${item}` });
   }
-  if (def.surface) placeSurface(ctx, area, def.surface.kind, def.surface.rounds, unit.id);
+  if (def.surface) placeSurface(ctx, area, def.surface.kind, def.surface.rounds, unit.id, thrown.ground);
 }
