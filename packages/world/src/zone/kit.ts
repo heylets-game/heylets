@@ -303,13 +303,13 @@ export const AQUEOUS = { rounds: 3, tick: { n: 1, d: 4, plus: 2 } satisfies Dice
 export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: { n: 1, d: 4, plus: 1 } satisfies Dice, cut: 0 };
 /**
  * The Bard's shanties (song.ts): sung for `rounds` of the Bard's turns, reaching `radius` hexes and a hex more for each
- * ally who joins. Lively: `hit` to hit and `damage(the Bard's level)` more damage. Dour: `defence`. Wind-god's: `move`
+ * ally who joins. Lively: `hit` to hit and `damage` more damage (and what the Bard grows it by). Dour: `defence`. Wind-god's: `move`
  * more movement and no Slowing. Each joining adds `surge` (Lively) or `perJoin` more of it, until the Bard's next turn.
  */
 export const SHANTY = {
   rounds: 4,
   radius: 2,
-  lively: { hit: 2, damage: (level: number) => 1 + Math.floor(level / 4), surge: 1 },
+  lively: { hit: 2, damage: 1, surge: 1 },
   dour: { defence: 2, perJoin: 1 },
   windgod: { move: 1, perJoin: 1 },
 };
@@ -420,7 +420,7 @@ export const BLOCK = { range: 0, shield: 8 };
 export const TACTICS: Record<string, Tactic> = {
   punch: melee(),
   // A torch swung in the hand hits with the torch, not the weapon put away for it: its stat and level, no weapon.
-  torch_swing: melee({ scales: [{ what: "damage", by: "str", add: 1, per: POINTS_PER_BONUS, atLeast: 0 }, { what: "damage", by: "level", add: 1, per: 2 }] }),
+  torch_swing: melee({ scales: [{ what: "damage", by: "str", add: 1, per: POINTS_PER_BONUS, atLeast: 0 }] }),
   // Paladin
   bash: melee({
     scales: [...standardScaling("str"), { what: "save_dc", by: { str: 1, wis: 1 }, add: 1, per: 10 }],

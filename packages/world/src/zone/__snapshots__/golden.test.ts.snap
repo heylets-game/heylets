@@ -28241,15 +28241,15 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 6,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            4,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -28282,16 +28282,16 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            4,
           ],
           "halved": true,
           "plus": 2,
-          "total": 8,
+          "total": 6,
         },
         "t": "hit",
         "target": "e102",
@@ -28317,16 +28317,16 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            4,
           ],
           "halved": true,
           "plus": 2,
-          "total": 8,
+          "total": 6,
         },
         "t": "hit",
         "target": "e103",
@@ -28364,7 +28364,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -28374,7 +28374,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -28384,7 +28384,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -28432,15 +28432,15 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            5,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -28473,15 +28473,15 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            5,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 7,
         },
         "t": "hit",
         "target": "e102",
@@ -28514,16 +28514,16 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            5,
           ],
           "halved": true,
           "plus": 2,
-          "total": 8,
+          "total": 7,
         },
         "t": "hit",
         "target": "e103",
@@ -28561,7 +28561,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -28577,7 +28577,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 893,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -28587,7 +28587,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -28635,15 +28635,15 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            5,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 7,
         },
         "t": "hit",
         "target": "e101",
@@ -28676,15 +28676,15 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            5,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 7,
         },
         "t": "hit",
         "target": "e102",
@@ -28717,15 +28717,15 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 8,
+        "amount": 7,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            6,
+            5,
           ],
           "plus": 2,
-          "total": 8,
+          "total": 7,
         },
         "t": "hit",
         "target": "e103",
@@ -28770,7 +28770,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 893,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -28786,7 +28786,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 893,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -28802,7 +28802,7 @@ exports[`golden B: hero abilities > coral_burst 1`] = `
           ],
         ],
         "down": false,
-        "hp": 892,
+        "hp": 893,
         "id": "e103",
         "pos": {
           "q": 2,
@@ -38201,7 +38201,7 @@ exports[`golden B: hero abilities > punch 1`] = `
         "amount": 2,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 4,
           "faces": [
             1,
           ],
@@ -38304,7 +38304,7 @@ exports[`golden B: hero abilities > punch 1`] = `
         "amount": 3,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 4,
           "faces": [
             2,
           ],
@@ -38407,7 +38407,7 @@ exports[`golden B: hero abilities > punch 1`] = `
         "amount": 2,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 4,
           "faces": [
             1,
           ],
@@ -41365,15 +41365,15 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -41405,7 +41405,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -41468,15 +41468,15 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 6,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             4,
           ],
-          "plus": 3,
-          "total": 7,
+          "plus": 2,
+          "total": 6,
         },
         "t": "hit",
         "target": "e101",
@@ -41508,7 +41508,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 894,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -41571,15 +41571,15 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 4,
+        "amount": 3,
         "crit": false,
         "dice": {
           "d": 10,
           "faces": [
             1,
           ],
-          "plus": 3,
-          "total": 4,
+          "plus": 2,
+          "total": 3,
         },
         "t": "hit",
         "target": "e101",
@@ -41611,7 +41611,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 896,
+        "hp": 897,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -51048,7 +51048,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
         "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
           ],
@@ -51166,15 +51166,15 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 5,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
-            3,
+            2,
           ],
           "plus": 2,
-          "total": 5,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -51237,7 +51237,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
           ],
         ],
         "down": false,
-        "hp": 895,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -51303,7 +51303,7 @@ exports[`golden B: hero abilities > torch_swing 1`] = `
         "amount": 3,
         "crit": false,
         "dice": {
-          "d": 8,
+          "d": 6,
           "faces": [
             1,
           ],
@@ -52095,15 +52095,117 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       },
       {
         "actor": "ann",
+        "amount": 4,
+        "crit": false,
+        "dice": {
+          "d": 10,
+          "faces": [
+            1,
+          ],
+          "plus": 3,
+          "total": 4,
+        },
+        "t": "hit",
+        "target": "e101",
+        "what": "turtle_bite",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 0,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 896,
+        "id": "e101",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e102",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e103",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "aim": {
+      "target": "e101",
+    },
+    "events": [
+      {
+        "at": undefined,
+        "id": "ann",
+        "name": "Bite",
+        "t": "used",
+        "target": "e101",
+        "what": "turtle_bite",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "ann",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Bite",
+          "ok": true,
+          "target": "e101",
+          "total": 18,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "actor": "ann",
         "amount": 7,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
-            1,
             4,
           ],
-          "plus": 2,
+          "plus": 3,
           "total": 7,
         },
         "t": "hit",
@@ -52199,120 +52301,15 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
-          "faces": [
-            2,
-            2,
-          ],
-          "plus": 2,
-          "total": 6,
-        },
-        "t": "hit",
-        "target": "e101",
-        "what": "turtle_bite",
-      },
-    ],
-    "surfaces": [],
-    "units": [
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "ann",
-        "pos": {
-          "q": 1,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "bob",
-        "pos": {
-          "q": 0,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 894,
-        "id": "e101",
-        "pos": {
-          "q": 2,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e102",
-        "pos": {
-          "q": 3,
-          "r": 6,
-        },
-      },
-      {
-        "conditions": [],
-        "down": false,
-        "hp": 900,
-        "id": "e103",
-        "pos": {
-          "q": 2,
-          "r": 7,
-        },
-      },
-    ],
-  },
-  {
-    "aim": {
-      "target": "e101",
-    },
-    "events": [
-      {
-        "at": undefined,
-        "id": "ann",
-        "name": "Bite",
-        "t": "used",
-        "target": "e101",
-        "what": "turtle_bite",
-      },
-      {
-        "roll": {
-          "adv": 0,
-          "bonus": 3,
-          "crit": false,
-          "d20": [
-            15,
-          ],
-          "id": "ann",
-          "kept": 15,
-          "kind": "attack",
-          "label": "Bite",
-          "ok": true,
-          "target": "e101",
-          "total": 18,
-          "vs": 12,
-        },
-        "t": "roll",
-      },
-      {
-        "actor": "ann",
-        "amount": 6,
-        "crit": false,
-        "dice": {
-          "d": 6,
+          "d": 10,
           "faces": [
             1,
-            3,
           ],
-          "plus": 2,
-          "total": 6,
+          "plus": 3,
+          "total": 4,
         },
         "t": "hit",
         "target": "e101",
@@ -52344,7 +52341,7 @@ exports[`golden B: hero abilities > turtle_bite 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 894,
+        "hp": 896,
         "id": "e101",
         "pos": {
           "q": 2,
