@@ -549,7 +549,8 @@ export const TACTICS: Record<string, Tactic> = {
   // Druid class abilities
   coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral", scales: [{ what: "damage", by: "wis", add: 1, per: 8 }, { what: "damage", by: "vit", add: 1, per: 10 }] }),
   aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }, { what: "regen.bonus", by: "wis", add: 1, per: 4 }, { what: "regen.bonus", by: "vit", add: 1, per: 8 }] }),
-  coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR, scales: [{ what: "armor.defence", by: "wis", add: 1, per: 10 }, { what: "armor.cut", by: "wis", add: 1, per: 4 }, { what: "armor.cut", by: "vit", add: 1, per: 8 }] }),
+  // Its Defence is a buff and stays as it is: only the cut grows.
+  coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR, scales: [{ what: "armor.cut", by: "wis", add: 1, per: 4 }, { what: "armor.cut", by: "vit", add: 1, per: 8 }] }),
   revitalizing_splash: spell(5, { shape: "blast", cooldown: 3, splash: SPLASH, scales: [{ what: "heal", by: "wis", add: 1, per: 3 }, { what: "heal", by: "vit", add: 1, per: 6 }] }),
   summon_sea_turtle: { cost: 3, reach: "spell", range: 3, shape: "self", cooldown: 5, summon: "sea_turtle" },
   // The sea turtle's own
@@ -564,8 +565,9 @@ export const TACTICS: Record<string, Tactic> = {
   bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY, scales: [{ what: "rally.pct", by: "int_stat", add: 0.5, per: 5 }, { what: "rally.pct", by: "agi", add: 0.5, per: 5 }] },
   // Bard class abilities
-  lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: {}, scales: [{ what: "song.hit", by: "int_stat", add: 1, per: 10 }, { what: "song.hit", by: "agi", add: 1, per: 10 }, { what: "song.damage", by: "int_stat", add: 1, per: 5 }] },
-  dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty", song: {}, scales: [{ what: "song.defence", by: "int_stat", add: 1, per: 10 }, { what: "song.defence", by: "agi", add: 1, per: 10 }] },
+  // Its to-hit is a buff and stays as it is: only the damage grows.
+  lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: {}, scales: [{ what: "song.damage", by: "int_stat", add: 1, per: 5 }] },
+  dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty" },
   windgod_shanty: { ...guard(), cooldown: 5, shanty: "windgod_shanty" },
   chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "agi", add: 1, per: 10 }, { what: "chorus", by: "agi", add: 1, per: 10 }] }),
   lead_by_example: spell(5, { cooldown: 3, inspire: true, scales: standardScaling("int_stat") }),
