@@ -239,7 +239,7 @@ const spell = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2
 const guard = (): Tactic => ({ cost: 1, reach: "spell", range: 0, shape: "self" });
 const mend = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "spell", range, shape: "ally", ...extra });
 
-/** Bolster: a shield of `shield` points plus the Paladin's level on them and every ally within `range`. */
+/** Bolster: a shield of `shield` points (grown by the Paladin's Vitality and Wisdom) on them and every ally within `range`. */
 export const BOLSTER = { range: 2, shield: 10 };
 
 /**
@@ -418,7 +418,15 @@ export const TACTICS: Record<string, Tactic> = {
   healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4, heal: 0 }, cooldown: 1, scales: [{ what: "aura.heal", by: "vit", add: 1, per: 8 }, { what: "aura.heal", by: "wis", add: 1, per: 8 }] },
   branding_strike: melee({ cooldown: 3, scales: [...standardScaling("str"), { what: "target_effect.stacks", by: "wis", add: 1, per: 5 }] }),
   stoke_the_fire: melee({ shape: "adjacent", cooldown: 3 }),
-  bolster: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 4, shield: BOLSTER },
+  bolster: {
+    cost: 2,
+    reach: "spell",
+    range: 0,
+    shape: "self",
+    cooldown: 4,
+    shield: BOLSTER,
+    scales: [{ what: "shield.shield", by: "vit", add: 1, per: 4 }, { what: "shield.shield", by: "wis", add: 1, per: 4 }],
+  },
   show_the_way: mend(5, { cost: 1, cooldown: 3, clearWay: true }),
   // Mage
   shock: spell(6, {

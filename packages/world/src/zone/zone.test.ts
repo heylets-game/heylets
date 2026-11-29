@@ -3212,7 +3212,9 @@ describe("the Paladin's class abilities", () => {
     const events: ZoneEvent[] = [];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "bolster" }, events);
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - ACTION_AP });
-    const size = BOLSTER.shield + unit(state, "ann").level;
+    // 10, and 1 more for every 4 of her Vitality and Wisdom together.
+    const size = tacticFor(unit(state, "ann"), "bolster").shield!.shield;
+    expect(size).toBe(BOLSTER.shield + Math.floor(((unit(state, "ann").stats.vit ?? 0) + (unit(state, "ann").stats.wis ?? 0)) / 4));
     // The event says how big the shield is, for the bars to show it as the fight is played out.
     expect(events.filter((e) => e.t === "condition" && e.kind === "bolstered").map((e) => e.t === "condition" && [e.target, e.amount])).toEqual([["ann", size], ["bo", size]]);
     expect(wardOf(state, "ann")).toBe(size);
