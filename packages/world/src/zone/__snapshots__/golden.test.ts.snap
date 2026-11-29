@@ -23052,15 +23052,15 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 6,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
           "plus": 2,
-          "total": 6,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -23086,16 +23086,16 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            4,
+            6,
           ],
           "halved": true,
           "plus": 2,
-          "total": 6,
+          "total": 8,
         },
         "t": "hit",
         "target": "e102",
@@ -23127,7 +23127,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 894,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -23137,7 +23137,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -23195,15 +23195,15 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -23229,15 +23229,15 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e102",
@@ -23269,7 +23269,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -23279,7 +23279,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -23337,15 +23337,15 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 7,
+        "amount": 8,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e101",
@@ -23371,16 +23371,16 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       },
       {
         "actor": "ann",
-        "amount": 3,
+        "amount": 4,
         "crit": false,
         "dice": {
-          "d": 6,
+          "d": 8,
           "faces": [
-            5,
+            6,
           ],
           "halved": true,
           "plus": 2,
-          "total": 7,
+          "total": 8,
         },
         "t": "hit",
         "target": "e102",
@@ -23412,7 +23412,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 893,
+        "hp": 892,
         "id": "e101",
         "pos": {
           "q": 2,
@@ -23422,7 +23422,7 @@ exports[`golden B: hero abilities > blasting_tone 1`] = `
       {
         "conditions": [],
         "down": false,
-        "hp": 897,
+        "hp": 896,
         "id": "e102",
         "pos": {
           "q": 3,
@@ -44855,12 +44855,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            7,
           ],
-          "plus": 2,
-          "total": 8,
+          "plus": 3,
+          "total": 10,
         },
         "t": "heal",
         "target": "ann",
@@ -44870,12 +44870,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 2,
-          "total": 3,
+          "plus": 3,
+          "total": 4,
         },
         "t": "heal",
         "target": "bob",
@@ -44953,12 +44953,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 2,
-          "total": 8,
+          "plus": 3,
+          "total": 11,
         },
         "t": "heal",
         "target": "ann",
@@ -44968,12 +44968,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            3,
+            4,
           ],
-          "plus": 2,
-          "total": 5,
+          "plus": 3,
+          "total": 7,
         },
         "t": "heal",
         "target": "bob",
@@ -45051,12 +45051,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
-            6,
+            8,
           ],
-          "plus": 2,
-          "total": 8,
+          "plus": 3,
+          "total": 11,
         },
         "t": "heal",
         "target": "ann",
@@ -45066,12 +45066,12 @@ exports[`golden B: hero abilities > soothing_tone 1`] = `
         "actor": "ann",
         "amount": 0,
         "dice": {
-          "d": 8,
+          "d": 10,
           "faces": [
             1,
           ],
-          "plus": 2,
-          "total": 3,
+          "plus": 3,
+          "total": 4,
         },
         "t": "heal",
         "target": "bob",
