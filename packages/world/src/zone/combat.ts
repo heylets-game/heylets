@@ -1377,10 +1377,11 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     if (blessing && state.encounter?.acting.includes(target.id)) blessing.fresh = true;
   }
   if (tactic.shield) {
-    const { range, shield, water } = tactic.shield;
+    const { range, shield, water, waterPct } = tactic.shield;
     for (const u of state.units) {
       if (u.side !== unit.side || u.down || gap(u, unit) > range) continue;
-      const soaked = water && inWater(state, u) ? water : 0;
+      const wet = inWater(state, u);
+      const soaked = wet ? (water ?? 0) + Math.floor((shield * (waterPct ?? 0)) / 100 + 1e-9) : 0;
       shieldUnit(ctx, u, shield + soaked, [{ name: "In water", n: soaked }]);
     }
   }

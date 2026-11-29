@@ -5679,9 +5679,11 @@ describe("Warden weapons", () => {
     const wet = paint(structuredClone(state), "water", [unit(state, "ann").pos]);
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
     expect(unit(state, "ann").conditions.some((c) => c.kind === "guarded")).toBe(false);
-    expect(shieldOf(unit(state, "ann"))).toBe(AGAINST_WAVES.shield + unit(state, "ann").level);
+    const grownGuard = tacticFor(unit(state, "ann"), "raise_guard").shield!;
+    expect(grownGuard.shield).toBe(AGAINST_WAVES.shield + Math.floor(unit(state, "ann").stats!.vit / 4));
+    expect(shieldOf(unit(state, "ann"))).toBe(grownGuard.shield);
     const soaked = must(wet, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
-    expect(shieldOf(unit(soaked, "ann"))).toBe(AGAINST_WAVES.shield + unit(soaked, "ann").level + AGAINST_WAVES.water);
+    expect(shieldOf(unit(soaked, "ann"))).toBe(grownGuard.shield + Math.floor((grownGuard.shield * grownGuard.waterPct!) / 100 + 1e-9));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
     state = must(state, { type: "end_turn", by: "ann", unit: "ann" });
     while (!state.encounter!.acting.includes("ann") || state.encounter!.done.includes("ann")) state = must(state, { type: "timeout" });

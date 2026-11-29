@@ -142,7 +142,7 @@ export interface Tactic {
    * Shields the user, and every ally within `range` of them, with `shield` points plus the user's level (Bolstered), and `water`
    * more for each one standing in water. A shield lasts until blows spend it or the fight ends.
    */
-  shield?: { range: number; shield: number; water?: number };
+  shield?: { range: number; shield: number; water?: number; /** A share more, as a percentage of `shield`, standing in water (rounded down). */ waterPct?: number };
   /** Leaves this weather over the hexes it covers (weather.ts), instead of striking them. */
   weather?: WeatherKind;
   /** Single: lands without an attack roll. */
@@ -247,8 +247,8 @@ export const TAUNT = { range: 2, rounds: 2 };
 export const STURDY = { shield: 3 };
 /** Stand Strong (the maul): a shield of `shield` plus the user's level and `perFoe` for each enemy beside them, on top of any they have. */
 export const STAND_STRONG = { shield: 3, perFoe: 3 };
-/** Against the Waves (the axe): a shield of `shield` plus the user's level, `water` more standing in water. */
-export const AGAINST_WAVES = { range: 0, shield: 4, water: 4 };
+/** Against the Waves (the axe): a shield of `shield` (grown by the user's Vitality), `waterPct`% more standing in water. */
+export const AGAINST_WAVES = { range: 0, shield: 4, waterPct: 20 };
 
 /**
  * Weather (weather.ts), by kind: how many rounds of a fight it hangs on after the one it is made in. Rain heals
@@ -529,8 +529,13 @@ export const TACTICS: Record<string, Tactic> = {
   // Warden class abilities
   sturdy_blow: melee({ ward: STURDY }),
   stand_strong: { ...guard(), standStrong: STAND_STRONG, cooldown: 1 },
-  disarming_chop: melee(),
-  raise_guard: { ...guard(), cooldown: 2, shield: AGAINST_WAVES },
+  disarming_chop: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 5 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
+  raise_guard: {
+    ...guard(),
+    cooldown: 2,
+    shield: AGAINST_WAVES,
+    scales: [{ what: "shield.shield", by: "vit", add: 1, per: 4 }, { what: "shield.waterPct", by: "str", add: 1, per: 10 }, { what: "shield.waterPct", by: "vit", add: 1, per: 5 }],
+  },
   goading_strike: melee({ goad: TAUNT.rounds }),
   throw_pike: shot(3, { pull: 2, cooldown: 3 }),
   against_the_waves: { ...guard(), cooldown: 3, shield: ENDURE },
