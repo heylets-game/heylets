@@ -73,7 +73,8 @@
 .atlas-own i.enemy { background: #e0453a; }
 .atlas-own i.boon { background: #f4c64e; }
 .atlas-bounty strong { color: var(--gold, #f4c64e); }
-.atlas-go { display: flex; align-items: center; gap: 8px; }
+.atlas-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.atlas-go button { white-space: nowrap; }
 .atlas-even { font-family: var(--font-head, serif); color: var(--gold, #f4c64e); }
 /* The climate a place lies in, in that climate's own colour. */
 /* What a place's map is made of: one line of plain words, the climate in its own colour. */

@@ -8,8 +8,8 @@
 // the seed a node's map and its dice are made from is rolled afresh and never
 // leaves the server.
 
-import { FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, ferryFare, ferryProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Lodestone, type ZoneMod, type ZoneOptions } from "@gantt-quest/world";
-import { crewShipState, shipOf } from "./db/ships";
+import { FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, ferryFare, ferryProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Lodestone, type ZoneMod, type ZoneOptions, type ZoneState } from "@gantt-quest/world";
+import { crewShipState, shipOf, wearShip } from "./db/ships";
 import { spendStone } from "./lodestones";
 import { partyOf } from "./party";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, getZoneRow, letGoZone, type ZoneRow } from "./zones";
@@ -361,7 +361,15 @@ export async function abandonMap(db: D1Database, crewId: string, playerId: strin
   if (there.length > 0) return { error: `${there.map((m) => m.name).join(" and ")} ${there.length === 1 ? "is" : "are"} still out there: bring ${there.length === 1 ? "them" : "everyone"} back first.`, status: 409 };
   // A fight breaking out between the reads above and this write leaves it alone.
   if (!(await letGoZone(db, zone.code))) return { error: "Something changed there just then. Try again.", status: 409 };
+  // A voyage let go has worn her hull as far as she had come, as one that ended would (letting go is no way to dodge it).
+  if (zone.state_json) await wearForLetGo(db, crewId, JSON.parse(zone.state_json) as ZoneState);
   return { code: zone.code, place };
+}
+
+/** What a voyage's hull lost before it was let go is taken off the yard's, as it is when a voyage ends (zone-room.ts): nothing for a map that is no voyage. */
+export async function wearForLetGo(db: D1Database, crewId: string, state: Pick<ZoneState, "options" | "voyage">): Promise<void> {
+  const v = state.options.voyage;
+  if (v && state.voyage) await wearShip(db, crewId, v.ship ?? "sloop", Math.min(v.hull, v.sound ?? v.hull) - state.voyage.hull);
 }
 
 /** What a map made for a place on this crew's chart is called (a cave has no place on it). */

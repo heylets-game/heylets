@@ -102,6 +102,15 @@ describe("a vote to abandon a map", () => {
     expect(bo.of("vote").at(-1)).toMatchObject({ vote: null, ended: expect.stringMatching(/called off/) });
   });
 
+  it("is for the crew whose map it is: a stranger who walked into a cave cannot call it", async () => {
+    addHero(sql, { id: "dee", name: "Dee", crew: "OTHERR", at: Date.now() });
+    const cave = await createZoneRow(db, "ann", { ...options, biome: "caves" }, "cave", "caves", CREW);
+    const dee = await connect(cave, "dee");
+    await ballot(dee, "call");
+    expect(dee.of("error").at(-1)!.message).toMatch(/Only the crew/);
+    expect(dee.of("abandoned")).toEqual([]);
+  });
+
   it("is not for a map that is not the crew's", async () => {
     const dev = await createZoneRow(db, "ann", options, "dev-map");
     const ann = await connect(dev, "ann");
