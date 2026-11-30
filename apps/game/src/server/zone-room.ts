@@ -40,14 +40,14 @@
 // written on the socket itself, which outlives the room's hibernation.
 
 import { DurableObject } from "cloudflare:workers";
-import { bestiaryMarks, boardingProblem, shipById, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type SeaThingId, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
+import { bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
 import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, wearShip, type Env } from "./db";
 import { isDev } from "./dev";
 import { clearNode } from "./atlas";
 import { bestiaryStatements, onePerAccount } from "./bestiary";
-import { clearPresence, getZoneRow, saveZoneStatement, setPresence, zoneStatus } from "./zones";
+import { clearPresence, getZoneRow, letGoZone, saveZoneStatement, setPresence, zoneStatus } from "./zones";
 import { closeBack, sendTo, tellTrades } from "./walk-room";
 
 /** How long a turn in a fight may take before it ends itself. */
@@ -178,6 +178,8 @@ export class ZoneRoom extends DurableObject<Env> {
   private fighting = new Map<string, boolean>();
   /** When each player last emoted, so a held key cannot flood the map. In memory only: a hibernation resets it. */
   private emotedAt = new Map<string, number>();
+  /** The vote on this map, if one is open and who called it (by name). In memory only: a hibernation drops it, and it is called again. */
+  private vote: { vote: Vote; name: string } | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -280,13 +282,15 @@ export class ZoneRoom extends DurableObject<Env> {
       for (const id of heroes) this.fighting.delete(id);
       this.tellHarbor(await this.notePresence());
       this.broadcast([]);
+      // Whoever comes in while a vote is open is asked too (and is one more to carry it).
+      if (this.vote) await this.settleVote();
     });
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string" || message.length > 8000) return;
-    let msg: { type?: string; action?: unknown; n?: unknown; emote?: unknown; text?: unknown; as?: unknown };
+    let msg: { type?: string; action?: unknown; n?: unknown; emote?: unknown; text?: unknown; as?: unknown; op?: unknown };
     try {
       msg = JSON.parse(message);
     } catch {
@@ -305,6 +309,11 @@ export class ZoneRoom extends DurableObject<Env> {
       return;
     }
     if (msg.type === "emote") return this.serial(() => this.emote(playerId, msg.emote));
+    // A vote is the player's own, whichever of their party they are acting as: a party is one voice.
+    if (msg.type === "vote") return this.serial(async () => {
+      const refused = await this.ballot(seat.playerId, msg.op);
+      if (refused) sendTo(ws, { type: "error", message: refused });
+    });
     // Chat is the player's own, whichever of their party they are acting as.
     if (msg.type === "say") return this.serial(() => this.say(seat.playerId, msg.text));
     if (msg.type !== "action") return;
@@ -340,6 +349,8 @@ export class ZoneRoom extends DurableObject<Env> {
         this.tellHarbor([playerId]);
       }
       this.broadcast([]);
+      // Fewer left to carry it, or none: the vote is counted again among those who are.
+      if (this.vote) await this.settleVote(ws);
     });
   }
 
@@ -468,6 +479,8 @@ export class ZoneRoom extends DurableObject<Env> {
     for (const playerId of await this.notePresence()) news.add(playerId);
     this.tellHarbor(news, charted);
     this.broadcast([...passed, ...res.events], from);
+    // A fight breaking out ends the vote: nobody leaves a map by one while they are in it.
+    if (next.encounter && this.vote) this.endVote("A fight broke out: the vote is off.");
     return null;
   }
 
@@ -506,6 +519,70 @@ export class ZoneRoom extends DurableObject<Env> {
     this.ctx.waitUntil(
       Promise.all(ids.map(crewOf)).then((crews) => Promise.all([...new Set([crewId, ...crews])].map((crew) => refreshHarbor(this.env, crew)))),
     );
+  }
+
+  /** Everyone connected, one to a player: a party plays on one connection and is one voice. `except`: a socket that is closing. */
+  private electors(except?: WebSocket): string[] {
+    return [...new Set(this.ctx.getWebSockets().filter((ws) => ws !== except).map((ws) => (ws.deserializeAttachment() as Attachment).playerId))];
+  }
+
+  /** Tell everyone here where the vote stands (null: there is none), and, if it just ended, why. */
+  private tellVote(ended?: string) {
+    const open = this.vote;
+    const message = { type: "vote", vote: open ? { ...open.vote, name: open.name, of: this.electors() } : null, ...(ended ? { ended } : {}) };
+    for (const ws of this.ctx.getWebSockets()) sendTo(ws, message);
+  }
+
+  /** The vote is over without carrying: said to everyone. */
+  private endVote(why: string) {
+    this.vote = null;
+    this.tellVote(why);
+  }
+
+  /**
+   * One player's part in the vote to abandon this map: `call` it, answer `yes` or `no`, or the caller's `cancel`. Gives why
+   * not, or null. Alone on the map, calling it carries it at once.
+   */
+  private async ballot(playerId: string, op: unknown): Promise<string | null> {
+    const zone = await this.load();
+    const now = Date.now();
+    if (this.vote && voteResult(this.vote.vote, this.electors(), now) !== "open") this.vote = null;
+    if (op === "call") {
+      if (this.vote) return "A vote is on already.";
+      if (zone.encounter) return "You can't abandon a map in a fight: see it through, or flee it first.";
+      const row = await getZoneRow(this.env.DB, zone.code);
+      if (!row?.crew_id || row.kind === "dev") return "Only a map on your crew's chart can be abandoned.";
+      if (row.status !== "open") return row.status === "cleared" ? "This map is cleared: there is nothing to let go." : "This map is over already.";
+      const name = zone.units.find((u) => u.id === playerId && u.side === "hero")?.name ?? "Someone";
+      this.vote = { vote: callVote("abandon", playerId, now), name };
+    } else if (op === "yes" || op === "no") {
+      if (!this.vote) return "There is no vote on.";
+      this.vote = { ...this.vote, vote: castVote(this.vote.vote, playerId, op === "yes") };
+    } else if (op === "cancel") {
+      if (this.vote?.vote.by !== playerId) return "Only whoever called the vote can call it off.";
+      this.endVote("The vote was called off.");
+      return null;
+    } else return "That could not be done.";
+    await this.settleVote();
+    return null;
+  }
+
+  /** Count the vote among those here: tell them if it is still open; if it carried, abandon the map and send everyone home. */
+  private async settleVote(except?: WebSocket) {
+    const open = this.vote;
+    if (!open) return;
+    const zone = await this.load();
+    const result = voteResult(open.vote, this.electors(except), Date.now());
+    if (result === "open") return this.tellVote();
+    if (result === "failed") return this.endVote("The crew voted to stay.");
+    // A fight that began since leaves the map as it is.
+    if (zone.encounter || !(await letGoZone(this.env.DB, zone.code))) return this.endVote("The map could not be let go just now.");
+    this.vote = null;
+    const players = this.electors();
+    const place = zone.options.name ?? "the map";
+    // Everyone goes: the clients take themselves back to the Harbor, and the crew's Harbors stop offering to sail out to it.
+    for (const ws of this.ctx.getWebSockets()) sendTo(ws, { type: "abandoned", place });
+    this.tellHarbor(players);
   }
 
   /**

@@ -20,7 +20,7 @@
 // first update only, and they are carried over into every one after.
 
 import { useCallback, useRef, useState } from "react";
-import type { Emote, EmoteMessage, ZoneAction, ZoneEvent, ZoneView } from "@gantt-quest/world";
+import type { Emote, EmoteMessage, Vote, ZoneAction, ZoneEvent, ZoneView } from "@gantt-quest/world";
 import { PROFILE } from "./api";
 import { actingHero } from "./party";
 import { emotes } from "./emotes";
@@ -28,6 +28,9 @@ import { useRoomSocket } from "./useRoom";
 
 /** An action as the client sends it: who it is from is the server's to say. */
 export type ZoneSend = ZoneAction extends infer A ? (A extends { by: string } ? Omit<A, "by"> : never) : never;
+
+/** The vote open on the map (vote.ts), with who called it and who is here to answer it. */
+export type VoteView = Vote & { name: string; of: string[] };
 
 export interface ZoneConnection {
   state: ZoneView | null;
@@ -44,6 +47,10 @@ export interface ZoneConnection {
   emote(emote: Emote): void;
   /** Say a line of chat to everyone on the map: in a fight too, for nothing. */
   say(text: string): void;
+  /** The vote on the map, if one is open. */
+  vote: VoteView | null;
+  /** Your part in the vote to abandon the map: call it, answer it, or (the caller) call it off. */
+  ballot(op: "call" | "yes" | "no" | "cancel"): void;
   clearError(): void;
 }
 
@@ -55,6 +62,10 @@ export interface ZoneHandlers {
   onRefused(n: number): void;
   /** Someone on the map (you too) said something. */
   onSaid?(id: string, name: string, text: string): void;
+  /** A vote ended without carrying, or was called off: why. */
+  onVoteEnded?(why: string): void;
+  /** The crew voted to abandon the map (or you were alone and called it): the place it was. Everyone on it goes home. */
+  onAbandoned?(place: string): void;
 }
 
 /** What the room sends, as far as it is read here. */
@@ -63,12 +74,15 @@ type ZoneMessage =
   | { type: "error"; message: string; ack?: unknown }
   | { type: "trades" }
   | { type: "said"; id: string; name: string; text: string }
+  | { type: "vote"; vote: VoteView | null; ended?: string }
+  | { type: "abandoned"; place: string }
   | EmoteMessage;
 
 export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
   const [state, setState] = useState<ZoneView | null>(null);
   const [online, setOnline] = useState<string[]>([]);
   const [trades, setTrades] = useState(0);
+  const [vote, setVote] = useState<VoteView | null>(null);
   const latest = useRef<ZoneView | null>(null);
   const handler = useRef(handlers);
   handler.current = handlers;
@@ -101,6 +115,8 @@ export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
       // A new connection: nothing is known of it yet.
       answers.current = false;
       tiles.current = null;
+      // A vote is told again to a new connection if it is still open.
+      setVote(null);
       // A trade may have changed while there was no connection to hear of it.
       setTrades((n) => n + 1);
     },
@@ -126,6 +142,12 @@ export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
         emotes.emoted(msg.id, msg.emote);
       } else if (msg.type === "said") {
         handler.current.onSaid?.(msg.id, msg.name, msg.text);
+      } else if (msg.type === "vote") {
+        setVote(msg.vote);
+        if (msg.ended) handler.current.onVoteEnded?.(msg.ended);
+      } else if (msg.type === "abandoned") {
+        setVote(null);
+        handler.current.onAbandoned?.(msg.place);
       }
     },
   });
@@ -150,6 +172,9 @@ export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
   const say = useCallback((text: string) => {
     post({ type: "say", text });
   }, []);
+  const ballot = useCallback((op: "call" | "yes" | "no" | "cancel") => {
+    post({ type: "vote", op });
+  }, []);
   const clearError = useCallback(() => setError(null), []);
-  return { state, online, status: socket.status, error: socket.error, trades, send, resheet, emote, say, clearError };
+  return { state, online, status: socket.status, error: socket.error, trades, send, resheet, emote, say, vote, ballot, clearError };
 }

@@ -71,6 +71,9 @@ line off once it is done.
 
 ## Voyages
 
+- A sea passage the crew has open shows on the Harbor's board (`maps` in `db/crews.ts` `harborBoard`) as "a landfall",
+  so the game menu's "Abandon a landfall" and the ship's "Sail out to a landfall" do not name the water. Name it as
+  `placeName` in `server/atlas.ts` does.
 - Stations still to build (`STATIONS` in `packages/world/src/voyage/voyage.ts`): a crow's nest. A hero shoved
   overboard climbs straight back: the plan's rule (hauled back at the stern next round, hurt and Slowed) is not built.
   The spitting squid (`squid` in `content.ts`) never moves: a `swims` flag that lets sea creatures move through the

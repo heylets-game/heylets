@@ -141,7 +141,7 @@ export async function harborBoard(db: D1Database, crewId: string): Promise<Harbo
     // The maps the crew has open, out where its ship took it: made for a place on its atlas, not cleared, and walked on
     // lately (as long as the atlas itself keeps a map: zones.ts CAVE_IDLE_MS). The crew's id is its chart's seed.
     db
-      .prepare("SELECT code, node FROM zones WHERE kind = 'atlas' AND crew_id = ?1 AND status != 'cleared' AND updated_at > ?2 ORDER BY updated_at DESC LIMIT 6")
+      .prepare("SELECT code, node FROM zones WHERE kind = 'atlas' AND crew_id = ?1 AND status NOT IN ('cleared', 'abandoned') AND updated_at > ?2 ORDER BY updated_at DESC LIMIT 6")
       .bind(crewId, now() - OPEN_MAP_MS)
       .all<{ code: string; node: string | null }>(),
     // What is growing in each member's garden, by their hut's door.

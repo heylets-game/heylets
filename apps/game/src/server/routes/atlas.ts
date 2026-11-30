@@ -1,7 +1,7 @@
 // The atlas: a crew's chart of landfalls, setting out for one, and the
 // muster that asks the crew to set out together.
 
-import { chartFor, makeLandfall, openNode, scoutNode } from "../atlas";
+import { abandonMap, chartFor, makeLandfall, openNode, scoutNode } from "../atlas";
 import { crewFor, getCharacter, refreshHarbor, type Env } from "../db";
 import { heroesOf, partyNamed } from "../party";
 import { harborParty, othersOn, type GameApp } from "./shared";
@@ -56,6 +56,20 @@ export function atlasRoutes(app: GameApp): void {
     if ("error" in went) return c.json({ error: went.error }, went.status);
     if (went.fresh) c.executionCtx.waitUntil(refreshHarbor(c.env, crew.id));
     return c.json(went);
+  });
+
+  // Let go of a map the crew has begun (a landfall, a voyage under way or a cave), so that setting out for its place
+  // makes a fresh one. Anyone of the crew may, from the map or from the Harbor, but not in a fight, and not with a
+  // crewmate still out on it. The crew's Harbors are told, so their ships stop offering to sail back out to it.
+  app.post("/api/atlas/abandon", async (c) => {
+    const player = c.get("player");
+    const crew = await crewFor(c.env.DB, player.id);
+    if (!crew) return c.json({ error: "You are not in a crew." }, 403);
+    const body = await c.req.json<{ code?: unknown }>().catch(() => ({}) as { code?: unknown });
+    const gone = await abandonMap(c.env.DB, crew.id, player.id, body.code);
+    if ("error" in gone) return c.json({ error: gone.error }, gone.status);
+    c.executionCtx.waitUntil(refreshHarbor(c.env, crew.id));
+    return c.json(gone);
   });
 
   // ---------- the muster: setting out together ----------

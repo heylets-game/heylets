@@ -9,8 +9,11 @@ export interface ZoneRow {
   seed: string;
   options_json: string;
   state_json: string | null;
-  /** `lost`: a voyage whose ship was sunk. It is over, and was not won. */
-  status: "open" | "fight" | "cleared" | "lost";
+  /**
+   * `lost`: a voyage whose ship was sunk. It is over, and was not won. `abandoned`: the crew let the map go (atlas.ts
+   * `abandonMap`); it is over too, and stays so whatever the room saves after.
+   */
+  status: "open" | "fight" | "cleared" | "lost" | "abandoned";
   kind: ZoneKind;
   crew_id: string | null;
   /** On a zone the atlas made: the node of the crew's chart it was made for. */
@@ -50,10 +53,19 @@ export async function getZoneRow(db: D1Database, code: string): Promise<ZoneRow 
 /** The crew's cave still being fought through: not cleared, and visited lately. Null if there is none. */
 export async function openCave(db: D1Database, crewId: string): Promise<string | null> {
   const row = await db
-    .prepare("SELECT code FROM zones WHERE crew_id = ? AND kind = 'caves' AND status != 'cleared' AND updated_at > ? ORDER BY updated_at DESC LIMIT 1")
+    .prepare("SELECT code FROM zones WHERE crew_id = ? AND kind = 'caves' AND status NOT IN ('cleared', 'abandoned') AND updated_at > ? ORDER BY updated_at DESC LIMIT 1")
     .bind(crewId, Date.now() - CAVE_IDLE_MS)
     .first<{ code: string }>();
   return row?.code ?? null;
+}
+
+/**
+ * Let a map go: it is over, and the crew's place on the chart is free to be set out for afresh. Only a map with no fight
+ * on it and not already over. True if this is what let it go.
+ */
+export async function letGoZone(db: D1Database, code: string): Promise<boolean> {
+  const res = await db.prepare("UPDATE zones SET status = 'abandoned', updated_at = ? WHERE code = ? AND status = 'open'").bind(Date.now(), code).run();
+  return res.meta.changes > 0;
 }
 
 /** Presence older than this is taken for a room that went away without saying so. */
@@ -166,5 +178,6 @@ export function zoneStatus(state: ZoneState): "open" | "fight" | "cleared" | "lo
 }
 
 export function saveZoneStatement(db: D1Database, state: ZoneState): D1PreparedStatement {
-  return db.prepare("UPDATE zones SET state_json = ?, status = ?, updated_at = ? WHERE code = ?").bind(JSON.stringify(state), zoneStatus(state), Date.now(), state.code);
+  // A map the crew let go stays let go: the room saving after it (a hero's last step, the clock) must not reopen it.
+  return db.prepare("UPDATE zones SET state_json = ?1, status = CASE WHEN status = 'abandoned' THEN status ELSE ?2 END, updated_at = ?3 WHERE code = ?4").bind(JSON.stringify(state), zoneStatus(state), Date.now(), state.code);
 }
