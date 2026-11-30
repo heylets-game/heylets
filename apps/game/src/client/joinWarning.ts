@@ -10,6 +10,8 @@ export const JOIN_WARNING = "Others are already on this map. Joining them makes 
 /** What the server says of a map under way: others are on it; it has room for `room` more, and the player brings `bringing`. */
 export interface JoinNews {
   others?: boolean;
+  /** Nobody more of this party may go onto it, and why (the crew's ship carries no more): said, and not gone onto. */
+  full?: string;
   room?: number;
   bringing?: number;
 }
@@ -17,6 +19,7 @@ export interface JoinNews {
 /** What the player is asked, if anything: that the map is full, that not all their party fits, or that others are there. */
 export function joinQuestion(news: JoinNews): string | null {
   const { room, bringing } = news;
+  if (news.full) return news.full;
   if (room !== undefined && bringing !== undefined && bringing > room) {
     if (room === 0) return "This map is full: nobody else can join it.";
     const short = bringing - room;
@@ -29,7 +32,7 @@ export function joinQuestion(news: JoinNews): string | null {
 export async function joinOk(news: JoinNews | boolean | undefined): Promise<boolean> {
   const question = joinQuestion(typeof news === "object" ? news : { others: !!news });
   if (!question) return true;
-  if (news && typeof news === "object" && news.room === 0) {
+  if (news && typeof news === "object" && (news.room === 0 || news.full)) {
     await ask(question, { yes: "Back" });
     return false;
   }

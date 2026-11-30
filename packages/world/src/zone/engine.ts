@@ -6,14 +6,14 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@gantt-quest/cor
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, EFFECT_TICK, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
-import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, enemyDefence, enemySave } from "./kit";
+import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemySave } from "./kit";
 import { inDark } from "./light";
 import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
 import { songDefence, songHit, windward } from "./song";
-import type { Budget, Condition, Roll, RollMod, Rolled, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
+import type { Budget, Condition, Roll, RollMod, Rolled, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
 /** This unit's budget, if it is in the middle of its turn in a fight: acting now and not done. */
 export function liveBudget(state: ZoneState, unit: Unit): Budget | undefined {
@@ -415,14 +415,17 @@ function soak(unit: Unit, amount: number): number {
  * Returns the HP it cost. `dice`: what was rolled for it, told with the hit (`halved`: the target saved for half).
  * `splash`: the shock of a blow on someone beside the target, not a blow at it (see the hit event).
  */
-export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; ability?: string; crit?: boolean; dice?: Rolled; halved?: boolean; splash?: boolean }): number {
+export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; ability?: string; crit?: boolean; dice?: Rolled; halved?: boolean; splash?: boolean; element?: Element }): number {
   if (target.down) return 0;
-  let dealt = Math.max(1, Math.round(amount));
+  // What it is made of, and whether the target is weak to that (a squid and fire): more of it.
+  const element = opts.element ?? elementOfHit(opts);
+  const weak = weakness(target, element);
+  let dealt = Math.max(1, Math.round(amount * weak));
   if (has(target, "guarded")) dealt = Math.ceil(dealt / 2);
   const blocked = soak(target, dealt);
   dealt = wound(ctx, target, dealt - blocked);
   const dice = opts.dice ? { ...opts.dice, ...(opts.halved ? { halved: true } : {}) } : undefined;
-  ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}) });
+  ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
   // North Star: whatever its bearer strikes on the other side catches fire.
   const by = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor) : undefined;
@@ -436,9 +439,43 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
 /** Damage from a condition or from the ground: no guard against it. */
 export function tick(ctx: Ctx, target: Unit, kind: Condition | "poison" | "fire" | "oil" | "water" | "ice", amount: number): void {
   if (target.down || amount <= 0) return;
-  const dealt = wound(ctx, target, amount);
-  ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt });
+  const element = TICK_ELEMENT[kind];
+  const weak = weakness(target, element);
+  const dealt = wound(ctx, target, Math.round(amount * weak));
+  ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt, ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
+}
+
+/** What the harm a condition or the ground does is made of (content.ts Element): Burning and burning ground are fire, ice is ice. */
+const TICK_ELEMENT: Partial<Record<string, Element>> = { burning: "fire", fire: "fire", ice: "ice" };
+
+/** What a hit is made of, from what dealt it: a hero's ability, an enemy's, or something thrown (`throw:<item>`). */
+export function elementOfHit(opts: { what: string; ability?: string }): Element | undefined {
+  if (opts.ability) return ABILITIES[opts.ability]?.element ?? ENEMY_ABILITIES[opts.ability]?.element;
+  if (opts.what.startsWith("throw:")) return THROWABLES[opts.what.slice(6) as Throwable]?.element;
+  return ABILITIES[opts.what]?.element ?? ENEMY_ABILITIES[opts.what]?.element;
+}
+
+/** How many times the damage a unit takes from an element (an enemy's `weakTo`): 1 for none, or for a hero. */
+export function weakness(unit: Unit, element: Element | undefined): number {
+  if (!element || unit.side !== "enemy") return 1;
+  return ENEMIES[unit.kind.split("|")[0]]?.weakTo?.[element] ?? 1;
+}
+
+/** Whether a unit is in water: on open water, or on a wet patch (a water surface). */
+export function wet(state: ZoneState, unit: Unit): boolean {
+  return inWater(state, unit) || span(unit).some((p) => tileAt(state.map, p)?.biome === "water");
+}
+
+/**
+ * What an enemy's own regeneration (EnemyDef `regen`) grows back at the start of its turn: nothing at full health,
+ * with the effect that stops it on it (a troll Burning), or where it must be in water and is not (a squid aboard).
+ */
+export function regenOf(state: ZoneState, unit: Unit): { amount: number; name: string } | null {
+  const grows = unit.side === "enemy" ? ENEMIES[unit.kind.split("|")[0]]?.regen : undefined;
+  if (!grows || unit.hp >= unit.maxHp || has(unit, grows.unless)) return null;
+  if (grows.where === "water" && !wet(state, unit)) return null;
+  return grows;
 }
 
 /** Heal a unit. Someone down is back on their feet. Any healing closes one stack of Bleeding. Returns what was healed. */

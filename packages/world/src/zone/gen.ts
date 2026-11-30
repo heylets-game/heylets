@@ -61,12 +61,32 @@ export function zoneOptions(raw: unknown): ZoneOptions {
     party: whole(o.party, 1, PARTY_SIZES.length, d.party),
     level: whole(o.level, 1, 40, d.level),
     ...(o.delve === true ? { delve: true } : {}),
+    ...(o.isle === true ? { isle: true } : {}),
     ...(cleanMods(o.mods).length > 0 ? { mods: cleanMods(o.mods) } : {}),
     ...(typeof o.tier === "number" && Number.isFinite(o.tier) && o.tier >= 1 ? { tier: Math.min(ATLAS_TIERS, Math.round(o.tier)) } : {}),
     ...(typeof o.name === "string" && o.name.trim() ? { name: o.name.trim().slice(0, 40) } : {}),
     ...(typeof o.site === "string" && o.site in SITES ? { site: o.site } : {}),
     ...(typeof o.stone === "number" && Number.isFinite(o.stone) ? { stone: Math.max(0, Math.min(3, Math.round(o.stone))) } : {}),
     ...(CLIMES.includes(o.clime as Clime) && o.clime !== "greenwood" ? { clime: o.clime as Clime } : {}),
+    ...(cleanVoyage(o.voyage) ? { voyage: cleanVoyage(o.voyage)! } : {}),
+  };
+}
+
+/** A voyage's ship as it came off the wire, made safe; or null if it is none. */
+function cleanVoyage(raw: unknown): ZoneOptions["voyage"] | null {
+  const v = (raw && typeof raw === "object" ? raw : null) as { ship?: unknown; deck?: { cols?: unknown; rows?: unknown }; hull?: unknown; sound?: unknown; hold?: unknown; ms?: unknown; bound?: { node?: unknown; name?: unknown; stone?: unknown } } | null;
+  if (!v || !v.deck) return null;
+  const hull = whole(v.hull, 10, 1000, 60);
+  return {
+    ...(typeof v.ship === "string" && /^[a-z]{1,20}$/.test(v.ship) ? { ship: v.ship } : {}),
+    deck: { cols: whole(v.deck.cols, 3, 5, 3), rows: whole(v.deck.rows, 6, 14, 8) },
+    hull,
+    ...(typeof v.sound === "number" ? { sound: whole(v.sound, 0, hull, hull) } : {}),
+    hold: whole(v.hold, 1, 60, 8),
+    ...(typeof v.ms === "number" ? { ms: whole(v.ms, 20_000, 600_000, 150_000) } : {}),
+    ...(v.bound && typeof v.bound.node === "string" && /^[-\w,|]{1,40}$/.test(v.bound.node) && typeof v.bound.name === "string"
+      ? { bound: { node: v.bound.node, name: v.bound.name.slice(0, 60), ...(typeof v.bound.stone === "string" && v.bound.stone.length <= 200 ? { stone: v.bound.stone } : {}) } }
+      : {}),
   };
 }
 
@@ -74,8 +94,13 @@ export function zoneOptions(raw: unknown): ZoneOptions {
 export function groupKinds(lead: string, party: number): string[] {
   if (lead === "wolf" || lead === "bandit" || lead === "bear") return bandKinds(lead as RoamerLead, party);
   if (lead === "shade" || lead === "bat" || lead === "skeleton" || lead === "slime") return cavernBand(lead as CavernLead, party);
-  // A boss stands alone. Anything else brings its own kind, or a bandit to hold the line for one that shoots.
-  if (ENEMIES[lead]?.boss) return [lead];
+  // A boss stands alone, or with what it brings (its `retinue`). Anything else brings its own kind, or a bandit to hold
+  // the line for one that shoots.
+  const boss = ENEMIES[lead];
+  if (boss?.boss) {
+    const more = boss.retinue ? boss.retinue.count[Math.max(0, Math.min(boss.retinue.count.length - 1, party - 1))] : 0;
+    return [lead, ...Array.from({ length: more }, () => boss.retinue!.kind)];
+  }
   const second = lead === "archer" ? "bandit" : lead === "brute" ? "bandit" : lead;
   return [lead, ...(party >= 2 ? [second] : []), ...(party >= 4 ? [lead] : []), ...(party >= 6 ? [second] : [])];
 }

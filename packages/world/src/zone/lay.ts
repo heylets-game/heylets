@@ -4,7 +4,9 @@
 //
 // A map is no square island. Its land is a ragged run of ground from where
 // the party arrives to the far end of it, with nothing at all beyond its
-// edge (or, at a cove, the sea), and it is built in this order:
+// edge (or, on a shore and on every island the atlas sends a crew to, the
+// sea, with a beach where their boat comes in: sites.ts `shoreOf`), and it
+// is built in this order:
 //
 //   the land     blobs strung along a wandering line, and the necks between
 //   a chasm      at some sites: a crack through it, with a bridge or two
@@ -38,7 +40,7 @@ import { layInside } from "./indoors";
 import { GROUP_EXTRAS } from "./kit";
 import { modsOf } from "./mods";
 import { propOf } from "./props";
-import { SITES, backdropOf, bandOf, bandsBeside, factionsOf, siteFor, spaced, type Backdrop, type PieceKind, type SiteDef, type SiteId } from "./sites";
+import { SITES, backdropOf, bandOf, bandsBeside, factionsOf, shoreOf, siteFor, spaced, type Backdrop, type PieceKind, type SiteDef, type SiteId } from "./sites";
 import type { GroundSurface, ZoneOptions, ZoneSize } from "./types";
 
 /** How big a map of each size is, in hexes: the land takes up rather more than half of it. */
@@ -153,9 +155,10 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
   const site: SiteDef = SITES[siteId];
   // Under a roof or under ground there is no land to lay: rooms and passages are (indoors.ts).
   if (site.inside) return layInside(seed, options, siteId, grid);
-  // What lies round the land: on a shore, the sea, whatever the place is.
-  const backdrop = backdropOf(siteId, clime, options.biome);
-  const sea = backdrop === "sea";
+  // What lies round the land: on a shore or an island, the sea, whatever the place is; and how the land meets it.
+  const backdrop = backdropOf(siteId, clime, options.biome, options.isle);
+  const shore = shoreOf(siteId, clime, options.biome, options.isle);
+  const sea = !!shore;
   const wavy = noiseOf(seedFromString(`shape|${seed}`));
   const { cols, rows } = grid;
   const col = (p: HexPos) => p.q + Math.floor(p.r / 2);
@@ -252,11 +255,23 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     return false;
   };
   for (const p of all) if (inside(p) && onLand(p)) tiles.set(posKey(p), { q: p.q, r: p.r, biome: "plains", h: 0, elev: 0 });
-  // Where the party arrives: the land nearest the near end of the line.
+  // Where the party arrives: the land nearest the near end of the line. Where the sea lies round it, they row in
+  // from out beyond the near shore: the boat is drawn up on the land nearest that (`beached`, which the sea will
+  // touch), and they stand a step inland of her, toward the middle of the first blob.
   const land = () => [...tiles.values()].filter((t) => t.biome !== "water");
+  const nearest = (to: { x: number; y: number }) => land().sort((a, b) => Math.hypot(page(a).x - to.x, page(a).y - to.y) - Math.hypot(page(b).x - to.x, page(b).y - to.y))[0];
+  let beached: HexPos | null = null;
   const start: HexPos = (() => {
-    const t = land().sort((a, b) => Math.hypot(page(a).x - from.x, page(a).y - from.y) - Math.hypot(page(b).x - from.x, page(b).y - from.y))[0];
-    return { q: t.q, r: t.r };
+    if (!sea) {
+      const t = nearest(from);
+      return { q: t.q, r: t.r };
+    }
+    const off = nearest({ x: spine[0].x - spine[0].r * 2, y: spine[0].y });
+    beached = { q: off.q, r: off.r };
+    const inland = around(beached)
+      .filter((n) => at(n) && around(n).filter((m) => at(m)).length >= 5)
+      .sort((a, b) => Math.hypot(page(a).x - spine[0].x, page(a).y - spine[0].y) - Math.hypot(page(b).x - spine[0].x, page(b).y - spine[0].y))[0];
+    return inland ?? beached;
   })();
   // Only the land the start is on: a scrap cut off from it by the ragged edge is not part of the map.
   {
@@ -341,16 +356,23 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
 
   // ---------- water ----------
 
-  if (sea) {
-    // The sea round a cove: two hexes of it drawn out from the shore, and sand where the land meets it.
-    const shore = new Set<string>();
-    for (const t of [...tiles.values()]) for (const n of disk(t, 2)) if (!at(n) && inside(n)) shore.add(posKey(n));
-    for (const key of shore) {
+  /** The hexes of open sea round the land (left as they are by everything after: the start's clearing, the ways). */
+  const seaKeys = new Set<string>();
+  if (shore) {
+    // The sea round the land: `shore.sea` hexes of it drawn out from the shore, and sand where the land meets it.
+    for (const t of [...tiles.values()]) for (const n of disk(t, shore.sea)) if (!at(n) && inside(n)) seaKeys.add(posKey(n));
+    for (const key of seaKeys) {
       const [q, r] = key.split(",").map(Number);
       tiles.set(key, { q, r, biome: "water", h: 0, elev: 0 });
     }
-    // A beach, not a lawn with a sandy edge: the low ground is sand for a couple of hexes in from the water.
-    const beach = (t: Tile) => disk(t, 2).some((n) => at(n)?.biome === "water" && (hexDistance(n, t) === 1 || wavy(page(t).x * 0.45 + 17, page(t).y * 0.45) > 0.38));
+    // A beach, not a lawn with a sandy edge: the low ground is sand for a couple of hexes in from the water. All
+    // round a coast; on an island only either side of where the boat comes in (and the hexes round her).
+    const reach = shore.beach;
+    const wet = (n: HexPos) => seaKeys.has(posKey(n));
+    const beach = (t: Tile) =>
+      reach === "all"
+        ? disk(t, 2).some((n) => wet(n) && (hexDistance(n, t) === 1 || wavy(page(t).x * 0.45 + 17, page(t).y * 0.45) > 0.38))
+        : !!beached && (hexDistance(t, beached) <= 1 || (hexDistance(t, beached) <= reach && (around(t).some(wet) || (hexDistance(t, beached) <= reach - 1 && disk(t, 2).some(wet) && wavy(page(t).x * 0.45 + 17, page(t).y * 0.45) > 0.45))));
     for (const t of [...tiles.values()]) if (t.biome === "plains" && (t.elev ?? 0) === 0 && beach(t)) t.biome = "sand";
   }
   // Pools on the low ground (lava, in the ashlands): never where the party arrives.
@@ -369,7 +391,7 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
   }
 
   // The start: open, level ground, so there is room to walk before anything happens.
-  for (const p of disk(start, clear)) if (at(p)) lay(p, { biome: at(p)!.biome === "dock" ? "dock" : sea && at(p)!.biome === "sand" ? "sand" : "plains", elev: 0 });
+  for (const p of disk(start, clear)) if (at(p) && !seaKeys.has(posKey(p))) lay(p, { biome: at(p)!.biome === "dock" ? "dock" : sea && at(p)!.biome === "sand" ? "sand" : "plains", elev: 0 });
 
   // ---------- set pieces ----------
 
@@ -861,13 +883,27 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     }
   }
 
-  // The ring the party arrives by, behind where they stand: the hex beside the start that is furthest from everything else.
+  // The landing the party arrives by (the ship's longboat), behind where they stand: where the sea lies round the
+  // land, the beach she was rowed up onto, at the water's edge; else the hex beside the start furthest from everything else.
   {
-    const behind = around(start).filter((p) => at(p) && !solidAt(p) && !taken.has(posKey(p))).sort((a, b) => Math.hypot(page(a).x - to.x, page(a).y - to.y) - Math.hypot(page(b).x - to.x, page(b).y - to.y)).pop();
-    if (behind && around(start).filter((p) => at(p) && !solidAt(p)).length >= 3) stand(behind, "waygate");
+    const free = (p: HexPos) => at(p) && !solidAt(p) && !taken.has(posKey(p));
+    const room = around(start).filter((p) => at(p) && !solidAt(p)).length >= 3;
+    if (beached && !same(beached, start) && free(beached) && room) stand(beached, "landing");
+    else {
+      const behind = around(start).filter(free).sort((a, b) => Math.hypot(page(a).x - to.x, page(a).y - to.y) - Math.hypot(page(b).x - to.x, page(b).y - to.y)).pop();
+      if (behind && room) stand(behind, "landing");
+    }
   }
 
   // ---------- the finish ----------
+
+  // The sea round the land, drawn again for what was built or bridged out past it since: no ground meets the void.
+  if (shore) {
+    for (const t of [...tiles.values()]) {
+      if (t.biome === "water") continue;
+      for (const n of disk(t, shore.sea)) if (!at(n) && inside(n)) (tiles.set(posKey(n), { q: n.q, r: n.r, biome: "water", h: 0, elev: 0 }), seaKeys.add(posKey(n)));
+    }
+  }
 
   // The mire's low ground is bog: mud along the water's edge, and in the hollows between.
   if (clime === "mire") {
@@ -881,6 +917,8 @@ export function layZone(seed: string, asked: ZoneOptions): Laid {
     t.elev = Math.max(0, Math.min(MAX_ELEV, t.elev ?? 0));
     // The ground underfoot is the climate's own. In the dunes all open ground is sand.
     if (clime === "dunes" && t.biome === "plains") t.biome = "sand";
+    // A beach is low ground: sand a set piece raised is turf again.
+    else if (sea && clime !== "dunes" && t.biome === "sand" && t.elev > 0) t.biome = "plains";
     t.h = t.biome === "water" ? 0.05 : (GROUND_H[t.biome] ?? 0.3) + t.elev * 0.42 + rng.next() * 0.04;
     if (clime) t.clime = clime;
     if (!t.ladder) delete t.ladder;

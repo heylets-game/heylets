@@ -292,9 +292,10 @@ const CRATE_FRAME = "#6b4a2a";
 
 /**
  * One box of boards: a frame of beams on its edges, the seams between its boards, and a brace across each side.
- * `hurt` is how knocked about it is: 0 sound, 1 a brace split and a board cracked, 2 a board stove in as well.
+ * Its bottom stands at the parent's origin, `s` on a side. Any scene with cargo in it can stand these about (a ship's
+ * hold does). `hurt` is how knocked about it is: 0 sound, 1 a brace split and a board cracked, 2 a board stove in as well.
  */
-function crateBox(parent: THREE.Object3D, s: number, hurt: 0 | 1 | 2): void {
+export function crateBox(parent: THREE.Object3D, s: number, hurt: 0 | 1 | 2): void {
   const wood = lambert(CRATE_WOOD, 0.12);
   const frame = lambert(CRATE_FRAME, 0.1);
   const seam = lambert("#4a321b");

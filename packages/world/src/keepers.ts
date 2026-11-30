@@ -3,7 +3,9 @@
 // stock for gold, and haggle; the galley's cook has nothing to sell. And
 // inside the Lapidary, which is the same kind of room with its own keeper,
 // but was never a crew project: it stands from the start, since nobody goes
-// out on the atlas without a lodestone (lapidary.ts).
+// out on the atlas without a lodestone (lapidary.ts). Charter & Trade is also
+// where Hollis Crane, the trader, keeps his board and his contracts (dealer.ts):
+// a second figure in the room, with his own spot (`partners`).
 //
 // The rooms work like the pub's (a fixed room, fixed fittings that are walked
 // around) but nobody else is in them: a customer walks about their own copy,
@@ -59,6 +61,35 @@ export interface Keeper {
   line: string;
 }
 
+/**
+ * Hollis Crane, the Harbor's trader in materials: he buys what is brought in, sells what is short, and offers supply
+ * contracts (dealer.ts). He works out of Charter & Trade, beside the chartmaker.
+ */
+export const DEALER = {
+  id: "dealer",
+  name: "Hollis Crane",
+  short: "Hollis",
+  trade: "the trader",
+  look: "dealer",
+  hello: "Wood, stone, iron, the lot. If it can be carried, I'll buy it, and if you're short, I'll sell it.",
+  line: "Prices move with the tide. Mine move a little faster.",
+} as const satisfies Keeper;
+
+/**
+ * Someone else who works out of a keeper's house, at a spot of their own: drawn standing there, walked up to and
+ * talked to like the keeper. What talking to them opens is their own business (`deals`), which the client knows how
+ * to show. A new kind of business is a new `deals` and its panel; a new partner anywhere is a line in `partners`.
+ */
+export interface KeeperPartner {
+  keeper: Keeper;
+  /** Where they stand. Nobody else does. */
+  pos: HexPos;
+  /** Where a customer stands to deal with them. */
+  stand: HexPos;
+  /** What they do for customers: "materials" is buying, selling and supply contracts (dealer.ts). */
+  deals: "materials";
+}
+
 export interface KeeperFitting {
   id: number;
   model: string;
@@ -68,14 +99,45 @@ export interface KeeperFitting {
   /** Drawn this far (in world units, along +x and +z) from the middle of its hex: the keeper's workpiece is pulled in to within their reach. */
   x?: number;
   z?: number;
+  /** Turned this far more (radians, the way the client turns models) on top of `facing`: a desk turned square to its keeper. */
+  angle?: number;
+  /** The other hexes it stands across, for a piece longer than a hex (a counter): walked around like its own. */
+  covers?: HexPos[];
+  /** Stood back against the walls beside it (the client slides it to them). By default every fitting but a workpiece pulled in to its keeper. */
+  flush: boolean;
 }
 
-const fit = (id: number, model: string, col: number, row: number, facing = 0, pull?: { x: number; z: number }): KeeperFitting => ({ id, model, ...at(col, row), facing, ...pull });
+/** More about a fitting than where it stands: how it is turned, what else it stands across, and whether it is stood back against the walls. */
+interface FitMore {
+  angle?: number;
+  /** Other hexes it covers, as (column, row). */
+  covers?: [number, number][];
+  flush?: boolean;
+}
 
-/** How a keeper keeps busy: hammering at their anvil, stirring their cauldron, chopping at their block, or grinding a stone on their wheel, which is the fitting `fitting`. */
+const fit = (id: number, model: string, col: number, row: number, facing = 0, pull?: { x: number; z: number }, more: FitMore = {}): KeeperFitting => ({
+  id,
+  model,
+  ...at(col, row),
+  facing,
+  ...pull,
+  ...(more.angle ? { angle: more.angle } : {}),
+  ...(more.covers ? { covers: more.covers.map(([c, r]) => at(c, r)) } : {}),
+  flush: more.flush ?? !pull,
+});
+
+/** Every hex a fitting stands on: its own and any more it covers. */
+export const fittingHexes = (f: KeeperFitting): HexPos[] => [{ q: f.q, r: f.r }, ...(f.covers ?? [])];
+
+/**
+ * How a keeper keeps busy, at the fitting `fitting`: hammering at their anvil, stirring their cauldron, chopping at
+ * their block, grinding a stone on a wheel, or bent over a chart with a magnifying glass (`peer`).
+ */
 export interface KeeperWork {
-  how: "hammer" | "stir" | "chop" | "grind";
+  how: "hammer" | "stir" | "chop" | "grind" | "peer";
   fitting: number;
+  /** Where on the fitting the work is, from where it is drawn (a long counter's middle is not where its keeper stands): its middle if left out. */
+  spot?: { x: number; z: number };
 }
 
 export interface KeeperPlace {
@@ -93,6 +155,10 @@ export interface KeeperPlace {
   work: KeeperWork;
   /** Wall pieces to hang, one model each, spread along the back and side walls (see keeperWallPieces). */
   wall?: string[];
+  /** Others who work here too, each at a spot of their own. */
+  partners?: KeeperPartner[];
+  /** Where the camera rests on the room when nobody is being dealt with: by default the hex in front of the keeper. */
+  look?: HexPos;
 }
 
 /** A piece hung on a wall: on the wall hex `pos`, on its side `side` that faces the floor, its top `y` up from the floor. */
@@ -108,7 +174,7 @@ export interface KeeperWallPiece {
 const WALL_LIGHTS = new Set(["sconce", "wall_lantern"]);
 
 /** Fittings tall enough against a wall that nothing should hang over them. */
-const TALL = new Set(["forge", "weapon_rack", "armor_stand", "potion_shelf", "potion_shelf_lit", "herb_rack", "cupboard", "cook_range", "larder_shelf", "plate_dresser", "lodestone_case", "stone_shelf", "stone_shelf_lit"]);
+const TALL = new Set(["forge", "weapon_rack", "armor_stand", "potion_shelf", "potion_shelf_lit", "herb_rack", "cupboard", "cook_range", "larder_shelf", "plate_dresser", "scroll_rack", "scroll_rack_lit", "goods_rack_ore", "goods_rack_hide", "goods_rack_forage"]);
 
 /**
  * Where a shop's wall pieces hang: spread evenly along the back and side walls, never over a tall fitting standing
@@ -118,7 +184,7 @@ export function keeperWallPieces(shop: KeeperHouse): KeeperWallPiece[] {
   const place = KEEPER_PLACES[shop];
   const models = place.wall ?? [];
   if (models.length === 0) return [];
-  const tall = new Set(place.fittings.filter((f) => TALL.has(f.model)).map((f) => `${f.q},${f.r}`));
+  const tall = new Set(place.fittings.filter((f) => TALL.has(f.model)).flatMap(fittingHexes).map((p) => `${p.q},${p.r}`));
   const faces = wallFaces(keeperRoom(shop))
     .filter((f) => !tall.has(`${f.pos.q + HEX_DIRS[f.side].q},${f.pos.r + HEX_DIRS[f.side].r}`))
     .sort((a, b) => a.pos.r - b.pos.r || a.pos.q - b.pos.q || a.side - b.side);
@@ -228,44 +294,59 @@ export const KEEPER_PLACES: Record<KeeperHouse, KeeperPlace> = {
   },
   lapidary: {
     shop: "lapidary",
-    title: "The Lapidary",
-    keeper: { id: "keeper:lapidary", name: "Tilda Glint", short: "Tilda", trade: "the lapidary", look: "keeper_lapidary", hello: "Hold it up to the lamp. Let's see what you have.", line: "Every stone has a flaw. I charge for finding it." },
-    keeperPos: KEEPER_POS,
-    stand: KEEPER_STAND,
-    work: { how: "grind", fitting: 3 },
-    // Candles round the walls, and a ship's lantern by the case: small warm pools, and the blue of the lodestones between.
+    title: "Charter & Trade",
+    keeper: { id: "keeper:lapidary", name: "Tilda Meridian", short: "Tilda", trade: "the chartmaker", look: "keeper_lapidary", hello: "Lay it flat under the lamp. Let's see what you have.", line: "Every chart has an error. I charge for finding it." },
+    // Laid out as a shop: an aisle up the middle from the door, Tilda's charters on the left and Hollis's
+    // materials on the right, each behind a long counter with their stock on the wall at their back.
+    keeperPos: at(2, 2),
+    stand: at(2, 4),
+    // At her counter, facing the room across it: bent over the chart laid on it, her glass in her hand.
+    work: { how: "peer", fitting: 6, spot: { x: 0.43, z: 0 } },
+    // Candles round the walls, and a ship's lantern: small warm pools over the charts and the stacked goods.
     wall: ["sconce", "wall_lantern", "sconce", "sconce"],
+    look: at(4, 3),
     fittings: [
-      // The case of lodestones against the back wall behind her, glowing softly through its glass, with the
-      // trays of sorted stones beside it; the cutting wheel close before her (she faces it, to her left as you
-      // look) and the table she weighs and looks stones over on at her back.
-      fit(1, "lodestone_case", 4, 1),
-      fit(2, "stone_trays", 3, 1),
-      fit(3, "lap_wheel", 3, 2, 0, WORK_PULL),
-      fit(4, "gem_table", 5, 2),
-      // Shelves of rough stone and split geodes along the back wall, one of them with a candle on it; the bin
-      // of rough waiting to be cut down the side.
-      fit(5, "stone_shelf", 1, 1),
-      fit(6, "stone_shelf_lit", 6, 1),
-      fit(7, "rough_bin", 7, 2),
-      // The lamp is kept out here too: her work lamp, the case, the table's candle and a candle on a barrel light the shop.
-      fit(8, "workbench_lit", 1, 3),
-      fit(9, "crate", 1, 5),
+      // Her side, the left: racks of rolled charts and a plan chest on the back wall, her great table of the sea at
+      // her elbow and her chart desk at the end of her counter.
+      fit(1, "scroll_rack", 1, 1),
+      fit(2, "map_chest", 2, 1),
+      fit(3, "cartography_table", 1, 2),
+      fit(4, "scroll_rack_lit", 3, 1),
+      fit(5, "chart_desk", 3, 2),
+      // Her counter, from the wall to the aisle, laid with charts; scrolls in a basket against the wall, and a
+      // table of charts out front for customers to pore over.
+      // (Drawn a little back toward the keepers, so she can reach the chart on hers, and he his ledger.)
+      fit(6, "chart_counter", 1, 3, 0, { x: 0.43, z: -0.35 }, { covers: [[2, 3]], flush: false }),
+      fit(7, "scroll_basket", 1, 4),
+      fit(8, "map_table", 1, 5),
+      // His side, the right: three racks of what he buys and sells along the back wall, a shelf of each, crates and
+      // sacks of it about him, and his counter from the aisle to the wall.
+      fit(11, "trade_counter", 6, 3, 0, { x: -0.43, z: -0.35 }, { covers: [[5, 3]], flush: false }),
+      fit(12, "goods_rack_ore", 4, 1),
+      fit(13, "goods_rack_hide", 5, 1),
+      fit(14, "goods_rack_forage", 6, 1),
+      fit(15, "crate_stack", 5, 2),
+      fit(16, "sacks", 7, 2),
+      fit(17, "crate", 7, 4),
       fit(10, "barrel_lit", 6, 5),
     ],
+    // Hollis behind his counter, facing the room, his customer in front of it.
+    partners: [{ keeper: DEALER, pos: at(6, 2), stand: at(6, 4), deals: "materials" }],
   },
 };
 
 /** A shop's room: the same every time. The hex in front of the keeper is a place to stand, not an obstacle. */
 export function keeperRoom(shop: KeeperHouse): WorldMap {
   const room = buildRoom(KEEPER_GRID);
-  return { ...room, pois: [...room.pois, harborPoi("keeper", "dealer", KEEPER_PLACES[shop].stand)] };
+  const place = KEEPER_PLACES[shop];
+  const partners = (place.partners ?? []).map((p) => harborPoi(p.keeper.id, "dealer", p.stand));
+  return { ...room, pois: [...room.pois, harborPoi("keeper", "dealer", place.stand), ...partners] };
 }
 
-/** A walkable route across a shop, or null. The fittings are walked around, and the keeper's spot is theirs alone. */
+/** A walkable route across a shop, or null. The fittings are walked around, and the keeper's spot (and any partner's) is theirs alone. */
 export function keeperPath(shop: KeeperHouse, room: WorldMap, from: HexPos, to: HexPos): HexPos[] | null {
   const place = KEEPER_PLACES[shop];
-  return hutPath(room, [...place.fittings, place.keeperPos], from, to);
+  return hutPath(room, [...place.fittings.flatMap(fittingHexes), place.keeperPos, ...(place.partners ?? []).map((p) => p.pos)], from, to);
 }
 
 // ---------- haggling ----------

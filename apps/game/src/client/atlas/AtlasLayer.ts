@@ -31,7 +31,11 @@ import * as THREE from "three";
 import type { HexPos } from "@gantt-quest/core";
 import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 
-export type AtlasLook = "harbor" | "open" | "cleared" | "fogged";
+/**
+ * `beyond`: known, and past a sea passage the crew has not beaten (an amber ring: not yet). `far`: known, and past
+ * what the crew's ship can reach (a dim violet ring with its stone settled: a bigger ship is needed).
+ */
+export type AtlasLook = "harbor" | "open" | "beyond" | "far" | "cleared" | "fogged";
 export interface AtlasMark {
   id: string;
   hex: HexPos;
@@ -44,6 +48,11 @@ export interface AtlasMark {
   danger?: number;
   /** What stands round its dais, for a place that is more than a landfall. */
   crown?: "lookout" | "lair";
+  /**
+   * Nothing of it is drawn here: something else stands there (a sea passage's buoy, AtlasSea.ts). It is still placed,
+   * so it can wear the bands of being picked and pointed at.
+   */
+  bare?: boolean;
 }
 export interface AtlasRoute {
   key: string;
@@ -59,6 +68,8 @@ export type Rise = (x: number, z: number) => { y: number; aloft: boolean };
 /** How each look is lit: the ring and pool's colour, the stone's (paler, so it glows), and how strong the pool and the halo are. */
 const LOOKS: Record<AtlasLook, { ring: string; stone: string; pool: number; halo: number; size: number }> = {
   open: { ring: "#3fa9ff", stone: "#c9ecff", pool: 0.62, halo: 0.46, size: 1 },
+  beyond: { ring: "#e0a84a", stone: "#ffe2ad", pool: 0.34, halo: 0.24, size: 0.9 },
+  far: { ring: "#7c6f9e", stone: "#b9b0d4", pool: 0.16, halo: 0.12, size: 0.86 },
   cleared: { ring: "#4fd47a", stone: "#b9f5c6", pool: 0.3, halo: 0.26, size: 1 },
   harbor: { ring: "#ffcf5a", stone: "#fff1c9", pool: 0.5, halo: 0, size: 1.95 },
   fogged: { ring: "#3a445e", stone: "#3a445e", pool: 0, halo: 0, size: 0.74 },
@@ -143,7 +154,7 @@ interface Placed {
   phase: number;
 }
 /** One dash of a route: where it lies, how it is turned, and how far along the route it is, in world units. */
-interface Dash {
+export interface Dash {
   x: number;
   y: number;
   z: number;
@@ -290,16 +301,16 @@ export class AtlasLayer {
     const count = { dais: 0, ring: 0, ringAloft: 0, pool: 0, stone: 0, halo: 0, beam: 0, mote: 0 };
     for (const mark of marks) {
       const { x, z } = hexToWorld(mark.hex);
-      const known = mark.look === "open" || mark.look === "cleared";
+      const known = !mark.bare && (mark.look === "open" || mark.look === "beyond" || mark.look === "far" || mark.look === "cleared");
       const motes = mark.look === "open" ? (mark.motes?.length ?? 0) : 0;
       const { y, aloft } = rise(x, z);
       const p: Placed = {
         mark, x, y, z, aloft,
-        ring: aloft ? count.ringAloft++ : count.ring++,
-        pool: mark.look === "fogged" ? -1 : count.pool++,
+        ring: mark.bare ? -1 : aloft ? count.ringAloft++ : count.ring++,
+        pool: mark.bare || mark.look === "fogged" ? -1 : count.pool++,
         stone: known ? count.stone++ : -1,
         halo: known ? count.halo++ : -1,
-        beam: mark.look === "open" ? count.beam++ : -1,
+        beam: known && mark.look === "open" ? count.beam++ : -1,
         mote: motes > 0 ? count.mote : -1,
         phase: hashOf(mark.id) * Math.PI * 2,
       };
@@ -344,8 +355,10 @@ export class AtlasLayer {
       const lift = known ? 0.15 : 0.05;
       if (known) dais.setMatrixAt(d++, m.compose(this.at.set(p.x, p.y + 0.07, p.z), q, ONE));
       const band = p.aloft ? ringAloft : ring;
-      band.setMatrixAt(p.ring, m.compose(this.at.set(p.x, p.y + lift, p.z), q, this.size.set(look.size, 1, look.size)));
-      band.setColorAt(p.ring, c.set(look.ring));
+      if (p.ring >= 0) {
+        band.setMatrixAt(p.ring, m.compose(this.at.set(p.x, p.y + lift, p.z), q, this.size.set(look.size, 1, look.size)));
+        band.setColorAt(p.ring, c.set(look.ring));
+      }
       if (p.pool >= 0) {
         pool.setMatrixAt(p.pool, m.compose(this.at.set(p.x, p.y + 0.1, p.z), q, this.size.set(look.size, 1, look.size)));
         pool.setColorAt(p.pool, c.set(look.ring).multiplyScalar(look.pool));
@@ -436,20 +449,29 @@ export class AtlasLayer {
    */
   setPath(path: { key: string; back: boolean }[]) {
     this.path = path;
-    this.trailing = [];
+    this.trailing = this.along(path);
+    const trail = this.make("trail", this.trailing.length);
+    const { m, q } = this;
+    this.trailing.forEach((s, i) => trail.setMatrixAt(i, m.compose(this.at.set(s.x, s.y + 0.012, s.z), q.setFromAxisAngle(UP, s.yaw), ONE)));
+    trail.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * The dashes of a way laid over routes (as `setPath` takes it), in order from its start, each with how far along
+   * the whole way it lies. Also what a ship sails along (AtlasSea.ts `sail`).
+   */
+  along(path: readonly { key: string; back: boolean }[]): Dash[] {
+    const out: Dash[] = [];
     let gone = 0;
     for (const step of path) {
       const own = this.dashes.get(step.key);
       if (!own || own.length === 0) continue;
       const span = own[own.length - 1].along + own[0].along;
       // How far along the whole way each dash is, whichever way its own route was laid.
-      for (const s of step.back ? [...own].reverse() : own) this.trailing.push({ ...s, along: gone + (step.back ? span - s.along : s.along) });
+      for (const s of step.back ? [...own].reverse() : own) out.push({ ...s, along: gone + (step.back ? span - s.along : s.along) });
       gone += span;
     }
-    const trail = this.make("trail", this.trailing.length);
-    const { m, q } = this;
-    this.trailing.forEach((s, i) => trail.setMatrixAt(i, m.compose(this.at.set(s.x, s.y + 0.012, s.z), q.setFromAxisAngle(UP, s.yaw), ONE)));
-    trail.instanceMatrix.needsUpdate = true;
+    return out;
   }
 
   private tick(camera: THREE.PerspectiveCamera, clock: number) {

@@ -35,6 +35,13 @@ export type ZoneSound = (typeof ZONE_SOUNDS)[number];
 export const SURFACE_SOUNDS = ["poison", "fire", "oil", "water", "ice", "slime", "web"] as const;
 export const ZONE_CONDITION_SOUNDS = ["poisoned", "prone", "wet"] as const;
 
+/**
+ * The open sea round a ship under way: a wave slapping her hull, a crest breaking near her; a harpoon loosed and
+ * going into the water, something hauled aboard, a rock striking her, and a creature surfacing.
+ */
+export const SEA_SOUNDS = ["slap", "crash", "harpoon", "splash", "haul", "strike", "breach", "bell", "cannon", "blast"] as const;
+export type SeaSound = (typeof SEA_SOUNDS)[number];
+
 /** The pub's game tables. */
 export const TABLE_SOUNDS = ["shake", "roll", "settle", "hold", "reveal", "coins", "kraken"] as const;
 export type TableSound = (typeof TABLE_SOUNDS)[number];
@@ -71,8 +78,12 @@ export const soundName = {
   /** A boss's first appearance in a fight. */
   boss: () => ["stinger.boss", "stinger.battle_start"],
   levelUp: () => ["level_up"],
+  /** The bell struck twice as someone comes into the Harbor. */
+  chime: () => ["ui.chime"],
   /** A lightning strike and its thunder, in a storm. The flash on screen follows the take that plays. */
   thunder: () => ["weather.thunder"],
+  /** The open sea against the ship. */
+  sea: (what: SeaSound) => [`sea.${what}`],
   /** Felling: the axe biting a trunk or a log (by how well a split was struck), and a tree coming down. */
   chop: (grade: "perfect" | "good" | "miss") => [`gather.chop.${grade}`, "gather.chop"],
   fall: (what: "timber") => [`gather.${what}`],
@@ -125,7 +136,7 @@ export function soundNames(): Set<string> {
   for (const s of SURFACE_SOUNDS) add(soundName.surface(s));
   for (const c of ZONE_CONDITION_SOUNDS) add(soundName.effect(c));
   for (const t of ["poison", "fire"]) add(soundName.tick(t));
-  [soundName.crit("hero"), soundName.crit("enemy"), soundName.healFailed(), soundName.flee(true), soundName.flee(false), soundName.yourTurn(), soundName.blip(), soundName.levelUp(), soundName.thunder()].forEach(add);
+  [soundName.crit("hero"), soundName.crit("enemy"), soundName.healFailed(), soundName.flee(true), soundName.flee(false), soundName.yourTurn(), soundName.blip(), soundName.chime(), soundName.levelUp(), soundName.thunder()].forEach(add);
   add(["stinger.boss", "stinger.battle_start", "stinger.victory", "stinger.defeat"]);
   // On file, with nothing playing them yet: loot taken, gold paid and something picked up.
   add(["loot", ...RARITIES.map((r) => `loot.${r}`), "gold", "pickup", ...RESOURCE_KINDS.map((k) => `pickup.${k}`)]);
@@ -134,6 +145,7 @@ export function soundNames(): Set<string> {
   [soundName.pick(true), soundName.rockBreak(), soundName.find("ore"), soundName.find("gem")].forEach(add);
   for (const f of FISHING_SOUNDS) add(soundName.fishing(f));
   for (const t of TABLE_SOUNDS) add(soundName.table(t));
+  for (const s of SEA_SOUNDS) add(soundName.sea(s));
   add(soundName.tableWin());
   return names;
 }

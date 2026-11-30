@@ -109,6 +109,15 @@
    "sampleRate": 44100,
    "channels": 2
   },
+  "sfx/ui/harbor_chime": {
+   "urls": {
+    "opus": "/audio/sfx/ui/harbor_chime.3f3490371d.ogg",
+    "aac": "/audio/sfx/ui/harbor_chime.3f3490371d.m4a"
+   },
+   "duration": 4.1,
+   "sampleRate": 48000,
+   "channels": 2
+  },
   "sfx/weather/thunder_01": {
    "urls": {
     "opus": "/audio/sfx/weather/thunder_01.2a0b642fc5.ogg",

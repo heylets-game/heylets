@@ -36,16 +36,48 @@
 .hut-craft .row, .hut-info .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .hut-info > .primary { margin-top: 4px; }
 .hut-info .hut-list .with-icon { display: flex; align-items: center; gap: 6px; }
-/* The carried piece's buttons (turning it, and what else can be done with it), in the strip under the bar. */
-.top-strip .hut-turn { margin: 0; gap: 3px; }
-.top-strip .hut-turn button { min-width: 30px; height: 28px; display: inline-grid; place-items: center; }
+/* The selected piece's bar, in the strip over the hero's bar: its name, then groups of buttons in the new UI's
+   timber (theme.css `.timber`), split by thin grooves: the turns (joined) and Snap, what can be done with it, and ✕. */
+.hc-name { display: inline-flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
+.hc-name strong { font-family: var(--font-head); font-weight: normal; font-size: 15px; letter-spacing: 0.04em; color: #f6e2a1; text-shadow: 0 1px 0 #000; }
+.hc-name small { font-family: var(--font-book); font-size: 12px; letter-spacing: 0; color: #c9ad8c; text-shadow: 0 1px 0 #000; }
+.hut-carry { display: inline-flex; align-items: center; gap: 10px; }
+.hc-group { display: inline-flex; align-items: center; gap: 4px; padding-left: 10px; border-left: 1px solid rgba(0, 0, 0, 0.55); box-shadow: -1px 0 0 rgba(214, 150, 96, 0.15); }
+.hut-carry button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 28px; min-width: 28px; padding: 0 8px; box-sizing: border-box;
+  font: 13px/1 var(--font-book); letter-spacing: 0; color: #fbe6c8; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7);
+  border: 1px solid #1c0d0e; border-radius: 3px;
+  background: linear-gradient(180deg, rgba(255, 220, 180, 0.16), rgba(0, 0, 0, 0.22)), #8a4a2c;
+  box-shadow: inset 0 1px 0 rgba(255, 214, 170, 0.25), 0 0 0 1px rgba(107, 53, 36, 0.7);
+}
+.hut-carry button:hover:not(:disabled) { background: linear-gradient(180deg, rgba(255, 220, 180, 0.24), rgba(0, 0, 0, 0.14)), #a3593a; box-shadow: inset 0 1px 0 rgba(255, 214, 170, 0.35), 0 0 0 1px #c9a24a; }
+.hut-carry button:active:not(:disabled) { box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(107, 53, 36, 0.7); }
+.hut-carry button .pixel-glyph { flex: none; }
+.hut-carry button.hc-labelled { padding: 0 10px 0 8px; }
+/* The four turns, joined into one piece. */
+.hc-seg { display: inline-flex; }
+.hc-seg button { width: 30px; padding: 0; border-radius: 0; }
+.hc-seg button + button { margin-left: -1px; }
+.hc-seg button:first-child { border-radius: 3px 0 0 3px; }
+.hc-seg button:last-child { border-radius: 0 3px 3px 0; }
+/* Snap: a small switch, brass when on. */
+.hut-carry button.hc-chip { height: 22px; padding: 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; border-radius: 11px; background: rgba(0, 0, 0, 0.45); box-shadow: 0 0 0 1px rgba(214, 150, 96, 0.35); color: #d2a585; }
+.hut-carry button.hc-chip[aria-pressed="true"] { color: #2a1406; text-shadow: none; background: linear-gradient(180deg, #fbe7a6, #e0b04a); box-shadow: inset 0 1px 0 #fff7d6, 0 0 0 1px #6b4a12; }
+/* Let go: square, dark, with the cross in brass. */
+.hut-carry button.hc-close { width: 28px; padding: 0; color: #f6e2a1; background: linear-gradient(180deg, rgba(255, 220, 180, 0.08), rgba(0, 0, 0, 0.3)), #3d231d; }
+.hut-carry button.hc-close:hover:not(:disabled) { background: linear-gradient(180deg, rgba(255, 220, 180, 0.14), rgba(0, 0, 0, 0.2)), #9a3229; }
+@media (max-width: 760px) {
+  /* A phone: the name over the buttons, and the groups wrap as they need to. */
+  .hut-carry { flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+  .hc-name { align-items: center; }
+  .hut-carry button { height: 34px; min-width: 34px; }
+  .hc-seg button { width: 36px; }
+}
 /* Clear of the top bar: the toast, and on a phone the crew's tab under it. */
 .run.hut-view:has(> .top-bar) .toast { top: 64px; }
 @media (max-width: 760px) {
   .hut-view .crew { top: 54px; }
   .hut-view .crew:not(.folded) { top: 54px; }
-  /* While a piece is carried the strip under the bar takes that room: the crew waits until it is put down. */
-  .hut-view:has(.top-strip) .crew { display: none; }
 }
 
 /* A note that says its piece and fades. */

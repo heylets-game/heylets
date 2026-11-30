@@ -3,13 +3,13 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ATLAS_HOME, GEM_PRICE, PLAIN_STONE_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsStone, rerollCost, stoneItem, temperCost, type ZoneMod, type ZoneOptions } from "@gantt-quest/world";
-import { atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, openNode, scoutNode } from "../src/server/atlas";
+import { ATLAS_HOME, GEM_PRICE, PLAIN_STONE_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsStone, rerollCost, stoneItem, temperCost, type ZoneMod, type ZoneOptions, atlasPassage, atlasWay, createZone } from "@gantt-quest/world";
+import { abandonMap, atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, makeLandfall, openNode, scoutNode } from "../src/server/atlas";
 import { applyZoneGrant, carryState, sellMaterial } from "../src/server/db";
 import { sellGems } from "../src/server/lapidary";
 import { attuneStone, cutStone, fuseStones, gainStone, lodestonesOf, rerollStone, temperStone } from "../src/server/lodestones";
 import { chestBuyTab, chestColorTab, chestFor, chestMoveTab, chestPutGear, chestPutStack, chestRenameTab, chestTakeGear, chestTakeStack } from "../src/server/townchest";
-import { CAVE_IDLE_MS, getZoneRow } from "../src/server/zones";
+import { CAVE_IDLE_MS, getZoneRow, saveZoneStatement, setPresence } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 
 let sql: DatabaseSync;
@@ -25,8 +25,19 @@ beforeEach(() => {
 
 const home = (crew = CREW) => atlasNodeById(atlasSeed(crew), ATLAS_HOME)!;
 const first = (crew = CREW) => home(crew).links[0];
-/** A node a ring out that a route runs to from `from`. */
-const beyond = (from: string, crew = CREW) => atlasNodeById(atlasSeed(crew), from)!.links.find((id) => atlasNodeById(atlasSeed(crew), id)!.ring === 2)!;
+/** A node a ring out that a route runs to from `from`, over calm water. */
+const beyond = (from: string, crew = CREW) => atlasNodeById(atlasSeed(crew), from)!.links.find((id) => atlasNodeById(atlasSeed(crew), id)!.ring === 2 && atlasPassage(atlasSeed(crew), from, id)!.kind === "calm")!;
+/** A node a ring out from one of the landfalls by the Harbor, with an encounter on the only water to it: the landfall, the node and the passage. */
+const barred = (crew = CREW) => {
+  const seed = atlasSeed(crew);
+  for (const from of home(crew).links) {
+    for (const id of atlasNodeById(seed, from)!.links) {
+      const way = atlasNodeById(seed, id)!.ring === 2 ? atlasWay(seed, new Set([from]), id) : null;
+      if (way?.way === "beyond") return { from, node: id, passage: way.by!.id };
+    }
+  }
+  throw new Error("no barred place on this chart");
+};
 const states = async (crew = CREW) => new Map((await chartFor(db, crew)).nodes.map((n) => [n.id, n.state]));
 /** Put a lodestone in someone's pack: a plain one, or one that carries these. */
 const give = (who: string, stone: ZoneMod[] = []) =>
@@ -137,7 +148,8 @@ describe("scouting a place before a muster is called for it", () => {
   /** What scouting says of a place nobody is on and anyone may set out for. */
   const placeOf = (id: string, crew = CREW) => {
     const node = atlasNodeById(atlasSeed(crew), id)!;
-    return { node: id, place: node.name, site: nodePlace(atlasSeed(crew), node), level: node.level };
+    // (`most`: as many heroes as the crew's ship carries. A new crew has the Sloop.)
+    return { node: id, place: node.name, site: nodePlace(atlasSeed(crew), node), level: node.level, most: 4 };
   };
   /** Scout, and expect the refusal `openNode` gives for the same thing, with nothing written by either. */
   const refused = async (id: unknown, stone?: unknown) => {
@@ -179,15 +191,15 @@ describe("scouting a place before a muster is called for it", () => {
     expect(await refused("nowhere")).toMatchObject({ status: 400 });
     expect(await refused({ q: 1, r: 0 })).toMatchObject({ status: 400 });
     expect(await refused(undefined)).toMatchObject({ status: 400 });
-    expect(await refused(node, "rainy")).toMatchObject({ status: 400, error: "That is no lodestone." });
+    expect(await refused(node, "rainy")).toMatchObject({ status: 400, error: "That is no charter." });
 
     await clearNode(db, CREW, node);
     expect(await refused(node)).toMatchObject({ status: 409, error: expect.stringMatching(/cleared already/) });
     expect(await refused(node, "")).toMatchObject({ status: 409, error: expect.stringMatching(/cleared already/) });
     // Beyond it a route now runs, and the place needs a lodestone in its slot.
-    expect(await refused(far)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a lodestone/) });
-    expect(await refused(far, null)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a lodestone/) });
-    expect(await refused(far, "rainy")).toMatchObject({ status: 400, error: "That is no lodestone." });
+    expect(await refused(far)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a charter/) });
+    expect(await refused(far, null)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a charter/) });
+    expect(await refused(far, "rainy")).toMatchObject({ status: 400, error: "That is no charter." });
   });
 
   it("does not look in the pack: a stone that is not held is found out when the muster starts", async () => {
@@ -199,7 +211,7 @@ describe("scouting a place before a muster is called for it", () => {
     expect(await scoutNode(db, CREW, far, "hardy+numerous")).toEqual(placeOf(far));
     expect(everything()).toBe(before);
     // Setting out is where it is refused.
-    expect(await openNode(db, CREW, "ann", far, 2, "")).toMatchObject({ status: 409, error: expect.stringMatching(/You have no plain lodestone/) });
+    expect(await openNode(db, CREW, "ann", far, 2, "")).toMatchObject({ status: 409, error: expect.stringMatching(/You have no blank charter/) });
   });
 
   it("gives the map already being fought through there, whatever is held out, and the place again once that map is let go", async () => {
@@ -225,9 +237,69 @@ describe("scouting a place before a muster is called for it", () => {
     // Left alone too long, that map is gone: the place is there to be set out for again, with a stone.
     sql.prepare("UPDATE zones SET updated_at = ? WHERE code = ?").run(Date.now() - CAVE_IDLE_MS - 1000, b.code);
     const later = everything();
-    expect(await scoutNode(db, CREW, far)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a lodestone/) });
+    expect(await scoutNode(db, CREW, far)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a charter/) });
     expect(await scoutNode(db, CREW, far, "")).toEqual(placeOf(far));
     expect(everything()).toBe(later);
+  });
+});
+
+describe("abandoning a map", () => {
+  it("lets the place go back to being set out for afresh, and keeps it on the chart", async () => {
+    const node = first();
+    const a = await went(node);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toEqual({ code: a.code, place: atlasNodeById(atlasSeed(CREW), node)!.name });
+    expect((await getZoneRow(db, a.code))!.status).toBe("abandoned");
+    // Still an open place, with no map on it: setting out makes another, with a different code.
+    const chart = (await chartFor(db, CREW)).nodes.find((n) => n.id === node)!;
+    expect(chart.state).toBe("open");
+    expect(chart.zone).toBeUndefined();
+    expect(await scoutNode(db, CREW, node)).toMatchObject({ node });
+    const b = await openNode(db, CREW, "bo", node, 2);
+    expect(b).toMatchObject({ fresh: true });
+    expect((b as { code: string }).code).not.toBe(a.code);
+    // Nobody walks onto the old one by its code, and the room saving after it does not reopen it.
+    expect(enterProblem((await getZoneRow(db, a.code))!, CREW)).toMatch(/let that map go/);
+    const row = (await getZoneRow(db, a.code))!;
+    await saveZoneStatement(db, createZone(row.code, row.seed, JSON.parse(row.options_json) as ZoneOptions)).run();
+    expect((await getZoneRow(db, row.code))!.status).toBe("abandoned");
+  });
+
+  it("takes what a voyage let go had lost off the ship's hull, as one that ended would", async () => {
+    const { from, passage } = barred();
+    await clearNode(db, CREW, from);
+    const a = await openNode(db, CREW, "ann", passage, 2);
+    if ("error" in a) throw new Error(a.error);
+    const row = (await getZoneRow(db, a.code))!;
+    const state = createZone(row.code, row.seed, JSON.parse(row.options_json) as ZoneOptions);
+    const v = state.options.voyage!;
+    // Out at sea she took some damage before the crew turned back.
+    sql.prepare("UPDATE zones SET state_json = ? WHERE code = ?").run(JSON.stringify({ ...state, voyage: { ...state.voyage!, hull: v.hull - 3 } }), a.code);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ code: a.code });
+    const ship = sql.prepare("SELECT hull FROM crew_ships WHERE crew_id = ?").get(CREW) as { hull: number };
+    expect(ship.hull).toBe(v.hull - 3);
+  });
+
+  it("is refused in a fight, with a crewmate still out there, for another crew's map, and when the map is over", async () => {
+    const node = first();
+    const a = await went(node);
+    // Bo is out on it: not Ann's to pull from under them. Her own party would go with her.
+    await setPresence(db, "bo", a.code, false);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ status: 409, error: expect.stringMatching(/Bo is still out there/) });
+    // Ann herself being out there is no bar.
+    await setPresence(db, "bo", "ZZZZ", false);
+    await setPresence(db, "ann", a.code, false);
+    sql.prepare("UPDATE zones SET status = 'fight' WHERE code = ?").run(a.code);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ status: 409, error: expect.stringMatching(/fight/) });
+    sql.prepare("UPDATE zones SET status = 'open' WHERE code = ?").run(a.code);
+    expect(await abandonMap(db, OTHER, "cy", a.code)).toMatchObject({ status: 403 });
+    expect(await abandonMap(db, CREW, "ann", 7)).toMatchObject({ status: 400 });
+    expect(await abandonMap(db, CREW, "ann", "NOPE")).toMatchObject({ status: 403 });
+    expect((await getZoneRow(db, a.code))!.status).toBe("open");
+    // Let go once, it is over: a second ask is refused, and so is one for a map already cleared.
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ code: a.code });
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ status: 409 });
+    sql.prepare("UPDATE zones SET status = 'cleared' WHERE code = ?").run(a.code);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ status: 409, error: expect.stringMatching(/cleared/) });
   });
 });
 
@@ -259,8 +331,8 @@ describe("lodestones", () => {
     expect((await openNode(db, CREW, "ann", node, 2)) as { fresh: boolean }).toMatchObject({ fresh: true });
     await clearNode(db, CREW, node);
     // Beyond it: refused without one, with one that is not held, and with nonsense.
-    expect(await openNode(db, CREW, "ann", far, 2)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a lodestone/) });
-    expect(await openNode(db, CREW, "ann", far, 2, "")).toMatchObject({ status: 409, error: expect.stringMatching(/You have no plain lodestone/) });
+    expect(await openNode(db, CREW, "ann", far, 2)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a charter/) });
+    expect(await openNode(db, CREW, "ann", far, 2, "")).toMatchObject({ status: 409, error: expect.stringMatching(/You have no blank charter/) });
     expect(await openNode(db, CREW, "ann", far, 2, "rainy")).toMatchObject({ status: 400 });
     give("bo");
     // Bo's stone is not Ann's.
@@ -297,14 +369,14 @@ describe("lodestones", () => {
     expect((await chartFor(db, CREW)).nodes.find((n) => n.id === node)!.stone).toBeUndefined();
   });
 
-  it("a plain one can be cut from stone and iron, and not without them", async () => {
-    expect(await cutStone(db, "ann")).toMatch(/stone and iron/);
+  it("a blank one can be drawn up from fur and wood, and not without them", async () => {
+    expect(await cutStone(db, "ann")).toMatch(/fur and wood/);
     for (const [kind, qty] of Object.entries(PLAIN_STONE_COST)) sql.prepare("INSERT INTO resources (player_id, kind, qty) VALUES ('ann', ?, ?)").run(kind, qty! * 2 + 1);
     expect(await cutStone(db, "ann")).toBeNull();
     expect(await cutStone(db, "ann")).toBeNull();
     expect(await lodestonesOf(db, "ann")).toEqual([{ stone: [], qty: 2 }]);
     // What was left is not enough for a third.
-    expect(await cutStone(db, "ann")).toMatch(/stone and iron/);
+    expect(await cutStone(db, "ann")).toMatch(/fur and wood/);
     expect(sql.prepare("SELECT kind, qty FROM resources WHERE player_id = 'ann' ORDER BY kind").all()).toEqual(Object.keys(PLAIN_STONE_COST).sort().map((kind) => ({ kind, qty: 1 })));
   });
 });
@@ -326,7 +398,7 @@ describe("the town chest", () => {
 
   it("starts with a chest, a tab for materials and one for lodestones, all empty, and makes them once", async () => {
     const chest = await chestFor(db, CREW);
-    expect(chest.tabs.map((t) => [t.name, t.kind])).toEqual([["Chest", "general"], ["Materials", "materials"], ["Lodestones", "lodestones"]]);
+    expect(chest.tabs.map((t) => [t.name, t.kind])).toEqual([["Chest", "general"], ["Materials", "materials"], ["Charters", "lodestones"]]);
     expect(chest.tabs.every((t) => t.gear.length === 0 && t.stacks.length === 0)).toBe(true);
     expect(chest.nextTab).toBe(townTabCost(1));
     expect((await chestFor(db, CREW)).tabs.map((t) => t.id)).toEqual(chest.tabs.map((t) => t.id));
@@ -466,7 +538,7 @@ describe("the town chest", () => {
     sql.prepare("UPDATE characters SET gold = ? WHERE player_id = 'bo'").run(cost + townTabCost(2) - 1);
     expect(await chestBuyTab(db, CREW, "bo", "  Spare   gear ")).toBeNull();
     const chest = await chestFor(db, CREW);
-    expect(chest.tabs.map((t) => [t.name, t.kind])).toEqual([["Chest", "general"], ["Materials", "materials"], ["Lodestones", "lodestones"], ["Spare gear", "general"]]);
+    expect(chest.tabs.map((t) => [t.name, t.kind])).toEqual([["Chest", "general"], ["Materials", "materials"], ["Charters", "lodestones"], ["Spare gear", "general"]]);
     expect(chest.nextTab).toBe(townTabCost(2));
     expect(townTabCost(2)).toBeGreaterThan(cost);
     expect(gold("bo")).toBe(townTabCost(2) - 1);
@@ -546,7 +618,7 @@ describe("the Lapidary: the lodestone bench, and gems", () => {
     expect(gems()).toBe(3);
     expect(gold("ann")).toBe(had + 2 * GEM_PRICE);
     // The stall sends them on: nothing is taken and nothing paid.
-    expect(await sellMaterial(db, "ann", "gem", 1)).toMatch(/Lapidary/);
+    expect(await sellMaterial(db, "ann", "gem", 1)).toMatch(/Charter & Trade/);
     expect(gems()).toBe(3);
     expect(await sellGems(db, "ann", 3)).toBe(3 * GEM_PRICE);
     expect(gems()).toBe(0);
@@ -577,7 +649,7 @@ describe("the Lapidary: the lodestone bench, and gems", () => {
     expect(await fuseStones(db, "ann", ["hardy", "hardy", "hardy"])).toMatch(/no longer have/);
     expect(await fuseStones(db, "ann", ["hardy", "hardy", ""])).toMatch(/same number/);
     expect(await fuseStones(db, "ann", ["hardy", "hardy"])).toMatch(/takes 3/);
-    expect(await fuseStones(db, "ann", ["hardy", "hardy", "rainy"])).toMatch(/no lodestone/);
+    expect(await fuseStones(db, "ann", ["hardy", "hardy", "rainy"])).toMatch(/no charter/);
     expect(await fuseStones(db, "ann", "hardy")).toMatch(/takes 3/);
     // Bo's are not Ann's.
     for (let i = 0; i < 3; i++) give("bo", ["swift"]);
@@ -638,8 +710,8 @@ describe("ranks and boons", () => {
     expect(await lodestonesOf(db, "ann")).toEqual([{ stone: ["hardy2", "swift"], qty: 1 }]);
     expect((sql.prepare("SELECT gold FROM characters WHERE player_id = 'ann'").get() as { gold: number }).gold).toBe(0);
     // What cannot be: a thing it does not carry, the rank it used to have, a stone not held.
-    expect(await temperStone(db, "ann", "hardy2+swift", "savage")).toMatch(/does not carry/);
-    expect(await temperStone(db, "ann", "hardy2+swift", "hardy")).toMatch(/does not carry/);
+    expect(await temperStone(db, "ann", "hardy2+swift", "savage")).toMatch(/does not say/);
+    expect(await temperStone(db, "ann", "hardy2+swift", "hardy")).toMatch(/does not say/);
     expect(await temperStone(db, "ann", "hardy+swift", "hardy")).toMatch(/no longer have/);
     give("ann", ["swift2"]);
     expect(await temperStone(db, "ann", "swift2", "swift2")).toMatch(/as much of it/);
@@ -654,5 +726,98 @@ describe("ranks and boons", () => {
     expect(options.mods).toEqual(["hardy2", "gilded"]);
     expect(modsOf(options)).toMatchObject({ hp: 1.65, gold: 0.33 });
     expect((await chartFor(db, CREW)).nodes.find((n) => n.id === node)!.stone).toEqual(["hardy2", "gilded"]);
+  });
+});
+
+describe("a sea passage on the way", () => {
+  it("sets out on the water first for a place past it, bound there; a charter with a pilot's soundings slips past and leaves it unbeaten", async () => {
+    const { from, node, passage } = barred();
+    await went(from);
+    await clearNode(db, CREW, from);
+    expect((await states()).get(node)).toBe("beyond");
+    expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)).toMatchObject({ state: "open", kind: "salvage" });
+    // A plain charter: the ship sets out on the passage, bound for the place past it, the charter spent and carried.
+    give("ann");
+    const scouted = await scoutNode(db, CREW, node, "");
+    expect(scouted).toMatchObject({ node, site: "Open sea" });
+    expect("place" in scouted && scouted.place).toMatch(/by Salvage waters/);
+    const bound = await openNode(db, CREW, "ann", node, 2, "");
+    if ("error" in bound) throw new Error(bound.error);
+    const voyage = (await getZoneRow(db, bound.code))!;
+    expect(voyage).toMatchObject({ node: passage });
+    expect((JSON.parse(voyage.options_json) as ZoneOptions).voyage?.bound).toMatchObject({ node, stone: "" });
+    await db.prepare("DELETE FROM atlas_nodes WHERE crew_id = ? AND node = ?").bind(CREW, passage).run();
+    // Soundings on the charter: the ship slips past, and the passage is as it was.
+    give("ann", ["piloted"]);
+    const slipped = await openNode(db, CREW, "ann", node, 2, "piloted");
+    expect(slipped).toMatchObject({ fresh: true });
+    expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)!.state).toBe("open");
+  });
+
+  it("is calm once beaten: the place past it is open to a plain charter", async () => {
+    const { from, node, passage } = barred();
+    await clearNode(db, CREW, from);
+    await clearNode(db, CREW, passage);
+    expect((await states()).get(node)).toBe("open");
+    expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)!.state).toBe("cleared");
+    expect(await went(node)).toMatchObject({ fresh: true });
+  });
+});
+
+describe("making landfall past a passage", () => {
+  it("lands the crew at the place they set out for once through the water, with the charter carried, spending nothing more", async () => {
+    const { from, node, passage } = barred();
+    await clearNode(db, CREW, from);
+    give("ann");
+    const bound = await openNode(db, CREW, "ann", node, 2, "");
+    if ("error" in bound) throw new Error(bound.error);
+    // Not through yet: no landfall.
+    expect(await makeLandfall(db, CREW, "ann", bound.code)).toMatchObject({ status: 409 });
+    await clearNode(db, CREW, passage);
+    const landed = await makeLandfall(db, CREW, "ann", bound.code);
+    if ("error" in landed) throw new Error(landed.error);
+    expect(landed.fresh).toBe(true);
+    expect(await getZoneRow(db, landed.code)).toMatchObject({ kind: "atlas", node });
+    // The rest of the crew asking after: the same map.
+    expect(await makeLandfall(db, CREW, "bob", bound.code)).toMatchObject({ code: landed.code, fresh: false });
+  });
+});
+
+describe("sailing a passage", () => {
+  it("makes a voyage for it (a deck at sea, no charter spent), the same one for whoever follows, and beating it clears it on the chart", async () => {
+    const { from, node, passage } = barred();
+    await clearNode(db, CREW, from);
+    const a = await openNode(db, CREW, "ann", passage, 2);
+    if ("error" in a) throw new Error(a.error);
+    expect(a.fresh).toBe(true);
+    const zone = (await getZoneRow(db, a.code))!;
+    expect(zone).toMatchObject({ kind: "atlas", crew_id: CREW, node: passage, status: "open" });
+    const options = JSON.parse(zone.options_json) as ZoneOptions;
+    expect(options).toMatchObject({ party: 2, name: "Salvage waters", voyage: { deck: { cols: 3, rows: 8 } } });
+    expect(options.tier).toBeUndefined();
+    expect(await openNode(db, CREW, "bo", passage, 1)).toEqual({ code: a.code, fresh: false });
+    expect(await scoutNode(db, CREW, passage)).toEqual({ live: a.code });
+    // The chart shows it under way; the place past it is still beyond it.
+    expect((await chartFor(db, CREW)).passages.find((p) => p.id === passage)).toMatchObject({ state: "open", zone: a.code });
+    expect((await states()).get(node)).toBe("beyond");
+    await clearNode(db, CREW, passage);
+    expect((await states()).get(node)).toBe("open");
+    expect(await openNode(db, CREW, "ann", passage, 2)).toMatchObject({ status: 409 });
+  });
+
+  it("refuses calm water, water no route reaches yet, and a ship that went down is not still sailing", async () => {
+    const { from, passage } = barred();
+    expect(await openNode(db, CREW, "ann", passage, 2)).toMatchObject({ status: 409, error: expect.stringMatching(/No route runs to that water/) });
+    const calm = atlasPassage(atlasSeed(CREW), ATLAS_HOME, from)!;
+    expect(calm.kind).toBe("calm");
+    expect(await openNode(db, CREW, "ann", calm.id, 2)).toMatchObject({ status: 409, error: expect.stringMatching(/calm/) });
+    await clearNode(db, CREW, from);
+    const a = await openNode(db, CREW, "ann", passage, 2);
+    if ("error" in a) throw new Error(a.error);
+    // She was sunk: the next to set out gets a fresh voyage.
+    sql.prepare("UPDATE zones SET status = 'lost' WHERE code = ?").run(a.code);
+    const b = await openNode(db, CREW, "ann", passage, 2);
+    expect(b).toMatchObject({ fresh: true });
+    expect("code" in b && b.code).not.toBe(a.code);
   });
 });

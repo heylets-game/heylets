@@ -295,10 +295,10 @@ describe("built-in sounds", () => {
     expect(builtIn.length).toBeGreaterThan(1);
   });
 
-  it("lists each built-in take as a one-channel file the library renders rather than fetches", () => {
+  it("lists each built-in take as a file the library renders rather than fetches: one channel, but two for the sea's beds", () => {
     for (const key of keys) {
       expect(index[key].synth, key).toBe(true);
-      expect(index[key].channels).toBe(1);
+      expect(index[key].channels, key).toBe(/^synth\/sea\/(swell|surge)_/.test(key) ? 2 : 1);
       expect(index[key].duration).toBeGreaterThan(0);
     }
   });

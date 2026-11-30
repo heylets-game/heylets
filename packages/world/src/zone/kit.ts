@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, type AbilityDef, type EffectKind, type Inflict, type Retort } from "../content";
+import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, type AbilityDef, type EffectKind, type Element, type Inflict, type Retort } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
@@ -894,6 +894,8 @@ export const POTION_PCT = 25;
 
 export interface ThrowableDef {
   name: string;
+  /** What its hits are made of, if more than a blow (content.ts Element). */
+  element?: Element;
   blurb: string;
   /** How far from where it lands it reaches. */
   radius: number;
@@ -937,6 +939,7 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
   },
   fire: {
     name: "Fire bomb",
+    element: "fire",
     blurb: "Bursts into flame: damage to everyone near, and fire left burning for 2 rounds.",
     radius: 1,
     damage: { n: 2, d: 6, plus: 0 },
@@ -1018,9 +1021,11 @@ export function commonCostFor(unit: Pick<Unit, "kind" | "traits">, what: CommonA
 // ---------- enemies ----------
 
 /** What an enemy's ability does besides its damage, when it lands. */
-export type EnemyAttackKit = Omit<EnemyAbilityDef, "id" | "name" | "damage" | "potency" | "weight" | "cost" | "cooldown" | "behaviour" | "heal" | "aftershock" | "scales" | "shape" | "range"> & {
+export type EnemyAttackKit = Omit<EnemyAbilityDef, "id" | "name" | "damage" | "potency" | "weight" | "cost" | "cooldown" | "behaviour" | "heal" | "aftershock" | "scales" | "shape" | "range" | "hull"> & {
   /** What it heals each of its side it lands on (EnemyAbilityDef `heal`), grown with level. */
   heal?: Dice;
+  /** What it takes off the hull of the ship it is beside (EnemyAbilityDef `hull`), grown with level. */
+  hull?: Dice;
   /** Its second shaking (EnemyAbilityDef `aftershock`), its damage grown with level as the first's is. */
   aftershock?: { dice: Dice; saveOr?: Inflict };
 };
@@ -1081,6 +1086,11 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   guardian: {},
   shade: {},
   bat: { fly: true },
+  // It never moves: it stays where it surfaced, and shoots from there.
+  squid: { mind: SHOOTER },
+  // A kraken and its arms never move: what each can reach from where it came up is all it does.
+  kraken: { mind: SHOOTER },
+  kraken_arm: { mind: SHOOTER },
   skeleton: {},
   slime: {},
   haunt: {},
@@ -1170,8 +1180,9 @@ function buildStrike(id: string, level: number, more: number): EnemyStrike | und
   if (!a || a.aura) return undefined;
   const burst = a.shape === "burst";
   // What the ability says besides its numbers goes into its kit as written; the numbers that grow with level are worked out here.
-  const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, behaviour: _behaviour, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, ...rest } = a;
+  const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, behaviour: _behaviour, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, hull: _hull, ...rest } = a;
   const heal = a.heal ? Object.freeze(diceFor(scaled(a.heal, a.scales?.heal ?? DEFAULT_SCALE, level))) : undefined;
+  const hull = a.hull ? Object.freeze(diceFor(scaled(a.hull, a.scales?.damage ?? DEFAULT_SCALE, level))) : undefined;
   const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(diceFor(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, level) + edge)), saveOr: a.aftershock.saveOr }) : undefined;
   return Object.freeze({
     id,
@@ -1190,6 +1201,7 @@ function buildStrike(id: string, level: number, more: number): EnemyStrike | und
     kit: Object.freeze({
       ...rest,
       ...(heal ? { heal } : {}),
+      ...(hull ? { hull } : {}),
       ...(aftershock ? { aftershock } : {}),
     }),
   });
@@ -1205,9 +1217,27 @@ export const enemyStrikes = (kind: string, level: number, more = 0): EnemyStrike
 export const unitStrike = (state: Pick<ZoneState, "options">, unit: Unit, id: string): EnemyStrike | undefined =>
   unit.abilities.includes(id) ? abilityStrikes([id], unit.level, modsOf(state.options).edge)[0] : undefined;
 
-/** What this enemy can do just now: its own abilities, those that are ready, on this map. */
-export const unitStrikes = (state: Pick<ZoneState, "options">, unit: Unit): EnemyStrike[] =>
-  abilityStrikes(unit.abilities, unit.level, modsOf(state.options).edge).filter((s) => !(unit.cooldowns[s.id] > 0));
+/** Whether this unit has hold of the ship just now (Mast Grip, EnemyAbilityDef `grip`): it took hold this fight and has not let go. */
+export const gripping = (state: Pick<ZoneState, "encounter">, unit: Unit): boolean => !!unit.grip && !unit.down && !!state.encounter && state.encounter.round <= unit.grip.until;
+
+/** Whether this unit, or any of its own group (a Kraken's arms), has hold of the ship just now (`gripping`). */
+export const holdsShip = (state: Pick<ZoneState, "units" | "encounter">, unit: Unit): boolean =>
+  state.units.some((u) => u.side === unit.side && (u.id === unit.id || (!!unit.group && u.group === unit.group)) && gripping(state, u));
+
+/**
+ * What this enemy can do just now: its own abilities, those that are ready, on this map. While its own have hold of
+ * the ship (EnemyAbilityDef `whileGripping`), one kept back waits until they let go ("never"), and one that reaches
+ * further then (`range`) does.
+ */
+export const unitStrikes = (state: Pick<ZoneState, "options" | "units" | "encounter">, unit: Unit): EnemyStrike[] => {
+  const held = holdsShip(state, unit);
+  return abilityStrikes(unit.abilities, unit.level, modsOf(state.options).edge)
+    .filter((s) => !(unit.cooldowns[s.id] > 0) && !(ENEMY_ABILITIES[s.id]?.whileGripping === "never" && held))
+    .map((s) => {
+      const gripping = ENEMY_ABILITIES[s.id]?.whileGripping;
+      return held && typeof gripping === "object" ? { ...s, range: gripping.range } : s;
+    });
+};
 
 /** What a hero's attack has to roll to hit this kind, as its entry sets it. */
 export const enemyDefence = (kind: string): number => ENEMIES[kind]?.defence ?? 10;

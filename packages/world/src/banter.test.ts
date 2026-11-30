@@ -51,8 +51,9 @@ describe("the townsfolk talking among themselves", () => {
           const pb = regularAbout(CREW, b.slice(8) as never, lines[0].at).pos;
           expect(hexDistance(pa, pb)).toBeLessThanOrEqual(place === "harbor" ? 4 : 2);
         }
-        // Old Tam and Hollis never leave the pub.
-        if (place === "harbor") expect([a, b].some((u) => u === "barkeep" || u === "dealer")).toBe(false);
+        // Old Tam never leaves the pub, and Hollis is not in it.
+        if (place === "harbor") expect([a, b].some((u) => u === "barkeep")).toBe(false);
+        expect([a, b]).not.toContain("dealer");
       }
     }
   });

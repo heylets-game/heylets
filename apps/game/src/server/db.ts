@@ -29,6 +29,7 @@ export { buyShopItem, getShop, sellItem, sellMaterial, type ShopView } from "./d
 export { heroInitFor, publicHero } from "./db/heroes";
 export { rerollOldGear } from "./db/reroll";
 export { orderAtPub } from "./db/pub";
+export { crewShipState, mendShip, shipOf, wearShip } from "./db/ships";
 export { applyZoneGrant } from "./db/rewards";
 export { createCrew, crewFor, getCrew, harborBoard, joinCrew, leaveCrew, refreshHarbor, worldsOfAccount, type AccountWorld, type Crew } from "./db/crews";
 export { buyPlot, fillBin, hasShack, homeOf, plotOf } from "./db/plots";

@@ -4,7 +4,7 @@
 
 export const HATS = ["helm", "wizard", "hood", "horns", "leaves", "feather", "tricorn", "circlet", "brim", "turban", "kerchief", "watchcap", "greathelm", "diver", "coral", "lamphelm", "none"] as const;
 export type Hat = (typeof HATS)[number];
-export const LOOK_WEAPONS = ["sword", "staff", "daggers", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "cutlass", "pager_axe", "blunderbuss", "coral_staff", "mace", "maul", "root_staff", "none"] as const;
+export const LOOK_WEAPONS = ["sword", "staff", "daggers", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "pager_axe", "blunderbuss", "coral_staff", "mace", "maul", "root_staff", "none"] as const;
 export type Weapon = (typeof LOOK_WEAPONS)[number];
 
 export interface Look {
@@ -116,7 +116,7 @@ export const LOOKS: Record<string, Look> = {
   regular_wen: { skin: "#c9a27c", hair: "#5a3d22", body: "#d8cfb4", legs: "#4a3a26", accent: "#e8dcc0", hat: "none", weapon: "club", bandana: "#5a3d22", sleeveless: true, apron: "#8a6440", boots: "#3a2c22" },
   regular_moss: { skin: "#f1c9a5", hair: "#ececec", body: "#3f6fa8", legs: "#2d357a", accent: "#f2d675", hat: "brim", hatColor: "#d1a83c", weapon: "lantern", coat: true, coatColor: "#d1a83c", coatTrim: "#a8862a", mustache: "bushy", boots: "#2a2420" },
   regular_dacey: { skin: "#b07a52", hair: "#1a1424", body: "#3a3030", legs: "#1f1f1f", accent: "#b9433d", hat: "none", weapon: "pack", bandana: "#b9433d", coat: true, coatColor: "#20242b", coatTrim: "#141820", straps: "#3a2a1c", boots: "#141414" },
-  // The dealer by the pillar in the pub (packages/world/src/pub.ts): an old first mate who finds work for others now,
+  // Hollis, the trader at his counter in Charter & Trade (packages/world/src/keepers.ts): an old first mate who finds work for others now,
   // in a red knit cap, a striped shirt under a plain navy pea coat, a grey mustache, and his scroll of terms.
   dealer: { skin: "#e3b48c", hair: "#8a8a90", body: "#e8dfcc", legs: "#2a3040", accent: "#c9a24a", hat: "watchcap", hatColor: "#9a3a2c", weapon: "scroll", coat: true, coatColor: "#26324a", coatTrim: "#1a2233", stripes: "#26324a", mustache: "bushy", boots: "#2a2220" },
   // The keepers of the smithy and the apothecary (packages/world/src/keepers.ts): the smith bare-armed in a leather apron
@@ -127,14 +127,17 @@ export const LOOKS: Record<string, Look> = {
   // The galley's cook: a big, weathered man with small beady eyes, a great red nose and a heavy black mustache, in a slate shirt under a stained linen
   // apron, a cook's cloth cap wound round his head, and the cleaver he is never seen without.
   keeper_cook: { skin: "#c98f68", hair: "#2a1c14", body: "#5f6f7a", legs: "#4a3a2e", accent: "#7a3a22", hat: "turban", hatColor: "#ece7d8", weapon: "cleaver", mustache: "walrus", apron: "#e2d9c2", nose: "bulbous", eyes: "beady" },
-  // The lapidary: a spare, grey-haired woman with narrow eyes, a brass loupe over one of them on a leather band, in a
-  // blue-grey shirt with the sleeves off under a canvas apron pale with stone dust, and in her hand the dop she holds
-  // a stone to the wheel with.
-  keeper_lapidary: { skin: "#e3bd9c", hair: "#7c828f", hairStyle: "bun", body: "#4f6478", legs: "#3a3d48", accent: "#7fd0ff", hat: "none", weapon: "dop", sleeveless: true, apron: "#b9b3a4", loupe: "#c79a3e", eyes: "narrow", boots: "#2a2622" },
+  // The chartmaker (the lapidary, in the code): a spare, grey-haired woman with narrow eyes, in a blue-grey shirt with
+  // the sleeves off under a canvas apron, and in her hand the magnifying glass she goes over a chart with.
+  keeper_lapidary: { skin: "#e3bd9c", hair: "#7c828f", hairStyle: "bun", body: "#4f6478", legs: "#3a3d48", accent: "#7fd0ff", hat: "none", weapon: "magnifier", sleeveless: true, apron: "#b9b3a4", eyes: "narrow", boots: "#2a2622" },
   // The fishmonger at the shack by the pier (packages/world/src/fishmonger.ts): an old sailor gone ashore, in a
   // yellow oilskin raincoat with the hood up over a navy jersey, a grizzled full beard and a scowl, and black sea
   // boots; empty-handed. (Old Moss wears oilskins too, but a sou'wester and no hood or beard.)
   keeper_fishmonger: { skin: "#c98f68", hair: "#8a8a86", body: "#25324a", legs: "#2a2f38", accent: "#f2c230", hat: "hood", hatColor: "#f2c230", hoodTrim: "#c99a1a", weapon: "none", coat: true, coatColor: "#f2c230", coatTrim: "#c99a1a", beard: "full", mustache: "bushy", eyes: "fierce", nose: "broad", boots: "#16181c" },
+  // The boatman who pilots the crew's ferry (packages/world/src/voyage/ships.ts, FERRY): a weathered man in a navy
+  // watch cap, a striped jersey under a brown leather vest, a walrus mustache and tall boots, empty-handed (his
+  // hands are on the tiller: figures.ts `grip`).
+  keeper_ferryman: { skin: "#b9805a", hair: "#7a6a58", body: "#e3dccb", legs: "#4a4034", accent: "#c99a3a", hat: "watchcap", hatColor: "#2d3a5a", weapon: "none", stripes: "#2d3a5a", vest: "#6b4a2e", mustache: "walrus", nose: "broad", boots: "#2a2220" },
   // Nell Ashby, who sells wallpaper, floors and roof colours from her stall by the market stall (packages/world/src/
   // finishes.ts): auburn hair up in a bun out of the paste, a cream blouse under a sage waistcoat, a terracotta
   // apron with her shears in its pocket, and a roll of paper in her hand.

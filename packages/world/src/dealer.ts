@@ -1,4 +1,4 @@
-// Hollis Crane, by the pillar at the end of the pub's bar: the Harbor's dealer in materials. He buys what you bring
+// Hollis Crane, at his counter in Charter & Trade on the docks: the Harbor's trader in materials. He buys what you bring
 // in from the woods, the quarry and the maps, sells what you are short of, and offers supply contracts that run over
 // a few days.
 //

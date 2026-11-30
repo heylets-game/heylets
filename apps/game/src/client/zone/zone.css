@@ -95,3 +95,11 @@
 .zone-ask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 14, 0.45); z-index: 30; }
 .zone-ask .panel { max-width: 340px; text-align: center; }
 .zone-ask-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+/* An enemy's traits on its card (EnemyDef weakTo, regen: enemyTraits). */
+.zone-tip-trait { margin-top: 2px; font-size: 12px; }
+.zone-tip-trait strong { color: #ffcf8a; font-weight: 600; }
+
+/* The vote to abandon the map (AbandonVote.tsx): a card at the top of the view, under the bar. */
+.vote-card { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); z-index: 41; width: min(380px, calc(100% - 24px)); padding: 10px 14px; display: grid; gap: 6px; }
+.vote-card p { margin: 0; }
+.vote-card .row { display: flex; gap: 8px; align-items: center; }

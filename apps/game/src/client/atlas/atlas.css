@@ -43,27 +43,29 @@
 @keyframes atlas-opening { 0% { opacity: 0; } 14% { opacity: 1; } 68% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes atlas-opening-title { 0% { letter-spacing: 0.3em; scale: 0.9; } 100% { letter-spacing: 0.04em; scale: 1.04; } }
 /* Until it is over, nothing else is in the way of the view. */
-.atlas-top, .atlas-tags { transition: opacity 0.7s ease, translate 0.7s ease; }
-.atlas-view.opening .atlas-top { opacity: 0; translate: 0 -18px; }
+.atlas-top, .atlas-tags, .atlas-bar { transition: opacity 0.7s ease, translate 0.7s ease; }
+.atlas-view.opening .atlas-top, .atlas-view.opening .atlas-bar { opacity: 0; translate: 0 -18px; }
 .atlas-view.opening .atlas-tags { opacity: 0; }
 
 /* ---------- along the top ---------- */
-.atlas-top { position: absolute; top: 12px; left: 0; right: 0; z-index: 12; display: flex; justify-content: center; pointer-events: none; }
-.atlas-heading { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-/* The title is a pennant like a window's, but stands on its own here. */
-.atlas-top .win-plate.atlas-title { position: static; transform: none; font-size: 22px; }
-/* How far the crew has got, under the title. */
-.atlas-reckoning { padding: 1px 10px 2px; font-family: var(--font-head, serif); font-size: 13px; letter-spacing: 0.08em; color: #fff1c9; background: rgba(14, 16, 26, 0.7); border-radius: 9px; text-shadow: 0 1px 0 #000; }
-.atlas-close { position: absolute; top: 0; right: 56px; pointer-events: auto; }
+/* The bar is the walk-in places' (ui/topbar.css); here it can run wider, with no player list beside it. */
+.atlas-bar.top-bar { max-width: calc(100% - 24px); }
+/* What went wrong (or the atlas out of reach), in the middle under the bar. */
+.atlas-top { position: absolute; top: 64px; left: 0; right: 0; z-index: 12; display: flex; justify-content: center; pointer-events: none; }
+.atlas-reckoning { padding: 2px 12px 3px; font-family: var(--font-head, serif); font-size: 13px; letter-spacing: 0.06em; color: #fff1c9; background: rgba(24, 12, 10, 0.88); border: 2px solid #1c0d0e; box-shadow: 0 0 0 1px #6b3524; text-shadow: 0 1px 0 #000; }
 
 /* ---------- the place picked: a small panel beside it ---------- */
 /* Placed by hand each frame: its top left corner is where the panel's is. */
 .atlas-panel-at { position: absolute; left: 0; top: 0; z-index: 11; will-change: transform; }
 .atlas-panel { position: relative; display: flex; flex-direction: column; gap: 7px; width: 250px; padding: 12px 12px 10px; }
-.atlas-panel h3 { margin: 0 18px 0 0; font-family: var(--font-title, serif); font-size: 22px; line-height: 1.05; text-transform: none; letter-spacing: 0.01em; }
-.atlas-panel p { margin: 0; }
-.atlas-panel-shut { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; line-height: 1; font-size: 16px; background: none; border: none; box-shadow: none; color: var(--muted); }
-.atlas-panel-shut:hover { color: #fff; background: none; }
+.atlas-panel h3, .atlas-sea h3 { margin: 0 22px 0 0; font-family: var(--font-title, serif); font-size: 22px; font-weight: normal; line-height: 1.05; text-transform: none; letter-spacing: 0.01em; color: var(--t-brass-hi); text-shadow: 0 1px 0 #000; }
+.atlas-panel p, .atlas-sea p { margin: 0; }
+.timber button.atlas-panel-shut { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; padding: 0; line-height: 1; font-size: 16px; }
+/* A sea passage picked: a card in the top left, under the bar. */
+.atlas-sea { position: absolute; left: 12px; top: 68px; z-index: 11; display: flex; flex-direction: column; gap: 7px; width: 290px; padding: 12px 12px 10px; }
+/* The way on from a card: its buttons a little bigger than the bar's, the first one green. */
+.timber .atlas-go button { height: 30px; padding: 0 14px; font-size: 14px; }
+.timber .atlas-go button.small { height: 26px; padding: 0 9px; font-size: 12px; }
 /* One line of what there is to know at a glance. */
 .atlas-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-family: var(--font-head, serif); font-size: 13px; }
 .atlas-own { display: inline-flex; gap: 5px; margin-left: auto; }
@@ -71,7 +73,8 @@
 .atlas-own i.enemy { background: #e0453a; }
 .atlas-own i.boon { background: #f4c64e; }
 .atlas-bounty strong { color: var(--gold, #f4c64e); }
-.atlas-go { display: flex; align-items: center; gap: 8px; }
+.atlas-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.atlas-go button { white-space: nowrap; }
 .atlas-even { font-family: var(--font-head, serif); color: var(--gold, #f4c64e); }
 /* The climate a place lies in, in that climate's own colour. */
 /* What a place's map is made of: one line of plain words, the climate in its own colour. */
@@ -80,24 +83,27 @@
 .atlas-clime.greenwood { color: #8fcf6a; } .atlas-clime.frost { color: #cfe8f7; } .atlas-clime.dunes { color: #e8c07a; } .atlas-clime.mire { color: #9aa86a; } .atlas-clime.ash { color: #ff8a55; }
 /* The place's one slot, and the lodestones in your pack to put into it. */
 .atlas-slot-row { display: flex; align-items: center; gap: 10px; }
-.atlas-slot {
+.atlas-view button.atlas-slot {
   flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 4px;
   background: radial-gradient(circle at 50% 45%, rgba(63, 169, 255, 0.16), rgba(8, 10, 20, 0.7) 70%); border: 2px dashed rgba(120, 180, 240, 0.55);
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
 }
-.atlas-slot.filled { border-style: solid; border-color: #6fc0ff; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 12px rgba(90, 180, 255, 0.55); cursor: pointer; }
-.atlas-slot.wanting { animation: atlas-slot-wants 1.8s ease-in-out infinite; }
+.atlas-view button.atlas-slot.filled { border-style: solid; border-color: #6fc0ff; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 12px rgba(90, 180, 255, 0.55); cursor: pointer; }
+.atlas-view button.atlas-slot.wanting { animation: atlas-slot-wants 1.8s ease-in-out infinite; }
 @keyframes atlas-slot-wants { 50% { border-color: #cfe9ff; box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 0 10px rgba(120, 190, 255, 0.5); } }
-.atlas-slot[aria-disabled="true"] { cursor: default; }
+.atlas-view button.atlas-slot[aria-disabled="true"] { cursor: default; }
 /* With the bag open, the empty slot is where a lodestone is to be dropped. */
-.atlas-view:has(.bag-overlay) .atlas-slot:not(.filled) { border-color: #cfe9ff; }
-.atlas-slot-row.shut .atlas-slot { border-style: solid; border-color: rgba(120, 132, 160, 0.6); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6); cursor: default; }
+.atlas-view:has(.bag-overlay) button.atlas-slot:not(.filled) { border-color: #cfe9ff; }
+.atlas-view .atlas-slot-row.shut button.atlas-slot { border-style: solid; border-color: rgba(120, 132, 160, 0.6); box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6); cursor: default; }
 .atlas-pack { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
-.atlas-pack-stone { position: relative; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; background: rgba(8, 10, 20, 0.6); border: 1px solid var(--line); border-radius: 3px; cursor: grab; }
-.atlas-pack-stone:hover { border-color: #6fc0ff; }
-.atlas-pack-stone.chosen { border-color: #6fc0ff; opacity: 0.45; }
+.atlas-view button.atlas-pack-stone { position: relative; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; background: rgba(8, 10, 20, 0.6); border: 1px solid var(--line); border-radius: 3px; cursor: grab; }
+.atlas-view button.atlas-pack-stone:hover { border-color: #6fc0ff; }
+.atlas-view button.atlas-pack-stone.chosen { border-color: #6fc0ff; opacity: 0.45; }
 /* Cut a plain one: the last square of the row. */
-.atlas-pack-stone.cut { font-size: 20px; line-height: 1; color: var(--muted); border-style: dashed; cursor: pointer; }
+.atlas-view button.atlas-pack-stone.cut { font-size: 20px; line-height: 1; color: var(--muted); border-style: dashed; cursor: pointer; }
+/* Inside the wood (.timber) a button is a block of timber: the slot and the charters keep their own look, lit and pressed alike. */
+.atlas-view .timber button.atlas-slot:hover:not(:disabled), .atlas-view .timber button.atlas-slot:active:not(:disabled) { background: radial-gradient(circle at 50% 45%, rgba(63, 169, 255, 0.22), rgba(8, 10, 20, 0.7) 70%); }
+.atlas-view .timber button.atlas-pack-stone:hover:not(:disabled), .atlas-view .timber button.atlas-pack-stone:active:not(:disabled) { background: rgba(8, 10, 20, 0.6); box-shadow: none; }
 .atlas-pack-qty { position: absolute; right: 2px; bottom: 0; font-size: 11px; font-weight: bold; color: #fff; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
 /* What the lodestone pointed at carries: a card standing out from the panel's far side. */
 .atlas-stone-card { position: absolute; left: calc(100% + 8px); top: 0; width: 230px; display: flex; flex-direction: column; gap: 6px; padding: 10px; pointer-events: none; }
@@ -113,8 +119,6 @@
 .atlas-what.lair { color: #fff; background: #8c2433; }
 .atlas-what.lookout { color: #2c2208; background: #e9dcae; }
 .atlas-what.cave { color: #e9ddff; background: #4a3a7a; }
-/* The corner under the way out: finding the Harbor again, and the dev tools. */
-.atlas-corner { position: absolute; top: 44px; right: 56px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; pointer-events: auto; }
 .atlas-reckoning.bad { color: #ffb3a8; }
 
 /* A short screen (a phone on its side): the panel of the place picked does not follow it about, where it would
@@ -127,15 +131,50 @@
 }
 /* A narrow screen: the title to one side, and what a stone carries under the panel, not beside it. */
 @media (max-width: 760px) {
-  .atlas-close { right: 8px; }
-  .atlas-corner { right: 8px; }
-  .atlas-top { justify-content: flex-start; padding-left: 8px; }
+  .atlas-top { top: 58px; }
+  .atlas-sea { left: 8px; right: 8px; width: auto; top: 58px; }
   .atlas-stone-card, .atlas-panel-at.left .atlas-stone-card { left: 0; right: auto; top: calc(100% + 6px); width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .atlas-opening, .atlas-opening-title { animation-duration: 1.2s; }
   .atlas-opening-title { animation-name: none; }
 }
-@media (prefers-reduced-motion: reduce) { .atlas-slot.wanting { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .atlas-view button.atlas-slot.wanting { animation: none; } }
 
 .atlas-what.site { color: #f3e9cf; background: #4d5a3c; }
+
+/* A place past what the crew's ship can reach: its tag says which ship is needed. */
+.atlas-what.far {
+  color: #d6ccf2;
+  background: rgba(70, 58, 110, 0.85);
+}
+
+/* The crew's ship is sailing out: a line along the foot of the chart. */
+.atlas-sailing {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  font-size: 15px;
+  white-space: nowrap;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* A silent run: the chart goes dark round the ship, as if night had fallen, and lifts again once she is in. */
+.atlas-night {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 55%, rgba(6, 10, 30, 0.35) 0%, rgba(4, 7, 22, 0.82) 70%, rgba(2, 4, 14, 0.94) 100%);
+  transition: opacity 0.6s ease;
+}
+.atlas-night.on {
+  opacity: 1;
+}

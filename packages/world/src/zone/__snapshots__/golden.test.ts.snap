@@ -323,6 +323,277 @@ exports[`golden A: enemy abilities > acid_splash 1`] = `
 ]
 `;
 
+exports[`golden A: enemy abilities > arm_lash 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "arm_lash",
+        "id": "e101",
+        "name": "Lash",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            13,
+            1,
+          ],
+          "id": "e101",
+          "kept": 1,
+          "kind": "attack",
+          "label": "Lash",
+          "ok": false,
+          "target": "ann",
+          "total": 5,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "arm_lash",
+        "actor": "e101",
+        "t": "miss",
+        "target": "ann",
+        "what": "Lash",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "arm_lash",
+        "id": "e101",
+        "name": "Lash",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+            7,
+          ],
+          "id": "e101",
+          "kept": 7,
+          "kind": "attack",
+          "label": "Lash",
+          "ok": true,
+          "target": "ann",
+          "total": 11,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "arm_lash",
+        "actor": "e101",
+        "amount": 7,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            2,
+            4,
+          ],
+          "plus": 1,
+          "total": 7,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Lash",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 893,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "arm_lash",
+        "id": "e101",
+        "name": "Lash",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+            1,
+          ],
+          "id": "e101",
+          "kept": 1,
+          "kind": "attack",
+          "label": "Lash",
+          "ok": false,
+          "target": "ann",
+          "total": 5,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "arm_lash",
+        "actor": "e101",
+        "t": "miss",
+        "target": "ann",
+        "what": "Lash",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
 exports[`golden A: enemy abilities > bat_bite 1`] = `
 [
   {
@@ -3618,6 +3889,763 @@ exports[`golden A: enemy abilities > club_smash 1`] = `
 ]
 `;
 
+exports[`golden A: enemy abilities > constrict 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "constrict",
+        "id": "e101",
+        "name": "Constrict",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            13,
+            1,
+          ],
+          "id": "e101",
+          "kept": 1,
+          "kind": "attack",
+          "label": "Constrict",
+          "ok": false,
+          "target": "ann",
+          "total": 5,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "constrict",
+        "actor": "e101",
+        "t": "miss",
+        "target": "ann",
+        "what": "Constrict",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "constrict",
+        "id": "e101",
+        "name": "Constrict",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+            7,
+          ],
+          "id": "e101",
+          "kept": 7,
+          "kind": "attack",
+          "label": "Constrict",
+          "ok": true,
+          "target": "ann",
+          "total": 11,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "constrict",
+        "actor": "e101",
+        "amount": 5,
+        "crit": false,
+        "dice": {
+          "d": 8,
+          "faces": [
+            3,
+          ],
+          "plus": 2,
+          "total": 5,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Constrict",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            11,
+          ],
+          "id": "ann",
+          "kept": 11,
+          "kind": "save",
+          "label": "Resist Constrict",
+          "ok": true,
+          "total": 12,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 895,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "constrict",
+        "id": "e101",
+        "name": "Constrict",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 4,
+          "crit": false,
+          "d20": [
+            15,
+            1,
+          ],
+          "id": "e101",
+          "kept": 1,
+          "kind": "attack",
+          "label": "Constrict",
+          "ok": false,
+          "target": "ann",
+          "total": 5,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "constrict",
+        "actor": "e101",
+        "t": "miss",
+        "target": "ann",
+        "what": "Constrict",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
+exports[`golden A: enemy abilities > crushing_beak 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "crushing_beak",
+        "id": "e101",
+        "name": "Crushing Beak",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 5,
+          "crit": false,
+          "d20": [
+            13,
+            1,
+          ],
+          "id": "e101",
+          "kept": 1,
+          "kind": "attack",
+          "label": "Crushing Beak",
+          "ok": false,
+          "target": "ann",
+          "total": 6,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "crushing_beak",
+        "actor": "e101",
+        "t": "miss",
+        "target": "ann",
+        "what": "Crushing Beak",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "crushing_beak",
+        "id": "e101",
+        "name": "Crushing Beak",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 5,
+          "crit": false,
+          "d20": [
+            15,
+            7,
+          ],
+          "id": "e101",
+          "kept": 7,
+          "kind": "attack",
+          "label": "Crushing Beak",
+          "ok": true,
+          "target": "ann",
+          "total": 12,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "crushing_beak",
+        "actor": "e101",
+        "amount": 14,
+        "crit": false,
+        "dice": {
+          "d": 10,
+          "faces": [
+            3,
+            6,
+          ],
+          "plus": 5,
+          "total": 14,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Crushing Beak",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            18,
+          ],
+          "id": "ann",
+          "kept": 18,
+          "kind": "save",
+          "label": "Resist Crushing Beak",
+          "ok": true,
+          "total": 19,
+          "vs": 13,
+        },
+        "t": "roll",
+      },
+      {
+        "amount": 1,
+        "kind": "bleeding",
+        "rounds": 3,
+        "t": "condition",
+        "target": "ann",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "bleeding",
+            3,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 886,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "crushing_beak",
+        "id": "e101",
+        "name": "Crushing Beak",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 5,
+          "crit": false,
+          "d20": [
+            15,
+            1,
+          ],
+          "id": "e101",
+          "kept": 1,
+          "kind": "attack",
+          "label": "Crushing Beak",
+          "ok": false,
+          "target": "ann",
+          "total": 6,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "crushing_beak",
+        "actor": "e101",
+        "t": "miss",
+        "target": "ann",
+        "what": "Crushing Beak",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
+exports[`golden A: enemy abilities > crushing_hold 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "crushing_hold",
+        "id": "e101",
+        "name": "Crushing Hold",
+        "t": "used",
+        "what": "attack",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "crushing_hold",
+        "id": "e101",
+        "name": "Crushing Hold",
+        "t": "used",
+        "what": "attack",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "crushing_hold",
+        "id": "e101",
+        "name": "Crushing Hold",
+        "t": "used",
+        "what": "attack",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
 exports[`golden A: enemy abilities > dark_bolt 1`] = `
 [
   {
@@ -3842,6 +4870,149 @@ exports[`golden A: enemy abilities > dark_bolt 1`] = `
         "what": "Dark Bolt",
       },
     ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
+exports[`golden A: enemy abilities > deep_dive 1`] = `
+[
+  {
+    "events": [],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [],
     "surfaces": [],
     "units": [
       {
@@ -10808,6 +11979,1317 @@ exports[`golden A: enemy abilities > impaling_fang 1`] = `
 ]
 `;
 
+exports[`golden A: enemy abilities > ink_cloud 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "ink_cloud",
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "e101",
+        "name": "Ink Cloud",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            1,
+          ],
+          "id": "ann",
+          "kept": 1,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": false,
+          "total": 2,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 5,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            4,
+          ],
+          "plus": 1,
+          "total": 5,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Ink Cloud",
+      },
+      {
+        "amount": 1,
+        "kind": "fumbling",
+        "rounds": 1,
+        "t": "condition",
+        "target": "ann",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            11,
+          ],
+          "id": "bob",
+          "kept": 11,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": true,
+          "total": 12,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 2,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            4,
+          ],
+          "halved": true,
+          "plus": 1,
+          "total": 5,
+        },
+        "t": "hit",
+        "target": "bob",
+        "what": "Ink Cloud",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            20,
+          ],
+          "id": "cal",
+          "kept": 20,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": true,
+          "total": 21,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 2,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            4,
+          ],
+          "halved": true,
+          "plus": 1,
+          "total": 5,
+        },
+        "t": "hit",
+        "target": "cal",
+        "what": "Ink Cloud",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "fumbling",
+            1,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 895,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 898,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 898,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "ink_cloud",
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "e101",
+        "name": "Ink Cloud",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            7,
+          ],
+          "id": "ann",
+          "kept": 7,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": false,
+          "total": 8,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+          ],
+          "plus": 1,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Ink Cloud",
+      },
+      {
+        "amount": 1,
+        "kind": "fumbling",
+        "rounds": 1,
+        "t": "condition",
+        "target": "ann",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            6,
+          ],
+          "id": "bob",
+          "kept": 6,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": false,
+          "total": 7,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+          ],
+          "plus": 1,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "bob",
+        "what": "Ink Cloud",
+      },
+      {
+        "amount": 1,
+        "kind": "fumbling",
+        "rounds": 1,
+        "t": "condition",
+        "target": "bob",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            11,
+          ],
+          "id": "cal",
+          "kept": 11,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": true,
+          "total": 12,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 3,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+          ],
+          "halved": true,
+          "plus": 1,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "cal",
+        "what": "Ink Cloud",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "fumbling",
+            1,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 894,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "fumbling",
+            1,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 894,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 897,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "ink_cloud",
+        "at": {
+          "q": 2,
+          "r": 6,
+        },
+        "id": "e101",
+        "name": "Ink Cloud",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            1,
+          ],
+          "id": "ann",
+          "kept": 1,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": false,
+          "total": 2,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+          ],
+          "plus": 1,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Ink Cloud",
+      },
+      {
+        "amount": 1,
+        "kind": "fumbling",
+        "rounds": 1,
+        "t": "condition",
+        "target": "ann",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            10,
+          ],
+          "id": "bob",
+          "kept": 10,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": false,
+          "total": 11,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+          ],
+          "plus": 1,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "bob",
+        "what": "Ink Cloud",
+      },
+      {
+        "amount": 1,
+        "kind": "fumbling",
+        "rounds": 1,
+        "t": "condition",
+        "target": "bob",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            2,
+          ],
+          "id": "cal",
+          "kept": 2,
+          "kind": "save",
+          "label": "Ink Cloud",
+          "ok": false,
+          "total": 3,
+          "vs": 12,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_cloud",
+        "actor": "e101",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 6,
+          "faces": [
+            5,
+          ],
+          "plus": 1,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "cal",
+        "what": "Ink Cloud",
+      },
+      {
+        "amount": 1,
+        "kind": "fumbling",
+        "rounds": 1,
+        "t": "condition",
+        "target": "cal",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [
+          [
+            "fumbling",
+            1,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 894,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "fumbling",
+            1,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 894,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [
+          [
+            "fumbling",
+            1,
+            1,
+          ],
+        ],
+        "down": false,
+        "hp": 894,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
+exports[`golden A: enemy abilities > ink_spit 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "ink_spit",
+        "id": "e101",
+        "name": "Ink Spit",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            13,
+            1,
+          ],
+          "id": "e101",
+          "kept": 1,
+          "kind": "attack",
+          "label": "Ink Spit",
+          "ok": false,
+          "target": "ann",
+          "total": 4,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_spit",
+        "actor": "e101",
+        "t": "miss",
+        "target": "ann",
+        "what": "Ink Spit",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "ink_spit",
+        "id": "e101",
+        "name": "Ink Spit",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            15,
+            7,
+          ],
+          "id": "e101",
+          "kept": 7,
+          "kind": "attack",
+          "label": "Ink Spit",
+          "ok": true,
+          "target": "ann",
+          "total": 10,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_spit",
+        "actor": "e101",
+        "amount": 5,
+        "crit": false,
+        "dice": {
+          "d": 8,
+          "faces": [
+            3,
+          ],
+          "plus": 2,
+          "total": 5,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Ink Spit",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 1,
+          "crit": false,
+          "d20": [
+            11,
+          ],
+          "id": "ann",
+          "kept": 11,
+          "kind": "save",
+          "label": "Resist Ink Spit",
+          "ok": true,
+          "total": 12,
+          "vs": 11,
+        },
+        "t": "roll",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 895,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "ink_spit",
+        "id": "e101",
+        "name": "Ink Spit",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": -1,
+          "advWhy": [
+            "Enemy beside",
+          ],
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            15,
+            1,
+          ],
+          "id": "e101",
+          "kept": 1,
+          "kind": "attack",
+          "label": "Ink Spit",
+          "ok": false,
+          "target": "ann",
+          "total": 4,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "ink_spit",
+        "actor": "e101",
+        "t": "miss",
+        "target": "ann",
+        "what": "Ink Spit",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
+exports[`golden A: enemy abilities > lash 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "lash",
+        "id": "e101",
+        "name": "Lash",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            13,
+          ],
+          "id": "e101",
+          "kept": 13,
+          "kind": "attack",
+          "label": "Lash",
+          "ok": true,
+          "target": "ann",
+          "total": 16,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "lash",
+        "actor": "e101",
+        "amount": 3,
+        "crit": false,
+        "dice": {
+          "d": 10,
+          "faces": [
+            1,
+          ],
+          "plus": 2,
+          "total": 3,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Lash",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 897,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "lash",
+        "id": "e101",
+        "name": "Lash",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "e101",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Lash",
+          "ok": true,
+          "target": "ann",
+          "total": 18,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "lash",
+        "actor": "e101",
+        "amount": 6,
+        "crit": false,
+        "dice": {
+          "d": 10,
+          "faces": [
+            4,
+          ],
+          "plus": 2,
+          "total": 6,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Lash",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 894,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "lash",
+        "id": "e101",
+        "name": "Lash",
+        "t": "used",
+        "target": "ann",
+        "what": "attack",
+      },
+      {
+        "roll": {
+          "adv": 0,
+          "bonus": 3,
+          "crit": false,
+          "d20": [
+            15,
+          ],
+          "id": "e101",
+          "kept": 15,
+          "kind": "attack",
+          "label": "Lash",
+          "ok": true,
+          "target": "ann",
+          "total": 18,
+          "vs": 10,
+        },
+        "t": "roll",
+      },
+      {
+        "ability": "lash",
+        "actor": "e101",
+        "amount": 3,
+        "crit": false,
+        "dice": {
+          "d": 10,
+          "faces": [
+            1,
+          ],
+          "plus": 2,
+          "total": 3,
+        },
+        "t": "hit",
+        "target": "ann",
+        "what": "Lash",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 897,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
+exports[`golden A: enemy abilities > mast_grip 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "mast_grip",
+        "id": "e101",
+        "name": "Mast Grip",
+        "t": "used",
+        "what": "attack",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "mast_grip",
+        "id": "e101",
+        "name": "Mast Grip",
+        "t": "used",
+        "what": "attack",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "mast_grip",
+        "id": "e101",
+        "name": "Mast Grip",
+        "t": "used",
+        "what": "attack",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
 exports[`golden A: enemy abilities > mauling_swipe 1`] = `
 [
   {
@@ -16942,6 +19424,230 @@ exports[`golden A: enemy abilities > spin_web 1`] = `
         "pos": {
           "q": 3,
           "r": 6,
+        },
+      },
+    ],
+  },
+]
+`;
+
+exports[`golden A: enemy abilities > squid_toss 1`] = `
+[
+  {
+    "events": [
+      {
+        "ability": "squid_toss",
+        "id": "e101",
+        "name": "Squid Toss",
+        "t": "used",
+        "what": "attack",
+      },
+      {
+        "at": {
+          "q": 2,
+          "r": 7,
+        },
+        "by": "e101",
+        "id": "e102",
+        "t": "summoned",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 16,
+        "id": "e102",
+        "pos": {
+          "q": 2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "squid_toss",
+        "id": "e101",
+        "name": "Squid Toss",
+        "t": "used",
+        "what": "attack",
+      },
+      {
+        "at": {
+          "q": -2,
+          "r": 7,
+        },
+        "by": "e101",
+        "id": "e102",
+        "t": "summoned",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 16,
+        "id": "e102",
+        "pos": {
+          "q": -2,
+          "r": 7,
+        },
+      },
+    ],
+  },
+  {
+    "events": [
+      {
+        "ability": "squid_toss",
+        "id": "e101",
+        "name": "Squid Toss",
+        "t": "used",
+        "what": "attack",
+      },
+      {
+        "at": {
+          "q": -4,
+          "r": 11,
+        },
+        "by": "e101",
+        "id": "e102",
+        "t": "summoned",
+      },
+    ],
+    "surfaces": [],
+    "units": [
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "ann",
+        "pos": {
+          "q": 2,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "bob",
+        "pos": {
+          "q": 1,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "cal",
+        "pos": {
+          "q": 3,
+          "r": 5,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 900,
+        "id": "e101",
+        "pos": {
+          "q": 3,
+          "r": 6,
+        },
+      },
+      {
+        "conditions": [],
+        "down": false,
+        "hp": 16,
+        "id": "e102",
+        "pos": {
+          "q": -4,
+          "r": 11,
         },
       },
     ],
@@ -61049,6 +63755,7 @@ exports[`golden C: enemy turns with the AI on > brute 1`] = `
         "q": -3,
         "r": 6,
       },
+      "hauled": true,
       "id": "ann",
       "into": {
         "q": -4,
@@ -67623,6 +70330,1602 @@ exports[`golden C: enemy turns with the AI on > haunt 1`] = `
 }
 `;
 
+exports[`golden C: enemy turns with the AI on > kraken 1`] = `
+{
+  "events": [
+    {
+      "ability": "crushing_beak",
+      "id": "e102",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          10,
+        ],
+        "id": "e102",
+        "kept": 10,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": true,
+        "target": "cal",
+        "total": 15,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e102",
+      "amount": 14,
+      "crit": false,
+      "dice": {
+        "d": 8,
+        "faces": [
+          3,
+          7,
+        ],
+        "plus": 4,
+        "total": 14,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Crushing Beak",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          18,
+        ],
+        "id": "cal",
+        "kept": 18,
+        "kind": "save",
+        "label": "Resist Crushing Beak",
+        "ok": true,
+        "total": 19,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 1,
+      "kind": "bleeding",
+      "rounds": 3,
+      "t": "condition",
+      "target": "cal",
+    },
+    {
+      "ability": "squid_toss",
+      "id": "e102",
+      "name": "Squid Toss",
+      "t": "used",
+      "what": "attack",
+    },
+    {
+      "at": {
+        "q": 8,
+        "r": 9,
+      },
+      "by": "e102",
+      "id": "e103",
+      "t": "summoned",
+    },
+    {
+      "n": 2,
+      "t": "round",
+    },
+    {
+      "ability": "crushing_beak",
+      "id": "e101",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          13,
+        ],
+        "id": "e101",
+        "kept": 13,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": true,
+        "target": "cal",
+        "total": 18,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e101",
+      "amount": 17,
+      "crit": false,
+      "dice": {
+        "d": 8,
+        "faces": [
+          8,
+          5,
+        ],
+        "plus": 4,
+        "total": 17,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Crushing Beak",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          11,
+        ],
+        "id": "cal",
+        "kept": 11,
+        "kind": "save",
+        "label": "Resist Crushing Beak",
+        "ok": false,
+        "total": 12,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 3,
+      "kind": "bleeding",
+      "rounds": 3,
+      "t": "condition",
+      "target": "cal",
+    },
+    {
+      "ability": "crushing_beak",
+      "id": "e101",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          14,
+        ],
+        "id": "e101",
+        "kept": 14,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": true,
+        "target": "ann",
+        "total": 19,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e101",
+      "amount": 11,
+      "crit": false,
+      "dice": {
+        "d": 8,
+        "faces": [
+          2,
+          5,
+        ],
+        "plus": 4,
+        "total": 11,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Crushing Beak",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          20,
+        ],
+        "id": "ann",
+        "kept": 20,
+        "kind": "save",
+        "label": "Resist Crushing Beak",
+        "ok": true,
+        "total": 21,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 2,
+      "kind": "bleeding",
+      "rounds": 3,
+      "t": "condition",
+      "target": "ann",
+    },
+    {
+      "amount": 6,
+      "kind": "bleeding",
+      "t": "tick",
+      "target": "cal",
+    },
+    {
+      "amount": 4,
+      "kind": "bleeding",
+      "t": "tick",
+      "target": "ann",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+    {
+      "ability": "crushing_beak",
+      "id": "e102",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          14,
+        ],
+        "id": "e102",
+        "kept": 14,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": true,
+        "target": "cal",
+        "total": 19,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e102",
+      "amount": 9,
+      "crit": false,
+      "dice": {
+        "d": 8,
+        "faces": [
+          3,
+          2,
+        ],
+        "plus": 4,
+        "total": 9,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Crushing Beak",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          15,
+        ],
+        "id": "cal",
+        "kept": 15,
+        "kind": "save",
+        "label": "Resist Crushing Beak",
+        "ok": true,
+        "total": 16,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 4,
+      "kind": "bleeding",
+      "rounds": 3,
+      "t": "condition",
+      "target": "cal",
+    },
+    {
+      "ability": "ink_cloud",
+      "at": {
+        "q": 2,
+        "r": 6,
+      },
+      "id": "e102",
+      "name": "Ink Cloud",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          18,
+        ],
+        "id": "ann",
+        "kept": 18,
+        "kind": "save",
+        "label": "Ink Cloud",
+        "ok": true,
+        "total": 19,
+        "vs": 12,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_cloud",
+      "actor": "e102",
+      "amount": 3,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          5,
+        ],
+        "halved": true,
+        "plus": 1,
+        "total": 6,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Ink Cloud",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          17,
+        ],
+        "id": "bob",
+        "kept": 17,
+        "kind": "save",
+        "label": "Ink Cloud",
+        "ok": true,
+        "total": 18,
+        "vs": 12,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_cloud",
+      "actor": "e102",
+      "amount": 3,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          5,
+        ],
+        "halved": true,
+        "plus": 1,
+        "total": 6,
+      },
+      "t": "hit",
+      "target": "bob",
+      "what": "Ink Cloud",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          12,
+        ],
+        "id": "cal",
+        "kept": 12,
+        "kind": "save",
+        "label": "Ink Cloud",
+        "ok": true,
+        "total": 13,
+        "vs": 12,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_cloud",
+      "actor": "e102",
+      "amount": 3,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          5,
+        ],
+        "halved": true,
+        "plus": 1,
+        "total": 6,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Ink Cloud",
+    },
+    {
+      "n": 3,
+      "t": "round",
+    },
+    {
+      "ability": "crushing_beak",
+      "id": "e101",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          4,
+        ],
+        "id": "e101",
+        "kept": 4,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": false,
+        "target": "cal",
+        "total": 9,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e101",
+      "t": "miss",
+      "target": "cal",
+      "what": "Crushing Beak",
+    },
+    {
+      "ability": "ink_cloud",
+      "at": {
+        "q": 2,
+        "r": 6,
+      },
+      "id": "e101",
+      "name": "Ink Cloud",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          14,
+        ],
+        "id": "ann",
+        "kept": 14,
+        "kind": "save",
+        "label": "Ink Cloud",
+        "ok": true,
+        "total": 15,
+        "vs": 12,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_cloud",
+      "actor": "e101",
+      "amount": 1,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          1,
+        ],
+        "halved": true,
+        "plus": 1,
+        "total": 2,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Ink Cloud",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          6,
+        ],
+        "id": "bob",
+        "kept": 6,
+        "kind": "save",
+        "label": "Ink Cloud",
+        "ok": false,
+        "total": 7,
+        "vs": 12,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_cloud",
+      "actor": "e101",
+      "amount": 2,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          1,
+        ],
+        "plus": 1,
+        "total": 2,
+      },
+      "t": "hit",
+      "target": "bob",
+      "what": "Ink Cloud",
+    },
+    {
+      "amount": 1,
+      "kind": "fumbling",
+      "rounds": 1,
+      "t": "condition",
+      "target": "bob",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          19,
+        ],
+        "id": "cal",
+        "kept": 19,
+        "kind": "save",
+        "label": "Ink Cloud",
+        "ok": true,
+        "total": 20,
+        "vs": 12,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_cloud",
+      "actor": "e101",
+      "amount": 1,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          1,
+        ],
+        "halved": true,
+        "plus": 1,
+        "total": 2,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Ink Cloud",
+    },
+    {
+      "amount": 8,
+      "kind": "bleeding",
+      "t": "tick",
+      "target": "cal",
+    },
+    {
+      "amount": 4,
+      "kind": "bleeding",
+      "t": "tick",
+      "target": "ann",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+    {
+      "ability": "crushing_beak",
+      "id": "e102",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          9,
+        ],
+        "id": "e102",
+        "kept": 9,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": true,
+        "target": "cal",
+        "total": 14,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e102",
+      "amount": 17,
+      "crit": false,
+      "dice": {
+        "d": 8,
+        "faces": [
+          7,
+          6,
+        ],
+        "plus": 4,
+        "total": 17,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Crushing Beak",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          8,
+        ],
+        "id": "cal",
+        "kept": 8,
+        "kind": "save",
+        "label": "Resist Crushing Beak",
+        "ok": false,
+        "total": 9,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 6,
+      "kind": "bleeding",
+      "rounds": 3,
+      "t": "condition",
+      "target": "cal",
+    },
+    {
+      "ability": "crushing_beak",
+      "id": "e102",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          3,
+        ],
+        "id": "e102",
+        "kept": 3,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": false,
+        "target": "cal",
+        "total": 8,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e102",
+      "t": "miss",
+      "target": "cal",
+      "what": "Crushing Beak",
+    },
+    {
+      "n": 4,
+      "t": "round",
+    },
+    {
+      "ability": "crushing_beak",
+      "id": "e101",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          9,
+        ],
+        "id": "e101",
+        "kept": 9,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": true,
+        "target": "ann",
+        "total": 14,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e101",
+      "amount": 10,
+      "crit": false,
+      "dice": {
+        "d": 8,
+        "faces": [
+          5,
+          1,
+        ],
+        "plus": 4,
+        "total": 10,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Crushing Beak",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          14,
+        ],
+        "id": "ann",
+        "kept": 14,
+        "kind": "save",
+        "label": "Resist Crushing Beak",
+        "ok": true,
+        "total": 15,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 3,
+      "kind": "bleeding",
+      "rounds": 3,
+      "t": "condition",
+      "target": "ann",
+    },
+    {
+      "ability": "crushing_beak",
+      "id": "e101",
+      "name": "Crushing Beak",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 5,
+        "crit": false,
+        "d20": [
+          12,
+        ],
+        "id": "e101",
+        "kept": 12,
+        "kind": "attack",
+        "label": "Crushing Beak",
+        "ok": true,
+        "target": "ann",
+        "total": 17,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "crushing_beak",
+      "actor": "e101",
+      "amount": 15,
+      "crit": false,
+      "dice": {
+        "d": 8,
+        "faces": [
+          6,
+          5,
+        ],
+        "plus": 4,
+        "total": 15,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Crushing Beak",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          15,
+        ],
+        "id": "ann",
+        "kept": 15,
+        "kind": "save",
+        "label": "Resist Crushing Beak",
+        "ok": true,
+        "total": 16,
+        "vs": 13,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 4,
+      "kind": "bleeding",
+      "rounds": 3,
+      "t": "condition",
+      "target": "ann",
+    },
+    {
+      "amount": 12,
+      "kind": "bleeding",
+      "t": "tick",
+      "target": "cal",
+    },
+    {
+      "amount": 8,
+      "kind": "bleeding",
+      "t": "tick",
+      "target": "ann",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+  ],
+  "surfaces": [],
+  "units": [
+    {
+      "conditions": [
+        [
+          "bleeding",
+          3,
+          4,
+        ],
+      ],
+      "down": false,
+      "hp": 811,
+      "id": "ann",
+      "pos": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [
+        [
+          "fumbling",
+          1,
+          1,
+        ],
+      ],
+      "down": false,
+      "hp": 895,
+      "id": "bob",
+      "pos": {
+        "q": 1,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [
+        [
+          "bleeding",
+          3,
+          6,
+        ],
+      ],
+      "down": false,
+      "hp": 813,
+      "id": "cal",
+      "pos": {
+        "q": 3,
+        "r": 5,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 96,
+      "id": "e101",
+      "pos": {
+        "q": 6,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 96,
+      "id": "e102",
+      "pos": {
+        "q": 7,
+        "r": 4,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 16,
+      "id": "e103",
+      "pos": {
+        "q": 8,
+        "r": 9,
+      },
+    },
+  ],
+}
+`;
+
+exports[`golden C: enemy turns with the AI on > kraken_arm 1`] = `
+{
+  "events": [
+    {
+      "ability": "arm_lash",
+      "id": "e102",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": true,
+        "d20": [
+          20,
+        ],
+        "id": "e102",
+        "kept": 20,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "cal",
+        "total": 24,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e102",
+      "amount": 12,
+      "crit": true,
+      "dice": {
+        "crit": true,
+        "d": 10,
+        "faces": [
+          7,
+          3,
+        ],
+        "plus": 2,
+        "total": 12,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e102",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          7,
+        ],
+        "id": "e102",
+        "kept": 7,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "cal",
+        "total": 11,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e102",
+      "amount": 10,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          8,
+        ],
+        "plus": 2,
+        "total": 10,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "n": 2,
+      "t": "round",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e101",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          16,
+        ],
+        "id": "e101",
+        "kept": 16,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "cal",
+        "total": 20,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e101",
+      "amount": 10,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          8,
+        ],
+        "plus": 2,
+        "total": 10,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e101",
+      "name": "Lash",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          10,
+        ],
+        "id": "e101",
+        "kept": 10,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "ann",
+        "total": 14,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e101",
+      "amount": 3,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          1,
+        ],
+        "plus": 2,
+        "total": 3,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Lash",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e102",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          16,
+        ],
+        "id": "e102",
+        "kept": 16,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "cal",
+        "total": 20,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e102",
+      "amount": 4,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          2,
+        ],
+        "plus": 2,
+        "total": 4,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e102",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          2,
+        ],
+        "id": "e102",
+        "kept": 2,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": false,
+        "target": "cal",
+        "total": 6,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e102",
+      "t": "miss",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "n": 3,
+      "t": "round",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e101",
+      "name": "Lash",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          7,
+        ],
+        "id": "e101",
+        "kept": 7,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "ann",
+        "total": 11,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e101",
+      "amount": 5,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          3,
+        ],
+        "plus": 2,
+        "total": 5,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Lash",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e101",
+      "name": "Lash",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          14,
+        ],
+        "id": "e101",
+        "kept": 14,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "ann",
+        "total": 18,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e101",
+      "amount": 11,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          9,
+        ],
+        "plus": 2,
+        "total": 11,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Lash",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e102",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          15,
+        ],
+        "id": "e102",
+        "kept": 15,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "cal",
+        "total": 19,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e102",
+      "amount": 12,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          10,
+        ],
+        "plus": 2,
+        "total": 12,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e102",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          12,
+        ],
+        "id": "e102",
+        "kept": 12,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "cal",
+        "total": 16,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e102",
+      "amount": 12,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          10,
+        ],
+        "plus": 2,
+        "total": 12,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "n": 4,
+      "t": "round",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e101",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          10,
+        ],
+        "id": "e101",
+        "kept": 10,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "cal",
+        "total": 14,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e101",
+      "amount": 5,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          3,
+        ],
+        "plus": 2,
+        "total": 5,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "ability": "arm_lash",
+      "id": "e101",
+      "name": "Lash",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 4,
+        "crit": false,
+        "d20": [
+          11,
+        ],
+        "id": "e101",
+        "kept": 11,
+        "kind": "attack",
+        "label": "Lash",
+        "ok": true,
+        "target": "cal",
+        "total": 15,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "arm_lash",
+      "actor": "e101",
+      "amount": 10,
+      "crit": false,
+      "dice": {
+        "d": 10,
+        "faces": [
+          8,
+        ],
+        "plus": 2,
+        "total": 10,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Lash",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+  ],
+  "surfaces": [],
+  "units": [
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 865,
+      "id": "ann",
+      "pos": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 900,
+      "id": "bob",
+      "pos": {
+        "q": 1,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 825,
+      "id": "cal",
+      "pos": {
+        "q": 3,
+        "r": 5,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 20,
+      "id": "e101",
+      "pos": {
+        "q": 6,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 20,
+      "id": "e102",
+      "pos": {
+        "q": 7,
+        "r": 4,
+      },
+    },
+  ],
+}
+`;
+
 exports[`golden C: enemy turns with the AI on > ogre 1`] = `
 {
   "events": [
@@ -73728,6 +78031,809 @@ exports[`golden C: enemy turns with the AI on > spiderling 1`] = `
       "pos": {
         "q": 3,
         "r": 6,
+      },
+    },
+  ],
+}
+`;
+
+exports[`golden C: enemy turns with the AI on > squid 1`] = `
+{
+  "events": [
+    {
+      "ability": "ink_spit",
+      "id": "e102",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          13,
+        ],
+        "id": "e102",
+        "kept": 13,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "cal",
+        "total": 16,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e102",
+      "amount": 4,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          2,
+        ],
+        "plus": 2,
+        "total": 4,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          10,
+        ],
+        "id": "cal",
+        "kept": 10,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": true,
+        "total": 11,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e102",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "ann",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          16,
+        ],
+        "id": "e102",
+        "kept": 16,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "ann",
+        "total": 19,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e102",
+      "amount": 8,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          6,
+        ],
+        "plus": 2,
+        "total": 8,
+      },
+      "t": "hit",
+      "target": "ann",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          13,
+        ],
+        "id": "ann",
+        "kept": 13,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": true,
+        "total": 14,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "n": 2,
+      "t": "round",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e101",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          14,
+        ],
+        "id": "e101",
+        "kept": 14,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "cal",
+        "total": 17,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e101",
+      "amount": 5,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          3,
+        ],
+        "plus": 2,
+        "total": 5,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          2,
+        ],
+        "id": "cal",
+        "kept": 2,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": false,
+        "total": 3,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 1,
+      "kind": "fumbling",
+      "rounds": 1,
+      "t": "condition",
+      "target": "cal",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e101",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          5,
+        ],
+        "id": "e101",
+        "kept": 5,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": false,
+        "target": "cal",
+        "total": 8,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e101",
+      "t": "miss",
+      "target": "cal",
+      "what": "Ink Spit",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e102",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          6,
+        ],
+        "id": "e102",
+        "kept": 6,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": false,
+        "target": "cal",
+        "total": 9,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e102",
+      "t": "miss",
+      "target": "cal",
+      "what": "Ink Spit",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e102",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          13,
+        ],
+        "id": "e102",
+        "kept": 13,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "cal",
+        "total": 16,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e102",
+      "amount": 8,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          6,
+        ],
+        "plus": 2,
+        "total": 8,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          7,
+        ],
+        "id": "cal",
+        "kept": 7,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": false,
+        "total": 8,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 2,
+      "kind": "fumbling",
+      "rounds": 1,
+      "t": "condition",
+      "target": "cal",
+    },
+    {
+      "n": 3,
+      "t": "round",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e101",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "bob",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          14,
+        ],
+        "id": "e101",
+        "kept": 14,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "bob",
+        "total": 17,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e101",
+      "amount": 7,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          5,
+        ],
+        "plus": 2,
+        "total": 7,
+      },
+      "t": "hit",
+      "target": "bob",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          1,
+        ],
+        "id": "bob",
+        "kept": 1,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": false,
+        "total": 2,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 1,
+      "kind": "fumbling",
+      "rounds": 1,
+      "t": "condition",
+      "target": "bob",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e101",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          15,
+        ],
+        "id": "e101",
+        "kept": 15,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "cal",
+        "total": 18,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e101",
+      "amount": 8,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          6,
+        ],
+        "plus": 2,
+        "total": 8,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          1,
+        ],
+        "id": "cal",
+        "kept": 1,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": false,
+        "total": 2,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 3,
+      "kind": "fumbling",
+      "rounds": 1,
+      "t": "condition",
+      "target": "cal",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e102",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          12,
+        ],
+        "id": "e102",
+        "kept": 12,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "cal",
+        "total": 15,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e102",
+      "amount": 8,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          6,
+        ],
+        "plus": 2,
+        "total": 8,
+      },
+      "t": "hit",
+      "target": "cal",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          10,
+        ],
+        "id": "cal",
+        "kept": 10,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": true,
+        "total": 11,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e102",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "cal",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          6,
+        ],
+        "id": "e102",
+        "kept": 6,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": false,
+        "target": "cal",
+        "total": 9,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e102",
+      "t": "miss",
+      "target": "cal",
+      "what": "Ink Spit",
+    },
+    {
+      "n": 4,
+      "t": "round",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e101",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "bob",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          7,
+        ],
+        "id": "e101",
+        "kept": 7,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "bob",
+        "total": 10,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e101",
+      "amount": 3,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          1,
+        ],
+        "plus": 2,
+        "total": 3,
+      },
+      "t": "hit",
+      "target": "bob",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          18,
+        ],
+        "id": "bob",
+        "kept": 18,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": true,
+        "total": 19,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "id": "e101",
+      "name": "Ink Spit",
+      "t": "used",
+      "target": "bob",
+      "what": "attack",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 3,
+        "crit": false,
+        "d20": [
+          18,
+        ],
+        "id": "e101",
+        "kept": 18,
+        "kind": "attack",
+        "label": "Ink Spit",
+        "ok": true,
+        "target": "bob",
+        "total": 21,
+        "vs": 10,
+      },
+      "t": "roll",
+    },
+    {
+      "ability": "ink_spit",
+      "actor": "e101",
+      "amount": 3,
+      "crit": false,
+      "dice": {
+        "d": 6,
+        "faces": [
+          1,
+        ],
+        "plus": 2,
+        "total": 3,
+      },
+      "t": "hit",
+      "target": "bob",
+      "what": "Ink Spit",
+    },
+    {
+      "roll": {
+        "adv": 0,
+        "bonus": 1,
+        "crit": false,
+        "d20": [
+          1,
+        ],
+        "id": "bob",
+        "kept": 1,
+        "kind": "save",
+        "label": "Resist Ink Spit",
+        "ok": false,
+        "total": 2,
+        "vs": 11,
+      },
+      "t": "roll",
+    },
+    {
+      "amount": 2,
+      "kind": "fumbling",
+      "rounds": 1,
+      "t": "condition",
+      "target": "bob",
+    },
+    {
+      "ids": [
+        "bob",
+        "cal",
+        "ann",
+      ],
+      "t": "turn",
+    },
+  ],
+  "surfaces": [],
+  "units": [
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 882,
+      "id": "ann",
+      "pos": {
+        "q": 2,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [
+        [
+          "fumbling",
+          1,
+          2,
+        ],
+      ],
+      "down": false,
+      "hp": 887,
+      "id": "bob",
+      "pos": {
+        "q": 1,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [
+        [
+          "fumbling",
+          1,
+          3,
+        ],
+      ],
+      "down": false,
+      "hp": 867,
+      "id": "cal",
+      "pos": {
+        "q": 3,
+        "r": 5,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 16,
+      "id": "e101",
+      "pos": {
+        "q": 6,
+        "r": 6,
+      },
+    },
+    {
+      "conditions": [],
+      "down": false,
+      "hp": 16,
+      "id": "e102",
+      "pos": {
+        "q": 7,
+        "r": 4,
       },
     },
   ],
@@ -84610,6 +89716,7 @@ exports[`golden D: terrain, pushes, falls, wet > stone fist into a wall 1`] = `
           "q": 2,
           "r": 6,
         },
+        "hauled": true,
         "id": "ann",
         "into": {
           "q": 1,

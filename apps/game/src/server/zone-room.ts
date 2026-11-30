@@ -40,13 +40,14 @@
 // written on the socket itself, which outlives the room's hibernation.
 
 import { DurableObject } from "cloudflare:workers";
-import { EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
+import { bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
-import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, type Env } from "./db";
+import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, wearShip, type Env } from "./db";
 import { isDev } from "./dev";
-import { clearNode } from "./atlas";
-import { clearPresence, getZoneRow, saveZoneStatement, setPresence, zoneStatus } from "./zones";
+import { clearNode, wearForLetGo } from "./atlas";
+import { bestiaryStatements, onePerAccount } from "./bestiary";
+import { clearPresence, getZoneRow, letGoZone, saveZoneStatement, setPresence, zoneStatus } from "./zones";
 import { closeBack, sendTo, tellTrades } from "./walk-room";
 
 /** How long a turn in a fight may take before it ends itself. */
@@ -101,6 +102,11 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
     if (d.op === "sandbox") return { type: "dev", by, dev: { op: "sandbox", on: !!d.on } };
     if (d.op === "next_turn") return { type: "dev", by, dev: { op: "next_turn", ...(d.round ? { round: true } : {}) } };
     if (d.op === "undying") return { type: "dev", by, dev: { op: "undying", on: !!d.on } };
+    if (d.op === "adrift" && text(d.kind) && Number.isFinite(d.x) && Number.isFinite(d.y)) return { type: "dev", by, dev: { op: "adrift", kind: d.kind as SeaThingId, x: Math.max(-12, Math.min(12, Number(d.x))), y: Math.max(-12, Math.min(16, Number(d.y))) } };
+    if (d.op === "leak") return { type: "dev", by, dev: { op: "leak" } };
+    if (d.op === "stock") return { type: "dev", by, dev: { op: "stock", wood: Number(d.wood) || 9 } };
+    if (d.op === "calm_sea") return { type: "dev", by, dev: { op: "calm_sea", on: !!d.on } };
+    if (d.op === "trouble") return text(d.lead) ? { type: "dev", by, dev: { op: "trouble", lead: d.lead } } : null;
     if (d.op === "heroes_idle") return { type: "dev", by, dev: { op: "heroes_idle", on: !!d.on } };
     if (d.op === "timer") return { type: "dev", by, dev: { op: "timer", off: !!d.off } };
     if (d.op === "kit" && text(d.unit) && text(d.classId) && text(d.weapon) && Array.isArray(d.abilities)) {
@@ -116,6 +122,21 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
   const lean = a.lean && typeof a.lean === "object" && Number.isFinite((a.lean as { q: unknown }).q) && Number.isFinite((a.lean as { r: unknown }).r) ? { q: Number((a.lean as { q: number }).q), r: Number((a.lean as { r: number }).r) } : undefined;
   if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}) } : null;
   if (a.type === "common") return text(a.what) ? { type: "common", by, unit: a.unit, what: a.what as never, target, at: hex(a.at) } : null;
+  // A voyage's stations: an aim in the ship's own frame (finite numbers, nothing more is asked of it here), or which way to put the helm.
+  if (a.type === "harpoon") {
+    const aim = (a.aim && typeof a.aim === "object" ? a.aim : {}) as { x?: unknown; y?: unknown };
+    return text(a.station) && Number.isFinite(aim.x) && Number.isFinite(aim.y) ? { type: "harpoon", by, unit: a.unit, station: a.station, aim: { x: Number(aim.x), y: Number(aim.y) } } : null;
+  }
+  if (a.type === "patch") return Number.isInteger(a.leak) ? { type: "patch", by, unit: a.unit, leak: a.leak as number } : null;
+  if (a.type === "steer") return a.dir === 1 || a.dir === -1 ? { type: "steer", by, unit: a.unit, dir: a.dir } : null;
+  // At an enemy in the water (`target`), or at something adrift (`adrift`, its whole number in the sea).
+  if (a.type === "cannon") {
+    if (!text(a.station)) return null;
+    if (Number.isInteger(a.adrift) && (a.adrift as number) >= 0) return { type: "cannon", by, unit: a.unit, station: a.station, adrift: a.adrift as number };
+    const aim = (a.aim && typeof a.aim === "object" ? a.aim : null) as { x?: unknown; y?: unknown } | null;
+    if (aim && Number.isFinite(aim.x) && Number.isFinite(aim.y)) return { type: "cannon", by, unit: a.unit, station: a.station, aim: { x: Number(aim.x), y: Number(aim.y) } };
+    return target ? { type: "cannon", by, unit: a.unit, station: a.station, target } : null;
+  }
   if (a.type === "throw") return text(a.item) && isHex(a.at) ? { type: "throw", by, unit: a.unit, item: a.item as never, at: hex(a.at)! } : null;
   if (a.type === "drink") return text(a.item) ? { type: "drink", by, unit: a.unit, item: a.item as never } : null;
   if (a.type === "pickup") return isHex(a.at) ? { type: "pickup", by, unit: a.unit, at: hex(a.at)! } : null;
@@ -150,12 +171,15 @@ function usedBy(prev: ZoneState, next: ZoneState, id: string, sign: 1 | -1 = 1):
 export class ZoneRoom extends DurableObject<Env> {
   private zone: ZoneState | null = null;
   /** On a zone the atlas made: whose chart and which node of it, and whether that node has been marked cleared from here. */
-  private landfall: { crewId: string; node: string; told: boolean } | null = null;
+  /** A map made for the crew's chart: whose, for which node, and whether the chart (`told`) and, for a voyage, the ship's hull (`worn`) have been told how it ended. */
+  private landfall: { crewId: string; node: string; told: boolean; worn: boolean } | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   /** Whether each player here was last written down as fighting, so presence is only rewritten when it changes. */
   private fighting = new Map<string, boolean>();
   /** When each player last emoted, so a held key cannot flood the map. In memory only: a hibernation resets it. */
   private emotedAt = new Map<string, number>();
+  /** The vote on this map, if one is open and who called it (by name). In memory only: a hibernation drops it, and it is called again. */
+  private vote: { vote: Vote; name: string } | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -178,7 +202,7 @@ export class ZoneRoom extends DurableObject<Env> {
     if (!row) throw new Error(`zone ${zoneCode} not found`);
     // A saved zone is brought up to date: a cave gets a mouth, an enemy its abilities (loadZone).
     this.zone = row.state_json ? loadZone(JSON.parse(row.state_json) as ZoneState) : createZone(row.code, row.seed, zoneOptions(JSON.parse(row.options_json)));
-    this.landfall = row.kind === "atlas" && row.crew_id && row.node ? { crewId: row.crew_id, node: row.node, told: row.status === "cleared" } : null;
+    this.landfall = row.kind === "atlas" && row.crew_id && row.node ? { crewId: row.crew_id, node: row.node, told: row.status === "cleared", worn: row.status === "cleared" || row.status === "lost" } : null;
     if (code) await this.ctx.storage.put("code", code);
     return this.zone;
   }
@@ -223,13 +247,21 @@ export class ZoneRoom extends DurableObject<Env> {
     const party: string[] = [];
     // The party's key: the same whichever of them the player went in as, so it is one party's share of the spoils.
     const key = asked.length > 0 ? [playerId, ...asked].sort()[0] : "";
+    const ship = shipById(request.headers.get("x-zone-ship"));
     const error = await this.serial(async () => {
-      await this.load(code);
+      const zone = await this.load(code);
+      const bench = new Set((await this.ctx.storage.get<string[]>("bench")) ?? []);
+      // The crew's ship carries so many (voyage/ships.ts): the player and their party come ashore whole, or not at
+      // all, if that would be more. Back from a dropped connection, they are never turned away.
+      if (ship) {
+        const arriving = [playerId, ...asked.filter((id) => !bench.has(id) || zone.units.some((u) => u.id === id))];
+        const full = boardingProblem(ship, zone.units, arriving);
+        if (full) return full;
+      }
       const refused = await this.walkOn(playerId, near, key);
       if (refused) return refused;
       // The party comes on beside the hero the player went in as. One who cannot is left behind; the rest still come.
       // So is one a muster left behind, unless they are on the map already.
-      const bench = new Set((await this.ctx.storage.get<string[]>("bench")) ?? []);
       for (const id of asked) {
         if (bench.has(id) && !this.zone?.units.some((u) => u.id === id)) continue;
         if (!(await this.walkOn(id, playerId, key))) party.push(id);
@@ -250,13 +282,15 @@ export class ZoneRoom extends DurableObject<Env> {
       for (const id of heroes) this.fighting.delete(id);
       this.tellHarbor(await this.notePresence());
       this.broadcast([]);
+      // Whoever comes in while a vote is open is asked too (and is one more to carry it).
+      if (this.vote) await this.settleVote();
     });
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string" || message.length > 8000) return;
-    let msg: { type?: string; action?: unknown; n?: unknown; emote?: unknown; text?: unknown; as?: unknown };
+    let msg: { type?: string; action?: unknown; n?: unknown; emote?: unknown; text?: unknown; as?: unknown; op?: unknown };
     try {
       msg = JSON.parse(message);
     } catch {
@@ -275,6 +309,11 @@ export class ZoneRoom extends DurableObject<Env> {
       return;
     }
     if (msg.type === "emote") return this.serial(() => this.emote(playerId, msg.emote));
+    // A vote is the player's own, whichever of their party they are acting as: a party is one voice.
+    if (msg.type === "vote") return this.serial(async () => {
+      const refused = await this.ballot(seat.playerId, msg.op);
+      if (refused) sendTo(ws, { type: "error", message: refused });
+    });
     // Chat is the player's own, whichever of their party they are acting as.
     if (msg.type === "say") return this.serial(() => this.say(seat.playerId, msg.text));
     if (msg.type !== "action") return;
@@ -310,6 +349,8 @@ export class ZoneRoom extends DurableObject<Env> {
         this.tellHarbor([playerId]);
       }
       this.broadcast([]);
+      // Fewer left to carry it, or none: the vote is counted again among those who are.
+      if (this.vote) await this.settleVote(ws);
     });
   }
 
@@ -407,6 +448,17 @@ export class ZoneRoom extends DurableObject<Env> {
       }
       await saveZoneStatement(db, next).run();
     }
+    // The bestiary: who has now faced what, and what went down in whose fight. A courtesy to the log book: nobody
+    // waits on it to be told of the fight, and it is never a reason for one to fail. If it cannot be written (a
+    // database without migration 0069 yet), that is logged.
+    const met = bestiaryMarks(prev, next, res.events);
+    if (met.length > 0) {
+      this.ctx.waitUntil(
+        onePerAccount(db, met)
+          .then((marks) => db.batch(bestiaryStatements(db, marks)))
+          .catch((err) => console.warn("zone-room:bestiary-failed", { err: err instanceof Error ? err.message : String(err) })),
+      );
+    }
     // A landfall cleared (nobody left to fight, nothing left to open) is cleared on the crew's chart: once, and
     // the Harbor is told, so a chart that is open there shows the routes beyond it.
     const landfall = this.landfall;
@@ -416,9 +468,19 @@ export class ZoneRoom extends DurableObject<Env> {
       await clearNode(db, landfall.crewId, landfall.node);
       charted = landfall.crewId;
     }
+    // A voyage over, whichever way: what it took off her hull is taken off the yard's, once.
+    const voyage = next.voyage;
+    if (landfall && !landfall.worn && voyage?.outcome && next.options.voyage) {
+      landfall.worn = true;
+      const v = next.options.voyage;
+      await wearShip(db, landfall.crewId, v.ship ?? "sloop", Math.min(v.hull, v.sound ?? v.hull) - voyage.hull);
+      charted = landfall.crewId;
+    }
     for (const playerId of await this.notePresence()) news.add(playerId);
     this.tellHarbor(news, charted);
     this.broadcast([...passed, ...res.events], from);
+    // A fight breaking out ends the vote: nobody leaves a map by one while they are in it.
+    if (next.encounter && this.vote) this.endVote("A fight broke out: the vote is off.");
     return null;
   }
 
@@ -457,6 +519,77 @@ export class ZoneRoom extends DurableObject<Env> {
     this.ctx.waitUntil(
       Promise.all(ids.map(crewOf)).then((crews) => Promise.all([...new Set([crewId, ...crews])].map((crew) => refreshHarbor(this.env, crew)))),
     );
+  }
+
+  /** Everyone connected, one to a player: a party plays on one connection and is one voice. `except`: a socket that is closing. */
+  private electors(except?: WebSocket): string[] {
+    return [...new Set(this.ctx.getWebSockets().filter((ws) => ws !== except).map((ws) => (ws.deserializeAttachment() as Attachment).playerId))];
+  }
+
+  /** Tell everyone here where the vote stands (null: there is none), and, if it just ended, why. */
+  private tellVote(ended?: string) {
+    const open = this.vote;
+    const message = { type: "vote", vote: open ? { ...open.vote, name: open.name, of: this.electors() } : null, ...(ended ? { ended } : {}) };
+    for (const ws of this.ctx.getWebSockets()) sendTo(ws, message);
+  }
+
+  /** The vote is over without carrying: said to everyone. */
+  private endVote(why: string) {
+    this.vote = null;
+    this.tellVote(why);
+  }
+
+  /**
+   * One player's part in the vote to abandon this map: `call` it, answer `yes` or `no`, or the caller's `cancel`. Gives why
+   * not, or null. Alone on the map, calling it carries it at once.
+   */
+  private async ballot(playerId: string, op: unknown): Promise<string | null> {
+    const zone = await this.load();
+    const now = Date.now();
+    if (this.vote && voteResult(this.vote.vote, this.electors(), now) !== "open") this.vote = null;
+    if (op === "call") {
+      if (this.vote) return "A vote is on already.";
+      if (zone.encounter) return "You can't abandon a map in a fight: see it through, or flee it first.";
+      const row = await getZoneRow(this.env.DB, zone.code);
+      if (!row?.crew_id || row.kind === "dev") return "Only a map on your crew's chart can be abandoned.";
+      // Anyone with a cave's code can walk in, but only its crew decides what becomes of it.
+      if ((await crewFor(this.env.DB, playerId))?.id !== row.crew_id) return "Only the crew whose map this is can abandon it.";
+      if (row.status !== "open") return row.status === "cleared" ? "This map is cleared: there is nothing to let go." : "This map is over already.";
+      const name = zone.units.find((u) => u.id === playerId && u.side === "hero")?.name ?? "Someone";
+      this.vote = { vote: callVote("abandon", playerId, now), name };
+    } else if (op === "yes" || op === "no") {
+      if (!this.vote) return "There is no vote on.";
+      this.vote = { ...this.vote, vote: castVote(this.vote.vote, playerId, op === "yes") };
+    } else if (op === "cancel") {
+      if (this.vote?.vote.by !== playerId) return "Only whoever called the vote can call it off.";
+      this.endVote("The vote was called off.");
+      return null;
+    } else return "That could not be done.";
+    await this.settleVote();
+    return null;
+  }
+
+  /** Count the vote among those here: tell them if it is still open; if it carried, abandon the map and send everyone home. */
+  private async settleVote(except?: WebSocket) {
+    const open = this.vote;
+    if (!open) return;
+    const zone = await this.load();
+    const result = voteResult(open.vote, this.electors(except), Date.now());
+    if (result === "open") return this.tellVote();
+    if (result === "failed") return this.endVote("The crew voted to stay.");
+    // A fight that began since leaves the map as it is.
+    if (zone.encounter || !(await letGoZone(this.env.DB, zone.code))) return this.endVote("The map could not be let go just now.");
+    this.vote = null;
+    // A voyage let go has worn her hull as far as she had come, once (what the voyage's end would have taken).
+    if (this.landfall && !this.landfall.worn) {
+      this.landfall.worn = true;
+      await wearForLetGo(this.env.DB, this.landfall.crewId, zone);
+    }
+    const players = this.electors();
+    const place = zone.options.name ?? "the map";
+    // Everyone goes: the clients take themselves back to the Harbor, and the crew's Harbors stop offering to sail out to it.
+    for (const ws of this.ctx.getWebSockets()) sendTo(ws, { type: "abandoned", place });
+    this.tellHarbor(players);
   }
 
   /**

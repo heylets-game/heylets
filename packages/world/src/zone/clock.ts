@@ -15,7 +15,7 @@
 // In a fight, rounds are the fight's own, and the clock only keeps up.
 
 import { DRUID_REGEN, ENEMIES } from "../content";
-import { UNTIMED, countDown, has, heal, regrow, removeCondition, tickStacks, type Ctx } from "./engine";
+import { UNTIMED, countDown, has, heal, regenOf, regrow, removeCondition, tickStacks, type Ctx } from "./engine";
 import { EXPLORE_ROUND_MS, TORCH_ROUND_MS } from "./kit";
 import { tickWeather } from "./weather";
 import { standInSurface, tickLights, tickSurfaces } from "./surfaces";
@@ -39,8 +39,8 @@ export function exploreRound(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
   if (unit.kind === "backend_druid" && unit.hp < unit.maxHp) heal(ctx, unit, DRUID_REGEN, { actor: unit.id, what: "regen" });
   regrow(ctx, unit);
-  const grows = unit.side === "enemy" ? ENEMIES[unit.kind]?.regen : undefined;
-  if (grows && unit.hp < unit.maxHp && !has(unit, grows.unless)) heal(ctx, unit, grows.amount, { actor: unit.id, what: grows.name });
+  const grows = regenOf(ctx.state, unit);
+  if (grows) heal(ctx, unit, grows.amount, { actor: unit.id, what: grows.name });
   standInSurface(ctx, unit);
   for (const key of Object.keys(unit.cooldowns)) {
     unit.cooldowns[key] -= 1;
@@ -90,6 +90,8 @@ function roundDue(state: ZoneState): boolean {
  */
 export function nextTick(state: ZoneState): number | null {
   if (state.encounter || !state.clock) return null;
+  // At sea there is always something running: the drift, the hull, the boarders to come.
+  if (state.voyage && !state.voyage.outcome) return state.clock.at + EXPLORE_ROUND_MS;
   if (roundDue(state)) return state.clock.at + EXPLORE_ROUND_MS;
   const lit = state.units.some((u) => !!u.torch) || Object.keys(state.lights ?? {}).length > 0;
   return lit ? state.clock.torchAt + TORCH_ROUND_MS : null;

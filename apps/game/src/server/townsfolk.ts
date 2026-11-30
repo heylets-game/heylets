@@ -14,7 +14,7 @@ import {
   FISHMONGER,
   KEEPER_PLACES,
   PUB_BARKEEP,
-  PUB_DEALER,
+  DEALER,
   PUB_MENU,
   mealPerkText,
   RESOURCE_LABEL,
@@ -72,7 +72,7 @@ export function commonFacts({ crewId, now }: TalkScene): string[] {
   return [
     `It is ${sky.night ? "night" : "day"} in the Harbor${sky.storm ? ", and a storm is blowing" : ""}.`,
     `The regulars about today: ${regs.map((r) => `${r.name}, ${r.trade}`).join("; ")}. They drink in the pub at night and are out about the Harbor by day, and each has a small job going.`,
-    "Old Tam keeps the crew's pub. Hollis Crane, the dealer in materials, leans on the pillar at the end of its bar. Bram Gullet sells bait and buys fish at the shack by the fishing spot. Nell Ashby sells wallpaper, floors and roofs at her stall by the market. The smithy, the apothecary, the galley and the lapidary each have a keeper.",
+    "Old Tam keeps the crew's pub. Hollis Crane, the trader, buys and sells materials and offers supply contracts at his counter in Charter & Trade, down by the docks, beside the chartmaker. Bram Gullet sells bait and buys fish at the shack by the fishing spot. Nell Ashby sells wallpaper, floors and roofs at her stall by the market. The smithy, the apothecary, the galley and the chartmaker's each have a keeper.",
     ...(news ? news.notes.slice(0, 4).map((n) => `News pinned on the Harbor's notice board: ${n.area ? `${n.area}: ` : ""}${n.text}.`) : []),
   ];
 }
@@ -115,23 +115,23 @@ const BARKEEP: Townsfolk = {
     "The board is meals only: no drink is sold. A hero eats one meal a day, and what it gives lasts until the day turns at midnight.",
     "There is a dice table in the pub where crewmates bluff each other for a small stake.",
     salesmanFact(crewId, now),
-    `${PUB_DEALER.name}, ${PUB_DEALER.trade}, leans on the pillar at the end of the bar: he buys wood, stone, iron and the rest, sells what people are short of at prices that move through the day, and offers supply contracts that run a few days. The regulars hand out their own small jobs; find them in here at night or about the Harbor by day. The Harbor's notice board outside is for news of the Harbor itself.`,
+    `${DEALER.name}, ${DEALER.trade}, is no longer in the pub: he works out of Charter & Trade down by the docks now, where he buys wood, stone, iron and the rest, sells what people are short of at prices that move through the day, and offers supply contracts that run a few days. The regulars hand out their own small jobs; find them in here at night or about the Harbor by day. The Harbor's notice board outside is for news of the Harbor itself.`,
   ],
   inPub: () => PUB_BARKEEP.id,
 };
 
 // ---------- Hollis ----------
 
-const DEALER: Townsfolk = {
-  name: PUB_DEALER.name,
-  role: `${PUB_DEALER.trade}, leaning on the pillar at the end of the bar in the crew's pub`,
-  manner: ["You are sharp, quick and always weighing a deal. You talk about prices the way other people talk about the weather.", `You like to say: ${PUB_DEALER.line}`],
+const DEALER_FOLK: Townsfolk = {
+  name: DEALER.name,
+  role: `${DEALER.trade}, at his counter in Charter & Trade, by the docks, beside the chartmaker`,
+  manner: ["You are sharp, quick and always weighing a deal. You talk about prices the way other people talk about the weather.", `You like to say: ${DEALER.line}`],
   trade: "buying, selling and supply contracts are done on your board, at the prices it shows",
-  approach: "comes up to the pillar and says",
+  approach: "comes up to the counter and says",
   mock: (input) => {
     if (FREE.test(said(input))) return "Nothing's free, friend. Even this advice is costing you time.";
     const wanted = input.facts.find((f) => f.startsWith("You are paying more"));
-    return wanted ? wanted.replace(/^You are paying/, "I'm paying").replace(/; you have/, ". I've got").replace(/ and are selling/, ", selling") : PUB_DEALER.line;
+    return wanted ? wanted.replace(/^You are paying/, "I'm paying").replace(/; you have/, ". I've got").replace(/ and are selling/, ", selling") : DEALER.line;
   },
   facts: ({ crewId, now }) => {
     const board = dealerBoard(crewId, now);
@@ -142,7 +142,7 @@ const DEALER: Townsfolk = {
       "You also offer supply contracts that run a few days: deliver the materials asked for by the day and be paid in gold, and a little more for being early.",
     ];
   },
-  inPub: () => PUB_DEALER.id,
+  inPub: () => null,
 };
 
 // ---------- the regulars ----------
@@ -250,10 +250,10 @@ const KEEPER_MANNER: Record<KeeperHouse, { manner: string; trade: string; knows:
     shrug: "Out of my kitchen with questions like that.",
   },
   lapidary: {
-    manner: "You are careful and exact, and a little vain about your eye for a stone.",
+    manner: "You are careful and exact, and a little vain about your eye for a chart.",
     trade: "your work is bought and done at your bench, at the prices it shows",
-    knows: ["You cut lodestones from stone and iron and work them at your bench: fused, attuned, tempered and rerolled. Nobody goes out on the atlas without a lodestone. You buy gems from whoever brings them, for gold, and use them for tempering and attuning. Nothing here is haggled over."],
-    shrug: "Hold that question up to the lamp. No, I can't see anything in it either.",
+    knows: ["You draw up charters on vellum, from fur and wood, and work them at your bench with ink and wax: bound, annotated, sealed and redrawn. Nobody goes out on the atlas without a charter. You buy gems from whoever brings them, for gold, and grind them into your inks and seals for sealing and annotating. Nothing here is haggled over."],
+    shrug: "Lay that question flat under the lamp. No, I can't read anything in it either.",
   },
 };
 
@@ -315,7 +315,7 @@ const DECORATOR_FOLK: Townsfolk = {
 
 export const TOWNSFOLK_MINDS: Record<Townsperson, Townsfolk> = {
   barkeep: BARKEEP,
-  dealer: DEALER,
+  dealer: DEALER_FOLK,
   "regular:gretta": regularFolk("gretta"),
   "regular:pike": regularFolk("pike"),
   "regular:wen": regularFolk("wen"),

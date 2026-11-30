@@ -19,13 +19,15 @@
 
 /* Over everything: where you stand and what to do there, on a thin board of the same timber. */
 .hud-here {
-  display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 4px 6px 4px 12px;
+  display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 6px 8px 6px 14px;
+  /* A long line wraps inside the board rather than stretching it across the screen. */
+  max-width: min(640px, 100%);
   background: linear-gradient(180deg, rgba(255, 214, 170, 0.08), rgba(0, 0, 0, 0.3)), linear-gradient(rgba(18, 7, 6, 0.55), rgba(18, 7, 6, 0.55)), var(--tex-wood, none) 0 0 / 128px 128px, var(--h-wood);
   border: 2px solid var(--h-out);
   box-shadow: inset 0 1px 0 rgba(214, 150, 96, 0.25), 0 0 0 1px var(--h-rim), 0 4px 12px rgba(0, 0, 0, 0.45);
 }
-.hud-place { font-family: var(--font-head); font-size: 15px; letter-spacing: 0.04em; color: #f0e2c4; text-shadow: 0 1px 0 #000; }
-.hud-place .muted { font-family: var(--font-book); font-size: 13px; letter-spacing: 0; color: #c9ad8c; }
+.hud-place { flex: 1 1 auto; min-width: 0; font-family: var(--font-head); font-size: 18px; line-height: 1.35; letter-spacing: 0.04em; color: #f0e2c4; text-shadow: 0 1px 0 #000; }
+.hud-place .muted { font-family: var(--font-book); font-size: 16px; letter-spacing: 0; color: #d6bb9a; }
 .hud-here button { white-space: nowrap; }
 
 /* The turn's points: pips over each meter. */

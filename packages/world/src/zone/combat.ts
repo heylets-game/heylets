@@ -5,14 +5,15 @@
 // reducer's business (zone.ts); nothing here spends AP but walking. A hero's
 // blows, blasts and bombs reach crates too (crates.ts).
 
+import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@gantt-quest/core";
 import { ABILITIES, BARD_AURA, ENEMIES, onlyInFights, type AbilityDef, type EffectKind } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS, advantageOf, inPlay, UNTIMED_KEEPS, attackMade, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Ctx } from "./engine";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, throwableFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
@@ -254,6 +255,12 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
   const into = shiftInto(state, target.pos, dest, target);
   if (!into) return "blocked";
   const was = target.pos;
+  // Over a ship's side there is no edge to catch: the sea is a sheer drop from her rail, and whoever goes over it is
+  // lost to it at once (a voyage's water: voyage/voyage.ts). Anywhere else they roll to catch the edge.
+  if (into.how === "pit" && state.options.voyage) {
+    sink(ctx, target, dest, into.pit, by);
+    return "lost";
+  }
   if (into.how !== "open") {
     const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
     const vs = dc ?? edgeDc(unitById(state, by));
@@ -285,7 +292,7 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
  * like anyone who has fallen.
  */
 export function sink(ctx: Ctx, unit: Unit, into: HexPos, pit: Pit, by: string | null): void {
-  ctx.events.push({ t: "sunk", id: unit.id, by, from: unit.pos, into, pit });
+  ctx.events.push({ t: "sunk", id: unit.id, by, from: unit.pos, into, pit, ...(unit.side === "enemy" ? {} : { hauled: true as const }) });
   if (unit.side === "enemy") unit.lost = pit;
   strikeDown(ctx, unit);
 }
@@ -706,6 +713,9 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
   const tactic = tacticFor(unit, ability);
   // A big one is in reach if any of its hexes is: said for the nearest of them if none is.
   const reachUnit = (target: Unit): string | null => {
+    // A blow by hand at one whose body reaches over to here (a Kraken's arm over her rail, round her mast or round a
+    // friend: geometry.ts reachedByHand).
+    if (tactic.reach === "melee" && reachedByHand(state, unit, target)) return null;
     const tries = span(target).sort((a, b) => hexDistance(unit.pos, a) - hexDistance(unit.pos, b)).map(inReach);
     return tries.includes(null) ? null : tries[0];
   };
@@ -1583,6 +1593,8 @@ export function enemyAct(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Uni
   if (attack.kit.field) return raiseField(ctx, enemy, attack);
   if (attack.kit.summon) return callForKin(ctx, enemy, attack);
   if (attack.kit.heal) return mendAllies(ctx, enemy, attack, at ?? target?.pos ?? enemy.pos);
+  if (attack.kit.hull) return strikeHull(ctx, enemy, attack);
+  if (attack.kit.dive) return diveAcross(ctx, enemy);
   enemyAttack(ctx, enemy, attack, target, at);
   attackMade(ctx, enemy);
 }
@@ -1611,6 +1623,56 @@ function mendAllies(ctx: Ctx, enemy: Unit, attack: EnemyStrike, at: HexPos): voi
     const rolled = rollShown(ctx.rng, attack.kit.heal!);
     heal(ctx, ally, rolled.total, { actor: enemy.id, what: attack.name, ability: attack.id, dice: rolled });
   }
+}
+
+/**
+ * A strike at the ship it is beside (EnemyAbilityDef `hull`, a Kraken's Crushing Hold): its dice off her hull, never below
+ * nothing. A hull holed through is the reducer's to see to (zone.ts: she founders). No attack: no Frenzy is spent.
+ */
+/**
+ * It goes under and comes up across her (EnemyAbilityDef `dive`), where voyage.ts diveSpot says: there from now,
+ * and at home there (it keeps to where it came up).
+ */
+function diveAcross(ctx: Ctx, enemy: Unit): void {
+  const to = diveSpot(ctx.state, enemy);
+  if (!to) return;
+  const from = { ...enemy.pos };
+  enemy.pos = { ...to };
+  enemy.home = { ...to };
+  ctx.events.push({ t: "dived", id: enemy.id, from, to: { ...to } });
+}
+
+/**
+ * Its own has taken hold of her (Mast Grip), and one of its band that climbs (EnemyDef `climbs`: a Kraken) hauls
+ * itself up onto her rail by it: whoever stands where it comes up (voyage.ts boardingHexes) is shoved back off the
+ * rail, straight away from it.
+ */
+function haulAboard(ctx: Ctx, gripper: Unit): void {
+  const { state } = ctx;
+  for (const climber of state.units.filter((u) => !u.down && u.side === gripper.side && !!u.group && u.group === gripper.group && ENEMIES[u.kind]?.climbs)) {
+    for (const at of boardingHexes(state.map, climber.pos)) {
+      for (const u of state.units.filter((u) => !u.down && u.side !== climber.side && sameHex(u.pos, at))) shift(ctx, u, shoveDest(climber.pos, u.pos), climber.id);
+    }
+  }
+}
+
+function strikeHull(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
+  const voyage = ctx.state.voyage;
+  ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id });
+  if (!voyage || voyage.outcome) return;
+  const rolled = rollShown(ctx.rng, attack.kit.hull!);
+  const took = Math.min(voyage.hull, rolled.total);
+  voyage.hull -= took;
+  // Taking hold of her nearest mast as it does (Mast Grip): there for so many rounds, in reach of whoever is beside it.
+  const v = ctx.state.options.voyage;
+  const grip = attack.kit.grip;
+  if (grip && v && ctx.state.encounter) {
+    const mast = mastsOn(v).sort((a, b) => hexDistance(a, enemy.pos) - hexDistance(b, enemy.pos))[0];
+    const aboard = holdsShip(ctx.state, enemy);
+    if (mast) enemy.grip = { at: mast, until: ctx.state.encounter.round + grip.rounds };
+    if (mast && !aboard) haulAboard(ctx, enemy);
+  }
+  ctx.events.push({ t: "hull_crushed", id: enemy.id, hull: took, name: attack.name });
 }
 
 /** A call to its own side (a Pack Leader's Howl): every ally it reaches (alliesReached) is Frenzied for so many attacks. */
@@ -1713,8 +1775,15 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
  * no further than `reach` from here by its own doing (geometry.ts fetterBars). Fettered again while it holds, it is
  * chained to where it stands now instead, for as long as the longer of the two.
  */
-function fetter(ctx: Ctx, unit: Unit, tether: { reach: number; turns: number }): void {
+function fetter(ctx: Ctx, unit: Unit, tether: { reach: number; turns: number; look?: "chain" | "coil" }, by: Unit): void {
   addCondition(ctx, unit, "fettered", tether.turns, tether.reach, unit.pos);
+  // Who holds them, and how the hold looks: what draws it follows the one holding (a Kraken's arm coiled round them).
+  const held = unit.conditions.find((c) => c.kind === "fettered");
+  if (held) {
+    held.by = by.id;
+    if (tether.look && tether.look !== "chain") held.look = tether.look;
+    else delete held.look;
+  }
 }
 
 function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | null, at?: HexPos): void {
@@ -1730,7 +1799,7 @@ function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | 
     const effect = attack.saveOr.effect;
     if (!save || !saveRoll(ctx, victim, SAVE_STAT[effect], dc, `Resist ${attack.name}`, { against: effect }).ok) {
       inflict(ctx, victim, attack.saveOr);
-      if (attack.kit.tether) fetter(ctx, victim, attack.kit.tether);
+      if (attack.kit.tether) fetter(ctx, victim, attack.kit.tether, enemy);
     } else if (attack.kit.onSave) inflict(ctx, victim, attack.kit.onSave);
   };
   // An Earthquake: the ground round it shakes now, and is left cracked to heave again as its next turn begins.
@@ -1857,7 +1926,9 @@ export function checkCommon(state: ZoneState, unit: Unit, what: CommonAction, ai
     if (!target || target.side === unit.side || target.down) return "Pick an enemy.";
     return reaches(state.map, unit, target) ? null : "You have to be next to it.";
   }
-  // Jump: a leap, or in Phase Treads a blink where no leap would get there.
+  // Jump: a leap, or in Phase Treads a blink where no leap would get there. Nothing that cannot move leaps (a squid
+  // has no legs to come aboard on: EnemyDef move 0).
+  if (unit.side === "enemy" && ENEMIES[unit.kind.split("|")[0]]?.move === 0) return "It cannot move.";
   if (!aim.at || sameHex(aim.at, unit.pos)) return "Pick a hex to jump to.";
   const leap = leapWrong(state, unit, aim.at);
   return leap && !isBlink(state, unit, aim.at) ? leap : null;

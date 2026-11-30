@@ -1,4 +1,4 @@
-// Hollis Crane, the pub's dealer in materials: his board and what you hold with him, trading at his prices, and
+// Hollis Crane, the trader in Charter & Trade: his board and what you hold with him, trading at his prices, and
 // his supply contracts.
 
 import { buyFromDealer, dealerView, deliverContract, dropContract, sellToDealer, takeContract } from "../dealer";

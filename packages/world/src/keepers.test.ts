@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { HAGGLE_ASKS, HEX_DIRS, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, forgeStock, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, smithyCost } from "./index";
+import { hexDistance } from "@gantt-quest/core";
+import { DEALER, HAGGLE_ASKS, HEX_DIRS, fittingHexes, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, forgeStock, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, smithyCost } from "./index";
 
 describe("the keepers' rooms", () => {
   it("lets a customer walk from the door to the keeper in every one, around the fittings", () => {
@@ -10,9 +11,9 @@ describe("the keepers' rooms", () => {
       expect(keeperPath(shop, room, door, place.stand)).not.toBeNull();
       // The keeper's own spot and the fittings are walked around.
       expect(keeperPath(shop, room, door, place.keeperPos)).toBeNull();
-      for (const f of place.fittings) {
-        expect(room.tiles.find((t) => t.q === f.q && t.r === f.r)?.biome).toBe("floor");
-        expect(keeperPath(shop, room, door, f)).toBeNull();
+      for (const p of place.fittings.flatMap(fittingHexes)) {
+        expect(room.tiles.find((t) => t.q === p.q && t.r === p.r)?.biome).toBe("floor");
+        expect(keeperPath(shop, room, door, p)).toBeNull();
       }
     }
   });
@@ -25,26 +26,67 @@ describe("the Lapidary", () => {
     // Nothing is haggled over there, and nobody had to build it.
     expect(isKeeperShop("lapidary")).toBe(false);
     const place = KEEPER_PLACES.lapidary;
-    expect(place.title).toBe("The Lapidary");
+    expect(place.title).toBe("Charter & Trade");
     expect(place.keeper.id).toBe("keeper:lapidary");
     // Nobody shares a name or a look with her.
     for (const shop of KEEPER_SHOPS) {
       expect(KEEPER_PLACES[shop].keeper.name).not.toBe(place.keeper.name);
       expect(KEEPER_PLACES[shop].keeper.look).not.toBe(place.keeper.look);
     }
-    // Her wheel is one of the fittings, and nothing stands on her spot or the customer's.
-    expect(place.fittings.find((f) => f.id === place.work.fitting)?.model).toBe("lap_wheel");
-    expect(new Set(place.fittings.map((f) => `${f.q},${f.r}`)).size).toBe(place.fittings.length);
-    for (const f of place.fittings) for (const p of [place.keeperPos, place.stand]) expect(`${f.q},${f.r}`).not.toBe(`${p.q},${p.r}`);
+    // She works at her counter, and nothing stands on her spot or the customer's, or on another's hex.
+    expect(place.fittings.find((f) => f.id === place.work.fitting)?.model).toBe("chart_counter");
+    const hexes = place.fittings.flatMap(fittingHexes).map((p) => `${p.q},${p.r}`);
+    expect(new Set(hexes).size).toBe(hexes.length);
+    for (const p of [place.keeperPos, place.stand]) expect(hexes).not.toContain(`${p.q},${p.r}`);
   });
 
-  it("hangs its lights round the walls, clear of the case and the shelves", () => {
+  it("has Hollis, the trader, at a spot of his own: walked up to, not through", () => {
+    const place = KEEPER_PLACES.lapidary;
+    const room = keeperRoom("lapidary");
+    const door = room.pois.find((p) => p.kind === "door")!.pos;
+    const [hollis] = place.partners!;
+    expect(hollis.keeper).toBe(DEALER);
+    expect(hollis.deals).toBe("materials");
+    const k = (p: { q: number; r: number }) => `${p.q},${p.r}`;
+    const taken = [...place.fittings.flatMap(fittingHexes), place.keeperPos, place.stand].map(k);
+    expect(taken).not.toContain(k(hollis.pos));
+    expect(taken).not.toContain(k(hollis.stand));
+    // Across his counter from his customer: two hexes, the counter between.
+    expect(hexDistance(hollis.pos, hollis.stand)).toBe(2);
+    expect(keeperPath("lapidary", room, door, hollis.stand)!.at(-1)).toEqual(hollis.stand);
+    expect(keeperPath("lapidary", room, door, hollis.pos)).toBeNull();
+    expect(room.pois.find((p) => p.id === DEALER.id)).toMatchObject({ kind: "dealer", pos: hollis.stand });
+    // Nobody else in town works with a partner, and he is in no other room.
+    for (const shop of KEEPER_HOUSES) if (shop !== "lapidary") expect(KEEPER_PLACES[shop].partners ?? []).toEqual([]);
+  });
+
+  it("is a shop: an aisle up the middle, each of them behind a counter on their own side of it", () => {
+    const place = KEEPER_PLACES.lapidary;
+    const room = keeperRoom("lapidary");
+    const door = room.pois.find((p) => p.kind === "door")!.pos;
+    const [hollis] = place.partners!;
+    const counter = (model: string) => place.fittings.find((f) => f.model === model)!;
+    // Hers on the left of the door, his on the right; each keeper behind theirs and each customer in front of it.
+    const x = (p: { q: number; r: number }) => p.q + p.r / 2;
+    for (const [who, stand, c, side] of [[place.keeperPos, place.stand, counter("chart_counter"), -1], [hollis.pos, hollis.stand, counter("trade_counter"), 1]] as const) {
+      expect(Math.sign(x(who) - x(door))).toBe(side);
+      expect(who.r).toBeLessThan(c.r);
+      expect(stand.r).toBeGreaterThan(c.r);
+      expect(c.covers?.length).toBe(1);
+    }
+    // The aisle: a straight walk from the door up the middle to between the two counters.
+    const walk = keeperPath("lapidary", room, door, { q: door.q + 1, r: 3 })!;
+    expect(walk).not.toBeNull();
+    expect(walk.length).toBe(door.r - 3);
+  });
+
+  it("hangs its lights round the walls, clear of the racks", () => {
     const room = keeperRoom("lapidary");
     const pieces = keeperWallPieces("lapidary");
     expect(pieces.map((p) => p.model)).toEqual(KEEPER_PLACES.lapidary.wall);
     expect(new Set(pieces.map((p) => `${p.pos.q},${p.pos.r},${p.side}`)).size).toBe(pieces.length);
-    const tall = KEEPER_PLACES.lapidary.fittings.filter((f) => ["lodestone_case", "stone_shelf", "stone_shelf_lit"].includes(f.model)).map((f) => `${f.q},${f.r}`);
-    expect(tall).toHaveLength(3);
+    const tall = KEEPER_PLACES.lapidary.fittings.filter((f) => f.model.startsWith("scroll_rack") || f.model.startsWith("goods_rack")).map((f) => `${f.q},${f.r}`);
+    expect(tall).toHaveLength(5);
     for (const p of pieces) {
       const front = { q: p.pos.q + HEX_DIRS[p.side].q, r: p.pos.r + HEX_DIRS[p.side].r };
       expect(room.tiles.find((t) => t.q === front.q && t.r === front.r)?.biome).toBe("floor");
