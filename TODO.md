@@ -16,8 +16,8 @@ line off once it is done.
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
 - Give every armor and trinket base its own profile (`BASES` in `packages/world/src/gear.ts`): its stat ranks and
-  the classes it favours. All but the two shields still have the placeholder: every stat at medium. Every weapon has
-  its own (`WEAPON_GEAR`).
+  the classes it favours. The shields, body pieces and helmets are done; legs, boots, rings and amulets still have the
+  placeholder: every stat at medium. Every weapon has its own (`WEAPON_GEAR`).
 - Set the trait pools for every weapon and base, per rarity (`traits` on each profile in `gear.ts`; every piece above
   common has one trait, drawn from the pool for its rarity). Only the bases named for their trait have a pool (the
   Stoker's Apron, Springheel Boots and the like, each from the rarity its trait came at before); every other piece has
@@ -25,8 +25,9 @@ line off once it is done.
 - Set how strong each trait is at each rarity (`TRAIT_STRENGTH` in `gearstats.ts`): only Swift and Ghostly grow with
   rarity now; every other trait is at its least (Spring heels 1, Thorns 2, Blink 5).
 - Decide which armor and trinkets have a type bonus and set it (`typeBonus` on each profile: one number at every
-  rarity, or one for each rarity). Weapons (to hit or save DC) and the shields (+2 Defence) have theirs; of the rest
-  only the Lookout's Cap has one (+1 to +3 Initiative, as its old trait gave).
+  rarity, or one for each rarity). Weapons (to hit or save DC), the shields (+2 Defence) and body pieces (armor +3
+  Defence; clothing +1 Defence and +1 saves; +1 Defence more from epic) and helmets (helmet, hat or crown; the
+  Lookout's Cap +1 to +4 Initiative besides) have theirs. Legs, boots, rings and amulets have none yet.
 - The Squeeze Box has no ability without a cooldown, so its type bonus (save DC) goes by Bellows Blast. Check that is
   what it should be.
 - Mark which weapons are two-handed (`twoHanded` in `WEAPON_GEAR`) and give each its two-handed passive
@@ -78,6 +79,17 @@ line off once it is done.
 - Lodestones are shown to players as charters, but the internal names and stored kinds still say lodestone
   (`consumables.kind`, `town_tabs.kind`, `atlas_nodes.stone`, the `lodebearing` mod id, file and export names). They
   could be renamed, with a data migration.
+
+## Old names
+
+- Rename every old id to what players see, in one go, once no other branch is open (it touches nearly every file):
+  the class ids (`qa_paladin`, `devops_mage`, `sre_warden`…), `int_stat`, `lodestone` (above), weapon, base and
+  ability ids that don't match their names (`pager_axe`, `greatsword`, `tome`, `daggers`, `flute`, `accordion`,
+  `maul`, `firewall`, `hardhat`, `butt_stroke`, `encore`, and `raise_guard`/`against_the_waves`, which are swapped),
+  and the `@gantt-quest/*` package names. Plan: one old → new table approved first; a script rewrites the code; one
+  migration rewrites every stored id (characters, inventory, town chest, huts, ability picks, `zones.state_json`,
+  runs, content overrides, starting-clothes icons, stat JSON keys, the `int_stat` column); the server and fight loader
+  translate old ids for a few releases; tried against a copy of production data before it ships.
 - The chartmaker's walls (`lapidaryWallTexture` in `render/groundArt.ts`, stencilled with cut stones),
   `render/lapidary.ts` and the atlas's node markers (`client/atlas/AtlasLayer.ts`) are still modelled as stones. They
   want parchment, ink and seals, as the room's fittings now have (`render/lapidaryProps.ts`).

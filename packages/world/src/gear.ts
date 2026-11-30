@@ -15,7 +15,7 @@
 
 import { appearanceKey, type Appearance } from "./appearance";
 import type { StatKey, Stats } from "@gantt-quest/core";
-import { WEAPONS, heroClass } from "./content";
+import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
 import { atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
 import { GEAR_TRAITS, TRAITS, extraText, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
@@ -197,6 +197,20 @@ export function traitsOf(worn: ItemDef[]): Traits {
   return out;
 }
 
+/** The classes that wear armor: the Paladin and the Warden. Every other class favours clothing. */
+const ARMOR_CLASSES = ["qa_paladin", "sre_warden"] as const;
+const CLOTHING_CLASSES = HERO_CLASSES.map((c) => c.id).filter((id) => !(ARMOR_CLASSES as readonly string[]).includes(id));
+/** Body armor: +3 Defence, a point more from epic up, favoured by the armor classes. */
+const ARMOR: GearProfile = { typeBonus: { defence: [3, 3, 3, 4, 4] }, favours: ARMOR_CLASSES };
+/** Body clothing: +1 Defence, a point more from epic up, and +1 to saves, favoured by every other class. */
+const CLOTHING: GearProfile = { typeBonus: { defence: [1, 1, 1, 2, 2], saves: 1 }, favours: CLOTHING_CLASSES };
+/** A helmet (armor on the head): +1 Defence and +1 to saves, a point more to saves from epic up, favoured by the armor classes. */
+const HELMET: GearProfile = { typeBonus: { defence: 1, saves: [1, 1, 1, 2, 2] }, favours: ARMOR_CLASSES };
+/** A hat (clothing on the head): +2 to saves, a point more from epic up, favoured by every other class. */
+const HAT: GearProfile = { typeBonus: { saves: [2, 2, 2, 3, 3] }, favours: CLOTHING_CLASSES };
+/** A crown: +3 to saves, favoured by every class. */
+const CROWN: GearProfile = { typeBonus: { saves: 3 }, favours: HERO_CLASSES.map((c) => c.id) };
+
 const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
   off_hand: [
     {
@@ -219,27 +233,28 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     },
   ],
   body: [
-    { ref: "hauberk", name: "Hauberk of Calm Seas", icon: "chest-armor" },
-    { ref: "greatcoat", name: "Oilskin Greatcoat", icon: "oilskin-coat" },
+    { ref: "hauberk", name: "Hauberk of Calm Seas", icon: "chest-armor", stats: { vit: "very_high", str: "low", agi: "low" }, ...ARMOR },
+    { ref: "greatcoat", name: "Oilskin Greatcoat", icon: "oilskin-coat", stats: { vit: "high", int_stat: "medium", agi: "medium" }, ...CLOTHING },
     // The diving set (with the Diving Helm): riveted iron and brass, as worn on the sea floor.
-    { ref: "diving_plate", name: "Diver's Plate", icon: "diving-plate" },
-    { ref: "jersey", name: "Striped Jersey", icon: "striped-jersey" },
-    { ref: "jerkin", name: "Leather Jerkin", icon: "leather-jerkin" },
-    { ref: "gambeson", name: "Quilted Gambeson", icon: "gambeson" },
-    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", min: "rare", traits: traitsFrom("rare", ["fireproof"]) },
-    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", min: "epic", traits: traitsFrom("epic", ["thorns"]) },
-    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", min: "legendary", traits: traitsFrom("legendary", ["ghostly"]) },
+    { ref: "diving_plate", name: "Diver's Plate", icon: "diving-plate", stats: { vit: "very_high", str: "low" }, ...ARMOR },
+    { ref: "jersey", name: "Striped Jersey", icon: "striped-jersey", stats: { vit: "medium", agi: "medium", dex: "low", int_stat: "low" }, ...CLOTHING },
+    { ref: "jerkin", name: "Leather Jerkin", icon: "leather-jerkin", stats: { vit: "medium", agi: "medium", dex: "medium" }, ...CLOTHING },
+    { ref: "gambeson", name: "Quilted Gambeson", icon: "gambeson", stats: { vit: "high", agi: "medium", wis: "low" }, ...ARMOR },
+    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", stats: { vit: "high", agi: "low" }, ...CLOTHING, min: "rare", traits: traitsFrom("rare", ["fireproof"]) },
+    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", stats: { vit: "very_high", str: "medium" }, ...ARMOR, min: "epic", traits: traitsFrom("epic", ["thorns"]) },
+    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", stats: { dex: "high", agi: "high", vit: "low" }, ...CLOTHING, min: "legendary", traits: traitsFrom("legendary", ["ghostly"]) },
   ],
   helmet: [
-    { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm" },
-    { ref: "hood", name: "Squall Hood", icon: "hood" },
-    { ref: "visor", name: "Spyglass Visor", icon: "brutal-helm" },
-    { ref: "tricorn", name: "Tricorn", icon: "tricorn" },
-    { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat" },
-    { ref: "bandana", name: "Bandana", icon: "bandana" },
-    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", typeBonus: { initiative: [0, 1, 2, 3, 3] } },
-    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", traits: traitsFrom("rare", ["lamp"]) },
-    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", traits: traitsFrom("legendary", ["clear_head"]) },
+    { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm", stats: { vit: "high", str: "medium", wis: "low" }, ...HELMET },
+    { ref: "hood", name: "Squall Hood", icon: "hood", stats: { int_stat: "high", dex: "medium", agi: "medium", wis: "low" }, ...HAT },
+    { ref: "visor", name: "Spyglass Visor", icon: "brutal-helm", stats: { int_stat: "high", dex: "low", agi: "low", wis: "medium" }, ...HAT },
+    { ref: "tricorn", name: "Tricorn", icon: "tricorn", stats: { wis: "high", int_stat: "low", agi: "low" }, ...HAT },
+    { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat", stats: { wis: "high", agi: "low", str: "low" }, ...HAT },
+    { ref: "bandana", name: "Bandana", icon: "bandana", stats: { dex: "high", agi: "medium" }, ...HAT },
+    // A hat, and Initiative on top: +1 at uncommon, a point more each rarity up.
+    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", stats: { agi: "high", dex: "medium", wis: "low" }, ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] } },
+    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", stats: { vit: "medium", str: "medium", wis: "low" }, ...HELMET, traits: traitsFrom("rare", ["lamp"]) },
+    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, traits: traitsFrom("legendary", ["clear_head"]) },
   ],
   legs: [
     { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants" },

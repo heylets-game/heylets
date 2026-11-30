@@ -125,8 +125,8 @@ describe("what gear does", () => {
     expect(loadout).toEqual({ weapon: "mace", bonus: { str: 2, vit: 3, dex: 2 }, extras: { to_hit: 3 }, passives: [] });
     // A type bonus comes from the piece's kind and rarity: a rare Lookout's Cap adds 2 Initiative.
     const cap = item({ ref: "lookout_cap", slot: "helmet", rarity: "rare" });
-    expect(loadoutOf([cap]).extras).toEqual({ initiative: 2 });
-    expect(gearSheet("qa_paladin", [cap]).extras).toEqual({ initiative: 2 });
+    expect(loadoutOf([cap]).extras).toEqual({ saves: 2, initiative: 2 });
+    expect(gearSheet("qa_paladin", [cap]).extras).toEqual({ saves: 2, initiative: 2 });
     expect(gearSheet("qa_paladin", [])).not.toHaveProperty("extras");
     expect(loadoutOf([]).weapon).toBeNull();
   });
@@ -344,10 +344,9 @@ describe("a type bonus", () => {
   });
 
   it("is read from a piece's kind, never kept on it", () => {
-    expect(typeBonusOf({ ref: "lookout_cap", rarity: "uncommon" })).toEqual({ initiative: 1 });
-    expect(typeBonusOf({ ref: "lookout_cap", rarity: "legendary" })).toEqual({ initiative: 3 });
-    expect(typeBonusOf({ ref: "hood", rarity: "legendary" })).toEqual({});
-    expect(typeBonusSummary({ ref: "lookout_cap", rarity: "rare" })).toBe("+2 Initiative");
+    expect(typeBonusOf({ ref: "lookout_cap", rarity: "uncommon" })).toEqual({ saves: 2, initiative: 1 });
+    expect(typeBonusOf({ ref: "ring", rarity: "legendary" })).toEqual({});
+    expect(typeBonusSummary({ ref: "lookout_cap", rarity: "rare" })).toBe("+2 to saves, +2 Initiative");
   });
 
   it("is to hit on every weapon, or the save DC on one whose basic attack is saved against, +1 a rarity from uncommon", () => {
@@ -357,6 +356,46 @@ describe("a type bonus", () => {
       expect(typeBonusOf({ ref: id, rarity: "common" }), id).toEqual({});
       for (const [i, rarity] of (["uncommon", "rare", "epic", "legendary"] as const).entries()) expect(typeBonusOf({ ref: id, rarity }), `${id} ${rarity}`).toEqual({ [kind]: i + 1 });
     }
+  });
+
+  it("is +3 Defence on body armor and +1 Defence and +1 to saves on body clothing, a point more Defence from epic up", () => {
+    for (const ref of ["hauberk", "diving_plate", "gambeson", "barnacle_mail"]) {
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 3 });
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 4 });
+    }
+    for (const ref of ["greatcoat", "jersey", "jerkin", "stoker_apron", "ghostsail"]) {
+      expect(typeBonusOf({ ref, rarity: "common" }), ref).toEqual({ defence: 1, saves: 1 });
+      expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ defence: 2, saves: 1 });
+    }
+  });
+
+  it("body armor favours the Paladin and the Warden, and clothing every other class", () => {
+    const armor = ["hauberk", "diving_plate", "gambeson", "barnacle_mail"];
+    const clothing = ["greatcoat", "jersey", "jerkin", "stoker_apron", "ghostsail"];
+    for (const ref of armor) expect([...(profileOfRef(ref)?.favours ?? [])].sort(), ref).toEqual(["qa_paladin", "sre_warden"]);
+    for (const ref of clothing) {
+      const favours = profileOfRef(ref)?.favours ?? [];
+      expect(favours.length, ref).toBe(6);
+      expect(favours, ref).not.toContain("qa_paladin");
+      expect(favours, ref).not.toContain("sre_warden");
+    }
+  });
+
+  it("is a helmet's, a hat's or a crown's on the head", () => {
+    for (const ref of ["hardhat", "miners_lamp"]) {
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 1, saves: 1 });
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 1, saves: 2 });
+      expect([...(profileOfRef(ref)?.favours ?? [])].sort(), ref).toEqual(["qa_paladin", "sre_warden"]);
+    }
+    for (const ref of ["hood", "visor", "tricorn", "sun_hat", "bandana"]) {
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 2 });
+      expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ saves: 3 });
+      expect(profileOfRef(ref)?.favours, ref).not.toContain("qa_paladin");
+    }
+    expect(typeBonusOf({ ref: "lookout_cap", rarity: "epic" })).toEqual({ saves: 3, initiative: 3 });
+    expect(typeBonusOf({ ref: "lookout_cap", rarity: "legendary" })).toEqual({ saves: 3, initiative: 4 });
+    expect(typeBonusOf({ ref: "storm_crown", rarity: "legendary" })).toEqual({ saves: 3 });
+    expect(profileOfRef("storm_crown")?.favours?.length).toBe(8);
   });
 
   it("is +2 Defence on a shield, whatever its rarity", () => {
