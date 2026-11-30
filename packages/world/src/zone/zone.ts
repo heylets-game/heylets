@@ -269,6 +269,7 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
     ...(hero.lantern ? { lantern: true } : {}),
     ...(hero.traits ? { traits: hero.traits } : {}),
     ...(hero.extras ? { extras: hero.extras } : {}),
+    ...(hero.passives ? { passives: hero.passives } : {}),
     conditions: hero.luck && hero.luck > 0 ? [{ kind: "lucky", rounds: UNTIMED_KEEPS, amount: hero.luck }] : [],
     down: false,
     cooldowns: {},
@@ -286,6 +287,7 @@ export function zoneHero(sheet: HeroSheet, items?: Partial<Record<Throwable, num
     ...(sheet.lantern ? { lantern: true } : {}),
     ...(sheet.traits ? { traits: sheet.traits } : {}),
     ...(sheet.extras ? { extras: sheet.extras } : {}),
+    ...(sheet.passives ? { passives: sheet.passives } : {}),
     maxHp: maxHpFor(stats, sheet.level, sheet.extras),
     classAbilities: classAbilitiesOf(sheet.classId, sheet.level, sheet.abilityLoadout),
     ...(items ? { items: cleanItems(items) } : {}),
@@ -1347,7 +1349,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       // Back again, perhaps with different gear: the sheet is refreshed, and where they stand and how hurt they are is kept.
       // Not in a fight, though: that is fought in the gear it was started in. Nor a hero given a dev kit.
       if (inFight(state, here.id) || here.devKit) return null;
-      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, maxHp: hero.maxHp });
+      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, maxHp: hero.maxHp });
       // A torch swung in the main hand stays there: the new weapon is what is taken up when it goes.
       if (here.torchHand === "main") here.stowed = heroAbilities(hero);
       else here.abilities = heroAbilities(hero);

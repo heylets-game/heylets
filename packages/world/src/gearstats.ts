@@ -1,15 +1,15 @@
 // What a piece of gear can be made with, and how it is made from that.
 //
-// Every weapon and every armor or trinket base has a profile (GearProfile): a rank for each stat and each extra
-// (GEAR_RANKS: how likely the roll is to spend on it, never how much it may have), the traits it can have and how
-// likely each is, the classes it favours, and for some a group with a share of the drops of its own (the universal
-// weapons, which any class can use, are a fifth of the weapons found).
+// Every weapon and every armor or trinket base has a profile (GearProfile): a rank for each stat (GEAR_RANKS: how
+// likely the roll is to spend on it, never how much it may have), the traits it can have at each rarity, its type
+// bonus, the classes it favours, and for some a group with a share of the drops of its own (the universal weapons,
+// which any class can use, are a fifth of the weapons found). An off-hand piece has an off-hand passive, and a
+// two-handed weapon a two-handed passive (gear.ts).
 //
-// A piece is made by spending two budgets on what its profile allows (gearBudget): its gear rating on its stats (from
-// its rarity and tier), and one on its extras and traits (from its rarity alone). The second goes first: its traits,
-// each on its own chance if it can pay for it, then point by point its extras and further strength of the traits it
-// got, each draw weighted by rank, until nothing more can be paid for. What is left of it goes to the stats, spent
-// point by point the same way. A piece's rarity sets how many kinds of extra and trait it can have (GEAR_TUNING.kinds).
+// A piece is made by spending its gear rating (from its rarity and tier) point by point on its stats, each draw
+// weighted by rank. Every piece above common has one trait, drawn evenly from its profile's pool for its rarity, at
+// the strength that rarity gives it (TRAIT_STRENGTH). Its type bonus is not rolled: it is the same on every piece of
+// its kind and rarity, so it is read from the profile (typeBonusOf), never kept on the piece.
 //
 // The numbers it is all made with are in one table, GEAR_TUNING.
 
@@ -20,19 +20,22 @@ import type { Rng } from "./rng";
 
 // ---------- ranks ----------
 
-/** How likely a piece is to spend its rating on a stat, an extra or a trait's strength. "none": never. */
+/** How likely a piece is to spend its rating on a stat. "none": never. */
 export const GEAR_RANKS = ["none", "very_low", "low", "medium", "high", "very_high", "extreme"] as const;
 export type GearRank = (typeof GEAR_RANKS)[number];
 
-// ---------- extras ----------
+// ---------- type bonuses ----------
 
-/** Numbers a piece can add to besides the six stats: each one of the numbers the stats add to in a fight, directly. */
+/**
+ * Numbers a piece's type bonus can add to besides the six stats: each one of the numbers the stats add to in a fight,
+ * directly. What everything a hero wears adds to them, all told, is their `extras` (HeroSheet, Unit).
+ */
 export const GEAR_EXTRAS = ["defence", "to_hit", "saves", "healing", "max_hp", "initiative", "crit", "save_dc", "throw_range", "shove"] as const;
 export type GearExtra = (typeof GEAR_EXTRAS)[number];
-/** What a piece (or all a hero wears) adds to each extra. */
+/** What a piece's type bonus (or all a hero wears) adds to each of GEAR_EXTRAS. */
 export type Extras = Partial<Record<GearExtra, number>>;
 
-/** How each extra reads on a piece, after its number ("+2 Defence"). */
+/** How each reads on a piece, after its number ("+2 Defence"). */
 export const EXTRA_LABEL: Record<GearExtra, string> = {
   defence: "Defence",
   to_hit: "to hit",
@@ -46,21 +49,37 @@ export const EXTRA_LABEL: Record<GearExtra, string> = {
   shove: "Shove distance",
 };
 
-/** An extra as it reads on a piece: "+2 Defence", "+0.1 critical hit multiplier". */
+/** One as it reads on a piece: "+2 Defence", "+0.1 critical hit multiplier". */
 export const extraText = (extra: GearExtra, n: number): string => `${n < 0 ? "-" : "+"}${Math.abs(n)} ${EXTRA_LABEL[extra]}`;
 
-/** Extras added up, each held to its cap (GEAR_TUNING.extras): however many pieces add to one, it never goes past that. */
+/** Added up over everything worn, with no cap on any of them. */
 export function sumExtras(...all: (Extras | undefined)[]): Extras {
   const out: Extras = {};
-  for (const one of all) for (const k of GEAR_EXTRAS) if (one?.[k]) out[k] = capped(k, tidy((out[k] ?? 0) + one[k]!));
+  for (const one of all) for (const k of GEAR_EXTRAS) if (one?.[k]) out[k] = tidy((out[k] ?? 0) + one[k]!);
   return out;
 }
 
-/** An extra held to its cap, if it has one (GEAR_TUNING.extras). */
-const capped = (extra: GearExtra, n: number): number => Math.min(n, GEAR_TUNING.extras[extra].cap ?? Infinity);
-
 /** Fractions kept to two places, so that steps of 0.05 add up to what they should. */
 const tidy = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * A piece's type bonus as its profile sets it: for each number, either one amount at every rarity, or one for each
+ * rarity in turn (common, uncommon, rare, epic, legendary).
+ */
+export type TypeBonus = Partial<Record<GearExtra, number | readonly [number, number, number, number, number]>>;
+
+/** The rarities in order, for comparing and for reading a TypeBonus (gear.ts RARITIES, which this can't import without a loop). */
+const RARITY_RANK: Record<Rarity, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
+
+/** What a type bonus comes to on a piece of `rarity`: only the numbers it adds to. */
+export function typeBonusAt(bonus: TypeBonus | undefined, rarity: Rarity): Extras {
+  const out: Extras = {};
+  for (const [k, v] of Object.entries(bonus ?? {}) as [GearExtra, number | readonly number[]][]) {
+    const n = typeof v === "number" ? v : v[RARITY_RANK[rarity]];
+    if (n) out[k] = n;
+  }
+  return out;
+}
 
 // ---------- traits ----------
 
@@ -80,7 +99,7 @@ export interface TraitDef {
   name: string;
   /** What it does, with the piece's own strength in it. Plain words for players. */
   blurb: (n: number) => string;
-  /** The strength it is bought at, and the most further steps of it can take it to. Both 1 for a trait with no number. */
+  /** The strength it comes at on the least rare piece that has it, and the most it can be. Both 1 for a trait with no number. */
   min: number;
   max: number;
   /** Conditions its wearer saves against with advantage, the trait's name given as why (zone/engine.ts saveRoll). */
@@ -106,25 +125,42 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
 
 export const GEAR_TRAITS = Object.keys(TRAITS) as GearTrait[];
 
-// ---------- profiles ----------
+/**
+ * How strong a trait is on a piece of each rarity, where that is more than its `min`: a rarity not named has the
+ * strength of the one below it. Never past its `max`.
+ */
+export const TRAIT_STRENGTH: Partial<Record<GearTrait, Partial<Record<Rarity, number>>>> = {
+  swift: { rare: 2, epic: 3 },
+  ghostly: { legendary: 2 },
+};
 
-/** One trait a piece can have: how likely it is to be bought, and how likely each further step of its strength is. */
-export interface TraitOdds {
-  trait: GearTrait;
-  /** The chance it is bought, 0 to 1, if the budget can pay for it. */
-  chance: number;
-  /** Weighs each further step of its strength against the stats and extras (GEAR_TUNING.weight). Default: GEAR_TUNING.traitGrowth. */
-  grow?: GearRank;
+/** How strong `trait` is on a piece of `rarity` (TRAIT_STRENGTH). */
+export function traitStrength(trait: GearTrait, rarity: Rarity): number {
+  const def = TRAITS[trait];
+  let n = def.min;
+  for (const [r, v] of Object.entries(TRAIT_STRENGTH[trait] ?? {}) as [Rarity, number][]) if (RARITY_RANK[r] <= RARITY_RANK[rarity]) n = Math.max(n, v);
+  return Math.min(n, def.max);
 }
+
+/** The rarities that can have a trait: all but common, which never has one. */
+export type TraitRarity = Exclude<Rarity, "common">;
+
+/** A trait pool for every rarity from `from` up: `traitsFrom("rare", ["lamp"])`. */
+export function traitsFrom(from: TraitRarity, pool: readonly GearTrait[]): Partial<Record<TraitRarity, readonly GearTrait[]>> {
+  const all: TraitRarity[] = ["uncommon", "rare", "epic", "legendary"];
+  return Object.fromEntries(all.filter((r) => RARITY_RANK[r] >= RARITY_RANK[from]).map((r) => [r, pool]));
+}
+
+// ---------- profiles ----------
 
 /** What a piece of gear can be made with. Set per weapon (gear.ts WEAPON_GEAR) and per base (gear.ts BASES). */
 export interface GearProfile {
   /** How likely each stat is to be spent on. A stat left out is never. Absent: DEFAULT_STATS. */
   stats?: Partial<Record<StatKey, GearRank>>;
-  /** How likely each extra is to be spent on. One left out is never. */
-  extras?: Partial<Record<GearExtra, GearRank>>;
-  /** The traits it can have. */
-  traits?: readonly TraitOdds[];
+  /** What every piece of it adds besides its stats, by rarity (typeBonusAt). Absent: nothing. */
+  typeBonus?: TypeBonus;
+  /** The traits a piece of each rarity can have, one drawn evenly. A rarity not named, or an empty pool, has none. */
+  traits?: Partial<Record<TraitRarity, readonly GearTrait[]>>;
   /** The classes it favours: a drop for a hero of one is that much likelier to be it (GEAR_TUNING.favoured). */
   favours?: readonly string[];
   /**
@@ -142,106 +178,23 @@ export const DEFAULT_STATS: Readonly<Partial<Record<StatKey, GearRank>>> = { str
 
 // ---------- the numbers ----------
 
-/**
- * Every number gear is made with. PLACEHOLDERS for now (a rating like the old stat points, ranks weighted 2 to 64, doubling a step,
- * everything costing 1), to be set.
- */
+/** Every number gear is made with. PLACEHOLDERS for now, to be set. */
 export const GEAR_TUNING = {
   /**
-   * A piece's gear rating: its tier × `perTier` × (1 + its rarity's multiplier in `rarityMult`: common, uncommon,
-   * rare, epic, legendary), rounded to the nearest whole number (a half up). At low tiers some rarities come out
-   * the same.
+   * A piece's gear rating, what it spends on its stats: its tier × `perTier` × (1 + its rarity's multiplier in
+   * `rarityMult`: common, uncommon, rare, epic, legendary), rounded to the nearest whole number (a half up). At low
+   * tiers some rarities come out the same.
    */
   rating: { perTier: 5, rarityMult: [0, 0.05, 0.1, 0.15, 0.2] },
-  /** What a piece has to spend on its extras and traits, for each step of rarity: common 1×, uncommon 2×… legendary 5× (gearBudget). */
-  extraBudget: 5,
   /** How much each rank weighs in a draw. */
   weight: { none: 0, very_low: 2, low: 4, medium: 8, high: 16, very_high: 32, extreme: 64 } as Record<GearRank, number>,
   /** What a point of each stat costs. */
   stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1, wis: 1 } as Record<StatKey, number>,
-  /**
-   * What each extra costs a step of, and how much a step adds; and for some, the most it can come to (`cap`), on one
-   * piece and on everything a hero wears together.
-   */
-  extras: {
-    defence: { cost: 3, step: 1, cap: 4 },
-    to_hit: { cost: 3, step: 1, cap: 4 },
-    saves: { cost: 3, step: 1, cap: 4 },
-    healing: { cost: 3, step: 2 },
-    max_hp: { cost: 3, step: 9 },
-    initiative: { cost: 3, step: 1 },
-    crit: { cost: 3, step: 0.05 },
-    save_dc: { cost: 3, step: 1, cap: 4 },
-    throw_range: { cost: 3, step: 1, cap: 3 },
-    shove: { cost: 3, step: 1, cap: 2 },
-  } as Record<GearExtra, { cost: number; step: number; cap?: number }>,
-  /**
-   * Each trait: what it costs to buy (at its `min`) and each further step of its strength; the least rarity a piece
-   * must be to have it at all (`rarity`, never common: a common piece has no traits), and for a strength above its
-   * `min`, the least rarity for each step in turn (`stepRarity`; a step it doesn't name needs what the one before did).
-   */
-  traits: {
-    long_jump: { cost: 10, stepCost: 5, rarity: "uncommon" },
-    blink: { cost: 15, stepCost: 5, rarity: "rare" },
-    swift: { cost: 15, stepCost: 7, rarity: "uncommon", stepRarity: ["rare", "epic"] },
-    thorns: { cost: 7, stepCost: 3, rarity: "uncommon" },
-    ghostly: { cost: 20, stepCost: 10, rarity: "epic", stepRarity: ["legendary"] },
-    fleet: { cost: 25, stepCost: 15, rarity: "epic" },
-    trailblazer: { cost: 5, stepCost: 0, rarity: "uncommon" },
-    hover: { cost: 15, stepCost: 0, rarity: "epic" },
-    sure_footed: { cost: 12, stepCost: 0, rarity: "epic" },
-    light_step: { cost: 20, stepCost: 0, rarity: "legendary" },
-    lamp: { cost: 10, stepCost: 0, rarity: "rare" },
-    clear_head: { cost: 15, stepCost: 0, rarity: "epic" },
-    fireproof: { cost: 15, stepCost: 0, rarity: "rare" },
-    steady: { cost: 12, stepCost: 0, rarity: "rare" },
-  } as Record<GearTrait, TraitTuning>,
-  /**
-   * How many different extras and traits a piece of each rarity can have, at most (each extra at as many steps as it
-   * is bought, each trait at whatever strength it grows to). What a piece is made again with (spendRating `kept`) it
-   * keeps even past these; only no more are added.
-   */
-  kinds: {
-    common: { extras: 1, traits: 0 },
-    uncommon: { extras: 2, traits: 1 },
-    rare: { extras: 2, traits: 1 },
-    epic: { extras: 3, traits: 2 },
-    legendary: { extras: 3, traits: 3 },
-  } as Record<Rarity, { extras: number; traits: number }>,
-  /** How a trait's further steps weigh when its own odds don't say. */
-  traitGrowth: "medium" as GearRank,
   /** Each group's share of the drops for a slot (GearProfile.group): the universal weapons, a fifth of the weapons found. */
   groups: { universal: 0.2 } as Record<GearGroup, number>,
   /** The chance a drop is one of the pieces that favour the hero it is for, when there are any (and any others). */
   favoured: 0.75,
 };
-
-/** What a trait costs and which rarities can have it (GEAR_TUNING.traits). */
-export interface TraitTuning {
-  cost: number;
-  stepCost: number;
-  rarity: Exclude<Rarity, "common">;
-  stepRarity?: readonly Rarity[];
-}
-
-/** The rarities in order, for comparing (gear.ts RARITIES, which this can't import without a loop). */
-const RARITY_RANK: Record<Rarity, number> = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 };
-
-/** The least rarity a piece must be to have `trait` at strength `n` (GEAR_TUNING.traits). */
-export function traitFloor(trait: GearTrait, n: number): Rarity {
-  const tune = GEAR_TUNING.traits[trait];
-  let floor: Rarity = tune.rarity;
-  for (let step = 1; step <= n - TRAITS[trait].min; step++) floor = tune.stepRarity?.[step - 1] ?? floor;
-  return floor;
-}
-
-/** The strongest `trait` can be on a piece of `rarity`: 0 if it can't be had there at all. */
-export function traitCeiling(trait: GearTrait, rarity: Rarity): number {
-  const def = TRAITS[trait];
-  let n = 0;
-  for (let k = def.min; k <= def.max; k++) if (RARITY_RANK[traitFloor(trait, k)] <= RARITY_RANK[rarity]) n = k;
-  return n;
-}
 
 /** The rating a piece of this rarity (its index, 0 for common) and tier has to spend on its stats (GEAR_TUNING.rating). */
 export function gearRating(rarityIndex: number, tier: number): number {
@@ -252,110 +205,52 @@ export function gearRating(rarityIndex: number, tier: number): number {
 
 // ---------- making a piece ----------
 
-/** What a piece is made with: its stat points, extras and traits. */
+/** What a piece is made with: its stat points and its trait. */
 export interface GearRoll {
   statBonus: Partial<Stats>;
-  extras: Extras;
   traits: Traits;
 }
 
 /** Room for the error in adding fractions: a cost of 0.3 is paid out of 0.3 left. */
 const EPS = 1e-9;
 
-/** What a piece has already and keeps when it is made again (spendRating `kept`). */
-export type KeptGear = Partial<Pick<GearRoll, "traits" | "extras">>;
-
-/** What a piece has to spend: on its stats, and on its extras and traits (gearBudget). */
-export interface GearBudget {
-  stats: number;
-  extras: number;
+/**
+ * The trait a piece of `rarity` made from `profile` has: one drawn evenly from its pool for that rarity, at the
+ * strength the rarity gives it (traitStrength). None for common, or for a rarity with no pool. `kept`: a trait the
+ * piece has already, which it keeps in place of drawing one (reroll.ts), at the strength its rarity gives it now.
+ */
+export function rollTrait(rng: Rng, profile: GearProfile, rarity: Rarity, kept?: GearTrait): Traits {
+  if (rarity === "common") return {};
+  const pool = profile.traits?.[rarity] ?? [];
+  const trait = kept ?? (pool.length > 0 ? rng.pick(pool) : undefined);
+  return trait ? { [trait]: traitStrength(trait, rarity) } : {};
 }
 
 /**
- * What a piece of this rarity (its index, 0 for common) and tier has to spend: its gear rating on its stats
- * (gearRating), and GEAR_TUNING.extraBudget for each step of rarity on its extras and traits.
+ * A piece of `rarity` made from `profile` with `rating` to spend: point by point on the stats it allows, each draw
+ * weighted by rank, until nothing left can be paid for; and its trait (rollTrait). `keptTrait`: see rollTrait.
  */
-export function gearBudget(rarityIndex: number, tier: number): GearBudget {
-  return { stats: gearRating(rarityIndex, tier), extras: GEAR_TUNING.extraBudget * (Math.max(0, rarityIndex) + 1) };
-}
-
-/**
- * Spend `budget` on what `profile` allows a piece of `rarity`. Its extras and traits budget first: its traits, each on
- * its own chance if that can pay for it and the rarity is high enough (traitFloor), then point by point on its extras
- * and steps of the traits it got (as far as the rarity allows, traitCeiling), each draw weighted by rank, until nothing
- * left can be paid for. What it could not spend goes to the stats, and the stats budget with it is spent point by point
- * on the stats the same way. No more kinds of extra or trait than the rarity allows (GEAR_TUNING.kinds).
- * `allTraits` buys every trait on its list the rarity allows, at the most it allows, whatever the chance or the budget
- * (the dev toolbox's way of making a piece to try). `kept` is what the piece has already, at its strength, paid for
- * before anything else, out of the extras budget and then the stats' (reroll.ts: old gear keeps its traits, and what a
- * trait turned into); the rest of its list is bought as for any piece, and a kept trait can grow as a bought one does.
- */
-export function spendRating(rng: Rng, profile: GearProfile, budget: GearBudget, rarity: Rarity, opts: { allTraits?: boolean; kept?: KeptGear } = {}): GearRoll {
+export function spendRating(rng: Rng, profile: GearProfile, rating: number, rarity: Rarity, keptTrait?: GearTrait): GearRoll {
   const t = GEAR_TUNING;
-  const kept = opts.kept ?? {};
-  const out: GearRoll = { statBonus: {}, extras: { ...kept.extras }, traits: { ...kept.traits } };
-  let left = budget.extras - ratingSpent({ statBonus: {}, ...kept });
-  const most = t.kinds[rarity];
-  const count = (on: object) => Object.keys(on).length;
-  for (const odds of profile.traits ?? []) {
-    if (out.traits[odds.trait] !== undefined) continue;
-    if (count(out.traits) >= most.traits) break;
-    const top = traitCeiling(odds.trait, rarity);
-    if (top === 0) continue;
-    if (opts.allTraits) {
-      out.traits[odds.trait] = top;
-      continue;
-    }
-    const cost = t.traits[odds.trait].cost;
-    if (cost <= left + EPS && rng.chance(odds.chance)) {
-      out.traits[odds.trait] = TRAITS[odds.trait].min;
-      left -= cost;
-    }
+  const traits = rollTrait(rng, profile, rarity, keptTrait);
+  const statBonus: Partial<Stats> = {};
+  let left = rating;
+  const stats = Object.entries(profile.stats ?? DEFAULT_STATS) as [StatKey, GearRank][];
+  for (;;) {
+    const buys = stats.filter(([stat, rank]) => t.weight[rank] > 0 && t.stats[stat] <= left + EPS);
+    if (buys.length === 0) break;
+    let r = rng.next() * buys.reduce((a, [, rank]) => a + t.weight[rank], 0);
+    const [stat] = buys.find(([, rank]) => (r -= t.weight[rank]) < 0) ?? buys[buys.length - 1];
+    statBonus[stat] = (statBonus[stat] ?? 0) + 1;
+    left -= t.stats[stat];
   }
-  interface Buy { weight: number; cost: number; buy: () => void }
-  /** Draw from what `offers` puts up, weighted by rank, until nothing it puts up can be paid for out of `left`. */
-  const spend = (offers: (offer: (rank: GearRank | undefined, cost: number, buy: () => void) => void) => void) => {
-    for (;;) {
-      const buys: Buy[] = [];
-      offers((rank, cost, buy) => {
-        const weight = rank ? t.weight[rank] : 0;
-        if (weight > 0 && cost > 0 && cost <= left + EPS) buys.push({ weight, cost, buy });
-      });
-      if (buys.length === 0) return;
-      let r = rng.next() * buys.reduce((a, b) => a + b.weight, 0);
-      const pick = buys.find((b) => (r -= b.weight) < 0) ?? buys[buys.length - 1];
-      pick.buy();
-      left -= pick.cost;
-    }
-  };
-  spend((offer) => {
-    for (const [extra, rank] of Object.entries(profile.extras ?? {}) as [GearExtra, GearRank][]) {
-      const { cost, step, cap } = t.extras[extra];
-      if (cap !== undefined && (out.extras[extra] ?? 0) + step > cap + EPS) continue;
-      if (out.extras[extra] === undefined && count(out.extras) >= most.extras) continue;
-      offer(rank, cost, () => (out.extras[extra] = tidy((out.extras[extra] ?? 0) + step)));
-    }
-    for (const odds of profile.traits ?? []) {
-      const n = out.traits[odds.trait];
-      if (n !== undefined && n < traitCeiling(odds.trait, rarity)) offer(odds.grow ?? t.traitGrowth, t.traits[odds.trait].stepCost, () => (out.traits[odds.trait] = n + 1));
-    }
-  });
-  // What the extras could not use (or, below 0, what what was kept cost past it) goes to the stats.
-  left += budget.stats;
-  const stats = profile.stats ?? DEFAULT_STATS;
-  spend((offer) => {
-    for (const [stat, rank] of Object.entries(stats) as [StatKey, GearRank][]) offer(rank, t.stats[stat], () => (out.statBonus[stat] = (out.statBonus[stat] ?? 0) + 1));
-  });
-  return out;
+  return { statBonus, traits };
 }
 
-/** What a piece's stats, extras and traits cost to make (GEAR_TUNING), all told: what it is worth (gear.ts itemPrice). */
-export function ratingSpent(item: { statBonus: Partial<Stats>; extras?: Extras; traits?: Traits }): number {
-  const t = GEAR_TUNING;
+/** What a piece's stats cost to make (GEAR_TUNING.stats), all told: what it is worth (gear.ts itemPrice). */
+export function ratingSpent(item: { statBonus: Partial<Stats> }): number {
   let n = 0;
-  for (const [stat, v] of Object.entries(item.statBonus) as [StatKey, number][]) n += (v ?? 0) * t.stats[stat];
-  for (const [extra, v] of Object.entries(item.extras ?? {}) as [GearExtra, number][]) n += (v / t.extras[extra].step) * t.extras[extra].cost;
-  for (const [trait, v] of Object.entries(item.traits ?? {}) as [GearTrait, number][]) n += t.traits[trait].cost + Math.max(0, v - TRAITS[trait].min) * t.traits[trait].stepCost;
+  for (const [stat, v] of Object.entries(item.statBonus) as [StatKey, number][]) n += (v ?? 0) * GEAR_TUNING.stats[stat];
   return tidy(n);
 }
 

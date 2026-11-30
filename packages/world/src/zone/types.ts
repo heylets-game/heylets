@@ -11,7 +11,7 @@ import type { Salvage, SeaThingId } from "../voyage/seathings";
 import type { HexPos, Stats } from "@gantt-quest/core";
 import type { EffectKind, Element, Inflict } from "../content";
 import type { Dice } from "./rules";
-import type { ItemDef, Outfit } from "../gear";
+import type { GearPassive, ItemDef, Outfit } from "../gear";
 import type { Extras, Traits } from "../gearstats";
 import type { ResourceKind, Resources } from "../hut";
 import type { Clime, WorldMap } from "../map";
@@ -98,6 +98,8 @@ export interface Unit {
   traits?: Traits;
   /** What a hero's gear adds to besides their stats (HeroSheet.extras): read with extraOf. */
   extras?: Extras;
+  /** What the pieces a hero holds do by being held (HeroSheet.passives): a shield's less damage taken. */
+  passives?: GearPassive[];
   conditions: UnitCondition[];
   down: boolean;
   /** Rounds until each ability can be used again. */
@@ -469,6 +471,8 @@ export interface ZoneHero {
   traits?: Traits;
   /** What their gear adds to besides their stats (HeroSheet.extras). */
   extras?: Extras;
+  /** What the pieces they hold do by being held (HeroSheet.passives). */
+  passives?: GearPassive[];
   maxHp: number;
   /** The class abilities they carry in, already checked against their class and level (classabilities.ts), on top of the weapon's. */
   classAbilities?: string[];

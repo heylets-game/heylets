@@ -15,7 +15,7 @@
 // change later still. `lookToDraw` says what to draw for your own hero meanwhile: what the bag
 // shows, until the room says the same or has had long enough to.
 
-import { outfitKey, type Outfit } from "@gantt-quest/world";
+import { handsClash, outfitKey, type Outfit, type Slot } from "@gantt-quest/world";
 
 /** One change of gear on its way to the server: this piece put on, or taken off. */
 export interface WearChange {
@@ -28,14 +28,15 @@ export interface WearChange {
 /** A row of the pack, as far as wearing it goes. */
 interface Wearable {
   id: number;
-  slot: string;
+  ref: string;
+  slot: Slot;
   equipped: number;
   hidden?: number;
 }
 
 /**
  * The pack as it will be once these changes are made, in order. Putting a piece on takes off whatever else
- * is in its slot; anything put on or taken off is no longer hidden. A change for a piece that is not in the
+ * is in its slot, and what it cannot be held with (handsClash); anything put on or taken off is no longer hidden. A change for a piece that is not in the
  * pack does nothing. The same list comes back when there is nothing to change.
  */
 export function wornAhead<T extends Wearable>(inventory: T[], changes: readonly WearChange[]): T[] {
@@ -43,9 +44,10 @@ export function wornAhead<T extends Wearable>(inventory: T[], changes: readonly 
   for (const change of changes) {
     const item = out.find((i) => i.id === change.itemId);
     if (!item) continue;
+    const clash = new Set(change.on ? handsClash(item, out.filter((i) => i.equipped)).map((i) => i.id) : []);
     out = out.map((i) => {
       if (i.id === item.id) return { ...i, equipped: change.on ? 1 : 0, hidden: 0 };
-      return change.on && i.slot === item.slot && i.equipped ? { ...i, equipped: 0, hidden: 0 } : i;
+      return change.on && i.equipped && (i.slot === item.slot || clash.has(i.id)) ? { ...i, equipped: 0, hidden: 0 } : i;
     });
   }
   return out;

@@ -2,7 +2,7 @@
 // (zone/zone.ts builds its heroes from a HeroSheet).
 
 import type { Stats } from "@gantt-quest/core";
-import { isLanternHelm, loadoutOf, outfitOf, traitsOf, type ItemDef, type Outfit } from "./gear";
+import { isLanternHelm, loadoutOf, outfitOf, traitsOf, type GearPassive, type ItemDef, type Outfit } from "./gear";
 import type { Extras, Traits } from "./gearstats";
 
 /** The parts of a hero that decide how they fight. */
@@ -22,8 +22,10 @@ export interface HeroSheet {
   lantern?: boolean;
   /** Traits from what the hero wears, shown or hidden, each with its strength (gear.ts traitsOf). Absent when there are none. */
   traits?: Traits;
-  /** What the hero's gear adds to besides their stats (gear.ts loadoutOf), shown or hidden. Absent when nothing. */
+  /** What the hero's gear's type bonuses add to besides their stats (gear.ts loadoutOf), shown or hidden. Absent when nothing. */
   extras?: Extras;
+  /** What the pieces they hold do by being held (gear.ts GEAR_PASSIVES: a shield's less damage taken). Absent when none. */
+  passives?: GearPassive[];
   /** The class abilities chosen for the hero's slots (classabilities.ts). Fought with on top of the weapon's. They are changed only in the Harbor. */
   abilityLoadout?: (string | null)[];
   /** The pub meal (PUB_MENU id) the hero ate today, if they did. Its stat points are already in `bonus`. */
@@ -37,7 +39,7 @@ export interface HeroInit extends HeroSheet {
 }
 
 /** What equipped items contribute to a hero. With no weapon in hand the hero is unarmed (`weapon` is ""), and fights with bare hands. */
-export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bonus" | "weapon" | "outfit" | "lantern" | "traits" | "extras"> {
+export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bonus" | "weapon" | "outfit" | "lantern" | "traits" | "extras" | "passives"> {
   const loadout = loadoutOf(worn);
   // The hat as worn, hidden or not: a hidden lantern helm is not drawn, but still lights the way.
   const hat = worn.find((i) => i.slot === "helmet");
@@ -50,5 +52,6 @@ export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bo
     ...((hat && isLanternHelm(classId, hat)) || traits.lamp ? { lantern: true } : {}),
     ...(Object.keys(traits).length > 0 ? { traits } : {}),
     ...(Object.keys(loadout.extras).length > 0 ? { extras: loadout.extras } : {}),
+    ...(loadout.passives.length > 0 ? { passives: loadout.passives } : {}),
   };
 }

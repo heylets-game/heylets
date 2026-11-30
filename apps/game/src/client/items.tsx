@@ -15,8 +15,12 @@ import {
   equipProblem,
   EXTRA_LABEL,
   GEAR_EXTRAS,
-  extrasSummary,
+  GEAR_PASSIVES,
+  isTwoHanded,
+  passiveOf,
   savedGear,
+  typeBonusOf,
+  typeBonusSummary,
   traitLines,
   type ItemDef,
 } from "@gantt-quest/world";
@@ -57,15 +61,15 @@ export function Icon({ name, color, size = 36, silhouette = false, flat = false 
 }
 
 
-/** What a piece adds, as it reads: its stats, then its extras ("+2 Strength, +1 Defence"). Empty when nothing. */
 /** Every stat an ability grows with, as it heads its line ("Wisdom, Vitality · "), or nothing for one that grows with none (Take Aim). */
 export const abilityStatText = (ability: string): string => {
   const stats = abilityStats(ability);
   return stats.length > 0 ? `${stats.map((k) => STAT_LABEL[k]).join(", ")} · ` : "";
 };
 
-export function bonusSummary(item: Pick<ItemDef, "statBonus" | "extras">): string {
-  return [STAT_KEYS.filter((k) => item.statBonus[k]).map((k) => `+${item.statBonus[k]} ${STAT_LABEL[k]}`).join(", "), extrasSummary(item)].filter(Boolean).join(", ");
+/** What a piece adds, as it reads: its stats, then its type bonus ("+2 Strength, +1 Defence"). Empty when nothing. */
+export function bonusSummary(item: Pick<ItemDef, "statBonus" | "ref" | "rarity">): string {
+  return [STAT_KEYS.filter((k) => item.statBonus[k]).map((k) => `+${item.statBonus[k]} ${STAT_LABEL[k]}`).join(", "), typeBonusSummary(item)].filter(Boolean).join(", ");
 }
 
 /** A piece's traits by name, for a line about it ("✦ Spring heels · ✦ Swift"). Empty when it has none. */
@@ -120,15 +124,15 @@ export function compare(candidate: ItemDef, current: ItemDef | null): { rows: { 
     if (from || to) rows.push({ label: STAT_LABEL[k as StatKey], from, to });
   }
   for (const k of GEAR_EXTRAS) {
-    const from = current?.extras?.[k] ?? 0;
-    const to = candidate.extras?.[k] ?? 0;
+    const from = current ? (typeBonusOf(current)[k] ?? 0) : 0;
+    const to = typeBonusOf(candidate)[k] ?? 0;
     if (from || to) rows.push({ label: EXTRA_LABEL[k], from, to });
   }
   const shown = rows.filter((r) => r.from || r.to);
   const up = shown.some((r) => r.to > r.from);
   const down = shown.some((r) => r.to < r.from);
-  // Traits are not weighed against numbers: giving one up for better numbers, or taking one for worse, is a sidegrade.
-  const said = (item: ItemDef | null) => (item ? traitLines(item).map((t) => t.blurb).join("|") : "");
+  // Traits and passives are not weighed against numbers: giving one up for better numbers, or taking one for worse, is a sidegrade.
+  const said = (item: ItemDef | null) => (item ? [...traitLines(item).map((t) => t.blurb), passiveOf(item) ?? ""].join("|") : "");
   const [now, then] = [said(candidate), said(current)];
   const gains = now !== then && !!now;
   const loses = now !== then && !!then;
@@ -138,6 +142,19 @@ export function compare(candidate: ItemDef, current: ItemDef | null): { rows: { 
 
 export function VerdictTag({ verdict }: { verdict: Verdict }) {
   return <span className={`verdict ${verdict.toLowerCase()}`}>{verdict}</span>;
+}
+
+/** What a piece does by being held, as it reads on it ("Off hand · Shield: Take 15% less damage…"), and whether it takes both hands. */
+export function PassiveLine({ item }: { item: Pick<ItemDef, "ref" | "slot"> }) {
+  const passive = passiveOf(item);
+  const both = item.slot === "main_hand" && isTwoHanded(item.ref);
+  if (!passive && !both) return null;
+  const where = item.slot === "off_hand" ? "Off hand" : "Two-handed";
+  return (
+    <p className="trait-line">
+      {passive ? <><strong>{where} · {GEAR_PASSIVES[passive].name}:</strong> {GEAR_PASSIVES[passive].blurb}</> : <strong>Two-handed: nothing can be held in the off hand with it</strong>}
+    </p>
+  );
 }
 
 /** A piece's traits, each as it reads on it: "✦ Spring heels: Jump reaches 2 hexes farther…". */
@@ -186,6 +203,7 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
       </p>
       {bonusSummary(item) && <p className="good">{bonusSummary(item)}</p>}
       <TraitLines item={item} />
+      <PassiveLine item={item} />
       {abilities.length > 0 && (
         <ul className="abilities">
           {abilities.map((id) => {

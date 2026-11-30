@@ -15,9 +15,27 @@ line off once it is done.
 
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
-- Give every armor and trinket base its own profile (`BASES` in `packages/world/src/gear.ts`): its stat and extra
-  ranks, its traits with their chances, and the classes it favours. All but the Lookout's Cap still have the
-  placeholder: every stat at medium, no extras. Every weapon has its own (`WEAPON_GEAR`).
+- Give every armor and trinket base its own profile (`BASES` in `packages/world/src/gear.ts`): its stat ranks and
+  the classes it favours. All but the two shields still have the placeholder: every stat at medium. Every weapon has
+  its own (`WEAPON_GEAR`).
+- Set the trait pools for every weapon and base, per rarity (`traits` on each profile in `gear.ts`; every piece above
+  common has one trait, drawn from the pool for its rarity). Only the bases named for their trait have a pool (the
+  Stoker's Apron, Springheel Boots and the like, each from the rarity its trait came at before); every other piece has
+  none, so it rolls no trait at all until it has one.
+- Set how strong each trait is at each rarity (`TRAIT_STRENGTH` in `gearstats.ts`): only Swift and Ghostly grow with
+  rarity now; every other trait is at its least (Spring heels 1, Thorns 2, Blink 5).
+- Decide which armor and trinkets have a type bonus and set it (`typeBonus` on each profile: one number at every
+  rarity, or one for each rarity). Weapons (to hit or save DC) and the shields (+2 Defence) have theirs; of the rest
+  only the Lookout's Cap has one (+1 to +3 Initiative, as its old trait gave).
+- The Squeeze Box has no ability without a cooldown, so its type bonus (save DC) goes by Bellows Blast. Check that is
+  what it should be.
+- Mark which weapons are two-handed (`twoHanded` in `WEAPON_GEAR`) and give each its two-handed passive
+  (`twoHandedPassive`, a new entry in `GEAR_PASSIVES`). None are yet.
+- The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`), and the
+  fight log does not show the shield's share taken off a hit (`heldCut`, `zone/engine.ts`). Show it there as a
+  shield's Bolstered block is.
+- `extras_json` on `inventory` and `town_gear` is no longer read or written (always null): drop the column, and
+  migration 0075's move of Quick off the mark into it no longer matters.
 
 ## Enemies
 
@@ -83,6 +101,14 @@ line off once it is done.
 - A `Release-note: skip` on any one commit in a PR hides the whole squash-merged PR from the notice board (Atlas #500,
   class abilities #494, the enemy rework #650 all needed overrides). Make `skip` apply only to its own `* subject`
   section of a squash message in `apps/game/scripts/release-notes.ts`, or have CI flag a PR whose branch has a `skip`.
+- The progression-and-item-reworks branch has about 165 `Release-note:` lines, and some are no longer true: every
+  "Gear: a … leans to …, with extras to …" line (gear has no extras now), "a piece's special power… pays for itself
+  out of the piece's stat points" and "common pieces have no traits, and the strongest traits only come on the
+  rarest gear" (no trait budget; one trait per piece above common), and the shields' lines (they have the Shield
+  passive in place of their extras). Some contradict a later line (Chain Lightning, Hornpipe's Rally, the sunken
+  sailors, the fire bomb). Pushed commits can't be reworded, so when the branch merges, write the notes yourself
+  (`gh pr merge --squash --subject "…" --body "Release-note: …"`), or override the squash commit in
+  `apps/game/scripts/release-note-overrides.ts` before the release is tagged.
 
 ## Voyages
 

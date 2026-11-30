@@ -3,9 +3,13 @@
 // An item is one of three kinds. A weapon goes in the main hand and decides
 // which abilities a hero has. Armor goes in the off hand, body, helmet and
 // legs; trinkets in the boots, ring and amulet slots. Whatever the kind, what
-// a piece gives is stat points, extras (Defence, to hit, damage and the like)
-// and traits, made from what its weapon or base allows (gearstats.ts). Its
-// rarity and tier set how much it has to spend on them (gearBudget). A piece's
+// a piece gives is stat points and, above common, one trait, made from what its
+// weapon or base allows (gearstats.ts); its rarity and tier set how many stat
+// points it has (gearRating). Some kinds also have a type bonus, the same on
+// every piece of that kind and rarity (typeBonusOf). Whatever goes in the off
+// hand has an off-hand passive (a shield's: less damage taken), and a weapon
+// held in both hands leaves the off hand empty but has a two-handed passive of
+// its own (GEAR_PASSIVES). A piece's
 // tier is the level it was made for, with no top to it; a hero wears gear up to
 // TIER_REACH tiers above their level, and any tier at all once they are as high as heroes go.
 
@@ -14,7 +18,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import { WEAPONS, heroClass } from "./content";
 import { atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_EXTRAS, GEAR_TRAITS, TRAITS, extraText, gearBudget, pickFavoured, ratingSpent, spendRating, sumExtras, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_TRAITS, TRAITS, extraText, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -78,9 +82,7 @@ export interface ItemDef {
   upgrades?: number;
   /** Worn but not drawn: it still counts for everything, but the hero is shown without it. */
   hidden?: boolean;
-  /** What it adds to besides the six stats (gearstats.ts GEAR_EXTRAS). Absent when nothing. */
-  extras?: Extras;
-  /** Its traits, each with its strength (gearstats.ts TRAITS). Absent when none. */
+  /** Its trait, with its strength (gearstats.ts TRAITS): one at most, none on a common piece. Absent when none. */
   traits?: Traits;
 }
 
@@ -128,6 +130,53 @@ export interface Base extends GearProfile {
   icon: string;
   /** The lowest rarity it is ever made in. */
   min?: Rarity;
+  /** What it does held in the off hand (GEAR_PASSIVES). Only for off-hand bases. */
+  offhandPassive?: GearPassive;
+}
+
+/** What pieces of a weapon can be made with (GearProfile), and how it is held. */
+export interface WeaponGear extends GearProfile {
+  /** Held in both hands: nothing can be held in the off hand with it. */
+  twoHanded?: true;
+  /** What it does held in both hands (GEAR_PASSIVES), in place of an off-hand piece's. */
+  twoHandedPassive?: GearPassive;
+}
+
+// ---------- passives ----------
+
+/** What a piece does by being held: in the off hand (Base.offhandPassive), or a weapon in both hands (WeaponGear.twoHandedPassive). */
+export type GearPassive = "shield";
+
+/** How much less damage a hero holding a shield takes, from everything, in percent. */
+export const SHIELD_CUT = 15;
+
+export const GEAR_PASSIVES: Record<GearPassive, { name: string; blurb: string }> = {
+  shield: { name: "Shield", blurb: `Take ${SHIELD_CUT}% less damage from everything` },
+};
+
+/** What a piece does by being held, if anything: its off-hand passive, or its two-handed one. */
+export function passiveOf(item: Pick<ItemDef, "ref" | "slot">): GearPassive | undefined {
+  if (item.slot === "off_hand") return BASES.off_hand.find((b) => b.ref === item.ref)?.offhandPassive;
+  if (item.slot === "main_hand") return WEAPON_GEAR[item.ref]?.twoHandedPassive;
+  return undefined;
+}
+
+/** Whether a weapon is held in both hands (WeaponGear.twoHanded). */
+export const isTwoHanded = (ref: string): boolean => !!WEAPON_GEAR[ref]?.twoHanded;
+
+/**
+ * Which of what a hero wears comes off for `item` to go on, besides whatever is in its own slot: a two-handed weapon
+ * takes the off hand's piece off, and an off-hand piece takes a two-handed weapon off.
+ */
+export function handsClash<T extends Pick<ItemDef, "ref" | "slot">>(item: Pick<ItemDef, "ref" | "slot">, worn: readonly T[]): T[] {
+  if (item.slot === "main_hand" && isTwoHanded(item.ref)) return worn.filter((w) => w.slot === "off_hand");
+  if (item.slot === "off_hand") return worn.filter((w) => w.slot === "main_hand" && isTwoHanded(w.ref));
+  return [];
+}
+
+/** What a piece's type bonus comes to (GearProfile.typeBonus, by its kind and rarity). Empty for none. */
+export function typeBonusOf(item: Pick<ItemDef, "ref" | "rarity">): Extras {
+  return typeBonusAt(profileOfRef(item.ref)?.typeBonus, item.rarity);
 }
 
 // ---------- traits ----------
@@ -137,9 +186,9 @@ export function traitLines(item: Pick<ItemDef, "traits">): { trait: GearTrait; n
   return GEAR_TRAITS.filter((t) => item.traits?.[t] !== undefined).map((t) => ({ trait: t, name: TRAITS[t].name, blurb: TRAITS[t].blurb(item.traits![t]!) }));
 }
 
-/** What a piece adds besides its stats, as it reads: "+2 Defence, +1 to hit". Empty when nothing. */
-export const extrasSummary = (item: Pick<ItemDef, "extras">): string =>
-  Object.entries(item.extras ?? {}).filter(([, n]) => n).map(([k, n]) => extraText(k as keyof Extras, n!)).join(", ");
+/** A piece's type bonus, as it reads: "+2 Defence, +1 to hit". Empty when it has none. */
+export const typeBonusSummary = (item: Pick<ItemDef, "ref" | "rarity">): string =>
+  Object.entries(typeBonusOf(item)).map(([k, n]) => extraText(k as keyof Extras, n!)).join(", ");
 
 /** Traits a hero has from what they wear, each at the strongest any piece has it. Hidden gear counts: it is worn for what it does. */
 export function traitsOf(worn: ItemDef[]): Traits {
@@ -155,7 +204,8 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
       name: "Barrel-Lid Buckler",
       icon: "round-shield",
       stats: { vit: "very_high", str: "medium", agi: "low" },
-      extras: { defence: "very_high", saves: "low", max_hp: "low" },
+      typeBonus: { defence: 2 },
+      offhandPassive: "shield",
       favours: ["qa_paladin", "sre_warden"],
     },
     {
@@ -163,7 +213,8 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
       name: "Seawall Shield",
       icon: "shield",
       stats: { vit: "very_high", str: "medium" },
-      extras: { defence: "very_high", saves: "medium", max_hp: "medium", shove: "low" },
+      typeBonus: { defence: 2 },
+      offhandPassive: "shield",
       favours: ["qa_paladin", "sre_warden"],
     },
   ],
@@ -175,9 +226,9 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "jersey", name: "Striped Jersey", icon: "striped-jersey" },
     { ref: "jerkin", name: "Leather Jerkin", icon: "leather-jerkin" },
     { ref: "gambeson", name: "Quilted Gambeson", icon: "gambeson" },
-    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", min: "rare", traits: [{ trait: "fireproof", chance: 1 }] },
-    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", min: "epic", traits: [{ trait: "thorns", chance: 1 }] },
-    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", min: "legendary", traits: [{ trait: "ghostly", chance: 1 }] },
+    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", min: "rare", traits: traitsFrom("rare", ["fireproof"]) },
+    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", min: "epic", traits: traitsFrom("epic", ["thorns"]) },
+    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", min: "legendary", traits: traitsFrom("legendary", ["ghostly"]) },
   ],
   helmet: [
     { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm" },
@@ -186,9 +237,9 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "tricorn", name: "Tricorn", icon: "tricorn" },
     { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat" },
     { ref: "bandana", name: "Bandana", icon: "bandana" },
-    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", extras: { initiative: "medium" } },
-    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", traits: [{ trait: "lamp", chance: 1 }] },
-    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", traits: [{ trait: "clear_head", chance: 1 }] },
+    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", typeBonus: { initiative: [0, 1, 2, 3, 3] } },
+    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", traits: traitsFrom("rare", ["lamp"]) },
+    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", traits: traitsFrom("legendary", ["clear_head"]) },
   ],
   legs: [
     { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants" },
@@ -197,9 +248,9 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches" },
     { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps" },
     { ref: "kilt", name: "Kilt", icon: "kilt" },
-    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", traits: [{ trait: "steady", chance: 1 }] },
-    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", traits: [{ trait: "trailblazer", chance: 1 }] },
-    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", traits: [{ trait: "fleet", chance: 1 }] },
+    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", traits: traitsFrom("rare", ["steady"]) },
+    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", traits: traitsFrom("rare", ["trailblazer"]) },
+    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", traits: traitsFrom("legendary", ["fleet"]) },
   ],
   boots: [
     { ref: "boots", name: "Sea Boots", icon: "boots" },
@@ -208,12 +259,12 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs" },
     { ref: "sandals", name: "Rope Sandals", icon: "rope-sandals" },
     { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes" },
-    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: [{ trait: "sure_footed", chance: 1 }] },
-    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: [{ trait: "long_jump", chance: 1 }] },
-    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", traits: [{ trait: "swift", chance: 1 }] },
-    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", traits: [{ trait: "light_step", chance: 1 }] },
-    { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", traits: [{ trait: "hover", chance: 1 }] },
-    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: [{ trait: "blink", chance: 1 }] },
+    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: traitsFrom("epic", ["sure_footed"]) },
+    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: traitsFrom("rare", ["long_jump"]) },
+    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", traits: traitsFrom("rare", ["swift"]) },
+    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", traits: traitsFrom("legendary", ["light_step"]) },
+    { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", traits: traitsFrom("legendary", ["hover"]) },
+    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: traitsFrom("legendary", ["blink"]) },
   ],
   ring: [
     { ref: "ring", name: "Ring of Steady Tides", icon: "ring" },
@@ -324,127 +375,135 @@ export function rollRarity(rng: Rng, quality: number): Rarity {
 export const SHIPS_GUNS: string[] = Object.values(WEAPONS).filter((w) => !w.classId).map((w) => w.id);
 
 /**
+ * A weapon's type bonus: to hit if its basic attack (the ability on it with no cooldown) rolls to hit, to the save DC
+ * its abilities ask for if that one is saved against with no roll to hit (Blasting Tone, Coral Burst, Moonlight; the
+ * Squeeze Box, with no basic attack, by Bellows Blast). +1 at uncommon, and a point more each rarity up.
+ */
+const TO_HIT = { to_hit: [0, 1, 2, 3, 4] } as const;
+const SAVE_DC = { save_dc: [0, 1, 2, 3, 4] } as const;
+
+/**
  * What pieces of each weapon can be made with (gearstats.ts GearProfile), by weapon id, over what every weapon has
  * (weaponProfile): the stats of DEFAULT_STATS, the favour of its own class, and for one with no class the
  * "universal" group (GEAR_TUNING.groups: a fifth of the weapons found, between them). One not in it has only those.
  */
-export const WEAPON_GEAR: Record<string, GearProfile> = {
+export const WEAPON_GEAR: Record<string, WeaponGear> = {
   mace: {
+    typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "medium", wis: "medium" },
-    extras: { to_hit: "medium", healing: "low", max_hp: "low", save_dc: "low", shove: "low" },
   },
   ballast_flail: {
+    typeBonus: TO_HIT,
     stats: { str: "extreme", vit: "medium", wis: "low" },
-    extras: { defence: "medium", to_hit: "medium", saves: "medium" },
   },
   staff: {
+    typeBonus: TO_HIT,
     stats: { int_stat: "extreme", dex: "very_high", agi: "low", wis: "medium" },
-    extras: { to_hit: "high", healing: "high", initiative: "medium", crit: "medium", save_dc: "medium" },
   },
   tome: {
+    typeBonus: TO_HIT,
     stats: { int_stat: "very_high", dex: "high", agi: "medium", wis: "low" },
-    extras: { to_hit: "high", healing: "medium", crit: "medium", defence: "very_low" },
   },
   barometer_rod: {
+    typeBonus: TO_HIT,
     stats: { int_stat: "very_high", dex: "medium", agi: "medium", wis: "medium" },
-    extras: { defence: "low", to_hit: "high", initiative: "low", crit: "medium", save_dc: "high" },
   },
   daggers: {
+    typeBonus: TO_HIT,
     stats: { dex: "extreme", agi: "very_high", int_stat: "high" },
-    extras: { to_hit: "high", initiative: "medium", crit: "high", save_dc: "low" },
   },
   shortbow: {
+    typeBonus: TO_HIT,
     stats: { dex: "very_high", agi: "high", int_stat: "low" },
-    extras: { to_hit: "very_high", initiative: "high", crit: "high", throw_range: "low" },
   },
   gaff_hook: {
+    typeBonus: TO_HIT,
     stats: { dex: "very_high", agi: "high", int_stat: "high" },
-    extras: { to_hit: "high", save_dc: "medium", crit: "medium", throw_range: "low", initiative: "low" },
   },
   root_staff: {
+    typeBonus: TO_HIT,
     stats: { wis: "very_high", vit: "high", agi: "low" },
-    extras: { defence: "low", to_hit: "high", saves: "medium", healing: "high", max_hp: "medium", save_dc: "low" },
   },
   sickle: {
+    typeBonus: TO_HIT,
     stats: { wis: "very_high", vit: "high", agi: "very_low" },
-    extras: { defence: "low", to_hit: "high", saves: "medium", healing: "medium", max_hp: "high", save_dc: "medium" },
   },
   coral_staff: {
+    typeBonus: SAVE_DC,
     stats: { wis: "very_high", agi: "high", vit: "high" },
-    extras: { defence: "high", save_dc: "high", max_hp: "medium", healing: "medium", saves: "low" },
   },
   lute: {
+    typeBonus: TO_HIT,
     stats: { int_stat: "very_high", agi: "high", wis: "low", vit: "very_low" },
-    extras: { defence: "low", to_hit: "high", saves: "low", healing: "low", initiative: "low", save_dc: "medium", throw_range: "low" },
   },
   flute: {
+    typeBonus: SAVE_DC,
     stats: { int_stat: "very_high", agi: "very_high", vit: "low", wis: "low" },
-    extras: { defence: "medium", saves: "low", healing: "medium", initiative: "low", save_dc: "high" },
   },
   accordion: {
+    typeBonus: SAVE_DC,
     stats: { int_stat: "very_high", agi: "very_high", vit: "medium", wis: "low" },
-    extras: { defence: "medium", saves: "low", initiative: "low", save_dc: "high" },
   },
   ships_bell: {
+    typeBonus: TO_HIT,
     stats: { int_stat: "very_high", agi: "high", wis: "low" },
-    extras: { defence: "very_low", save_dc: "high", healing: "medium", saves: "low" },
   },
   orb: {
+    typeBonus: TO_HIT,
     stats: { wis: "very_high", int_stat: "high", dex: "low", agi: "low" },
-    extras: { to_hit: "high", saves: "low", initiative: "low", crit: "medium", save_dc: "medium" },
   },
   scepter: {
+    typeBonus: TO_HIT,
     stats: { wis: "very_high", int_stat: "high", agi: "very_low", dex: "low" },
-    extras: { defence: "low", to_hit: "high", saves: "low", crit: "low", save_dc: "medium" },
   },
   astrolabe: {
+    typeBonus: SAVE_DC,
     stats: { wis: "very_high", int_stat: "very_high", agi: "low", dex: "low" },
-    extras: { to_hit: "low", saves: "low", save_dc: "high", crit: "low" },
   },
   pager_axe: {
+    typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "high", wis: "low", int_stat: "low" },
-    extras: { defence: "medium", to_hit: "high", saves: "medium", max_hp: "medium", save_dc: "low", shove: "low", throw_range: "low" },
   },
   maul: {
+    typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "very_high", wis: "low" },
-    extras: { defence: "medium", to_hit: "high", saves: "low", save_dc: "low", max_hp: "medium", shove: "low", throw_range: "low" },
   },
   harpoon_gun: {
+    typeBonus: TO_HIT,
     stats: { str: "very_high", dex: "very_high", vit: "high", agi: "low", wis: "low", int_stat: "low" },
-    extras: { defence: "low", to_hit: "very_high", save_dc: "medium", max_hp: "very_low", saves: "low", initiative: "very_low" },
   },
   pistol: {
+    typeBonus: TO_HIT,
     stats: { dex: "extreme", str: "high", vit: "low", agi: "low", wis: "low", int_stat: "low" },
-    extras: { defence: "very_low", to_hit: "high", initiative: "low", crit: "low", throw_range: "medium" },
   },
   bilge_chalice: {
+    typeBonus: TO_HIT,
     stats: { int_stat: "very_high", dex: "high", vit: "medium", agi: "low" },
-    extras: { defence: "low", to_hit: "very_high", max_hp: "medium", save_dc: "medium", crit: "low" },
   },
   boarding_pike: {
+    typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "high", wis: "low" },
-    extras: { defence: "low", to_hit: "high", max_hp: "medium", save_dc: "low", shove: "low", throw_range: "low" },
   },
   grimoire: {
+    typeBonus: TO_HIT,
     stats: { int_stat: "very_high", dex: "high", agi: "low", vit: "low" },
-    extras: { defence: "low", save_dc: "medium", to_hit: "high", max_hp: "very_low", crit: "low" },
   },
   void_staff: {
+    typeBonus: TO_HIT,
     stats: { int_stat: "very_high", dex: "very_high", vit: "very_low", agi: "very_low" },
-    extras: { defence: "very_low", max_hp: "very_low", to_hit: "high", save_dc: "medium", crit: "low" },
   },
   blunderbuss: {
+    typeBonus: TO_HIT,
     stats: { dex: "very_high", str: "very_high", vit: "medium", agi: "very_low", wis: "very_low", int_stat: "very_low" },
-    extras: { defence: "medium", to_hit: "medium", save_dc: "medium", max_hp: "medium", saves: "low" },
   },
   greatsword: {
+    typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "high", wis: "medium" },
-    extras: { to_hit: "medium", max_hp: "medium", shove: "low" },
   },
 };
 
 /** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class, or the universal group for one with none. */
-export function weaponProfile(weaponId: string): GearProfile & { id: string } {
+export function weaponProfile(weaponId: string): WeaponGear & { id: string } {
   const cls = WEAPONS[weaponId]?.classId;
   return { ...(cls ? { favours: [cls] } : { group: "universal" as const }), ...WEAPON_GEAR[weaponId], id: weaponId };
 }
@@ -456,34 +515,31 @@ export function profileOfRef(ref: string): GearProfile | undefined {
   return slot === "main_hand" ? weaponProfile(ref) : BASES[slot].find((b) => b.ref === ref);
 }
 
-/** An item's extras and traits as a saved row keeps them (`extras_json`, `traits_json`, null for none), back on the item. */
-export function savedGear(row: { extras_json?: string | null; traits_json?: string | null }): Pick<ItemDef, "extras" | "traits"> {
-  // Only extras and traits there still are: one taken out of the game since the row was saved is not read back.
-  const known = <K extends string>(json: string | null | undefined, keys: readonly K[]): Partial<Record<K, number>> | undefined => {
-    if (!json) return undefined;
-    const all = JSON.parse(json) as Record<string, number>;
-    return Object.fromEntries(Object.entries(all).filter(([k]) => (keys as readonly string[]).includes(k))) as Partial<Record<K, number>>;
-  };
-  return madeOf({ extras: known(row.extras_json, GEAR_EXTRAS), traits: known(row.traits_json, GEAR_TRAITS) });
+/**
+ * An item's trait as a saved row keeps it (`traits_json`, null for none), back on the item. Only traits there still
+ * are: one taken out of the game since the row was saved is not read back. (`extras_json`, from when gear rolled
+ * extras, is no longer read: what a piece adds besides its stats is its type bonus, read from its kind.)
+ */
+export function savedGear(row: { traits_json?: string | null }): Pick<ItemDef, "traits"> {
+  if (!row.traits_json) return {};
+  const all = JSON.parse(row.traits_json) as Record<string, number>;
+  return madeOf({ traits: Object.fromEntries(Object.entries(all).filter(([k]) => (GEAR_TRAITS as readonly string[]).includes(k))) });
 }
 
-/** An item's extras and traits as a row is saved with them (savedGear reads them back): JSON, or null for none. */
-export function gearColumns(item: Pick<ItemDef, "extras" | "traits">): { extras_json: string | null; traits_json: string | null } {
-  const { extras, traits } = madeOf(item);
-  return { extras_json: extras ? JSON.stringify(extras) : null, traits_json: traits ? JSON.stringify(traits) : null };
+/** An item's trait as a row is saved with it (savedGear reads it back): JSON, or null for none. `extras_json` is always null now. */
+export function gearColumns(item: Pick<ItemDef, "traits">): { extras_json: null; traits_json: string | null } {
+  const { traits } = madeOf(item);
+  return { extras_json: null, traits_json: traits ? JSON.stringify(traits) : null };
 }
 
-/** Extras and traits as an item keeps them: only those there are. */
-const madeOf = (made: Partial<Pick<GearRoll, "extras" | "traits">>): Pick<ItemDef, "extras" | "traits"> => ({
-  ...(made.extras && Object.keys(made.extras).length > 0 ? { extras: made.extras } : {}),
-  ...(made.traits && Object.keys(made.traits).length > 0 ? { traits: made.traits } : {}),
-});
+/** Traits as an item keeps them: only when there are any. */
+const madeOf = (made: Partial<Pick<GearRoll, "traits">>): Pick<ItemDef, "traits"> => (made.traits && Object.keys(made.traits).length > 0 ? { traits: made.traits } : {});
 
 /**
- * A class's weapon as an item of `tier`, carrying `statBonus` and `made`'s extras and traits (none for the starting kit:
- * a common one of tier 1 is what a hero starts with).
+ * A class's weapon as an item of `tier`, carrying `statBonus` and `made`'s trait (none for the starting kit: a common
+ * one of tier 1 is what a hero starts with).
  */
-export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1, statBonus: Partial<Stats> = {}, made: Partial<Pick<GearRoll, "extras" | "traits">> = {}): ItemDef {
+export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1, statBonus: Partial<Stats> = {}, made: Partial<Pick<GearRoll, "traits">> = {}): ItemDef {
   const w = WEAPONS[weaponId];
   return {
     kind: "weapon",
@@ -499,8 +555,8 @@ export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1
 }
 
 /** A weapon of this rarity and tier, made from its profile (spendRating). */
-function makeWeapon(rng: Rng, weaponId: string, rarity: Rarity, tier: number, allTraits = false): ItemDef {
-  const made = spendRating(rng, weaponProfile(weaponId), gearBudget(rarityIndex(rarity), tier), rarity, { allTraits });
+function makeWeapon(rng: Rng, weaponId: string, rarity: Rarity, tier: number): ItemDef {
+  const made = spendRating(rng, weaponProfile(weaponId), gearRating(rarityIndex(rarity), tier), rarity);
   return weaponItem(weaponId, rarity, tier, made.statBonus, made);
 }
 
@@ -533,7 +589,7 @@ export function rollItem(rng: Rng, classId: string, quality: number, tier: numbe
     return makeWeapon(rng, pickFavoured(rng, usable.map(weaponProfile), classId).id, rarity, tier);
   }
   const base = pickFavoured(rng, BASES[slot].filter((b) => madeIn(b, rarity)), classId);
-  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearBudget(rarityIndex(rarity), tier), rarity));
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity));
 }
 
 /** Whether a base is ever made in this rarity. */
@@ -561,19 +617,18 @@ export function slotOfRef(ref: string): Slot | undefined {
 }
 
 /**
- * One chosen piece of gear, made as a drop would be but with every trait its profile allows, at its strongest
- * (spendRating `allTraits`): `ref` names the weapon or the base. Undefined for a ref that is not gear. For the dev
+ * One chosen piece of gear, made as a drop would be: `ref` names the weapon or the base. Undefined for a ref that is not gear. For the dev
  * toolbox. `classId` is whose it is for, and makes no difference to what it is.
  */
 export function itemOfRef(rng: Rng, _classId: string, ref: string, rarity: Rarity, tier: number): ItemDef | undefined {
   const slot = slotOfRef(ref);
   if (!slot) return undefined;
-  if (slot === "main_hand") return makeWeapon(rng, ref, rarity, tier, true);
+  if (slot === "main_hand") return makeWeapon(rng, ref, rarity, tier);
   const base = BASES[slot].find((b) => b.ref === ref);
   // Starting clothes are never made this way; a base is never made below its floor.
   if (!base) return undefined;
   if (!madeIn(base, rarity)) rarity = base.min!;
-  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearBudget(rarityIndex(rarity), tier), rarity, { allTraits: true }));
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity));
 }
 
 // ---------- what gear does ----------
@@ -582,13 +637,22 @@ export interface Loadout {
   /** Weapon id in the main hand, or null if none is equipped. */
   weapon: string | null;
   bonus: Partial<Stats>;
-  /** What it all adds to besides the stats (gearstats.ts GEAR_EXTRAS). */
+  /** What their type bonuses add to besides the stats, all told (gearstats.ts GEAR_EXTRAS). */
   extras: Extras;
+  /** What the pieces held do by being held (GEAR_PASSIVES), each once. */
+  passives: GearPassive[];
 }
 
-/** Add up everything a set of equipped items gives: the weapon in hand, their stat points and their extras. */
-export function loadoutOf(equipped: ItemDef[]): Loadout {
-  const out: Loadout = { weapon: null, bonus: {}, extras: sumExtras(...equipped.map((i) => i.extras)) };
+/**
+ * Add up everything a set of equipped items gives: the weapon in hand, their stat points, their type bonuses and what
+ * the pieces held do (passiveOf). An off-hand piece alongside a two-handed weapon counts for nothing (equipping never
+ * allows it: handsClash).
+ */
+export function loadoutOf(worn: ItemDef[]): Loadout {
+  const twoHanded = worn.some((i) => i.slot === "main_hand" && isTwoHanded(i.ref));
+  const equipped = twoHanded ? worn.filter((i) => i.slot !== "off_hand") : worn;
+  const passives = [...new Set(equipped.flatMap((i) => passiveOf(i) ?? []))];
+  const out: Loadout = { weapon: null, bonus: {}, extras: sumExtras(...equipped.map(typeBonusOf)), passives };
   for (const item of equipped) {
     if (item.kind === "weapon") out.weapon = item.ref;
     for (const key of STATS) if (item.statBonus[key]) out.bonus[key] = (out.bonus[key] ?? 0) + item.statBonus[key]!;

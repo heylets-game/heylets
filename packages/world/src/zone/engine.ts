@@ -9,6 +9,7 @@ import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } fro
 import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
+import { SHIELD_CUT } from "../gear";
 import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemySave } from "./kit";
 import { inDark } from "./light";
 import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
@@ -410,8 +411,17 @@ function soak(unit: Unit, amount: number): number {
 }
 
 /**
- * Deal damage from a blow or a blast. Guarded halves it (rounding up) unless it goes through a guard;
- * a hit that lands always does at least 1. A shield (Bolstered) takes what it can before HP does.
+ * What a unit takes of `amount` of damage, from anything, for what it holds: a shield in the off hand takes SHIELD_CUT
+ * percent off (rounding to the nearest). Never less than 1 of a hit that does any.
+ */
+export function heldCut(unit: Pick<Unit, "passives">, amount: number): number {
+  if (amount <= 0 || !unit.passives?.includes("shield")) return amount;
+  return Math.max(1, Math.round((amount * (100 - SHIELD_CUT)) / 100));
+}
+
+/**
+ * Deal damage from a blow or a blast. A shield held takes its share off (heldCut); Guarded halves it (rounding up)
+ * unless it goes through a guard; a hit that lands always does at least 1. A shield (Bolstered) takes what it can before HP does.
  * Returns the HP it cost. `dice`: what was rolled for it, told with the hit (`halved`: the target saved for half).
  * `splash`: the shock of a blow on someone beside the target, not a blow at it (see the hit event).
  */
@@ -420,7 +430,7 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   // What it is made of, and whether the target is weak to that (a squid and fire): more of it.
   const element = opts.element ?? elementOfHit(opts);
   const weak = weakness(target, element);
-  let dealt = Math.max(1, Math.round(amount * weak));
+  let dealt = heldCut(target, Math.max(1, Math.round(amount * weak)));
   if (has(target, "guarded")) dealt = Math.ceil(dealt / 2);
   const blocked = soak(target, dealt);
   dealt = wound(ctx, target, dealt - blocked);
@@ -436,12 +446,12 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   return dealt;
 }
 
-/** Damage from a condition or from the ground: no guard against it. */
+/** Damage from a condition or from the ground: no guard against it, but a shield held takes its share off (heldCut). */
 export function tick(ctx: Ctx, target: Unit, kind: Condition | "poison" | "fire" | "oil" | "water" | "ice", amount: number): void {
   if (target.down || amount <= 0) return;
   const element = TICK_ELEMENT[kind];
   const weak = weakness(target, element);
-  const dealt = wound(ctx, target, Math.round(amount * weak));
+  const dealt = wound(ctx, target, heldCut(target, Math.round(amount * weak)));
   ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt, ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
 }

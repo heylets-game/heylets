@@ -85,7 +85,7 @@ export interface InventoryRow {
   upgrades: number;
   /** 1 while worn but not drawn on the hero. */
   hidden: number;
-  /** Its extras (ItemDef.extras) as JSON, or null for none. */
+  /** Extras it rolled when gear had them: no longer read or written (gear.ts savedGear). */
   extras_json?: string | null;
   /** Its traits (ItemDef.traits) as JSON, or null for none. */
   traits_json?: string | null;
@@ -107,7 +107,7 @@ export function rowToItem(row: InventoryRow): ItemDef {
   };
 }
 
-/** An item's extras and traits, as an INSERT binds them (extras_json, traits_json). */
+/** An item's trait, as an INSERT binds it (extras_json, always null now, and traits_json). */
 const gearBinds = (item: ItemDef): [string | null, string | null] => {
   const c = gearColumns(item);
   return [c.extras_json, c.traits_json];

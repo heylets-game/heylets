@@ -12,11 +12,13 @@ import {
   canHide,
   carryLimit,
   equipProblem,
+  handsClash,
   itemCells,
   loadoutOf,
   storageFree,
   storeProblem,
   type CarryState,
+  type Slot,
 } from "@gantt-quest/world";
 import { getCharacter } from "./characters";
 import { getItem, homeCrewSql, homeFurnishingIdsSql, rowToItem, statsOf, type CharacterRow, type InventoryRow } from "./rows";
@@ -140,14 +142,24 @@ export async function keptAtHome(db: D1Database, playerId: string, itemId: numbe
   return row ? "That is kept at home. Take it out there first." : null;
 }
 
-/** Equip an item, swapping out whatever is in its slot. Returns an error message or null. */
+/**
+ * Equip an item, swapping out whatever is in its slot, and what it cannot be held with (handsClash: a two-handed
+ * weapon and an off-hand piece). Returns an error message or null.
+ */
 export async function equipItem(db: D1Database, playerId: string, itemId: number): Promise<string | null> {
-  const [row, c] = await Promise.all([getItem(db, playerId, itemId), getCharacter(db, playerId)]);
+  const [row, c, worn] = await Promise.all([
+    getItem(db, playerId, itemId),
+    getCharacter(db, playerId),
+    db.prepare("SELECT id, ref, slot FROM inventory WHERE player_id = ? AND equipped = 1").bind(playerId).all<{ id: number; ref: string; slot: Slot }>(),
+  ]);
   if (!row || !c) return (await keptAtHome(db, playerId, itemId)) ?? "No such item.";
   const problem = equipProblem(rowToItem(row), c.class_id, c.level);
   if (problem) return `${problem}.`;
-  // Swapping never changes how many are carried: one comes off as the other goes on.
+  const clash = handsClash(row, worn.results);
+  // Swapping in a slot never changes how many are carried: one comes off as the other goes on. What a two-handed
+  // weapon takes off besides goes into the pack even if that puts it over the limit, as taking it off would.
   await db.batch([
+    ...clash.map((w) => db.prepare("UPDATE inventory SET equipped = 0, hidden = 0 WHERE id = ?1 AND player_id = ?2 AND EXISTS (SELECT 1 FROM inventory WHERE id = ?3 AND stored_in IS NULL)").bind(w.id, playerId, itemId)),
     db.prepare("UPDATE inventory SET equipped = 0, hidden = 0 WHERE player_id = ?1 AND slot = ?2 AND EXISTS (SELECT 1 FROM inventory WHERE id = ?3 AND stored_in IS NULL)").bind(playerId, row.slot, itemId),
     db.prepare("UPDATE inventory SET equipped = 1 WHERE id = ? AND stored_in IS NULL").bind(itemId),
   ]);
