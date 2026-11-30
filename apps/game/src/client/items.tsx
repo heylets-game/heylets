@@ -5,6 +5,7 @@
 import type { DragEvent, ReactNode } from "react";
 import type { StatKey } from "@gantt-quest/core";
 import {
+  abilityStats,
   ABILITIES,
   RARITY_COLOR,
   SLOT_LABEL,
@@ -57,8 +58,11 @@ export function Icon({ name, color, size = 36, silhouette = false, flat = false 
 
 
 /** What a piece adds, as it reads: its stats, then its extras ("+2 Strength, +1 Defence"). Empty when nothing. */
-/** The stat an ability goes by as it heads its line ("Dexterity · "), or nothing for one that goes by none (Take Aim). */
-export const abilityStatText = (def: { stat?: StatKey }): string => (def.stat ? `${STAT_LABEL[def.stat]} · ` : "");
+/** Every stat an ability grows with, as it heads its line ("Wisdom, Vitality · "), or nothing for one that grows with none (Take Aim). */
+export const abilityStatText = (ability: string): string => {
+  const stats = abilityStats(ability);
+  return stats.length > 0 ? `${stats.map((k) => STAT_LABEL[k]).join(", ")} · ` : "";
+};
 
 export function bonusSummary(item: Pick<ItemDef, "statBonus" | "extras">): string {
   return [STAT_KEYS.filter((k) => item.statBonus[k]).map((k) => `+${item.statBonus[k]} ${STAT_LABEL[k]}`).join(", "), extrasSummary(item)].filter(Boolean).join(", ");
@@ -186,7 +190,7 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
         <ul className="abilities">
           {abilities.map((id) => {
             const a = ABILITIES[id];
-            return <li key={id}><strong>{label("ability", id)}</strong> <span className="muted">{abilityStatText(a)}{blurb("ability", id)}</span></li>;
+            return <li key={id}><strong>{label("ability", id)}</strong> <span className="muted">{abilityStatText(id)}{blurb("ability", id)}</span></li>;
           })}
         </ul>
       )}

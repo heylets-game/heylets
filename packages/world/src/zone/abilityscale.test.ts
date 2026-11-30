@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
-import { abilitySaveDc, abilityToHit, countOf, pooled, saveOrFor, summonGrowth, damageDice, healAmount, defaultScales, growthOf, grown, grownDice, healDiceFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
+import { abilitySaveDc, abilityStats, abilityToHit, countOf, pooled, saveOrFor, summonGrowth, damageDice, healAmount, defaultScales, growthOf, grown, grownDice, healDiceFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { DROWNED_CUTLASS, DROWNED_GUNNER, SEA_TURTLE, TACTICS, WEATHER, abilityDice, tacticOf } from "./kit";
 import { SCALE_RATES, diceAverage, diceFor, statBonus } from "./rules";
 
@@ -223,15 +223,33 @@ describe("how an ability grows", () => {
     for (const id of ["dour_shanty", "windgod_shanty", "chart_a_course", "fortify", "taunt", "red_sky_at_morning"]) expect(ABILITIES[id].stat, id).toBeUndefined();
   });
 
-  it("a called creature grows with its caller's stats, not their level", () => {
+  it("a summon gives its creatures the caller's stats for their attacks, and grows their HP and Defence, not with level", () => {
     const druid = hero({ vit: 12, wis: 13 }, 1);
-    // Sea turtle: HP 1 for every Vitality, Defence 1 for every 5; its bite 1 for every 4 Wisdom, to hit 1 for every 5.
-    expect(summonGrowth(druid, SEA_TURTLE.grows)).toEqual({ hp: 12, defence: 2, to_hit: 2, damage: 3 });
-    expect(summonGrowth(hero({ vit: 12, wis: 13 }, 20), SEA_TURTLE.grows)).toEqual(summonGrowth(druid, SEA_TURTLE.grows));
+    const turtle = TACTICS.summon_sea_turtle.calls!.sea_turtle!;
+    // HP 1 for every Vitality, Defence 1 for every 5; its bite grows with the Wisdom it is given.
+    expect(turtle.passes).toEqual(["vit", "wis"]);
+    expect(summonGrowth(druid, turtle.grows)).toEqual({ hp: 12, defence: 2 });
+    expect(summonGrowth(hero({ vit: 12, wis: 13 }, 20), turtle.grows)).toEqual(summonGrowth(druid, turtle.grows));
+    const bitten = { stats: { ...SEA_TURTLE.stats, wis: 13 }, level: 1 };
+    expect(damageDice(bitten, ABILITIES.turtle_bite)).toEqual(diceFor(Math.max(2, ABILITIES.turtle_bite.damage! - 2) + 3));
+    expect(abilityToHit(bitten, "turtle_bite")).toBe(2);
     const warlock = hero({ int_stat: 12, dex: 8 }, 1);
-    // The cutlass: HP 1 for every Intelligence, its blows 1 for every 4. The gunner: HP 1 for every 2, its shots 1 for every 4 of Intelligence and Dexterity together.
-    expect(summonGrowth(warlock, DROWNED_CUTLASS.grows)).toEqual({ hp: 12, defence: 2, to_hit: 2, damage: 3 });
-    expect(summonGrowth(warlock, DROWNED_GUNNER.grows)).toEqual({ hp: 6, defence: 2, to_hit: 2, damage: 5 });
+    const sailors = TACTICS.summon_sunken_sailors.calls!;
+    expect(summonGrowth(warlock, sailors.drowned_cutlass!.grows)).toEqual({ hp: 12, defence: 2 });
+    expect(summonGrowth(warlock, sailors.drowned_gunner!.grows)).toEqual({ hp: 6, defence: 2 });
+    // The gunner's shot: 1 for every 4 of the Intelligence and Dexterity it is given, together.
+    const gunner = { stats: { ...DROWNED_GUNNER.stats, int_stat: 12, dex: 8 }, level: 1 };
+    expect(damageDice(gunner, ABILITIES.sailor_pistol)).toEqual(diceFor(Math.max(2, ABILITIES.sailor_pistol.damage! - 2) + 5));
+    const cutlass = { stats: { ...DROWNED_CUTLASS.stats, int_stat: 12 }, level: 1 };
+    expect(damageDice(cutlass, ABILITIES.sailor_scimitar)).toEqual(diceFor(Math.max(2, ABILITIES.sailor_scimitar.damage! - 2) + 3));
+  });
+
+  it("every stat an ability grows with, for its line: what its scales read, a summon's, Contraband's bombs'", () => {
+    expect(abilityStats("summon_sea_turtle")).toEqual(["wis", "vit"]);
+    expect(abilityStats("summon_sunken_sailors")).toEqual(["int_stat", "dex"]);
+    expect(abilityStats("contraband")).toEqual(expect.arrayContaining(["dex", "agi", "int_stat"]));
+    expect(abilityStats("recover")).toEqual(["vit", "wis"]);
+    expect(abilityStats("sneak")).toEqual([]);
   });
 
   it("Bash and Recover grow as they say", () => {

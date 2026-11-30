@@ -5,7 +5,7 @@
 // reducer's business (zone.ts); nothing here spends AP but walking. A hero's
 // blows, blasts and bombs reach crates too (crates.ts).
 
-import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@gantt-quest/core";
 import { ABILITIES, BARD_AURA, ENEMIES, onlyInFights, type AbilityDef, type EffectKind } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS, advantageOf, inPlay, UNTIMED_KEEPS, attackMade, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Ctx } from "./engine";
@@ -801,8 +801,6 @@ function damageMods(state: ZoneState, unit: Unit): RollMod[] {
   if (state.units.some((u) => u.id !== unit.id && u.side === unit.side && u.kind === "frontend_bard" && !u.down && hexDistance(u.pos, unit.pos) <= BARD_AURA_RANGE)) out.push({ name: "Bard's tune", n: BARD_AURA });
   const song = songDamage(state, unit);
   if (song) out.push({ name: "Lively Shanty", n: song });
-  // A creature called into the fight hits harder by what its caller grew it by (SummonDef `grows` "damage").
-  if (unit.summon?.damage) out.push({ name: "Caller", n: unit.summon.damage });
   return out;
 }
 
@@ -1112,7 +1110,7 @@ function useSplash({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolea
 
 /** A call for help (a sea turtle): whoever comes is met by the ground they come to. */
 function useSummon({ ctx, unit, tactic, aim }: AbilityUse): boolean {
-  for (const called of summonCall(ctx, unit, tactic.summon!, aim.at!)) if (!called.down) ctx.onStep?.(called, () => {});
+  for (const called of summonCall(ctx, unit, tactic.summon!, aim.at!, tactic.calls)) if (!called.down) ctx.onStep?.(called, () => {});
   return true;
 }
 
@@ -1447,6 +1445,8 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
   if (tactic.smuggle) {
     if (target.id === unit.id) addCondition(ctx, unit, "contraband", tactic.smuggle.rounds, 2);
     else for (const u of [unit, target]) addCondition(ctx, u, "contraband", tactic.smuggle.rounds, 1);
+    // The bombs are the Rogue's: thrown with their stats, whoever throws them (Tactic `smuggle`).
+    for (const u of target.id === unit.id ? [unit] : [unit, target]) carry(u, "contraband", { ...unit.stats });
   }
   return true;
 }
@@ -2009,7 +2009,9 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
   const keys = new Set(area.map(posKey));
   const inIt = ctx.state.units.filter((u) => caught(u, keys));
   // As the thrower throws it: its blast, its heal, the save against it and the ground it leaves, grown with them.
-  const thrown = throwableFor(unit, def, THROW_SAVE);
+  // A smuggled bomb grows with whoever smuggled it, by the stats Contraband carries.
+  const smuggledBy = contraband?.carried ? { stats: { ...(unit.stats ?? {}), ...contraband.carried } as Stats, level: unit.level } : unit;
+  const thrown = throwableFor(smuggledBy, def, THROW_SAVE);
   if (thrown.heal) {
     const dice = rollShown(ctx.rng, thrown.heal);
     const amount = dice.total;

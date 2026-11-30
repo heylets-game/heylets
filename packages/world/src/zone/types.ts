@@ -124,8 +124,10 @@ export interface Unit {
    * A creature a hero has called into a fight (Summon Sea Turtle): on the hero's side, played by the hero's player
    * (`controller`) on the hero's initiative, and gone when it falls, when another is called in its place, or when the fight ends.
    */
-  /** A creature called into the fight: who called it, and what it hits harder by for them (SummonDef `grows` "damage"). */
-  summon?: { by: string; damage?: number };
+  /** A creature called into the fight: who called it. */
+  summon?: { by: string };
+  /** What a step onto water costs it, as a share of any other (a sea turtle: half, so 1 AP takes it twice as far there). */
+  waterStep?: number;
   /** Who of the other side has caught it in a harmful field this turn of its own (combat.ts fieldsCatch): once a turn each. */
   caughtBy?: string[];
   /**

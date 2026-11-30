@@ -183,6 +183,10 @@ export interface Tactic {
   /** Makes the user and every ally within `range` of them Unseen for `rounds` of each one's turns. */
   hide?: { range: number; rounds: number };
   /** Slips the user and the ally a fire bomb each (the user two, used on themselves), good for `rounds` of each one's turns (Contraband). */
+  /**
+   * Contraband: the smuggled fire bombs last `rounds`. Each is thrown with the stats of whoever smuggled it, carried
+   * on the Contraband (UnitCondition `carried`), so it grows with them (THROWABLES[SMUGGLED] `scales`), whoever throws it.
+   */
   smuggle?: { rounds: number };
   /** Ally: heals again at the start of the ally's next turns, this many of them: the same dice and the same bonus as the heal now (Rejuvenate). */
   echo?: number;
@@ -196,6 +200,12 @@ export interface Tactic {
   splash?: typeof SPLASH;
   /** Calls creatures onto an open hex in range (`at`) and beside it (summon.ts), and sends away those this hero called before, if they are still there. */
   summon?: SummonCall;
+  /**
+   * Summon: what it gives each creature it calls, by the creature's kind. `passes`: the caller's stats it takes in
+   * place of its own, for its abilities to grow with (its attacks' `scales`) and everything else of it that reads
+   * them; `grows`: its "hp" and "defence", grown with the caller's stats (abilityscale.ts summonGrowth).
+   */
+  calls?: Partial<Record<string, { passes: readonly StatKey[]; grows?: readonly AbilityScale[] }>>;
   /** Strikes up a shanty around the Bard (song.ts), in place of the one they were singing. */
   shanty?: ShantyKind;
   /** Blast: strikes only the other side, and hits this much harder for each of the user's allies standing in it (Chorus). */
@@ -329,13 +339,10 @@ export const SPLASH = { hexes: 4, water: 3 };
 /** A creature a hero can call into a fight (summon.ts): played by the hero's player, on the hero's initiative. Defence is 10, its Agility, and half its natural armor (rules.ts heroDefence). */
 export interface SummonDef {
   name: string;
-  /** Its HP before the caller grows it (`grows` "hp"). */
+  /** Its HP before the spell that calls it grows it (Tactic `calls`). */
   hp: number;
-  /**
-   * What grows with whoever calls it, by the caller's stats (abilityscale.ts summonGrowth): "hp" its HP, "defence" its
-   * Defence, "to_hit" every roll to hit it makes, "damage" every blow it lands. Its own stats stay as they are.
-   */
-  grows?: readonly AbilityScale[];
+  /** Hexes more it covers for each AP of movement over water (a sea turtle's 1), on top of its `move` (Unit `waterStep`). */
+  swim?: number;
   move: number;
   armor: number;
   stats: Stats;
@@ -349,12 +356,7 @@ export interface SummonDef {
 export const SEA_TURTLE: SummonDef = {
   name: "Sea Turtle",
   hp: 38,
-  grows: [
-    { what: "hp", by: "vit", add: 1 },
-    { what: "defence", by: "vit", add: 1, per: 5 },
-    { what: "damage", by: "wis", add: 1, per: 4 },
-    { what: "to_hit", by: "wis", add: 1, per: 5 },
-  ],
+  swim: 1,
   move: 1,
   armor: 12,
   stats: { str: 7, int_stat: 3, vit: 10, agi: 5, dex: 3, wis: 5 },
@@ -368,13 +370,6 @@ export const SEA_TURTLE: SummonDef = {
 export const DROWNED_GUNNER: SummonDef = {
   name: "Drowned Gunner",
   hp: 17,
-  grows: [
-    { what: "hp", by: "int_stat", add: 1, per: 2 },
-    { what: "defence", by: "int_stat", add: 1, per: 5 },
-    { what: "to_hit", by: "int_stat", add: 1, per: 5 },
-    { what: "damage", by: "int_stat", add: 1, per: 4 },
-    { what: "damage", by: "dex", add: 1, per: 4 },
-  ],
   move: 2,
   armor: 4,
   stats: { str: 4, int_stat: 3, vit: 5, agi: 6, dex: 9, wis: 5 },
@@ -383,12 +378,6 @@ export const DROWNED_GUNNER: SummonDef = {
 export const DROWNED_CUTLASS: SummonDef = {
   name: "Drowned Cutlass",
   hp: 26,
-  grows: [
-    { what: "hp", by: "int_stat", add: 1 },
-    { what: "defence", by: "int_stat", add: 1, per: 5 },
-    { what: "to_hit", by: "int_stat", add: 1, per: 5 },
-    { what: "damage", by: "int_stat", add: 1, per: 4 },
-  ],
   move: 2,
   armor: 8,
   stats: { str: 8, int_stat: 3, vit: 8, agi: 5, dex: 4, wis: 5 },
@@ -577,9 +566,18 @@ export const TACTICS: Record<string, Tactic> = {
   // Its Defence is a buff and stays as it is: only the cut grows.
   coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR, scales: [{ what: "armor.cut", by: "wis", add: 1, per: 4 }, { what: "armor.cut", by: "vit", add: 1, per: 8 }] }),
   revitalizing_splash: spell(5, { shape: "blast", cooldown: 3, splash: SPLASH, scales: [{ what: "heal", by: "wis", add: 1, per: 3 }, { what: "heal", by: "vit", add: 1, per: 6 }] }),
-  summon_sea_turtle: { cost: 3, reach: "spell", range: 3, shape: "self", cooldown: 5, summon: "sea_turtle" },
+  summon_sea_turtle: {
+    cost: 3,
+    reach: "spell",
+    range: 3,
+    shape: "self",
+    cooldown: 5,
+    summon: "sea_turtle",
+    // The Druid's Vitality and Wisdom: its bite grows with the Wisdom (turtle_bite), its HP and Defence with the Vitality.
+    calls: { sea_turtle: { passes: ["vit", "wis"], grows: [{ what: "hp", by: "vit", add: 1 }, { what: "defence", by: "vit", add: 1, per: 5 }] } },
+  },
   // The sea turtle's own
-  turtle_bite: melee({ wading: 4 }),
+  turtle_bite: melee({ scales: [{ what: "damage", by: "wis", add: 1, per: 4 }, { what: "to_hit", by: "wis", add: 1, per: 5 }] }),
   // Bard
   dissonance: spell(5, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   encore: mend(5, { cost: 1, steady: 1, cooldown: 1, scales: [{ what: "heal", by: "agi", add: 1, per: 4 }, { what: "heal", by: "int_stat", add: 1, per: 6 }] }),
@@ -646,7 +644,19 @@ export const TACTICS: Record<string, Tactic> = {
   pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, drowns: 1, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "dex", add: 1, per: 5 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
   // Warlock class abilities
   curse_of_drowning: spell(5, { cost: 1, cooldown: 4, sure: true, curse: DROWNING_CURSE, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }] }),
-  summon_sunken_sailors: { cost: 3, reach: "spell", range: 3, shape: "self", cooldown: 5, summon: "sunken_sailors" },
+  summon_sunken_sailors: {
+    cost: 3,
+    reach: "spell",
+    range: 3,
+    shape: "self",
+    cooldown: 5,
+    summon: "sunken_sailors",
+    // The Warlock's Intelligence (and the gunner their Dexterity too): their blows grow with it, their HP and Defence too.
+    calls: {
+      drowned_cutlass: { passes: ["int_stat"], grows: [{ what: "hp", by: "int_stat", add: 1 }, { what: "defence", by: "int_stat", add: 1, per: 5 }] },
+      drowned_gunner: { passes: ["int_stat", "dex"], grows: [{ what: "hp", by: "int_stat", add: 1, per: 2 }, { what: "defence", by: "int_stat", add: 1, per: 5 }] },
+    },
+  },
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, redSky: RED_SKY }),
   unholy_waters: spell(5, {
     cost: 1,
@@ -666,8 +676,8 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   the_black_spot: spell(5, { cooldown: 5, sure: true, blackSpot: BLACK_SPOT }),
   // The sunken sailors' own
-  sailor_pistol: shot(4),
-  sailor_scimitar: melee(),
+  sailor_pistol: shot(4, { scales: [{ what: "damage", by: "int_stat", add: 1, per: 4 }, { what: "damage", by: "dex", add: 1, per: 4 }, { what: "to_hit", by: "int_stat", add: 1, per: 5 }] }),
+  sailor_scimitar: melee({ scales: [{ what: "damage", by: "int_stat", add: 1, per: 4 }, { what: "to_hit", by: "int_stat", add: 1, per: 5 }] }),
 };
 
 export const tacticOf = (ability: string): Tactic => TACTICS[ability] ?? TACTICS.punch;

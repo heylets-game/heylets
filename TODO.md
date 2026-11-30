@@ -7,21 +7,16 @@ line off once it is done.
 ## Combat
 
 - Merge the hero and enemy ability engines into one effect list (docs/combat-effects-design.md).
-- Set each hero ability's own scaling: which numbers grow, with which stat (or level, or weapon), and how fast
-  (`scales` on its tactic in `packages/world/src/zone/kit.ts`; the shape is in `zone/abilityscale.ts`). Every ability
-  still grows the way they all used to (`defaultScales`: stat, half the level and the weapon into damage).
-- Numbers an ability leaves to a condition or weather to use later cannot grow yet, because they are read from shared
-  constants when they tick: Aqueous Regeneration's tick, Coral Armor's thorns, a Lively
-  Shanty's damage. Carry them on the condition or weather from the user's grown tactic, as a rain carries its heal
-  (`Weather.heal`, set in `zone/weather.ts` makeWeather from `zone/abilityscale.ts` grownDice).
+- Thrown flasks other than the fire bomb (poison, oil, water, acid, slime, healing potion) do not grow with their
+  thrower yet: give each its `scales` (`THROWABLES` in `packages/world/src/zone/kit.ts`, read by abilityscale.ts throwableFor).
 
 ## Gear
 
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
-- Give every weapon and base its own profile (`WEAPON_GEAR` and `BASES` in `packages/world/src/gear.ts`): its stat
-  and extra ranks, its traits with their chances, and the classes it favours. All still have the placeholder profile:
-  every stat at medium, no extras, today's power as their one trait.
+- Give every armor and trinket base its own profile (`BASES` in `packages/world/src/gear.ts`): its stat and extra
+  ranks, its traits with their chances, and the classes it favours. All but the Lookout's Cap still have the
+  placeholder: every stat at medium, no extras. Every weapon has its own (`WEAPON_GEAR`).
 
 ## Enemies
 

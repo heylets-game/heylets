@@ -13,7 +13,8 @@ import { tileAt } from "../map";
 import { summonGrowth } from "./abilityscale";
 import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
-import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, type SummonCall } from "./kit";
+import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, type SummonCall, type Tactic } from "./kit";
+import { statOf } from "./rules";
 import type { KinCall } from "./enemyabilities";
 import { modsOf } from "./mods";
 import { enterSurface, harms } from "./surfaces";
@@ -97,7 +98,7 @@ export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at
  * called before is sent away first. They go into the order just after the caller, on their initiative, in the order called,
  * and if the caller's turn is underway each has one too, starting now.
  */
-export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos): Unit[] {
+export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos, calls: Tactic["calls"] = {}): Unit[] {
   const { state } = ctx;
   const spots = summonSpots(state, caller, call, at) ?? [];
   for (const old of summonsOf(state, caller.id)) dismiss(ctx, old);
@@ -106,9 +107,13 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos)
     const pos = spots[i];
     if (!pos) return;
     const def = SUMMONS[kind];
-    // Grown by the caller's stats, not their level: its HP here, its Defence and rolls to hit as its extras, its blows on `summon`.
-    const grow = summonGrowth(caller, def.grows);
+    // What the spell gives it (Tactic `calls`): the caller's stats it takes in place of its own, and its HP and
+    // Defence grown with them, not with their level. Its attacks grow with the stats it now has.
+    const given = calls[kind];
+    const grow = summonGrowth(caller, given?.grows);
     const hp = def.hp + grow.hp;
+    const stats = { ...def.stats };
+    for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
     const unit: Unit = {
       id: `t${++state.seq}`,
       side: caller.side,
@@ -118,7 +123,7 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos)
       pos: { q: pos.q, r: pos.r },
       hp,
       maxHp: hp,
-      stats: { ...def.stats },
+      stats,
       armor: def.armor,
       abilities: [...def.abilities],
       conditions: [],
@@ -126,8 +131,10 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos)
       cooldowns: {},
       items: {},
       controller: caller.controller ?? caller.id,
-      summon: { by: caller.id, ...(grow.damage ? { damage: grow.damage } : {}) },
-      ...(grow.defence || grow.to_hit ? { extras: { ...(grow.defence ? { defence: grow.defence } : {}), ...(grow.to_hit ? { to_hit: grow.to_hit } : {}) } } : {}),
+      summon: { by: caller.id },
+      // A swimmer: each AP takes it `swim` hexes further over water, so a step there costs that share of one.
+      ...(def.swim ? { waterStep: def.move / (def.move + def.swim) } : {}),
+      ...(grow.defence ? { extras: { defence: grow.defence } } : {}),
     };
     state.units.push(unit);
     ctx.events.push({ t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } });

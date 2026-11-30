@@ -452,6 +452,8 @@ function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: 
     } else if (climb === 1) cost += 1;
     const underfoot = state.surfaces[toKey]?.kind;
     if ((underfoot === "oil" || underfoot === "slime") && !slickProof(unit)) cost += 1;
+    // A swimmer (a sea turtle) goes further for its AP over water.
+    if (underfoot === "water" && unit.waterStep) cost *= unit.waterStep;
   }
   if (footing) {
     const there = footing.held.get(toKey) ?? 0;

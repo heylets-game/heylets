@@ -41252,7 +41252,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 1,
+          "bonus": 0,
           "crit": false,
           "d20": [
             13,
@@ -41263,7 +41263,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
           "label": "Scimitar",
           "ok": true,
           "target": "e101",
-          "total": 14,
+          "total": 13,
           "vs": 12,
         },
         "t": "roll",
@@ -41355,7 +41355,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 1,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -41366,7 +41366,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
           "label": "Scimitar",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",
@@ -41458,7 +41458,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
       {
         "roll": {
           "adv": 0,
-          "bonus": 1,
+          "bonus": 0,
           "crit": false,
           "d20": [
             15,
@@ -41469,7 +41469,7 @@ exports[`golden B: hero abilities > sailor_scimitar 1`] = `
           "label": "Scimitar",
           "ok": true,
           "target": "e101",
-          "total": 16,
+          "total": 15,
           "vs": 12,
         },
         "t": "roll",

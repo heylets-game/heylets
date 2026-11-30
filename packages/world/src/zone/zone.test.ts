@@ -14,7 +14,7 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, sameHex, seesFor, solid, stepCost, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statOf } from "./rules";
@@ -3767,6 +3767,8 @@ describe("the Rogue's class abilities", () => {
     expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - BONUS_AP);
     expect(has(state, "ann", "contraband")).toBe(true);
     expect(has(state, "bo", "contraband")).toBe(true);
+    // Bo's bomb is Ann's: it carries her stats, to be thrown with them, whatever his are.
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "contraband")?.carried).toEqual({ ...unit(state, "ann").stats });
     // Ann has none of her own, and can throw one all the same.
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) });
     expect(has(state, "ann", "contraband")).toBe(false);
@@ -4046,23 +4048,17 @@ describe("the Druid's class abilities", () => {
     expect(fails(state, { type: "common", by: "ann", unit: turtle.id, what: "flee" })).toMatch(/stays/);
   });
 
-  it("Summon Sea Turtle: its Bite does 4 more while it stands in water", () => {
-    const bites = (wet: boolean, seed: number) => {
-      let { state } = party();
-      const foe = addFoe(state, at(8, 6));
-      if (wet) state = paint(state, "water", [at(7, 6)]);
-      state = must(state, use("summon_sea_turtle", { at: at(7, 6) }));
-      const turtle = turtleOf(state)[0];
-      state.rng = seed;
-      unit(state, foe).hp = 999;
-      const events: ZoneEvent[] = [];
-      must(state, { type: "use", by: "ann", unit: turtle.id, ability: "turtle_bite", target: foe }, events);
-      return events.filter((e) => e.t === "hit" && e.actor === turtle.id).map((e) => (e.t === "hit" ? e.amount : 0));
-    };
-    // The same dice either way: a seed whose bite lands.
-    const seed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find((n) => bites(false, n).length === 1)!;
-    const dry = bites(false, seed);
-    expect(bites(true, seed)).toEqual([dry[0] + 4]);
+  it("Summon Sea Turtle: twice as far for its AP over water, and its bite the same in water or out", () => {
+    let { state } = party();
+    state = must(state, use("summon_sea_turtle", { at: at(7, 6) }));
+    const turtle = turtleOf(state)[0];
+    const from = turtle.pos;
+    const ahead = { q: from.q + 1, r: from.r };
+    const dry = stepCost(state, turtle, from, ahead).cost;
+    const wet = stepCost(paint(structuredClone(state), "water", [ahead]), turtle, from, ahead).cost;
+    expect(turtle.waterStep).toBe(SEA_TURTLE.move / (SEA_TURTLE.move + SEA_TURTLE.swim!));
+    expect(wet).toBe(dry / 2);
+    expect(TACTICS.turtle_bite.wading).toBeUndefined();
   });
 
   it("Summon Sea Turtle: only in a fight, in reach, on open ground; a second sends the first away", () => {

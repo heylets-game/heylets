@@ -6,6 +6,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  abilityStats,
   ABILITIES,
   HERO_CLASSES,
   STAT_BLURB,
@@ -169,7 +170,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
                     <span className="book-skill-n">{i + 1}</span>
                     <div>
                       <strong>{label("ability", id)}</strong>
-                      {a.stat && <small> {STAT_LABEL[a.stat]}</small>}
+                      {abilityStats(id).length > 0 && <small> {abilityStats(id).map((k) => STAT_LABEL[k]).join(", ")}</small>}
                       <p>{blurb("ability", id)}</p>
                     </div>
                   </div>

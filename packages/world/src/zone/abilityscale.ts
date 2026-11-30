@@ -8,7 +8,7 @@
 
 import type { StatKey } from "@gantt-quest/core";
 import { ABILITIES, type AbilityDef, type Inflict } from "../content";
-import { TACTICS, tacticOf, type Tactic, type ThrowableDef } from "./kit";
+import { SMUGGLED, TACTICS, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
 import { POINTS_PER_BONUS, SCALE_RATES, diceAverage, diceFor, statOf, type Dice, type ScaleRate } from "./rules";
 import type { GroundPower, Unit } from "./types";
 
@@ -318,16 +318,34 @@ export function throwableFor(unit: Pick<Unit, "stats" | "level">, def: Throwable
   };
 }
 
-/** What a creature called into a fight is grown by, from its caller's stats (kit.ts SummonDef `grows`). */
+/** What a creature called into a fight is grown by, from its caller's stats (Tactic `calls` `grows`): its HP and Defence. */
 export interface SummonGrowth {
   hp: number;
   defence: number;
-  to_hit: number;
-  damage: number;
 }
 
-/** What `caller` grows a creature they call by (SummonDef `grows`), each rounded down: its HP, Defence, rolls to hit and blows. */
+/** What `caller` grows a creature they call by (Tactic `calls` `grows`), each rounded down. */
 export function summonGrowth(caller: Pick<Unit, "stats" | "level">, grows: readonly AbilityScale[] | undefined): SummonGrowth {
   const of = (what: ScaledNumber) => Math.max(0, Math.floor(grown(grows ?? [], what, caller, 0) + 1e-9));
-  return { hp: of("hp"), defence: of("defence"), to_hit: of("to_hit"), damage: of("damage") };
+  return { hp: of("hp"), defence: of("defence") };
+}
+
+/** The stats a list of scales reads, in order, level left out. */
+const statsIn = (scales: readonly AbilityScale[] | undefined): StatKey[] =>
+  (scales ?? []).flatMap((s) => (typeof s.by === "string" ? [s.by] : (Object.keys(s.by) as ScaleSource[]))).filter((k): k is StatKey => k !== "level");
+
+/**
+ * Every stat an ability grows with, its own stat first: what its scales read (scalesOf), the stats a summon passes
+ * to what it calls and grows it by (Tactic `calls`), and what a smuggled fire bomb grows with (Tactic `smuggle`:
+ * THROWABLES[SMUGGLED] `scales`). What its line shows a player. None for one that grows with nothing.
+ */
+export function abilityStats(ability: string): StatKey[] {
+  const tactic = tacticOf(ability);
+  const all = [
+    ...(ABILITIES[ability]?.stat ? [ABILITIES[ability].stat!] : []),
+    ...statsIn(scalesOf(ability)),
+    ...Object.values(tactic.calls ?? {}).flatMap((c) => [...(c?.passes ?? []), ...statsIn(c?.grows)]),
+    ...(tactic.smuggle ? statsIn(THROWABLES[SMUGGLED].scales) : []),
+  ];
+  return [...new Set(all)];
 }
