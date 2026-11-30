@@ -148,7 +148,7 @@ export function boardingProblem(ship: ShipDef, units: readonly { id: string; sid
 export function sailProblem(ship: ShipDef, hull: number, ring: number, place: string): string | null {
   const far = reachProblem(ship, ring, place);
   if (far) return far;
-  if (cleanHull(ship, hull) <= 0) return `The ${ship.name}'s hull is holed through. Mend her with wood at the works before she sails again.`;
+  if (cleanHull(ship, hull) <= 0) return `The ${ship.name}'s hull is holed through. Mend her with wood before she sails again: from the atlas, or at the works.`;
   return null;
 }
 

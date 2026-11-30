@@ -19,8 +19,8 @@ line off once it is done.
 
 - The fountain makes no sound (the waygate's burst had one): add running water near it in `audio/manifest.ts`.
 - The middle pier head is the ship's now: "Cast a line" there shows only while the crew has no map open and no
-  sailing back is offered. `Here.also` in `HarborView.tsx` is a list now (the ship's "Mend her" sits in it): add
-  "Cast a line" there alongside the rest, or move the ship's boarding hex one step back along the pier.
+  sailing back is offered. `Here.also` in `HarborView.tsx` is a list now: add "Cast a line" there alongside the
+  rest, or move the ship's boarding hex one step back along the pier.
 - Ship numbers (`SHIPS` in `packages/world/src/voyage/ships.ts`) and the Brig's and Galleon's costs in
   `projects.ts` are first guesses: tune them once voyages are played.
 
@@ -56,6 +56,9 @@ line off once it is done.
 - `packages/world/src/atlas.test.ts` "has a map environment for every kind of tile the atlas can draw under a
   place" failed once in a full `pnpm --filter @gantt-quest/world test` run and passes on its own: find what makes it
   flaky (a timeout under load, or an order dependency).
+- `packages/world/src/banter.test.ts` "talks about what the crew has been up to, by name, every way of it short
+  enough for a bubble" failed once in a full `pnpm --filter @gantt-quest/world test` run and passed alone and on
+  the next full run: it loops over 30 game days of banter, so check whether it is a timeout under load.
 
 ## Release notes
 
