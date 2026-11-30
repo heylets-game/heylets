@@ -345,7 +345,7 @@ describe("a type bonus", () => {
 
   it("is read from a piece's kind, never kept on it", () => {
     expect(typeBonusOf({ ref: "lookout_cap", rarity: "uncommon" })).toEqual({ saves: 2, initiative: 1 });
-    expect(typeBonusOf({ ref: "ring", rarity: "legendary" })).toEqual({});
+    expect(typeBonusOf({ ref: "ring", rarity: "legendary" })).toEqual({ saves: 3 });
     expect(typeBonusSummary({ ref: "lookout_cap", rarity: "rare" })).toBe("+2 to saves, +2 Initiative");
   });
 
@@ -411,6 +411,28 @@ describe("a type bonus", () => {
       expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ saves: 1, initiative: 2 });
     }
     expect([...(profileOfRef("kilt")?.favours ?? [])].sort()).toEqual(["backend_druid", "devops_mage", "frontend_bard", "staff_sage"]);
+  });
+
+  it("is heavy boots' or shoes' on the feet", () => {
+    for (const ref of ["boots", "lead_boots", "cleats"]) {
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 1, initiative: 1 });
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ saves: 1, initiative: 2 });
+    }
+    for (const ref of ["treads", "clogs", "sandals", "buckled_shoes", "springheels", "couriers", "sneaks", "cloudsteps", "phase_treads"]) {
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ initiative: 2 });
+      expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ initiative: 3 });
+    }
+    expect(profileOfRef("sneaks")?.favours).toEqual(["refactor_rogue"]);
+    expect(profileOfRef("cloudsteps")?.favours?.length).toBe(8);
+  });
+
+  it("is a trinket's on a ring or an amulet", () => {
+    for (const ref of ["ring", "bands", "lanyard", "keystone", "badge"]) {
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 2 });
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ saves: 3 });
+    }
+    expect(profileOfRef("ring")?.favours?.length).toBe(8);
+    expect([...(profileOfRef("badge")?.favours ?? [])].sort()).toEqual(["qa_paladin", "sre_warden"]);
   });
 
   it("is +2 Defence on a shield, whatever its rarity", () => {

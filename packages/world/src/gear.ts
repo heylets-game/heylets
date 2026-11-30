@@ -213,6 +213,12 @@ const GREAVES: GearProfile = { typeBonus: { defence: [2, 2, 2, 3, 3] }, favours:
 /** Pants (clothing on the legs): +1 to saves and +1 Initiative, a point more Initiative from epic up. Each pair names
  *  the classes it favours itself. */
 const PANTS: GearProfile = { typeBonus: { saves: 1, initiative: [1, 1, 1, 2, 2] } };
+/** Heavy boots: +1 to saves and +1 Initiative, a point more Initiative from epic up. */
+const HEAVY_BOOTS: GearProfile = { typeBonus: { saves: 1, initiative: [1, 1, 1, 2, 2] } };
+/** Shoes: +2 Initiative, a point more from epic up. */
+const SHOES: GearProfile = { typeBonus: { initiative: [2, 2, 2, 3, 3] } };
+/** A trinket (a ring or an amulet): +2 to saves, a point more from epic up. */
+const TRINKET: GearProfile = { typeBonus: { saves: [2, 2, 2, 3, 3] } };
 /** A crown: +3 to saves, favoured by every class. */
 const CROWN: GearProfile = { typeBonus: { saves: 3 }, favours: HERO_CLASSES.map((c) => c.id) };
 
@@ -273,27 +279,27 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", stats: { agi: "very_high", dex: "medium" }, ...PANTS, traits: traitsFrom("legendary", ["fleet"]) },
   ],
   boots: [
-    { ref: "boots", name: "Sea Boots", icon: "boots" },
-    { ref: "treads", name: "Gangplank Treads", icon: "treads" },
-    { ref: "lead_boots", name: "Lead Boots", icon: "lead-boots" },
-    { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs" },
-    { ref: "sandals", name: "Rope Sandals", icon: "rope-sandals" },
-    { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes" },
-    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: traitsFrom("epic", ["sure_footed"]) },
-    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: traitsFrom("rare", ["long_jump"]) },
-    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", traits: traitsFrom("rare", ["swift"]) },
-    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", traits: traitsFrom("legendary", ["light_step"]) },
-    { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", traits: traitsFrom("legendary", ["hover"]) },
-    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: traitsFrom("legendary", ["blink"]) },
+    { ref: "boots", name: "Sea Boots", icon: "boots", stats: { agi: "low", str: "low", wis: "low" }, ...HEAVY_BOOTS, favours: ["sre_warden", "qa_paladin", "backend_druid"] },
+    { ref: "treads", name: "Gangplank Treads", icon: "treads", stats: { dex: "medium", agi: "medium", int_stat: "low", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "devops_mage", "frontend_bard", "data_warlock", "backend_druid"] },
+    { ref: "lead_boots", name: "Lead Boots", icon: "lead-boots", stats: { vit: "medium", str: "low", agi: "low" }, ...HEAVY_BOOTS, favours: ["sre_warden", "qa_paladin"] },
+    { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs", stats: { agi: "high", int_stat: "medium", wis: "low" }, ...SHOES, favours: ["frontend_bard", "devops_mage", "data_warlock", "backend_druid", "staff_sage"] },
+    { ref: "sandals", name: "Rope Sandals", icon: "rope-sandals", stats: { int_stat: "high", wis: "high", agi: "low" }, ...SHOES, favours: ["frontend_bard", "devops_mage", "staff_sage"] },
+    { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes", stats: { dex: "high", agi: "high", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "frontend_bard", "staff_sage"] },
+    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: traitsFrom("epic", ["sure_footed"]), stats: { str: "medium", vit: "medium", agi: "very_low" }, ...HEAVY_BOOTS, favours: ["sre_warden", "qa_paladin"] },
+    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: traitsFrom("rare", ["long_jump"]), stats: { agi: "high", dex: "medium", int_stat: "low", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "frontend_bard", "staff_sage", "data_warlock", "backend_druid", "devops_mage"] },
+    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", traits: traitsFrom("rare", ["swift"]), stats: { agi: "high", dex: "medium", int_stat: "low", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "frontend_bard", "staff_sage", "data_warlock", "backend_druid", "devops_mage"] },
+    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", traits: traitsFrom("legendary", ["light_step"]), stats: { dex: "high", agi: "low" }, ...SHOES, favours: ["refactor_rogue"] },
+    { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", traits: traitsFrom("legendary", ["hover"]), stats: { agi: "medium", vit: "medium", wis: "medium" }, ...SHOES, favours: HERO_CLASSES.map((c) => c.id) },
+    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: traitsFrom("legendary", ["blink"]), stats: { agi: "high", vit: "low", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "backend_druid", "frontend_bard"] },
   ],
   ring: [
-    { ref: "ring", name: "Ring of Steady Tides", icon: "ring" },
-    { ref: "bands", name: "Mooring Bands", icon: "linked-rings" },
+    { ref: "ring", name: "Ring of Steady Tides", icon: "ring", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...TRINKET, favours: HERO_CLASSES.map((c) => c.id) },
+    { ref: "bands", name: "Mooring Bands", icon: "linked-rings", stats: { int_stat: "high", wis: "high", str: "very_low", vit: "very_low", agi: "very_low", dex: "very_low" }, ...TRINKET, favours: ["devops_mage", "backend_druid", "data_warlock", "frontend_bard"] },
   ],
   amulet: [
-    { ref: "lanyard", name: "Lucky Lanyard", icon: "gem-chain" },
-    { ref: "keystone", name: "Lighthouse Key", icon: "key" },
-    { ref: "badge", name: "Harbormaster's Badge", icon: "crowned-heart" },
+    { ref: "lanyard", name: "Lucky Lanyard", icon: "gem-chain", stats: { dex: "high", agi: "high", int_stat: "medium" }, ...TRINKET, favours: ["devops_mage", "data_warlock", "frontend_bard", "refactor_rogue"] },
+    { ref: "keystone", name: "Lighthouse Key", icon: "key", stats: { wis: "high", vit: "low", agi: "low" }, ...TRINKET, favours: ["qa_paladin", "backend_druid", "staff_sage"] },
+    { ref: "badge", name: "Harbormaster's Badge", icon: "crowned-heart", stats: { vit: "medium", str: "medium", wis: "low" }, ...TRINKET, favours: ["qa_paladin", "sre_warden"] },
   ],
 };
 

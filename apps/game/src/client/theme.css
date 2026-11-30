@@ -345,7 +345,6 @@ input::placeholder { color: #a5765a; }
 .bag-who { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bag-strip > button { flex: none; white-space: nowrap; }
 .bag-stat { display: inline-flex; align-items: center; gap: 5px; font-weight: bold; font-variant-numeric: tabular-nums; }
-.bag .doll-slot.to-come { opacity: 0.6; }
 .bag .doll-slot .slot-name { color: var(--muted); }
 .bag .doll-slot.empty .pixel-icon { opacity: 0.5; filter: brightness(2.2) sepia(0.6); }
 .bag .doll-slot.fits { box-shadow: inset 0 0 0 1px #86d86c, 0 0 10px rgba(134, 216, 108, 0.5); }

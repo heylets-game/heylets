@@ -15,21 +15,12 @@ line off once it is done.
 
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
-- Give every armor and trinket base its own profile (`BASES` in `packages/world/src/gear.ts`): its stat ranks and
-  the classes it favours. The shields, body pieces, helmets and legs are done; boots, rings and amulets still have the
-  placeholder: every stat at medium. Every weapon has its own (`WEAPON_GEAR`).
 - Set the trait pools for every weapon and base, per rarity (`traits` on each profile in `gear.ts`; every piece above
   common has one trait, drawn from the pool for its rarity). Only the bases named for their trait have a pool (the
   Stoker's Apron, Springheel Boots and the like, each from the rarity its trait came at before); every other piece has
   none, so it rolls no trait at all until it has one.
 - Set how strong each trait is at each rarity (`TRAIT_STRENGTH` in `gearstats.ts`): only Swift and Ghostly grow with
   rarity now; every other trait is at its least (Spring heels 1, Thorns 2, Blink 5).
-- Decide which armor and trinkets have a type bonus and set it (`typeBonus` on each profile: one number at every
-  rarity, or one for each rarity). Weapons (to hit or save DC), the shields (+2 Defence) and body pieces (armor +3
-  Defence; clothing +1 Defence and +1 saves; +1 Defence more from epic) and helmets (helmet, hat or crown; the
-  Lookout's Cap +1 to +4 Initiative besides) and legs (greaves +2 Defence, a point more from epic; pants +1 saves
-  and +1 Initiative, a point more Initiative from epic) have theirs. Boots, rings and amulets have none yet. The
-  Pathfinder's Breeches and Windrunner Leggings favour no class yet.
 - The Squeeze Box has no ability without a cooldown, so its type bonus (save DC) goes by Bellows Blast. Check that is
   what it should be.
 - Mark which weapons are two-handed (`twoHanded` in `WEAPON_GEAR`) and give each its two-handed passive

@@ -2,8 +2,7 @@
 // what is in it and centred top to bottom, with the view still in sight
 // beside it. At the top, the hero's eight equipment slots laid out as
 // they are worn, each the size of what goes in it (a tall slot for each
-// hand, helm over coat, the small things between), with a second ring and a
-// belt drawn in for gear still to come. Under them the pack: a
+// hand, helm over coat, the small things between). Under them the pack: a
 // grid twelve squares across and five down, where every thing takes up its
 // own footprint (a ring one square, a coat two by three, a staff two by
 // four) and a material sits in stacks, a square a stack.
@@ -151,14 +150,9 @@ const DOLL: Record<Slot, { x: number; y: number; w: number; h: number }> = {
 };
 /** The gear slot of each hand a lit torch can be held in. */
 const TORCH_SLOT: Record<"main" | "off", Slot> = { main: "main_hand", off: "off_hand" };
-/** Slots drawn for gear that is still to come: a second ring beside the coat, a belt under it. Nothing goes in them yet. */
-const TO_COME = [
-  { id: "ring2", label: "Ring", icon: "ring", x: 7.5, y: 3.75, w: 1, h: 1 },
-  { id: "belt", label: "Belt", icon: null, x: 5, y: 6.95, w: 2, h: 1 },
-] as const;
-const DOLL_ROWS = 8.7;
+const DOLL_ROWS = 8.3;
 /** Every slot's place, for the chart behind them to be drawn round. */
-const CHART_SLOTS: ChartSlot[] = [...Object.values(DOLL), ...TO_COME];
+const CHART_SLOTS: ChartSlot[] = Object.values(DOLL);
 
 /**
  * How much room a narrow screen (a phone) leaves round the pack, in CSS pixels: the overlay's padding, the bag's,
@@ -1319,19 +1313,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         <div className={`bag-doll ${gearLocked ? "locked" : ""}`} style={{ height: DOLL_ROWS * bu }}>
           <DollChart slots={CHART_SLOTS} unit={bu} focus={{ x: DOLL.body.x + DOLL.body.w / 2, y: DOLL.body.y + DOLL.body.h / 2 }} pad={{ x: 3, y: 8 }} />
           {SLOTS.map(slotCell)}
-          {TO_COME.map((t) => (
-            <span
-              key={t.id}
-              className={`doll-slot empty to-come ${t.id}`}
-              style={{ left: t.x * bu, top: t.y * bu, width: t.w * bu, height: t.h * bu }}
-              title={`${t.label}: nothing to wear here yet`}
-              // Set down here, a thing just goes back where it was.
-              onClick={() => held && setHeld(null)}
-            >
-              {t.icon && <Icon name={t.icon} color="#4a4336" size={iconPx(1, 1, bu)} silhouette />}
-              <span className="slot-name">{t.label}</span>
-            </span>
-          ))}
         </div>
 
         {/* Between the gear and the pack: who this is and what the gear adds up to; or, with a thing in hand, what can be done with it. */}

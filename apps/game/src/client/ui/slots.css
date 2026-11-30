@@ -96,8 +96,6 @@
 .bag.holding .doll-torch { pointer-events: none; }
 
 /* A slot for gear still to come: there, but faint, and nothing to press. */
-.doll-slot.to-come { opacity: 0.6; cursor: default; }
-.doll-slot.to-come.belt .slot-name { bottom: 50%; translate: 0 50%; }
 
 .bag-hint { font-size: 12px; margin: 0; text-align: center; min-height: 26px; }
 .bag-hint kbd { font: inherit; color: var(--brass-hi); border: 1px solid var(--brass-lo); padding: 0 4px; background: var(--well); }
