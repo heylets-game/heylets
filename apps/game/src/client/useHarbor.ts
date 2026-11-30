@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HexPos } from "@gantt-quest/core";
 import { HARBOR_NAME, generateHarbor, harborPath, type HarborBoard, type HarborClientMessage, type HarborPlayer, type HarborServerMessage, type Muster, type XpMessage } from "@gantt-quest/world";
 import { PROFILE } from "./api";
+import { sounds } from "./audio/gameSounds";
 import { useAwake } from "./awake";
 import { answeredWalk } from "./harborAhead";
 import { useRoomPeople, useRoomSocket, type ChatLine } from "./useRoom";
@@ -50,6 +51,9 @@ const EMPTY: HarborBoard = { members: [] };
 let harborMap: ReturnType<typeof generateHarbor> | null = null;
 const theHarbor = () => (harborMap ??= generateHarbor());
 
+/** Whether the bell has rung for your own arrival this visit: once as you come into the Harbor, not at every door or dropped connection after. */
+let chimed = false;
+
 /**
  * `onMoved` fires for every walk, including your own, so the renderer can animate it; `onSaid` for every chat line, yours too, so it can show it over the speaker.
  * `here`: false while the Harbor is kept behind somewhere else (HarborView's `resting`). Out on a map or at the
@@ -73,6 +77,9 @@ export function useHarbor(onMoved: (id: string, path: HexPos[]) => void, onXp?: 
   /** Where your own hero stands, to ask for again after a pause. */
   const standing = useRef<HexPos | null>(null);
   standing.current = (you && players.find((p) => p.id === you)?.pos) || null;
+  /** Who is here and who you are, as of the last render, for telling a new arrival from news of someone already here (they change their look, or step out of a building). */
+  const roll = useRef({ you, ids: new Set<string>() });
+  roll.current = { you, ids: new Set(players.map((p) => p.id)) };
   /** What was shown for each of your own walks not yet answered by the room, oldest first (null: nothing), and where the last of them leaves your hero. */
   const ahead = useRef<(HexPos[] | null)[]>([]);
   const believed = useRef<{ id: string; pos: HexPos; vessel: HarborPlayer["vessel"] } | null>(null);
@@ -131,6 +138,10 @@ export function useHarbor(onMoved: (id: string, path: HexPos[]) => void, onXp?: 
           }
         }
         const me = msg.players.find((p) => p.id === msg.you);
+        if (!chimed && me && !me.inside) {
+          chimed = true;
+          sounds.chime();
+        }
         const asked = waiting.current;
         waiting.current = [];
         if (asked.length > 0 && me && believed.current?.id === me.id) {
@@ -160,6 +171,12 @@ export function useHarbor(onMoved: (id: string, path: HexPos[]) => void, onXp?: 
       } else if (msg.type === "board") {
         setBoard({ members: msg.members, works: msg.works, maps: msg.maps, ship: msg.ship });
       } else if (msg.type === "joined") {
+        // Someone new in the Harbor (not you, not anyone already here): the bell, as for your own arrival.
+        // (Noted at once: the room may send a second "joined" for them before this one has been drawn.)
+        if (msg.player.id !== roll.current.you && !roll.current.ids.has(msg.player.id)) {
+          roll.current.ids.add(msg.player.id);
+          sounds.chime();
+        }
         // Your own hero as the room has them now: a boat bought since changes where you can go. Where you stand
         // is kept as believed while walks are still ahead (the room tells this from where it last had you).
         const mine = believed.current?.id === msg.player.id;

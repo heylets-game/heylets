@@ -78,6 +78,8 @@ export const soundName = {
   /** A boss's first appearance in a fight. */
   boss: () => ["stinger.boss", "stinger.battle_start"],
   levelUp: () => ["level_up"],
+  /** The bell struck twice as someone comes into the Harbor. */
+  chime: () => ["ui.chime"],
   /** A lightning strike and its thunder, in a storm. The flash on screen follows the take that plays. */
   thunder: () => ["weather.thunder"],
   /** The open sea against the ship. */
@@ -134,7 +136,7 @@ export function soundNames(): Set<string> {
   for (const s of SURFACE_SOUNDS) add(soundName.surface(s));
   for (const c of ZONE_CONDITION_SOUNDS) add(soundName.effect(c));
   for (const t of ["poison", "fire"]) add(soundName.tick(t));
-  [soundName.crit("hero"), soundName.crit("enemy"), soundName.healFailed(), soundName.flee(true), soundName.flee(false), soundName.yourTurn(), soundName.blip(), soundName.levelUp(), soundName.thunder()].forEach(add);
+  [soundName.crit("hero"), soundName.crit("enemy"), soundName.healFailed(), soundName.flee(true), soundName.flee(false), soundName.yourTurn(), soundName.blip(), soundName.chime(), soundName.levelUp(), soundName.thunder()].forEach(add);
   add(["stinger.boss", "stinger.battle_start", "stinger.victory", "stinger.defeat"]);
   // On file, with nothing playing them yet: loot taken, gold paid and something picked up.
   add(["loot", ...RARITIES.map((r) => `loot.${r}`), "gold", "pickup", ...RESOURCE_KINDS.map((k) => `pickup.${k}`)]);
