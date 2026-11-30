@@ -77,9 +77,6 @@ export function useHarbor(onMoved: (id: string, path: HexPos[]) => void, onXp?: 
   /** Where your own hero stands, to ask for again after a pause. */
   const standing = useRef<HexPos | null>(null);
   standing.current = (you && players.find((p) => p.id === you)?.pos) || null;
-  /** Who is here and who you are, as of the last render, for telling a new arrival from news of someone already here (they change their look, or step out of a building). */
-  const roll = useRef({ you, ids: new Set<string>() });
-  roll.current = { you, ids: new Set(players.map((p) => p.id)) };
   /** What was shown for each of your own walks not yet answered by the room, oldest first (null: nothing), and where the last of them leaves your hero. */
   const ahead = useRef<(HexPos[] | null)[]>([]);
   const believed = useRef<{ id: string; pos: HexPos; vessel: HarborPlayer["vessel"] } | null>(null);
@@ -122,6 +119,8 @@ export function useHarbor(onMoved: (id: string, path: HexPos[]) => void, onXp?: 
       } catch {
         // No hint; the Harbor picks.
       }
+      // The first time this page opens the Harbor, the room is told so, to ring the bell for the others.
+      if (!chimed) query.set("arrived", "1");
       // Back after a pause or a dropped connection: stand where you stood.
       if (!query.has("at") && standing.current) query.set("at", `${standing.current.q},${standing.current.r}`);
       return `/api/crew/ws${query.size ? `?${query}` : ""}`;
@@ -171,12 +170,9 @@ export function useHarbor(onMoved: (id: string, path: HexPos[]) => void, onXp?: 
       } else if (msg.type === "board") {
         setBoard({ members: msg.members, works: msg.works, maps: msg.maps, ship: msg.ship });
       } else if (msg.type === "joined") {
-        // Someone new in the Harbor (not you, not anyone already here): the bell, as for your own arrival.
-        // (Noted at once: the room may send a second "joined" for them before this one has been drawn.)
-        if (msg.player.id !== roll.current.you && !roll.current.ids.has(msg.player.id)) {
-          roll.current.ids.add(msg.player.id);
-          sounds.chime();
-        }
+        // Someone has come into the game (their page opened): the bell, as for your own arrival. Not for one stepping
+        // out of a building or back from a map, nor for news of how someone looks.
+        if (msg.arrived) sounds.chime();
         // Your own hero as the room has them now: a boat bought since changes where you can go. Where you stand
         // is kept as believed while walks are still ahead (the room tells this from where it last had you).
         const mine = believed.current?.id === msg.player.id;

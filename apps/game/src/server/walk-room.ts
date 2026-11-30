@@ -30,7 +30,8 @@ import { readXpPost, relayXp } from "./harbor-xp";
 
 /** What every walk-in room tells its sockets about the people in it. Each room's own messages include these. */
 export type WalkerMessage =
-  | { type: "joined"; player: HarborPlayer }
+  /** `arrived`: they have just come into the game (a page opened), not stepped out of a building or back from a map. */
+  | { type: "joined"; player: HarborPlayer; arrived?: true }
   | { type: "left"; id: string }
   | { type: "moved"; id: string; path: HexPos[] }
   | { type: "placed"; id: string; pos: HexPos }

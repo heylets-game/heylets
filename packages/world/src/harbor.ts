@@ -873,7 +873,8 @@ export interface XpMessage {
 export type HarborServerMessage =
   | ({ type: "snapshot"; you: string; crew: { id: string; name: string }; players: HarborPlayer[] } & HarborBoard)
   | ({ type: "board" } & HarborBoard)
-  | { type: "joined"; player: HarborPlayer }
+  /** `arrived`: they have just come into the game (a page opened), not stepped out of a building or back from a map. */
+  | { type: "joined"; player: HarborPlayer; arrived?: true }
   | { type: "left"; id: string }
   | { type: "moved"; id: string; path: HexPos[] }
   /** Someone was put straight onto `pos` (no walk): a stuck hero sent back by "unstick". */
