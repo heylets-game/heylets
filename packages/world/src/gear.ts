@@ -150,8 +150,20 @@ export function traitsOf(worn: ItemDef[]): Traits {
 
 const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
   off_hand: [
-    { ref: "buckler", name: "Barrel-Lid Buckler", icon: "round-shield" },
-    { ref: "firewall", name: "Seawall Shield", icon: "shield" },
+    {
+      ref: "buckler",
+      name: "Barrel-Lid Buckler",
+      icon: "round-shield",
+      stats: { vit: "very_high", str: "medium", agi: "low" },
+      extras: { defence: "very_high", saves: "low", max_hp: "low" },
+    },
+    {
+      ref: "firewall",
+      name: "Seawall Shield",
+      icon: "shield",
+      stats: { vit: "very_high", str: "medium" },
+      extras: { defence: "very_high", saves: "medium", max_hp: "medium", shove: "low" },
+    },
   ],
   body: [
     { ref: "hauberk", name: "Hauberk of Calm Seas", icon: "chest-armor" },
