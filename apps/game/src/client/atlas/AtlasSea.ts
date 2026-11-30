@@ -9,6 +9,9 @@
 // is one more entry there. Once the crew has beaten a passage its buoy is
 // green, its light low and steady, and the wreckage is gone.
 //
+// While her hull is holed through, the crew's ferry (render/ferry.ts) lies beside her, a launch half her length with
+// its boatman at the tiller; a trip by ferry sails the ferry out in place of the ship.
+//
 // The crew's ship lies off the Harbor with her sails set, the same model the
 // Harbor moors at its pier (render/ship.ts) at the chart's scale, and the
 // best ship the crew owns. When a party sets out she sails the way there
@@ -24,6 +27,7 @@ import * as THREE from "three";
 import type { HexPos } from "@gantt-quest/core";
 import type { ShipDef } from "@gantt-quest/world";
 import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
+import { FERRY_SCALE, ferryModel, type FerryModel } from "../render/ferry";
 import { shipModel, type ShipModel } from "../render/ship";
 import { sway } from "../render/shipHull";
 
@@ -60,6 +64,8 @@ export interface SeaMark {
 const BUOY_SCALE = 2.8;
 /** How big the crew's ship is drawn on the chart, against the Harbor's own scale. */
 const SHIP_SCALE = 0.55;
+/** How big the ferry is drawn on the chart (on top of its own scale): a launch about half the Sloop's length. */
+const FERRY_SCALE_ON_CHART = 0.38 / FERRY_SCALE;
 /** How fast she sails the chart (world units a second), and the least and most a sailing takes (seconds). */
 const SHIP_SPEED = 9;
 const SAIL_MIN_S = 1.6;
@@ -101,6 +107,9 @@ interface Buoy {
   phase: number;
 }
 
+/** Which boat is sailing: the crew's ship, or the ferry in her place. */
+export type Sailor = "ship" | "ferry";
+
 /** Where a point is along a sailing, and which way she heads there. */
 interface Leg {
   x: number;
@@ -130,13 +139,18 @@ export class AtlasSea {
   private lantern: THREE.Sprite;
   /** Where she lies when she is not sailing, and which way she heads there. */
   private moor: { x: number; y: number; z: number; yaw: number } | null = null;
-  private voyage: { legs: Leg[]; length: number; t: number; time: number; done: () => void } | null = null;
+  private ferry: FerryModel | null = null;
+  private ferryLantern: THREE.Sprite;
+  private ferryMoor: { x: number; y: number; z: number; yaw: number } | null = null;
+  private voyage: { legs: Leg[]; length: number; t: number; time: number; by: Sailor; done: () => void } | null = null;
   private dark = false;
   private stop: () => void;
 
   constructor(private renderer: WorldRenderer) {
     this.lantern = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: "#ffcf7a", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
     this.lantern.scale.setScalar(0.5);
+    this.ferryLantern = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: "#ffcf7a", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    this.ferryLantern.scale.setScalar(0.5);
     renderer.addObject(this.group);
     this.stop = renderer.addTicker((dt, _camera, clock) => this.tick(dt, clock));
   }
@@ -145,9 +159,11 @@ export class AtlasSea {
     this.stop();
     this.clearBuoys();
     this.dropShip();
+    this.dropFerry();
     for (const g of Object.values(this.geo)) g.dispose();
     for (const m of Object.values(this.mat)) m.dispose();
     (this.lantern.material as THREE.Material).dispose();
+    (this.ferryLantern.material as THREE.Material).dispose();
     this.glowTex.dispose();
     this.renderer.removeObject(this.group);
   }
@@ -230,14 +246,46 @@ export class AtlasSea {
     }
   }
 
+  private dropFerry() {
+    if (!this.ferry) return;
+    this.group.remove(this.ferry.group);
+    this.ferry.dispose();
+    this.ferry = null;
+  }
+
+  /**
+   * The crew's ferry, lying at `at` heading `yaw`; or none, with `null`. It is made once and then only moved, and
+   * not while it is sailing. (It waits beside the ship while her hull is holed through.)
+   */
+  setFerry(at: { x: number; y: number; z: number } | null, yaw: number) {
+    if (!at) {
+      this.ferryMoor = null;
+      this.dropFerry();
+      return;
+    }
+    this.ferryMoor = { x: at.x, y: at.y + AFLOAT, z: at.z, yaw };
+    if (!this.ferry) {
+      this.ferry = ferryModel();
+      this.ferry.group.scale.multiplyScalar(FERRY_SCALE_ON_CHART);
+      this.ferry.group.traverse((o) => (o.castShadow = o.receiveShadow = false));
+      this.ferry.group.add(this.ferryLantern);
+      this.ferryLantern.position.copy(this.ferry.lantern);
+      this.group.add(this.ferry.group);
+    }
+    if (this.voyage?.by !== "ferry" && this.ferry) {
+      this.ferry.group.position.set(this.ferryMoor.x, this.ferryMoor.y, this.ferryMoor.z);
+      this.ferry.group.rotation.y = yaw;
+    }
+  }
+
   /**
    * Sail the ship along `way` (world points, in order, from where she lies to where she is bound), her lantern out
    * if `dark`. Resolves once she is in. Without a ship, or with nowhere to go, it resolves at once.
    */
-  sail(way: readonly { x: number; y: number; z: number }[], dark = false): Promise<void> {
-    const ship = this.ship;
-    const moor = this.moor;
-    if (!ship || !moor || way.length === 0) return Promise.resolve();
+  sail(way: readonly { x: number; y: number; z: number }[], dark = false, by: Sailor = "ship"): Promise<void> {
+    const boat = by === "ferry" ? this.ferry : this.ship;
+    const moor = by === "ferry" ? this.ferryMoor : this.moor;
+    if (!boat || !moor || way.length === 0) return Promise.resolve();
     // From where she lies, through each point, the length gone at each.
     const legs: Leg[] = [{ x: moor.x, y: moor.y, z: moor.z, along: 0 }];
     for (const p of way) {
@@ -251,13 +299,20 @@ export class AtlasSea {
     this.voyage?.done();
     this.dark = dark;
     return new Promise((done) => {
-      this.voyage = { legs, length, t: 0, time: Math.min(SAIL_MAX_S, Math.max(SAIL_MIN_S, length / SHIP_SPEED)), done };
+      this.voyage = { legs, length, t: 0, time: Math.min(SAIL_MAX_S, Math.max(SAIL_MIN_S, length / SHIP_SPEED)), by, done };
     });
   }
 
-  /** Where the crew's ship is now, on the world (or null without one): for a view to follow her while she sails. */
+  /** Where a boat lies when it is not sailing, on the world; or null if there is none of that boat. */
+  moorOf(by: Sailor): { x: number; z: number } | null {
+    const moor = by === "ferry" ? this.ferryMoor : this.moor;
+    return moor ? { x: moor.x, z: moor.z } : null;
+  }
+
+  /** Where the boat that is sailing is now, on the world (the ship, or the ferry in her place; null without one): for a view to follow it. */
   shipAt(): { x: number; z: number } | null {
-    return this.ship ? { x: this.ship.group.position.x, z: this.ship.group.position.z } : null;
+    const group = this.voyage?.by === "ferry" ? this.ferry?.group : this.ship?.group;
+    return group ? { x: group.position.x, z: group.position.z } : null;
   }
 
   /** Where a sailing is at a share `k` of its length, and its heading there. */
@@ -287,29 +342,42 @@ export class AtlasSea {
       }
     }
     const ship = this.ship;
-    if (!ship) return;
-    let heel = 0;
-    if (this.voyage) {
-      const v = this.voyage;
-      v.t += dt;
-      const k = Math.min(1, v.t / v.time);
-      // She gathers way, runs, and comes up into her mooring.
-      const eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      const p = this.at(v.legs, v.length, eased);
-      ship.group.position.set(p.x, p.y, p.z);
-      // Turned toward where she is going, smoothly.
-      const turn = Math.atan2(Math.sin(p.yaw - ship.group.rotation.y), Math.cos(p.yaw - ship.group.rotation.y));
-      ship.group.rotation.y += turn * Math.min(1, dt * 8);
-      heel = Math.max(-0.2, Math.min(0.2, turn * 0.6));
-      if (k >= 1) {
-        this.voyage = null;
-        v.done();
-      }
-    } else if (this.moor) ship.group.position.y = this.moor.y + 0.015 * Math.sin(clock * 1.2);
-    ship.group.rotation.z = heel + 0.04 * Math.sin(clock * 0.9);
-    ship.group.rotation.x = 0.03 * Math.sin(clock * 1.3);
-    sway(ship, clock, this.voyage ? 1.4 : 0.6);
-    this.lantern.visible = !!ship.lantern && !this.dark;
+    const ferry = this.ferry;
+    if (!ship && !ferry) return;
+    // The boat under way, if one is: the ship or the ferry.
+    const going = this.voyage;
+    if (ship) {
+      const heel = going?.by === "ship" ? this.ride(ship.group, going, dt) : 0;
+      if (!going && this.moor) ship.group.position.y = this.moor.y + 0.015 * Math.sin(clock * 1.2);
+      ship.group.rotation.z = heel + 0.04 * Math.sin(clock * 0.9);
+      ship.group.rotation.x = 0.03 * Math.sin(clock * 1.3);
+      sway(ship, clock, going?.by === "ship" ? 1.4 : 0.6);
+      this.lantern.visible = !!ship.lantern && !this.dark;
+    }
+    if (ferry) {
+      const heel = going?.by === "ferry" ? this.ride(ferry.group, going, dt) : 0;
+      if (going?.by !== "ferry" && this.ferryMoor) ferry.group.position.y = this.ferryMoor.y + 0.015 * Math.sin(clock * 1.2 + 1);
+      ferry.group.rotation.z = heel + 0.05 * Math.sin(clock * 1.0 + 1);
+      ferry.group.rotation.x = 0.035 * Math.sin(clock * 1.4 + 1);
+      ferry.update(clock, going?.by === "ferry" ? 1 : 0.5);
+    }
     if (!this.voyage) this.dark = false;
+  }
+
+  /** Carry a boat along its sailing a step: she gathers way, runs and comes up into her mooring. Gives how far she heels into the turn. */
+  private ride(group: THREE.Group, v: NonNullable<AtlasSea["voyage"]>, dt: number): number {
+    v.t += dt;
+    const k = Math.min(1, v.t / v.time);
+    const eased = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const p = this.at(v.legs, v.length, eased);
+    group.position.set(p.x, p.y, p.z);
+    // Turned toward where she is going, smoothly.
+    const turn = Math.atan2(Math.sin(p.yaw - group.rotation.y), Math.cos(p.yaw - group.rotation.y));
+    group.rotation.y += turn * Math.min(1, dt * 8);
+    if (k >= 1) {
+      this.voyage = null;
+      v.done();
+    }
+    return Math.max(-0.2, Math.min(0.2, turn * 0.6));
   }
 }

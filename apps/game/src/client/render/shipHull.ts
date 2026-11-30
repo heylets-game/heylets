@@ -662,7 +662,7 @@ export function buildShip(spec: HullSpec, opts: BuildOpts = {}): ShipBuild {
  * share of its width) along the axis named. Its mesh is put at its first corner, so scaling it along that axis
  * fills it more or less without moving where it is bent on (see `sway`).
  */
-function sail(corners: THREE.Vector3[], axis: "x" | "z", material: THREE.Material, belly: number): THREE.Mesh {
+export function sail(corners: THREE.Vector3[], axis: "x" | "z", material: THREE.Material, belly: number): THREE.Mesh {
   const N = 5;
   const quad = corners.length === 4 ? corners : [corners[0], corners[1], corners[1], corners[2]];
   const origin = quad[0].clone();
@@ -699,7 +699,7 @@ function sail(corners: THREE.Vector3[], axis: "x" | "z", material: THREE.Materia
 }
 
 /** A flag, its hoist on its origin and its fly streaming toward +z: a swallowtail pennant, or a plain one. */
-function flag(length: number, high: number, color: string, pennant: boolean): Flag {
+export function flag(length: number, high: number, color: string, pennant: boolean): Flag {
   const N = 8;
   const pos: number[] = [];
   const index: number[] = [];

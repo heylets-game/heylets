@@ -32,8 +32,8 @@
 // at Charter & Trade, before coming up here.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, shipById, shipForRing, shipReaches, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
+import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, atlasGround, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, seaWay, shipById, shipForRing, shipReaches, smoothWay, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
 import { HARBOR_SHIP, musterOpen } from "@gantt-quest/world";
 import { MusterPanel, useMuster } from "./Muster";
 import { api, type Chart, type ChartNode, type Me } from "../api";
@@ -118,7 +118,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   /** How high the ground (or the cloud) stands at a spot of the world: set once the world is drawn. */
   const riseAt = useRef<Rise | null>(null);
   /** The crew's ship is sailing out: where to, and whether she is running silent past waters nobody has cleared. */
-  const [sailing, setSailing] = useState<{ to: string; dark: boolean } | null>(null);
+  const [sailing, setSailing] = useState<{ to: string; dark: boolean; ferry?: boolean } | null>(null);
   const cloud = useRef<AtlasCloud | null>(null);
   const ink = useRef<AtlasInk | null>(null);
   /** Opened from the Harbor (not come back to from a map): it opens grandly, the title holding the screen while the cloud parts. */
@@ -339,7 +339,17 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
           if (open(x, z)) moor = { x, z };
         }
       }
-      if (moor) seaLayer.current?.setShip(ship, { ...moor, y: rise(moor.x, moor.z).y }, Math.atan2(moor.x - h.x, moor.z - h.z) + Math.PI / 2);
+      if (moor) {
+        const yaw = Math.atan2(moor.x - h.x, moor.z - h.z) + Math.PI / 2;
+        seaLayer.current?.setShip(ship, { ...moor, y: rise(moor.x, moor.z).y }, yaw);
+        // While she is holed through, the ferry lies by her, a way off her bow or her stern (or out to sea of her), on clear water.
+        const out = Math.hypot(moor.x - h.x, moor.z - h.z) || 1;
+        const [ax, az] = [Math.sin(yaw), Math.cos(yaw)];
+        const [rx, rz] = [(moor.x - h.x) / out, (moor.z - h.z) / out];
+        const calm = (c: { x: number; z: number }) => [[0, 0], ...Array.from({ length: 8 }, (_, k) => [Math.sin((k / 8) * Math.PI * 2) * 0.9, Math.cos((k / 8) * Math.PI * 2) * 0.9])].every(([dx, dz]) => view.groundAt(c.x + dx, c.z + dz)?.biome === "water");
+        const lay = [[-2.3, 0], [2.3, 0], [0, 1.9], [-1.9, 1.5], [1.9, 1.5]].map(([along, off]) => ({ x: moor.x + ax * along + rx * off, z: moor.z + az * along + rz * off })).find(calm);
+        seaLayer.current?.setFerry(lay && chart.ship && ferryOffered(ship, chart.ship.hull) ? { ...lay, y: rise(lay.x, lay.z).y } : null, yaw);
+      }
     }
     if (looked.current) return;
     looked.current = true;
@@ -458,14 +468,14 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   };
   // The crew's muster: asked for often here, since the atlas has no socket to be told by. When one this player is
   // ready for starts, the stone it took is gone from the pack.
-  const muster = useMuster(me.player.id, { poll: MUSTER_POLL_MS, onStart: () => void refresh(), go: (m) => void (m.ferry ? Promise.resolve() : sailFor(m.node)).then(() => (location.hash = `zone/${m.code}`)) });
+  const muster = useMuster(me.player.id, { poll: MUSTER_POLL_MS, onStart: () => void refresh(), go: (m) => void sailFor(m.node, !!m.ferry).then(() => (location.hash = `zone/${m.code}`)) });
   const mustering = !!muster.muster && musterOpen(muster.muster);
   /**
    * The crew's ship sails the way to a place or a passage on the chart, and resolves once she is in: along the routes
    * from the Harbor, and for a passage out along its route to the buoy. To somewhere past waters nobody has cleared
    * (a silent run, on a pilot's soundings) she sails with her lantern out and the chart dark round her.
    */
-  const sailFor = async (id: string) => {
+  const sailFor = async (id: string, ferry = false) => {
     const sea = seaLayer.current;
     const lay = layer.current;
     const rise = riseAt.current;
@@ -477,15 +487,31 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     const steps = wayTo(passage ? (holder ?? null) : id);
     const end = passage?.hex ?? goal?.hex;
     if (!end) return;
-    const points = lay.along(steps).map((d) => ({ x: d.x, y: d.y, z: d.z }));
-    if (passage && holder) {
-      const from = byId.get(holder);
-      if (from) points.push({ ...hexToWorld(from.hex), y: rise(hexToWorld(from.hex).x, hexToWorld(from.hex).z).y });
+    // A boat sails over water, round whatever land lies between (seaway.ts): from where it lies to the buoy, or to the
+    // coast of the island a place stands on. The route's dashes run from middle to middle, across the islands.
+    let points: { x: number; y: number; z: number }[] | null = null;
+    const lies = sea.moorOf(ferry ? "ferry" : "ship");
+    if (lies && chart) {
+      const seed = chart.seed;
+      const memo = new Map<string, number>();
+      // The ground the crew's window has (islets under places, and all), and the world's own for the rest, under the cloud.
+      const lit = new Map((world?.map.tiles ?? []).map((t) => [posKey(t), t.biome]));
+      const water = (hex: HexPos) => (lit.get(posKey(hex)) ?? atlasGround(seed, hex, memo).biome) === "water";
+      const way = seaWay(water, worldToHex(lies.x, lies.z), end);
+      if (way && way.length > 1) points = smoothWay(water, way).slice(1).map((h) => ({ ...hexToWorld(h), y: 0 })).map((p) => ({ ...p, y: rise(p.x, p.z).y }));
     }
-    const last = hexToWorld(end);
-    points.push({ ...last, y: rise(last.x, last.z).y });
+    // (With no way over water to be found, the old way along the routes.)
+    if (!points) {
+      points = lay.along(steps).map((d) => ({ x: d.x, y: d.y, z: d.z }));
+      if (passage && holder) {
+        const from = byId.get(holder);
+        if (from) points.push({ ...hexToWorld(from.hex), y: rise(hexToWorld(from.hex).x, hexToWorld(from.hex).z).y });
+      }
+      const last = hexToWorld(end);
+      points.push({ ...last, y: rise(last.x, last.z).y });
+    }
     const dark = !passage && goal?.state === "beyond";
-    setSailing({ to: passage ? PASSAGES[passage.kind as Exclude<typeof passage.kind, "calm">]?.name ?? "the passage" : known(goal) ? goal.name : "the place", dark });
+    setSailing({ to: passage ? PASSAGES[passage.kind as Exclude<typeof passage.kind, "calm">]?.name ?? "the passage" : known(goal) ? goal.name : "the place", dark, ...(ferry ? { ferry } : {}) });
     // The view follows her out.
     let follow = 0;
     const watch = () => {
@@ -495,7 +521,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     };
     follow = requestAnimationFrame(watch);
     try {
-      await sea.sail(points, dark);
+      await sea.sail(points, dark, ferry ? "ferry" : "ship");
     } finally {
       cancelAnimationFrame(follow);
       setSailing(null);
@@ -514,8 +540,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         if (!(await joinOk(went))) return;
         // The stone is gone from the pack.
         void refresh();
-        // (A ferry is no ship sailing out: nothing of hers is shown going.)
-        if (!ferry) await sailFor(n.id);
+        await sailFor(n.id, ferry);
         location.hash = `zone/${went.code}`;
       } else muster.take(went.muster ?? null);
     } catch (e) {
@@ -630,7 +655,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       <div className={`atlas-night ${sailing?.dark ? "on" : ""}`} aria-hidden />
       {sailing && (
         <div className="atlas-sailing timber" role="status">
-          {sailing.dark ? `Running silent for ${sailing.to}: lanterns out, the bell muffled…` : `Setting sail for ${sailing.to}…`}
+          {sailing.ferry ? `The ferry pushes off for ${sailing.to}…` : sailing.dark ? `Running silent for ${sailing.to}: lanterns out, the bell muffled…` : `Setting sail for ${sailing.to}…`}
         </div>
       )}
 
