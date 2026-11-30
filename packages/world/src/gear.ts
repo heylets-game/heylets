@@ -156,6 +156,7 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
       icon: "round-shield",
       stats: { vit: "very_high", str: "medium", agi: "low" },
       extras: { defence: "very_high", saves: "low", max_hp: "low" },
+      favours: ["qa_paladin", "sre_warden"],
     },
     {
       ref: "firewall",
@@ -163,6 +164,7 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
       icon: "shield",
       stats: { vit: "very_high", str: "medium" },
       extras: { defence: "very_high", saves: "medium", max_hp: "medium", shove: "low" },
+      favours: ["qa_paladin", "sre_warden"],
     },
   ],
   body: [
