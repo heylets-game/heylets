@@ -45,7 +45,7 @@ import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type C
 import { returnLuck, takeLuck } from "./well";
 import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, wearShip, type Env } from "./db";
 import { isDev } from "./dev";
-import { clearNode } from "./atlas";
+import { clearNode, wearForLetGo } from "./atlas";
 import { bestiaryStatements, onePerAccount } from "./bestiary";
 import { clearPresence, getZoneRow, letGoZone, saveZoneStatement, setPresence, zoneStatus } from "./zones";
 import { closeBack, sendTo, tellTrades } from "./walk-room";
@@ -580,6 +580,11 @@ export class ZoneRoom extends DurableObject<Env> {
     // A fight that began since leaves the map as it is.
     if (zone.encounter || !(await letGoZone(this.env.DB, zone.code))) return this.endVote("The map could not be let go just now.");
     this.vote = null;
+    // A voyage let go has worn her hull as far as she had come, once (what the voyage's end would have taken).
+    if (this.landfall && !this.landfall.worn) {
+      this.landfall.worn = true;
+      await wearForLetGo(this.env.DB, this.landfall.crewId, zone);
+    }
     const players = this.electors();
     const place = zone.options.name ?? "the map";
     // Everyone goes: the clients take themselves back to the Harbor, and the crew's Harbors stop offering to sail out to it.

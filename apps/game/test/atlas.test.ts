@@ -264,6 +264,21 @@ describe("abandoning a map", () => {
     expect((await getZoneRow(db, row.code))!.status).toBe("abandoned");
   });
 
+  it("takes what a voyage let go had lost off the ship's hull, as one that ended would", async () => {
+    const { from, passage } = barred();
+    await clearNode(db, CREW, from);
+    const a = await openNode(db, CREW, "ann", passage, 2);
+    if ("error" in a) throw new Error(a.error);
+    const row = (await getZoneRow(db, a.code))!;
+    const state = createZone(row.code, row.seed, JSON.parse(row.options_json) as ZoneOptions);
+    const v = state.options.voyage!;
+    // Out at sea she took some damage before the crew turned back.
+    sql.prepare("UPDATE zones SET state_json = ? WHERE code = ?").run(JSON.stringify({ ...state, voyage: { ...state.voyage!, hull: v.hull - 3 } }), a.code);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ code: a.code });
+    const ship = sql.prepare("SELECT hull FROM crew_ships WHERE crew_id = ?").get(CREW) as { hull: number };
+    expect(ship.hull).toBe(v.hull - 3);
+  });
+
   it("is refused in a fight, with a crewmate still out there, for another crew's map, and when the map is over", async () => {
     const node = first();
     const a = await went(node);

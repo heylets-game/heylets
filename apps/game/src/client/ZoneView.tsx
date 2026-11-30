@@ -3107,7 +3107,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
    * on the map (the room counts it: vote.ts), and carrying it takes everyone home (`onAbandoned`, above).
    */
   const abandonHere = async () => {
-    const others = crew.some((m) => m.zone?.code === code && m.id !== selfId && !mine.some((u) => u.id === m.id));
+    // Who is here is asked afresh (the list kept is up to a few seconds old): it decides whether this is a vote or done at once.
+    const here = await api.crewPlaces().then((r) => r.members, () => crew);
+    const others = here.some((m) => m.zone?.code === code && m.id !== selfId && !mine.some((u) => u.id === m.id));
     if (await confirmAbandon(state?.options.name ?? `Map ${code}`, others)) zone.ballot("call");
   };
   // Walked up to the landing to leave by it: once beside it and standing still (and the walk answered), away,
