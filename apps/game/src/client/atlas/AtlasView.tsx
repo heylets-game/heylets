@@ -33,10 +33,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, PASSAGES, STARTING_SHIP, sailProblem, shipById, shipForRing, shipReaches, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
+import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, cleanHull, mendCost, sailProblem, shipById, shipForRing, shipReaches, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
 import { HARBOR_SHIP, musterOpen } from "@gantt-quest/world";
 import { MusterPanel, useMuster } from "./Muster";
 import { api, type Chart, type ChartNode, type Me } from "../api";
+import { VOYAGE_GLYPHS } from "../ui/VoyageBar";
 import { useAudioScene } from "../audio/useAudioScene";
 import { InventoryScreen } from "../InventoryScreen";
 import { Icon } from "../items";
@@ -243,6 +244,9 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   /** Why the crew's ship cannot set out for somewhere this far out (too far, or her hull holed), or null: the server's own rule (voyage/ships.ts). */
   const shipDef = shipById(chart?.ship?.id) ?? STARTING_SHIP;
   const cannotSail = (ring: number, place: string) => (chart?.ship ? sailProblem(shipDef, chart.ship.hull, ring, place) : null);
+  // How her hull stands, and the wood it takes to make it sound: she is mended from here, where she is chosen to sail.
+  const shipHull = cleanHull(shipDef, chart?.ship?.hull);
+  const hullNeeds = chart?.ship ? mendCost(shipDef, shipHull) : 0;
   const seaBarred = sea && !sea.zone ? cannotSail(sea.ring, PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].name) : null;
   const at = useRef({ near, centre });
   at.current = { near, centre };
@@ -546,6 +550,27 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     onLeave();
   };
 
+  /** Mend the crew's ship with your own wood (as the works' shipyard tab does): then the chart is read again, so her hull and what she may sail to are as they now stand. */
+  const mendHull = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.mendShip();
+      await load();
+      void refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Said beside a sail button while her hull is worn but she can still sail: how it stands, and the way to mend it from here. */
+  const hullNote = hullNeeds > 0 && shipHull > 0 ? (
+    <p className={`atlas-line ${shipHull < shipDef.hull * 0.35 ? "bad" : "muted"}`}>
+      Her hull is {shipHull}/{shipDef.hull}: she will sail, but she has less to lose.{" "}
+      <button className="small" disabled={busy} title={`Each piece of wood mends ${HULL_PER_WOOD} of her hull. Mends as much as she needs, or as much as you have.`} onClick={() => void mendHull()}>Mend · {hullNeeds} wood</button>
+    </p>
+  ) : null;
   const findHarbor = () => {
     const home = byId.get(ATLAS_HOME);
     if (home) show(home);
@@ -558,6 +583,9 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
           { key: "dev-stone", label: "Dev: charter", icon: WRENCH, title: "Dev: find a charter", disabled: busy, run: () => void dev("stone") },
           { key: "dev-reset", label: "Dev: wipe", icon: WRENCH, title: "Dev: wipe the atlas", disabled: busy, run: () => void dev("reset") },
         ]
+      : []),
+    ...(hullNeeds > 0
+      ? [{ key: "mend", label: `Mend her · ${hullNeeds} wood`, icon: [...VOYAGE_GLYPHS.ship], title: `The ${shipDef.name}'s hull is ${shipHull}/${shipDef.hull}. Mend it with your own wood: each piece mends ${HULL_PER_WOOD}, and she takes as much as she needs or as much as you have.`, disabled: busy, run: () => void mendHull() }]
       : []),
     { key: "close", label: "Close atlas", icon: LEAVE, title: "Back to the Harbor, at the ship's pier", primary: true, run: close, end: true },
   ];
@@ -576,6 +604,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
             <>
               <p className="atlas-line">Level <strong>{sea.level}</strong> · sailed on the ship's deck · no charter needed</p>
               {seaBarred && <p className="atlas-line bad">{seaBarred}</p>}
+              {!seaBarred && hullNote}
               <p className="atlas-line muted">{sea.here?.length ? `${sea.here.join(", ")} ${sea.here.length === 1 ? "is" : "are"} out there now.` : "Harpoon what drifts past, steer round the rocks, and hold the deck against boarders. Sail it through and the places past it open."}</p>
               {error && <p className="bad" role="alert">{error}</p>}
               <p className="atlas-go">
@@ -627,7 +656,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       <TopBar
         className="atlas-bar"
         title="The Atlas"
-        subtitle={chart ? (cleared === 0 ? "Nothing cleared yet" : `${cleared} cleared · ${furthest} ${furthest === 1 ? "ring" : "rings"} out`) : unreached ? undefined : "Unrolling the atlas…"}
+        subtitle={chart ? `${cleared === 0 ? "Nothing cleared yet" : `${cleared} cleared · ${furthest} ${furthest === 1 ? "ring" : "rings"} out`}${hullNeeds > 0 ? ` · hull ${shipHull}/${shipDef.hull}` : ""}` : unreached ? undefined : "Unrolling the atlas…"}
         items={barItems}
       />
       {!shown && (error ?? unreached) && (
@@ -728,6 +757,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     </div>
                     {!begun && !inSlot && <p className="atlas-line muted">{!needs ? "No charter needed beside the Harbor." : held.length > 0 ? "Lay a charter in the slot to set out." : "It needs a charter, and you carry none. One can be drawn up at Charter & Trade in the Harbor."}</p>}
                     {!begun && shownBarred && <p className="atlas-line bad">{shownBarred}</p>}
+                    {!begun && !shownBarred && hullNote}
                     {shown.state === "beyond" && !begun && (
                       <p className="atlas-line">
                         {(inSlot ? modsOf({ mods: inSlot }).soundings : 0) > 0

@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAudioScene } from "./audio/useAudioScene";
 import { hexDistance, hexNeighbors, type HexPos } from "@gantt-quest/core";
-import { GATHER_SPOTS, GATHER_SPOT_IDS, HARBOR_APOTHECARY, HARBOR_LAPIDARY, HARBOR_BOARD, HARBOR_BUILDINGS, footing, HARBOR_CAVE, HARBOR_FOUNTAIN, HARBOR_SHIP, SHIPS, STARTING_SHIP, ashoreProblem, shipById, cleanHull, mendCost, HULL_PER_WOOD, HARBOR_CHEST, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_SMITHY, HARBOR_GATHER, HARBOR_NAME, HARBOR_PLOTS, HARBOR_PLOT_FACING, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WORKS, PLOT_PRICE, RESOURCE_KINDS, SHACK_COST, binFill, binNeeds, builtProjects, BOOK_TITLE, fishFrom, harborDoor, tileAt, type FishSpot, FISH_SPOTS, HOLE_NAMES, holeFishNames, generateHarbor, projectById, projectProgress, harborPoi, hutTier, poiAt, salesman, gardenBeds, gardenCorner, gardenLooks, plotAt, gardenSpotAt, GARDEN_SPOTS, HARBOR_WELL, HARBOR_WELL_AT, bedProgress, nextReady, readyCount, growText, type GardenBed, type GatherSpot, type Resources, regular as regularOf, regularTalk, type RegularId, roofColor, DECORATOR, DECORATOR_SHUT, FINISHES_STALL, HARBOR_FINISHES, decoratorOpen, decoratorOpensAt, decoratorTalk, FISHMONGER, FISHMONGER_FACES, FISHMONGER_POS, isFishmongerAt, fishmongerAdvice, fishmongerTalk, fishmongerTip, bestHole } from "@gantt-quest/world";
+import { GATHER_SPOTS, GATHER_SPOT_IDS, HARBOR_APOTHECARY, HARBOR_LAPIDARY, HARBOR_BOARD, HARBOR_BUILDINGS, footing, HARBOR_CAVE, HARBOR_FOUNTAIN, HARBOR_SHIP, SHIPS, STARTING_SHIP, ashoreProblem, shipById, cleanHull, mendCost, HARBOR_CHEST, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_SMITHY, HARBOR_GATHER, HARBOR_NAME, HARBOR_PLOTS, HARBOR_PLOT_FACING, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WORKS, PLOT_PRICE, RESOURCE_KINDS, SHACK_COST, binFill, binNeeds, builtProjects, BOOK_TITLE, fishFrom, harborDoor, tileAt, type FishSpot, FISH_SPOTS, HOLE_NAMES, holeFishNames, generateHarbor, projectById, projectProgress, harborPoi, hutTier, poiAt, salesman, gardenBeds, gardenCorner, gardenLooks, plotAt, gardenSpotAt, GARDEN_SPOTS, HARBOR_WELL, HARBOR_WELL_AT, bedProgress, nextReady, readyCount, growText, type GardenBed, type GatherSpot, type Resources, regular as regularOf, regularTalk, type RegularId, roofColor, DECORATOR, DECORATOR_SHUT, FINISHES_STALL, HARBOR_FINISHES, decoratorOpen, decoratorOpensAt, decoratorTalk, FISHMONGER, FISHMONGER_FACES, FISHMONGER_POS, isFishmongerAt, fishmongerAdvice, fishmongerTalk, fishmongerTip, bestHole } from "@gantt-quest/world";
 import { FURNISHINGS as FURNITURE, MAX_PARTY, flotsamName, flotsamWithin } from "@gantt-quest/world";
 import type { Poi, Vessel, WorldMap } from "@gantt-quest/world";
 import { MusterPanel, useMuster } from "./atlas/Muster";
@@ -576,7 +576,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     : hoverPoi.kind === "works" ? "The works: crew projects"
     : hoverPoi.kind === "lighthouse" ? (lit ? "The lighthouse: it lights the way home" : lighthouseFill > 0 ? "The lighthouse going up, out on the point" : "A bare point over the wreck, where the lighthouse will stand")
     : hoverPoi.kind === "fountain" ? "The fountain: the old waygate's ring, with water falling through it. The crew sails from the pier now"
-    : hoverPoi.kind === "ship" ? (board.maps?.[0] ? `The crew's ${crewShip.name}: go aboard and sail out to ${board.maps[0].place}` : `The crew's ${crewShip.name}: go aboard to open the atlas and set out${nextHull ? `. The ${nextHull.name} is ${slipFill > 0 ? "rising" : "to be built"} on the slipway beside her` : ""}`)
+    : hoverPoi.kind === "ship" ? (board.maps?.[0] ? `The crew's ${crewShip.name}: go aboard and sail out to ${board.maps[0].place}` : `The crew's ${crewShip.name}: go aboard to open the atlas and set out${nextHull ? `. The ${nextHull.name} is ${slipFill > 0 ? "rising" : "to be built"} on the slipway beside her` : ""}`) + (hullNeeds > 0 ? `. Her hull is ${shipHull}/${crewShip.hull}: she is mended from the atlas` : "")
     : hoverPoi.kind === "apothecary" ? (apothecaryBuilt ? "The apothecary: potions and flasks, bought or brewed, and a keeper to haggle with" : "The apothecary's building site: a crew project at the works")
     : hoverPoi.kind === "lapidary" ? "Charter & Trade: charters drawn up and worked for the atlas, gems bought, and Hollis trading materials"
     : hoverPoi.kind === "smithy" ? (smithyBuilt ? "The smithy: arms and armour off the rack, your own sharpened or reinforced, and a smith to haggle with" : "The smithy's building site: a crew project at the works")
@@ -774,16 +774,6 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
       api.gather().then((g) => setRestReadyAt(g.restReadyAt), () => undefined);
     }
   };
-  /** Mend the crew's ship with your own wood, at her pier (as the works' shipyard tab does). The board brings her new hull. */
-  const mendHull = async () => {
-    try {
-      const res = await api.mendShip();
-      say_(`You mended the ${crewShip.name}'s hull with ${res.wood} wood: ${res.ship.hull}/${crewShip.hull}.`);
-      void refresh();
-    } catch (e) {
-      say_((e as Error).message);
-    }
-  };
   const buyPlot = async (plot: number) => {
     try {
       await api.buyPlot(plot);
@@ -875,7 +865,6 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
         enter: () => (openMap ? sailTo(openMap.code) : (location.hash = "atlas")),
         also: [
           ...(outThere || openMap ? [{ label: "Open the atlas", run: () => (location.hash = "atlas") }] : lastMap ? [{ label: "Sail back out", run: () => sailTo(lastMap) }] : gatherHere === "fishing" ? [{ label: "Cast a line", run: () => setGather("fishing") }] : []),
-          ...(hullNeeds > 0 ? [{ label: `Mend her · ${hullNeeds} wood`, title: `Mend her hull with your own wood: each piece mends ${HULL_PER_WOOD}, and she takes as much as she needs or as much as you have.`, run: mendHull }] : []),
         ],
       }
     : atFountain ? {
