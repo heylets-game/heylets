@@ -7,6 +7,7 @@ line off once it is done.
 ## Combat
 
 - Merge the hero and enemy ability engines into one effect list (docs/combat-effects-design.md).
+
 ## Gear
 
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in

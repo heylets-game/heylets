@@ -941,6 +941,7 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
     radius: 1,
     damage: { n: 2, d: 6, plus: 0 },
     surface: { kind: "fire", rounds: 2 },
+    save: 10,
     scales: [
       { what: "damage", by: "dex", add: 1, per: 4 },
       { what: "save_dc", by: "agi", add: 1, per: 5 },
