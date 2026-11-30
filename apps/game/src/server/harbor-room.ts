@@ -217,7 +217,8 @@ export class HarborRoom extends DurableObject<Env> {
     // Someone is mustering: one who walks in while it is on is asked too. (And one who walks back in after it is
     // over is told there is none, so nothing they last heard is left showing.)
     pair[1].send(JSON.stringify({ type: "muster", muster } satisfies HarborServerMessage));
-    this.here.broadcast({ type: "joined", player }, pair[1]);
+    // `arrived`: the client says this is its page opening, not a return from a building or a map. Only worth telling in the street.
+    this.here.broadcast({ type: "joined", player, ...(!indoors && searchParams.get("arrived") === "1" ? { arrived: true as const } : {}) }, pair[1]);
     // Their arrival may also be news for the roster (a brand-new member).
     this.here.broadcast({ type: "board", ...board }, pair[1]);
     // Gone indoors, where the muster cannot be seen: it stops waiting for them, as for someone who left town.
