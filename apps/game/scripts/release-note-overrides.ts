@@ -194,6 +194,10 @@ export const OVERRIDES: Record<string, string[]> = {
 // release's Release-summary: trailers would make, so it also mends one that
 // reads badly. How to write one is in AGENTS.md ("Release notes").
 export const SUMMARIES: Record<string, string> = {
+  // The release after game-v2026.11.29.4: the bell (#702), mending her from the atlas (#700), the ferry (#701) and
+  // abandoning a map by the crew's vote (#703). Its Release-summary: trailers ran to four sentences.
+  "game-v2026.11.30":
+    "A bell rings twice in the Harbor whenever someone comes in, and a worn ship can be mended right from the atlas, with a ferry to the nearer islands while she is holed through. When a map goes sour, the crew on it can now vote to abandon it and go home to the Harbor, to pick a new one.",
   // The release after game-v2026.11.27.3: ships and voyages (#683 on), charters, the pub's meals, the Bestiary,
   // Charter & Trade as a shop (#688), and the Kraken (#691). Keyed by #688, so it holds whatever lands after it before
   // the tag. Its Release-summary: trailers ran to some twenty sentences, and named the sea serpents #687 took off the chart.
