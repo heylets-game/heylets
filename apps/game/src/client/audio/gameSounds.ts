@@ -68,6 +68,10 @@ export const sounds = {
   levelUp() {
     audio.play(soundName.levelUp());
   },
+  /** The bell struck twice, as someone comes into the Harbor. */
+  chime() {
+    audio.play(soundName.chime());
+  },
   /**
    * A lightning strike. `onStart` is handed the take that was picked as it is scheduled, so the flash
    * can follow that recording; it is not called if nothing plays. Give `at` for a strike heard from
