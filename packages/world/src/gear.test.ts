@@ -453,22 +453,20 @@ describe("what is held in the hands", () => {
     expect(heldCut({}, 20)).toBe(20);
   });
 
+  it("is held in both hands for the staves, knives, bows, hooks, pipes, the Squeeze Box, the Lute, the Astrolabe, the pike and the long guns", () => {
+    const two = Object.keys(WEAPON_GEAR).filter((id) => WEAPON_GEAR[id]!.twoHanded).sort();
+    expect(two).toEqual(["accordion", "astrolabe", "blunderbuss", "boarding_pike", "coral_staff", "daggers", "flute", "gaff_hook", "harpoon_gun", "lute", "root_staff", "shortbow", "staff", "void_staff"]);
+  });
+
   it("a two-handed weapon and an off-hand piece take each other off, and are never counted together", () => {
-    const was = WEAPON_GEAR.maul.twoHanded;
-    WEAPON_GEAR.maul.twoHanded = true;
-    try {
-      const maul = weaponItem("maul", "rare", 3);
-      const shield = item({ ref: "buckler", slot: "off_hand", rarity: "rare" });
-      const mace = weaponItem("mace", "rare", 3);
-      expect(handsClash(maul, [shield, mace])).toEqual([shield]);
-      expect(handsClash(shield, [maul])).toEqual([maul]);
-      expect(handsClash(shield, [mace])).toEqual([]);
-      expect(handsClash(mace, [shield])).toEqual([]);
-      expect(loadoutOf([maul, shield]).passives).toEqual([]);
-    } finally {
-      if (was) WEAPON_GEAR.maul.twoHanded = was;
-      else delete WEAPON_GEAR.maul.twoHanded;
-    }
+    const pike = weaponItem("boarding_pike", "rare", 3);
+    const shield = item({ ref: "buckler", slot: "off_hand", rarity: "rare" });
+    const mace = weaponItem("mace", "rare", 3);
+    expect(handsClash(pike, [shield, mace])).toEqual([shield]);
+    expect(handsClash(shield, [pike])).toEqual([pike]);
+    expect(handsClash(shield, [mace])).toEqual([]);
+    expect(handsClash(mace, [shield])).toEqual([]);
+    expect(loadoutOf([pike, shield]).passives).toEqual(["long_reach"]);
   });
 });
 

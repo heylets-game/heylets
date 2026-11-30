@@ -6,6 +6,7 @@
 // as an enemy's do, so every hero ability hurts and heals with dice alone; what the moment adds on top (a Bard's
 // tune, Rallied) is left to combat.ts.
 
+import { PASSIVE_TUNING } from "../gear";
 import type { StatKey } from "@gantt-quest/core";
 import { ABILITIES, type AbilityDef, type Inflict } from "../content";
 import { SMUGGLED, TACTICS, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
@@ -199,7 +200,7 @@ function withNumber(tactic: Tactic, path: TacticNumber, n: number): Tactic {
  * Damage and heals are not in it: they are worked out with the dice (damageDice, healDiceFor). The shared tactic
  * itself when nothing of it grows.
  */
-export function tacticFor(unit: Pick<Unit, "stats" | "level">, ability: string): Tactic {
+export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Unit, "passives">>, ability: string): Tactic {
   const tactic = tacticOf(ability);
   const scales = scalesOf(ability);
   let out = tactic;
@@ -214,7 +215,23 @@ export function tacticFor(unit: Pick<Unit, "stats" | "level">, ability: string):
     const n = grown(scales, what, unit, base);
     out = withNumber(out, what as TacticNumber, Math.max(0, fine ? Math.floor(n * 100 + 1e-9) / 100 : Math.floor(n)));
   }
-  return out;
+  return reachHeld(unit, out);
+}
+
+/** The shapes aimed at a target or a hex some way off: what Long Shot reaches further with. One from the user (a line, a cone, a burst) is not. */
+const AIMED_OFF: ReadonlySet<Tactic["shape"]> = new Set(["single", "chain", "blast", "ally"]);
+
+/**
+ * How far an ability reaches for what the user holds (gear.ts GEAR_PASSIVES): Long Shot, a hex further for one aimed
+ * at a target or a hex past arm's length (the area it covers there is as it was); Long Reach, a hex further for a blow
+ * by hand at one target.
+ */
+function reachHeld(unit: Partial<Pick<Unit, "passives">>, tactic: Tactic): Tactic {
+  const passives = unit.passives;
+  if (!passives?.length) return tactic;
+  if (passives.includes("long_shot") && tactic.reach !== "melee" && AIMED_OFF.has(tactic.shape) && tactic.range > 0) return { ...tactic, range: tactic.range + PASSIVE_TUNING.longShot };
+  if (passives.includes("long_reach") && tactic.reach === "melee" && tactic.shape === "single") return { ...tactic, range: tactic.range + PASSIVE_TUNING.longReach };
+  return tactic;
 }
 
 /** The number an ability's damage dice are made from before it grows: its tactic's dice (their average), or a little under its `damage`. */

@@ -634,7 +634,7 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [{ what: "shield.shield", by: "vit", add: 1, per: 4 }, { what: "shield.waterPct", by: "str", add: 1, per: 10 }, { what: "shield.waterPct", by: "vit", add: 1, per: 5 }],
   },
   goading_strike: melee({ goad: TAUNT.rounds, scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 5 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
-  throw_pike: shot(3, { pull: 2, cooldown: 3, scales: standardScaling("str") }),
+  throw_pike: shot(4, { pull: 2, cooldown: 3, scales: standardScaling("str") }),
   against_the_waves: { ...guard(), cooldown: 3, shield: ENDURE, scales: [{ what: "shield.shield", by: "vit", add: 1, per: 2 }] },
   overwhelm: melee({ cost: 1, cooldown: 3, overwhelm: OVERWHELM, scales: [{ what: "to_hit", by: "str", add: 1, per: 5 }] }),
   fortify: spell(5, { shape: "blast", radius: 0, cooldown: 4, weather: "wall", fortify: FORTIFY }),
@@ -759,6 +759,8 @@ export const SAVE_STAT: Record<Condition, StatKey> = {
   slowing_field: "vit",
   blizzard_aura: "vit",
   fettered: "str",
+  heartwood: "str",
+  coral_ward: "vit",
 };
 
 const info = (kind: EffectKind, blurb: string) => ({ name: EFFECT_INFO[kind].name, color: EFFECT_INFO[kind].color, blurb });
@@ -812,6 +814,9 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   black_spot: { name: "The Black Spot", blurb: "Its attacks are rolled with disadvantage, and it takes a stack of Drowning at the end of each of its turns. If it falls with the Spot still on it, the Spot passes to the nearest of its side.", color: "#7a6a8f" },
   tailwind: { name: "Tailwind", blurb: "The wind at its back: more movement for each AP on its next turn.", color: "#bfe8ff" },
   red_sky: { name: "Red Sky at Morning", blurb: "A bad omen: its attacks are rolled with disadvantage.", color: "#e2483d" },
+  // Its stack is the attack it is kept for: it does not run down with the turns, only with the attack (engine.ts SPURS).
+  heartwood: { name: "Heartwood", blurb: "Its next attack does more damage. Kept until it attacks or the fight ends.", color: "#c99a5b" },
+  coral_ward: { name: "Coral Ward", blurb: "+1 Defence and +1 to saves, until the turn of the one who healed it comes round.", color: "#ff9e8a" },
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -824,6 +829,7 @@ const nextOf = (n: number, one: string, many: string) => (n === 1 ? `its next ${
  * A condition with no numbers of its own is not here: CONDITION_INFO's blurb says all it does.
  */
 const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string) => string>> = {
+  heartwood: (c) => `Its next attack does ${diceText(diceFor(c.carried?.damage ?? 1))} more damage. Kept until it attacks or the fight ends.`,
   bleeding: (c) => {
     const n = c.amount ?? 1;
     return `Loses ${EFFECT_TICK.bleeding * n} HP at the start of each of its turns (${EFFECT_TICK.bleeding} for each of its ${plural(n, "stack")}), for ${plural(c.rounds, "more turn")}. A new stack starts them all over. Any healing closes one stack.`;

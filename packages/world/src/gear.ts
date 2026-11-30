@@ -145,13 +145,85 @@ export interface WeaponGear extends GearProfile {
 // ---------- passives ----------
 
 /** What a piece does by being held: in the off hand (Base.offhandPassive), or a weapon in both hands (WeaponGear.twoHandedPassive). */
-export type GearPassive = "shield";
+export type GearPassive =
+  | "shield"
+  | "drenched_mending"
+  | "flanking"
+  | "long_shot"
+  | "hooked"
+  | "heartwood"
+  | "coral_ward"
+  | "close_harmony"
+  | "pipers_call"
+  | "rousing_air"
+  | "starlit"
+  | "long_reach"
+  | "undertow"
+  | "point_blank"
+  | "off_balance";
 
 /** How much less damage a hero holding a shield takes, from everything, in percent. */
 export const SHIELD_CUT = 15;
 
-export const GEAR_PASSIVES: Record<GearPassive, { name: string; blurb: string }> = {
+/** The numbers of what the passives do (zone/engine.ts and zone/combat.ts read them, and the blurbs below say them). */
+export const PASSIVE_TUNING = {
+  /** Drenched Mending: how much more a heal does on an ally who is Wet or stands in water, in percent. */
+  drenchedPct: 50,
+  /** Long Shot: how many hexes further the hero's abilities that reach out (and their throws) go. */
+  longShot: 1,
+  /** Long Reach: how many hexes further the hero's blows by hand at one target reach. */
+  longReach: 1,
+  /** Hooked: the turns of Slowed a blow of opportunity that lands leaves. */
+  hookedTurns: 1,
+  /** Heartwood: the share of the healer's Wisdom an ally they heal hurts for more on their next attack (made into dice). */
+  heartwoodWis: 0.25,
+  /** Coral Ward: what an ally healed gets to Defence and to saves, until the healer's next turn starts. */
+  coralDefence: 1,
+  coralSaves: 1,
+  /** Close Harmony: how near the target must be for a stack of Fumbling or Inspired to be two, in hexes. */
+  harmonyRange: 2,
+  harmonyStacks: 2,
+  /** Starlit: how much more damage the hero's side does to whatever is lit by Guiding Light, in percent. */
+  starlitPct: 15,
+  /** Undertow: how much more damage the hero does for each stack of Drowning on the other side, in percent. */
+  undertowPct: 5,
+  /** Point Blank: how much more damage the hero's abilities that reach past arm's length do to an enemy beside them, in percent. */
+  pointBlankPct: 25,
+} as const;
+
+/**
+ * Each passive, as it reads on its piece. `extras`: what it adds to the hero's gear bonuses while it is held (summed
+ * into the Loadout's extras with the pieces' own), for one whose whole effect is a bonus of that kind.
+ */
+export const GEAR_PASSIVES: Record<GearPassive, { name: string; blurb: string; extras?: Extras }> = {
   shield: { name: "Shield", blurb: `Take ${SHIELD_CUT}% less damage from everything` },
+  drenched_mending: { name: "Drenched Mending", blurb: `Your heals do ${PASSIVE_TUNING.drenchedPct}% more on anyone (you too) who is Wet or standing in water` },
+  flanking: { name: "Flanking", blurb: "Your attacks have advantage against an enemy beside one of your allies" },
+  long_shot: {
+    name: "Long Shot",
+    blurb: `Your throws, and your abilities aimed at a target or a hex, reach ${PASSIVE_TUNING.longShot} hex further`,
+    extras: { throw_range: PASSIVE_TUNING.longShot },
+  },
+  hooked: { name: "Hooked", blurb: "Your blows of opportunity leave an enemy Slowed when they land" },
+  heartwood: {
+    name: "Heartwood",
+    blurb: `Anyone you heal, you too, does more damage on their next attack: ${Math.round(PASSIVE_TUNING.heartwoodWis * 100)}% of your Wisdom, in dice. It does not stack, and keeps until they use it or the fight ends`,
+  },
+  coral_ward: {
+    name: "Coral Ward",
+    blurb: `Anyone you heal, you too, gets +${PASSIVE_TUNING.coralDefence} Defence and +${PASSIVE_TUNING.coralSaves} to saves until your next turn starts`,
+  },
+  close_harmony: {
+    name: "Close Harmony",
+    blurb: `A stack of Fumbling or Inspired you give to someone within ${PASSIVE_TUNING.harmonyRange} hexes of you is ${PASSIVE_TUNING.harmonyStacks} stacks`,
+  },
+  pipers_call: { name: "Piper's Call", blurb: "When one of your abilities hurts an enemy, the ally nearest it gets a stack of Inspired (once an ability)" },
+  rousing_air: { name: "Rousing Air", blurb: "Anyone you heal, you too, gets a stack of Inspired" },
+  starlit: { name: "Starlit", blurb: `You and your allies do ${PASSIVE_TUNING.starlitPct}% more damage to whatever is lit by Guiding Light` },
+  long_reach: { name: "Long Reach", blurb: `Your blows by hand at one target reach ${PASSIVE_TUNING.longReach} hex further` },
+  undertow: { name: "Undertow", blurb: `You do ${PASSIVE_TUNING.undertowPct}% more damage for each stack of Drowning on your enemies, all told` },
+  point_blank: { name: "Point Blank", blurb: `Your abilities that reach past arm's length do ${PASSIVE_TUNING.pointBlankPct}% more damage to an enemy beside you` },
+  off_balance: { name: "Off Balance", blurb: "An enemy you move by force gets a stack of Fumbling" },
 };
 
 /** What a piece does by being held, if anything: its off-hand passive, or its two-handed one. */
@@ -423,6 +495,8 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { str: "extreme", vit: "medium", wis: "low" },
   },
   staff: {
+    twoHanded: true,
+    twoHandedPassive: "drenched_mending",
     typeBonus: TO_HIT,
     stats: { int_stat: "extreme", dex: "very_high", agi: "low", wis: "medium" },
   },
@@ -435,18 +509,26 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { int_stat: "very_high", dex: "medium", agi: "medium", wis: "medium" },
   },
   daggers: {
+    twoHanded: true,
+    twoHandedPassive: "flanking",
     typeBonus: TO_HIT,
     stats: { dex: "extreme", agi: "very_high", int_stat: "high" },
   },
   shortbow: {
+    twoHanded: true,
+    twoHandedPassive: "long_shot",
     typeBonus: TO_HIT,
     stats: { dex: "very_high", agi: "high", int_stat: "low" },
   },
   gaff_hook: {
+    twoHanded: true,
+    twoHandedPassive: "hooked",
     typeBonus: TO_HIT,
     stats: { dex: "very_high", agi: "high", int_stat: "high" },
   },
   root_staff: {
+    twoHanded: true,
+    twoHandedPassive: "heartwood",
     typeBonus: TO_HIT,
     stats: { wis: "very_high", vit: "high", agi: "low" },
   },
@@ -455,18 +537,26 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { wis: "very_high", vit: "high", agi: "very_low" },
   },
   coral_staff: {
+    twoHanded: true,
+    twoHandedPassive: "coral_ward",
     typeBonus: SAVE_DC,
     stats: { wis: "very_high", agi: "high", vit: "high" },
   },
   lute: {
+    twoHanded: true,
+    twoHandedPassive: "close_harmony",
     typeBonus: TO_HIT,
     stats: { int_stat: "very_high", agi: "high", wis: "low", vit: "very_low" },
   },
   flute: {
+    twoHanded: true,
+    twoHandedPassive: "pipers_call",
     typeBonus: SAVE_DC,
     stats: { int_stat: "very_high", agi: "very_high", vit: "low", wis: "low" },
   },
   accordion: {
+    twoHanded: true,
+    twoHandedPassive: "rousing_air",
     typeBonus: SAVE_DC,
     stats: { int_stat: "very_high", agi: "very_high", vit: "medium", wis: "low" },
   },
@@ -483,6 +573,8 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { wis: "very_high", int_stat: "high", agi: "very_low", dex: "low" },
   },
   astrolabe: {
+    twoHanded: true,
+    twoHandedPassive: "starlit",
     typeBonus: SAVE_DC,
     stats: { wis: "very_high", int_stat: "very_high", agi: "low", dex: "low" },
   },
@@ -495,6 +587,8 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { str: "very_high", vit: "very_high", wis: "low" },
   },
   harpoon_gun: {
+    twoHanded: true,
+    twoHandedPassive: "off_balance",
     typeBonus: TO_HIT,
     stats: { str: "very_high", dex: "very_high", vit: "high", agi: "low", wis: "low", int_stat: "low" },
   },
@@ -507,6 +601,8 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { int_stat: "very_high", dex: "high", vit: "medium", agi: "low" },
   },
   boarding_pike: {
+    twoHanded: true,
+    twoHandedPassive: "long_reach",
     typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "high", wis: "low" },
   },
@@ -515,10 +611,14 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { int_stat: "very_high", dex: "high", agi: "low", vit: "low" },
   },
   void_staff: {
+    twoHanded: true,
+    twoHandedPassive: "undertow",
     typeBonus: TO_HIT,
     stats: { int_stat: "very_high", dex: "very_high", vit: "very_low", agi: "very_low" },
   },
   blunderbuss: {
+    twoHanded: true,
+    twoHandedPassive: "point_blank",
     typeBonus: TO_HIT,
     stats: { dex: "very_high", str: "very_high", vit: "medium", agi: "very_low", wis: "very_low", int_stat: "very_low" },
   },
@@ -678,7 +778,7 @@ export function loadoutOf(worn: ItemDef[]): Loadout {
   const twoHanded = worn.some((i) => i.slot === "main_hand" && isTwoHanded(i.ref));
   const equipped = twoHanded ? worn.filter((i) => i.slot !== "off_hand") : worn;
   const passives = [...new Set(equipped.flatMap((i) => passiveOf(i) ?? []))];
-  const out: Loadout = { weapon: null, bonus: {}, extras: sumExtras(...equipped.map(typeBonusOf)), passives };
+  const out: Loadout = { weapon: null, bonus: {}, extras: sumExtras(...equipped.map(typeBonusOf), ...passives.map((p) => GEAR_PASSIVES[p].extras ?? {})), passives };
   for (const item of equipped) {
     if (item.kind === "weapon") out.weapon = item.ref;
     for (const key of STATS) if (item.statBonus[key]) out.bonus[key] = (out.bonus[key] ?? 0) + item.statBonus[key]!;

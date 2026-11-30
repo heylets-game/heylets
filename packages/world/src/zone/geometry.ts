@@ -181,6 +181,16 @@ export function strikes(map: WorldMap, a: HexPos, b: HexPos): boolean {
   return Math.abs(elevOf(map, a) - elevOf(map, b)) <= 1 || ladderBetween(map, a, b);
 }
 
+/**
+ * Whether a blow by hand from `a` reaches the hex `b`, for one whose blows reach `reach` hexes (1 for most; Long Reach
+ * more): beside it, with no cliff between (strikes); further, in sight and no more than a level up or down.
+ */
+export function inArmsReach(map: WorldMap, a: HexPos, b: HexPos, reach = 1): boolean {
+  const dist = hexDistance(a, b);
+  if (dist <= 1) return strikes(map, a, b);
+  return dist <= reach && sees(map, a, b) && Math.abs(elevOf(map, a) - elevOf(map, b)) <= 1;
+}
+
 // A shut door (a delve's "gate") blocks the view and the light like the rock round it.
 const SIGHT_BLOCKERS: ReadonlySet<string> = new Set(["rock", "wall", "rampart", "fog", "gate"]);
 // Reckoned once for each tiles array and kept with it (as `relief` is, below), from step to step: once a zone is made

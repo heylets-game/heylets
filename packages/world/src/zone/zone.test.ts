@@ -5719,13 +5719,15 @@ describe("Warden weapons", () => {
     expect(taunted(untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "goading_strike", target: foe }, foe, savedAll).state)).toBeUndefined();
   });
 
-  it("Throw Pike: reaches 3 hexes and drags what it hits straight in to beside the Warden", () => {
+  it("Throw Pike: reaches 4 hexes and drags what it hits straight in toward the Warden", () => {
     const { state, foe } = duel("dummy", "sre_warden", at(4, 6), at(8, 6));
     unit(state, "ann").abilities = ["throw_pike"];
     expect(hexDistance(unit(state, "ann").pos, unit(state, foe).pos)).toBe(3);
     const after = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "throw_pike", target: foe }, foe);
     expect(unit(after.state, foe).pos).toEqual(at(6, 6));
     unit(state, foe).pos = at(9, 6);
+    expect(checkAbility(state, unit(state, "ann"), "throw_pike", { target: foe })).toBeNull();
+    unit(state, foe).pos = at(10, 6);
     expect(checkAbility(state, unit(state, "ann"), "throw_pike", { target: foe })).toMatch(/Out of range/);
   });
 });

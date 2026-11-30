@@ -6,7 +6,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { WEAPON_GEAR, makeRng, outfitKey, outfitOf, weaponItem, type ItemDef, type Outfit } from "@gantt-quest/world";
+import { makeRng, outfitKey, outfitOf, weaponItem, type ItemDef, type Outfit } from "@gantt-quest/world";
 import { equipItem, getInventory, insertItem, setGearHidden, unequipItem } from "../src/server/db";
 import { LOOK_HOLD_MS, lookToDraw, wornAhead, type LookAhead, type WearChange } from "../src/client/wearAhead";
 import { addHero, openDb } from "./d1";
@@ -88,30 +88,23 @@ describe("gear shown worn before the server answers", () => {
 
 describe("a weapon held in both hands", () => {
   it("takes the off hand's piece off, and an off-hand piece takes it off, on the server and in the bag alike", async () => {
-    const was = WEAPON_GEAR.ballast_flail.twoHanded;
-    WEAPON_GEAR.ballast_flail.twoHanded = true;
-    try {
-      for (const [item, worn] of [[weaponItem("ballast_flail"), false], [weaponItem("mace"), true], [piece("buckler", "off_hand"), true]] as const) await insertItem(db, "ann", item, worn).run();
-      const start = await getInventory(db, "ann");
-      const [flail, mace, shield] = ["ballast_flail", "mace", "buckler"].map((ref) => start.find((r) => r.ref === ref)!);
-      const changes: WearChange[] = [];
-      const step = async (itemId: number) => {
-        expect(await equipItem(db, "ann", itemId)).toBeNull();
-        changes.push({ op: changes.length + 1, itemId, on: true });
-        const now = await getInventory(db, "ann");
-        expect(state(wornAhead(start, changes))).toEqual(state(now));
-        return (ref: string) => !!now.find((r) => r.ref === ref)?.equipped;
-      };
-      let worn = await step(flail.id);
-      expect([worn("ballast_flail"), worn("mace"), worn("buckler")]).toEqual([true, false, false]);
-      worn = await step(shield.id);
-      expect([worn("ballast_flail"), worn("buckler")]).toEqual([false, true]);
-      worn = await step(mace.id);
-      expect([worn("mace"), worn("buckler")]).toEqual([true, true]);
-    } finally {
-      if (was) WEAPON_GEAR.ballast_flail.twoHanded = was;
-      else delete WEAPON_GEAR.ballast_flail.twoHanded;
-    }
+    for (const [item, worn] of [[weaponItem("blunderbuss"), false], [weaponItem("mace"), true], [piece("buckler", "off_hand"), true]] as const) await insertItem(db, "ann", item, worn).run();
+    const start = await getInventory(db, "ann");
+    const [gun, mace, shield] = ["blunderbuss", "mace", "buckler"].map((ref) => start.find((r) => r.ref === ref)!);
+    const changes: WearChange[] = [];
+    const step = async (itemId: number) => {
+      expect(await equipItem(db, "ann", itemId)).toBeNull();
+      changes.push({ op: changes.length + 1, itemId, on: true });
+      const now = await getInventory(db, "ann");
+      expect(state(wornAhead(start, changes))).toEqual(state(now));
+      return (ref: string) => !!now.find((r) => r.ref === ref)?.equipped;
+    };
+    let worn = await step(gun.id);
+    expect([worn("blunderbuss"), worn("mace"), worn("buckler")]).toEqual([true, false, false]);
+    worn = await step(shield.id);
+    expect([worn("blunderbuss"), worn("buckler")]).toEqual([false, true]);
+    worn = await step(mace.id);
+    expect([worn("mace"), worn("buckler")]).toEqual([true, true]);
   });
 });
 

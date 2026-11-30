@@ -35,7 +35,7 @@ export type Side = "hero" | "enemy";
 export const FIELD_KINDS = ["slowing_field", "blizzard_aura"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "mending" | "bolstered" | "invisible" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered";
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "mending" | "bolstered" | "invisible" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward";
 
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
 export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty";
@@ -67,6 +67,8 @@ export interface UnitCondition {
    * `cut`, a shanty's `hit`, `damage` and `defence`. Each one left out is as its kind always is.
    */
   carried?: Record<string, number>;
+  /** Lasts until the start of this unit's next turn, whatever the bearer's own turns (a Coral Ward: its healer). */
+  until?: string;
 }
 
 /** What a hero carries to use in a zone: thrown at a hex, and (a healing potion) drunk. */

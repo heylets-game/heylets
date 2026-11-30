@@ -9,10 +9,11 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@gantt-quest/core";
 import { ABILITIES, BARD_AURA, ENEMIES, onlyInFights, type AbilityDef, type EffectKind } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, advantageOf, inPlay, UNTIMED_KEEPS, attackMade, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Ctx } from "./engine";
+import { DEBUFFS, advantageOf, inPlay, UNTIMED_KEEPS, attackMade, holds, inspireNearest, spursOn, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Ctx } from "./engine";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { PASSIVE_TUNING } from "../gear";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, throwableFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
 import { modsOf } from "./mods";
@@ -72,7 +73,8 @@ function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flus
     if (blow) enemyAct(ctx, foe, blow, unit);
     else {
       const ability = reactionStrike(foe.abilities);
-      strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit);
+      // Hooked: a blow of opportunity that lands leaves the one walking away Slowed.
+      if (strike(ctx, foe, ABILITIES[ability], tacticFor(foe, ability), unit) && holds(foe, "hooked") && !unit.down) addCondition(ctx, unit, "slowed", PASSIVE_TUNING.hookedTurns);
       // A blow of opportunity is an attack too: a Rally goes into it, and it spends a use of any spur (SPURS).
       removeCondition(foe, "rallied");
       attackMade(ctx, foe);
@@ -279,6 +281,9 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
   }
   target.pos = dest;
   ctx.events.push({ t: "shoved", id: by, target: target.id, from: was, to: dest, ...(told?.pulled ? { pulled: told.pulled } : {}) });
+  // Off Balance: whoever is moved by force by one holding it is left Fumbling.
+  const mover = unitById(state, by);
+  if (mover && mover.side !== target.side && holds(mover, "off_balance")) addUses(ctx, target, "fumbling", 1, mover);
   if (into.how === "drop") {
     tumble(ctx, target, was, by);
     return "fell";
@@ -545,14 +550,6 @@ function blinkTo(ctx: Ctx, unit: Unit, to: HexPos, phase = false): void {
   arrive(ctx, unit);
 }
 
-/** Lead by Example: the user's ally nearest the target (not the user) gets a stack of Inspired: advantage on a roll to hit. */
-function inspireNearest(ctx: Ctx, unit: Unit, target: Unit): void {
-  const ally = ctx.state.units
-    .filter((u) => u.side === unit.side && u.id !== unit.id && !u.down)
-    .sort((a, b) => hexDistance(a.pos, target.pos) - hexDistance(b.pos, target.pos) || a.id.localeCompare(b.id))[0];
-  if (ally) addUses(ctx, ally, "inspired", 1);
-}
-
 /** Pickpocket: gold equal to the user's level, from an enemy whose pockets are not picked yet. A stand-in shows it but banks none. */
 /** `extra`: the gold a hand takes over the user's level (Tactic `steal.gold`, as the user grows it). */
 function pocket(ctx: Ctx, unit: Unit, target: Unit, extra = 0): void {
@@ -722,7 +719,9 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
   const inReach = (pos: HexPos): string | null => {
     const dist = hexDistance(unit.pos, pos);
     if (tactic.reach === "melee") {
-      if (dist > 1) return "Too far: you have to be next to it.";
+      if (dist > tactic.range) return tactic.range > 1 ? `Too far: it has to be within ${tactic.range} hexes.` : "Too far: you have to be next to it.";
+      // A blow that reaches further than the next hex (Long Reach): in sight, with no cliff between.
+      if (dist > 1) return inArmsReach(state.map, unit.pos, pos, tactic.range) ? null : "It is out of reach from here.";
       return strikes(state.map, unit.pos, pos) ? null : elevOf(state.map, pos) > elevOf(state.map, unit.pos) ? "It is out of reach up there: climb up to it, or find a ladder." : "It is out of reach down there: climb down to it, or find a ladder.";
     }
     if (dist > reachFrom(state.map, unit.pos, pos, tactic.range)) return "Out of range.";
@@ -826,6 +825,11 @@ const momentDamage = (state: ZoneState, unit: Unit): number => damageMods(state,
  * critMultiplier, Dexterity raising it.
  */
 const rollDamage = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = [], crit = false): Rolled => {
+  // What a spur puts into its bearer's next attack (SPURS `damage`: Heartwood), rolled as dice.
+  for (const [kind, spur] of spursOn(unit)) {
+    const n = spur.damage ? unit.conditions.find((c) => c.kind === kind)?.carried?.damage : 0;
+    if (n) also = [...also, { name: CONDITION_INFO[kind].name, n: rollDice(ctx.rng, diceFor(n)) }];
+  }
   const rolled = rollShown(ctx.rng, dice, momentDamage(ctx.state, unit) + also.reduce((n, m) => n + m.n, 0), crit && { times: critMultiplier(unit), why: "Dexterity" }, [...damageMods(ctx.state, unit), ...also]);
   addShares(rolled, damageShares(unit));
   return rolled;
@@ -924,10 +928,10 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, save: bool
   const saveOr = saveOrFor(unit, def);
   if (saveOr) {
     const effect = saveOr.effect;
-    if (!save || !saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`, { against: effect }).ok) inflict(ctx, target, saveOr);
+    if (!save || !saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit, def), `Resist ${def.name}`, { against: effect }).ok) inflict(ctx, target, saveOr, unit);
   }
   const sure = targetEffectFor(unit, def);
-  if (sure && !target.down) inflict(ctx, target, sure);
+  if (sure && !target.down) inflict(ctx, target, sure, unit);
 }
 
 /** What `tactic` grows ground of `kind` it lays by (Tactic `ground`), unless its `groundKinds` leave that kind out. */
@@ -1417,9 +1421,9 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     retune(ctx);
   }
   const sure = targetEffectFor(unit, def);
-  if (sure) inflict(ctx, target, sure);
+  if (sure) inflict(ctx, target, sure, unit);
   if (tactic.aura) addCondition(ctx, unit, tactic.aura.kind, tactic.aura.rounds, tactic.aura.heal || undefined);
-  if (tactic.steady) addUses(ctx, target, "inspired", tactic.steady);
+  if (tactic.steady) addUses(ctx, target, "inspired", tactic.steady, unit);
   // Wind's Blessing: more movement for each AP, now for one in the middle of their turn, else on their next.
   if (tactic.tailwind && !moveMore(state, target, tactic.tailwind)) {
     addCondition(ctx, target, "tailwind", 1, tactic.tailwind);
@@ -1500,7 +1504,7 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const rallied = has(unit, "rallied") && !!def.damage;
   const kind = ABILITY_KINDS.find((k) => k.is(tactic, aim, state))!;
   const landed = kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen });
-  if (landed && def.selfEffect && !unit.down) inflict(ctx, unit, def.selfEffect);
+  if (landed && def.selfEffect && !unit.down) inflict(ctx, unit, def.selfEffect, unit);
   if (tactic.stride && !unit.down) moveMore(state, unit, tactic.stride);
   if (wasUnseen && !tactic.hide && !tactic.steal) giveAway(ctx, unit);
   if (rallied) removeCondition(unit, "rallied");

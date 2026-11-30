@@ -23,8 +23,9 @@ line off once it is done.
   rarity now; every other trait is at its least (Spring heels 1, Thorns 2, Blink 5).
 - The Squeeze Box has no ability without a cooldown, so its type bonus (save DC) goes by Bellows Blast. Check that is
   what it should be.
-- Mark which weapons are two-handed (`twoHanded` in `WEAPON_GEAR`) and give each its two-handed passive
-  (`twoHandedPassive`, a new entry in `GEAR_PASSIVES`). None are yet.
+- The two-handed passives (`GEAR_PASSIVES` in `gear.ts`) have only the item card's plain line: the fight log shows
+  their share of damage and heals in the dice, but Flanking's advantage, Hooked's Slowed and the rest show only as
+  their effect. Tune their numbers (`PASSIVE_TUNING`) once played.
 - The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`), and the
   fight log does not show the shield's share taken off a hit (`heldCut`, `zone/engine.ts`). Show it there as a
   shield's Bolstered block is.

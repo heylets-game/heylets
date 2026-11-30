@@ -30,7 +30,7 @@ import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
-import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, usesLeft, type Ctx } from "./engine";
+import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
 import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
@@ -725,6 +725,8 @@ function onStep(ctx: Ctx, unit: Unit, flush: () => void): boolean {
 function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // A new turn of its own: the fields it is in may catch it again.
   delete unit.caughtBy;
+  // What it left on others until its next turn (a Coral Ward) is over.
+  untilOver(ctx.state, unit);
   removeCondition(unit, "guarded");
   removeCondition(unit, "taunting");
   // A Lively Shanty's lift from those who joined it lasts until its Bard's turn comes round again.

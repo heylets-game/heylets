@@ -131,6 +131,7 @@ import {
   edgeDc,
   reachFrom,
   strikes,
+  inArmsReach,
   pitAt,
   propOf,
   unitsAt,
@@ -240,7 +241,7 @@ function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
   if (tactic.rally) return `allies, radius ${tactic.rally.range}`;
   if (tactic.shape === "self") return "self";
   if (tactic.shape === "burst") return `radius ${tactic.radius}`;
-  if (tactic.reach === "melee") return tactic.shape === "adjacent" ? "melee, all round" : tactic.shape === "arc" ? "melee, arc" : "melee";
+  if (tactic.reach === "melee") return tactic.shape === "adjacent" ? "melee, all round" : tactic.shape === "arc" ? "melee, arc" : tactic.range > 1 ? `melee, reach ${tactic.range}` : "melee";
   const base = tactic.shape === "line" ? `line ${tactic.length}` : tactic.shape === "cone" ? `cone ${tactic.length}` : `range ${tactic.range}`;
   const extra = tactic.weather === "rain" ? ", 3 hexes" : tactic.splash ? `, ${tactic.splash.hexes} hexes` : tactic.fortify ? `, wall ${tactic.fortify.hexes}` : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? `, blast ${tactic.radius}` : "";
   return base + extra;
@@ -2436,10 +2437,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const crateOn = (pos: HexPos | null) => (pos && state ? crateAt(state, pos) : undefined);
   /** The hexes something of this range reaches from where you stand: further from above, when `high` (a shot or a spell). */
   const within = (range: number, sight: boolean, high = false) => (state && act ? state.map.tiles.filter((t) => hexDistance(t, act.pos) <= (high ? reachFrom(state.map, act.pos, t, range) : range) && hexDistance(t, act.pos) > 0 && (!sight || sees(state.map, act.pos, t))) : []);
-  /** The hexes a hand reaches: beside you (and your own, for a friend who shares it: an enemy never does), where no cliff is between. */
-  const inArm = () => {
+  /**
+   * The hexes a hand reaches: beside you (and your own, for a friend who shares it: an enemy never does), where no cliff
+   * is between; and, for a blow that reaches further (`reach`: Long Reach), the hexes that far in sight, no cliff between.
+   */
+  const inArm = (reach = 1) => {
     if (!state || !act) return [];
-    const near = state.map.tiles.filter((t) => hexDistance(t, act.pos) <= 1 && strikes(state.map, act.pos, t) && (hexDistance(t, act.pos) > 0 || state.units.some((u) => u.id !== act.id && !u.down && sameHex(u.pos, t))));
+    const near = state.map.tiles.filter((t) => inArmsReach(state.map, act.pos, t, reach) && (hexDistance(t, act.pos) > 0 || state.units.some((u) => u.id !== act.id && !u.down && sameHex(u.pos, t))));
     // Anyone big within reach is in it whole: all of its hexes are lit, not only the one beside you.
     const more = state.units.filter((u) => !u.down && span(u).length > 1 && near.some((t) => covers(u, t))).flatMap((u) => span(u));
     return [...near, ...more.filter((p) => !near.some((t) => sameHex(t, p)))];
@@ -2569,7 +2573,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const melee = tactic.reach === "melee";
       // A course is charted by the stars: any hex in range, seen or not.
       // A blow by hand reaches whoever is in arm's length (no cliff between); a shot or a spell, further from above.
-      if (tactic.shape !== "line" && tactic.shape !== "cone") out.push({ hexes: melee ? inArm() : within(tactic.range, !tactic.chart, !tactic.chart), color: "#ffd23f", fill: 0.1, line: 0.8 });
+      if (tactic.shape !== "line" && tactic.shape !== "cone") out.push({ hexes: melee ? inArm(tactic.range) : within(tactic.range, !tactic.chart, !tactic.chart), color: "#ffd23f", fill: 0.1, line: 0.8 });
       // Round an ally (North Star): the ally under the pointer, or yourself.
       const ally = tactic.northStar && hover ? unitFor(hover, "friend")?.id : undefined;
       const area = abilityArea(z, act, pick.id, hover ?? undefined, ally, leanIn(hover ?? undefined));

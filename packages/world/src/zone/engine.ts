@@ -9,8 +9,8 @@ import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } fro
 import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
-import { SHIELD_CUT } from "../gear";
-import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemySave } from "./kit";
+import { PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear";
+import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemySave, tacticOf } from "./kit";
 import { inDark } from "./light";
 import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
 import { songDefence, songHit, windward } from "./song";
@@ -37,9 +37,14 @@ export interface Ctx {
    * whoever it touches, as the fight it opens begins, though nobody is in it yet (takesHold).
    */
   opening?: boolean;
+  /** Piper's Call: the abilities (`<unit id>:<ability>`) that have already given someone a stack of Inspired this action. */
+  piped?: Set<string>;
 }
 
 export const has = (unit: Unit, kind: Condition): boolean => unit.conditions.some((c) => c.kind === kind);
+
+/** Whether a unit holds a piece with this passive (gear.ts GEAR_PASSIVES): a shield in the off hand, or a weapon in both. */
+export const holds = (unit: Pick<Unit, "passives"> | undefined, passive: GearPassive): boolean => !!unit?.passives?.includes(passive);
 
 export function removeCondition(unit: Unit, kind: Condition): void {
   unit.conditions = unit.conditions.filter((c) => c.kind !== kind);
@@ -150,7 +155,7 @@ export function tickStacks(ctx: Ctx, unit: Unit): void {
  */
 export function countDown(unit: Unit): void {
   for (const c of unit.conditions) {
-    if (UNTIMED.has(c.kind)) continue;
+    if (UNTIMED.has(c.kind) || c.until) continue;
     if (c.kind === "burning") {
       const stacks = burnStacks(c).filter((s) => {
         if (s.fresh) delete s.fresh;
@@ -168,20 +173,25 @@ export function countDown(unit: Unit): void {
   unit.conditions = unit.conditions.filter((c) => c.rounds > 0);
 }
 
-/** Leave an ability's effect on a unit: stacks of a stacking one or a spent one (SPENT), or any other for the turns it says. */
-export function inflict(ctx: Ctx, unit: Unit, what: Inflict): void {
+/**
+ * Leave an ability's effect on a unit: stacks of a stacking one or a spent one (SPENT), or any other for the turns it
+ * says. `by`: who leaves it, for what their gear makes of it (addUses).
+ */
+export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
   const stacks = "stacks" in what ? (what.stacks ?? 1) : 1;
   if (isStacking(what.effect)) addStacks(ctx, unit, what.effect, stacks);
-  else if (isSpent(what.effect)) addUses(ctx, unit, what.effect, stacks);
+  else if (isSpent(what.effect)) addUses(ctx, unit, what.effect, stacks, by);
   else if ("turns" in what) addCondition(ctx, unit, what.effect, what.turns, what.amount);
 }
 
 /**
  * Give a unit `uses` more of an untimed condition (UNTIMED) that piles up: added to whatever it has left (usesLeft),
- * not the bigger of the two. Fumbling and Inspired.
+ * not the bigger of the two. Fumbling and Inspired. `by`: who gives them (Close Harmony gives more).
  */
-export function addUses(ctx: Ctx, unit: Unit, kind: Condition, uses: number): void {
+export function addUses(ctx: Ctx, unit: Unit, kind: Condition, uses: number, by?: Unit): void {
   if (uses <= 0) return;
+  // Close Harmony: a stack of Fumbling or Inspired given near at hand is more than one.
+  if ((kind === "fumbling" || kind === "inspired") && holds(by, "close_harmony") && gap(by!, unit) <= PASSIVE_TUNING.harmonyRange) uses = Math.max(uses, PASSIVE_TUNING.harmonyStacks);
   const held = unit.conditions.find((c) => c.kind === kind);
   addCondition(ctx, unit, kind, UNTIMED_KEEPS, (held ? usesLeft(held) : 0) + uses);
 }
@@ -237,6 +247,7 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   const armor = unit.conditions.find((c) => c.kind === "coral_armor");
   if (armor) out.push({ name: "Coral Armor", n: armor.carried?.defence ?? CORAL_ARMOR.defence });
   if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
+  if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralDefence });
   const gear = extraOf(unit, "defence");
   if (gear) out.push({ name: "Gear", n: gear });
   return out;
@@ -280,6 +291,7 @@ export const saveMods = (unit: Unit): RollMod[] => {
   const out: RollMod[] = [];
   const gear = extraOf(unit, "saves");
   if (gear) out.push({ name: "Gear", n: gear });
+  if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralSaves });
   const weak = weakenedBy(unit);
   if (weak) out.push({ name: "Weakened", n: -weak });
   return out;
@@ -420,6 +432,31 @@ export function heldCut(unit: Pick<Unit, "passives">, amount: number): number {
 }
 
 /**
+ * What the gear held by `by`, or by their side, adds to damage they deal to `target`, a percentage each (GEAR_PASSIVES):
+ * Starlit (anyone of their side holding it, on a target lit by Guiding Light), Undertow (for every stack of Drowning on
+ * the other side) and Point Blank (an ability that reaches past arm's length, at a target beside them). `ability`: what
+ * dealt it, if an ability did.
+ */
+export function passiveShares(state: ZoneState, by: Unit, target: Unit, ability?: string): { name: string; pct: number }[] {
+  const out: { name: string; pct: number }[] = [];
+  if (has(target, "guiding_light") && state.units.some((u) => u.side === by.side && !u.down && holds(u, "starlit"))) out.push({ name: "Starlit", pct: PASSIVE_TUNING.starlitPct });
+  if (holds(by, "undertow")) {
+    const stacks = state.units.filter((u) => u.side !== by.side && !u.down).reduce((n, u) => n + (u.conditions.find((c) => c.kind === "drowning")?.amount ?? 0), 0);
+    if (stacks > 0) out.push({ name: "Undertow", pct: PASSIVE_TUNING.undertowPct * stacks });
+  }
+  if (holds(by, "point_blank") && ability && ABILITIES[ability] && tacticOf(ability).reach !== "melee" && gap(by, target) <= 1) out.push({ name: "Point Blank", pct: PASSIVE_TUNING.pointBlankPct });
+  return out;
+}
+
+/** The ally of `unit`'s nearest `target` (not `unit` itself) gets a stack of Inspired: Lead by Example, Piper's Call. */
+export function inspireNearest(ctx: Ctx, unit: Unit, target: Unit): void {
+  const ally = ctx.state.units
+    .filter((u) => u.side === unit.side && u.id !== unit.id && !u.down)
+    .sort((a, b) => hexDistance(a.pos, target.pos) - hexDistance(b.pos, target.pos) || a.id.localeCompare(b.id))[0];
+  if (ally) addUses(ctx, ally, "inspired", 1, unit);
+}
+
+/**
  * Deal damage from a blow or a blast. A shield held takes its share off (heldCut); Guarded halves it (rounding up)
  * unless it goes through a guard; a hit that lands always does at least 1. A shield (Bolstered) takes what it can before HP does.
  * Returns the HP it cost. `dice`: what was rolled for it, told with the hit (`halved`: the target saved for half).
@@ -430,15 +467,29 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   // What it is made of, and whether the target is weak to that (a squid and fire): more of it.
   const element = opts.element ?? elementOfHit(opts);
   const weak = weakness(target, element);
+  const by = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor) : undefined;
+  // What the gear of the one who dealt it (or of their side) makes it: a share more each (passiveShares).
+  const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.ability) : [];
+  const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
+  amount += more.reduce((n, m) => n + m.n, 0);
   let dealt = heldCut(target, Math.max(1, Math.round(amount * weak)));
   if (has(target, "guarded")) dealt = Math.ceil(dealt / 2);
   const blocked = soak(target, dealt);
   dealt = wound(ctx, target, dealt - blocked);
-  const dice = opts.dice ? { ...opts.dice, ...(opts.halved ? { halved: true } : {}) } : undefined;
+  const shown = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;
+  const dice = shown ? { ...shown, ...(opts.halved ? { halved: true } : {}) } : undefined;
   ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
+  // Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once.
+  if (by && holds(by, "pipers_call") && by.side !== target.side && dealt > 0) {
+    const key = `${by.id}:${opts.ability ?? opts.what}`;
+    ctx.piped ??= new Set();
+    if (!ctx.piped.has(key)) {
+      ctx.piped.add(key);
+      inspireNearest(ctx, by, target);
+    }
+  }
   // North Star: whatever its bearer strikes on the other side catches fire.
-  const by = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor) : undefined;
   const star = by && by.side !== target.side ? by.conditions.find((c) => c.kind === "north_star") : undefined;
   if (star) addStacks(ctx, target, "burning", star.amount ?? 1);
   // What its bearer's attacks are spurred on with (SPURS: a Frenzy's Bleeding) is left on whoever they draw blood from.
@@ -490,6 +541,15 @@ export function regenOf(state: ZoneState, unit: Unit): { amount: number; name: s
 
 /** Heal a unit. Someone down is back on their feet. Any healing closes one stack of Bleeding. Returns what was healed. */
 export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; ability?: string; dice?: Rolled }): number {
+  // A healer of the same side: what their gear makes of the heal (healedBy).
+  const healer = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor && u.side === target.side) : undefined;
+  let dice = opts.dice;
+  // Drenched Mending: more for an ally who is Wet or stands in water.
+  if (healer && amount > 0 && holds(healer, "drenched_mending") && (has(target, "wet") || wet(ctx.state, target))) {
+    const extra = Math.floor((amount * PASSIVE_TUNING.drenchedPct) / 100 + 1e-9);
+    amount += extra;
+    if (dice && extra > 0) dice = { ...dice, plus: dice.plus + extra, total: dice.total + extra, mods: [...(dice.mods ?? []), { name: "Drenched Mending", n: extra }] };
+  }
   if (amount > 0) staunch(target);
   if (target.down) {
     target.down = false;
@@ -497,8 +557,31 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
   }
   const healed = Math.max(0, Math.min(target.maxHp - target.hp, Math.round(amount)));
   target.hp += healed;
-  ctx.events.push({ t: "heal", actor: opts.actor, target: target.id, amount: healed, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), ...(opts.dice ? { dice: opts.dice } : {}) });
+  ctx.events.push({ t: "heal", actor: opts.actor, target: target.id, amount: healed, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), ...(dice ? { dice } : {}) });
+  if (healer && amount > 0) healedBy(ctx, healer, target);
   return healed;
+}
+
+/** What the gear of a healer leaves on anyone of theirs they have just healed, themselves too: Heartwood, Coral Ward, Rousing Air. */
+function healedBy(ctx: Ctx, healer: Unit, target: Unit): void {
+  if (holds(healer, "heartwood")) {
+    const n = Math.max(1, Math.round(statOf(healer, "wis") * PASSIVE_TUNING.heartwoodWis));
+    addCondition(ctx, target, "heartwood", UNTIMED_KEEPS, 1);
+    const held = target.conditions.find((c) => c.kind === "heartwood");
+    // It does not stack: the stronger of the two is kept.
+    if (held) held.carried = { damage: Math.max(held.carried?.damage ?? 0, n) };
+  }
+  if (holds(healer, "coral_ward")) {
+    addCondition(ctx, target, "coral_ward", 1);
+    const held = target.conditions.find((c) => c.kind === "coral_ward");
+    if (held) held.until = healer.id;
+  }
+  if (holds(healer, "rousing_air")) addUses(ctx, target, "inspired", 1, healer);
+}
+
+/** A unit's turn starts: whatever it left on others to last until then (UnitCondition `until`: a Coral Ward) is gone. */
+export function untilOver(state: ZoneState, unit: Unit): void {
+  for (const u of state.units) u.conditions = u.conditions.filter((c) => c.until !== unit.id);
 }
 
 export interface AttackContext {
@@ -539,6 +622,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (has(attacker, "lucky")) adv("Lucky", "you are Lucky");
   for (const [kind, spur] of spursOn(attacker)) if (spur.advantage) adv(CONDITION_INFO[kind].name, `you are ${CONDITION_INFO[kind].name}`);
   if (has(target, "guiding_light") && target.side !== attacker.side) adv("Guiding Light", "the target is lit by Guiding Light");
+  if (holds(attacker, "flanking") && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, target) <= 1)) adv("Flanking", "an ally of yours is beside the target");
   if (attacker.side === "enemy" && ENEMY_KIT[attacker.kind]?.pack && state.units.some((u) => u.id !== attacker.id && u.side === "enemy" && !u.down && gap(u, target) <= 1)) adv("Pack", "the pack is on the target");
   if (has(attacker, "poisoned")) dis("Poisoned", "Poisoned");
   if (has(attacker, "fumbling")) dis("Fumbling", "Fumbling");
@@ -643,13 +727,15 @@ export function spendUse(ctx: Ctx, unit: Unit, kind: Condition): void {
  * entry here, and an UNTIMED condition.
  * - `advantage`: its attacks are rolled with advantage.
  * - `leaves`: a stack of this is left on whoever on the other side one of its attacks draws blood from.
+ * - `damage`: its attacks do more damage: the condition's `carried.damage`, made into dice (combat.ts rollDamage).
  */
-export const SPURS: Partial<Record<Condition, { advantage?: boolean; leaves?: StackingEffect }>> = {
+export const SPURS: Partial<Record<Condition, { advantage?: boolean; leaves?: StackingEffect; damage?: true }>> = {
   frenzied: { advantage: true, leaves: "bleeding" },
+  heartwood: { damage: true },
 };
 
 /** The spurs (SPURS) a unit has on it, by kind. */
-const spursOn = (unit: Unit) => unit.conditions.flatMap((c) => (SPURS[c.kind] ? [[c.kind, SPURS[c.kind]!] as const] : []));
+export const spursOn = (unit: Unit) => unit.conditions.flatMap((c) => (SPURS[c.kind] ? [[c.kind, SPURS[c.kind]!] as const] : []));
 
 /** An attack of the unit's is over (a blow, a shot, an ability that does harm): one use of each of its spurs is spent. */
 export function attackMade(ctx: Ctx, unit: Unit): void {
@@ -667,7 +753,7 @@ export function spendLuck(ctx: Ctx, unit: Unit): void {
  * spent by blows. What each has left is its `amount`, shown as stacks, never as turns (usesLeft). All but Lucky go when
  * the fight does, as every condition does (leaveFight: zone.ts settle, and flee for one who gets away).
  */
-export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired"]);
+export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood"]);
 
 /**
  * Roll a save against a difficulty and say so. `disadvantage`: it is made with disadvantage, for this reason (a short
