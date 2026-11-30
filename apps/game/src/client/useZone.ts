@@ -19,7 +19,7 @@
 // connection says it keeps them (`lean`), so the server sends them with the
 // first update only, and they are carried over into every one after.
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Emote, EmoteMessage, Vote, ZoneAction, ZoneEvent, ZoneView } from "@gantt-quest/world";
 import { PROFILE } from "./api";
 import { actingHero } from "./party";
@@ -151,6 +151,17 @@ export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
       }
     },
   });
+
+  // A vote nobody settles runs out: the room only counts it when someone next answers or leaves, so the clock is kept
+  // here too, and an expired one is dropped (else the menu would keep refusing a new vote).
+  useEffect(() => {
+    if (!vote) return;
+    const t = setTimeout(() => {
+      setVote(null);
+      handler.current.onVoteEnded?.("The vote ran out.");
+    }, Math.max(0, vote.ends - Date.now()));
+    return () => clearTimeout(t);
+  }, [vote]);
 
   const { send: post, setError } = socket;
   const send = useCallback((action: ZoneSend) => {

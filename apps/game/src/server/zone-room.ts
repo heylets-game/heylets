@@ -552,6 +552,8 @@ export class ZoneRoom extends DurableObject<Env> {
       if (zone.encounter) return "You can't abandon a map in a fight: see it through, or flee it first.";
       const row = await getZoneRow(this.env.DB, zone.code);
       if (!row?.crew_id || row.kind === "dev") return "Only a map on your crew's chart can be abandoned.";
+      // Anyone with a cave's code can walk in, but only its crew decides what becomes of it.
+      if ((await crewFor(this.env.DB, playerId))?.id !== row.crew_id) return "Only the crew whose map this is can abandon it.";
       if (row.status !== "open") return row.status === "cleared" ? "This map is cleared: there is nothing to let go." : "This map is over already.";
       const name = zone.units.find((u) => u.id === playerId && u.side === "hero")?.name ?? "Someone";
       this.vote = { vote: callVote("abandon", playerId, now), name };
