@@ -390,12 +390,27 @@ describe("a type bonus", () => {
     for (const ref of ["hood", "visor", "tricorn", "sun_hat", "bandana"]) {
       expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 2 });
       expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ saves: 3 });
-      expect(profileOfRef(ref)?.favours, ref).not.toContain("qa_paladin");
     }
+    expect([...(profileOfRef("sun_hat")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin", "staff_sage"]);
+    expect([...(profileOfRef("lookout_cap")?.favours ?? [])].sort()).toEqual(["backend_druid", "frontend_bard", "refactor_rogue"]);
     expect(typeBonusOf({ ref: "lookout_cap", rarity: "epic" })).toEqual({ saves: 3, initiative: 3 });
     expect(typeBonusOf({ ref: "lookout_cap", rarity: "legendary" })).toEqual({ saves: 3, initiative: 4 });
     expect(typeBonusOf({ ref: "storm_crown", rarity: "legendary" })).toEqual({ saves: 3 });
     expect(profileOfRef("storm_crown")?.favours?.length).toBe(8);
+  });
+
+  it("is greaves' or pants' on the legs", () => {
+    for (const ref of ["greaves", "sea_legs"]) {
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 2 });
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 3 });
+    }
+    expect([...(profileOfRef("greaves")?.favours ?? [])].sort()).toEqual(["qa_paladin", "sre_warden"]);
+    expect([...(profileOfRef("sea_legs")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin", "sre_warden", "staff_sage"]);
+    for (const ref of ["trousers", "diving_legs", "breeches", "chaps", "kilt", "pathfinders", "windrunners"]) {
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 1, initiative: 1 });
+      expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ saves: 1, initiative: 2 });
+    }
+    expect([...(profileOfRef("kilt")?.favours ?? [])].sort()).toEqual(["backend_druid", "devops_mage", "frontend_bard", "staff_sage"]);
   });
 
   it("is +2 Defence on a shield, whatever its rarity", () => {

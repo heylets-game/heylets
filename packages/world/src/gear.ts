@@ -206,8 +206,13 @@ const ARMOR: GearProfile = { typeBonus: { defence: [3, 3, 3, 4, 4] }, favours: A
 const CLOTHING: GearProfile = { typeBonus: { defence: [1, 1, 1, 2, 2], saves: 1 }, favours: CLOTHING_CLASSES };
 /** A helmet (armor on the head): +1 Defence and +1 to saves, a point more to saves from epic up, favoured by the armor classes. */
 const HELMET: GearProfile = { typeBonus: { defence: 1, saves: [1, 1, 1, 2, 2] }, favours: ARMOR_CLASSES };
-/** A hat (clothing on the head): +2 to saves, a point more from epic up, favoured by every other class. */
-const HAT: GearProfile = { typeBonus: { saves: [2, 2, 2, 3, 3] }, favours: CLOTHING_CLASSES };
+/** A hat (clothing on the head): +2 to saves, a point more from epic up. Each hat names the classes it favours itself. */
+const HAT: GearProfile = { typeBonus: { saves: [2, 2, 2, 3, 3] } };
+/** Greaves (armor on the legs): +2 Defence, a point more from epic up, favoured by the armor classes. */
+const GREAVES: GearProfile = { typeBonus: { defence: [2, 2, 2, 3, 3] }, favours: ARMOR_CLASSES };
+/** Pants (clothing on the legs): +1 to saves and +1 Initiative, a point more Initiative from epic up. Each pair names
+ *  the classes it favours itself. */
+const PANTS: GearProfile = { typeBonus: { saves: 1, initiative: [1, 1, 1, 2, 2] } };
 /** A crown: +3 to saves, favoured by every class. */
 const CROWN: GearProfile = { typeBonus: { saves: 3 }, favours: HERO_CLASSES.map((c) => c.id) };
 
@@ -246,26 +251,26 @@ const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
   ],
   helmet: [
     { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm", stats: { vit: "high", str: "medium", wis: "low" }, ...HELMET },
-    { ref: "hood", name: "Squall Hood", icon: "hood", stats: { int_stat: "high", dex: "medium", agi: "medium", wis: "low" }, ...HAT },
-    { ref: "visor", name: "Spyglass Visor", icon: "brutal-helm", stats: { int_stat: "high", dex: "low", agi: "low", wis: "medium" }, ...HAT },
-    { ref: "tricorn", name: "Tricorn", icon: "tricorn", stats: { wis: "high", int_stat: "low", agi: "low" }, ...HAT },
-    { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat", stats: { wis: "high", agi: "low", str: "low" }, ...HAT },
-    { ref: "bandana", name: "Bandana", icon: "bandana", stats: { dex: "high", agi: "medium" }, ...HAT },
+    { ref: "hood", name: "Squall Hood", icon: "hood", stats: { int_stat: "high", dex: "medium", agi: "medium", wis: "low" }, ...HAT, favours: ["devops_mage", "staff_sage", "data_warlock", "refactor_rogue"] },
+    { ref: "visor", name: "Spyglass Visor", icon: "brutal-helm", stats: { int_stat: "high", dex: "low", agi: "low", wis: "medium" }, ...HAT, favours: ["devops_mage", "staff_sage", "data_warlock", "refactor_rogue", "backend_druid"] },
+    { ref: "tricorn", name: "Tricorn", icon: "tricorn", stats: { wis: "high", int_stat: "low", agi: "low" }, ...HAT, favours: ["backend_druid", "staff_sage"] },
+    { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat", stats: { wis: "high", agi: "low", str: "low" }, ...HAT, favours: ["qa_paladin", "backend_druid", "staff_sage"] },
+    { ref: "bandana", name: "Bandana", icon: "bandana", stats: { dex: "high", agi: "medium" }, ...HAT, favours: ["frontend_bard", "refactor_rogue", "devops_mage", "data_warlock"] },
     // A hat, and Initiative on top: +1 at uncommon, a point more each rarity up.
-    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", stats: { agi: "high", dex: "medium", wis: "low" }, ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] } },
+    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", stats: { agi: "high", dex: "medium", wis: "low" }, ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] }, favours: ["frontend_bard", "refactor_rogue", "backend_druid"] },
     { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", stats: { vit: "medium", str: "medium", wis: "low" }, ...HELMET, traits: traitsFrom("rare", ["lamp"]) },
     { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, traits: traitsFrom("legendary", ["clear_head"]) },
   ],
   legs: [
-    { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants" },
-    { ref: "trousers", name: "Sailcloth Trousers", icon: "sailcloth-trousers" },
-    { ref: "diving_legs", name: "Riveted Leggings", icon: "riveted-leggings" },
-    { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches" },
-    { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps" },
-    { ref: "kilt", name: "Kilt", icon: "kilt" },
-    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", traits: traitsFrom("rare", ["steady"]) },
-    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", traits: traitsFrom("rare", ["trailblazer"]) },
-    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", traits: traitsFrom("legendary", ["fleet"]) },
+    { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants", stats: { str: "medium", vit: "high", agi: "low", wis: "low" }, ...GREAVES },
+    { ref: "trousers", name: "Sailcloth Trousers", icon: "sailcloth-trousers", stats: { vit: "low", int_stat: "medium", agi: "medium", dex: "medium" }, ...PANTS, favours: ["frontend_bard", "devops_mage", "data_warlock"] },
+    { ref: "diving_legs", name: "Riveted Leggings", icon: "riveted-leggings", stats: { vit: "low", dex: "medium", int_stat: "low", agi: "low" }, ...PANTS, favours: ["refactor_rogue", "devops_mage", "data_warlock"] },
+    { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches", stats: { dex: "high", agi: "medium", vit: "low" }, ...PANTS, favours: ["refactor_rogue", "devops_mage", "data_warlock", "backend_druid"] },
+    { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps", stats: { dex: "high", agi: "high", int_stat: "low" }, ...PANTS, favours: ["refactor_rogue", "devops_mage", "data_warlock"] },
+    { ref: "kilt", name: "Kilt", icon: "kilt", stats: { agi: "high", int_stat: "medium", vit: "low" }, ...PANTS, favours: ["frontend_bard", "devops_mage", "backend_druid", "staff_sage"] },
+    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", stats: { vit: "high", wis: "medium", agi: "low" }, ...GREAVES, favours: [...ARMOR_CLASSES, "backend_druid", "staff_sage"], traits: traitsFrom("rare", ["steady"]) },
+    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", stats: { vit: "high", wis: "low", agi: "low" }, ...PANTS, traits: traitsFrom("rare", ["trailblazer"]) },
+    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", stats: { agi: "very_high", dex: "medium" }, ...PANTS, traits: traitsFrom("legendary", ["fleet"]) },
   ],
   boots: [
     { ref: "boots", name: "Sea Boots", icon: "boots" },
