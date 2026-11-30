@@ -14,7 +14,7 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, sameHex, seesFor, solid, stepCost, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statOf } from "./rules";
@@ -1313,7 +1313,7 @@ describe("items", () => {
     expect(fails(state, { type: "drink", by: "ann", unit: "ann", item: "poison" })).toMatch(/not for drinking/);
   });
 
-  it("heals whoever a thrown potion lands on, and half as much those on the six hexes round them", () => {
+  it("heals everyone a thrown potion splashes a quarter of their own max HP, wherever in it they stand", () => {
     let state = board();
     hero(state, "ann", "qa_paladin", at(3, 6));
     const centre = hero(state, "bo", "qa_paladin", at(6, 6));
@@ -1323,9 +1323,11 @@ describe("items", () => {
     const events: ZoneEvent[] = [];
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "healing", at: at(6, 6) }, events);
     const got = (id: string) => events.find((e) => e.t === "heal" && e.target === id);
-    const full = got("bo");
-    const half = got("cy");
-    expect(full && full.t === "heal" && half && half.t === "heal" && half.amount).toBe(Math.ceil((full && full.t === "heal" ? full.amount : 0) / 2));
+    // Each their own: a quarter of their max HP, the one it lands on and the ones beside alike.
+    for (const id of ["bo", "cy"]) {
+      const e = got(id);
+      expect(e?.t === "heal" && e.amount, id).toBe(Math.floor((unit(state, id).maxHp * POTION_PCT) / 100));
+    }
     expect(got("di")).toBeUndefined();
     expect(unit(state, "di").hp).toBe(1);
     // Seven hexes in all: the one it lands on and the six around.

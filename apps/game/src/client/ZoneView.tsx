@@ -2430,7 +2430,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const area = zoneBlast(state.map, hover, def.radius);
         out.push({ hexes: area, color: tint, fill: 0.22, line: 0.9 });
         // Where it lands gets the most of it.
-        if (def.heal) out.push({ hexes: [hover], color: tint, fill: 0.4 });
+        if (def.heal && !def.healPct) out.push({ hexes: [hover], color: tint, fill: 0.4 });
       }
     } else if (pick.what === "jump") {
       // Where a leap can land: up a ledge two levels high at most, with room to stand. Down more than two is a fall (marked in red).

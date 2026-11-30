@@ -7,8 +7,9 @@ line off once it is done.
 ## Combat
 
 - Merge the hero and enemy ability engines into one effect list (docs/combat-effects-design.md).
-- Thrown flasks other than the fire bomb (poison, oil, water, acid, slime, healing potion) do not grow with their
-  thrower yet: give each its `scales` (`THROWABLES` in `packages/world/src/zone/kit.ts`, read by abilityscale.ts throwableFor).
+- The poison flask's damage and the acid flask do not grow with their thrower yet: give each its `scales`
+  (`THROWABLES` in `packages/world/src/zone/kit.ts`, read by abilityscale.ts throwableFor). Oil, water and slime stay as
+  they are; a healing potion heals a share of max HP.
 
 ## Gear
 

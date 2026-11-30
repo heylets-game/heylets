@@ -17,7 +17,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { attackContext, defenceOf, type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
 import { HEX_DIRS, HEX_ROOM, HIGH_REACH, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, reachFrom, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
-import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, POTION_PCT, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
 import { rollShown, statBonus } from "./rules";
 import { SITE_IDS, siteInside, siteOpen } from "./sites";
 import { stepZone } from "./zone";
@@ -532,7 +532,8 @@ describe("a hex is one side's or the other's", () => {
     const knocked = seek(pinned, shove(foe.id), (o) => won(o.events));
     expect(knocked.events).toContainEqual({ t: "shoved", id: "ann", target: foe.id, from: at(6, 6), to: null });
     const hit = got(knocked.events, "hit").find((e) => e.what === "shove")!;
-    expect(hit.dice).toMatchObject({ d: 4, plus: 0 });
+    // A d4, and 1 more for every 5 of Ann's Strength.
+    expect(hit.dice).toMatchObject({ d: 4, plus: Math.floor(unit(pinned, "ann").stats!.str / 5) });
     expect(unit(knocked.state, foe.id)).toMatchObject({ pos: at(6, 6), hp: 80 - hit.dice!.total });
     expect(has(knocked.state, foe.id, "prone")).toBe(true);
     apart(knocked.state);
@@ -910,7 +911,7 @@ describe("knocked toward a drop", () => {
       expect(events, why).toContainEqual({ t: "shoved", id: "ann", target: foe, from: at(6, 6), to: null });
       expect(rolls(events, "Catch the edge"), why).toEqual([]);
       const hit = got(events, "hit").find((e) => e.what === "shove")!;
-      expect(hit.dice, why).toMatchObject({ d: 4, plus: 0 });
+      expect(hit.dice, why).toMatchObject({ d: 4, plus: Math.floor(unit(state, "ann").stats!.str / 5) });
       expect(hit.dice!.faces, why).toHaveLength(1);
       expect(unit(after, foe), why).toMatchObject({ pos: at(6, 6), hp: 80 - hit.dice!.total });
       expect(has(after, foe, "prone"), why).toBe(true);
@@ -1239,6 +1240,11 @@ describe("dice told with a blow or a heal", () => {
         if (e.t === "heal" && e.dice) {
           checkDice(e.dice, where);
           expect(e.amount, where).toBeLessThanOrEqual(e.dice.total);
+        }
+        // A potion drunk is no roll: a quarter of her max HP, no more than she had to gain.
+        if (e.t === "heal" && e.what === "drink:healing") {
+          expect(e.dice, where).toBeUndefined();
+          expect(e.amount, where).toBeLessThanOrEqual(Math.floor((400 * POTION_PCT) / 100));
           seen.heal++;
         }
         if (e.t !== "hit") continue;

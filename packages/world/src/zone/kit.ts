@@ -864,7 +864,7 @@ export const conditionText = (c: UnitCondition, nameOf?: (id: string) => string 
 export const COMMON_ACTIONS: Record<CommonAction, { name: string; cost: number; blurb: string }> = {
   disengage: { name: "Disengage", cost: 2, blurb: "Moving away from enemies draws no opportunity attacks this turn. Once a fight." },
   help: { name: "Help", cost: 2, blurb: "Get a fallen ally beside you back on their feet with 1 HP." },
-  shove: { name: "Shove", cost: 1, blurb: "An attack that does no harm: on a hit, push an enemy beside you one hex away (further with gear that adds to Shove distance): into fire, out of reach, off a height (they fall: a d4 for each level past the first, and land flat), or into deep water, lava or off the edge of the land, where they are lost. Toward a drop or a pit they roll to catch the edge." },
+  shove: { name: "Shove", cost: 1, blurb: "An attack that does no harm: on a hit, push an enemy beside you one hex away (further with gear that adds to Shove distance): into fire, out of reach, off a height (they fall: a d4 for each level past the first, and land flat), or into deep water, lava or off the edge of the land, where they are lost. Toward a drop or a pit they roll to catch the edge. Into a wall or someone in the way, they are knocked down for a d4, 1 more for every 5 of your Strength." },
   jump: { name: "Jump", cost: 2, blurb: "Leap up to two hexes, over whatever lies between: up a ledge two levels high, or down one. Further down than two levels is a fall." },
   join: { name: "Join the Song", cost: 1, blurb: "Join an ally's shanty you are standing in, once a shanty: it reaches a hex further, and you get its joining lift (Lively: advantage on your next attack; Dour: Guarded; Wind-god's: Disengaged), and everyone in it gets a little more of what it gives until the Bard's next turn." },
   flee: { name: "Flee", cost: 2, blurb: "Get out of the fight, once no enemy in it is within 2 hexes of you. You walk free and it goes on without you; an enemy coming that close again brings you back into it." },
@@ -882,8 +882,8 @@ export const ITEM_AP = { drink: BONUS_AP, throw: ACTION_AP, light: BONUS_AP, sto
 export const JUMP_UP = 2;
 export const JUMP_DOWN = 2;
 /** What a healing potion heals: all of it when drunk or at the heart of where it lands, half of it on the hexes around. */
-export const POTION_DICE: Dice = { n: 2, d: 4, plus: 6 };
-export const POTION_EDGE = 0.5;
+/** A healing potion: the share of each one's own max HP it heals, as a percentage (ThrowableDef `healPct`). */
+export const POTION_PCT = 25;
 
 // ---------- throwables ----------
 
@@ -895,8 +895,13 @@ export interface ThrowableDef {
   surface?: { kind: SurfaceKind; rounds: number };
   /** Damage to everyone caught in it; an Agility save halves it. */
   damage?: Dice;
-  /** Healing to everyone caught in it: in full on the hex it lands on, and `POTION_EDGE` of that on the hexes around. */
+  /** Healing to everyone caught in it: in full on the hex it lands on, and half of that on the hexes around. */
   heal?: Dice;
+  /**
+   * Healing as a share of each one's own max HP, a percentage (rounded down, never less than 1): the drinker's, or each
+   * caught in it's, wherever they stand in it. It grows with nobody.
+   */
+  healPct?: number;
   /** Can be drunk instead of thrown, for 1 AP: its healing, in full, for the drinker alone. */
   drink?: boolean;
   /** Left on everyone caught in it who fails the Agility save. */
@@ -914,7 +919,7 @@ export interface ThrowableDef {
 }
 
 export const THROWABLES: Record<Throwable, ThrowableDef> = {
-  healing: { name: "Healing potion", blurb: "Drink it, or throw it: it heals whoever it lands on, and half as much everyone on the six hexes around.", radius: 1, heal: POTION_DICE, drink: true },
+  healing: { name: "Healing potion", blurb: `Drink it, or throw it: it heals ${POTION_PCT}% of the max HP of whoever drinks it, or of everyone on the hexes it splashes, each their own.`, radius: 1, healPct: POTION_PCT, drink: true },
   poison: { name: "Poison flask", blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it. Fire sets it off.", radius: 1, surface: { kind: "poison", rounds: 4 } },
   fire: {
     name: "Fire bomb",

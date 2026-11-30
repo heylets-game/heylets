@@ -12,7 +12,7 @@ import { DEBUFFS, advantageOf, inPlay, UNTIMED_KEEPS, attackMade, addCondition, 
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, unitById, zoneReach, type Course, type Lean, type Pit } from "./geometry";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, POTION_EDGE, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, throwableFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
@@ -197,6 +197,9 @@ export function tumble(ctx: Ctx, unit: Unit, from: HexPos, by: string | null, sa
   damage(ctx, unit, rolled.total, { actor: by, what: "fall", dice: rolled });
   addCondition(ctx, unit, "prone", 1);
 }
+
+/** A Shove into a wall, a cliff or someone in the way knocks 1 harder for every this many of the shover's Strength. */
+const SHOVE_KNOCK = 5;
 
 /** What a save to catch the edge is rolled against when nothing says otherwise: a thrown thing, the ground giving way. */
 export const EDGE_DC = 12;
@@ -395,16 +398,16 @@ function arrive(ctx: Ctx, unit: Unit, flush: () => void = () => {}): boolean {
 
 /**
  * Knock `target` one hex directly away from `from`. Against a wall, a cliff face, a hex its enemies hold or one full
- * of its own side it takes a knock and falls Prone instead. Toward a drop or a pit it may catch the edge; if it does
- * not, it goes over (shift).
+ * of its own side it takes a knock (1d4, and `knock` more: a Shove's, by the shover's Strength) and falls Prone
+ * instead. Toward a drop or a pit it may catch the edge; if it does not, it goes over (shift).
  */
-export function push(ctx: Ctx, from: HexPos, target: Unit, by: string): Shift {
+export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, knock = 0): Shift {
   const dest = shoveDest(from, target.pos);
   const went = shift(ctx, target, dest, by);
   if (went === "heavy") return went;
   if (went === "blocked") {
     ctx.events.push({ t: "shoved", id: by, target: target.id, from: target.pos, to: null });
-    const rolled = rollShown(ctx.rng, { n: 1, d: 4, plus: 0 });
+    const rolled = rollShown(ctx.rng, { n: 1, d: 4, plus: knock });
     damage(ctx, target, rolled.total, { actor: by, what: "shove", dice: rolled });
     addCondition(ctx, target, "prone", 1);
   } else if ((went === "moved" || went === "fell") && !target.down) {
@@ -418,8 +421,8 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string): Shift {
  * a big one): it stops at the first that does not simply move it. Against a wall it is one knock, not one for every hex
  * still to go; over an edge it falls and that is the end of it.
  */
-function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number): void {
-  for (let k = 0; k < hexes && !target.down; k++) if (push(ctx, nearOf(by, target.pos), target, by.id) !== "moved") break;
+function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, knock = 0): void {
+  for (let k = 0; k < hexes && !target.down; k++) if (push(ctx, nearOf(by, target.pos), target, by.id, knock) !== "moved") break;
 }
 
 /**
@@ -1908,8 +1911,9 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
     const target = unitById(ctx.state, aim.target!)!;
     const roll = attackRoll(ctx, unit, target, { label: "Shove", bonus: shoveBonus(ctx.state, unit), melee: true });
     giveAway(ctx, unit);
-    // A hex, and a hex more for each their gear adds (the "shove" extra).
-    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"));
+    // A hex, and a hex more for each their gear adds (the "shove" extra). Into a wall, it knocks harder for a hero's
+    // Strength (SHOVE_KNOCK: +1 for every so many).
+    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), unit.stats ? Math.floor(Math.max(0, statOf(unit, "str")) / SHOVE_KNOCK) : 0);
     else ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: "shove" });
   } else if (what === "jump" && isBlink(ctx.state, unit, aim.at)) {
     // Phase Treads: there at once, crossing nothing, drawing no blow on the way.
@@ -1978,11 +1982,15 @@ export function drinkItem(ctx: Ctx, unit: Unit, item: Throwable): void {
   const def = THROWABLES[item];
   unit.items[item] = carried(unit, item) - 1;
   ctx.events.push({ t: "used", id: unit.id, what: `drink:${item}`, name: def.name });
-  if (def.heal) {
+  if (def.healPct) heal(ctx, unit, shareOfMax(unit, def.healPct), { actor: unit.id, what: `drink:${item}` });
+  else if (def.heal) {
     const rolled = rollShown(ctx.rng, def.heal);
     heal(ctx, unit, rolled.total, { actor: unit.id, what: `drink:${item}`, dice: rolled });
   }
 }
+
+/** `pct` percent of a unit's own max HP, rounded down, never less than 1 (a healing potion: ThrowableDef `healPct`). */
+const shareOfMax = (unit: Unit, pct: number): number => Math.max(1, Math.floor((unit.maxHp * pct) / 100 + 1e-9));
 
 /** Throw something that has passed its check: it lands on `at` and reaches the hexes around it. */
 export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): void {
@@ -2012,13 +2020,19 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
   // A smuggled bomb grows with whoever smuggled it, by the stats Contraband carries.
   const smuggledBy = contraband?.carried ? { stats: { ...(unit.stats ?? {}), ...contraband.carried } as Stats, level: unit.level } : unit;
   const thrown = throwableFor(smuggledBy, def, THROW_SAVE);
-  if (thrown.heal) {
+  // A share of each one's own max HP, wherever in it they stand: it gets a fallen hero up. The enemy's dead stay dead.
+  if (def.healPct) {
+    for (const u of inIt) {
+      if (u.down && u.side !== "hero") continue;
+      heal(ctx, u, shareOfMax(u, def.healPct), { actor: unit.id, what: `throw:${item}` });
+    }
+  } else if (thrown.heal) {
     const dice = rollShown(ctx.rng, thrown.heal);
     const amount = dice.total;
     // It heals whoever it splashes, most of all whoever it lands on, and gets a fallen hero up. The enemy's dead stay dead.
     for (const u of inIt) {
       if (u.down && u.side !== "hero") continue;
-      heal(ctx, u, covers(u, at) ? amount : Math.ceil(amount * POTION_EDGE), { actor: unit.id, what: `throw:${item}`, ...(covers(u, at) ? { dice } : {}) });
+      heal(ctx, u, covers(u, at) ? amount : Math.ceil(amount / 2), { actor: unit.id, what: `throw:${item}`, ...(covers(u, at) ? { dice } : {}) });
     }
   }
   if (thrown.damage) {
