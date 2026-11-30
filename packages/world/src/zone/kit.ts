@@ -432,7 +432,7 @@ export const UNHOLY_WATERS = { water: 3, fire: 2 };
 export const BLOCK = { range: 0, shield: 8 };
 
 export const TACTICS: Record<string, Tactic> = {
-  punch: melee(),
+  punch: melee({ scales: standardScaling("str") }),
   // A torch swung in the hand hits with the torch, not the weapon put away for it: its stat and level, no weapon.
   torch_swing: melee({ scales: [{ what: "damage", by: "str", add: 1, per: POINTS_PER_BONUS, atLeast: 0 }] }),
   // Paladin
