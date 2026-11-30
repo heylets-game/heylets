@@ -60,7 +60,7 @@ the hero side supplies. The enemy AI weighs an ability by walking its `effects` 
 
 1. Give each shared effect above an `Effect` entry and have the existing code build and run it (no data change).
 2. Move enemy abilities to `effects` one behaviour at a time (`strike`, `burst`, `shove`, then the rest), keeping the
-   golden recordings (`golden.test.ts`) unchanged at every step.
+   golden recordings (`golden.test.ts`, off unless `GOLDEN=1`: record on the starting commit) unchanged at every step.
 3. Move the hero tactics over by shape (`single`, areas, then the many one-off flags), splitting `use_support` as it goes.
 4. Let the AI weigh `effects` directly, and drop `behaviour`.
 5. Retire `Tactic`'s flags and `EnemyAbilityDef`'s optional fields.

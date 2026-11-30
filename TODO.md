@@ -7,6 +7,9 @@ line off once it is done.
 ## Combat
 
 - Merge the hero and enemy ability engines into one effect list (docs/combat-effects-design.md).
+- The golden combat recordings (`packages/world/src/zone/golden.test.ts`) are off and not kept in git. Do not record
+  or rely on them until the progression and item reworks are finalized (not only the progression-and-item-reworks
+  branch merging: more of that work may follow). Then use them for the engine merge above, as the test file says.
 
 ## Gear
 
