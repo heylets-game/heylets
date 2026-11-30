@@ -3453,8 +3453,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             Pick the mushrooms
           </button>
         )}
-        {/* Leaving the map is in the options menu (OptionsMenu, below), and fleeing a fight is on the hotbar: neither
-            has a button of its own here. */}
+        {/* At a cave's mouth, out of a fight, the way up is a button of its own (a map is left from the options menu,
+            and fleeing a fight is on the hotbar). */}
+        {atMouth && !fighting && !act.down && (
+          <button className="small primary" title="Back up to the Harbor. The cave stays as you left it." onClick={leave}>Climb out</button>
+        )}
         {crateBeside && (!fighting || myTurn) && (
           <button className="small" disabled={!crateHit || !canPay(tacticOf(crateHit).cost)} title={crateHit ? `${ABILITIES[crateHit].name}${fighting ? `, for ${costName(tacticOf(crateHit).cost)}` : ""}: every blow at a crate lands` : "Nothing you have reaches it"} onClick={() => crateHit && use(crateHit, { target: crateBeside.id })}>
             Break the crate
@@ -3862,7 +3865,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         emote={fighting && !act.down ? <EmoteWheel onEmote={zone.emote} tab /> : undefined}
         menu={<OptionsMenu mainMenuBlocked={fighting ? "You're in a fight: win it or flee first." : caves && !atMouth ? "Walk back to the cave mouth first." : undefined} title={state.options.name ?? `Map ${code}`} subtitle={<>{state.options.biome} · {state.options.size}{state.options.tier ? ` · ${state.options.tier} ${state.options.tier === 1 ? "ring" : "rings"} out` : ""}</>} actions={[caves
           ? {
-              label: "Leave the cave",
+              label: "Climb out",
               icon: LEAVE,
               hint: !atMouth ? "The way out is the cave mouth: walk back to it to leave." : !fighting ? "Back up to the Harbor. The cave stays as you left it." : fleeBlock ? `In a fight: you can leave once you could flee it. ${fleeBlock}` : "Flee the fight and climb back up to the Harbor.",
               disabled: !atMouth || (fighting && !!fleeBlock),
