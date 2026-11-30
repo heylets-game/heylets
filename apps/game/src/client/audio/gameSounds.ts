@@ -68,7 +68,7 @@ export const sounds = {
   levelUp() {
     audio.play(soundName.levelUp());
   },
-  /** The bell struck twice, as someone comes into the Harbor. */
+  /** The bell struck twice, as someone joins the game. */
   chime() {
     audio.play(soundName.chime());
   },

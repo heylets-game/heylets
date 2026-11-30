@@ -158,7 +158,7 @@ export const AUDIO: AudioManifest = {
     "turn.yours": { files: "sfx/ui/your_turn", fallback: built("your_turn"), gainDb: -4, cooldown: 1 },
     // A letter of someone's words as a conversation types them out: pitched up or down for each speaker's voice.
     "ui.blip": { files: "sfx/ui/blip_#", fallback: built("blip"), gainDb: -12, pitch: [-0.4, 0.4], maxVoices: 3 },
-    // The ship's bell struck twice (ding ding) when someone comes into the Harbor: you, on logging in or opening the game, or a crewmate walking in.
+    // The ship's bell struck twice (ding ding) when someone joins the game: you, on logging in or opening the game, or a crewmate doing the same. Not on stepping out of a building.
     "ui.chime": { files: "sfx/ui/harbor_chime", gainDb: -6, cooldown: 5 },
     level_up: { files: "sfx/ui/level_up", cooldown: 2 },
     loot: { files: "sfx/ui/loot", gainDb: -4 },

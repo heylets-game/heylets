@@ -78,7 +78,7 @@ export const soundName = {
   /** A boss's first appearance in a fight. */
   boss: () => ["stinger.boss", "stinger.battle_start"],
   levelUp: () => ["level_up"],
-  /** The bell struck twice as someone comes into the Harbor. */
+  /** The bell struck twice as someone joins the game. */
   chime: () => ["ui.chime"],
   /** A lightning strike and its thunder, in a storm. The flash on screen follows the take that plays. */
   thunder: () => ["weather.thunder"],
