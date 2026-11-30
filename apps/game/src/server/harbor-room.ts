@@ -60,10 +60,12 @@ function memberFrom(m: MusterMember): MusterMember {
   return { id: m.id, name: m.name, ...(typeof m.heroes === "number" && Number.isInteger(m.heroes) && m.heroes > 1 ? { heroes: m.heroes } : {}) };
 }
 
-/** A muster as it is kept: with the crew it is for and the lodestone set into the place, neither of which is sent to anyone. */
+/** A muster as it is kept: with the crew it is for, the lodestone set into the place and whether the trip is by ferry (its fare is the caller's), none of which is sent to anyone. */
 interface KeptMuster {
   crewId: string;
   stone?: unknown;
+  /** The crew's ship is holed through: the trip is by the ferry (voyage/ships.ts), and its fare comes from the caller when the map is made. */
+  ferry?: boolean;
   muster: Muster;
   /** Its map is being made right now: it takes no more answers, and nothing starts it a second time. */
   starting?: boolean;
@@ -144,7 +146,7 @@ export class HarborRoom extends DurableObject<Env> {
     // The crew's muster: how it stands; one called; an answer to it. (The worker has checked who is asking.)
     if (pathname === "/muster") return Response.json({ muster: await this.musterNow() });
     if (pathname === "/muster/call") {
-      const body = (await request.json().catch(() => null)) as { by?: MusterMember; to?: { node: string; place: string; site?: string; level?: number; most?: number }; stone?: unknown } | null;
+      const body = (await request.json().catch(() => null)) as { by?: MusterMember; to?: { node: string; place: string; site?: string; level?: number; most?: number; ferry?: boolean }; stone?: unknown; ferry?: unknown } | null;
       if (!body?.by?.id || !body.to?.node) return Response.json({ error: "Nothing to muster for." }, { status: 400 });
       const kept = await this.ctx.storage.get<KeptMuster>("muster");
       if (kept && musterOpen(kept.muster)) {
@@ -155,7 +157,7 @@ export class HarborRoom extends DurableObject<Env> {
       const asked = this.here.players().filter((p) => p.id !== body.by!.id && !p.inside).map((p) => ({ id: p.id, name: p.name }));
       if (asked.length === 0) return Response.json({ alone: true });
       const muster = callMuster(crypto.randomUUID().slice(0, 8), memberFrom(body.by), body.to, asked, Date.now());
-      await this.ctx.storage.put("muster", { crewId, stone: body.stone, muster } satisfies KeptMuster);
+      await this.ctx.storage.put("muster", { crewId, stone: body.stone, ...(body.ferry === true ? { ferry: true } : {}), muster } satisfies KeptMuster);
       await this.ctx.storage.setAlarm(muster.deadline);
       this.here.broadcast({ type: "muster", muster });
       return Response.json({ muster });
@@ -289,7 +291,7 @@ export class HarborRoom extends DurableObject<Env> {
     const muster = settled.muster;
     kept = { ...kept, muster };
     await this.ctx.storage.put("muster", { ...kept, starting: true } satisfies KeptMuster);
-    const went = await openNode(this.env.DB, kept.crewId, muster.by.id, muster.node, musterGoing(muster, muster.left), kept.stone).catch((err: unknown) => ({ error: err instanceof Error ? err.message : "The map could not be made.", status: 409 as const }));
+    const went = await openNode(this.env.DB, kept.crewId, muster.by.id, muster.node, musterGoing(muster, muster.left), kept.stone, false, kept.ferry === true).catch((err: unknown) => ({ error: err instanceof Error ? err.message : "The map could not be made.", status: 409 as const }));
     // Those left behind do not come onto it with their party (zone-room.ts): only the ones the caller took.
     if (!("error" in went) && muster.left?.length) {
       try {

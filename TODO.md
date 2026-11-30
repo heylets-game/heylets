@@ -23,6 +23,9 @@ line off once it is done.
   rest, or move the ship's boarding hex one step back along the pier.
 - Ship numbers (`SHIPS` in `packages/world/src/voyage/ships.ts`) and the Brig's and Galleon's costs in
   `projects.ts` are first guesses: tune them once voyages are played.
+- The ferry (`FERRY` in `packages/world/src/voyage/ships.ts`: 15 gold a hero, the Sloop's reach and party) is a first
+  guess too. A hero who walks onto a ferry map later is counted against the crew's own ship, not the ferry's four
+  (`boardingProblem`, zone-room.ts), and the muster panel does not say the trip is by ferry (`Muster.ferry`).
 
 - The bestiary (PR #660, branch `claude/sparring-ring-mechanics-647bb6`, `packages/world/src/bestiary.ts`) builds an
   enemy's passive lines by hand. Have it use `enemyTraits` (`packages/world/src/enemytraits.ts`) for weaknesses

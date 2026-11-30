@@ -33,7 +33,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, cleanHull, mendCost, sailProblem, shipById, shipForRing, shipReaches, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
+import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, shipById, shipForRing, shipReaches, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
 import { HARBOR_SHIP, musterOpen } from "@gantt-quest/world";
 import { MusterPanel, useMuster } from "./Muster";
 import { api, type Chart, type ChartNode, type Me } from "../api";
@@ -458,7 +458,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   };
   // The crew's muster: asked for often here, since the atlas has no socket to be told by. When one this player is
   // ready for starts, the stone it took is gone from the pack.
-  const muster = useMuster(me.player.id, { poll: MUSTER_POLL_MS, onStart: () => void refresh(), go: (m) => void sailFor(m.node).then(() => (location.hash = `zone/${m.code}`)) });
+  const muster = useMuster(me.player.id, { poll: MUSTER_POLL_MS, onStart: () => void refresh(), go: (m) => void (m.ferry ? Promise.resolve() : sailFor(m.node)).then(() => (location.hash = `zone/${m.code}`)) });
   const mustering = !!muster.muster && musterOpen(muster.muster);
   /**
    * The crew's ship sails the way to a place or a passage on the chart, and resolves once she is in: along the routes
@@ -501,20 +501,21 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       setSailing(null);
     }
   };
-  const setOut = async (n: { id: string; zone?: string | null }) => {
+  const setOut = async (n: { id: string; zone?: string | null }, ferry = false) => {
     setBusy(true);
     setError(null);
     try {
       // A map already begun there is walked onto. A fresh one asks the crew first: whoever in town says they are
       // ready comes too, and the map is made (and the stone spent) when the muster starts. Alone in town, it starts at once.
-      const went = await api.callMuster(n.id, n.zone || !inSlot ? undefined : stoneKey(inSlot));
+      const went = await api.callMuster(n.id, n.zone || !inSlot ? undefined : stoneKey(inSlot), ferry);
       remember(n.id);
       if (went.code) {
         // A map others are on: walking on makes its enemies more, so the player is asked first.
         if (!(await joinOk(went))) return;
         // The stone is gone from the pack.
         void refresh();
-        await sailFor(n.id);
+        // (A ferry is no ship sailing out: nothing of hers is shown going.)
+        if (!ferry) await sailFor(n.id);
         location.hash = `zone/${went.code}`;
       } else muster.take(went.muster ?? null);
     } catch (e) {
@@ -571,6 +572,8 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       <button className="small" disabled={busy} title={`Each piece of wood mends ${HULL_PER_WOOD} of her hull. Mends as much as she needs, or as much as you have.`} onClick={() => void mendHull()}>Mend · {hullNeeds} wood</button>
     </p>
   ) : null;
+  /** The ferry is offered while her hull is holed through, to a place within its reach: the crew's own ship being unable to sail. */
+  const ferryTo = (n: { ring: number; name: string }) => !!chart?.ship && ferryOffered(shipDef, chart.ship.hull) && !ferryProblem(shipDef, chart.ship.hull, n.ring, n.name);
   const findHarbor = () => {
     const home = byId.get(ATLAS_HOME);
     if (home) show(home);
@@ -757,6 +760,12 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     </div>
                     {!begun && !inSlot && <p className="atlas-line muted">{!needs ? "No charter needed beside the Harbor." : held.length > 0 ? "Lay a charter in the slot to set out." : "It needs a charter, and you carry none. One can be drawn up at Charter & Trade in the Harbor."}</p>}
                     {!begun && shownBarred && <p className="atlas-line bad">{shownBarred}</p>}
+                    {!begun && shownBarred && ferryTo(shown) && (
+                      <p className="atlas-line muted">
+                        Or a ferry takes up to {FERRY.heroes} heroes there for {FERRY.fare} gold a hero.{" "}
+                        <button className="small" disabled={busy || mustering || (needs && !inSlot)} title={`While her hull is holed through, a ferry takes up to ${FERRY.heroes} heroes to islands up to ${FERRY.reach} landfalls out, for ${FERRY.fare} gold a hero, paid by whoever sets out. It does not cross open water nobody has cleared.`} onClick={() => void setOut(shown, true)}>Take the ferry</button>
+                      </p>
+                    )}
                     {!begun && !shownBarred && hullNote}
                     {shown.state === "beyond" && !begun && (
                       <p className="atlas-line">
