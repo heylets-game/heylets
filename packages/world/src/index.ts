@@ -53,6 +53,7 @@ export * from "./voyage/voyage";
 export * from "./muster";
 export * from "./voyage/ships";
 export * from "./atlasMap";
+export * from "./seaway";
 export * from "./lodestone";
 export * from "./townchest";
 export * from "./stonecraft";

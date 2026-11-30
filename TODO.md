@@ -23,6 +23,9 @@ line off once it is done.
   rest, or move the ship's boarding hex one step back along the pier.
 - Ship numbers (`SHIPS` in `packages/world/src/voyage/ships.ts`) and the Brig's and Galleon's costs in
   `projects.ts` are first guesses: tune them once voyages are played.
+- The ferry (`FERRY` in `packages/world/src/voyage/ships.ts`: 15 gold a hero, the Sloop's reach and party) is a first
+  guess too. A hero who walks onto a ferry map later is counted against the crew's own ship, not the ferry's four
+  (`boardingProblem`, zone-room.ts), and the muster panel does not say the trip is by ferry (`Muster.ferry`).
 
 - The bestiary (PR #660, branch `claude/sparring-ring-mechanics-647bb6`, `packages/world/src/bestiary.ts`) builds an
   enemy's passive lines by hand. Have it use `enemyTraits` (`packages/world/src/enemytraits.ts`) for weaknesses
@@ -72,8 +75,8 @@ line off once it is done.
   overboard climbs straight back: the plan's rule (hauled back at the stern next round, hurt and Slowed) is not built.
   The spitting squid (`squid` in `content.ts`) never moves: a `swims` flag that lets sea creatures move through the
   water ring is still to do.
-- The crew's ship on the atlas (`atlas/AtlasSea.ts`) sails straight along the routes' dashes, so she crosses the
-  islands they cross: she could keep to the water, round the coasts.
+- The ferry (`render/ferry.ts`) lies by the ship on the atlas and sails in her place, but it is not moored in the
+  Harbor itself, and the four seats (`FerryModel.seats`) are never filled: the crew could be seen aboard.
 - The kraken (`kraken` and `kraken_arm` in `packages/world/src/content.ts`, their abilities in
   `zone/enemyabilities.ts`) is balanced by first guesses: its hp, how many arms a party meets (`retinue`), the
   level it comes from (`from` in `voyage/trouble.ts`), what Crushing Hold and Mast Grip take off her hull, how

@@ -34,8 +34,8 @@ export function atlasRoutes(app: GameApp): void {
     const [crew, character] = await Promise.all([crewFor(c.env.DB, player.id), getCharacter(c.env.DB, player.id)]);
     if (!crew) return c.json({ error: "You are not in a crew." }, 403);
     if (character?.status !== "active") return c.json({ error: "Create a character first." }, 409);
-    const body = await c.req.json<{ node?: unknown; stone?: unknown }>().catch(() => ({}) as { node?: unknown; stone?: unknown });
-    const went = await openNode(c.env.DB, crew.id, player.id, body.node, (await harborParty(c.env, crew.id, player.id)).length, body.stone);
+    const body = await c.req.json<{ node?: unknown; stone?: unknown; ferry?: unknown }>().catch(() => ({}) as { node?: unknown; stone?: unknown; ferry?: unknown });
+    const went = await openNode(c.env.DB, crew.id, player.id, body.node, (await harborParty(c.env, crew.id, player.id)).length, body.stone, false, body.ferry === true);
     if ("error" in went) return c.json({ error: went.error }, went.status);
     // Crewmates looking at the chart see that someone has put in there.
     if (went.fresh) c.executionCtx.waitUntil(refreshHarbor(c.env, crew.id));
@@ -76,15 +76,17 @@ export function atlasRoutes(app: GameApp): void {
     const [crew, character] = await Promise.all([crewFor(c.env.DB, player.id), getCharacter(c.env.DB, player.id)]);
     if (!crew) return c.json({ error: "You are not in a crew." }, 403);
     if (character?.status !== "active") return c.json({ error: "Create a character first." }, 409);
-    const body = await c.req.json<{ node?: unknown; stone?: unknown }>().catch(() => ({}) as { node?: unknown; stone?: unknown });
-    const seen = await scoutNode(c.env.DB, crew.id, body.node, body.stone);
+    const body = await c.req.json<{ node?: unknown; stone?: unknown; ferry?: unknown }>().catch(() => ({}) as { node?: unknown; stone?: unknown; ferry?: unknown });
+    // By ferry (the crew's ship is holed through): the caller pays its fare, as it is asked here and again when the map is made.
+    const ferry = body.ferry === true;
+    const seen = await scoutNode(c.env.DB, crew.id, body.node, body.stone, ferry ? { by: player.id } : undefined);
     if ("error" in seen) return c.json({ error: seen.error }, seen.status);
     if ("live" in seen) return c.json({ code: seen.live, fresh: false, ...(await othersOn(c.env.DB, crew.id, player.id, seen.live)) });
     // Whoever calls it brings their party, and the muster counts them all.
-    const called = await musterRoom(c.env, crew.id, "/call", { by: { id: player.id, name: character.name, party: await partyNamed(c.env.DB, player.id) }, to: seen, stone: body.stone });
+    const called = await musterRoom(c.env, crew.id, "/call", { by: { id: player.id, name: character.name, party: await partyNamed(c.env.DB, player.id) }, to: seen, stone: body.stone, ferry });
     if (called.json.alone) {
       // Alone in town, but perhaps with a party: the map is made for all of them.
-      const went = await openNode(c.env.DB, crew.id, player.id, body.node, await heroesOf(c.env.DB, [player.id]), body.stone);
+      const went = await openNode(c.env.DB, crew.id, player.id, body.node, await heroesOf(c.env.DB, [player.id]), body.stone, false, ferry);
       if ("error" in went) return c.json({ error: went.error }, went.status);
       if (went.fresh) c.executionCtx.waitUntil(refreshHarbor(c.env, crew.id));
       return c.json(went);

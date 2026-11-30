@@ -344,12 +344,12 @@ export const api = {
   /** Make landfall where a voyage was bound, once she is through: the map there to go to. */
   landfall: (code: string) => request<{ code: string; fresh: boolean }>("/api/atlas/landfall", { code }),
   /** Set out for a place (the map the crew is fighting through there, or a fresh one), with the lodestone put into its slot (what it carries, joined with "+"; "" for a plain one). It comes out of your pack. */
-  openNode: (node: string, stone?: string) => request<{ code: string; fresh: boolean } & JoinNews>("/api/atlas/open", { node, stone }),
+  openNode: (node: string, stone?: string, ferry?: boolean) => request<{ code: string; fresh: boolean } & JoinNews>("/api/atlas/open", { node, stone, ...(ferry ? { ferry } : {}) }),
   /**
    * Set out for a place, asking the crew first. Gives the map's `code` where nobody needs asking (a map already
    * begun there, or nobody else in town), and otherwise the `muster` that was called: the map is made when it starts.
    */
-  callMuster: (node: string, stone?: string) => request<{ code?: string; muster?: Muster } & JoinNews>("/api/atlas/muster", { node, stone }),
+  callMuster: (node: string, stone?: string, ferry?: boolean) => request<{ code?: string; muster?: Muster } & JoinNews>("/api/atlas/muster", { node, stone, ...(ferry ? { ferry } : {}) }),
   /** The crew's muster, if one is on or ended a moment ago. */
   muster: () => request<{ muster: Muster | null }>("/api/atlas/muster"),
   /** Answer the crew's muster: "ready" or "no"; for whoever called it, "start" (with who stays behind, if too many are ready) or "cancel". */

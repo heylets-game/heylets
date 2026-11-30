@@ -134,6 +134,10 @@ export const LOOKS: Record<string, Look> = {
   // yellow oilskin raincoat with the hood up over a navy jersey, a grizzled full beard and a scowl, and black sea
   // boots; empty-handed. (Old Moss wears oilskins too, but a sou'wester and no hood or beard.)
   keeper_fishmonger: { skin: "#c98f68", hair: "#8a8a86", body: "#25324a", legs: "#2a2f38", accent: "#f2c230", hat: "hood", hatColor: "#f2c230", hoodTrim: "#c99a1a", weapon: "none", coat: true, coatColor: "#f2c230", coatTrim: "#c99a1a", beard: "full", mustache: "bushy", eyes: "fierce", nose: "broad", boots: "#16181c" },
+  // The boatman who pilots the crew's ferry (packages/world/src/voyage/ships.ts, FERRY): a weathered man in a navy
+  // watch cap, a striped jersey under a brown leather vest, a walrus mustache and tall boots, empty-handed (his
+  // hands are on the tiller: figures.ts `grip`).
+  keeper_ferryman: { skin: "#b9805a", hair: "#7a6a58", body: "#e3dccb", legs: "#4a4034", accent: "#c99a3a", hat: "watchcap", hatColor: "#2d3a5a", weapon: "none", stripes: "#2d3a5a", vest: "#6b4a2e", mustache: "walrus", nose: "broad", boots: "#2a2220" },
   // Nell Ashby, who sells wallpaper, floors and roof colours from her stall by the market stall (packages/world/src/
   // finishes.ts): auburn hair up in a bun out of the paste, a cream blouse under a sage waistcoat, a terracotta
   // apron with her shears in its pocket, and a roll of paper in her hand.

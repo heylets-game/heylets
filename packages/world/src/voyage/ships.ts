@@ -114,6 +114,33 @@ export function reachProblem(ship: ShipDef, ring: number, place: string): string
   return `${place} lies too far out for the ${ship.name}: she sails no further than ${far} from the Harbor. The ${needs.name} will reach it, once the crew has built her at the works.`;
 }
 
+// ---------- the ferry ----------
+
+/**
+ * The ferry: what takes a crew to the islands while its own ship is holed through (hull 0) and cannot sail. It is
+ * the Sloop's size (her reach, her party) and never more, whatever ship the crew owns; and it is paid for, so mending
+ * the ship stays the cheaper way. It only visits landfalls: a sea passage is fought on the ship's own deck, so an
+ * island past water nobody has cleared is out of its reach.
+ *
+ * TUNING VALUE. `fare` (gold a hero) is a first guess, to be tuned as it is used.
+ */
+export const FERRY: ShipDef & { fare: number } = { ...STARTING_SHIP, id: "ferry", name: "Ferry", blurb: "A hired boat out of the Harbor: it takes a small party to the nearer islands when the crew's own ship is laid up.", fare: 15 };
+
+/** What the ferry charges for this many heroes. */
+export const ferryFare = (heroes: number): number => FERRY.fare * Math.max(1, Math.round(heroes));
+
+/** Whether the crew's ship is holed through, so that the ferry may be taken. (`hull` is as stored: see `cleanHull`.) */
+export const ferryOffered = (ship: ShipDef, hull: unknown): boolean => cleanHull(ship, hull) <= 0;
+
+/**
+ * Why the crew may not take the ferry to a place this far out, in words for the crew; or null if it may: their own
+ * ship can still sail, or the place lies beyond the ferry's reach.
+ */
+export function ferryProblem(ship: ShipDef, hull: unknown, ring: number, place: string): string | null {
+  if (!ferryOffered(ship, hull)) return `The ${ship.name} can still sail: the ferry only takes a crew whose ship is holed through.`;
+  return reachProblem(FERRY, ring, place);
+}
+
 // ---------- how many go ashore ----------
 
 /**

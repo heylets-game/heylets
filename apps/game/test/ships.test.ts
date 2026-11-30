@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ATLAS_HOME, HULL_PER_WOOD, SHIPS, atlasNodeById, atlasPassages, passageId, crewShip, projectById, stoneItem, type AtlasNode, type ZoneOptions } from "@gantt-quest/world";
+import { ATLAS_HOME, FERRY, HULL_PER_WOOD, SHIPS, atlasNodeById, atlasPassages, atlasView, atlasWay, passageId, crewShip, projectById, stoneItem, type AtlasNode, type ZoneOptions } from "@gantt-quest/world";
 import { atlasSeed, clearNode, openNode, scoutNode } from "../src/server/atlas";
 import { harborBoard } from "../src/server/db";
 import { mendShip, shipOf } from "../src/server/db/ships";
@@ -318,5 +318,96 @@ describe("a voyage's wear on the hull", () => {
     const options = JSON.parse((await getZoneRow(db, went.code))!.options_json) as ZoneOptions;
     expect(options.voyage).toMatchObject({ ship: "sloop", hull: sloop.hull, sound: sloop.hull - 12 });
     void place;
+  });
+});
+
+describe("the ferry, while her hull is holed through", () => {
+  const gold = (who: string) => (sql.prepare("SELECT gold FROM characters WHERE player_id = ?").get(who) as { gold: number }).gold;
+  const setGold = (who: string, n: number) => sql.prepare("UPDATE characters SET gold = ? WHERE player_id = ?").run(n, who);
+  const zones = () => (sql.prepare("SELECT COUNT(*) AS n FROM zones").get() as { n: number }).n;
+  const partyOf = async (code: string) => (JSON.parse((await getZoneRow(db, code))!.options_json) as ZoneOptions).party;
+  /** A landfall one ring out whose way needs no sea passage sailed first (most of those by the Harbor). */
+  const beside = node("1,0");
+  const byFerry = (who: string, id: string, party: number) => openNode(db, CREW, who, id, party, undefined, false, true);
+
+  it("is only for a crew whose ship is holed through: a ship that can sail is not replaced by it", async () => {
+    setGold("ann", 100);
+    expect(await byFerry("ann", beside.id, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/Sloop can still sail/) });
+    wear("sloop", 1);
+    expect(await byFerry("ann", beside.id, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/can still sail/) });
+    expect(await scoutNode(db, CREW, beside.id, undefined, { by: "ann" })).toMatchObject({ status: 409 });
+    expect(gold("ann")).toBe(100);
+    expect(zones()).toBe(0);
+  });
+
+  it("takes a holed ship's crew to an island for a fare a hero, as many as a Sloop carries", async () => {
+    wear("sloop", 0);
+    setGold("ann", 200);
+    expect(await scoutNode(db, CREW, beside.id, undefined, { by: "ann" })).toMatchObject({ most: FERRY.heroes });
+    // Three go: three fares.
+    const three = await byFerry("ann", beside.id, 3);
+    if ("error" in three) throw new Error(three.error);
+    expect(three.fresh).toBe(true);
+    expect(await partyOf(three.code)).toBe(3);
+    expect(gold("ann")).toBe(200 - 3 * FERRY.fare);
+    // A party of six is only four on the ferry, so it is four fares, even for a Galleon's crew.
+    sql.prepare("DELETE FROM atlas_nodes WHERE crew_id = ?").run(CREW);
+    sql.prepare("DELETE FROM zones WHERE crew_id = ?").run(CREW);
+    launch("galleon");
+    wear("galleon", 0);
+    setGold("ann", 200);
+    const six = await byFerry("ann", beside.id, 6);
+    if ("error" in six) throw new Error(six.error);
+    expect(await partyOf(six.code)).toBe(FERRY.heroes);
+    expect(gold("ann")).toBe(200 - FERRY.heroes * FERRY.fare);
+  });
+
+  it("takes nothing when it will not go: too little gold, too far out, or open water", async () => {
+    wear("sloop", 0);
+    // Not enough gold for the party: nothing is made and nothing is taken.
+    setGold("ann", 20);
+    expect(await byFerry("ann", beside.id, 3)).toMatchObject({ status: 409, error: expect.stringMatching(/takes 15 gold a hero: 45 for a party of 3, and you have 20/) });
+    expect(await scoutNode(db, CREW, beside.id, undefined, { by: "ann" })).toMatchObject({ most: FERRY.heroes });
+    setGold("ann", 10);
+    expect(await scoutNode(db, CREW, beside.id, undefined, { by: "ann" })).toMatchObject({ status: 409, error: expect.stringMatching(/you have 10/) });
+    // Further out than a Sloop goes.
+    setGold("ann", 500);
+    const far = await reached(5);
+    expect(await byFerry("ann", far.id, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/too far out for the Ferry/) });
+    expect(gold("ann")).toBe(500);
+    expect(zones()).toBe(0);
+  });
+
+  it("does not sail open water: neither a passage itself, nor an island whose way crosses water nobody has cleared", async () => {
+    wear("sloop", 0);
+    setGold("ann", 500);
+    // The six landfalls beside the Harbor, cleared: the islands past them lie across water with something on it.
+    const seed = atlasSeed(CREW);
+    const ring1 = atlasView(seed, new Set()).filter((n) => n.kind !== "harbor" && n.ring === 1).map((n) => n.id);
+    for (const id of ring1) await clearNode(db, CREW, id);
+    const cleared = new Set([ATLAS_HOME, ...ring1]);
+    const water = atlasPassages(seed, cleared).find((p) => p.kind !== "calm" && p.state === "open");
+    expect(water, "a sea passage with something on it").toBeDefined();
+    expect(await byFerry("ann", water!.id, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/open water/) });
+    const island = atlasView(seed, cleared).find((n) => {
+      if (n.kind === "harbor" || n.ring < 2 || n.ring > FERRY.reach!) return false;
+      const way = atlasWay(seed, cleared, n.id, []);
+      return way?.way === "beyond" && !!way.by && way.by.kind !== "calm";
+    });
+    expect(island, "an island in reach whose way crosses open water").toBeDefined();
+    expect(await byFerry("ann", island!.id, 1)).toMatchObject({ status: 409, error: expect.stringMatching(/open water/) });
+    expect(await scoutNode(db, CREW, island!.id, undefined, { by: "ann" })).toMatchObject({ status: 409, error: expect.stringMatching(/open water/) });
+    expect(gold("ann")).toBe(500);
+    expect(zones()).toBe(0);
+  });
+
+  it("is free to join a map the crew is already fighting through, and charges nothing for it", async () => {
+    setGold("ann", 100);
+    const went = await openNode(db, CREW, "ann", beside.id, 1);
+    if ("error" in went) throw new Error(went.error);
+    wear("sloop", 0);
+    setGold("bo", 100);
+    expect(await byFerry("bo", beside.id, 1)).toEqual({ code: went.code, fresh: false });
+    expect(gold("bo")).toBe(100);
   });
 });
