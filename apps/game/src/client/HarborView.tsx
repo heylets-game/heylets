@@ -576,7 +576,6 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     : hoverPoi.kind === "pub" ? (visitor ? `The pub: a traveling salesman is in. ${visitor.name}, ${visitor.trade}` : "The pub: food, drink, Old Tam and the dice table")
     : hoverPoi.kind === "works" ? "The works: crew projects"
     : hoverPoi.kind === "lighthouse" ? (lit ? "The lighthouse: it lights the way home" : lighthouseFill > 0 ? "The lighthouse going up, out on the point" : "A bare point over the wreck, where the lighthouse will stand")
-    : hoverPoi.kind === "fountain" ? "The fountain: the old waygate's ring, with water falling through it. The crew sails from the pier now"
     : hoverPoi.kind === "ship" ? (board.maps?.[0] ? `The crew's ${crewShip.name}: go aboard and sail out to ${board.maps[0].place}` : `The crew's ${crewShip.name}: go aboard to open the atlas and set out${nextHull ? `. The ${nextHull.name} is ${slipFill > 0 ? "rising" : "to be built"} on the slipway beside her` : ""}`) + (hullNeeds > 0 ? `. Her hull is ${shipHull}/${crewShip.hull}: she is mended from the atlas` : "")
     : hoverPoi.kind === "apothecary" ? (apothecaryBuilt ? "The apothecary: potions and flasks, bought or brewed, and a keeper to haggle with" : "The apothecary's building site: a crew project at the works")
     : hoverPoi.kind === "lapidary" ? "Charter & Trade: charters drawn up and worked for the atlas, gems bought, and Hollis trading materials"
