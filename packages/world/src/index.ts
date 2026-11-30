@@ -51,6 +51,7 @@ export * from "./voyage/drift";
 export * from "./voyage/trouble";
 export * from "./voyage/voyage";
 export * from "./muster";
+export * from "./vote";
 export * from "./voyage/ships";
 export * from "./atlasMap";
 export * from "./seaway";

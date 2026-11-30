@@ -350,6 +350,8 @@ export const api = {
    * begun there, or nobody else in town), and otherwise the `muster` that was called: the map is made when it starts.
    */
   callMuster: (node: string, stone?: string, ferry?: boolean) => request<{ code?: string; muster?: Muster } & JoinNews>("/api/atlas/muster", { node, stone, ...(ferry ? { ferry } : {}) }),
+  /** Let go of a map the crew has begun, so setting out for its place makes a fresh one. Refused in a fight, or with a crewmate still out on it. */
+  abandonMap: (code: string) => request<{ code: string; place: string }>("/api/atlas/abandon", { code }),
   /** The crew's muster, if one is on or ended a moment ago. */
   muster: () => request<{ muster: Muster | null }>("/api/atlas/muster"),
   /** Answer the crew's muster: "ready" or "no"; for whoever called it, "start" (with who stays behind, if too many are ready) or "cancel". */

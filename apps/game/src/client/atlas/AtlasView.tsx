@@ -51,6 +51,7 @@ import { AtlasLayer, type AtlasMark, type AtlasRoute, type Rise } from "./AtlasL
 import { AtlasSea } from "./AtlasSea";
 import { hexToWorld } from "../render/WorldRenderer";
 import { dragSource, useDropTarget } from "../dragDrop";
+import { abandonMap } from "../abandonMap";
 import { joinOk } from "../joinWarning";
 import { TopBar, type TopBarItem } from "../ui/TopBar";
 import { ANCHOR, LEAVE, SACK, WRENCH } from "../ui/menuIcons";
@@ -550,6 +551,27 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       setBusy(false);
     }
   };
+  /** Let go of the map begun at a place (asked first), so setting out for it again makes a fresh one. The server refuses it in a fight, or with crewmates still out there. */
+  const abandon = async (n: { zone?: string | null }, place: string) => {
+    if (!n.zone) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (await abandonMap(n.zone, place)) {
+        // A map let go is no longer the one to sail back out to.
+        try {
+          if (sessionStorage.getItem("gq.atlas.zone") === n.zone) sessionStorage.removeItem("gq.atlas.zone");
+        } catch {
+          // Storage is off: nothing was kept.
+        }
+        await load();
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const dev = async (op: "clear" | "reset" | "stone", id?: string) => {
     setBusy(true);
     setError(null);
@@ -637,6 +659,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
               {error && <p className="bad" role="alert">{error}</p>}
               <p className="atlas-go">
                 <button className="primary" disabled={busy || (!sea.zone && (mustering || !!seaBarred))} onClick={() => void setOut(sea)}>{sea.zone ? "Join them" : "Set sail"}</button>
+                {sea.zone && <button className="small danger" disabled={busy} title="Let this voyage go: the crew starts these waters afresh next time" onClick={() => void abandon(sea, PASSAGES[sea.kind as Exclude<typeof sea.kind, "calm">].name)}>Abandon it</button>}
                 {me.devTools && <button className="small" disabled={busy} onClick={() => void dev("clear", sea.id)}>Dev: clear it</button>}
               </p>
             </>
@@ -807,6 +830,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     {error && <p className="bad" role="alert">{error}</p>}
                     <p className="atlas-go">
                       <button className="primary" disabled={busy || (!begun && (mustering || !!shownBarred || (needs && !inSlot)))} title={!begun && mustering ? "A muster is on: answer it first" : undefined} onClick={() => void setOut(shown)}>{begun ? "Join them" : "Set out"}</button>
+                      {begun && <button className="small danger" disabled={busy} title="Let this map go: the place stays here, and the crew starts it afresh next time" onClick={() => void abandon(shown, shown.name)}>Abandon it</button>}
                       {me.devTools && <button className="small" disabled={busy} onClick={() => void dev("clear", shown.id)}>Dev: clear it</button>}
                     </p>
                   </>

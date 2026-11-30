@@ -193,6 +193,8 @@ import { InitiativeStrip } from "./zone/InitiativeStrip";
 import "./zone/fight.css";
 import { LootPanel } from "./zone/LootPanel";
 import type { BackdropKind } from "./render/backdrop";
+import { confirmAbandon } from "./abandonMap";
+import { AbandonVote } from "./zone/AbandonVote";
 import { joinOk } from "./joinWarning";
 import { altName, useHeldKey } from "./heldKey";
 
@@ -690,6 +692,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     takeBack(told);
     uncut(told.entry, [], false);
     setAhead(told.ahead);
+  }, onVoteEnded: (why) => setNote(why), onAbandoned: (place) => {
+    // The crew has let this map go: home to the Harbor, with no map to sail back out to.
+    letGo.current = true;
+    goHome.current();
+    setNote(`${place} is let go: the crew starts it afresh next time.`);
   }, onSaid: (id, who, text) => {
     // Over the speaker's head for a few seconds, and in the log for good.
     renderer.current?.say(id, text);
@@ -3072,13 +3079,15 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     return () => clearTimeout(t);
   }, [zone.error, zone.clearError]);
 
+  /** The crew let this map go (abandonHere): leaving it does not leave it to sail back out to. */
+  const letGo = useRef(false);
   /** Back up to the Harbor: out of a cave, standing at its mouth. From a place on the atlas, back to the atlas. */
   const leave = () => {
     if (state?.options.tier) {
       // Off an atlas map by the longboat it was come ashore in: back aboard the ship, at her pier in the Harbor, which will take you out again.
       try {
         sessionStorage.setItem("gq.harborAt", `${HARBOR_SHIP.q},${HARBOR_SHIP.r}`);
-        if (zoneCleared(asState(state))) sessionStorage.removeItem("gq.atlas.zone");
+        if (letGo.current || zoneCleared(asState(state))) sessionStorage.removeItem("gq.atlas.zone");
         else sessionStorage.setItem("gq.atlas.zone", code);
       } catch {
         // Storage is off: the middle of the square it is.
@@ -3093,6 +3102,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     onLeave();
   };
   goHome.current = leave;
+  /**
+   * Abandon this map: asked first. Alone on it, that is done at once; with crewmates here, it is put to a vote of the crew
+   * on the map (the room counts it: vote.ts), and carrying it takes everyone home (`onAbandoned`, above).
+   */
+  const abandonHere = async () => {
+    const others = crew.some((m) => m.zone?.code === code && m.id !== selfId && !mine.some((u) => u.id === m.id));
+    if (await confirmAbandon(state?.options.name ?? `Map ${code}`, others)) zone.ballot("call");
+  };
   // Walked up to the landing to leave by it: once beside it and standing still (and the walk answered), away,
   // with nothing more to click. A fight breaking out calls it off, and so does any other click (see `click`).
   const leaveNow = useRef(leave);
@@ -3697,6 +3714,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         </div>
       )}
 
+      {zone.vote && selfId && <AbandonVote vote={zone.vote} you={state?.you ?? selfId} place={state?.options.name ?? `Map ${code}`} ballot={zone.ballot} />}
       {zone.error && <div className="toast">{zone.error}</div>}
       {note && !zone.error && <div className="toast note">{note}</div>}
 
@@ -3854,7 +3872,18 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               hint: !fighting ? "Back to the Harbor. The map stays as you left it." : fleeBlock ? `In a fight: you can leave once you could flee it. ${fleeBlock}` : "Flee the fight and go back to the Harbor.",
               disabled: fighting && !!fleeBlock,
               run: fighting ? fleeAndLeave : leave,
-            }]} />}
+            },
+        // A map the crew's own, not one from the dev toolbox: let go of it, to start the place afresh another time.
+        ...(state.options.tier || state.options.voyage || caves
+          ? [{
+              label: crew.some((m) => m.zone?.code === code && m.id !== selfId && !mine.some((u) => u.id === m.id)) ? "Vote to abandon" : caves ? "Abandon the cave" : "Abandon this map",
+              icon: LEAVE,
+              tone: "danger" as const,
+              hint: fighting || state.encounter ? "You can't let it go in a fight: see it through, or flee it first." : caves && !atMouth ? "Walk back to the cave mouth first." : "Give this map up and go back to the Harbor. With crewmates here, the crew votes on it. The place stays on the atlas, but is started afresh next time.",
+              disabled: fighting || !!state.encounter || !!zone.vote || (caves && !atMouth),
+              run: () => void abandonHere(),
+            }]
+          : [])]} />}
       >
         {enc && fighting ? null : quick}
       </HudBar>

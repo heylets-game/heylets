@@ -22,7 +22,7 @@ import { AttentionMark } from "./AttentionMark";
 import { PlaceTitle } from "./PlaceTitle";
 import { hasUnseen } from "../releases";
 import { OptionsMenu } from "./OptionsMenu";
-import { ANCHOR, LINK, PERSON, WRENCH } from "./ui/menuIcons";
+import { ANCHOR, LEAVE, LINK, PERSON, WRENCH } from "./ui/menuIcons";
 import { TopBar } from "./ui/TopBar";
 import { DragPanel } from "./DragPanel";
 import { HudBar } from "./ui/Hud";
@@ -49,6 +49,7 @@ import { WorksPanel } from "./works/WorksPanel";
 import { TownChest, readChestAhead } from "./chest/TownChest";
 import { label } from "./labels";
 import { xpEvents } from "./xpEvents";
+import { abandonMap } from "./abandonMap";
 import { RegularPanel } from "./RegularPanel";
 import { FinishesPanel } from "./FinishesPanel";
 import { useConversation } from "./useConversation";
@@ -677,6 +678,26 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     const full = board.maps?.some((m) => m.code === code) && !board.members.some((m) => mine.has(m.id) && m.zone?.code === code) ? ashoreProblem(crewShip, there, bringing) : null;
     void joinOk({ others: there > 0, ...(full ? { full } : bringing > room ? { room, bringing } : {}) }).then((ok) => ok && (location.hash = `zone/${code}`));
   };
+  /** Let go of a map the crew has open, from the game menu: asked first; the server refuses it in a fight or with crewmates out there. */
+  const abandon = (map: { code: string; place: string }) => {
+    abandonMap(map.code, map.place).then((gone) => {
+      if (!gone) return;
+      // Not "Sail back out" to it from this tab either.
+      try {
+        if (sessionStorage.getItem("gq.atlas.zone") === map.code) sessionStorage.removeItem("gq.atlas.zone");
+      } catch {
+        // Storage is off: nothing was kept.
+      }
+      setNote(`${map.place} is let go: the crew starts it afresh next time.`);
+    }, (e: Error) => setNote(e.message));
+  };
+  /** What stops the crew letting go of this map now (anyone fighting on it, or crewmates still out there), or null. */
+  const abandonBlock = (code: string): string | null => {
+    const mine = new Set(party?.ids ?? (you ? [you] : []));
+    const there = board.members.filter((m) => m.zone?.code === code && !mine.has(m.id));
+    if (board.members.some((m) => m.zone?.code === code && m.zone.fighting)) return "A fight is on there: it has to be seen through first.";
+    return there.length > 0 ? `${there.map((m) => m.name).join(" and ")} ${there.length === 1 ? "is" : "are"} still out there: bring ${there.length === 1 ? "them" : "everyone"} back first.` : null;
+  };
   const lastMap = (() => {
     try {
       return sessionStorage.getItem("gq.atlas.zone");
@@ -1084,6 +1105,11 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
             actions={[
               { label: copied ? "Invite link copied" : "Copy invite link", hint: "A link that brings a friend straight into your crew", icon: LINK, run: () => void copy(), stay: true },
               { label: me.player.email ? "Account" : "Save your progress", hint: me.player.email ?? "Guest account: not saved yet", tone: me.player.email ? undefined : "nudge", icon: PERSON, run: () => setAccount(true) },
+              // A map the crew has begun and nobody is working on: let go of it, so setting out there makes a fresh one.
+              ...(board.maps ?? []).map((m) => {
+                const block = abandonBlock(m.code);
+                return { label: `Abandon ${m.place}`, hint: block ?? "Let this map go. The place stays on the atlas, but the crew starts it afresh next time.", tone: "danger" as const, icon: LEAVE, disabled: !!block, run: () => abandon(m) };
+              }),
               ...(me.isAdmin ? [{ label: "Admin", icon: WRENCH, run: () => { location.hash = "#admin"; } }] : []),
             ]}
             reset={harbor.status !== "open" ? undefined : {

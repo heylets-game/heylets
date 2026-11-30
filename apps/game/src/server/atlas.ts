@@ -11,7 +11,8 @@
 import { FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, ferryFare, ferryProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Lodestone, type ZoneMod, type ZoneOptions } from "@gantt-quest/world";
 import { crewShipState, shipOf } from "./db/ships";
 import { spendStone } from "./lodestones";
-import { CAVE_IDLE_MS, createZoneRow, crewPlaces, getZoneRow, type ZoneRow } from "./zones";
+import { partyOf } from "./party";
+import { CAVE_IDLE_MS, createZoneRow, crewPlaces, getZoneRow, letGoZone, type ZoneRow } from "./zones";
 
 /** The seed of a crew's chart. */
 export const atlasSeed = (crewId: string): string => crewId;
@@ -64,7 +65,7 @@ const rowsOf = async (db: D1Database, crewId: string) =>
 /** The map still being fought through for a node: made for it, not cleared, and visited lately. Null if there is none. */
 async function liveZone(db: D1Database, code: string | null): Promise<string | null> {
   if (!code) return null;
-  const row = await db.prepare("SELECT code FROM zones WHERE code = ? AND status NOT IN ('cleared', 'lost') AND updated_at > ?").bind(code, Date.now() - CAVE_IDLE_MS).first<{ code: string }>();
+  const row = await db.prepare("SELECT code FROM zones WHERE code = ? AND status NOT IN ('cleared', 'lost', 'abandoned') AND updated_at > ?").bind(code, Date.now() - CAVE_IDLE_MS).first<{ code: string }>();
   return row?.code ?? null;
 }
 
@@ -79,7 +80,7 @@ async function liveZones(db: D1Database, codes: string[]): Promise<Set<string>> 
   const found = await Promise.all(
     parts.map((part) =>
       db
-        .prepare(`SELECT code FROM zones WHERE code IN (${part.map(() => "?").join(", ")}) AND status NOT IN ('cleared', 'lost') AND updated_at > ?`)
+        .prepare(`SELECT code FROM zones WHERE code IN (${part.map(() => "?").join(", ")}) AND status NOT IN ('cleared', 'lost', 'abandoned') AND updated_at > ?`)
         .bind(...part, since)
         .all<{ code: string }>(),
     ),
@@ -332,8 +333,43 @@ export async function clearNode(db: D1Database, crewId: string, nodeId: string):
 }
 
 /** Why someone of crew `crewId` (null: in no crew) may not walk onto this zone, or null if they may. A landfall is its crew's own. */
-export function enterProblem(zone: Pick<ZoneRow, "kind" | "crew_id">, crewId: string | null): string | null {
+export function enterProblem(zone: Pick<ZoneRow, "kind" | "crew_id"> & { status?: ZoneRow["status"] }, crewId: string | null): string | null {
+  if (zone.status === "abandoned") return "The crew has let that map go.";
   return zone.kind === "atlas" && zone.crew_id !== crewId ? "That landfall is on another crew's chart." : null;
+}
+
+/**
+ * Let go of a map the crew has begun, so that setting out for its place makes a fresh one, and the place stays on the
+ * chart to be taken up again (the chart's own state is worked out from the crew's id and what it has cleared: a map
+ * let go changes none of that). It goes for a landfall, a sea passage under way and a cave alike: anything of the crew's
+ * that `liveZone` would offer to go back to.
+ *
+ * Any of the crew may ask, from the Harbor or the atlas (on the map itself the crew votes: zone-room.ts), but not while a fight is on there, and not while another of
+ * the crew is still out on it (the asker's own party goes with them): it would pull the map out from under them. What
+ * a lodestone set into the place was spent when it was made, and is not given back.
+ */
+export async function abandonMap(db: D1Database, crewId: string, playerId: string, code: unknown): Promise<{ code: string; place: string } | { error: string; status: 400 | 403 | 409 }> {
+  if (typeof code !== "string") return { error: "Which map?", status: 400 };
+  const zone = await getZoneRow(db, code.toUpperCase());
+  if (!zone || zone.crew_id !== crewId || zone.kind === "dev") return { error: "That is not a map on your crew's chart.", status: 403 };
+  const place = placeName(crewId, zone.node);
+  if (zone.status === "cleared") return { error: `${place} is cleared: there is nothing to let go.`, status: 409 };
+  if (zone.status === "lost" || zone.status === "abandoned") return { error: "That map is over already.", status: 409 };
+  if (zone.status === "fight") return { error: "A fight is on there: see it through, or flee it first.", status: 409 };
+  const mine = new Set([playerId, ...(await partyOf(db, playerId))]);
+  const there = (await crewPlaces(db, crewId)).filter((m) => m.zone?.code === zone.code && !mine.has(m.id));
+  if (there.length > 0) return { error: `${there.map((m) => m.name).join(" and ")} ${there.length === 1 ? "is" : "are"} still out there: bring ${there.length === 1 ? "them" : "everyone"} back first.`, status: 409 };
+  // A fight breaking out between the reads above and this write leaves it alone.
+  if (!(await letGoZone(db, zone.code))) return { error: "Something changed there just then. Try again.", status: 409 };
+  return { code: zone.code, place };
+}
+
+/** What a map made for a place on this crew's chart is called (a cave has no place on it). */
+function placeName(crewId: string, node: string | null): string {
+  if (!node) return "the cave";
+  const seed = atlasSeed(crewId);
+  const passage = atlasPassageById(seed, node);
+  return passage ? passageName(passage) : (atlasNodeById(seed, node)?.name ?? "the map");
 }
 
 // ---------- the dev toolbox ----------

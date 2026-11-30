@@ -3,13 +3,13 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ATLAS_HOME, GEM_PRICE, PLAIN_STONE_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsStone, rerollCost, stoneItem, temperCost, type ZoneMod, type ZoneOptions, atlasPassage, atlasWay } from "@gantt-quest/world";
-import { atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, makeLandfall, openNode, scoutNode } from "../src/server/atlas";
+import { ATLAS_HOME, GEM_PRICE, PLAIN_STONE_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsStone, rerollCost, stoneItem, temperCost, type ZoneMod, type ZoneOptions, atlasPassage, atlasWay, createZone } from "@gantt-quest/world";
+import { abandonMap, atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, makeLandfall, openNode, scoutNode } from "../src/server/atlas";
 import { applyZoneGrant, carryState, sellMaterial } from "../src/server/db";
 import { sellGems } from "../src/server/lapidary";
 import { attuneStone, cutStone, fuseStones, gainStone, lodestonesOf, rerollStone, temperStone } from "../src/server/lodestones";
 import { chestBuyTab, chestColorTab, chestFor, chestMoveTab, chestPutGear, chestPutStack, chestRenameTab, chestTakeGear, chestTakeStack } from "../src/server/townchest";
-import { CAVE_IDLE_MS, getZoneRow } from "../src/server/zones";
+import { CAVE_IDLE_MS, getZoneRow, saveZoneStatement, setPresence } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 
 let sql: DatabaseSync;
@@ -240,6 +240,51 @@ describe("scouting a place before a muster is called for it", () => {
     expect(await scoutNode(db, CREW, far)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a charter/) });
     expect(await scoutNode(db, CREW, far, "")).toEqual(placeOf(far));
     expect(everything()).toBe(later);
+  });
+});
+
+describe("abandoning a map", () => {
+  it("lets the place go back to being set out for afresh, and keeps it on the chart", async () => {
+    const node = first();
+    const a = await went(node);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toEqual({ code: a.code, place: atlasNodeById(atlasSeed(CREW), node)!.name });
+    expect((await getZoneRow(db, a.code))!.status).toBe("abandoned");
+    // Still an open place, with no map on it: setting out makes another, with a different code.
+    const chart = (await chartFor(db, CREW)).nodes.find((n) => n.id === node)!;
+    expect(chart.state).toBe("open");
+    expect(chart.zone).toBeUndefined();
+    expect(await scoutNode(db, CREW, node)).toMatchObject({ node });
+    const b = await openNode(db, CREW, "bo", node, 2);
+    expect(b).toMatchObject({ fresh: true });
+    expect((b as { code: string }).code).not.toBe(a.code);
+    // Nobody walks onto the old one by its code, and the room saving after it does not reopen it.
+    expect(enterProblem((await getZoneRow(db, a.code))!, CREW)).toMatch(/let that map go/);
+    const row = (await getZoneRow(db, a.code))!;
+    await saveZoneStatement(db, createZone(row.code, row.seed, JSON.parse(row.options_json) as ZoneOptions)).run();
+    expect((await getZoneRow(db, row.code))!.status).toBe("abandoned");
+  });
+
+  it("is refused in a fight, with a crewmate still out there, for another crew's map, and when the map is over", async () => {
+    const node = first();
+    const a = await went(node);
+    // Bo is out on it: not Ann's to pull from under them. Her own party would go with her.
+    await setPresence(db, "bo", a.code, false);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ status: 409, error: expect.stringMatching(/Bo is still out there/) });
+    // Ann herself being out there is no bar.
+    await setPresence(db, "bo", "ZZZZ", false);
+    await setPresence(db, "ann", a.code, false);
+    sql.prepare("UPDATE zones SET status = 'fight' WHERE code = ?").run(a.code);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ status: 409, error: expect.stringMatching(/fight/) });
+    sql.prepare("UPDATE zones SET status = 'open' WHERE code = ?").run(a.code);
+    expect(await abandonMap(db, OTHER, "cy", a.code)).toMatchObject({ status: 403 });
+    expect(await abandonMap(db, CREW, "ann", 7)).toMatchObject({ status: 400 });
+    expect(await abandonMap(db, CREW, "ann", "NOPE")).toMatchObject({ status: 403 });
+    expect((await getZoneRow(db, a.code))!.status).toBe("open");
+    // Let go once, it is over: a second ask is refused, and so is one for a map already cleared.
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ code: a.code });
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ status: 409 });
+    sql.prepare("UPDATE zones SET status = 'cleared' WHERE code = ?").run(a.code);
+    expect(await abandonMap(db, CREW, "ann", a.code)).toMatchObject({ status: 409, error: expect.stringMatching(/cleared/) });
   });
 });
 
