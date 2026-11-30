@@ -7,10 +7,6 @@ line off once it is done.
 ## Combat
 
 - Merge the hero and enemy ability engines into one effect list (docs/combat-effects-design.md).
-- The poison flask's damage and the acid flask do not grow with their thrower yet: give each its `scales`
-  (`THROWABLES` in `packages/world/src/zone/kit.ts`, read by abilityscale.ts throwableFor). Oil, water and slime stay as
-  they are; a healing potion heals a share of max HP.
-
 ## Gear
 
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in

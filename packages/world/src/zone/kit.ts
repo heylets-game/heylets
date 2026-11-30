@@ -126,6 +126,11 @@ export interface Tactic {
    * Burst's spray. 0.5 is half as much. All of it unless said.
    */
   besideGrowth?: number;
+  /**
+   * With `knockback`: what a knock into a wall, a cliff or someone in the way does over its 1d4 (combat.ts push). It
+   * can grow, by the ability's stat (`scales` "knock"), as a Shove's does by Strength.
+   */
+  knock?: number;
   /** With `knockback`: the target saves (Strength) against being knocked back (Peal). */
   knockSave?: boolean;
   /** Single: no blow, but the enemy saves or is held for these turns: Slowed, or Stunned if it stands in water (Binding Kelp). */
@@ -522,7 +527,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Mage class abilities
   soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain", scales: [{ what: "heal", by: "int_stat", add: 1, per: 6 }] }),
   chain_lightning: spell(5, { shape: "chain", jumps: Infinity, chainSave: true, cooldown: 3, against: VS_WET, scales: [{ what: "damage", by: "int_stat", add: 1, per: 6 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, WET_GROWTH] }),
-  roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1, scales: [{ what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
+  roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1, knock: 0, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, weather: "wind" }),
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, sweep: true, surface: { kind: "water", rounds: 2 }, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
   // Rogue
@@ -583,9 +588,9 @@ export const TACTICS: Record<string, Tactic> = {
   encore: mend(5, { cost: 1, steady: 1, cooldown: 1, scales: [{ what: "heal", by: "agi", add: 1, per: 4 }, { what: "heal", by: "int_stat", add: 1, per: 6 }] }),
   blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 5 }] }),
   soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, soothe: { range: 2 }, scales: [{ what: "heal", by: "agi", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
-  peal: spell(4, { knockback: 1, knockSave: true, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
+  peal: spell(4, { knockback: 1, knock: 0, knockSave: true, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, ...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   clarion_call: mend(5, { cooldown: 2, ripple: 6, besideGrowth: 0.5, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }, { what: "heal", by: "agi", add: 1, per: 3 }] }),
-  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
+  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, knock: 0, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, ...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY, scales: [{ what: "rally.pct", by: "int_stat", add: 0.5, per: 5 }, { what: "rally.pct", by: "agi", add: 0.5, per: 5 }] },
   // Bard class abilities
   // Its to-hit is a buff and stays as it is: only the damage grows.
@@ -908,6 +913,8 @@ export interface ThrowableDef {
   condition?: { kind: Condition; rounds: number };
   /** A torch: lit and held in the off hand instead of drunk, and thrown it lies burning where it lands (light.ts). */
   light?: boolean;
+  /** What the save against it starts at, before its `scales` grow it (THROW_SAVE unless said: an acid flask's 10). */
+  save?: number;
   /** What the ground it leaves is grown by, before `scales` grow it (Tactic `ground`). */
   ground?: GroundPower;
   /**
@@ -920,7 +927,14 @@ export interface ThrowableDef {
 
 export const THROWABLES: Record<Throwable, ThrowableDef> = {
   healing: { name: "Healing potion", blurb: `Drink it, or throw it: it heals ${POTION_PCT}% of the max HP of whoever drinks it, or of everyone on the hexes it splashes, each their own.`, radius: 1, healPct: POTION_PCT, drink: true },
-  poison: { name: "Poison flask", blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it. Fire sets it off.", radius: 1, surface: { kind: "poison", rounds: 4 } },
+  poison: {
+    name: "Poison flask",
+    blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it, more for every 10 of your Dexterity. Fire sets it off.",
+    radius: 1,
+    surface: { kind: "poison", rounds: 4 },
+    ground: {},
+    scales: [{ what: "ground.damage", by: "dex", add: 1, per: 10 }],
+  },
   fire: {
     name: "Fire bomb",
     blurb: "Bursts into flame: damage to everyone near, and fire left burning for 2 rounds.",
@@ -939,7 +953,7 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
   },
   oil: { name: "Oil flask", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
   water: { name: "Water skin", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: 3 } },
-  acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. No pool is left behind.", radius: 1, damage: { n: 1, d: 6, plus: 0 }, condition: { kind: "exposed", rounds: 2 } },
+  acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it, both harder for every 5 of your Agility. No pool is left behind.", radius: 1, damage: { n: 1, d: 6, plus: 0 }, condition: { kind: "exposed", rounds: 2 }, save: 10, scales: [{ what: "damage", by: "agi", add: 1, per: 5 }, { what: "save_dc", by: "agi", add: 1, per: 5 }] },
   slime: { name: "Slime flask", blurb: "Leaves a sticky slick for 3 rounds: it costs a step more to cross and slows whoever walks into it.", radius: 1, surface: { kind: "slime", rounds: 3 } },
   torch: { name: "Torch", blurb: "Light it to hold in your off hand (1 AP) and see in the dark, with your shield set aside. Thrown, it lies burning where it lands, and sets oil alight.", radius: 0, light: true },
 };

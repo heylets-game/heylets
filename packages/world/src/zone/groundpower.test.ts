@@ -103,6 +103,20 @@ describe("ground grown by its maker", () => {
     expect(tiles.some((t) => t.kind === "fire") && tiles.some((t) => t.kind === "water")).toBe(true);
   });
 
+  it("the poison flask's pool hurts more with Dexterity, and acid hits and asks more with Agility, from a save of 10", () => {
+    const thrower = { stats: { str: 5, int_stat: 5, vit: 5, agi: 10, dex: 20, wis: 5 }, level: 1 };
+    expect(throwableFor(thrower, THROWABLES.poison, 12).ground).toEqual({ damage: 2 });
+    const acid = throwableFor(thrower, THROWABLES.acid, THROWABLES.acid.save!);
+    expect(THROWABLES.acid.save).toBe(10);
+    expect(acid.dc).toBe(10 + 2);
+    expect(acid.damage).not.toEqual(THROWABLES.acid.damage);
+  });
+
+  it("every ability that knocks into walls knocks harder with its stat", () => {
+    const bard = { stats: { str: 5, int_stat: 15, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 };
+    for (const id of ["peal", "bellows_blast", "roar_of_thunder"]) expect(tacticFor(bard, id).knock, id).toBe(3);
+  });
+
   it("a thrown flask grows with its thrower: its blast, the save against it and the ground it leaves", () => {
     const thrower = { stats: { str: 10, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 };
     // With no scales of its own it is as it is.

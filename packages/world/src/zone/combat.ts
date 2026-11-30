@@ -1198,7 +1198,7 @@ function useSingle({ ctx, unit, def, tactic, aim, wasUnseen }: AbilityUse): bool
   // Knocked back unless it saves (Peal), or at once (Roar of Thunder).
   let shoved = landed && !!tactic.knockback && !target.down;
   if (shoved && tactic.knockSave) shoved = !saveRoll(ctx, target, "str", saveDc(unit, def), `Resist ${def.name}`).ok;
-  if (shoved) knockBack(ctx, unit, target, tactic.knockback ?? 0);
+  if (shoved) knockBack(ctx, unit, target, tactic.knockback ?? 0, tactic.knock ?? 0);
   if (landed && tactic.pull && !target.down) pull(ctx, unit, target, tactic.pull);
   if (tactic.steal && landed) pocket(ctx, unit, target, tactic.steal.gold);
   if (tactic.inspire && landed) inspireNearest(ctx, unit, target);
@@ -1324,7 +1324,7 @@ function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean 
       // Pull of the Deep: whoever fails to brace is dragged under.
       if (tactic.drowns) drown(ctx, victim, tactic.drowns);
       // Bellows Blast: whoever fails to brace is blown back, away from the user.
-      knockBack(ctx, unit, victim, tactic.knockback ?? 0);
+      knockBack(ctx, unit, victim, tactic.knockback ?? 0, tactic.knock ?? 0);
     },
   });
   // A crate in it takes the lot: it cannot get out of the way.
@@ -2019,7 +2019,7 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
   // As the thrower throws it: its blast, its heal, the save against it and the ground it leaves, grown with them.
   // A smuggled bomb grows with whoever smuggled it, by the stats Contraband carries.
   const smuggledBy = contraband?.carried ? { stats: { ...(unit.stats ?? {}), ...contraband.carried } as Stats, level: unit.level } : unit;
-  const thrown = throwableFor(smuggledBy, def, THROW_SAVE);
+  const thrown = throwableFor(smuggledBy, def, def.save ?? THROW_SAVE);
   // A share of each one's own max HP, wherever in it they stand: it gets a fallen hero up. The enemy's dead stay dead.
   if (def.healPct) {
     for (const u of inIt) {
