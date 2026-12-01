@@ -57,6 +57,8 @@ import {
   type TideRequest,
 } from "@gantt-quest/world";
 import type { Env } from "./db";
+import { spendStatements } from "./db/spending";
+import { partyGold, shareCost, type Share } from "./purse";
 import { prepareXp, relayXp, xpMessage, xpOutcome } from "./harbor-xp";
 import { scoreStatements, type PubGame } from "./pub-scores";
 import { attended, sendTo } from "./walk-room";
@@ -267,25 +269,28 @@ export class StakeTable<G extends StakeGame, R extends { type: string }> impleme
     for (const { ws, player } of this.sockets(except)) sendTo(ws, { type: this.rules.name, table: game && this.rules.view(game, player.id) });
   }
 
-  private async gold(playerId: string): Promise<number> {
-    const row = await this.env.DB.prepare("SELECT gold FROM characters WHERE player_id = ?").bind(playerId).first<{ gold: number }>();
-    return row?.gold ?? 0;
+  /** The gold a seated player can stake: their party's between them (purse.ts). */
+  private gold(playerId: string): Promise<number> {
+    return partyGold(this.env.DB, playerId);
   }
 
   /**
-   * Take the ante from every seat, or from none: the one statement only
-   * touches any row if every seated player can afford it.
+   * Take the ante from every seat, or from none, each out of that player's
+   * party's purse (purse.ts): the first statement checks every hero's part,
+   * and each one after it runs only if the one before it did.
    */
   private async takeAntes(game: G): Promise<boolean> {
-    const ids = game.seats.map((s) => s.id);
-    const marks = ids.map((_, i) => `?${i + 2}`).join(",");
-    const [res] = await this.env.DB.batch([
-      this.env.DB.prepare(
-        `UPDATE characters SET gold = gold - ?1 WHERE player_id IN (${marks})
-         AND (SELECT COUNT(*) FROM characters WHERE player_id IN (${marks}) AND gold >= ?1) = ${ids.length}`,
-      ).bind(game.ante, ...ids),
-    ]);
-    return res.meta.changes === ids.length;
+    if (game.seats.length === 0) return true;
+    // One hero could pay toward two seats (each player's party is split on its own): their parts are added together.
+    const parts = new Map<string, Share>();
+    for (const shares of await Promise.all(game.seats.map((seat) => shareCost(this.env.DB, seat.id, { gold: game.ante })))) {
+      for (const share of shares) {
+        const had = parts.get(share.id);
+        parts.set(share.id, { ...share, gold: (had?.gold ?? 0) + share.gold });
+      }
+    }
+    const [res] = await this.env.DB.batch(spendStatements(this.env.DB, [...parts.values()]));
+    return res.meta.changes > 0;
   }
 
   /**

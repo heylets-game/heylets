@@ -4,7 +4,8 @@
 // client names only an index, never an item or a price.
 
 import { FURNISHINGS, SALESMAN_SLOT_MS, carryProblem, itemCells, nextSalesmanVisit, salesProblem, salesman, salesmanStock, salesmanVisitAt, type SalesEntry, type SalesmanId, type SalesmanVisit } from "@gantt-quest/world";
-import { carryState, crewFor, getCharacter, getHut, packHasRoomSql, paidFurnishingStatement, paidItemStatement, spendStatements } from "./db";
+import { carryState, crewFor, getCharacter, getHut, packHasRoomSql, paidFurnishingStatement, paidItemStatement, payStatements } from "./db";
+import { purseOf } from "./purse";
 
 export interface SalesmanView {
   /** The visitor in the pub now, if any, and their stock as this player sees it. */
@@ -50,8 +51,9 @@ export async function getSalesman(db: D1Database, playerId: string, force?: stri
     const next = nextSalesmanVisit(crew.id, at);
     return { here: null, next: next && { salesmanId: next.salesmanId, startsAt: next.startsAt } };
   }
-  const [bought, hut, carry] = await Promise.all([boughtOn(db, playerId, crew.id, visit), getHut(db, playerId), carryState(db, playerId)]);
-  const buyer = { gold: c.gold, resources: hut.resources, blueprints: hut.blueprints, bought };
+  // The gold and materials are the party's between them (purse.ts).
+  const [bought, hut, carry, purse] = await Promise.all([boughtOn(db, playerId, crew.id, visit), getHut(db, playerId), carryState(db, playerId), purseOf(db, playerId)]);
+  const buyer = { gold: purse.gold, resources: purse.resources, blueprints: hut.blueprints, bought };
   // Gear also has to fit in the pack.
   const entries = salesmanStock(crew.id, visit, playerId, c.class_id, c.level).map((e) => ({
     ...e,
@@ -67,9 +69,9 @@ export async function buyFromSalesman(db: D1Database, playerId: string, index: u
   if (typeof ctx === "string") return ctx;
   const { c, crew, visit } = ctx;
   if (!visit) return "Nobody is selling in the pub just now.";
-  const [bought, hut, carry] = await Promise.all([boughtOn(db, playerId, crew.id, visit), getHut(db, playerId), carryState(db, playerId)]);
+  const [bought, hut, carry, purse] = await Promise.all([boughtOn(db, playerId, crew.id, visit), getHut(db, playerId), carryState(db, playerId), purseOf(db, playerId)]);
   const entry = salesmanStock(crew.id, visit, playerId, c.class_id, c.level).find((e) => e.index === index);
-  const problem = salesProblem(entry, { gold: c.gold, resources: hut.resources, blueprints: hut.blueprints, bought });
+  const problem = salesProblem(entry, { gold: purse.gold, resources: purse.resources, blueprints: hut.blueprints, bought });
   if (problem || !entry) return problem ?? "There is nothing like that on the table.";
 
   const { goods } = entry;
@@ -86,7 +88,7 @@ export async function buyFromSalesman(db: D1Database, playerId: string, index: u
   if (!give) return "There is nothing like that on the table.";
 
   // The price and materials come from the derived stock, never from the request.
-  const spend = spendStatements(db, playerId, entry.price, entry.materials, isGear && carry ? packHasRoomSql(carry.limit, cells) : "1");
+  const spend = await payStatements(db, playerId, { gold: entry.price, resources: entry.materials }, isGear && carry ? packHasRoomSql(carry.limit, cells) : "1");
   const mark = db.prepare("INSERT INTO salesman_purchases (player_id, crew_id, visit, salesman, idx, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(playerId, crew.id, visit.visit, visit.salesmanId, entry.index, Date.now());
   try {
     // The purchase row's primary key makes a second buy fail the whole batch.

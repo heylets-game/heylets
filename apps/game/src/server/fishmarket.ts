@@ -19,6 +19,7 @@ import {
   BOOK_TITLE,
 } from "@gantt-quest/world";
 import { crewFor } from "./db";
+import { partyGold } from "./purse";
 import { partyOf } from "./party";
 
 export interface KeptFish {
@@ -101,7 +102,7 @@ export async function fishStock(db: D1Database, playerId: string): Promise<FishS
   const [board, rows, gold] = await Promise.all([
     boardFor(db, playerId),
     db.prepare("SELECT id, species, grams, mm, specimen, spot, caught_at, place FROM fish WHERE player_id = ? AND place IN ('icebox', 'trophy') ORDER BY caught_at DESC").bind(playerId).all<Row>(),
-    db.prepare("SELECT gold FROM characters WHERE player_id = ?").bind(playerId).first<{ gold: number }>(),
+    partyGold(db, playerId),
   ]);
   const kept = rows.results
     .filter((r) => FISH[r.species])
@@ -117,7 +118,7 @@ export async function fishStock(db: D1Database, playerId: string): Promise<FishS
     iceboxCapG: ICEBOX_G,
     trophyCap: TROPHY_SLOTS,
     board,
-    gold: gold?.gold ?? 0,
+    gold,
   };
 }
 

@@ -3,8 +3,9 @@
 // the gold only if the finish is not owned yet and the gold is there, so a double click cannot pay twice.
 
 import { BARE_FINISH, DECORATOR_SHUT, cleanFinish, decoratorOpen, finishBuyProblem, finishById, finishDay, finishSetProblem, finishStock, nextFinishDay, type FinishKind, type HutFinish } from "@gantt-quest/world";
-import { getCharacter } from "./db";
+import { getCharacter, payStatements } from "./db";
 import { homeCrewSql } from "./db/rows";
+import { partyGold } from "./purse";
 
 /** SQL: player ?1's hut in the world they are in now. Each world's hut is dressed on its own; the finishes bought are theirs in every world. */
 const HERE = `player_id = ?1 AND crew_id = ${homeCrewSql("?1")}`;
@@ -34,14 +35,14 @@ export interface FinishesView {
 }
 
 export async function finishesView(db: D1Database, playerId: string): Promise<FinishesView> {
-  const [owned, finish, c, hut] = await Promise.all([
+  const [owned, finish, gold, hut] = await Promise.all([
     ownedFinishes(db, playerId),
     hutFinish(db, playerId),
-    getCharacter(db, playerId),
+    partyGold(db, playerId),
     db.prepare(`SELECT 1 AS yes FROM huts WHERE ${HERE} AND plot IS NOT NULL AND bin_json IS NULL`).bind(playerId).first<{ yes: number }>(),
   ]);
   const now = Date.now();
-  return { owned, finish, gold: c?.gold ?? 0, hut: !!hut, stock: finishStock(finishDay(now)), restock: nextFinishDay(now) };
+  return { owned, finish, gold, hut: !!hut, stock: finishStock(finishDay(now)), restock: nextFinishDay(now) };
 }
 
 /** Buy a finish from Nell, for good: one she has out today, while she is at her stall (by day on the Harbor's clock). */
@@ -49,17 +50,17 @@ export async function buyFinish(db: D1Database, playerId: string, id: unknown): 
   if (!decoratorOpen(Date.now())) return DECORATOR_SHUT;
   const [c, owned] = await Promise.all([getCharacter(db, playerId), ownedFinishes(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = finishBuyProblem(id, owned, c.gold, finishStock(finishDay(Date.now())));
+  const gold = await partyGold(db, playerId);
+  const problem = finishBuyProblem(id, owned, gold, finishStock(finishDay(Date.now())));
   if (problem) return problem;
   const def = finishById(id as string)!;
+  // The finish id is checked against the catalogue just above, so it can be written into the guard.
   const [paid] = await db.batch([
-    db
-      .prepare("UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND status = 'active' AND gold >= ?2 AND NOT EXISTS (SELECT 1 FROM owned_finishes WHERE player_id = ?1 AND finish_id = ?3)")
-      .bind(playerId, def.price, def.id),
+    ...(await payStatements(db, playerId, { gold: def.price }, `NOT EXISTS (SELECT 1 FROM owned_finishes WHERE player_id = ?1 AND finish_id = '${def.id}')`)),
     db.prepare("INSERT OR IGNORE INTO owned_finishes (player_id, finish_id, bought_at) SELECT ?1, ?2, ?3 WHERE changes() > 0").bind(playerId, def.id, Date.now()),
   ]);
   if (paid.meta.changes === 0) return "You have that one already.";
-  return { gold: c.gold - def.price };
+  return { gold: gold - def.price };
 }
 
 /** Dress your hut's walls, floor or roof in a finish you own, or (null) take it off again. */

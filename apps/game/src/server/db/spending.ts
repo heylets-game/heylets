@@ -1,4 +1,4 @@
-// Spending gold and materials in D1, all or nothing (spendStatements),
+// Spending gold and materials in D1, all or nothing, out of the whole party's packs (payStatements, purse.ts),
 // and what a hut's owner spends them on: a furnishing crafted or bought, one
 // sold back to the stall, and a bigger hut.
 
@@ -18,6 +18,7 @@ import {
   type Resources,
 } from "@gantt-quest/world";
 import { prepareXp, xpOutcome, type XpResult } from "../harbor-xp";
+import { partyGold, purseOf, shareCost, type Cost, type Share } from "../purse";
 import { getCharacter } from "./characters";
 import { getHut } from "./huts";
 import { usedSql } from "./inventory";
@@ -26,26 +27,86 @@ import { homeCrewSql, inHomeSql, newFurnishingCrewSql, now } from "./rows";
 // ---------- huts: spending gold and materials ----------
 
 /**
- * Statements that take `gold` and `resources` from a player, all or nothing.
- * The first checks every amount (and `alsoIf`, if given) and takes the gold;
- * each one after it runs only if the one before it changed a row. Follow them
- * with whatever is being paid for, guarded by `changes() > 0` in the same way,
- * and run the lot as one batch: either everything happens or nothing does.
+ * Statements that take a price from the heroes who pay it (`shares`, as `splitCost` in purse.ts has it: the hero acting
+ * first, ?1 in `alsoIf`), all or nothing. The first checks every hero's part (and `alsoIf`, if given) and takes the
+ * first hero's gold; each one after it runs only if the one before it changed a row. Follow them with whatever is
+ * being paid for, guarded by `changes() > 0` in the same way, and run the lot as one batch: either everything happens
+ * or nothing does. `alsoIf` may be `changes() > 0` itself, to pay only if the statement before it did something.
  *
- * Amounts and `alsoIf` are inlined, so they must come from the catalogue,
- * never from a request.
+ * Build on `payStatements`, which splits the price over the party, rather than calling this alone. Amounts, kinds and
+ * `alsoIf` are inlined, so they must come from the catalogue, never from a request.
  */
-export function spendStatements(db: D1Database, playerId: string, gold: number, resources: Resources, alsoIf = "1"): D1PreparedStatement[] {
-  const kinds = RESOURCE_KINDS.filter((k) => (resources[k] ?? 0) > 0);
-  const amount = (n: number) => Math.max(0, Math.floor(n));
-  const enough = kinds.map((k) => `COALESCE((SELECT qty FROM resources WHERE player_id = ?1 AND kind = '${k}'), 0) >= ${amount(resources[k]!)}`);
-  const price = amount(gold);
+export function spendStatements(db: D1Database, all: readonly Share[], alsoIf = "1"): D1PreparedStatement[] {
+  const amount = (n: number | undefined) => Math.max(0, Math.floor(n ?? 0));
+  const kinds = (s: Share) => RESOURCE_KINDS.filter((k) => amount(s.resources[k]) > 0);
+  const items = (s: Share) => Object.entries(s.items).filter(([, n]) => amount(n) > 0);
+  // Only heroes who pay something are bound (one bound and never used is an error), but always the first: ?1.
+  const shares = all.filter((s, i) => i === 0 || amount(s.gold) > 0 || kinds(s).length > 0 || items(s).length > 0);
+  const text = (kind: string) => `'${kind.replace(/'/g, "''")}'`;
+  // Every hero is bound in the first statement, the hero acting as ?1; each statement after it binds only its own.
+  const enough = shares.flatMap((s, i) => {
+    const who = `?${i + 1}`;
+    return [
+      ...(i > 0 && amount(s.gold) > 0 ? [`COALESCE((SELECT gold FROM characters WHERE player_id = ${who} AND status = 'active'), 0) >= ${amount(s.gold)}`] : []),
+      ...kinds(s).map((k) => `COALESCE((SELECT qty FROM resources WHERE player_id = ${who} AND kind = '${k}'), 0) >= ${amount(s.resources[k])}`),
+      ...items(s).map(([k, n]) => `COALESCE((SELECT qty FROM consumables WHERE player_id = ${who} AND kind = ${text(k)}), 0) >= ${amount(n)}`),
+    ];
+  });
+  const [first, ...rest] = shares;
+  const price = amount(first.gold);
+  const takes = (s: Share, gold: boolean) => [
+    ...(gold && amount(s.gold) > 0 ? [db.prepare(`UPDATE characters SET gold = gold - ${amount(s.gold)} WHERE player_id = ? AND changes() > 0`).bind(s.id)] : []),
+    ...kinds(s).map((k) => db.prepare(`UPDATE resources SET qty = qty - ${amount(s.resources[k])} WHERE player_id = ? AND kind = '${k}' AND changes() > 0`).bind(s.id)),
+    ...items(s).map(([k, n]) => db.prepare(`UPDATE consumables SET qty = qty - ${amount(n)} WHERE player_id = ? AND kind = ${text(k)} AND changes() > 0`).bind(s.id)),
+  ];
   return [
     db
       .prepare(`UPDATE characters SET gold = gold - ${price} WHERE player_id = ?1 AND status = 'active' AND gold >= ${price} AND ${["(" + alsoIf + ")", ...enough].join(" AND ")}`)
-      .bind(playerId),
-    ...kinds.map((k) => db.prepare(`UPDATE resources SET qty = qty - ${amount(resources[k]!)} WHERE player_id = ?1 AND kind = '${k}' AND changes() > 0`).bind(playerId)),
+      .bind(...shares.map((s) => s.id)),
+    ...takes(first, false),
+    ...rest.flatMap((s) => takes(s, true)),
   ];
+}
+
+/** A hero's id or a stack's kind, written into SQL as text. They are ours (ids from the database, kinds from the catalogue), never a request's. */
+const sqlText = (v: string) => `'${v.replace(/'/g, "''")}'`;
+
+/**
+ * SQL that is true while every hero still holds their share of a price (ids written in as text): for a statement that
+ * decides something is paid for before it is taken, as an errand's claim does. Follow it with `takeSharesStatements`.
+ */
+export function sharesHeldSql(shares: readonly Share[]): string {
+  const parts = shares.flatMap((s) => {
+    const who = sqlText(s.id);
+    return [
+      ...(s.gold > 0 ? [`COALESCE((SELECT gold FROM characters WHERE player_id = ${who} AND status = 'active'), 0) >= ${Math.floor(s.gold)}`] : []),
+      ...RESOURCE_KINDS.filter((k) => (s.resources[k] ?? 0) > 0).map((k) => `COALESCE((SELECT qty FROM resources WHERE player_id = ${who} AND kind = '${k}'), 0) >= ${Math.floor(s.resources[k]!)}`),
+      ...Object.entries(s.items).filter(([, n]) => n > 0).map(([k, n]) => `COALESCE((SELECT qty FROM consumables WHERE player_id = ${who} AND kind = ${sqlText(k)}), 0) >= ${Math.floor(n)}`),
+    ];
+  });
+  return parts.length > 0 ? parts.join(" AND ") : "1";
+}
+
+/** Statements that take each hero's share, each only while `guard` (SQL on the hero acting, ?1) holds: what `sharesHeldSql` checked. */
+export function takeSharesStatements(db: D1Database, playerId: string, shares: readonly Share[], guard: string): D1PreparedStatement[] {
+  return shares.flatMap((s) => [
+    ...(s.gold > 0 ? [db.prepare(`UPDATE characters SET gold = gold - ${Math.floor(s.gold)} WHERE player_id = ?2 AND gold >= ${Math.floor(s.gold)} AND ${guard}`).bind(playerId, s.id)] : []),
+    ...RESOURCE_KINDS.filter((k) => (s.resources[k] ?? 0) > 0).map((k) => {
+      const n = Math.floor(s.resources[k]!);
+      return db.prepare(`UPDATE resources SET qty = qty - ${n} WHERE player_id = ?2 AND kind = '${k}' AND qty >= ${n} AND ${guard}`).bind(playerId, s.id);
+    }),
+    ...Object.entries(s.items).filter(([, n]) => n > 0).map(([k, n]) =>
+      db.prepare(`UPDATE consumables SET qty = qty - ${Math.floor(n)} WHERE player_id = ?2 AND kind = ${sqlText(k)} AND qty >= ${Math.floor(n)} AND ${guard}`).bind(playerId, s.id),
+    ),
+  ]);
+}
+
+/**
+ * Statements that take `cost` from `playerId`'s party (purse.ts), all or nothing, as `spendStatements` says. `extra`:
+ * materials earlier statements of the same batch put in the hero's own pack (shareCost).
+ */
+export async function payStatements(db: D1Database, playerId: string, cost: Cost, alsoIf = "1", extra?: Resources): Promise<D1PreparedStatement[]> {
+  return spendStatements(db, await shareCost(db, playerId, cost, extra), alsoIf);
 }
 
 /** What the owner has to build with at home: the pack's materials and everything in the hut's containers. */
@@ -55,14 +116,22 @@ export function atHome(hut: Pick<HutSummary, "resources" | "stash">): Resources 
   return all;
 }
 
+/** What the owner and their party have to build with: every pack's materials (purseOf) and everything in the owner's hut's containers. */
+export async function atHomeWithParty(db: D1Database, playerId: string, hut: Pick<HutSummary, "stash">): Promise<{ gold: number; resources: Resources }> {
+  const purse = await purseOf(db, playerId);
+  return { gold: purse.gold, resources: atHome({ resources: purse.resources, stash: hut.stash }) };
+}
+
 /**
  * Statements that bring out of the hut's containers whatever of `need` the
- * pack is short of, to run ahead of `spendStatements` in the same batch.
- * Each stack only moves if it still held that many; the spend checks the
- * pack again, so a stack that went elsewhere just leaves the cost unpaid.
+ * pack is short of, to run ahead of the price in the same batch, and what
+ * they bring (the price's `extra`: the rest of the party pays what is still
+ * short). Each stack only moves if it still held that many; the spend checks
+ * the pack again, so a stack that went elsewhere just leaves the cost unpaid.
  */
-function drawFromChests(db: D1Database, playerId: string, need: Resources, hut: Pick<HutSummary, "resources" | "stash">): D1PreparedStatement[] {
+function drawFromChests(db: D1Database, playerId: string, need: Resources, hut: Pick<HutSummary, "resources" | "stash">): { statements: D1PreparedStatement[]; drawn: Resources } {
   const out: D1PreparedStatement[] = [];
+  const drawn: Resources = {};
   for (const k of RESOURCE_KINDS) {
     let short = (need[k] ?? 0) - (hut.resources[k] ?? 0);
     for (const stack of hut.stash) {
@@ -70,6 +139,7 @@ function drawFromChests(db: D1Database, playerId: string, need: Resources, hut: 
       if (stack.kind !== k || stack.qty <= 0) continue;
       const take = Math.min(stack.qty, short);
       short -= take;
+      drawn[k] = (drawn[k] ?? 0) + take;
       out.push(
         db.prepare("UPDATE stash SET qty = qty - ?4 WHERE furnishing_id = ?1 AND player_id = ?2 AND kind = ?3 AND qty >= ?4").bind(stack.containerId, playerId, k, take),
         db
@@ -79,7 +149,13 @@ function drawFromChests(db: D1Database, playerId: string, need: Resources, hut: 
     }
   }
   if (out.length) out.push(db.prepare("DELETE FROM stash WHERE player_id = ? AND qty <= 0").bind(playerId));
-  return out;
+  return { statements: out, drawn };
+}
+
+/** Statements that pay `cost` out of the owner's pack, then their hut's containers, then their party's packs, all or nothing. */
+async function payAtHome(db: D1Database, playerId: string, cost: Cost, hut: Pick<HutSummary, "resources" | "stash">, alsoIf = "1"): Promise<D1PreparedStatement[]> {
+  const chests = drawFromChests(db, playerId, cost.resources ?? {}, hut);
+  return [...chests.statements, ...(await payStatements(db, playerId, cost, alsoIf, chests.drawn))];
 }
 
 /** A new furnishing into storage (the hut of the world they are in now; a boat, every world's), but only if the statement before it in the batch changed a row. */
@@ -94,11 +170,12 @@ export async function craftFurnishing(db: D1Database, playerId: string, defId: s
   const [c, hut] = await Promise.all([getCharacter(db, playerId), getHut(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
   // Crafting is done at home, so what is in the chests counts as well as what is in the pack.
-  const problem = craftProblem(defId, hut.blueprints, atHome(hut), hut.tier);
+  // So do the packs of the rest of the party.
+  const problem = craftProblem(defId, hut.blueprints, (await atHomeWithParty(db, playerId, hut)).resources, hut.tier);
   if (problem) return problem;
   const xp = await prepareXp(db, playerId, HARBOR_XP.craft);
   const recipe = FURNISHINGS[defId].recipe!;
-  const made = [...drawFromChests(db, playerId, recipe, hut), ...spendStatements(db, playerId, 0, recipe), paidFurnishingStatement(db, playerId, defId)];
+  const made = [...(await payAtHome(db, playerId, { resources: recipe }, hut)), paidFurnishingStatement(db, playerId, defId)];
   const res = await db.batch([...made, ...(xp?.statements() ?? [])]);
   // The materials went elsewhere between the check and the batch: nothing was spent.
   return res[made.length - 1].meta.changes > 0 ? { xp: xpOutcome(xp, res) } : "You no longer have the materials for that.";
@@ -109,9 +186,9 @@ export async function buyFurniture(db: D1Database, playerId: string, defId: stri
   const [c, hut] = await Promise.all([getCharacter(db, playerId), db.prepare(`SELECT tier FROM huts WHERE player_id = ?1 AND crew_id = ${homeCrewSql("?1")}`).bind(playerId).first<{ tier: number }>()]);
   if (c?.status !== "active") return "Create a character first.";
   // The biggest pieces wait for a bigger hut (a player with no hut yet has a Shack's worth of room).
-  const problem = buyFurnitureProblem(defId, c.gold, hut?.tier ?? 1);
+  const problem = buyFurnitureProblem(defId, await partyGold(db, playerId), hut?.tier ?? 1);
   if (problem) return problem;
-  const res = await db.batch([...spendStatements(db, playerId, FURNISHINGS[defId].price!, {}), paidFurnishingStatement(db, playerId, defId)]);
+  const res = await db.batch([...(await payStatements(db, playerId, { gold: FURNISHINGS[defId].price! })), paidFurnishingStatement(db, playerId, defId)]);
   return res[res.length - 1].meta.changes > 0 ? null : "Not enough gold.";
 }
 
@@ -161,14 +238,15 @@ export async function sellFurniture(db: D1Database, playerId: string, furnishing
 export async function upgradeHut(db: D1Database, playerId: string): Promise<string | { tier: number }> {
   const [c, hut] = await Promise.all([getCharacter(db, playerId), getHut(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = upgradeProblem(hut.tier, c.gold, atHome(hut));
+  const have = await atHomeWithParty(db, playerId, hut);
+  const problem = upgradeProblem(hut.tier, have.gold, have.resources);
   if (problem) return problem;
   const next = nextHutTier(hut.tier)!;
   // The tier is checked again inside the batch, so two requests at once cannot both pay.
   // The hut of the world they are in now, and they must be in one.
   const here = `player_id = ?1 AND crew_id = ${homeCrewSql("?1")}`;
   const stillThisTier = `${homeCrewSql("?1")} != '' AND COALESCE((SELECT tier FROM huts WHERE ${here}), ${HUT_TIERS[0].tier}) = ${Math.floor(hut.tier)}`;
-  const spend = [...drawFromChests(db, playerId, next.resources, hut), ...spendStatements(db, playerId, next.gold, next.resources, stillThisTier)];
+  const spend = await payAtHome(db, playerId, { gold: next.gold, resources: next.resources }, hut, stillThisTier);
   const res = await db.batch([
     ...spend,
     db

@@ -3,8 +3,9 @@
 // packages/world/src/fishfight.ts.
 
 import { BAIT_SALE, BOAT_SALE, RODS, baitBuyProblem, boatBuyProblem, bestRod, isBaitId, isBoatId, isRodId, rodBuyProblem, type BaitCounts, type BaitId, type RodId, type Vessel } from "@gantt-quest/world";
-import { getCharacter, paidFurnishingStatement } from "./db";
+import { getCharacter, paidFurnishingStatement, payStatements } from "./db";
 import { ownedVessel } from "./fishmarket";
+import { partyGold } from "./purse";
 
 /** How much of each kind of bait a player has. */
 export async function baitOf(db: D1Database, playerId: string): Promise<BaitCounts> {
@@ -31,10 +32,10 @@ export interface BaitCounter {
   gold: number;
 }
 
-/** What the counter shows: the bait, rods and boat a player has, and their gold. */
+/** What the counter shows: the bait, rods and boat a player has, and their party's gold (purse.ts). */
 export async function baitCounter(db: D1Database, playerId: string): Promise<BaitCounter> {
-  const [bait, rods, vessel, c] = await Promise.all([baitOf(db, playerId), rodsOf(db, playerId), ownedVessel(db, playerId), getCharacter(db, playerId)]);
-  return { bait, rods, vessel, gold: c?.gold ?? 0 };
+  const [bait, rods, vessel, gold] = await Promise.all([baitOf(db, playerId), rodsOf(db, playerId), ownedVessel(db, playerId), partyGold(db, playerId)]);
+  return { bait, rods, vessel, gold };
 }
 
 /**
@@ -45,16 +46,12 @@ export async function buyBoat(db: D1Database, playerId: string, kind: unknown): 
   if (!isBoatId(kind)) return "He doesn't sell that.";
   const [c, have] = await Promise.all([getCharacter(db, playerId), ownedVessel(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = boatBuyProblem(kind, have, c.gold);
+  const problem = boatBuyProblem(kind, have, await partyGold(db, playerId));
   if (problem) return problem;
   const price = BOAT_SALE[kind].price;
+  // `kind` is one of the boats (isBoatId), so it can be written into the guard.
   const [paid] = await db.batch([
-    db
-      .prepare(
-        `UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND status = 'active' AND gold >= ?2
-         AND NOT EXISTS (SELECT 1 FROM furnishings WHERE player_id = ?1 AND (def_id = ?3 OR def_id = 'rowboat'))`,
-      )
-      .bind(playerId, price, kind),
+    ...(await payStatements(db, playerId, { gold: price }, `NOT EXISTS (SELECT 1 FROM furnishings WHERE player_id = ?1 AND (def_id = '${kind}' OR def_id = 'rowboat'))`)),
     paidFurnishingStatement(db, playerId, kind),
   ]);
   if (paid.meta.changes === 0) return "That didn't go through. Try again.";
@@ -66,13 +63,12 @@ export async function buyRod(db: D1Database, playerId: string, kind: unknown): P
   if (!isRodId(kind) || kind === "cane") return "He doesn't sell that.";
   const [c, owned] = await Promise.all([getCharacter(db, playerId), rodsOf(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = rodBuyProblem(kind, owned, c.gold);
+  const problem = rodBuyProblem(kind, owned, await partyGold(db, playerId));
   if (problem) return problem;
   const price = RODS[kind].price;
+  // `kind` is one of the rods (isRodId), so it can be written into the guard.
   const [paid] = await db.batch([
-    db
-      .prepare("UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND status = 'active' AND gold >= ?2 AND NOT EXISTS (SELECT 1 FROM rods WHERE player_id = ?1 AND kind = ?3)")
-      .bind(playerId, price, kind),
+    ...(await payStatements(db, playerId, { gold: price }, `NOT EXISTS (SELECT 1 FROM rods WHERE player_id = ?1 AND kind = '${kind}')`)),
     db.prepare("INSERT INTO rods (player_id, kind) SELECT ?1, ?2 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO NOTHING").bind(playerId, kind),
   ]);
   if (paid.meta.changes === 0) return "That didn't go through. Try again.";
@@ -87,16 +83,12 @@ export async function buyBait(db: D1Database, playerId: string, kind: unknown): 
   if (!isBaitId(kind)) return "He doesn't sell that.";
   const [c, have] = await Promise.all([getCharacter(db, playerId), baitOf(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = baitBuyProblem(kind, have[kind] ?? 0, c.gold);
+  const problem = baitBuyProblem(kind, have[kind] ?? 0, await partyGold(db, playerId));
   if (problem) return problem;
   const sale = BAIT_SALE[kind];
+  // `kind` is one of the baits (isBaitId) and the numbers the catalogue's, so they can be written into the guard.
   const [paid] = await db.batch([
-    db
-      .prepare(
-        `UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND status = 'active' AND gold >= ?2
-         AND COALESCE((SELECT count FROM bait WHERE player_id = ?1 AND kind = ?3), 0) + ?4 <= ?5`,
-      )
-      .bind(playerId, sale.price, kind, sale.per, sale.max),
+    ...(await payStatements(db, playerId, { gold: sale.price }, `COALESCE((SELECT count FROM bait WHERE player_id = ?1 AND kind = '${kind}'), 0) + ${sale.per} <= ${sale.max}`)),
     db
       .prepare("INSERT INTO bait (player_id, kind, count) SELECT ?1, ?2, ?3 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET count = count + ?3")
       .bind(playerId, kind, sale.per),

@@ -13,7 +13,7 @@ import { SPOIL_STONES, STONE_MODS, cleanStone, rollStone, spoilStones } from "..
 import { makeRng } from "../rng";
 import { ZONE_MODS } from "./mods";
 import { ITEM_AP, AP_TURN } from "./kit";
-import { CHEST_PAY, SPOILS_ID, bountyPay, leaveBody, lootFor, lootIn, unlooted } from "./loot";
+import { CHEST_PAY, SPOILS_ID, bountyPay, leaveBody, lootFor, lootIn, partyPortions, unlooted } from "./loot";
 import { BOSS_LOOT, ENEMY_FAMILY, FAMILY_LOOT, rollBody, rollChest, rollSpoils, type Family } from "./spoils";
 import { stepZone, zoneView } from "./zone";
 import type { LootItem, LootSpot, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "./types";
@@ -551,6 +551,22 @@ describe("the spoils of a place the atlas made", () => {
     expect(Object.keys(view.loot)).toEqual(["ann"]);
     expect(lootIn(view, "ann2")).toEqual([]);
     expect(zoneView(state, "bo").loot!.find((s) => s.id === SPOILS_ID)!.shareOf).toBeUndefined();
+  });
+
+  it("hold half a portion a hero in a party's one share, rounded down and never less than one, each rolled for one of them", () => {
+    expect([1, 2, 3, 4, 5, 6].map(partyPortions)).toEqual([1, 1, 1, 2, 2, 3]);
+    let state = board({ tier: 3, name: "Gull Rock" });
+    // Ann plays four heroes together: their one share holds two portions, each with its charters (one at least).
+    for (const [i, id] of ["ann", "ann2", "ann3", "ann4"].entries()) hero(state, id, at(5, 3 + i)).party = "ann";
+    enemy(state, "bandit", at(8, 5));
+    state = win(startFight(state));
+    for (const id of ["ann", "ann2", "ann3", "ann4"]) unit(state, id).pos = spotOf(state, SPOILS_ID).pos;
+    state = must(state, look("ann3", SPOILS_ID));
+    const share = spotOf(state, SPOILS_ID).loot.ann;
+    expect(share.filter((item) => item.t === "stone").length).toBeGreaterThanOrEqual(2);
+    // Merged into one lot: one line of gold, however many portions.
+    expect(share.filter((item) => item.t === "gold")).toHaveLength(1);
+    expect(spotOf(state, SPOILS_ID).shareOf).toEqual({ ann: "ann", ann2: "ann", ann3: "ann", ann4: "ann" });
   });
 
   it("hold each hero's own share: what a good chest that far out would, and lodestones, never fewer than one", () => {

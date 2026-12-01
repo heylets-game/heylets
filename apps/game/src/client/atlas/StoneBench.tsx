@@ -62,7 +62,8 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<Lodestone | null>(null);
-  const held = me.lodestones ?? [];
+  // The charters and materials of the whole party: the bench works with any of them (server/purse.ts).
+  const held = me.purse?.lodestones ?? me.lodestones ?? [];
   const room = work === "fuse" ? FUSE_COUNT : 1;
   useEffect(() => setLaid([]), [work]);
 
@@ -77,7 +78,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
   };
   const one = bench[0] ?? null;
   const gold = me.character?.gold ?? 0;
-  const has = (kind: string, n: number) => (me.materials?.[kind as ResourceKind] ?? 0) >= n;
+  const has = (kind: string, n: number) => ((me.purse?.materials ?? me.materials)?.[kind as ResourceKind] ?? 0) >= n;
 
   const run = async (how: Work, go: () => Promise<{ made: Lodestone }>) => {
     setBusy(true);

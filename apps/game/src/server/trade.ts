@@ -29,6 +29,7 @@
 
 import { RESOURCE_KINDS, TRADE_TTL_MS, emptySide, itemCells, readTradeSide, sideIsEmpty, sideProblem, tradeRoomProblem, upgradedName, type Resources, type Slot, type TradeHoldings, type TradeLoad, type TradeSide } from "@gantt-quest/world";
 import { CELLS_SQL, carriedSql, carryState, type Env, type InventoryRow } from "./db";
+import { purseOf, shareCost, wholeCost, type Share } from "./purse";
 import { currentCrewSql } from "./db/rows";
 
 /** How long a settled or cancelled trade stays in the list, so both sides hear how it ended. */
@@ -104,23 +105,30 @@ const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 interface Party {
   name: string;
+  /** What they could trade: their own gear, and their party's gold and materials between them (purse.ts). */
   holdings: TradeHoldings;
+  /** The materials in their own pack: what takes up its squares. */
+  pack: TradeHoldings["resources"];
 }
 
 /** A player's name and everything they could trade, or null without an active character. */
 async function party(db: D1Database, playerId: string): Promise<Party | null> {
-  const [c, res, inv] = await db.batch([
-    db.prepare("SELECT name, gold FROM characters WHERE player_id = ? AND status = 'active'").bind(playerId),
-    db.prepare("SELECT kind, qty FROM resources WHERE player_id = ? AND qty > 0").bind(playerId),
-    db.prepare("SELECT id, name, upgrades, equipped, stored_in, slot, ref FROM inventory WHERE player_id = ?").bind(playerId),
+  const [[c, res, inv], purse] = await Promise.all([
+    db.batch([
+      db.prepare("SELECT name, gold FROM characters WHERE player_id = ? AND status = 'active'").bind(playerId),
+      db.prepare("SELECT kind, qty FROM resources WHERE player_id = ? AND qty > 0").bind(playerId),
+      db.prepare("SELECT id, name, upgrades, equipped, stored_in, slot, ref FROM inventory WHERE player_id = ?").bind(playerId),
+    ]),
+    purseOf(db, playerId),
   ]);
   const character = c.results[0] as { name: string; gold: number } | undefined;
   if (!character) return null;
   return {
     name: character.name,
+    pack: Object.fromEntries((res.results as { kind: string; qty: number }[]).map((r) => [r.kind, r.qty])),
     holdings: {
-      gold: character.gold,
-      resources: Object.fromEntries((res.results as { kind: string; qty: number }[]).map((r) => [r.kind, r.qty])),
+      gold: purse.gold,
+      resources: purse.resources,
       items: (inv.results as { id: number; name: string; upgrades: number; equipped: number; stored_in: number | null; slot: Slot; ref: string }[]).map((i) => ({
         id: i.id,
         name: upgradedName(i.name, i.upgrades),
@@ -176,8 +184,8 @@ async function refusal(db: D1Database, terms: Terms, viewer: string, sides?: { g
   for (const [who, p, mine, coming] of [[from, opener, out[from], out[to]], [to, other, out[to], out[from]]] as const) {
     const carry = await carryState(db, who);
     if (!carry) continue;
-    const full = tradeRoomProblem(carry, p.holdings.resources, mine, coming, who === viewer ? "You" : p.name);
-    if (full) return { error: full, reason: tradeRoomProblem(carry, p.holdings.resources, mine, coming, p.name) ?? full, final: false };
+    const full = tradeRoomProblem(carry, p.pack, mine, coming, who === viewer ? "You" : p.name);
+    if (full) return { error: full, reason: tradeRoomProblem(carry, p.pack, mine, coming, p.name) ?? full, final: false };
   }
   return null;
 }
@@ -247,6 +255,15 @@ export async function setTradeSide(db: D1Database, playerId: string, tradeId: nu
   return res[0].meta.changes > 0 ? { rev: (res[1].results[0] as { rev: number }).rev } : { error: GONE };
 }
 
+/** Who of each side's party pays the gold and materials that side gives (purse.ts), its own hero first. */
+export async function tradePaid(db: D1Database, row: Pick<TradeRow, "from_id" | "to_id">, sides: { give: TradeSide; ask: TradeSide }): Promise<{ give: Share[]; ask: Share[] }> {
+  const [give, ask] = await Promise.all([
+    shareCost(db, row.from_id, { gold: sides.give.gold, resources: sides.give.resources }),
+    shareCost(db, row.to_id, { gold: sides.ask.gold, resources: sides.ask.resources }),
+  ]);
+  return { give, ask };
+}
+
 /**
  * The statements that settle a trade. The first is the gate: it marks the
  * trade settled and stamps `token` on it only if both players have accepted
@@ -254,6 +271,10 @@ export async function setTradeSide(db: D1Database, playerId: string, tradeId: nu
  * moves goods only if the trade carries that token, so a second attempt
  * (whose gate changes nothing, and whose token is therefore nowhere) moves
  * nothing.
+ *
+ * The gold and materials each side gives come out of their party's purse
+ * (purse.ts): `paid` says who of each party pays what (tradePaid). Without
+ * it, each side's own hero pays it all.
  */
 export function settleStatements(
   db: D1Database,
@@ -263,6 +284,10 @@ export function settleStatements(
   at: number,
   /** How many squares each pack may hold: what arrives must fit under it once what leaves has left. */
   limits: { from: number; to: number } = { from: Number.MAX_SAFE_INTEGER, to: Number.MAX_SAFE_INTEGER },
+  paid: { give: Share[]; ask: Share[] } = {
+    give: [wholeCost(row.from_id, { gold: sides.give.gold, resources: sides.give.resources })],
+    ask: [wholeCost(row.to_id, { gold: sides.ask.gold, resources: sides.ask.resources })],
+  },
 ): D1PreparedStatement[] {
   const { from_id: from, to_id: to } = row;
   const conditions: string[] = [];
@@ -275,8 +300,8 @@ export function settleStatements(
   need("(SELECT COUNT(*) FROM crew_members WHERE crew_id = ? AND player_id IN (?, ?)) = 2", row.crew_id, from, to);
   need("(SELECT COUNT(*) FROM characters WHERE status = 'active' AND player_id IN (?, ?)) = 2", from, to);
   // [who gives, who takes, what, the taker's pack limit]
-  const ways = [[from, to, sides.give, limits.to, sides.ask], [to, from, sides.ask, limits.from, sides.give]] as const;
-  for (const [giver, taker, goods, limit, back] of ways) {
+  const ways = [[from, to, sides.give, limits.to, sides.ask, paid.give], [to, from, sides.ask, limits.from, sides.give, paid.ask]] as const;
+  for (const [giver, taker, goods, limit, back, payers] of ways) {
     const { items } = goods;
     if (items.length > 0) {
       need(`(SELECT COUNT(*) FROM inventory WHERE player_id = ? AND equipped = 0 AND stored_in IS NULL AND id IN (${marks(items)})) = ?`, giver, ...items, items.length);
@@ -287,10 +312,12 @@ export function settleStatements(
       const moreBinds = [...items, ...back.items];
       need(`(${more} <= 0 OR ${carriedSql("?")} + ${more} <= ?)`, ...moreBinds, taker, taker, taker, ...moreBinds, limit);
     }
-    if (goods.gold > 0) need("(SELECT gold FROM characters WHERE player_id = ?) >= ?", giver, goods.gold);
-    for (const kind of RESOURCE_KINDS) {
-      const qty = goods.resources[kind] ?? 0;
-      if (qty > 0) need("COALESCE((SELECT qty FROM resources WHERE player_id = ? AND kind = ?), 0) >= ?", giver, kind, qty);
+    for (const payer of payers) {
+      if (payer.gold > 0) need("(SELECT gold FROM characters WHERE player_id = ?) >= ?", payer.id, payer.gold);
+      for (const kind of RESOURCE_KINDS) {
+        const qty = payer.resources[kind] ?? 0;
+        if (qty > 0) need("COALESCE((SELECT qty FROM resources WHERE player_id = ? AND kind = ?), 0) >= ?", payer.id, kind, qty);
+      }
     }
   }
 
@@ -300,7 +327,7 @@ export function settleStatements(
       .prepare(`UPDATE trades SET status = 'accepted', settle_token = ?, closed_at = ? WHERE id = ? AND status = 'open' AND from_ok = 1 AND to_ok = 1 AND rev = ? AND created_at > ? AND ${conditions.join(" AND ")}`)
       .bind(token, at, row.id, row.rev, at - TRADE_TTL_MS, ...binds),
   ];
-  for (const [giver, taker, goods] of ways) {
+  for (const [giver, taker, goods, , , payers] of ways) {
     const { items } = goods;
     if (items.length > 0) {
       // The gear arrives in the other pack, not worn.
@@ -311,16 +338,19 @@ export function settleStatements(
       );
     }
     if (goods.gold > 0) {
-      stmts.push(
-        db.prepare(`UPDATE characters SET gold = gold - ? WHERE player_id = ? AND ${settled}`).bind(goods.gold, giver, row.id, token),
-        db.prepare(`UPDATE characters SET gold = gold + ? WHERE player_id = ? AND ${settled}`).bind(goods.gold, taker, row.id, token),
-      );
+      for (const payer of payers) {
+        if (payer.gold > 0) stmts.push(db.prepare(`UPDATE characters SET gold = gold - ? WHERE player_id = ? AND ${settled}`).bind(payer.gold, payer.id, row.id, token));
+      }
+      stmts.push(db.prepare(`UPDATE characters SET gold = gold + ? WHERE player_id = ? AND ${settled}`).bind(goods.gold, taker, row.id, token));
     }
     for (const kind of RESOURCE_KINDS) {
       const qty = goods.resources[kind] ?? 0;
       if (qty <= 0) continue;
+      for (const payer of payers) {
+        const part = payer.resources[kind] ?? 0;
+        if (part > 0) stmts.push(db.prepare(`UPDATE resources SET qty = qty - ? WHERE player_id = ? AND kind = ? AND ${settled}`).bind(part, payer.id, kind, row.id, token));
+      }
       stmts.push(
-        db.prepare(`UPDATE resources SET qty = qty - ? WHERE player_id = ? AND kind = ? AND ${settled}`).bind(qty, giver, kind, row.id, token),
         db
           .prepare(`INSERT INTO resources (player_id, kind, qty) SELECT ?, ?, ? WHERE ${settled} ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + excluded.qty`)
           .bind(taker, kind, qty, row.id, token),
@@ -373,7 +403,8 @@ export async function acceptTrade(db: D1Database, playerId: string, tradeId: num
 
   // The other has already accepted this rev: mark this one and settle, in one transaction.
   const [fromCarry, toCarry] = await Promise.all([carryState(db, row.from_id), carryState(db, row.to_id)]);
-  const res = await db.batch([mark, ...settleStatements(db, row, sides, crypto.randomUUID(), at, { from: fromCarry?.limit ?? 0, to: toCarry?.limit ?? 0 })]);
+  const paid = await tradePaid(db, row, sides);
+  const res = await db.batch([mark, ...settleStatements(db, row, sides, crypto.randomUUID(), at, { from: fromCarry?.limit ?? 0, to: toCarry?.limit ?? 0 }, paid)]);
   if (res[1].meta.changes > 0) return { ok: true, settled: true, crewId: row.crew_id };
   if (res[0].meta.changes === 0) return { error: CHANGED };
 

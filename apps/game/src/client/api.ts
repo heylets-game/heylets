@@ -128,6 +128,11 @@ export interface Me {
   consumables?: Partial<Record<Throwable, number>>;
   /** The lodestones in the pack: each kind held, and how many. */
   lodestones?: HeldStone[];
+  /**
+   * What the hero's party holds between them, which is what anything they buy is paid from (server/purse.ts): the
+   * gold (also `character.gold`), the materials and the charters. Absent from an older server.
+   */
+  purse?: { gold: number; materials: Resources; lodestones: HeldStone[] };
   /** How full the pack is, its size, what is in storage and whether there is a home for it. Null without a character. */
   carry: CarryState | null;
   /** The crew whose Harbor this player shares, if any. The id doubles as the invite code. */

@@ -30,7 +30,8 @@ import {
   type ZoneMod,
   type ZoneModId,
 } from "@gantt-quest/world";
-import { carryState, packHasRoomSql, spendStatements } from "./db";
+import { carryState, packHasRoomSql, payStatements, spendStatements } from "./db";
+import { holdingsOf, shareCost, type Cost } from "./purse";
 
 export interface HeldStone {
   stone: Lodestone;
@@ -56,14 +57,26 @@ export function gainStone(db: D1Database, playerId: string, stone: Lodestone): D
   return db.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?1, ?2, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId, stoneItem(stone));
 }
 
-/** Take one lodestone out of a hero's pack. False if they hold none like it. */
+/** The charters in every pack of `playerId`'s party between them (purse.ts): what they can lay in a slot or work at the bench. */
+export async function partyLodestones(db: D1Database, playerId: string): Promise<HeldStone[]> {
+  const counts = new Map<string, number>();
+  for (const h of await holdingsOf(db, playerId, "all")) for (const [kind, n] of Object.entries(h.items)) counts.set(kind, (counts.get(kind) ?? 0) + n);
+  return [...counts]
+    .flatMap(([kind, qty]) => {
+      const stone = stoneOfItem(kind);
+      return stone && qty > 0 ? [{ stone, qty }] : [];
+    })
+    .sort((a, b) => b.stone.length - a.stone.length || stoneKey(a.stone).localeCompare(stoneKey(b.stone)));
+}
+
+/** Take one lodestone out of the packs of a hero's party (their own first, purse.ts). False if none of them holds one like it. */
 export async function spendStone(db: D1Database, playerId: string, stone: Lodestone): Promise<boolean> {
-  const res = await db.prepare("UPDATE consumables SET qty = qty - 1 WHERE player_id = ?1 AND kind = ?2 AND qty >= 1").bind(playerId, stoneItem(stone)).run();
-  return res.meta.changes > 0;
+  const [paid] = await db.batch(await payStatements(db, playerId, { items: { [stoneItem(stone)]: 1 } }));
+  return paid.meta.changes > 0;
 }
 
 /**
- * Draw up a blank charter (a plain lodestone) from fur and wood, into the pack. The materials are taken and the stone gained in
+ * Draw up a blank charter (a plain lodestone) from fur and wood (the party's, purse.ts), into the pack. The materials are taken and the stone gained in
  * one batch, which checks again that the materials are there and (for the first of a stack, which takes a
  * square) that the pack has the room. Returns why not, or null once it is in the pack.
  */
@@ -71,7 +84,7 @@ export async function cutStone(db: D1Database, playerId: string): Promise<string
   const [carry, held] = await Promise.all([carryState(db, playerId), lodestonesOf(db, playerId)]);
   const plain = held.find((h) => h.stone.length === 0)?.qty ?? 0;
   const squares = addedSlots(plain, 1);
-  const spend = spendStatements(db, playerId, 0, PLAIN_STONE_COST, squares > 0 && carry ? packHasRoomSql(carry.limit, squares) : "1");
+  const spend = await payStatements(db, playerId, { resources: PLAIN_STONE_COST }, squares > 0 && carry ? packHasRoomSql(carry.limit, squares) : "1");
   const res = await db.batch([
     ...spend,
     db.prepare("INSERT INTO consumables (player_id, kind, qty) SELECT ?1, ?2, 1 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId, STONE_ITEM),
@@ -85,30 +98,25 @@ const dice = () => makeRng(Math.floor(Math.random() * 2 ** 31));
 const NO_LONGER = "You no longer have what that takes, or the room in your pack for what it makes.";
 
 /**
- * What a piece of bench work needs to know of the pack: how many of each kind of stone it holds, and the
- * SQL (true or false, for player ?1) that says the stones to be used are still there and the pack will have
- * room for the stone made. `used` is how many of each kind of stone go in (as items); `made` what comes out.
- * The kinds are written into the SQL as text, and are only ever ones `stoneItem` made of a clean stone.
+ * Statements for a piece of bench work: they take `cost` and the stones used (`used`: how many of each kind go in,
+ * as items) out of the party's packs, the hero's own first (purse.ts), and put the stone made into the hero's pack,
+ * all or nothing, and only if the pack will have room for it. The kinds are written into the SQL as text, and are
+ * only ever ones `stoneItem` made of a clean stone.
  */
-async function benchGuard(db: D1Database, playerId: string, used: Map<string, number>, made: Lodestone): Promise<string> {
-  const [carry, held] = await Promise.all([carryState(db, playerId), lodestonesOf(db, playerId)]);
+async function benchStatements(db: D1Database, playerId: string, used: Map<string, number>, made: Lodestone, cost: Cost = {}): Promise<D1PreparedStatement[]> {
+  const [carry, held, shares] = await Promise.all([carryState(db, playerId), lodestonesOf(db, playerId), shareCost(db, playerId, { ...cost, items: Object.fromEntries(used) })]);
   const have = (kind: string) => held.find((h) => stoneItem(h.stone) === kind)?.qty ?? 0;
-  // The squares the stone made will take, less the ones emptied by what is used.
-  const freed = [...used].filter(([kind, n]) => have(kind) === n).length;
-  const squares = addedSlots(have(stoneItem(made)) - (used.get(stoneItem(made)) ?? 0), 1) - freed;
-  const holds = [...used].map(([kind, n]) => `COALESCE((SELECT qty FROM consumables WHERE player_id = ?1 AND kind = '${kind}'), 0) >= ${n}`);
-  return [...holds, squares > 0 && carry ? packHasRoomSql(carry.limit, squares) : "1"].join(" AND ");
-}
-
-/** Statements that take the stones used out of the pack and put the one made into it, each only if the statement before it did something. */
-function benchSwap(db: D1Database, playerId: string, used: Map<string, number>, made: Lodestone): D1PreparedStatement[] {
+  // The squares the stone made will take, less the ones emptied by what goes in out of the hero's own pack.
+  const mine = shares[0]?.id === playerId ? shares[0].items : {};
+  const freed = Object.entries(mine).filter(([kind, n]) => have(kind) === n).length;
+  const squares = addedSlots(have(stoneItem(made)) - (mine[stoneItem(made)] ?? 0), 1) - freed;
   return [
-    ...[...used].map(([kind, n]) => db.prepare(`UPDATE consumables SET qty = qty - ${n} WHERE player_id = ?1 AND kind = '${kind}' AND changes() > 0`).bind(playerId)),
+    ...spendStatements(db, shares, squares > 0 && carry ? packHasRoomSql(carry.limit, squares) : "1"),
     db.prepare("INSERT INTO consumables (player_id, kind, qty) SELECT ?1, ?2, 1 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId, stoneItem(made)),
   ];
 }
 
-/** Fuse three lodestones from the pack into one that carries one more thing. Returns why not, or the stone made. */
+/** Fuse three lodestones from the party's packs into one that carries one more thing. Returns why not, or the stone made. */
 export async function fuseStones(db: D1Database, playerId: string, raw: unknown): Promise<string | { made: Lodestone }> {
   const stones = (Array.isArray(raw) ? raw : []).map(cleanStone);
   if (stones.some((s) => !s)) return "That is no charter.";
@@ -117,9 +125,8 @@ export async function fuseStones(db: D1Database, playerId: string, raw: unknown)
   const used = new Map<string, number>();
   for (const s of stones as Lodestone[]) used.set(stoneItem(s), (used.get(stoneItem(s)) ?? 0) + 1);
   const made = fuse(dice(), stones as Lodestone[]);
-  // Nothing is paid but the stones: the guard rides on a statement that changes nothing of the hero's.
-  const guard = db.prepare(`UPDATE characters SET gold = gold WHERE player_id = ?1 AND status = 'active' AND ${await benchGuard(db, playerId, used, made)}`).bind(playerId);
-  const res = await db.batch([guard, ...benchSwap(db, playerId, used, made)]);
+  // Nothing is paid but the stones.
+  const res = await db.batch(await benchStatements(db, playerId, used, made));
   return res[res.length - 1].meta.changes > 0 ? { made } : NO_LONGER;
 }
 
@@ -132,8 +139,7 @@ export async function attuneStone(db: D1Database, playerId: string, raw: unknown
   const made = attuned(stone, mod as ZoneModId);
   const cost = attuneCost(stone, mod as ZoneModId);
   const used = new Map([[stoneItem(stone), 1]]);
-  const spend = spendStatements(db, playerId, cost.gold, cost.resources, await benchGuard(db, playerId, used, made));
-  const res = await db.batch([...spend, ...benchSwap(db, playerId, used, made)]);
+  const res = await db.batch(await benchStatements(db, playerId, used, made, cost));
   return res[res.length - 1].meta.changes > 0 ? { made } : NO_LONGER;
 }
 
@@ -146,8 +152,7 @@ export async function temperStone(db: D1Database, playerId: string, raw: unknown
   const made = tempered(stone, mod as ZoneMod);
   const cost = temperCost(mod as ZoneMod);
   const used = new Map([[stoneItem(stone), 1]]);
-  const spend = spendStatements(db, playerId, cost.gold, cost.resources, await benchGuard(db, playerId, used, made));
-  const res = await db.batch([...spend, ...benchSwap(db, playerId, used, made)]);
+  const res = await db.batch(await benchStatements(db, playerId, used, made, cost));
   return res[res.length - 1].meta.changes > 0 ? { made } : NO_LONGER;
 }
 
@@ -159,7 +164,6 @@ export async function rerollStone(db: D1Database, playerId: string, raw: unknown
   if (problem) return problem;
   const made = reroll(dice(), stone);
   const used = new Map([[stoneItem(stone), 1]]);
-  const spend = spendStatements(db, playerId, rerollCost(stone), {}, await benchGuard(db, playerId, used, made));
-  const res = await db.batch([...spend, ...benchSwap(db, playerId, used, made)]);
+  const res = await db.batch(await benchStatements(db, playerId, used, made, { gold: rerollCost(stone) }));
   return res[res.length - 1].meta.changes > 0 ? { made } : NO_LONGER;
 }

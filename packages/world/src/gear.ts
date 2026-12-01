@@ -16,7 +16,7 @@
 import { appearanceKey, type Appearance } from "./appearance";
 import type { StatKey, Stats } from "@gantt-quest/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
-import { atMaxLevel } from "./progression";
+import { STAT_KEYS, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
 import { GEAR_TRAITS, TRAITS, extraText, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
@@ -876,6 +876,32 @@ export function equipProblem(item: ItemDef, classId: string, level: number): str
 // ---------- prices and the shop ----------
 
 const RARITY_PRICE = [20, 45, 100, 220, 500];
+
+/**
+ * A piece's gear budget: the rating its rarity and tier give it to spend on its stats (gearRating), and a point more
+ * for each step the smithy has taken it (each adds a stat point, smithy.ts).
+ */
+export const gearBudget = (item: Pick<ItemDef, "rarity" | "tier" | "upgrades">): number => gearRating(rarityIndex(item.rarity), item.tier) + (item.upgrades ?? 0);
+
+/** How a piece stands against what is in its slot now (gearVerdict). */
+export type GearVerdict = "UPGRADE" | "DOWNGRADE" | "SIDEGRADE" | "SAME";
+
+/**
+ * How `candidate` stands against `current` (what is in its slot now, or null for nothing), by their gear budgets
+ * (gearBudget) and rarities: better in one and worse in neither is an upgrade, worse in one and better in neither a
+ * downgrade, better in one and worse in the other a sidegrade. Alike in both: the same piece, or else a sidegrade
+ * (other stats, another trait). Anything is an upgrade on an empty slot.
+ */
+export function gearVerdict(candidate: ItemDef, current: ItemDef | null): GearVerdict {
+  if (!current) return "UPGRADE";
+  const budget = Math.sign(gearBudget(candidate) - gearBudget(current));
+  const rarity = Math.sign(rarityIndex(candidate.rarity) - rarityIndex(current.rarity));
+  if (budget >= 0 && rarity >= 0 && budget + rarity > 0) return "UPGRADE";
+  if (budget <= 0 && rarity <= 0 && budget + rarity < 0) return "DOWNGRADE";
+  if (budget !== 0 || rarity !== 0) return "SIDEGRADE";
+  const alike = (item: ItemDef) => JSON.stringify([item.ref, item.slot, STAT_KEYS.map((k) => item.statBonus[k] ?? 0), Object.entries(item.traits ?? {}).sort()]);
+  return alike(candidate) === alike(current) ? "SAME" : "SIDEGRADE";
+}
 
 /** What a piece costs at the stall: by its rarity, and 10 for each point of gear rating it carries (ratingSpent). */
 export function itemPrice(item: ItemDef): number {

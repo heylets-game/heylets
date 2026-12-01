@@ -26,7 +26,8 @@
 //                     who looks sees the same things, and what one hero
 //                     takes is gone for all of them.
 //   the spoils        each hero's own share, rolled for them the first
-//                     time they look, and nobody else's to take.
+//                     time they look, and nobody else's to take (a party's one
+//                     share holds half a portion a hero: partyPortions).
 //
 // Looking (`look`) is free and can be done from beside it at any time out
 // of a fight; so is taking (`take`), a thing at a time or all at once. A
@@ -44,7 +45,7 @@ import type { Ctx } from "./engine";
 import { freeHexNear } from "./gen";
 import { blockerAt, inFight, unitAt } from "./geometry";
 import { modsOf } from "./mods";
-import { bountyPay, rollBody, rollChest, rollSpoils, type Pay } from "./spoils";
+import { bountyPay, rollBody, rollChest, rollSpoils, tidy, type Pay } from "./spoils";
 import type { LootItem, LootSpot, Throwable, Unit, ZoneEffect, ZoneState } from "./types";
 
 export { bountyPay } from "./spoils";
@@ -60,6 +61,14 @@ export const CHEST_PAY: Record<Loot, Pay> = {
 
 const lootOf = (chest: Poi): Loot => (chest.loot === "hoard" || chest.loot === "vault" ? chest.loot : "chest");
 const CHEST_NAME: Record<Loot, string> = { chest: "Chest", vault: "Strongbox", hoard: "The hoard" };
+
+/**
+ * How many portions of the spoils a party's one share holds, for each hero in it: half a portion each, rounded down,
+ * and never less than one. A party of 1–3 has one, 4–5 two, 6 three. Each portion is rolled for a different hero of
+ * the party (their class and level), so any of their gear can turn up in it.
+ */
+export const PARTY_SPOILS_PER_HERO = 0.5;
+export const partyPortions = (heroes: number): number => Math.max(1, Math.floor(heroes * PARTY_SPOILS_PER_HERO));
 
 /** The id of the heap a cleared place's spoils lie in. */
 export const SPOILS_ID = "spoils";
@@ -187,11 +196,11 @@ export function look(ctx: Ctx, hero: Unit, spot: LootSpot): LootItem[] {
   // Whose a piece of gear in it would be: the looker's, in a share of their own. In what is everyone's, one of the
   // players' heroes on the map as the dice have it, so that what is found is nothing to do with who looked first.
   const owner = shared ? (ctx.rng.pick(players(ctx.state)) ?? hero) : hero;
-  const who = { classId: owner.kind, level: owner.level };
+  const who = (u: Unit) => ({ classId: u.kind, level: u.level });
   const rolled =
-    spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.level ?? 1, who, options)
-    : spot.kind === "chest" ? rollChest(ctx.rng, CHEST_PAY[spot.chest ?? "chest"], who)
-    : rollSpoils(ctx.rng, who, options);
+    spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.level ?? 1, who(owner), options)
+    : spot.kind === "chest" ? rollChest(ctx.rng, CHEST_PAY[spot.chest ?? "chest"], who(owner))
+    : tidy(partyRollers(ctx, hero, key).flatMap((u) => rollSpoils(ctx.rng, who(u), options)));
   const found = rolled.map((item, i) => ({ ...item, uid: i + 1 }));
   if (shared) spot.shared = found;
   else {
@@ -200,6 +209,20 @@ export function look(ctx: Ctx, hero: Unit, spot: LootSpot): LootItem[] {
     if (key !== hero.id) for (const u of players(ctx.state)) if (u.party === key) (spot.shareOf ??= {})[u.id] = key;
   }
   return found;
+}
+
+/**
+ * Who a share of the spoils is rolled for, a portion each: `hero` alone for a share of their own; for a party's share
+ * (`key`), as many of the party's heroes on the map as it has portions (partyPortions), `hero` first and the rest as
+ * the dice have them.
+ */
+function partyRollers(ctx: Ctx, hero: Unit, key: string): Unit[] {
+  if (key === hero.id) return [hero];
+  const others = players(ctx.state).filter((u) => u.party === key && u.id !== hero.id);
+  const out = [hero];
+  const portions = partyPortions(others.length + 1);
+  while (out.length < portions && others.length > 0) out.push(others.splice(Math.floor(ctx.rng.next() * others.length), 1)[0]);
+  return out;
 }
 
 /**

@@ -124,7 +124,7 @@ export interface Unit {
   controller?: string;
   /**
    * One of several heroes a single player plays together (their account's party): the party's key, the same for
-   * each of them. A party takes one share of the spoils between them, as one player would.
+   * each of them. A party takes one share of the spoils between them, of half a portion a hero (loot.ts partyPortions).
    */
   party?: string;
   /** Enemies: its pockets have been picked (Pickpocket pays once an enemy). */

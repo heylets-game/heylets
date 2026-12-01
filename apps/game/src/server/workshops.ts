@@ -57,7 +57,7 @@ import {
 } from "@gantt-quest/world";
 import { consumablesOf, type Consumables } from "./consumables";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
-import { carryState, crewFor, getCharacter, packHasRoomSql, paidItemStatement, spendStatements } from "./db";
+import { carryState, crewFor, getCharacter, packHasRoomSql, paidItemStatement, payStatements } from "./db";
 import { builtProjectIds, projectStock } from "./projects";
 
 async function crewBuilt(db: D1Database, playerId: string, projectId: string): Promise<boolean> {
@@ -122,7 +122,7 @@ export async function brewFlask(db: D1Database, playerId: string, kind: string):
   const k = kind as Throwable;
   const made = flaskYield(k);
   const squares = addedSlots(view.carried[k] ?? 0, made);
-  const spend = spendStatements(db, playerId, 0, FLASK_RECIPES[k], squares > 0 && view.carry ? packHasRoomSql(view.carry.limit, squares) : "1");
+  const spend = await payStatements(db, playerId, { resources: FLASK_RECIPES[k] }, squares > 0 && view.carry ? packHasRoomSql(view.carry.limit, squares) : "1");
   const xp = await prepareXp(db, playerId, HARBOR_XP.brew);
   const res = await db.batch([
     ...spend,
@@ -227,7 +227,7 @@ export async function smithItem(db: D1Database, playerId: string, itemId: unknow
   if (!smithyWork(item)) return "The smith only works weapons and armour.";
   const cost = item.cost!;
   const stillOnThisStep = `(SELECT upgrades FROM inventory WHERE id = ${id} AND player_id = ?1 AND stored_in IS NULL AND kind IN ('weapon', 'armor')) = ${Math.floor(item.upgrades)}`;
-  const spend = spendStatements(db, playerId, cost.gold, cost.resources, stillOnThisStep);
+  const spend = await payStatements(db, playerId, cost, stillOnThisStep);
   const xp = await prepareXp(db, playerId, HARBOR_XP.smith);
   const res = await db.batch([
     ...spend,
@@ -316,7 +316,7 @@ export async function buyFromKeeper(db: D1Database, playerId: string, shop: Keep
 
   const carry = shop === "apothecary" ? (view as ApothecaryView).carry : await carryState(db, playerId);
   const cells = goods.kind === "flask" ? addedSlots((view as ApothecaryView).carried[goods.flask] ?? 0, goods.qty) : itemCells(goods.item);
-  const spend = spendStatements(db, playerId, ware.price, {}, `${notSoldOut} AND ${cells > 0 && carry ? packHasRoomSql(carry.limit, cells) : "1"}`);
+  const spend = await payStatements(db, playerId, { gold: ware.price }, `${notSoldOut} AND ${cells > 0 && carry ? packHasRoomSql(carry.limit, cells) : "1"}`);
   const res = await db.batch([
     ...spend,
     counted,

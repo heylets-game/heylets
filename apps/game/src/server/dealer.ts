@@ -27,8 +27,10 @@ import {
   type ContractOffer,
   type DealerBoard,
   type DealerKind,
+  type Resources,
 } from "@gantt-quest/world";
-import { carryState, crewFor, getCharacter } from "./db";
+import { carryState, crewFor, getCharacter, payStatements } from "./db";
+import { partyGold, purseOf } from "./purse";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 
 type Counts = Partial<Record<DealerKind, number>>;
@@ -139,7 +141,7 @@ export async function dealerView(db: D1Database, playerId: string): Promise<Deal
     const delivered = parse<Counts>(row.delivered_json, {});
     contract = { offer, takenAt: row.taken_at, dueAt: row.due_at, delivered, owed: stillOwed({ offer, delivered }) };
   }
-  return { board, traded, have, gold: c?.gold ?? 0, offers, takenToday: takenIds.size, contract, ...(settled ? { settled } : {}) };
+  return { board, traded, have, gold: c ? await partyGold(db, playerId) : 0, offers, takenToday: takenIds.size, contract, ...(settled ? { settled } : {}) };
 }
 
 // ---------- trading ----------
@@ -201,16 +203,25 @@ export async function buyFromDealer(db: D1Database, playerId: string, kindIn: un
   if (problem) return problem;
   const price = board.sells[kind];
   const gold = price * qty;
-  if (c.gold < gold) return "Not enough gold.";
+  if ((await partyGold(db, playerId)) < gold) return "Not enough gold.";
+  // Paid out of the party's purse (purse.ts) only while today's limit still has room for it, then counted, then
+  // given. `kind` is one he deals in, `day` the server's and `qty` a whole number (tradeProblem), so all three can be
+  // written into the guard.
+  const pay = await payStatements(
+    db,
+    playerId,
+    { gold },
+    `COALESCE((SELECT sold FROM dealer_trades WHERE player_id = ?1 AND day = '${day}' AND kind = '${kind}'), 0) + ${qty} <= ${DEALER_SELL_DAILY}`,
+  );
   const results = await db.batch([
-    countTrade(db, playerId, day, kind, "sold", qty, DEALER_SELL_DAILY, `EXISTS (SELECT 1 FROM characters WHERE player_id = ?1 AND gold >= ${gold})`),
-    db.prepare("UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND gold >= ?2 AND changes() > 0").bind(playerId, gold),
+    ...pay,
+    countTrade(db, playerId, day, kind, "sold", qty, DEALER_SELL_DAILY, "changes() > 0"),
     db
       .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, ?2, ?3 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?3")
       .bind(playerId, kind, qty),
     db.prepare("DELETE FROM dealer_trades WHERE player_id = ?1 AND day < ?2").bind(playerId, day),
   ]);
-  if (results[0].meta.changes === 0) return "Not enough gold, or he has sold you all he will of it today.";
+  if (results[pay.length].meta.changes === 0) return "Not enough gold, or he has sold you all he will of it today.";
   return { gold, price };
 }
 
@@ -252,8 +263,11 @@ export async function deliverContract(db: D1Database, playerId: string): Promise
   const now = Date.now();
   const lapsed = await settleLapsed(db, playerId, now);
   if (lapsed) return `That contract ran out of time. He paid ${lapsed.paid} gold for what you had brought.`;
-  const [row, have] = await Promise.all([openContract(db, playerId), haveOf(db, playerId)]);
+  // What the party carries between them (purse.ts) goes toward it.
+  const [row, purse] = await Promise.all([openContract(db, playerId), purseOf(db, playerId)]);
   if (!row) return "You hold no contract.";
+  const have: Counts = {};
+  for (const [k, n] of Object.entries(purse.resources)) if (isDealerKind(k) && n > 0) have[k] = n;
   const offer = parse<ContractOffer>(row.offer_json, null as unknown as ContractOffer);
   const delivered = parse<Counts>(row.delivered_json, {});
   const gave = deliverable({ offer, delivered }, have);
@@ -264,22 +278,25 @@ export async function deliverContract(db: D1Database, playerId: string): Promise
   const done = filled({ offer, delivered: next });
   const pay = done ? contractPayout({ offer, takenAt: row.taken_at }, now) : null;
   const claim = token();
-  // Delivered only if the contract is as it was read and every material is still there.
-  const enough = kinds.map((k) => `(SELECT COALESCE(SUM(qty), 0) FROM resources WHERE player_id = ?1 AND kind = '${k}') >= ${gave[k]}`).join(" AND ");
+  // The materials are taken (out of the party's purse) only if the contract is as it was read, and it is marked
+  // delivered only if they were taken. What was read of it is written into the guard as text, quotes doubled.
+  const text = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const asRead = `EXISTS (SELECT 1 FROM dealer_contracts WHERE player_id = ?1 AND offer_id = ${text(row.offer_id)} AND done_at IS NULL AND delivered_json = ${text(row.delivered_json)} AND due_at > ${Math.floor(now)})`;
+  const take = await payStatements(db, playerId, { resources: gave as Resources }, asRead);
   const claimed = `EXISTS (SELECT 1 FROM dealer_contracts WHERE player_id = ?1 AND claim = '${claim}')`;
   const xp = pay ? await prepareXp(db, playerId, pay.xp, pay.early ? { bonus: CONTRACT_EARLY_XP, bonusFor: "filling it early" } : {}) : null;
   const results = await db.batch([
+    ...take,
     db
       .prepare(
         `UPDATE dealer_contracts SET delivered_json = ?3, claim = ?4${done ? ", done_at = ?5, outcome = 'filled', paid = ?6" : ""}
-         WHERE player_id = ?1 AND offer_id = ?2 AND done_at IS NULL AND delivered_json = ?7 AND due_at > ?5 AND ${enough}`,
+         WHERE player_id = ?1 AND offer_id = ?2 AND done_at IS NULL AND due_at > ?5 AND changes() > 0`,
       )
-      .bind(playerId, row.offer_id, JSON.stringify(next), claim, now, pay?.gold ?? 0, row.delivered_json),
-    ...kinds.map((k) => db.prepare(`UPDATE resources SET qty = qty - ?3 WHERE player_id = ?1 AND kind = ?2 AND ${claimed}`).bind(playerId, k, gave[k])),
+      .bind(playerId, row.offer_id, JSON.stringify(next), claim, now, ...(done ? [pay?.gold ?? 0] : [])),
     ...(pay ? [db.prepare(`UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND ${claimed}`).bind(playerId, pay.gold)] : []),
     ...(xp?.statements(claimed) ?? []),
   ]);
-  if (results[0].meta.changes === 0) return "Something changed just then. Try again.";
+  if (results[take.length].meta.changes === 0) return "Something changed just then. Try again.";
   const contract = done ? null : { offer, takenAt: row.taken_at, dueAt: row.due_at, delivered: next, owed: stillOwed({ offer, delivered: next }) };
   return { contract, gave, ...(pay ? { paid: pay.gold, early: pay.early, ...(xp ? { xp: xpOutcome(xp, results) } : {}) } : {}) };
 }

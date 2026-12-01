@@ -78,8 +78,8 @@ export const FAMILY_LOOT: Record<Family, Table> = {
 /** What a boss has over the rank and file of its kind: everything likelier, more of it, coin for certain, gear more often than not, and (on the atlas) the chance of a lodestone. */
 export const BOSS_LOOT = { chance: 1.5, amount: 2, gold: [10, 20] as [number, number], gear: 0.6, quality: 0.55, stone: 0.3 };
 
-/** Things of a kind put together, so a list reads "3 bone" once and not three times. */
-function tidy(items: LootItem[]): LootItem[] {
+/** Things of a kind put together, so a list reads "3 bone" once and not three times (several rolls merged into one lot, as well). */
+export function tidy(items: LootItem[]): LootItem[] {
   const out: LootItem[] = [];
   for (const item of items) {
     const same = out.find((o) => (o.t === "gold" && item.t === "gold") || (o.t === "res" && item.t === "res" && o.kind === item.kind) || (o.t === "use" && item.t === "use" && o.kind === item.kind));
