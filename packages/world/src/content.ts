@@ -77,12 +77,6 @@ export interface HeroClass {
   passive?: string;
 }
 
-/** HP the Reef Druid grows back at the start of each of its turns in a fight. */
-export const DRUID_REGEN = 1;
-/** Extra damage on every other hero's attacks while a Shanty Bard is standing. One Bard's worth, however many there are. */
-export const BARD_AURA = 2;
-/** How near a Bard has to be for their tune (BARD_AURA) to help. */
-export const BARD_AURA_RANGE = 3;
 
 export const HERO_CLASSES: HeroClass[] = [
   {
@@ -106,16 +100,14 @@ export const HERO_CLASSES: HeroClass[] = [
   {
     id: "backend_druid",
     name: "Reef Druid",
-    blurb: "Hardy healer. Mends allies and tangles enemies with Wisdom, and regrows like coral.",
+    blurb: "Hardy healer. Mends allies and tangles enemies with Wisdom.",
     weapons: ["root_staff", "sickle", "coral_staff"],
-    passive: `Deep roots: heals ${DRUID_REGEN} HP at the start of each of its turns in a fight.`,
   },
   {
     id: "frontend_bard",
     name: "Shanty Bard",
     blurb: "Makes everyone better. Plays the party up and the enemy down with Intelligence.",
     weapons: ["lute", "flute", "accordion", "ships_bell"],
-    passive: `Encore: while the Bard is standing, every other hero within ${BARD_AURA_RANGE} hexes does +${BARD_AURA} damage with their attacks.`,
   },
   {
     id: "staff_sage",
@@ -128,14 +120,12 @@ export const HERO_CLASSES: HeroClass[] = [
     name: "Tidewall Warden",
     blurb: "The wall. Draws every blow onto itself and hits back with Strength and the weight of its armor.",
     weapons: ["maul", "pager_axe", "boarding_pike"],
-    passive: "Night watch: starts every fight guarded (half damage) until its second turn.",
   },
   {
     id: "data_warlock",
     name: "Wreck Warlock",
     blurb: "Curses, drowns and drains with Intelligence.",
     weapons: ["grimoire", "void_staff", "bilge_chalice"],
-    passive: "Riptide: every critical hit also drags the target under: a stack of Drowning.",
   },
 ];
 
@@ -356,15 +346,20 @@ export const abilitiesFor = (weapon: string | null | undefined): string[] => (we
 export interface EnemyDef {
   kind: string;
   name: string;
-  /** Hit points at level 1 (zone/kit.ts enemyHp raises them with the level). */
+  /** Hit points at tier 1 (zone/kit.ts enemyHp grows them with the tier). */
   hp: number;
-  /** What a hero's attack has to roll to hit it. */
+  /**
+   * What share of its tier-1 HP it gains for every tier past the first, in place of zone/kit.ts ENEMY_TIER_GROWTH.hp:
+   * for one that should toughen faster or slower than the rest. Left out on nearly all.
+   */
+  hpGrowth?: number;
+  /** What a hero's attack has to roll to hit it, at tier 1 (zone/kit.ts enemyDefence grows it with the tier). */
   defence: number;
   /** Hexes of open ground 1 AP of movement buys it (an ordinary hero gets 2); 0 never moves. */
   move: number;
   /** Added to its initiative roll, as a hero's Intelligence adds to theirs (rules.ts heroInitiative). */
   init: number;
-  /** Added to every saving throw it makes, and to the DC of catching the edge when it shoves (as 10 + this). Saves against its abilities are made against their potency (zone/enemyabilities.ts). */
+  /** Added to every saving throw it makes, and to the DC of catching the edge when it shoves (as 10 + this), at tier 1 (zone/kit.ts enemySave grows it with the tier). Saves against its abilities are made against their potency (zone/enemyabilities.ts). */
   save: number;
   xp: number;
   boss?: boolean;
@@ -412,8 +407,8 @@ export interface EnemyDef {
 }
 
 /**
- * A passive that bites back: whoever lands a blow on its bearer up close takes `damage` (at level 1, grown with the
- * bearer's level at `scale`, rules.ts SCALE_RATES, then turned into dice as an ability's is), told as `name`.
+ * A passive that bites back: whoever lands a blow on its bearer up close takes `damage` (at tier 1, grown with the
+ * bearer's tier at `scale`, rules.ts SCALE_RATES, then turned into dice as an ability's is), told as `name`.
  */
 export interface Retort {
   name: string;
@@ -440,47 +435,47 @@ export const ENEMIES: Record<string, EnemyDef> = {
     abilities: ["wobble"],
   },
   bandit: {
-    kind: "bandit", name: "Bandit", hp: 17, defence: 9, move: 2, save: 0, init: 1, xp: 12,
+    kind: "bandit", name: "Bandit", hp: 20, defence: 9, move: 2, save: 0, init: 1, xp: 12,
     abilities: ["slash", "cheap_shot", "shove"],
   },
   wolf: {
-    kind: "wolf", name: "Dire Wolf", hp: 13, defence: 9, move: 3, save: 0, init: 2, xp: 10,
+    kind: "wolf", name: "Dire Wolf", hp: 16, defence: 9, move: 3, save: 0, init: 2, xp: 10,
     abilities: ["wolf_bite", "wolf_lunge"],
   },
   // A beast bruiser: slow and thick-hided, and every blow lands like a falling tree.
   // Where the Brute stuns with a club, the bear tears (bleeding) and only its roar stuns.
   bear: {
-    kind: "bear", name: "Cave Bear", hp: 38, defence: 8, move: 2, save: 2, init: -1, xp: 20,
+    kind: "bear", name: "Cave Bear", hp: 46, defence: 8, move: 2, save: 2, init: -1, xp: 20,
     abilities: ["bear_maul", "mauling_swipe", "shove"],
   },
   // The heaviest thing that walks ashore: very slow, and its club lands like a dropped mast, battering whoever
   // stands beside its target too. Its favourite is the slam, every few turns: it shakes the whole crew and leaves
   // them slow on their feet. A pair's worth on its own, like a bear.
   ogre: {
-    kind: "ogre", name: "Ogre", hp: 46, defence: 7, move: 2, save: 2, init: -2, xp: 24,
+    kind: "ogre", name: "Ogre", hp: 55, defence: 7, move: 2, save: 2, init: -2, xp: 24,
     abilities: ["club_smash", "slam", "shove"],
   },
   // A troll: no tougher than a brute to look at, but its wounds close as you watch. It grows back every
   // turn unless it is Burning, so fire (or a lot of damage at once) is how it is put down. It rakes, chomps (and
   // grows back half of what it bites off), and throws a rock that leaves whoever keeps away reeling.
   troll: {
-    kind: "troll", name: "Troll", hp: 29, defence: 8, move: 2, save: 2, init: -1, xp: 22,
+    kind: "troll", name: "Troll", hp: 35, defence: 8, move: 2, save: 2, init: -1, xp: 22,
     regen: { amount: TROLL_REGEN, unless: "burning", name: "Regenerate" },
     abilities: ["rake", "chomp", "hurl_rock", "shove"],
   },
   cultist: {
-    kind: "cultist", name: "Cultist", hp: 16, defence: 8, move: 2, save: 0, init: 0, xp: 14,
+    kind: "cultist", name: "Cultist", hp: 19, defence: 8, move: 2, save: 0, init: 0, xp: 14,
     abilities: ["dark_bolt", "immolate"],
   },
   brute: {
-    kind: "brute", name: "Brute", hp: 26, defence: 8, move: 2, save: 2, init: -1, xp: 18,
+    kind: "brute", name: "Brute", hp: 31, defence: 8, move: 2, save: 2, init: -1, xp: 18,
     abilities: ["beatdown", "battering_ram", "great_cleave"],
   },
   // An archer keeps its distance and shoots; every few turns it looses a rain of arrows over a hex and the ring round it.
   // Out at sea: it surfaces beside a ship's hull and stays there, never coming aboard (it has no legs for a deck),
   // spitting ink at whoever is nearest the rail. Ink in the eyes makes the next blows go wide.
   squid: {
-    kind: "squid", name: "Spitting Squid", hp: 16, defence: 8, move: 0, save: 1, init: 2, xp: 12,
+    kind: "squid", name: "Spitting Squid", hp: 19, defence: 8, move: 0, save: 1, init: 2, xp: 12,
     abilities: ["ink_spit", "lash"],
     // A sea creature: fire and ice both go through it, and in the water its wounds close (fire stops them as a troll's).
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
@@ -491,7 +486,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // tears whoever stands at its rail, its ink fogs the deck, and every few turns its arms tighten and crush her timbers.
   // Fire and ice go through it, and in the water its wounds close, as a squid's do. Its arms come up all round her.
   kraken: {
-    kind: "kraken", name: "Kraken", hp: 96, defence: 9, move: 0, save: 3, init: 0, xp: 60, boss: true,
+    kind: "kraken", name: "Kraken", hp: 115, defence: 9, move: 0, save: 3, init: 0, xp: 60, boss: true,
     abilities: ["crushing_beak", "ink_cloud", "crushing_hold", "squid_toss", "deep_dive"],
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
     regen: { amount: KRAKEN_REGEN, unless: "burning", name: "Regenerate", where: "water" },
@@ -504,7 +499,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // One of a kraken's arms, up out of the water beside her: it lashes across the deck, and wraps round whoever it can
   // reach and holds them there. Cut it and it sinks away.
   kraken_arm: {
-    kind: "kraken_arm", name: "Kraken Arm", hp: 20, defence: 8, move: 0, save: 1, init: 1, xp: 10,
+    kind: "kraken_arm", name: "Kraken Arm", hp: 24, defence: 8, move: 0, save: 1, init: 1, xp: 10,
     abilities: ["constrict", "arm_lash", "mast_grip"],
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
     // A hex off her side, arching up over her rail onto the deck: whoever stands at the rail can strike it.
@@ -512,70 +507,70 @@ export const ENEMIES: Record<string, EnemyDef> = {
     struckFrom: 3,
   },
   archer: {
-    kind: "archer", name: "Archer", hp: 13, defence: 9, move: 2, save: 0, init: 1, xp: 13,
+    kind: "archer", name: "Archer", hp: 16, defence: 9, move: 2, save: 0, init: 1, xp: 13,
     abilities: ["volley", "rain_of_arrows"],
   },
   // A beast boss: it howls its pack into a frenzy, tears deep with its bite, and leaps on whoever stands apart.
   alpha: {
-    kind: "alpha", name: "Pack Leader", hp: 66, defence: 10, move: 3, save: 3, init: 2, xp: 40, boss: true,
+    kind: "alpha", name: "Pack Leader", hp: 79, defence: 10, move: 3, save: 3, init: 2, xp: 40, boss: true,
     abilities: ["howl", "savage_bite", "great_lunge"],
   },
   // A beast boss that comes alone: slow, huge, and it tears through everyone in front of it; its roar leaves the whole crew reeling.
   great_bear: {
-    kind: "great_bear", name: "Great Bear", hp: 60, defence: 9, move: 2, save: 3, init: -1, xp: 44, boss: true,
+    kind: "great_bear", name: "Great Bear", hp: 72, defence: 9, move: 2, save: 3, init: -1, xp: 44, boss: true,
     abilities: ["rending_cleave", "thunderous_roar", "shove"],
   },
   // A guardian boss: slow and alone, but each blow lands like a wall, and the ground it stands on shakes itself apart.
   guardian: {
-    kind: "guardian", name: "Guardian", hp: 92, defence: 9, move: 2, save: 3, init: -1, xp: 44, boss: true, size: 3,
+    kind: "guardian", name: "Guardian", hp: 110, defence: 9, move: 2, save: 3, init: -1, xp: 44, boss: true, size: 3,
     abilities: ["stone_fist", "earthquake", "slowing_field"],
   },
   // The Haunted Caverns' dead. A shade is quick and weak, its touch chills (slows) whoever it lays a hand on, and its
   // wail leaves everyone round it fumbling their next attack.
   shade: {
-    kind: "shade", name: "Shade", hp: 14, defence: 9, move: 3, save: 0, init: 1, xp: 12,
+    kind: "shade", name: "Shade", hp: 17, defence: 9, move: 3, save: 0, init: 1, xp: 12,
     abilities: ["chill_touch", "wail"],
   },
   // Cave bats: weak alone, but quick, and they come in swarms.
   bat: {
-    kind: "bat", name: "Cave Bat", hp: 9, defence: 10, move: 3, save: 0, init: 3, xp: 7,
+    kind: "bat", name: "Cave Bat", hp: 11, defence: 10, move: 3, save: 0, init: 3, xp: 7,
     abilities: ["bat_bite", "fell_swoop"],
   },
   // The smugglers' dead, still guarding their camp: slow and steady, and hard to put down.
   skeleton: {
-    kind: "skeleton", name: "Skeleton", hp: 22, defence: 8, move: 2, save: 0, init: 0, xp: 14,
+    kind: "skeleton", name: "Skeleton", hp: 26, defence: 8, move: 2, save: 0, init: 0, xp: 14,
     abilities: ["rusted_cutlass", "memento_mori", "shove"],
   },
   // A cave slime: very slow and very tough. Its spat acid eats into armor, and its body burns whoever strikes it by hand.
   // The acid is spent as it burns: it leaves no poison lying about (enemyabilities.ts).
   slime: {
-    kind: "slime", name: "Cave Slime", hp: 29, defence: 7, move: 2, save: 2, init: -2, xp: 13,
+    kind: "slime", name: "Cave Slime", hp: 35, defence: 7, move: 2, save: 2, init: -2, xp: 13,
     abilities: ["engulf", "acid_splash"],
-    retort: { name: "Acid Armor", damage: 2, blurb: "Whoever hits it in melee is burned by its acid." },
+    retort: { name: "Acid Armor", damage: 3, blurb: "Whoever hits it in melee is burned by its acid." },
   },
   // What is bound in the caverns' deepest chamber, guarding the hoard.
   haunt: {
-    kind: "haunt", name: "Haunt", hp: 69, defence: 9, move: 2, save: 3, init: 0, xp: 44, boss: true,
+    kind: "haunt", name: "Haunt", hp: 83, defence: 9, move: 2, save: 3, init: 0, xp: 44, boss: true,
     abilities: ["grave_grasp", "ice_spear", "ghastly_fetter", "terror_aura"],
   },
   // ---- what lives out on the atlas's maps ----
   // A hunting spider the size of a hound: quick and frail, its bite leaves venom on the ground, and its web slows
   // whoever it catches from across the way.
   spider: {
-    kind: "spider", name: "Giant Spider", hp: 14, defence: 9, move: 3, save: 0, init: 1, xp: 11,
+    kind: "spider", name: "Giant Spider", hp: 17, defence: 9, move: 3, save: 0, init: 1, xp: 11,
     abilities: ["venomous_bite", "spider_web_spit"],
     groundImmune: ["poison", "slime"],
     homeGround: ["web"],
   },
   // What the nest belongs to: a spider the size of a cart, that webs the whole crew at once.
   broodmother: {
-    kind: "broodmother", name: "Broodmother", hp: 77, defence: 9, move: 2, save: 3, init: 0, xp: 44, boss: true,
+    kind: "broodmother", name: "Broodmother", hp: 92, defence: 9, move: 2, save: 3, init: 0, xp: 44, boss: true,
     abilities: ["impaling_fang", "spin_web", "brood_swarm"],
     homeGround: ["web"],
   },
   // The Broodmother's young, called out of the nest by the pair (Brood Swarm): small, soft and quick, and they bite.
   spiderling: {
-    kind: "spiderling", name: "Spiderling", hp: 5, defence: 6, move: 3, save: 0, init: 1, xp: 2,
+    kind: "spiderling", name: "Spiderling", hp: 6, defence: 6, move: 3, save: 0, init: 1, xp: 2,
     abilities: ["spiderling_bite"],
     homeGround: ["web"],
   },
@@ -583,26 +578,26 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // breathes that cold out over everyone in front of it. (Rime Bite first: it is the one it strikes with at whoever
   // steps away, combat.ts provoke.)
   frost_wolf: {
-    kind: "frost_wolf", name: "Frost Wolf", hp: 14, defence: 9, move: 3, save: 0, init: 2, xp: 11,
+    kind: "frost_wolf", name: "Frost Wolf", hp: 17, defence: 9, move: 3, save: 0, init: 2, xp: 11,
     abilities: ["rime_bite", "frost_breath"],
     groundImmune: ["ice"],
   },
   // The ashlands' hounds: what they bite catches fire, and now and then the fire in them pulses out all round. (Searing
   // Bite first: it is the one it strikes with at whoever steps away, combat.ts provoke.)
   ember_hound: {
-    kind: "ember_hound", name: "Ember Hound", hp: 16, defence: 9, move: 3, save: 0, init: 1, xp: 12,
+    kind: "ember_hound", name: "Ember Hound", hp: 19, defence: 9, move: 3, save: 0, init: 1, xp: 12,
     abilities: ["searing_bite", "ember_burst"],
     groundImmune: ["fire"],
   },
   // A cave bear's white cousin: as slow, as thick-hided, and every bit as cross, and it brings the blizzard with it.
   snow_bear: {
-    kind: "snow_bear", name: "Snow Bear", hp: 40, defence: 8, move: 2, save: 2, init: -1, xp: 21,
+    kind: "snow_bear", name: "Snow Bear", hp: 48, defence: 8, move: 2, save: 2, init: -1, xp: 21,
     abilities: ["mauling_swipe", "blizzard_aura", "shove"],
     groundImmune: ["ice"],
   },
   // The frost's dead: it keeps its distance, slows what its cold reaches, and ices the ground under whoever is bunched up.
   wraith: {
-    kind: "wraith", name: "Rime Wraith", hp: 16, defence: 9, move: 2, save: 0, init: 1, xp: 14,
+    kind: "wraith", name: "Rime Wraith", hp: 19, defence: 9, move: 2, save: 0, init: 1, xp: 14,
     abilities: ["frost_mote", "icy_bomb"],
     groundImmune: ["ice"],
   },
@@ -610,7 +605,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // clearing that leaves whoever it lands on the worse at shaking off what comes next, and a brew flung over its own
   // to mend them.
   witch: {
-    kind: "witch", name: "Hedge Witch", hp: 17, defence: 8, move: 2, save: 0, init: 0, xp: 15,
+    kind: "witch", name: "Hedge Witch", hp: 20, defence: 8, move: 2, save: 0, init: 0, xp: 15,
     abilities: ["weakening_hex", "witches_brew"],
   },
 };

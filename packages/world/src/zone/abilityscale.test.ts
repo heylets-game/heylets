@@ -165,10 +165,11 @@ describe("how an ability grows", () => {
     expect(targetEffectFor(user, ABILITIES.bash)).toBeUndefined();
   });
 
-  it("Soothing Rain: the rain heals 1 more for every 6 Intelligence of whoever made it", () => {
+  it("Soothing Rain: the rain heals 1 more for every 10 Intelligence of whoever made it", () => {
     const base = WEATHER.rain.heal;
-    expect(grownDice(hero({ int_stat: 5 }), "soothing_rain", "heal", base)).toEqual(base);
-    expect(grownDice(hero({ int_stat: 12 }), "soothing_rain", "heal", base)).toEqual(diceFor(diceAverage(base) + 2));
+    expect(grownDice(hero({ int_stat: 9 }), "soothing_rain", "heal", base)).toEqual(base);
+    expect(grownDice(hero({ int_stat: 12 }), "soothing_rain", "heal", base)).toEqual(diceFor(diceAverage(base) + 1));
+    expect(grownDice(hero({ int_stat: 25 }), "soothing_rain", "heal", base)).toEqual(diceFor(diceAverage(base) + 2));
     // An ability that grows no heal leaves the dice as they are.
     expect(grownDice(hero({ int_stat: 40 }), "trade_winds", "heal", base)).toEqual(base);
   });
@@ -211,12 +212,12 @@ describe("how an ability grows", () => {
 
   it("the class abilities set all at once grow what enemies grow against, and nothing that lasts or reaches", () => {
     const sage = hero({ wis: 12, int_stat: 10, vit: 8, agi: 10, str: 10 }, 5);
-    // A condition's numbers, carried from the caster: Coral Armor's Defence and cut, a shanty's lift, Aqueous Regeneration's heals to come.
+    // A condition's numbers, carried from the caster: Coral Armor's Defence and cut, a shanty's lift.
     // Buffs to hit and to Defence stay as they are: only the cut and the damage grow.
     expect(tacticFor(sage, "coral_armor").armor).toMatchObject({ defence: TACTICS.coral_armor.armor!.defence, cut: 4, rounds: TACTICS.coral_armor.armor!.rounds });
     expect(tacticFor(sage, "lively_shanty").song).toEqual({ damage: 2 });
     expect(tacticFor(sage, "dour_shanty").song).toBeUndefined();
-    expect(tacticFor(sage, "aqueous_regeneration").regen).toMatchObject({ bonus: 4, rounds: TACTICS.aqueous_regeneration.regen!.rounds });
+    expect(tacticFor(sage, "aqueous_regeneration").regen).toEqual(TACTICS.aqueous_regeneration.regen);
     // Shields from Vitality, not level.
     expect(tacticFor(sage, "against_the_waves").shield?.shield).toBe(TACTICS.against_the_waves.shield!.shield + 2);
     expect(tacticFor(sage, "bulwark_strike").bulwark?.shield).toBe(TACTICS.bulwark_strike.bulwark!.shield + 1);

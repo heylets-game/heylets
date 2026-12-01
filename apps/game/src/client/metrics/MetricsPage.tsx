@@ -16,7 +16,7 @@ import type { CommitRow } from "../../server/metrics";
 import { api } from "../api";
 import { label } from "../labels";
 import {
-  ABILITY_COLUMNS, DEFAULT_FILTERS, GROUP_COLUMNS, OUTCOMES, abilitiesCsv, format, groupAbilities, groupUnits, keep, seenOf, tableCsv, unitsCsv,
+  ABILITY_COLUMNS, DEFAULT_FILTERS, GROUP_COLUMNS, OUTCOMES, abilitiesCsv, format, groupAbilities, groupUnits, keep, rankOf, rankText, seenOf, tableCsv, unitsCsv,
   type AbilityRow, type Column, type Filters, type FightRow, type Group, type Grouping,
 } from "./aggregate";
 import "./metrics.css";
@@ -31,7 +31,7 @@ const VIEWS: [View, string][] = [
 ];
 const GROUPINGS: [Grouping, string][] = [
   ["class", "Class / kind"],
-  ["classLevel", "… and level"],
+  ["classLevel", "… and level or tier"],
   ["unit", "Each hero"],
 ];
 
@@ -140,7 +140,7 @@ function FightList({ rows }: { rows: FightRow[] }) {
           <th>Commit</th>
           <th>Outcome</th>
           <th>Rounds</th>
-          <th>Map level</th>
+          <th>Map tier</th>
           <th>Heroes</th>
           <th>Enemies</th>
           <th>Switches</th>
@@ -155,7 +155,7 @@ function FightList({ rows }: { rows: FightRow[] }) {
             <td>{f.rounds}</td>
             <td>{f.level}</td>
             <td>{f.record.units.filter((u) => u.side === "hero" && !u.summonedBy).map((u) => `${u.name} (${nameOf("hero", u.kind)} ${u.level})`).join(", ")}</td>
-            <td>{summarize(f.record.units.filter((u) => u.side === "enemy").map((u) => `${nameOf("enemy", u.kind)} ${u.level}`))}</td>
+            <td>{summarize(f.record.units.filter((u) => u.side === "enemy").map((u) => `${nameOf("enemy", u.kind)} T${rankOf(u)}`))}</td>
             <td>{f.flags.join(", ")}</td>
           </tr>,
           open === f.id && (
@@ -184,7 +184,7 @@ function FightUnits({ fight }: { fight: FightRow }) {
     <table className="metrics-table metrics-inner">
       <thead>
         <tr>
-          {["Unit", "Level", "HP", "Dealt", "Taken", "Shield took", "Healed", "Shield given", "Attacks hit", "Crits", "Saves made", "Kills", "Turns", "Down in round", "What it used"].map((h, i) => (
+          {["Unit", "Level / tier", "HP", "Dealt", "Taken", "Shield took", "Healed", "Shield given", "Attacks hit", "Crits", "Saves made", "Kills", "Turns", "Down in round", "What it used"].map((h, i) => (
             <th key={h} className={i === 0 ? "stick" : undefined}>{h}</th>
           ))}
         </tr>
@@ -193,7 +193,7 @@ function FightUnits({ fight }: { fight: FightRow }) {
         {fight.record.units.map((u) => (
           <tr key={u.id} className={u.side}>
             <td className="stick">{u.side === "hero" && !u.summonedBy ? `${u.name} (${nameOf("hero", u.kind)})` : nameOf(u.side, u.kind)}</td>
-            <td>{u.level}</td>
+            <td>{rankText(u)}</td>
             <td>{`${u.endHp}/${u.maxHp} (low ${u.lowestHp})`}</td>
             <td>{u.dealt}</td>
             <td>{u.taken}</td>
@@ -368,8 +368,8 @@ export default function MetricsPage({ onClose }: { onClose(): void }) {
                 </label>
               ))}
               <label>
-                Map level <input className="metrics-level" type="number" min={1} placeholder="from" onChange={(e) => setFilter("minLevel", level(e.target.value))} />
-                –<input className="metrics-level" type="number" min={1} placeholder="to" onChange={(e) => setFilter("maxLevel", level(e.target.value))} />
+                Map tier <input className="metrics-level" type="number" min={0} placeholder="from" onChange={(e) => setFilter("minLevel", level(e.target.value))} />
+                –<input className="metrics-level" type="number" min={0} placeholder="to" onChange={(e) => setFilter("maxLevel", level(e.target.value))} />
               </label>
               <span className="muted metrics-count">
                 {loading ? "Loading…" : `${kept.length} of ${fights.length} fight${fights.length === 1 ? "" : "s"}`}

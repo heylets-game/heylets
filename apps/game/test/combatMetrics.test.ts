@@ -7,10 +7,10 @@ import { fightStatements, listFights, metricsCommits } from "../src/server/metri
 import { openDb } from "./d1";
 
 const fight = (code: string, outcome: FightRecord["outcome"] = "victory"): FightRecord => ({
-  v: 1,
+  v: 2,
   outcome,
   rounds: 3,
-  zone: { code, level: 4, biome: "woods", size: "small", party: 2, sizedFor: 2, voyage: false, delve: false },
+  zone: { code, tier: 4, biome: "woods", size: "small", party: 2, sizedFor: 2, voyage: false, delve: false },
   flags: ["aiOff"],
   units: [
     { id: "ann", side: "hero", name: "Ann", kind: "qa_paladin" },

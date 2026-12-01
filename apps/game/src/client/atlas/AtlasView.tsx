@@ -33,7 +33,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, atlasGround, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, seaWay, shipById, shipForRing, shipReaches, smoothWay, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasTier, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
+import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, atlasGround, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, seaWay, shipById, shipForRing, shipReaches, smoothWay, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasRings, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
 import { HARBOR_SHIP, musterOpen } from "@gantt-quest/world";
 import { MusterPanel, useMuster } from "./Muster";
 import { api, type Chart, type ChartNode, type Me } from "../api";
@@ -320,7 +320,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       look: known(n) && n.kind !== "harbor" && (n.state === "open" || n.state === "beyond") && !shipReaches(ship, n.ring) ? "far" : n.state,
       ...(known(n) && (n.kind === "lookout" || n.kind === "lair") ? { crown: n.kind } : {}),
       // A mote for everything odd about it, what a lodestone has added among them.
-      ...(known(n) && (n.state === "open" || n.state === "beyond") ? { motes: stoneOn(n, n.stone ?? []).mods.map((id) => modEffect(id).kind), busy: !!n.zone, danger: Math.min(1.2, (n.level - 1) * 0.12) } : {}),
+      ...(known(n) && (n.state === "open" || n.state === "beyond") ? { motes: stoneOn(n, n.stone ?? []).mods.map((id) => modEffect(id).kind), busy: !!n.zone, danger: Math.min(1.2, (n.tier - 1) * 0.12) } : {}),
     }));
     // A passage is a buoy on the water (AtlasSea), placed on the layer too so it can wear the bands of being picked.
     for (const p of passages) marks.push({ id: p.id, hex: p.hex, look: p.state === "cleared" ? "cleared" : "open", bare: true });
@@ -459,7 +459,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   const shownBarred = shown && shown.kind !== "harbor" && (shown.state === "open" || shown.state === "beyond") ? cannotSail(shown.ring, shown.name) : null;
   // The harder the map, the better it pays; and its boons are a share more of that.
   const sum = modsOf({ mods: carried.mods });
-  const pay = shown && shown.kind !== "harbor" ? bountyPay(atlasTier(shown), sum.pay, sum) : null;
+  const pay = shown && shown.kind !== "harbor" ? bountyPay(atlasRings(shown), sum.pay, sum) : null;
   const remember = (id: string | null) => {
     try {
       if (id) sessionStorage.setItem(FOCUS_KEY, id);
@@ -653,7 +653,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
             <p className="good">Cleared: the ship sails straight through.</p>
           ) : (
             <>
-              <p className="atlas-line">Level <strong>{sea.level}</strong> · sailed on the ship's deck · no charter needed</p>
+              <p className="atlas-line">Tier <strong>{sea.tier}</strong> · sailed on the ship's deck · no charter needed</p>
               {seaBarred && <p className="atlas-line bad">{seaBarred}</p>}
               {!seaBarred && hullNote}
               <p className="atlas-line muted">{sea.here?.length ? `${sea.here.join(", ")} ${sea.here.length === 1 ? "is" : "are"} out there now.` : "Harpoon what drifts past, steer round the rocks, and hold the deck against boarders. Sail it through and the places past it open."}</p>
@@ -690,7 +690,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
               <span className="atlas-name">{n.name}</span>
               {(n.state === "open" || n.state === "beyond") && (
                 <span className="atlas-glance">
-                  <span className="atlas-level">Lv {n.level}</span>
+                  <span className="atlas-level">T{n.tier}</span>
                   {n.kind === "lair" && <span className="atlas-what lair">Lair</span>}
                   {n.kind === "lookout" && <span className="atlas-what lookout">Lookout</span>}
                   {!shipReaches(shipDef, n.ring) && <span className="atlas-what far">Needs the {shipForRing(n.ring).name}</span>}
@@ -750,7 +750,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                     : null}
                   {/* The kind of place, named with its country: what the map will be. */}
                   {shownSite && chart && <span className="atlas-what site" title={shownSite.blurb}>{nodePlace(chart.seed, shown)}</span>}
-                  {(shown.state === "open" || shown.state === "beyond") && <strong className={shown.level > level + 1 ? "bad" : shown.level < level ? "good" : "atlas-even"} title={`What is there is level ${shown.level}; you are level ${level}`}>Level {shown.level}</strong>}
+                  {(shown.state === "open" || shown.state === "beyond") && <strong className={shown.tier > level + 1 ? "bad" : shown.tier < level ? "good" : "atlas-even"} title={`What is there is tier ${shown.tier}; you are level ${level}`}>Tier {shown.tier}</strong>}
                   {/* What is odd about the place itself, told by pointing at each. */}
                   {(shown.state === "open" || shown.state === "beyond") && shown.mods.length > 0 && (
                     <span className="atlas-own">

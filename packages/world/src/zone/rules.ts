@@ -82,17 +82,28 @@ export function diceFor(amount: number): Dice {
   return { n, d, plus };
 }
 
-/** How fast a number on an ability grows with level: its share more for every level past the first (SCALE_RATES). */
+/**
+ * How fast a number on an enemy's ability grows with its tier: its share more for every tier past the first
+ * (SCALE_RATES). Growth is a straight line, as gear's is (gearstats.ts gearRating): the same amount added every tier,
+ * that amount a share of the number at tier 1, so a strong blow stays stronger than a weak one at every tier.
+ */
 export type ScaleRate = "none" | "low" | "standard" | "high" | "extreme";
 
-/** What each rate adds, per level past the first, as a share of the number at level 1. */
-export const SCALE_RATES: Record<ScaleRate, number> = { none: 0, low: 0.05, standard: 0.1, high: 0.15, extreme: 0.2 };
+/**
+ * What each rate adds, per tier past the first, as a share of the number at tier 1. "standard" is set to keep pace
+ * with a hero's HP in common gear of the same tier: measured on 2026-12-01, it grows by about 44% of their tier-1 HP
+ * a tier (gearstats.ts GEAR_TUNING), so an enemy takes about as many blows to bring them down at every tier.
+ */
+export const SCALE_RATES: Record<ScaleRate, number> = { none: 0, low: 0.2, standard: 0.4, high: 0.6, extreme: 0.8 };
 
 /** The rate a number grows at when an ability does not say. */
 export const DEFAULT_SCALE: ScaleRate = "standard";
 
-/** `base` (its level-1 value) at `level`, growing at `rate`: 6 at standard is 6 at level 1, 11.4 at 10, 17.4 at 20. */
-export const scaled = (base: number, rate: ScaleRate, level: number): number => base * (1 + SCALE_RATES[rate] * Math.max(0, level - 1));
+/**
+ * `base` (its tier-1 value) at `tier`, growing at `rate`: 6 at standard is 6 at tier 1, 27.6 at 10, 51.6 at 20. Tier 0
+ * is a step below tier 1 (3.6 there), never below nothing.
+ */
+export const scaled = (base: number, rate: ScaleRate, tier: number): number => Math.max(0, base * (1 + SCALE_RATES[rate] * (Math.max(0, tier) - 1)));
 
 export const diceAverage = (dice: Dice): number => (dice.n * (dice.d + 1)) / 2 + dice.plus;
 

@@ -20,7 +20,7 @@
 
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
 import { classAbilitiesOf, poolFor, withClassAbilities } from "../classabilities";
-import { ABILITIES, DRUID_REGEN, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
+import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear";
 import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
@@ -32,7 +32,7 @@ import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkTh
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
-import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
+import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
 import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
 import { troublePlan } from "../voyage/trouble";
@@ -42,7 +42,7 @@ import { generateDelve } from "./delve";
 import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
 import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, meet, noWayThere, pathIn, traitOf, extraOf, roomAt, sameHex, sees, solid, span, unitAt, unitById, zoneReach } from "./geometry";
-import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ENEMY_MOVE_AP, FLEE_RANGE, ITEM_AP, STROLL_GRACE_MS, STROLL_STEP_MS, SUMMONS, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, unitStrike, commonCostFor, enemyMove } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ENEMY_MOVE_AP, FLEE_RANGE, ITEM_AP, STROLL_GRACE_MS, STROLL_STEP_MS, SUMMONS, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, unitStrike, commonCostFor, enemyMove, enemyXpShare, MIN_ENEMY_TIER, unitTier } from "./kit";
 import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { d20, heroInitiative, heroMove, rollDice, rollShown, statOf } from "./rules";
@@ -57,7 +57,7 @@ import { drown, drowningAtStart, drowningOwed, holdBreath } from "./drowning";
 import { shantyOf, songMove, windward } from "./song";
 import { courseMarks } from "./stars";
 import { modsOf } from "./mods";
-import type { Budget, Condition, DevOp, Encounter, JoinCause, Throwable, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneHero, ZoneOptions, ZoneState, ZoneStep, ZoneView } from "./types";
+import type { Budget, Condition, DevOp, Encounter, JoinCause, LootSpot, Throwable, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneHero, ZoneOptions, ZoneState, ZoneStep, ZoneView } from "./types";
 
 /** Rounds a surface painted from the dev toolbox lasts. */
 const PAINT_ROUNDS = 6;
@@ -199,8 +199,29 @@ export function renameProps(state: ZoneState): ZoneState {
   return state;
 }
 
-/** A saved zone, brought up to date as it is loaded: ground, conditions and props under their new names (renameGround, renameConditions, renameProps), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), and room for the big ones (makeRoom). */
-export const loadZone = (state: ZoneState): ZoneState => makeRoom(ensureEnemyAbilities(ensureMouth(renameProps(renameConditions(renameGround(state))))));
+/**
+ * A zone saved before enemies went by tier: its options' `level` is its `tier` and its `tier` its `rings` (gen.ts
+ * zoneOptions), each enemy's level is its tier, and each body's level the tier of who lay there. Returns the same
+ * state, changed in place.
+ */
+export function tierEnemies(state: ZoneState): ZoneState {
+  if ("level" in state.options) state.options = zoneOptions(state.options);
+  for (const u of state.units) {
+    if (u.side !== "enemy" || u.tier !== undefined) continue;
+    u.tier = u.level;
+    u.level = 0;
+  }
+  for (const spot of state.loot ?? []) {
+    const old = spot as LootSpot & { level?: number };
+    if (old.level === undefined) continue;
+    spot.tier ??= old.level;
+    delete old.level;
+  }
+  return state;
+}
+
+/** A saved zone, brought up to date as it is loaded: enemies by tier (tierEnemies), ground, conditions and props under their new names (renameGround, renameConditions, renameProps), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), and room for the big ones (makeRoom). */
+export const loadZone = (state: ZoneState): ZoneState => makeRoom(ensureEnemyAbilities(ensureMouth(renameProps(renameConditions(renameGround(tierEnemies(state)))))));
 
 export function createZone(code: string, seed: string, options: ZoneOptions): ZoneState {
   const plan = options.voyage ? { ...deckPlan(options.voyage), groups: [] } : options.delve ? generateDelve(seed, options) : generateZone(seed, options);
@@ -214,7 +235,7 @@ export function createZone(code: string, seed: string, options: ZoneOptions): Zo
   }
   // A ship's deck has no mouth to it, no room to be made and no bell: it is the sea's map, and keeps its own state.
   if (options.voyage) {
-    state.voyage = newVoyage(options.voyage, seed, options.level);
+    state.voyage = newVoyage(options.voyage, seed, options.tier);
     return state;
   }
   ensureMouth(state);
@@ -362,8 +383,6 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
   enc.order.splice(at < 0 ? enc.order.length : at, 0, unit.id);
   // One who fled it and is back is simply in it again.
   if (enc.fled?.includes(unit.id)) enc.fled = enc.fled.filter((id) => id !== unit.id);
-  // A Warden walks into every fight with their guard up.
-  if (unit.kind === "sre_warden" && !has(unit, "guarded")) unit.conditions.push({ kind: "guarded", rounds: 1 });
 }
 
 /**
@@ -493,7 +512,7 @@ function sail(ctx: Ctx, now: number): void {
   if (state.encounter || state.units.some((u) => u.side === "enemy" && !u.down) || !stretchRun(voyage)) return;
   // Through: the hold is shared out among the heroes aboard, and each is the better for the passage.
   voyage.outcome = "through";
-  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.level + HAUL_XP * voyage.hold.length);
+  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.tier + HAUL_XP * voyage.hold.length);
   ctx.events.push({ t: "voyage_over", outcome: "through" });
 }
 
@@ -520,7 +539,7 @@ function burstOut(ctx: Ctx, bursts: Burst[]): void {
 function payBand(ctx: Ctx, n: number): number {
   const { state } = ctx;
   const band = troubleBand(state, n);
-  const xp = Math.round(band.reduce((sum, kind) => sum + (ENEMIES[kind]?.xp ?? 0), 0) * (state.options.tier ? 1 + 0.15 * Math.max(0, state.options.level - 1) : 1));
+  const xp = Math.round(band.reduce((sum, kind) => sum + (ENEMIES[kind]?.xp ?? 0), 0) * (state.options.rings ? enemyXpShare(state.options.tier) : 1));
   if (xp <= 0) return 0;
   for (const h of state.units.filter((u) => u.side === "hero" && !u.controller)) {
     ctx.effects.push({ type: "grant", heroId: h.id, xp, resources: {} });
@@ -741,8 +760,6 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   if (unit.down) return false;
   // The ground it cracked on its last turn heaves (an Earthquake), whether or not it is fit to do anything else.
   quakeAtTurn(ctx, unit);
-  // A Druid mends a little every turn.
-  if (unit.kind === "backend_druid" && unit.hp < unit.maxHp) heal(ctx, unit, DRUID_REGEN, { actor: unit.id, what: "regen" });
   // A Healing Aura mends the bearer and everyone of theirs standing beside them.
   const mending = unit.conditions.find((c) => c.kind === "mending");
   if (mending) {
@@ -871,8 +888,8 @@ function settle(ctx: Ctx): boolean {
   if (won) {
     // Every hero who fought takes the whole XP. A stand-in takes nothing. What the fallen had on them stays on
     // them: they lie where they fell, to be searched (loot.ts).
-    // On a map the atlas made, the fallen are worth more the higher their level, as they took more killing.
-    const worth = (f: Unit) => (ENEMIES[f.kind]?.xp ?? 0) * (state.options.tier ? 1 + 0.15 * Math.max(0, f.level - 1) : 1);
+    // On a map the atlas made, the fallen are worth more the higher their tier, as they took more killing.
+    const worth = (f: Unit) => (ENEMIES[f.kind]?.xp ?? 0) * (state.options.rings ? enemyXpShare(unitTier(f)) : 1);
     // What an enemy called into the fight (a Broodmother's brood) is worth nothing of its own.
     const xp = Math.round(foes.filter((f) => !f.summon).reduce((sum, f) => sum + worth(f), 0));
     for (const h of heroes) {
@@ -1105,9 +1122,12 @@ function spend(budget: Budget | null, cost: number): string | null {
   return null;
 }
 
-/** The highest level the dev tools put an enemy at (DevOp "spawn", "set_level"). */
-export const ENEMY_DEV_MAX_LEVEL = 60;
-const devLevel = (n: unknown, max = ENEMY_DEV_MAX_LEVEL): number => Math.max(1, Math.min(max, Math.floor(Number(n)) || 1));
+/** The highest tier the dev tools put an enemy at (DevOp "spawn", "set_tier"). */
+export const ENEMY_DEV_MAX_TIER = 60;
+/** A tier from the dev tools, made safe: MIN_ENEMY_TIER to ENEMY_DEV_MAX_TIER. */
+const devTier = (n: unknown): number => Math.max(MIN_ENEMY_TIER, Math.min(ENEMY_DEV_MAX_TIER, Number.isFinite(Number(n)) ? Math.floor(Number(n)) : 1));
+/** A hero's level from the dev tools, made safe: 1 to `max`. */
+const devLevel = (n: unknown, max: number): number => Math.max(1, Math.min(max, Math.floor(Number(n)) || 1));
 
 /** The highest level a dev kit (DevOp "kit") will make a hero. */
 export const KIT_MAX_LEVEL = 20;
@@ -1126,7 +1146,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     kinds.forEach((kind, i) => {
       const pos = (i === 0 && first) || free(op.at);
       if (!pos) return;
-      const enemy = enemyUnit(state, kind, pos, group, op.level === undefined ? undefined : devLevel(op.level));
+      const enemy = enemyUnit(state, kind, pos, group, op.tier === undefined ? undefined : devTier(op.tier));
       // A big one goes where all of it has room, as near as there is.
       if (big(enemy)) {
         const room = placeFor(state, enemy, pos);
@@ -1147,7 +1167,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     else clearSurfaces(ctx, hexes);
   } else if (op.op === "standin") {
     const owner = unitById(state, by);
-    const hero = standInHero(op.classId, `s${++state.seq}`, owner?.level ?? state.options.level);
+    const hero = standInHero(op.classId, `s${++state.seq}`, owner?.level ?? Math.max(1, state.options.tier));
     const pos = free(owner?.pos ?? state.start);
     if (!hero || !pos) return "No room for a stand-in.";
     state.units.push(heroUnit(hero, pos, by));
@@ -1230,14 +1250,14 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     const from = u.pos;
     u.pos = { q: op.at.q, r: op.at.r };
     ctx.events.push({ t: "blinked", id: u.id, from, to: u.pos });
-  } else if (op.op === "set_level") {
+  } else if (op.op === "set_tier") {
     const u = unitById(state, op.unit);
     if (!u || u.side !== "enemy" || u.summon || !sandboxing(state, u)) return "Pick an enemy in the fight, in the sandbox.";
-    // As hurt as it was, as a share of its health: what it can do is worked out from its level as it is used (kit.ts).
-    const level = devLevel(op.level);
-    const maxHp = enemyMaxHp(state, u.kind, level);
+    // As hurt as it was, as a share of its health: what it can do is worked out from its tier as it is used (kit.ts).
+    const tier = devTier(op.tier);
+    const maxHp = enemyMaxHp(state, u.kind, tier);
     if (!u.down) u.hp = Math.max(1, Math.min(maxHp, Math.round((u.hp / Math.max(1, u.maxHp)) * maxHp)));
-    Object.assign(u, { level, maxHp });
+    Object.assign(u, { tier, maxHp });
   } else if (op.op === "hero_levels") {
     // Every hero on the map at this level, their class, weapon and abilities as they are; whole. As a dev kit, it holds
     // through a reload and leaves the characters themselves as they are.
@@ -1620,7 +1640,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     if (cost) return cost;
     if (round !== null) voyage.fired = { ...(voyage.fired ?? {}), [station!.id]: round };
     ctx.events.push({ t: "cannon", id: unit.id, station: station!.id, target: target.id });
-    const rolled = rollShown(ctx.rng, cannonDice(state.options.level));
+    const rolled = rollShown(ctx.rng, cannonDice(state.options.tier));
     damage(ctx, target, rolled.total, { actor: unit.id, what: "Cannon", dice: rolled });
     // A shot out of a fight starts one with whatever it was fired at.
     if (!state.encounter && target.group && !target.down) engage(ctx, [target.group], { kind: "struck", by: unit.id });
@@ -1651,7 +1671,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       ctx.events.push({ t: "steered", id: unit.id, dir: action.dir });
       return null;
     }
-    const shot = looseHarpoon(v, voyage, state.seed, state.options.level, station!, action.aim);
+    const shot = looseHarpoon(v, voyage, state.seed, state.options.tier, station!, action.aim);
     if ("error" in shot) return shot.error;
     const told = { t: "harpooned" as const, id: unit.id, station: station!.id, aim: action.aim };
     if ("hauled" in shot) ctx.events.push({ ...told, n: shot.hauled.n, kind: shot.hauled.kind, haul: shot.haul });

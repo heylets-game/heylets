@@ -56,7 +56,7 @@ interface Line {
 }
 
 interface Table {
-  /** The chance of coin, and how much before the enemy's level is added. */
+  /** The chance of coin, and how much before the enemy's tier is added. */
   gold?: { chance: number; n: [number, number] };
   lines: Line[];
   /** The chance of a piece of gear. */
@@ -89,16 +89,16 @@ export function tidy(items: LootItem[]): LootItem[] {
   return out;
 }
 
-/** What is on the body of an enemy of this kind and level: one lot, however many are in the party. `hero`: whose gear a piece in it would be. */
-export function rollBody(rng: Rng, kind: string, level: number, hero: { classId: string; level: number }, options: Pick<ZoneOptions, "tier" | "mods">): LootItem[] {
+/** What is on the body of an enemy of this kind and tier: one lot, however many are in the party. `hero`: whose gear a piece in it would be. */
+export function rollBody(rng: Rng, kind: string, tier: number, hero: { classId: string; level: number }, options: Pick<ZoneOptions, "rings" | "mods">): LootItem[] {
   const family = ENEMY_FAMILY[kind];
   if (!family) return [];
   const table = FAMILY_LOOT[family];
   const boss = !!ENEMIES[kind]?.boss;
   const often = (chance: number) => Math.min(1, chance * (boss ? BOSS_LOOT.chance : 1));
   const items: LootItem[] = [];
-  if (boss) items.push({ t: "gold", n: rng.int(BOSS_LOOT.gold[0], BOSS_LOOT.gold[1]) + level * 2 });
-  else if (table.gold && rng.chance(table.gold.chance)) items.push({ t: "gold", n: rng.int(table.gold.n[0], table.gold.n[1]) + Math.floor(level / 2) });
+  if (boss) items.push({ t: "gold", n: rng.int(BOSS_LOOT.gold[0], BOSS_LOOT.gold[1]) + Math.max(0, tier) * 2 });
+  else if (table.gold && rng.chance(table.gold.chance)) items.push({ t: "gold", n: rng.int(table.gold.n[0], table.gold.n[1]) + Math.floor(Math.max(0, tier) / 2) });
   for (const line of table.lines) {
     if (!rng.chance(often(line.chance))) continue;
     const n = rng.int(line.n?.[0] ?? 1, line.n?.[1] ?? 1) * (boss && line.res ? BOSS_LOOT.amount : 1);
@@ -108,7 +108,7 @@ export function rollBody(rng: Rng, kind: string, level: number, hero: { classId:
   const gear = boss ? BOSS_LOOT.gear : (table.gear ?? 0);
   if (gear > 0 && rng.chance(gear)) items.push({ t: "gear", item: rollItem(rng, hero.classId, boss ? BOSS_LOOT.quality : 0.3, hero.level) });
   // A boss on one of the atlas's maps may have a lodestone on it: one of the lesser sort for its ring.
-  if (boss && options.tier && rng.chance(BOSS_LOOT.stone + modsOf(options).stones)) items.push({ t: "stone", stone: rollStone(rng, options.tier) });
+  if (boss && options.rings && rng.chance(BOSS_LOOT.stone + modsOf(options).stones)) items.push({ t: "stone", stone: rollStone(rng, options.rings) });
   return tidy(items);
 }
 
@@ -155,10 +155,10 @@ export function bountyPay(tier: number, share: number, boons: Partial<Pick<ModSu
  * its lodestones (lodestone.ts `spoilStones`): always one, as good as the stone that opened the place or a little
  * better, and more of them the more that stone carried.
  */
-export function rollSpoils(rng: Rng, hero: { classId: string; level: number }, options: Pick<ZoneOptions, "tier" | "mods" | "stone">): LootItem[] {
-  const tier = options.tier ?? 1;
+export function rollSpoils(rng: Rng, hero: { classId: string; level: number }, options: Pick<ZoneOptions, "rings" | "mods" | "stone">): LootItem[] {
+  const rings = options.rings ?? 1;
   const sum = modsOf(options);
-  const items = rollChest(rng, bountyPay(tier, sum.pay, sum), hero);
-  for (const stone of spoilStones(rng, tier, options.stone, sum.stones)) items.push({ t: "stone", stone });
+  const items = rollChest(rng, bountyPay(rings, sum.pay, sum), hero);
+  for (const stone of spoilStones(rng, rings, options.stone, sum.stones)) items.push({ t: "stone", stone });
   return items;
 }

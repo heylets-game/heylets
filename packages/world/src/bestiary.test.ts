@@ -9,7 +9,7 @@ import type { ZoneEvent, ZoneState } from "./zone/types";
 
 const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
 
-/** Ann and Bo (and `more`) beside two wolves and a level 4 bandit, not yet fighting. */
+/** Ann and Bo (and `more`) beside two wolves and a tier 4 bandit, not yet fighting. */
 function board(more: (state: ZoneState) => void = () => {}) {
   const state = flatBoard({ rng: 7, start: at(3, 6), options: { party: 3 } });
   state.aiOff = true;
@@ -18,7 +18,7 @@ function board(more: (state: ZoneState) => void = () => {}) {
   more(state);
   standEnemy(state, "wolf", at(5, 6));
   standEnemy(state, "wolf", at(5, 7));
-  standEnemy(state, "bandit", at(6, 6), "g1", { level: 4 });
+  standEnemy(state, "bandit", at(6, 6), "g1", { tier: 4 });
   return state;
 }
 
@@ -31,11 +31,11 @@ function fight(before: ZoneState) {
 const sorted = (marks: ReturnType<typeof bestiaryMarks>) => [...marks].sort((a, b) => `${a.hero}${a.kind}`.localeCompare(`${b.hero}${b.kind}`));
 
 describe("the bestiary", () => {
-  it("writes every kind up from the enemy table: its numbers at the level asked, and a line for all it can do", () => {
+  it("writes every kind up from the enemy table: its numbers at the tier asked, and a line for all it can do", () => {
     expect(BESTIARY_KINDS).toEqual(Object.keys(ENEMIES));
     for (const kind of BESTIARY_KINDS) {
       const e = bestiaryEntry(kind)!;
-      expect(e).toMatchObject({ name: ENEMIES[kind].name, hp: ENEMIES[kind].hp, defence: ENEMIES[kind].defence, level: 1 });
+      expect(e).toMatchObject({ name: ENEMIES[kind].name, hp: ENEMIES[kind].hp, defence: ENEMIES[kind].defence, tier: 1 });
       // Every ability it has is on the page, by its own name, with something said of it.
       for (const id of ENEMIES[kind].abilities) expect(e.moves.find((m) => m.id === id), `${kind} ${id}`).toMatchObject({ name: ENEMY_ABILITIES[id].name, text: expect.stringMatching(/\S/) });
     }
@@ -57,19 +57,19 @@ describe("the bestiary", () => {
     expect(bestiaryMet(book, "dummy")).toBe(true);
     expect(bestiaryMet(book, "wolf")).toBe(false);
     expect(bestiaryProgress(book)).toEqual({ met: 1, of: BESTIARY_KINDS.length, kills: 0 });
-    book.set("wolf", { kind: "wolf", faced: 3, kills: 2, topLevel: 2, firstAt: 1 });
+    book.set("wolf", { kind: "wolf", faced: 3, kills: 2, topTier: 2, firstAt: 1 });
     expect(bestiaryMet(book, "wolf")).toBe(true);
     expect(bestiaryProgress(book)).toMatchObject({ met: 2, kills: 2 });
   });
 
-  it("marks everyone in a fight as having faced each enemy in it, once, at the highest level met", () => {
+  it("marks everyone in a fight as having faced each enemy in it, once, at the highest tier met", () => {
     const before = board();
     const { after, events } = fight(before);
     expect(sorted(bestiaryMarks(before, after, events))).toEqual([
-      { hero: "ann", kind: "bandit", level: 4, faced: 1, kills: 0 },
-      { hero: "ann", kind: "wolf", level: 1, faced: 2, kills: 0 },
-      { hero: "bo", kind: "bandit", level: 4, faced: 1, kills: 0 },
-      { hero: "bo", kind: "wolf", level: 1, faced: 2, kills: 0 },
+      { hero: "ann", kind: "bandit", tier: 4, faced: 1, kills: 0 },
+      { hero: "ann", kind: "wolf", tier: 1, faced: 2, kills: 0 },
+      { hero: "bo", kind: "bandit", tier: 4, faced: 1, kills: 0 },
+      { hero: "bo", kind: "wolf", tier: 1, faced: 2, kills: 0 },
     ]);
     // Nothing more for a step that brings nobody new into it.
     expect(bestiaryMarks(after, after, [])).toEqual([]);
@@ -82,8 +82,8 @@ describe("the bestiary", () => {
     const felled = structuredClone(after);
     felled.units.find((u) => u.id === wolf.id)!.down = true;
     expect(sorted(bestiaryMarks(after, felled, down))).toEqual([
-      { hero: "ann", kind: "wolf", level: 1, faced: 0, kills: 1 },
-      { hero: "bo", kind: "wolf", level: 1, faced: 0, kills: 1 },
+      { hero: "ann", kind: "wolf", tier: 1, faced: 0, kills: 1 },
+      { hero: "bo", kind: "wolf", tier: 1, faced: 0, kills: 1 },
     ]);
     // The blow that ends the fight: there is no fight after it, and the kill still counts.
     const over = structuredClone(felled);
@@ -106,8 +106,8 @@ describe("the bestiary", () => {
     standHero(late, "cal", at(2, 5), hero);
     late.encounter!.order.push("cal");
     expect(sorted(bestiaryMarks(before, late, []))).toEqual([
-      { hero: "cal", kind: "bandit", level: 4, faced: 1, kills: 0 },
-      { hero: "cal", kind: "wolf", level: 1, faced: 1, kills: 0 },
+      { hero: "cal", kind: "bandit", tier: 4, faced: 1, kills: 0 },
+      { hero: "cal", kind: "wolf", tier: 1, faced: 1, kills: 0 },
     ]);
   });
 

@@ -215,7 +215,7 @@ golden("golden D: terrain, pushes, falls, wet", () => {
 golden("golden E: the parts of the moment", () => {
   const wet = { kind: "wet", rounds: 3 } as const;
   /** A hero using `id`, with these conditions on whoever; the seeds as ever. */
-  const run = (id: string, o: { hero?: Condition[]; foe?: Condition[]; ally?: boolean; bard?: boolean; water?: boolean; aim?: (f: Unit) => Aim; kind?: string; hurt?: boolean; edit?: Edit; seeds?: number[] }) => () => {
+  const run = (id: string, o: { hero?: Condition[]; foe?: Condition[]; ally?: boolean; water?: boolean; aim?: (f: Unit) => Aim; kind?: string; hurt?: boolean; edit?: Edit; seeds?: number[] }) => () => {
     const out = (o.seeds ?? SEEDS).map((seed) => {
       let first = "";
       const state = scene({
@@ -225,7 +225,6 @@ golden("golden E: the parts of the moment", () => {
           if (o.hurt) ann.hp = 5;
           for (const k of o.hero ?? []) ann.conditions.push({ kind: k, rounds: 3 });
           sturdy(standHero(s, "bob", at(3, 6), hero));
-          if (o.bard) standHero(s, "bard", at(3, 5), { ...hero, classId: "frontend_bard" }).kind = "frontend_bard";
           const f = standEnemy(s, o.kind ?? "bandit", at(5, 6), "g1", { hp: 900, maxHp: 900 });
           first = f.id;
           for (const k of o.foe ?? []) f.conditions.push({ kind: k, rounds: 3 });
@@ -245,7 +244,6 @@ golden("golden E: the parts of the moment", () => {
   };
 
   it("advantage and disadvantage cancel", run("bash", { hero: ["poisoned"], foe: ["exposed"] }));
-  it("a Bard's tune near", run("bash", { bard: true }));
   it("Rallied", run("bash", { hero: ["rallied"] }));
   it("lightning on one who is Wet", run("lightning_strike", { foe: ["wet"], seeds: MORE_SEEDS }));
   it("a shield in water", run("bulwark_strike", { water: true }));

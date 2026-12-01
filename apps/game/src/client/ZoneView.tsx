@@ -48,6 +48,7 @@ import {
   ENEMY_ABILITIES,
   clusterHexes,
   retortDice,
+  unitTier,
   modsOf,
   checkStrike,
   strikeAim,
@@ -189,7 +190,7 @@ import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from ".
 import { believe, foreseeWalk, giveUp, settle, standing, type Ahead } from "./zone/ahead";
 import { playback, type Playback } from "./zone/playback";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
-import { SandboxEnemy, SandboxLevel, sandboxFoe, sandboxSlots } from "./zone/SandboxEnemy";
+import { SandboxEnemy, SandboxTier, sandboxFoe, sandboxSlots } from "./zone/SandboxEnemy";
 import "./zone/zone.css";
 import { CombatLog, RollToast, type LogEntry } from "./zone/CombatLog";
 import { TimedTurnBar, type SongCall } from "./zone/TurnBar";
@@ -2155,8 +2156,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The enemy the combat sandbox has the dev playing, if any (zone/SandboxEnemy.tsx): it is who walks, and whose way is shown.
   const foe = sandboxFoe(state ? asState(state) : null, dev);
   const mover = foe ?? act;
-  // The sandbox's enemy's level, open to change (its level plaque on the bar).
-  const [levelOf, setLevelOf] = useState<string | null>(null);
+  // The sandbox's enemy's tier, open to change (its tier plaque on the bar).
+  const [tierOf, setTierOf] = useState<string | null>(null);
   const moverBudget = foe ? enc?.budgets[foe.id] : budget;
   // Whether the one who walks may walk now: the enemy being played always may.
   const moverTurn = foe ? true : myTurn;
@@ -2933,7 +2934,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       }
     }
     const there = unitFor(pos, want, clicked);
-    if (dev.tool?.tool === "spawn") return dev.open?.send({ op: "spawn", kinds: dev.tool.kinds, at: pos, ...(dev.tool.level ? { level: dev.tool.level } : {}) });
+    if (dev.tool?.tool === "spawn") return dev.open?.send({ op: "spawn", kinds: dev.tool.kinds, at: pos, ...(dev.tool.tier !== undefined ? { tier: dev.tool.tier } : {}) });
     if (dev.tool?.tool === "paint") return dev.open?.send({ op: "paint", kind: dev.tool.surface, hexes: dev.tool.wide ? zoneBlast(state.map, pos, 1) : [pos] });
     if (dev.tool?.tool === "place") return dev.open?.send({ op: "place", unit: foe?.id ?? act.id, at: pos });
     if (!pick) {
@@ -3201,8 +3202,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const costName = (cost: number) => `${cost} AP`;
   /** Why the AP are not there for something that costs `cost`, in words. */
   const short = (cost: number) => `That takes ${cost} AP, and you have ${budget?.ap ?? 0} left.`;
-  // Getting away: on your turn, with the AP for it (fewer for a Rogue), and no enemy in the fight within FLEE_RANGE.
-  const fleeCost = commonCost("flee", act.kind);
+  // Getting away: on your turn, with the AP for it, and no enemy in the fight within FLEE_RANGE.
+  const fleeCost = commonCost("flee");
   const fleeBlock = !fighting ? "That is for a fight." : !myTurn ? "Wait for your turn." : !canPay(fleeCost) ? short(fleeCost) : checkCommon(asState(state), act, "flee", {}, budget ?? null);
   // Disengage is once a fight.
   const disengaged = !!state.encounter?.disengaged?.includes(act.id);
@@ -3336,7 +3337,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     <><strong>{u.name}</strong> <span className="muted">· down</span></>
   ) : (
     <>
-      <strong>{u.name}</strong> <span className="muted">{u.side === "enemy" ? ` · Level ${u.level}` : ""} · {u.hp}/{u.maxHp} HP{shieldOf(u) > 0 ? ` + ${shieldOf(u)} shield` : ""} · Defence {defenceOf(u, state)}{u.down ? " · down" : ""}</span>
+      <strong>{u.name}</strong> <span className="muted">{u.side === "enemy" ? ` · Tier ${unitTier(u)}` : ""} · {u.hp}/{u.maxHp} HP{shieldOf(u) > 0 ? ` + ${shieldOf(u)} shield` : ""} · Defence {defenceOf(u, state)}{u.down ? " · down" : ""}</span>
       {shownConditions(u).length > 0 && (closer ? (
         // Held Alt: each effect on its own line, with what it does to them, in their numbers.
         <div className="zone-conds-full">
@@ -3355,7 +3356,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       ))}
       {u.side === "enemy" && <div className="muted">{u.abilities.map((id) => ENEMY_ABILITIES[id]?.name ?? id).join(", ")}</div>}
       {/* What it is weak to and how it mends (EnemyDef weakTo, regen), as the bestiary says it. */}
-      {u.side === "enemy" && ENEMIES[u.kind.split("|")[0]] && enemyTraits(ENEMIES[u.kind.split("|")[0]]).map((t) => (
+      {u.side === "enemy" && ENEMIES[u.kind.split("|")[0]] && enemyTraits(ENEMIES[u.kind.split("|")[0]], unitTier(u)).map((t) => (
         <div key={t.id} className="zone-tip-trait" title={t.text}>
           <strong>{t.name}</strong> <span className="muted">· {t.text}</span>
         </div>
@@ -3363,7 +3364,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       {/* Its passive that bites back (EnemyDef retort), with what it hurts for at its level. */}
       {u.side === "enemy" && ENEMIES[u.kind]?.retort && (() => {
         const retort = ENEMIES[u.kind]!.retort!;
-        return <div className="muted"><strong>{retort.name}</strong>: {retort.blurb} ({diceText(retortDice(retort, u.level, modsOf(asState(state).options).edge))})</div>;
+        return <div className="muted"><strong>{retort.name}</strong>: {retort.blurb} ({diceText(retortDice(retort, unitTier(u), modsOf(asState(state).options).edge))})</div>;
       })()}
       {/* Ground that does nothing to it (EnemyDef groundImmune). */}
       {u.side === "enemy" && ENEMIES[u.kind]?.groundImmune?.length ? (
@@ -3433,7 +3434,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   ];
 
   // The shanties an ally is singing that the hero stands in and has not joined: each a call of its own over the turn bar.
-  const joinCost = commonCost("join", act.kind);
+  const joinCost = commonCost("join");
   const songCalls: SongCall[] = fighting && myTurn
     ? joinable(asState(state), act).map((s) => ({
         key: s.bard.id,
@@ -3818,7 +3819,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         />
       )}
 
-      {foe && levelOf === foe.id && <SandboxLevel key={foe.id} foe={foe} onClose={() => setLevelOf(null)} />}
+      {foe && tierOf === foe.id && <SandboxTier key={foe.id} foe={foe} onClose={() => setTierOf(null)} />}
 
       {barMenu !== null && (
         <div className="zone-barmenu panel" role="dialog" aria-label="Choose what goes in this slot">
@@ -3874,7 +3875,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         slots={slots}
         // The combat sandbox's enemy being played: who it is, in the bottom row (its abilities are the top).
         slotsBelow={foe ? <SandboxEnemy foe={foe} /> : undefined}
-        plaque={foe ? { level: foe.level, name: `${foe.name}, level ${foe.level}`, line: "Click to change its level", onClick: () => setLevelOf((open) => (open === foe.id ? null : foe.id)) } : undefined}
+        plaque={foe ? { tag: "T", n: unitTier(foe), name: `${foe.name}, tier ${unitTier(foe)}`, line: "Click to change its tier", onClick: () => setTierOf((open) => (open === foe.id ? null : foe.id)) } : undefined}
         onSlotMove={foe ? undefined : (from, to) => arrange(moveSlot(bar, from, to))}
         onSlotMenu={foe ? undefined : (index) => setBarMenu((open) => (open === index ? null : index))}
         // Either hand takes a lit torch: put one there to light it. In the main hand it is swung as a weapon.

@@ -166,7 +166,7 @@ interface Chip {
   swung?: boolean;
 }
 
-/** What of the moment is in a number as chips: "+2 Bard's tune" (good) or "-1 Ladder" (bad). */
+/** What of the moment is in a number as chips: "+2 Lively Shanty" (good) or "-1 Ladder" (bad). */
 const chipsOf = (mods: readonly RollMod[]): Chip[] => mods.map((m) => ({ text: `${signed(m.n)} ${m.name}`, good: m.n > 0 }));
 
 /** What of the moment went into a number, a chip each, in the class (`fl-part`, `fr-part`) of the row they sit in; a roll's mark the one that swung it. */

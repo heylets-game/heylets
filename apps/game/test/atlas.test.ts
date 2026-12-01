@@ -68,7 +68,7 @@ describe("a crew's chart", () => {
     const zone = (await getZoneRow(db, a.code))!;
     expect(zone).toMatchObject({ kind: "atlas", crew_id: CREW, node, status: "open" });
     const options = JSON.parse(zone.options_json) as ZoneOptions;
-    expect(options).toMatchObject({ tier: 1, level: 1, party: 2, name: atlasNodeById(atlasSeed(CREW), node)!.name });
+    expect(options).toMatchObject({ rings: 1, tier: 1, party: 2, name: atlasNodeById(atlasSeed(CREW), node)!.name });
 
     const b = await went(node, CREW, "bo", 4);
     expect(b).toEqual({ code: a.code, fresh: false });
@@ -149,7 +149,7 @@ describe("scouting a place before a muster is called for it", () => {
   const placeOf = (id: string, crew = CREW) => {
     const node = atlasNodeById(atlasSeed(crew), id)!;
     // (`most`: as many heroes as the crew's ship carries. A new crew has the Sloop.)
-    return { node: id, place: node.name, site: nodePlace(atlasSeed(crew), node), level: node.level, most: 4 };
+    return { node: id, place: node.name, site: nodePlace(atlasSeed(crew), node), tier: node.tier, most: 4 };
   };
   /** Scout, and expect the refusal `openNode` gives for the same thing, with nothing written by either. */
   const refused = async (id: unknown, stone?: unknown) => {
@@ -794,7 +794,7 @@ describe("sailing a passage", () => {
     expect(zone).toMatchObject({ kind: "atlas", crew_id: CREW, node: passage, status: "open" });
     const options = JSON.parse(zone.options_json) as ZoneOptions;
     expect(options).toMatchObject({ party: 2, name: "Salvage waters", voyage: { deck: { cols: 3, rows: 8 } } });
-    expect(options.tier).toBeUndefined();
+    expect(options.rings).toBeUndefined();
     expect(await openNode(db, CREW, "bo", passage, 1)).toEqual({ code: a.code, fresh: false });
     expect(await scoutNode(db, CREW, passage)).toEqual({ live: a.code });
     // The chart shows it under way; the place past it is still beyond it.

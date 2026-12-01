@@ -10,7 +10,7 @@
 //               one, and not while the band that guards it still stands.
 //               Opening it pays a little XP (the hoard, to everyone); what
 //               is inside is then there to take.
-//   the spoils  on a map the atlas made (options.tier): once it is cleared
+//   the spoils  on a map the atlas made (options.rings): once it is cleared
 //               (no enemy left standing; in a sea cave, nothing left unopened) every
 //               player's hero on it is paid its XP, and the place's spoils
 //               are heaped beside whoever finished it. More the further out
@@ -44,6 +44,7 @@ import { tileAt } from "../map";
 import type { Ctx } from "./engine";
 import { freeHexNear } from "./gen";
 import { blockerAt, inFight, unitAt } from "./geometry";
+import { unitTier } from "./kit";
 import { modsOf } from "./mods";
 import { bountyPay, rollBody, rollChest, rollSpoils, tidy, type Pay } from "./spoils";
 import type { LootItem, LootSpot, Throwable, Unit, ZoneEffect, ZoneState } from "./types";
@@ -114,7 +115,7 @@ export function openChest(ctx: Ctx, unit: Unit, chest: Poi): void {
 /** An enemy that has fallen and been cleared out of the fight lies where it fell, to be searched. One lost to a pit leaves nothing. */
 export function leaveBody(state: ZoneState, unit: Unit): void {
   if (unit.lost || unit.summon || !ENEMIES[unit.kind] || unit.kind === "dummy") return;
-  (state.loot ??= []).push({ id: unit.id, kind: "body", name: unit.name, pos: { q: unit.pos.q, r: unit.pos.r }, unit: unit.kind, level: unit.level, loot: {} });
+  (state.loot ??= []).push({ id: unit.id, kind: "body", name: unit.name, pos: { q: unit.pos.q, r: unit.pos.r }, unit: unit.kind, tier: unitTier(unit), loot: {} });
 }
 
 /**
@@ -124,10 +125,10 @@ export function leaveBody(state: ZoneState, unit: Unit): void {
  */
 export function payBounty(ctx: Ctx, by?: Unit): void {
   const { state } = ctx;
-  if (!state.options.tier || state.bounty || !zoneCleared(state)) return;
+  if (!state.options.rings || state.bounty || !zoneCleared(state)) return;
   state.bounty = true;
   const sum = modsOf(state.options);
-  const xp = bountyPay(state.options.tier, sum.pay, sum).xp;
+  const xp = bountyPay(state.options.rings, sum.pay, sum).xp;
   const heroes = players(state);
   for (const hero of heroes) payXp(ctx, hero, xp);
   const near = (by && by.side === "hero" ? by : heroes[0])?.pos ?? state.start;
@@ -198,7 +199,7 @@ export function look(ctx: Ctx, hero: Unit, spot: LootSpot): LootItem[] {
   const owner = shared ? (ctx.rng.pick(players(ctx.state)) ?? hero) : hero;
   const who = (u: Unit) => ({ classId: u.kind, level: u.level });
   const rolled =
-    spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.level ?? 1, who(owner), options)
+    spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.tier ?? 1, who(owner), options)
     : spot.kind === "chest" ? rollChest(ctx.rng, CHEST_PAY[spot.chest ?? "chest"], who(owner))
     : tidy(partyRollers(ctx, hero, key).flatMap((u) => rollSpoils(ctx.rng, who(u), options)));
   const found = rolled.map((item, i) => ({ ...item, uid: i + 1 }));

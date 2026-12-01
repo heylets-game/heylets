@@ -22,9 +22,10 @@ export function zoneRoutes(app: GameApp): void {
     // Others down there already: the client asks first, since walking on makes the cave's enemies more.
     if (open) return c.json({ code: open, fresh: false, ...(await othersOn(c.env.DB, crew.id, player.id, open)) });
     const party = await harborParty(c.env, crew.id, player.id);
-    const level = party.length > 0 ? party.reduce((sum, m) => sum + m.level, 0) / party.length : character.level;
+    // Its enemies at the tier of the party's average level: gear of a level's tier is what they wear (gear.ts).
+    const tier = party.length > 0 ? party.reduce((sum, m) => sum + m.level, 0) / party.length : character.level;
     // A delve: the caverns' chambers and tunnels, with chests to open and the hoard in the deepest (zone/delve.ts).
-    const options = zoneOptions({ size: "medium", biome: "caves", delve: true, party: Math.min(MAX_PARTY, Math.max(1, party.length)), level });
+    const options = zoneOptions({ size: "medium", biome: "caves", delve: true, party: Math.min(MAX_PARTY, Math.max(1, party.length)), tier });
     return c.json({ code: await createZoneRow(c.env.DB, player.id, options, crypto.randomUUID().slice(0, 8), "caves", crew.id), fresh: true });
   });
 

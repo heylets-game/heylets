@@ -23,7 +23,7 @@ const unit = (o: Partial<UnitTally> & Pick<UnitTally, "id" | "side" | "kind">): 
 const fight = (id: string, units: UnitTally[], o: Partial<FightRow> = {}): FightRow => ({
   id, recordedAt: 1000, commit: "abc1234def", branch: "main", dirty: false, build: "dev", environment: "dev", zone: "Z", crewId: null, outcome: "victory",
   rounds: 3, level: 2, heroes: 1, enemies: 1, flags: [], version: 1,
-  record: { v: 1, outcome: "victory", rounds: 3, zone: { code: "Z", level: 2, biome: "woods", size: "small", party: 1, sizedFor: 1, voyage: false, delve: false }, flags: [], units },
+  record: { v: 2, outcome: "victory", rounds: 3, zone: { code: "Z", tier: 2, biome: "woods", size: "small", party: 1, sizedFor: 1, voyage: false, delve: false }, flags: [], units },
   ...o,
 });
 
@@ -97,7 +97,7 @@ describe("the combat metrics page's sums", () => {
       abilities: { bash: ability({ uses: 1 }) },
     });
     const base = fight("g", [ann]);
-    const geared = [{ ...base, record: { ...base.record, zone: { ...base.record.zone, tier: 3 } } }];
+    const geared = [{ ...base, record: { ...base.record, zone: { ...base.record.zone, rings: 3 } } }];
     const read = (csv: string) => {
       // A cell may be quoted (the gear's JSON), with commas and doubled quotes inside.
       const cells = (line: string) => [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map((m) => m[1].replace(/^"|"$/g, "").replace(/""/g, '"'));
@@ -105,7 +105,7 @@ describe("the combat metrics page's sums", () => {
       return (k: string) => row[head.indexOf(k)];
     };
     for (const cell of [read(unitsCsv(geared)), read(abilitiesCsv(geared))]) {
-      expect(cell("map_tier")).toBe("3");
+      expect(cell("map_rings")).toBe("3");
       expect(cell("stats.str")).toBe("5");
       expect(cell("baseStats.str")).toBe("3");
       expect(cell("fed")).toBe("stew");
@@ -113,6 +113,9 @@ describe("the combat metrics page's sums", () => {
       expect(cell("gear.main_hand.rarity")).toBe("rare");
       expect(cell("gear.main_hand.tier")).toBe("4");
     }
+    // A record from before enemies went by tier: its zone's `tier` was the atlas ring.
+    const old = [{ ...base, record: { ...base.record, v: 1, zone: { ...base.record.zone, tier: 3 } } }];
+    expect(read(unitsCsv(old))("map_rings")).toBe("3");
   });
 
   it("names who each hero had with them: in the fight, played by the same player, and on the map but out of it", () => {

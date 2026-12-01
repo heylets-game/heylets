@@ -9,7 +9,7 @@ import { ENEMIES, bandKinds, cavernBand, type CavernLead, type RoamerLead } from
 import { BASE_HEIGHT, CLIMES, type Biome, type Clime, type Tile, type WorldMap } from "../map";
 import { makeRng, seedFromString } from "../rng";
 import { hexesBetween, solid } from "./geometry";
-import { GROUP_EXTRAS } from "./kit";
+import { GROUP_EXTRAS, MIN_ENEMY_TIER } from "./kit";
 import { cleanMods, modsOf } from "./mods";
 import { layZone } from "./lay";
 import { PARTY_SIZES, SITES, spreadPosts } from "./sites";
@@ -30,7 +30,7 @@ export const ZONE_GRIDS: Record<ZoneSize, HexGrid> = {
  */
 export const ALERT_RANGE = 3;
 
-export const DEFAULT_ZONE_OPTIONS: ZoneOptions = { size: "medium", biome: "meadow", groups: 2, kinds: [], elevation: 1, obstacles: 1, clear: 4, party: 2, level: 1 };
+export const DEFAULT_ZONE_OPTIONS: ZoneOptions = { size: "medium", biome: "meadow", groups: 2, kinds: [], elevation: 1, obstacles: 1, clear: 4, party: 2, tier: 1 };
 
 /** What tends to lead a group in each kind of place. */
 export const BIOME_LEADS: Record<ZoneBiome, string[]> = {
@@ -40,15 +40,19 @@ export const BIOME_LEADS: Record<ZoneBiome, string[]> = {
   shore: ["bandit", "brute", "cultist"],
 };
 
-/** The furthest ring a map's `tier` is counted to. */
-const ATLAS_TIERS = 500;
+/** The furthest ring a map's `rings` is counted to. */
+const ATLAS_RINGS = 500;
+/** The highest tier a map's enemies are put at. */
+const MAX_MAP_TIER = 40;
 const SIZES: ZoneSize[] = ["small", "medium", "large"];
 const BIOMES: ZoneBiome[] = ["meadow", "woods", "caves", "shore"];
 const whole = (v: unknown, lo: number, hi: number, otherwise: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : otherwise);
 
 /** Options as they came off the wire, made safe: anything missing or out of range falls back to the default. */
 export function zoneOptions(raw: unknown): ZoneOptions {
-  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const given = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  // Saved before enemies went by tier: `level` was what is now `tier`, and `tier` what is now `rings`.
+  const o = "level" in given ? { ...given, tier: given.level, rings: given.tier } : given;
   const d = DEFAULT_ZONE_OPTIONS;
   return {
     size: SIZES.includes(o.size as ZoneSize) ? (o.size as ZoneSize) : d.size,
@@ -59,11 +63,11 @@ export function zoneOptions(raw: unknown): ZoneOptions {
     obstacles: whole(o.obstacles, 0, 3, d.obstacles),
     clear: whole(o.clear, 2, 8, d.clear),
     party: whole(o.party, 1, PARTY_SIZES.length, d.party),
-    level: whole(o.level, 1, 40, d.level),
+    tier: whole(o.tier, MIN_ENEMY_TIER, MAX_MAP_TIER, d.tier),
     ...(o.delve === true ? { delve: true } : {}),
     ...(o.isle === true ? { isle: true } : {}),
     ...(cleanMods(o.mods).length > 0 ? { mods: cleanMods(o.mods) } : {}),
-    ...(typeof o.tier === "number" && Number.isFinite(o.tier) && o.tier >= 1 ? { tier: Math.min(ATLAS_TIERS, Math.round(o.tier)) } : {}),
+    ...(typeof o.rings === "number" && Number.isFinite(o.rings) && o.rings >= 1 ? { rings: Math.min(ATLAS_RINGS, Math.round(o.rings)) } : {}),
     ...(typeof o.name === "string" && o.name.trim() ? { name: o.name.trim().slice(0, 40) } : {}),
     ...(typeof o.site === "string" && o.site in SITES ? { site: o.site } : {}),
     ...(typeof o.stone === "number" && Number.isFinite(o.stone) ? { stone: Math.max(0, Math.min(3, Math.round(o.stone))) } : {}),

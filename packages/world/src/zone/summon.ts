@@ -13,7 +13,7 @@ import { tileAt } from "../map";
 import { summonGrowth } from "./abilityscale";
 import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
-import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, type SummonCall, type Tactic } from "./kit";
+import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type Tactic } from "./kit";
 import { statOf } from "./rules";
 import type { KinCall } from "./enemyabilities";
 import { modsOf } from "./mods";
@@ -22,18 +22,19 @@ import { enterSurface, harms } from "./surfaces";
 import type { Unit, ZoneState } from "./types";
 import { enterWeather } from "./weather";
 
-/** An enemy's HP at full health, for its kind at this level on this map. */
-export const enemyMaxHp = (state: ZoneState, kind: string, level: number): number => Math.round(enemyHp(kind, level) * modsOf(state.options).hp);
+/** An enemy's HP at full health, for its kind at this tier on this map. */
+export const enemyMaxHp = (state: ZoneState, kind: string, tier: number): number => Math.round(enemyHp(kind, tier) * modsOf(state.options).hp);
 
-/** An enemy of this kind standing at `pos` in `group`, at the map's level or at `level`. */
-export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: string, level = state.options.level): Unit {
-  const hp = enemyMaxHp(state, kind, level);
+/** An enemy of this kind standing at `pos` in `group`, at the map's tier or at `tier`. */
+export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: string, tier = state.options.tier): Unit {
+  const hp = enemyMaxHp(state, kind, tier);
   return {
     id: `e${++state.seq}`,
     side: "enemy",
     name: ENEMIES[kind].name,
     kind,
-    level,
+    level: 0,
+    tier: enemyTierOf(tier),
     pos,
     hp,
     maxHp: hp,
@@ -230,7 +231,7 @@ export function callKin(ctx: Ctx, caller: Unit, call: KinCall): Unit[] {
   // Flung (KinCall `onto`): each lands where the dice say, among the open hexes it can reach.
   const spots = call.onto ? flungSpots(state, caller, call.onto.reach, caller.pos, ctx.rng).slice(0, kinSpots(state, caller, call).length) : kinSpots(state, caller, call);
   for (const pos of spots) {
-    const unit = enemyUnit(state, kind, { q: pos.q, r: pos.r }, caller.group ?? "", caller.level);
+    const unit = enemyUnit(state, kind, { q: pos.q, r: pos.r }, caller.group ?? "", unitTier(caller));
     unit.summon = { by: caller.id };
     state.units.push(unit);
     ctx.events.push({ t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } });

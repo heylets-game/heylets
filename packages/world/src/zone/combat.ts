@@ -7,14 +7,14 @@
 
 import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@gantt-quest/core";
-import { ABILITIES, BARD_AURA, BARD_AURA_RANGE, ENEMIES, onlyInFights, type AbilityDef, type EffectKind } from "../content";
+import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef, type EffectKind } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS, advantageOf, firstSave, inPlay, UNTIMED_KEEPS, attackMade, holds, inspireNearest, spursOn, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Ctx } from "./engine";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, tacticOf, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, throwableFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
@@ -209,7 +209,7 @@ export const EDGE_DC = 12;
 export function edgeDc(by: Unit | undefined): number {
   if (!by) return EDGE_DC;
   if (by.side === "hero") return 10 + statBonus(statOf(by, "str"));
-  return 10 + enemySave(by.kind) + ENEMY_EDGE;
+  return 10 + enemySave(by.kind, unitTier(by)) + ENEMY_EDGE;
 }
 
 /**
@@ -807,12 +807,11 @@ export function wayBetween(state: ZoneState, unit: Unit, to: HexPos): HexPos[] {
 
 /**
  * What the moment adds to a hero's damage, on top of their dice, a short name each, to be shown with them (Rolled
- * `mods`): a Bard's tune near, a Lively Shanty, Rallied. Only those there are. What is the hero's own (their stat,
+ * `mods`): a Lively Shanty, Rallied. Only those there are. What is the hero's own (their stat,
  * level and weapon) is in the dice already (abilityscale.ts damageDice).
  */
 function damageMods(state: ZoneState, unit: Unit): RollMod[] {
   const out: RollMod[] = [];
-  if (state.units.some((u) => u.id !== unit.id && u.side === unit.side && u.kind === "frontend_bard" && !u.down && hexDistance(u.pos, unit.pos) <= BARD_AURA_RANGE)) out.push({ name: "Bard's tune", n: BARD_AURA });
   const song = songDamage(state, unit);
   if (song) out.push({ name: "Lively Shanty", n: song });
   return out;
@@ -966,8 +965,6 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   }
   const dealt = damage(ctx, target, rolled.total, { actor: unit.id, what: def.id, crit: roll.crit, dice: rolled });
   drainInto(ctx, unit, dealt, tactic.drainPct !== undefined ? { ...def.drain, share: tactic.drainPct / 100 } : def.drain, def.id);
-  // A Warlock's critical hits drag the target under (Riptide).
-  if (roll.crit && unit.kind === "data_warlock") drown(ctx, target, 1);
   afflict(ctx, unit, def, target, true);
   if (tactic.guide && !target.down && (!tactic.guideSave || !saveRoll(ctx, target, SAVE_STAT.guiding_light, saveDc(unit, def), `Resist ${def.name}`).ok)) addCondition(ctx, target, "guiding_light", tactic.guide);
   if (tactic.drowns && !target.down && !saveRoll(ctx, target, SAVE_STAT.drowning, saveDc(unit, def), `Resist ${def.name}`).ok) drown(ctx, target, tactic.drowns);
@@ -1003,7 +1000,7 @@ function thorns(ctx: Ctx, attacker: Unit, target: Unit): void {
   if (attacker.down) return;
   const retort = target.side === "enemy" ? ENEMIES[target.kind]?.retort : undefined;
   if (retort) {
-    const rolled = rollShown(ctx.rng, retortDice(retort, target.level, modsOf(ctx.state.options).edge));
+    const rolled = rollShown(ctx.rng, retortDice(retort, unitTier(target), modsOf(ctx.state.options).edge));
     damage(ctx, attacker, rolled.total, { actor: target.id, what: retort.name, dice: rolled });
     if (attacker.down) return;
   }
@@ -1401,8 +1398,8 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     }
     addCondition(ctx, target, "north_star", tactic.northStar.rounds, tactic.starlitStacks);
   }
-  // Its heals to come, grown by the Druid now (AQUEOUS `bonus`): carried on it, as the amount it adds to each.
-  if (tactic.regen) addCondition(ctx, target, "regenerating", tactic.regen.rounds, tactic.regen.bonus || undefined);
+  // Its heals to come (Aqueous Regeneration): the same heal as this one, as the Druid grew it now, carried on the condition and rolled afresh each time.
+  if (tactic.regen) addCondition(ctx, target, "regenerating", tactic.regen.rounds, healAmount(unit, def));
   if (tactic.starlit) addCondition(ctx, target, "north_star", tactic.starlit, tactic.starlitStacks);
   if (tactic.sicken) addCondition(ctx, unit, "poisoned", tactic.sicken);
   if (tactic.standStrong) {
@@ -1982,7 +1979,7 @@ export function isBlink(state: ZoneState, unit: Unit, at: HexPos | undefined): b
  */
 export function shoveBonus(state: Pick<ZoneState, "options">, unit: Unit): number {
   if (unit.stats) return statBonus(statOf(unit, "str"));
-  const blows = abilityStrikes(unit.abilities, unit.level, modsOf(state.options).edge).filter((s) => s.range === 1 && !s.burst);
+  const blows = abilityStrikes(unit.abilities, unitTier(unit), modsOf(state.options).edge).filter((s) => s.range === 1 && !s.burst);
   return blows.length > 0 ? Math.max(...blows.map((s) => s.potency)) : 0;
 }
 

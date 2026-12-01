@@ -658,7 +658,7 @@ describe("the dead on her deck", () => {
     let state = structuredClone(atSea());
     const ann = unit(state, "ann").pos;
     const beside = state.map.tiles.find((t) => onDeck(SLOOP, t) && hexDistance(t, ann) === 1)!;
-    state.loot = [{ id: "e1", kind: "body", name: "Bandit", pos: { q: beside.q, r: beside.r }, unit: "bandit", level: 3, loot: {} }];
+    state.loot = [{ id: "e1", kind: "body", name: "Bandit", pos: { q: beside.q, r: beside.r }, unit: "bandit", tier: 3, loot: {} }];
     const events: ZoneEvent[] = [];
     state = must(state, { type: "loot", by: "ann", unit: "ann", spot: "e1" }, events);
     // (One that held nothing is gone as soon as it is looked into.)

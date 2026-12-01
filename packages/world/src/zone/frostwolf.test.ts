@@ -31,12 +31,12 @@ const ctxOf = (state: ZoneState, seed: number): Ctx => ({ state: structuredClone
 const hits = (ctx: Ctx, id: string) => ctx.events.filter((e) => e.t === "hit" && e.target === id);
 
 describe("a Frost Wolf's kit", () => {
-  it("is Rime Bite, then Frost Breath: a 3-row cone for 7, Slowed on a failed save, every 3 turns", () => {
+  it("is Rime Bite, then Frost Breath: a 3-row cone for 9, Slowed on a failed save, every 3 turns", () => {
     expect(ENEMIES.frost_wolf.abilities).toEqual(["rime_bite", "frost_breath"]);
     expect(rimeBite).toMatchObject({ range: 1 });
     expect(frostBreath).toMatchObject({ cooldown: 3, saveOr: { effect: "slowed", turns: 2 } });
     expect(frostBreath.kit.spread).toEqual({ shape: "cone", rows: 3 });
-    expect(ENEMY_ABILITIES.frost_breath.damage).toBe(7);
+    expect(ENEMY_ABILITIES.frost_breath.damage).toBe(9);
   });
 });
 

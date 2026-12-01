@@ -237,7 +237,7 @@ describe("a kraken", () => {
   });
 
   it("dives under her and comes up on her other side, as far off her as it was", () => {
-    let state = createZone("SEA1", "dive-seed", zoneOptions({ party: 2, level: 4, voyage: { ...SHIP, ms: 60_000 } }));
+    let state = createZone("SEA1", "dive-seed", zoneOptions({ party: 2, tier: 4, voyage: { ...SHIP, ms: 60_000 } }));
     state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
     state = must(state, { type: "time", now: 1_000_000 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "trouble", lead: "kraken" } });
@@ -274,7 +274,7 @@ describe("a kraken", () => {
   });
 
   it("shoves whoever stands where it hauls itself up onto her rail, as its arm first takes her mast", () => {
-    let state = createZone("SEA1", "aboard-seed", zoneOptions({ party: 2, level: 4, voyage: { ...SHIP, ms: 60_000 } }));
+    let state = createZone("SEA1", "aboard-seed", zoneOptions({ party: 2, tier: 4, voyage: { ...SHIP, ms: 60_000 } }));
     state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
     state = must(state, { type: "time", now: 1_000_000 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "trouble", lead: "kraken" } });

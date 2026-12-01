@@ -14,7 +14,7 @@
 // server refuses outside a development deployment.
 
 import { useEffect, useState } from "react";
-import { SEA_TROUBLE, ABILITIES, ENEMY_DEV_MAX_LEVEL, KIT_MAX_LEVEL, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@gantt-quest/world";
+import { SEA_TROUBLE, ABILITIES, ENEMY_DEV_MAX_TIER, KIT_MAX_LEVEL, MIN_ENEMY_TIER, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@gantt-quest/world";
 import { api, PROFILE } from "../api";
 import { DevSection } from "../DevSection";
 import { setCameraStill, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
@@ -29,7 +29,11 @@ const OPTIONS_KEY = "gq.dev.zone";
 
 const recall = (): Record<string, unknown> => {
   try {
-    return JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "{}");
+    const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "{}") as Record<string, unknown>;
+    // Kept before enemies went by tier: its `level` is the map's tier, and its `tier` the atlas ring.
+    if (!("level" in saved)) return saved;
+    const { level, tier, ...rest } = saved;
+    return { ...rest, tier: level, rings: tier };
   } catch {
     return {};
   }
@@ -38,12 +42,12 @@ const recall = (): Record<string, unknown> => {
 export function MapsTab() {
   const dev = useZoneDev();
   const [smooth, setSmooth] = useState(waterSmooth);
-  // `site` and `clime` empty: whatever suits the ground. `tier` 0: not a place on the atlas (no spoils when it is cleared).
-  const [options, setOptions] = useState(() => ({ ...DEFAULT_ZONE_OPTIONS, lead: "", seed: "", site: "", clime: "", tier: 0, stone: 0, ...recall() }));
+  // `site` and `clime` empty: whatever suits the ground. `rings` 0: not a place on the atlas (no spoils when it is cleared).
+  const [options, setOptions] = useState(() => ({ ...DEFAULT_ZONE_OPTIONS, lead: "", seed: "", site: "", clime: "", rings: 0, stone: 0, ...recall() }));
   const [said, setSaid] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  // `level` empty: the map's.
-  const [spawn, setSpawn] = useState({ kind: "wolf", count: 1, level: "" });
+  // `tier` empty: the map's.
+  const [spawn, setSpawn] = useState({ kind: "wolf", count: 1, tier: "" });
   const [heroLevel, setHeroLevel] = useState("5");
   const [paint, setPaint] = useState<{ surface: SurfaceKind | "clear"; wide: boolean }>({ surface: "poison", wide: true });
   const [standIn, setStandIn] = useState(HERO_CLASSES[0].id);
@@ -59,9 +63,9 @@ export function MapsTab() {
 
   const generate = () => {
     setBusy(true);
-    const { lead, seed, site, clime, tier, stone, ...rest } = options;
+    const { lead, seed, site, clime, rings, stone, ...rest } = options;
     api
-      .devZone({ ...rest, kinds: lead ? [lead] : [], seed: seed.trim() || undefined, ...(site ? { site } : {}), ...(clime ? { clime } : {}), ...(tier > 0 ? { tier, stone } : {}) })
+      .devZone({ ...rest, kinds: lead ? [lead] : [], seed: seed.trim() || undefined, ...(site ? { site } : {}), ...(clime ? { clime } : {}), ...(rings > 0 ? { rings, stone } : {}) })
       .then(({ code, seed: used }) => {
         setSaid({ text: `Map ${code}, from seed "${used}". Walking in.` });
         location.hash = `zone/${code}`;
@@ -69,7 +73,7 @@ export function MapsTab() {
       .catch((err: Error) => setSaid({ text: err.message, bad: true }))
       .finally(() => setBusy(false));
   };
-  const number = (key: "groups" | "clear" | "party" | "tier" | "stone", min: number, max: number, label: string) => (
+  const number = (key: "groups" | "clear" | "party" | "tier" | "rings" | "stone", min: number, max: number, label: string) => (
     <label>
       {label}
       <input type="number" min={min} max={max} value={options[key]} onChange={(e) => set({ [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })} />
@@ -87,7 +91,7 @@ export function MapsTab() {
   const tool = dev.tool;
   // The tools as the settings beside them say now. An armed one follows the settings: change the enemy, how many,
   // the level or the ground while placing or painting, and the next click uses the new choice.
-  const spawnTool = (): ZoneDevTool => ({ tool: "spawn", kinds: Array.from({ length: spawn.count }, () => spawn.kind), ...(Number(spawn.level) >= 1 ? { level: Math.min(ENEMY_DEV_MAX_LEVEL, Math.floor(Number(spawn.level))) } : {}) });
+  const spawnTool = (): ZoneDevTool => ({ tool: "spawn", kinds: Array.from({ length: spawn.count }, () => spawn.kind), ...(spawn.tier.trim() !== "" && Number(spawn.tier) >= MIN_ENEMY_TIER ? { tier: Math.min(ENEMY_DEV_MAX_TIER, Math.floor(Number(spawn.tier))) } : {}) });
   const paintTool = (): ZoneDevTool => ({ tool: "paint", surface: paint.surface === "clear" ? null : paint.surface, wide: paint.wide });
   useEffect(() => {
     if (tool?.tool === "spawn") setZoneDev({ tool: spawnTool() });
@@ -136,12 +140,13 @@ export function MapsTab() {
           </select>
         </label>
         {number("party", 1, MAX_PARTY, "Sized for")}
+        {number("tier", MIN_ENEMY_TIER, 40, "Enemy tier")}
       </div>
       <div className="dev-row">
         {level("elevation", "High ground")}
         {level("obstacles", "Clutter")}
         {number("clear", 2, 8, "Open start")}
-        {number("tier", 0, 40, "Atlas ring (0: none)")}
+        {number("rings", 0, 40, "Atlas ring (0: none)")}
         {number("stone", 0, 3, "Charter says")}
       </div>
       <div className="dev-row">
@@ -220,8 +225,8 @@ export function MapsTab() {
               <input type="number" min={1} max={6} value={spawn.count} onChange={(e) => setSpawn({ ...spawn, count: Math.max(1, Math.min(6, Number(e.target.value) || 1)) })} />
             </label>
             <label>
-              Level
-              <input type="number" min={1} max={ENEMY_DEV_MAX_LEVEL} value={spawn.level} placeholder="the map's" onChange={(e) => setSpawn({ ...spawn, level: e.target.value })} />
+              Tier
+              <input type="number" min={MIN_ENEMY_TIER} max={ENEMY_DEV_MAX_TIER} value={spawn.tier} placeholder="the map's" onChange={(e) => setSpawn({ ...spawn, tier: e.target.value })} />
             </label>
             <button className={`small ${tool?.tool === "spawn" ? "selected" : ""}`} onClick={() => setZoneDev({ tool: tool?.tool === "spawn" ? null : spawnTool() })}>
               {tool?.tool === "spawn" ? "Done placing" : "Place a group: click the map"}

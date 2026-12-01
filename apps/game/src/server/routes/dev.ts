@@ -39,13 +39,13 @@ export function devRoutes(app: GameApp): void {
   });
 
   // A zone to try fights in: a map made from the options sent (anything missing takes its default),
-  // sized for the level of whoever asks unless told otherwise. Returns its code and the seed it was made from.
+  // its enemies at the tier of whoever asks's level unless told otherwise. Returns its code and the seed it was made from.
   app.post("/api/dev/zone", async (c) => {
     const player = c.get("player");
     const character = await getCharacter(c.env.DB, player.id);
     if (character?.status !== "active") return c.json({ error: "Create a character first." }, 409);
     const body = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
-    const options = zoneOptions({ level: character.level, ...body });
+    const options = zoneOptions({ tier: character.level, ...body });
     const seed = typeof body.seed === "string" && body.seed.trim() ? body.seed.trim().slice(0, 40) : crypto.randomUUID().slice(0, 8);
     return c.json({ code: await createZoneRow(c.env.DB, player.id, options, seed), seed });
   });

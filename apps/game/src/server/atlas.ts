@@ -156,7 +156,7 @@ async function openPassage(db: D1Database, crewId: string, playerId: string, pas
   if ("error" in found) return found;
   if (found.live) return { code: found.live, fresh: false };
   const { ship, voyage } = await passageShip(db, crewId);
-  const options = zoneOptions({ party: Math.min(MAX_PARTY, ship.heroes, Math.max(1, Math.round(party))), level: passage.level, name: bound ? `${passageName(passage)}, bound for ${bound.name}` : passageName(passage), voyage: { ...voyage, ...(bound ? { bound } : {}) } });
+  const options = zoneOptions({ party: Math.min(MAX_PARTY, ship.heroes, Math.max(1, Math.round(party))), tier: passage.tier, name: bound ? `${passageName(passage)}, bound for ${bound.name}` : passageName(passage), voyage: { ...voyage, ...(bound ? { bound } : {}) } });
   const code = await createZoneRow(db, playerId, options, crypto.randomUUID().slice(0, 12), "atlas", crewId, passage.id);
   await db
     .prepare(
@@ -263,14 +263,14 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
  * can set out for it. The same refusals as `openNode`, short of the stone being in the pack: that is found out when
  * the muster starts and the stone is spent. `most` is how many heroes the crew's ship carries: the muster's size.
  */
-export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown, stone?: unknown, ferry?: { by: string }): Promise<{ live: string } | { node: string; place: string; site: string; level: number; most: number; ferry?: true } | { error: string; status: 400 | 409 }> {
+export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown, stone?: unknown, ferry?: { by: string }): Promise<{ live: string } | { node: string; place: string; site: string; tier: number; most: number; ferry?: true } | { error: string; status: 400 | 409 }> {
   const seed = atlasSeed(crewId);
   const passage = atlasPassageById(seed, nodeId);
   if (passage) {
     if (ferry) return { error: FERRY_NO_PASSAGE, status: 409 };
     const found = await passageWay(db, crewId, passage);
     if ("error" in found) return found;
-    return found.live ? { live: found.live } : { node: passage.id, place: passageName(passage), site: "Open sea", level: passage.level, most: (await shipOf(db, crewId)).ship.heroes };
+    return found.live ? { live: found.live } : { node: passage.id, place: passageName(passage), site: "Open sea", tier: passage.tier, most: (await shipOf(db, crewId)).ship.heroes };
   }
   const node = atlasNodeById(seed, nodeId);
   if (!node || node.kind === "harbor") return { error: "There is no such landfall.", status: 400 };
@@ -299,9 +299,9 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
     const found = await passageWay(db, crewId, first);
     if ("error" in found) return found;
     if (found.live) return { live: found.live };
-    return { node: node.id, place: `${node.name}, by ${passageName(first)}`, site: "Open sea", level: first.level, most: ship.heroes };
+    return { node: node.id, place: `${node.name}, by ${passageName(first)}`, site: "Open sea", tier: first.tier, most: ship.heroes };
   }
-  return { node: node.id, place: node.name, site: nodePlace(seed, node), level: node.level, most: ferry ? FERRY.heroes : ship.heroes, ...(ferry ? { ferry: true as const } : {}) };
+  return { node: node.id, place: node.name, site: nodePlace(seed, node), tier: node.tier, most: ferry ? FERRY.heroes : ship.heroes, ...(ferry ? { ferry: true as const } : {}) };
 }
 
 /**

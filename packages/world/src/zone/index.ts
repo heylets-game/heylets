@@ -93,6 +93,13 @@ export {
   enemyMove,
   ENEMY_MOVE_AP,
   enemyHp,
+  enemyRegen,
+  hpScale,
+  enemyTierOf,
+  enemyXpShare,
+  unitTier,
+  ENEMY_TIER_GROWTH,
+  MIN_ENEMY_TIER,
   ENEMY_EDGE,
   GROUP_EXTRAS,
   STROLL_STEP_MS,
@@ -116,7 +123,7 @@ export { carriesLantern, isDark, litHexes, inDark, seenByHeroes, lightSources, h
 export { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 export { CHEST_PAY, PARTY_SPOILS_PER_HERO, SPOILS_ID, bountyPay, checkOpen, checkLoot, lootGroup, lootIn, partyPortions, sharedLoot, unopened, unlooted, zoneCleared } from "./loot";
 export { ENEMY_FAMILY, FAMILY_LOOT, BOSS_LOOT, rollBody, rollChest, rollSpoils, type Family } from "./spoils";
-export { ENEMY_DEV_MAX_LEVEL, HAUL_XP, KIT_MAX_LEVEL, troubleBand } from "./zone";
+export { ENEMY_DEV_MAX_TIER, HAUL_XP, KIT_MAX_LEVEL, troubleBand } from "./zone";
 export { FORCE_DC, NOISE_RANGE, checkUnlock, doorAt } from "./doors";
 export { GLOWCAP_LIGHT, GLOWCAP_MUSHROOMS, checkForage } from "./forage";
 export { CRATE_HP, CRATE_PAY, crateAt, crateById, crateHp, isCrateId } from "./crates";

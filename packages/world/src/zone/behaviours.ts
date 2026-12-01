@@ -13,8 +13,8 @@ import { tileAt } from "../map";
 import { alliesReached, dashWay, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
 import { has, unseen } from "./engine";
 import { HIGH_REACH, blast, covers, gap, inFight, meet, nearOf, reachFrom, reaches, sameHex, seesFor, span, strikes } from "./geometry";
-import { SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
-import { diceAverage } from "./rules";
+import { SPLASH_SHARE, unitTier, type EnemyStrike, type Mind } from "./kit";
+import { DEFAULT_SCALE, diceAverage, scaled } from "./rules";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
 import { diveSpot } from "../voyage/voyage";
@@ -209,9 +209,13 @@ const caughtBy = (look: Look, pos: HexPos, attack: EnemyStrike, targets: readonl
 
 /**
  * What a burst that does no harm (Memento Mori) is worth for each hero it would leave its condition on: about a blow,
- * for what it spoils of theirs after. One who has it already is worth nothing to it.
+ * for what it spoils of theirs after. One who has it already is worth nothing to it. At tier 1; it grows with the
+ * enemy's tier as a blow does (curseWorth), so it is still about a blow at every tier.
  */
-export const CURSE_WORTH = 6;
+export const CURSE_WORTH = 8;
+
+/** CURSE_WORTH for this enemy: grown with its tier as an ability's damage is (rules.ts DEFAULT_SCALE). */
+const curseWorth = (enemy: Unit): number => scaled(CURSE_WORTH, DEFAULT_SCALE, unitTier(enemy));
 
 /**
  * One hero: the damage it does. Neither how likely it is to land nor how hurt they are comes into it: it picks no one
@@ -240,7 +244,7 @@ const strike: Behaviour = {
           // not standing in that ground already.
           const ground = attack.kit.surface?.kind;
           const fresh = attack.harmless ? caught.filter((h) => !ground || !span(h).some((p) => look.state.surfaces[posKey(p)]?.kind === ground)).length : 0;
-          const per = attack.harmless ? CURSE_WORTH : average * 0.75;
+          const per = attack.harmless ? curseWorth(look.enemy) : average * 0.75;
           const worth = per * (attack.harmless ? fresh : caught.length) - per * FRIENDLY_FIRE * burnsOwn(look, attack, aim);
           if (worth <= 0) continue;
           yield { target: hero, at, worth, taunted: caught.some((h) => has(h, "taunting")) };
@@ -274,7 +278,7 @@ const burst: Behaviour = {
     if (attack.harmless) {
       const effect = attack.saveOr?.effect;
       const fresh = caughtBy(look, from, attack, targets).filter((h) => !effect || !has(h, effect)).length;
-      return fresh > 0 ? bestOf(look, attack, [{ target: null, worth: fresh * CURSE_WORTH }]) : null;
+      return fresh > 0 ? bestOf(look, attack, [{ target: null, worth: fresh * curseWorth(look.enemy) }]) : null;
     }
     const caught = caughtBy(look, from, attack, targets);
     // An Earthquake's heave on its next turn counts for half: some will have got off the cracked ground by then.

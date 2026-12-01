@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atlasNode, atlasTier, nodeOptions, type AtlasNode } from "./atlas";
+import { atlasNode, atlasRings, nodeOptions, type AtlasNode } from "./atlas";
 import { PLAIN_STONE_COST, STONE_MODS, cleanStone, needsStone, rollStone, stoneChance, stoneItem, stoneKey, stoneName, stoneOfItem, stoneOn } from "./lodestone";
 import { makeRng } from "./rng";
 import { MAX_MODS, ZONE_MODS, ZONE_MOD_IDS, bountyPay, modOf, modsOf, type ZoneMod, type ZoneModId } from "./zone";
@@ -100,8 +100,8 @@ describe("setting a lodestone into a place", () => {
 
 describe("a lair's bounty", () => {
   it("is paid as a place some rings further out", () => {
-    expect(atlasTier({ ring: 4, kind: "lair" })).toBeGreaterThan(atlasTier({ ring: 4, kind: "landfall" }));
-    expect(atlasTier({ ring: 0, kind: "landfall" })).toBe(1);
+    expect(atlasRings({ ring: 4, kind: "lair" })).toBeGreaterThan(atlasRings({ ring: 4, kind: "landfall" }));
+    expect(atlasRings({ ring: 0, kind: "landfall" })).toBe(1);
   });
 });
 

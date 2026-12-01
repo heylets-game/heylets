@@ -39,12 +39,13 @@ export function fightStatements(
     const enemies = f.units.filter((u) => u.side === "enemy").length;
     return db
       .prepare(
+        // `level` holds the map's tier (the column is older than enemies going by tier).
         `INSERT INTO combat_fights (id, recorded_at, commit_sha, branch, dirty, build, environment, zone_code, crew_id, outcome, rounds, level, heroes, enemies, flags, version, record)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)`,
       )
       .bind(
         crypto.randomUUID(), now, commit.sha, commit.branch, commit.dirty ? 1 : 0, BUILD_ID, where.environment ?? "production",
-        f.zone.code, where.crewId, f.outcome, f.rounds, f.zone.level, heroes, enemies, f.flags.join(","), f.v, JSON.stringify(f),
+        f.zone.code, where.crewId, f.outcome, f.rounds, f.zone.tier, heroes, enemies, f.flags.join(","), f.v, JSON.stringify(f),
       );
   });
 }

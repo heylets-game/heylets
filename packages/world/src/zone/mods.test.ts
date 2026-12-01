@@ -16,7 +16,7 @@ import { diceAverage } from "./rules";
 import { createZone, stepZone } from "./zone";
 import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
-const base = { size: "medium", biome: "meadow", groups: 2, elevation: 1, obstacles: 1, clear: 4, party: 2, level: 3 } as const;
+const base = { size: "medium", biome: "meadow", groups: 2, elevation: 1, obstacles: 1, clear: 4, party: 2, tier: 3 } as const;
 /** A map with these modifiers. `site`: the kind of place it is; left out, whatever suits the ground (which may be under a roof). */
 const make = (mods: ZoneModId[], seed = "mods", site?: SiteId) => createZone("MODS", seed, zoneOptions({ ...base, mods, ...(site ? { site } : {}) }));
 const foes = (state: ZoneState) => state.units.filter((u) => u.side === "enemy");
@@ -43,9 +43,14 @@ describe("a map's modifiers", () => {
     expect(cleanMods("hardy")).toEqual([]);
     expect(zoneOptions({ mods: ["hardy", "nope"] }).mods).toEqual(["hardy"]);
     expect(zoneOptions({ mods: [] })).toEqual(DEFAULT_ZONE_OPTIONS);
-    expect(zoneOptions({ tier: 3.4 }).tier).toBe(3);
-    expect(zoneOptions({ tier: 0 }).tier).toBeUndefined();
-    expect(zoneOptions({ tier: "far" }).tier).toBeUndefined();
+    expect(zoneOptions({ rings: 3.4 }).rings).toBe(3);
+    expect(zoneOptions({ rings: 0 }).rings).toBeUndefined();
+    expect(zoneOptions({ rings: "far" }).rings).toBeUndefined();
+    // A map's enemies go as low as tier 0, and a map saved before tiers reads its level as its tier and its tier as its rings.
+    expect(zoneOptions({ tier: 0 }).tier).toBe(0);
+    expect(zoneOptions({ tier: -2 }).tier).toBe(0);
+    expect(zoneOptions({ level: 4, tier: 6 })).toMatchObject({ tier: 4, rings: 6 });
+    expect(zoneOptions({ level: 4 })).not.toHaveProperty("level");
   });
 
   it("add up to nothing when there are none, and each names what it changes", () => {

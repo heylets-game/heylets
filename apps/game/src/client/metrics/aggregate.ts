@@ -7,6 +7,15 @@
 import type { AbilityTally, FightRecord, UnitTally } from "@gantt-quest/world";
 import type { FightRow } from "../../server/metricsRow";
 
+/** A unit's rank as a number: a hero's level, an enemy's tier (in records before version 2 an enemy's `level` was its tier). */
+export const rankOf = (u: Pick<UnitTally, "side" | "level" | "tier">): number => (u.side === "enemy" ? (u.tier ?? u.level) : u.level);
+
+/** A unit's rank as its rows write it: "L3" for a hero's level, "T3" for an enemy's tier. */
+export const rankText = (u: Pick<UnitTally, "side" | "level" | "tier">): string => `${u.side === "enemy" ? "T" : "L"}${rankOf(u)}`;
+
+/** How many rings out a fight's map paid its bounty as (in records before version 2, the zone's `tier`). */
+export const ringsOf = (r: FightRecord): number | undefined => (r.v >= 2 ? r.zone.rings : (r.zone as { tier?: number }).tier);
+
 export type { FightRow };
 
 /** What the units' rows are put together by. */
@@ -19,7 +28,7 @@ export interface Filters {
   dirty: boolean;
   /** Which ends of a fight to count. */
   outcomes: ReadonlySet<string>;
-  /** Fights on maps of these levels only (inclusive); null: any. */
+  /** Fights on maps of these tiers only (inclusive); null: any. */
   minLevel: number | null;
   maxLevel: number | null;
   /** Each commit apart (its short hash before each group's name), to set one against another. */
@@ -55,12 +64,12 @@ export function seenOf(rows: readonly FightRow[]): Seen[] {
   return rows.flatMap((fight) => fight.record.units.map((unit) => ({ fight, unit, rounds: roundsIn(fight.record, unit) })));
 }
 
-/** Who a unit is, for its row: by class or kind, with its level, or (heroes) by name. */
+/** Who a unit is, for its row: by class or kind, with its level or tier, or (heroes) by name. */
 export function groupKey(s: Seen, by: Grouping, byCommit: boolean, name: (side: string, kind: string) => string): { key: string; label: string } {
   const what = name(s.unit.side, s.unit.kind);
   const base =
     by === "class" ? { key: s.unit.kind, label: what }
-    : by === "classLevel" ? { key: `${s.unit.kind}@${s.unit.level}`, label: `${what} L${s.unit.level}` }
+    : by === "classLevel" ? { key: `${s.unit.kind}@${rankOf(s.unit)}`, label: `${what} ${rankText(s.unit)}` }
     : { key: `${s.unit.kind}#${s.unit.side === "hero" && !s.unit.summonedBy ? s.unit.name : s.unit.kind}`, label: s.unit.side === "hero" && !s.unit.summonedBy ? `${s.unit.name} (${what})` : what };
   if (!byCommit) return base;
   const c = s.fight.commit.slice(0, 7);
@@ -317,8 +326,8 @@ export function tableCsv<S>(lead: { label: string; value: (r: S) => string }[], 
 }
 
 /** The fight's own columns, on every flat row. */
-const FIGHT_HEAD = ["fight", "recorded_at", "commit", "branch", "dirty", "environment", "zone", "map_level", "map_tier", "outcome", "rounds", "heroes", "enemies", "flags"];
-const fightCells = (f: FightRow) => [f.id, new Date(f.recordedAt).toISOString(), f.commit, f.branch, f.dirty, f.environment, f.zone, f.level, f.record.zone.tier, f.outcome, f.rounds, f.heroes, f.enemies, f.flags.join(" ")];
+const FIGHT_HEAD = ["fight", "recorded_at", "commit", "branch", "dirty", "environment", "zone", "map_tier", "map_rings", "outcome", "rounds", "heroes", "enemies", "flags"];
+const fightCells = (f: FightRow) => [f.id, new Date(f.recordedAt).toISOString(), f.commit, f.branch, f.dirty, f.environment, f.zone, f.level, ringsOf(f.record), f.outcome, f.rounds, f.heroes, f.enemies, f.flags.join(" ")];
 
 /**
  * Every number of a unit's tally, flattened: `attack.hit`, `saves.forced`, `stats.str`, `baseStats.vit`. Each piece of
@@ -375,8 +384,8 @@ export function abilitiesCsv(rows: readonly FightRow[]): string {
   const out: unknown[][] = [];
   for (const { f, u, kit } of flat)
     for (const [id, a] of Object.entries(u.abilities ?? {}))
-      out.push([...fightCells(f), u.id, u.side, u.kind, u.name, u.level, id, a.name, ...ABILITY_KEYS.map((k) => a[k]), ...companionCells(f, u), ...kitKeys.map((k) => kit[k])]);
-  return toCsv([...FIGHT_HEAD, "unit", "side", "kind", "name", "level", "ability", "ability_name", ...ABILITY_KEYS, ...COMPANION_HEAD, ...kitKeys], out);
+      out.push([...fightCells(f), u.id, u.side, u.kind, u.name, rankOf(u), id, a.name, ...ABILITY_KEYS.map((k) => a[k]), ...companionCells(f, u), ...kitKeys.map((k) => kit[k])]);
+  return toCsv([...FIGHT_HEAD, "unit", "side", "kind", "name", "level_or_tier", "ability", "ability_name", ...ABILITY_KEYS, ...COMPANION_HEAD, ...kitKeys], out);
 }
 
 /** Of a unit's flat row, what it fought with: its stats, with and without gear, and its gear piece by piece. */

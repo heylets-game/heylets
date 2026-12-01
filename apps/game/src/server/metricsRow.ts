@@ -37,6 +37,7 @@ export interface FightRowSql {
   crew_id: string | null;
   outcome: string;
   rounds: number;
+  /** The map's tier: the enemies' (the column is called `level`, older than enemies going by tier). */
   level: number;
   heroes: number;
   enemies: number;

@@ -10,7 +10,7 @@ import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACK_TURNS, SUNDERED_DE
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gearstats";
 import { PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear";
-import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemySave, tacticOf } from "./kit";
+import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
 import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
 import { songDefence, songHit, windward } from "./song";
@@ -236,7 +236,7 @@ export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): numb
 
 /** A unit's Defence. With the board (`state`), a Dour Shanty it stands in, and a wall of its side's it stands beside, count too. */
 export const defenceOf = (unit: Unit, state?: Pick<ZoneState, "units" | "weather">): number =>
-  (unit.side === "hero" && unit.stats ? heroDefence(unit.stats, unit.armor) : enemyDefence(unit.kind)) + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
+  (unit.side === "hero" && unit.stats ? heroDefence(unit.stats, unit.armor) : enemyDefence(unit.kind, unitTier(unit))) + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
 
 /**
  * What of a unit's Defence comes from the moment rather than its armour and its stats, a short name each (for a roll
@@ -271,9 +271,8 @@ export function regrow(ctx: Ctx, unit: Unit): void {
   const regen = unit.conditions.find((c) => c.kind === "regenerating");
   if (regen && unit.hp < unit.maxHp) {
     const water = inWater(ctx.state, unit) ? AQUEOUS.water : 0;
-    // What the Druid grew it by when they laid it on (combat.ts useSupport), on every heal that comes again.
-    const grown = regen.amount ?? 0;
-    const rolled = rollShown(ctx.rng, AQUEOUS.tick, water + grown, false, water ? [{ name: "In water", n: water }] : []);
+    // The heal it was laid on with, as the Druid grew it then (combat.ts useSupport): its dice made from it, rolled afresh.
+    const rolled = rollShown(ctx.rng, diceFor(regen.amount ?? 0), water, false, water ? [{ name: "In water", n: water }] : []);
     heal(ctx, unit, rolled.total, { actor: null, what: "aqueous_regeneration", dice: rolled });
   }
   const again = unit.conditions.find((c) => c.kind === "rejuvenating");
@@ -290,7 +289,7 @@ export function regrow(ctx: Ctx, unit: Unit): void {
  * `stat` still names the save (an Agility save) and is what an enemy's would go by.
  */
 export const saveBonus = (unit: Unit, _stat: StatKey): number =>
-  (unit.side === "hero" ? heroSave(unit.stats ?? { wis: statOf(unit, "wis") }) : enemySave(unit.kind)) + saveMods(unit).reduce((n, m) => n + m.n, 0);
+  (unit.side === "hero" ? heroSave(unit.stats ?? { wis: statOf(unit, "wis") }) : enemySave(unit.kind, unitTier(unit))) + saveMods(unit).reduce((n, m) => n + m.n, 0);
 
 /** What of a unit's save bonus (saveBonus) is not its own stat's, a short name each (Roll `mods`): its gear, Weakened. */
 export const saveMods = (unit: Unit): RollMod[] => {
@@ -542,10 +541,12 @@ export function wet(state: ZoneState, unit: Unit): boolean {
  * with the effect that stops it on it (a troll Burning), or where it must be in water and is not (a squid aboard).
  */
 export function regenOf(state: ZoneState, unit: Unit): { amount: number; name: string } | null {
-  const grows = unit.side === "enemy" ? ENEMIES[unit.kind.split("|")[0]]?.regen : undefined;
-  if (!grows || unit.hp >= unit.maxHp || has(unit, grows.unless)) return null;
+  const def = unit.side === "enemy" ? ENEMIES[unit.kind.split("|")[0]] : undefined;
+  const grows = def?.regen;
+  if (!def || !grows || unit.hp >= unit.maxHp || has(unit, grows.unless)) return null;
   if (grows.where === "water" && !wet(state, unit)) return null;
-  return grows;
+  // Grown with its tier as its HP is: the same share of its health at every tier.
+  return { amount: enemyRegen(def, unitTier(unit)), name: grows.name };
 }
 
 /** Heal a unit. Someone down is back on their feet. Any healing closes one stack of Bleeding. Returns what was healed. */

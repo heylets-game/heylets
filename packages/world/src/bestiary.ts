@@ -1,6 +1,6 @@
 // The bestiary: a page of the log book with every kind of enemy on it. A kind is a dark shape until its player has
-// been in a fight with one; after that it is written up with what it is at level 1 (or any level asked for: the
-// sparring ring will ask for the level it is set at) and how many of it the player has faced and killed.
+// been in a fight with one; after that it is written up with what it is at tier 1 (or any tier asked for: the
+// sparring ring will ask for the tier it is set at) and how many of it the player has faced and killed.
 //
 // Two halves, both pure:
 //   - what a kind is, as words and numbers for a page (`bestiaryEntry`), made from the same tables a fight reads
@@ -10,7 +10,7 @@
 
 import { EFFECT_INFO, ENEMIES, type Inflict } from "./content";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
-import { CONDITION_INFO, abilityStrikes, enemyHp, retortDice, type EnemyStrike } from "./zone/kit";
+import { CONDITION_INFO, abilityStrikes, enemyDefence, enemyHp, enemyRegen, enemySave, retortDice, unitTier, type EnemyStrike } from "./zone/kit";
 import { hiddenEnemies } from "./zone/light";
 import { diceText } from "./zone/rules";
 import { SURFACE_INFO } from "./zone/surfaces";
@@ -29,8 +29,8 @@ export interface BestiaryRecord {
   faced: number;
   /** How many of those went down while they were in the fight. */
   kills: number;
-  /** The highest level they have met one at. */
-  topLevel: number;
+  /** The highest tier they have met one at. */
+  topTier: number;
   /** When they first met one (epoch ms). */
   firstAt: number | null;
 }
@@ -62,8 +62,8 @@ export interface BestiaryMove {
 export interface BestiaryEntry {
   kind: string;
   name: string;
-  /** The level these numbers are for. */
-  level: number;
+  /** The tier these numbers are for. */
+  tier: number;
   boss: boolean;
   hp: number;
   defence: number;
@@ -132,23 +132,23 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** A kind as its page writes it up, at this level (1: its base numbers). Undefined for a kind the table does not have. */
-export function bestiaryEntry(kind: string, level = 1): BestiaryEntry | undefined {
+/** A kind as its page writes it up, at this tier (1: its base numbers). Undefined for a kind the table does not have. */
+export function bestiaryEntry(kind: string, tier = 1): BestiaryEntry | undefined {
   const def = ENEMIES[kind];
   if (!def) return undefined;
-  const strikes = new Map(abilityStrikes(def.abilities, level).map((s) => [s.id, s]));
+  const strikes = new Map(abilityStrikes(def.abilities, tier).map((s) => [s.id, s]));
   const moves: BestiaryMove[] = def.abilities.flatMap((id) => {
     const ability = ENEMY_ABILITIES[id];
     return ability ? [{ id, name: ability.name, text: moveText(ability, strikes.get(id)), ...(ability.aura ? { passive: true } : {}) }] : [];
   });
   // What it is, besides what it does.
-  if (def.regen) moves.push({ id: "regen", name: def.regen.name, text: `Grows back ${def.regen.amount} HP at the start of each of its turns, unless it is ${EFFECT_INFO[def.regen.unless].name}`, passive: true });
-  if (def.retort) moves.push({ id: "retort", name: def.retort.name, text: `${def.retort.blurb} (${diceText(retortDice(def.retort, level))})`, passive: true });
+  if (def.regen) moves.push({ id: "regen", name: def.regen.name, text: `Grows back ${enemyRegen(def, tier)} HP at the start of each of its turns, unless it is ${EFFECT_INFO[def.regen.unless].name}`, passive: true });
+  if (def.retort) moves.push({ id: "retort", name: def.retort.name, text: `${def.retort.blurb} (${diceText(retortDice(def.retort, tier))})`, passive: true });
   const ground = (kinds: readonly (keyof typeof SURFACE_INFO)[]) => kinds.map((k) => SURFACE_INFO[k].name.toLowerCase()).join(", ");
   if (def.groundImmune?.length) moves.push({ id: "ground_immune", name: "Unharmed by", text: `${ground(def.groundImmune)} on the ground`, passive: true });
   if (def.homeGround?.length) moves.push({ id: "home_ground", name: "At home on", text: `${ground(def.homeGround)}: what slows anyone else there quickens it`, passive: true });
   if ((def.size ?? 1) > 1) moves.push({ id: "heavy", name: "Huge", text: `Stands on ${hexes(def.size ?? 1)}, and is too heavy to be pushed, pulled or knocked about`, passive: true });
-  return { kind, name: def.name, level, boss: !!def.boss, hp: enemyHp(kind, level), defence: def.defence, move: def.move, init: def.init, save: def.save, moves };
+  return { kind, name: def.name, tier, boss: !!def.boss, hp: enemyHp(kind, tier), defence: enemyDefence(kind, tier), move: def.move, init: def.init, save: enemySave(kind, tier), moves };
 }
 
 // ---------- what a fight adds to a book ----------
@@ -157,8 +157,8 @@ export function bestiaryEntry(kind: string, level = 1): BestiaryEntry | undefine
 export interface BestiaryMark {
   hero: string;
   kind: string;
-  /** The highest level of this kind among what the step added. */
-  level: number;
+  /** The highest tier of this kind among what the step added. */
+  tier: number;
   /** How many more of this kind they are now in a fight with. */
   faced: number;
   /** How many of this kind went down in their fight. */
@@ -207,9 +207,9 @@ export function bestiaryMarks(prev: ZoneState, next: ZoneState, events: readonly
   const marks = new Map<string, BestiaryMark>();
   const mark = (hero: string, book: string, foe: Unit, what: "faced" | "kills") => {
     const key = `${book}|${foe.kind}`;
-    const m = marks.get(key) ?? { hero, kind: foe.kind, level: foe.level, faced: 0, kills: 0 };
+    const m = marks.get(key) ?? { hero, kind: foe.kind, tier: unitTier(foe), faced: 0, kills: 0 };
     m[what] += 1;
-    m.level = Math.max(m.level, foe.level);
+    m.tier = Math.max(m.tier, unitTier(foe));
     marks.set(key, m);
   };
   // Faced: every pairing of a book and an enemy still standing that the fight has now and did not have before. One

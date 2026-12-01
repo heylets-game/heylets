@@ -1,10 +1,10 @@
 // The bestiary: a page of the logbook with a slot for every kind of enemy. A slot is a dark shape with no name
 // until you have been in a fight with one; after that it is the creature itself, and opening it shows what it is at
-// level 1 (hit points, defence, speed, initiative, saves), everything it can do, and how many you have faced and
+// tier 1 (hit points, defence, speed, initiative, saves), everything it can do, and how many you have faced and
 // killed. What a kind is comes from the game's own tables (world bestiaryEntry); what you have met, from the server.
 //
 // Written to be used again: `pick` turns the slots you have met into a choice (the sparring ring's list of who to
-// spar with), and `level` writes every kind up at that level, not its base.
+// spar with), and `tier` writes every kind up at that tier, not its base.
 
 import { useEffect, useMemo, useState } from "react";
 import { BESTIARY_ALWAYS, BESTIARY_KINDS, bestiaryEntry, bestiaryMet, bestiaryProgress, type BestiaryRecord } from "@gantt-quest/world";
@@ -48,13 +48,13 @@ interface Props {
   /** Whose book it is (their player id): given, opening the page clears the mark `bestiaryNews` puts on its ribbon. */
   who?: string;
   error?: string | null;
-  /** The level every kind is written up at: its base numbers (1) when not said. */
-  level?: number;
+  /** The tier every kind is written up at: its base numbers (1) when not said. */
+  tier?: number;
   /** Given: each kind you have met can be chosen, and this is told which. */
   pick?: { label: string; run(kind: string): void };
 }
 
-export function BestiaryPage({ records, who, error, level = 1, pick }: Props) {
+export function BestiaryPage({ records, who, error, tier = 1, pick }: Props) {
   const book = useMemo(() => bestiaryBook(records ?? []), [records]);
   const progress = useMemo(() => bestiaryProgress(book), [book]);
   const [open, setOpen] = useState<string | null>(null);
@@ -62,7 +62,7 @@ export function BestiaryPage({ records, who, error, level = 1, pick }: Props) {
   useEffect(() => {
     if (records && who) markSeen(who, progress.met);
   }, [records, who, progress.met]);
-  const entry = open ? bestiaryEntry(open, level) : undefined;
+  const entry = open ? bestiaryEntry(open, tier) : undefined;
 
   if (entry) {
     const record = book.get(entry.kind);
@@ -80,7 +80,7 @@ export function BestiaryPage({ records, who, error, level = 1, pick }: Props) {
             <div title="Added to every saving throw it makes"><dt>Saves</dt><dd>{signed(entry.save)}</dd></div>
           </dl>
         </div>
-        <p className="book-note">{level > 1 ? `As it is at level ${level}.` : "As it is at level 1. Its hit points and its damage grow with its level."}</p>
+        <p className="book-note">{tier !== 1 ? `As it is at tier ${tier}.` : "As it is at tier 1. Its hit points, defence, saves and damage grow with its tier."}</p>
         {entry.moves.map((m, i) => (
           <div key={m.id} className="book-skill">
             {/* Numbered among what it uses: what it only has (a passive) takes no number, wherever it comes in the list. */}
@@ -94,7 +94,7 @@ export function BestiaryPage({ records, who, error, level = 1, pick }: Props) {
         <dl className="book-totals beast-record">
           <div title="How many of them you have been in a fight with"><dt>Faced</dt><dd>{record?.faced ?? 0}</dd></div>
           <div title="How many went down in a fight you were in"><dt>Killed</dt><dd>{record?.kills ?? 0}</dd></div>
-          {record && <div title="The highest level you have met one at"><dt>Highest level met</dt><dd>{record.topLevel}</dd></div>}
+          {record && <div title="The highest tier you have met one at"><dt>Highest tier met</dt><dd>{record.topTier}</dd></div>}
           {record?.firstAt ? <div><dt>First met</dt><dd><small>{day(record.firstAt)}</small></dd></div> : null}
         </dl>
         {!record && BESTIARY_ALWAYS.includes(entry.kind) && <p className="book-note"><em>In every logbook from the first day.</em></p>}

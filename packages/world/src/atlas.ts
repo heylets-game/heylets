@@ -10,7 +10,7 @@
 // seed always charts the same sea.
 //
 //   ring       how many cells out from the Harbor a node lies. It sets the
-//              enemy's level, and how many modifiers a node may carry.
+//              enemy's tier, and how many modifiers a node may carry.
 //   routes     every node has one route to a neighbour a ring nearer the
 //              Harbor, so any node can be reached; and a share of the other
 //              pairs of neighbours are joined too, for ways round.
@@ -40,7 +40,7 @@
 //   lookouts   high ground, craggy to fight on. From one the crew has
 //              cleared they see a long way: the cloud lifts far round it.
 //   lairs      something big has made its den there, and its own kind keep
-//              it company. A level above its ring, and its bounty is that
+//              it company. A tier above its ring, and its bounty is that
 //              of a place three rings further out.
 //   lodestones a crew may set a stone into a place before setting out for
 //              it (lodestone.ts): what the stone carries is added to what
@@ -84,8 +84,8 @@ export interface AtlasNode {
   biome: ZoneBiome;
   /** Cells out from the Harbor: 0 for the Harbor itself. */
   ring: number;
-  /** The level of what stands on it. */
-  level: number;
+  /** The tier of what stands on it (zone/kit.ts ENEMY_TIER_GROWTH). */
+  tier: number;
   /** The perils it carries of its own (zone/mods.ts). A place has no boons of its own: those come on a lodestone. */
   mods: ZoneMod[];
   /** The nodes its routes run to. */
@@ -486,8 +486,8 @@ const KIND_LAST: Partial<Record<AtlasNodeKind, string[]>> = {
   lair: ["Den", "Lair", "Warren", "Roost", "Hold", "Maw"],
 };
 
-/** How dangerous a ring is: the level of what stands there. A ring out is a level up. */
-export const atlasLevel = (ring: number): number => Math.max(1, Math.min(40, Math.round(ring)));
+/** How dangerous a ring is: the tier of what stands there. A ring out is a tier up; none is below 1 (tier 0 is for weaker still, which the atlas does not put out). */
+export const atlasTier = (ring: number): number => Math.max(1, Math.min(40, Math.round(ring)));
 /** How many modifiers a node in this ring may carry: none beside the Harbor, more the further out. */
 export function atlasModCount(ring: number): [number, number] {
   return ring <= 1 ? [0, 0] : ring <= 3 ? [0, 1] : ring <= 6 ? [1, 2] : [1, 3];
@@ -526,7 +526,7 @@ export function atlasNode(seed: string, cell: AtlasCell): AtlasNode {
   const hex = atlasHex(seed, cell);
   const links = around(cell).filter((n) => joined(seed, cell, n)).map(idOf);
   // Home: a green by the water, whatever the lie of the land was before the town was built on it.
-  if (ring === 0) return { id, cell, hex, name: "The Harbor", kind: "harbor", land: "grass", clime: "greenwood", biome: "meadow", ring: 0, level: 1, mods: [], links };
+  if (ring === 0) return { id, cell, hex, name: "The Harbor", kind: "harbor", land: "grass", clime: "greenwood", biome: "meadow", ring: 0, tier: 1, mods: [], links };
   const rng = rngFor(seed, "node", id);
   // One throw decides what it is (`kindOf`).
   const kind = kindOf(ring, rng.next());
@@ -538,7 +538,7 @@ export function atlasNode(seed: string, cell: AtlasCell): AtlasNode {
   const last = rng.pick(kind === "seacave" ? CAVE_LAST : LAST[land]);
   const own = KIND_LAST[kind];
   const name = `${firstWord(seed, cell)} ${own ? rngFor(seed, "kind-name", id).pick(own) : clime === "greenwood" || kind === "seacave" ? last : rngFor(seed, "clime-name", id).pick(CLIME_LAST[clime])}`;
-  return { id, cell, hex, name, kind, land, clime, biome, ring, level: atlasLevel(ring + (kind === "lair" ? 1 : 0)), mods: rollMods(rng, ring, kind), links };
+  return { id, cell, hex, name, kind, land, clime, biome, ring, tier: atlasTier(ring + (kind === "lair" ? 1 : 0)), mods: rollMods(rng, ring, kind), links };
 }
 
 /** The ground a map is made of (its options' `biome`), for each ground a place may stand on: high ground is open ground, laid steep. */
@@ -586,7 +586,8 @@ export interface AtlasPassage {
   hex: HexPos;
   /** The further out of its two ends: how dangerous it is. */
   ring: number;
-  level: number;
+  /** The tier of what is met on it. */
+  tier: number;
   kind: PassageKind;
 }
 
@@ -614,7 +615,7 @@ export function atlasPassage(seed: string, a: unknown, b: unknown): AtlasPassage
       }
     }
   }
-  return { id, ends, hex, ring, level: atlasLevel(ring), kind };
+  return { id, ends, hex, ring, tier: atlasTier(ring), kind };
 }
 
 /** The passage an id names on a chart, or null if the id is not one's. */
@@ -723,7 +724,7 @@ export function atlasView(seed: string, cleared: ReadonlySet<string>): AtlasNode
 }
 
 /** The ring a node's bounty is paid as: its own, or further out for a lair. */
-export const atlasTier = (node: Pick<AtlasNode, "ring" | "kind">): number => Math.max(1, node.ring + (node.kind === "lair" ? LAIR_RINGS : 0));
+export const atlasRings = (node: Pick<AtlasNode, "ring" | "kind">): number => Math.max(1, node.ring + (node.kind === "lair" ? LAIR_RINGS : 0));
 
 /** The kind of place a node is (zone/sites.ts): what its map is laid out as. The same node is always the same kind of place. */
 export const nodeSite = (seed: string, node: Pick<AtlasNode, "id" | "kind" | "land" | "clime">): string =>
@@ -737,7 +738,7 @@ export const nodePlace = (seed: string, node: Pick<AtlasNode, "id" | "kind" | "l
   node.kind === "seacave" ? "Sea cave" : placeName(nodeSite(seed, node) as SiteId, node.clime, LAND_GROUND[node.land]);
 
 /**
- * What a node's map is made from, for a party of this many. The ring sets the level; the ground, the climate and
+ * What a node's map is made from, for a party of this many. The ring sets the tier; the ground, the climate and
  * what the place is (its site) set the rest. The nodes beside the Harbor are small and gentle; further out a
  * place is a sprawl with several bands on it. `more` is what a lodestone set into the node adds to its own
  * modifiers (lodestone.ts: `stoneOn(node, stone).added`), and `stone` how much that stone carried in all (left
@@ -746,7 +747,7 @@ export const nodePlace = (seed: string, node: Pick<AtlasNode, "id" | "kind" | "l
 export function nodeOptions(seed: string, node: AtlasNode, party: number, more: readonly ZoneMod[] = [], stone?: number): ZoneOptions {
   const rng = rngFor(seed, "lay", node.id);
   const near = node.ring <= 1;
-  const base = { party, level: node.level, mods: cleanMods([...node.mods, ...more]), tier: atlasTier(node), name: node.name, clime: node.clime, ...(stone !== undefined ? { stone } : {}) };
+  const base = { party, tier: node.tier, mods: cleanMods([...node.mods, ...more]), rings: atlasRings(node), name: node.name, clime: node.clime, ...(stone !== undefined ? { stone } : {}) };
   if (node.kind === "seacave") return zoneOptions({ ...base, size: "medium", biome: "caves", delve: true });
   const site = nodeSite(seed, node);
   const ground = LAND_GROUND[node.land];

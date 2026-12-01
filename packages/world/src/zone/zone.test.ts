@@ -14,11 +14,11 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, sameHex, seesFor, solid, stepCost, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyHp, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statOf } from "./rules";
-import { damageDice, healDiceFor, tacticFor } from "./abilityscale";
+import { damageDice, healAmount, healDiceFor, tacticFor } from "./abilityscale";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
 import { litHexes } from "./light";
@@ -1341,10 +1341,54 @@ describe("items", () => {
 // ---------- the enemy ----------
 
 describe("enemy strength", () => {
-  it("rises with level, and each band has as many as its leader would bring", () => {
+  it("grows in a straight line with its tier, as gear does: the same added every tier, its share of the tier-1 number", () => {
+    const hp = [1, 2, 3, 10, 20].map((t) => enemyHp("ogre", t));
+    const step = ENEMIES.ogre.hp * ENEMY_TIER_GROWTH.hp;
+    expect(Math.abs(hp[1] - (ENEMIES.ogre.hp + step))).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(hp[3] - (ENEMIES.ogre.hp + 9 * step))).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(hp[4] - (ENEMIES.ogre.hp + 19 * step))).toBeLessThanOrEqual(0.5);
+    // Damage the same way: a straight line at the ability's rate, a strong blow stronger than a weak one at every tier.
+    const avg = (kind: string, t: number) => diceAverage(enemyStrikes(kind, t)[0].dice);
+    expect(avg("ogre", 20) - avg("ogre", 10)).toBeCloseTo(avg("ogre", 10) - avg("ogre", 0), -1);
+    for (const t of [0, 1, 5, 20]) expect(avg("ogre", t)).toBeGreaterThan(avg("wolf", t));
+  });
+
+  it("goes down to tier 0, weaker than tier 1 in everything that grows, and never below that", () => {
+    expect(enemyHp("bandit", 0)).toBeLessThan(enemyHp("bandit", 1));
+    expect(enemyHp("bandit", 0)).toBeGreaterThanOrEqual(1);
+    expect(enemyHp("bandit", -3)).toBe(enemyHp("bandit", 0));
+    expect(enemyDefence("bandit", 0)).toBeLessThan(enemyDefence("bandit", 1));
+    expect(enemyStrikes("bandit", 0)[0].potency).toBeLessThan(enemyStrikes("bandit", 1)[0].potency);
+    expect(diceAverage(enemyStrikes("bandit", 0)[0].dice)).toBeLessThan(diceAverage(enemyStrikes("bandit", 1)[0].dice));
+    // A spiderling, the weakest there is, still stands with a hit point at tier 0.
+    expect(enemyHp("spiderling", 0)).toBeGreaterThanOrEqual(1);
+    const state = createZone("T0", "tier-zero", zoneOptions({ groups: 1, kinds: ["bandit"], party: 1, tier: 0 }));
+    const bandits = state.units.filter((u) => u.side === "enemy");
+    expect(bandits.length).toBeGreaterThan(0);
+    for (const b of bandits) expect(b).toMatchObject({ tier: 0, maxHp: enemyHp("bandit", 0) });
+  });
+
+  it("brings a zone saved before tiers up to date: its level is its tier, its tier its rings, an enemy's level its tier", () => {
+    const state = createZone("OLD", "old-save", zoneOptions({ groups: 1, kinds: ["wolf"], party: 1, tier: 3, rings: 2 }));
+    const old = JSON.parse(JSON.stringify(state)) as typeof state & { options: Record<string, unknown> };
+    old.options = { ...old.options, level: 3, tier: 2 };
+    delete old.options.rings;
+    for (const u of old.units) if (u.side === "enemy") Object.assign(u, { level: 3, tier: undefined });
+    old.loot = [{ id: "b1", kind: "body", name: "Wolf", pos: at(1, 1), unit: "wolf", loot: {}, ...({ level: 3 } as object) }];
+    const loaded = loadZone(old);
+    expect(loaded.options).toMatchObject({ tier: 3, rings: 2 });
+    expect(loaded.options).not.toHaveProperty("level");
+    for (const u of loaded.units.filter((x) => x.side === "enemy")) expect(u).toMatchObject({ tier: 3, level: 0 });
+    expect(loaded.loot?.[0]).toMatchObject({ tier: 3 });
+    expect(loaded.loot?.[0]).not.toHaveProperty("level");
+  });
+
+  it("rises with tier, and each band has as many as its leader would bring", () => {
     expect(enemyHp("wolf", 1)).toBe(ENEMIES.wolf.hp);
     expect(enemyHp("wolf", 4)).toBeGreaterThan(enemyHp("wolf", 1));
-    expect(enemyStrikes("wolf", 5)[0].potency).toBe(enemyStrikes("wolf", 1)[0].potency + 1);
+    expect(enemyStrikes("wolf", 5)[0].potency).toBe(enemyStrikes("wolf", 1)[0].potency + Math.floor(ENEMY_TIER_GROWTH.potency * 4));
+    expect(enemyDefence("wolf", 5)).toBe(ENEMIES.wolf.defence + ENEMY_TIER_GROWTH.defence * 4);
+    expect(enemySave("wolf", 5)).toBe(ENEMIES.wolf.save + ENEMY_TIER_GROWTH.save * 4);
     // A band is as many as the party (one more, for a party of three or four): never fewer than two.
     const bands = (party: number) => {
       const zone = createZone("T", "bands", zoneOptions({ groups: 2, kinds: ["wolf"], party }));
@@ -1610,7 +1654,7 @@ describe("the end of a fight", () => {
     expect(events).toContainEqual({ t: "spoils", id: "ann", xp: ENEMIES.skeleton.xp, resources: {} });
     // What the skeleton had is still on it: it lies where it fell, to be walked up to and searched.
     expect(state.units.some((u) => u.id === foe)).toBe(false);
-    expect(state.loot).toEqual([{ id: foe, kind: "body", name: ENEMIES.skeleton.name, pos: fell, unit: "skeleton", level: 1, loot: {} }]);
+    expect(state.loot).toEqual([{ id: foe, kind: "body", name: ENEMIES.skeleton.name, pos: fell, unit: "skeleton", tier: 1, loot: {} }]);
     expect(events.some((e) => e.t === "cleared")).toBe(true);
   });
 
@@ -1860,11 +1904,11 @@ describe("fleeing", () => {
     const { state: clear } = duel("bandit", "qa_paladin", at(3, 6), at(9, 6));
     clear.encounter!.budgets.ann.ap = 1;
     expect(fails(clear, flee())).toMatch(/takes 2 AP/);
-    // A Rogue runs for 1 AP.
-    expect(commonCost("flee", "refactor_rogue")).toBe(BONUS_AP);
+    // The same for every class: a Rogue has no cheaper way out.
+    expect(commonCost("flee")).toBe(COMMON_ACTIONS.flee.cost);
     const { state: rogue } = duel("bandit", "refactor_rogue", at(3, 6), at(9, 6));
     rogue.encounter!.budgets.ann.ap = 1;
-    expect(stepZone(rogue, flee()).ok).toBe(true);
+    expect(fails(rogue, flee())).toMatch(/takes 2 AP/);
   });
 
   it("ends the fight with nobody winning when the last hero gets away: nothing paid, nobody moved, the enemy home and whole again", () => {
@@ -2326,7 +2370,7 @@ describe("fleeing", () => {
 // ---------- a delve ----------
 
 describe("a delve", () => {
-  const delveOptions = (party = 2) => zoneOptions({ biome: "caves", delve: true, party, level: 3 });
+  const delveOptions = (party = 2) => zoneOptions({ biome: "caves", delve: true, party, tier: 3 });
   /** Every open hex walkable from the mouth. */
   const fromMouth = (state: ZoneState) => {
     // A locked door can be opened, so the way through it counts.
@@ -2693,7 +2737,7 @@ describe("crates", () => {
   }
 
   it("are stacked about a delve, and never shut off any of the floor, a chest or each other", () => {
-    const delveOptions = zoneOptions({ biome: "caves", delve: true, party: 2, level: 3 });
+    const delveOptions = zoneOptions({ biome: "caves", delve: true, party: 2, tier: 3 });
     let total = 0;
     for (let seed = 0; seed < 16; seed++) {
       const where = `seed ${seed}`;
@@ -3085,7 +3129,7 @@ describe("a troll", () => {
 });
 
 describe("a cave slime", () => {
-  it("Acid Armor: whoever lands a blow on it up close is burned, for about a d4 at level 1", () => {
+  it("Acid Armor: whoever lands a blow on it up close is burned, for about a d4+1 at tier 1", () => {
     let burned = 0;
     for (let seed = 1; seed <= 12; seed++) {
       let { state, foe } = duel("slime", "qa_paladin", at(5, 6), at(7, 6));
@@ -3099,12 +3143,12 @@ describe("a cave slime", () => {
       for (const e of acid) {
         expect(e.t === "hit" && e.actor).toBe(foe);
         expect(e.t === "hit" && e.amount).toBeGreaterThanOrEqual(1);
-        expect(e.t === "hit" && e.amount).toBeLessThanOrEqual(4);
+        expect(e.t === "hit" && e.amount).toBeLessThanOrEqual(5);
       }
       if (landed) burned++;
     }
     expect(burned).toBeGreaterThan(0);
-    expect(retortDice(ENEMIES.slime.retort!, 1)).toEqual({ n: 1, d: 4, plus: 0 });
+    expect(retortDice(ENEMIES.slime.retort!, 1)).toEqual({ n: 1, d: 4, plus: 1 });
   });
 });
 
@@ -3961,6 +4005,25 @@ describe("the Druid's class abilities", () => {
     state = nextTurn(state, after);
     expect(ticks(after)).toBe(0);
     expect(has(state, "bo", "regenerating")).toBe(false);
+  });
+
+  it("Aqueous Regeneration: each heal that comes again is the first heal over, as the Druid grew it", () => {
+    let { state } = party();
+    unit(state, "bo").hp = 1;
+    const events: ZoneEvent[] = [];
+    state = must(state, use("aqueous_regeneration", { target: "bo" }), events);
+    const amount = healAmount(unit(state, "ann"), ABILITIES.aqueous_regeneration);
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "regenerating")?.amount).toBe(amount);
+    // Rolled afresh on the first heal's dice, every time it comes again.
+    const dice = diceFor(amount);
+    for (let turn = 1; turn <= 3; turn++) {
+      unit(state, "bo").hp = 1;
+      const seen: ZoneEvent[] = [];
+      state = nextTurn(state, seen);
+      const tick = seen.find((e) => e.t === "heal" && e.target === "bo" && e.what === "aqueous_regeneration" && e.actor === null);
+      expect(tick?.t === "heal" && tick.amount, `turn ${turn}`).toBeGreaterThanOrEqual(dice.n + dice.plus);
+      expect(tick?.t === "heal" && tick.amount, `turn ${turn}`).toBeLessThanOrEqual(dice.n * dice.d + dice.plus);
+    }
   });
 
   it("Rejuvenate: heals now, and the same again at the start of the ally's next turn, then stops", () => {
@@ -5887,7 +5950,7 @@ describe("Warlock weapons", () => {
     expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "drink_deeply" })).toMatch(/not ready/);
   });
 
-  it("Riptide: a Warlock's critical hit adds a stack of Drowning, not Bleeding", () => {
+  it("a Warlock's critical hit adds nothing of its own: no Drowning, no Bleeding", () => {
     const { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["vile_splash"];
     for (let seed = 1; seed < 400; seed++) {
@@ -5897,7 +5960,7 @@ describe("Warlock weapons", () => {
       const next = must(tryState, { type: "use", by: "ann", unit: "ann", ability: "vile_splash", target: foe }, events);
       const hit = events.find((e) => e.t === "hit" && e.target === foe);
       if (!hit || hit.t !== "hit") continue;
-      expect(drowning(next, foe)).toBe(hit.crit ? 1 : 0);
+      expect(drowning(next, foe)).toBe(0);
       expect(unit(next, foe).conditions.some((c) => c.kind === "bleeding")).toBe(false);
       if (hit.crit) return;
     }

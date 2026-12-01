@@ -32,11 +32,11 @@ const hits = (ctx: Ctx, id: string) => ctx.events.filter((e) => e.t === "hit" &&
 const stacks = (state: ZoneState, id: string) => unit(state, id).conditions.find((c) => c.kind === "burning")?.stacks?.length ?? 0;
 
 describe("an Ember Hound's kit", () => {
-  it("is Searing Bite, then Ember Burst: a burst for 7, a stack of Burning on a failed save, every 3 turns", () => {
+  it("is Searing Bite, then Ember Burst: a burst for 9, a stack of Burning on a failed save, every 3 turns", () => {
     expect(ENEMIES.ember_hound.abilities).toEqual(["searing_bite", "ember_burst"]);
     expect(searingBite).toMatchObject({ range: 1, saveOr: { effect: "burning" } });
     expect(emberBurst).toMatchObject({ burst: true, range: 1, cooldown: 3, saveOr: { effect: "burning" } });
-    expect(ENEMY_ABILITIES.ember_burst.damage).toBe(7);
+    expect(ENEMY_ABILITIES.ember_burst.damage).toBe(9);
   });
 });
 

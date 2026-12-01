@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hexDistance } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_LANDS, ATLAS_SPACING, LAND_GROUND, atlasPassage, atlasPassageById, atlasPassages, atlasWay, passageId, passageOpen, atlasCell, atlasClime, atlasLevel, atlasLie, atlasModCount, atlasNode, atlasNodeById, atlasOpen, atlasView, nodeOptions, nodePlace, nodeSite, type AtlasCell, type AtlasLand, type AtlasNode } from "./atlas";
+import { ATLAS_HOME, ATLAS_LANDS, ATLAS_SPACING, LAND_GROUND, atlasPassage, atlasPassageById, atlasPassages, atlasWay, passageId, passageOpen, atlasCell, atlasClime, atlasLie, atlasTier, atlasModCount, atlasNode, atlasNodeById, atlasOpen, atlasView, nodeOptions, nodePlace, nodeSite, type AtlasCell, type AtlasLand, type AtlasNode } from "./atlas";
 import { atlasGround } from "./atlasMap";
 import { CLIMES, MOVE_COST, type Biome, type Clime } from "./map";
 import { ENEMIES } from "./content";
@@ -96,14 +96,14 @@ describe("the chart", () => {
     }
   });
 
-  it("is more dangerous the further out: a level a ring, and more modifiers", () => {
-    expect([1, 2, 5, 12].map(atlasLevel)).toEqual([1, 2, 5, 12]);
-    expect(atlasLevel(900)).toBe(40);
+  it("is more dangerous the further out: a tier a ring, and more modifiers", () => {
+    expect([1, 2, 5, 12].map(atlasTier)).toEqual([1, 2, 5, 12]);
+    expect(atlasTier(900)).toBe(40);
     for (const seed of SEEDS) {
       for (const n of nodes(seed, 9)) {
         if (n.ring === 0) continue;
-        // A lair is a level above its ring.
-        expect(n.level).toBe(atlasLevel(n.ring + (n.kind === "lair" ? 1 : 0)));
+        // A lair is a tier above its ring.
+        expect(n.tier).toBe(atlasTier(n.ring + (n.kind === "lair" ? 1 : 0)));
         const [lo, hi] = atlasModCount(n.ring);
         expect(n.mods.length).toBeGreaterThanOrEqual(lo);
         expect(n.mods.length).toBeLessThanOrEqual(hi);
@@ -196,12 +196,12 @@ describe("a node's map", () => {
   it("is small and gentle beside the Harbor, and carries its level, tier and modifiers further out", () => {
     for (const seed of SEEDS) {
       for (const n of some(seed, (n) => n.ring === 1)) {
-        expect(nodeOptions(seed, n, 2)).toMatchObject({ size: "small", level: 1, tier: 1, party: 2, biome: n.biome });
+        expect(nodeOptions(seed, n, 2)).toMatchObject({ size: "small", tier: 1, rings: 1, party: 2, biome: n.biome });
         expect(nodeOptions(seed, n, 2).mods).toBeUndefined();
       }
       for (const n of some(seed, (n) => n.ring >= 4 && n.kind === "landfall").slice(0, 12)) {
         const o = nodeOptions(seed, n, 3);
-        expect(o).toMatchObject({ level: n.level, tier: n.ring, party: 3, biome: n.biome });
+        expect(o).toMatchObject({ tier: n.tier, rings: n.ring, party: 3, biome: n.biome });
         expect(o.mods ?? []).toEqual(n.mods);
         expect(o.delve).toBeUndefined();
       }
@@ -522,7 +522,7 @@ describe("lookouts and lairs", () => {
       const options = nodeOptions(seed, lair, 3);
       const site = nodeSite(seed, lair);
       // The beast alone is named: the bands round it are whoever lives there.
-      expect(options).toMatchObject({ groups: 3, site, tier: lair.ring + 3 });
+      expect(options).toMatchObject({ groups: 3, site, rings: lair.ring + 3 });
       expect(["den", "hollow", "citadel"], lair.id).toContain(site);
       // Gone under, it is in the rock; only on the shore is there a citadel for it to have taken.
       if (lair.biome === "shore") expect(site, lair.id).not.toBe("hollow");

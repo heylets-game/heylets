@@ -189,7 +189,7 @@ describe("calling a muster", () => {
     expect(res.status).toBe(200);
     const muster = res.json.muster!;
     const place = nodeOf(node);
-    expect(muster).toMatchObject({ by: ann, node, place: place.name, level: place.level, deadline: T0 + MUSTER_MS, asked: [bo, cy], ready: [ann], declined: [] });
+    expect(muster).toMatchObject({ by: ann, node, place: place.name, tier: place.tier, deadline: T0 + MUSTER_MS, asked: [bo, cy], ready: [ann], declined: [] });
     expect(muster.site).toEqual(expect.any(String));
     expect(muster.id).toMatch(/^[0-9a-f]{8}$/);
     expect(muster).not.toHaveProperty("code");

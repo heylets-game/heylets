@@ -84,7 +84,13 @@ export interface Unit {
   name: string;
   /** Class id for heroes, enemy kind for enemies. Drives the figure. */
   kind: string;
+  /** A hero's level. An enemy goes by its tier (`tier`) instead, and has 0 here. */
   level: number;
+  /**
+   * An enemy's tier, as gear has one (kit.ts ENEMY_TIER_GROWTH): what its HP, defence, saves and abilities grow with.
+   * Tier 1 is its entry as written; tier 0, weaker still. Left out on a hero, and read as 1 on an enemy (kit.ts unitTier).
+   */
+  tier?: number;
   pos: HexPos;
   hp: number;
   maxHp: number;
@@ -310,18 +316,22 @@ export interface ZoneOptions {
   obstacles: number;
   /** Open, empty ground around the start, in hexes: room to walk before a fight. */
   clear: number;
-  /** How many heroes the groups are sized for, and their level. */
+  /** How many heroes the groups are sized for. */
   party: number;
-  level: number;
+  /**
+   * The tier of what stands on it (kit.ts ENEMY_TIER_GROWTH), 0 and up: on the atlas, its ring (atlas.ts atlasTier). A
+   * stand-in brought on with no hero to take a level from is this level, 1 at the least.
+   */
+  tier: number;
   /** A delve into the caverns (zone/delve.ts): chambers, tunnels, chests and a hoard, not open ground. */
   delve?: boolean;
   /** What makes this map unlike the next (zone/mods.ts): changes to its ground and to whoever stands on it. */
   mods?: ZoneMod[];
   /**
-   * Set on a map the atlas made (atlas.ts): how many rings out from the Harbor its node lies. Clearing
-   * such a map pays everyone on it a bounty, and its fights pay by the enemy's level.
+   * Set on a map the atlas made (atlas.ts): how many rings out from the Harbor its bounty is paid as (atlas.ts
+   * atlasRings). Clearing such a map pays everyone on it a bounty, and its fights pay by the enemy's tier.
    */
-  tier?: number;
+  rings?: number;
   /** What the place is called, on a map the atlas made: its node's name. */
   name?: string;
   /** What kind of place it is: how its ground is laid out and what stands on it (zone/sites.ts). Left out: one that suits its ground and climate. */
@@ -340,7 +350,7 @@ export interface ZoneOptions {
   isle?: boolean;
   /**
    * A voyage (voyage/voyage.ts): the map is the deck of this ship with the sea round it, not a place. Nothing
-   * else here lays its ground; `level` is how dangerous the water is, and `party` how many the boarders are sized for.
+   * else here lays its ground; `tier` is how dangerous the water is, and `party` how many the boarders are sized for.
    */
   voyage?: VoyageOptions;
 }
@@ -373,9 +383,9 @@ export interface LootSpot {
   kind: "body" | "chest" | "spoils";
   name: string;
   pos: HexPos;
-  /** A body: the enemy kind it was (it drives the figure lying there, and what it carried), and its level. */
+  /** A body: the enemy kind it was (it drives the figure lying there, and what it carried), and its tier. */
   unit?: string;
-  level?: number;
+  tier?: number;
   /** A chest: which kind. */
   chest?: "chest" | "vault" | "hoard";
   /**
@@ -520,10 +530,10 @@ export interface ZoneHero {
 export type CommonAction = "disengage" | "help" | "shove" | "jump" | "flee" | "join";
 
 export type DevOp =
-  /** `level`: what level they come at (the map's, left out). */
-  | { op: "spawn"; kinds: string[]; at: HexPos; level?: number }
-  /** In the combat sandbox: an enemy in the fight at another level, as hurt as it was (as a share of its health). */
-  | { op: "set_level"; unit: string; level: number }
+  /** `tier`: what tier they come at (the map's, left out). */
+  | { op: "spawn"; kinds: string[]; at: HexPos; tier?: number }
+  /** In the combat sandbox: an enemy in the fight at another tier, as hurt as it was (as a share of its health). */
+  | { op: "set_tier"; unit: string; tier: number }
   /** Every hero on the map at this level (a dev kit, as "kit"): class, weapon and abilities as they are, and whole. */
   | { op: "hero_levels"; level: number }
   | { op: "paint"; kind: SurfaceKind | null; hexes: HexPos[] }
@@ -686,7 +696,7 @@ export interface Rolled {
   crit?: boolean;
   /** The target saved, and took half. */
   halved?: boolean;
-  /** What of `plus` came from the moment (a Bard's tune, Rallied, a Wet target), as Roll `mods`. The rest is the roller's own. */
+  /** What of `plus` came from the moment (a Lively Shanty, Rallied, a Wet target), as Roll `mods`. The rest is the roller's own. */
   mods?: RollMod[];
 }
 

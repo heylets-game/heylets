@@ -609,7 +609,7 @@ describe("ZoneRoom", () => {
     const status = () => (sql.prepare("SELECT status FROM atlas_nodes WHERE crew_id = 'CREWAA' AND node = ?").get(node) as { status: string }).status;
     const zone = room();
     const ann = await connect(zone, went.code, "ann");
-    expect(ann.state.options).toMatchObject({ tier: 1, name: atlasNodeById(atlasSeed("CREWAA"), node)!.name });
+    expect(ann.state.options).toMatchObject({ rings: 1, name: atlasNodeById(atlasSeed("CREWAA"), node)!.name });
     expect(status()).toBe("open");
 
     // Every band on it beaten, one fight at a time.
@@ -648,9 +648,9 @@ describe("ZoneRoom", () => {
     expect(zoneActionFrom({ type: "dev", dev: { op: "sandbox", on: 1 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "sandbox", on: true } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "next_turn", round: true } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "next_turn", round: true } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "set_turn", unit: "e1" } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "set_turn", unit: "e1" } });
-    expect(zoneActionFrom({ type: "dev", dev: { op: "set_level", unit: "e1", level: 7 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "set_level", unit: "e1", level: 7 } });
+    expect(zoneActionFrom({ type: "dev", dev: { op: "set_tier", unit: "e1", tier: 7 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "set_tier", unit: "e1", tier: 7 } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "hero_levels", level: 9 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "hero_levels", level: 9 } });
-    expect(zoneActionFrom({ type: "dev", dev: { op: "spawn", kinds: ["wolf"], at: { q: 1, r: 1 }, level: 4 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "spawn", kinds: ["wolf"], at: { q: 1, r: 1 }, level: 4 } });
+    expect(zoneActionFrom({ type: "dev", dev: { op: "spawn", kinds: ["wolf"], at: { q: 1, r: 1 }, tier: 4 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "spawn", kinds: ["wolf"], at: { q: 1, r: 1 }, tier: 4 } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "next_turn" } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "next_turn" } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "strike", unit: "e1", ability: "slash", at: { q: 2, r: 3 }, anywhere: 1 } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "strike", unit: "e1", ability: "slash", at: { q: 2, r: 3 }, anywhere: true } });
     expect(zoneActionFrom({ type: "dev", dev: { op: "place", unit: "e1", at: { q: 2, r: 3 } } }, "ann", true)).toEqual({ type: "dev", by: "ann", dev: { op: "place", unit: "e1", at: { q: 2, r: 3 } } });

@@ -31,8 +31,12 @@ import { ENEMIES } from "../content";
 import type { WornPiece } from "../gear";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 
-/** Bumped when the shape of a record changes, so old records can be read for what they are. */
-export const TALLY_VERSION = 1;
+/**
+ * Bumped when the shape of a record changes, so old records can be read for what they are. 2: enemies went by tier,
+ * not level: a unit's `tier` and the zone's `tier` and `rings` (in 1, the zone's `level` was its tier, its `tier` its
+ * rings, and an enemy's `level` its tier).
+ */
+export const TALLY_VERSION = 2;
 
 /** What one unit did with one thing: an ability, an enemy ability, a common action, a throw, or harm over time (`dot:<kind>`). */
 export interface AbilityTally {
@@ -79,7 +83,10 @@ export interface UnitTally {
   name: string;
   /** A hero's class, an enemy's kind. */
   kind: string;
+  /** A hero's level; 0 on an enemy (records from before version 2: its tier). */
   level: number;
+  /** An enemy's tier (version 2 on). */
+  tier?: number;
   maxHp: number;
   armor: number;
   /** A hero's stats as they fought with them: with gear and today's meal. */
@@ -160,8 +167,11 @@ export interface FightRecord {
   /** `unfinished`: it was still on when another began, or the encounter went with no end told (a dev switch). */
   outcome: "victory" | "defeat" | "fled" | "unfinished";
   rounds: number;
-  /** `tier`: on a map the atlas made, how many rings out from the Harbor it lies. */
-  zone: { code: string; level: number; tier?: number; biome: string; size: string; party: number; sizedFor: number; site?: string; voyage: boolean; delve: boolean };
+  /**
+   * `tier`: what its enemies were put at. `rings`: on a map the atlas made, how many rings out from the Harbor its
+   * bounty is paid as. (Before version 2, these were `level` and `tier`.)
+   */
+  zone: { code: string; tier: number; rings?: number; biome: string; size: string; party: number; sizedFor: number; site?: string; voyage: boolean; delve: boolean };
   /** Dev switches that were on at any point of it: a fight under any of these is no fair sample. */
   flags: string[];
   units: UnitTally[];
@@ -235,6 +245,7 @@ function newUnit(u: Unit | undefined, id: string, round: number): UnitTally {
     name: u?.name ?? id,
     kind,
     level: u?.level ?? 0,
+    ...(u?.tier !== undefined ? { tier: u.tier } : {}),
     maxHp: u?.maxHp ?? 0,
     armor: u?.armor ?? 0,
     ...(u?.stats ? { stats: { ...u.stats } } : {}),
@@ -680,8 +691,8 @@ function recordOf(state: ZoneState, t: FightTally, outcome: FightRecord["outcome
     rounds: t.rounds,
     zone: {
       code: state.code,
-      level: o.level,
-      ...(o.tier !== undefined ? { tier: o.tier } : {}),
+      tier: o.tier,
+      ...(o.rings !== undefined ? { rings: o.rings } : {}),
       biome: o.biome,
       size: o.size,
       party: o.party,

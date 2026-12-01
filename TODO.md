@@ -9,7 +9,7 @@ Take a line off once it is done.
 | --- | --- | --- |
 | Combat, combat metrics | [combat.md](docs/todo/combat.md) | ability slots changeable on a map; merging the hero and enemy ability engines; golden recordings off; metrics not tallied |
 | Gear | [gear.md](docs/todo/gear.md) | profiles, trait pools and trait strengths to set before migration 0074 ships; passives' fight-log lines; a dead column |
-| Enemies | [enemies.md](docs/todo/enemies.md) | the bestiary's passive lines; enemy ability scaling; heroes have no ice damage |
+| Enemies | [enemies.md](docs/todo/enemies.md) | the bestiary's passive lines; per-ability tier growth and tuning; level-named columns; heroes have no ice damage |
 | Ships and voyages | [ships-and-voyages.md](docs/todo/ships-and-voyages.md) | first-guess numbers to tune; stations, sounds and looks still to build; the ferry; cut walls |
 | UI | [ui.md](docs/todo/ui.md) | windows still in the old frame; the bench's "your pack" wording; the logbook's sideways scroll on phones |
 | Charters and old names | [names.md](docs/todo/names.md) | renaming old ids, lodestone leftovers |

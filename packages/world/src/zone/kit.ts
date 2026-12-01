@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, type AbilityDef, type EffectKind, type Element, type Inflict, type Retort } from "../content";
+import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, type AbilityDef, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
@@ -310,9 +310,11 @@ export const WEATHER = {
   quake: { rounds: 1 },
 };
 
-/** Aqueous Regeneration: the heal again at the start of each of the ally's turns for `rounds`, and `water` more on each heal for one standing in water. */
-/** Aqueous Regeneration: its heal comes again for `rounds`, `tick` each time, `water` more in water, and `bonus` more (the Druid's, grown). */
-export const AQUEOUS = { rounds: 3, tick: { n: 1, d: 4, plus: 2 } satisfies Dice, water: 2, bonus: 0 };
+/**
+ * Aqueous Regeneration: the same heal again at the start of each of the ally's turns for `rounds` (its amount as the
+ * Druid grew it when they laid it on, rolled afresh each time), and `water` more on each heal for one standing in water.
+ */
+export const AQUEOUS = { rounds: 3, water: 2 };
 /** Coral Armor: `defence` more, for `rounds` of the wearer's turns; whoever lands a blow on them up close takes `thorns`. */
 /** Coral Armor: `defence` more for `rounds`, and `thorns` (and `cut` more: the Druid's, grown) to whoever lands a blow on it up close. */
 export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: { n: 1, d: 4, plus: 1 } satisfies Dice, cut: 0 };
@@ -525,7 +527,7 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [...standardScaling("int_stat"), WET_GROWTH, { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "wis", add: 1, per: 10 }],
   }),
   // Mage class abilities
-  soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain", scales: [{ what: "heal", by: "int_stat", add: 1, per: 6 }] }),
+  soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain", scales: [{ what: "heal", by: "int_stat", add: 1, per: 10 }] }),
   chain_lightning: spell(5, { shape: "chain", jumps: Infinity, chainSave: true, cooldown: 3, against: VS_WET, scales: [{ what: "damage", by: "int_stat", add: 1, per: 6 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, WET_GROWTH] }),
   roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1, knock: 0, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, weather: "wind" }),
@@ -567,7 +569,7 @@ export const TACTICS: Record<string, Tactic> = {
   restore: mend(5, { cost: 1, cooldown: 2, cleanse: true, scales: [{ what: "heal", by: "wis", add: 1, per: 4 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
   // Druid class abilities
   coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral", scales: [{ what: "damage", by: "wis", add: 1, per: 15 }, { what: "damage", by: "vit", add: 1, per: 15 }] }),
-  aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }, { what: "regen.bonus", by: "wis", add: 1, per: 4 }, { what: "regen.bonus", by: "vit", add: 1, per: 8 }] }),
+  aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
   // Its Defence is a buff and stays as it is: only the cut grows.
   coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR, scales: [{ what: "armor.cut", by: "wis", add: 1, per: 4 }, { what: "armor.cut", by: "vit", add: 1, per: 8 }] }),
   revitalizing_splash: spell(5, { shape: "blast", cooldown: 3, splash: SPLASH, scales: [{ what: "heal", by: "wis", add: 1, per: 3 }, { what: "heal", by: "vit", add: 1, per: 6 }] }),
@@ -884,8 +886,8 @@ export const COMMON_ACTIONS: Record<CommonAction, { name: string; cost: number; 
 /** How far clear of every enemy in a fight a hero must be to flee it, and how near one must come to draw them back in. */
 export const FLEE_RANGE = 2;
 
-/** Light on their feet: a Rogue disengages, and flees, for BONUS_AP. */
-export const commonCost = (what: CommonAction, classId: string): number => ((what === "disengage" || what === "flee") && classId === "refactor_rogue" ? BONUS_AP : COMMON_ACTIONS[what].cost);
+/** The AP a common action costs (COMMON_ACTIONS), the same for every class. */
+export const commonCost = (what: CommonAction): number => COMMON_ACTIONS[what].cost;
 
 /** AP each of these takes in a fight (out of one they are free). */
 export const ITEM_AP = { drink: BONUS_AP, throw: ACTION_AP, light: BONUS_AP, stow: BONUS_AP, pickup: BONUS_AP, open: ACTION_AP, forage: ACTION_AP, unlock: ACTION_AP, attack: ACTION_AP };
@@ -1020,7 +1022,7 @@ export const blinkRange = (unit: Pick<Unit, "traits">): number => unit.traits?.b
  * (`blink`: a Jump made as one in Phase Treads, isBlink) is BLINK_AP.
  */
 export function commonCostFor(unit: Pick<Unit, "kind" | "traits">, what: CommonAction, blink = false): number {
-  if (what !== "jump") return commonCost(what, unit.kind);
+  if (what !== "jump") return commonCost(what);
   if (blink) return BLINK_AP;
   return COMMON_ACTIONS.jump.cost - (unit.traits?.long_jump ? 1 : 0);
 }
@@ -1029,11 +1031,11 @@ export function commonCostFor(unit: Pick<Unit, "kind" | "traits">, what: CommonA
 
 /** What an enemy's ability does besides its damage, when it lands. */
 export type EnemyAttackKit = Omit<EnemyAbilityDef, "id" | "name" | "damage" | "potency" | "weight" | "cost" | "cooldown" | "behaviour" | "heal" | "aftershock" | "scales" | "shape" | "range" | "hull"> & {
-  /** What it heals each of its side it lands on (EnemyAbilityDef `heal`), grown with level. */
+  /** What it heals each of its side it lands on (EnemyAbilityDef `heal`), grown with tier. */
   heal?: Dice;
-  /** What it takes off the hull of the ship it is beside (EnemyAbilityDef `hull`), grown with level. */
+  /** What it takes off the hull of the ship it is beside (EnemyAbilityDef `hull`), grown with tier. */
   hull?: Dice;
-  /** Its second shaking (EnemyAbilityDef `aftershock`), its damage grown with level as the first's is. */
+  /** Its second shaking (EnemyAbilityDef `aftershock`), its damage grown with tier as the first's is. */
   aftershock?: { dice: Dice; saveOr?: Inflict };
 };
 
@@ -1133,7 +1135,7 @@ export interface EnemyStrike {
   dice: Dice;
   /** It does no harm when it lands (a shove): only what it does besides. */
   harmless: boolean;
-  /** Its potency at this level, with edge: added to its roll to hit, and the DC of saves against it is 8 + this. */
+  /** Its potency at this tier, with edge: added to its roll to hit, and the DC of saves against it is 8 + this. */
   potency: number;
   saveOr?: EnemyAbilityDef["saveOr"];
   weight: number;
@@ -1157,18 +1159,40 @@ export const ENEMY_WHIM = 0.35;
 export const ENEMY_EDGE = 0;
 
 /**
- * Enemy abilities (by id) as they work on the tiles, for an enemy of this level. `more` is what
+ * How an enemy grows with its tier, past what its abilities do (rules.ts SCALE_RATES): a straight line, the same
+ * amount added every tier past the first, to keep pace with heroes in gear of the same tier (gearstats.ts gearRating).
+ * Set from what heroes in common gear of the tier were measured to gain a tier on 2026-12-01: about +3.5 damage a
+ * blow (29% of their tier-1 blow), +2.1 to hit, +1.7 defence, and +2 on the saves they ask for.
+ *
+ * `hp`: a share of its tier-1 HP, added a tier (an EnemyDef's own `hpGrowth` in its place), so it takes about as
+ * many blows at every tier. `defence`, `potency` and `save`: added outright a tier, rounded down. Potency is the roll
+ * of its attacks and the DC of saves against them (enemyabilities.ts), so it keeps up with a hero's defence and saves.
+ * `xp`: on a map the atlas made, a share more of its XP for every tier past the first (enemyXpShare).
+ */
+export const ENEMY_TIER_GROWTH = { hp: 0.3, defence: 2, potency: 1.75, save: 2, xp: 0.15 };
+
+/** The lowest tier an enemy can be: a step below anything the atlas puts out (tier 1 at the Harbor's door), for weaker still. */
+export const MIN_ENEMY_TIER = 0;
+
+/** A tier as an enemy has it: a whole number, MIN_ENEMY_TIER at the least. */
+export const enemyTierOf = (tier: number): number => Math.max(MIN_ENEMY_TIER, Math.floor(Number.isFinite(tier) ? tier : 1));
+
+/** What a flat per-tier growth (ENEMY_TIER_GROWTH) adds at `tier`: nothing at tier 1, less than nothing below it. */
+const tierAdd = (perTier: number, tier: number): number => Math.floor(perTier * (enemyTierOf(tier) - 1));
+
+/**
+ * Enemy abilities (by id) as they work on the tiles, for an enemy of this tier. `more` is what
  * the map's modifiers add to every attack's damage and its potency (zone/mods.ts). An id the pool does not
  * have is passed over, and so is a passive one (an `aura`): it is never used, only had (engine.ts saveRoll).
  */
-export function abilityStrikes(ids: readonly string[], level: number, more = 0): EnemyStrike[] {
+export function abilityStrikes(ids: readonly string[], tier: number, more = 0): EnemyStrike[] {
   return ids.flatMap((id) => {
-    const key = `${id}|${level}|${more}`;
+    const key = `${id}|${tier}|${more}`;
     const def = ENEMY_ABILITIES[id];
     let kept = strikeMemo.get(key);
     // An ability's entry replaced since (a test puts its own in the pool) is worked out afresh.
     if (!kept || kept.def !== def) {
-      const strike = buildStrike(id, level, more);
+      const strike = buildStrike(id, tier, more);
       kept = strike ? { def, strike } : undefined;
       if (kept) strikeMemo.set(key, kept);
       else strikeMemo.delete(key);
@@ -1177,28 +1201,28 @@ export function abilityStrikes(ids: readonly string[], level: number, more = 0):
   });
 }
 
-// Each ability's numbers at a level, worked out once and kept: they are asked for on every step an enemy takes, and
+// Each ability's numbers at a tier, worked out once and kept: they are asked for on every step an enemy takes, and
 // by every enemy weighing what to do. Frozen, as they are shared: nobody may change one.
 const strikeMemo = new Map<string, { def: EnemyAbilityDef; strike: EnemyStrike }>();
 
-function buildStrike(id: string, level: number, more: number): EnemyStrike | undefined {
+function buildStrike(id: string, tier: number, more: number): EnemyStrike | undefined {
   const edge = ENEMY_EDGE + more;
   const a = ENEMY_ABILITIES[id];
   if (!a || a.aura) return undefined;
   const burst = a.shape === "burst";
-  // What the ability says besides its numbers goes into its kit as written; the numbers that grow with level are worked out here.
+  // What the ability says besides its numbers goes into its kit as written; the numbers that grow with tier are worked out here.
   const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, behaviour: _behaviour, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, hull: _hull, ...rest } = a;
-  const heal = a.heal ? Object.freeze(diceFor(scaled(a.heal, a.scales?.heal ?? DEFAULT_SCALE, level))) : undefined;
-  const hull = a.hull ? Object.freeze(diceFor(scaled(a.hull, a.scales?.damage ?? DEFAULT_SCALE, level))) : undefined;
-  const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(diceFor(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, level) + edge)), saveOr: a.aftershock.saveOr }) : undefined;
+  const heal = a.heal ? Object.freeze(diceFor(scaled(a.heal, a.scales?.heal ?? DEFAULT_SCALE, tier))) : undefined;
+  const hull = a.hull ? Object.freeze(diceFor(scaled(a.hull, a.scales?.damage ?? DEFAULT_SCALE, tier))) : undefined;
+  const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(diceFor(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier) + edge)), saveOr: a.aftershock.saveOr }) : undefined;
   return Object.freeze({
     id,
     name: a.name,
     range: burst ? (a.range ?? ENEMY_BURST) : (a.range ?? 1),
     burst,
-    dice: Object.freeze(diceFor(scaled(a.damage, a.scales?.damage ?? DEFAULT_SCALE, level) + edge)),
+    dice: Object.freeze(diceFor(scaled(a.damage, a.scales?.damage ?? DEFAULT_SCALE, tier) + edge)),
     harmless: a.damage <= 0,
-    potency: a.potency + Math.floor((Math.max(1, level) - 1) / 4) + edge,
+    potency: a.potency + tierAdd(ENEMY_TIER_GROWTH.potency, tier) + edge,
     saveOr: a.saveOr,
     weight: a.weight,
     behaviour: (a.behaviour ?? (a.summon ? "summon" : burst ? "burst" : "strike")) as BehaviourId,
@@ -1214,15 +1238,15 @@ function buildStrike(id: string, level: number, more: number): EnemyStrike | und
   });
 }
 
-/** The dice an enemy's retort (EnemyDef `retort`: a slime's Acid Armor) hurts with at this level, with the map's `more` and the edge added, as an ability's damage is. */
-export const retortDice = (retort: Retort, level: number, more = 0): Dice => diceFor(scaled(retort.damage, retort.scale ?? DEFAULT_SCALE, level) + ENEMY_EDGE + more);
+/** The dice an enemy's retort (EnemyDef `retort`: a slime's Acid Armor) hurts with at this tier, with the map's `more` and the edge added, as an ability's damage is. */
+export const retortDice = (retort: Retort, tier: number, more = 0): Dice => diceFor(scaled(retort.damage, retort.scale ?? DEFAULT_SCALE, tier) + ENEMY_EDGE + more);
 
 /** What an enemy kind starts with, as abilityStrikes makes them. */
-export const enemyStrikes = (kind: string, level: number, more = 0): EnemyStrike[] => abilityStrikes(ENEMIES[kind]?.abilities ?? [], level, more);
+export const enemyStrikes = (kind: string, tier: number, more = 0): EnemyStrike[] => abilityStrikes(ENEMIES[kind]?.abilities ?? [], tier, more);
 
 /** One of this enemy's own abilities as it works on this map, ready or not (a dev order uses it either way). */
 export const unitStrike = (state: Pick<ZoneState, "options">, unit: Unit, id: string): EnemyStrike | undefined =>
-  unit.abilities.includes(id) ? abilityStrikes([id], unit.level, modsOf(state.options).edge)[0] : undefined;
+  unit.abilities.includes(id) ? abilityStrikes([id], unitTier(unit), modsOf(state.options).edge)[0] : undefined;
 
 /** Whether this unit has hold of the ship just now (Mast Grip, EnemyAbilityDef `grip`): it took hold this fight and has not let go. */
 export const gripping = (state: Pick<ZoneState, "encounter">, unit: Unit): boolean => !!unit.grip && !unit.down && !!state.encounter && state.encounter.round <= unit.grip.until;
@@ -1238,7 +1262,7 @@ export const holdsShip = (state: Pick<ZoneState, "units" | "encounter">, unit: U
  */
 export const unitStrikes = (state: Pick<ZoneState, "options" | "units" | "encounter">, unit: Unit): EnemyStrike[] => {
   const held = holdsShip(state, unit);
-  return abilityStrikes(unit.abilities, unit.level, modsOf(state.options).edge)
+  return abilityStrikes(unit.abilities, unitTier(unit), modsOf(state.options).edge)
     .filter((s) => !(unit.cooldowns[s.id] > 0) && !(ENEMY_ABILITIES[s.id]?.whileGripping === "never" && held))
     .map((s) => {
       const gripping = ENEMY_ABILITIES[s.id]?.whileGripping;
@@ -1246,8 +1270,8 @@ export const unitStrikes = (state: Pick<ZoneState, "options" | "units" | "encoun
     });
 };
 
-/** What a hero's attack has to roll to hit this kind, as its entry sets it. */
-export const enemyDefence = (kind: string): number => ENEMIES[kind]?.defence ?? 7;
+/** What a hero's attack has to roll to hit this kind at this tier: its entry's, grown with the tier (ENEMY_TIER_GROWTH). */
+export const enemyDefence = (kind: string, tier: number): number => (ENEMIES[kind]?.defence ?? 7) + tierAdd(ENEMY_TIER_GROWTH.defence, tier);
 
 /**
  * Steps 1 AP buys an enemy, as its entry sets it, and `more` for what the map's modifiers add. One whose entry says 0
@@ -1268,11 +1292,29 @@ export const enemyMove = (kind: string, more = 0): number => {
 export const ENEMY_MOVE_AP = 2;
 
 
-/** What an enemy adds to a saving throw, and to the DC of saves against what it does, as its entry sets it. */
-export const enemySave = (kind: string): number => ENEMIES[kind]?.save ?? 0;
+/** What an enemy of this kind and tier adds to a saving throw, and to the DC of catching the edge when it shoves: its entry's, grown with the tier (ENEMY_TIER_GROWTH). */
+export const enemySave = (kind: string, tier: number): number => (ENEMIES[kind]?.save ?? 0) + tierAdd(ENEMY_TIER_GROWTH.save, tier);
 
-/** Hit points for a party of this level: its entry's at level 1, and 15% more of them for every level after. */
-export const enemyHp = (kind: string, level: number): number => Math.round((ENEMIES[kind]?.hp ?? 1) * (1 + 0.15 * Math.max(0, level - 1)));
+/**
+ * Hit points at this tier: its entry's at tier 1, and a share of them more for every tier after (its `hpGrowth`, or
+ * ENEMY_TIER_GROWTH.hp), fewer at tier 0. Never below 1.
+ */
+export const enemyHp = (kind: string, tier: number): number => Math.max(1, Math.round((ENEMIES[kind]?.hp ?? 1) * hpScale(ENEMIES[kind], tier)));
+
+/** How many times its tier-1 HP an enemy of this entry has at `tier` (its `hpGrowth`, or ENEMY_TIER_GROWTH.hp, a tier). */
+export const hpScale = (def: Pick<EnemyDef, "hpGrowth"> | undefined, tier: number): number => Math.max(0, 1 + (def?.hpGrowth ?? ENEMY_TIER_GROWTH.hp) * (enemyTierOf(tier) - 1));
+
+/**
+ * What an enemy of this entry grows back a turn at `tier` (EnemyDef `regen`): its entry's amount, grown with the tier
+ * as its HP is (hpScale), so it is the same share of its health at every tier. At least 1.
+ */
+export const enemyRegen = (def: Pick<EnemyDef, "hpGrowth" | "regen">, tier: number): number => Math.max(1, Math.round((def.regen?.amount ?? 0) * hpScale(def, tier)));
+
+/** What an enemy of this tier is worth, as a multiple of its entry's XP, on a map the atlas made (ENEMY_TIER_GROWTH.xp). */
+export const enemyXpShare = (tier: number): number => Math.max(0, 1 + ENEMY_TIER_GROWTH.xp * (enemyTierOf(tier) - 1));
+
+/** An enemy unit's tier (Unit `tier`): 1 for one that has none set. */
+export const unitTier = (unit: Pick<Unit, "tier">): number => unit.tier ?? 1;
 
 /** How many more stand with a group than its leader would bring. */
 export const GROUP_EXTRAS = 0;

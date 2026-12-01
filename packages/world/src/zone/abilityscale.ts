@@ -66,7 +66,7 @@ interface ScaleBase {
 
 /**
  * One way an ability grows. Either by a share of the number it grows, for every point over `from` (`share`: a
- * rate by name, as an enemy's ability grows with level, or a share outright: 0.1 is a tenth more per point), or by
+ * rate by name, as an enemy's ability grows with tier, or a share outright: 0.1 is a tenth more per point), or by
  * `add` for every `per` points over `from` (+1 for every 5 Strength is what a stat gives anywhere else: rules.ts statBonus).
  */
 export type AbilityScale = ScaleBase & ({ share: ScaleRate | number; add?: never; per?: never } | { add: number; per?: number; share?: never });

@@ -3,6 +3,7 @@ import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../te
 import { makeRng } from "../rng";
 import { ENEMIES, SQUID_REGEN, SQUID_WEAKNESS } from "../content";
 import { damage, elementOfHit, regenOf, tick, weakness, type Ctx } from "./engine";
+import { enemyHp, enemyRegen } from "./kit";
 import { placeSurface } from "./surfaces";
 import type { ZoneEvent, ZoneState } from "./types";
 
@@ -101,6 +102,26 @@ describe("a Spitting Squid", () => {
   });
 });
 
+describe("regeneration by tier", () => {
+  it("grows with the tier as HP does: about the same share of its health at every tier, and never below 1", () => {
+    for (const kind of ["troll", "squid", "kraken"]) {
+      const share = (tier: number) => enemyRegen(ENEMIES[kind], tier) / enemyHp(kind, tier);
+      expect(enemyRegen(ENEMIES[kind], 1)).toBe(ENEMIES[kind].regen!.amount);
+      for (const tier of [0, 5, 10, 20]) expect(Math.abs(share(tier) - share(1)), `${kind} at ${tier}`).toBeLessThan(0.02);
+    }
+    expect(enemyRegen(ENEMIES.troll, 20)).toBeGreaterThan(enemyRegen(ENEMIES.troll, 1));
+    expect(enemyRegen(ENEMIES.troll, 0)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("is what a squid of a higher tier grows back on its turn", () => {
+    const sea = board({ water: true });
+    const u = unit(sea.state, sea.id);
+    u.tier = 12;
+    u.hp = 1;
+    expect(regenOf(sea.state, u)).toMatchObject({ amount: enemyRegen(ENEMIES.squid, 12) });
+  });
+});
+
 describe("what a player reads of it", () => {
   it("says what it is weak to and that it mends in water", async () => {
     const { enemyTraits } = await import("../enemytraits");
@@ -110,5 +131,7 @@ describe("what a player reads of it", () => {
     ]);
     // A troll's regeneration reads as it always has.
     expect(enemyTraits(ENEMIES.troll)[0]).toMatchObject({ id: "regen", name: "Regenerate" });
+    // Read at a tier, it says what it grows back there.
+    expect(enemyTraits(ENEMIES.squid, 10).find((t) => t.id === "regen")?.text).toContain(`Grows back ${enemyRegen(ENEMIES.squid, 10)} HP`);
   });
 });
