@@ -14,7 +14,7 @@
 import { addCondition, has, inWater, removeCondition, saveRoll, tick, type Ctx } from "./engine";
 import { flies } from "./geometry";
 import { ACTION_AP, DROWNING, SAVE_STAT, drowningDamage } from "./kit";
-import type { Budget, Unit, ZoneState } from "./types";
+import type { Budget, StackSource, Unit, ZoneState } from "./types";
 
 /** The stacks of Drowning on a unit, 0 for none. */
 export const drowningStacks = (unit: Pick<Unit, "conditions">): number => unit.conditions.find((c) => c.kind === "drowning")?.amount ?? 0;
@@ -22,11 +22,14 @@ export const drowningStacks = (unit: Pick<Unit, "conditions">): number => unit.c
 /** What a unit must reach to hold its breath with this many stacks on it. */
 export const breathDc = (stacks: number): number => DROWNING.dc + DROWNING.perStack * stacks;
 
-/** Lay `stacks` more stacks of Drowning on a unit. All of them, old and new, run DROWNING.rounds more of its turns. */
-export function drown(ctx: Ctx, unit: Unit, stacks = 1): void {
+/**
+ * Lay `stacks` more stacks of Drowning on a unit. All of them, old and new, run DROWNING.rounds more of its turns.
+ * `from`: the curse on it that lays them, when it is not whoever is acting (the combat metrics credit its layer).
+ */
+export function drown(ctx: Ctx, unit: Unit, stacks = 1, from?: StackSource): void {
   if (unit.down || stacks <= 0) return;
   // The count starts again: addCondition keeps the longer of what is left and what is laid, and what is left is never more.
-  addCondition(ctx, unit, "drowning", DROWNING.rounds, drowningStacks(unit) + stacks);
+  addCondition(ctx, unit, "drowning", DROWNING.rounds, drowningStacks(unit) + stacks, undefined, { added: stacks, ...(from ? { from } : {}) });
 }
 
 /** The Curse of Drowning bites: the unit carries it and stands in water (not flying over it). */
@@ -35,9 +38,9 @@ const cursedInWater = (state: ZoneState, unit: Unit): boolean => has(unit, "drow
 /** A unit's turn starts: the Curse takes hold if it starts in water, then every stack of Drowning takes its HP. */
 export function drowningAtStart(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
-  if (cursedInWater(ctx.state, unit)) drown(ctx, unit);
+  if (cursedInWater(ctx.state, unit)) drown(ctx, unit, 1, { condition: "drowning_curse" });
   const stacks = drowningStacks(unit);
-  if (stacks > 0) tick(ctx, unit, "drowning", drowningDamage(unit, stacks));
+  if (stacks > 0) tick(ctx, unit, "drowning", drowningDamage(unit, stacks), stacks);
 }
 
 /** With its turn underway and its budget set: it holds its breath, or loses ACTION_AP of its AP. */
@@ -50,10 +53,12 @@ export function holdBreath(ctx: Ctx, unit: Unit, budget: Budget): void {
 }
 
 /**
- * The stacks a unit is owed as its turn ends: one for ending it in water with the Curse on it, one for the Black Spot.
- * Counted before its conditions run down (so a curse's last turn still counts), and laid on after (so they run their full count).
+ * The stacks a unit is owed as its turn ends, by the curse that lays each: one for ending it in water with the Curse on
+ * it, one for the Black Spot. Counted before its conditions run down (so a curse's last turn still counts), and laid
+ * on after (so they run their full count).
  */
-export const drowningOwed = (state: ZoneState, unit: Unit): number => (unit.down ? 0 : (cursedInWater(state, unit) ? 1 : 0) + (has(unit, "black_spot") ? 1 : 0));
+export const drowningOwed = (state: ZoneState, unit: Unit): ("drowning_curse" | "black_spot")[] =>
+  unit.down ? [] : [...(cursedInWater(state, unit) ? (["drowning_curse"] as const) : []), ...(has(unit, "black_spot") ? (["black_spot"] as const) : [])];
 
 /** Lay a curse that remembers who laid it (Curse of Drowning, the Black Spot) on an enemy, afresh. */
 export function layCurse(ctx: Ctx, by: Unit, target: Unit, kind: "drowning_curse" | "black_spot", rounds: number): void {

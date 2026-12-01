@@ -89,6 +89,58 @@ describe("a fight's tally", () => {
     expect(fight.rounds).toBe(2);
   });
 
+  it("credits each stack of a condition to whoever laid it, though a later stack lengthens it", () => {
+    const { state, foe } = setUp();
+    standHero(state, "bo", at(5, 7), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+    const prev = inAFight(state, "ann", foe);
+    const next = structuredClone(prev);
+    tallyStep(prev, next, [
+      { t: "fight_start", units: ["ann", "bo", foe] },
+      { t: "used", id: "ann", what: "rend", name: "Rend", ability: "rend" },
+      { t: "condition", target: foe, kind: "bleeding", rounds: 3, amount: 5, added: 5 },
+      { t: "used", id: "bo", what: "nick", name: "Nick", ability: "nick" },
+      { t: "condition", target: foe, kind: "bleeding", rounds: 3, amount: 6, added: 1 },
+    ]);
+    const later = structuredClone(next);
+    const [fight] = tallyStep(next, later, [
+      { t: "round", n: 2 },
+      // All six tick, two HP a stack: Ann's five keep counting for her on the turns the sixth gave them.
+      { t: "tick", target: foe, kind: "bleeding", amount: 12, stacks: 6 },
+      // A heal closed the oldest stack (one of Ann's): five tick, four of hers and Bo's one.
+      { t: "tick", target: foe, kind: "bleeding", amount: 10, stacks: 5 },
+      { t: "fight_end", outcome: "victory" },
+    ], [{ at: 1, ids: [foe] }]);
+    const ann = fight.units.find((u) => u.id === "ann")!;
+    const bo = fight.units.find((u) => u.id === "bo")!;
+    expect(ann.abilities.rend).toMatchObject({ damage: 18, instances: 2, conditions: { bleeding: 1 } });
+    expect(bo.abilities.nick).toMatchObject({ damage: 4, instances: 2, conditions: { bleeding: 1 } });
+    expect(ann.dealt + bo.dealt).toBe(22);
+  });
+
+  it("credits stacks laid by a curse to whoever laid the curse, and stacks from the ground to whoever laid the ground", () => {
+    const { state: prev, foe } = setUp();
+    const next = inAFight(structuredClone(prev), "ann", foe);
+    tallyStep(prev, next, [
+      { t: "fight_start", units: ["ann", foe] },
+      { t: "used", id: "ann", what: "black_spot", name: "Black Spot", ability: "black_spot" },
+      { t: "condition", target: foe, kind: "black_spot", rounds: 4 },
+      { t: "used", id: "ann", what: "firewall", name: "Firewall", ability: "firewall" },
+      { t: "surface", kind: "fire", hexes: [at(6, 6)] },
+    ]);
+    const later = structuredClone(next);
+    // The bandit's turn: nobody is acting, but the curse and the ground are Ann's doing.
+    const [fight] = tallyStep(next, later, [
+      { t: "condition", target: foe, kind: "burning", rounds: 3, amount: 1, added: 1, from: { ground: at(6, 6) } },
+      { t: "condition", target: foe, kind: "drowning", rounds: 3, amount: 1, added: 1, from: { condition: "black_spot" } },
+      { t: "tick", target: foe, kind: "burning", amount: 3, stacks: 1 },
+      { t: "tick", target: foe, kind: "drowning", amount: 2, stacks: 1 },
+      { t: "fight_end", outcome: "victory" },
+    ], [{ at: 0, ids: [foe] }]);
+    const ann = fight.units.find((u) => u.id === "ann")!;
+    expect(ann.abilities.firewall).toMatchObject({ damage: 3, conditions: { burning: 1 } });
+    expect(ann.abilities.black_spot).toMatchObject({ damage: 2, conditions: { black_spot: 1, drowning: 1 } });
+  });
+
   it("is kept through a real fight, never shown to a player, and handed over when the fight is won", () => {
     let { state, foe } = setUp();
     unit(state, foe).hp = unit(state, foe).maxHp = 30;

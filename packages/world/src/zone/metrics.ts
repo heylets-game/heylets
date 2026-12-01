@@ -14,12 +14,19 @@
 // - Who forced a save, put on a condition, or gave a shield: whoever used something last in the step (`used`), until
 //   a new turn begins (the reducer notes where each turn began: `begun`). Turn-start effects are nobody's.
 // - Who dealt damage or healing over time: whoever put the condition on (as above), or laid the ground (its `by`).
+//   A condition in stacks (Bleeding, Burning, Drowning) is credited stack by stack: each stack is its maker's, and a
+//   tick is shared out equally among the stacks it came from (its `stacks`). The engine tells how many stacks each
+//   `condition` laid (`added`), and what laid them when it was not whoever is acting (`from`: the ground, a curse);
+//   the stacks go oldest first (Burning's each run out in the order they caught, Bleeding's and Drowning's all at
+//   once, and healing closes the oldest Bleeding), so the ones ticking are always the newest `stacks` of them. A
+//   stack laid on someone else's lengthens theirs, but they stay theirs: only the new one is its maker's.
+// - Who laid the ground: whoever used something last when the `surface` event told of it.
 // - Who killed whom: whoever last harmed them before they went down.
 //
 // A record is one fight. Read across many of them (the dev tools' metrics page), it says how hard each hero hits
 // with each ability, how often each enemy kind lands its blows, how many turns it lasts, and so on.
 
-import { posKey } from "@gantt-quest/core";
+import { posKey, type HexPos } from "@gantt-quest/core";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 
 /** Bumped when the shape of a record changes, so old records can be read for what they are. */
@@ -160,6 +167,10 @@ export interface FightTally {
   shield: Record<string, number>;
   /** Who put each harm (or healing) over time on whom, by `<target>|<kind>`. */
   over: Record<string, Doer>;
+  /** A condition in stacks: whose each stack on a unit is, oldest first, by `<target>|<kind>` (null: nobody's). */
+  stacks?: Record<string, (Doer | null)[]>;
+  /** Who laid the ground on each hex (posKey), with what, as the `surface` events told of it. */
+  ground?: Record<string, Doer>;
   /** Who last harmed each unit, and with what: theirs is the kill. */
   lastHarm: Record<string, Doer>;
   /** What each unit's HP is now, by the events. */
@@ -304,6 +315,28 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
     if (roll.kept === 1) a.fumbles += 1;
   };
   const keyOf = (e: { what: string; ability?: string }) => e.ability ?? e.what;
+  /** Who laid the ground on a hex, with what: as a `surface` event told it, or (laid before the tally began) its `by`. */
+  const groundAt = (at: HexPos): Doer | undefined => {
+    const k = posKey(at);
+    const laid = t?.ground?.[k];
+    if (laid) return laid;
+    const g = prev.surfaces[k] ?? next.surfaces[k];
+    return g?.by ? { actor: g.by, key: `dot:${g.kind}` } : undefined;
+  };
+  /** Credit harm over time to whoever it is theirs, with what (a tick's whole, or one maker's share of it). */
+  const creditOver = (target: UnitTally, targetId: string, src: Doer, amount: number) => {
+    const by = unit(src.actor);
+    if (!by) return;
+    const a = ability(by, src.key);
+    if (by.side === target.side && src.actor !== targetId) {
+      by.allyDamage += amount;
+      a.allyDamage += amount;
+    } else if (src.actor !== targetId) {
+      by.dealt += amount;
+      a.damage += amount;
+      if (amount > 0) a.instances += 1;
+    }
+  };
   const sideOf = (id: string | null | undefined) => (id ? (t?.units[id]?.side ?? unitOf(id)?.side) : undefined);
 
   // A fight already on when the tally was first kept (a state from before it), or one begun without a fight_start: tally from here.
@@ -450,21 +483,32 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
         target.taken += e.amount;
         bump(target.takenFrom, key, e.amount);
         setHp(e.target, (t.hp[e.target] ?? 0) - e.amount);
+        if (e.stacks) {
+          // In stacks: the newest `stacks` of them ticked, an equal share each (the odd HP to the oldest), each its maker's.
+          const held = (t.stacks ??= {})[`${e.target}|${e.kind}`] ?? [];
+          const live: (Doer | null)[] = [...Array<null>(Math.max(0, e.stacks - held.length)).fill(null), ...held.slice(-e.stacks)];
+          t.stacks[`${e.target}|${e.kind}`] = live;
+          const shares = new Map<string, { src: Doer; n: number }>();
+          live.forEach((src, i) => {
+            const n = Math.floor(e.amount / e.stacks!) + (i < e.amount % e.stacks! ? 1 : 0);
+            if (!src || n <= 0) return;
+            const k = `${src.actor}|${src.key}`;
+            const s = shares.get(k) ?? { src, n: 0 };
+            s.n += n;
+            shares.set(k, s);
+          });
+          for (const { src, n } of shares.values()) creditOver(target, e.target, src, n);
+          // The kill is whoever's stacks did the most of it (the newest of them on a tie).
+          const most = [...shares.values()].reduce<{ src: Doer; n: number } | undefined>((m, s) => (!m || s.n >= m.n ? s : m), undefined);
+          if (most && e.amount > 0) t.lastHarm[e.target] = most.src;
+          break;
+        }
         // Whose it is: who put the condition on, or who laid the ground it stands on.
         const tu = unitOf(e.target);
         const ground = tu ? prev.surfaces[posKey(tu.pos)] ?? next.surfaces[posKey(tu.pos)] : undefined;
-        const src: Doer | undefined = t.over[`${e.target}|${e.kind}`] ?? (ground?.kind === e.kind && ground.by ? { actor: ground.by, key } : undefined);
-        const by = src ? unit(src.actor) : undefined;
-        if (!by || !src) break;
-        const a = ability(by, src.key);
-        if (by.side === target.side && src.actor !== e.target) {
-          by.allyDamage += e.amount;
-          a.allyDamage += e.amount;
-        } else if (src.actor !== e.target) {
-          by.dealt += e.amount;
-          a.damage += e.amount;
-          if (e.amount > 0) a.instances += 1;
-        }
+        const src: Doer | undefined = t.over[`${e.target}|${e.kind}`] ?? (tu && ground?.kind === e.kind ? groundAt(tu.pos) : undefined);
+        if (!src) break;
+        creditOver(target, e.target, src, e.amount);
         if (e.amount > 0) t.lastHarm[e.target] = src;
         break;
       }
@@ -491,11 +535,22 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
         const target = unit(e.target);
         if (!target) break;
         bump(target.received, e.kind);
-        const by = doer ? unit(doer.actor) : undefined;
-        if (by && doer) {
+        // Who laid it: whoever is acting, or what the engine says laid it (the ground on a hex, a curse on the bearer).
+        const maker: Doer | null =
+          !e.from ? doer
+          : "ground" in e.from ? (groundAt(e.from.ground) ?? null)
+          : (t.over[`${e.target}|${e.from.condition}`] ?? null);
+        const by = maker ? unit(maker.actor) : undefined;
+        if (by && maker) {
           bump(by.inflicted, e.kind);
-          bump(ability(by, doer.key).conditions, e.kind);
-          t.over[`${e.target}|${e.kind}`] = doer;
+          bump(ability(by, maker.key).conditions, e.kind);
+          t.over[`${e.target}|${e.kind}`] = maker;
+        }
+        if (e.added) {
+          // The new stacks are its maker's; those that were there stay whose they were, as many as there are now.
+          const k = `${e.target}|${e.kind}`;
+          const held = [...((t.stacks ??= {})[k] ?? []), ...Array<Doer | null>(e.added).fill(maker)];
+          t.stacks[k] = e.amount !== undefined ? held.slice(-e.amount) : held;
         }
         if (e.kind === "bolstered") {
           const gain = Math.max(0, (e.amount ?? 0) - (t.shield[e.target] ?? 0));
@@ -505,6 +560,15 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
             by.shieldingDone += gain;
             ability(by, doer.key).shielding += gain;
           }
+        }
+        break;
+      }
+      case "surface": {
+        // Ground laid (or cleared): whose it is, for what it does to whoever stands in it.
+        t.ground ??= {};
+        for (const h of e.hexes) {
+          if (e.kind && doer) t.ground[posKey(h)] = doer;
+          else delete t.ground[posKey(h)];
         }
         break;
       }

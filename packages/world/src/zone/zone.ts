@@ -818,7 +818,7 @@ function endTurn(ctx: Ctx, unit: Unit): void {
   }
   const owed = drowningOwed(ctx.state, unit);
   countDown(unit);
-  drown(ctx, unit, owed);
+  for (const curse of owed) drown(ctx, unit, 1, { condition: curse });
 }
 
 /**

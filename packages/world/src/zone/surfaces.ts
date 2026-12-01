@@ -113,9 +113,10 @@ const d = (ctx: Ctx, sides: number) => ctx.rng.int(1, sides);
 
 /**
  * What a surface does to a unit standing on it. `moving` is true as it walks on, false when its turn
- * starts there. Returns true if it must stop where it is (it slipped on ice).
+ * starts there. Returns true if it must stop where it is (it slipped on ice). `at`: the hex the ground is on (for the
+ * combat metrics, which credit what it leaves to whoever laid it there).
  */
-function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">, moving: boolean): boolean {
+function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">, at: HexPos, moving: boolean): boolean {
   const { kind, power } = ground;
   // Out of a fight the ground does nobody any harm (inPlay).
   if (unit.down || flies(unit) || !inPlay(ctx, unit)) return false;
@@ -129,7 +130,7 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
   } else if (kind === "fire") {
     // A little at once, and Burning every time it does.
     tick(ctx, unit, "fire", groundHurt(ctx, kind, power));
-    addStacks(ctx, unit, "burning", groundApplies(kind, power));
+    addStacks(ctx, unit, "burning", groundApplies(kind, power), { ground: at });
   } else if (kind === "water") {
     addCondition(ctx, unit, "wet", groundApplies(kind, power));
   } else if (kind === "slime" && moving && !sure) {
@@ -159,25 +160,27 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
  * What a unit stands in: the ground on its hex, or for a big one (geometry.ts span) the worst of what is under any of
  * its hexes (what harms before what hinders, before water), which acts on it once.
  */
-function underfoot(state: Ctx["state"], unit: Unit): GroundSurface | undefined {
+function underfoot(state: Ctx["state"], unit: Unit): { surface: GroundSurface; at: HexPos } | undefined {
   // Ground it is immune to is not counted: a big one half in fire it shrugs off and half in poison is poisoned.
-  const all = span(unit).map((p) => state.surfaces[posKey(p)]).filter((s): s is GroundSurface => !!s && !groundImmune(unit, s.kind));
+  const all = span(unit)
+    .map((at) => ({ surface: state.surfaces[posKey(at)], at }))
+    .filter((g): g is { surface: GroundSurface; at: HexPos } => !!g.surface && !groundImmune(unit, g.surface.kind));
   const rank = (s: GroundSurface) => (HARMFUL.has(s.kind) ? 0 : HINDERING.has(s.kind) ? 1 : 2);
-  return all.sort((a, b) => rank(a) - rank(b))[0];
+  return all.sort((a, b) => rank(a.surface) - rank(b.surface))[0];
 }
 
 /** A unit has just stepped onto a hex: whatever is on it acts. Returns true if the unit must stop there. */
 export function enterSurface(ctx: Ctx, unit: Unit, flush?: () => void): boolean {
-  const surface = underfoot(ctx.state, unit);
-  if (!surface) return false;
+  const under = underfoot(ctx.state, unit);
+  if (!under) return false;
   flush?.();
-  return act(ctx, unit, surface, true);
+  return act(ctx, unit, under.surface, under.at, true);
 }
 
 /** A unit's turn starts: whatever it is standing in acts again. */
 export function standInSurface(ctx: Ctx, unit: Unit): void {
-  const surface = underfoot(ctx.state, unit);
-  if (surface) act(ctx, unit, surface, false);
+  const under = underfoot(ctx.state, unit);
+  if (under) act(ctx, unit, under.surface, under.at, false);
 }
 
 const fromKey = (key: string): HexPos => {
@@ -272,7 +275,7 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
     const keys = span(unit).map(posKey);
     if (keys.some((key) => burst.has(key)) && !unit.down && !flies(unit) && inPlay(ctx, unit)) tick(ctx, unit, "fire", d(ctx, 6) + (kind === "fire" ? (grown?.damage ?? 0) : 0));
     const now = keys.find((key) => changed.get(key)?.kind);
-    if (now) act(ctx, unit, surfaces[now], false);
+    if (now) act(ctx, unit, surfaces[now], fromKey(now), false);
   }
   const burning = [...changed.values()].filter((c) => c.kind === "fire").map((c) => c.pos);
   for (const crate of cratesOn(ctx.state, [...burning, ...burst.values()])) hurtCrate(ctx, crate, d(ctx, 6), { actor: by, what: "fire" });

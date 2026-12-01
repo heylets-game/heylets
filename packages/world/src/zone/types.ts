@@ -178,6 +178,12 @@ export interface Weather {
 
 export type SurfaceKind = "poison" | "fire" | "oil" | "water" | "ice" | "slime" | "web";
 
+/**
+ * What laid stacks of a condition when it is not whoever is acting: the ground on a hex (burning ground's Burning), or
+ * a condition on the bearer (the Curse of Drowning's and the Black Spot's Drowning). Whoever laid that is their maker.
+ */
+export type StackSource = { ground: HexPos } | { condition: Condition };
+
 export interface GroundSurface {
   kind: SurfaceKind;
   /** Rounds of a fight it has left. Out of a fight it stays as it is. */
@@ -724,9 +730,14 @@ export type ZoneEvent =
   /** Someone goes into a pit: deep water, lava, or over the edge of the land. An enemy is gone; a hero is hauled back to the brink, down. */
   /** `hauled`: they are pulled back out onto the brink (a hero), not gone for good (an enemy). */
   | { t: "sunk"; id: string; by: string | null; from: HexPos; into: HexPos; pit: "water" | "lava" | "void"; hauled?: true }
-  /** A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone). */
-  | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[] }
-  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element }
+  /**
+   * A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone).
+   * A stacking one (Bleeding, Burning, Drowning): `added`, how many stacks this laid, and `from`, what laid them when it
+   * is not whoever is acting (the ground, a curse on the bearer): so each stack's harm can be credited to its own maker.
+   */
+  | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[]; added?: number; from?: StackSource }
+  /** Harm from a condition or the ground. `stacks`: a stacking condition's, how many stacks it came from (an equal share each). */
+  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element; stacks?: number }
   /** Weather made over some hexes, or (`kind` null) cleared from them. */
   | { t: "weather"; kind: WeatherKind | null; hexes: HexPos[]; by: string }
   | { t: "skip"; id: string; kind: Condition }
