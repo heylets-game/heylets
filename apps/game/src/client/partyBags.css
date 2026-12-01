@@ -25,6 +25,13 @@
 .party-thing:hover { box-shadow: inset 0 0 0 1px var(--tint, var(--t-brass, #c9a24a)); }
 .party-qty { position: absolute; right: 2px; bottom: 0; font-size: 11px; font-weight: bold; text-shadow: 0 1px 0 #000, 0 0 2px #000; }
 .party-empty { font-size: 12px; align-self: center; }
+/* The card of what is pointed at in a box: outside the window's left edge, its top level with the thing (--at), and
+   kept on screen. Where there is no room to the left (a narrow view), it lies over the top of the window instead. */
+.party-window > .party-card {
+  position: absolute; right: calc(100% + 10px); left: auto; bottom: auto; top: clamp(0px, var(--at, 0px), calc(100% - 120px));
+  width: 320px; max-height: none; margin: 0; z-index: 8; pointer-events: none;
+}
+.party-window > .party-card.inside { right: auto; left: 8px; top: 8px; width: calc(100% - 16px); }
 @media (max-width: 760px) {
   .overlay.bag-overlay > .party-window { position: fixed; left: 8px; right: 8px; top: 8px; width: auto; max-height: 40%; margin: 0; z-index: 7; }
 }

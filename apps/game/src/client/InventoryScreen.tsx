@@ -1110,10 +1110,21 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const useBlocked = holdingUse && usable ? usable.blocked(holdingUse.kind) : undefined;
   const picked = inside.find((f) => f.id === pickedDecor) ?? null;
 
+  /** A thing in a party member's pack (PartyBags.tsx): its usual card, which the party window shows beside itself. Gear is weighed for its holder. */
+  const partyCard = partyHover && !held && !split ? (
+    partyHover.stack.t === "gear"
+      ? <ItemDetail item={partyHover.stack.item} current={null} equipped={false} classId={partyHover.pack.classId} level={partyHover.pack.level} />
+      : partyHover.stack.t === "stone"
+      ? <LodestoneDetail stone={partyHover.stack.stone} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
+      : partyHover.stack.t === "use"
+      ? <ConsumableDetail kind={partyHover.stack.kind} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
+      : <MaterialDetail kind={partyHover.stack.kind} total={partyHover.stack.total} where="party" who={partyHover.pack.name} />
+  ) : null;
+
   return (
     <div className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""}`}>
       {partyOpen && !sideOpen && !trade && (
-        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
+        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} card={partyCard} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
       )}
       {trade && (
         <div className={`bag trade-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
@@ -1478,18 +1489,6 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </footer>
         </div>
 
-        {/* A thing in a party member's pack (PartyBags.tsx): its usual card, over the gear (the party window is to the bag's left). Gear is weighed for its holder. */}
-        {partyHover && !held && !split && (
-          <aside className="bag-card panel over-doll">
-            {partyHover.stack.t === "gear"
-              ? <ItemDetail item={partyHover.stack.item} current={null} equipped={false} classId={partyHover.pack.classId} level={partyHover.pack.level} />
-              : partyHover.stack.t === "stone"
-              ? <LodestoneDetail stone={partyHover.stack.stone} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
-              : partyHover.stack.t === "use"
-              ? <ConsumableDetail kind={partyHover.stack.kind} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
-              : <MaterialDetail kind={partyHover.stack.kind} total={partyHover.stack.total} where="party" who={partyHover.pack.name} />}
-          </aside>
-        )}
         {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at). */}
         {shown && !held && !split && hover && (
           <aside className={`bag-card panel ${sideOpen && hover.zone !== "worn" ? "over-doll" : ""}`}>

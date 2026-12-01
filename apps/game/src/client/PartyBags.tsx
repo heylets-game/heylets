@@ -10,7 +10,7 @@
 // A whole stack moves at once: a piece of gear, or a stack of a material, a potion or a charter, as the box shows it.
 // Opened from the bag's Party button; it takes the place a chest takes beside the bag.
 
-import type { CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { RARITY_COLOR, stoneItem } from "@gantt-quest/world";
 import { api, type InventoryItem } from "./api";
 import { dragSource, useDropTarget, type Dragged } from "./dragDrop";
@@ -44,10 +44,12 @@ export async function moveInParty(from: string, to: string, thing: PartyThing): 
   }
 }
 
+/** How wide the card is, with its gap from the window (partyBags.css): the room it needs to the window's left. */
+const CARD_ROOM = 330;
 /** A square of a box, in CSS pixels. */
 const CELL = 44;
 
-function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; onMove(from: string, to: string, thing: PartyThing): void; onHover(hover: { pack: PartyPack; stack: Stack } | null): void }) {
+function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; onMove(from: string, to: string, thing: PartyThing): void; onHover(hover: { pack: PartyPack; stack: Stack } | null, at?: HTMLElement): void }) {
   const stacks = toStacks((pack.inventory as unknown as InventoryItem[]).map(toOwned), pack.materials, pack.consumables, pack.lodestones);
   // A thing dragged out of another hero's box, let go here: it is this hero's now.
   const drop = useDropTarget(
@@ -80,7 +82,7 @@ function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; 
               className="party-thing"
               style={color ? ({ "--tint": color } as CSSProperties) : undefined}
               aria-label={`${stackName(s)}${s.t === "gear" ? "" : ` × ${s.qty}`}`}
-              onPointerEnter={() => onHover({ pack, stack: s })}
+              onPointerEnter={(e) => onHover({ pack, stack: s }, e.currentTarget)}
               onPointerLeave={() => onHover(null)}
               {...dragSource(busy ? null : thing, { onLift: () => onHover(null) })}
             >
@@ -95,16 +97,46 @@ function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; 
 }
 
 /** The window: a box for each other hero of the party. `packs` null while they are being read. */
-export function PartyBags({ packs, busy, note, onMove, onHover, onClose }: { packs: PartyPack[] | null; busy: boolean; note: string | null; onMove(from: string, to: string, thing: PartyThing): void; /** What is pointed at, for the bag to show its card. */ onHover(hover: { pack: PartyPack; stack: Stack } | null): void; onClose(): void }) {
+export function PartyBags({ packs, busy, note, onMove, onHover, card, onClose }: {
+  packs: PartyPack[] | null;
+  busy: boolean;
+  note: string | null;
+  onMove(from: string, to: string, thing: PartyThing): void;
+  /** What is pointed at, for the bag to make its card. */
+  onHover(hover: { pack: PartyPack; stack: Stack } | null): void;
+  /** The card of what is pointed at (the bag's own), shown outside the window's left edge, level with the thing. */
+  card: ReactNode;
+  onClose(): void;
+}) {
+  const win = useRef<HTMLDivElement>(null);
+  /** How far down the window the thing pointed at is, in its own pixels: the card lines up with it. */
+  const [top, setTop] = useState(0);
+  /** No room for the card to the window's left on this screen: it lies over the window's top instead. */
+  const [inside, setInside] = useState(false);
+  const hover = (h: { pack: PartyPack; stack: Stack } | null, at?: HTMLElement) => {
+    const box = win.current;
+    if (h && at && box) {
+      const r = box.getBoundingClientRect();
+      const zoom = r.height / (box.offsetHeight || 1) || 1;
+      setTop((at.getBoundingClientRect().top - r.top) / zoom);
+      setInside(r.left / zoom < CARD_ROOM);
+    }
+    onHover(h);
+  };
   return (
-    <div className="party-window timber window" role="dialog" aria-label="Your party's packs">
+    <div ref={win} className="party-window timber window" role="dialog" aria-label="Your party's packs">
+      {card && (
+        <aside className={`bag-card panel party-card ${inside ? "inside" : ""}`} style={{ "--at": `${top}px` } as CSSProperties}>
+          {card}
+        </aside>
+      )}
       <span className="win-plate">Party</span>
       <BrassCorners />
       <button className="bag-close hud-btn" aria-label="Close the party's packs" title="Close" onClick={onClose}>×</button>
       <p className="muted party-how">Drag things between your bag and these packs, or from one of them to another.</p>
       {note && <p className="party-note bad" role="status">{note}</p>}
       <div className="party-boxes">
-        {packs === null ? <p className="muted">Looking in their packs…</p> : packs.map((p) => <Box key={p.id} pack={p} busy={busy} onMove={onMove} onHover={onHover} />)}
+        {packs === null ? <p className="muted">Looking in their packs…</p> : packs.map((p) => <Box key={p.id} pack={p} busy={busy} onMove={onMove} onHover={hover} />)}
       </div>
     </div>
   );
