@@ -69,7 +69,7 @@ export async function letGoZone(db: D1Database, code: string): Promise<boolean> 
 }
 
 /** Presence older than this is taken for a room that went away without saying so. */
-const PRESENCE_STALE_MS = 12 * 60 * 60_000;
+export const PRESENCE_STALE_MS = 12 * 60 * 60_000;
 
 // Presence is a courtesy to the roster, never a reason for a zone or the Harbor to fail: if it cannot be
 // written or read (a database that has not had migration 0035 yet), that is logged and everything carries on.

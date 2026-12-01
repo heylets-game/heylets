@@ -11,6 +11,7 @@ import type { GatherStatus } from "../server/gather";
 import type { SittingPaid } from "../server/fishing";
 import type { FishStock } from "../server/fishmarket";
 import type { CommitRow, FightRow } from "../server/metrics";
+import type { PartyPack } from "../server/partybags";
 import type { BaitCounter } from "../server/bait";
 import type { FlotsamTaken } from "../server/flotsam";
 import type { DealerView, HeldContractView } from "../server/dealer";
@@ -246,6 +247,10 @@ export const api = {
   addToParty: (id: string) => request("/api/party/add", { id }),
   /** One of the account's heroes out of the party. */
   leaveParty: (id: string) => request("/api/party/remove", { id }),
+  /** Every other hero of the party, with what is in their pack (server/partybags.ts). */
+  partyPacks: () => request<{ packs: PartyPack[] }>("/api/party/packs"),
+  /** One thing from one hero of the party's pack to another's: a piece of gear by its id, or so many of a kind of stack. */
+  partyMove: (move: { from: string; to: string; item?: number; kind?: string; qty?: number }) => request<{ ok: true }>("/api/party/move", move),
   /**
    * An empty slot to make a new hero in, now the one this device plays. No longer acting as one of the old party: the
    * requests that make the hero would otherwise go as that member, who has a character already.

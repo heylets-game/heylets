@@ -11,6 +11,7 @@ import { RETIRE_IN_TOWN, refreshHarbor, retireHero } from "../db";
 import { currentCrewSql, now } from "../db/rows";
 import { PARTY_IN_TOWN, addToParty, dropFromParty } from "../party";
 import type { AppEnv, GameApp } from "./shared";
+import { movePartyThing, partyPacks, type PartyMove } from "../partybags";
 
 /** A hero as the menu lists it. */
 export interface HeroSlot {
@@ -125,5 +126,13 @@ export function heroRoutes(app: GameApp): void {
     const body = await c.req.json<{ id?: string }>().catch(() => ({}) as { id?: string });
     const error = await dropFromParty(c.env.DB, player.userId, player.id, String(body.id ?? ""));
     return error ? c.json({ error }, error === PARTY_IN_TOWN ? 409 : 404) : c.json({ ok: true });
+  });
+
+  // The party's bags (server/partybags.ts): every other hero's pack, and one thing moved between any two of them.
+  app.get("/api/party/packs", async (c) => c.json({ packs: await partyPacks(c.env.DB, c.get("player").id) }));
+  app.post("/api/party/move", async (c) => {
+    const body = await c.req.json<PartyMove>().catch(() => ({}) as PartyMove);
+    const error = await movePartyThing(c.env.DB, c.get("player").id, body);
+    return error ? c.json({ error }, 409) : c.json({ ok: true });
   });
 }
