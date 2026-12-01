@@ -595,7 +595,7 @@ function shapeHexes(state: ZoneState, spread: Spread, from: HexPos, at: HexPos):
  */
 export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: HexPos, target?: string, lean?: Lean): HexPos[] {
   const tactic = tacticFor(unit, ability);
-  if (tactic.constellation) return constellationHexes(state, unit);
+  if (tactic.constellation) return at ? constellationHexes(state, unit, at) : [];
   if (tactic.newMoon) return litFoes(state, unit).map((u) => u.pos);
   if (tactic.northStar) {
     const ally = target ? unitById(state, target) : unit;
@@ -755,6 +755,11 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex to mark.";
     return hexDistance(unit.pos, aim.at) > tactic.range ? "Out of range." : null;
   }
+  // The star goes on any hex in range and in sight; the chain runs from it.
+  if (tactic.constellation) {
+    if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex for the star.";
+    return inReach(aim.at) ?? (constellationLinks(state, unit, aim.at).length > 0 ? null : `No ally of yours is within ${tactic.constellation.link} hexes of the star, in clear sight, to link to.`);
+  }
   if (tactic.shape === "blast") {
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex.";
     // A wall goes up on open ground: the hex aimed at has to be one somebody could stand on.
@@ -767,7 +772,6 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     if (!target || target.side !== unit.side) return "Pick an ally.";
     return target.id === unit.id ? null : reachUnit(target);
   }
-  if (tactic.constellation) return constellationLinks(state, unit).length > 0 ? null : `No ally of yours is within ${tactic.constellation.link} hexes, in clear sight, to link to.`;
   if (tactic.newMoon) return litFoes(state, unit).length > 0 ? null : "No enemy is lit by Guiding Light.";
   if (tactic.taunt) return foesWithin(state, unit, tactic.taunt.range).length > 0 ? null : tactic.taunt.range === 1 ? "No enemy in the fight is beside you." : `No enemy in the fight is within ${tactic.taunt.range} hexes of you.`;
   if (tactic.summon) {
@@ -1141,10 +1145,10 @@ function useChart({ ctx, unit, tactic, aim }: AbilityUse): boolean {
 }
 
 /** The Constellation: every enemy on its links struck once and lit. */
-function useConstellation({ ctx, unit, def, tactic, ability }: AbilityUse): boolean {
+function useConstellation({ ctx, unit, def, tactic, ability, aim }: AbilityUse): boolean {
   const { state } = ctx;
-  // The links pass harmlessly over the user's side; every enemy on one is struck once and lit, however many cross it.
-  const keys = new Set(abilityArea(state, unit, ability).map(posKey));
+  // The links pass harmlessly over the user's side; every enemy on one (or on the star) is struck once and lit, however many cross it.
+  const keys = new Set(abilityArea(state, unit, ability, aim.at).map(posKey));
   const rolled = rollDamage(ctx, unit, damageDice(unit, def));
   for (const victim of foesOf(state, unit).filter((u) => caught(u, keys))) {
     damage(ctx, victim, rolled.total, { actor: unit.id, what: def.id, dice: rolled });

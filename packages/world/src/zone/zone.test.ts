@@ -4441,29 +4441,37 @@ describe("the Sage's stars", () => {
     expect(fails(state, cast("falling_star", { target: foes[0] }))).toMatch(/range/);
   });
 
-  it("Constellation: a Bonus action linking the Sage to ally after ally within 4; enemies on the links are struck and lit, the Sage's side untouched", () => {
-    // Two foes on the line from ann to bo, one between bo and cy, one off the links altogether.
-    let { state, foes } = party([at(6, 6), at(7, 6), at(10, 6), at(6, 9)]);
-    expect(constellationLinks(state, unit(state, "ann")).map((l) => [l.from.id, l.to.id])).toEqual([["ann", "bo"], ["bo", "cy"]]);
+  it("Constellation: an Action that sets a star on a hex up to 5 off and links from it ally after ally within 4, the Sage among them; enemies under the star or on the links are struck and lit, the Sage's side untouched", () => {
+    // ann at (5,6), bo at (8,6), cy at (11,6). The star at (9,8): bo is nearest, then ann (3 from bo, as cy is, and
+    // first by name); cy, 6 from ann, is left out. A foe on the star, one between bo and ann, one off the links altogether.
+    let { state, foes } = party([at(9, 8), at(7, 6), at(14, 10)]);
+    const star = at(9, 8);
+    const links = constellationLinks(state, unit(state, "ann"), star);
+    expect(links.map((l) => l.to.id)).toEqual(["bo", "ann"]);
+    expect(links[0].from).toEqual(star);
     const ap = state.encounter!.budgets.ann.ap;
-    state = must(state, cast("constellation"));
-    expect(state.encounter!.budgets.ann).toMatchObject({ ap: ap - BONUS_AP });
+    state = must(state, cast("constellation", { at: star }));
+    expect(state.encounter!.budgets.ann.ap).toBe(ap - ACTION_AP);
     expect(unit(state, "ann").cooldowns.constellation).toBe(3);
-    for (const id of foes.slice(0, 3)) {
+    for (const id of foes.slice(0, 2)) {
       expect(hurt(state, id)).toBeGreaterThan(0);
       expect(has(state, id, "guiding_light")).toBe(true);
     }
-    expect(hurt(state, foes[3])).toBe(0);
-    expect(has(state, foes[3], "guiding_light")).toBe(false);
+    expect(hurt(state, foes[2])).toBe(0);
+    expect(has(state, foes[2], "guiding_light")).toBe(false);
     for (const id of ["ann", "bo", "cy"]) expect(hurt(state, id)).toBe(0);
   });
 
-  it("Constellation: an ally more than 4 from the last one linked is left out, and with nobody to link it cannot be used", () => {
+  it("Constellation: the star goes no further than 5 hexes, an ally more than 4 from the last one linked is left out, and with nobody to link it cannot be used", () => {
     let { state } = party();
+    expect(fails(state, cast("constellation"))).toMatch(/Pick a hex/);
+    expect(fails(state, cast("constellation", { at: at(11, 6) }))).toMatch(/range/);
+    // From a star at (1,6): ann at 4 is linked, then bo 3 past her; cy, 3 past bo, too.
     unit(state, "cy").pos = at(13, 6);
-    expect(constellationLinks(state, unit(state, "ann")).map((l) => l.to.id)).toEqual(["bo"]);
-    unit(state, "bo").pos = at(10, 6);
-    expect(fails(state, cast("constellation"))).toMatch(/No ally/);
+    expect(constellationLinks(state, unit(state, "ann"), at(1, 6)).map((l) => l.to.id)).toEqual(["ann", "bo"]);
+    // A star with nobody within 4 of it.
+    unit(state, "bo").pos = at(13, 7);
+    expect(fails(state, cast("constellation", { at: at(5, 1) }))).toMatch(/No ally/);
   });
 
   it("New Moon: puts out every Guiding Light, striking each lit enemy hard; the unlit are untouched", () => {

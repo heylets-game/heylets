@@ -407,8 +407,8 @@ export const CONTRABAND = { rounds: 3 };
 export const SMUGGLED: Throwable = "fire";
 
 /**
- * The Sage's stars (stars.ts). Guiding Light lasts `rounds` of the enemy's turns. Constellation links an ally at most
- * `link` hexes from the last one linked, in clear sight. Chart a Course gives `speed` movement for each AP of movement toward a mark up to
+ * The Sage's stars (stars.ts). Guiding Light lasts `rounds` of the enemy's turns. Constellation puts a star on a hex
+ * up to the ability's range off, and links from it an ally at most `link` hexes from the last one linked, in clear sight. Chart a Course gives `speed` movement for each AP of movement toward a mark up to
  * `range` hexes off, for `rounds` of the Sage's turns. North Star lasts `rounds` of the ally's turns, and each blow of theirs
  * leaves `burn` rounds of Burning.
  */
@@ -618,7 +618,7 @@ export const TACTICS: Record<string, Tactic> = {
   rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
   // Sage class abilities
   falling_star: spell(7, { cooldown: 4, ignites: true, guide: GUIDING_LIGHT.rounds, scales: [...standardScaling("wis"), { what: "target_effect.stacks", by: "wis", add: 1, per: 10 }, { what: "target_effect.stacks", by: "int_stat", add: 1, per: 10 }] }),
-  constellation: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 3, guide: GUIDING_LIGHT.rounds, constellation: CONSTELLATION, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }] },
+  constellation: { cost: 2, reach: "spell", range: 5, shape: "blast", radius: 0, cooldown: 3, guide: GUIDING_LIGHT.rounds, constellation: CONSTELLATION, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }] },
   new_moon: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 5, newMoon: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "damage", by: "int_stat", add: 1, per: 6 }] },
   chart_a_course: { cost: 1, reach: "spell", range: CHART.range, shape: "blast", radius: 0, cooldown: 3, chart: CHART },
   north_star: mend(6, { cooldown: 4, guide: GUIDING_LIGHT.rounds, northStar: NORTH_STAR, starlitStacks: 1, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
