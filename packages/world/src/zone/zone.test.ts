@@ -2128,7 +2128,7 @@ describe("fleeing", () => {
     let { state } = pair();
     state = must(state, { type: "away", player: "ann", away: true });
     expect(unit(state, "ann").away).toBe(true);
-    state.encounter = undefined;
+    state.encounter = null;
     state = must(state, { type: "time", now: 1 });
     expect(state.units.map((u) => u.id)).not.toContain("ann");
     expect(state.parked!.map((u) => u.id)).toEqual(["ann"]);
