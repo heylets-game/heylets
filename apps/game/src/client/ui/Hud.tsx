@@ -41,7 +41,7 @@
 
 import { Children, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { dragSource, useDropTarget } from "../dragDrop";
-import { ITEM_AP, RARITY_COLOR, loadoutOf, maxHpFor, mealBonus, statsFrom, sumBonuses, atMaxLevel, xpToNext } from "@gantt-quest/world";
+import { ITEM_AP, RARITY_COLOR, isTwoHanded, loadoutOf, maxHpFor, mealBonus, statsFrom, sumBonuses, atMaxLevel, xpToNext } from "@gantt-quest/world";
 import { api, type Me } from "../api";
 import { Icon, ItemDetail, toOwned } from "../items";
 import { PixelIcon } from "../PixelIcon";
@@ -293,20 +293,23 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         </button>
       );
     }
-    const card = worn ? <ItemDetail item={worn} equipped classId={c.class_id} level={c.level} /> : hand === "main" ? <Tip name="Nothing in hand" line="Bare fists: all you can do in a fight is punch." /> : <Tip name="Off hand" line="Empty." />;
+    // An empty off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both (as in the bag).
+    const both = hand === "off" && !worn && weapon && isTwoHanded(weapon.ref) ? weapon : null;
+    const card = worn ? <ItemDetail item={worn} equipped classId={c.class_id} level={c.level} /> : both ? <Tip name="Off hand" line={`Your ${both.name} is held in both hands.`} /> : hand === "main" ? <Tip name="Nothing in hand" line="Bare fists: all you can do in a fight is punch." /> : <Tip name="Off hand" line="Empty." />;
+    const icon = worn ? <Icon name={worn.icon} color={RARITY_COLOR[worn.rarity]} size={40} /> : both ? <Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={40} /> : null;
     if (torch && torch.rounds === null && torch.carried > 0) {
       // What the hand holds, as anywhere else; and the bar's torch dragged here lights one into it.
       const what = hand === "main" ? "swing it as a weapon (your weapon put away; it may set whoever it hits Burning)" : `hold it up${offhand ? " (your shield set aside)" : ""}`;
       const hint = torch.light ? `Drag the torch here from the bar to light one and ${what}. ${ITEM_AP.light} AP in a fight.` : (torch.why ?? "You cannot light one now.");
       return (
-        <span key={slot} className="hud-slot hand" data-hand={hand} {...handDrop} {...hover(<>{card}<Tip name="A torch" line={hint} more={`${torch.carried} carried.`} /></>)}>
-          {worn && <Icon name={worn.icon} color={RARITY_COLOR[worn.rarity]} size={40} />}
+        <span key={slot} className={`hud-slot hand ${both ? "both-hands" : ""}`} data-hand={hand} {...handDrop} {...hover(<>{card}<Tip name="A torch" line={hint} more={`${torch.carried} carried.`} /></>)}>
+          {icon}
         </span>
       );
     }
     return (
-      <span key={slot} className="hud-slot hand" {...hover(card)}>
-        {worn && <Icon name={worn.icon} color={RARITY_COLOR[worn.rarity]} size={40} />}
+      <span key={slot} className={`hud-slot hand ${both ? "both-hands" : ""}`} {...hover(card)}>
+        {icon}
       </span>
     );
   };

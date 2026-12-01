@@ -95,6 +95,8 @@
 
 /* What is in hand, and the bag. */
 .hud-hands { flex: none; display: flex; gap: calc(var(--u) * 4); }
+/* The off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both (Hud handSlot). */
+.hud-slot.hand.both-hands > :is(.voxel-icon, .pixel-icon) { opacity: 0.6; filter: grayscale(0.25); }
 /* On a map, one hand over the other: as tall as the meters and the slots beside them, with no board to spare. */
 .hud.full .hud-hands { flex-direction: column; }
 /* And the bag as tall as the two hands, a sea bag being a tall sack, with its tabs spread down beside it. */
