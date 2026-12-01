@@ -246,16 +246,16 @@ export interface Tactic {
 }
 
 /**
- * Standard scaling on a stat: +1 damage for every 2 points of it, +1 to hit for every 5. What a weapon's abilities
+ * Standard scaling on a stat: +1 damage for every 3 points of it, +1 to hit for every 5. What a weapon's abilities
  * grow by unless they are given something of their own.
  */
 export const standardScaling = (stat: StatKey): AbilityScale[] => [
-  { what: "damage", by: stat, add: 1, per: 2 },
+  { what: "damage", by: stat, add: 1, per: 3 },
   { what: "to_hit", by: stat, add: 1, per: 5 },
 ];
-/** Half of standardScaling: +1 damage per 4 of `stat`, +1 to hit per 10. Give it two stats and they count together (pooled). */
+/** Half of standardScaling: +1 damage per 6 of `stat`, +1 to hit per 10. Give it two stats and they count together (pooled). */
 export const halfStandardScaling = (stat: StatKey): AbilityScale[] => [
-  { what: "damage", by: stat, add: 1, per: 4 },
+  { what: "damage", by: stat, add: 1, per: 6 },
   { what: "to_hit", by: stat, add: 1, per: 10 },
 ];
 
@@ -279,20 +279,20 @@ export const BOLSTER = { range: 2, shield: 10 };
  * `shield` plus their level first, then adds `perShield` of their shield to the damage, but never more than `upTo` times
  * the most the blow could roll without it (1d8 + 2: 10). Taunt reaches `range` hexes, for `rounds`.
  */
-export const ENDURE = { range: 0, shield: 10 };
+export const ENDURE = { range: 0, shield: 5 };
 export const OVERWHELM = { hexes: 2, stun: 1 };
 export const FORTIFY = { hexes: 3, rounds: 3, defence: 1 };
-export const BULWARK = { shield: 4, perShield: 0.5, upTo: 1 };
+export const BULWARK = { shield: 2, perShield: 0.5, upTo: 1 };
 export const TAUNT = { range: 2, rounds: 2 };
-/** Sturdy Blow (the maul): a shield of `shield` plus the user's level, on top of any they have, hit or miss. */
-export const STURDY = { shield: 3 };
+/** Sturdy Blow (the maul): a shield of `shield` (grown by the user's Vitality), on top of any they have, hit or miss. */
+export const STURDY = { shield: 2 };
 /**
  * Stand Strong (the maul): a shield of `shield` (grown by the user's Vitality), and `perFoePct`% of it more for each
  * enemy beside them (rounded down), on top of any they have.
  */
-export const STAND_STRONG = { shield: 3, perFoePct: 50 };
+export const STAND_STRONG = { shield: 2, perFoePct: 50 };
 /** Against the Waves (the axe): a shield of `shield` (grown by the user's Vitality), `waterPct`% more standing in water. */
-export const AGAINST_WAVES = { range: 0, shield: 4, waterPct: 20 };
+export const AGAINST_WAVES = { range: 0, shield: 2, waterPct: 20 };
 
 /**
  * Weather (weather.ts), by kind: how many rounds of a fight it hangs on after the one it is made in. Rain heals
@@ -446,8 +446,8 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   recover: { ...guard(), cooldown: 1, scales: [{ what: "heal", by: { vit: 2, wis: 1 }, add: 1, per: 4 }] },
   block: { ...guard(), shield: BLOCK, cooldown: 1, scales: [{ what: "shield.shield", by: "vit", add: 1 }, { what: "shield.shield", by: "wis", add: 1, per: 3 }] },
-  flail_strike: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "wis", add: 1, per: 5 }, { what: "save_dc", by: "str", add: 1, per: 10 }] }),
-  armor_crush: melee({ cost: 1, cooldown: 1, scales: [...standardScaling("str"), { what: "save_dc", by: "wis", add: 1, per: 5 }, { what: "save_dc", by: "str", add: 1, per: 10 }] }),
+  flail_strike: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "str", add: 1, per: 10 }] }),
+  armor_crush: melee({ cost: 1, cooldown: 1, scales: [...standardScaling("str"), { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "str", add: 1, per: 10 }] }),
   cleave: melee({ shape: "arc", scales: standardScaling("str") }),
   // Paladin class abilities
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "beacon", rounds: 4 }, cooldown: 1 },
@@ -461,7 +461,7 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [
       { what: "damage", by: "str", add: 1, per: 4 },
       { what: "save_or.stacks", by: "wis", add: 1, per: 8 },
-      { what: "save_dc", by: "vit", add: 1, per: 5 },
+      { what: "save_dc", by: "vit", add: 1, per: 10 },
       { what: "save_dc", by: "wis", add: 1, per: 10 },
     ],
   }),
@@ -487,7 +487,7 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [
       { what: "damage", by: "dex", add: 1 },
       { what: "to_hit", by: "dex", add: 1, per: 5 },
-      { what: "save_dc", by: "agi", add: 1, per: 5 },
+      { what: "save_dc", by: "agi", add: 1, per: 10 },
       { what: "save_dc", by: "int_stat", add: 1, per: 10 },
       { what: "save_or.stacks", by: "dex", add: 1, per: 10 },
       { what: "save_or.stacks", by: "agi", add: 1, per: 5 },
@@ -510,8 +510,8 @@ export const TACTICS: Record<string, Tactic> = {
   // Ship's guns
   pistol_shot: shot(6, { scales: standardScaling("dex") }),
   pistol_whip: melee({ cost: 1, cooldown: 1, scales: [...standardScaling("dex"), { what: "damage", by: "str", add: 1, per: 4 }] }),
-  scattershot: shot(3, { shape: "cone", length: 3, cooldown: 2, scales: [{ what: "damage", by: "dex", add: 1, per: 4 }, { what: "damage", by: "str", add: 1, per: 4 }, { what: "save_dc", by: "dex", add: 1, per: 5 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
-  butt_stroke: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 5 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
+  scattershot: shot(3, { shape: "cone", length: 3, cooldown: 2, scales: [{ what: "damage", by: "dex", add: 1, per: 4 }, { what: "damage", by: "str", add: 1, per: 4 }, { what: "save_dc", by: "dex", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
+  butt_stroke: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   harpoon_shot: shot(6, { pull: 2, cooldown: 3, scales: [...halfStandardScaling("str"), ...halfStandardScaling("dex")] }),
   barbed_line: shot(3, {
     scales: [...halfStandardScaling("str"), ...halfStandardScaling("dex"), ...(["str", "dex", "vit"] as const).map((by) => ({ what: "save_dc" as const, by, add: 1, per: 12 }))],
@@ -522,7 +522,7 @@ export const TACTICS: Record<string, Tactic> = {
   lightning_strike: spell(5, {
     against: VS_WET,
     cooldown: 2,
-    scales: [...standardScaling("int_stat"), WET_GROWTH, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }],
+    scales: [...standardScaling("int_stat"), WET_GROWTH, { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "wis", add: 1, per: 10 }],
   }),
   // Mage class abilities
   soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain", scales: [{ what: "heal", by: "int_stat", add: 1, per: 6 }] }),
@@ -547,7 +547,7 @@ export const TACTICS: Record<string, Tactic> = {
     ],
   }),
   tactical_retreat: melee({ cooldown: 3, blink: { range: RETREAT_RANGE }, dice: { n: 2, d: 6, plus: 0 }, scales: standardScaling("dex") }),
-  contraband: mend(5, { cost: 1, cooldown: 4, smuggle: CONTRABAND }),
+  contraband: mend(5, { cost: 2, cooldown: 4, smuggle: CONTRABAND }),
   // Druid
   thornlash: spell(5, { scales: [...standardScaling("wis"), { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   rejuvenate: mend(5, { cooldown: 1, echo: 1, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
@@ -586,9 +586,9 @@ export const TACTICS: Record<string, Tactic> = {
   // Bard
   dissonance: spell(5, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   encore: mend(5, { cost: 1, steady: 1, cooldown: 1, scales: [{ what: "heal", by: "agi", add: 1, per: 4 }, { what: "heal", by: "int_stat", add: 1, per: 6 }] }),
-  blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 5 }] }),
+  blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, soothe: { range: 2 }, scales: [{ what: "heal", by: "agi", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
-  peal: spell(4, { knockback: 1, knock: 0, knockSave: true, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, ...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
+  peal: spell(4, { knockback: 1, knock: 0, knockSave: true, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, ...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   clarion_call: mend(5, { cooldown: 2, ripple: 6, besideGrowth: 0.5, scales: [{ what: "heal", by: "int_stat", add: 1, per: 2 }, { what: "heal", by: "agi", add: 1, per: 3 }] }),
   bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, knock: 0, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, ...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }] }),
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY, scales: [{ what: "rally.pct", by: "int_stat", add: 0.5, per: 5 }, { what: "rally.pct", by: "agi", add: 0.5, per: 5 }] },
@@ -597,10 +597,10 @@ export const TACTICS: Record<string, Tactic> = {
   lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: {}, scales: [{ what: "song.damage", by: "int_stat", add: 1, per: 5 }] },
   dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty" },
   windgod_shanty: { ...guard(), cooldown: 5, shanty: "windgod_shanty" },
-  chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "agi", add: 1, per: 10 }, { what: "chorus", by: "agi", add: 1, per: 10 }] }),
+  chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "agi", add: 1, per: 10 }, { what: "chorus", by: "agi", add: 1, per: 10 }] }),
   lead_by_example: spell(5, { cooldown: 3, inspire: true, scales: standardScaling("int_stat") }),
   // Sage
-  moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, guide: GUIDING_LIGHT.rounds, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }] }),
+  moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, guide: GUIDING_LIGHT.rounds, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
   focus_light: spell(5, {
     cost: 1,
     kindleLit: 1,
@@ -612,10 +612,10 @@ export const TACTICS: Record<string, Tactic> = {
       { what: "kindleLit", by: "int_stat", add: 1, per: 5 },
     ],
   }),
-  starbeam: spell(6, { guide: GUIDING_LIGHT.rounds, guideSave: true, scales: [...standardScaling("wis"), { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
+  starbeam: spell(6, { guide: GUIDING_LIGHT.rounds, guideSave: true, scales: [...standardScaling("wis"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
   st_elmos_fire: mend(4, { cost: 1, cooldown: 3, starlit: NORTH_STAR.rounds, starlitStacks: 1, scales: [{ what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
   water_burst: spell(5, { spray: 4, besideGrowth: 0.5, scales: standardScaling("wis") }),
-  rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 5 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
+  rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
   // Sage class abilities
   falling_star: spell(7, { cooldown: 4, ignites: true, guide: GUIDING_LIGHT.rounds, scales: [...standardScaling("wis"), { what: "target_effect.stacks", by: "wis", add: 1, per: 10 }, { what: "target_effect.stacks", by: "int_stat", add: 1, per: 10 }] }),
   constellation: { cost: 2, reach: "spell", range: 5, shape: "blast", radius: 0, cooldown: 3, guide: GUIDING_LIGHT.rounds, constellation: CONSTELLATION, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }] },
@@ -624,29 +624,29 @@ export const TACTICS: Record<string, Tactic> = {
   north_star: mend(6, { cooldown: 4, guide: GUIDING_LIGHT.rounds, northStar: NORTH_STAR, starlitStacks: 1, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
   // Warden
   // Warden class abilities
-  sturdy_blow: melee({ ward: STURDY, scales: [...standardScaling("str"), { what: "ward.shield", by: "vit", add: 1, per: 4 }] }),
-  stand_strong: { ...guard(), standStrong: STAND_STRONG, cooldown: 1, scales: [{ what: "standStrong.shield", by: "vit", add: 1, per: 2 }] },
-  disarming_chop: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 5 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
+  sturdy_blow: melee({ ward: STURDY, scales: [...standardScaling("str"), { what: "ward.shield", by: "vit", add: 1, per: 8 }] }),
+  stand_strong: { ...guard(), standStrong: STAND_STRONG, cooldown: 1, scales: [{ what: "standStrong.shield", by: "vit", add: 1, per: 4 }] },
+  disarming_chop: melee({ scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   raise_guard: {
     ...guard(),
     cooldown: 2,
     shield: AGAINST_WAVES,
-    scales: [{ what: "shield.shield", by: "vit", add: 1, per: 4 }, { what: "shield.waterPct", by: "str", add: 1, per: 10 }, { what: "shield.waterPct", by: "vit", add: 1, per: 5 }],
+    scales: [{ what: "shield.shield", by: "vit", add: 1, per: 8 }, { what: "shield.waterPct", by: "str", add: 1, per: 10 }, { what: "shield.waterPct", by: "vit", add: 1, per: 5 }],
   },
-  goading_strike: melee({ goad: TAUNT.rounds, scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 5 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
+  goading_strike: melee({ goad: TAUNT.rounds, scales: [...standardScaling("str"), { what: "save_dc", by: "str", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   throw_pike: shot(4, { pull: 2, cooldown: 3, scales: standardScaling("str") }),
-  against_the_waves: { ...guard(), cooldown: 3, shield: ENDURE, scales: [{ what: "shield.shield", by: "vit", add: 1, per: 2 }] },
+  against_the_waves: { ...guard(), cooldown: 3, shield: ENDURE, scales: [{ what: "shield.shield", by: "vit", add: 1, per: 4 }] },
   overwhelm: melee({ cost: 1, cooldown: 3, overwhelm: OVERWHELM, scales: [{ what: "to_hit", by: "str", add: 1, per: 5 }] }),
   fortify: spell(5, { shape: "blast", radius: 0, cooldown: 4, weather: "wall", fortify: FORTIFY }),
-  bulwark_strike: melee({ cooldown: 3, bulwark: BULWARK, scales: [...standardScaling("str"), { what: "bulwark.shield", by: "vit", add: 1, per: 4 }] }),
+  bulwark_strike: melee({ cooldown: 3, bulwark: BULWARK, scales: [...standardScaling("str"), { what: "bulwark.shield", by: "vit", add: 1, per: 8 }] }),
   taunt: { ...guard(), cost: 2, cooldown: 4, taunt: TAUNT },
   // Warlock
-  hex: spell(6, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "dex", add: 1, per: 5 }] }),
+  hex: spell(6, { scales: [...standardScaling("int_stat"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "dex", add: 1, per: 10 }] }),
   soul_drain: spell(5, { cooldown: 3, drainPct: 40, scales: [...standardScaling("int_stat"), { what: "drainPct", by: "dex", add: 1, per: 4 }, { what: "drainPct", by: "int_stat", add: 1, per: 8 }] }),
-  sink: spell(6, { drowns: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "dex", add: 1, per: 5 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
+  sink: spell(6, { drowns: 1, scales: [...standardScaling("int_stat"), { what: "save_dc", by: "dex", add: 1, per: 10 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
   vile_splash: spell(5, { surface: { kind: "poison", rounds: 3 }, scales: standardScaling("int_stat") }),
   drink_deeply: { ...guard(), cooldown: 3, sicken: 2, scales: [{ what: "heal", by: "dex", add: 1, per: 2 }, { what: "heal", by: "int_stat", add: 1, per: 4 }] },
-  pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, drowns: 1, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "dex", add: 1, per: 5 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
+  pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, drowns: 1, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }, { what: "save_dc", by: "dex", add: 1, per: 10 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
   // Warlock class abilities
   curse_of_drowning: spell(5, { cost: 1, cooldown: 4, sure: true, curse: DROWNING_CURSE, scales: [{ what: "damage", by: "int_stat", add: 1, per: 3 }] }),
   summon_sunken_sailors: {
@@ -952,11 +952,12 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
     surface: { kind: "fire", rounds: 2 },
     save: 10,
     scales: [
-      { what: "damage", by: "dex", add: 1, per: 4 },
-      { what: "save_dc", by: "agi", add: 1, per: 5 },
+      { what: "damage", by: "dex", add: 1, per: 10 },
+      { what: "damage", by: "agi", add: 1, per: 10 },
+      { what: "save_dc", by: "agi", add: 1, per: 10 },
       { what: "save_dc", by: "dex", add: 1, per: 10 },
-      { what: "ground.applies", by: "int_stat", add: 1, per: 5 },
-      { what: "ground.applies", by: "agi", add: 1, per: 5 },
+      { what: "ground.applies", by: "int_stat", add: 1, per: 15 },
+      { what: "ground.applies", by: "agi", add: 1, per: 15 },
       { what: "ground.damage", by: "dex", add: 1, per: 8 },
       { what: "ground.damage", by: "agi", add: 1, per: 8 },
     ],
@@ -1246,7 +1247,7 @@ export const unitStrikes = (state: Pick<ZoneState, "options" | "units" | "encoun
 };
 
 /** What a hero's attack has to roll to hit this kind, as its entry sets it. */
-export const enemyDefence = (kind: string): number => ENEMIES[kind]?.defence ?? 10;
+export const enemyDefence = (kind: string): number => ENEMIES[kind]?.defence ?? 7;
 
 /**
  * Steps 1 AP buys an enemy, as its entry sets it, and `more` for what the map's modifiers add. One whose entry says 0

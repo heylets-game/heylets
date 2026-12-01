@@ -135,16 +135,16 @@ describe("ground grown by its maker", () => {
     expect(as.damage).not.toEqual(THROWABLES.fire.damage);
   });
 
-  it("a fire bomb: its blast grows with Dexterity, its save with Agility and Dexterity, its fire's Burning with Intelligence and Agility and its burn with Dexterity and Agility", () => {
+  it("a fire bomb: its blast grows with Dexterity and Agility, its save with Agility and Dexterity, its fire's Burning with Intelligence and Agility and its burn with Dexterity and Agility", () => {
     const none = { stats: { str: 0, int_stat: 0, vit: 0, agi: 0, dex: 0, wis: 0 }, level: 1 };
     expect(throwableFor(none, THROWABLES.fire, 12)).toEqual({ damage: THROWABLES.fire.damage, heal: undefined, dc: 12 });
     const thrower = { stats: { str: 0, int_stat: 5, vit: 0, agi: 10, dex: 20, wis: 0 }, level: 1 };
     const as = throwableFor(thrower, THROWABLES.fire, 12);
-    // 2d6 (7 on average), 5 more for 20 Dexterity.
-    expect(as.damage).toEqual(diceFor(7 + 5));
-    // 2 for 10 Agility, 2 for 20 Dexterity.
-    expect(as.dc).toBe(16);
-    // 3 for 15 Intelligence and Agility together; the fire hurts 3 more for 30 Dexterity and Agility together.
-    expect(as.ground).toEqual({ applies: 3, damage: 3 });
+    // 2d6 (7 on average), 3 more for 30 Dexterity and Agility together.
+    expect(as.damage).toEqual(diceFor(7 + 3));
+    // 3 for 30 Agility and Dexterity together.
+    expect(as.dc).toBe(15);
+    // 1 for 15 Intelligence and Agility together; the fire hurts 3 more for 30 Dexterity and Agility together.
+    expect(as.ground).toEqual({ applies: 1, damage: 3 });
   });
 });

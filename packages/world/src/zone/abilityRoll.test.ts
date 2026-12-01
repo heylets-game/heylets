@@ -23,8 +23,8 @@ describe("an ability's roll as its user would make it", () => {
     const low = board(1);
     const high = board(9);
     const bash = ABILITIES.bash;
-    // The number the dice are made from: the ability's, and what Bash grows it by (+1 for every 2 Strength).
-    const made = (u: Unit) => diceFor(Math.max(2, bash.damage! - 2) + Math.floor(statOf(u, "str") / 2));
+    // The number the dice are made from: the ability's, and what Bash grows it by (+1 for every 3 Strength).
+    const made = (u: Unit) => diceFor(Math.max(2, bash.damage! - 2) + Math.floor(statOf(u, "str") / 3));
     expect(damageRoll(low.state, unit(low.state, "ann"), bash)).toEqual(made(unit(low.state, "ann")));
     expect(damageRoll(high.state, unit(high.state, "ann"), bash)).toEqual(made(unit(high.state, "ann")));
     expect(diceAverage(damageRoll(high.state, unit(high.state, "ann"), bash))).toBeGreaterThan(diceAverage(abilityDice(bash)));

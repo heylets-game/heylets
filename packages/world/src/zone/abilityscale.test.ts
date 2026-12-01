@@ -125,17 +125,18 @@ describe("how an ability grows", () => {
 
   it("Cleave grows by standard scaling on Strength, and Block's shield by Vitality and Wisdom", () => {
     const user = hero({ str: 11, vit: 9, wis: 7 }, 8);
-    expect(damageDice(user, ABILITIES.cleave)).toEqual(diceFor(Math.max(2, ABILITIES.cleave.damage! - 2) + 5));
+    expect(damageDice(user, ABILITIES.cleave)).toEqual(diceFor(Math.max(2, ABILITIES.cleave.damage! - 2) + 3));
     expect(abilityToHit(user, "cleave")).toBe(2);
     expect(tacticFor(user, "block").shield?.shield).toBe(TACTICS.block.shield!.shield + 9 + 2);
   });
 
-  it("the flail's Strike and Armor Crush ask a save that grows with Wisdom, and less with Strength", () => {
+  it("the flail's Strike and Armor Crush ask a save that grows with Wisdom and Strength, 10 of each", () => {
     const user = hero({ str: 23, wis: 11 }, 3);
     for (const id of ["flail_strike", "armor_crush"]) {
-      expect(abilitySaveDc(user, id)).toBe(2 + 2);
+      // 34 Wisdom and Strength together.
+      expect(abilitySaveDc(user, id)).toBe(3);
       expect(abilityToHit(user, id)).toBe(4);
-      expect(damageDice(user, ABILITIES[id])).toEqual(diceFor(Math.max(2, ABILITIES[id].damage! - 2) + 11));
+      expect(damageDice(user, ABILITIES[id])).toEqual(diceFor(Math.max(2, ABILITIES[id].damage! - 2) + 7));
     }
   });
 
@@ -143,7 +144,8 @@ describe("how an ability grows", () => {
     expect(tacticFor(hero({ dex: 20 }), "stab").edgePct).toBe(20);
     const user = hero({ dex: 20, agi: 10, int_stat: 10 }, 3);
     expect(damageDice(user, ABILITIES.eviscerate)).toEqual(diceFor(Math.max(2, ABILITIES.eviscerate.damage! - 2) + 20));
-    expect(abilitySaveDc(user, "eviscerate")).toBe(2 + 1);
+    // 20 Agility and Intelligence together.
+    expect(abilitySaveDc(user, "eviscerate")).toBe(2);
     // 1 stack, +2 for 20 Dexterity, +2 for 10 Agility.
     expect(saveOrFor(user, ABILITIES.eviscerate)).toEqual({ effect: "bleeding", stacks: 5 });
     expect(saveOrFor(hero({ dex: 0, agi: 0 }), ABILITIES.eviscerate)).toEqual({ effect: "bleeding", stacks: 1 });
@@ -154,7 +156,7 @@ describe("how an ability grows", () => {
   it("Branding Strike: hits with Strength, and sets more stacks of Burning with Wisdom", () => {
     const user = hero({ str: 10, wis: 15 });
     expect(abilityToHit(user, "branding_strike")).toBe(2);
-    expect(damageDice(user, ABILITIES.branding_strike)).toEqual(diceFor(Math.max(2, ABILITIES.branding_strike.damage! - 2) + 5));
+    expect(damageDice(user, ABILITIES.branding_strike)).toEqual(diceFor(Math.max(2, ABILITIES.branding_strike.damage! - 2) + 3));
     // 1 stack, +3 for 15 Wisdom.
     expect(targetEffectFor(user, ABILITIES.branding_strike)).toEqual({ effect: "burning", stacks: 4 });
     expect(targetEffectFor(hero({ wis: 0 }), ABILITIES.branding_strike)).toEqual({ effect: "burning", stacks: 1 });
@@ -192,8 +194,8 @@ describe("how an ability grows", () => {
 
   it("Water Burst's spray gets half the growth of its blow", () => {
     const user = hero({ wis: 12 }, 3);
-    expect(damageDice(user, ABILITIES.water_burst)).toEqual(diceFor(Math.max(2, ABILITIES.water_burst.damage! - 2) + 6));
-    expect(damageDice(user, ABILITIES.water_burst, 2, TACTICS.water_burst.besideGrowth)).toEqual(diceFor(2 + 3));
+    expect(damageDice(user, ABILITIES.water_burst)).toEqual(diceFor(Math.max(2, ABILITIES.water_burst.damage! - 2) + 4));
+    expect(damageDice(user, ABILITIES.water_burst, 2, TACTICS.water_burst.besideGrowth)).toEqual(diceFor(2 + 2));
   });
 
   it("Focus Light leaves more Burning on the lit with Wisdom and Intelligence together", () => {
@@ -216,8 +218,8 @@ describe("how an ability grows", () => {
     expect(tacticFor(sage, "dour_shanty").song).toBeUndefined();
     expect(tacticFor(sage, "aqueous_regeneration").regen).toMatchObject({ bonus: 4, rounds: TACTICS.aqueous_regeneration.regen!.rounds });
     // Shields from Vitality, not level.
-    expect(tacticFor(sage, "against_the_waves").shield?.shield).toBe(TACTICS.against_the_waves.shield!.shield + 4);
-    expect(tacticFor(sage, "bulwark_strike").bulwark?.shield).toBe(TACTICS.bulwark_strike.bulwark!.shield + 2);
+    expect(tacticFor(sage, "against_the_waves").shield?.shield).toBe(TACTICS.against_the_waves.shield!.shield + 2);
+    expect(tacticFor(sage, "bulwark_strike").bulwark?.shield).toBe(TACTICS.bulwark_strike.bulwark!.shield + 1);
     // Ranges and turns stay as they are.
     expect(tacticFor(hero({ wis: 40, int_stat: 40 }, 20), "chart_a_course").chart).toEqual(TACTICS.chart_a_course.chart);
     for (const id of ["dour_shanty", "windgod_shanty", "chart_a_course", "fortify", "taunt", "red_sky_at_morning"]) expect(ABILITIES[id].stat, id).toBeUndefined();
@@ -254,7 +256,7 @@ describe("how an ability grows", () => {
 
   it("Bash and Recover grow as they say", () => {
     const user = hero({ str: 12, wis: 9, vit: 7 }, 5);
-    expect(damageDice(user, ABILITIES.bash)).toEqual(diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + 6));
+    expect(damageDice(user, ABILITIES.bash)).toEqual(diceFor(Math.max(2, ABILITIES.bash.damage! - 2) + 4));
     expect(abilityToHit(user, "bash")).toBe(2);
     expect(abilitySaveDc(user, "bash")).toBe(2);
     expect(healDiceFor(user, ABILITIES.recover)).toEqual(diceFor(Math.max(2, ABILITIES.recover.heal! - 1) + 5));

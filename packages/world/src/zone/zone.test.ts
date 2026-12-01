@@ -3827,6 +3827,8 @@ describe("the Rogue's class abilities", () => {
     unit(state, "ann").items.fire = 0;
     state = must(state, use("contraband"));
     expect(has(state, "bo", "contraband")).toBe(false);
+    // Contraband takes 2 AP: enough left to throw one.
+    state.encounter!.budgets.ann.ap = AP_MAX;
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) });
     expect(has(state, "ann", "contraband")).toBe(true);
     state = nextTurn(state);
@@ -4648,8 +4650,8 @@ describe("the Warden's wall", () => {
   it("Endure: a Bonus action, 2 turns to wait; a high shield on the Warden, and Guarded, the same in water or out", () => {
     let { state } = party();
     expect(ABILITIES.against_the_waves.name).toBe("Endure");
-    // 10, and 1 more for every 2 of her Vitality.
-    const own = ENDURE.shield + Math.floor(unit(state, "ann").stats!.vit / 2);
+    // 5, and 1 more for every 4 of her Vitality.
+    const own = ENDURE.shield + Math.floor(unit(state, "ann").stats!.vit / 4);
     expect(tacticFor(unit(state, "ann"), "against_the_waves").shield?.shield).toBe(own);
     state = must(state, use("against_the_waves"));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
@@ -4774,9 +4776,9 @@ describe("the Warden's wall", () => {
   });
 
   it("Bulwark Strike: an Action, 2 turns to wait; shields first, on top of what is there, then hits harder for the shield, up to its highest roll", () => {
-    // The shield it gives first: 4, and 1 more for every 4 of her Vitality.
+    // The shield it gives first: 2, and 1 more for every 8 of her Vitality.
     const own = tacticFor(unit(party().state, "ann"), "bulwark_strike").bulwark!.shield;
-    expect(own).toBe(BULWARK.shield + Math.floor(unit(party().state, "ann").stats!.vit / 4));
+    expect(own).toBe(BULWARK.shield + Math.floor(unit(party().state, "ann").stats!.vit / 8));
     const blow = (shield: number) => {
       for (let seed = 1; seed < 60; seed++) {
         let { state, foes } = party();
@@ -5698,7 +5700,7 @@ describe("Warden weapons", () => {
   it("Sturdy Blow: a shield, hit or miss, on top of any already there", () => {
     const { state, foe } = duel("dummy", "sre_warden", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["sturdy_blow"];
-    const shield = STURDY.shield + Math.floor(unit(state, "ann").stats!.vit / 4);
+    const shield = STURDY.shield + Math.floor(unit(state, "ann").stats!.vit / 8);
     let missed = false;
     for (let seed = 1; seed < 60 && !missed; seed++) {
       const tryState = structuredClone(state);
@@ -5719,7 +5721,7 @@ describe("Warden weapons", () => {
     const beside = state.units.filter((u) => u.side === "enemy" && adjacent(u.pos, unit(state, "ann").pos)).length;
     expect(beside).toBe(2);
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "stand_strong" });
-    const own = STAND_STRONG.shield + Math.floor(unit(state, "ann").stats!.vit / 2);
+    const own = STAND_STRONG.shield + Math.floor(unit(state, "ann").stats!.vit / 4);
     expect(shieldOf(unit(state, "ann"))).toBe(own + Math.floor((own * STAND_STRONG.perFoePct) / 100) * beside);
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
   });
@@ -5740,7 +5742,7 @@ describe("Warden weapons", () => {
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
     expect(unit(state, "ann").conditions.some((c) => c.kind === "guarded")).toBe(false);
     const grownGuard = tacticFor(unit(state, "ann"), "raise_guard").shield!;
-    expect(grownGuard.shield).toBe(AGAINST_WAVES.shield + Math.floor(unit(state, "ann").stats!.vit / 4));
+    expect(grownGuard.shield).toBe(AGAINST_WAVES.shield + Math.floor(unit(state, "ann").stats!.vit / 8));
     expect(shieldOf(unit(state, "ann"))).toBe(grownGuard.shield);
     const soaked = must(wet, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
     expect(shieldOf(unit(soaked, "ann"))).toBe(grownGuard.shield + Math.floor((grownGuard.shield * grownGuard.waterPct!) / 100 + 1e-9));

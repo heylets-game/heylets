@@ -237,10 +237,10 @@ export const ABILITIES: Record<string, AbilityDef> = {
   moonlight: { id: "moonlight", name: "Moonlight", stat: "wis", target: "all_enemies", damage: 7, blurb: "Moonlight pours over 3 hexes up to 7 off. Every enemy in it takes damage (half if they brace), and those that fail to brace are lit with Guiding Light for 3 turns: every attack on them has advantage." },
   focus_light: { id: "focus_light", name: "Focus Light", stat: "wis", target: "enemy", damage: 4, blurb: "A thin focused beam at an enemy up to 5 hexes off. If it is lit by Guiding Light, a hit also sets it Burning, a stack more for every 10 Wisdom and every 5 Intelligence." },
   // Warden weapons. Bell-Buoy Maul: Sturdy Blow and Stand Strong. Foghorn Axe: Disarming Chop and Guard. Boarding Pike: Goading Strike and Throw Pike.
-  sturdy_blow: { id: "sturdy_blow", name: "Sturdy Blow", stat: "str", target: "enemy", damage: 8, blurb: "A heavy, careful blow with the maul. Hit or miss, you gain a shield of 3, and 1 more for every 4 Vitality, on top of any you have, until it is spent or the fight ends." },
-  stand_strong: { id: "stand_strong", name: "Stand Strong", stat: "vit", target: "self", blurb: "Plant your feet. A shield of 3, and 1 more for every 2 Vitality, and half as much again for each enemy beside you, on top of any you have, until it is spent or the fight ends." },
+  sturdy_blow: { id: "sturdy_blow", name: "Sturdy Blow", stat: "str", target: "enemy", damage: 8, blurb: "A heavy, careful blow with the maul. Hit or miss, you gain a shield of 2, and 1 more for every 8 Vitality, on top of any you have, until it is spent or the fight ends." },
+  stand_strong: { id: "stand_strong", name: "Stand Strong", stat: "vit", target: "self", blurb: "Plant your feet. A shield of 2, and 1 more for every 4 Vitality, and half as much again for each enemy beside you, on top of any you have, until it is spent or the fight ends." },
   disarming_chop: { id: "disarming_chop", name: "Disarming Chop", stat: "str", target: "enemy", damage: 8, saveOr: { effect: "fumbling", stacks: 1 }, blurb: "A chop at the weapon arm. On a hit, the target must save or its next attack is rolled with disadvantage." },
-  raise_guard: { id: "raise_guard", name: "Against the Waves", stat: "vit", target: "self", blurb: "Set yourself behind the axe as the sea breaks on you: a shield of 4, and 1 more for every 4 Vitality, 20% bigger if you stand in water (more with Strength and Vitality), until it is spent or the fight ends. 1 turn to wait." },
+  raise_guard: { id: "raise_guard", name: "Against the Waves", stat: "vit", target: "self", blurb: "Set yourself behind the axe as the sea breaks on you: a shield of 2, and 1 more for every 8 Vitality, 20% bigger if you stand in water (more with Strength and Vitality), until it is spent or the fight ends. 1 turn to wait." },
   goading_strike: { id: "goading_strike", name: "Goading Strike", stat: "str", target: "enemy", damage: 8, blurb: "A jab with the pike to get its attention. On a hit, the target must save or be Taunted for 2 turns: it attacks no one but you, and comes at you if it cannot reach you yet." },
   throw_pike: { id: "throw_pike", name: "Throw Pike", stat: "str", target: "enemy", damage: 7, blurb: "Hurl the pike at an enemy up to 4 hexes off. On a hit, it is dragged straight toward you, as far as beside you. 2 turns to wait." },
   // Warlock weapons. Grimoire: Hex and Soul Drain. Undertow Staff: Sink and Pull of the Deep. Bilge Chalice: Vile Splash and Drink Deeply.
@@ -287,10 +287,10 @@ export const ABILITIES: Record<string, AbilityDef> = {
   new_moon: { id: "new_moon", name: "New Moon", stat: "wis", target: "all_enemies", damage: 15, blurb: "Put out every Guiding Light at once, wherever it is: each enemy that was lit takes heavy damage, no roll to dodge it." },
   chart_a_course: { id: "chart_a_course", name: "Chart a Course", target: "self", blurb: "Mark a hex up to 8 off with a red X for 4 turns: you and your allies move 1 further for each AP of movement, on steps that bring you nearer the mark. A new mark takes the place of the old." },
   north_star: { id: "north_star", name: "North Star", stat: "wis", target: "ally", damage: 9, blurb: "Make an ally (or yourself) the north star for 3 turns: every enemy beside them is struck, no roll, and lit with Guiding Light, and every blow they land sets its target Burning (one stack more if it would have anyway)." },
-  against_the_waves: { id: "against_the_waves", name: "Endure", stat: "vit", target: "self", selfEffect: { effect: "guarded", turns: 1 }, blurb: "Dig in and endure: a high shield of 10, and 1 more for every 2 Vitality, which takes the damage of blows before HP does until it is spent or the fight ends, and you are Guarded (half damage) until your next turn." },
+  against_the_waves: { id: "against_the_waves", name: "Endure", stat: "vit", target: "self", selfEffect: { effect: "guarded", turns: 1 }, blurb: "Dig in and endure: a high shield of 5, and 1 more for every 4 Vitality, which takes the damage of blows before HP does until it is spent or the fight ends, and you are Guarded (half damage) until your next turn." },
   overwhelm: { id: "overwhelm", name: "Overwhelm", stat: "str", target: "enemy", blurb: "Throw your weight at an enemy beside you, an attack that does no harm: on a hit, it is driven 2 hexes back. Driven into a wall, rock or anything else nobody can pass, it is Stunned and loses its next turn." },
   fortify: { id: "fortify", name: "Fortify", target: "self", blurb: "Raise a wall 3 hexes long, up to 5 off, bowed toward you, for 3 rounds. Nobody gets through it. Your side sees and shoots over it, and has +1 Defence standing beside it; the enemy cannot see through it at all." },
-  bulwark_strike: { id: "bulwark_strike", name: "Bulwark Strike", stat: "str", target: "enemy", damage: 8, blurb: "Set your shield and swing: you gain a small shield of 4, and 1 more for every 4 Vitality, on top of any you have, then the blow lands harder by half of all the shield you carry, up to the most the blow could roll without it." },
+  bulwark_strike: { id: "bulwark_strike", name: "Bulwark Strike", stat: "str", target: "enemy", damage: 8, blurb: "Set your shield and swing: you gain a small shield of 2, and 1 more for every 8 Vitality, on top of any you have, then the blow lands harder by half of all the shield you carry, up to the most the blow could roll without it." },
   taunt: { id: "taunt", name: "Taunt", target: "all_enemies", blurb: "Bellow a challenge: every enemy within 2 hexes of you is Taunted for 2 of its turns: it attacks no one but you, and comes at you if it cannot reach you yet." },
   curse_of_drowning: { id: "curse_of_drowning", name: "Curse of Drowning", stat: "int_stat", target: "enemy", damage: 8, targetEffect: { effect: "slowed", turns: 2 }, blurb: "Curse an enemy up to 5 hexes off. It is struck, no roll, and Slowed for 2 turns, and for 3 turns it takes a stack of Drowning whenever it starts or ends a turn standing in water." },
   summon_sunken_sailors: { id: "summon_sunken_sailors", name: "Summon Sunken Sailors", stat: "int_stat", target: "self", blurb: "Call two drowned sailors up onto a hex up to 3 off and the hex beside it: a cutlass, who can take a beating and hits harder, and a gunner, whose pistol reaches 4 hexes. They are yours to play, on your turn, till the fight is over; calling them again sends the first two away." },
@@ -436,51 +436,51 @@ export const TROLL_REGEN = 3;
 export const ENEMIES: Record<string, EnemyDef> = {
   // A training dummy, for a practice map: it soaks up a whole rotation of abilities, barely hits back and never moves.
   dummy: {
-    kind: "dummy", name: "Training Dummy", hp: 66, defence: 10, move: 0, save: 2, init: -3, xp: 0,
+    kind: "dummy", name: "Training Dummy", hp: 66, defence: 7, move: 0, save: 2, init: -3, xp: 0,
     abilities: ["wobble"],
   },
   bandit: {
-    kind: "bandit", name: "Bandit", hp: 17, defence: 12, move: 2, save: 0, init: 1, xp: 12,
+    kind: "bandit", name: "Bandit", hp: 17, defence: 9, move: 2, save: 0, init: 1, xp: 12,
     abilities: ["slash", "cheap_shot", "shove"],
   },
   wolf: {
-    kind: "wolf", name: "Dire Wolf", hp: 13, defence: 12, move: 3, save: 0, init: 2, xp: 10,
+    kind: "wolf", name: "Dire Wolf", hp: 13, defence: 9, move: 3, save: 0, init: 2, xp: 10,
     abilities: ["wolf_bite", "wolf_lunge"],
   },
   // A beast bruiser: slow and thick-hided, and every blow lands like a falling tree.
   // Where the Brute stuns with a club, the bear tears (bleeding) and only its roar stuns.
   bear: {
-    kind: "bear", name: "Cave Bear", hp: 38, defence: 11, move: 2, save: 2, init: -1, xp: 20,
+    kind: "bear", name: "Cave Bear", hp: 38, defence: 8, move: 2, save: 2, init: -1, xp: 20,
     abilities: ["bear_maul", "mauling_swipe", "shove"],
   },
   // The heaviest thing that walks ashore: very slow, and its club lands like a dropped mast, battering whoever
   // stands beside its target too. Its favourite is the slam, every few turns: it shakes the whole crew and leaves
   // them slow on their feet. A pair's worth on its own, like a bear.
   ogre: {
-    kind: "ogre", name: "Ogre", hp: 46, defence: 10, move: 2, save: 2, init: -2, xp: 24,
+    kind: "ogre", name: "Ogre", hp: 46, defence: 7, move: 2, save: 2, init: -2, xp: 24,
     abilities: ["club_smash", "slam", "shove"],
   },
   // A troll: no tougher than a brute to look at, but its wounds close as you watch. It grows back every
   // turn unless it is Burning, so fire (or a lot of damage at once) is how it is put down. It rakes, chomps (and
   // grows back half of what it bites off), and throws a rock that leaves whoever keeps away reeling.
   troll: {
-    kind: "troll", name: "Troll", hp: 29, defence: 11, move: 2, save: 2, init: -1, xp: 22,
+    kind: "troll", name: "Troll", hp: 29, defence: 8, move: 2, save: 2, init: -1, xp: 22,
     regen: { amount: TROLL_REGEN, unless: "burning", name: "Regenerate" },
     abilities: ["rake", "chomp", "hurl_rock", "shove"],
   },
   cultist: {
-    kind: "cultist", name: "Cultist", hp: 16, defence: 11, move: 2, save: 0, init: 0, xp: 14,
+    kind: "cultist", name: "Cultist", hp: 16, defence: 8, move: 2, save: 0, init: 0, xp: 14,
     abilities: ["dark_bolt", "immolate"],
   },
   brute: {
-    kind: "brute", name: "Brute", hp: 26, defence: 11, move: 2, save: 2, init: -1, xp: 18,
+    kind: "brute", name: "Brute", hp: 26, defence: 8, move: 2, save: 2, init: -1, xp: 18,
     abilities: ["beatdown", "battering_ram", "great_cleave"],
   },
   // An archer keeps its distance and shoots; every few turns it looses a rain of arrows over a hex and the ring round it.
   // Out at sea: it surfaces beside a ship's hull and stays there, never coming aboard (it has no legs for a deck),
   // spitting ink at whoever is nearest the rail. Ink in the eyes makes the next blows go wide.
   squid: {
-    kind: "squid", name: "Spitting Squid", hp: 16, defence: 11, move: 0, save: 1, init: 2, xp: 12,
+    kind: "squid", name: "Spitting Squid", hp: 16, defence: 8, move: 0, save: 1, init: 2, xp: 12,
     abilities: ["ink_spit", "lash"],
     // A sea creature: fire and ice both go through it, and in the water its wounds close (fire stops them as a troll's).
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
@@ -491,7 +491,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // tears whoever stands at its rail, its ink fogs the deck, and every few turns its arms tighten and crush her timbers.
   // Fire and ice go through it, and in the water its wounds close, as a squid's do. Its arms come up all round her.
   kraken: {
-    kind: "kraken", name: "Kraken", hp: 96, defence: 12, move: 0, save: 3, init: 0, xp: 60, boss: true,
+    kind: "kraken", name: "Kraken", hp: 96, defence: 9, move: 0, save: 3, init: 0, xp: 60, boss: true,
     abilities: ["crushing_beak", "ink_cloud", "crushing_hold", "squid_toss", "deep_dive"],
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
     regen: { amount: KRAKEN_REGEN, unless: "burning", name: "Regenerate", where: "water" },
@@ -504,7 +504,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // One of a kraken's arms, up out of the water beside her: it lashes across the deck, and wraps round whoever it can
   // reach and holds them there. Cut it and it sinks away.
   kraken_arm: {
-    kind: "kraken_arm", name: "Kraken Arm", hp: 20, defence: 11, move: 0, save: 1, init: 1, xp: 10,
+    kind: "kraken_arm", name: "Kraken Arm", hp: 20, defence: 8, move: 0, save: 1, init: 1, xp: 10,
     abilities: ["constrict", "arm_lash", "mast_grip"],
     weakTo: { fire: SQUID_WEAKNESS, ice: SQUID_WEAKNESS },
     // A hex off her side, arching up over her rail onto the deck: whoever stands at the rail can strike it.
@@ -512,70 +512,70 @@ export const ENEMIES: Record<string, EnemyDef> = {
     struckFrom: 3,
   },
   archer: {
-    kind: "archer", name: "Archer", hp: 13, defence: 12, move: 2, save: 0, init: 1, xp: 13,
+    kind: "archer", name: "Archer", hp: 13, defence: 9, move: 2, save: 0, init: 1, xp: 13,
     abilities: ["volley", "rain_of_arrows"],
   },
   // A beast boss: it howls its pack into a frenzy, tears deep with its bite, and leaps on whoever stands apart.
   alpha: {
-    kind: "alpha", name: "Pack Leader", hp: 66, defence: 13, move: 3, save: 3, init: 2, xp: 40, boss: true,
+    kind: "alpha", name: "Pack Leader", hp: 66, defence: 10, move: 3, save: 3, init: 2, xp: 40, boss: true,
     abilities: ["howl", "savage_bite", "great_lunge"],
   },
   // A beast boss that comes alone: slow, huge, and it tears through everyone in front of it; its roar leaves the whole crew reeling.
   great_bear: {
-    kind: "great_bear", name: "Great Bear", hp: 60, defence: 12, move: 2, save: 3, init: -1, xp: 44, boss: true,
+    kind: "great_bear", name: "Great Bear", hp: 60, defence: 9, move: 2, save: 3, init: -1, xp: 44, boss: true,
     abilities: ["rending_cleave", "thunderous_roar", "shove"],
   },
   // A guardian boss: slow and alone, but each blow lands like a wall, and the ground it stands on shakes itself apart.
   guardian: {
-    kind: "guardian", name: "Guardian", hp: 92, defence: 12, move: 2, save: 3, init: -1, xp: 44, boss: true, size: 3,
+    kind: "guardian", name: "Guardian", hp: 92, defence: 9, move: 2, save: 3, init: -1, xp: 44, boss: true, size: 3,
     abilities: ["stone_fist", "earthquake", "slowing_field"],
   },
   // The Haunted Caverns' dead. A shade is quick and weak, its touch chills (slows) whoever it lays a hand on, and its
   // wail leaves everyone round it fumbling their next attack.
   shade: {
-    kind: "shade", name: "Shade", hp: 14, defence: 12, move: 3, save: 0, init: 1, xp: 12,
+    kind: "shade", name: "Shade", hp: 14, defence: 9, move: 3, save: 0, init: 1, xp: 12,
     abilities: ["chill_touch", "wail"],
   },
   // Cave bats: weak alone, but quick, and they come in swarms.
   bat: {
-    kind: "bat", name: "Cave Bat", hp: 9, defence: 13, move: 3, save: 0, init: 3, xp: 7,
+    kind: "bat", name: "Cave Bat", hp: 9, defence: 10, move: 3, save: 0, init: 3, xp: 7,
     abilities: ["bat_bite", "fell_swoop"],
   },
   // The smugglers' dead, still guarding their camp: slow and steady, and hard to put down.
   skeleton: {
-    kind: "skeleton", name: "Skeleton", hp: 22, defence: 11, move: 2, save: 0, init: 0, xp: 14,
+    kind: "skeleton", name: "Skeleton", hp: 22, defence: 8, move: 2, save: 0, init: 0, xp: 14,
     abilities: ["rusted_cutlass", "memento_mori", "shove"],
   },
   // A cave slime: very slow and very tough. Its spat acid eats into armor, and its body burns whoever strikes it by hand.
   // The acid is spent as it burns: it leaves no poison lying about (enemyabilities.ts).
   slime: {
-    kind: "slime", name: "Cave Slime", hp: 29, defence: 10, move: 2, save: 2, init: -2, xp: 13,
+    kind: "slime", name: "Cave Slime", hp: 29, defence: 7, move: 2, save: 2, init: -2, xp: 13,
     abilities: ["engulf", "acid_splash"],
     retort: { name: "Acid Armor", damage: 2, blurb: "Whoever hits it in melee is burned by its acid." },
   },
   // What is bound in the caverns' deepest chamber, guarding the hoard.
   haunt: {
-    kind: "haunt", name: "Haunt", hp: 69, defence: 12, move: 2, save: 3, init: 0, xp: 44, boss: true,
+    kind: "haunt", name: "Haunt", hp: 69, defence: 9, move: 2, save: 3, init: 0, xp: 44, boss: true,
     abilities: ["grave_grasp", "ice_spear", "ghastly_fetter", "terror_aura"],
   },
   // ---- what lives out on the atlas's maps ----
   // A hunting spider the size of a hound: quick and frail, its bite leaves venom on the ground, and its web slows
   // whoever it catches from across the way.
   spider: {
-    kind: "spider", name: "Giant Spider", hp: 14, defence: 12, move: 3, save: 0, init: 1, xp: 11,
+    kind: "spider", name: "Giant Spider", hp: 14, defence: 9, move: 3, save: 0, init: 1, xp: 11,
     abilities: ["venomous_bite", "spider_web_spit"],
     groundImmune: ["poison", "slime"],
     homeGround: ["web"],
   },
   // What the nest belongs to: a spider the size of a cart, that webs the whole crew at once.
   broodmother: {
-    kind: "broodmother", name: "Broodmother", hp: 77, defence: 12, move: 2, save: 3, init: 0, xp: 44, boss: true,
+    kind: "broodmother", name: "Broodmother", hp: 77, defence: 9, move: 2, save: 3, init: 0, xp: 44, boss: true,
     abilities: ["impaling_fang", "spin_web", "brood_swarm"],
     homeGround: ["web"],
   },
   // The Broodmother's young, called out of the nest by the pair (Brood Swarm): small, soft and quick, and they bite.
   spiderling: {
-    kind: "spiderling", name: "Spiderling", hp: 5, defence: 9, move: 3, save: 0, init: 1, xp: 2,
+    kind: "spiderling", name: "Spiderling", hp: 5, defence: 6, move: 3, save: 0, init: 1, xp: 2,
     abilities: ["spiderling_bite"],
     homeGround: ["web"],
   },
@@ -583,26 +583,26 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // breathes that cold out over everyone in front of it. (Rime Bite first: it is the one it strikes with at whoever
   // steps away, combat.ts provoke.)
   frost_wolf: {
-    kind: "frost_wolf", name: "Frost Wolf", hp: 14, defence: 12, move: 3, save: 0, init: 2, xp: 11,
+    kind: "frost_wolf", name: "Frost Wolf", hp: 14, defence: 9, move: 3, save: 0, init: 2, xp: 11,
     abilities: ["rime_bite", "frost_breath"],
     groundImmune: ["ice"],
   },
   // The ashlands' hounds: what they bite catches fire, and now and then the fire in them pulses out all round. (Searing
   // Bite first: it is the one it strikes with at whoever steps away, combat.ts provoke.)
   ember_hound: {
-    kind: "ember_hound", name: "Ember Hound", hp: 16, defence: 12, move: 3, save: 0, init: 1, xp: 12,
+    kind: "ember_hound", name: "Ember Hound", hp: 16, defence: 9, move: 3, save: 0, init: 1, xp: 12,
     abilities: ["searing_bite", "ember_burst"],
     groundImmune: ["fire"],
   },
   // A cave bear's white cousin: as slow, as thick-hided, and every bit as cross, and it brings the blizzard with it.
   snow_bear: {
-    kind: "snow_bear", name: "Snow Bear", hp: 40, defence: 11, move: 2, save: 2, init: -1, xp: 21,
+    kind: "snow_bear", name: "Snow Bear", hp: 40, defence: 8, move: 2, save: 2, init: -1, xp: 21,
     abilities: ["mauling_swipe", "blizzard_aura", "shove"],
     groundImmune: ["ice"],
   },
   // The frost's dead: it keeps its distance, slows what its cold reaches, and ices the ground under whoever is bunched up.
   wraith: {
-    kind: "wraith", name: "Rime Wraith", hp: 16, defence: 12, move: 2, save: 0, init: 1, xp: 14,
+    kind: "wraith", name: "Rime Wraith", hp: 16, defence: 9, move: 2, save: 0, init: 1, xp: 14,
     abilities: ["frost_mote", "icy_bomb"],
     groundImmune: ["ice"],
   },
@@ -610,7 +610,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // clearing that leaves whoever it lands on the worse at shaking off what comes next, and a brew flung over its own
   // to mend them.
   witch: {
-    kind: "witch", name: "Hedge Witch", hp: 17, defence: 11, move: 2, save: 0, init: 0, xp: 15,
+    kind: "witch", name: "Hedge Witch", hp: 17, defence: 8, move: 2, save: 0, init: 0, xp: 15,
     abilities: ["weakening_hex", "witches_brew"],
   },
 };
