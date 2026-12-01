@@ -59,6 +59,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { CatchPanel } from "./CatchPanel";
+import { DetailedStats } from "./DetailedStats";
 import { LogbookButton } from "./Logbook";
 import {
   CARRY_FORMULA,
@@ -469,6 +470,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const [catchOpen, setCatchOpen] = useState(false);
   /** Minimized to its title, as the other windows can be. Only while it is open: it opens again whole. */
   const [folded, setFolded] = useState(false);
+  /** The detailed stats window, open over the bag. */
+  const [statsOpen, setStatsOpen] = useState(false);
   const [saved, setSaved] = useState<Saved>(() => loadSaved(me.player.id));
   /** What is in hand: lifted out of the pack or the chest, or off the figure. */
   const [held, setHeld] = useState<Held | null>(null);
@@ -776,6 +779,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       if (e.key !== "Escape") return;
       // The catch, open over the bag, shuts first.
       if (catchOpen) setCatchOpen(false);
+      else if (statsOpen) setStatsOpen(false);
       else if (held) setHeld(null);
       else if (chest) chest.onClose();
       else onClose();
@@ -800,7 +804,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       removeEventListener("keydown", key);
       removeEventListener("click", click, { capture: true });
     };
-  }, [held, onClose, catchOpen, chest, bu]);
+  }, [held, onClose, catchOpen, statsOpen, chest, bu]);
   // A thing in hand that is no longer where it was lifted from (sold, stowed, traded away, its chest shut) is let go of.
   useEffect(() => {
     if (!held) return;
@@ -1305,6 +1309,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           </button>
           {folded && <span className="bag-folded-name">Sea Bag</span>}
           {onLogbook && <LogbookButton hero={c} onOpen={onLogbook} />}
+          {!folded && <button type="button" className="small ds-open" title="Every number of your hero's, and what makes it up" onClick={() => setStatsOpen(true)}>Detailed stats</button>}
         </div>
         {(error ?? (trade ? null : refused)) && <div className="banner error">{error ?? refused}</div>}
 
@@ -1448,6 +1453,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         />
       )}
       {catchOpen && <CatchPanel buyer={null} onClose={() => setCatchOpen(false)} />}
+      {statsOpen && <DetailedStats me={me} worn={[...worn.values()]} onClose={() => setStatsOpen(false)} />}
     </div>
   );
 }
