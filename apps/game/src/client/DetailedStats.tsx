@@ -77,7 +77,7 @@ export function DetailedStats({ me, worn, onClose }: { me: Me; worn: ItemDef[]; 
             <Row name="Shove" value={`${num(f.shove.total)} ${f.shove.total === 1 ? "hex" : "hexes"}`} figure={f.shove} />
           </section>
 
-          <section>
+          <section className="ds-abilities">
             <h3 className="ds-title">Abilities</h3>
             {f.abilities.length === 0 && <p className="muted">None to fight with.</p>}
             {f.abilities.map((a) => (
