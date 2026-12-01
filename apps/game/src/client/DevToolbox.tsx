@@ -21,6 +21,9 @@
 //   Maps/combat   make a zone (a map to walk and fight on) and walk into it;
 //                 while one is on screen, place enemies, paint the ground and
 //                 the rest (zone/MapsTab.tsx).
+//   Metrics       open the combat metrics: every fight played, by the commit
+//                 it was played on, added up by class, enemy kind and
+//                 ability, to look at and export (metrics/MetricsPage.tsx).
 //
 // Gold and items are changed on the server (server/dev.ts), which refuses
 // outside a development deployment. They are your own hero's alone.
@@ -45,6 +48,7 @@ import { MapsTab } from "./zone/MapsTab";
 /** Loaded only when it is opened: it is a dev tool, and no part of the game. */
 const FigureLab = lazy(() => import("./FigureLab"));
 const SoundLab = lazy(() => import("./SoundLab"));
+const MetricsPage = lazy(() => import("./metrics/MetricsPage"));
 
 const OPEN_KEY = "gq.dev.readout";
 const TAB_KEY = "gq.dev.tab";
@@ -53,6 +57,7 @@ const TABS = [
   ["av", "Audio/visual"],
   ["items", "Items"],
   ["maps", "Maps/combat"],
+  ["metrics", "Metrics"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -141,6 +146,7 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
   const [tab, setTab] = useState<Tab>(() => TABS.find(([id]) => id === (FORMER_TABS[recall(TAB_KEY) ?? ""] ?? recall(TAB_KEY)))?.[0] ?? "av");
   const [lab, setLab] = useState(false);
   const [soundLab, setSoundLab] = useState(false);
+  const [metrics, setMetrics] = useState(false);
   // The old box people had a switch here once; with it gone, nobody is left stuck with them (from the next reload).
   useEffect(() => {
     if (recall(BLOCKY_KEY) === "1") remember(BLOCKY_KEY, null);
@@ -233,6 +239,19 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
               </DevSection>
             </div>
           )}
+          {tab === "metrics" && (
+            <div className="dev-seed">
+              <DevSection id="metrics.combat" title="Combat metrics" open>
+                <p className="muted">
+                  Every fight is kept when it ends, tagged with the commit the server was running: each hero's and enemy's damage by ability, hits and
+                  misses both ways, crits, saves, healing, shields, kills and turns. Look at them by commit, class, enemy kind and ability, and export them.
+                </p>
+                <div className="dev-row">
+                  <button className="small primary" onClick={() => setMetrics(true)}>Open combat metrics</button>
+                </div>
+              </DevSection>
+            </div>
+          )}
           {tab === "maps" && (me.character?.status === "active" ? <MapsTab /> : <p className="muted">Create a character first: there is no hero to walk in.</p>)}
           {tab === "items" && <Seeding key="items" me={me} refresh={refresh}>{(seed) => (
             <>
@@ -253,6 +272,11 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
       {soundLab && (
         <Suspense fallback={null}>
           <SoundLab onClose={() => setSoundLab(false)} />
+        </Suspense>
+      )}
+      {metrics && (
+        <Suspense fallback={null}>
+          <MetricsPage onClose={() => setMetrics(false)} />
         </Suspense>
       )}
     </>

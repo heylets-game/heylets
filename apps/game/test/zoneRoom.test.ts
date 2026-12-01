@@ -355,6 +355,22 @@ describe("ZoneRoom", () => {
     expect(sql.prepare("SELECT player_id, kind, faced, kills FROM bestiary").all()).toEqual([{ player_id: "ann", kind: "wolf", faced: wolves, kills: 0 }]);
   });
 
+  it("keeps each fight that ends for the combat metrics, tagged with the commit, and never sends its tally to a player", async () => {
+    const { code, zone, ann } = await arrive();
+    await pickFight(zone, ann);
+    expect(saved(code).tally).toBeDefined();
+    expect(ann.state).not.toHaveProperty("tally");
+    await act(zone, ann, { type: "dev", dev: { op: "end_fight" } });
+    await settled();
+    const rows = sql.prepare("SELECT zone_code, outcome, heroes, enemies, environment, commit_sha, record FROM combat_fights").all() as { zone_code: string; outcome: string; heroes: number; enemies: number; environment: string; commit_sha: string; record: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ zone_code: code, outcome: "victory", heroes: 1, environment: "dev" });
+    expect(rows[0].enemies).toBeGreaterThan(0);
+    expect(rows[0].commit_sha).toMatch(/^([0-9a-f]{40}|nogit)$/);
+    expect((JSON.parse(rows[0].record) as { units: { id: string }[] }).units.map((u) => u.id)).toContain("ann");
+    expect(saved(code).tally).toBeUndefined();
+  });
+
   it("pays a won fight's XP and materials to the hero, and marks a map with no enemy left as cleared", async () => {
     const { code, zone, ann } = await arrive();
     const xpBefore = (sql.prepare("SELECT xp, level FROM characters WHERE player_id = 'ann'").get() as { xp: number; level: number });

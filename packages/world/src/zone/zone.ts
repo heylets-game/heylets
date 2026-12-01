@@ -30,6 +30,7 @@ import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
+import { tallyStep } from "./metrics";
 import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds } from "./gen";
 import { TROUBLE_N, driftField } from "../voyage/drift";
@@ -228,7 +229,7 @@ export function createZone(code: string, seed: string, options: ZoneOptions): Zo
  * once and hands it in each time.
  */
 export function zoneView(state: ZoneState, you: string, hidden: readonly string[] = hiddenEnemies(state), party: readonly string[] = []): ZoneView {
-  const { rng: _rng, seed: _seed, loot: _loot, strolls: _strolls, ...rest } = state;
+  const { rng: _rng, seed: _seed, loot: _loot, strolls: _strolls, tally: _tally, ...rest } = state;
   // Of what there is to loot: what is everyone's (a body, a chest) as it stands, and of the spoils only the shares of
   // the one being told and of the party they play.
   const loot = lootFor(state, [you, ...party]);
@@ -996,6 +997,7 @@ function advance(ctx: Ctx): void {
     }
     enc.turnNo += 1;
     enc.acting = next.map((u) => u.id);
+    (ctx.begun ??= []).push({ at: ctx.events.length, ids: enc.acting });
     const ready = next.filter((u) => beginTurn(ctx, enc, u));
     enc.done = next.filter((u) => !ready.includes(u)).map((u) => u.id);
     if (settle(ctx)) return;
@@ -1723,5 +1725,7 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   sweep(state);
   keepStroll(state, action, ctx.events, was);
   state.rng = ctx.rng.state();
-  return { ok: true, state, events: ctx.events, effects: ctx.effects };
+  // The combat metrics: the step folded into the fight's tally, and each fight it ended handed to the server.
+  const fights = tallyStep(prev, state, ctx.events, ctx.begun);
+  return { ok: true, state, events: ctx.events, effects: ctx.effects, fights };
 }

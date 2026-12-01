@@ -40,13 +40,14 @@
 // written on the socket itself, which outlives the room's hibernation.
 
 import { DurableObject } from "cloudflare:workers";
-import { bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
+import { bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
 import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, wearShip, type Env } from "./db";
 import { isDev } from "./dev";
 import { clearNode, wearForLetGo } from "./atlas";
 import { bestiaryStatements, onePerAccount } from "./bestiary";
+import { fightStatements } from "./metrics";
 import { clearPresence, getZoneRow, letGoZone, saveZoneStatement, setPresence, zoneStatus } from "./zones";
 import { closeBack, sendTo, tellTrades } from "./walk-room";
 
@@ -173,6 +174,8 @@ export class ZoneRoom extends DurableObject<Env> {
   /** On a zone the atlas made: whose chart and which node of it, and whether that node has been marked cleared from here. */
   /** A map made for the crew's chart: whose, for which node, and whether the chart (`told`) and, for a voyage, the ship's hull (`worn`) have been told how it ended. */
   private landfall: { crewId: string; node: string; told: boolean; worn: boolean } | null = null;
+  /** The crew whose map this is, if it is one (an atlas landfall, a delve): the combat metrics say whose fights they were. */
+  private crewId: string | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   /** Whether each player here was last written down as fighting, so presence is only rewritten when it changes. */
   private fighting = new Map<string, boolean>();
@@ -202,6 +205,7 @@ export class ZoneRoom extends DurableObject<Env> {
     if (!row) throw new Error(`zone ${zoneCode} not found`);
     // A saved zone is brought up to date: a cave gets a mouth, an enemy its abilities (loadZone).
     this.zone = row.state_json ? loadZone(JSON.parse(row.state_json) as ZoneState) : createZone(row.code, row.seed, zoneOptions(JSON.parse(row.options_json)));
+    this.crewId = row.crew_id;
     this.landfall = row.kind === "atlas" && row.crew_id && row.node ? { crewId: row.crew_id, node: row.node, told: row.status === "cleared", worn: row.status === "cleared" || row.status === "lost" } : null;
     if (code) await this.ctx.storage.put("code", code);
     return this.zone;
@@ -391,11 +395,14 @@ export class ZoneRoom extends DurableObject<Env> {
     let prev = this.zone!;
     // Time out of a fight has gone by since the last thing done here (zone/clock.ts): it passes first.
     let passed: ZoneEvent[] = [];
+    // Fights ended along the way, for the combat metrics.
+    const fights: FightRecord[] = [];
     if (action.type !== "time") {
       const timed = stepZone(prev, { type: "time", now: Date.now() });
       if (timed.ok) {
         prev = timed.state;
         passed = timed.events;
+        fights.push(...timed.fights);
       }
     }
     if (pack) {
@@ -420,6 +427,7 @@ export class ZoneRoom extends DurableObject<Env> {
       return res.error;
     }
     const next = res.state;
+    fights.push(...res.fights);
     // A new turn, or turns timed or untimed again (DevOp "timer", "sandbox").
     if (zoneAwaiting(next) !== zoneAwaiting(prev) || zoneUntimed(next) !== zoneUntimed(prev)) await this.armTimer(next);
     // Out of a fight, the clock's next round.
@@ -457,6 +465,13 @@ export class ZoneRoom extends DurableObject<Env> {
         onePerAccount(db, met)
           .then((marks) => db.batch(bestiaryStatements(db, marks)))
           .catch((err) => console.warn("zone-room:bestiary-failed", { err: err instanceof Error ? err.message : String(err) })),
+      );
+    }
+    // The combat metrics: each fight that ended, all that was done in it. A courtesy, as the bestiary is: never a
+    // reason for the step to fail (a database without migration 0076 yet logs it).
+    if (fights.length > 0) {
+      this.ctx.waitUntil(
+        db.batch(fightStatements(db, fights, { crewId: this.crewId, environment: this.env.ENVIRONMENT })).catch((err) => console.warn("zone-room:metrics-failed", { err: err instanceof Error ? err.message : String(err) })),
       );
     }
     // A landfall cleared (nobody left to fight, nothing left to open) is cleared on the crew's chart: once, and

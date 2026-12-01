@@ -93,6 +93,13 @@ line off once it is done.
 - Writing a boon into a charter still costs what it did as a stone (the `lodebearing` row of `ATTUNE_MATERIALS` in
   `packages/world/src/stonecraft.ts` is stone, iron and gems). Decide whether parchment wants other makings.
 
+## Combat metrics
+
+- Fights are kept on every deployment (`combat_fights`), but read only on a development one (`/api/dev/metrics/*`,
+  the dev toolbox): production's playtests need an admin view, or an export, to be read.
+- Not tallied yet: AP spent (the step's budgets, not its events), and harm from the ground or weather nobody laid
+  (it counts as taken, not dealt).
+
 ## Tests
 
 - `packages/world/src/atlas.test.ts` "has a map environment for every kind of tile the atlas can draw under a

@@ -1,5 +1,6 @@
 // The dev toolbox's routes, all under /api/dev: a map to try fights in,
-// seeding for your own hero (server/dev.ts), and the atlas's shortcuts.
+// seeding for your own hero (server/dev.ts), the atlas's shortcuts, and the
+// combat metrics kept from every fight (server/metrics.ts).
 // The check at the top refuses every one of them outside a development
 // deployment.
 
@@ -8,6 +9,8 @@ import { chartFor, devClearNode, devResetChart } from "../atlas";
 import { crewFor, getCharacter, refreshHarbor } from "../db";
 import { isDev, seedGear, seedGold, seedMaterial } from "../dev";
 import { gainStone } from "../lodestones";
+import { BUILD_COMMIT } from "virtual:build-commit";
+import { listFights, metricsCommits } from "../metrics";
 import { createZoneRow } from "../zones";
 import type { GameApp } from "./shared";
 
@@ -20,6 +23,18 @@ export function devRoutes(app: GameApp): void {
   app.use("/api/dev/*", async (c, next) => {
     if (!isDev(c.env)) return c.json({ error: "not found" }, 404);
     return next();
+  });
+
+  // The combat metrics (server/metrics.ts): the commits fights were kept on, and the commit running now.
+  app.get("/api/dev/metrics/commits", async (c) => {
+    return c.json({ running: { sha: BUILD_COMMIT.sha, branch: BUILD_COMMIT.branch, dirty: BUILD_COMMIT.dirty }, commits: await metricsCommits(c.env.DB) });
+  });
+
+  // The fights kept: `commits` (comma-separated, none: any), `since` and `before` (epoch ms), `limit`.
+  app.get("/api/dev/metrics/fights", async (c) => {
+    const num = (v: string | undefined) => (v === undefined || v === "" || !Number.isFinite(Number(v)) ? undefined : Number(v));
+    const commits = c.req.query("commits")?.split(",").filter(Boolean);
+    return c.json({ fights: await listFights(c.env.DB, { commits, since: num(c.req.query("since")), before: num(c.req.query("before")), limit: num(c.req.query("limit")) }) });
   });
 
   // A zone to try fights in: a map made from the options sent (anything missing takes its default),

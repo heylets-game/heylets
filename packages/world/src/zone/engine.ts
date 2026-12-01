@@ -14,6 +14,7 @@ import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD
 import { inDark } from "./light";
 import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
 import { songDefence, songHit, windward } from "./song";
+import type { TurnBegun } from "./metrics";
 import type { Budget, Condition, Roll, RollMod, Rolled, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
 /** This unit's budget, if it is in the middle of its turn in a fight: acting now and not done. */
@@ -37,6 +38,8 @@ export interface Ctx {
    * whoever it touches, as the fight it opens begins, though nobody is in it yet (takesHold).
    */
   opening?: boolean;
+  /** Where each turn begun in this step began among its events, and whose it is: for the combat metrics (metrics.ts). */
+  begun?: TurnBegun[];
   /** Piper's Call: the abilities (`<unit id>:<ability>`) that have already given someone a stack of Inspired this action. */
   piped?: Set<string>;
 }

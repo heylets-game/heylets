@@ -18,6 +18,7 @@ import type { Clime, WorldMap } from "../map";
 import type { FurnishingGrant } from "../drops";
 import type { ZoneMod } from "./mods";
 import type { Lean } from "./geometry";
+import type { FightRecord, FightTally } from "./metrics";
 
 export type Side = "hero" | "enemy";
 
@@ -461,6 +462,8 @@ export interface ZoneState {
    * it in play: there, a turn is always one fighter's alone.
    */
   shareTurns?: boolean;
+  /** The fight on now, tallied for the combat metrics (metrics.ts). Kept only by the server. */
+  tally?: FightTally;
 }
 
 /** A hero walking in: the parts of their sheet a fight needs. */
@@ -833,10 +836,11 @@ export type ZoneEffect = {
   stone?: ZoneMod[];
 };
 
-export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effects: ZoneEffect[] } | { ok: false; error: string };
+/** `fights`: each fight the step ended, all that was done in it, for the server to keep for the combat metrics (metrics.ts). */
+export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effects: ZoneEffect[]; fights: FightRecord[] } | { ok: false; error: string };
 
 /** What a client is sent: the zone, less its dice. */
 /** `dark`: enemies in the fight that stand where the party cannot see them (those out of a fight are not sent at all). */
 /** `loot`: of what there is to loot, each thing holds only what is in it for you (and for your party). */
 /** `party`: the other heroes the player being told plays as well (their account's party), each a hero of their own. */
-export type ZoneView = Omit<ZoneState, "rng" | "seed" | "strolls"> & { you: string; party?: string[]; dark?: string[] };
+export type ZoneView = Omit<ZoneState, "rng" | "seed" | "strolls" | "tally"> & { you: string; party?: string[]; dark?: string[] };

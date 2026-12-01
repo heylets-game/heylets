@@ -10,6 +10,7 @@ import { forcedSalesman } from "./salesmanClock";
 import type { GatherStatus } from "../server/gather";
 import type { SittingPaid } from "../server/fishing";
 import type { FishStock } from "../server/fishmarket";
+import type { CommitRow, FightRow } from "../server/metrics";
 import type { BaitCounter } from "../server/bait";
 import type { FlotsamTaken } from "../server/flotsam";
 import type { DealerView, HeldContractView } from "../server/dealer";
@@ -412,4 +413,8 @@ export const api = {
   devGear: (ref: string, rarity: string, level: number) => request<{ item: ItemDef }>("/api/dev/gear", { ref, rarity, level }),
   /** Add some of one material to your pack, or take it with a negative amount. */
   devMaterial: (kind: string, qty: number) => request<{ kind: string; qty: number }>("/api/dev/material", { kind, qty }),
+  /** The combat metrics (server/metrics.ts): the commits fights were kept on, and the commit the server is running. */
+  devMetricsCommits: () => request<{ running: { sha: string; branch: string | null; dirty: boolean }; commits: CommitRow[] }>("/api/dev/metrics/commits"),
+  /** The fights kept on these commits, newest first. */
+  devMetricsFights: (commits: string[]) => request<{ fights: FightRow[] }>(`/api/dev/metrics/fights?commits=${commits.map(encodeURIComponent).join(",")}`),
 };

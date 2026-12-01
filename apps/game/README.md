@@ -79,6 +79,7 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | `…/lodestone.ts`, `stonecraft.ts`, `lapidary.ts`, `townchest.ts` | Charters (lodestones, in the code and in stored data), working them at Charter & Trade (the Lapidary, in the code), what its keeper pays for gems, and the crew's shared chest |
 | `…/map.ts` | Tiles, places (`Poi`) and weighted pathfinding, shared by every map |
 | `…/harbor.ts` | The Harbor map, path check and message types |
+| `…/zone/metrics.ts`, `apps/game/src/server/metrics.ts`, `src/client/metrics/` | The combat metrics: each fight tallied from its events as it goes (`tallyStep`, kept on the state as `tally`, never sent to a client), handed to the server when it ends (`ZoneStep.fights`), kept in D1 (`combat_fights`) with the commit the server was running (`scripts/build-commit.ts`, `virtual:build-commit`), and read on the dev toolbox's Metrics tab (`MetricsPage.tsx`, sums and exports in `aggregate.ts`) |
 | `…/hero.ts`, `progression.ts`, `classabilities.ts`, `content.ts` | A hero as a fight sees one, levelling, class abilities, and the tables of weapons, abilities and enemies |
 | `…/gear.ts`, `carry.ts` | Slots, rarities, item generation, armor, gear powers (`PERK_INFO`, `perksOf`), prices and the stall's stock; the pack and what fits in it |
 | `…/hut.ts`, `…/hutroom.ts` | Hut materials, furnishings and tiers; the walk-in room, placement and its message types |
