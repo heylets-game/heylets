@@ -7,27 +7,9 @@
 import type { FightRecord } from "@gantt-quest/world";
 import { BUILD_COMMIT } from "virtual:build-commit";
 import { BUILD_ID } from "../build";
+import { fightFromRow, type FightRow, type FightRowSql } from "./metricsRow";
 
-/** One fight as the page gets it. */
-export interface FightRow {
-  id: string;
-  recordedAt: number;
-  commit: string;
-  branch: string | null;
-  dirty: boolean;
-  build: string;
-  environment: string;
-  zone: string;
-  crewId: string | null;
-  outcome: string;
-  rounds: number;
-  level: number;
-  heroes: number;
-  enemies: number;
-  flags: string[];
-  version: number;
-  record: FightRecord;
-}
+export type { FightRow };
 
 /** One commit fights were played on: how many, when the first and last were, and (if this build knows it) its subject. */
 export interface CommitRow {
@@ -67,26 +49,6 @@ export function fightStatements(
   });
 }
 
-interface Row {
-  id: string;
-  recorded_at: number;
-  commit_sha: string;
-  branch: string | null;
-  dirty: number;
-  build: string;
-  environment: string;
-  zone_code: string;
-  crew_id: string | null;
-  outcome: string;
-  rounds: number;
-  level: number;
-  heroes: number;
-  enemies: number;
-  flags: string;
-  version: number;
-  record: string;
-}
-
 /**
  * Fights kept, newest first: of these commits (none given: any), ended after `since` and before `before` (epoch ms),
  * at most `limit` (FIGHTS_MAX). A row whose record cannot be read is left out.
@@ -110,22 +72,8 @@ export async function listFights(db: D1Database, q: { commits?: string[]; since?
   const rows = await db
     .prepare(`SELECT * FROM combat_fights ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY recorded_at DESC LIMIT ${limit}`)
     .bind(...args)
-    .all<Row>();
-  const out: FightRow[] = [];
-  for (const r of rows.results) {
-    let record: FightRecord;
-    try {
-      record = JSON.parse(r.record) as FightRecord;
-    } catch {
-      continue;
-    }
-    out.push({
-      id: r.id, recordedAt: r.recorded_at, commit: r.commit_sha, branch: r.branch, dirty: r.dirty === 1, build: r.build, environment: r.environment,
-      zone: r.zone_code, crewId: r.crew_id, outcome: r.outcome, rounds: r.rounds, level: r.level, heroes: r.heroes, enemies: r.enemies,
-      flags: r.flags ? r.flags.split(",") : [], version: r.version, record,
-    });
-  }
-  return out;
+    .all<FightRowSql>();
+  return rows.results.flatMap((r) => fightFromRow(r) ?? []);
 }
 
 /** Every commit fights were kept on, the latest played first, named from this build's own history where it reaches. */

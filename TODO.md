@@ -95,8 +95,6 @@ line off once it is done.
 
 ## Combat metrics
 
-- Fights are kept on every deployment (`combat_fights`), but read only on a development one (`/api/dev/metrics/*`,
-  the dev toolbox): production's playtests need an admin view, or an export, to be read.
 - Not tallied yet: AP spent (the step's budgets, not its events), and harm from the ground or weather nobody laid
   (it counts as taken, not dealt).
 

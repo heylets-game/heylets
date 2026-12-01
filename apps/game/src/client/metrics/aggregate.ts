@@ -5,7 +5,7 @@
 // sums. A new figure is a new line there; the page, the sort and the CSV take it from that.
 
 import type { AbilityTally, FightRecord, UnitTally } from "@gantt-quest/world";
-import type { FightRow } from "../../server/metrics";
+import type { FightRow } from "../../server/metricsRow";
 
 export type { FightRow };
 
