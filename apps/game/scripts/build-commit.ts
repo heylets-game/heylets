@@ -9,6 +9,7 @@
 // that ships changes.
 
 import { execFileSync } from "node:child_process";
+import { unwatchFile, watchFile } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
@@ -92,20 +93,26 @@ export function buildCommit(): Plugin {
     configureServer(server) {
       const paths = gitPaths();
       if (!paths) return;
-      server.watcher.add(paths.headLog);
       const ships = (file: string) => {
         const rel = relative(paths.root, file).replace(/\\/g, "/");
         return SHIPS.some((p) => rel === p || rel.startsWith(p + "/"));
       };
+      // An edit to code that ships: read again on the next import (the edit itself reloads whatever imports it).
       server.watcher.on("all", (_event, file) => {
-        const moved = resolve(file) === resolve(paths.headLog);
-        if (!moved && !ships(file)) return;
+        if (!ships(file)) return;
         read = null;
         invalidate(server);
-        // A file that ships reloads what imports it by itself; a commit alone changes no file Vite serves, so the
-        // Worker is told to start again (it reloads its rooms from D1 and storage, as after any edit).
-        if (moved) for (const env of Object.values(server.environments)) if (env.name !== "client") env.hot.send({ type: "full-reload" });
       });
+      // A commit, merge, checkout or reset. Vite's own watcher leaves .git alone, so the HEAD log is watched here. It
+      // changes no file Vite serves, so the Worker is told to start again (it reloads its rooms from D1 and storage,
+      // as after any edit).
+      const moved = () => {
+        read = null;
+        invalidate(server);
+        for (const env of Object.values(server.environments)) if (env.name !== "client") env.hot.send({ type: "full-reload" });
+      };
+      watchFile(paths.headLog, { interval: 1000 }, moved);
+      server.httpServer?.once("close", () => unwatchFile(paths.headLog, moved));
     },
   };
 }
