@@ -15,7 +15,7 @@
 //                 go to the fight UI lab (zone/FightUiLab.tsx); hold the time of day and the
 //                 weather where you want them, and see what the audio engine
 //                 is doing. Your own tab only.
-//   Characters/Gear  set your hero's level (or the whole party's); add gold to your hero's purse, or take it away; put a
+//   Characters/Items  set your hero's level (or the whole party's); add gold to your hero's purse, or take it away; put a
 //                 chosen piece of gear, or some of a material, in your
 //                 hero's pack, or take a material away.
 //   Maps/combat   make a zone (a map to walk and fight on) and walk into it;
@@ -55,7 +55,7 @@ const TAB_KEY = "gq.dev.tab";
 const FOLDED_KEY = "gq.dev.folded";
 const TABS = [
   ["av", "Audio/visual"],
-  ["items", "Characters/Gear"],
+  ["items", "Characters/Items"],
   ["maps", "Maps/combat"],
   ["metrics", "Metrics"],
 ] as const;
