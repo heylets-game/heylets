@@ -8,8 +8,9 @@
 //
 // Each returns what it did, or a sentence saying why it did not.
 
-import { RARITIES, RESOURCE_KINDS, RESOURCE_LABEL, addedSlots, carryProblem, itemCells, itemOfRef, makeRng, type ItemDef, type Rarity, type ResourceKind } from "@gantt-quest/world";
+import { MAX_LEVEL, RARITIES, RESOURCE_KINDS, RESOURCE_LABEL, addedSlots, carryProblem, itemCells, itemOfRef, makeRng, toLevel, type ItemDef, type Rarity, type ResourceKind } from "@gantt-quest/world";
 import { carryState, getCharacter, insertItem, resourceStatements, type Env } from "./db";
+import { statsOf } from "./db/rows";
 
 /** Whether this deployment hands out the dev toolbox and answers its routes. */
 export const isDev = (env: Pick<Env, "ENVIRONMENT">) => env.ENVIRONMENT === "dev";
@@ -63,4 +64,24 @@ export async function seedMaterial(db: D1Database, playerId: string, kind: unkno
   if (full) return full;
   await db.batch(resourceStatements(db, playerId, { [k]: qty }));
   return { kind: k, qty: (await held())?.qty ?? 0 };
+}
+
+/**
+ * Take each of these heroes straight to `level` (world toLevel): up, as levelling would; down, what those levels gave
+ * taken back off (or their stats reset to it, should they have placed more free points than it gives). No XP into it.
+ * Returns each hero as they are now; a hero with no active character is left out.
+ */
+export async function seedLevel(db: D1Database, heroes: readonly string[], level: unknown): Promise<{ heroes: { id: string; name: string; level: number }[] } | string> {
+  if (!whole(level) || level < 1 || level > MAX_LEVEL) return `Give a level from 1 to ${MAX_LEVEL}.`;
+  const rows = (await Promise.all(heroes.map((id) => getCharacter(db, id)))).filter((c) => c?.status === "active");
+  if (rows.length === 0) return NO_HERO;
+  const done = rows.map((c) => ({ c: c!, next: toLevel({ classId: c!.class_id, level: c!.level, xp: c!.xp, stats: statsOf(c!), unspent: c!.unspent_points }, level) }));
+  await db.batch(
+    done.map(({ c, next }) =>
+      db
+        .prepare("UPDATE characters SET level = ?, xp = ?, str = ?, int_stat = ?, vit = ?, agi = ?, dex = ?, wis = ?, unspent_points = ? WHERE player_id = ? AND status = 'active'")
+        .bind(next.level, next.xp, next.stats.str, next.stats.int_stat, next.stats.vit, next.stats.agi, next.stats.dex, next.stats.wis, next.unspent, c.player_id),
+    ),
+  );
+  return { heroes: done.map(({ c, next }) => ({ id: c.player_id, name: c.name, level: next.level })) };
 }

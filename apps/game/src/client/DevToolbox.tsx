@@ -15,7 +15,7 @@
 //                 go to the fight UI lab (zone/FightUiLab.tsx); hold the time of day and the
 //                 weather where you want them, and see what the audio engine
 //                 is doing. Your own tab only.
-//   Items         add gold to your hero's purse, or take it away; put a
+//   Items         set your hero's level (or the whole party's); add gold to your hero's purse, or take it away; put a
 //                 chosen piece of gear, or some of a material, in your
 //                 hero's pack, or take a material away.
 //   Maps/combat   make a zone (a map to walk and fight on) and walk into it;
@@ -35,7 +35,7 @@
 
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { GEAR_BASES, HERO_CLASSES, RARITIES, RESOURCE_KINDS, SLOTS, SLOT_LABEL, WEAPONS, slotOfRef, type Rarity, type ResourceKind, type Slot } from "@gantt-quest/world";
+import { GEAR_BASES, HERO_CLASSES, MAX_LEVEL, RARITIES, RESOURCE_KINDS, SLOTS, SLOT_LABEL, WEAPONS, slotOfRef, type Rarity, type ResourceKind, type Slot } from "@gantt-quest/world";
 import { api, type Me } from "./api";
 import { SkyControls, SoundReadout } from "./audio/SoundButton";
 import { itemName, label } from "./labels";
@@ -255,6 +255,8 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
           {tab === "maps" && (me.character?.status === "active" ? <MapsTab /> : <p className="muted">Create a character first: there is no hero to walk in.</p>)}
           {tab === "items" && <Seeding key="items" me={me} refresh={refresh}>{(seed) => (
             <>
+              <h4>Level</h4>
+              <LevelSeed me={me} seed={seed} />
               <h4>Gold</h4>
               <GoldSeed me={me} seed={seed} />
               <ItemSeed me={me} seed={seed} />
@@ -314,6 +316,36 @@ function Seeding({ me, refresh, children }: { me: Me; refresh(): Promise<void>; 
 const count = (n: number) => n.toLocaleString("en");
 /** A whole number above nothing from a field, or null if it is not one. */
 const wholeOf = (text: string) => (/^\d+$/.test(text.trim()) && Number(text) > 0 ? Number(text) : null);
+
+/**
+ * Take the hero straight to a level, or every hero in their party with them. Up, as levelling would (their class stat
+ * and free points for each level); down, those taken back off (or their stats reset, if they placed more free points
+ * than the level gives). XP starts the level over. A map they are on reads them again, though not in a fight.
+ */
+function LevelSeed({ me, seed }: { me: Me; seed: Seed }) {
+  const c = me.character!;
+  const [level, setLevel] = useState(String(c.level));
+  const n = wholeOf(level);
+  const ok = n !== null && n <= MAX_LEVEL;
+  const set = (party: boolean) =>
+    seed(() => api.devLevel(n!, party), (r) => `${r.heroes.map((h) => h.name).join(", ")} ${r.heroes.length === 1 ? "is" : "are"} now level ${r.heroes[0]?.level ?? n}.`);
+  return (
+    <>
+      <p>
+        {c.name} is level <strong>{c.level}</strong>.
+      </p>
+      <div className="dev-row">
+        <input type="number" min={1} max={MAX_LEVEL} value={level} aria-label="Level" onChange={(e) => setLevel(e.target.value)} />
+        <button className="small primary" disabled={!ok} onClick={() => set(false)}>
+          Set
+        </button>
+        <button className="small" disabled={!ok} onClick={() => set(true)} title="This hero and every hero in their party">
+          Set whole party
+        </button>
+      </div>
+    </>
+  );
+}
 
 function GoldSeed({ me, seed }: { me: Me; seed: Seed }) {
   const c = me.character!;

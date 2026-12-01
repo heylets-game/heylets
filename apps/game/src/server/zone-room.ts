@@ -226,6 +226,13 @@ export class ZoneRoom extends DurableObject<Env> {
     return refused;
   }
 
+  /** A hero read again from their sheet as it is now (their gear, their level). In a fight the reducer leaves them as they were. */
+  private async resheet(playerId: string): Promise<void> {
+    await this.load();
+    const hero = await heroInitFor(this.env.DB, playerId);
+    if (hero) await this.apply({ type: "join", hero: zoneHero(hero, await consumablesOf(this.env.DB, playerId)) });
+  }
+
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade") !== "websocket") {
       // A trade changed: tell the player it concerns to look again, if they are here and connected.
@@ -237,6 +244,15 @@ export class ZoneRoom extends DurableObject<Env> {
         const ids = Array.isArray(body?.ids) ? body.ids.filter((id): id is string => typeof id === "string" && id.length <= 64).slice(0, 32) : [];
         const bench = new Set([...((await this.ctx.storage.get<string[]>("bench")) ?? []), ...ids]);
         await this.ctx.storage.put("bench", [...bench]);
+        return new Response(null, { status: 204 });
+      }
+      // A hero's sheet changed elsewhere (the dev toolbox set their level): each named hero here is read again.
+      if (url.pathname === "/sheet") {
+        const ids = url.searchParams.getAll("hero").slice(0, 32);
+        await this.serial(async () => {
+          const zone = await this.load().catch(() => null);
+          for (const id of ids) if (zone?.units.some((u) => u.id === id && u.side === "hero")) await this.resheet(id);
+        });
         return new Response(null, { status: 204 });
       }
       if (url.pathname !== "/trades") return new Response("expected websocket", { status: 426 });
@@ -305,11 +321,7 @@ export class ZoneRoom extends DurableObject<Env> {
     const playerId = typeof msg.as === "string" && seat.party?.includes(msg.as) ? msg.as : seat.playerId;
     if (msg.type === "sheet") {
       // Gear was changed in the bag: the hero is read again. In a fight the reducer leaves them as they were.
-      await this.serial(async () => {
-        await this.load();
-        const hero = await heroInitFor(this.env.DB, playerId);
-        if (hero) await this.apply({ type: "join", hero: zoneHero(hero, await consumablesOf(this.env.DB, playerId)) });
-      });
+      await this.serial(() => this.resheet(playerId));
       return;
     }
     if (msg.type === "emote") return this.serial(() => this.emote(playerId, msg.emote));

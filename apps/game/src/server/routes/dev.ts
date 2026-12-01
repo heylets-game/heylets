@@ -7,7 +7,8 @@
 import { makeRng, rollStone, zoneOptions } from "@gantt-quest/world";
 import { chartFor, devClearNode, devResetChart } from "../atlas";
 import { crewFor, getCharacter, refreshHarbor } from "../db";
-import { isDev, seedGear, seedGold, seedMaterial } from "../dev";
+import { isDev, seedGear, seedGold, seedLevel, seedMaterial } from "../dev";
+import { partyOf } from "../party";
 import { gainStone } from "../lodestones";
 import { BUILD_COMMIT } from "virtual:build-commit";
 import { listFights, metricsCommits } from "../metrics";
@@ -59,6 +60,21 @@ export function devRoutes(app: GameApp): void {
     const body = await c.req.json<{ ref?: unknown; rarity?: unknown; level?: unknown }>().catch(() => ({}) as { ref?: unknown; rarity?: unknown; level?: unknown });
     const result = await seedGear(c.env.DB, c.get("player").id, body);
     return typeof result === "string" ? c.json({ error: result }, 409) : c.json(result);
+  });
+
+  // Set the level of the hero acted as, or (`party`) of every hero in their party too (server/dev.ts seedLevel). A map
+  // any of them is on reads them again, and the Harbor's roster shows it.
+  app.post("/api/dev/level", async (c) => {
+    const me = c.get("player").id;
+    const body = await c.req.json<{ level?: unknown; party?: unknown }>().catch(() => ({}) as { level?: unknown; party?: unknown });
+    const heroes = [me, ...(body.party === true ? await partyOf(c.env.DB, me) : [])];
+    const result = await seedLevel(c.env.DB, heroes, body.level);
+    if (typeof result === "string") return c.json({ error: result }, 409);
+    const ids = result.heroes.map((h) => h.id);
+    const zones = await c.env.DB.prepare(`SELECT DISTINCT code FROM zone_presence WHERE player_id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all<{ code: string }>();
+    const told = zones.results.map((z) => c.env.ZONE_ROOM.get(c.env.ZONE_ROOM.idFromName(z.code)).fetch(`https://zone/sheet?${ids.map((id) => `hero=${encodeURIComponent(id)}`).join("&")}`));
+    await Promise.all([...told, crewFor(c.env.DB, me).then((crew) => refreshHarbor(c.env, crew?.id ?? null))]).catch((err) => console.warn("dev:level-tell-failed", { err: err instanceof Error ? err.message : String(err) }));
+    return c.json(result);
   });
 
   app.post("/api/dev/material", async (c) => {

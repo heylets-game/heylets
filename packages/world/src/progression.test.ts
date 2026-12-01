@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CREATION_FREE_POINTS, DEFAULT_STATS, STARTING_STATS } from "@gantt-quest/core";
-import { MAX_LEVEL, applyXp, atMaxLevel, barPixels, creationPicks, healthBand, heroAtLevel, startingStats, xpProgress, xpToNext } from "./index";
+import { MAX_LEVEL, applyXp, atMaxLevel, barPixels, creationPicks, healthBand, heroAtLevel, startingStats, toLevel, xpProgress, xpToNext } from "./index";
 
 describe("progression", () => {
   it("starts a hero on their class's stats, with nothing rolled", () => {
@@ -106,5 +106,34 @@ describe("overhead plate", () => {
     expect(atMaxLevel(19)).toBe(false);
     expect(xpToNext(20)).toBe(0);
     expect(xpProgress(20, 0)).toBe(1);
+  });
+});
+
+describe("taking a hero straight to a level", () => {
+  const fresh = (classId: string) => ({ classId, level: 1, xp: 40, ...heroAtLevel(classId, 1) });
+
+  it("goes up as levelling by XP would, keeping what they placed, with no XP into the new level", () => {
+    const placed = { ...fresh("qa_paladin"), stats: { ...fresh("qa_paladin").stats, dex: fresh("qa_paladin").stats.dex + 2 }, unspent: CREATION_FREE_POINTS - 2 };
+    let byXp: ReturnType<typeof applyXp> = { ...placed, xp: 0, levelsGained: 0 };
+    while (byXp.level < 7) byXp = applyXp(byXp, xpToNext(byXp.level));
+    expect(toLevel(placed, 7)).toEqual({ classId: "qa_paladin", level: 7, xp: 0, stats: byXp.stats, unspent: byXp.unspent });
+  });
+
+  it("comes back down by taking off what those levels gave, and is the same hero again", () => {
+    const placed = { ...fresh("staff_sage"), stats: { ...fresh("staff_sage").stats, wis: fresh("staff_sage").stats.wis + 1 }, unspent: CREATION_FREE_POINTS - 1 };
+    const up = toLevel(placed, 12);
+    expect(toLevel(up, 1)).toEqual({ ...placed, xp: 0 });
+  });
+
+  it("is reset to the level's own stats coming down past free points already placed", () => {
+    const up = toLevel(fresh("qa_paladin"), 10);
+    // Every free point they had at 10 placed on Vitality.
+    const spentAll = { ...up, stats: { ...up.stats, vit: up.stats.vit + up.unspent }, unspent: 0 };
+    expect(toLevel(spentAll, 3)).toEqual({ classId: "qa_paladin", level: 3, xp: 0, ...heroAtLevel("qa_paladin", 3) });
+  });
+
+  it("stays between level 1 and the highest", () => {
+    expect(toLevel(fresh("qa_paladin"), 99).level).toBe(MAX_LEVEL);
+    expect(toLevel(fresh("qa_paladin"), 0).level).toBe(1);
   });
 });

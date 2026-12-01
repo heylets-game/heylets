@@ -301,6 +301,16 @@ describe("ZoneRoom", () => {
     expect(hexDistance(hero(cy.state, "cy").pos, cy.state.start)).toBeLessThanOrEqual(1);
   });
 
+  it("reads a hero on the map again when the server says their sheet changed, and nobody who is not on it", async () => {
+    const { zone, ann } = await arrive();
+    const was = hero(ann.state, "ann").level;
+    sql.prepare("UPDATE characters SET level = level + 5 WHERE player_id = 'ann'").run();
+    const res = await zone.fetch(new Request("https://zone/sheet?hero=ann&hero=bo"));
+    expect(res.status).toBe(204);
+    expect(hero(ann.state, "ann").level).toBe(was + 5);
+    expect(ann.state.units.some((u) => u.id === "bo")).toBe(false);
+  });
+
   it("reads a hero again when their gear changes, but leaves them as they were in a fight", async () => {
     const { zone, ann } = await arrive();
     const sheet = () => zone.webSocketMessage(ann as unknown as WebSocket, JSON.stringify({ type: "sheet" }));

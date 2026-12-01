@@ -3,9 +3,9 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CARRY_BASE, GEAR_BASES, STACK_MAX, WEAPONS, gearRating, itemCells, ratingSpent, itemOfRef, makeRng, slotOfRef } from "@gantt-quest/world";
+import { MAX_LEVEL, heroAtLevel, CARRY_BASE, GEAR_BASES, STACK_MAX, WEAPONS, gearRating, itemCells, ratingSpent, itemOfRef, makeRng, slotOfRef } from "@gantt-quest/world";
 import { carryState } from "../src/server/db";
-import { SEED_MAX, isDev, seedGear, seedGold, seedMaterial } from "../src/server/dev";
+import { SEED_MAX, isDev, seedGear, seedGold, seedLevel, seedMaterial } from "../src/server/dev";
 import { addHero, openDb, type Row } from "./d1";
 
 let sql: DatabaseSync;
@@ -136,5 +136,38 @@ describe("gear by its ref", () => {
       expect(itemCells(item!)).toBeGreaterThan(0);
     }
     expect(itemOfRef(makeRng(7), "qa_paladin", "toString", "rare", 5)).toBeUndefined();
+  });
+});
+
+describe("setting a hero's level", () => {
+  const sheet = (id: string) => one<{ level: number; xp: number; vit: number; unspent_points: number }>("SELECT level, xp, vit, unspent_points FROM characters WHERE player_id = ?", id);
+
+  it("takes each hero named to the level, with no XP into it, and says who it took", async () => {
+    addHero(sql, { id: "bo", name: "Bo", level: 2 });
+    sql.prepare("UPDATE characters SET xp = 30 WHERE player_id IN ('ann', 'bo')").run();
+    const r = await seedLevel(db, ["ann", "bo", "new"], 9);
+    expect(r).toEqual({ heroes: [{ id: "ann", name: "Ann", level: 9 }, { id: "bo", name: "Bo", level: 9 }] });
+    expect(sheet("ann")).toMatchObject({ level: 9, xp: 0 });
+    expect(sheet("bo")).toMatchObject({ level: 9, xp: 0 });
+  });
+
+  it("gives what the levels give going up, and takes it back off coming down", async () => {
+    // A paladin of level 4 as levelling made her, with two of her free points on Vitality.
+    const at4 = heroAtLevel("qa_paladin", 4);
+    const stats = { ...at4.stats, vit: at4.stats.vit + 2 };
+    sql.prepare(`UPDATE characters SET ${Object.keys(stats).map((k) => `${k} = ?`).join(", ")}, unspent_points = ? WHERE player_id = 'ann'`).run(...Object.values(stats), at4.unspent - 2);
+    const was = sheet("ann");
+    await seedLevel(db, ["ann"], 10);
+    const up = sheet("ann");
+    expect(up.unspent_points - was.unspent_points).toBe(heroAtLevel("qa_paladin", 10).unspent - heroAtLevel("qa_paladin", 4).unspent);
+    await seedLevel(db, ["ann"], 4);
+    expect(sheet("ann")).toEqual({ ...was, xp: 0 });
+  });
+
+  it("refuses a level out of range, and a player with no hero", async () => {
+    expect(await seedLevel(db, ["ann"], 0)).toMatch(/from 1 to/);
+    expect(await seedLevel(db, ["ann"], MAX_LEVEL + 1)).toMatch(/from 1 to/);
+    expect(await seedLevel(db, ["ann"], 2.5)).toMatch(/from 1 to/);
+    expect(await seedLevel(db, ["new"], 3)).toBe("Create a character first.");
   });
 });

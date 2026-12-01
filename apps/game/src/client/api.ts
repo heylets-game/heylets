@@ -409,6 +409,8 @@ export const api = {
   /** Make a zone to try fights in, from these options (and a seed, or a fresh one), and get its code. */
   devZone: (options: Record<string, unknown>) => request<{ code: string; seed: string }>("/api/dev/zone", options),
   devGold: (amount: number) => request<{ gold: number }>("/api/dev/gold", { amount }),
+  /** Take the hero acted as (and with `party`, every hero in their party) straight to a level, with no XP into it. */
+  devLevel: (level: number, party: boolean) => request<{ heroes: { id: string; name: string; level: number }[] }>("/api/dev/level", { level, party }),
   /** Put one piece of gear in your pack: a weapon or a base by its ref, at a rarity and level. */
   devGear: (ref: string, rarity: string, level: number) => request<{ item: ItemDef }>("/api/dev/gear", { ref, rarity, level }),
   /** Add some of one material to your pack, or take it with a negative amount. */

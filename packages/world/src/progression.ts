@@ -145,6 +145,22 @@ export function applyXp(p: Progress, amount: number): Progress & { levelsGained:
 }
 
 /**
+ * A hero taken straight to `level` (1 to MAX_LEVEL), with no XP into it: for trying things at a level (the dev toolbox).
+ * Up, each level on the way gives what it always does (applyXp: its class stat, its free points), and what they have
+ * placed stays. Down, the same is taken back off. Should they have placed more of their free points than the level
+ * they come down to gives, their stats are reset to it instead (heroAtLevel: every free point back to place).
+ */
+export function toLevel(p: Progress, level: number): Progress {
+  const to = Math.max(1, Math.min(MAX_LEVEL, Math.floor(level)));
+  const from = heroAtLevel(p.classId, p.level);
+  const want = heroAtLevel(p.classId, to);
+  const stats = statsFrom((k) => p.stats[k] - from.stats[k] + want.stats[k]);
+  const unspent = p.unspent - from.unspent + want.unspent;
+  if (unspent < 0 || STAT_KEYS.some((k) => stats[k] < want.stats[k])) return { ...p, level: to, xp: 0, stats: want.stats, unspent: want.unspent };
+  return { ...p, level: to, xp: 0, stats, unspent };
+}
+
+/**
  * A hero's hit points: 20, 2 a point of Vitality, 3 a level, and what their gear adds to max HP (`extras`). (The old
  * game keeps its own formula in packages/core.)
  */
