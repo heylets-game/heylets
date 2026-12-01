@@ -102,8 +102,8 @@ line off once it is done.
 ## Tests
 
 - `packages/world/src/atlas.test.ts` "has a map environment for every kind of tile the atlas can draw under a
-  place" failed once in a full `pnpm --filter @gantt-quest/world test` run and passes on its own: find what makes it
-  flaky (a timeout under load, or an order dependency).
+  place" failed in full `pnpm --filter @gantt-quest/world test` runs and passes on its own: find what makes it
+  flaky. It took 6.1s when it failed (over the 5s default), so most likely a timeout under load.
 - `packages/world/src/banter.test.ts` "talks about what the crew has been up to, by name, every way of it short
   enough for a bubble" failed once in a full `pnpm --filter @gantt-quest/world test` run and passed alone and on
   the next full run: it loops over 30 game days of banter, so check whether it is a timeout under load.

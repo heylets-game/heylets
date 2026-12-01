@@ -229,7 +229,9 @@ export function createZone(code: string, seed: string, options: ZoneOptions): Zo
  * once and hands it in each time.
  */
 export function zoneView(state: ZoneState, you: string, hidden: readonly string[] = hiddenEnemies(state), party: readonly string[] = []): ZoneView {
-  const { rng: _rng, seed: _seed, loot: _loot, strolls: _strolls, tally: _tally, parked: _parked, ...rest } = state;
+  const { rng: _rng, seed: _seed, loot: _loot, strolls: _strolls, tally: _tally, parked: _parked, ...all } = state;
+  // What a hero brought (their gear piece by piece) is for the combat metrics only.
+  const rest = { ...all, units: all.units.map(({ sheet: _sheet, ...u }) => u) };
   // Of what there is to loot: what is everyone's (a body, a chest) as it stands, and of the spoils only the shares of
   // the one being told and of the party they play.
   const loot = lootFor(state, [you, ...party]);
@@ -271,6 +273,7 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
     ...(hero.traits ? { traits: hero.traits } : {}),
     ...(hero.extras ? { extras: hero.extras } : {}),
     ...(hero.passives ? { passives: hero.passives } : {}),
+    ...(hero.sheet ? { sheet: hero.sheet } : {}),
     conditions: hero.luck && hero.luck > 0 ? [{ kind: "lucky", rounds: UNTIMED_KEEPS, amount: hero.luck }] : [],
     down: false,
     cooldowns: {},
@@ -289,6 +292,7 @@ export function zoneHero(sheet: HeroSheet, items?: Partial<Record<Throwable, num
     ...(sheet.traits ? { traits: sheet.traits } : {}),
     ...(sheet.extras ? { extras: sheet.extras } : {}),
     ...(sheet.passives ? { passives: sheet.passives } : {}),
+    ...(sheet.worn ? { sheet: { base: { ...sheet.base }, worn: sheet.worn, ...(sheet.fed ? { fed: sheet.fed } : {}) } } : {}),
     maxHp: maxHpFor(stats, sheet.level, sheet.extras),
     classAbilities: classAbilitiesOf(sheet.classId, sheet.level, sheet.abilityLoadout),
     ...(items ? { items: cleanItems(items) } : {}),
@@ -1181,6 +1185,8 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     const abilities = withClassAbilities(weapon.abilities, op.abilities.filter((a) => pool.has(a)));
     const item = weaponItem(weapon.id);
     Object.assign(u, { kind: op.classId, level, stats: sheet.stats, maxHp: sheet.maxHp, hp: sheet.maxHp, cooldowns: {}, devKit: true });
+    // Fought in a dev kit, not in what they brought: the metrics are not to read their gear as what made the numbers.
+    delete u.sheet;
     u.outfit = { ...u.outfit, main_hand: { icon: item.icon, ref: item.ref, rarity: item.rarity } };
     // A torch swung in the main hand stays there: the new weapon is what is taken up when it goes.
     if (u.torchHand === "main") u.stowed = abilities;
@@ -1241,6 +1247,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
       const sheet = standInHero(u.kind, u.id, level);
       if (!sheet) continue;
       Object.assign(u, { level, stats: sheet.stats, maxHp: sheet.maxHp, devKit: true });
+      delete u.sheet;
       if (!u.down) u.hp = sheet.maxHp;
     }
   } else if (op.op === "set_turn") {
@@ -1381,7 +1388,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       // Back again, perhaps with different gear: the sheet is refreshed, and where they stand and how hurt they are is kept.
       // Not in a fight, though: that is fought in the gear it was started in. Nor a hero given a dev kit.
       if (inFight(state, here.id) || here.devKit) return null;
-      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, maxHp: hero.maxHp });
+      Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp });
       // A torch swung in the main hand stays there: the new weapon is what is taken up when it goes.
       if (here.torchHand === "main") here.stowed = heroAbilities(hero);
       else here.abilities = heroAbilities(hero);

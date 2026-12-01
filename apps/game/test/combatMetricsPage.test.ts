@@ -89,6 +89,32 @@ describe("the combat metrics page's sums", () => {
     expect(abilitiesCsv(rows).trim().split("\r\n")).toHaveLength(1 + 3);
   });
 
+  it("puts each unit's stats and each piece of its gear in columns, on its own rows and its abilities'", () => {
+    const stats = { str: 5, int_stat: 1, vit: 3, agi: 2, dex: 1, wis: 1 };
+    const ann = unit({
+      id: "ann", side: "hero", kind: "paladin", level: 4, stats, baseStats: { ...stats, str: 3 }, fed: "stew",
+      gear: { main_hand: { ref: "mace", rarity: "rare", name: "Fine Mace", tier: 4, stats: { str: 2 } } },
+      abilities: { bash: ability({ uses: 1 }) },
+    });
+    const base = fight("g", [ann]);
+    const geared = [{ ...base, record: { ...base.record, zone: { ...base.record.zone, tier: 3 } } }];
+    const read = (csv: string) => {
+      // A cell may be quoted (the gear's JSON), with commas and doubled quotes inside.
+      const cells = (line: string) => [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map((m) => m[1].replace(/^"|"$/g, "").replace(/""/g, '"'));
+      const [head, row] = csv.trim().split("\r\n").map(cells);
+      return (k: string) => row[head.indexOf(k)];
+    };
+    for (const cell of [read(unitsCsv(geared)), read(abilitiesCsv(geared))]) {
+      expect(cell("map_tier")).toBe("3");
+      expect(cell("stats.str")).toBe("5");
+      expect(cell("baseStats.str")).toBe("3");
+      expect(cell("fed")).toBe("stew");
+      expect(cell("gear.main_hand.ref")).toBe("mace");
+      expect(cell("gear.main_hand.rarity")).toBe("rare");
+      expect(cell("gear.main_hand.tier")).toBe("4");
+    }
+  });
+
   it("quotes what a CSV cell needs quoting", () => {
     expect(toCsv(["a", "b"], [["x,y", 'say "hi"'], [null, { k: 1 }]])).toBe('a,b\r\n"x,y","say ""hi"""\r\n,"{""k"":1}"\r\n');
   });

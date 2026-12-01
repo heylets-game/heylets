@@ -2,7 +2,7 @@
 // (zone/zone.ts builds its heroes from a HeroSheet).
 
 import type { Stats } from "@gantt-quest/core";
-import { isLanternHelm, loadoutOf, outfitOf, traitsOf, type GearPassive, type ItemDef, type Outfit } from "./gear";
+import { isLanternHelm, loadoutOf, outfitOf, traitsOf, wornOf, type GearPassive, type ItemDef, type Outfit, type WornPiece } from "./gear";
 import type { Extras, Traits } from "./gearstats";
 
 /** The parts of a hero that decide how they fight. */
@@ -18,6 +18,8 @@ export interface HeroSheet {
   weapon: string;
   /** What the hero is visibly wearing, for drawing them. */
   outfit?: Outfit;
+  /** Every piece they wear, shown or hidden, with its tier, stats and trait: for the combat metrics. */
+  worn?: WornPiece[];
   /** A lantern helm on the head, shown or hidden (isLanternHelm): it lights the dark round them in the caves. */
   lantern?: boolean;
   /** Traits from what the hero wears, shown or hidden, each with its strength (gear.ts traitsOf). Absent when there are none. */
@@ -39,7 +41,7 @@ export interface HeroInit extends HeroSheet {
 }
 
 /** What equipped items contribute to a hero. With no weapon in hand the hero is unarmed (`weapon` is ""), and fights with bare hands. */
-export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bonus" | "weapon" | "outfit" | "lantern" | "traits" | "extras" | "passives"> {
+export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bonus" | "weapon" | "outfit" | "worn" | "lantern" | "traits" | "extras" | "passives"> {
   const loadout = loadoutOf(worn);
   // The hat as worn, hidden or not: a hidden lantern helm is not drawn, but still lights the way.
   const hat = worn.find((i) => i.slot === "helmet");
@@ -48,6 +50,7 @@ export function gearSheet(classId: string, worn: ItemDef[]): Pick<HeroSheet, "bo
     bonus: loadout.bonus,
     weapon: loadout.weapon ?? "",
     outfit: outfitOf(worn),
+    worn: wornOf(worn),
     // A Miner's Lamp lights the way as a lantern helm does.
     ...((hat && isLanternHelm(classId, hat)) || traits.lamp ? { lantern: true } : {}),
     ...(Object.keys(traits).length > 0 ? { traits } : {}),

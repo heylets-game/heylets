@@ -817,6 +817,26 @@ export function loadoutOf(worn: ItemDef[]): Loadout {
  */
 export type Outfit = Partial<Record<Slot, { icon: string; ref: string; rarity: Rarity }>> & { appearance?: Appearance };
 
+/** One piece a hero wears, as the combat metrics keep it (zone/metrics.ts): what it is, how strong, and what it gives. */
+export interface WornPiece {
+  slot: Slot;
+  ref: string;
+  name: string;
+  rarity: Rarity;
+  tier: number;
+  stats: Partial<Stats>;
+  upgrades?: number;
+  traits?: Traits;
+  hidden?: boolean;
+}
+
+/** Every piece a hero wears, shown or hidden. */
+export const wornOf = (equipped: readonly ItemDef[]): WornPiece[] =>
+  equipped.map((i) => ({
+    slot: i.slot, ref: i.ref, name: i.name, rarity: i.rarity, tier: i.tier, stats: { ...i.statBonus },
+    ...(i.upgrades ? { upgrades: i.upgrades } : {}), ...(i.traits ? { traits: { ...i.traits } } : {}), ...(i.hidden ? { hidden: true } : {}),
+  }));
+
 export function outfitOf(equipped: ItemDef[]): Outfit {
   const out: Outfit = {};
   // Hidden gear is worn for what it does, not for how it looks. What is in the hands is always shown.

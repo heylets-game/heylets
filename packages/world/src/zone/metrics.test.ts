@@ -144,6 +144,12 @@ describe("a fight's tally", () => {
   it("is kept through a real fight, never shown to a player, and handed over when the fight is won", () => {
     let { state, foe } = setUp();
     unit(state, foe).hp = unit(state, foe).maxHp = 30;
+    const sheet = {
+      base: { str: 3, int_stat: 1, vit: 2, agi: 1, dex: 1, wis: 1 },
+      worn: [{ slot: "main_hand" as const, ref: "mace", name: "Fine Mace", rarity: "rare" as const, tier: 4, stats: { str: 2 }, upgrades: 1, hidden: true }],
+      fed: "stew",
+    };
+    unit(state, "ann").sheet = sheet;
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
     const fights: FightRecord[] = [];
     const step = (action: ZoneAction) => {
@@ -160,6 +166,7 @@ describe("a fight's tally", () => {
       if (!state.encounter) break;
       expect(state.tally).toBeDefined();
       expect(zoneView(state, "ann")).not.toHaveProperty("tally");
+      expect(zoneView(state, "ann").units.find((u) => u.id === "ann")).not.toHaveProperty("sheet");
       step({ type: "end_turn", by: "ann", unit: "ann" });
     }
     expect(state.encounter).toBeNull();
@@ -177,5 +184,7 @@ describe("a fight's tally", () => {
     expect(ann.abilities.bash.uses).toBe(ann.abilities.bash.attacks);
     expect(ann.abilities.block.shielding).toBeGreaterThan(0);
     expect(ann.initiative).not.toBeNull();
+    // What she brought, piece by piece (a hidden one too), and her stats without it.
+    expect(ann).toMatchObject({ level: 1, baseStats: sheet.base, fed: "stew", gear: { main_hand: { ref: "mace", rarity: "rare", tier: 4, stats: { str: 2 }, upgrades: 1, hidden: true } } });
   });
 });

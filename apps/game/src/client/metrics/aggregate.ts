@@ -317,17 +317,26 @@ export function tableCsv<S>(lead: { label: string; value: (r: S) => string }[], 
 }
 
 /** The fight's own columns, on every flat row. */
-const FIGHT_HEAD = ["fight", "recorded_at", "commit", "branch", "dirty", "environment", "zone", "map_level", "outcome", "rounds", "heroes", "enemies", "flags"];
-const fightCells = (f: FightRow) => [f.id, new Date(f.recordedAt).toISOString(), f.commit, f.branch, f.dirty, f.environment, f.zone, f.level, f.outcome, f.rounds, f.heroes, f.enemies, f.flags.join(" ")];
+const FIGHT_HEAD = ["fight", "recorded_at", "commit", "branch", "dirty", "environment", "zone", "map_level", "map_tier", "outcome", "rounds", "heroes", "enemies", "flags"];
+const fightCells = (f: FightRow) => [f.id, new Date(f.recordedAt).toISOString(), f.commit, f.branch, f.dirty, f.environment, f.zone, f.level, f.record.zone.tier, f.outcome, f.rounds, f.heroes, f.enemies, f.flags.join(" ")];
 
-/** Every number of a unit's tally, flattened: `attack.hit`, `saves.forced`. Records by kind and the gear stay JSON. */
+/**
+ * Every number of a unit's tally, flattened: `attack.hit`, `saves.forced`, `stats.str`, `baseStats.vit`. Each piece of
+ * gear gets its own columns too (`gear.main_hand.ref`, `.rarity`, `.tier`), and the whole of it stays in `gear` as JSON,
+ * as the records by kind do.
+ */
 function flatUnit(u: UnitTally): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(u)) {
     if (k === "abilities") continue;
-    if (v && typeof v === "object" && !Array.isArray(v) && ["attack", "defence", "saves", "shoves"].includes(k)) {
+    if (v && typeof v === "object" && !Array.isArray(v) && ["attack", "defence", "saves", "shoves", "stats", "baseStats"].includes(k)) {
       for (const [k2, v2] of Object.entries(v)) out[`${k}.${k2}`] = v2;
     } else out[k] = v;
+  }
+  for (const [slot, piece] of Object.entries(u.gear ?? {})) {
+    out[`gear.${slot}.ref`] = piece.ref;
+    out[`gear.${slot}.rarity`] = piece.rarity;
+    out[`gear.${slot}.tier`] = piece.tier;
   }
   return out;
 }
@@ -341,11 +350,17 @@ export function unitsCsv(rows: readonly FightRow[]): string {
 
 const ABILITY_KEYS = ["uses", "attacks", "hits", "misses", "crits", "fumbles", "damage", "critDamage", "instances", "biggest", "rolled", "absorbed", "allyDamage", "healing", "overheal", "shielding", "saves", "saved", "kills", "conditions"] as const;
 
-/** One row a unit's ability a fight: for a spreadsheet. */
+/** One row a unit's ability a fight: for a spreadsheet. Each row has the unit's stats and gear, as its Units CSV row does. */
 export function abilitiesCsv(rows: readonly FightRow[]): string {
+  const flat = rows.flatMap((f) => f.record.units.map((u) => ({ f, u, kit: kitOf(flatUnit(u)) })));
+  const kitKeys = [...new Set(flat.flatMap((r) => Object.keys(r.kit)))].sort();
   const out: unknown[][] = [];
-  for (const f of rows)
-    for (const u of f.record.units)
-      for (const [id, a] of Object.entries(u.abilities ?? {})) out.push([...fightCells(f), u.id, u.side, u.kind, u.name, u.level, id, a.name, ...ABILITY_KEYS.map((k) => a[k])]);
-  return toCsv([...FIGHT_HEAD, "unit", "side", "kind", "name", "level", "ability", "ability_name", ...ABILITY_KEYS], out);
+  for (const { f, u, kit } of flat)
+    for (const [id, a] of Object.entries(u.abilities ?? {}))
+      out.push([...fightCells(f), u.id, u.side, u.kind, u.name, u.level, id, a.name, ...ABILITY_KEYS.map((k) => a[k]), ...kitKeys.map((k) => kit[k])]);
+  return toCsv([...FIGHT_HEAD, "unit", "side", "kind", "name", "level", "ability", "ability_name", ...ABILITY_KEYS, ...kitKeys], out);
 }
+
+/** Of a unit's flat row, what it fought with: its stats, with and without gear, and its gear piece by piece. */
+const kitOf = (flat: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(flat).filter(([k]) => /^(stats|baseStats|gear)\./.test(k) || k === "fed" || k === "devKit" || k === "boss"));

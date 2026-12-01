@@ -11,7 +11,7 @@ import type { Salvage, SeaThingId } from "../voyage/seathings";
 import type { HexPos, Stats } from "@gantt-quest/core";
 import type { EffectKind, Element, Inflict } from "../content";
 import type { Dice } from "./rules";
-import type { GearPassive, ItemDef, Outfit } from "../gear";
+import type { GearPassive, ItemDef, Outfit, WornPiece } from "../gear";
 import type { Extras, GearTrait, Traits } from "../gearstats";
 import type { ResourceKind, Resources } from "../hut";
 import type { Clime, WorldMap } from "../map";
@@ -103,6 +103,8 @@ export interface Unit {
   extras?: Extras;
   /** What the pieces a hero holds do by being held (HeroSheet.passives): a shield's less damage taken. */
   passives?: GearPassive[];
+  /** A hero: what they brought (ZoneHero.sheet), kept for the combat metrics and never sent to a client (zoneView). */
+  sheet?: UnitSheet;
   conditions: UnitCondition[];
   down: boolean;
   /** Rounds until each ability can be used again. */
@@ -182,6 +184,13 @@ export type SurfaceKind = "poison" | "fire" | "oil" | "water" | "ice" | "slime" 
  * What laid stacks of a condition when it is not whoever is acting: the ground on a hex (burning ground's Burning), or
  * a condition on the bearer (the Curse of Drowning's and the Black Spot's Drowning). Whoever laid that is their maker.
  */
+/** What a hero brought into a map, as the combat metrics keep it: stats without gear, every piece worn, the pub meal eaten today. */
+export interface UnitSheet {
+  base: Stats;
+  worn: WornPiece[];
+  fed?: string;
+}
+
 export type StackSource = { ground: HexPos } | { condition: Condition };
 
 export interface GroundSurface {
@@ -495,6 +504,8 @@ export interface ZoneHero {
   extras?: Extras;
   /** What the pieces they hold do by being held (HeroSheet.passives). */
   passives?: GearPassive[];
+  /** What they brought, for the combat metrics: their stats without gear, every piece they wear, the meal they ate. */
+  sheet?: UnitSheet;
   maxHp: number;
   /** The class abilities they carry in, already checked against their class and level (classabilities.ts), on top of the weapon's. */
   classAbilities?: string[];

@@ -26,7 +26,9 @@
 // A record is one fight. Read across many of them (the dev tools' metrics page), it says how hard each hero hits
 // with each ability, how often each enemy kind lands its blows, how many turns it lasts, and so on.
 
-import { posKey, type HexPos } from "@gantt-quest/core";
+import { posKey, type HexPos, type Stats } from "@gantt-quest/core";
+import { ENEMIES } from "../content";
+import type { WornPiece } from "../gear";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 
 /** Bumped when the shape of a record changes, so old records can be read for what they are. */
@@ -80,9 +82,20 @@ export interface UnitTally {
   level: number;
   maxHp: number;
   armor: number;
+  /** A hero's stats as they fought with them: with gear and today's meal. */
   stats?: Unit["stats"];
-  /** What a hero wore, by slot: the piece's ref and rarity. */
-  gear?: Record<string, { ref: string; rarity: string }>;
+  /** A hero's stats without gear or meal, and the pub meal they ate today (PUB_MENU id). */
+  baseStats?: Stats;
+  fed?: string;
+  /**
+   * What a hero wore, by slot, shown or hidden: the piece's ref and rarity, and (records kept since) its name, tier,
+   * stats, smithy upgrades and trait. A hero in a dev kit has only what is drawn on them.
+   */
+  gear?: Record<string, { ref: string; rarity: string } & Partial<Omit<WornPiece, "slot" | "ref" | "rarity">>>;
+  /** A dev kit (dev tools): their level, stats and weapon set by hand, not by what they brought. */
+  devKit?: boolean;
+  /** An enemy kind that is a boss (EnemyDef `boss`). */
+  boss?: boolean;
   traits?: Unit["traits"];
   passives?: Unit["passives"];
   abilitiesKnown: string[];
@@ -145,7 +158,8 @@ export interface FightRecord {
   /** `unfinished`: it was still on when another began, or the encounter went with no end told (a dev switch). */
   outcome: "victory" | "defeat" | "fled" | "unfinished";
   rounds: number;
-  zone: { code: string; level: number; biome: string; size: string; party: number; sizedFor: number; site?: string; voyage: boolean; delve: boolean };
+  /** `tier`: on a map the atlas made, how many rings out from the Harbor it lies. */
+  zone: { code: string; level: number; tier?: number; biome: string; size: string; party: number; sizedFor: number; site?: string; voyage: boolean; delve: boolean };
   /** Dev switches that were on at any point of it: a fight under any of these is no fair sample. */
   flags: string[];
   units: UnitTally[];
@@ -191,19 +205,25 @@ const emptyAbility = (name: string): AbilityTally => ({
 });
 
 function newUnit(u: Unit | undefined, id: string, round: number): UnitTally {
-  const gear = u?.outfit
+  const kind = u?.kind.split("|")[0] ?? "unknown";
+  const gear = u?.sheet
+    ? Object.fromEntries(u.sheet.worn.map(({ slot, ...piece }) => [slot, piece]))
+    : u?.outfit
     ? Object.fromEntries(Object.entries(u.outfit).filter(([slot, piece]) => slot !== "appearance" && piece && typeof piece === "object" && "ref" in piece).map(([slot, piece]) => [slot, { ref: (piece as { ref: string }).ref, rarity: (piece as { rarity: string }).rarity }]))
     : undefined;
   return {
     id,
     side: u?.side ?? "enemy",
     name: u?.name ?? id,
-    kind: u?.kind.split("|")[0] ?? "unknown",
+    kind,
     level: u?.level ?? 0,
     maxHp: u?.maxHp ?? 0,
     armor: u?.armor ?? 0,
     ...(u?.stats ? { stats: { ...u.stats } } : {}),
+    ...(u?.sheet ? { baseStats: { ...u.sheet.base }, ...(u.sheet.fed ? { fed: u.sheet.fed } : {}) } : {}),
     ...(gear && Object.keys(gear).length > 0 ? { gear } : {}),
+    ...(u?.devKit ? { devKit: true } : {}),
+    ...(u?.side === "enemy" && ENEMIES[kind]?.boss ? { boss: true } : {}),
     ...(u?.traits ? { traits: { ...u.traits } } : {}),
     ...(u?.passives ? { passives: [...u.passives] } : {}),
     abilitiesKnown: [...(u?.abilities ?? [])],
@@ -642,6 +662,7 @@ function recordOf(state: ZoneState, t: FightTally, outcome: FightRecord["outcome
     zone: {
       code: state.code,
       level: o.level,
+      ...(o.tier !== undefined ? { tier: o.tier } : {}),
       biome: o.biome,
       size: o.size,
       party: o.party,
