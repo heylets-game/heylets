@@ -1,20 +1,23 @@
-// Gear from before every item had a profile of its own, made again from it (migration 0074, world reroll.ts): a
-// player's, and their crew's in the town chest, the first time they come in after the change (routes/me.ts).
+// Gear marked to be made again (world reroll.ts): a player's, and their crew's in the town chest, the first time they
+// come in after the change that marked it (routes/me.ts).
+//   reroll = 1: from before every item had a profile of its own (migration 0074): made again from it (rerollItem).
+//   reroll = 2: starting gear from before it had stats (migration 0077): given them if it has none (fillBare).
 
-import { gearColumns, rerollItem } from "@gantt-quest/world";
+import { fillBare, gearColumns, rerollItem } from "@gantt-quest/world";
 import { rowToItem, type InventoryRow } from "./rows";
 
 /** A row of either table as read whole: a town chest row has no `hidden`, which reads as not hidden. */
 type Marked = InventoryRow & { reroll?: number };
 
-/** Statements that write each marked row of `table` back as re-rolled, unmarking it. Only a row still marked is written. */
+/** Statements that write each marked row of `table` back as re-rolled, unmarking it. Only a row still marked the same is written. */
 function rewrites(db: D1Database, table: "inventory" | "town_gear", rows: Marked[]): D1PreparedStatement[] {
   return rows.map((row) => {
-    const item = rerollItem(rowToItem(row), row.id);
+    const mark = row.reroll ?? 1;
+    const item = mark === 2 ? fillBare(rowToItem(row), row.id) : rerollItem(rowToItem(row), row.id);
     const c = gearColumns(item);
     return db
-      .prepare(`UPDATE ${table} SET stat_bonus_json = ?, extras_json = ?, traits_json = ?, reroll = 0 WHERE id = ? AND reroll = 1`)
-      .bind(JSON.stringify(item.statBonus), c.extras_json, c.traits_json, row.id);
+      .prepare(`UPDATE ${table} SET stat_bonus_json = ?, extras_json = ?, traits_json = ?, tier = ?, reroll = 0 WHERE id = ? AND reroll = ?`)
+      .bind(JSON.stringify(item.statBonus), c.extras_json, c.traits_json, item.tier, row.id, mark);
   });
 }
 
@@ -24,9 +27,9 @@ function rewrites(db: D1Database, table: "inventory" | "town_gear", rows: Marked
  */
 export async function rerollOldGear(db: D1Database, playerId: string, crewId: string | null): Promise<boolean> {
   const [mine, chest] = await Promise.all([
-    db.prepare("SELECT * FROM inventory WHERE player_id = ? AND reroll = 1").bind(playerId).all<Marked>(),
+    db.prepare("SELECT * FROM inventory WHERE player_id = ? AND reroll > 0").bind(playerId).all<Marked>(),
     crewId
-      ? db.prepare("SELECT * FROM town_gear WHERE reroll = 1 AND tab_id IN (SELECT id FROM town_tabs WHERE crew_id = ?)").bind(crewId).all<Marked>()
+      ? db.prepare("SELECT * FROM town_gear WHERE reroll > 0 AND tab_id IN (SELECT id FROM town_tabs WHERE crew_id = ?)").bind(crewId).all<Marked>()
       : Promise.resolve({ results: [] as Marked[] }),
   ]);
   const all = [...rewrites(db, "inventory", mine.results), ...rewrites(db, "town_gear", chest.results)];

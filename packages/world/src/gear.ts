@@ -396,6 +396,16 @@ const GARB: { slot: "helmet" | "body" | "legs" | "boots"; ref: string; name: str
 export type GarbPiece = "hat" | "tunic" | "trousers" | "shoes";
 
 /**
+ * What each piece of starting clothes is made with (profileOfRef), as a base is: its stats, type bonus and traits. Each
+ * is made as a common piece of tier 1 (starterGarb). None is set yet: a profile with no stats spends evenly over all six
+ * (DEFAULT_STATS), and with no type bonus or traits it adds nothing else.
+ */
+export const GARB_PROFILES: Record<string, GearProfile> = Object.fromEntries(GARB.map((g) => [g.ref, {}]));
+
+/** What a hero starts with is made as a common piece of this tier, a drop's way, from its profile. */
+export const STARTER_TIER = 1;
+
+/**
  * The icon of a class's own piece of starting clothes, "garb-tunic:staff_sage": pictured in that class's look, as
  * it is drawn on a hero of that class. Read back with parseGarbIcon.
  */
@@ -430,20 +440,32 @@ export function wearsLanternHelm(classId: string, outfit: Outfit | undefined): b
   return classId === LANTERN_HELM_CLASS && !outfit?.appearance;
 }
 
-/** A new hero's starting clothes, named for their class ("Lighthouse Paladin Tunic"); the Paladin's hat is their Lantern Helm. */
-export function starterGarb(classId: string): ItemDef[] {
+/**
+ * A new hero's starting clothes, named for their class ("Lighthouse Paladin Tunic"); the Paladin's hat is their Lantern
+ * Helm. Each is made as a common piece of STARTER_TIER, its stats spent from its profile (GARB_PROFILES) with `rng`.
+ */
+export function starterGarb(classId: string, rng: Rng): ItemDef[] {
   const cls = heroClass(classId);
   const lantern = classId === LANTERN_HELM_CLASS;
-  return GARB.map((g) => ({
-    kind: kindOfSlot(g.slot),
-    ref: g.ref,
-    name: lantern && g.ref === GARB_HAT ? "Lantern Helm" : `${cls?.name ?? "Plain"} ${g.name}`,
-    rarity: "common",
-    slot: g.slot,
-    statBonus: {},
-    tier: 1,
-    icon: lantern && g.ref === GARB_HAT ? LANTERN_HELM_ICON : cls ? garbIcon(g.piece, cls.id) : g.icon,
-  }));
+  return GARB.map((g) => {
+    const made = spendRating(rng, GARB_PROFILES[g.ref], gearRating(rarityIndex("common"), STARTER_TIER), "common");
+    return {
+      kind: kindOfSlot(g.slot),
+      ref: g.ref,
+      name: lantern && g.ref === GARB_HAT ? "Lantern Helm" : `${cls?.name ?? "Plain"} ${g.name}`,
+      rarity: "common",
+      slot: g.slot,
+      statBonus: made.statBonus,
+      ...madeOf(made),
+      tier: STARTER_TIER,
+      icon: lantern && g.ref === GARB_HAT ? LANTERN_HELM_ICON : cls ? garbIcon(g.piece, cls.id) : g.icon,
+    };
+  });
+}
+
+/** A new hero's starting weapon: made as a common piece of STARTER_TIER, as a drop of it would be (makeWeapon). */
+export function starterWeapon(rng: Rng, weaponId: string): ItemDef {
+  return makeWeapon(rng, weaponId, "common", STARTER_TIER);
 }
 
 /** Word put in front of a base name for each rarity: "Fine Anchor Mace". */
@@ -634,8 +656,9 @@ export function weaponProfile(weaponId: string): WeaponGear & { id: string } {
   return { ...(cls ? { favours: [cls] } : { group: "universal" as const }), ...WEAPON_GEAR[weaponId], id: weaponId };
 }
 
-/** What a piece with this ref is made from: its weapon's profile or its base. Undefined for starting clothes and anything else. */
+/** What a piece with this ref is made from: its weapon's profile, its base, or (starting clothes) GARB_PROFILES. Undefined for anything else. */
 export function profileOfRef(ref: string): GearProfile | undefined {
+  if (Object.hasOwn(GARB_PROFILES, ref)) return GARB_PROFILES[ref];
   const slot = slotOfRef(ref);
   if (!slot) return undefined;
   return slot === "main_hand" ? weaponProfile(ref) : BASES[slot].find((b) => b.ref === ref);
@@ -662,8 +685,8 @@ export function gearColumns(item: Pick<ItemDef, "traits">): { extras_json: null;
 const madeOf = (made: Partial<Pick<GearRoll, "traits">>): Pick<ItemDef, "traits"> => (made.traits && Object.keys(made.traits).length > 0 ? { traits: made.traits } : {});
 
 /**
- * A class's weapon as an item of `tier`, carrying `statBonus` and `made`'s trait (none for the starting kit: a common
- * one of tier 1 is what a hero starts with).
+ * A class's weapon as an item of `tier`, carrying `statBonus` and `made`'s trait. With nothing given, a bare common
+ * one of tier 1 (what a stand-in is drawn holding); a hero's own starting weapon is made with stats (starterWeapon).
  */
 export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1, statBonus: Partial<Stats> = {}, made: Partial<Pick<GearRoll, "traits">> = {}): ItemDef {
   const w = WEAPONS[weaponId];

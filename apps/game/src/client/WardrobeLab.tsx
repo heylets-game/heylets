@@ -7,7 +7,7 @@
 // Nothing here touches the server or a game being played.
 
 import { useMemo, useState } from "react";
-import { GEAR_BASES, HERO_CLASSES, RARITY_COLOR, starterGarb, type Outfit, type Rarity } from "@gantt-quest/world";
+import { makeRng, GEAR_BASES, HERO_CLASSES, RARITY_COLOR, starterGarb, type Outfit, type Rarity } from "@gantt-quest/world";
 import { FigurePreview } from "./FigurePreview";
 import { itemArtUrl } from "./itemArt";
 import { voxelIconUrl } from "./ui/voxel";
@@ -31,7 +31,7 @@ export default function WardrobeLab() {
   // One piece looked at closely, on one large hero, with its icons large.
   const [focus, setFocus] = useState<[Worn, string] | null>(null);
   const [shown, setShown] = useState<Worn>("helmet");
-  const garb = useMemo(() => starterGarb(classId), [classId]);
+  const garb = useMemo(() => starterGarb(classId, makeRng(0)), [classId]);
   const piece = (ref: string) => {
     const base = GEAR_BASES.find((b) => b.ref === ref);
     if (base) return { icon: base.icon, ref, rarity, name: base.name };

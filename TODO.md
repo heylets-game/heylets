@@ -15,6 +15,8 @@ line off once it is done.
 
 - Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
+- Set the starting clothes' profiles (`GARB_PROFILES` in `gear.ts`): each is empty, so its tier 1 stat points spread
+  evenly over all six stats, with no type bonus.
 - Set the trait pools for every weapon and base, per rarity (`traits` on each profile in `gear.ts`; every piece above
   common has one trait, drawn from the pool for its rarity). Only the bases named for their trait have a pool (the
   Stoker's Apron, Springheel Boots and the like, each from the rarity its trait came at before); every other piece has

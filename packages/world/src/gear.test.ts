@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { GARB_HAT, GEAR_BASES, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, starterGarb, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
+import { GARB_HAT, GEAR_BASES, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
 import { heldCut } from "./zone/engine";
-import { rerollItem } from "./reroll";
+import { fillBare, isBare, rerollItem } from "./reroll";
+import { smithied } from "./smithy";
 import { GEAR_TUNING, TRAITS, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
@@ -174,7 +175,7 @@ describe("gearSheet", () => {
 });
 
 describe("the Lighthouse Paladin's Lantern Helm", () => {
-  const hat = (classId: string) => starterGarb(classId).find((i) => i.ref === GARB_HAT)!;
+  const hat = (classId: string) => starterGarb(classId, makeRng(1)).find((i) => i.ref === GARB_HAT)!;
 
   it("is the Paladin's starter hat; every other class starts in its own hat, pictured in its look", () => {
     expect(hat("qa_paladin")).toMatchObject({ name: "Lantern Helm", icon: LANTERN_HELM_ICON, slot: "helmet" });
@@ -182,12 +183,12 @@ describe("the Lighthouse Paladin's Lantern Helm", () => {
   });
 
   it("names each piece of a class's starting clothes for the class, and gives it the class's own picture", () => {
-    const sage = starterGarb("staff_sage");
+    const sage = starterGarb("staff_sage", makeRng(1));
     expect(sage.map((i) => i.icon)).toEqual(["garb-hat:staff_sage", "garb-tunic:staff_sage", "garb-trousers:staff_sage", "garb-shoes:staff_sage"]);
     expect(sage.map((i) => parseGarbIcon(i.icon))).toEqual(["hat", "tunic", "trousers", "shoes"].map((piece) => ({ piece, classId: "staff_sage" })));
     expect(parseGarbIcon("knit-cap")).toBeNull();
     // With no class, the plain pictures.
-    expect(starterGarb("nobody").map((i) => i.icon)).toEqual(["knit-cap", "naval-tunic", "armored-pants", "deck-boots"]);
+    expect(starterGarb("nobody", makeRng(1)).map((i) => i.icon)).toEqual(["knit-cap", "naval-tunic", "armored-pants", "deck-boots"]);
   });
 
   it("is worn by whoever has it on; any starter hat on a Paladin is one; and a Paladin with no look chosen is drawn in it bare-headed", () => {
@@ -205,12 +206,12 @@ describe("the Lighthouse Paladin's Lantern Helm", () => {
   });
 
   it("still lights the way worn hidden, though it is not drawn", () => {
-    const hat = { ...starterGarb("qa_paladin").find((i) => i.ref === GARB_HAT)!, hidden: true };
+    const hat = { ...starterGarb("qa_paladin", makeRng(1)).find((i) => i.ref === GARB_HAT)!, hidden: true };
     const sheet = gearSheet("qa_paladin", [hat]);
     expect(sheet.outfit?.helmet).toBeUndefined();
     expect(sheet.lantern).toBe(true);
     expect(gearSheet("qa_paladin", []).lantern).toBeUndefined();
-    expect(gearSheet("refactor_rogue", [{ ...starterGarb("refactor_rogue").find((i) => i.ref === GARB_HAT)!, hidden: true }]).lantern).toBeUndefined();
+    expect(gearSheet("refactor_rogue", [{ ...starterGarb("refactor_rogue", makeRng(1)).find((i) => i.ref === GARB_HAT)!, hidden: true }]).lantern).toBeUndefined();
   });
 });
 
@@ -528,9 +529,47 @@ describe("old gear made again from its profile", () => {
     expect(now.upgrades).toBe(2);
   });
 
-  it("leaves a piece made with nothing (the starting kit) and one with no profile as they are", () => {
-    expect(rerollItem(weaponItem("staff"), 1)).toEqual(weaponItem("staff"));
-    const garb = starterGarb("qa_paladin")[0];
-    expect(rerollItem(garb, 1)).toEqual(garb);
+  it("leaves a piece with no profile as it is", () => {
+    const odd = item({ ref: "no_such_thing", statBonus: {} });
+    expect(rerollItem(odd, 1)).toEqual(odd);
+  });
+});
+
+describe("starting gear", () => {
+  const total = (i: ItemDef) => Object.values(i.statBonus).reduce((a, v) => a + (v ?? 0), 0);
+  const tier1 = gearRating(rarityIndex("common"), STARTER_TIER);
+
+  it("is made with the stats of a common piece of tier 1: the weapon from its profile, the clothes evenly", () => {
+    expect(STARTER_TIER).toBe(1);
+    const weapon = starterWeapon(makeRng(3), "staff");
+    expect(weapon).toMatchObject({ ref: "staff", rarity: "common", tier: 1, name: WEAPONS.staff.name });
+    expect(ratingSpent(weapon)).toBe(tier1);
+    for (const piece of starterGarb("staff_sage", makeRng(3))) {
+      expect(piece).toMatchObject({ rarity: "common", tier: 1 });
+      expect(ratingSpent(piece)).toBe(tier1);
+      expect(piece.traits).toBeUndefined();
+      expect(profileOfRef(piece.ref)).toEqual({});
+    }
+    // Each hero's comes out their own way.
+    expect(starterGarb("staff_sage", makeRng(3)).map((i) => i.statBonus)).not.toEqual(starterGarb("staff_sage", makeRng(4)).map((i) => i.statBonus));
+  });
+
+  it("from before it had stats is given them, the smithy's work kept; anything else is left as it is", () => {
+    const bare = weaponItem("staff");
+    expect(isBare(bare)).toBe(true);
+    const filled = fillBare(bare, 9);
+    expect(ratingSpent(filled)).toBe(tier1);
+    expect(fillBare(bare, 9)).toEqual(filled);
+    // A starting tunic sharpened twice at the smithy: its two points stay, and the rest come.
+    const garb = { ...starterGarb("qa_paladin", makeRng(1))[1], statBonus: {} };
+    const worked = { ...garb, upgrades: 2, statBonus: smithied({ ...garb, statBonus: smithied(garb) }) };
+    expect(isBare(worked)).toBe(true);
+    expect(total(fillBare(worked, 5))).toBe(tier1 + 2);
+    // Gear that was made with its stats is never touched.
+    const made = starterWeapon(makeRng(2), "staff");
+    expect(isBare(made)).toBe(false);
+    expect(fillBare(made, 9)).toBe(made);
+    const dropped = item({ ref: "barnacle_mail", slot: "body", kind: "armor", rarity: "common", tier: 1, statBonus: { str: 5 } });
+    expect(fillBare(dropped, 9)).toBe(dropped);
   });
 });

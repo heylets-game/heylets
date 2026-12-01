@@ -14,7 +14,8 @@ import {
   parseAbilityLoadout,
   parseAppearance,
   starterGarb,
-  weaponItem,
+  starterWeapon,
+  makeRng,
   withAbilityInSlot,
   type AbilityPools,
   type Appearance,
@@ -60,6 +61,9 @@ export async function saveDraft(db: D1Database, playerId: string, name: string, 
     .run();
 }
 
+/** A seed for what is made for a hero once and kept (their starting kit). */
+const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
 /**
  * Lock in the draft, fill its class ability slots and hand out the class's starting weapon. `picks`: the free points
  * placed as it was made (creationPicks has checked them), on top of its stats; what of CREATION_FREE_POINTS is not
@@ -70,9 +74,11 @@ export async function confirmCharacter(db: D1Database, playerId: string, picks: 
   if (!c || c.status !== "draft") return false;
   const cls = heroClass(c.class_id);
   if (!cls) return false;
-  const weapon = weaponItem(cls.weapons[0]);
+  // Their starting kit is made as a drop of a common piece of tier 1 would be: with stats, their own.
+  const rng = makeRng(freshSeed());
+  const weapon = starterWeapon(rng, cls.weapons[0]);
   // A hero who chose how they look starts in their class's clothes as items they can take off.
-  const garb = parseAppearance(c.appearance ?? null) ? starterGarb(c.class_id) : [];
+  const garb = parseAppearance(c.appearance ?? null) ? starterGarb(c.class_id, rng) : [];
   const placed = STAT_KEYS.reduce((n, k) => n + (picks[k] ?? 0), 0);
   // The columns are the fixed stat keys, never anything sent.
   const raise = STAT_KEYS.map((k) => `${k} = ${k} + ${Math.max(0, Math.floor(picks[k] ?? 0))}`).join(", ");
@@ -151,7 +157,7 @@ export async function ensureLook(db: D1Database, playerId: string): Promise<bool
 export async function dressInGarb(db: D1Database, playerId: string, classId: string): Promise<void> {
   const now = Date.now();
   await db.batch(
-    starterGarb(classId).map((item) =>
+    starterGarb(classId, makeRng(freshSeed())).map((item) =>
       db
         .prepare(
           `INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at)

@@ -4,7 +4,7 @@
 // starting clothes, which they will have as items, or in what is under them.
 
 import { Fragment, useMemo, useState } from "react";
-import {
+import { makeRng,
   APPEARANCE_OPTIONS,
   BODY_TYPES,
   EYE_COLORS,
@@ -37,7 +37,7 @@ export function startingOutfit(classId: string, look: Appearance, dressed = true
   const outfit: Outfit = { appearance: look };
   if (!dressed) return outfit;
   const weapon = heroClass(classId)?.weapons[0];
-  for (const item of [...(weapon ? [weaponItem(weapon)] : []), ...starterGarb(classId)]) outfit[item.slot] = { icon: item.icon, ref: item.ref, rarity: item.rarity };
+  for (const item of [...(weapon ? [weaponItem(weapon)] : []), ...starterGarb(classId, makeRng(0))]) outfit[item.slot] = { icon: item.icon, ref: item.ref, rarity: item.rarity };
   return outfit;
 }
 
