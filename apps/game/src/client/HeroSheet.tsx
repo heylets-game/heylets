@@ -26,7 +26,7 @@ import {
   xpToNext,
   type ItemDef,
   type PublicHero,
-  type Slot, abilitiesFor, heroDefence, heroInitiative, statsFrom, } from "@gantt-quest/world";
+  type Slot, abilitiesFor, isTwoHanded, heroDefence, heroInitiative, statsFrom, } from "@gantt-quest/world";
 import type { StatKey } from "@gantt-quest/core";
 import { api, type Me } from "./api";
 import { LogbookButton } from "./Logbook";
@@ -165,10 +165,15 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
 
   const slot = (s: Slot) => {
     const item = worn.get(s);
+    // An empty off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both.
+    const main = worn.get("main_hand");
+    const both = s === "off_hand" && !item && main && isTwoHanded(main.ref) ? main : null;
     return (
       <div key={s} className="hs-slot">
         {item ? (
           <ItemTile item={item} selected={picked === s} onClick={() => setPicked(picked === s ? null : s)} />
+        ) : both ? (
+          <span className="tile empty both-hands" title={`${SLOT_LABEL[s]}: ${both.name} is held in both hands`}><Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={36} /></span>
         ) : (
           <span className="tile empty" title={`${SLOT_LABEL[s]}: empty`}><Icon name={SLOT_ICON[s]} color="#4a4570" size={36} silhouette /></span>
         )}

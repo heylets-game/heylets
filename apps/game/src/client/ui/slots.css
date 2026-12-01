@@ -68,6 +68,8 @@
 .doll-slot.lifted > .voxel-icon { opacity: 0.25; }
 /* Worn but hidden on the hero: still there, shown faint. */
 .doll-slot.unseen > .voxel-icon { opacity: 0.4; filter: grayscale(0.6); }
+/* The off hand beside a two-handed weapon: the weapon, ghosted, for it is held in both (InventoryScreen slotCell). */
+.doll-slot.both-hands > :is(.voxel-icon, .pixel-icon) { opacity: 0.28; filter: grayscale(0.7); }
 /* The eye in a worn slot's top-right corner (a sibling laid over it, as the slot is a button): shows or hides the piece on the hero.
    Scoped under .bag so it outweighs the theme's button, hover and pressed looks. */
 .bag .gear-eye {
