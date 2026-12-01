@@ -28,8 +28,9 @@ import {
   type Resources,
   type SowWith,
 } from "@gantt-quest/world";
-import { getCharacter, getHut, homeCrewOf, homeOf, resourceStatements } from "./db";
+import { getCharacter, getHut, homeCrewOf, homeOf, payStatements, resourceStatements } from "./db";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
+import { purseOf } from "./purse";
 
 const now = () => Date.now();
 
@@ -74,10 +75,11 @@ async function gardenSize(db: D1Database, ownerId: string, crewId: string): Prom
 /** `ownerId`'s garden as `askerId` sees it: the one in the world the asker is in (the owner may be in another now). */
 export async function gardenView(db: D1Database, askerId: string, ownerId: string): Promise<GardenView | string> {
   const world = await homeCrewOf(db, askerId);
-  const [size, growing, hut, c, can] = await Promise.all([gardenSize(db, ownerId, world), gardenOf(db, ownerId, world), getHut(db, askerId), getCharacter(db, askerId), canOf(db, askerId)]);
+  // What there is to plant and feed with, and the gold to buy with, is the asker's party's between them (purse.ts).
+  const [size, growing, purse, can] = await Promise.all([gardenSize(db, ownerId, world), gardenOf(db, ownerId, world), purseOf(db, askerId), canOf(db, askerId)]);
   if (typeof size === "string") return size;
-  const r = hut.resources;
-  return { owner: ownerId, beds: size, growing, held: { seeds: r.seeds ?? 0, herbs: r.herbs ?? 0, mushrooms: r.mushrooms ?? 0, bonemeal: r.bonemeal ?? 0, bone: r.bone ?? 0 }, can, gold: c?.gold ?? 0, now: now() };
+  const r = purse.resources;
+  return { owner: ownerId, beds: size, growing, held: { seeds: r.seeds ?? 0, herbs: r.herbs ?? 0, mushrooms: r.mushrooms ?? 0, bonemeal: r.bonemeal ?? 0, bone: r.bone ?? 0 }, can, gold: purse.gold, now: now() };
 }
 
 /**
@@ -86,19 +88,20 @@ export async function gardenView(db: D1Database, askerId: string, ownerId: strin
  */
 export async function plantBed(db: D1Database, playerId: string, bed: unknown, with_: unknown): Promise<string | null> {
   const world = await homeCrewOf(db, playerId);
-  const [size, growing, hut] = await Promise.all([gardenSize(db, playerId, world), gardenOf(db, playerId, world), getHut(db, playerId, world)]);
+  const [size, growing, hut, purse] = await Promise.all([gardenSize(db, playerId, world), gardenOf(db, playerId, world), getHut(db, playerId, world), purseOf(db, playerId)]);
   if (typeof size === "string") return "Your shack has to stand before there is a garden by its door.";
-  const problem = plantProblem({ tier: hut.tier, beds: growing, resources: hut.resources }, bed, with_);
+  const problem = plantProblem({ tier: hut.tier, beds: growing, resources: purse.resources }, bed, with_);
   if (problem) return problem;
   const t = now();
   const sow = with_ as SowWith;
   const crop = cropOf(sow);
+  const spend = await payStatements(db, playerId, { resources: { [sow]: 1 } });
   const [took, planted] = await db.batch([
-    db.prepare("UPDATE resources SET qty = qty - 1 WHERE player_id = ?1 AND kind = ?2 AND qty >= 1").bind(playerId, sow),
+    ...spend,
     db
       .prepare("INSERT OR IGNORE INTO garden_beds (player_id, crew_id, bed, crop, planted_at, ready_at) SELECT ?1, ?6, ?2, ?5, ?3, ?4 WHERE changes() > 0")
       .bind(playerId, bed as number, t, t + CROP_GROW_MS[crop], crop, world),
-  ]).then((res) => res.map((r) => r.meta.changes));
+  ]).then((res) => [res[0], res[spend.length]].map((r) => r.meta.changes));
   if (!took) return "You no longer have that to plant.";
   if (!planted) {
     // Planted already, by a request a moment before this one: this one's seed goes back.
@@ -124,14 +127,12 @@ export async function canOf(db: D1Database, playerId: string): Promise<number | 
 
 /** Buy a watering can at the market stall. It comes empty: fill it at the well. */
 export async function buyCan(db: D1Database, playerId: string): Promise<string | null> {
-  const [c, can] = await Promise.all([getCharacter(db, playerId), canOf(db, playerId)]);
+  const [c, can, purse] = await Promise.all([getCharacter(db, playerId), canOf(db, playerId), purseOf(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = canBuyProblem(can, c.gold);
+  const problem = canBuyProblem(can, purse.gold);
   if (problem) return problem;
   const [paid] = await db.batch([
-    db
-      .prepare("UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND status = 'active' AND gold >= ?2 AND NOT EXISTS (SELECT 1 FROM watering_cans WHERE player_id = ?1)")
-      .bind(playerId, CAN_PRICE),
+    ...(await payStatements(db, playerId, { gold: CAN_PRICE }, "NOT EXISTS (SELECT 1 FROM watering_cans WHERE player_id = ?1)")),
     db.prepare("INSERT OR IGNORE INTO watering_cans (player_id, water) SELECT ?1, 0 WHERE changes() > 0").bind(playerId),
   ]);
   return paid.meta.changes > 0 ? null : "You have a watering can already.";
@@ -175,18 +176,19 @@ export async function waterBed(db: D1Database, playerId: string, ownerId: string
 /** Feed a bed in `ownerId`'s garden (in the world you are in) a scoop of your bonemeal: what it still has to grow is halved. */
 export async function feedBed(db: D1Database, playerId: string, ownerId: string, bed: unknown): Promise<string | null> {
   const world = await homeCrewOf(db, playerId);
-  const [growing, name, hut] = await Promise.all([gardenOf(db, ownerId, world), tender(db, playerId), getHut(db, playerId)]);
+  const [growing, name, purse] = await Promise.all([gardenOf(db, ownerId, world), tender(db, playerId), purseOf(db, playerId)]);
   if (!name) return "Create a character first.";
   const t = now();
   const b = growing.find((x) => x.bed === bed);
-  const problem = feedProblem(b, hut.resources, t);
+  const problem = feedProblem(b, purse.resources, t);
   if (problem) return problem;
+  const spend = await payStatements(db, playerId, { resources: { bonemeal: 1 } });
   const [took, fed] = await db.batch([
-    db.prepare("UPDATE resources SET qty = qty - 1 WHERE player_id = ?1 AND kind = 'bonemeal' AND qty >= 1").bind(playerId),
+    ...spend,
     db
       .prepare("UPDATE garden_beds SET fed_by = ?3, ready_at = ?4 WHERE player_id = ?1 AND crew_id = ?6 AND bed = ?2 AND fed_by IS NULL AND ready_at = ?5 AND changes() > 0")
       .bind(ownerId, bed as number, name, fedReadyAt(b!, t), b!.readyAt, world),
-  ]).then((res) => res.map((r) => r.meta.changes));
+  ]).then((res) => [res[0], res[spend.length]].map((r) => r.meta.changes));
   if (!took) return "You no longer have any bonemeal.";
   if (!fed) {
     await db.batch(resourceStatements(db, playerId, { bonemeal: 1 }));
@@ -226,12 +228,12 @@ export async function pickGarden(db: D1Database, playerId: string): Promise<stri
 
 /** Grind bones into bonemeal: BONEMEAL_PER_BONE scoops a bone. */
 export async function grindBone(db: D1Database, playerId: string, qty: unknown): Promise<string | { bonemeal: number }> {
-  const hut = await getHut(db, playerId);
-  const problem = grindProblem(qty, hut.resources);
+  const purse = await purseOf(db, playerId);
+  const problem = grindProblem(qty, purse.resources);
   if (problem) return problem;
   const n = qty as number;
   const [took] = await db.batch([
-    db.prepare("UPDATE resources SET qty = qty - ?2 WHERE player_id = ?1 AND kind = 'bone' AND qty >= ?2").bind(playerId, n),
+    ...(await payStatements(db, playerId, { resources: { bone: n } })),
     db
       .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, 'bonemeal', ?2 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?2")
       .bind(playerId, n * BONEMEAL_PER_BONE),
@@ -241,14 +243,14 @@ export async function grindBone(db: D1Database, playerId: string, qty: unknown):
 
 /** Buy packets of herb seeds at the market stall. */
 export async function buySeeds(db: D1Database, playerId: string, qty: unknown): Promise<string | { seeds: number; gold: number }> {
-  const c = await getCharacter(db, playerId);
+  const [c, purse] = await Promise.all([getCharacter(db, playerId), purseOf(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = seedBuyProblem(qty, c.gold);
+  const problem = seedBuyProblem(qty, purse.gold);
   if (problem) return problem;
   const n = qty as number;
   const cost = n * SEED_PRICE;
   const [paid] = await db.batch([
-    db.prepare("UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND status = 'active' AND gold >= ?2").bind(playerId, cost),
+    ...(await payStatements(db, playerId, { gold: cost })),
     db
       .prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, 'seeds', ?2 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + ?2")
       .bind(playerId, n),

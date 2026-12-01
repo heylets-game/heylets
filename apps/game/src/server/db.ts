@@ -35,4 +35,4 @@ export { createCrew, crewFor, getCrew, harborBoard, joinCrew, leaveCrew, refresh
 export { buyPlot, fillBin, hasShack, homeOf, plotOf } from "./db/plots";
 export { blueprintStatement, furnishingStatement, getHut, homeCrewOf, hutHeaders, hutRoomOf, refreshHut, resourceStatements } from "./db/huts";
 export { containerUsed, stashMaterial, stowGear, unstowGear } from "./db/containers";
-export { atHome, buyFurniture, craftFurnishing, paidFurnishingStatement, sellFurniture, spendStatements, upgradeHut } from "./db/spending";
+export { atHome, atHomeWithParty, buyFurniture, craftFurnishing, paidFurnishingStatement, payStatements, sellFurniture, sharesHeldSql, spendStatements, takeSharesStatements, upgradeHut } from "./db/spending";

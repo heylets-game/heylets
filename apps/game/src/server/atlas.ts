@@ -10,21 +10,22 @@
 
 import { FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, ferryFare, ferryProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Lodestone, type ZoneMod, type ZoneOptions, type ZoneState } from "@gantt-quest/world";
 import { crewShipState, shipOf, wearShip } from "./db/ships";
+import { payStatements } from "./db/spending";
 import { spendStone } from "./lodestones";
 import { partyOf } from "./party";
+import { partyGold } from "./purse";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, getZoneRow, letGoZone, type ZoneRow } from "./zones";
 
 /** The seed of a crew's chart. */
 export const atlasSeed = (crewId: string): string => crewId;
 
-/** What a hero has in gold, or null if they have no active character. */
-const goldOf = async (db: D1Database, playerId: string): Promise<number | null> =>
-  (await db.prepare("SELECT gold FROM characters WHERE player_id = ? AND status = 'active'").bind(playerId).first<{ gold: number }>())?.gold ?? null;
+/** What a hero's party has in gold between them (purse.ts). */
+const goldOf = (db: D1Database, playerId: string): Promise<number> => partyGold(db, playerId);
 
-/** Take `amount` gold from a hero, all of it or none: false if they do not have it. */
+/** Take `amount` gold out of a hero's party's purse (purse.ts), all of it or none: false if they have not got it. */
 async function spendGold(db: D1Database, playerId: string, amount: number): Promise<boolean> {
-  const res = await db.prepare("UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND status = 'active' AND gold >= ?2").bind(playerId, amount).run();
-  return (res.meta.changes ?? 0) > 0;
+  const [paid] = await db.batch(await payStatements(db, playerId, { gold: amount }));
+  return paid.meta.changes > 0;
 }
 
 /** What the ferry says when the gold is not there: a fare is a fixed price a hero. */

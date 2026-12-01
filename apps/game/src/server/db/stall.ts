@@ -5,8 +5,10 @@
 import { STALL_BUYS, carryProblem, itemCells, sellMaterialProblem, sellPrice, shopStock, type ResourceKind, type ShopEntry } from "@gantt-quest/world";
 import { getCharacter } from "./characters";
 import { getHut } from "./huts";
-import { CARRIED_SQL, carryState, keptAtHome } from "./inventory";
+import { carryState, keptAtHome, packHasRoomSql } from "./inventory";
 import { getItem, now, paidItemStatement, rowToItem } from "./rows";
+import { partyGold } from "../purse";
+import { payStatements } from "./spending";
 
 /** Sell an unequipped item to the market stall. Returns the gold paid, or an error message. */
 export async function sellItem(db: D1Database, playerId: string, itemId: number): Promise<number | string> {
@@ -69,24 +71,22 @@ export async function buyShopItem(db: D1Database, playerId: string, index: numbe
   const entry = shop?.entries.find((e) => e.index === index);
   if (!shop || !c || !carry || !entry) return "The stall has nothing like that.";
   if (entry.bought) return "Already sold.";
-  if (c.gold < entry.price) return "Not enough gold.";
+  if ((await partyGold(db, playerId)) < entry.price) return "Not enough gold.";
   const cells = itemCells(entry.item);
   const full = carryProblem(carry, cells);
   if (full) return full;
   const day = Math.floor(now() / DAY_MS);
   try {
-    // The first statement checks the gold and the room in the pack again and
-    // records the purchase; each one after it runs only if the one before it
-    // changed a row. The purchase row's primary key makes a double-buy fail
-    // the whole batch.
+    // The price (out of the party's purse) checks the gold and the room in the
+    // pack again; the purchase is recorded only if it was paid, and the item
+    // given only if it was recorded. The purchase row's primary key makes a
+    // double-buy fail the whole batch.
     const res = await db.batch([
-      db
-        .prepare(`INSERT INTO shop_purchases (player_id, day, idx) SELECT ?1, ?2, ?3 WHERE (SELECT gold FROM characters WHERE player_id = ?1) >= ?4 AND ${CARRIED_SQL} + ?6 <= ?5`)
-        .bind(playerId, day, index, entry.price, carry.limit, cells),
-      db.prepare("UPDATE characters SET gold = gold - ?1 WHERE player_id = ?2 AND changes() > 0").bind(entry.price, playerId),
+      ...(await payStatements(db, playerId, { gold: entry.price }, packHasRoomSql(carry.limit, cells))),
+      db.prepare("INSERT INTO shop_purchases (player_id, day, idx) SELECT ?1, ?2, ?3 WHERE changes() > 0").bind(playerId, day, index),
       paidItemStatement(db, playerId, entry.item),
     ]);
-    if (res[2].meta.changes === 0) {
+    if (res[res.length - 1].meta.changes === 0) {
       // Gold or room went elsewhere between the check and the batch: nothing happened.
       const fresh = await carryState(db, playerId);
       return (fresh && carryProblem(fresh, cells)) || "Not enough gold.";

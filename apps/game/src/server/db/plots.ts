@@ -2,8 +2,10 @@
 // gold, and the resource bin on it that is filled to raise the shack.
 
 import { PLOT_PRICE, RESOURCE_KINDS, RESOURCE_LABEL, SHACK_COST, binDeposit, binNeeds, type Resources } from "@gantt-quest/world";
-import { getHut, homeWorld } from "./huts";
+import { purseOf } from "../purse";
+import { homeWorld } from "./huts";
 import { homeCrewSql } from "./rows";
+import { payStatements } from "./spending";
 
 /**
  * A player's plot in world `crewId` (by default the one they are in now) and, while their shack is still to be
@@ -40,16 +42,16 @@ export function parseBin(json: string): Resources {
 
 /**
  * Put materials into the resource bin on the player's plot: as much of each
- * kind as they hold, up to what the shack still needs. Once the bin is full
- * the shack goes up. Each kind moves in a pair of statements, the second
- * running only if the first took the materials, and the bin is checked again
- * inside them so two requests at once cannot overfill it.
+ * kind as their party holds (purse.ts), up to what the shack still needs. Once
+ * the bin is full the shack goes up. Each kind is paid on its own, the bin's
+ * statement running only if the materials were taken, and the bin is checked
+ * again inside them so two requests at once cannot overfill it.
  */
 export async function fillBin(db: D1Database, playerId: string): Promise<string | { put: Resources; bin: Resources | null }> {
-  const [home, hut] = await Promise.all([homeOf(db, playerId), getHut(db, playerId)]);
+  const [home, purse] = await Promise.all([homeOf(db, playerId), purseOf(db, playerId)]);
   if (home.plot === null) return "You have no plot to build on.";
   if (home.bin === null) return "Your shack is already standing.";
-  const put = binDeposit(home.bin, hut.resources);
+  const put = binDeposit(home.bin, purse.resources);
   const kinds = RESOURCE_KINDS.filter((k) => (put[k] ?? 0) > 0);
   if (kinds.length === 0) {
     const need = binNeeds(home.bin);
@@ -58,21 +60,21 @@ export async function fillBin(db: D1Database, playerId: string): Promise<string 
   const inBin = (k: string) => `COALESCE(json_extract(bin_json, '$.${k}'), 0)`;
   // The bin on their plot in the world they are in now.
   const here = `player_id = ?1 AND crew_id = ${homeCrewSql("?1")}`;
-  const statements = kinds.flatMap((k) => [
-    db
-      .prepare(
-        `UPDATE resources SET qty = qty - ?2 WHERE player_id = ?1 AND kind = '${k}' AND qty >= ?2
-         AND EXISTS (SELECT 1 FROM huts WHERE ${here} AND plot IS NOT NULL AND bin_json IS NOT NULL AND ${inBin(k)} + ?2 <= ?3)`,
-      )
-      .bind(playerId, put[k], SHACK_COST[k] ?? 0),
-    db.prepare(`UPDATE huts SET bin_json = json_set(bin_json, '$.${k}', ${inBin(k)} + ?2) WHERE ${here} AND changes() > 0`).bind(playerId, put[k]),
-  ]);
+  // Each kind's bin statement, and where it falls in the batch.
+  const statements: D1PreparedStatement[] = [];
+  const binAt: number[] = [];
+  for (const k of kinds) {
+    const n = Math.floor(put[k]!);
+    statements.push(...(await payStatements(db, playerId, { resources: { [k]: n } }, `EXISTS (SELECT 1 FROM huts WHERE ${here} AND plot IS NOT NULL AND bin_json IS NOT NULL AND ${inBin(k)} + ${n} <= ${Math.floor(SHACK_COST[k] ?? 0)})`)));
+    binAt.push(statements.length);
+    statements.push(db.prepare(`UPDATE huts SET bin_json = json_set(bin_json, '$.${k}', ${inBin(k)} + ?2) WHERE ${here} AND changes() > 0`).bind(playerId, n));
+  }
   const full = RESOURCE_KINDS.filter((k) => (SHACK_COST[k] ?? 0) > 0).map((k) => `${inBin(k)} >= ${Math.floor(SHACK_COST[k]!)}`);
   statements.push(db.prepare(`UPDATE huts SET bin_json = NULL WHERE ${here} AND bin_json IS NOT NULL AND ${full.join(" AND ")}`).bind(playerId));
   const res = await db.batch(statements);
   const moved: Resources = {};
   kinds.forEach((k, i) => {
-    if (res[i * 2 + 1].meta.changes > 0) moved[k] = put[k];
+    if (res[binAt[i]].meta.changes > 0) moved[k] = put[k];
   });
   if (Object.keys(moved).length === 0) return "The bin or your materials changed just now. Try again.";
   return { put: moved, bin: (await homeOf(db, playerId)).bin };
@@ -91,14 +93,15 @@ export async function plotOf(db: D1Database, playerId: string): Promise<number |
  */
 export async function buyPlot(db: D1Database, crewId: string, playerId: string, plot: number, plots: number): Promise<string | null> {
   if (!Number.isInteger(plot) || plot < 0 || plot >= plots) return "There is no such plot.";
+  // Paid out of the party's purse (purse.ts). The crew's id is ours and the plot a whole number, so both can be written into the guard.
+  const crew = `'${crewId.replace(/'/g, "''")}'`;
   const [paid] = await db.batch([
-    db
-      .prepare(
-        `UPDATE characters SET gold = gold - ?1 WHERE player_id = ?2 AND status = 'active' AND gold >= ?1
-         AND NOT EXISTS (SELECT 1 FROM huts WHERE player_id = ?2 AND crew_id = ?3 AND plot IS NOT NULL)
-         AND NOT EXISTS (SELECT 1 FROM huts WHERE crew_id = ?3 AND plot = ?4)`,
-      )
-      .bind(PLOT_PRICE, playerId, crewId, plot),
+    ...(await payStatements(
+      db,
+      playerId,
+      { gold: PLOT_PRICE },
+      `NOT EXISTS (SELECT 1 FROM huts WHERE player_id = ?1 AND crew_id = ${crew} AND plot IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM huts WHERE crew_id = ${crew} AND plot = ${plot})`,
+    )),
     // New ground has only a resource bin on it; the shack goes up once the bin is filled. A hut kept from an earlier
     // stay in this world (its plot given up on leaving) keeps its size, finishes and furniture, and is raised again.
     db

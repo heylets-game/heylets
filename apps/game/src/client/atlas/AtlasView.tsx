@@ -437,7 +437,8 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     setOver(null);
     setError(null);
   }, [picked]);
-  const held = me.lodestones ?? [];
+  // Any charter the party holds between them can go in the slot (server/purse.ts).
+  const held = me.purse?.lodestones ?? me.lodestones ?? [];
   /** The stone in the slot is still one the hero holds (it may have been spent elsewhere meanwhile). */
   const inSlot = slotted && held.some((h) => stoneKey(h.stone) === stoneKey(slotted)) ? slotted : null;
   /** Whether the place picked has a map being fought through already: its slot is filled, or was never needed, and is shut. */

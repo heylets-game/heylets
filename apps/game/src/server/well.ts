@@ -18,9 +18,10 @@ import {
   type WellGift,
 } from "@gantt-quest/world";
 import { consumablesOf } from "./consumables";
-import { carryState, getCharacter } from "./db";
+import { carryState, getCharacter, payStatements } from "./db";
 import { canOf } from "./garden";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
+import { partyGold } from "./purse";
 
 /** What the well's card shows: the can, the water skins carried, the day's coins, the luck held, and the gold to toss. */
 export interface WellView {
@@ -37,8 +38,8 @@ async function wishesOf(db: D1Database, playerId: string, day: string): Promise<
 }
 
 export async function wellView(db: D1Database, playerId: string): Promise<WellView> {
-  const [can, items, wishes, c] = await Promise.all([canOf(db, playerId), consumablesOf(db, playerId), wishesOf(db, playerId, gatherDay(Date.now())), getCharacter(db, playerId)]);
-  return { can, skins: items.water ?? 0, ...wishes, gold: c?.gold ?? 0 };
+  const [can, items, wishes, gold] = await Promise.all([canOf(db, playerId), consumablesOf(db, playerId), wishesOf(db, playerId, gatherDay(Date.now())), partyGold(db, playerId)]);
+  return { can, skins: items.water ?? 0, ...wishes, gold };
 }
 
 /** Fill a water skin at the well: one more in the pack, up to WELL_SKINS. */
@@ -64,13 +65,14 @@ export async function tossCoin(db: D1Database, playerId: string): Promise<string
   const day = gatherDay(now);
   const [c, wishes] = await Promise.all([getCharacter(db, playerId), wishesOf(db, playerId, day)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = wishProblem({ gold: c.gold, ...wishes });
+  const problem = wishProblem({ gold: await partyGold(db, playerId), ...wishes });
   if (problem) return problem;
   // What comes back is the same for this toss however often it is asked: rolled from the player, the day and the count.
   const gift = wishGift(makeRng(seedFromString(`${playerId}|well|${day}|${wishes.tossed}`)));
   const xp = gift === "xp" ? await prepareXp(db, playerId, HARBOR_XP.wish) : null;
   // The toss is counted only if the count is still what was read (two at once cannot both go in), then the gold is
-  // paid only if it was counted, and anything given back only if the gold was paid.
+  // paid (out of the party's purse) only if it was counted, and anything given back only if the gold was paid.
+  const pay = await payStatements(db, playerId, { gold: WISH_COST }, "changes() > 0");
   const results = await db.batch([
     db
       .prepare(
@@ -82,7 +84,7 @@ export async function tossCoin(db: D1Database, playerId: string): Promise<string
          WHERE (CASE WHEN day = ?2 THEN tossed ELSE 0 END) = ?3 AND luck < ?4`,
       )
       .bind(playerId, day, wishes.tossed, LUCK_MAX),
-    db.prepare("UPDATE characters SET gold = gold - ?2 WHERE player_id = ?1 AND status = 'active' AND gold >= ?2 AND changes() > 0").bind(playerId, WISH_COST),
+    ...pay,
     ...(gift === "gem"
       ? [db.prepare("INSERT INTO resources (player_id, kind, qty) SELECT ?1, 'gem', 1 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId)]
       : []),

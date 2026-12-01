@@ -30,7 +30,8 @@ import {
   type RegularId,
   type Resources,
 } from "@gantt-quest/world";
-import { crewFor, getCharacter, getHut } from "./db";
+import { crewFor, getCharacter, sharesHeldSql, takeSharesStatements } from "./db";
+import { purseOf, shareCost, type Share } from "./purse";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 
 /** One regular's standing with this player, as the panel shows it. */
@@ -128,7 +129,7 @@ export async function regularsView(db: D1Database, playerId: string, now = Date.
   const ctx = await context(db, playerId);
   if (typeof ctx === "string") return ctx;
   const day = gatherDay(now);
-  const [rows, hut, times, handedIn] = await Promise.all([rowsFor(db, playerId, day), getHut(db, playerId), factTimes(db, playerId), handedInSince(db, playerId, dayStart(now))]);
+  const [rows, hut, times, handedIn] = await Promise.all([rowsFor(db, playerId, day), purseOf(db, playerId), factTimes(db, playerId), handedInSince(db, playerId, dayStart(now))]);
   const records = rows.map((row) => ({ row, record: toRecord(row) })).filter((r): r is { row: ErrandRow; record: ErrandRecord } => !!r.record);
   const open = (id: string) => records.find((r) => r.row.regular === id && r.record.doneAt === null)?.record ?? null;
   const ofToday = (id: string) => records.find((r) => r.row.regular === id && r.row.day === day)?.record ?? null;
@@ -203,19 +204,12 @@ export async function dropErrand(db: D1Database, playerId: string, regularId: un
   return res.meta.changes > 0 ? null : "You have no job from them.";
 }
 
-/** SQL that is true if every amount in `need` is in player ?1's materials. */
-function enoughSql(need: Resources): string {
-  const parts = RESOURCE_KINDS.filter((k) => (need[k] ?? 0) > 0).map((k) => `COALESCE((SELECT qty FROM resources WHERE player_id = ?1 AND kind = '${k}'), 0) >= ${Math.floor(need[k]!)}`);
-  return parts.length > 0 ? parts.join(" AND ") : "1";
-}
-
-/** Statements that take `take` and pay `reward` (gold and materials) to player ?1, each only if `claimed` holds. */
-function payStatements(db: D1Database, playerId: string, claimed: string, take: Resources, reward: ErrandReward): D1PreparedStatement[] {
-  const out: D1PreparedStatement[] = [];
-  for (const k of RESOURCE_KINDS) {
-    const n = Math.floor(take[k] ?? 0);
-    if (n > 0) out.push(db.prepare(`UPDATE resources SET qty = qty - ${n} WHERE player_id = ?1 AND kind = '${k}' AND qty >= ${n} AND ${claimed}`).bind(playerId));
-  }
+/**
+ * Statements that take each hero's share of what is handed over (`take`: out of the party's purse, purse.ts) and pay
+ * `reward` (gold and materials) to player ?1, each only if `claimed` holds.
+ */
+function swapStatements(db: D1Database, playerId: string, claimed: string, take: readonly Share[], reward: ErrandReward): D1PreparedStatement[] {
+  const out: D1PreparedStatement[] = takeSharesStatements(db, playerId, take, claimed);
   const gold = Math.max(0, Math.floor(reward.gold));
   if (gold > 0) out.push(db.prepare(`UPDATE characters SET gold = gold + ${gold} WHERE player_id = ?1 AND status = 'active' AND ${claimed}`).bind(playerId));
   for (const k of RESOURCE_KINDS) {
@@ -244,7 +238,7 @@ export async function handInErrand(db: D1Database, playerId: string, regularId: 
   const day = gatherDay(now);
   if (!inToday(ctx.crew.id, day, regularId)) return "They are not in today. Hand it in when they are.";
   const who = regular(regularId)!;
-  const [rows, hut, times, handedIn] = await Promise.all([rowsFor(db, playerId, day), getHut(db, playerId), factTimes(db, playerId), handedInSince(db, playerId, dayStart(now))]);
+  const [rows, hut, times, handedIn] = await Promise.all([rowsFor(db, playerId, day), purseOf(db, playerId), factTimes(db, playerId), handedInSince(db, playerId, dayStart(now))]);
   const row = rows.find((r) => r.regular === who.id && r.done_at === null);
   const record = row ? toRecord(row) : null;
   const facts = record ? factsSince(times, record.acceptedAt) : NO_FACTS;
@@ -253,7 +247,7 @@ export async function handInErrand(db: D1Database, playerId: string, regularId: 
   const { errand } = record;
   if (errand.kind === "trade") return "That is a trade, not a job.";
 
-  const take = errand.kind === "fetch" ? errand.need : {};
+  const take = await shareCost(db, playerId, { resources: errand.kind === "fetch" ? errand.need : {} });
   const tok = token();
   const claimed = `EXISTS (SELECT 1 FROM errands WHERE player_id = ?1 AND claim = '${tok}')`;
   const xp = await prepareXp(db, playerId, errand.reward.xp);
@@ -261,15 +255,15 @@ export async function handInErrand(db: D1Database, playerId: string, regularId: 
     .prepare(
       `UPDATE errands SET done_at = ?4, claim = ?5 WHERE player_id = ?1 AND regular = ?2 AND day = ?3 AND done_at IS NULL
          AND (SELECT COUNT(*) FROM errands WHERE player_id = ?1 AND kind <> 'trade' AND done_at >= ?6) < ${ERRANDS_PER_DAY}
-         AND ${enoughSql(take)}`,
+         AND ${sharesHeldSql(take)}`,
     )
     .bind(playerId, who.id, row.day, now, tok, dayStart(now));
-  const pay = payStatements(db, playerId, claimed, take, errand.reward);
+  const pay = swapStatements(db, playerId, claimed, take, errand.reward);
   const xpStatements = xp?.statements(claimed) ?? [];
   const res = await db.batch([claim, ...pay, ...xpStatements]);
   if (res[0].meta.changes === 0) {
     // Something changed between the read and the batch: it was handed in already, the cap filled, or the materials went.
-    const [after, hutAfter, handedAfter] = await Promise.all([rowsFor(db, playerId, day), getHut(db, playerId), handedInSince(db, playerId, dayStart(now))]);
+    const [after, hutAfter, handedAfter] = await Promise.all([rowsFor(db, playerId, day), purseOf(db, playerId), handedInSince(db, playerId, dayStart(now))]);
     const still = after.find((r) => r.regular === who.id && r.done_at === null);
     return handInProblem(still ? toRecord(still) : null, { resources: hutAfter.resources, handedInToday: handedAfter, facts }) ?? "That job is already handed in.";
   }
@@ -284,7 +278,7 @@ export async function tradeWithRegular(db: D1Database, playerId: string, regular
   const found = inToday(ctx.crew.id, day, regularId);
   if (!found) return "They are not in today.";
   const { who, offer } = found;
-  const [rows, hut] = await Promise.all([rowsFor(db, playerId, day), getHut(db, playerId)]);
+  const [rows, hut] = await Promise.all([rowsFor(db, playerId, day), purseOf(db, playerId)]);
   const today = rows.find((r) => r.regular === who.id && r.day === day);
   const problem = swapProblem(offer, today ? toRecord(today) : null, hut.resources);
   if (problem || offer.kind !== "trade") return problem ?? "They are not trading today.";
@@ -293,19 +287,21 @@ export async function tradeWithRegular(db: D1Database, playerId: string, regular
   const claimed = `EXISTS (SELECT 1 FROM errands WHERE player_id = ?1 AND claim = '${tok}')`;
   const reward: ErrandReward = { xp: offer.reward.xp, gold: offer.reward.gold, resources: offer.get };
   const xp = await prepareXp(db, playerId, reward.xp);
-  // The first trade of the day writes the row; each one after counts on it. Either only with the materials in hand and swaps left.
+  // The first trade of the day writes the row; each one after counts on it. Either only with the materials in hand
+  // (the party's, purse.ts) and swaps left.
+  const give = await shareCost(db, playerId, { resources: offer.give });
   const claim = db
     .prepare(
       `INSERT INTO errands (player_id, regular, day, kind, errand_json, accepted_at, done_at, count, claim)
-       SELECT ?1, ?2, ?3, 'trade', ?4, ?5, ?5, 1, ?6 WHERE ${enoughSql(offer.give)}
+       SELECT ?1, ?2, ?3, 'trade', ?4, ?5, ?5, 1, ?6 WHERE ${sharesHeldSql(give)}
        ON CONFLICT(player_id, regular, day) DO UPDATE SET count = count + 1, claim = ?6 WHERE kind = 'trade' AND count < ?7`,
     )
     .bind(playerId, who.id, day, JSON.stringify(offer), now, tok, offer.times);
-  const pay = payStatements(db, playerId, claimed, offer.give, reward);
+  const pay = swapStatements(db, playerId, claimed, give, reward);
   const xpStatements = xp?.statements(claimed) ?? [];
   const res = await db.batch([claim, ...pay, ...xpStatements]);
   if (res[0].meta.changes === 0) {
-    const [after, hutAfter] = await Promise.all([rowsFor(db, playerId, day), getHut(db, playerId)]);
+    const [after, hutAfter] = await Promise.all([rowsFor(db, playerId, day), purseOf(db, playerId)]);
     const todayAfter = after.find((r) => r.regular === who.id && r.day === day);
     return swapProblem(offer, todayAfter ? toRecord(todayAfter) : null, hutAfter.resources) ?? "That trade did not go through.";
   }

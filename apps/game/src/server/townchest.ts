@@ -33,7 +33,7 @@ import {
   type TabColor,
   type TabKind,
 } from "@gantt-quest/world";
-import { CELLS_SQL, carryState, packHasRoomSql, spendStatements, type InventoryRow } from "./db";
+import { CELLS_SQL, carryState, packHasRoomSql, payStatements, type InventoryRow } from "./db";
 
 /** A piece of gear in the chest, as an `inventory` row would say it: `id` is the one it had in a pack, and has again in the pack of whoever takes it out. */
 export type TownGear = Pick<InventoryRow, "id" | "kind" | "ref" | "name" | "rarity" | "slot" | "tier" | "icon" | "stat_bonus_json" | "upgrades" | "extras_json" | "traits_json">;
@@ -218,7 +218,7 @@ export async function chestTakeStack(db: D1Database, crewId: string, playerId: s
 }
 
 /**
- * Buy the chest another general tab, for the whole crew, out of one hero's gold. Returns why not, or null
+ * Buy the chest another general tab, for the whole crew, out of one hero's party's gold (purse.ts). Returns why not, or null
  * once it is there. Two who buy at once buy one tab between them: the second's gold is not taken.
  */
 export async function chestBuyTab(db: D1Database, crewId: string, playerId: string, rawName?: unknown): Promise<string | null> {
@@ -228,7 +228,7 @@ export async function chestBuyTab(db: D1Database, crewId: string, playerId: stri
   if (tabs.length >= TOWN_TABS_MAX) return "The chest has all the tabs it can.";
   const general = tabs.filter((t) => t.kind === "general").length;
   const name = cleanTabName(rawName) ?? `Chest ${general + 1}`;
-  const spend = spendStatements(db, playerId, townTabCost(general), {}, `(SELECT COUNT(*) FROM town_tabs WHERE crew_id = '${crewId}') = ${tabs.length}`);
+  const spend = await payStatements(db, playerId, { gold: townTabCost(general) }, `(SELECT COUNT(*) FROM town_tabs WHERE crew_id = '${crewId}') = ${tabs.length}`);
   const res = await db.batch([
     ...spend,
     db.prepare("INSERT INTO town_tabs (crew_id, name, kind, position, created_at) SELECT ?1, ?2, 'general', ?3, ?4 WHERE changes() > 0").bind(crewId, name, tabs.length, Date.now()),

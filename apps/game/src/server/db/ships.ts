@@ -9,6 +9,8 @@
 // will); this file reads it, and mends it with a hero's wood.
 
 import { checkMend, cleanHull, crewShip, projectById, shipById, type CrewShip, type ShipDef } from "@gantt-quest/world";
+import { purseOf } from "../purse";
+import { payStatements } from "./spending";
 
 /** The ship a crew sails (the best it owns) and how her hull stands. */
 export async function shipOf(db: D1Database, crewId: string): Promise<{ ship: ShipDef; hull: number }> {
@@ -53,30 +55,25 @@ export async function crewShipState(db: D1Database, crewId: string): Promise<Cre
  * time). So a second press, or a crewmate mending at the same moment, cannot spend wood for nothing.
  */
 export async function mendShip(db: D1Database, crewId: string, playerId: string): Promise<{ error: string } | { wood: number; ship: CrewShip }> {
-  const [{ ship, hull }, held] = await Promise.all([
-    shipOf(db, crewId),
-    db.prepare("SELECT qty FROM resources WHERE player_id = ? AND kind = 'wood'").bind(playerId).first<{ qty: number }>(),
-  ]);
-  const check = checkMend(ship, hull, held?.qty ?? 0);
+  const [{ ship, hull }, purse] = await Promise.all([shipOf(db, crewId), purseOf(db, playerId)]);
+  // The wood is the mender's party's between them (purse.ts).
+  const check = checkMend(ship, hull, purse.resources.wood ?? 0);
   if (!check.ok) return { error: check.error };
   const at = Date.now();
+  // The wood is taken only while her hull is as it was read, and the hull mended only if it was. The crew's id is ours
+  // and the ship's the catalogue's, so both can be written into the guard.
+  const text = (v: string) => `'${v.replace(/'/g, "''")}'`;
+  const asRead = `COALESCE((SELECT hull FROM crew_ships WHERE crew_id = ${text(crewId)} AND ship_id = ${text(ship.id)}), ${Math.floor(ship.hull)}) = ${Math.floor(hull)}`;
   const res = await db.batch([
+    ...(await payStatements(db, playerId, { resources: { wood: check.wood } }, asRead)),
     db
       .prepare(
         `INSERT INTO crew_ships (crew_id, ship_id, hull, updated_at)
-         SELECT ?1, ?2, ?3, ?4
-         WHERE COALESCE((SELECT hull FROM crew_ships WHERE crew_id = ?1 AND ship_id = ?2), ?5) = ?6
-           AND COALESCE((SELECT qty FROM resources WHERE player_id = ?7 AND kind = 'wood'), 0) >= ?8
+         SELECT ?1, ?2, ?3, ?4 WHERE changes() > 0
          ON CONFLICT(crew_id, ship_id) DO UPDATE SET hull = excluded.hull, updated_at = excluded.updated_at`,
       )
-      .bind(crewId, ship.id, check.hull, at, ship.hull, hull, playerId, check.wood),
-    db
-      .prepare(
-        `UPDATE resources SET qty = qty - ?1 WHERE player_id = ?2 AND kind = 'wood' AND qty >= ?1
-           AND EXISTS (SELECT 1 FROM crew_ships WHERE crew_id = ?3 AND ship_id = ?4 AND hull = ?5 AND updated_at = ?6)`,
-      )
-      .bind(check.wood, playerId, crewId, ship.id, check.hull, at),
+      .bind(crewId, ship.id, check.hull, at),
   ]);
-  if (res[1].meta.changes === 0) return { error: "Someone else was mending her, or your wood changed. Look again." };
+  if (res[res.length - 1].meta.changes === 0) return { error: "Someone else was mending her, or your wood changed. Look again." };
   return { wood: check.wood, ship: await crewShipState(db, crewId) };
 }

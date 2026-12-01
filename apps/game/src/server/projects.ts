@@ -19,6 +19,7 @@ import {
   HARBOR_XP,
 } from "@gantt-quest/world";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
+import { purseOf, shareCost } from "./purse";
 
 const GIFTS_SHOWN = 12;
 const isKind = (k: string): k is ProjectCostKind => (PROJECT_COST_KINDS as readonly string[]).includes(k);
@@ -55,27 +56,24 @@ export async function builtProjectIds(db: D1Database, crewId: string | null): Pr
   return rows.results.map((r) => r.project_id).filter((id) => !!projectById(id));
 }
 
-/** What a player has to give: their gold and hut materials. */
+/** What a player has to give or spend: their party's gold and materials between them (purse.ts). */
 export async function projectStock(db: D1Database, playerId: string): Promise<ProjectAmounts> {
-  const [gold, resources] = await db.batch([
-    db.prepare("SELECT gold FROM characters WHERE player_id = ? AND status = 'active'").bind(playerId),
-    db.prepare("SELECT kind, qty FROM resources WHERE player_id = ? AND qty > 0").bind(playerId),
-  ]);
+  const purse = await purseOf(db, playerId);
   const stock: ProjectAmounts = {};
-  const g = (gold.results[0] as { gold: number } | undefined)?.gold ?? 0;
-  if (g > 0) stock.gold = g;
-  for (const row of resources.results as { kind: string; qty: number }[]) if (isKind(row.kind)) stock[row.kind] = row.qty;
+  if (purse.gold > 0) stock.gold = purse.gold;
+  for (const [kind, qty] of Object.entries(purse.resources)) if (isKind(kind) && qty > 0) stock[kind] = qty;
   return stock;
 }
 
 /**
- * Give toward a crew project from the player's own stock. `give` is the
- * client's request and is checked here against what the player holds and
+ * Give toward a crew project from the player's party's stock (purse.ts). `give`
+ * is the client's request and is checked here against what the party holds and
  * what the project still needs. Returns an error string, or whether the gift
  * finished the project.
  *
- * The write is one batch: for each kind given, log the gift, take it from
- * the player, add it to the project; then mark the project built if every
+ * The write is one batch: for each kind given and each hero of the party who
+ * gives some of it, log their gift and take it from them; for each kind, add
+ * it to the project; then mark the project built if every
  * cost is now met. The checks above run on a read that may be stale by the
  * time the batch runs (a crewmate gave the same thing a moment earlier), so
  * the tables' own constraints refuse an over-payment or an overdraft and the
@@ -92,24 +90,33 @@ export async function contribute(db: D1Database, crewId: string, playerId: strin
   const at = Date.now();
   const key = [crewId, projectId] as const;
 
+  // Who of the party gives what: the hero giving first, then the rest (purse.ts).
+  const { gold: giveGold, ...giveResources } = check.give;
+  const shares = await shareCost(db, playerId, { gold: giveGold ?? 0, resources: giveResources });
   const stmts: D1PreparedStatement[] = [db.prepare("INSERT OR IGNORE INTO crew_projects (crew_id, project_id) VALUES (?, ?)").bind(...key)];
   for (const kind of projectCostKinds(def)) {
     const qty = check.give[kind];
     if (!qty) continue;
     const held = kind === "gold" ? "(SELECT gold FROM characters WHERE player_id = ?3)" : "(SELECT qty FROM resources WHERE player_id = ?3 AND kind = ?4)";
+    for (const share of shares) {
+      const part = kind === "gold" ? share.gold : (share.resources[kind] ?? 0);
+      if (part <= 0) continue;
+      stmts.push(
+        // NULL (already built, or nothing held) and a negative remainder both break the row's constraints.
+        db
+          .prepare(
+            `INSERT INTO crew_project_gifts (crew_id, project_id, player_id, kind, qty, left_after, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5,
+               CASE WHEN EXISTS (SELECT 1 FROM crew_projects WHERE crew_id = ?1 AND project_id = ?2 AND built_at IS NOT NULL) THEN NULL ELSE ${held} - ?5 END,
+               ?6)`,
+          )
+          .bind(...key, share.id, kind, part, at),
+        kind === "gold"
+          ? db.prepare("UPDATE characters SET gold = gold - ? WHERE player_id = ?").bind(part, share.id)
+          : db.prepare("UPDATE resources SET qty = qty - ? WHERE player_id = ? AND kind = ?").bind(part, share.id, kind),
+      );
+    }
     stmts.push(
-      // NULL (already built, or nothing held) and a negative remainder both break the row's constraints.
-      db
-        .prepare(
-          `INSERT INTO crew_project_gifts (crew_id, project_id, player_id, kind, qty, left_after, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5,
-             CASE WHEN EXISTS (SELECT 1 FROM crew_projects WHERE crew_id = ?1 AND project_id = ?2 AND built_at IS NOT NULL) THEN NULL ELSE ${held} - ?5 END,
-             ?6)`,
-        )
-        .bind(...key, playerId, kind, qty, at),
-      kind === "gold"
-        ? db.prepare("UPDATE characters SET gold = gold - ? WHERE player_id = ?").bind(qty, playerId)
-        : db.prepare("UPDATE resources SET qty = qty - ? WHERE player_id = ? AND kind = ?").bind(qty, playerId, kind),
       db
         .prepare(
           `INSERT INTO crew_project_paid (crew_id, project_id, kind, qty, cap) VALUES (?1, ?2, ?3, ?4, ?5)
