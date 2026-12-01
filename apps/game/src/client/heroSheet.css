@@ -38,6 +38,8 @@
 .hs-col { display: flex; flex-direction: column; gap: 4px; }
 .hs-slot .tile { width: 44px; height: 44px; }
 .hs-slot .tile.empty { display: inline-flex; align-items: center; justify-content: center; border: 1px dashed var(--line); }
+/* The off hand beside a two-handed weapon: the weapon, ghosted (HeroSheet slot). */
+.hs-slot .tile.both-hands > :is(.voxel-icon, .pixel-icon) { opacity: 0.28; filter: grayscale(0.7); }
 .hs-numbers { display: flex; flex-direction: column; gap: 10px; text-align: center; min-width: 64px; }
 .hs-numbers div { display: flex; flex-direction: column; }
 .hs-numbers strong { font-size: 16px; }
