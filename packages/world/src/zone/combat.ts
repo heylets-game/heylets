@@ -14,7 +14,7 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDice, tacticOf, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, throwableFor, healAmount, healDiceFor, tacticFor, targetEffectFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
@@ -1489,6 +1489,21 @@ const ABILITY_KINDS: readonly AbilityKind[] = [
   { id: "blink", is: (tactic) => !!tactic.blink, run: useBlink },
   { id: "support", is: () => true, run: useSupport },
 ];
+
+/**
+ * Whether a hero ability rolls to hit and whether it asks a save of what it reaches, as its kind (ABILITY_KINDS) and
+ * its tactic make it: for a sheet of the hero's numbers (herostats.ts), so it shows a to hit or a save DC only where a
+ * fight rolls one. The kinds with their own way of working (weather, a summon, a chart and the like) roll neither here
+ * unless the ability leaves a condition on a failed save (`saveOr`).
+ */
+export function abilityChecks(ability: string): { toHit: boolean; save: boolean } {
+  const def = ABILITIES[ability];
+  const t = tacticOf(ability);
+  const kind = ABILITY_KINDS.find((k) => k.id !== "crate" && k.is(t, {} as Aim, undefined as unknown as ZoneState))?.id;
+  const toHit = (kind === "single" && !t.bind && !t.sure && !t.steal) || kind === "adjacent" || kind === "arc" || (kind === "chain" && !t.chainSave);
+  const save = !!def?.saveOr || kind === "area" || kind === "sweep" || (kind === "chain" && !!t.chainSave) || !!(t.bind || t.knockSave || t.guideSave || t.drowns || t.goad);
+  return { toHit, save };
+}
 
 /** Use an ability that has passed its check. Says what was used, then rolls and applies it. */
 export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim): void {

@@ -1,0 +1,21 @@
+/* The detailed stats window (DetailedStats.tsx), opened from the sea bag: a wood window of rows, each a name, its
+   number, and what it is made of under them. */
+.ds-overlay { z-index: 60; padding: 12px; }
+.wood-window.ds-window { width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; }
+.ds-body { gap: 14px; }
+.ds-title { margin: 0 0 4px; padding-bottom: 3px; font-size: 16px; color: var(--t-brass-hi); border-bottom: 1px solid rgba(201, 162, 74, 0.45); }
+.ds-row { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; padding: 4px 0; border-bottom: 1px dotted rgba(201, 162, 74, 0.22); }
+.ds-name { font-family: var(--font-head); font-size: 15px; letter-spacing: 0.03em; }
+.ds-value { font-family: var(--font-head); font-size: 17px; color: var(--t-brass-hi); font-variant-numeric: tabular-nums; }
+.ds-how { grid-column: 1 / -1; font-size: 12px; color: #c9ad8c; }
+.ds-ability { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: baseline; padding: 5px 0; border-bottom: 1px dotted rgba(201, 162, 74, 0.22); }
+.ds-ability-name { font-family: var(--font-head); font-size: 15px; font-weight: normal; letter-spacing: 0.03em; }
+.ds-ability-nums { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; font-family: var(--font-head); font-size: 16px; color: var(--t-brass-hi); font-variant-numeric: tabular-nums; }
+.ds-ability-nums small { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #c9a45c; margin-right: 3px; }
+.ds-ability .ds-how { grid-column: 1 / -1; }
+/* The way into it, at the top of the bag beside the logbook's. */
+.ds-open { white-space: nowrap; }
+@media (max-width: 520px) {
+  .ds-ability { grid-template-columns: 1fr; }
+  .ds-ability-nums { justify-content: flex-start; }
+}
