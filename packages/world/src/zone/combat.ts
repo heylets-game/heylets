@@ -865,23 +865,12 @@ function addShares(rolled: Rolled, shares: Share[]): void {
 }
 
 /**
- * What a healer's heals add or lose for the moment, on top of their dice, a short name each, shown with them
- * (Rolled `mods`) as damageMods are: what the healer's gear adds to healing. A bonus or penalty to healing of the
- * moment is an entry here.
+ * Healing dice as `unit` rolls them: `dice` (the ability's, grown by the healer: abilityscale.ts healDiceFor), what the
+ * healer's gear adds to healing (their own, so in the sum but shown as no chip), and `also`, what of the moment this
+ * heal adds besides, shown with it (Rolled `mods`: a Druid's heal on one standing in water).
  */
-function healMods(_state: ZoneState, unit: Unit): RollMod[] {
-  const gear = extraOf(unit, "healing");
-  return gear ? [{ name: "Gear", n: gear }] : [];
-}
-
-/**
- * Healing dice as `unit` rolls them: `dice` (the ability's, grown by the healer: abilityscale.ts healDiceFor), what of
- * the moment they have (healMods), and `also`, what this heal adds besides (a Druid's heal on one standing in water).
- */
-const rollHeal = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = []): Rolled => {
-  const mods = [...healMods(ctx.state, unit), ...also];
-  return rollShown(ctx.rng, dice, mods.reduce((n, m) => n + m.n, 0), false, mods);
-};
+const rollHeal = (ctx: Ctx, unit: Unit, dice: Dice, also: RollMod[] = []): Rolled =>
+  rollShown(ctx.rng, dice, extraOf(unit, "healing") + also.reduce((n, m) => n + m.n, 0), false, also);
 
 /**
  * What a blow of `tactic`'s adds against `victim` for a condition it has (Tactic `against`): its percentage of `base`,
@@ -1457,12 +1446,11 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     const { range, rounds } = tactic.hide;
     for (const u of state.units) if (u.side === unit.side && !u.down && gap(u, unit) <= range) addCondition(ctx, u, "invisible", rounds);
   }
-  // One each for the user and an ally; used on yourself, both are yours.
+  // Into the pack of whoever it is used on: the user's own, or an ally's.
   if (tactic.smuggle) {
-    if (target.id === unit.id) addCondition(ctx, unit, "contraband", tactic.smuggle.rounds, 2);
-    else for (const u of [unit, target]) addCondition(ctx, u, "contraband", tactic.smuggle.rounds, 1);
+    addCondition(ctx, target, "contraband", tactic.smuggle.rounds, tactic.smuggle.bombs);
     // The bombs are the Rogue's: thrown with their stats, whoever throws them (Tactic `smuggle`).
-    for (const u of target.id === unit.id ? [unit] : [unit, target]) carry(u, "contraband", { ...unit.stats });
+    carry(target, "contraband", { ...unit.stats });
   }
   return true;
 }

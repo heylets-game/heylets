@@ -187,12 +187,12 @@ export interface Tactic {
   steal?: { gold: number };
   /** Makes the user and every ally within `range` of them Unseen for `rounds` of each one's turns. */
   hide?: { range: number; rounds: number };
-  /** Slips the user and the ally a fire bomb each (the user two, used on themselves), good for `rounds` of each one's turns (Contraband). */
   /**
-   * Contraband: the smuggled fire bombs last `rounds`. Each is thrown with the stats of whoever smuggled it, carried
-   * on the Contraband (UnitCondition `carried`), so it grows with them (THROWABLES[SMUGGLED] `scales`), whoever throws it.
+   * Contraband: slips `bombs` fire bombs to whoever it is used on (the user or an ally), good for `rounds` of their
+   * turns. Each is thrown with the stats of whoever smuggled it, carried on the Contraband (UnitCondition `carried`), so
+   * it grows with them (THROWABLES[SMUGGLED] `scales`), whoever throws it.
    */
-  smuggle?: { rounds: number };
+  smuggle?: { rounds: number; bombs: number };
   /** Ally: heals again at the start of the ally's next turns, this many of them: the same dice and the same bonus as the heal now (Rejuvenate). */
   echo?: number;
   /** Heals at once, then again at the start of each of the ally's turns for some rounds, more for one standing in water (Aqueous Regeneration). */
@@ -403,8 +403,8 @@ export const ROUTE_RANGE = 3;
 export const RETREAT_RANGE = 4;
 /** Sneak: everyone beside the Rogue goes Unseen with them, for this many of their turns. */
 export const SNEAK = { range: 1, rounds: 3 };
-/** Contraband: a fire bomb slipped into a pack is good for this many of its holder's turns. */
-export const CONTRABAND = { rounds: 3 };
+/** Contraband: how many fire bombs it slips into one pack (the user's or an ally's), and for how many of its holder's turns they are good. */
+export const CONTRABAND = { rounds: 3, bombs: 1 };
 /** The item Contraband slips into a pack. */
 export const SMUGGLED: Throwable = "fire";
 
@@ -549,7 +549,7 @@ export const TACTICS: Record<string, Tactic> = {
     ],
   }),
   tactical_retreat: melee({ cooldown: 3, blink: { range: RETREAT_RANGE }, dice: { n: 2, d: 6, plus: 0 }, scales: standardScaling("dex") }),
-  contraband: mend(5, { cost: 2, cooldown: 4, smuggle: CONTRABAND }),
+  contraband: mend(5, { cost: 1, cooldown: 4, smuggle: CONTRABAND }),
   // Druid
   thornlash: spell(5, { scales: [...standardScaling("wis"), { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "vit", add: 1, per: 10 }] }),
   rejuvenate: mend(5, { cooldown: 1, echo: 1, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
@@ -950,18 +950,18 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
     element: "fire",
     blurb: "Bursts into flame: damage to everyone near, and fire left burning for 2 rounds.",
     radius: 1,
-    damage: { n: 2, d: 6, plus: 0 },
+    damage: { n: 1, d: 6, plus: 0 },
     surface: { kind: "fire", rounds: 2 },
     save: 10,
     scales: [
-      { what: "damage", by: "dex", add: 1, per: 10 },
-      { what: "damage", by: "agi", add: 1, per: 10 },
+      { what: "damage", by: "dex", add: 1, per: 20 },
+      { what: "damage", by: "agi", add: 1, per: 20 },
       { what: "save_dc", by: "agi", add: 1, per: 10 },
       { what: "save_dc", by: "dex", add: 1, per: 10 },
-      { what: "ground.applies", by: "int_stat", add: 1, per: 15 },
-      { what: "ground.applies", by: "agi", add: 1, per: 15 },
-      { what: "ground.damage", by: "dex", add: 1, per: 8 },
-      { what: "ground.damage", by: "agi", add: 1, per: 8 },
+      { what: "ground.applies", by: "int_stat", add: 1, per: 30 },
+      { what: "ground.applies", by: "agi", add: 1, per: 30 },
+      { what: "ground.damage", by: "dex", add: 1, per: 16 },
+      { what: "ground.damage", by: "agi", add: 1, per: 16 },
     ],
   },
   oil: { name: "Oil flask", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },

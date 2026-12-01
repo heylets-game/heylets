@@ -1,5 +1,5 @@
 // What a hero's gear adds besides stats (gearstats.ts GEAR_EXTRAS), in a fight: each extra goes into the one number
-// it names, shown as "Gear" wherever the roll says what made it up.
+// it names, as the hero's own: never a chip of the moment beside the roll.
 
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
@@ -23,12 +23,12 @@ const hero = (state: ZoneState, pos: HexPos, extras: Extras = {}, classId = "qa_
 const foe = (state: ZoneState, pos: HexPos): Unit => standEnemy(state, "bandit", pos, "g1", { hp: 500, maxHp: 500 });
 
 describe("gear extras in a fight", () => {
-  it("Defence: on top of the hero's own, shown as Gear", () => {
+  it("Defence: on top of the hero's own, and no chip of the moment", () => {
     const state = board();
     const plain = defenceOf(hero(state, at(4, 6)), state);
     const u = hero(board(), at(4, 6), { defence: 2 });
     expect(defenceOf(u)).toBe(plain + 2);
-    expect(defenceMods(u)).toContainEqual({ name: "Gear", n: 2 });
+    expect(defenceMods(u)).toEqual([]);
   });
 
   it("to hit: added to every attack the hero makes", () => {
@@ -36,16 +36,16 @@ describe("gear extras in a fight", () => {
     const target = foe(state, at(5, 6));
     const u = hero(state, at(4, 6), { to_hit: 3 });
     const c = attackContext(state, u, target, { melee: true });
-    expect(c.parts).toContainEqual({ name: "Gear", n: 3 });
+    expect(c.parts).not.toContainEqual(expect.objectContaining({ name: "Gear" }));
     delete u.extras;
     expect(attackContext(state, u, target, { melee: true }).mods).toBe(c.mods - 3);
   });
 
-  it("saves: added to every save, shown with Weakened", () => {
+  it("saves: added to every save, and no chip beside Weakened", () => {
     const u = hero(board(), at(4, 6), { saves: 2 });
     const plain = hero(board(), at(4, 6));
     expect(saveBonus(u, "agi")).toBe(saveBonus(plain, "agi") + 2);
-    expect(saveMods(u)).toEqual([{ name: "Gear", n: 2 }]);
+    expect(saveMods(u)).toEqual([]);
     u.conditions.push({ kind: "weakened", rounds: 2, amount: 1 });
     expect(saveBonus(u, "agi")).toBe(saveBonus(plain, "agi") + 1);
   });
@@ -90,7 +90,7 @@ describe("gear extras in a fight", () => {
     expect(dc(geared)).toBe(dc(plain)! + 3);
   });
 
-  it("healing: added to the hero's heals, shown as Gear", () => {
+  it("healing: added to the hero's heals, and no chip", () => {
     const heals = (extras: Extras) => {
       let state = board();
       const u = hero(state, at(4, 6), extras, "devops_mage", ["mend"]);
@@ -103,8 +103,10 @@ describe("gear extras in a fight", () => {
       return events.find((e) => e.t === "heal") as Extract<ZoneEvent, { t: "heal" }>;
     };
     const geared = heals({ healing: 4 });
-    expect(geared.dice?.mods).toContainEqual({ name: "Gear", n: 4 });
-    expect(heals({}).dice?.mods ?? []).not.toContainEqual(expect.objectContaining({ name: "Gear" }));
+    expect(geared.dice?.mods ?? []).not.toContainEqual(expect.objectContaining({ name: "Gear" }));
+    // In the sum all the same: 4 more on top of the dice than a heal with no such gear.
+    const plain = heals({});
+    expect(geared.dice!.plus).toBe(plain.dice!.plus + 4);
   });
 });
 

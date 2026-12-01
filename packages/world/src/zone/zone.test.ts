@@ -14,7 +14,7 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, sameHex, seesFor, solid, stepCost, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statOf } from "./rules";
@@ -3840,19 +3840,18 @@ describe("the Rogue's class abilities", () => {
     expect(ABILITIES.tactical_retreat.damage!).toBeGreaterThan(ABILITIES.stab.damage!);
   });
 
-  it("Contraband: you and an ally each get a fire bomb, thrown before any of your own, gone after 3 turns", () => {
+  it("Contraband: an ally gets one fire bomb, thrown before any of their own, gone after 3 turns; the user none", () => {
     let { state } = party();
     unit(state, "ann").items.fire = 0;
     state = must(state, use("contraband", { target: "bo" }));
     expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - BONUS_AP);
-    expect(has(state, "ann", "contraband")).toBe(true);
-    expect(has(state, "bo", "contraband")).toBe(true);
+    expect(has(state, "ann", "contraband")).toBe(false);
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "contraband")?.amount).toBe(CONTRABAND.bombs);
     // Bo's bomb is Ann's: it carries her stats, to be thrown with them, whatever his are.
     expect(unit(state, "bo").conditions.find((c) => c.kind === "contraband")?.carried).toEqual({ ...unit(state, "ann").stats });
-    // Ann has none of her own, and can throw one all the same.
-    state = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) });
-    expect(has(state, "ann", "contraband")).toBe(false);
-    expect(unit(state, "ann").items.fire ?? 0).toBe(0);
+    // Ann has none of her own, and none smuggled.
+    state.encounter!.budgets.ann.ap = AP_MAX;
+    expect(fails(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) })).toMatch(/no fire bomb/i);
     // Bo's own bomb is still in his pack after throwing the smuggled one.
     state = must(state, { type: "throw", by: "bo", unit: "bo", item: "fire", at: at(9, 7) });
     expect(unit(state, "bo").items.fire).toBe(1);
@@ -3866,16 +3865,13 @@ describe("the Rogue's class abilities", () => {
     expect(has(later, "ann", "contraband")).toBe(false);
   });
 
-  it("Contraband: used on yourself, both bombs are yours", () => {
+  it("Contraband: used on yourself, the one bomb is yours", () => {
     let { state } = party();
     unit(state, "ann").items.fire = 0;
     state = must(state, use("contraband"));
     expect(has(state, "bo", "contraband")).toBe(false);
-    // Contraband takes 2 AP: enough left to throw one.
+    // Contraband takes 1 AP: plenty left to throw it.
     state.encounter!.budgets.ann.ap = AP_MAX;
-    state = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) });
-    expect(has(state, "ann", "contraband")).toBe(true);
-    state = nextTurn(state);
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) });
     expect(has(state, "ann", "contraband")).toBe(false);
     state.encounter!.budgets.ann.ap = AP_MAX;

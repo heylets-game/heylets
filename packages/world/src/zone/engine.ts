@@ -236,12 +236,12 @@ export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): numb
 
 /** A unit's Defence. With the board (`state`), a Dour Shanty it stands in, and a wall of its side's it stands beside, count too. */
 export const defenceOf = (unit: Unit, state?: Pick<ZoneState, "units" | "weather">): number =>
-  (unit.side === "hero" && unit.stats ? heroDefence(unit.stats, unit.armor) : enemyDefence(unit.kind, unitTier(unit))) + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
+  (unit.side === "hero" && unit.stats ? heroDefence(unit.stats, unit.armor) : enemyDefence(unit.kind, unitTier(unit))) + extraOf(unit, "defence") + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
 
 /**
- * What of a unit's Defence comes from the moment rather than its armour and its stats, a short name each (for a roll
- * against it, Roll `vsMods`): a Dour Shanty and a wall it stands by (with the board), a shield set aside for a torch,
- * Coral Armor, Sundered, and what a hero's gear adds to it.
+ * What of a unit's Defence comes from the moment rather than its armour, its stats and its gear, a short name each
+ * (for a roll against it, Roll `vsMods`): a Dour Shanty and a wall it stands by (with the board), a shield set aside
+ * for a torch, Coral Armor, Sundered. What its gear adds is its own, in defenceOf, and no chip.
  */
 export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weather">): RollMod[] {
   const out: RollMod[] = [];
@@ -254,8 +254,6 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   if (armor) out.push({ name: "Coral Armor", n: armor.carried?.defence ?? CORAL_ARMOR.defence });
   if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
   if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralDefence });
-  const gear = extraOf(unit, "defence");
-  if (gear) out.push({ name: "Gear", n: gear });
   return out;
 }
 
@@ -289,13 +287,11 @@ export function regrow(ctx: Ctx, unit: Unit): void {
  * `stat` still names the save (an Agility save) and is what an enemy's would go by.
  */
 export const saveBonus = (unit: Unit, _stat: StatKey): number =>
-  (unit.side === "hero" ? heroSave(unit.stats ?? { wis: statOf(unit, "wis") }) : enemySave(unit.kind, unitTier(unit))) + saveMods(unit).reduce((n, m) => n + m.n, 0);
+  (unit.side === "hero" ? heroSave(unit.stats ?? { wis: statOf(unit, "wis") }) : enemySave(unit.kind, unitTier(unit))) + extraOf(unit, "saves") + saveMods(unit).reduce((n, m) => n + m.n, 0);
 
-/** What of a unit's save bonus (saveBonus) is not its own stat's, a short name each (Roll `mods`): its gear, Weakened. */
+/** What of a unit's save bonus (saveBonus) comes from the moment, a short name each (Roll `mods`): Coral Ward, Weakened. Its stat's and its gear's are its own. */
 export const saveMods = (unit: Unit): RollMod[] => {
   const out: RollMod[] = [];
-  const gear = extraOf(unit, "saves");
-  if (gear) out.push({ name: "Gear", n: gear });
   if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralSaves });
   const weak = weakenedBy(unit);
   if (weak) out.push({ name: "Weakened", n: -weak });
@@ -694,8 +690,8 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   }
   const sung = songHit(state, attacker);
   if (sung > 0) add("Lively Shanty", sung, "Lively Shanty");
+  // What the attacker's gear adds to hit is their own: in the bonus, but no chip of the moment.
   const gear = extraOf(attacker, "to_hit");
-  if (gear) add("Gear", gear, "your gear");
   const [from, to] = meet(attacker, target);
   const rise = elevOf(state.map, from) - elevOf(state.map, to);
   if (!opts.melee) {
@@ -707,7 +703,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
     else add("Ladder", -2, "striking up a ladder");
   }
   const net = advantageOf(ups, downs);
-  return { adv: net.adv, mods: parts.reduce((n, p) => n + p.n, 0), parts, advWhy: net.advWhy, ...(net.cancelled ? { cancelled: net.cancelled } : {}), notes };
+  return { adv: net.adv, mods: gear + parts.reduce((n, p) => n + p.n, 0), parts, advWhy: net.advWhy, ...(net.cancelled ? { cancelled: net.cancelled } : {}), notes };
 }
 
 /**
