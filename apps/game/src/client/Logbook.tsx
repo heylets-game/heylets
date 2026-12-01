@@ -75,7 +75,7 @@ interface Props {
   me: Me;
   refresh(): Promise<unknown>;
   onClose(): void;
-  /** Opened away from the Harbor: the hero cannot be re-rolled or leave the crew from here, and the ability slots stay as they are. No view opens it so now. */
+  /** Opened away from the Harbor: the hero cannot be re-rolled or leave the crew from here, and the class ability slots stay as they are (stat points can still be spent). The maps open it so. */
   onIsland?: boolean;
 }
 
