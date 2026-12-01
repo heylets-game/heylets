@@ -2,7 +2,7 @@
 
 The game is **The Harbor of Heylets** in `apps/game`, with its rules in `packages/world` and `packages/core`. The [root README](README.md) says how to run it, test it and ship a change; [`apps/game/README.md`](apps/game/README.md) says where each piece of code lives. Read those before changing things. This file only holds what agents have got wrong before.
 
-**[`TODO.md`](TODO.md) lists work still to be done.** Read it before you start, and add a line to it whenever you notice something that needs doing but is not part of your task.
+**[`TODO.md`](TODO.md) lists work still to be done**, an area a file under `docs/todo/`. Read the file for your area before you start, and add a line to it whenever you notice something that needs doing but is not part of your task.
 
 ## Build things to be reused
 
