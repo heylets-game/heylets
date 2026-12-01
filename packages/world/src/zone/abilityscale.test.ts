@@ -171,11 +171,11 @@ describe("how an ability grows", () => {
     expect(grownDice(hero({ int_stat: 40 }), "trade_winds", "heal", base)).toEqual(base);
   });
 
-  it("Coral Field: the coral cuts 1 more for every 8 Wisdom and 10 Vitality of whoever made it, together", () => {
+  it("Coral Field: the coral cuts 1, and 1 more for every 15 Wisdom and Vitality of whoever made it, together", () => {
     const base = WEATHER.coral.damage;
     expect(grownDice(hero({ wis: 0, vit: 0 }), "coral_field", "damage", base)).toEqual(base);
-    // 16 Wisdom and 10 Vitality: 2 for the Wisdom, 1 for the Vitality.
-    expect(grownDice(hero({ wis: 16, vit: 10 }), "coral_field", "damage", base)).toEqual(diceFor(diceAverage(base) + 3));
+    // 26 Wisdom and 19 Vitality: 45 together, so 3 more.
+    expect(grownDice(hero({ wis: 26, vit: 19 }), "coral_field", "damage", base)).toEqual(diceFor(diceAverage(base) + 3));
   });
 
   it("Clarion Call's ripple heal gets half the growth of its main heal", () => {

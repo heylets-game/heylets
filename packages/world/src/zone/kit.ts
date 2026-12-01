@@ -302,7 +302,7 @@ export const WEATHER = {
   rain: { rounds: 3, heal: { n: 1, d: 4, plus: 2 } satisfies Dice, water: 2 },
   wind: { rounds: 3 },
   // Coral Field: cuts and Slows the other side, once a turn, as one starts a turn in it or walks into it on its turn.
-  coral: { rounds: 4, damage: { n: 1, d: 6, plus: 1 } satisfies Dice },
+  coral: { rounds: 4, damage: { n: 0, d: 1, plus: 1 } satisfies Dice },
   // Fortify: a wall, standing where it was raised.
   wall: { rounds: FORTIFY.rounds },
   // An Earthquake's cracked ground: it heaves as its maker's next turn begins, and is gone (weather.ts quakeAtTurn).
@@ -566,7 +566,7 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   restore: mend(5, { cost: 1, cooldown: 2, cleanse: true, scales: [{ what: "heal", by: "wis", add: 1, per: 4 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
   // Druid class abilities
-  coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral", scales: [{ what: "damage", by: "wis", add: 1, per: 8 }, { what: "damage", by: "vit", add: 1, per: 10 }] }),
+  coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral", scales: [{ what: "damage", by: "wis", add: 1, per: 15 }, { what: "damage", by: "vit", add: 1, per: 15 }] }),
   aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS, scales: [{ what: "heal", by: "wis", add: 1, per: 2 }, { what: "heal", by: "vit", add: 1, per: 4 }, { what: "regen.bonus", by: "wis", add: 1, per: 4 }, { what: "regen.bonus", by: "vit", add: 1, per: 8 }] }),
   // Its Defence is a buff and stays as it is: only the cut grows.
   coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR, scales: [{ what: "armor.cut", by: "wis", add: 1, per: 4 }, { what: "armor.cut", by: "vit", add: 1, per: 8 }] }),

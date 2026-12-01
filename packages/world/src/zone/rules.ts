@@ -96,7 +96,8 @@ export const scaled = (base: number, rate: ScaleRate, level: number): number => 
 
 export const diceAverage = (dice: Dice): number => (dice.n * (dice.d + 1)) / 2 + dice.plus;
 
-export const diceText = (dice: Dice): string => `${dice.n}d${dice.d}${dice.plus > 0 ? `+${dice.plus}` : dice.plus < 0 ? `${dice.plus}` : ""}`;
+/** "2d6+1"; a flat number with no dice ({ n: 0 }) as just that number. */
+export const diceText = (dice: Dice): string => (dice.n === 0 ? `${dice.plus}` : `${dice.n}d${dice.d}${dice.plus > 0 ? `+${dice.plus}` : dice.plus < 0 ? `${dice.plus}` : ""}`);
 
 /**
  * How a critical hit is rolled: `true`, its dice twice (CRIT_BASE); or `times` the dice, rolled twice and scaled up to
