@@ -71,6 +71,8 @@ interface Asked {
 }
 
 const isHex = (v: unknown): v is { q: number; r: number } => !!v && typeof v === "object" && Number.isInteger((v as { q: unknown }).q) && Number.isInteger((v as { r: unknown }).r);
+/** Whether a hero is on the map already: standing on it, or parked there while their player was gone (ZoneState.parked). */
+const onMap = (zone: ZoneState, id: string): boolean => zone.units.some((u) => u.id === id) || !!zone.parked?.some((u) => u.id === id);
 const text = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 64;
 const SURFACES = ["poison", "fire", "oil", "water", "ice", "slime"];
 
@@ -274,8 +276,8 @@ export class ZoneRoom extends DurableObject<Env> {
       // The crew's ship carries so many (voyage/ships.ts): the player and their party come ashore whole, or not at
       // all, if that would be more. Back from a dropped connection, they are never turned away.
       if (ship) {
-        const arriving = [playerId, ...asked.filter((id) => !bench.has(id) || zone.units.some((u) => u.id === id))];
-        const full = boardingProblem(ship, zone.units, arriving);
+        const arriving = [playerId, ...asked.filter((id) => !bench.has(id) || onMap(zone, id))];
+        const full = boardingProblem(ship, [...zone.units, ...(zone.parked ?? [])], arriving);
         if (full) return full;
       }
       const refused = await this.walkOn(playerId, near, key);
@@ -283,7 +285,7 @@ export class ZoneRoom extends DurableObject<Env> {
       // The party comes on beside the hero the player went in as. One who cannot is left behind; the rest still come.
       // So is one a muster left behind, unless they are on the map already.
       for (const id of asked) {
-        if (bench.has(id) && !this.zone?.units.some((u) => u.id === id)) continue;
+        if (bench.has(id) && !onMap(zone, id)) continue;
         if (!(await this.walkOn(id, playerId, key))) party.push(id);
       }
       return null;

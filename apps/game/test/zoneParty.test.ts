@@ -134,13 +134,12 @@ describe("a party on a map", () => {
     expect(xp("ann2")).toBeGreaterThan(100000);
   });
 
-  it("marks the whole party away when the connection closes", async () => {
+  it("takes the whole party off the map when the connection closes, and nobody else", async () => {
     const code = await createZoneRow(db, "ann", options, "party-away");
     const ws = await connect(code, "ann", ["ann2"]);
     const other = await connect(code, "bo");
     ws.close();
     await zone.webSocketClose(ws as unknown as WebSocket, 1000);
-    const away = (id: string) => other.state.units.find((u) => u.id === id)?.away;
-    expect([away("ann"), away("ann2"), away("bo")]).toEqual([true, true, undefined]);
+    expect(other.state.units.filter((u) => u.side === "hero").map((u) => u.id)).toEqual(["bo"]);
   });
 });

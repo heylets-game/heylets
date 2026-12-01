@@ -229,7 +229,7 @@ export function createZone(code: string, seed: string, options: ZoneOptions): Zo
  * once and hands it in each time.
  */
 export function zoneView(state: ZoneState, you: string, hidden: readonly string[] = hiddenEnemies(state), party: readonly string[] = []): ZoneView {
-  const { rng: _rng, seed: _seed, loot: _loot, strolls: _strolls, tally: _tally, ...rest } = state;
+  const { rng: _rng, seed: _seed, loot: _loot, strolls: _strolls, tally: _tally, parked: _parked, ...rest } = state;
   // Of what there is to loot: what is everyone's (a body, a chest) as it stands, and of the spoils only the shares of
   // the one being told and of the party they play.
   const loot = lootFor(state, [you, ...party]);
@@ -933,6 +933,33 @@ function sweep(state: ZoneState): void {
   for (const g of Object.keys(state.groups)) if (!state.units.some((u) => u.group === g)) delete state.groups[g];
 }
 
+/**
+ * Heroes whose player has left (`away`), and the stand-ins they play, are taken off the map once they are out of
+ * any fight: not drawn, in nobody's way, and kept in `parked` as they stood until their player comes back (unpark).
+ */
+function park(state: ZoneState): void {
+  const gone = (u: Unit) => u.side === "hero" && !!u.away && !inFight(state, u.id);
+  if (!state.units.some(gone)) return;
+  state.parked = [...(state.parked ?? []), ...state.units.filter(gone)];
+  state.units = state.units.filter((u) => !gone(u));
+}
+
+/** A player back on the map: their parked hero and stand-ins are put back where they stood, or as near as there is room. */
+function unpark(state: ZoneState, player: string): void {
+  const theirs = (u: Unit) => u.id === player || u.controller === player;
+  const back = state.parked?.filter(theirs) ?? [];
+  if (back.length === 0) return;
+  state.parked = state.parked!.filter((u) => !theirs(u));
+  if (state.parked.length === 0) delete state.parked;
+  for (const u of back) {
+    const free = (p: HexPos) => !blockerAt(state, p) && roomAt(state, p, u);
+    const pos = free(u.pos) ? u.pos : freeHexNear(state.map, u.pos, (p) => !free(p), (p) => tileAt(state.map, p));
+    if (!pos) continue;
+    u.pos = pos;
+    state.units.push(u);
+  }
+}
+
 /** Where in the order the turn just taken ends: at its last actor, or, if the one taking it fled, just before whoever came after them. */
 function turnEnd(enc: Encounter): number {
   if (enc.acting.length > 0) return Math.max(...enc.acting.map((id) => enc.order.indexOf(id)));
@@ -1330,9 +1357,10 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
   if (action.type === "join") {
     const hero = action.hero;
     // No more than the map takes at once: a hero who is here already (their gear read again) is not arriving.
-    const was = unitById(state, hero.id);
+    const was = unitById(state, hero.id) ?? state.parked?.find((u) => u.id === hero.id);
     const present = (u: Unit) => u.side === "hero" && !u.summon && !u.away;
     if ((!was || was.away) && state.units.filter(present).length >= MAX_PARTY) return MAP_FULL;
+    unpark(state, hero.id);
     // Back on the map: their hero, and the stand-ins they play, are here again.
     for (const u of state.units) if (u.id === hero.id || u.controller === hero.id) delete u.away;
     const here = unitById(state, hero.id);
@@ -1723,6 +1751,7 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   // A band beaten that carried a key: it goes on the ring.
   dropKeys(ctx);
   sweep(state);
+  park(state);
   keepStroll(state, action, ctx.events, was);
   state.rng = ctx.rng.state();
   // The combat metrics: the step folded into the fight's tally, and each fight it ended handed to the server.
