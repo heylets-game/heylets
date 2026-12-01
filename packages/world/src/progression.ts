@@ -33,14 +33,18 @@ export const HP_PER_VIT = 2;
 /** Hit points each level gives a hero. */
 export const HP_PER_LEVEL = 3;
 
-/** What each stat does in this game, in a line. Shown wherever stats are listed. */
+/**
+ * What each stat does in this game besides the abilities that grow with it, in a line. Shown wherever stats are
+ * listed. Which abilities grow with a stat is each ability's own (abilityStats), so a list of them is not kept here:
+ * the logbook lists the hero's own beside each stat.
+ */
 export const STAT_BLURB: Record<StatKey, string> = {
-  str: "Heavy weapon abilities (Paladins and Wardens): Bash, Cleave, Strike, Sturdy Blow, Disarming Chop, Goading Strike, Throw Pike, Bulwark Strike, Taunt.",
-  int_stat: `The spells, songs and heals of Mages, Bards and Warlocks, and persuading islanders. +1 to initiative for every ${POINTS_PER_BONUS} points.`,
-  vit: `+${HP_PER_VIT} max HP per point. Also powers Recover, Block, Guard and Stand Strong.`,
-  agi: "Defence: how hard you are to hit.",
-  dex: `Dagger and bow abilities, and searching caches. Each point adds ${Math.round(CRIT_PER_DEX * 100)}% to the dice of a critical hit, on top of the usual double.`,
-  wis: `The spells and heals of Druids and Sages, and every save you make: +1 for every ${POINTS_PER_BONUS} points.`,
+  str: "Felling trees, reeling in a hooked fish, and how much your creel holds.",
+  int_stat: `+1 to initiative for every ${POINTS_PER_BONUS} points, so you act sooner in a fight.`,
+  vit: `+${HP_PER_VIT} max HP per point. Breaking rock at the quarry.`,
+  agi: `+1 Defence for every ${POINTS_PER_BONUS} points: harder to hit.`,
+  dex: `A critical hit rolls its damage dice twice, and each point adds ${Math.round(CRIT_PER_DEX * 100)}% of the dice on top. Hooking a fish when it bites.`,
+  wis: `+1 to every save you make for every ${POINTS_PER_BONUS} points.`,
 };
 
 /** Starting stats for a new character: their class's, as they are. There is no rolling; they place CREATION_FREE_POINTS on top. */

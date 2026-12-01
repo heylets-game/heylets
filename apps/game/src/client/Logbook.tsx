@@ -24,7 +24,6 @@ import {
   mealBonus,
   outfitOf,
   statBonusText,
-  statPct,
   atMaxLevel,
   unlockedFor,
   xpToNext,
@@ -115,6 +114,8 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
   const [pickSlot, setPickSlot] = useState<number | null>(null);
   /** An empty slot is marked while there is an opened ability left to put in it. */
   const slotOpen = abilitySlotOpen(c);
+  /** The hero's own abilities that grow with each stat: their weapon's skills, then their slotted class abilities. */
+  const grows = (k: StatKey): string[] => [...new Set([...abilities, ...equipped])].filter((id) => abilityStats(id).includes(k)).map((id) => label("ability", id));
   const next = xpToNext(c.level);
 
   return (
@@ -163,9 +164,8 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
                 <div key={k} className="book-stat">
                   <strong>{STAT_LABEL[k]}</strong>
                   <span className="book-stat-n">{total(k)}{loadout.bonus[k] ? <small> (+{loadout.bonus[k]} gear)</small> : null}{meal[k] ? <small> (+{meal[k]} meal)</small> : null}</span>
-                  <span className="book-stat-pct">{statPct(total(k))}% a roll</span>
                   {c.unspent_points > 0 && <button className="book-plus" disabled={busy} title={`Spend a point on ${STAT_LABEL[k]}`} onClick={() => act(() => api.spend(k))}>+</button>}
-                  <p>{STAT_BLURB[k]}</p>
+                  <p>{STAT_BLURB[k]}{grows(k).length > 0 && <> Your abilities that grow with it: {grows(k).join(", ")}.</>}</p>
                 </div>
               ))}
             </>

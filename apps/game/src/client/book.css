@@ -79,10 +79,9 @@
 .book-close { position: absolute; top: -14px; right: -14px; z-index: 5; width: 30px; height: 30px; padding: 0; font-size: 20px; line-height: 1; color: var(--brass-hi); border-radius: 50%; }
 .book-new { font-family: var(--font-book); font-size: 14px; font-style: italic; color: #1f6a4a; }
 
-.book-stat { display: grid; grid-template-columns: 1fr auto auto auto; gap: 0 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px dotted #8a744a; }
+.book-stat { display: grid; grid-template-columns: 1fr auto auto; gap: 0 10px; align-items: baseline; padding: 7px 0; border-bottom: 1px dotted #8a744a; }
 .book-stat strong { font-family: var(--font-head); font-size: 18px; font-weight: normal; }
 .book-stat-n { font-size: 22px; color: #1f4f86; }
-.book-stat-pct { font-size: 13px; color: #6a5a40; }
 .book-stat p { grid-column: 1 / -1; font-size: 13px; color: #5a4a30; font-style: italic; }
 .book .book-plus { width: 26px; height: 26px; padding: 0; font-size: 18px; line-height: 1; color: #fff8e2; background: linear-gradient(180deg, #4f8bc8, #25558f); border: 1px solid #c29a4c; border-radius: 50%; box-shadow: 0 1px 2px rgba(60, 38, 10, 0.6); }
 .book .book-plus:hover:not(:disabled) { background: linear-gradient(180deg, #6aa3dc, #2f66a6); border-color: #f3dfa0; }

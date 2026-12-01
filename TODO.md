@@ -64,9 +64,6 @@ line off once it is done.
 
 ## UI
 
-- The stat lines players read (`STAT_BLURB` in `packages/world/src/progression.ts`) are out of date: Dexterity's crit
-  share is shown as a percent of the dice, Intelligence claims persuading islanders and Dexterity searching caches
-  (nothing uses either), and the ability lists miss most of what now scales with each stat (`kit.ts` scales).
 - Windows still in the old pixel frame and orange buttons: the party picker (`PartyPicker.tsx`), the hero sheet, the
   sea bag's buttons. Move them to the new wood (`ui/WoodWindow.tsx`, theme.css `.timber`), as the menus, the account
   window and the chat are.
@@ -110,6 +107,8 @@ line off once it is done.
 - `packages/world/src/banter.test.ts` "talks about what the crew has been up to, by name, every way of it short
   enough for a bubble" failed once in a full `pnpm --filter @gantt-quest/world test` run and passed alone and on
   the next full run: it loops over 30 game days of banter, so check whether it is a timeout under load.
+- `packages/world/src/zone/lay.test.ts` "on an island the party rows to lies in the sea all round…" failed once in a
+  full `pnpm --filter @gantt-quest/world test` run (5s) and passed alone: likely a timeout under load, as the two above.
 - `packages/world/src/zone/golden.test.ts` "a pike drags a far enemy over an edge" fires the Harpoon (`harpoon_shot`), not the pike: rename it, or give the Boarding Pike its own.
 
 ## Release notes
