@@ -8,7 +8,7 @@ import type { Rng } from "../rng";
 import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
 import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { GEAR_TRAITS, TRAITS } from "../gearstats";
+import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gearstats";
 import { PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear";
 import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemySave, tacticOf } from "./kit";
 import { inDark } from "./light";
@@ -544,11 +544,20 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
   // A healer of the same side: what their gear makes of the heal (healedBy).
   const healer = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor && u.side === target.side) : undefined;
   let dice = opts.dice;
+  const base = amount;
   // Drenched Mending: more for an ally who is Wet or stands in water.
   if (healer && amount > 0 && holds(healer, "drenched_mending") && (has(target, "wet") || wet(ctx.state, target))) {
     const extra = Math.floor((amount * PASSIVE_TUNING.drenchedPct) / 100 + 1e-9);
     amount += extra;
     if (dice && extra > 0) dice = { ...dice, plus: dice.plus + extra, total: dice.total + extra, mods: [...(dice.mods ?? []), { name: "Drenched Mending", n: extra }] };
+  }
+  // Gear that adds a share to every heal its wearer gives (TraitDef `adds`: Healer).
+  if (healer && base > 0) {
+    for (const t of GEAR_TRAITS.filter((t) => TRAITS[t].adds === "healing_pct" && traitOf(healer, t) > 0)) {
+      const extra = Math.floor((base * traitOf(healer, t)) / 100 + 1e-9);
+      amount += extra;
+      if (dice && extra > 0) dice = { ...dice, plus: dice.plus + extra, total: dice.total + extra, mods: [...(dice.mods ?? []), { name: TRAITS[t].name, n: extra }] };
+    }
   }
   if (amount > 0) staunch(target);
   if (target.down) {
@@ -582,6 +591,37 @@ function healedBy(ctx: Ctx, healer: Unit, target: Unit): void {
 /** A unit's turn starts: whatever it left on others to last until then (UnitCondition `until`: a Coral Ward) is gone. */
 export function untilOver(state: ZoneState, unit: Unit): void {
   for (const u of state.units) u.conditions = u.conditions.filter((c) => c.until !== unit.id);
+}
+
+/**
+ * The traits of `unit`'s gear that better its first `roll` (gearstats.ts TraitDef `firstRoll`) and are still unused:
+ * this round, or for one by the turn this turn of its own (and so never off its turn). Only in a fight.
+ */
+export function firstRollTraits(state: ZoneState, unit: Unit, roll: FirstRoll): GearTrait[] {
+  const enc = state.encounter;
+  if (!enc || !unit.traits) return [];
+  return GEAR_TRAITS.filter((t) => {
+    const first = TRAITS[t].firstRoll;
+    if (first?.roll !== roll || traitOf(unit, t) <= 0) return false;
+    const used = enc.firsts?.[unit.id]?.[t];
+    return first.per === "round" ? used !== enc.round : enc.acting.includes(unit.id) && used !== enc.turnNo;
+  });
+}
+
+/** `unit`'s first `roll` is made: each of its traits that bettered it (firstRollTraits) is used for this round or turn. */
+export function useFirsts(state: ZoneState, unit: Unit, roll: FirstRoll): void {
+  const enc = state.encounter;
+  for (const t of firstRollTraits(state, unit, roll)) {
+    const mine = ((enc!.firsts ??= {})[unit.id] ??= {});
+    mine[t] = TRAITS[t].firstRoll!.per === "round" ? enc!.round : enc!.turnNo;
+  }
+}
+
+/** The names of what gives `unit`'s save advantage for being its first (firstRollTraits), each used up by it. */
+export function firstSave(state: ZoneState, unit: Unit): string[] {
+  const names = firstRollTraits(state, unit, "save").map((t) => TRAITS[t].name);
+  useFirsts(state, unit, "save");
+  return names;
 }
 
 export interface AttackContext {
@@ -624,6 +664,8 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (has(target, "guiding_light") && target.side !== attacker.side) adv("Guiding Light", "the target is lit by Guiding Light");
   if (holds(attacker, "flanking") && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, target) <= 1)) adv("Flanking", "an ally of yours is beside the target");
   if (attacker.side === "enemy" && ENEMY_KIT[attacker.kind]?.pack && state.units.some((u) => u.id !== attacker.id && u.side === "enemy" && !u.down && gap(u, target) <= 1)) adv("Pack", "the pack is on the target");
+  for (const t of firstRollTraits(state, attacker, "attack")) adv(TRAITS[t].name, `your first attack this turn (${TRAITS[t].name})`);
+  for (const t of firstRollTraits(state, target, "attacked")) dis(TRAITS[t].name, `the first attack against the target this round (${TRAITS[t].name})`);
   if (has(attacker, "poisoned")) dis("Poisoned", "Poisoned");
   if (has(attacker, "fumbling")) dis("Fumbling", "Fumbling");
   if (has(attacker, "black_spot")) dis("Black Spot", "the Black Spot is on you");
@@ -682,6 +724,8 @@ export const momentOf = (o: { mods?: RollMod[]; vsMods?: RollMod[]; advWhy?: str
 /** Roll an attack and say so. A stack each of Fumbling, Inspired and Lucky is spent on it (spendUse). */
 export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label: string; bonus: number; melee: boolean }): Roll {
   const c = attackContext(ctx.state, attacker, target, opts);
+  useFirsts(ctx.state, attacker, "attack");
+  useFirsts(ctx.state, target, "attacked");
   const roll = d20(ctx.rng, {
     kind: "attack", id: attacker.id, target: target.id, label: opts.label, bonus: opts.bonus + c.mods, vs: defenceOf(target, ctx.state), adv: c.adv,
     ...momentOf({ mods: c.parts, vsMods: defenceMods(target, ctx.state), advWhy: c.advWhy, cancelled: c.cancelled }),
@@ -765,6 +809,7 @@ export function saveRoll(ctx: Ctx, unit: Unit, stat: StatKey, vs: number, label:
   const worse = [opts.disadvantage, dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
   const against = opts.against;
   const better = against ? GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name) : [];
+  better.push(...firstSave(ctx.state, unit));
   const { adv, advWhy } = advantageOf(better, worse);
   const roll = d20(ctx.rng, { kind: "save", id: unit.id, label, bonus: saveBonus(unit, stat), vs, adv, ...momentOf({ mods: saveMods(unit), advWhy }) });
   ctx.events.push({ t: "roll", roll });

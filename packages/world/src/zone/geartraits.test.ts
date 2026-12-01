@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest";
 import { posKey, type HexPos } from "@gantt-quest/core";
 import { at, fails, flatBoard, has, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { ENEMIES } from "../content";
-import { BLINK_AP, type Traits } from "../gearstats";
+import { BLINK_AP, rollTrait, traitStrength, traitsFrom, type Traits } from "../gearstats";
+import { PASSIVE_TUNING } from "../gear";
+import { tacticFor } from "./abilityscale";
 import type { Tile } from "../map";
 import { makeRng } from "../rng";
-import { addCondition, attackRoll, saveRoll, type Ctx } from "./engine";
+import { addCondition, attackRoll, heal, saveRoll, type Ctx } from "./engine";
 import { standInSurface } from "./surfaces";
 import { stepCost } from "./geometry";
 import { AP_TURN, COMMON_ACTIONS, JUMP_RANGE, enemyStrikes } from "./kit";
@@ -291,5 +293,88 @@ describe("Soft-Sole Sneaks, Ghostsail Cloak and Barnacle Mail", () => {
       }
     }
     expect(cut).toBeGreaterThan(0);
+  });
+});
+
+describe("traits that better a first roll, heals and range", () => {
+  it("First strike: the first attack on each of Ann's turns has advantage, none off her turn", () => {
+    let state = board();
+    const u = ann(state, at(5, 6), { first_strike: 1 });
+    const bandit = foe(state, at(6, 6), "bandit");
+    state = fight(state);
+    const ctx = ctxOf(state);
+    const first = attackRoll(ctx, u, bandit, { label: "Bash", bonus: 0, melee: true });
+    expect(first.adv).toBe(1);
+    expect(first.advWhy).toContain("First strike");
+    expect(attackRoll(ctx, u, bandit, { label: "Bash", bonus: 0, melee: true }).adv).toBe(0);
+    // Her next turn, it is back.
+    state.encounter!.turnNo += 1;
+    expect(attackRoll(ctx, u, bandit, { label: "Bash", bonus: 0, melee: true }).adv).toBe(1);
+    // Off her turn (a blow of opportunity), it is not.
+    state.encounter!.turnNo += 1;
+    state.encounter!.acting = [bandit.id];
+    expect(attackRoll(ctx, u, bandit, { label: "Bash", bonus: 0, melee: true }).adv).toBe(0);
+  });
+
+  it("Wary: the first attack against Ann each round has disadvantage", () => {
+    let state = board();
+    const u = ann(state, at(5, 6), { wary: 1 });
+    const bandit = foe(state, at(6, 6), "bandit");
+    state = fight(state);
+    const ctx = ctxOf(state);
+    const first = attackRoll(ctx, bandit, u, { label: "Cut", bonus: 0, melee: true });
+    expect(first.adv).toBe(-1);
+    expect(first.advWhy).toContain("Wary");
+    expect(attackRoll(ctx, bandit, u, { label: "Cut", bonus: 0, melee: true }).adv).toBe(0);
+    state.encounter!.round += 1;
+    expect(attackRoll(ctx, bandit, u, { label: "Cut", bonus: 0, melee: true }).adv).toBe(-1);
+  });
+
+  it("Resolute: Ann's first save each round has advantage, and only in a fight", () => {
+    let state = board();
+    const u = ann(state, at(5, 6), { resolute: 1 });
+    foe(state, at(8, 6), "bandit");
+    expect(saveRoll(ctxOf(state), u, "vit", 12, "Resist").adv).toBe(0);
+    state = fight(state);
+    const ctx = ctxOf(state);
+    const first = saveRoll(ctx, u, "vit", 12, "Resist");
+    expect(first.adv).toBe(1);
+    expect(first.advWhy).toContain("Resolute");
+    expect(saveRoll(ctx, u, "vit", 12, "Resist").adv).toBe(0);
+    state.encounter!.round += 1;
+    expect(saveRoll(ctx, u, "vit", 12, "Resist").adv).toBe(1);
+  });
+
+  it("Healer: Ann's heals do her trait's percent more, shown in the dice", () => {
+    const state = board();
+    const u = ann(state, at(5, 6), { healer: 20 });
+    const ally = ann(state, at(6, 6));
+    ally.id = "ally";
+    ally.hp = 1;
+    const ctx = ctxOf(state);
+    expect(heal(ctx, ally, 10, { actor: "ann", what: "mend", dice: { d: 4, faces: [2, 3], plus: 5, total: 10 } })).toBe(12);
+    const told = ctx.events.find((e) => e.t === "heal");
+    expect(told && "dice" in told ? told.dice?.mods : undefined).toEqual([{ name: "Healer", n: 2 }]);
+    delete u.traits;
+    ally.hp = 1;
+    expect(heal(ctx, ally, 10, { actor: "ann", what: "mend" })).toBe(10);
+  });
+
+  it("Far range: aimed abilities reach its strength further; blows, cones and lines do not", () => {
+    const plain = { stats: undefined, level: 1 };
+    const far = { ...plain, traits: { far_range: 2 } };
+    expect(tacticFor(far, "pistol_shot").range).toBe(tacticFor(plain, "pistol_shot").range + 2);
+    expect(tacticFor(far, "scattershot")).toEqual(tacticFor(plain, "scattershot"));
+    expect(tacticFor(far, "stab")).toEqual(tacticFor(plain, "stab"));
+    // With Long Shot too, both add.
+    expect(tacticFor({ ...far, passives: ["long_shot"] }, "pistol_shot").range).toBe(tacticFor(plain, "pistol_shot").range + 2 + PASSIVE_TUNING.longShot);
+  });
+
+  it("each grows with rarity as set, and none comes on a piece less rare than it can", () => {
+    const rarities = ["uncommon", "rare", "epic", "legendary"] as const;
+    expect(rarities.map((r) => traitStrength("healer", r))).toEqual([15, 20, 25, 30]);
+    expect(rarities.map((r) => traitStrength("far_range", r))).toEqual([1, 1, 2, 3]);
+    const profile = { traits: traitsFrom("uncommon", ["first_strike"]) };
+    expect(rarities.map((r) => rollTrait(makeRng(1), profile, r))).toEqual([{}, {}, { first_strike: 1 }, { first_strike: 1 }]);
   });
 });

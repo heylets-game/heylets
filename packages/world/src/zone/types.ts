@@ -12,7 +12,7 @@ import type { HexPos, Stats } from "@gantt-quest/core";
 import type { EffectKind, Element, Inflict } from "../content";
 import type { Dice } from "./rules";
 import type { GearPassive, ItemDef, Outfit } from "../gear";
-import type { Extras, Traits } from "../gearstats";
+import type { Extras, GearTrait, Traits } from "../gearstats";
 import type { ResourceKind, Resources } from "../hut";
 import type { Clime, WorldMap } from "../map";
 import type { FurnishingGrant } from "../drops";
@@ -261,6 +261,11 @@ export interface Encounter {
   disengaged?: string[];
   /** Attacks each hero in a Ghostsail Cloak has had miss them this fight (the Ghostly power). Missing: none yet. */
   ghosted?: Record<string, number>;
+  /**
+   * When each unit last used each trait of its gear that betters its first roll of a round or a turn (TraitDef
+   * `firstRoll`): the round, or for one by the turn the turn's number (`turnNo`). Missing: never yet.
+   */
+  firsts?: Record<string, Partial<Record<GearTrait, number>>>;
   /** The alarm bell (bell.ts): which enemy is going to ring it, and the last round the enemy side rolled for one to. */
   bell?: { goer: string | null; rolled: number };
   /**

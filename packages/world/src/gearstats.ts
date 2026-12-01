@@ -88,7 +88,8 @@ export type GearTrait =
   | "hover" | "sure_footed" | "long_jump" | "blink" | "swift" | "light_step"
   | "lamp" | "clear_head"
   | "fireproof" | "thorns" | "ghostly"
-  | "steady" | "trailblazer" | "fleet";
+  | "steady" | "trailblazer" | "fleet"
+  | "healer" | "far_range" | "wary" | "first_strike" | "resolute";
 /** The traits a piece (or all a hero wears) has, each with its strength (1 for a trait with no number). */
 export type Traits = Partial<Record<GearTrait, number>>;
 
@@ -104,7 +105,23 @@ export interface TraitDef {
   max: number;
   /** Conditions its wearer saves against with advantage, the trait's name given as why (zone/engine.ts saveRoll). */
   advantageAgainst?: readonly EffectKind[];
+  /**
+   * The first roll of a kind its wearer makes, or has made against them, `per` round or `per` of their own turns, is
+   * better for them (zone/engine.ts firstRollTraits): their first `attack` and their first `save` with advantage, the
+   * first attack `attacked` at them with disadvantage. Only in a fight.
+   */
+  firstRoll?: { roll: FirstRoll; per: "round" | "turn" };
+  /**
+   * What its strength adds to: `range`, hexes onto every ability aimed at a target or a hex some way off, as Long Shot
+   * does (zone/abilityscale.ts reachHeld); `healing_pct`, a percentage onto every heal its wearer gives (zone/engine.ts heal).
+   */
+  adds?: "range" | "healing_pct";
+  /** The least rare piece it can come on. Absent: any above common. A pool that names it for a rarer piece is passed over (rollTrait). */
+  from?: TraitRarity;
 }
+
+/** The rolls a trait can make the first of better (TraitDef `firstRoll`). */
+export type FirstRoll = "attack" | "attacked" | "save";
 
 export const TRAITS: Record<GearTrait, TraitDef> = {
   hover: { name: "Hover", min: 1, max: 1, blurb: () => "Floats above the ground: nothing on it touches you but fire, and oil and slime don't slow you" },
@@ -121,6 +138,11 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   steady: { name: "Steady", min: 1, max: 1, blurb: () => "Can't be knocked Prone" },
   trailblazer: { name: "Trailblazer", min: 1, max: 1, blurb: () => "Thick undergrowth costs no extra walking" },
   fleet: { name: "Freedom of Movement", min: 1, max: 2, blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
+  healer: { name: "Healer", min: 15, max: 30, from: "uncommon", adds: "healing_pct", blurb: (n) => `Your heals do ${n}% more` },
+  far_range: { name: "Far range", min: 1, max: 3, from: "rare", adds: "range", blurb: (n) => `What you aim at a target or a hex some way off reaches ${n} ${n === 1 ? "hex" : "hexes"} further` },
+  wary: { name: "Wary", min: 1, max: 1, from: "uncommon", firstRoll: { roll: "attacked", per: "round" }, blurb: () => "The first attack against you each round has disadvantage" },
+  first_strike: { name: "First strike", min: 1, max: 1, from: "epic", firstRoll: { roll: "attack", per: "turn" }, blurb: () => "Your first attack on each of your turns has advantage" },
+  resolute: { name: "Resolute", min: 1, max: 1, from: "uncommon", firstRoll: { roll: "save", per: "round" }, blurb: () => "Your first save each round has advantage" },
 };
 
 export const GEAR_TRAITS = Object.keys(TRAITS) as GearTrait[];
@@ -132,6 +154,8 @@ export const GEAR_TRAITS = Object.keys(TRAITS) as GearTrait[];
 export const TRAIT_STRENGTH: Partial<Record<GearTrait, Partial<Record<Rarity, number>>>> = {
   swift: { rare: 2, epic: 3 },
   ghostly: { legendary: 2 },
+  healer: { rare: 20, epic: 25, legendary: 30 },
+  far_range: { epic: 2, legendary: 3 },
 };
 
 /** How strong `trait` is on a piece of `rarity` (TRAIT_STRENGTH). */
@@ -221,7 +245,7 @@ const EPS = 1e-9;
  */
 export function rollTrait(rng: Rng, profile: GearProfile, rarity: Rarity, kept?: GearTrait): Traits {
   if (rarity === "common") return {};
-  const pool = profile.traits?.[rarity] ?? [];
+  const pool = (profile.traits?.[rarity] ?? []).filter((t) => RARITY_RANK[TRAITS[t].from ?? "uncommon"] <= RARITY_RANK[rarity]);
   const trait = kept ?? (pool.length > 0 ? rng.pick(pool) : undefined);
   return trait ? { [trait]: traitStrength(trait, rarity) } : {};
 }
