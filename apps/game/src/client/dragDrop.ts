@@ -17,7 +17,9 @@ import { uiZoom } from "./uiScale";
 export type Dragged =
   | { kind: "loot"; index: number; uid?: number }
   | { kind: "slot"; index: number }
-  | { kind: "lodestone"; key: string };
+  | { kind: "lodestone"; key: string }
+  /** A thing in a party member's pack (PartyBags.tsx): whose, and what of it moves. */
+  | { kind: "party"; from: string; thing: { item: number } | { kind: string; qty: number } };
 
 /** How long a finger rests on a thing before it is picked up. */
 export const HOLD_MS = 300;

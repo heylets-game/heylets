@@ -23,6 +23,11 @@
 // like a chest's: things go onto it out of the pack and come back the same
 // ways, and stay yours until both of you have accepted (TradePanel.tsx).
 //
+// A hero with a party has a Party button by their name: it opens a window in the
+// chest's place with every other hero of the party's pack, each in a box of its
+// own (PartyBags.tsx). Anything in the pack let go over a box goes to that hero;
+// a thing dragged out of a box onto the bag comes into this one's pack.
+//
 // It is handled like a chest of real things:
 //   click          pick a thing up; it follows the pointer
 //   drag           the same in one move: press, carry, let go where it should lie
@@ -125,6 +130,7 @@ import { uiZoom } from "./uiScale";
 import { useMovable } from "./DragPanel";
 import { BrassCorners } from "./ui/BrassCorners";
 import { useDropTarget } from "./dragDrop";
+import { PartyBags, moveInParty, readPartyPacks, thingOf, type PartyPack, type PartyThing } from "./PartyBags";
 import { ownLook } from "./ownLook";
 import { withLook } from "./render/sprites";
 import { wornAhead, type WearChange } from "./wearAhead";
@@ -446,12 +452,37 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   // never from the gear or the pack, where a press picks something up.
   const move = useMovable<HTMLDivElement>("bag", (target, panel) => target === panel || !!target.closest(".win-plate, .bag-top, .bag-strip, .bag-foot"));
   const lootDrop = useDropTarget(
-    (thing) => thing.kind === "loot" && !!onLootDrop,
+    (thing) => (thing.kind === "loot" && !!onLootDrop) || (thing.kind === "party" && thing.from !== me.player.id),
     (thing) => {
       // The thing's own number, as it was when the drag began: the list may have moved under it since.
       if (thing.kind === "loot") onLootDrop?.(thing.index, thing.uid);
+      // Out of a party member's pack (PartyBags.tsx), into this hero's.
+      if (thing.kind === "party") void partyMove(thing.from, me.player.id, thing.thing);
     },
   );
+  // The party's packs (PartyBags.tsx): read as the bag opens, so its Party button shows only for a hero with a party.
+  const [partyPacks, setPartyPacks] = useState<PartyPack[] | null>(null);
+  const [partyOpen, setPartyOpen] = useState(false);
+  const [partyBusy, setPartyBusy] = useState(false);
+  const [partyNote, setPartyNote] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    readPartyPacks().then((p) => live && setPartyPacks(p)).catch(() => live && setPartyPacks([]));
+    return () => {
+      live = false;
+    };
+  }, [me.player.id]);
+  /** Move one thing between two of the party, then read both packs again (this hero's with the rest of the bag). */
+  const partyMove = async (from: string, to: string, thing: PartyThing) => {
+    setPartyBusy(true);
+    const error = await moveInParty(from, to, thing);
+    setPartyNote(error);
+    await Promise.all([refresh(), readPartyPacks().then(setPartyPacks).catch(() => {})]);
+    setPartyBusy(false);
+  };
+  /** A thing of this hero's pack given to a party member, from the handlers that outlive a render. */
+  const partyGive = useRef<(to: string, s: Stack) => void>(() => {});
+  partyGive.current = (to, s) => void partyMove(me.player.id, to, thingOf(s));
   /** The atlas's slot as it is now, for the handlers that outlive a render. */
   const stoneSlot = useRef(stones);
   stoneSlot.current = stones;
@@ -763,7 +794,11 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       if (slot) drop.current.onSlot(slot);
       else if (under?.closest(".pack-grid-2")) drop.current.onGrid(at);
       else if (under?.closest("[data-town-drop]")) drop.current.onTown();
-      else {
+      else if (p.from === "pack" && under?.closest("[data-party-drop]")) {
+        // Out of the pack onto a party member's box: theirs now.
+        partyGive.current(under.closest<HTMLElement>("[data-party-drop]")!.dataset.partyDrop!, p.stack);
+        setHeld(null);
+      } else {
         // A lodestone let go over the slot of a place on the atlas goes into it.
         if (p.stack.t === "stone" && under?.closest("[data-stone-slot]")) stonePut.current(p.stack.stone);
         setHeld(null);
@@ -787,6 +822,15 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     };
     // A lodestone picked up (not dragged) and then clicked onto the atlas's slot goes into it, too.
     const click = (e: MouseEvent) => {
+      // Something picked up out of the pack and clicked onto a party member's box goes to them.
+      const box = held?.from === "pack" && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-party-drop]") : null;
+      if (box && held) {
+        e.stopPropagation();
+        e.preventDefault();
+        partyGive.current(box.dataset.partyDrop!, held.stack);
+        setHeld(null);
+        return;
+      }
       if (held?.stack.t !== "stone" || !(e.target instanceof Element) || !e.target.closest("[data-stone-slot]")) return;
       e.stopPropagation();
       e.preventDefault();
@@ -1064,6 +1108,9 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
 
   return (
     <div className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""}`}>
+      {partyOpen && !sideOpen && !trade && (
+        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onClose={() => setPartyOpen(false)} />
+      )}
       {trade && (
         <div className={`bag trade-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
           <span className="win-plate">Trade</span>
@@ -1370,6 +1417,11 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           ) : (
             <>
               <strong className="bag-who">{c.name}</strong>
+              {!!partyPacks?.length && !sideOpen && !trade && (
+                <button type="button" className="small" aria-pressed={partyOpen} title="Your party's packs, beside this one: drag things between them" onClick={() => setPartyOpen((o) => !o)}>
+                  Party
+                </button>
+              )}
               <span className="spacer" />
               <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level, loadout.extras)}</span>
             </>
