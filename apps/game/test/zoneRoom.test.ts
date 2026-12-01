@@ -265,16 +265,20 @@ describe("ZoneRoom", () => {
     expect(presence("ann")).toBeUndefined();
   });
 
-  it("marks a hero whose player has left the map as away, so nothing pulls them into a fight, and not once they are back", async () => {
+  it("takes a hero whose player has left off the map, kept where they stood, and puts them back there when they come back", async () => {
     const { code, zone, ann } = await arrive();
+    const stood = hero(ann.state, "ann").pos;
     expect(hero(saved(code), "ann").away).toBeUndefined();
     ann.close();
     await zone.webSocketClose(ann as unknown as WebSocket, 1000);
-    expect(hero(saved(code), "ann").away).toBe(true);
+    expect(saved(code).units.some((u) => u.id === "ann")).toBe(false);
+    expect(saved(code).parked?.find((u) => u.id === "ann")?.away).toBe(true);
     expect(presence("ann")).toBeUndefined();
     const again = await connect(zone, code, "ann");
     expect(hero(again.state, "ann").away).toBeUndefined();
+    expect(hero(again.state, "ann").pos).toEqual(stood);
     expect(hero(saved(code), "ann").away).toBeUndefined();
+    expect(saved(code).parked).toBeUndefined();
   });
 
   it("sends nobody to a crewmate from the middle of their own fight, or into someone else's", () => {

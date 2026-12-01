@@ -2079,9 +2079,12 @@ describe("fleeing", () => {
     mate.controller = "bo";
     const ogre = enemy(state, "ogre", at(4, 7));
     expect([hexDistance(ogre.pos, at(3, 6)), hexDistance(ogre.pos, at(3, 8))]).toEqual([ENEMY_BURST, ENEMY_BURST]);
-    // Bo has gone, and the stand-in Bo plays with him.
+    // Bo has gone, and the stand-in Bo plays with him: off the map, kept where they stood.
     state = must(state, { type: "away", player: "bo", away: true });
-    expect([unit(state, "bo").away, unit(state, "s1").away, unit(state, "ann").away]).toEqual([true, true, undefined]);
+    expect(state.units.map((u) => u.id)).not.toContain("bo");
+    expect(state.units.map((u) => u.id)).not.toContain("s1");
+    expect(state.parked!.map((u) => [u.id, u.away])).toEqual([["bo", true], ["s1", true]]);
+    expect(unit(state, "ann").away).toBeUndefined();
     state = provoke(state);
     expect(state.encounter!.order).toEqual(expect.arrayContaining(["ann", ogre.id]));
     expect(state.encounter!.order).not.toContain("bo");
@@ -2098,8 +2101,37 @@ describe("fleeing", () => {
     state = must(state, { type: "join", hero: standInHero("qa_paladin", "bo", 1)! }, back);
     expect(unit(state, "bo").away).toBeUndefined();
     expect(unit(state, "s1").away).toBeUndefined();
+    expect([unit(state, "bo").pos, unit(state, "s1").pos]).toEqual([at(3, 8), at(2, 9)]);
+    expect(state.parked).toBeUndefined();
     expect(back).toContainEqual({ t: "fight_join", id: "bo", why: { kind: "near", near: expect.any(String) } });
     expect(state.encounter!.order).toContain("s1");
+  });
+
+  it("takes a hero whose player has left off the map, unseen and in nobody's way, and puts them back where they stood", () => {
+    let state = board();
+    state.aiOff = true;
+    hero(state, "ann", "qa_paladin", at(3, 6));
+    hero(state, "bo", "qa_paladin", at(3, 8));
+    state = must(state, { type: "away", player: "bo", away: true });
+    // Nobody else is shown him, and his hex is free.
+    expect(zoneView(state, "ann").units.map((u) => u.id)).toEqual(["ann"]);
+    expect("parked" in zoneView(state, "ann")).toBe(false);
+    expect(unitAt(state, at(3, 8))).toBeUndefined();
+    // No room left on his hex while he was gone (a chest stands there now): he comes back beside it.
+    state.map.pois.push({ id: "chest-bo", kind: "cache", pos: at(3, 8), hidden: false, cleared: false, usedBy: [], enemies: [], loot: "chest" });
+    state = must(state, { type: "join", hero: standInHero("qa_paladin", "bo", 1)! });
+    expect(hexDistance(unit(state, "bo").pos, at(3, 8))).toBe(1);
+    expect(state.units.filter((u) => u.id === "bo")).toHaveLength(1);
+  });
+
+  it("takes a hero whose player left in the middle of a fight off the map once it is over", () => {
+    let { state } = pair();
+    state = must(state, { type: "away", player: "ann", away: true });
+    expect(unit(state, "ann").away).toBe(true);
+    state.encounter = undefined;
+    state = must(state, { type: "time", now: 1 });
+    expect(state.units.map((u) => u.id)).not.toContain("ann");
+    expect(state.parked!.map((u) => u.id)).toEqual(["ann"]);
   });
 
 

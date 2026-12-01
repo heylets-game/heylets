@@ -143,8 +143,8 @@ export interface Unit {
   caughtBy?: string[];
   /**
    * A hero whose player is not on the map (their last connection to it closed): nothing draws them into a
-   * fight, and no enemy blow meant for a fight lands on them. A fight they were already in goes on with them in it.
-   * Set by the server; cleared when the player comes back.
+   * fight, and no enemy blow meant for a fight lands on them. A fight they were already in goes on with them in it;
+   * out of one they are taken off the map into `ZoneState.parked`. Set by the server; cleared when the player comes back.
    */
   away?: boolean;
 }
@@ -397,6 +397,12 @@ export interface ZoneState {
   /** Where heroes arrive, and wake after a lost fight. */
   start: HexPos;
   units: Unit[];
+  /**
+   * Heroes (and the stand-ins they play) whose player has left the map, out of a fight (`away`): not on it, so not
+   * drawn and in nobody's way, but kept as they stood. Coming back, they are put on the map again where they stood,
+   * or as near as there is room (zone.ts park, unpark). Kept only by the server.
+   */
+  parked?: Unit[];
   /**
    * Enemy groups by id: whether they have noticed the party, and what the group would have been on this map made for a
    * party of one to six (`bands`, index: the party less one), which it grows to as more heroes come (zone.ts growGroups).
@@ -843,4 +849,4 @@ export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effect
 /** `dark`: enemies in the fight that stand where the party cannot see them (those out of a fight are not sent at all). */
 /** `loot`: of what there is to loot, each thing holds only what is in it for you (and for your party). */
 /** `party`: the other heroes the player being told plays as well (their account's party), each a hero of their own. */
-export type ZoneView = Omit<ZoneState, "rng" | "seed" | "strolls" | "tally"> & { you: string; party?: string[]; dark?: string[] };
+export type ZoneView = Omit<ZoneState, "rng" | "seed" | "strolls" | "tally" | "parked"> & { you: string; party?: string[]; dark?: string[] };
