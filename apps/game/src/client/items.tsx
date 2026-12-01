@@ -23,6 +23,8 @@ import {
   typeBonusSummary,
   traitLines,
   type ItemDef,
+  gearVerdict,
+  type GearVerdict,
 } from "@gantt-quest/world";
 import type { InventoryItem } from "./api";
 import { itemArtUrl } from "./itemArt";
@@ -134,9 +136,9 @@ export function ItemTile({ item, selected, locked, match, onClick, onDragStart, 
   );
 }
 
-type Verdict = "UPGRADE" | "DOWNGRADE" | "SIDEGRADE" | "SAME";
+type Verdict = GearVerdict;
 
-/** Row-by-row difference between a candidate and what is in its slot now. */
+/** Row-by-row difference between a candidate and what is in its slot now, and how it stands against it by gear budget and rarity (gearVerdict). */
 export function compare(candidate: ItemDef, current: ItemDef | null): { rows: { label: string; from: number; to: number }[]; verdict: Verdict } {
   const rows: { label: string; from: number; to: number }[] = [];
   for (const k of STAT_KEYS) {
@@ -149,16 +151,7 @@ export function compare(candidate: ItemDef, current: ItemDef | null): { rows: { 
     const to = typeBonusOf(candidate)[k] ?? 0;
     if (from || to) rows.push({ label: EXTRA_LABEL[k], from, to });
   }
-  const shown = rows.filter((r) => r.from || r.to);
-  const up = shown.some((r) => r.to > r.from);
-  const down = shown.some((r) => r.to < r.from);
-  // Traits and passives are not weighed against numbers: giving one up for better numbers, or taking one for worse, is a sidegrade.
-  const said = (item: ItemDef | null) => (item ? [...traitLines(item).map((t) => t.blurb), passiveOf(item) ?? ""].join("|") : "");
-  const [now, then] = [said(candidate), said(current)];
-  const gains = now !== then && !!now;
-  const loses = now !== then && !!then;
-  const verdict: Verdict = up && down ? "SIDEGRADE" : up ? (loses ? "SIDEGRADE" : "UPGRADE") : down ? (gains ? "SIDEGRADE" : "DOWNGRADE") : gains || loses ? "SIDEGRADE" : "SAME";
-  return { rows: shown, verdict };
+  return { rows: rows.filter((r) => r.from || r.to), verdict: gearVerdict(candidate, current) };
 }
 
 export function VerdictTag({ verdict }: { verdict: Verdict }) {
