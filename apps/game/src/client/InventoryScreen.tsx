@@ -465,6 +465,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const [partyOpen, setPartyOpen] = useState(false);
   const [partyBusy, setPartyBusy] = useState(false);
   const [partyNote, setPartyNote] = useState<string | null>(null);
+  /** What is pointed at in a party member's box, for its card. */
+  const [partyHover, setPartyHover] = useState<{ pack: PartyPack; stack: Stack } | null>(null);
   useEffect(() => {
     let live = true;
     readPartyPacks().then((p) => live && setPartyPacks(p)).catch(() => live && setPartyPacks([]));
@@ -475,6 +477,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   /** Move one thing between two of the party, then read both packs again (this hero's with the rest of the bag). */
   const partyMove = async (from: string, to: string, thing: PartyThing) => {
     setPartyBusy(true);
+    // What was pointed at may be gone from where it was.
+    setPartyHover(null);
     const error = await moveInParty(from, to, thing);
     setPartyNote(error);
     await Promise.all([refresh(), readPartyPacks().then(setPartyPacks).catch(() => {})]);
@@ -1109,7 +1113,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   return (
     <div className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""}`}>
       {partyOpen && !sideOpen && !trade && (
-        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onClose={() => setPartyOpen(false)} />
+        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
       )}
       {trade && (
         <div className={`bag trade-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
@@ -1474,6 +1478,18 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </footer>
         </div>
 
+        {/* A thing in a party member's pack (PartyBags.tsx): its usual card, over the gear (the party window is to the bag's left). Gear is weighed for its holder. */}
+        {partyHover && !held && !split && (
+          <aside className="bag-card panel over-doll">
+            {partyHover.stack.t === "gear"
+              ? <ItemDetail item={partyHover.stack.item} current={null} equipped={false} classId={partyHover.pack.classId} level={partyHover.pack.level} />
+              : partyHover.stack.t === "stone"
+              ? <LodestoneDetail stone={partyHover.stack.stone} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
+              : partyHover.stack.t === "use"
+              ? <ConsumableDetail kind={partyHover.stack.kind} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
+              : <MaterialDetail kind={partyHover.stack.kind} total={partyHover.stack.total} where="party" who={partyHover.pack.name} />}
+          </aside>
+        )}
         {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at). */}
         {shown && !held && !split && hover && (
           <aside className={`bag-card panel ${sideOpen && hover.zone !== "worn" ? "over-doll" : ""}`}>
@@ -1522,7 +1538,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
 }
 
 /** What a lodestone carries, how many there are, and what it is for. */
-function LodestoneDetail({ stone, total, how, inChest = false }: { stone: Lodestone; total: number; how?: string; inChest?: boolean }) {
+function LodestoneDetail({ stone, total, how, inChest = false, who }: { stone: Lodestone; total: number; how?: string; inChest?: boolean; /** Another hero of the party who carries it (PartyBags.tsx). */ who?: string }) {
   const icon = STONE_ICON(stone.length);
   return (
     <div className="mat-detail">
@@ -1546,14 +1562,14 @@ function LodestoneDetail({ stone, total, how, inChest = false }: { stone: Lodest
           ))}
         </ul>
       )}
-      <p>{inChest ? "The crew keeps" : "You carry"} <strong>{total}</strong>{inChest ? " here" : ""}. Put one into a place's slot on the atlas, opened aboard the ship at the pier, to set out for it: it is spent, and what it says is added to the place. Charters are drawn up and worked at Charter & Trade in the Harbor.</p>
+      <p>{inChest ? "The crew keeps" : who ? `${who} carries` : "You carry"} <strong>{total}</strong>{inChest ? " here" : ""}. Put one into a place's slot on the atlas, opened aboard the ship at the pier, to set out for it: it is spent, and what it says is added to the place. Charters are drawn up and worked at Charter & Trade in the Harbor.</p>
       {how && <p className="muted">{how}</p>}
     </div>
   );
 }
 
 /** What a potion, a flask or a bomb does, how many there are, and how it is used from here. */
-function ConsumableDetail({ kind, total, how }: { kind: Throwable; total: number; how: string }) {
+function ConsumableDetail({ kind, total, how, who }: { kind: Throwable; total: number; how: string; /** Another hero of the party who carries it. */ who?: string }) {
   const def = THROWABLES[kind];
   return (
     <div className="mat-detail">
@@ -1565,14 +1581,17 @@ function ConsumableDetail({ kind, total, how }: { kind: Throwable; total: number
         </div>
       </div>
       <p className="muted">{def.blurb}</p>
-      <p>You carry <strong>{total}</strong>. Each one used is gone; the rest stay in your pack from map to map.</p>
+      <p>{who ? `${who} carries` : "You carry"} <strong>{total}</strong>. Each one used is gone; the rest stay in {who ? "their" : "your"} pack from map to map.</p>
       <p className="muted">{how}</p>
     </div>
   );
 }
 
+/** How a thing in a party member's box is moved, on its card. */
+const PARTY_HOW = "Drag it onto your bag to take it, or onto another hero to give it to them.";
+
 /** What a material is and where it goes. */
-function MaterialDetail({ kind, total, where = "pack" }: { kind: ResourceKind; total: number; where?: "pack" | "at-town" | "chest" | "town" | "offer" | "theirs" }) {
+function MaterialDetail({ kind, total, where = "pack", who }: { kind: ResourceKind; total: number; where?: "pack" | "at-town" | "chest" | "town" | "offer" | "theirs" | "party"; /** Another hero of the party who carries it ("party"). */ who?: string }) {
   const price = (STALL_BUYS as Partial<Record<ResourceKind, number>>)[kind];
   return (
     <div className="mat-detail">
@@ -1585,11 +1604,12 @@ function MaterialDetail({ kind, total, where = "pack" }: { kind: ResourceKind; t
       </div>
       {where === "town"
         ? <p>The crew keeps <strong>{total}</strong> in the town chest. Whatever one of you puts in, any of you may take out.</p>
-        : <p>{where === "chest" ? "Kept in here:" : where === "offer" ? "You offer" : where === "theirs" ? "Offered to you:" : "You carry"} <strong>{total}</strong>, {Math.ceil(total / STACK_MAX)} square{total > STACK_MAX ? "s" : ""} of up to {STACK_MAX}.</p>}
+        : <p>{where === "chest" ? "Kept in here:" : where === "offer" ? "You offer" : where === "theirs" ? "Offered to you:" : where === "party" ? `${who ?? "They"} carries` : "You carry"} <strong>{total}</strong>, {Math.ceil(total / STACK_MAX)} square{total > STACK_MAX ? "s" : ""} of up to {STACK_MAX}.</p>}
       <p className="muted">Spent from your pack on crafting, building, crew projects and the workshops. Inside your own hut, what is in its chests counts too.</p>
       {where === "chest" || where === "offer" || where === "town"
         ? <p className="muted">Shift-click to take {where === "town" ? "a" : "the"} stack {where === "offer" ? "back" : "out"}, or right-click to take part of it.</p>
         : where === "at-town" ? <p className="muted">Drag it into the town chest, or shift-click it; right-click to put in part of it.</p>
+        : where === "party" ? <p className="muted">{PARTY_HOW}</p>
         : where === "pack" && <p className="muted">Stow it in a chest in your hut to free the square, or hand it to a crewmate in a trade.</p>}
       {price && <p className="muted">The market stall buys it for {price}g each.</p>}
       {kind === "gem" && <p className="muted">Charter & Trade buys them for {GEM_PRICE}g each. Sealing a charter there takes gems, and so does annotating one with a boon.</p>}

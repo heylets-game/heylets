@@ -47,7 +47,7 @@ export async function moveInParty(from: string, to: string, thing: PartyThing): 
 /** A square of a box, in CSS pixels. */
 const CELL = 44;
 
-function Box({ pack, busy, onMove }: { pack: PartyPack; busy: boolean; onMove(from: string, to: string, thing: PartyThing): void }) {
+function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; onMove(from: string, to: string, thing: PartyThing): void; onHover(hover: { pack: PartyPack; stack: Stack } | null): void }) {
   const stacks = toStacks((pack.inventory as unknown as InventoryItem[]).map(toOwned), pack.materials, pack.consumables, pack.lodestones);
   // A thing dragged out of another hero's box, let go here: it is this hero's now.
   const drop = useDropTarget(
@@ -79,8 +79,10 @@ function Box({ pack, busy, onMove }: { pack: PartyPack; busy: boolean; onMove(fr
               key={s.key}
               className="party-thing"
               style={color ? ({ "--tint": color } as CSSProperties) : undefined}
-              title={`${stackName(s)}${s.t === "gear" ? "" : ` × ${s.qty}`}. Drag it onto your bag to take it, or onto another hero to give it to them.`}
-              {...dragSource(busy ? null : thing)}
+              aria-label={`${stackName(s)}${s.t === "gear" ? "" : ` × ${s.qty}`}`}
+              onPointerEnter={() => onHover({ pack, stack: s })}
+              onPointerLeave={() => onHover(null)}
+              {...dragSource(busy ? null : thing, { onLift: () => onHover(null) })}
             >
               {s.t === "gear" ? <Icon name={s.item.icon} color={RARITY_COLOR[s.item.rarity]} size={CELL - 8} /> : <StackIcon stack={s} size={CELL - 10} />}
               {s.t !== "gear" && s.qty > 1 && <span className="party-qty">{s.qty}</span>}
@@ -93,7 +95,7 @@ function Box({ pack, busy, onMove }: { pack: PartyPack; busy: boolean; onMove(fr
 }
 
 /** The window: a box for each other hero of the party. `packs` null while they are being read. */
-export function PartyBags({ packs, busy, note, onMove, onClose }: { packs: PartyPack[] | null; busy: boolean; note: string | null; onMove(from: string, to: string, thing: PartyThing): void; onClose(): void }) {
+export function PartyBags({ packs, busy, note, onMove, onHover, onClose }: { packs: PartyPack[] | null; busy: boolean; note: string | null; onMove(from: string, to: string, thing: PartyThing): void; /** What is pointed at, for the bag to show its card. */ onHover(hover: { pack: PartyPack; stack: Stack } | null): void; onClose(): void }) {
   return (
     <div className="party-window timber window" role="dialog" aria-label="Your party's packs">
       <span className="win-plate">Party</span>
@@ -102,7 +104,7 @@ export function PartyBags({ packs, busy, note, onMove, onClose }: { packs: Party
       <p className="muted party-how">Drag things between your bag and these packs, or from one of them to another.</p>
       {note && <p className="party-note bad" role="status">{note}</p>}
       <div className="party-boxes">
-        {packs === null ? <p className="muted">Looking in their packs…</p> : packs.map((p) => <Box key={p.id} pack={p} busy={busy} onMove={onMove} />)}
+        {packs === null ? <p className="muted">Looking in their packs…</p> : packs.map((p) => <Box key={p.id} pack={p} busy={busy} onMove={onMove} onHover={onHover} />)}
       </div>
     </div>
   );
