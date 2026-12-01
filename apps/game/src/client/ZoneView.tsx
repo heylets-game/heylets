@@ -232,7 +232,7 @@ function cooldownText(turns: number): string {
 
 /** Where an ability reaches, in a few words, for the cost line of its tooltip: "range 4", "melee", "cone 3". */
 function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
-  if (tactic.constellation) return `allies, chained ${tactic.constellation.link}`;
+  if (tactic.constellation) return `range ${tactic.range}, then allies chained ${tactic.constellation.link}`;
   if (tactic.newMoon) return "lit enemies";
   if (tactic.taunt) return `enemies, radius ${tactic.taunt.range}`;
   if (tactic.northStar) return `ally, range ${tactic.range}`;
@@ -1054,8 +1054,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         use = { id: ev.id, what: ev.what === "attack" ? ev.name : ev.what, look, last: from, wave };
         // What it covers, for the things that come up out of the ground or roll across it.
         const covered = user && ABILITIES[ev.what] ? abilityArea(asState({ ...next, units: draft.units }), user, ev.what, ev.at, ev.target, ev.lean) : [];
-        // Constellation: the lines of starlight, from the user through each ally in turn, as they stood when it was cast.
-        const links = user && tacticOf(ev.what)?.constellation ? constellationLinks(asState({ ...next, units: draft.units }), user).map((l) => [point(l.from.pos, 0.9), point(l.to.pos, 0.9)] as const) : [];
+        // Constellation: the lines of starlight, from the star it was cast at through each ally in turn, as they stood when it was cast.
+        const links = user && ev.at && tacticOf(ev.what)?.constellation ? constellationLinks(asState({ ...next, units: draft.units }), user, ev.at).map((l) => [point(l.from, 0.9), point(l.to.pos, 0.9)] as const) : [];
         const said = named === ev.id;
         if (said) named = null;
         // A thunderclap that does no harm has no blow to ride on (Roar of Thunder Stuns and throws): it is played
@@ -1151,7 +1151,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           if (own === "blow" || own === "dash") return;
           if (links.length > 0) {
             const last = links[links.length - 1][1];
-            cast(ev.id, ev.name, last.x, last.z, () => links.forEach(([a, b], i) => timers.current.push(setTimeout(() => fxs.beam(a, b, look.color), i * 140))));
+            const star = links[0][0];
+            cast(ev.id, ev.name, star.x, star.z, () => {
+              // The star comes out first, the lines run from it one after another, and it fades once the last is drawn.
+              fxs.star(star, look.color, 0.25 + links.length * 0.14 + 0.35);
+              links.forEach(([a, b], i) => timers.current.push(setTimeout(() => fxs.beam(a, b, look.color), 250 + i * 140)));
+            });
             return;
           }
           if (look.kind === "meteor" && aim) {

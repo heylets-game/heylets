@@ -2964,6 +2964,29 @@ export class SpellFx {
   }
 
   /**
+   * A small star hung in the air over a hex (where Constellation's lines start): it pops out with a flash and a soft
+   * glow, twinkles for `hold` seconds, then fades away.
+   */
+  star(at: THREE.Vector3, color: string, hold: number) {
+    const core = this.speck("spark", paler(color, 0.35), at, 0);
+    core.renderOrder = 8;
+    const glow = this.halo(at, color, 0, 0);
+    this.flash(at, paler(color, 0.4), 0.9);
+    this.lightUp(at, color, 6, 3, hold + 0.5);
+    const fade = 0.5;
+    this.run([core, glow], (age) => {
+      const grown = springOut(Math.min(1, age / 0.2));
+      const k = age < hold ? 1 : Math.max(0, 1 - (age - hold) / fade);
+      const twinkle = 0.85 + 0.15 * Math.sin(age * 9);
+      core.scale.setScalar(0.7 * grown * twinkle * (0.6 + 0.4 * k));
+      core.material.opacity = k;
+      glow.scale.setScalar(1.3 * grown);
+      glow.material.opacity = 0.55 * k;
+      return age < hold + fade;
+    });
+  }
+
+  /**
    * A course charted (Chart a Course): a red flare shot high from the Sage and dropping onto the mark, bursting there
    * in red sparkles over the X the map paints on it.
    */
