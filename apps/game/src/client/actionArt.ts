@@ -778,6 +778,479 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(15, 3, 1, 1, p.accent);
     p.r(15, 7, 1, 1, p.accent);
   },
+  // ---- weapon abilities' own ----
+  // Each weapon ability has a drawing of its own: two on one weapon never share a picture.
+  /** Armor Crush: a breastplate cracked down the middle, the flail's head still on it. */
+  "act-armor-crush": (p) => {
+    spans(p, C.steel, [[3, 2, 5], [3, 10, 12], [4, 2, 12], [5, 2, 12], [6, 2, 12], [7, 3, 11], [8, 3, 11], [9, 4, 10], [10, 4, 10], [11, 5, 9], [12, 6, 8]]);
+    p.r(3, 4, 1, 4, C.shine);
+    p.r(7, 5, 1, 7, C.iron);
+    p.l(10, 4, 8, 7, C.dark);
+    p.l(8, 7, 9, 10, C.dark);
+    p.r(11, 0, 4, 3, C.iron);
+    p.r(12, 0, 2, 1, C.steel);
+    for (const [x, y] of [[10, 1], [15, 1], [13, 3], [12, 5], [11, 7]] as const) p.r(x, y, 1, 1, p.accent);
+  },
+  /** Bludgeon: a gun swung stock first, the butt landing with a crack. */
+  "act-bludgeon": (p) => {
+    p.l(1, 14, 7, 8, C.iron);
+    p.l(2, 14, 8, 8, C.steel);
+    p.r(1, 13, 1, 1, C.dark);
+    spans(p, C.wood, [[3, 11, 12], [4, 10, 13], [5, 9, 13], [6, 8, 12], [7, 7, 11], [8, 7, 10], [9, 8, 9]]);
+    p.l(11, 3, 14, 6, C.bark);
+    p.r(7, 9, 2, 1, C.gold);
+    for (const [x, y] of [[14, 1], [15, 3], [12, 0], [15, 8]] as const) p.r(x, y, 1, 1, p.accent);
+    p.r(1, 15, 6, 1, p.shade);
+  },
+  /** Disarming Chop: an axe biting in, a sword knocked spinning from the hand. */
+  "act-disarming-chop": (p) => {
+    p.l(3, 14, 9, 8, C.wood);
+    p.l(4, 14, 10, 8, C.bark);
+    spans(p, C.steel, [[4, 10, 11], [5, 9, 13], [6, 9, 14], [7, 10, 14], [8, 11, 13], [9, 12, 12]]);
+    p.l(12, 5, 14, 7, C.shine);
+    p.l(1, 1, 5, 5, C.steel);
+    p.l(2, 1, 5, 4, C.shine);
+    p.l(4, 6, 6, 4, C.gold);
+    p.r(6, 6, 1, 1, C.bark);
+    for (const [x, y] of [[0, 4], [1, 6], [7, 0], [8, 2]] as const) p.r(x, y, 1, 1, p.accent);
+  },
+  /** Pistol Whip: a pistol held by the barrel, its butt cracking down. */
+  "act-pistol-whip": (p) => {
+    p.r(1, 4, 9, 2, C.iron);
+    p.r(1, 4, 9, 1, C.steel);
+    p.r(0, 3, 1, 4, C.iron);
+    p.r(9, 3, 3, 3, C.steel);
+    p.r(10, 1, 1, 2, C.iron);
+    spans(p, C.wood, [[6, 9, 12], [7, 10, 13], [8, 10, 13], [9, 11, 14], [10, 11, 14], [11, 12, 14]]);
+    p.r(12, 12, 3, 1, C.gold);
+    p.r(8, 6, 1, 2, C.iron);
+    for (const [x, y] of [[15, 13], [13, 14], [11, 13], [15, 11]] as const) p.r(x, y, 1, 1, p.accent);
+  },
+  /** Rust Armor: a helm going red with rust, flakes of it falling away. */
+  "act-rust-armor": (p) => {
+    spans(p, C.steel, [[2, 5, 10], [3, 4, 11], [4, 3, 12], [5, 3, 12], [6, 3, 12], [7, 3, 12], [8, 3, 12], [9, 3, 12], [10, 3, 5], [10, 10, 12], [11, 3, 5], [11, 10, 12]]);
+    p.r(6, 3, 1, 1, C.shine);
+    p.r(4, 6, 8, 1, C.dark);
+    p.r(7, 7, 2, 3, C.iron);
+    p.r(4, 3, 3, 2, p.accent);
+    p.r(10, 8, 2, 2, p.accent);
+    p.r(11, 4, 1, 2, p.shade);
+    p.r(3, 9, 2, 2, p.shade);
+    p.r(3, 10, 1, 2, p.accent);
+    for (const [x, y] of [[5, 13], [8, 14], [11, 13], [13, 15], [2, 14]] as const) p.r(x, y, 1, 1, p.accent);
+  },
+  /** Sturdy Blow: the anchor brought down, a shield's light flaring round it. */
+  "act-sturdy-blow": (p) => {
+    p.r(6, 0, 4, 1, C.iron);
+    p.r(6, 1, 1, 1, C.iron);
+    p.r(9, 1, 1, 1, C.iron);
+    p.r(4, 3, 8, 1, C.wood);
+    p.r(7, 2, 2, 10, C.iron);
+    p.r(7, 2, 1, 10, C.steel);
+    p.l(3, 10, 7, 13, C.iron);
+    p.l(12, 10, 8, 13, C.iron);
+    p.r(2, 9, 2, 2, C.steel);
+    p.r(12, 9, 2, 2, C.steel);
+    p.r(7, 12, 2, 2, C.iron);
+    p.r(2, 15, 12, 1, C.bark);
+    spans(p, p.accent, [[3, 0, 0], [4, 0, 0], [5, 0, 0], [6, 0, 0], [3, 15, 15], [4, 15, 15], [5, 15, 15], [6, 15, 15], [2, 1, 1], [2, 14, 14]]);
+    p.r(0, 13, 1, 1, p.accent);
+    p.r(15, 13, 1, 1, p.accent);
+  },
+  /** Barbed Line: a barbed head flying out on a line. */
+  "act-barbed-line": (p) => {
+    p.l(5, 10, 12, 3, C.steel);
+    p.r(11, 1, 4, 1, C.steel);
+    p.r(14, 1, 1, 4, C.steel);
+    p.r(13, 2, 1, 1, C.shine);
+    p.r(8, 5, 1, 1, C.steel);
+    p.r(10, 7, 1, 1, C.steel);
+    p.r(7, 6, 1, 1, C.iron);
+    p.r(9, 8, 1, 1, C.iron);
+    p.l(5, 10, 4, 12, p.accent);
+    p.l(4, 12, 2, 12, p.accent);
+    p.l(2, 12, 1, 14, p.accent);
+    p.r(0, 15, 1, 1, p.shade);
+  },
+  /** Snag: a grapnel thrown on its rope, its prongs open. */
+  "act-snag": (p) => {
+    p.r(6, 1, 4, 1, C.iron);
+    p.r(6, 2, 1, 1, C.iron);
+    p.r(9, 2, 1, 1, C.iron);
+    p.r(7, 3, 2, 8, C.iron);
+    p.r(7, 3, 1, 8, C.steel);
+    p.l(7, 11, 4, 13, C.steel);
+    p.l(4, 13, 3, 10, C.steel);
+    p.l(8, 11, 11, 13, C.steel);
+    p.l(11, 13, 12, 10, C.steel);
+    p.r(7, 11, 2, 3, C.steel);
+    p.r(3, 9, 1, 1, C.shine);
+    p.r(12, 9, 1, 1, C.shine);
+    p.l(6, 1, 3, 1, p.accent);
+    p.l(3, 1, 1, 3, p.accent);
+    p.l(1, 3, 1, 6, p.accent);
+  },
+  /** Tear: the gaff's hook, blood running off its point. */
+  "act-tear": (p) => {
+    p.r(4, 9, 2, 6, C.wood);
+    p.r(4, 9, 1, 6, C.bark);
+    p.r(5, 4, 1, 5, C.steel);
+    p.l(5, 4, 7, 2, C.steel);
+    p.r(8, 1, 2, 1, C.steel);
+    p.l(10, 2, 11, 4, C.steel);
+    p.r(11, 4, 1, 3, C.steel);
+    p.r(10, 7, 1, 1, C.shine);
+    p.r(6, 3, 1, 1, C.shine);
+    spans(p, p.accent, [[9, 12, 12], [10, 11, 13], [11, 11, 13], [12, 12, 12]]);
+    p.r(9, 9, 1, 2, p.accent);
+    p.r(13, 14, 1, 1, p.shade);
+    p.r(8, 13, 1, 1, p.shade);
+  },
+  /** Throw Pike: a pike flying point first, the air streaming past it. */
+  "act-throw-pike": (p) => {
+    p.l(1, 14, 11, 4, C.wood);
+    p.l(2, 14, 11, 5, C.bark);
+    spans(p, C.steel, [[1, 13, 14], [2, 12, 14], [3, 11, 13], [4, 11, 12]]);
+    p.r(15, 0, 1, 1, C.shine);
+    p.r(13, 1, 1, 1, C.shine);
+    p.r(10, 5, 2, 1, C.gold);
+    p.l(2, 9, 5, 6, p.accent);
+    p.l(6, 14, 9, 11, p.accent);
+    p.l(0, 11, 1, 10, p.shade);
+  },
+  /** Goading Strike: a pike's point jabbing in, the target's temper flaring. */
+  "act-goading-strike": (p) => {
+    p.l(0, 15, 7, 8, C.wood);
+    p.l(1, 15, 7, 9, C.bark);
+    spans(p, C.steel, [[4, 10, 11], [5, 9, 11], [6, 8, 10], [7, 7, 9], [8, 8, 8]]);
+    p.r(11, 3, 1, 1, C.shine);
+    p.r(6, 9, 2, 1, C.gold);
+    p.r(13, 6, 2, 5, p.accent);
+    p.r(13, 12, 2, 2, p.accent);
+    p.r(14, 6, 1, 5, p.shade);
+    for (const [x, y] of [[12, 1], [14, 2], [9, 1]] as const) p.r(x, y, 1, 1, p.accent);
+  },
+  /** Binding Kelp: kelp lashed round a figure, its fronds trailing off. */
+  "act-binding-kelp": (p) => {
+    p.r(6, 1, 4, 3, C.iron);
+    p.r(5, 4, 6, 10, C.iron);
+    p.r(6, 1, 4, 1, C.steel);
+    p.r(5, 4, 1, 10, C.steel);
+    p.r(4, 14, 8, 1, C.bark);
+    p.l(5, 5, 10, 7, p.accent);
+    p.l(5, 9, 10, 11, p.accent);
+    p.l(5, 12, 10, 13, p.shade);
+    p.l(11, 7, 14, 5, K.leaf);
+    p.l(14, 5, 15, 2, K.leafLit);
+    p.l(4, 9, 2, 7, K.leaf);
+    p.l(2, 7, 1, 4, K.leafLit);
+    p.l(11, 12, 13, 13, K.leaf);
+  },
+  /** Blasting Tone: a note, and the sound of it striking out in rings. */
+  "act-blasting-tone": (p) => {
+    p.r(5, 3, 1, 8, C.gold);
+    p.r(6, 3, 2, 1, C.gold);
+    p.r(7, 4, 1, 1, C.gold);
+    spans(p, C.gold, [[9, 2, 5], [10, 1, 5], [11, 1, 4], [12, 2, 3]]);
+    p.r(2, 10, 1, 1, K.light);
+    for (const [x, h] of [[9, 2], [11, 4], [13, 6]] as const) {
+      p.r(x, 7 - h, 1, 2 * h + 1, p.accent);
+      p.r(x - 1, 7 - h - 1, 1, 1, p.shade);
+      p.r(x - 1, 7 + h + 1, 1, 1, p.shade);
+    }
+  },
+  /** Second Wind: a note with an arrow springing up beside it. */
+  "act-second-wind": (p) => {
+    p.r(5, 3, 1, 8, C.gold);
+    p.r(6, 3, 2, 1, C.gold);
+    p.r(7, 4, 1, 1, C.gold);
+    spans(p, C.gold, [[9, 2, 5], [10, 1, 5], [11, 1, 4], [12, 2, 3]]);
+    p.r(2, 10, 1, 1, K.light);
+    p.r(11, 5, 2, 9, p.accent);
+    spans(p, p.accent, [[2, 11, 12], [3, 10, 13], [4, 9, 14]]);
+    p.r(12, 5, 1, 9, p.shade);
+  },
+  /** Soothing Tone: a note in soft ripples, and a little healing. */
+  "act-soothing-tone": (p) => {
+    p.r(8, 2, 1, 8, C.gold);
+    p.r(9, 2, 2, 1, C.gold);
+    p.r(10, 3, 1, 1, C.gold);
+    spans(p, C.gold, [[8, 5, 8], [9, 4, 8], [10, 4, 7], [11, 5, 6]]);
+    p.r(5, 9, 1, 1, K.light);
+    p.r(1, 5, 1, 5, p.accent);
+    p.r(2, 4, 1, 1, p.accent);
+    p.r(2, 10, 1, 1, p.accent);
+    p.r(14, 5, 1, 5, p.accent);
+    p.r(13, 4, 1, 1, p.accent);
+    p.r(13, 10, 1, 1, p.accent);
+    p.r(11, 13, 3, 1, p.accent);
+    p.r(12, 12, 1, 3, p.accent);
+  },
+  /** Stand Strong: feet planted wide, a dome of shield over them. */
+  "act-stand-strong": (p) => {
+    p.r(7, 4, 2, 2, C.bone);
+    p.r(6, 6, 4, 4, C.iron);
+    p.r(6, 6, 4, 1, C.steel);
+    p.l(6, 10, 4, 13, C.iron);
+    p.l(9, 10, 11, 13, C.iron);
+    p.r(3, 13, 2, 1, C.bark);
+    p.r(11, 13, 2, 1, C.bark);
+    p.r(0, 14, 16, 1, C.bark);
+    spans(p, p.accent, [[1, 5, 10], [2, 3, 4], [2, 11, 12], [3, 2, 2], [3, 13, 13], [4, 1, 1], [4, 14, 14]]);
+    p.r(1, 5, 1, 9, p.accent);
+    p.r(14, 5, 1, 9, p.accent);
+    p.r(1, 13, 1, 1, p.shade);
+    p.r(14, 13, 1, 1, p.shade);
+  },
+  /** Take Aim: a sight's ring and cross, steady on its mark. */
+  "act-take-aim": (p) => {
+    p.r(6, 2, 4, 1, p.accent);
+    p.r(6, 13, 4, 1, p.accent);
+    p.r(2, 6, 1, 4, p.accent);
+    p.r(13, 6, 1, 4, p.accent);
+    for (const [x, y] of [[4, 3], [5, 3], [3, 4], [3, 5], [10, 3], [11, 3], [12, 4], [12, 5], [3, 10], [3, 11], [4, 12], [5, 12], [12, 10], [12, 11], [10, 12], [11, 12]] as const) p.r(x, y, 1, 1, p.accent);
+    p.r(7, 0, 2, 5, C.steel);
+    p.r(7, 11, 2, 5, C.steel);
+    p.r(0, 7, 5, 2, C.steel);
+    p.r(11, 7, 5, 2, C.steel);
+    p.r(7, 7, 2, 2, p.shade);
+  },
+  /** Clarion Call: a brass horn sounding, and the healing it carries. */
+  "act-clarion-call": (p) => {
+    p.r(0, 8, 2, 1, C.gold);
+    p.r(2, 8, 6, 2, C.gold);
+    p.r(2, 8, 6, 1, K.light);
+    spans(p, C.gold, [[4, 10, 11], [5, 9, 12], [6, 8, 12], [7, 8, 12], [8, 8, 12], [9, 8, 12], [10, 8, 12], [11, 8, 12], [12, 9, 12], [13, 10, 11]]);
+    p.r(12, 6, 1, 6, C.bark);
+    p.r(9, 5, 1, 2, K.light);
+    p.r(14, 7, 1, 4, p.accent);
+    p.r(15, 5, 1, 1, p.accent);
+    p.r(15, 12, 1, 1, p.accent);
+    p.r(2, 2, 5, 1, p.accent);
+    p.r(4, 0, 1, 5, p.accent);
+  },
+  /** Coral Burst: coral branching out from a single root, sharp at every tip. */
+  "act-coral-burst": (p) => {
+    p.r(0, 13, 4, 3, p.shade);
+    p.l(2, 13, 7, 8, p.accent);
+    p.l(3, 13, 8, 8, p.accent);
+    p.l(7, 8, 9, 3, p.accent);
+    p.l(8, 8, 14, 6, p.accent);
+    p.l(4, 11, 4, 6, p.accent);
+    p.l(5, 11, 10, 12, p.accent);
+    p.l(10, 12, 14, 11, p.accent);
+    for (const [x, y] of [[9, 2], [15, 5], [4, 5], [15, 11], [10, 4]] as const) p.r(x, y, 1, 1, C.shine);
+    p.r(6, 9, 1, 1, C.shine);
+  },
+  /** Vile Splash: foul bilge flung from the chalice, pooling where it lands. */
+  "act-vile-splash": (p) => {
+    spans(p, C.gold, [[3, 0, 5], [4, 0, 5], [5, 1, 4], [6, 2, 3]]);
+    p.r(1, 3, 4, 1, p.accent);
+    p.r(2, 7, 1, 3, C.gold);
+    p.r(0, 10, 5, 1, C.gold);
+    p.r(5, 1, 2, 1, p.accent);
+    p.r(8, 0, 2, 1, p.accent);
+    p.r(11, 1, 2, 2, p.accent);
+    p.r(13, 4, 1, 2, p.accent);
+    p.r(14, 7, 1, 1, p.accent);
+    spans(p, p.accent, [[12, 9, 14], [13, 7, 15], [14, 8, 15]]);
+    p.r(8, 14, 8, 1, p.shade);
+    p.r(10, 12, 2, 1, C.shine);
+  },
+  /** Drink Deeply: the chalice brimming over with something green, bubbling. */
+  "act-drink-deeply": (p) => {
+    spans(p, C.gold, [[3, 2, 13], [4, 2, 13], [5, 3, 12], [6, 3, 12], [7, 4, 11], [8, 5, 10]]);
+    p.r(3, 3, 10, 1, p.accent);
+    p.r(1, 3, 1, 4, p.accent);
+    p.r(1, 7, 1, 1, p.shade);
+    p.r(4, 4, 1, 2, K.light);
+    p.r(7, 9, 2, 3, C.gold);
+    p.r(4, 12, 8, 2, C.gold);
+    p.r(4, 13, 8, 1, C.wood);
+    for (const [x, y] of [[6, 1], [9, 0], [11, 1]] as const) p.r(x, y, 1, 1, p.accent);
+    p.r(8, 2, 1, 1, p.shade);
+  },
+  /** Recover: a heart, and breath coming back. */
+  "act-recover": (p) => {
+    spans(p, p.accent, [[3, 3, 6], [3, 9, 12], [4, 2, 13], [5, 2, 13], [6, 2, 13], [7, 3, 12], [8, 4, 11], [9, 5, 10], [10, 6, 9], [11, 7, 8]]);
+    p.r(4, 4, 2, 1, C.shine);
+    p.r(3, 5, 1, 1, C.shine);
+    spans(p, p.shade, [[7, 10, 12], [8, 9, 11], [9, 8, 10]]);
+    p.r(13, 0, 1, 3, C.shine);
+    p.r(12, 1, 3, 1, C.shine);
+    p.r(1, 13, 3, 1, C.steel);
+    p.r(3, 14, 4, 1, C.steel);
+  },
+  /** Rejuvenate: a sprout coming up, healing now and again after. */
+  "act-rejuvenate": (p) => {
+    p.r(7, 6, 2, 8, K.leaf);
+    spans(p, K.leafLit, [[5, 3, 5], [6, 2, 6], [7, 4, 6]]);
+    spans(p, K.leafLit, [[3, 10, 12], [4, 9, 13], [5, 9, 11]]);
+    p.r(3, 6, 2, 1, K.leaf);
+    p.r(10, 5, 1, 1, K.leaf);
+    p.r(3, 14, 10, 1, C.bark);
+    p.r(2, 0, 1, 3, p.accent);
+    p.r(1, 1, 3, 1, p.accent);
+    p.r(13, 8, 1, 3, p.accent);
+    p.r(12, 9, 3, 1, p.accent);
+  },
+  /** Restore: healing, and the chain of what ails them broken. */
+  "act-restore": (p) => {
+    p.r(7, 0, 2, 8, p.accent);
+    p.r(4, 3, 8, 2, p.accent);
+    p.r(8, 0, 1, 8, p.shade);
+    p.r(4, 4, 8, 1, p.shade);
+    p.r(7, 1, 1, 2, C.shine);
+    p.r(1, 10, 5, 1, C.iron);
+    p.r(1, 13, 5, 1, C.iron);
+    p.r(1, 10, 1, 4, C.iron);
+    p.r(10, 10, 5, 1, C.iron);
+    p.r(10, 13, 5, 1, C.iron);
+    p.r(14, 10, 1, 4, C.iron);
+    p.r(2, 10, 3, 1, C.steel);
+    p.r(11, 10, 3, 1, C.steel);
+    for (const [x, y] of [[7, 10], [8, 12], [7, 14], [6, 12], [9, 10]] as const) p.r(x, y, 1, 1, C.shine);
+  },
+  /** Wind's Blessing: a feather on the wind, and a little healing with it. */
+  "act-winds-blessing": (p) => {
+    // The vane either side of the quill, pale above and shaded below, notched near the foot.
+    p.l(3, 10, 10, 3, p.accent);
+    p.l(3, 9, 9, 3, p.accent);
+    p.l(4, 8, 8, 4, p.accent);
+    p.l(5, 12, 12, 5, p.shade);
+    p.l(6, 12, 12, 6, p.shade);
+    p.l(7, 11, 11, 7, p.shade);
+    p.l(1, 14, 12, 3, C.shine);
+    p.r(13, 2, 1, 1, C.shine);
+    p.r(8, 12, 6, 1, C.steel);
+    p.r(14, 11, 1, 1, C.steel);
+    p.r(10, 14, 5, 1, C.steel);
+    p.r(1, 1, 3, 1, K.leafLit);
+    p.r(2, 0, 1, 3, K.leafLit);
+  },
+  /** Strike: the flail's spiked ball on its chain, swung round. */
+  "act-flail": (p) => {
+    p.l(1, 14, 4, 11, C.wood);
+    p.l(2, 14, 5, 11, C.bark);
+    p.r(0, 14, 2, 2, C.gold);
+    for (const [x, y] of [[5, 10], [6, 8], [7, 7], [8, 6]] as const) p.r(x, y, 1, 1, C.iron);
+    spans(p, C.iron, [[2, 10, 12], [3, 9, 13], [4, 9, 13], [5, 9, 13], [6, 10, 12]]);
+    p.r(10, 3, 2, 1, C.steel);
+    for (const [x, y] of [[11, 0], [11, 1], [14, 4], [15, 4], [11, 7], [7, 3], [8, 4]] as const) p.r(x, y, 1, 1, p.accent);
+    p.r(13, 1, 1, 1, p.accent);
+    p.r(13, 7, 1, 1, p.accent);
+  },
+  /** Slicing Wind: a crescent blade of wind, the gust trailing after it. */
+  "act-slicing-wind": (p) => {
+    spans(p, p.accent, [[2, 7, 10], [3, 9, 12], [4, 11, 13], [5, 12, 13], [6, 12, 14], [7, 12, 14], [8, 12, 14], [9, 12, 13], [10, 11, 13], [11, 9, 12], [12, 7, 10]]);
+    p.r(14, 6, 1, 3, C.shine);
+    p.r(10, 2, 1, 1, C.shine);
+    p.r(1, 5, 6, 1, C.steel);
+    p.r(3, 7, 7, 1, C.steel);
+    p.r(1, 9, 6, 1, C.steel);
+  },
+  /** Focus Light: a lens gathering the light into one thin beam. */
+  "act-focus-light": (p) => {
+    p.r(2, 4, 4, 1, C.gold);
+    p.r(2, 10, 4, 1, C.gold);
+    p.r(1, 5, 1, 5, C.gold);
+    p.r(6, 5, 1, 5, C.gold);
+    p.r(2, 5, 4, 5, K.glass);
+    p.r(3, 6, 1, 2, C.shine);
+    p.l(2, 11, 0, 14, C.wood);
+    p.r(7, 7, 7, 1, p.accent);
+    p.r(14, 5, 1, 5, C.shine);
+    p.r(12, 7, 4, 1, C.shine);
+    p.r(13, 6, 1, 1, p.accent);
+    p.r(13, 8, 1, 1, p.accent);
+  },
+  /** Lightning Strike: a bolt out of a dark cloud, down to the ground. */
+  "act-lightning-strike": (p) => {
+    spans(p, C.iron, [[1, 4, 9], [2, 2, 12], [3, 1, 13], [4, 2, 12]]);
+    p.r(4, 1, 5, 1, C.steel);
+    p.r(3, 2, 3, 1, C.steel);
+    p.l(8, 5, 6, 8, p.accent);
+    p.l(9, 5, 7, 8, p.accent);
+    p.r(6, 8, 4, 1, p.accent);
+    p.l(9, 9, 6, 13, p.accent);
+    p.l(8, 9, 5, 13, p.shade);
+    p.r(2, 14, 10, 1, C.bark);
+    for (const [x, y] of [[3, 13], [9, 13], [4, 11], [10, 12]] as const) p.r(x, y, 1, 1, C.shine);
+  },
+  /** St. Elmo's Fire: flames dancing on the masthead and the ends of the yard. */
+  "act-st-elmos-fire": (p) => {
+    p.r(7, 5, 2, 11, C.wood);
+    p.r(7, 5, 1, 11, C.bark);
+    p.r(1, 8, 14, 1, C.wood);
+    const flame = (x: number, y: number) => {
+      spans(p, p.accent, [[y, x + 1, x + 1], [y + 1, x, x + 2], [y + 2, x, x + 2], [y + 3, x + 1, x + 1]]);
+      p.r(x + 1, y + 1, 1, 2, K.light);
+    };
+    flame(6, 0);
+    flame(0, 4);
+    flame(13, 4);
+    p.r(10, 12, 1, 1, p.shade);
+    p.r(4, 11, 1, 1, p.shade);
+  },
+  /** Pull of the Deep: a whirlpool dragging down into the dark. */
+  "act-pull-of-the-deep": (p) => {
+    const turns: [number, number][] = [[1, 8], [3, 4], [7, 1], [11, 2], [14, 6], [13, 11], [9, 13], [5, 12], [4, 8], [6, 5], [10, 5], [11, 8], [9, 10], [7, 9]];
+    for (let i = 0; i + 1 < turns.length; i++) p.l(turns[i][0], turns[i][1], turns[i + 1][0], turns[i + 1][1], i % 2 ? p.shade : p.accent);
+    p.r(7, 7, 2, 2, C.dark);
+    p.r(8, 2, 2, 1, C.shine);
+    p.r(13, 4, 1, 1, C.shine);
+  },
+  /** Moonlight: the moon pouring its light down over the ground. */
+  "act-moonlight": (p) => {
+    spans(p, K.light, [[0, 7, 9], [1, 6, 8], [2, 5, 7], [3, 5, 7], [4, 5, 7], [5, 6, 8], [6, 7, 9]]);
+    p.r(6, 1, 1, 1, C.shine);
+    // Its light falling in three shafts, each pooling on the ground.
+    for (const [x, from] of [[3, 7], [8, 8], [12, 7]] as const) for (let y = from; y < 13; y += 2) p.r(x, y, 1, 1, p.accent);
+    for (const [x, y] of [[2, 14], [7, 13], [11, 14]] as const) {
+      p.r(x, y, 3, 1, p.accent);
+      p.r(x, y + 1, 3, 1, p.shade);
+    }
+  },
+  /** Starbeam: a star, and its light thrown down in one straight beam. */
+  "act-starbeam": (p) => {
+    p.r(3, 0, 1, 7, K.light);
+    p.r(0, 3, 7, 1, K.light);
+    p.r(2, 2, 3, 3, K.light);
+    p.r(3, 3, 1, 1, C.shine);
+    p.l(5, 5, 14, 14, p.accent);
+    p.l(6, 5, 14, 13, p.accent);
+    p.l(5, 6, 13, 14, p.accent);
+    p.l(6, 6, 13, 13, C.shine);
+    p.r(15, 15, 1, 1, p.shade);
+    p.r(13, 15, 1, 1, p.shade);
+    p.r(15, 13, 1, 1, p.shade);
+  },
+  /** Scattershot: a flared gun, its shot spraying wide. */
+  "act-scattershot": (p) => {
+    spans(p, C.wood, [[8, 0, 3], [9, 0, 3], [10, 1, 3], [11, 1, 2]]);
+    p.r(3, 7, 6, 2, C.iron);
+    p.r(3, 7, 6, 1, C.steel);
+    p.r(9, 6, 1, 4, C.iron);
+    p.r(10, 5, 1, 6, C.iron);
+    p.r(10, 5, 1, 1, C.steel);
+    p.r(5, 9, 1, 2, C.iron);
+    p.r(11, 7, 1, 2, K.flame);
+    for (const [x, y] of [[12, 3], [13, 6], [12, 10], [14, 9], [13, 12], [15, 4], [15, 7], [14, 1], [15, 13]] as const) p.r(x, y, 1, 1, p.accent);
+  },
+  /** Sink: a black iron weight dropping into the water. */
+  "act-sink": (p) => {
+    p.r(6, 0, 4, 1, C.iron);
+    p.r(6, 1, 1, 2, C.iron);
+    p.r(9, 1, 1, 2, C.iron);
+    spans(p, C.dark, [[3, 5, 10], [4, 4, 11], [5, 4, 11], [6, 3, 12], [7, 3, 12], [8, 3, 12]]);
+    p.r(5, 4, 1, 2, C.iron);
+    spans(p, p.accent, [[10, 0, 2], [10, 6, 9], [10, 13, 15], [11, 0, 15], [12, 0, 15], [13, 0, 15], [14, 0, 15]]);
+    spans(p, p.shade, [[13, 0, 15], [14, 0, 15]]);
+    p.r(3, 11, 2, 1, C.shine);
+    p.r(11, 12, 2, 1, C.shine);
+    p.r(2, 8, 1, 1, C.shine);
+    p.r(13, 7, 1, 1, C.shine);
+  },
   // ---- the common actions ----
   "act-dash": (p) => {
     spans(p, C.leather, [[4, 8, 10], [5, 8, 10], [6, 8, 10], [7, 8, 10], [8, 8, 11], [9, 8, 13], [10, 8, 13]]);
