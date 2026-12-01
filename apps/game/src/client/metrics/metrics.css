@@ -38,11 +38,11 @@
 .metrics-table th button:hover { color: #fff3da; }
 .metrics-table .lead { text-align: left; }
 .metrics-table td.lead { color: #fff3da; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
-/* The first column stays in view as the figures scroll by under it. */
-.metrics-table th:first-child, .metrics-table td:first-child { position: sticky; left: 0; z-index: 1; background: rgb(30, 15, 12); }
-.metrics-table th:first-child { z-index: 3; background: rgb(36, 18, 15); }
+/* The column marked to stick (the row's name) stays in view as the figures scroll by under it. */
+.metrics-table th.stick, .metrics-table td.stick { position: sticky; left: 0; z-index: 1; background: rgb(30, 15, 12); }
+.metrics-table th.stick { z-index: 3; background: rgb(36, 18, 15); }
 .metrics-table tbody tr:hover td { background: rgba(201, 162, 74, 0.1); }
-.metrics-table tbody tr:hover td:first-child { background: rgb(52, 32, 22); }
+.metrics-table tbody tr:hover td.stick { background: rgb(52, 32, 22); }
 
 .metrics-fights td { text-align: left; white-space: normal; }
 .metrics-fight { cursor: pointer; }

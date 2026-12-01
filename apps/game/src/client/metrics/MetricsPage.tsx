@@ -62,8 +62,20 @@ function download(name: string, text: string, type: string): void {
 const short = (sha: string) => (sha === "nogit" ? "nogit" : sha.slice(0, 7));
 const when = (ms: number) => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
-/** A table sorted by a column (clicked again: the other way), with the group's name in the first column. */
-function SortTable<R>({ rows, columns, lead, rowKey }: { rows: R[]; columns: Column<R>[]; lead: { label: string; value: (r: R) => string; title?: (r: R) => string }[]; rowKey: (r: R) => string }) {
+/** A column of names before a table's figures. `stick`: it stays in view as the figures scroll sideways (the first lead column when none says so). */
+interface Lead<R> {
+  label: string;
+  value: (r: R) => string;
+  title?: (r: R) => string;
+  stick?: boolean;
+}
+
+/** Which of a table's lead columns stays in view: the one that says so, else the first. */
+const stuckLead = <R,>(lead: Lead<R>[]): Lead<R> | undefined => lead.find((l) => l.stick) ?? lead[0];
+
+/** A table sorted by a column (clicked again: the other way), with the group's name in the lead columns. */
+function SortTable<R>({ rows, columns, lead, rowKey }: { rows: R[]; columns: Column<R>[]; lead: Lead<R>[]; rowKey: (r: R) => string }) {
+  const stuck = stuckLead(lead);
   const [sort, setSort] = useState<{ id: string; desc: boolean } | null>(null);
   const sorted = useMemo(() => {
     const col = sort && columns.find((c) => c.id === sort.id);
@@ -81,7 +93,7 @@ function SortTable<R>({ rows, columns, lead, rowKey }: { rows: R[]; columns: Col
       <thead>
         <tr>
           {lead.map((l) => (
-            <th key={l.label} className="lead">{l.label}</th>
+            <th key={l.label} className={l === stuck ? "lead stick" : "lead"}>{l.label}</th>
           ))}
           {columns.map((c) => (
             <th key={c.id} title={c.title} aria-sort={sort?.id === c.id ? (sort.desc ? "descending" : "ascending") : undefined}>
@@ -97,7 +109,7 @@ function SortTable<R>({ rows, columns, lead, rowKey }: { rows: R[]; columns: Col
         {sorted.map((r) => (
           <tr key={rowKey(r)}>
             {lead.map((l) => (
-              <td key={l.label} className="lead" title={l.title?.(r)}>{l.value(r)}</td>
+              <td key={l.label} className={l === stuck ? "lead stick" : "lead"} title={l.title?.(r)}>{l.value(r)}</td>
             ))}
             {columns.map((c) => (
               <td key={c.id}>{format(c.value(r), c.fmt)}</td>
@@ -109,10 +121,11 @@ function SortTable<R>({ rows, columns, lead, rowKey }: { rows: R[]; columns: Col
   );
 }
 
-const GROUP_LEAD = [{ label: "Who", value: (g: Group) => g.label }];
-const ABILITY_LEAD = [
+const GROUP_LEAD: Lead<Group>[] = [{ label: "Who", value: (g) => g.label }];
+// The ability's name stays in view, not whose it is: many rows share a unit, and the ability is what each row is about.
+const ABILITY_LEAD: Lead<AbilityRow>[] = [
   { label: "Who", value: (r: AbilityRow) => r.groupLabel },
-  { label: "Ability", value: (r: AbilityRow) => r.label, title: (r: AbilityRow) => r.key },
+  { label: "Ability", value: (r: AbilityRow) => r.label, title: (r: AbilityRow) => r.key, stick: true },
   { label: "Puts on", value: (r: AbilityRow) => Object.entries(r.a.conditions).map(([k, n]) => `${label("effect", k)} ×${n}`).join(", ") },
 ];
 
@@ -123,7 +136,7 @@ function FightList({ rows }: { rows: FightRow[] }) {
     <table className="metrics-table metrics-fights">
       <thead>
         <tr>
-          <th className="lead">Ended</th>
+          <th className="lead stick">Ended</th>
           <th>Commit</th>
           <th>Outcome</th>
           <th>Rounds</th>
@@ -136,7 +149,7 @@ function FightList({ rows }: { rows: FightRow[] }) {
       <tbody>
         {rows.flatMap((f) => [
           <tr key={f.id} className={`metrics-fight ${open === f.id ? "open" : ""}`} onClick={() => setOpen(open === f.id ? null : f.id)}>
-            <td className="lead">{when(f.recordedAt)}</td>
+            <td className="lead stick">{when(f.recordedAt)}</td>
             <td title={f.commit}>{short(f.commit)}{f.dirty ? "*" : ""}</td>
             <td>{f.outcome}</td>
             <td>{f.rounds}</td>
@@ -171,15 +184,15 @@ function FightUnits({ fight }: { fight: FightRow }) {
     <table className="metrics-table metrics-inner">
       <thead>
         <tr>
-          {["Unit", "Level", "HP", "Dealt", "Taken", "Shield took", "Healed", "Shield given", "Attacks hit", "Crits", "Saves made", "Kills", "Turns", "Down in round", "What it used"].map((h) => (
-            <th key={h}>{h}</th>
+          {["Unit", "Level", "HP", "Dealt", "Taken", "Shield took", "Healed", "Shield given", "Attacks hit", "Crits", "Saves made", "Kills", "Turns", "Down in round", "What it used"].map((h, i) => (
+            <th key={h} className={i === 0 ? "stick" : undefined}>{h}</th>
           ))}
         </tr>
       </thead>
       <tbody>
         {fight.record.units.map((u) => (
           <tr key={u.id} className={u.side}>
-            <td>{u.side === "hero" && !u.summonedBy ? `${u.name} (${nameOf("hero", u.kind)})` : nameOf(u.side, u.kind)}</td>
+            <td className="stick">{u.side === "hero" && !u.summonedBy ? `${u.name} (${nameOf("hero", u.kind)})` : nameOf(u.side, u.kind)}</td>
             <td>{u.level}</td>
             <td>{`${u.endHp}/${u.maxHp} (low ${u.lowestHp})`}</td>
             <td>{u.dealt}</td>
