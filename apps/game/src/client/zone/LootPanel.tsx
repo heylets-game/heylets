@@ -20,7 +20,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, THROWABLES, modEffect, modName, modSide, stoneName, type ItemDef, type LootItem, type Slot } from "@gantt-quest/world";
-import { Icon, ItemDetail, TraitLines, bonusSummary } from "../items";
+import { Icon, ItemBonuses, ItemDetail, TraitLines } from "../items";
 import { blurb, itemName, label } from "../labels";
 import { BlueprintIcon, GOLD_ICON, ThingIcon, furnishingIcon, resourceIcon } from "../thingIcons";
 import { ITEM_ICON, STONE_ICON } from "./actionIcons";
@@ -125,7 +125,7 @@ function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelPro
           <p className="muted">
             {SLOT_LABEL[g.slot]} · Tier {g.tier}
           </p>
-          {bonusSummary(g) && <p className="good">{bonusSummary(g)}</p>}
+          <ItemBonuses item={g} />
           <TraitLines item={g} />
         </div>
       );

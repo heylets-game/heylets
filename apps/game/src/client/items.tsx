@@ -67,9 +67,30 @@ export const abilityStatText = (ability: string): string => {
   return stats.length > 0 ? `${stats.map((k) => STAT_LABEL[k]).join(", ")} · ` : "";
 };
 
-/** What a piece adds, as it reads: its stats, then its type bonus ("+2 Strength, +1 Defence"). Empty when nothing. */
+/** A piece's stats, as they read ("+2 Strength, +1 Vitality"). Empty when it has none. */
+export const statSummary = (item: Pick<ItemDef, "statBonus">): string =>
+  STAT_KEYS.filter((k) => item.statBonus[k]).map((k) => `+${item.statBonus[k]} ${STAT_LABEL[k]}`).join(", ");
+
+/** What a piece adds, on one line for a list: its stats, then its type bonus ("+2 Strength, +1 Defence"). Empty when nothing. */
 export function bonusSummary(item: Pick<ItemDef, "statBonus" | "ref" | "rarity">): string {
-  return [STAT_KEYS.filter((k) => item.statBonus[k]).map((k) => `+${item.statBonus[k]} ${STAT_LABEL[k]}`).join(", "), typeBonusSummary(item)].filter(Boolean).join(", ");
+  return [statSummary(item), typeBonusSummary(item)].filter(Boolean).join(", ");
+}
+
+/** A piece's stats and, in a box of its own below them, its type bonus: how an item card shows what it adds. */
+export function ItemBonuses({ item }: { item: Pick<ItemDef, "statBonus" | "ref" | "rarity"> }) {
+  const stats = statSummary(item);
+  const type = typeBonusSummary(item);
+  return (
+    <>
+      {stats && <p className="good">{stats}</p>}
+      {type && (
+        <div className="type-bonus">
+          <span className="type-bonus-label">Type bonus</span>
+          <span className="type-bonus-text">{type}</span>
+        </div>
+      )}
+    </>
+  );
 }
 
 /** A piece's traits by name, for a line about it ("✦ Spring heels · ✦ Swift"). Empty when it has none. */
@@ -201,7 +222,7 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
       <p className="muted">
         {SLOT_LABEL[item.slot]} · Tier {item.tier}
       </p>
-      {bonusSummary(item) && <p className="good">{bonusSummary(item)}</p>}
+      <ItemBonuses item={item} />
       <TraitLines item={item} />
       <PassiveLine item={item} />
       {abilities.length > 0 && (
