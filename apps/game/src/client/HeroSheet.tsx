@@ -4,7 +4,7 @@
 // on the paper doll, their weapon's abilities, the class passive and what
 // their hut gives them. Works for anyone in your crew, and for yourself.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ABILITIES,
   DEFAULT_APPEARANCE,
@@ -173,7 +173,7 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
         {item ? (
           <ItemTile item={item} selected={picked === s} onClick={() => setPicked(picked === s ? null : s)} />
         ) : both ? (
-          <span className="tile empty both-hands" title={`${SLOT_LABEL[s]}: ${both.name} is held in both hands`}><Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={36} /></span>
+          <span className="tile both-hands" style={{ "--tint": RARITY_COLOR[both.rarity] } as CSSProperties} title={`${SLOT_LABEL[s]}: ${both.name} is held in both hands`}><Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={36} /></span>
         ) : (
           <span className="tile empty" title={`${SLOT_LABEL[s]}: empty`}><Icon name={SLOT_ICON[s]} color="#4a4570" size={36} silhouette /></span>
         )}

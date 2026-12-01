@@ -974,17 +974,18 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     // The slot the thing in hand belongs in lights up; one it cannot be worn in at all is marked.
     const fits = inHand?.slot === slot;
     const cannot = fits && !!equipProblem(inHand!, c.class_id, c.level);
-    const style: CSSProperties = { left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu, ...(item ? ({ borderColor: RARITY_COLOR[item.rarity], "--tint": RARITY_COLOR[item.rarity] } as CSSProperties) : {}) };
-    // An empty off hand beside a two-handed weapon: the weapon is shown in it, ghosted, for it is held in both.
+    // An empty off hand beside a two-handed weapon: the weapon is shown in it, ghosted on its rarity's colour, for it is held in both.
     const main = worn.get("main_hand");
     const both = slot === "off_hand" && !item && main && isTwoHanded(main.ref) ? main : null;
+    const shown = item ?? both;
+    const style: CSSProperties = { left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu, ...(shown ? ({ borderColor: RARITY_COLOR[shown.rarity], "--tint": RARITY_COLOR[shown.rarity] } as CSSProperties) : {}) };
     // A lit torch held in this hand, on a map: what is worn here is put away (or set aside) while it is.
     const lit = torch && TORCH_SLOT[torch.hand] === slot ? torch : null;
     const aside = !item ? "" : slot === "main_hand" ? ` Your ${item.name} is put away while you hold it.` : ` Your ${item.name} is set aside while you hold it.`;
     return (
       <Fragment key={slot}>
       <button
-        className={`doll-slot ${item ? "" : "empty"} ${both ? "both-hands" : ""} ${lit ? "aside" : ""} ${item?.hidden ? "unseen" : ""} ${fits ? (cannot ? "cannot" : "fits") : ""} ${held?.from === "worn" && held.stack.key === `gear:${item?.id}` ? "lifted" : ""}`}
+        className={`doll-slot ${item ? "" : both ? "both-hands" : "empty"} ${lit ? "aside" : ""} ${item?.hidden ? "unseen" : ""} ${fits ? (cannot ? "cannot" : "fits") : ""} ${held?.from === "worn" && held.stack.key === `gear:${item?.id}` ? "lifted" : ""}`}
         style={style}
         title={item ? undefined : both ? `${SLOT_LABEL[slot]}: your ${both.name} is held in both hands` : `${SLOT_LABEL[slot]}: empty`}
         onPointerEnter={() => !held && setHover(item ? { zone: "worn", key: `gear:${item.id}` } : null)}
@@ -1010,7 +1011,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         ) : (
           <Icon name={SLOT_ICON[slot]} color="#4a4336" size={iconPx(at.w, Math.min(at.h, at.w), bu)} silhouette />
         )}
-        {!item && <span className="slot-name">{both ? "Both hands" : SLOT_LABEL[slot]}</span>}
+        {!item && !both && <span className="slot-name">{SLOT_LABEL[slot]}</span>}
         {item && <TraitBadge item={item} />}
       </button>
       {/* Over the slot, not in it (a button cannot hold a button): the lit torch held in this hand. A click puts it away. */}

@@ -338,6 +338,8 @@ input::placeholder { color: #a5765a; }
 .bag .doll-slot:not(.empty) { --tick: color-mix(in srgb, var(--tint, #f4c64e) 85%, #fff); background: var(--ticks), color-mix(in srgb, var(--tint, #b1633c) 15%, #170f12); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint, #8e4a2f) 55%, #000), 0 0 10px color-mix(in srgb, var(--tint, #8e4a2f) 28%, transparent), 0 4px 10px rgba(0, 0, 0, 0.6); }
 .bag .doll-slot:hover:not(:disabled) { --tick: #fbe08a; background: var(--ticks), #261815; border-color: rgba(0, 0, 0, 0.75); box-shadow: inset 1px 1px 0 rgba(255, 214, 170, 0.1), 0 0 0 1px #d18a55, 0 4px 10px rgba(0, 0, 0, 0.6); }
 .bag .doll-slot:not(.empty):hover:not(:disabled) { background: var(--ticks), color-mix(in srgb, var(--tint, #b1633c) 26%, #170f12); box-shadow: inset 0 0 0 1px var(--tint, #fbe08a), 0 0 12px color-mix(in srgb, var(--tint, #fbe08a) 50%, transparent); }
+/* The off hand beside a two-handed weapon (slots.css both-hands): its rarity's colour, fainter than a slot of its own. */
+.bag .doll-slot.both-hands, .bag .doll-slot.both-hands:hover:not(:disabled) { background: var(--ticks), color-mix(in srgb, var(--tint, #b1633c) 9%, #170f12); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint, #8e4a2f) 35%, #000), 0 4px 10px rgba(0, 0, 0, 0.6); }
 /* The strip between the gear and the pack: the hero's name, and what the gear adds up to. */
 .bag-strip { display: flex; align-items: center; gap: 14px; min-height: 30px; padding: 0 4px; }
 .bag-who { font-family: var(--font-head); font-size: 17px; font-weight: normal; letter-spacing: 0.04em; color: var(--brass-hi); }
