@@ -4,7 +4,7 @@
 // stays inside.
 
 export * from "./types";
-export { TALLY_VERSION, tallyStep, type AbilityTally, type FightRecord, type FightTally, type TurnBegun, type UnitTally } from "./metrics";
+export { TALLY_VERSION, tallyStep, type AbilityTally, type CrewMember, type FightRecord, type FightTally, type TurnBegun, type UnitTally } from "./metrics";
 export type { Unless, Drain } from "./unless";
 export { stopped } from "./unless";
 export { createZone, ensureEnemyAbilities, ensureMouth, loadZone, stepZone, zoneView, zoneAwaiting, zoneUntimed, zoneHero, standInHero, growGroups, MAX_PARTY, MAP_FULL } from "./zone";

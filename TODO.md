@@ -106,7 +106,8 @@ line off once it is done.
   flaky. It took 6.1s when it failed (over the 5s default), so most likely a timeout under load.
 - `packages/world/src/banter.test.ts` "talks about what the crew has been up to, by name, every way of it short
   enough for a bubble" failed once in a full `pnpm --filter @gantt-quest/world test` run and passed alone and on
-  the next full run: it loops over 30 game days of banter, so check whether it is a timeout under load.
+  the next full run: it loops over 30 game days of banter, and took 5.2s when it failed (over the 5s default), so most
+  likely a timeout under load.
 - `packages/world/src/zone/lay.test.ts` "on an island the party rows to lies in the sea all round…" failed once in a
   full `pnpm --filter @gantt-quest/world test` run (5s) and passed alone: likely a timeout under load, as the two above.
 - `packages/world/src/zone/golden.test.ts` "a pike drags a far enemy over an edge" fires the Harpoon (`harpoon_shot`), not the pike: rename it, or give the Boarding Pike its own.

@@ -115,6 +115,27 @@ describe("the combat metrics page's sums", () => {
     }
   });
 
+  it("names who each hero had with them: in the fight, played by the same player, and on the map but out of it", () => {
+    const ann = unit({ id: "ann", side: "hero", kind: "paladin", level: 4, party: "p1", abilities: { bash: ability({ uses: 1 }) } });
+    const bo = unit({ id: "ann:2", name: "Bo", side: "hero", kind: "mage", level: 3, party: "p1", controller: "ann" });
+    const cy = unit({ id: "cy", name: "Cy", side: "hero", kind: "rogue", level: 5 });
+    const wolf = unit({ id: "s1", name: "Wolf", side: "hero", kind: "wolf", summonedBy: "cy" });
+    const base = fight("p", [ann, bo, cy, wolf, unit({ id: "e1", side: "enemy", kind: "bandit" })]);
+    const crew = [ann, bo, cy].map((u) => ({ id: u.id, name: u.name, kind: u.kind, level: u.level, inFight: true }));
+    const rows = [{ ...base, record: { ...base.record, crew: [...crew, { id: "dee", name: "Dee", kind: "druid", level: 2, inFight: false }] } }];
+    const cells = (line: string) => [...line.matchAll(/("(?:[^"]|"")*"|[^,]*)(,|$)/g)].slice(0, -1).map((m) => m[1].replace(/^"|"$/g, "").replace(/""/g, '"'));
+    const [head, ...lines] = unitsCsv(rows).trim().split("\r\n").map(cells);
+    const row = (id: string) => (k: string) => lines.find((l) => l[head.indexOf("id")] === id)![head.indexOf(k)];
+    expect(row("ann")("allies_in_fight")).toBe("Bo (mage L3); Cy (rogue L5)");
+    expect(row("ann")("heroes_in_fight")).toBe("3");
+    expect(row("ann")("same_player")).toBe("Bo (mage L3)");
+    expect(row("ann")("crew_not_in_fight")).toBe("Dee (druid L2)");
+    expect(row("cy")("same_player")).toBe("");
+    expect(row("e1")("allies_in_fight")).toBe("");
+    const [aHead, aRow] = abilitiesCsv(rows).trim().split("\r\n").map(cells);
+    expect(aRow[aHead.indexOf("allies_in_fight")]).toBe("Bo (mage L3); Cy (rogue L5)");
+  });
+
   it("quotes what a CSV cell needs quoting", () => {
     expect(toCsv(["a", "b"], [["x,y", 'say "hi"'], [null, { k: 1 }]])).toBe('a,b\r\n"x,y","say ""hi"""\r\n,"{""k"":1}"\r\n');
   });

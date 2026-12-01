@@ -184,6 +184,7 @@ describe("a fight's tally", () => {
     expect(ann.abilities.bash.uses).toBe(ann.abilities.bash.attacks);
     expect(ann.abilities.block.shielding).toBeGreaterThan(0);
     expect(ann.initiative).not.toBeNull();
+    expect(fight.crew).toEqual([{ id: "ann", name: unit(state, "ann").name, kind: "qa_paladin", level: 1, inFight: true }]);
     // What she brought, piece by piece (a hidden one too), and her stats without it.
     expect(ann).toMatchObject({ level: 1, baseStats: sheet.base, fed: "stew", gear: { main_hand: { ref: "mace", rarity: "rare", tier: 4, stats: { str: 2 }, upgrades: 1, hidden: true } } });
   });

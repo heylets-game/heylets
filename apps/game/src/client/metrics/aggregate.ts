@@ -341,11 +341,29 @@ function flatUnit(u: UnitTally): Record<string, unknown> {
   return out;
 }
 
+/** A hero as the companion columns name them: "Bo (qa_paladin L3)". */
+const who = (u: { name: string; kind: string; level: number }) => `${u.name} (${u.kind} L${u.level})`;
+
+/**
+ * Who a hero had with them: the other heroes in the fight (creatures called in left out), how many heroes were in it,
+ * those of them the same player played (their account's party), and the heroes on the map who were not in it.
+ * Blank for an enemy, and for a creature called in.
+ */
+const COMPANION_HEAD = ["allies_in_fight", "heroes_in_fight", "same_player", "crew_not_in_fight"];
+function companionCells(f: FightRow, u: UnitTally): unknown[] {
+  if (u.side !== "hero" || u.summonedBy) return COMPANION_HEAD.map(() => null);
+  const heroes = f.record.units.filter((o) => o.side === "hero" && !o.summonedBy);
+  const others = heroes.filter((o) => o.id !== u.id);
+  const sameParty = u.party ? others.filter((o) => o.party === u.party) : [];
+  const away = (f.record.crew ?? []).filter((c) => !c.inFight && c.id !== u.id);
+  return [others.map(who).join("; "), heroes.length, sameParty.map(who).join("; "), away.map(who).join("; ")];
+}
+
 /** One row a unit a fight: for a spreadsheet. */
 export function unitsCsv(rows: readonly FightRow[]): string {
-  const flat = rows.flatMap((f) => f.record.units.map((u) => ({ f, u: flatUnit(u), rounds: roundsIn(f.record, u) })));
+  const flat = rows.flatMap((f) => f.record.units.map((u) => ({ f, raw: u, u: flatUnit(u), rounds: roundsIn(f.record, u) })));
   const keys = [...new Set(flat.flatMap((r) => Object.keys(r.u)))];
-  return toCsv([...FIGHT_HEAD, "rounds_alive", ...keys], flat.map((r) => [...fightCells(r.f), r.rounds, ...keys.map((k) => r.u[k])]));
+  return toCsv([...FIGHT_HEAD, "rounds_alive", ...COMPANION_HEAD, ...keys], flat.map((r) => [...fightCells(r.f), r.rounds, ...companionCells(r.f, r.raw), ...keys.map((k) => r.u[k])]));
 }
 
 const ABILITY_KEYS = ["uses", "attacks", "hits", "misses", "crits", "fumbles", "damage", "critDamage", "instances", "biggest", "rolled", "absorbed", "allyDamage", "healing", "overheal", "shielding", "saves", "saved", "kills", "conditions"] as const;
@@ -357,8 +375,8 @@ export function abilitiesCsv(rows: readonly FightRow[]): string {
   const out: unknown[][] = [];
   for (const { f, u, kit } of flat)
     for (const [id, a] of Object.entries(u.abilities ?? {}))
-      out.push([...fightCells(f), u.id, u.side, u.kind, u.name, u.level, id, a.name, ...ABILITY_KEYS.map((k) => a[k]), ...kitKeys.map((k) => kit[k])]);
-  return toCsv([...FIGHT_HEAD, "unit", "side", "kind", "name", "level", "ability", "ability_name", ...ABILITY_KEYS, ...kitKeys], out);
+      out.push([...fightCells(f), u.id, u.side, u.kind, u.name, u.level, id, a.name, ...ABILITY_KEYS.map((k) => a[k]), ...companionCells(f, u), ...kitKeys.map((k) => kit[k])]);
+  return toCsv([...FIGHT_HEAD, "unit", "side", "kind", "name", "level", "ability", "ability_name", ...ABILITY_KEYS, ...COMPANION_HEAD, ...kitKeys], out);
 }
 
 /** Of a unit's flat row, what it fought with: its stats, with and without gear, and its gear piece by piece. */

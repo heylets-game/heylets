@@ -103,6 +103,8 @@ export interface UnitTally {
   summonedBy?: string;
   /** A stand-in crewmate (or another of a player's party): the player who played it. */
   controller?: string;
+  /** One of several heroes a single player plays together (Unit.party): the party's key, the same for each of them. */
+  party?: string;
   /** The round it came into the fight; the round it last went down (null: standing at the end). */
   joinedRound: number;
   downRound: number | null;
@@ -163,6 +165,22 @@ export interface FightRecord {
   /** Dev switches that were on at any point of it: a fight under any of these is no fair sample. */
   flags: string[];
   units: UnitTally[];
+  /**
+   * Every hero on the map as the fight ended, in it or not (creatures called into it left out): who the players had
+   * with them. Records kept before this have none; their heroes in the fight are among `units`.
+   */
+  crew?: CrewMember[];
+}
+
+/** A hero on the map at a fight's end: who, of what class and level, whose party, and whether they were in the fight. */
+export interface CrewMember {
+  id: string;
+  name: string;
+  kind: string;
+  level: number;
+  party?: string;
+  controller?: string;
+  inFight: boolean;
 }
 
 /** Who did the last thing in a step, and with what: what saves, conditions and shields after it are credited to. */
@@ -229,6 +247,7 @@ function newUnit(u: Unit | undefined, id: string, round: number): UnitTally {
     abilitiesKnown: [...(u?.abilities ?? [])],
     ...(u?.summon ? { summonedBy: u.summon.by } : {}),
     ...(u?.controller ? { controller: u.controller } : {}),
+    ...(u?.party ? { party: u.party } : {}),
     joinedRound: round,
     downRound: u?.down ? round : null,
     startHp: u?.hp ?? 0,
@@ -673,5 +692,12 @@ function recordOf(state: ZoneState, t: FightTally, outcome: FightRecord["outcome
     },
     flags: [...t.flags],
     units: Object.values(t.units),
+    crew: state.units
+      .filter((u) => u.side === "hero" && !u.summon)
+      .map((u) => ({
+        id: u.id, name: u.name, kind: u.kind, level: u.level,
+        ...(u.party ? { party: u.party } : {}), ...(u.controller ? { controller: u.controller } : {}),
+        inFight: !!t.units[u.id],
+      })),
   };
 }
