@@ -37,28 +37,32 @@ const RECENT = 300;
 
 const git = (args: string[], cwd: string): string => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
 
-export function readCommit(cwd = HERE): BuildCommit {
+/** Whatever `fn` gives, or `fallback` if git fails (mid-commit, it may hold its locks for a moment). */
+function or<T>(fallback: T, fn: () => T): T {
   try {
-    const sha = git(["rev-parse", "HEAD"], cwd);
-    let branch: string | null = null;
-    try {
-      branch = git(["symbolic-ref", "--short", "-q", "HEAD"], cwd) || null;
-    } catch {
-      // Detached.
-    }
-    const root = git(["rev-parse", "--show-toplevel"], cwd);
-    const dirty = git(["status", "--porcelain", "--", ...SHIPS], root) !== "";
-    const recent = git(["log", `-${RECENT}`, "--format=%H%x09%cI%x09%s"], cwd)
+    return fn();
+  } catch {
+    return fallback;
+  }
+}
+
+/** The commit checked out. Only the hash has to be read for it to count: a branch, dirty state or history that cannot be read is left out. */
+export function readCommit(cwd = HERE): BuildCommit {
+  const sha = or("nogit", () => git(["rev-parse", "HEAD"], cwd));
+  if (sha === "nogit") return { sha, branch: null, dirty: false, recent: [] };
+  // Detached: no branch.
+  const branch = or(null, () => git(["symbolic-ref", "--short", "-q", "HEAD"], cwd) || null);
+  const dirty = or(false, () => git(["status", "--porcelain", "--", ...SHIPS], git(["rev-parse", "--show-toplevel"], cwd)) !== "");
+  const recent = or<[string, string, string][]>([], () =>
+    git(["log", `-${RECENT}`, "--format=%H%x09%cI%x09%s"], cwd)
       .split("\n")
       .filter(Boolean)
       .map((line): [string, string, string] => {
         const [hash, date, ...subject] = line.split("\t");
         return [hash, subject.join("\t"), date];
-      });
-    return { sha, branch, dirty, recent };
-  } catch {
-    return { sha: "nogit", branch: null, dirty: false, recent: [] };
-  }
+      }),
+  );
+  return { sha, branch, dirty, recent };
 }
 
 /** The HEAD log of the checkout this file is in (a worktree's own), and the root of the checkout. Null outside one. */
@@ -87,11 +91,14 @@ export function buildCommit(): Plugin {
     resolveId: (id) => (id === VIRTUAL ? RESOLVED : undefined),
     load(id) {
       if (id !== RESOLVED) return undefined;
-      read ??= readCommit();
-      return `export const BUILD_COMMIT = ${JSON.stringify(read)};`;
+      // A read that failed is not kept: the next import tries again.
+      const now = read ?? readCommit();
+      if (now.sha !== "nogit") read = now;
+      return `export const BUILD_COMMIT = ${JSON.stringify(now)};`;
     },
     configureServer(server) {
-      const paths = gitPaths();
+      // Not for a server with no HTTP side (the tests'): nothing runs long enough under it for git to move.
+      const paths = server.httpServer ? gitPaths() : null;
       if (!paths) return;
       const ships = (file: string) => {
         const rel = relative(paths.root, file).replace(/\\/g, "/");
@@ -106,10 +113,15 @@ export function buildCommit(): Plugin {
       // A commit, merge, checkout or reset. Vite's own watcher leaves .git alone, so the HEAD log is watched here. It
       // changes no file Vite serves, so the Worker is told to start again (it reloads its rooms from D1 and storage,
       // as after any edit).
+      // A moment after it, so git has let go of its locks.
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const moved = () => {
-        read = null;
-        invalidate(server);
-        for (const env of Object.values(server.environments)) if (env.name !== "client") env.hot.send({ type: "full-reload" });
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          read = null;
+          invalidate(server);
+          for (const env of Object.values(server.environments)) if (env.name !== "client") env.hot.send({ type: "full-reload" });
+        }, 750);
       };
       watchFile(paths.headLog, { interval: 1000 }, moved);
       server.httpServer?.once("close", () => unwatchFile(paths.headLog, moved));
