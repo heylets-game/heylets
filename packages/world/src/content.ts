@@ -81,6 +81,8 @@ export interface HeroClass {
 export const DRUID_REGEN = 1;
 /** Extra damage on every other hero's attacks while a Shanty Bard is standing. One Bard's worth, however many there are. */
 export const BARD_AURA = 2;
+/** How near a Bard has to be for their tune (BARD_AURA) to help. */
+export const BARD_AURA_RANGE = 3;
 
 export const HERO_CLASSES: HeroClass[] = [
   {
@@ -98,7 +100,7 @@ export const HERO_CLASSES: HeroClass[] = [
   {
     id: "refactor_rogue",
     name: "Smuggler Rogue",
-    blurb: "Fast and precise. Opens wounds with Dexterity and usually acts first.",
+    blurb: "Fast and precise. Opens wounds with Dexterity, and lands the hardest critical hits.",
     weapons: ["daggers", "shortbow", "gaff_hook"],
   },
   {
@@ -113,7 +115,7 @@ export const HERO_CLASSES: HeroClass[] = [
     name: "Shanty Bard",
     blurb: "Makes everyone better. Plays the party up and the enemy down with Intelligence.",
     weapons: ["lute", "flute", "accordion", "ships_bell"],
-    passive: `Encore: while the Bard is standing, every other hero's attacks do +${BARD_AURA} damage.`,
+    passive: `Encore: while the Bard is standing, every other hero within ${BARD_AURA_RANGE} hexes does +${BARD_AURA} damage with their attacks.`,
   },
   {
     id: "staff_sage",
