@@ -6,6 +6,8 @@ line off once it is done.
 
 ## Combat
 
+- Class ability slots can only be changed in the Harbor, but only the logbook says so (its slots are disabled on a map):
+  `POST /api/character/ability` (`routes/character.ts`) does not refuse a hero who is on a map.
 - Merge the hero and enemy ability engines into one effect list (docs/combat-effects-design.md).
 - The golden combat recordings (`packages/world/src/zone/golden.test.ts`) are off and not kept in git. Do not record
   or rely on them until the progression and item reworks are finalized (not only the progression-and-item-reworks

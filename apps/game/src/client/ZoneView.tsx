@@ -161,6 +161,7 @@ import { api, type Me } from "./api";
 import { actAs, actingHero } from "./party";
 import { CrewRoster, type RosterMember } from "./CrewRoster";
 import { InventoryScreen } from "./InventoryScreen";
+import { Logbook } from "./Logbook";
 import { Trading } from "./TradePanel";
 import { useAudioScene } from "./audio/useAudioScene";
 import { sounds } from "./audio/gameSounds";
@@ -595,6 +596,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const [tradeWith, setTradeWith] = useState<string | null>(null);
   /** The sea bag, open over the map. */
   const [bag, setBag] = useState(false);
+  /** The logbook, opened from the HUD or the bag: read-only for class abilities on a map (`onIsland`), but stat points can be spent. */
+  const [book, setBook] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   /** Whoever the picture is showing act right now (an enemy mid-turn, while the server already waits on you). */
   const [spot, setSpot] = useState<string | null>(null);
@@ -3777,6 +3780,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           }}
         />
       </div>
+      {book && me.character && <Logbook key={me.player.id} me={me} onIsland refresh={() => refresh().then(() => zone.resheet())} onClose={() => setBook(false)} />}
       {me.character && <Trading me={me} partners={crew.filter((m) => m.id !== selfId)} withId={tradeWith} onWith={setTradeWith} refresh={refresh} nudge={zone.trades} />}
       {bag && !tradeWith && me.character && (
         <InventoryScreen
@@ -3789,6 +3793,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           // Gear changed here is gear changed on the map: the server reads the hero again (and leaves them be in a fight).
           refresh={() => refresh().then(() => zone.resheet())}
           onClose={() => setBag(false)}
+          onLogbook={() => { setBag(false); setBook(true); }}
           gearLocked={enc?.order.includes(selfId) ? "A fight is on: what you are wearing stays as it is until it is over." : undefined}
           // Something dragged out of what is being searched and dropped on the bag is taken.
           onLootDrop={lootSpot && !lootBlocked ? (index, uid) => takeOne(index, uid) : undefined}
@@ -3878,6 +3883,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         }}
         // While the trade table is open it has the bag beside it already.
         onBag={() => !tradeWith && setBag((open) => !open)}
+        onBook={() => !tradeWith && setBook((open) => !open)}
         // In a fight the emote wheel hangs off the side of the hotbar (out of one it is with the quick buttons).
         emote={fighting && !act.down ? <EmoteWheel onEmote={zone.emote} tab /> : undefined}
         menu={<OptionsMenu mainMenuBlocked={fighting ? "You're in a fight: win it or flee first." : caves && !atMouth ? "Walk back to the cave mouth first." : undefined} title={state.options.name ?? `Map ${code}`} subtitle={<>{state.options.biome} · {state.options.size}{state.options.tier ? ` · ${state.options.tier} ${state.options.tier === 1 ? "ring" : "rings"} out` : ""}</>} actions={[caves
