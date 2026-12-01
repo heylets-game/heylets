@@ -67,11 +67,11 @@ export const FAMILY_LOOT: Record<Family, Table> = {
   beast: { lines: [{ res: "fur", chance: 0.8, n: [1, 2] }, { res: "bone", chance: 0.6, n: [1, 2] }] },
   bug: { lines: [{ res: "mushrooms", chance: 0.6, n: [1, 2] }, { res: "slime", chance: 0.5, n: [1, 2] }, { res: "herbs", chance: 0.3 }, { use: "poison", chance: 0.12 }, { use: "acid", chance: 0.08 }] },
   wild: { gold: { chance: 0.3, n: [1, 4] }, lines: [{ res: "herbs", chance: 0.85, n: [1, 3] }, { res: "mushrooms", chance: 0.6, n: [1, 2] }, { res: "wood", chance: 0.3 }, { use: "healing", chance: 0.22 }, { use: "poison", chance: 0.15 }, { res: "gem", chance: 0.04 }] },
-  raider: { gold: { chance: 0.9, n: [2, 6] }, lines: [{ res: "iron", chance: 0.4, n: [1, 2] }, { res: "copper", chance: 0.4, n: [1, 2] }, { use: "torch", chance: 0.15 }, { use: "healing", chance: 0.1 }, { use: "oil", chance: 0.08 }], gear: 0.05 },
-  cult: { gold: { chance: 0.7, n: [2, 5] }, lines: [{ res: "herbs", chance: 0.4, n: [1, 2] }, { res: "bone", chance: 0.3 }, { use: "fire", chance: 0.15 }, { use: "healing", chance: 0.1 }, { res: "gem", chance: 0.05 }], gear: 0.04 },
+  raider: { gold: { chance: 0.9, n: [2, 6] }, lines: [{ res: "iron", chance: 0.4, n: [1, 2] }, { res: "copper", chance: 0.4, n: [1, 2] }, { use: "torch", chance: 0.15 }, { use: "healing", chance: 0.1 }, { use: "oil", chance: 0.08 }], gear: 0.1 },
+  cult: { gold: { chance: 0.7, n: [2, 5] }, lines: [{ res: "herbs", chance: 0.4, n: [1, 2] }, { res: "bone", chance: 0.3 }, { use: "fire", chance: 0.15 }, { use: "healing", chance: 0.1 }, { res: "gem", chance: 0.05 }], gear: 0.08 },
   dead: { gold: { chance: 0.4, n: [1, 5] }, lines: [{ res: "bone", chance: 0.8, n: [1, 3] }, { res: "iron", chance: 0.25 }, { res: "gem", chance: 0.05 }] },
   ooze: { lines: [{ res: "slime", chance: 0.95, n: [2, 3] }, { use: "acid", chance: 0.2 }, { use: "slime", chance: 0.15 }] },
-  giant: { gold: { chance: 0.5, n: [4, 10] }, lines: [{ res: "bone", chance: 0.7, n: [2, 3] }, { res: "fur", chance: 0.5, n: [1, 2] }, { res: "stone", chance: 0.5, n: [1, 3] }, { res: "iron", chance: 0.3 }], gear: 0.06 },
+  giant: { gold: { chance: 0.5, n: [4, 10] }, lines: [{ res: "bone", chance: 0.7, n: [2, 3] }, { res: "fur", chance: 0.5, n: [1, 2] }, { res: "stone", chance: 0.5, n: [1, 3] }, { res: "iron", chance: 0.3 }], gear: 0.12 },
   construct: { lines: [{ res: "stone", chance: 0.9, n: [2, 4] }, { res: "iron", chance: 0.5, n: [1, 2] }, { res: "copper", chance: 0.4 }, { res: "gem", chance: 0.2 }] },
 };
 
