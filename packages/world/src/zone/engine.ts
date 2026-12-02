@@ -7,15 +7,16 @@ import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
 import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gearstats";
 import { PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear";
 import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
-import { HERO_ROLLS, d20, rangeFor, heroDefence, netAdvantage, rollShown, statOf } from "./rules";
+import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, netAdvantage, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 import { songDefence, songHit, windward } from "./song";
 import type { TurnBegun } from "./metrics";
-import type { Budget, Condition, DotStack, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
+import type { Budget, Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
 /** This unit's budget, if it is in the middle of its turn in a fight: acting now and not done. */
 export function liveBudget(state: ZoneState, unit: Unit): Budget | undefined {
@@ -484,12 +485,14 @@ export function inspireNearest(ctx: Ctx, unit: Unit, target: Unit): void {
 
 /**
  * Deal damage from a blow or a blast. A shield held takes its share off (heldCut); Guarded halves it (rounding up)
- * unless it goes through a guard; a hit that lands always does at least 1. A shield (Bolstered) takes what it can before HP does.
- * Returns the HP it cost. `dice`: what was rolled for it, told with the hit (`halved`: the target saved for half).
+ * unless it goes through a guard; a hit that lands always does at least 1, a weak one perhaps nothing. A shield
+ * (Bolstered) takes what it can before HP does. Returns the HP it cost. `dice`: what was rolled for it, told with the
+ * hit (its `weak`: it landed weakly, so what its dealer's blows leave on whoever they hurt is not left).
  * `splash`: the shock of a blow on someone beside the target, not a blow at it (see the hit event).
  */
-export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; ability?: string; crit?: boolean; dice?: Rolled; halved?: boolean; splash?: boolean; element?: Element }): number {
+export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; ability?: string; crit?: boolean; dice?: Rolled; splash?: boolean; element?: Element }): number {
   if (target.down) return 0;
+  const weakly = !!opts.dice?.weak;
   // What it is made of, and whether the target is weak to that (a squid and fire): more of it.
   const element = opts.element ?? elementOfHit(opts);
   const weak = weakness(target, element);
@@ -498,12 +501,11 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.ability) : [];
   const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
   amount += more.reduce((n, m) => n + m.n, 0);
-  let dealt = heldCut(target, Math.max(1, Math.round(amount * weak)));
+  let dealt = heldCut(target, Math.max(weakly ? 0 : 1, Math.round(amount * weak)));
   if (has(target, "guarded")) dealt = Math.ceil(dealt / 2);
   const blocked = soak(target, dealt);
   dealt = wound(ctx, target, dealt - blocked);
-  const shown = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;
-  const dice = shown ? { ...shown, ...(opts.halved ? { halved: true } : {}) } : undefined;
+  const dice = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;
   ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
   // Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once.
@@ -516,11 +518,74 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
     }
   }
   // North Star: whatever its bearer strikes on the other side catches fire.
-  const star = by && by.side !== target.side ? by.conditions.find((c) => c.kind === "north_star") : undefined;
+  const star = by && by.side !== target.side && !weakly ? by.conditions.find((c) => c.kind === "north_star") : undefined;
   if (star) addStacks(ctx, target, "burning", 1, { tick: star.carried?.tick });
   // What its bearer's attacks are spurred on with (SPURS: a Frenzy's Bleeding) is left on whoever they draw blood from.
-  if (by && by.side !== target.side && dealt > 0) for (const [, spur] of spursOn(by)) if (spur.leaves) addStacks(ctx, target, spur.leaves, 1, { tick: by.side === "enemy" ? enemyTick(spur.leaves, unitTier(by)) : undefined });
+  if (by && by.side !== target.side && dealt > 0 && !weakly) for (const [, spur] of spursOn(by)) if (spur.leaves) addStacks(ctx, target, spur.leaves, 1, { tick: by.side === "enemy" ? enemyTick(spur.leaves, unitTier(by)) : undefined });
   return dealt;
+}
+
+/** Who and what a blow is told as (damage). */
+export type Blow = { actor: string; what: string; ability?: string; splash?: boolean };
+
+/**
+ * A blow or a blast lands on `target` as `landed` says (rules.ts landing), by a roll to hit or by the target's save.
+ * `full`: what it does landing in full, everything in it. What the two sides' stats make of it (STAT_EDGES) counts only
+ * against the other side. Nothing landing is told as a miss. Returns the HP it cost.
+ */
+export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: LandedBy, blow: Blow): number {
+  if (target.down) return 0;
+  if (landed === "none") {
+    ctx.events.push({ t: "miss", actor: blow.actor, target: target.id, what: blow.what, ...(blow.ability ? { ability: blow.ability } : {}), ...(by === "save" ? { saved: true } : {}) });
+    return 0;
+  }
+  const actor = ctx.state.units.find((u) => u.id === blow.actor);
+  const foes = !!actor && actor.side !== target.side;
+  const edge = (unit: Unit | undefined, of: StatEdge): RollMod => ({ name: STAT_LABEL[STAT_EDGES[of].stat], n: foes ? statEdge(unit, of) : 0 });
+  const dice = rollLanded(ctx.rng, full, landed, by, {
+    times: actor ? critMultiplier(actor) : CRIT_BASE,
+    more: edge(actor, landed === "crit" ? "crit" : by === "hit" ? "weakHit" : "weakSave"),
+    less: edge(target, by === "hit" ? "dodge" : "brace"),
+  });
+  return damage(ctx, target, dice.total, { ...blow, crit: landed === "crit", dice });
+}
+
+/** A blast that everyone it catches saves against (saveAgainst). */
+export interface Blast {
+  /** The stat they save with: Agility for most. */
+  stat: StatKey;
+  dc: number;
+  label: string;
+  /** The condition the save keeps off as well, if it does (saveRoll). */
+  against?: Condition;
+  /** What it does on a failed save. One roll for everyone in it. */
+  dice: Rolled;
+  blow: Blow;
+  /** What this one victim takes on top of the roll, as parts of the moment (a Wet one takes more from lightning): shown with their roll. */
+  more?: (victim: Unit) => RollMod[];
+  /** After the damage, for each who did not shrug it off whole: how it landed on them (rules.ts landing). */
+  after?: (victim: Unit, landed: Landed) => void;
+}
+
+/**
+ * Each of `victims` saves against the blast, which lands on them by how they do (land): a failure takes all of it, a
+ * success a weak one, a natural 1 a critical and a natural 20 nothing. In the order given, one at a time, as each save
+ * is rolled.
+ */
+export function saveAgainst(ctx: Ctx, victims: readonly Unit[], o: Blast): void {
+  for (const victim of victims) {
+    const landed = landing(saveRoll(ctx, victim, o.stat, o.dc, o.label, { against: o.against }));
+    const extra = (o.more?.(victim) ?? []).filter((m) => m.n !== 0);
+    const added = extra.reduce((n, m) => n + m.n, 0);
+    const full = extra.length > 0 ? { ...o.dice, plus: o.dice.plus + added, total: o.dice.total + added, mods: [...(o.dice.mods ?? []), ...extra] } : o.dice;
+    land(ctx, victim, full, landed, "save", o.blow);
+    if (landed !== "none") o.after?.(victim, landed);
+  }
+}
+
+/** Leave each of these on a unit (inflict), while it stands. */
+export function inflictAll(ctx: Ctx, unit: Unit, what: readonly Inflict[], by?: Unit): void {
+  for (const on of what) if (!unit.down) inflict(ctx, unit, on, by);
 }
 
 /**
@@ -753,8 +818,8 @@ export const momentOf = (o: { mods?: RollMod[]; vsMods?: RollMod[]; advWhy?: str
   ...(o.cancelled ? { cancelled: o.cancelled } : {}),
 });
 
-/** Roll an attack and say so. A stack each of Fumbling, Inspired and Lucky is spent on it (spendUse). */
-export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label: string; bonus: number; melee: boolean }): Roll {
+/** Roll an attack and say so. `harms`: it does damage, so short of a natural 1 it lands a weak hit at the least (rules.ts landing). A stack each of Fumbling, Inspired and Lucky is spent on it (spendUse). */
+export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label: string; bonus: number; melee: boolean; harms?: boolean }): Roll {
   const c = attackContext(ctx.state, attacker, target, opts);
   useFirsts(ctx.state, attacker, "attack");
   useFirsts(ctx.state, target, "attacked");
@@ -762,6 +827,7 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
     kind: "attack", id: attacker.id, target: target.id, label: opts.label, bonus: opts.bonus + c.mods, vs: defenceOf(target, ctx.state), adv: c.adv,
     ...momentOf({ mods: c.parts, vsMods: defenceMods(target, ctx.state), advWhy: c.advWhy, cancelled: c.cancelled }),
   });
+  if (opts.harms && !roll.ok && roll.kept !== 1) roll.weak = true;
   // A Ghostsail Cloak: the first attacks against its wearer each fight pass through them, whatever was rolled.
   const enc = ctx.state.encounter;
   const ghostly = traitOf(target, "ghostly");
@@ -769,6 +835,7 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
     (enc.ghosted ??= {})[target.id] = (enc.ghosted[target.id] ?? 0) + 1;
     roll.ok = false;
     roll.crit = false;
+    delete roll.weak;
     roll.label = `${roll.label} (Ghostly: passes through)`;
   }
   spendUse(ctx, attacker, "fumbling");

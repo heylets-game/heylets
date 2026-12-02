@@ -555,7 +555,7 @@
 .fl-math .fl-mod.even, .fr-who em.even { color: #d9c7ab; }
 .fl-mod.even .for, .fr-who em.even .for { color: var(--f-good); }
 .fl-mod.even .against, .fr-who em.even .against { color: var(--f-bad); }
-.fl-math .fl-mod.half { color: #9ec9ff; }
+.fl-math .fl-mod.soft { color: #9ec9ff; }
 .fl-math .fl-mod.blk { color: #d6dde8; border: none; padding: 0; text-transform: none; font-size: 12px; }
 /* A hit of something the target is weak to (fire on a squid). */
 .fl-math .fl-mod.weak { color: #ffb36b; border-color: rgba(255, 179, 107, 0.5); }

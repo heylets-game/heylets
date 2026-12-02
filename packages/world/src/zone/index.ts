@@ -17,7 +17,7 @@ export {
 export { PROPS, PROP_KINDS, propOf, type PropKind, type PropDef } from "./props";
 export { SITES, SITE_IDS, FACTIONS, siteInside, siteOpen, siteFor, placeName, SITE_GROUNDS, LOOKOUT_INSIDE, LAIR_INSIDE, backdropOf, factionsOf, bandOf, type SiteId, type SiteGround, type SiteDef, type Backdrop, type PieceKind, type FactionId } from "./sites";
 export { LAY_GRIDS, layZone } from "./lay";
-export { abilityStats, countOf, pooled, saveOrFor, summonHp, throwableFor, type ThrownAs, damageRange, defaultScales, growthOf, grown, healAmount, healRangeFor, scalesOf, sourceOf, tacticFor, targetEffectFor, type AbilityScale, type ScaleBy, type ScaleSource, type ScaledNumber, type TacticNumber } from "./abilityscale";
+export { abilityStats, countOf, pooled, hitLeaves, leavesOn, saveLeaves, savesAgainst, saveOrFor, summonHp, throwableFor, type ThrownAs, damageRange, defaultScales, growthOf, grown, healAmount, healRangeFor, scalesOf, sourceOf, tacticFor, targetEffectFor, type AbilityScale, type ScaleBy, type ScaleSource, type ScaledNumber, type TacticNumber } from "./abilityscale";
 export {
   TACTICS,
   tacticOf,
@@ -67,6 +67,7 @@ export {
   BULWARK,
   TAUNT,
   cleanItems,
+  THROW_RANGE,
   throwRange,
   JUMP_RANGE,
   JUMP_UP,
@@ -109,7 +110,7 @@ export {
   type ThrowableDef,
   type EnemyStrike,
 } from "./kit";
-export { statBonus, POINTS_PER_BONUS, heroMove, heroDefence, heroInitiative, HERO_ROLLS, rangeFor, rangeText, rangeAverage, hitChance, rollShown, swingsOf, scaled, SCALE_RATES, DEFAULT_SCALE, type RollRange, type ScaleRate, type Swing } from "./rules";
+export { heroMove, heroDefence, WEAK_SHARE, STAT_EDGES, statEdge, type StatEdge, landing, gotThrough, rollLanded, fixedRoll, HERO_ROLLS, rangeFor, rangeText, rangeAverage, hitChance, rollShown, swingsOf, scaled, SCALE_RATES, DEFAULT_SCALE, type RollRange, type ScaleRate, type Swing } from "./rules";
 export { SPURS, UNTIMED, attackContext, defenceOf, has as hasCondition, shieldOf, unseen, usesLeft, type AttackContext } from "./engine";
 export { FIGHTS_ONLY, abilityArea, abilityChecks, damageRoll, healRoll, carrySpot, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, crateBlow, isBlink, moveLeft, walkAp, apForMove, payMove, previewAttack, leavesReach, shiftInto, shoveDest, edgeDc, EDGE_DC, type Aim, type Shift } from "./combat";
 export { chartOf, constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";

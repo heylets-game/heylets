@@ -6,11 +6,11 @@
 import type { StatKey, Stats } from "@gantt-quest/core";
 import { ABILITIES } from "./content";
 import type { Extras } from "./gearstats";
-import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, maxHpFor } from "./progression";
+import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, STAT_LABEL, maxHpFor } from "./progression";
 import { damageRange, healRangeFor } from "./zone/abilityscale";
 import { abilityChecks } from "./zone/combat";
-import { tacticOf, throwRange } from "./zone/kit";
-import { CRIT_BASE, HERO_ROLLS, HERO_STRIDE, rangeText, heroDefence, heroInitiative, statBonus } from "./zone/rules";
+import { THROW_RANGE, tacticOf } from "./zone/kit";
+import { CRIT_BASE, HERO_ROLLS, HERO_STRIDE, STAT_EDGES, rangeText, heroDefence, statEdge, type StatEdge } from "./zone/rules";
 
 /** One thing a number is made of, by name: "Agility +2", "Gear +1". */
 export interface Part {
@@ -58,6 +58,8 @@ export interface HeroFigures {
   throwRange: Figure;
   /** Hexes a shove that lands pushes. */
   shove: Figure;
+  /** What each stat does on how blows land (zone/rules.ts STAT_EDGES). */
+  edges: Record<StatEdge, Figure>;
   /** Hexes of open ground 1 AP takes them. */
   move: Figure;
   abilities: AbilityFigures[];
@@ -114,12 +116,13 @@ export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partia
     stats,
     maxHp,
     defence: figure([{ name: "Base", n: heroDefence() }, gearPart("defence")]),
-    initiative: figure([{ name: "Intelligence", n: heroInitiative(total) }, gearPart("initiative")]),
+    initiative: figure([{ name: "Base", n: HERO_ROLLS.initiative }, gearPart("initiative")]),
     saves: figure([{ name: "Base", n: HERO_ROLLS.saves }, gearPart("saves")]),
     crit: figure([{ name: "Base", n: CRIT_BASE }, gearPart("crit")]),
     healing: figure([gearPart("healing")]),
-    throwRange: { total: throwRange(statBonus(total.str), ex("throw_range")), parts: figure([{ name: "Base", n: 5 }, { name: "Strength", n: statBonus(total.str) }, gearPart("throw_range")]).parts },
+    throwRange: figure([{ name: "Base", n: THROW_RANGE }, gearPart("throw_range")]),
     shove: figure([{ name: "Base", n: 1 }, gearPart("shove")]),
+    edges: Object.fromEntries((Object.keys(STAT_EDGES) as StatEdge[]).map((e) => [e, figure([{ name: STAT_LABEL[STAT_EDGES[e].stat], n: statEdge(unit, e) }])])) as Record<StatEdge, Figure>,
     move: figure([{ name: "Base", n: HERO_STRIDE }]),
     abilities,
   };

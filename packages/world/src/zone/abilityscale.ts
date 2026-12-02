@@ -9,10 +9,10 @@
 import { PASSIVE_TUNING } from "../gear";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import type { StatKey } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../content";
+import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
 import { SMUGGLED, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
 import { SCALE_RATES, STAT_GROWTH, rangeFor, statOf, type RollRange, type ScaleRate } from "./rules";
-import type { GroundPower, Unit } from "./types";
+import type { GroundPower, Landed, Unit } from "./types";
 
 /** What an ability's number can grow with: one of the user's stats, or their level. */
 export type ScaleSource = StatKey | "level";
@@ -286,6 +286,25 @@ export const saveOrFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef):
  */
 export const targetEffectFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef): Inflict | undefined =>
   def.targetEffect ? grownInflict(unit, def.id, def.targetEffect, "target_effect") : undefined;
+
+/** What is left on a target by how it landed: what `by` says for it, or (got through to) `usual` (content.ts ByLanding). */
+export function leavesOn(usual: Inflict | undefined, by: ByLanding | undefined, landed: Landed): Inflict[] {
+  if (landed === "none") return [];
+  const left = landed === "weak" ? by?.weak : ((landed === "crit" ? by?.crit : undefined) ?? by?.full ?? usual);
+  return left ? [left].flat() : [];
+}
+
+/** What a target's save against this is for, so which stat it is made with: what a failure leaves, or the first thing it may. Undefined: there is nothing to save against. */
+export const savesAgainst = (usual: Inflict | undefined, by: ByLanding | undefined): Inflict["effect"] | undefined =>
+  (usual ?? (["full", "crit", "weak"] as const).flatMap((l) => [by?.[l] ?? []].flat())[0])?.effect;
+
+/** What `unit`'s ability leaves on a target whose save came out as `landed`, grown (`saveOr`, `bySave`). */
+export const saveLeaves = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, landed: Landed): Inflict[] =>
+  leavesOn(def.saveOr, def.bySave, landed).map((on) => grownInflict(unit, def.id, on, "save_or"));
+
+/** What `unit`'s ability leaves on a target it landed on as `landed`, no save, grown (`targetEffect`, `byHit`). */
+export const hitLeaves = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, landed: Landed): Inflict[] =>
+  leavesOn(def.targetEffect, def.byHit, landed).map((on) => grownInflict(unit, def.id, on, "target_effect"));
 
 /** What `unit` throws `def` with (kit.ts ThrowableDef `scales`): its blast, its heal and its ground, grown. */
 export interface ThrownAs {

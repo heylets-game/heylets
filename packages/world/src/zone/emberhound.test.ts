@@ -44,22 +44,24 @@ describe("an Ember Hound's Ember Burst", () => {
   it("catches everyone beside it: all of it and a stack of Burning on a fail, half and no Burning on a save, and nobody further off", () => {
     const { state, hound } = setUp(at(5, 6), [at(6, 6), at(4, 6), at(7, 6)]);
     let failed = 0;
-    let halved = 0;
+    let weakly = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const ctx = ctxOf(state, seed);
       enemyAct(ctx, unit(ctx.state, hound), emberBurst, null);
       for (const id of ["ann", "bo"]) {
         const hit = hits(ctx, id);
-        expect(hit, `seed ${seed} ${id}`).toHaveLength(1);
-        const saved = hit[0].t === "hit" && !!hit[0].dice?.halved;
+        // A natural 20 on the save: nothing of it lands.
+        const unharmed = ctx.events.some((e) => e.t === "miss" && e.saved && e.target === id);
+        expect(hit, `seed ${seed} ${id}`).toHaveLength(unharmed ? 0 : 1);
+        const saved = unharmed || (hit[0].t === "hit" && hit[0].dice?.weak === "save");
         expect(stacks(ctx.state, id), `seed ${seed} ${id}`).toBe(saved ? 0 : 1);
-        if (saved) halved++;
+        if (saved) weakly++;
         else failed++;
       }
       expect(hits(ctx, "cy")).toHaveLength(0);
       expect(has(ctx.state, "cy", "burning")).toBe(false);
     }
     expect(failed).toBeGreaterThan(0);
-    expect(halved).toBeGreaterThan(0);
+    expect(weakly).toBeGreaterThan(0);
   });
 });

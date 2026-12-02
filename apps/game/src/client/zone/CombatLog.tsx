@@ -28,7 +28,7 @@
 // shows as a blow lands (ZoneView's `roll`), so it stands in that card's place.
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { rangeText, swingsOf, type Roll, type RollMod, type Rolled, type Swing } from "@gantt-quest/world";
+import { WEAK_SHARE, rangeText, swingsOf, type LandedBy, type Roll, type RollMod, type Rolled, type Swing } from "@gantt-quest/world";
 import { ChatInput } from "../ChatInput";
 import "./fight.css";
 
@@ -45,7 +45,8 @@ export type LogEntry =
   /** A d20: an attack, a save, a shove, initiative. */
   | { k: "roll"; id: number; who: string; side: LogSide; roll: Roll; target?: string }
   | { k: "hit"; id: number; actor?: string; side: LogSide; target: string; what: string; amount: number; dice?: Rolled; crit?: boolean; blocked?: number; /** Of an element the target is weak to (fire on a squid): hurt the more for it. */ weak?: string }
-  | { k: "miss"; id: number; actor: string; side: LogSide; target: string; what: string }
+  /** `saved`: not a miss, but the target's natural 20 on its save. */
+  | { k: "miss"; id: number; actor: string; side: LogSide; target: string; what: string; saved?: boolean }
   | { k: "heal"; id: number; actor?: string; target: string; what: string; amount: number; dice?: Rolled }
   /** Something a crewmate (or you) said. */
   | { k: "chat"; id: number; who: string; text: string; mine?: boolean };
@@ -60,11 +61,13 @@ export interface CombatLogProps {
   onSay?: (text: string) => void;
 }
 
-/** How a roll came out, in a word, and how it is coloured: "ok", "no", "crit" (a critical hit) or "flat" (nothing to beat). */
+/** How a roll came out, in a word, and how it is coloured: "ok", "no", "crit" (a critical hit, or a natural 20 on a save) or "flat" (nothing to beat). */
 export function rollOutcome(roll: Roll): { word: string; tone: "ok" | "no" | "crit" | "flat" } {
   if (roll.kind === "initiative") return { word: "Initiative", tone: "flat" };
   if (roll.crit && roll.ok) return { word: "Critical", tone: "crit" };
-  if (roll.kind === "attack") return roll.ok ? { word: "Hit", tone: "ok" } : { word: "Miss", tone: "no" };
+  if (roll.kind === "attack") return roll.ok ? { word: "Hit", tone: "ok" } : { word: roll.weak ? "Weak hit" : "Miss", tone: "no" };
+  if (roll.kind === "save" && roll.kept === 20 && roll.ok) return { word: "Critical save", tone: "crit" };
+  if (roll.kind === "save" && roll.kept === 1 && !roll.ok) return { word: "Critical fail", tone: "no" };
   if (roll.kind === "save") return roll.ok ? { word: "Saved", tone: "ok" } : { word: "Failed", tone: "no" };
   return roll.ok ? { word: "Shoved", tone: "ok" } : { word: "Held firm", tone: "no" };
 }
@@ -189,12 +192,19 @@ function ModChips({ parts, chip }: { parts: readonly Chip[]; chip: "fl-part" | "
   return <>{parts.map((p, i) => <span key={i} className={`${chip} ${p.good ? "good" : "bad"}${p.swung === undefined ? "" : ` ${p.swung ? "swung" : ""}`}`}>{p.text}</span>)}</>;
 }
 
-/** Damage or healing written out: "9–15 [bar] 13 +3 = 16", with what a save or a shield did to it after. */
+/** How a blow that landed weakly came to (Rolled `weak`), in a word, and at length. */
+const WEAK_WORD: Record<LandedBy, string> = { hit: "weak hit", save: "saved" };
+const WEAK_TIP: Record<LandedBy, string> = {
+  hit: `The attack fell short, and did ${WEAK_SHARE * 100}% of its damage`,
+  save: `The target saved, and took ${WEAK_SHARE * 100}% of the damage`,
+};
+
+/** Damage or healing written out: "9–15 [bar] 13 +3 = 16", with whether it landed weakly and what a shield took after. */
 export function DiceSum({ dice, blocked }: { dice: Rolled; blocked?: number }) {
   return (
     <>
       <RangeRoll dice={dice} />
-      {dice.halved && <span className="fl-mod half" title="The target saved, and took half">halved</span>}
+      {dice.weak && <span className="fl-mod soft" title={WEAK_TIP[dice.weak]}>{WEAK_WORD[dice.weak]}</span>}
       {!!blocked && <span className="fl-mod blk" title="Taken by a shield or a guard">({blocked} blocked)</span>}
       <ModChips parts={chipsOf(dice.mods ?? [])} chip="fl-part" />
     </>
@@ -235,6 +245,9 @@ function RollSum({ roll }: { roll: Roll }) {
   );
 }
 
+/** What a blow did to its target, as a verb: an attack that fell short still lands, weakly. */
+const hitVerb = (e: { crit?: boolean; dice?: Rolled }): string => (e.crit ? "crits" : e.dice?.weak === "hit" ? "weakly hits" : "hits");
+
 /** One entry as plain words: the folded log's strip, and anything else that wants a line of text. */
 export function logLine(e: LogEntry): string {
   switch (e.k) {
@@ -242,8 +255,8 @@ export function logLine(e: LogEntry): string {
     case "turn": return `${e.name}'s turn`;
     case "note": return e.text;
     case "roll": return e.roll.kind === "initiative" ? `${e.who} rolls ${e.roll.total} for initiative` : `${e.who}: ${e.roll.label} ${e.roll.total} vs ${e.roll.vs}, ${rollOutcome(e.roll).word.toLowerCase()}${((t) => (t ? ` (${t})` : ""))(swingText(e.roll, swingsOf(e.roll)))}`;
-    case "hit": return (e.actor ? `${e.actor} hits ${e.target} with ${e.what} for ${e.amount}${e.crit ? " (critical)" : ""}` : `${e.target} takes ${e.amount} from ${e.what}`) + (e.weak ? ` (weak to ${e.weak})` : "");
-    case "miss": return `${e.actor} misses ${e.target} with ${e.what}`;
+    case "hit": return (e.actor ? `${e.actor} ${hitVerb(e)} ${e.target} with ${e.what} for ${e.amount}${e.crit ? " (critical)" : ""}` : `${e.target} takes ${e.amount} from ${e.what}`) + (e.weak ? ` (weak to ${e.weak})` : "");
+    case "miss": return e.saved ? `${e.target} is unharmed by ${e.actor}'s ${e.what}` : `${e.actor} misses ${e.target} with ${e.what}`;
     case "heal": return e.actor && e.actor !== e.target ? `${e.actor} heals ${e.target} for ${e.amount} with ${e.what}` : `${e.target} recovers ${e.amount} from ${e.what}`;
     case "chat": return `${e.who}: ${e.text}`;
   }
@@ -277,7 +290,7 @@ const Row = memo(function Row({ e, fresh }: { e: LogEntry; fresh: boolean }) {
         <div className={cls(`${e.side} ${e.crit ? "crit" : ""}`)}>
           <div className="fl-line">
             {e.actor
-              ? <span><b>{e.actor}</b> {e.crit ? "crits" : "hits"} <span className="fl-tgt">{e.target}</span> <span className="fl-what">with {e.what}</span></span>
+              ? <span><b>{e.actor}</b> {hitVerb(e)} <span className="fl-tgt">{e.target}</span> <span className="fl-what">with {e.what}</span></span>
               : <span><span className="fl-tgt">{e.target}</span> takes damage <span className="fl-what">from {e.what}</span></span>}
             <strong className="fl-amt" title={`${e.amount} damage`}>{e.amount}</strong>
           </div>
@@ -288,6 +301,7 @@ const Row = memo(function Row({ e, fresh }: { e: LogEntry; fresh: boolean }) {
         </div>
       );
     case "miss":
+      if (e.saved) return <div className={cls(e.side)}><span className="fl-tgt">{e.target}</span> is unharmed <span className="fl-what">by {e.what}</span></div>;
       return <div className={cls(e.side)}><b>{e.actor}</b> misses <span className="fl-tgt">{e.target}</span> <span className="fl-what">with {e.what}</span></div>;
     case "heal":
       return (
@@ -475,8 +489,8 @@ function RollCard({ roll, who, dice, hold, onGone }: { roll: Roll; who?: string;
   if (phase === "gone") return null;
   const out = rollOutcome(roll);
   const kept = keptIndex(roll);
-  const botch = roll.kind === "attack" && roll.kept === 1;
-  const words: ReactNode = roll.kind === "initiative" ? "Initiative" : out.tone === "crit" ? "Critical hit!" : out.word;
+  const botch = (roll.kind === "attack" || roll.kind === "save") && roll.kept === 1;
+  const words: ReactNode = roll.kind === "initiative" ? "Initiative" : roll.crit ? "Critical hit!" : out.word;
   const swings = swingsOf(roll);
   const parts = partsOf(roll, swings);
   return (
@@ -506,7 +520,7 @@ function RollCard({ roll, who, dice, hold, onGone }: { roll: Roll; who?: string;
         {dice && (
           <div className="fr-dmg">
             <RangeRoll dice={dice} />
-            {dice.halved && <i>halved</i>}
+            {dice.weak && <i title={WEAK_TIP[dice.weak]}>{WEAK_WORD[dice.weak]}</i>}
           </div>
         )}
         {dice && <DiceParts dice={dice} />}

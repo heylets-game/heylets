@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
 import { abilityStats, countOf, pooled, saveOrFor, scalesOf, summonHp, damageRange, healAmount, defaultScales, growthOf, grown, grownRange, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { DROWNED_CUTLASS, DROWNED_GUNNER, SEA_TURTLE, TACTICS, WEATHER, growsWith, tacticOf } from "./kit";
-import { SCALE_RATES, STAT_GROWTH, rangeAverage, rangeFor, statBonus } from "./rules";
+import { SCALE_RATES, STAT_GROWTH, rangeAverage, rangeFor } from "./rules";
 
 const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
   stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5, ...over },
@@ -30,7 +30,7 @@ describe("how an ability grows", () => {
     const perFive: AbilityScale = { what: "damage", by: "str", add: 1, per: 5 };
     expect(growthOf(perFive, hero({ str: 4 }), 10)).toBe(0);
     expect(growthOf(perFive, hero({ str: 10 }), 10)).toBe(2);
-    expect(growthOf(perFive, hero({ str: 9 }), 10)).toBe(statBonus(9));
+    expect(growthOf(perFive, hero({ str: 9 }), 10)).toBe(1);
     // Counting from further up, it takes away below where it starts.
     const perTwo: AbilityScale = { what: "damage", by: "str", add: 1, per: 2, from: 5 };
     expect(growthOf(perTwo, hero({ str: 5 }), 10)).toBe(0);

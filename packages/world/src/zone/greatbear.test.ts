@@ -55,7 +55,7 @@ describe("a Great Bear", () => {
       expect(out.map((o) => o.id).sort(), `seed ${seed}`).toEqual(["ann", "bob"]);
       for (const o of out) {
         seen.add(o.saved);
-        expect(o.amount).toBe(Math.max(1, o.saved ? Math.floor(o.rolled / 2) : o.rolled));
+        expect(o.amount).toBe(o.rolled);
         expect(o.left, `seed ${seed}: ${o.id}`).toBe(!o.saved);
       }
     }
@@ -70,7 +70,7 @@ describe("a Great Bear", () => {
       expect(out.map((o) => o.id).sort(), `seed ${seed}`).toEqual(["ann", "bob", "cal"]);
       for (const o of out) {
         seen.add(o.saved);
-        expect(o.amount).toBe(Math.max(1, o.saved ? Math.floor(o.rolled / 2) : o.rolled));
+        expect(o.amount).toBe(o.rolled);
         expect(o.left, `seed ${seed}: ${o.id}`).toBe(!o.saved);
       }
     }

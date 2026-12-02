@@ -9,7 +9,7 @@
 // onto it), and a block the same size and place where they have none.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ACTION_AP, AP_MAX, AP_TURN, BONUS_AP, FURNISHINGS, HERO_CLASSES, apForMove, makeRng, moveLeft, rangeFor, rollShown, weaponItem, type Budget, type LootItem, type Roll, type RollMod, type Rolled } from "@gantt-quest/world";
+import { ACTION_AP, AP_MAX, AP_TURN, BONUS_AP, FURNISHINGS, HERO_CLASSES, apForMove, landing, makeRng, moveLeft, rangeFor, rollLanded, rollShown, weaponItem, type Budget, type LootItem, type Roll, type RollMod, type Rolled } from "@gantt-quest/world";
 import type { Me } from "../api";
 import { InventoryScreen } from "../InventoryScreen";
 import { useDropTarget } from "../dragDrop";
@@ -46,7 +46,8 @@ const roll = (over: Partial<Roll> & Pick<Roll, "kind" | "label" | "d20" | "bonus
   const kept = over.d20.length === 1 || over.adv === 0 ? over.d20[0] : over.adv > 0 ? Math.max(...over.d20) : Math.min(...over.d20);
   const total = kept + over.bonus;
   const crit = over.kind === "attack" && kept === 20;
-  return { id: "h1", kept, total, ok: crit || (kept !== 1 && total >= over.vs), crit, ...over };
+  const ok = kept === 20 || (kept !== 1 && total >= over.vs);
+  return { id: "h1", kept, total, ok, crit, ...(over.kind === "attack" && !ok && kept !== 1 ? { weak: true as const } : {}), ...over };
 };
 /**
  * Rolls with parts of the moment in them (Roll `mods`, `vsMods`, `advWhy`), each set up to show one way of what made
@@ -81,7 +82,13 @@ const swingRoll = (c: SwingCase): Roll => roll({
 const LAB_NAMES: Record<string, string> = { h1: "Mira Tidewright", e1: "Dire Wolf", e2: "Bandit Cutter" };
 
 /** A made-up roll averaging `avg`, with `plus` added, as the rules make them. */
-const rolled = (avg: number, plus: number, more: Partial<Rolled> = {}, crit = false): Rolled => ({ ...rollShown(makeRng(Math.floor(Math.random() * 1e9)), rangeFor(avg), plus, crit), ...more });
+const rolled = (avg: number, plus: number, more: Partial<Rolled> = {}): Rolled => ({ ...rollShown(makeRng(Math.floor(Math.random() * 1e9)), rangeFor(avg), plus), ...more });
+
+/** Damage landing as `r` says it does (rules.ts landing), or undefined: none of it. */
+const landedBy = (r: Roll, full: Rolled): Rolled | undefined => {
+  const how = landing(r);
+  return how === "none" ? undefined : rollLanded(makeRng(Math.floor(Math.random() * 1e9)), full, how, r.kind === "save" ? "save" : "hit");
+};
 
 const BANNERS: Record<TurnBannerKind, { title: string; sub?: string }> = {
   yours: { title: "Your turn", sub: "Mira Tidewright · Round 2" },
@@ -200,13 +207,12 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
     setSaid(`Walked ${n}${bought ? `, buying ${bought} stride${bought === 1 ? "" : "s"}` : " on steps already bought"}`);
   };
 
-  const attack = (how: "hit" | "miss" | "crit" | "adv" | "dis") => {
-    const dice = how === "crit" ? [20] : how === "adv" ? [d20(), d20()] : how === "dis" ? [d20(), d20()] : how === "hit" ? [14] : [4];
+  const attack = (how: "hit" | "weak" | "miss" | "crit" | "adv" | "dis") => {
+    const dice = how === "crit" ? [20] : how === "adv" ? [d20(), d20()] : how === "dis" ? [d20(), d20()] : how === "hit" ? [14] : how === "weak" ? [4] : [1];
     const r = roll({ kind: "attack", label: "Cleave · attack", d20: dice, bonus: 5, vs: 13, adv: how === "adv" ? 1 : how === "dis" ? -1 : 0, target: "e1" });
     const out: LogEntry[] = [{ k: "roll", id: nid(), who: "Mira Tidewright", side: "hero", roll: r, target: "Dire Wolf" }];
-    let dmg: Rolled | undefined;
-    if (r.ok) {
-      dmg = rolled(12, 3, {}, r.crit);
+    const dmg = landedBy(r, rolled(12, 3));
+    if (dmg) {
       out.push({ k: "hit", id: nid(), actor: "Mira Tidewright", side: "hero", target: "Dire Wolf", what: "Cleave", amount: dmg.total, dice: dmg, crit: r.crit });
     } else out.push({ k: "miss", id: nid(), actor: "Mira Tidewright", side: "hero", target: "Dire Wolf", what: "Cleave" });
     add(...out);
@@ -216,21 +222,21 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
   const enemyAttack = () => {
     const r = roll({ kind: "attack", label: "Bite · attack", d20: [d20()], bonus: 4, vs: 15, adv: 0, id: "e1", target: "h1" });
     const out: LogEntry[] = [{ k: "roll", id: nid(), who: "Dire Wolf", side: "enemy", roll: r, target: "Mira Tidewright" }];
-    let dmg: Rolled | undefined;
-    if (r.ok) {
-      dmg = rolled(80, 2);
+    const dmg = landedBy(r, rolled(80, 2));
+    if (dmg) {
       out.push({ k: "hit", id: nid(), actor: "Dire Wolf", side: "enemy", target: "Mira Tidewright", what: "Bite", amount: Math.max(0, dmg.total - 4), dice: dmg, blocked: 4 });
     } else out.push({ k: "miss", id: nid(), actor: "Dire Wolf", side: "enemy", target: "Mira Tidewright", what: "Bite" });
     add(...out);
     setToast({ roll: r, dice: dmg });
   };
-  const save = (ok: boolean) => {
-    const r = roll({ kind: "save", label: "Agility save", d20: ok ? [17] : [5], bonus: 2, vs: 14, adv: 0, id: "e2" });
-    const dmg = rolled(7, 0, ok ? { halved: true } : {});
+  const save = (d: number) => {
+    const r = roll({ kind: "save", label: "Agility save", d20: [d], bonus: 2, vs: 14, adv: 0, id: "e2" });
+    const dmg = landedBy(r, rolled(30, 0));
+    const blow = { id: nid(), actor: "Brann", side: "hero" as const, target: "Bandit Cutter", what: "Fire bomb" };
     add(
       { k: "note", id: nid(), text: "Brann throws a Fire bomb at the Bandit Cutter." },
       { k: "roll", id: nid(), who: "Bandit Cutter", side: "enemy", roll: r },
-      { k: "hit", id: nid(), actor: "Brann", side: "hero", target: "Bandit Cutter", what: "Fire bomb", amount: ok ? Math.floor(dmg.total / 2) : dmg.total, dice: dmg },
+      dmg ? { k: "hit", ...blow, amount: dmg.total, dice: dmg, crit: !!dmg.crit } : { k: "miss", ...blow, saved: true },
     );
     setToast({ roll: r, dice: dmg });
   };
@@ -241,9 +247,8 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
     const target = r.target ? LAB_NAMES[r.target] : undefined;
     const side = c.by === "h1" ? "hero" : "enemy";
     const out: LogEntry[] = [{ k: "roll", id: nid(), who, side, roll: r, target }];
-    let dmg: Rolled | undefined;
-    if (r.kind === "attack" && r.ok) {
-      dmg = rolled(12, 3);
+    const dmg = r.kind === "attack" ? landedBy(r, rolled(12, 3)) : undefined;
+    if (dmg) {
       out.push({ k: "hit", id: nid(), actor: who, side, target: target!, what: c.label.split(" · ")[0], amount: dmg.total, dice: dmg });
     } else if (r.kind === "attack") out.push({ k: "miss", id: nid(), actor: who, side, target: target!, what: c.label.split(" · ")[0] });
     add(...out);
@@ -282,8 +287,8 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
     for (let i = 0; i < 20; i++) {
       const r = roll({ kind: "attack", label: "Stab · attack", d20: [d20()], bonus: 4, vs: 12, adv: 0 });
       out.push({ k: "turn", id: nid(), name: i % 2 ? "Dire Wolf" : "Sela", side: i % 2 ? "enemy" : "hero" }, { k: "roll", id: nid(), who: i % 2 ? "Dire Wolf" : "Sela", side: i % 2 ? "enemy" : "hero", roll: r, target: i % 2 ? "Sela" : "Dire Wolf" });
-      if (r.ok) {
-        const dmg = rolled(i % 2 ? 9 : 6, 2, {}, r.crit);
+      const dmg = landedBy(r, rolled(i % 2 ? 9 : 6, 2));
+      if (dmg) {
         out.push({ k: "hit", id: nid(), actor: i % 2 ? "Dire Wolf" : "Sela", side: i % 2 ? "enemy" : "hero", target: i % 2 ? "Sela" : "Dire Wolf", what: i % 2 ? "Bite" : "Stab", amount: dmg.total, dice: dmg, crit: r.crit });
       } else out.push({ k: "miss", id: nid(), actor: i % 2 ? "Dire Wolf" : "Sela", side: i % 2 ? "enemy" : "hero", target: i % 2 ? "Sela" : "Dire Wolf", what: i % 2 ? "Bite" : "Stab" });
     }
@@ -449,13 +454,16 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
           <div style={lab.head}>Rolls and the log</div>
           <div style={lab.row}>
             <B press={() => attack("hit")}>Hit</B>
+            <B press={() => attack("weak")}>Weak hit</B>
             <B press={() => attack("miss")}>Miss</B>
             <B press={() => attack("crit")}>Crit</B>
             <B press={() => attack("adv")}>Advantage</B>
             <B press={() => attack("dis")}>Disadv.</B>
             <B press={enemyAttack}>Enemy (blocked)</B>
-            <B press={() => save(true)}>Save (halved)</B>
-            <B press={() => save(false)}>Save failed</B>
+            <B press={() => save(17)}>Save</B>
+            <B press={() => save(5)}>Save failed</B>
+            <B press={() => save(20)}>Critical save</B>
+            <B press={() => save(1)}>Critical fail</B>
             <B press={hitThenSave}>Hit, then save</B>
             <B press={shove}>Shove</B>
             <B press={initiative}>Initiative</B>

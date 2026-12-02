@@ -14,10 +14,10 @@
 // but as its maker's next turn begins it heaves once, hard, under everyone on it, and is gone (quakeAtTurn).
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
-import { addCondition, damage, heal, inPlay, inflict, saveRoll, type Ctx } from "./engine";
+import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, type Ctx } from "./engine";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
 import { FORTIFY, WEATHER } from "./kit";
-import { grownRange } from "./abilityscale";
+import { grownRange, leavesOn } from "./abilityscale";
 import { tileAt } from "../map";
 import { rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { placeSurface } from "./surfaces";
@@ -30,7 +30,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   wind: { name: "Trade Winds", blurb: "The caster's side is Hasted in it, the other side Slowed.", color: "#d9f2e6" },
   coral: { name: "Coral Field", blurb: "Harmless to the caster's side. The other side is cut and Slowed, once a turn, as each starts a turn in it or walks into it.", color: "#ff7f6e" },
   wall: { name: "Fortification", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${FORTIFY.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
-  quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for half and to keep your feet.", color: "#d9a066" },
+  quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
 
 /**
@@ -181,17 +181,17 @@ export function quakeHexes(state: Pick<ZoneState, "map">, from: readonly HexPos[
 
 /**
  * The ground shakes under every one of `by`'s foes on `hexes` who is not flying: `dice` (a range) of damage,
- * or half on an Agility save against `dc`, and `saveOr` on a failure.
+ * or a weak hit on an Agility save against `dc`, and `saveOr` on a failure.
  */
 function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: RollRange, dc: number, saveOr?: Inflict, ability?: string): void {
   const state = ctx.state;
   const rolled = rollShown(ctx.rng, dice);
   // Whoever stands on it, in the fight or not, as any area attack hits (bar a hero whose player is away).
-  for (const victim of state.units.filter((u) => u.side !== by.side && !u.down && !u.away && !flies(u) && hexes.some((p) => covers(u, p)))) {
-    const saved = saveRoll(ctx, victim, "agi", dc, name, { against: saveOr?.effect }).ok;
-    damage(ctx, victim, saved ? Math.floor(rolled.total / 2) : rolled.total, { actor: by.id, what: name, ability, dice: rolled, halved: saved });
-    if (!saved && saveOr && !victim.down) inflict(ctx, victim, saveOr);
-  }
+  const caught = state.units.filter((u) => u.side !== by.side && !u.down && !u.away && !flies(u) && hexes.some((p) => covers(u, p)));
+  saveAgainst(ctx, caught, {
+    stat: "agi", dc, label: name, against: saveOr?.effect, dice: rolled, blow: { actor: by.id, what: name, ...(ability ? { ability } : {}) },
+    after: (victim, landed) => inflictAll(ctx, victim, leavesOn(saveOr, undefined, landed)),
+  });
 }
 
 /**

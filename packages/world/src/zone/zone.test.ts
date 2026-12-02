@@ -17,7 +17,7 @@ import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
 import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
-import { critMultiplier, d20, rangeAverage, rangeFor, heroInitiative, heroMove, HERO_ROLLS, hitChance, rollShown, statOf } from "./rules";
+import { critMultiplier, d20, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, statOf } from "./rules";
 import { damageRange, healAmount, healRangeFor, tacticFor } from "./abilityscale";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
@@ -124,13 +124,6 @@ describe("dice", () => {
     expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 5 })).toBe(2);
     expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 11 })).toBe(2);
     expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 30 })).toBe(2);
-  });
-
-  it("adds +1 to a hero's initiative for every 5 points of Intelligence", () => {
-    expect(heroInitiative({ int_stat: 4 })).toBe(0);
-    expect(heroInitiative({ int_stat: 5 })).toBe(1);
-    expect(heroInitiative({ int_stat: 14 })).toBe(2);
-    expect(heroInitiative({ int_stat: 15 })).toBe(3);
   });
 
   it("gives every hero the same to every save, to hit and to Defence, whatever their stats", () => {
@@ -2155,8 +2148,9 @@ describe("fleeing", () => {
       enemyAct(ctx, unit(ctx.state, ogre.id), smash, unit(ctx.state, "ann"));
       const hits = events.filter((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit");
       const onAnn = hits.find((e) => e.target === "ann");
-      if (!onAnn) {
-        expect(hits).toEqual([]);
+      // Missed, or only a weak hit: no shock goes out from it.
+      if (!onAnn || onAnn.dice!.weak) {
+        expect(hits.filter((e) => e !== onAnn)).toEqual([]);
         continue;
       }
       expect(onAnn.splash).toBeUndefined();
@@ -2164,8 +2158,10 @@ describe("fleeing", () => {
       expect(save.roll.kind).toBe("save");
       seen.add(save.roll.ok);
       const share = Math.floor(onAnn.dice!.total / 2);
-      const onBo = hits.find((e) => e.target === "bo")!;
-      expect(onBo).toMatchObject({ splash: true, amount: Math.max(1, save.roll.ok ? Math.floor(share / 2) : share) });
+      const onBo = hits.find((e) => e.target === "bo");
+      expect(!onBo).toBe(save.roll.kept === 20);
+      if (onBo) expect(onBo).toMatchObject({ splash: true });
+      if (onBo && !save.roll.ok && save.roll.kept !== 1) expect(onBo.amount).toBe(Math.max(1, share));
       expect(hits.some((e) => e.target === "cy")).toBe(false);
       expect(events.some((e) => e.t === "roll" && e.roll.id === "cy")).toBe(false);
       expect(unit(ctx.state, "ann").conditions.some((c) => c.kind === "stunned")).toBe(false);
@@ -2173,7 +2169,7 @@ describe("fleeing", () => {
     expect(seen.size).toBe(2);
   });
 
-  it("throws a Cultist's Immolate onto four hexes round its target: each hero there saves for half, and fire is left on all four", () => {
+  it("throws a Cultist's Immolate onto four hexes round its target: each hero there saves for a weak hit, and fire is left on all four", () => {
     let state = board();
     state.aiOff = true;
     const ann = at(5, 6);
@@ -2198,14 +2194,15 @@ describe("fleeing", () => {
     expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
     for (const id of caught) {
       const save = events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.id === id)!;
-      const hit = events.find((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.target === id)!;
-      expect(hit.amount).toBe(Math.max(1, save.roll.ok ? Math.floor(hit.dice!.total / 2) : hit.dice!.total));
+      const hit = events.find((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.target === id);
+      expect(hit?.dice?.weak).toBe(save.roll.ok && hit ? "save" : undefined);
+      expect(!hit).toBe(save.roll.kept === 20);
     }
     expect(events.some((e) => e.t === "hit" && e.target === "cy")).toBe(false);
     for (const p of hexes) expect(ctx.state.surfaces[posKey(p)]?.kind).toBe("fire");
   });
 
-  it("throws a Rime Wraith's Icy Bomb onto three hexes: each hero there saves for half, and ice is left on all three whatever they roll", () => {
+  it("throws a Rime Wraith's Icy Bomb onto three hexes: each hero there saves for a weak hit, and ice is left on all three whatever they roll", () => {
     let state = board();
     state.aiOff = true;
     const ann = at(5, 6);
@@ -2224,8 +2221,9 @@ describe("fleeing", () => {
       enemyAct(ctx, unit(ctx.state, wraith.id), bomb, unit(ctx.state, "ann"));
       expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
       const save = events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.id === "ann")!;
-      const hit = events.find((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.target === "ann")!;
-      expect(hit.amount).toBe(Math.max(1, save.roll.ok ? Math.floor(hit.dice!.total / 2) : hit.dice!.total));
+      const hit = events.find((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.target === "ann");
+      expect(hit?.dice?.weak).toBe(save.roll.ok && hit ? "save" : undefined);
+      expect(!hit).toBe(save.roll.kept === 20);
       saves.add(save.roll.ok);
       for (const p of hexes) expect(ctx.state.surfaces[posKey(p)]?.kind).toBe("ice");
     }
@@ -3228,7 +3226,7 @@ describe("the Paladin's class abilities", () => {
     expect(ABILITIES.branding_strike.damage!).toBeGreaterThan(ABILITIES.bash.damage!);
   });
 
-  it("Stoke the Fire: every enemy beside the Paladin braces for half, and those that fail are set Burning, nothing further off", () => {
+  it("Stoke the Fire: every enemy beside the Paladin braces for a weak hit, and those that fail are set Burning, nothing further off", () => {
     let burnt = 0;
     for (let seed = 1; seed <= 12; seed++) {
       let { state, dummy, spare } = party();
@@ -3242,7 +3240,7 @@ describe("the Paladin's class abilities", () => {
       for (const id of [dummy, second]) {
         const save = events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.kind === "save" && e.roll.id === id && e.roll.label === "Stoke the Fire");
         expect(save, `seed ${seed} ${id}`).toBeDefined();
-        expect(events.some((e) => e.t === "hit" && e.target === id)).toBe(true);
+        expect(events.some((e) => e.t === "hit" && e.target === id)).toBe(save!.roll.kept !== 20);
         const burning = unit(state, id).conditions.some((c) => c.kind === "burning");
         expect(burning, `seed ${seed} ${id}`).toBe(!save!.roll.ok);
         if (burning) burnt++;
@@ -3476,7 +3474,7 @@ describe("the Mage's class abilities", () => {
     expect(state.weather).toHaveLength(0);
   });
 
-  it("Chain Lightning: leaps to every enemy it can reach within 2 hexes of the last, each saving once for half, and no further", () => {
+  it("Chain Lightning: leaps to every enemy it can reach within 2 hexes of the last, each saving once for a weak hit, and no further", () => {
     const outcomes = new Set<boolean>();
     for (let seed = 1; seed <= 12; seed++) {
       let { state, dummy } = party();
@@ -3493,8 +3491,9 @@ describe("the Mage's class abilities", () => {
       expect(saves.map((r) => r.id)).not.toContain(apart);
       expect(saves.map((r) => r.id)).not.toContain(dummy);
       const hits = events.filter((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.what === "chain_lightning");
-      expect(hits.map((h) => h.target)).toEqual(chain);
-      for (const [k, h] of hits.entries()) expect(!!h.dice?.halved).toBe(saves[k].ok);
+      // All but those with a natural 20, whom it does not touch.
+      expect(hits.map((h) => h.target)).toEqual(saves.filter((r) => r.kept !== 20).map((r) => r.id));
+      for (const h of hits) expect(h.dice?.weak === "save").toBe(saves.find((r) => r.id === h.target)!.ok);
       for (const r of saves) outcomes.add(r.ok);
     }
     expect(outcomes).toEqual(new Set([true, false]));
@@ -5724,7 +5723,7 @@ describe("Warden weapons", () => {
       const events: ZoneEvent[] = [];
       const next = must(tryState, { type: "use", by: "ann", unit: "ann", ability: "sturdy_blow", target: foe }, events);
       expect(shieldOf(unit(next, "ann"))).toBe(shield);
-      missed = events.some((e) => e.t === "miss");
+      missed = events.some((e) => e.t === "roll" && e.roll.kind === "attack" && !e.roll.ok);
     }
     expect(missed).toBe(true);
   });

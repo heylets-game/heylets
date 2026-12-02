@@ -669,6 +669,8 @@ export interface Roll {
   adv: -1 | 0 | 1;
   ok: boolean;
   crit: boolean;
+  /** An attack that did not make it, but still lands a weak hit (rules.ts landing). */
+  weak?: true;
   /**
    * What of `bonus` came from the moment rather than the roller's own skill (high ground, a Beacon, Weakened), each
    * with what it added. The rest of `bonus` is their own. Absent: nothing of the moment, or a roll from before these
@@ -690,6 +692,14 @@ export interface RollMod {
   n: number;
 }
 
+/**
+ * How an attack or a blast lands on one target, worst for them first: a critical, in full, weakly, or not at all
+ * (rules.ts landing).
+ */
+export type Landed = "crit" | "full" | "weak" | "none";
+/** What decided how it landed: the attacker's roll to hit, or the target's save. */
+export type LandedBy = "hit" | "save";
+
 /** Damage or healing as it was rolled, for the log: 13, of 9–15, + 3 = 16. */
 export interface Rolled {
   /** The range it was rolled from (rules.ts RollRange), and the number in it that came up. */
@@ -698,12 +708,12 @@ export interface Rolled {
   n: number;
   /** What was added to it: what the moment adds, and what a critical hit did. */
   plus: number;
-  /** What it came to (before a save halved it, or a guard or a shield took its share). */
+  /** What it came to (before a guard or a shield took its share). */
   total: number;
   /** What a critical hit added (in `plus`). Only on one. */
   crit?: number;
-  /** The target saved, and took half. */
-  halved?: boolean;
+  /** It landed weakly (rules.ts landing), and this is what that came to: the attack did not make its roll (`hit`), or the target saved (`save`). */
+  weak?: LandedBy;
   /** What of `plus` came from the moment (a Lively Shanty, Rallied, a Wet target), as Roll `mods`. The rest is the roller's own. */
   mods?: RollMod[];
 }
@@ -750,7 +760,8 @@ export type ZoneEvent =
    * blow landing on someone beside it (EnemyAbilityDef `splash`).
    */
   | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
-  | { t: "miss"; actor: string; target: string; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string }
+  /** Nothing of it lands. `saved`: not a miss, but the target's natural 20 on its save. */
+  | { t: "miss"; actor: string; target: string; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; saved?: true }
   | { t: "heal"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; dice?: Rolled }
   /** Someone drops off a height (shoved off it, or leaping from too high): how many levels. The harm follows as a `hit` by "fall". */
   | { t: "fell"; id: string; levels: number }

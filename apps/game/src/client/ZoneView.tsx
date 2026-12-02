@@ -102,9 +102,9 @@ import {
   isCrateId,
   jumpRange,
   previewAttack,
+  WEAK_SHARE,
   sameHex,
   sees,
-  statBonus,
   tacticFor,
   tacticOf,
   throwRange,
@@ -1443,11 +1443,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           if (shield && !shield.amount) target.conditions = target.conditions.filter((c) => c !== shield);
         }
         const card = cards.get(i);
+        // A weak hit hurts, but nothing else comes of it: what an attack's picture does once it has got through waits on this.
+        const through = hit && ev.dice?.weak !== "hit";
         const marked = !hit
-          ? () => view?.floatOver(ev.target, "miss", "#c9d1e0")
+          ? () => view?.floatOver(ev.target, ev.saved ? "unharmed" : "miss", "#c9d1e0")
           : blocked && ev.amount === 0
             ? () => view?.floatOver(ev.target, `blocked ${blocked}`, "#9ec9ff")
-            : () => view?.floatOver(ev.target, blocked ? `-${ev.amount} (${blocked} blocked)` : `-${ev.amount}`, ev.crit ? "#ffd23f" : "#ff6b6b");
+            : () => view?.floatOver(ev.target, blocked ? `-${ev.amount} (${blocked} blocked)` : `-${ev.amount}`, ev.crit ? "#ffd23f" : ev.dice?.weak ? "#d9a3a0" : "#ff6b6b");
         const what = blowName(ev.what);
         // How this blow gets there: thrown or struck all at once (the picture is already playing), flown, or dealt by hand.
         const mine = use && use.id === ev.actor ? use : null;
@@ -1468,7 +1470,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const logged = () => {
           if (card) logAdd({ k: "roll", who: name(card.id), side: sideOf(card.id), roll: card, ...(card.target ? { target: name(card.target) } : {}) });
           if (ev.t === "hit") logAdd({ k: "hit", ...(ev.actor ? { actor: name(ev.actor) } : {}), side: sideOf(ev.actor), target: name(ev.target), what: ev.what === "fall" ? "the fall" : what, amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.crit ? { crit: true } : {}), ...(ev.blocked ? { blocked: ev.blocked } : {}), ...(ev.weak ? { weak: ev.weak } : {}) });
-          else logAdd({ k: "miss", actor: name(ev.actor), side: sideOf(ev.actor), target: name(ev.target), what });
+          else logAdd({ k: "miss", actor: name(ev.actor), side: sideOf(ev.actor), target: name(ev.target), what, ...(ev.saved ? { saved: true } : {}) });
         };
         const color = mine?.look.color ?? "#dfe9ff";
         const to = target ? point(target.pos, 0.8) : null;
@@ -1501,12 +1503,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               mark();
               if (!fxs || !flourish) return;
               if (flourish === "shield" && actor) fxs.ward(point(actor.pos, 0.3), mine!.look.color);
-              else if (hit && flourish === "sparks" && to) fxs.sparks(to);
-              else if (hit && flourish === "brand" && target) fxs.brand(point(target.pos));
-              else if (hit && flourish === "coins" && to && actor) fxs.coins(to, () => view?.unitHead(ev.actor!)?.add(new THREE.Vector3(0, -0.6, 0)) ?? null);
-              else if (hit && flourish === "cross" && to) fxs.cross(to, mine!.look.color);
-              else if (hit && flourish === "thud" && to) fxs.slam(to, mine!.look.color);
-              else if (hit && flourish === "goad") {
+              else if (through && flourish === "sparks" && to) fxs.sparks(to);
+              else if (through && flourish === "brand" && target) fxs.brand(point(target.pos));
+              else if (through && flourish === "coins" && to && actor) fxs.coins(to, () => view?.unitHead(ev.actor!)?.add(new THREE.Vector3(0, -0.6, 0)) ?? null);
+              else if (through && flourish === "cross" && to) fxs.cross(to, mine!.look.color);
+              else if (through && flourish === "thud" && to) fxs.slam(to, mine!.look.color);
+              else if (through && flourish === "goad") {
                 const head = view?.unitHead(ev.target);
                 if (head) fxs.exclaim(head, mine!.look.color);
               }
@@ -1522,7 +1524,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               fxs.launch("bolt", from, end, color, () => {
                 view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
                 mark();
-                if (hit) fxs.drench(end, color, beside);
+                if (hit) fxs.drench(end, color, through ? beside : []);
               }),
             );
             return;
@@ -1539,7 +1541,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
                 from,
                 end,
                 muzzle,
-                !hit ? "stuck" : haul ? "haul" : "reel",
+                !hit ? "stuck" : haul && through ? "haul" : "reel",
                 () => {
                   view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
                   mark();
@@ -1589,7 +1591,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
                     view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
                     mark();
                   },
-                  hit ? { hand: chest(ev.actor!), caught: low(ev.target) } : undefined,
+                  through ? { hand: chest(ev.actor!), caught: low(ev.target) } : undefined,
                   !hit,
                 ),
               true,
@@ -1629,8 +1631,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             };
             const after = () => {
               land();
-              if (!hit) return;
-              if (kind === "drain") fxs.siphon(end, from, color);
+              if (kind === "drain" && hit) fxs.siphon(end, from, color);
+              else if (!through) return;
               else if (kind === "hex") fxs.sigil(point(target.pos), color);
               else if (kind === "drown") fxs.drown(point(target.pos), color);
             };
@@ -2593,7 +2595,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     } else if (pick.kind === "item") {
       const def = THROWABLES[pick.item];
       const tint = def.surface ? SURFACE_INFO[def.surface.kind].color : "#7dff9a";
-      out.push({ hexes: within(throwRange(statBonus(act.stats?.str ?? 5), act.extras?.throw_range ?? 0), true), color: "#ffd23f", fill: 0.1, line: 0.8 });
+      out.push({ hexes: within(throwRange(act.extras?.throw_range ?? 0), true), color: "#ffd23f", fill: 0.1, line: 0.8 });
       // Your own hex: a potion clicked there is drunk, and a torch lit to hold, not thrown.
       const self = def.drink || (def.light && !act.torch);
       if (self) out.push({ hexes: [act.pos], color: def.light ? "#ffb070" : "#7dff9a", fill: 0.3, line: 0.9 });
@@ -3661,6 +3663,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               {preview && (
                 <div className="zone-chance">
                   <strong>{Math.round(preview.chance * 100)}% to hit</strong> <span className="muted">· d20 {preview.bonus >= 0 ? "+" : "−"} {Math.abs(preview.bonus)} against {preview.vs}</span>
+                  {pick?.kind === "ability" && !!ABILITIES[pick.id]?.damage && <div className="muted">Short of that, a weak hit: {WEAK_SHARE * 100}% damage (nothing on a natural 1)</div>}
                   {preview.notes.map((n) => <div key={n} className="muted">{n}</div>)}
                 </div>
               )}

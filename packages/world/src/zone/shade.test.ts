@@ -39,11 +39,13 @@ describe("a Shade", () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { events, state } = wail(seed);
       const hits = events.filter((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit");
-      expect(hits.map((h) => h.target).sort(), `seed ${seed}`).toEqual(["ann", "bob"]);
+      const unharmed = events.flatMap((e) => (e.t === "miss" && e.saved ? [e.target] : []));
+      expect([...hits.map((h) => h.target), ...unharmed].sort(), `seed ${seed}`).toEqual(["ann", "bob"]);
       for (const hit of hits) {
         const save = events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.id === hit.target && e.roll.kind === "save")!;
         seen.add(save.roll.ok);
-        expect(hit.amount).toBe(Math.max(1, save.roll.ok ? Math.floor(hit.dice!.total / 2) : hit.dice!.total));
+        expect(hit.dice!.weak).toBe(save.roll.ok ? "save" : undefined);
+        expect(hit.amount).toBe(hit.dice!.total);
         expect(unit(state, hit.target).conditions.some((c) => c.kind === "fumbling"), `seed ${seed}: ${hit.target}`).toBe(!save.roll.ok);
       }
       expect(unit(state, "cal").conditions.some((c) => c.kind === "fumbling")).toBe(false);

@@ -6,7 +6,7 @@
 // (`scales`), before the edge every enemy has (kit.ts ENEMY_EDGE) and the map's modifiers are added (kit.ts
 // enemyStrikes). Nothing about it is tied to a kind, so any enemy can be given any of them.
 
-import type { Element, Inflict } from "../content";
+import type { Element, ByLanding, Inflict } from "../content";
 import type { ScaleRate } from "./rules";
 import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
@@ -19,7 +19,7 @@ import type { FieldKind, SurfaceKind } from "./types";
 export interface AbilityScales {
   damage?: ScaleRate;
   heal?: ScaleRate;
-  /** What each stack of Bleeding or Burning it leaves takes a turn (`saveOr`, `onSave`, an aftershock's). How many it leaves does not grow. */
+  /** What each stack of Bleeding or Burning it leaves takes a turn (`saveOr`, `byHit`, `bySave`, an aftershock's). How many it leaves does not grow. */
   tick?: ScaleRate;
 }
 
@@ -61,7 +61,7 @@ export interface EnemyAbilityDef {
   potency: number;
   /**
    * `single`: one hero, in reach (`range`). `burst`: every hero round the enemy, within `range` (ENEMY_BURST when not
-   * said), each saving for half; one that does no harm (`damage` 0) has them save against its `saveOr` instead.
+   * said), each saving for a weak hit; one that does no harm (`damage` 0) has them save against its `saveOr` instead.
    */
   shape?: "single" | "burst";
   /** Hexes it reaches: 1 (the default) is a blow by hand; more is a shot, and needs a clear line. For a burst, how far round it reaches. */
@@ -79,12 +79,14 @@ export interface EnemyAbilityDef {
   saveOr?: Inflict;
   /**
    * Aimed at one hero but never rolled to hit (a Haunt's Ghastly Fetter): they save against `saveOr` (with the stat
-   * that shrugs it off; Agility if it leaves nothing), taking half and none of it on a success, and all of it with
+   * that shrugs it off; Agility if it leaves nothing), taking a weak hit and none of it on a success, and all of it with
    * `saveOr` (and any `tether`) on a failure.
    */
   saves?: boolean;
-  /** Left on a hero it gets through to who does save against `saveOr`: a lesser share of it (Savage Bite). */
-  onSave?: Inflict;
+  /** What it leaves by how its roll to hit landed, besides `saveOr` (content.ts ByLanding). */
+  byHit?: ByLanding;
+  /** What it leaves by how the hero saved, in place of `saveOr`: a lesser share of it on one who made it (Savage Bite), a worse one on a natural 1. */
+  bySave?: ByLanding;
   /**
    * A call to its own side, not an attack on the other (a Pack Leader's Howl): every ally of its user in the fight (not
    * itself) within `range` hexes of it is Frenzied for this many attacks. It does no harm, and is aimed at nobody.
@@ -123,7 +125,7 @@ export interface EnemyAbilityDef {
   splash?: boolean;
   /**
    * Lands on several hexes at once, not on one target: no roll to hit, but everyone of the other side on them makes an
-   * Agility save, taking half on a success and suffering `saveOr` on a failure. Its `surface` is left on all of them. One
+   * Agility save, taking a weak hit on a success and suffering `saveOr` on a failure. Its `surface` is left on all of them. One
    * that does no harm only leaves its surface (and its `saveOr`, saved against). It is aimed at a hex, not at anyone, so
    * an enemy picks the hex that catches the most. The shape (combat.ts spreadOver):
    * - `cluster`: that many hexes together round the hex aimed at, up to `range` off (7: that hex and the whole ring round it);
@@ -150,14 +152,14 @@ export interface EnemyAbilityDef {
    * A dash: its user throws itself straight at the hex it is aimed at, up to `range` hexes (combat.ts dashWay), on
    * through whoever is in the way, and comes to rest on the furthest hex of that line it can stand on. Nobody is
    * singled out, so there is no roll to hit: every one of the other side it passes through makes an Agility save,
-   * taking half and nothing of `saveOr` on a success. It is too quick to draw blows from whoever it leaves the reach of.
+   * taking a weak hit and nothing of `saveOr` on a success. It is too quick to draw blows from whoever it leaves the reach of.
    */
   dash?: boolean;
   /**
    * Laid on the ground round its user: every hex within ENEMY_BURST of where it stands (not rock) shakes now, for
    * `damage`, and is left cracked (weather.ts, a `quake`). As its user's next turn begins, the same hexes heave again
    * for this `damage`, leaving `saveOr` on a failure. Whoever is on them each time (not flying) makes an Agility save
-   * for half. Its user's own sight does not come into it: the ground shakes behind cover as much as before it.
+   * for a weak hit. Its user's own sight does not come into it: the ground shakes behind cover as much as before it.
    */
   aftershock?: { damage: number; saveOr?: Inflict };
   /** Freezes water under the target. */
@@ -243,7 +245,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   lash: { id: "lash", name: "Lash", damage: 8, potency: 3, weight: 1.05 },
   // ---- the kraken ----
   // Its beak, at whoever stands nearest the rail it has hold of: a terrible bite that tears.
-  crushing_beak: { id: "crushing_beak", name: "Crushing Beak", damage: 16, potency: 5, range: 4, saveOr: { effect: "bleeding", stacks: 2 }, onSave: { effect: "bleeding" }, whileGripping: { range: 6 }, weight: 4 },
+  crushing_beak: { id: "crushing_beak", name: "Crushing Beak", damage: 16, potency: 5, range: 4, saveOr: { effect: "bleeding", stacks: 2 }, bySave: { weak: { effect: "bleeding" } }, whileGripping: { range: 6 }, weight: 4 },
   // A cloud of ink blown across the deck: everyone under it saves or fumbles their next blows.
   ink_cloud: { id: "ink_cloud", name: "Ink Cloud", damage: 5, potency: 4, range: 6, spread: { shape: "cluster", size: 7 }, saveOr: { effect: "fumbling" }, cooldown: 3, weight: 1.05 },
   // Its arms tighten round her: her timbers groan and give. Nobody aboard is struck, but the ship is.
@@ -257,18 +259,18 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   constrict: { id: "constrict", name: "Constrict", damage: 6, potency: 4, range: 3, saveOr: { effect: "slowed", turns: 1 }, tether: { reach: 0, turns: 2, look: "coil" }, cooldown: 2, weight: 1.65 },
   volley: { id: "volley", name: "Volley", damage: 8, potency: 4, range: 6, weight: 1.05 },
   // An archer's favourite: a sheaf of arrows loosed high, to come down on a hex and every hex round it. Nobody is
-  // aimed at, so there is no roll to hit: everyone under it makes an Agility save for half. It takes all a turn's
+  // aimed at, so there is no roll to hit: everyone under it makes an Agility save for a weak hit. It takes all a turn's
   // AP, and a few turns to ready again.
   rain_of_arrows: { id: "rain_of_arrows", name: "Rain of Arrows", damage: 6, potency: 3, range: 6, spread: { shape: "cluster", size: 7 }, cost: 4, cooldown: 3, weight: 1.2 },
   // A Pack Leader's bite tears deep: two stacks of Bleeding, or one for whoever pulls clear in time.
-  savage_bite: { id: "savage_bite", name: "Savage Bite", damage: 11, potency: 5, saveOr: { effect: "bleeding", stacks: 2 }, onSave: { effect: "bleeding" }, weight: 2.75 },
+  savage_bite: { id: "savage_bite", name: "Savage Bite", damage: 11, potency: 5, saveOr: { effect: "bleeding", stacks: 2 }, bySave: { weak: { effect: "bleeding" } }, weight: 2.75 },
   // A Pack Leader's leap: a Dire Wolf's Lunge with more weight behind it, that leaves whoever it lands on stunned.
   great_lunge: { id: "great_lunge", name: "Great Lunge", damage: 10, potency: 4, range: 3, leap: true, saveOr: { effect: "stunned", turns: 1 }, cooldown: 2, weight: 2.5 },
   // A Pack Leader's favourite, quick to give: it howls its pack on. Every ally within 3 hexes is Frenzied for two attacks
   // (advantage, and each that draws blood leaves Bleeding). It does no harm itself, and has to get its wind back after.
   howl: { id: "howl", name: "Howl", damage: 0, potency: 0, range: 3, cost: 1, cooldown: 3, rally: { attacks: 2 }, behaviour: "rally", weight: 3 },
   // A Great Bear's everyday blow: one great rake of a forepaw across the three hexes in front of it. Nobody is singled
-  // out, so there is no roll to hit: everyone in its path makes an Agility save, taking half and no wound on a success.
+  // out, so there is no roll to hit: everyone in its path makes an Agility save, taking a weak hit and no wound on a success.
   rending_cleave: { id: "rending_cleave", name: "Rending Cleave", damage: 13, potency: 5, spread: { shape: "sweep", rows: 1 }, saveOr: { effect: "bleeding" }, weight: 2.45 },
   // A Great Bear's roar: everyone round it is shaken, and slow to act on their next turn unless they save (and then
   // take half). It needs a few turns to get its breath back for another.
@@ -291,16 +293,16 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   fell_swoop: { id: "fell_swoop", name: "Fell Swoop", damage: 5, potency: 3, range: 4, dash: true, saveOr: { effect: "bleeding" }, cooldown: 2, weight: 1.8 },
   rusted_cutlass: { id: "rusted_cutlass", name: "Rusted Cutlass", damage: 9, potency: 4, weight: 2.25 },
   // A skeleton's reminder that all must die, to everyone beside it: whoever it gets to is shaken by every wound after
-  // (Memento Mori, engine.ts ON_HURT). No harm of its own: those beside it save against the condition, not for half.
+  // (Memento Mori, engine.ts ON_HURT). No harm of its own: those beside it save against the condition, not for a weak hit.
   memento_mori: { id: "memento_mori", name: "Memento Mori", damage: 0, potency: 3, shape: "burst", range: 1, saveOr: { effect: "memento_mori", turns: 4 }, cooldown: 4, weight: 3 },
   engulf: { id: "engulf", name: "Engulf", damage: 8, potency: 3, saveOr: { effect: "slowed", turns: 2 }, weight: 2.15 },
   // A slime's gob of acid, spat onto a clump of 3 hexes: it eats into the armor of whoever fails to get clear (2 less
   // Defence), and is spent: it leaves no pool behind (that is poison's way).
   acid_splash: { id: "acid_splash", name: "Acid Splash", damage: 5, potency: 3, range: 3, spread: { shape: "cluster", size: 3 }, saveOr: { effect: "sundered", turns: 2 }, cooldown: 3, weight: 1.05 },
   // A Haunt's everyday blow: an icy hand reaches out of it across the three rows in front of it and drags at everyone
-  // there. Nobody is singled out: each makes an Agility save, taking half and keeping their pace on a success.
+  // there. Nobody is singled out: each makes an Agility save, taking a weak hit and keeping their pace on a success.
   grave_grasp: { id: "grave_grasp", name: "Grave Grasp", damage: 13, potency: 5, spread: { shape: "cone", rows: 3 }, saveOr: { effect: "slowed", turns: 2 }, weight: 2.45 },
-  // A Haunt's spear of ice, flung straight through five hexes and everyone on them, each saving for half. It has to
+  // A Haunt's spear of ice, flung straight through five hexes and everyone on them, each saving for a weak hit. It has to
   // freeze another before it can throw again.
   ice_spear: { id: "ice_spear", element: "ice", name: "Ice Spear", damage: 16, potency: 4, spread: { shape: "line", length: 5 }, cooldown: 2, weight: 3 },
   // A Haunt's chain of grave-iron, flung at one hero from afar, with no missing them: whoever fails to shake it off is left reeling (an AP short
@@ -323,16 +325,16 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   spiderling_bite: { id: "spiderling_bite", name: "Bite", damage: 6, potency: 2, weight: 0.8 },
   rime_bite: { id: "rime_bite", element: "ice", name: "Rime Bite", damage: 6, potency: 5, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 0.8 },
   // A Frost Wolf's breath: a cold blast over the three rows of a cone in front of it. Nobody is singled out, so there is
-  // no roll to hit: everyone in it makes an Agility save, taking half and no Slowing on a success. It needs a few turns
+  // no roll to hit: everyone in it makes an Agility save, taking a weak hit and no Slowing on a success. It needs a few turns
   // to draw the cold back up.
   frost_breath: { id: "frost_breath", element: "ice", name: "Frost Breath", damage: 9, potency: 4, spread: { shape: "cone", rows: 3 }, saveOr: { effect: "slowed", turns: 2 }, cooldown: 3, weight: 2.1 },
-  // An Ember Hound's pulse of fire round it: every hero beside it makes an Agility save, taking half on
+  // An Ember Hound's pulse of fire round it: every hero beside it makes an Agility save, taking a weak hit on
   // a success, and the lot and a stack of Burning on a failure.
   ember_burst: { id: "ember_burst", element: "fire", name: "Ember Burst", damage: 9, potency: 4, shape: "burst", range: 1, saveOr: { effect: "burning" }, cooldown: 3, weight: 1.7 },
   searing_bite: { id: "searing_bite", name: "Searing Bite", damage: 6, potency: 5, saveOr: { effect: "burning" }, weight: 0.8 },
   // A Rime Wraith's everyday shot: a mote of frost sent drifting at its target from afar, slowing whoever it gets to.
   frost_mote: { id: "frost_mote", element: "ice", name: "Frost Mote", damage: 8, potency: 4, range: 5, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 2.15 },
-  // A Rime Wraith's bomb of ice, thrown onto a clump of 3 hexes: everyone there saves for half, and the ground is
+  // A Rime Wraith's bomb of ice, thrown onto a clump of 3 hexes: everyone there saves for a weak hit, and the ground is
   // left iced over whether they get clear or not.
   icy_bomb: { id: "icy_bomb", element: "ice", name: "Icy Bomb", damage: 10, potency: 4, range: 5, spread: { shape: "cluster", size: 3 }, surface: { kind: "ice", rounds: 3 }, cooldown: 3, weight: 1.9 },
   // A Hedge Witch's everyday hex, from across the clearing: whoever it lands on is the worse at shaking off whatever

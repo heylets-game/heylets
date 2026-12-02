@@ -18,7 +18,7 @@ import { attackContext, defenceOf, type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
 import { HEX_DIRS, HEX_ROOM, HIGH_REACH, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, reachFrom, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
 import { ACTION_AP, AP_MAX, AP_TURN, POTION_PCT, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
-import { CRIT_BASE, rangeFor, rollShown, statBonus } from "./rules";
+import { CRIT_BASE, HERO_ROLLS, rangeFor, rollShown } from "./rules";
 import { SITE_IDS, siteInside, siteOpen } from "./sites";
 import { stepZone } from "./zone";
 import { pickBellGoer } from "./bell";
@@ -684,7 +684,7 @@ describe("cliffs and ladders", () => {
     const events: ZoneEvent[] = [];
     must(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: foe.id }, events);
     const roll = events.flatMap((e) => (e.t === "roll" && e.roll.kind === "attack" ? [e.roll] : []))[0];
-    expect(roll.bonus).toBe(statBonus(ann.stats!.str) - 2);
+    expect(roll.bonus).toBe(HERO_ROLLS.toHit - 2);
     // Stepping back from the foot of the ladder takes her out of its reach: it strikes.
     const away: ZoneEvent[] = [];
     must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 6) }, away);
@@ -810,7 +810,7 @@ describe("knocked toward a drop", () => {
   it("a shove is an attack that does no harm: a blow with Strength against the target's Defence, and on a hit it pushes a hex", () => {
     const { state, foe } = atTheEdge(1);
     const ann = unit(state, "ann");
-    expect(shoveBonus(state, ann)).toBe(statBonus(ann.stats!.str));
+    expect(shoveBonus(state, ann)).toBe(HERO_ROLLS.toHit);
     const hit = seek(state, shove(foe), (o) => won(o.events));
     const [roll] = rolls(hit.events, "Shove");
     expect(roll).toMatchObject({ kind: "attack", id: "ann", target: foe, bonus: shoveBonus(state, ann), vs: defenceOf(unit(state, foe), state) });
@@ -833,7 +833,7 @@ describe("knocked toward a drop", () => {
     // Won: the save, against 10, her Strength and half her practice.
     const any = seek(state, shove(foe), (o) => won(o.events));
     const [save] = rolls(any.events, "Catch the edge");
-    expect(save).toMatchObject({ kind: "save", id: foe, vs: 10 + statBonus(ann.stats!.str), adv: 0 });
+    expect(save).toMatchObject({ kind: "save", id: foe, vs: HERO_ROLLS.saveDc, adv: 0 });
     expect(save.vs).toBe(edgeDc(ann));
     expect(state.encounter!.budgets.ann.ap - any.state.encounter!.budgets.ann.ap).toBe(COMMON_ACTIONS.shove.cost);
   });
@@ -1072,10 +1072,10 @@ describe("abilities that move someone", () => {
     // Caught at the edge, it is left standing on the last of the high ground.
     const held = seek(state, use("tidal_wave", { at: at(4, 6) }), (o) => swept(o) && caught(o.events));
     expect(unit(held.state, foe).pos).toEqual(at(6, 6));
-    // Braced against the wave itself, it does not move at all, and takes half.
-    const braced = seek(state, use("tidal_wave", { at: at(4, 6) }), (o) => !swept(o));
+    // Braced against the wave itself, it does not move at all, and takes a weak hit.
+    const braced = seek(state, use("tidal_wave", { at: at(4, 6) }), (o) => !swept(o) && got(o.events, "hit").length > 0);
     expect(unit(braced.state, foe).pos).toEqual(at(5, 6));
-    expect(got(braced.events, "hit")[0].dice).toMatchObject({ halved: true });
+    expect(got(braced.events, "hit")[0].dice).toMatchObject({ weak: "save" });
     expect(rolls(braced.events, "Catch the edge")).toEqual([]);
   });
 
@@ -1207,7 +1207,7 @@ describe("dice told with a blow or a heal", () => {
   });
 
   it("is carried on every blow, blast and heal that was rolled, and adds up to what was dealt", () => {
-    const seen = { crit: 0, halved: 0, whole: 0, heal: 0, enemy: 0, blocked: 0 };
+    const seen = { crit: 0, saved: 0, weak: 0, whole: 0, heal: 0, enemy: 0, blocked: 0 };
     for (let seed = 1; seed <= 60; seed++) {
       // Ann and a bandit that hits back, toe to toe, for three rounds: a blow, a potion, a bomb at both their feet, more blows.
       let state = board();
@@ -1247,19 +1247,20 @@ describe("dice told with a blow or a heal", () => {
         const dice = e.dice!;
         checkDice(dice, where);
         expect(!!dice.crit, where).toBe(e.crit);
-        // What it cost: the dice (half, saved against), never less than 1; a guard up or a shield takes its share of that.
-        const due = Math.max(1, dice.halved ? Math.floor(dice.total / 2) : dice.total);
+        // What it cost: the dice, never less than 1 unless it landed weakly; a guard up or a shield takes its share of that.
+        const due = Math.max(dice.weak ? 0 : 1, dice.total);
         const guarded = e.target === "ann" && e.amount + (e.blocked ?? 0) < due;
         if (guarded) expect(e.amount + (e.blocked ?? 0), where).toBe(Math.ceil(due / 2));
         else expect(e.amount + (e.blocked ?? 0), where).toBe(due);
         if (e.crit) seen.crit++;
-        if (dice.halved) seen.halved++;
+        if (dice.weak === "hit") seen.weak++;
+        if (dice.weak === "save") seen.saved++;
         else if (e.what === "throw:fire") seen.whole++;
         if (e.actor === foe.id) seen.enemy++;
         if (e.blocked) seen.blocked++;
       }
     }
-    // All of it came up: critical hits, saves made and failed against the bomb, a potion drunk, the bandit's blows, a shield spent.
+    // All of it came up: critical hits, weak hits, saves made and failed against the bomb, a potion drunk, the bandit's blows, a shield spent.
     for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(0);
   });
 });

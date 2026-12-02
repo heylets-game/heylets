@@ -50,21 +50,23 @@ describe("a Frost Wolf's Frost Breath", () => {
     expect(cone).toContain(posKey(at(8, 6)));
     expect(cone).not.toContain(posKey(at(5, 9)));
     let slowed = 0;
-    let halved = 0;
+    let weakly = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const ctx = ctxOf(state, seed);
       enemyAct(ctx, unit(ctx.state, wolf), frostBreath, null, aim);
       for (const id of ["ann", "bo"]) {
         const hit = hits(ctx, id);
-        expect(hit, `seed ${seed} ${id}`).toHaveLength(1);
-        const saved = hit[0].t === "hit" && !!hit[0].dice?.halved;
+        // A natural 20 on the save: nothing of it lands.
+        const unharmed = ctx.events.some((e) => e.t === "miss" && e.saved && e.target === id);
+        expect(hit, `seed ${seed} ${id}`).toHaveLength(unharmed ? 0 : 1);
+        const saved = unharmed || (hit[0].t === "hit" && hit[0].dice?.weak === "save");
         expect(has(ctx.state, id, "slowed"), `seed ${seed} ${id}`).toBe(!saved);
-        if (saved) halved++;
+        if (saved) weakly++;
         else slowed++;
       }
       expect(hits(ctx, "cy")).toHaveLength(0);
     }
     expect(slowed).toBeGreaterThan(0);
-    expect(halved).toBeGreaterThan(0);
+    expect(weakly).toBeGreaterThan(0);
   });
 });

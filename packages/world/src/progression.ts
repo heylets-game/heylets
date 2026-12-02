@@ -12,7 +12,7 @@ import {
   type StatKey,
   type Stats,
 } from "@gantt-quest/core";
-import { POINTS_PER_BONUS } from "./zone/rules";
+import { STAT_EDGES, type StatEdge } from "./zone/rules";
 import type { Extras } from "./gearstats";
 
 export const STAT_KEYS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
@@ -33,18 +33,21 @@ export const HP_PER_VIT = 2;
 /** Hit points each level gives a hero. */
 export const HP_PER_LEVEL = 3;
 
+/** "For every 10 points," of the stat this goes by (zone/rules.ts STAT_EDGES). */
+const per = (edge: StatEdge): string => `For every ${STAT_EDGES[edge].per} points,`;
+
 /**
  * What each stat does in this game besides the abilities that grow with it, in a line. Shown wherever stats are
  * listed. Which abilities grow with a stat is each ability's own (abilityStats), so a list of them is not kept here:
  * the logbook lists the hero's own beside each stat.
  */
 export const STAT_BLURB: Record<StatKey, string> = {
-  str: "Felling trees, reeling in a hooked fish, and how much your creel holds.",
-  int_stat: `+1 to initiative for every ${POINTS_PER_BONUS} points, so you act sooner in a fight.`,
+  str: `${per("weakHit")} your attacks' weak hits do 1 more damage. Also felling trees, reeling in a hooked fish, and how much your creel holds.`,
+  int_stat: `${per("weakSave")} enemies that save against your damage take 1 more.`,
   vit: `+${HP_PER_VIT} max HP per point. Breaking rock at the quarry.`,
-  agi: "Nothing of its own for now: it grows the abilities that use it.",
-  dex: "Hooking a fish when it bites. In a fight, nothing of its own for now: it grows the abilities that use it.",
-  wis: "Nothing of its own for now: it grows the abilities that use it.",
+  agi: `${per("dodge")} weak hits against you do 1 less damage, down to none.`,
+  dex: `${per("crit")} your critical hits do 1 more damage, and so does what enemies critically fail to save against. Also hooking a fish when it bites.`,
+  wis: `${per("brace")} damage you save against does 1 less, down to none.`,
 };
 
 /** Starting stats for a new character: their class's, as they are. There is no rolling; they place CREATION_FREE_POINTS on top. */

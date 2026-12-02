@@ -7,7 +7,7 @@ the shared pieces landed, and proposes one effect list for both. **Nothing here 
 
 ## What is already shared
 
-Arriving on a hex (`arrive`), saving for half (`saveForHalf`), the splash (`splashAround`), the knockback
+Arriving on a hex (`arrive`), how a blow or a blast lands (`landing`, `land`, `saveAgainst`), the splash (`splashAround`), the knockback
 (`knockBack`), the drain and what stops an effect (`unless.ts`), and the area shapes (`Spread`, `spreadOver`). The
 enemy's strike also carries its whole definition (`EnemyStrike.def`).
 
@@ -19,7 +19,7 @@ enemy's strike also carries its whole definition (`EnemyStrike.def`).
 | Damage | `abilityDice`, plus the user's stat, level and the parts of the moment (`rollDamage`) | `diceFor(scaled(...))` by level, no parts |
 | To hit | `attackRoll` with a stat; or none (`sure`) | `attackRoll` with `potency`; or none (an area, a `saves` blow) |
 | Aim | `Aim` (target, hex, lean) | a target and a hex |
-| What it leaves | `afflict` with `saveOr` / `targetEffect` / `selfEffect` | `saveOr`, `onSave`, `tether` |
+| What it leaves | `afflict` with `saveOr` / `targetEffect` / `selfEffect`, `byHit`, `bySave` | `saveOr`, `byHit`, `bySave`, `tether` |
 | The ground | `surface`, `ignites`, `weather` | `surface`, `chills`, `field`, `aftershock` |
 | Moving someone | `knockback`, `pull`, `overwhelm`, a wave's sweep | `push` |
 | Moving the user | `blink`, `stride`, a Jump | `dash`, `leap` |
@@ -35,9 +35,9 @@ Give both sides one list of what an ability does, applied in order to what it re
 
 ```ts
 type Effect =
-  | { kind: "damage"; dice: Dice | "scaled"; save?: "half" | "none"; unless?: Unless[] }
+  | { kind: "damage"; dice: Dice | "scaled"; save?: StatKey; unless?: Unless[] }
   | { kind: "drain"; share: number; unless?: Unless[] }
-  | { kind: "condition"; effect: Inflict; save?: boolean; onSave?: Inflict }
+  | { kind: "condition"; effect: Inflict; by?: ByLanding }
   | { kind: "push"; hexes: number; stopAtWall?: boolean }
   | { kind: "pull"; hexes: number }
   | { kind: "splash"; share: number; save?: boolean }

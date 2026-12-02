@@ -59,22 +59,24 @@ describe("a Haunt's Grave Grasp", () => {
     expect(cone).toContain(posKey(at(8, 6)));
     expect(cone).not.toContain(posKey(at(5, 9)));
     let slowed = 0;
-    let halved = 0;
+    let weakly = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const ctx = ctxOf(state, seed);
       enemyAct(ctx, unit(ctx.state, haunt), graveGrasp, null, aim);
       for (const id of ["ann", "bo"]) {
         const hit = hits(ctx, id);
-        expect(hit, `seed ${seed} ${id}`).toHaveLength(1);
-        const saved = hit[0].t === "hit" && !!hit[0].dice?.halved;
+        // A natural 20 on the save: nothing of it lands.
+        const unharmed = ctx.events.some((e) => e.t === "miss" && e.saved && e.target === id);
+        expect(hit, `seed ${seed} ${id}`).toHaveLength(unharmed ? 0 : 1);
+        const saved = unharmed || (hit[0].t === "hit" && hit[0].dice?.weak === "save");
         expect(has(ctx.state, id, "slowed"), `seed ${seed} ${id}`).toBe(!saved);
-        if (saved) halved++;
+        if (saved) weakly++;
         else slowed++;
       }
       expect(hits(ctx, "cy")).toHaveLength(0);
     }
     expect(slowed).toBeGreaterThan(0);
-    expect(halved).toBeGreaterThan(0);
+    expect(weakly).toBeGreaterThan(0);
   });
 
   it("is aimed by the enemy to catch as many as it can", () => {
@@ -144,13 +146,15 @@ describe("a Haunt's Ghastly Fetter", () => {
       const ctx = ctxOf(state, seed);
       enemyAct(ctx, unit(ctx.state, haunt), fetter, unit(ctx.state, "ann"));
       expect(ctx.events.some((e) => e.t === "roll" && e.roll.kind === "attack"), `seed ${seed}`).toBe(false);
-      expect(ctx.events.some((e) => e.t === "miss"), `seed ${seed}`).toBe(false);
+      // A natural 20 on the save: nothing of it lands.
+      const unharmed = ctx.events.some((e) => e.t === "miss" && e.saved);
+      expect(ctx.events.some((e) => e.t === "miss" && !e.saved), `seed ${seed}`).toBe(false);
       const hit = hits(ctx, "ann");
-      expect(hit, `seed ${seed}`).toHaveLength(1);
-      const halved = hit[0].t === "hit" && !!hit[0].dice?.halved;
-      expect(has(ctx.state, "ann", "fettered"), `seed ${seed}`).toBe(!halved);
-      expect(has(ctx.state, "ann", "reeling"), `seed ${seed}`).toBe(!halved);
-      if (halved) saved++;
+      expect(hit, `seed ${seed}`).toHaveLength(unharmed ? 0 : 1);
+      const weak = unharmed || (hit[0].t === "hit" && hit[0].dice?.weak === "save");
+      expect(has(ctx.state, "ann", "fettered"), `seed ${seed}`).toBe(!weak);
+      expect(has(ctx.state, "ann", "reeling"), `seed ${seed}`).toBe(!weak);
+      if (weak) saved++;
       else failed++;
     }
     expect(saved).toBeGreaterThan(0);

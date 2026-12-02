@@ -45,7 +45,7 @@ export interface AbilityTally {
   name: string;
   /** Times it was used (a reaction or a second part of an earlier use is no new use). */
   uses: number;
-  /** Attack rolls made with it, and how they went. `fumbles`: a natural 1. */
+  /** Attack rolls made with it, and how they went. `misses`: every one that did not make its roll, most of them weak hits that still do a little (rules.ts landing). `fumbles`: a natural 1, which does nothing. */
   attacks: number;
   hits: number;
   misses: number;
@@ -148,9 +148,9 @@ export interface UnitTally {
   healingTaken: number;
   shieldingDone: number;
   shieldingTaken: number;
-  /** Attack rolls it made: hit, missed, crits, natural 1s, with advantage or disadvantage, and the sums of its bonus and the Defence faced. */
+  /** Attack rolls it made: hit, missed (weak hits among them), crits, natural 1s, with advantage or disadvantage, and the sums of its bonus and the Defence faced. */
   attack: { made: number; hit: number; missed: number; crit: number; fumble: number; adv: number; dis: number; bonusSum: number; vsSum: number };
-  /** Attack rolls made at it: hit by, missed by (dodged), crits taken, and the sum of the bonuses rolled against it. */
+  /** Attack rolls made at it: hit by, missed by (weak hits among them), crits taken, and the sum of the bonuses rolled against it. */
   defence: { against: number; hitBy: number; missedBy: number; critBy: number; bonusSum: number };
   /** Saves it rolled (passed, and the sums of its bonus and the difficulty), and saves it forced on others. */
   saves: { rolled: number; passed: number; bonusSum: number; vsSum: number; forced: number; forcedPassed: number };

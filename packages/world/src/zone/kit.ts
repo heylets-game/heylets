@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
+import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
@@ -17,12 +17,12 @@ import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, Surfac
 /**
  * - `single`: one enemy, an attack roll.
  * - `adjacent`: every enemy next to you, an attack roll each.
- * - `cone`: a fan of hexes ahead of you, 1 hex, then 2, then 3, leaning toward the side aimed at. Only the other side is struck: it saves for half.
+ * - `cone`: a fan of hexes ahead of you, 1 hex, then 2, then 3, leaning toward the side aimed at. Only the other side is struck: it saves for a weak hit.
  * - `arc`: three hexes next to you, around the one swung at (any hex that way will do), an attack roll for each enemy in them.
  * - `chain`: one enemy, then on to others nearby, an attack roll each.
- * - `blast`: a hex you pick and all around it. Everyone there saves for half, friend and foe.
- * - `burst`: all around yourself. Enemies save for half.
- * - `line`: a straight run of hexes from you. Everyone on it saves for half.
+ * - `blast`: a hex you pick and all around it. Everyone there saves for a weak hit, friend and foe.
+ * - `burst`: all around yourself. Enemies save for a weak hit.
+ * - `line`: a straight run of hexes from you. Everyone on it saves for a weak hit.
  * - `ally`: one friend (or yourself). No roll.
  * - `self`: yourself.
  */
@@ -53,7 +53,7 @@ export interface Tactic {
   length?: number;
   /** Chain: how many more targets after the first. */
   jumps?: number;
-  /** Chain: no roll to hit, and no miss to break it: everyone it reaches saves (Agility) for half (Chain Lightning). */
+  /** Chain: no roll to hit, and no miss to break it: everyone it reaches saves (Agility) for a weak hit (Chain Lightning). */
   chainSave?: boolean;
   /**
    * The user's turns it is not ready for, counted from the one it is used in, each ticking off as that turn ends: 1 is
@@ -458,7 +458,7 @@ export const TACTICS: Record<string, Tactic> = {
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "beacon", rounds: 4 }, cooldown: 1 },
   healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4, heal: 0 }, cooldown: 1, scales: [{ what: "aura.heal", by: "vit", add: 1, per: 8 }, { what: "aura.heal", by: "wis", add: 1, per: 8 }] },
   branding_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), ...dotScales("target_effect.tick", "burning", "wis")] }),
-  // A burst round the user that everyone in it saves against for half, Burning only on a failed save.
+  // A burst round the user that everyone in it saves against for a weak hit, Burning only on a failed save.
   stoke_the_fire: spell(0, {
     shape: "burst",
     radius: 1,
@@ -902,7 +902,7 @@ export interface ThrowableDef {
   /** How far from where it lands it reaches. */
   radius: number;
   surface?: { kind: SurfaceKind; rounds: number };
-  /** Damage to everyone caught in it; an Agility save halves it. */
+  /** Damage to everyone caught in it; an Agility save makes it a weak hit. */
   damage?: number;
   /** Healing to everyone caught in it: in full on the hex it lands on, and half of that on the hexes around. */
   heal?: number;
@@ -999,8 +999,9 @@ export function cleanItems(raw: Partial<Record<string, number>> | undefined): Pa
   return out;
 }
 
-/** How far a hero can throw: 5 hexes, and their Strength's statBonus further (`strBonus`), never under 3; then what their gear adds (`extra`, the throw_range extra). */
-export const throwRange = (strBonus: number, extra = 0): number => Math.max(3, 5 + strBonus) + extra;
+/** How far any hero can throw, in hexes, before what their gear adds (the throw_range extra). */
+export const THROW_RANGE = 6;
+export const throwRange = (extra = 0): number => THROW_RANGE + extra;
 /** How far anyone can jump, in hexes, whatever their Strength (further in Springheel Boots: jumpRange). */
 export const JUMP_RANGE = 2;
 /** How far this unit can jump: Springheel Boots add their reach. */
@@ -1221,6 +1222,7 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
   const heal = a.heal ? Object.freeze(rangeFor(scaled(a.heal, a.scales?.heal ?? DEFAULT_SCALE, tier))) : undefined;
   const hull = a.hull ? Object.freeze(rangeFor(scaled(a.hull, a.scales?.damage ?? DEFAULT_SCALE, tier))) : undefined;
   const left = (what: Inflict | undefined) => grownLeft(what, a.scales?.tick, tier);
+  const leftBy = (by: ByLanding): ByLanding => Object.freeze(Object.fromEntries((Object.entries(by) as [keyof ByLanding, Inflict | Inflict[]][]).map(([k, v]) => [k, [v].flat().map((x) => left(x)!)])));
   const saveOr = left(a.saveOr);
   const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(rangeFor(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier) + edge)), saveOr: left(a.aftershock.saveOr) }) : undefined;
   return Object.freeze({
@@ -1240,7 +1242,8 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
     kit: Object.freeze({
       ...rest,
       ...(saveOr ? { saveOr } : {}),
-      ...(a.onSave ? { onSave: left(a.onSave) } : {}),
+      ...(a.byHit ? { byHit: leftBy(a.byHit) } : {}),
+      ...(a.bySave ? { bySave: leftBy(a.bySave) } : {}),
       ...(heal ? { heal } : {}),
       ...(hull ? { hull } : {}),
       ...(aftershock ? { aftershock } : {}),

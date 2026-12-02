@@ -6,7 +6,7 @@
 
 import type { StatKey, Stats } from "@gantt-quest/core";
 import type { Rng } from "../rng";
-import type { Roll, RollMod, Rolled, Unit } from "./types";
+import type { Landed, LandedBy, Roll, RollMod, Rolled, Unit } from "./types";
 
 /** What damage or healing is rolled from: any whole number from `min` to `max`, each as likely. */
 export interface RollRange {
@@ -14,20 +14,7 @@ export interface RollRange {
   max: number;
 }
 
-/** Points of a stat for each +1 it gives, wherever a stat adds to something (statBonus). */
-export const POINTS_PER_BONUS = 5;
-
-/**
- * What a stat adds wherever one adds to a number (initiative, how far one throws): +1 for
- * every POINTS_PER_BONUS points, never less than nothing. The one rule for every stat; there is no other "modifier".
- */
-export const statBonus = (stat: number): number => Math.floor(Math.max(0, stat) / POINTS_PER_BONUS);
-
-
 export const statOf = (unit: Pick<Unit, "stats">, stat: StatKey): number => unit.stats?.[stat] ?? 5;
-
-/** What a hero adds to initiative for their stats: their Intelligence's statBonus. */
-export const heroInitiative = (stats: Pick<Stats, "int_stat">): number => statBonus(stats.int_stat);
 
 /**
  * What every hero has in a fight before their gear, whatever their stats, level or tier: no stat and no tier moves a
@@ -35,16 +22,43 @@ export const heroInitiative = (stats: Pick<Stats, "int_stat">): number => statBo
  * adds is its type bonuses (gearstats.ts GEAR_EXTRAS), which do not grow with its tier either.
  *
  * `toHit`: added to every attack roll. `saveDc`: what a target's save against what they do must reach. `defence`: what
- * an attack on them must reach. `saves`: added to every save they make. Set to what a tier 1 hero had
- * of each, on average, when stats still gave them.
+ * an attack on them must reach. `saves`: added to every save they make. `initiative`: added to
+ * their initiative roll. Set to what a tier 1 hero had of each, on average, when stats still gave them.
  */
-export const HERO_ROLLS = { toHit: 4, saveDc: 11, defence: 12, saves: 2 } as const;
+export const HERO_ROLLS = { toHit: 4, saveDc: 11, defence: 12, saves: 2, initiative: 2 } as const;
 
 /** What a critical hit multiplies its damage by, before gear. */
 export const CRIT_BASE = 1.75;
 
 /** What a critical hit by `unit` multiplies its damage by: CRIT_BASE, and what a hero's gear adds to it (Unit `extras`). No stat moves it. */
 export const critMultiplier = (unit: Pick<Unit, "extras">): number => CRIT_BASE + (unit.extras?.crit ?? 0);
+
+/** What of the base damage a weak hit does (landing), and a blast one has saved against. */
+export const WEAK_SHARE = 0.2;
+
+/**
+ * What each stat does for every hero, whatever they fight with: so much flat damage for every `per` points, rounded
+ * down, on how a blow lands (landing). One row a stat, so a stat's job is changed here alone.
+ *
+ * - `weakHit`: their attacks' weak hits do more (never past what the attack could roll as a full hit, no critical).
+ * - `weakSave`: enemies that save against their damage take more, as above.
+ * - `dodge`: weak hits against them do less, down to nothing. `brace`: damage they have saved against does less.
+ * - `crit`: their criticals do more, an attack's natural 20 and an enemy's natural 1 on its save alike.
+ *
+ * Vitality's is HP (progression.ts HP_PER_VIT). Enemies have no stats, so none of these.
+ */
+export const STAT_EDGES = {
+  weakHit: { stat: "str", per: 10 },
+  weakSave: { stat: "int_stat", per: 20 },
+  dodge: { stat: "agi", per: 25 },
+  brace: { stat: "wis", per: 25 },
+  crit: { stat: "dex", per: 4 },
+} as const satisfies Record<string, { stat: StatKey; per: number }>;
+export type StatEdge = keyof typeof STAT_EDGES;
+
+/** What `unit`'s stat gives it of this (STAT_EDGES): 0 for one with no stats. */
+export const statEdge = (unit: Pick<Unit, "stats"> | undefined, edge: StatEdge): number =>
+  unit?.stats ? Math.floor(Math.max(0, unit.stats[STAT_EDGES[edge].stat]) / STAT_EDGES[edge].per) : 0;
 
 /** Steps of open ground 1 AP buys a hero, whatever their stats. */
 export const HERO_STRIDE = 2;
@@ -132,13 +146,54 @@ export function rollShown(rng: Rng, range: RollRange, more = 0, crit: Crit = fal
   return { min: range.min, max: range.max, n, plus, total: Math.max(0, n + plus), ...(extra > 0 ? { crit: extra } : {}), ...(shown.length > 0 ? { mods: shown } : {}) };
 }
 
+/**
+ * How a roll says its attack or blast lands. To hit: a natural 20 is a critical, a hit lands in full, anything short is
+ * a weak hit (Roll `weak`: only for a blow that does harm), and a natural 1 is nothing at all. A save goes the other way:
+ * a natural 1 takes a critical, a failure all of it, a success only a weak one, and a natural 20 nothing.
+ */
+export function landing(roll: Roll): Landed {
+  if (roll.kind === "save") return roll.ok ? (roll.kept === 20 ? "none" : "weak") : roll.kept === 1 ? "crit" : "full";
+  return roll.ok ? (roll.crit ? "crit" : "full") : roll.weak ? "weak" : "none";
+}
+
+/** Whether it got through: in full or as a critical. */
+export const gotThrough = (landed: Landed): boolean => landed === "full" || landed === "crit";
+
+/** Damage that is no roll at all, as if rolled: always `n`. */
+export const fixedRoll = (n: number): Rolled => ({ min: n, max: n, n, plus: 0, total: n });
+
+/**
+ * What `full` (a blow as it would land in full, everything in it) comes to landed as `landed`.
+ *
+ * A critical multiplies the whole of it by `times`. A weak one is rolled afresh, from WEAK_SHARE of its average, with
+ * the same share of what was added to it. `more` and `less` are what stats then add and take away (STAT_EDGES): a weak
+ * one is never raised past the most `full` could have rolled, nor lowered under nothing.
+ */
+export function rollLanded(rng: Rng, full: Rolled, landed: Exclude<Landed, "none">, by: LandedBy, o: { times?: number; more?: RollMod; less?: RollMod } = {}): Rolled {
+  if (landed === "full") return full;
+  const plusOf = (mods: RollMod[]) => mods.reduce((n, m) => n + m.n, 0);
+  const done = (r: Omit<Rolled, "total" | "mods">, edges: RollMod[]): Rolled => {
+    const mods = [...(landed === "weak" ? share : (full.mods ?? [])), ...edges].filter((m) => m.n !== 0);
+    const plus = r.plus + plusOf(edges);
+    return { ...r, plus, total: Math.max(0, r.n + plus), ...(mods.length > 0 ? { mods } : {}) };
+  };
+  const share = (full.mods ?? []).map((m) => ({ ...m, n: Math.trunc(m.n * WEAK_SHARE) }));
+  if (landed === "crit") {
+    const extra = Math.max(1, Math.round(full.total * ((o.times ?? CRIT_BASE) - 1)));
+    return done({ min: full.min, max: full.max, n: full.n, plus: full.plus + extra, crit: extra }, o.more ? [o.more] : []);
+  }
+  const range = rangeFor(rangeAverage(full) * WEAK_SHARE);
+  const n = rng.int(range.min, range.max);
+  const plus = plusOf(share) + Math.trunc((full.plus - plusOf(full.mods ?? [])) * WEAK_SHARE);
+  const raised = Math.max(0, Math.min(o.more?.n ?? 0, full.max + full.plus - n - plus));
+  const lowered = Math.min(o.less?.n ?? 0, Math.max(0, n + plus + raised));
+  return done({ ...range, n, plus, weak: by }, [...(o.more ? [{ ...o.more, n: raised }] : []), ...(o.less ? [{ ...o.less, n: -lowered }] : [])]);
+}
+
 /** Advantage and disadvantage cancel: any of each leaves a plain roll. */
 export const netAdvantage = (advantage: boolean, disadvantage: boolean): -1 | 0 | 1 => (advantage === disadvantage ? 0 : advantage ? 1 : -1);
 
-/**
- * One d20 against a number to reach. A natural 20 always makes it and a natural 1 never does, on attacks;
- * saves and shoves just add up.
- */
+/** One d20 against a number to reach. A natural 20 always makes it and a natural 1 never does, on attacks and saves. */
 export function d20(rng: Rng, opts: Pick<Roll, "kind" | "id" | "target" | "label" | "bonus" | "vs" | "adv" | "mods" | "vsMods" | "advWhy" | "cancelled">): Roll {
   const dice = opts.adv === 0 ? [rng.int(1, 20)] : [rng.int(1, 20), rng.int(1, 20)];
   const kept = opts.adv === 1 ? Math.max(...dice) : opts.adv === -1 ? Math.min(...dice) : dice[0];
@@ -147,9 +202,9 @@ export function d20(rng: Rng, opts: Pick<Roll, "kind" | "id" | "target" | "label
   return { ...opts, d20: dice, kept, total, ok: reaches(opts.kind, kept, total, opts.vs), crit };
 }
 
-/** Whether a d20 that showed `kept` and came to `total` makes it against `vs`: on an attack a 20 always does and a 1 never. */
+/** Whether a d20 that showed `kept` and came to `total` makes it against `vs`: on an attack or a save a 20 always does and a 1 never. */
 const reaches = (kind: Roll["kind"], kept: number, total: number, vs: number): boolean =>
-  kind === "attack" && kept === 20 ? true : kind === "attack" && kept === 1 ? false : total >= vs;
+  (kind === "attack" || kind === "save") && (kept === 20 || kept === 1) ? kept === 20 : total >= vs;
 
 /** Something that made the difference to a roll (swingsOf). */
 export interface Swing {
