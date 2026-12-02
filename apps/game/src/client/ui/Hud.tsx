@@ -121,12 +121,11 @@ interface Props {
   /** The player asked to choose what goes in a slot (a right-click, or a click on an empty one). */
   onSlotMenu?(index: number): void;
   /**
-   * On a map, either hand can hold a lit torch (in the main hand it is swung as a weapon): rounds of light left on
-   * the one held (null with none) and which hand it is in, how many are carried, `light` to light one into a
-   * hand, and `stow` to put the one held out and back in the pack (each absent when it cannot be done now; `why`
+   * On a map, the off hand can hold a lit torch: rounds of light left on the one held (null with none), how many are
+   * carried, `light` to light one into it, and `stow` to put the one held out and back in the pack (each absent when it cannot be done now; `why`
    * says why).
    */
-  torch?: { rounds: number | null; hand: "main" | "off"; carried: number; light?(hand: "main" | "off"): void; stow?(): void; why?: string };
+  torch?: { rounds: number | null; carried: number; light?(): void; stow?(): void; why?: string };
   /** The turn: seconds left on it (null with no clock), and ending it when it is yours. */
   turn?: { seconds: number | null; onEnd?(): void; waitingFor?: string };
   /** In place of the hero's level on the crest (the combat sandbox's enemy): a number and its short tag ("T" for a tier), what it is, and what a press does. */
@@ -249,16 +248,16 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     return () => removeEventListener("keydown", onKey);
   }, [onBag, onBook, bagBlocked]);
 
-  // Dragging one slot of the bar onto another swaps them; the torch dragged onto a hand lights one there.
+  // Dragging one slot of the bar onto another swaps them; the torch dragged onto the off hand lights one there.
   // What the slots hold is only known further down, so the targets read it from here when something is dropped.
-  const rack = useRef<{ shown: (HudSlot | null)[]; move(from: number, to: number): void; light?: (hand: "main" | "off") => void }>({ shown: [], move: () => {} });
+  const rack = useRef<{ shown: (HudSlot | null)[]; move(from: number, to: number): void; light?: () => void }>({ shown: [], move: () => {} });
   const slotDrop = useDropTarget(
     (thing, el) => thing.kind === "slot" && Number(el.dataset.rack) !== thing.index,
     (thing, el) => thing.kind === "slot" && rack.current.move(thing.index, Number(el.dataset.rack)),
   );
   const handDrop = useDropTarget(
     (thing) => thing.kind === "slot" && rack.current.shown[thing.index]?.id === "it:torch" && !!rack.current.light,
-    (thing, el) => rack.current.light?.(el.dataset.hand === "off" ? "off" : "main"),
+    () => rack.current.light?.(),
   );
   /** A slot as something to drag: pressing it also hides its tip. */
   const slotDrag = (i: number) => {
@@ -268,22 +267,22 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   if (!c) return <div className="hud slim" ref={root}><div className="hud-rack"><span className="hud-caps">{children}{menu}</span></div></div>;
 
   /**
-   * A hand's slot: what it holds, with its card. On a map, a lit torch there (a click puts it away, and what was
-   * in the hand is taken up again); or, carrying torches, the bar's torch dropped on it lights one into it. A
-   * plain click never does: it put the weapon away unasked, and in a fight left it out of reach till the next turn.
+   * A hand's slot: what it holds, with its card. On a map, the off hand's shows a lit torch there (a click puts it away,
+   * and a shield is taken up again); or, carrying torches, the bar's torch dropped on it lights one into it. A
+   * plain click never does: it would set a shield aside unasked.
    */
   const handSlot = (hand: "main" | "off") => {
     const worn = hand === "main" ? weapon : offhand;
     const slot = hand === "main" ? "main_hand" : "off_hand";
-    if (torch && torch.rounds !== null && torch.hand === hand) {
-      const line = hand === "main" ? `${torch.rounds} rounds of light left. Swung as a weapon: it may set whoever it hits Burning. Your weapon is put away while you hold it.` : `${torch.rounds} rounds of light left.${offhand ? " Your shield is set aside while you hold it." : ""}`;
+    if (torch && torch.rounds !== null && hand === "off") {
+      const line = `${torch.rounds} rounds of light left.${offhand ? " Your shield is set aside while you hold it." : ""}`;
       const back = worn ? `take up your ${worn.name} again` : "free the hand";
       const away = torch.stow ? `Click to put it out, stow it in your pack and ${back}. ${ITEM_AP.stow} AP in a fight.` : `${torch.why ?? "You cannot put it away now."} Putting it away takes ${ITEM_AP.stow} AP in a fight.`;
       return (
         <button
           key={slot}
           className={`hud-slot hand lit ${torch.stow ? "" : "spent"}`}
-          aria-label={`Put away the lit torch in your ${hand} hand`}
+          aria-label="Put away the lit torch in your off hand"
           aria-disabled={!torch.stow}
           onClick={() => torch.stow?.()}
           {...hover(<Tip name="Lit torch" line={line} more={`${away} It burns down only while a fight goes on. Throw it from the bar to leave it burning on the ground.`} />)}
@@ -297,12 +296,12 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     const both = hand === "off" && !worn && weapon && isTwoHanded(weapon.ref) ? weapon : null;
     const card = worn ? <ItemDetail item={worn} equipped classId={c.class_id} level={c.level} /> : both ? <Tip name="Off hand" line={`Your ${both.name} is held in both hands.`} /> : hand === "main" ? <Tip name="Nothing in hand" line="Bare fists: all you can do in a fight is punch." /> : <Tip name="Off hand" line="Empty." />;
     const icon = worn ? <Icon name={worn.icon} color={RARITY_COLOR[worn.rarity]} size={40} /> : both ? <Icon name={both.icon} color={RARITY_COLOR[both.rarity]} size={40} /> : null;
-    if (torch && torch.rounds === null && torch.carried > 0) {
+    if (torch && torch.rounds === null && torch.carried > 0 && hand === "off") {
       // What the hand holds, as anywhere else; and the bar's torch dragged here lights one into it.
-      const what = hand === "main" ? "swing it as a weapon (your weapon put away; it may set whoever it hits Burning)" : `hold it up${offhand ? " (your shield set aside)" : ""}`;
+      const what = `hold it up${offhand ? " (your shield set aside)" : ""}`;
       const hint = torch.light ? `Drag the torch here from the bar to light one and ${what}. ${ITEM_AP.light} AP in a fight.` : (torch.why ?? "You cannot light one now.");
       return (
-        <span key={slot} className={`hud-slot hand ${both ? "both-hands" : ""}`} data-hand={hand} {...handDrop} {...hover(<>{card}<Tip name="A torch" line={hint} more={`${torch.carried} carried.`} /></>)}>
+        <span key={slot} className={`hud-slot hand ${both ? "both-hands" : ""}`} {...handDrop} {...hover(<>{card}<Tip name="A torch" line={hint} more={`${torch.carried} carried.`} /></>)}>
           {icon}
         </span>
       );
@@ -385,7 +384,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         <BrassCorners />
         {/* Left: weapon and shield. */}
         <span className="hud-side">
-          {/* Each with the card it has in the bag. On a map either hand can take a lit torch instead. */}
+          {/* Each with the card it has in the bag. On a map the off hand can take a lit torch instead. */}
           <span className="hud-hands">
             {handSlot("main")}
             {handSlot("off")}

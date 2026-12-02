@@ -5,8 +5,12 @@ import { makeRng } from "../rng";
 import { diceFor } from "./rules";
 import { throwableFor, tacticFor } from "./abilityscale";
 import { THROWABLES, TACTICS } from "./kit";
-import { GROUND, groundBonusText, placeSurface, standInSurface } from "./surfaces";
-import type { Ctx } from "./engine";
+import { GROUND, groundBonusText, placeSurface, standInSurface, tierPower } from "./surfaces";
+import { createZone } from "./zone";
+import { DEFAULT_ZONE_OPTIONS } from "./gen";
+import { EFFECT_TICK } from "../content";
+import { enemyTick, hpScale } from "./kit";
+import { burnOf, type Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // Ground can be grown by whoever lays it (GroundSurface `power`): more damage, more of what it leaves, a harder save.
@@ -37,26 +41,17 @@ describe("ground grown by its maker", () => {
     expect(cond(ctx, foe, "burning")?.amount ?? 1).toBe(1);
   });
 
-  it("fire with power: more damage and more Burning, each time it acts, and it says so on the hex", () => {
+  it("fire with power: more damage each time it acts, hotter Burning, and it says so on the hex", () => {
     const { state, foe } = board();
     const ctx = ctxOf(state);
     const pos = unit(ctx.state, foe).pos;
-    placeSurface(ctx, [pos], "fire", 3, "ann", { damage: 3, applies: 2 });
-    expect(ctx.state.surfaces[posKey(pos)].power).toEqual({ damage: 3, applies: 2 });
+    placeSurface(ctx, [pos], "fire", 3, "ann", { damage: 3, tick: 2 });
+    expect(ctx.state.surfaces[posKey(pos)].power).toEqual({ damage: 3, tick: 2 });
     expect(ticks(ctx, foe).map((t) => t.amount)).toEqual([(GROUND.fire!.damage as number) + 3]);
-    expect(cond(ctx, foe, "burning")?.amount).toBe(3);
+    expect(burnOf(unit(ctx.state, foe))).toBe(EFFECT_TICK.burning + 2);
     standInSurface(ctx, unit(ctx.state, foe));
     expect(ticks(ctx, foe).map((t) => t.amount)).toEqual([5, 5]);
-  });
-
-  it("poison and water leave more turns of what they leave", () => {
-    const { state, foe } = board();
-    const ctx = ctxOf(state);
-    placeSurface(ctx, [unit(ctx.state, foe).pos], "poison", 3, "ann", { applies: 3 });
-    expect(cond(ctx, foe, "poisoned")?.rounds).toBe(2 + 3);
-    const wet = ctxOf(state);
-    placeSurface(wet, [unit(wet.state, foe).pos], "water", 3, "ann", { applies: 1 });
-    expect(cond(wet, foe, "wet")?.rounds).toBe(2 + 1);
+    expect(cond(ctx, foe, "burning")?.amount).toBe(1);
   });
 
   it("a fire set running through oil carries the power of the fire that lit it", () => {
@@ -72,17 +67,17 @@ describe("ground grown by its maker", () => {
 
   it("says what its maker grew it by, for its hover card, and nothing for ground as its kind is", () => {
     expect(groundBonusText({ kind: "fire" })).toBeUndefined();
-    expect(groundBonusText({ kind: "fire", power: { damage: 3, applies: 2 } })).toBe("Stronger for whoever laid it: +3 damage, +2 stacks of Burning.");
-    expect(groundBonusText({ kind: "ice", power: { dc: 2, applies: 1 } })).toBe("Stronger for whoever laid it: +1 turns of Prone, +2 to the save against it.");
+    expect(groundBonusText({ kind: "fire", power: { damage: 3, tick: 2 } })).toBe("Stronger for whoever laid it: +3 damage, +2 a turn from its Burning.");
+    expect(groundBonusText({ kind: "ice", power: { dc: 2 } })).toBe("Stronger for whoever laid it: +2 to the save against it.");
     // Water hurts no one: a damage bonus on it says nothing.
     expect(groundBonusText({ kind: "water", power: { damage: 4 } })).toBeUndefined();
   });
 
   it("an ability's ground grows with its user, from a part that counts what it leaves out as 0", () => {
     const before = TACTICS.waterbolt;
-    TACTICS.waterbolt = { ...before, ground: {}, scales: [{ what: "ground.applies", by: "int_stat", add: 1, per: 5 }] };
+    TACTICS.waterbolt = { ...before, ground: {}, scales: [{ what: "ground.dc", by: "int_stat", add: 1, per: 5 }] };
     try {
-      expect(tacticFor({ stats: { str: 5, int_stat: 12, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 }, "waterbolt").ground).toEqual({ applies: 2 });
+      expect(tacticFor({ stats: { str: 5, int_stat: 12, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 }, "waterbolt").ground).toEqual({ dc: 2 });
     } finally {
       TACTICS.waterbolt = before;
     }
@@ -90,15 +85,15 @@ describe("ground grown by its maker", () => {
 
   it("Unholy Waters grows the fire it lays with the Warlock, and leaves its water as water is", () => {
     const user = { stats: { str: 5, int_stat: 12, vit: 5, agi: 5, dex: 6, wis: 5 }, level: 3 };
-    // Damage: 3 × 12 + 2 × 6 = 48, +4 for every 12. Burning: 12 + 6 = 18, +3 for every 5.
-    expect(tacticFor(user, "unholy_waters").ground).toEqual({ damage: 4, applies: 3 });
+    // Damage: 3 × 12 + 2 × 6 = 48, +4 for every 12. Its Burning: 2% of 3 for each of 18.
+    expect(tacticFor(user, "unholy_waters").ground).toEqual({ damage: 4, tick: 1.08 });
     expect(TACTICS.unholy_waters.groundKinds).toEqual(["fire"]);
     const { state, foe } = board();
     unit(state, "ann").stats = { ...unit(state, "ann").stats!, int_stat: 12, dex: 6 };
     unit(state, "ann").abilities = ["unholy_waters"];
     const after = must(state, { type: "use", by: "ann", unit: "ann", ability: "unholy_waters", at: unit(state, foe).pos });
     const tiles = Object.values(after.surfaces);
-    expect(tiles.filter((t) => t.kind === "fire").every((t) => t.power?.damage === 4 && t.power?.applies === 3)).toBe(true);
+    expect(tiles.filter((t) => t.kind === "fire").every((t) => t.power?.damage === 4 && t.power?.tick === 1.08)).toBe(true);
     expect(tiles.filter((t) => t.kind === "water").every((t) => t.power === undefined)).toBe(true);
     expect(tiles.some((t) => t.kind === "fire") && tiles.some((t) => t.kind === "water")).toBe(true);
   });
@@ -144,7 +139,72 @@ describe("ground grown by its maker", () => {
     expect(as.damage).toEqual(diceFor(3.5 + 3));
     // 6 for 60 Agility and Dexterity together.
     expect(as.dc).toBe(18);
-    // 1 for 30 Intelligence and Agility together; the fire hurts 3 more for 60 Dexterity and Agility together (1 a 16).
-    expect(as.ground).toEqual({ applies: 1, damage: 3 });
+    // Its Burning 2% of 3 hotter for each of 30 Intelligence and Agility; the fire hurts 3 more for 60 Dexterity and Agility together (1 a 16).
+    expect(as.ground).toEqual({ tick: 1.8, damage: 3 });
+  });
+});
+
+describe("ground grown by tier", () => {
+  it("takes about the same share of an enemy's HP a turn at every tier", () => {
+    const perTurn = (tier: number) => {
+      const p = tierPower("fire", tier);
+      return (GROUND.fire!.damage as number) + (p?.damage ?? 0) + EFFECT_TICK.burning + (p?.tick ?? 0);
+    };
+    expect(tierPower("fire", 1)).toBeUndefined();
+    // Each a whole number: within half a point apiece.
+    for (let tier = 1; tier <= 40; tier++) expect(Math.abs(perTurn(tier) - perTurn(1) * hpScale(undefined, tier)), `tier ${tier}`).toBeLessThanOrEqual(1 + 1e-9);
+  });
+
+  it("poison hurts more with tier, but Poisons for no longer; ground that does no harm does not grow", () => {
+    // 1d4 is 2.5 on average: 2.5 × 3.7 is 9.25.
+    expect(tierPower("poison", 10)).toEqual({ damage: 7 });
+    for (const kind of ["water", "slime", "oil", "web"] as const) expect(tierPower(kind, 10), kind).toBeUndefined();
+  });
+
+  it("the map's own goes by the map's tier, an enemy's by its own, and a hero's by neither", () => {
+    const { state, foe } = board();
+    state.options.tier = 10;
+    unit(state, foe).tier = 5;
+    const laid = (by: string | null) => {
+      const ctx = ctxOf(state);
+      placeSurface(ctx, [at(5, 3)], "fire", 3, by);
+      return ctx.state.surfaces[posKey(at(5, 3))];
+    };
+    expect(laid(null).power).toEqual(tierPower("fire", 10));
+    // An enemy's leaves Burning as hot as its abilities do.
+    expect(laid(foe).power).toEqual({ damage: 2, tick: enemyTick("burning", 5) - EFFECT_TICK.burning });
+    expect(laid("ann").power).toBeUndefined();
+    expect(groundBonusText(laid(null))).toBe("Stronger at this map's tier: +5 damage, +8 a turn from its Burning.");
+  });
+
+  it("what an enemy lays goes by its tier: a bite's poison hurts more, its ice is harder to stand on", () => {
+    const { state, foe } = board();
+    state.options.tier = 1;
+    unit(state, foe).tier = 5;
+    const laid = (kind: "poison" | "ice" | "water", by: string | null) => {
+      const ctx = ctxOf(state);
+      placeSurface(ctx, [at(5, 3)], kind, 3, by);
+      return ctx.state.surfaces[posKey(at(5, 3))].power;
+    };
+    expect(laid("poison", foe)).toEqual({ damage: 3 });
+    expect(laid("ice", foe)).toEqual({ dc: 7 });
+    expect(laid("water", foe)).toBeUndefined();
+    expect(laid("poison", "ann")).toBeUndefined();
+    expect(laid("ice", "ann")).toBeUndefined();
+    // The map's own ice goes by the map's tier.
+    expect(laid("ice", null)).toBeUndefined();
+    state.options.tier = 10;
+    expect(laid("ice", null)).toEqual({ dc: 15 });
+  });
+
+  it("a Smouldering map is made with its fire at its tier, and oil fed to it leaves it as hot", () => {
+    const state = createZone("T", "7", { ...DEFAULT_ZONE_OPTIONS, tier: 10, mods: ["smouldering"] });
+    const fires = Object.entries(state.surfaces).filter(([, s]) => s.kind === "fire");
+    expect(fires.length).toBeGreaterThan(0);
+    for (const [, s] of fires) expect(s.power).toEqual(tierPower("fire", 10));
+    const ctx = ctxOf(state);
+    const [q, r] = fires[0][0].split(",").map(Number);
+    placeSurface(ctx, [{ q, r }], "oil", 4, "ann");
+    expect(ctx.state.surfaces[fires[0][0]]).toMatchObject({ kind: "fire", power: tierPower("fire", 10) });
   });
 });

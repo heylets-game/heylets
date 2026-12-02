@@ -737,7 +737,7 @@ describe("attacks", () => {
     expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: foe })).toMatch(/takes 2 AP/);
     state = must(state, { type: "end_turn", by: "ann", unit: "ann" });
     must(state, { type: "use", by: "ann", unit: "ann", ability: "armor_crush", target: foe });
-    const basic = new Set([...Object.values(WEAPONS).map((w) => w.abilities[0]), "punch", "torch_swing", "turtle_bite", "sailor_pistol", "sailor_scimitar"]);
+    const basic = new Set([...Object.values(WEAPONS).map((w) => w.abilities[0]), "punch", "turtle_bite", "sailor_pistol", "sailor_scimitar"]);
     for (const [id, t] of Object.entries(TACTICS)) {
       if (basic.has(id) && !t.cooldown) continue;
       expect(t.cooldown, id).toBeGreaterThanOrEqual(1);
@@ -1060,42 +1060,6 @@ describe("light and the dark", () => {
     expect(state.lights?.[posKey(at(5, 6))]).toBeUndefined();
   });
 
-  it("swings a torch lit in the main hand as a weapon that may set its target Burning, the weapon put away till it goes", () => {
-    let { state, foe } = duel("dummy");
-    const ann = unit(state, "ann");
-    ann.items.torch = 1;
-    ann.outfit = { off_hand: { icon: "round-shield", ref: "buckler", rarity: "common" } };
-    const guarded = defenceOf(ann);
-    const weapon = [...ann.abilities];
-    state = must(state, { type: "light", by: "ann", unit: "ann", hand: "main" });
-    expect(unit(state, "ann")).toMatchObject({ torchHand: "main", abilities: ["torch_swing"], stowed: weapon });
-    // The shield is still on the other arm.
-    expect(defenceOf(unit(state, "ann"))).toBe(guarded);
-    expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: weapon[0], target: foe })).toMatch(/do not have/);
-    // Swung until it lands: a hit offers the target a save against catching fire, and a failed one sets it Burning.
-    let burned = false;
-    let saved = false;
-    for (let seed = 1; seed < 60 && !(burned && saved); seed++) {
-      const tryIt = structuredClone(state);
-      tryIt.rng = seed;
-      const target = unit(tryIt, foe);
-      target.pos = { q: unit(tryIt, "ann").pos.q + 1, r: unit(tryIt, "ann").pos.r };
-      const step = stepZone(tryIt, { type: "use", by: "ann", unit: "ann", ability: "torch_swing", target: foe });
-      if (!step.ok) throw new Error(step.error);
-      const resist = step.events.find((e) => e.t === "roll" && e.roll.kind === "save");
-      if (!resist || resist.t !== "roll") continue;
-      const burning = unit(step.state, foe).conditions.some((c) => c.kind === "burning");
-      expect(burning).toBe(!resist.roll.ok);
-      if (burning) burned = true;
-      else saved = true;
-    }
-    expect(burned).toBe(true);
-    // Thrown down, the weapon is taken up again.
-    state = must(state, { type: "throw", by: "ann", unit: "ann", item: "torch", at: at(3, 3) });
-    expect(unit(state, "ann").abilities).toEqual(weapon);
-    expect(unit(state, "ann").torchHand).toBeUndefined();
-  });
-
   it("burns a held torch down only while a fight goes on, and sets the shield aside while it is held", () => {
     let { state } = duel("dummy");
     const ann = unit(state, "ann");
@@ -1237,36 +1201,34 @@ describe("picking up a torch", () => {
 });
 
 describe("putting a held torch away", () => {
-  it("puts out a torch swung in the main hand and stows it in the pack, and the weapon is taken up again", () => {
+  it("puts out the torch and stows it in the pack, the weapon in hand all along", () => {
     let state = board();
     const ann = hero(state, "ann", "qa_paladin", at(3, 6));
     ann.items = { torch: 1 };
     const weapon = [...ann.abilities];
-    state = must(state, { type: "light", by: "ann", unit: "ann", hand: "main" });
-    expect(unit(state, "ann")).toMatchObject({ torchHand: "main", abilities: ["torch_swing"], items: { torch: 0 } });
+    state = must(state, { type: "light", by: "ann", unit: "ann" });
+    expect(unit(state, "ann")).toMatchObject({ abilities: weapon, items: { torch: 0 } });
     const events: ZoneEvent[] = [];
     state = must(state, { type: "stow", by: "ann", unit: "ann" }, events);
     const after = unit(state, "ann");
     expect(after.abilities).toEqual(weapon);
     expect(after.items.torch).toBe(1);
     expect(after.torch).toBeUndefined();
-    expect(after.torchHand).toBeUndefined();
-    expect(after.stowed).toBeUndefined();
     expect(events).toContainEqual({ t: "torch_stowed", id: "ann" });
     // With none in hand there is nothing to put away, and it can be lit again.
     expect(fails(state, { type: "stow", by: "ann", unit: "ann" })).toMatch(/not holding/);
     must(state, { type: "light", by: "ann", unit: "ann" });
   });
 
-  it("takes up the weapon put on while the torch was in the main hand", () => {
-    let state = board();
+  it("a hero saved swinging one in the main hand has it in the off hand, and their weapon back", () => {
+    const state = board();
     const ann = hero(state, "ann", "qa_paladin", at(3, 6));
-    ann.items = { torch: 1 };
-    state = must(state, { type: "light", by: "ann", unit: "ann", hand: "main" });
-    // Gear changed in the bag meanwhile: the map hears of it, and the torch stays in the hand.
-    unit(state, "ann").stowed = ["cleave"];
-    state = must(state, { type: "stow", by: "ann", unit: "ann" });
-    expect(unit(state, "ann").abilities).toEqual(["cleave"]);
+    const weapon = [...ann.abilities];
+    Object.assign(ann, { torch: 4, torchHand: "main", stowed: weapon, abilities: ["torch_swing"] });
+    const after = unit(loadZone(state), "ann");
+    expect(after).toMatchObject({ torch: 4, abilities: weapon });
+    expect(after).not.toHaveProperty("torchHand");
+    expect(after).not.toHaveProperty("stowed");
   });
 
   it("takes the shield up again from the off hand", () => {
@@ -1286,10 +1248,10 @@ describe("putting a held torch away", () => {
   it("costs 1 AP in a fight, and is not done while down", () => {
     let { state } = duel("dummy");
     unit(state, "ann").items.torch = 2;
-    state = must(state, { type: "light", by: "ann", unit: "ann", hand: "main" });
+    state = must(state, { type: "light", by: "ann", unit: "ann" });
     state.encounter!.budgets.ann.ap = 0;
     expect(fails(state, { type: "stow", by: "ann", unit: "ann" })).toMatch(/takes 1 AP/);
-    expect(unit(state, "ann").torchHand).toBe("main");
+    expect(unit(state, "ann").torch).toBeGreaterThan(0);
     const fresh = duel("dummy").state;
     unit(fresh, "ann").torch = 4;
     const stowed = must(fresh, { type: "stow", by: "ann", unit: "ann" });

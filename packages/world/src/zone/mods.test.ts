@@ -13,8 +13,9 @@ import { EXPLORE_ROUND_MS, enemyHp, enemyMove, enemyStrikes } from "./kit";
 import { BOON_IDS, MAX_BOONS, MAX_MODS, PERIL_IDS, ZONE_MODS, ZONE_MOD_IDS, cleanMods, modEffect, modName, modOf, modRanks, modToken, modsOf, rollMod, type ZoneModId } from "./mods";
 import { makeRng } from "../rng";
 import { diceAverage } from "./rules";
+import { tierPower } from "./surfaces";
 import { createZone, stepZone } from "./zone";
-import type { ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "./types";
+import type { SurfaceKind, ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
 const base = { size: "medium", biome: "meadow", groups: 2, elevation: 1, obstacles: 1, clear: 4, party: 2, tier: 3 } as const;
 /** A map with these modifiers. `site`: the kind of place it is; left out, whatever suits the ground (which may be under a roof). */
@@ -236,7 +237,7 @@ describe("ground a modifier leaves", () => {
         const patches = Object.entries(state.surfaces);
         expect(patches.length, where).toBeGreaterThan(8);
         for (const [key, s] of patches) {
-          expect(s, where).toEqual({ kind, rounds: 99, by: null, lasting: true });
+          expect(s, where).toEqual({ kind, rounds: 99, by: null, lasting: true, ...(kind === "oil" ? {} : { power: tierPower(kind as SurfaceKind, base.tier) }) });
           const [q, r] = key.split(",").map(Number);
           const tile = state.map.tiles.find((t) => t.q === q && t.r === r)!;
           expect(solid(tile) || tile.biome === "water", where).toBe(false);
@@ -260,6 +261,6 @@ describe("ground a modifier leaves", () => {
     for (let i = 1; i <= 3; i++) state = must(state, { type: "time", now: T0 + i * MAX_CATCHUP_ROUNDS * EXPLORE_ROUND_MS });
     expect(state.surfaces[posKey(spot)]).toBeUndefined();
     expect(Object.keys(state.surfaces).sort()).toEqual(lasting);
-    for (const s of Object.values(state.surfaces)) expect(s).toEqual({ kind: "fire", rounds: 99, by: null, lasting: true });
+    for (const s of Object.values(state.surfaces)) expect(s).toEqual({ kind: "fire", rounds: 99, by: null, lasting: true, power: tierPower("fire", base.tier) });
   });
 });

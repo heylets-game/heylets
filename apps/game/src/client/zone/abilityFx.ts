@@ -140,7 +140,6 @@ export const FLOURISH: Record<string, "shield" | "sparks" | "goad" | "brand" | "
 export const SOUND_KIND: Record<string, SoundKind> = { lead_by_example: "heavy", peal: "bell", dissonance: "discord" };
 
 const ABILITY_FX: Record<string, Fx> = {
-  torch_swing: fx("melee", "#ff8a2a"),
   falling_star: fx("meteor", "#ffcf5a"),
   constellation: fx("beam", "#bcd7ff"),
   new_moon: fx("snuff", "#9aa7ff"),

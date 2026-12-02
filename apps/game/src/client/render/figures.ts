@@ -8125,11 +8125,6 @@ function drawHood(head: Part, c: string, trim?: string) {
  */
 function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolean, icon?: string): Carry {
   // Low-poly, a weapon with an icon is held as that icon's model: what is in the hand is what is in the bag.
-  // A lit torch swung as a weapon: held up and forward in the fist, so a strike swings it.
-  if (icon === "torch") {
-    drawTorch(b.heldR);
-    return { arm: -0.45, tilt: 0.15 };
-  }
   const fromIcon = lowPoly && icon ? heldGear(icon, b, trim, shield) : null;
   if (fromIcon) return fromIcon;
   const w = b.heldR;

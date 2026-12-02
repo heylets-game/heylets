@@ -10,8 +10,8 @@ import type { SurfaceKind } from "./zone/types";
 export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
-  bleeding: { name: "Bleeding", blurb: "Loses 2 HP at the start of each turn.", color: "#f87171" },
-  burning: { name: "Burning", blurb: "Loses 3 HP at the start of each turn.", color: "#fb923c" },
+  bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
+  burning: { name: "Burning", blurb: "Loses HP at the start of each turn.", color: "#fb923c" },
   stunned: { name: "Stunned", blurb: "Skips the next turn.", color: "#a78bfa" },
   guarded: { name: "Guarded", blurb: "Takes half damage until its next turn.", color: "#93c5fd" },
   taunting: { name: "Taunting", blurb: "Every enemy attack aimed at one hero goes to it instead, until its next turn.", color: "#fbbf24" },
@@ -40,7 +40,11 @@ export type StackingEffect = "bleeding" | "burning";
 export const STACKING: readonly StackingEffect[] = ["bleeding", "burning"];
 export const isStacking = (kind: string): kind is StackingEffect => (STACKING as readonly string[]).includes(kind);
 
-/** What each stack takes off its bearer at the start of each of its turns. */
+/**
+ * What each stack takes off its bearer at the start of each of its turns, before whoever lays it makes it stronger: an
+ * enemy with its tier (zone/kit.ts enemyTick), a hero with the ability's stats (zone/kit.ts dotScales), the map's own
+ * ground with the map's tier. Each stack keeps what it was laid with. How many stacks an ability leaves never grows.
+ */
 export const EFFECT_TICK: Record<StackingEffect, number> = { bleeding: 2, burning: 3 };
 
 /**
@@ -62,7 +66,7 @@ export const isSpent = (kind: string): kind is SpentEffect => (SPENT as readonly
  * a use: SPENT), or any other for the turns it says.
  */
 export type Inflict =
-  | { effect: StackingEffect | SpentEffect; /** How many stacks: 1 when not said. */ stacks?: number }
+  | { effect: StackingEffect | SpentEffect; /** How many stacks: 1 when not said. */ stacks?: number; /** Bleeding, Burning: what each stack takes a turn, as its maker grew it (EFFECT_TICK when not said). */ tick?: number }
   | { effect: Exclude<EffectKind, StackingEffect | SpentEffect>; turns: number; /** Reeling: the AP it takes off each turn (REELING_AP when not said). Weakened: what it takes off every save (WEAKENED_SAVES). */ amount?: number };
 
 // ---------- classes ----------
@@ -175,8 +179,6 @@ export interface AbilityDef {
 
 export const ABILITIES: Record<string, AbilityDef> = {
   // Bare hands: what a hero has with no weapon. Weak on purpose, and never on a weapon.
-  // A lit torch swung in the main hand (zones only): the weapon is put away while it is held.
-  torch_swing: { id: "torch_swing", element: "fire", name: "Torch Swing", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "burning" }, blurb: "A swing of a lit torch. Whoever it hits may catch fire." },
   // Paladin weapons. Mace: Bash and Recover. Greatsword: Cleave and Block. Flail: Strike and Armor Crush.
   bash: { id: "bash", name: "Bash", stat: "str", target: "enemy", damage: 8, saveOr: { effect: "prone", turns: 1 }, blurb: "A heavy blow with the mace. On a hit, the target must save or be knocked Prone." },
   recover: { id: "recover", name: "Recover", stat: "vit", target: "self", heal: 7, blurb: "Catch your breath and heal yourself a fair amount." },
@@ -192,7 +194,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   lightning_strike: { id: "lightning_strike", name: "Lightning Strike", stat: "int_stat", target: "enemy", damage: 12, saveOr: { effect: "stunned", turns: 1 }, blurb: "Lightning out of the sky: a heavy blow, 10% harder on anything Wet, and half a percent more again for each point of Dexterity. On a hit, the target must save or be Stunned." },
   // Rogue weapons. Knives: Stab and Eviscerate. Shortbow: Shot and Take Aim. Gaff Hook: Tear and Snag.
   stab: { id: "stab", name: "Stab", stat: "dex", target: "enemy", damage: 8, blurb: "A quick stab with the knives. Made with advantage, it finds a gap: 10% more damage, and half a percent more again for each point of Dexterity." },
-  eviscerate: { id: "eviscerate", name: "Eviscerate", stat: "dex", target: "enemy", damage: 14, saveOr: { effect: "bleeding" }, blurb: "Open them up with both knives: a heavy blow, and on a hit the target must save or start Bleeding, a stack more for every 10 Dexterity and every 5 Agility." },
+  eviscerate: { id: "eviscerate", name: "Eviscerate", stat: "dex", target: "enemy", damage: 14, saveOr: { effect: "bleeding" }, blurb: "Open them up with both knives: a heavy blow, and on a hit the target must save or start Bleeding, harder the more Dexterity and Agility you have." },
   bow_shot: { id: "bow_shot", name: "Shot", stat: "dex", target: "enemy", damage: 7, blurb: "An arrow from the shortbow." },
   take_aim: { id: "take_aim", name: "Take Aim", target: "self", blurb: "Steady your hand. Your next roll to hit has advantage." },
   // Ship's guns, for anyone. Pistol: Pistol Shot and Pistol Whip. Blunderbuss: Scattershot and Butt Stroke. Harpoon gun: Harpoon and Barbed Line.
@@ -202,12 +204,12 @@ export const ABILITIES: Record<string, AbilityDef> = {
   butt_stroke: { id: "butt_stroke", name: "Bludgeon", stat: "str", target: "enemy", damage: 7, saveOr: { effect: "prone", turns: 1 }, blurb: "Swing the stock at an enemy beside you. On a hit, the target must save or be knocked Prone." },
   harpoon_shot: { id: "harpoon_shot", name: "Harpoon", stat: "dex", target: "enemy", damage: 8, blurb: "Fire the harpoon up to 6 hexes. On a hit, the line hauls the target 2 hexes toward you." },
   barbed_line: { id: "barbed_line", name: "Barbed Line", stat: "dex", target: "enemy", damage: 7, saveOr: { effect: "slowed", turns: 2 }, blurb: "A barb on a short line, 3 hexes. On a hit, the target must save or be Slowed." },
-  tear: { id: "tear", name: "Tear", stat: "dex", target: "enemy", damage: 8, saveOr: { effect: "bleeding" }, blurb: "A tearing swing of the hook. On a hit, the target must save or start Bleeding, a stack more for every 10 Intelligence and every 10 Agility." },
+  tear: { id: "tear", name: "Tear", stat: "dex", target: "enemy", damage: 8, saveOr: { effect: "bleeding" }, blurb: "A tearing swing of the hook. On a hit, the target must save or start Bleeding, harder the more Intelligence and Agility you have." },
   snag: { id: "snag", name: "Snag", stat: "dex", target: "enemy", damage: 8, saveOr: { effect: "slowed", turns: 2 }, blurb: "Throw the hook at an enemy up to 3 hexes off. On a hit, the target must save or be Slowed." },
   // Druid weapons. Driftwood Staff: Thornlash and Rejuvenate. Sickle: Sea Slash and Binding Kelp. Coral Staff: Coral Burst and Restore.
   sea_slash: { id: "sea_slash", name: "Sea Slash", stat: "wis", target: "enemy", damage: 8, blurb: "A slash of the sickle with the sea behind it. On a hit, water pools under the target and under you." },
   binding_kelp: { id: "binding_kelp", name: "Binding Kelp", stat: "wis", target: "enemy", blurb: "Kelp lashes round an enemy up to 4 hexes off, no roll to hit. It must save or be Slowed for 1 turn. Standing in water, it must instead save against being Stunned for 1 turn." },
-  coral_burst: { id: "coral_burst", name: "Coral Burst", stat: "wis", target: "all_enemies", damage: 6, saveOr: { effect: "bleeding" }, blurb: "Coral bursts out in a cone 3 hexes long: 1 hex, then 2, then 3. Every enemy in it takes a little damage (half if they brace), and those that fail to brace are cut and start Bleeding, a stack more for every 10 Wisdom, 10 Vitality and 10 Agility." },
+  coral_burst: { id: "coral_burst", name: "Coral Burst", stat: "wis", target: "all_enemies", damage: 6, saveOr: { effect: "bleeding" }, blurb: "Coral bursts out in a cone 3 hexes long: 1 hex, then 2, then 3. Every enemy in it takes a little damage (half if they brace), and those that fail to brace are cut and start Bleeding, harder the more Wisdom, Vitality and Agility you have." },
   restore: { id: "restore", name: "Restore", stat: "wis", target: "ally", heal: 4, blurb: "Heal an ally (or yourself) a little and lift every harmful condition off them." },
   // Bard weapons. Lute: Dissonance and Second Wind. Bosun's Pipe: Blasting Tone and Soothing Tone. Squeeze Box: Bellows Blast and Hornpipe. Ship's Bell: Peal and Clarion Call.
   dissonance: { id: "dissonance", name: "Dissonance", stat: "int_stat", target: "enemy", damage: 7, saveOr: { effect: "fumbling", stacks: 1 }, blurb: "A note nobody can think through. On a hit, the target must save or make its next roll to hit with disadvantage." },
@@ -220,12 +222,12 @@ export const ABILITIES: Record<string, AbilityDef> = {
   clarion_call: { id: "clarion_call", name: "Clarion Call", stat: "int_stat", target: "ally", heal: 10, blurb: "A call that carries: heal an ally (or yourself) a good amount, and every ally beside them heals a fair amount too." },
   // Sage weapons. Orb: Starbeam and St. Elmo's Fire. Scepter: Water Burst and Rust Armor. Astrolabe: Moonlight and Focus Light.
   starbeam: { id: "starbeam", name: "Starbeam", stat: "wis", target: "enemy", damage: 12, blurb: "A beam of raw starlight. On a hit, the target must save or be lit with Guiding Light for 3 turns: every attack on it has advantage." },
-  st_elmos_fire: { id: "st_elmos_fire", name: "St. Elmo's Fire", stat: "wis", target: "ally", blurb: "Fire dances over an ally (or yourself) up to 4 hexes off for 3 turns. Every blow they land sets its target Burning, a stack more for every 5 Wisdom and every 10 Intelligence of yours, and one more if it would have anyway." },
+  st_elmos_fire: { id: "st_elmos_fire", name: "St. Elmo's Fire", stat: "wis", target: "ally", blurb: "Fire dances over an ally (or yourself) up to 4 hexes off for 3 turns. Every blow they land sets its target Burning, hotter the more Wisdom and Intelligence you have, and one stack more if it would have anyway." },
   water_burst: { id: "water_burst", name: "Water Burst", stat: "wis", target: "enemy", damage: 7, blurb: "A burst of seawater at an enemy up to 5 hexes off. On a hit, every other enemy beside the target is drenched for a little damage too." },
   rust_armor: { id: "rust_armor", name: "Rust Armor", stat: "wis", target: "all_enemies", damage: 7, saveOr: { effect: "sundered", turns: 3 }, blurb: "Rust spreads over 3 hexes up to 5 off. Every enemy in it takes damage (half if they brace), and those that fail to brace are Sundered: 2 less Defence for 3 turns." },
   // Astrolabe: Moonlight and Focus Light.
   moonlight: { id: "moonlight", name: "Moonlight", stat: "wis", target: "all_enemies", damage: 7, blurb: "Moonlight pours over 3 hexes up to 7 off. Every enemy in it takes damage (half if they brace), and those that fail to brace are lit with Guiding Light for 3 turns: every attack on them has advantage." },
-  focus_light: { id: "focus_light", name: "Focus Light", stat: "wis", target: "enemy", damage: 4, blurb: "A thin focused beam at an enemy up to 5 hexes off. If it is lit by Guiding Light, a hit also sets it Burning, a stack more for every 10 Wisdom and every 5 Intelligence." },
+  focus_light: { id: "focus_light", name: "Focus Light", stat: "wis", target: "enemy", damage: 4, blurb: "A thin focused beam at an enemy up to 5 hexes off. If it is lit by Guiding Light, a hit also sets it Burning, hotter the more Wisdom and Intelligence you have." },
   // Warden weapons. Bell-Buoy Maul: Sturdy Blow and Stand Strong. Foghorn Axe: Disarming Chop and Guard. Boarding Pike: Goading Strike and Throw Pike.
   sturdy_blow: { id: "sturdy_blow", name: "Sturdy Blow", stat: "str", target: "enemy", damage: 8, blurb: "A heavy, careful blow with the maul. Hit or miss, you gain a shield of 2, and 1 more for every 8 Vitality, on top of any you have, until it is spent or the fight ends." },
   stand_strong: { id: "stand_strong", name: "Stand Strong", stat: "vit", target: "self", blurb: "Plant your feet. A shield of 2, and 1 more for every 4 Vitality, and half as much again for each enemy beside you, on top of any you have, until it is spent or the fight ends." },
@@ -248,7 +250,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   // Paladin. The two auras are conditions on the Paladin in a fight (zone/kit.ts AURAS).
   beacon_aura: { id: "beacon_aura", name: "Beacon Aura", target: "self", blurb: "For 4 turns you shine: you light the dark around you, and you and allies within 2 hexes get +2 to hit." },
   healing_aura: { id: "healing_aura", name: "Healing Aura", stat: "vit", target: "self", blurb: "For 4 turns, at the start of each of your turns, you and every ally within 2 hexes heal a little, 1 more for every 8 of your Vitality and Wisdom together." },
-  branding_strike: { id: "branding_strike", element: "fire", name: "Branding Strike", stat: "str", target: "enemy", damage: 11, targetEffect: { effect: "burning" }, blurb: "A searing blow that hits harder than most, and sets the target Burning." },
+  branding_strike: { id: "branding_strike", element: "fire", name: "Branding Strike", stat: "str", target: "enemy", damage: 11, targetEffect: { effect: "burning" }, blurb: "A searing blow that hits harder than most, and sets the target Burning, hotter the more Wisdom you have." },
   soothing_rain: { id: "soothing_rain", name: "Soothing Rain", stat: "int_stat", target: "ally", blurb: "A rain cloud over 3 hexes for 3 turns. It lays water under itself, and heals your side a little as it comes (more with Intelligence), as each of you starts a turn in it, and the first time on a turn each of you walks into it." },
   chain_lightning: { id: "chain_lightning", name: "Chain Lightning", stat: "int_stat", target: "enemy", damage: 4.5, blurb: "Lightning strikes an enemy, then leaps to the nearest enemy within 2 hexes it has not struck yet, and on, to every one it can reach. Each braces for half. 10% more to anything Wet, and half a percent more again for each point of Dexterity." },
   roar_of_thunder: { id: "roar_of_thunder", name: "Roar of Thunder", stat: "int_stat", target: "enemy", saveOr: { effect: "stunned", turns: 1 }, blurb: "A thunderclap that never misses: the enemy is thrown a hex back from you, and must save or be Stunned." },
@@ -272,11 +274,11 @@ export const ABILITIES: Record<string, AbilityDef> = {
   windgod_shanty: { id: "windgod_shanty", name: "Wind-god's Shanty", target: "self", blurb: "Strike up a shanty to the wind-god for 4 turns: you and every ally within 2 hexes move 1 further for each AP of movement and cannot be Slowed. An ally in it can join the song (1 AP, once): it reaches a hex further, they Disengage (no blows drawn moving away this turn), and everyone in it moves 1 further for each AP until your next turn. One shanty at a time." },
   chorus: { id: "chorus", name: "Chorus", stat: "int_stat", target: "all_enemies", damage: 8, targetEffect: { effect: "slowed", turns: 2 }, blurb: "A roar of voices over 7 hexes: every enemy in it is struck (half if they brace) and those who fail are Slowed. Your allies in it are not hurt: each one sings along, for +3 damage." },
   lead_by_example: { id: "lead_by_example", name: "Lead by Example", stat: "int_stat", target: "enemy", damage: 13, blurb: "A heavy blow of sound at an enemy. If it lands, the ally nearest the target is Inspired: advantage on their next attack." },
-  falling_star: { id: "falling_star", element: "fire", name: "Falling Star", stat: "wis", target: "enemy", damage: 13, targetEffect: { effect: "burning" }, blurb: "Bring a star down on an enemy up to 7 hexes off: a heavy blow that, if it lands, sets them Burning and lights them with Guiding Light for 3 turns (every attack on them has advantage)." },
+  falling_star: { id: "falling_star", element: "fire", name: "Falling Star", stat: "wis", target: "enemy", damage: 13, targetEffect: { effect: "burning" }, blurb: "Bring a star down on an enemy up to 7 hexes off: a heavy blow that, if it lands, sets them Burning, hotter the more Wisdom and Intelligence you have, and lights them with Guiding Light for 3 turns (every attack on them has advantage)." },
   constellation: { id: "constellation", name: "Constellation", stat: "wis", target: "self", damage: 5, blurb: "Set a star on a hex up to 5 off and draw lines of starlight from it to the nearest ally within 4 hexes (you too), from them to the next, and on through every ally it can reach. Your side is untouched; every enemy under the star or a line takes a little damage and is lit with Guiding Light for 3 turns." },
   new_moon: { id: "new_moon", name: "New Moon", stat: "wis", target: "all_enemies", damage: 15, blurb: "Put out every Guiding Light at once, wherever it is: each enemy that was lit takes heavy damage, no roll to dodge it." },
   chart_a_course: { id: "chart_a_course", name: "Chart a Course", target: "self", blurb: "Mark a hex up to 8 off with a red X for 4 turns: you and your allies move 1 further for each AP of movement, on steps that bring you nearer the mark. A new mark takes the place of the old." },
-  north_star: { id: "north_star", name: "North Star", stat: "wis", target: "ally", damage: 9, blurb: "Make an ally (or yourself) the north star for 3 turns: every enemy beside them is struck, no roll, and lit with Guiding Light, and every blow they land sets its target Burning (one stack more if it would have anyway)." },
+  north_star: { id: "north_star", name: "North Star", stat: "wis", target: "ally", damage: 9, blurb: "Make an ally (or yourself) the north star for 3 turns: every enemy beside them is struck, no roll, and lit with Guiding Light, and every blow they land sets its target Burning, hotter the more Wisdom and Intelligence you have (one stack more if it would have anyway)." },
   against_the_waves: { id: "against_the_waves", name: "Endure", stat: "vit", target: "self", selfEffect: { effect: "guarded", turns: 1 }, blurb: "Dig in and endure: a high shield of 5, and 1 more for every 4 Vitality, which takes the damage of blows before HP does until it is spent or the fight ends, and you are Guarded (half damage) until your next turn." },
   overwhelm: { id: "overwhelm", name: "Overwhelm", stat: "str", target: "enemy", blurb: "Throw your weight at an enemy beside you, an attack that does no harm: on a hit, it is driven 2 hexes back. Driven into a wall, rock or anything else nobody can pass, it is Stunned and loses its next turn." },
   fortify: { id: "fortify", name: "Fortify", target: "self", blurb: "Raise a wall 3 hexes long, up to 5 off, bowed toward you, for 3 rounds. Nobody gets through it. Your side sees and shoots over it, and has +1 Defence standing beside it; the enemy cannot see through it at all." },
@@ -285,11 +287,11 @@ export const ABILITIES: Record<string, AbilityDef> = {
   curse_of_drowning: { id: "curse_of_drowning", name: "Curse of Drowning", stat: "int_stat", target: "enemy", damage: 8, targetEffect: { effect: "slowed", turns: 2 }, blurb: "Curse an enemy up to 5 hexes off. It is struck, no roll, and Slowed for 2 turns, and for 3 turns it takes a stack of Drowning whenever it starts or ends a turn standing in water." },
   summon_sunken_sailors: { id: "summon_sunken_sailors", name: "Summon Sunken Sailors", stat: "int_stat", target: "self", blurb: "Call two drowned sailors up onto a hex up to 3 off and the hex beside it: a cutlass, who can take a beating and hits harder, and a gunner, whose pistol reaches 4 hexes. They are yours to play, on your turn, till the fight is over; calling them again sends the first two away." },
   red_sky_at_morning: { id: "red_sky_at_morning", name: "Red Sky at Morning", target: "all_enemies", blurb: "Turn the sky red over 19 hexes up to 5 off: every enemy under it reads the omen, and attacks with disadvantage for 3 turns." },
-  unholy_waters: { id: "unholy_waters", name: "Unholy Waters", stat: "int_stat", target: "all_enemies", blurb: "Flood 7 hexes up to 5 off with water for 3 turns, bar the hexes enemies stand on: those burst into flame under them instead, for 2. The flames burn hotter with your Intelligence and Dexterity, and leave more Burning." },
+  unholy_waters: { id: "unholy_waters", name: "Unholy Waters", stat: "int_stat", target: "all_enemies", blurb: "Flood 7 hexes up to 5 off with water for 3 turns, bar the hexes enemies stand on: those burst into flame under them instead, for 2. The flames, and the Burning they leave, are hotter the more Intelligence and Dexterity you have." },
   the_black_spot: { id: "the_black_spot", name: "The Black Spot", target: "enemy", blurb: "Press the Black Spot on an enemy up to 5 hexes off, no roll, for 4 turns: it attacks with disadvantage, and takes a stack of Drowning at the end of each of its turns. If it falls before the Spot runs out, the Spot passes to the nearest of its side." },
   sailor_pistol: { id: "sailor_pistol", name: "Pistol", stat: "int_stat", target: "enemy", damage: 7, blurb: "A drowned gunner's pistol, somehow still dry enough to fire. Reaches 4 hexes." },
   sailor_scimitar: { id: "sailor_scimitar", name: "Scimitar", stat: "int_stat", target: "enemy", damage: 8, blurb: "A drowned sailor's scimitar, rusted but sharp enough." },
-  stoke_the_fire: { id: "stoke_the_fire", element: "fire", name: "Stoke the Fire", stat: "str", target: "all_enemies", damage: 6, saveOr: { effect: "burning", stacks: 1 }, blurb: "Flame bursts off you: every enemy beside you takes damage (half if they brace), and those that fail to brace are set Burning, a stack more for every 8 Wisdom." },
+  stoke_the_fire: { id: "stoke_the_fire", element: "fire", name: "Stoke the Fire", stat: "str", target: "all_enemies", damage: 6, saveOr: { effect: "burning", stacks: 1 }, blurb: "Flame bursts off you: every enemy beside you takes damage (half if they brace), and those that fail to brace are set Burning, hotter the more Wisdom you have." },
 };
 
 export interface WeaponDef {

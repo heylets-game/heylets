@@ -2095,7 +2095,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // The Maps tab (dev toolbox) can change these: it is told who they are and what they have.
   const mineKey = mine.map((u) => `${u.id}:${u.kind}:${u.level}:${u.outfit?.main_hand?.ref}:${u.abilities.join(",")}`).join("|");
   useEffect(() => {
-    setZoneDev({ heroes: mine.filter((u) => !u.summon && !!state && (ownHero(state, u.id) || ownHero(state, u.controller))).map((u) => ({ id: u.id, name: u.name, classId: u.kind, level: u.level, weapon: u.outfit?.main_hand?.ref, abilities: u.torchHand === "main" ? (u.stowed ?? []) : u.abilities })) });
+    setZoneDev({ heroes: mine.filter((u) => !u.summon && !!state && (ownHero(state, u.id) || ownHero(state, u.controller))).map((u) => ({ id: u.id, name: u.name, classId: u.kind, level: u.level, weapon: u.outfit?.main_hand?.ref, abilities: u.abilities })) });
   }, [mineKey]);
   const flags = { aiOff: !!state?.aiOff, undying: !!state?.undying, calmSea: !!state?.calmSea, timerOff: !!state?.timerOff, heroesIdle: !!state?.heroesIdle, sandbox: !!state?.sandbox };
   useEffect(() => setZoneDev({ flags }), [flags.aiOff, flags.undying, flags.calmSea, flags.timerOff, flags.heroesIdle, flags.sandbox]);
@@ -2278,7 +2278,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // What lies round the land: the sea, or a void it floats over.
       backdrop: (state.scene?.backdrop as BackdropKind | undefined) ?? "sea",
       // A lit torch is held in the off hand, where a shield would be.
-      heroes: picture.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: u.kind, pos: shownAt.get(u.id) ?? u.pos, name: u.name, outfit: u.torch ? { ...u.outfit, [u.torchHand === "main" ? "main_hand" : "off_hand"]: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u), down: u.down, prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "invisible"), active: turn(u.id) })),
+      heroes: picture.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: u.kind, pos: shownAt.get(u.id) ?? u.pos, name: u.name, outfit: u.torch ? { ...u.outfit, off_hand: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u), down: u.down, prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "invisible"), active: turn(u.id) })),
       // What the dark hides is not drawn: out of a fight the server does not even send it.
       // The fallen lie where they fell, to be searched (the picture's own, while it still has them, are drawn over these).
       // One lost to a pit is not drawn at all.
@@ -3792,8 +3792,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         <InventoryScreen
           // Whose bag it is: another of the party selected opens theirs in its place.
           key={me.player.id}
-          // A lit torch in a hand is shown in that hand's slot, and put away from there. Your own hero's only: the bag is theirs.
-          torch={act.id === selfId && act.torch ? { hand: act.torchHand === "main" ? "main" : "off", rounds: act.torch, stow: stowTorch, why: handWhy } : undefined}
+          // A lit torch is shown in the off hand's slot, and put away from there. Your own hero's only: the bag is theirs.
+          torch={act.id === selfId && act.torch ? { rounds: act.torch, stow: stowTorch, why: handWhy } : undefined}
           me={me}
           onIsland
           // Gear changed here is gear changed on the map: the server reads the hero again (and leaves them be in a fight).
@@ -3878,12 +3878,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         plaque={foe ? { tag: "T", n: unitTier(foe), name: `${foe.name}, tier ${unitTier(foe)}`, line: "Click to change its tier", onClick: () => setTierOf((open) => (open === foe.id ? null : foe.id)) } : undefined}
         onSlotMove={foe ? undefined : (from, to) => arrange(moveSlot(bar, from, to))}
         onSlotMenu={foe ? undefined : (index) => setBarMenu((open) => (open === index ? null : index))}
-        // Either hand takes a lit torch: put one there to light it. In the main hand it is swung as a weapon.
+        // The off hand takes a lit torch: put one there to light it.
         torch={{
           rounds: act.torch ?? null,
-          hand: act.torchHand === "main" ? "main" : "off",
           carried: act.items.torch ?? 0,
-          light: !act.torch && (act.items.torch ?? 0) > 0 && !act.down && handFree ? (hand) => reachFor({ type: "light", unit: act.id, ...(hand === "main" ? { hand } : {}) }, ITEM_AP.light, null) : undefined,
+          light: !act.torch && (act.items.torch ?? 0) > 0 && !act.down && handFree ? () => reachFor({ type: "light", unit: act.id }, ITEM_AP.light, null) : undefined,
           stow: stowTorch,
           why: handWhy,
         }}

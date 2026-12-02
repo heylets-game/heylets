@@ -8,7 +8,7 @@
 //     more work than adding it to those tables;
 //   - what one step of a map adds to whose book (`bestiaryMarks`), for the map's room to write down.
 
-import { EFFECT_INFO, ENEMIES, type Inflict } from "./content";
+import { EFFECT_INFO, EFFECT_TICK, ENEMIES, isStacking, type Inflict } from "./content";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
 import { CONDITION_INFO, abilityStrikes, enemyDefence, enemyHp, enemyRegen, enemySave, retortDice, unitTier, type EnemyStrike } from "./zone/kit";
 import { hiddenEnemies } from "./zone/light";
@@ -81,7 +81,9 @@ const hexes = (n: number) => plural(n, "hex", "hexes");
 function inflictText(inflict: Inflict): string {
   const name = EFFECT_INFO[inflict.effect].name;
   if ("turns" in inflict) return `${name} for ${plural(inflict.turns, "turn")}`;
-  return inflict.stacks && inflict.stacks > 1 ? `${inflict.stacks} stacks of ${name}` : name;
+  const many = inflict.stacks && inflict.stacks > 1;
+  const tick = isStacking(inflict.effect) ? ` (${inflict.tick ?? EFFECT_TICK[inflict.effect]} HP a turn${many ? " each" : ""})` : "";
+  return `${many ? `${inflict.stacks} stacks of ` : ""}${name}${tick}`;
 }
 
 /** The hexes an ability lands on, for each shape it can be spread over (geometry.ts Spread): a new shape gets its phrase here. */
@@ -117,7 +119,8 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   else if (!def.summon && !def.rally) parts.push(range > 1 ? `range ${range}` : "up close");
   // What it leaves.
   if (def.field?.slows) parts.push(`whoever it catches is ${EFFECT_INFO.slowed.name} for that turn`);
-  if (def.saveOr) parts.push(`save or ${inflictText(def.saveOr)}`);
+  const left = strike?.saveOr ?? def.saveOr;
+  if (left) parts.push(`save or ${inflictText(left)}`);
   if (def.tether) parts.push(`held within ${hexes(def.tether.reach)} for ${plural(def.tether.turns, "turn")}`);
   if (def.push) parts.push(`knocks back ${hexes(def.push === true ? 1 : def.push)}`);
   if (def.splash) parts.push("batters whoever stands beside the target");

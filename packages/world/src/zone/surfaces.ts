@@ -10,15 +10,15 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
 import { addCondition, addStacks, has, inPlay, saveRoll, tick, type Ctx } from "./engine";
-import { rollDice, type Dice } from "./rules";
+import { diceAverage, rollDice, type Dice } from "./rules";
 import { flies, hovers, traitOf, solid, span } from "./geometry";
 import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit } from "./types";
-import { ENEMIES } from "../content";
-import { TORCH_HELD_ROUNDS } from "./kit";
+import { EFFECT_TICK, ENEMIES, isStacking } from "../content";
+import { CONDITION_INFO, ENEMY_TIER_GROWTH, TORCH_HELD_ROUNDS, enemyTick, hpScale, tierAdd, unitTier } from "./kit";
 
 export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; color: string }> = {
   poison: { name: "Poison", blurb: "Hurts and Poisons whoever enters it or starts a turn in it. Fire sets it off.", color: "#84cc16" },
-  fire: { name: "Fire", blurb: "Whoever enters it or starts a turn in it takes 2 damage and a stack of Burning. Water puts it out.", color: "#f97316" },
+  fire: { name: "Fire", blurb: "Whoever enters it or starts a turn in it takes 2 damage and is set Burning; more fire starts that Burning over, at the hotter of the two, but doesn't add to it. Water puts it out.", color: "#f97316" },
   oil: { name: "Oil", blurb: "Slick: costs one more to cross. A spark turns every hex of it to fire.", color: "#57534e" },
   water: { name: "Water", blurb: "Leaves whoever crosses it Wet. Cold freezes it.", color: "#38bdf8" },
   ice: { name: "Ice", blurb: "Save or fall Prone and stop. Fire melts it.", color: "#bae6fd" },
@@ -59,17 +59,52 @@ const SPREAD_FIRE_ROUNDS = 2;
  * What each kind of ground does to whoever is caught in it, before what its maker grew it by (GroundSurface `power`):
  * `damage` (a number, or dice to roll), `applies` (a condition and how much of it: stacks, or turns), `dc` for one it is
  * saved against (ice: Agility, or Prone). Ground that is not here does none of these (oil, web: their own rules).
+ * `tiered`: the map's own, and an enemy's, grows with their tier (tierPower).
  */
-export const GROUND: Partial<Record<SurfaceKind, { damage?: number | Dice; applies?: { kind: Condition; amount: number }; dc?: number }>> = {
-  fire: { damage: 2, applies: { kind: "burning", amount: 1 } },
-  poison: { damage: { n: 1, d: 4, plus: 0 }, applies: { kind: "poisoned", amount: 2 } },
+export const GROUND: Partial<Record<SurfaceKind, { damage?: number | Dice; applies?: { kind: Condition; amount: number }; dc?: number; tiered?: boolean }>> = {
+  fire: { damage: 2, applies: { kind: "burning", amount: 1 }, tiered: true },
+  poison: { damage: { n: 1, d: 4, plus: 0 }, applies: { kind: "poisoned", amount: 2 }, tiered: true },
   water: { applies: { kind: "wet", amount: 2 } },
   slime: { applies: { kind: "slowed", amount: 1 } },
-  ice: { dc: 12, applies: { kind: "prone", amount: 1 } },
+  ice: { dc: 12, applies: { kind: "prone", amount: 1 }, tiered: true },
 };
 
 /** What fire does to whoever enters it or starts a turn in it, besides its Burning (GROUND.fire). */
 export const FIRE_TILE_DAMAGE = GROUND.fire!.damage as number;
+
+/**
+ * What `tiered` ground is grown by at a tier: its damage, and what the Burning it leaves takes a turn, go up as
+ * enemies' HP does (kit.ts hpScale), so it takes about the same share of their health at every tier; the Burning an
+ * enemy's leaves (`laid`) goes up as that of its abilities does instead (enemyTick). How many stacks or turns it
+ * leaves never grows. The save it asks (ice) goes up as the saves against
+ * enemies' abilities do (ENEMY_TIER_GROWTH.potency). Undefined for ground that does not grow.
+ */
+export function tierPower(kind: SurfaceKind, tier: number, laid: "map" | "enemy" = "map"): GroundPower | undefined {
+  const of = GROUND[kind];
+  if (!of?.tiered) return undefined;
+  // (`|| 0`: never -0.)
+  const more = (base: number) => Math.round(base * (hpScale(undefined, tier) - 1)) || 0;
+  const power: GroundPower = {
+    ...(of.damage !== undefined ? { damage: more(typeof of.damage === "number" ? of.damage : diceAverage(of.damage)) } : {}),
+    ...(of.applies && isStacking(of.applies.kind) ? { tick: laid === "enemy" ? enemyTick(of.applies.kind, tier) - EFFECT_TICK[of.applies.kind] : more(EFFECT_TICK[of.applies.kind]) } : {}),
+    ...(of.dc !== undefined ? { dc: tierAdd(ENEMY_TIER_GROWTH.potency, tier) } : {}),
+  };
+  return Object.values(power).some((n) => n) ? power : undefined;
+}
+
+/** A new map's own ground, grown to the map's tier (tierPower). */
+export const tierGround = (surfaces: Record<string, GroundSurface>, tier: number): Record<string, GroundSurface> =>
+  Object.fromEntries(Object.entries(surfaces).map(([key, s]) => {
+    const power = s.power ?? tierPower(s.kind, tier);
+    return [key, power ? { ...s, power } : s];
+  }));
+
+/** What ground is grown by when whoever lays it does not say: an enemy's by its tier, nobody's by the map's, a hero's not at all. */
+function laidPower(state: Ctx["state"], kind: SurfaceKind, by: string | null): GroundPower | undefined {
+  if (by === null) return tierPower(kind, state.options.tier);
+  const unit = state.units.find((u) => u.id === by);
+  return unit?.side === "enemy" ? tierPower(kind, unitTier(unit), "enemy") : undefined;
+}
 
 /** What `kind` of ground hurts with, grown by `power`: its number, or its dice rolled. 0 for ground that does no harm. */
 function groundHurt(ctx: Ctx, kind: SurfaceKind, power: GroundPower | undefined): number {
@@ -78,32 +113,27 @@ function groundHurt(ctx: Ctx, kind: SurfaceKind, power: GroundPower | undefined)
   return Math.max(0, (typeof base === "number" ? base : rollDice(ctx.rng, base)) + (power?.damage ?? 0));
 }
 
-/** How much of what `kind` of ground leaves it leaves, grown by `power`: never less than 1. */
-const groundApplies = (kind: SurfaceKind, power: GroundPower | undefined): number => Math.max(1, (GROUND[kind]?.applies?.amount ?? 1) + (power?.applies ?? 0));
-
-/** How what a kind of ground leaves is counted, for its bonus line (groundBonusText). */
-const APPLIES_AS: Partial<Record<Condition, string>> = {
-  burning: "stacks of Burning",
-  poisoned: "turns of Poisoned",
-  wet: "turns of Wet",
-  slowed: "turns of Slowed",
-  prone: "turns of Prone",
-};
+/** How much of what `kind` of ground leaves it leaves: stacks, or turns. */
+const groundApplies = (kind: SurfaceKind): number => GROUND[kind]?.applies?.amount ?? 1;
 
 /**
  * What a hex of ground does over what its kind always does, from whoever laid it (GroundSurface `power`), as a line for
- * its hover card: "Stronger for its maker: +3 damage, +2 stacks of Burning." Undefined for ground as its kind is.
+ * its hover card: "Stronger for whoever laid it: +3 damage, +2 a turn from its Burning." Nobody's (`by` null) goes by the
+ * map's tier, and says so. Undefined for ground as its kind is.
  */
-export function groundBonusText(ground: Pick<GroundSurface, "kind" | "power">): string | undefined {
+export function groundBonusText(ground: Pick<GroundSurface, "kind" | "power"> & Partial<Pick<GroundSurface, "by">>): string | undefined {
   const p = ground.power;
   if (!p) return undefined;
   const of = GROUND[ground.kind];
+  // As it is when laid: a hero's is kept finer than a whole point, and rounded then (addStacks).
+  const tick = Math.round(p.tick ?? 0);
   const parts = [
     p.damage && of?.damage !== undefined ? `${p.damage > 0 ? "+" : ""}${p.damage} damage` : "",
-    p.applies && of?.applies ? `${p.applies > 0 ? "+" : ""}${p.applies} ${APPLIES_AS[of.applies.kind] ?? of.applies.kind}` : "",
+    tick && of?.applies ? `${tick > 0 ? "+" : ""}${tick} a turn from its ${CONDITION_INFO[of.applies.kind].name}` : "",
     p.dc && of?.dc !== undefined ? `${p.dc > 0 ? "+" : ""}${p.dc} to the save against it` : "",
   ].filter(Boolean);
-  return parts.length > 0 ? `Stronger for whoever laid it: ${parts.join(", ")}.` : undefined;
+  const way = Object.values(p).some((n) => n > 0) ? "Stronger" : "Weaker";
+  return parts.length > 0 ? `${way} ${ground.by === null ? "at this map's tier" : "for whoever laid it"}: ${parts.join(", ")}.` : undefined;
 }
 
 /** What a save against `kind` of ground must reach, grown by `power`. */
@@ -126,16 +156,16 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
   const sure = traitOf(unit, "sure_footed") > 0;
   if (kind === "poison") {
     tick(ctx, unit, "poison", groundHurt(ctx, kind, power));
-    addCondition(ctx, unit, "poisoned", groundApplies(kind, power));
+    addCondition(ctx, unit, "poisoned", groundApplies(kind));
   } else if (kind === "fire") {
-    // A little at once, and Burning every time it does.
+    // A little every time, and Burning only up to what it leaves: more fire does not pile it up (addStacks).
     tick(ctx, unit, "fire", groundHurt(ctx, kind, power));
-    addStacks(ctx, unit, "burning", groundApplies(kind, power), { ground: at });
+    addStacks(ctx, unit, "burning", groundApplies(kind), { tick: EFFECT_TICK.burning + (power?.tick ?? 0), from: { ground: at } });
   } else if (kind === "water") {
-    addCondition(ctx, unit, "wet", groundApplies(kind, power));
+    addCondition(ctx, unit, "wet", groundApplies(kind));
   } else if (kind === "slime" && moving && !sure) {
     // Already Slowed: each further hex of it changes nothing, so nothing is said (no word, no pause, step after step).
-    if (!has(unit, "slowed")) addCondition(ctx, unit, "slowed", groundApplies(kind, power));
+    if (!has(unit, "slowed")) addCondition(ctx, unit, "slowed", groundApplies(kind));
   } else if (HOLDS[kind] && (moving || HOLDS[kind].standing)) {
     // At home on it, quicker; anyone else, slower. Only for the turn it is in (or starting): out of it, its next turn
     // is its own pace again, as in a Slowing Field.
@@ -149,7 +179,7 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
     if (c) delete c.fresh;
   } else if (kind === "ice" && moving && !sure) {
     if (!saveRoll(ctx, unit, "agi", groundDc(kind, power), "Keep your feet").ok) {
-      addCondition(ctx, unit, "prone", groundApplies(kind, power));
+      addCondition(ctx, unit, "prone", groundApplies(kind));
       return true;
     }
   }
@@ -213,17 +243,19 @@ function joined(surfaces: Record<string, GroundSurface>, grid: Ctx["state"]["map
  *
  * Whoever is standing on a hex that changed is acted on by what it now holds. What is laid carries `power`, what its
  * maker grew it by (GroundSurface `power`), and so does a fire it sets running through oil or poison; what it turns
- * into otherwise (fire on ice leaving water) is as its kind always is.
+ * into otherwise (fire on ice leaving water) is as its kind always is. No `power` given: an enemy's ground, and
+ * nobody's, goes by tier (laidPower). Oil fed to a fire leaves it burning as hot as it was.
  */
 export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, rounds: number, by: string | null, power?: GroundPower): void {
   const { surfaces, map } = ctx.state;
   /** What each touched hex ends up holding. */
   const changed = new Map<string, { pos: HexPos; kind: SurfaceKind | null }>();
   const burst = new Map<string, HexPos>();
-  const grown = power && Object.values(power).some((n) => n) ? power : undefined;
-  const set = (pos: HexPos, to: SurfaceKind | null, life = rounds) => {
+  const given = power ?? laidPower(ctx.state, kind, by);
+  const grown = given && Object.values(given).some((n) => n) ? given : undefined;
+  const set = (pos: HexPos, to: SurfaceKind | null, life = rounds, heat = to === kind ? grown : undefined) => {
     const key = posKey(pos);
-    if (to) surfaces[key] = { kind: to, rounds: life, by, ...(to === kind && grown ? { power: { ...grown } } : {}) };
+    if (to) surfaces[key] = { kind: to, rounds: life, by, ...(heat ? { power: { ...heat } } : {}) };
     else delete surfaces[key];
     changed.set(key, { pos, kind: to });
   };
@@ -250,7 +282,7 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
       if (there === "fire") burst.set(posKey(pos), pos);
       else if (there !== "water") set(pos, "poison");
     } else if (kind === "oil") {
-      if (there === "fire") set(pos, "fire", Math.max(rounds, surfaces[posKey(pos)]!.rounds + 1));
+      if (there === "fire") set(pos, "fire", Math.max(rounds, surfaces[posKey(pos)]!.rounds + 1), surfaces[posKey(pos)]!.power);
       else set(pos, "oil");
     } else if (kind === "ice") {
       if (there === "fire") set(pos, "water", 2);
@@ -323,7 +355,7 @@ export function tickLights(ctx: Ctx): void {
     if (!u.torch) continue;
     u.torch -= 1;
     if (u.torch <= 0) {
-      letGoTorch(u);
+      delete u.torch;
       ctx.events.push({ t: "torch_out", id: u.id });
     }
   }
@@ -360,15 +392,10 @@ export function pickUpTorch(ctx: Ctx, unit: Unit, at: HexPos): void {
   ctx.events.push({ t: "took_torch", id: unit.id, at, stowed });
 }
 
-/** Light a torch to hold, from the pack. In the main hand the weapon is put away and the torch is swung instead. */
-export function lightTorch(ctx: Ctx, unit: Unit, hand?: "main"): void {
+/** Light a torch from the pack, to hold in the off hand. */
+export function lightTorch(ctx: Ctx, unit: Unit): void {
   unit.items.torch = (unit.items.torch ?? 0) - 1;
   unit.torch = TORCH_HELD_ROUNDS;
-  if (hand === "main") {
-    unit.torchHand = "main";
-    unit.stowed = unit.abilities;
-    unit.abilities = ["torch_swing"];
-  }
   ctx.events.push({ t: "lit", id: unit.id });
 }
 
@@ -381,20 +408,12 @@ export function checkStow(unit: Unit): string | null {
 
 /**
  * Put out the torch in a hand and stow it in the pack (as good as new, as one picked up with a hand full is):
- * a weapon put away for it, or a shield set aside, is taken up again.
+ * a shield set aside for it is taken up again.
  */
 export function stowTorch(ctx: Ctx, unit: Unit): void {
-  letGoTorch(unit);
+  delete unit.torch;
   unit.items.torch = (unit.items.torch ?? 0) + 1;
   ctx.events.push({ t: "torch_stowed", id: unit.id });
-}
-
-/** The torch in a hand is gone (burnt out, thrown, or put away): a weapon put away for it is taken up again. */
-export function letGoTorch(unit: Unit): void {
-  delete unit.torch;
-  if (unit.torchHand === "main") unit.abilities = unit.stowed ?? unit.abilities;
-  delete unit.torchHand;
-  delete unit.stowed;
 }
 
 /** Cold touches a hex: water on it freezes. */

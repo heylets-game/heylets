@@ -40,7 +40,7 @@ export function drowningAtStart(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
   if (cursedInWater(ctx.state, unit)) drown(ctx, unit, 1, { condition: "drowning_curse" });
   const stacks = drowningStacks(unit);
-  if (stacks > 0) tick(ctx, unit, "drowning", drowningDamage(unit, stacks), stacks);
+  if (stacks > 0) tick(ctx, unit, "drowning", drowningDamage(unit, stacks), { stacks });
 }
 
 /** With its turn underway and its budget set: it holds its breath, or loses ACTION_AP of its AP. */

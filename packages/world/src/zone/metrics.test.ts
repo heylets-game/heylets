@@ -97,24 +97,24 @@ describe("a fight's tally", () => {
     tallyStep(prev, next, [
       { t: "fight_start", units: ["ann", "bo", foe] },
       { t: "used", id: "ann", what: "rend", name: "Rend", ability: "rend" },
-      { t: "condition", target: foe, kind: "bleeding", rounds: 3, amount: 5, added: 5 },
+      { t: "condition", target: foe, kind: "bleeding", rounds: 3, amount: 5, added: 5, laid: [1, 2, 3, 4, 5] },
       { t: "used", id: "bo", what: "nick", name: "Nick", ability: "nick" },
-      { t: "condition", target: foe, kind: "bleeding", rounds: 3, amount: 6, added: 1 },
+      { t: "condition", target: foe, kind: "bleeding", rounds: 3, amount: 6, added: 1, laid: [6] },
     ]);
     const later = structuredClone(next);
     const [fight] = tallyStep(next, later, [
       { t: "round", n: 2 },
-      // All six tick, two HP a stack: Ann's five keep counting for her on the turns the sixth gave them.
-      { t: "tick", target: foe, kind: "bleeding", amount: 12, stacks: 6 },
-      // A heal closed the oldest stack (one of Ann's): five tick, four of hers and Bo's one.
-      { t: "tick", target: foe, kind: "bleeding", amount: 10, stacks: 5 },
+      // All six tick, two HP for each of Ann's and seven for Bo's: hers keep counting for her on the turns the sixth gave them.
+      { t: "tick", target: foe, kind: "bleeding", amount: 17, parts: [1, 2, 3, 4, 5, 6].map((id) => ({ id, tick: id === 6 ? 7 : 2 })) },
+      // A heal closed the worst (Bo's): only Ann's tick.
+      { t: "tick", target: foe, kind: "bleeding", amount: 10, parts: [1, 2, 3, 4, 5].map((id) => ({ id, tick: 2 })) },
       { t: "fight_end", outcome: "victory" },
     ], [{ at: 1, ids: [foe] }]);
     const ann = fight.units.find((u) => u.id === "ann")!;
     const bo = fight.units.find((u) => u.id === "bo")!;
-    expect(ann.abilities.rend).toMatchObject({ damage: 18, instances: 2, conditions: { bleeding: 1 } });
-    expect(bo.abilities.nick).toMatchObject({ damage: 4, instances: 2, conditions: { bleeding: 1 } });
-    expect(ann.dealt + bo.dealt).toBe(22);
+    expect(ann.abilities.rend).toMatchObject({ damage: 20, instances: 2, conditions: { bleeding: 1 } });
+    expect(bo.abilities.nick).toMatchObject({ damage: 7, instances: 1, conditions: { bleeding: 1 } });
+    expect(ann.dealt + bo.dealt).toBe(27);
   });
 
   it("credits stacks laid by a curse to whoever laid the curse, and stacks from the ground to whoever laid the ground", () => {
@@ -130,9 +130,9 @@ describe("a fight's tally", () => {
     const later = structuredClone(next);
     // The bandit's turn: nobody is acting, but the curse and the ground are Ann's doing.
     const [fight] = tallyStep(next, later, [
-      { t: "condition", target: foe, kind: "burning", rounds: 3, amount: 1, added: 1, from: { ground: at(6, 6) } },
+      { t: "condition", target: foe, kind: "burning", rounds: 3, amount: 1, added: 1, laid: [1], from: { ground: at(6, 6) } },
       { t: "condition", target: foe, kind: "drowning", rounds: 3, amount: 1, added: 1, from: { condition: "black_spot" } },
-      { t: "tick", target: foe, kind: "burning", amount: 3, stacks: 1 },
+      { t: "tick", target: foe, kind: "burning", amount: 3, parts: [{ id: 1, tick: 3 }] },
       { t: "tick", target: foe, kind: "drowning", amount: 2, stacks: 1 },
       { t: "fight_end", outcome: "victory" },
     ], [{ at: 0, ids: [foe] }]);

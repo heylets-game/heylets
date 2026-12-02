@@ -9,7 +9,7 @@
 import { PASSIVE_TUNING } from "../gear";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import type { StatKey } from "@gantt-quest/core";
-import { ABILITIES, type AbilityDef, type Inflict } from "../content";
+import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../content";
 import { SMUGGLED, TACTICS, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
 import { POINTS_PER_BONUS, SCALE_RATES, diceAverage, diceFor, statOf, type Dice, type ScaleRate } from "./rules";
 import type { GroundPower, Unit } from "./types";
@@ -37,9 +37,10 @@ export type TacticNumber = NumberKeys<Tactic> | PartNumbers<Tactic>;
  * Which of an ability's numbers grows: its damage (its AbilityDef `damage`, or its tactic's `dice`, and with it what
  * the ability hurts with besides: a Water Burst's spray), its heal (its `heal`, and the heals it spreads: Clarion
  * Call's ripple, Soothing Tone's), what it adds to its roll to hit (`to_hit`) or to the save it asks for (`save_dc`), each
- * how many stacks or turns of its condition a failed save leaves (`save_or.stacks`,
- * `save_or.turns`: its AbilityDef `saveOr`), how many of the condition it leaves outright (`target_effect.stacks`,
- * `target_effect.turns`: its AbilityDef `targetEffect`), or a number of its tactic.
+ * how many turns of its condition a failed save leaves, or what each stack of Bleeding or Burning takes a turn
+ * (`save_or.turns`, `save_or.tick`: its AbilityDef `saveOr`), the same of what it leaves outright
+ * (`target_effect.turns`, `target_effect.tick`: its AbilityDef `targetEffect`), or a number of its tactic. How many
+ * stacks an ability leaves does not grow.
  */
 export type ScaledNumber =
   | "hp"
@@ -48,9 +49,9 @@ export type ScaledNumber =
   | "heal"
   | "to_hit"
   | "save_dc"
-  | "save_or.stacks"
+  | "save_or.tick"
   | "save_or.turns"
-  | "target_effect.stacks"
+  | "target_effect.tick"
   | "target_effect.turns"
   | TacticNumber;
 
@@ -182,7 +183,7 @@ export function scalesOf(ability: string): readonly AbilityScale[] {
 function numberAt(tactic: Tactic, path: TacticNumber): number | undefined {
   const [part, key] = path.split(".");
   const at = (tactic as unknown as Record<string, unknown>)[part];
-  // A part the tactic has counts a number it leaves out as 0 (a `ground` with only its damage set grows its `applies` too).
+  // A part the tactic has counts a number it leaves out as 0 (a `ground` with only its damage set grows its `dc` too).
   const n = key === undefined ? at : at && typeof at === "object" ? ((at as Record<string, unknown>)[key] ?? 0) : undefined;
   return typeof n === "number" ? n : undefined;
 }
@@ -206,7 +207,7 @@ export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Uni
   const scales = scalesOf(ability);
   let out = tactic;
   // Each number once, with every scale of it together, grown from what the ability gives it.
-  const done = new Set<ScaledNumber>(["damage", "heal", "to_hit", "save_dc", "save_or.stacks", "save_or.turns", "target_effect.stacks", "target_effect.turns"]);
+  const done = new Set<ScaledNumber>(["damage", "heal", "to_hit", "save_dc", "save_or.tick", "save_or.turns", "target_effect.tick", "target_effect.turns"]);
   for (const { what } of scales) {
     if (done.has(what)) continue;
     done.add(what);
@@ -286,22 +287,27 @@ export const abilityToHit = (unit: Pick<Unit, "stats" | "level">, ability: strin
 /** What `unit`'s ability adds to the save it asks for, over 8: its `save_dc` growth (by default, its stat's bonus). */
 export const abilitySaveDc = (unit: Pick<Unit, "stats" | "level">, ability: string): number => Math.floor(grown(scalesOf(ability), "save_dc", unit, 0));
 
-/** `on` with its stacks or its turns grown by the scales of `prefix` (`save_or`, `target_effect`), rounded down, never below 1. */
+/**
+ * `on` with its turns grown by the scales of `prefix` (`save_or`, `target_effect`), rounded down and never below 1, or
+ * what each of its stacks takes a turn (Bleeding, Burning), to the nearest whole one. A spent one is as it is.
+ */
 function grownInflict(unit: Pick<Unit, "stats" | "level">, ability: string, on: Inflict, prefix: "save_or" | "target_effect"): Inflict {
   const scales = scalesOf(ability);
   if ("turns" in on) return { ...on, turns: Math.max(1, Math.floor(grown(scales, `${prefix}.turns`, unit, on.turns))) };
-  return { ...on, stacks: Math.max(1, Math.floor(grown(scales, `${prefix}.stacks`, unit, on.stacks ?? 1))) };
+  if (!isStacking(on.effect)) return on;
+  const base = on.tick ?? EFFECT_TICK[on.effect];
+  const tick = Math.max(1, Math.round(grown(scales, `${prefix}.tick`, unit, base)));
+  return tick === base ? on : { ...on, tick };
 }
 
 /**
- * What a failed save against `unit`'s ability leaves (its AbilityDef `saveOr`), its stacks or its turns grown
- * (`save_or.stacks`, `save_or.turns`), rounded down, never below 1. Undefined for an ability with none.
+ * What a failed save against `unit`'s ability leaves (its AbilityDef `saveOr`), grown (grownInflict). Undefined for an ability with none.
  */
 export const saveOrFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef): Inflict | undefined => (def.saveOr ? grownInflict(unit, def.id, def.saveOr, "save_or") : undefined);
 
 /**
- * What `unit`'s ability leaves on whoever it gets through to, no save (its AbilityDef `targetEffect`), its stacks or its
- * turns grown (`target_effect.stacks`, `target_effect.turns`), rounded down, never below 1. Undefined for an ability with none.
+ * What `unit`'s ability leaves on whoever it gets through to, no save (its AbilityDef `targetEffect`),
+ * grown (grownInflict). Undefined for an ability with none.
  */
 export const targetEffectFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef): Inflict | undefined =>
   def.targetEffect ? grownInflict(unit, def.id, def.targetEffect, "target_effect") : undefined;
@@ -327,8 +333,10 @@ export function throwableFor(unit: Pick<Unit, "stats" | "level">, def: Throwable
     const amount = grown(scales, what, unit, from);
     return amount === from ? base : diceFor(amount);
   };
-  const ground = (["damage", "applies", "dc"] as const).reduce<GroundPower>((out, k) => {
-    const n = Math.floor(grown(scales, `ground.${k}`, unit, def.ground?.[k] ?? 0) + 1e-9);
+  const ground = (["damage", "tick", "dc"] as const).reduce<GroundPower>((out, k) => {
+    // Its Burning's `tick` is kept to a hundredth, as an ability's is (tacticFor): it is rounded as it is laid.
+    const fine = k === "tick" ? 100 : 1;
+    const n = Math.floor(grown(scales, `ground.${k}`, unit, def.ground?.[k] ?? 0) * fine + 1e-9) / fine;
     return n ? { ...out, [k]: n } : out;
   }, {});
   return {

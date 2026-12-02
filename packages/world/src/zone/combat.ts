@@ -19,7 +19,7 @@ import { abilitySaveDc, abilityToHit, damageDice, saveOrFor, throwableFor, healA
 import { modsOf } from "./mods";
 import { critMultiplier, d20, diceFor, hitChance, rollDice, rollShown, statBonus, statOf, type Dice } from "./rules";
 import { seenByHeroes } from "./light";
-import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, letGoTorch, placeSurface } from "./surfaces";
+import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
 import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type GroundPower, type RollMod, type SurfaceKind, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
@@ -960,7 +960,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   if (tactic.goad && !target.down && !saveRoll(ctx, target, SAVE_STAT.taunted, saveDc(unit, def), `Resist ${def.name}`).ok) {
     tauntBy(ctx, target, tactic.goad, unit.id);
   }
-  if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning", tactic.kindleLit);
+  if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning", 1, { tick: tactic.kindleLit });
   // Water Burst: the drench reaches whoever stands beside the target, no roll to hit.
   if (tactic.spray) {
     const spray = damageDice(unit, def, Math.max(2, tactic.spray - 2), tactic.besideGrowth);
@@ -1385,11 +1385,15 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
       damage(ctx, foe, rolled.total, { actor: unit.id, what: def.id, dice: rolled });
       if (!foe.down) addCondition(ctx, foe, "guiding_light", tactic.guide ?? 0);
     }
-    addCondition(ctx, target, "north_star", tactic.northStar.rounds, tactic.starlitStacks);
+    addCondition(ctx, target, "north_star", tactic.northStar.rounds);
+    carry(target, "north_star", { tick: tactic.starlitTick });
   }
   // Its heals to come (Aqueous Regeneration): the same heal as this one, as the Druid grew it now, carried on the condition and rolled afresh each time.
   if (tactic.regen) addCondition(ctx, target, "regenerating", tactic.regen.rounds, healAmount(unit, def));
-  if (tactic.starlit) addCondition(ctx, target, "north_star", tactic.starlit, tactic.starlitStacks);
+  if (tactic.starlit) {
+    addCondition(ctx, target, "north_star", tactic.starlit);
+    carry(target, "north_star", { tick: tactic.starlitTick });
+  }
   if (tactic.sicken) addCondition(ctx, unit, "poisoned", tactic.sicken);
   if (tactic.standStrong) {
     const { shield, perFoePct } = tactic.standStrong;
@@ -1771,7 +1775,10 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
     inflict(ctx, unit, leave);
     if (start && !had) {
       const c = unit.conditions.find((x) => x.kind === leave.effect);
-      if (c) delete c.fresh;
+      if (c) {
+        delete c.fresh;
+        for (const s of c.stacks ?? []) delete s.fresh;
+      }
     }
   }
 }
@@ -2077,7 +2084,7 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
   if (def.light) {
     // The torch in the hand if one is lit, burning on for what it has left; else one from the pack, lit as it goes.
     const held = unit.torch ?? 0;
-    if (held > 0) letGoTorch(unit);
+    if (held > 0) delete unit.torch;
     else unit.items[item] = carried(unit, item) - 1;
     ctx.events.push({ t: "used", id: unit.id, what: `throw:${item}`, name: def.name, at });
     dropTorch(ctx, at, held > 0 ? held : TORCH_GROUND_ROUNDS, unit.id);

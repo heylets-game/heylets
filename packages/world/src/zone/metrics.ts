@@ -14,12 +14,13 @@
 // - Who forced a save, put on a condition, or gave a shield: whoever used something last in the step (`used`), until
 //   a new turn begins (the reducer notes where each turn began: `begun`). Turn-start effects are nobody's.
 // - Who dealt damage or healing over time: whoever put the condition on (as above), or laid the ground (its `by`).
-//   A condition in stacks (Bleeding, Burning, Drowning) is credited stack by stack: each stack is its maker's, and a
-//   tick is shared out equally among the stacks it came from (its `stacks`). The engine tells how many stacks each
-//   `condition` laid (`added`), and what laid them when it was not whoever is acting (`from`: the ground, a curse);
-//   the stacks go oldest first (Burning's each run out in the order they caught, Bleeding's and Drowning's all at
-//   once, and healing closes the oldest Bleeding), so the ones ticking are always the newest `stacks` of them. A
-//   stack laid on someone else's lengthens theirs, but they stay theirs: only the new one is its maker's.
+//   A condition in stacks is credited stack by stack, each stack its maker's. Bleeding's and Burning's each take their
+//   own amount: the engine says which stacks a `condition` laid (`laid`, their ids) and which a tick came from, with
+//   what each would take (`parts`), and the tick is shared out by that. Drowning's are all alike: the engine says how
+//   many a `condition` laid (`added`), they all go at once, so the ones ticking are the newest `stacks` of them, with
+//   an equal share each. `from` is what laid them when it was not whoever is acting (the ground, a curse). A stack
+//   laid on someone else's lengthens theirs, but they stay theirs: only the new one is its maker's. (A ground stack
+//   made hotter by someone else's fire is theirs from then on.)
 // - Who laid the ground: whoever used something last when the `surface` event told of it.
 // - Who killed whom: whoever last harmed them before they went down.
 //
@@ -211,6 +212,8 @@ export interface FightTally {
   over: Record<string, Doer>;
   /** A condition in stacks: whose each stack on a unit is, oldest first, by `<target>|<kind>` (null: nobody's). */
   stacks?: Record<string, (Doer | null)[]>;
+  /** Bleeding and Burning: whose each stack on a unit is, by `<target>|<kind>|<stack id>` (null: nobody's). */
+  dots?: Record<string, Doer | null>;
   /** Who laid the ground on each hex (posKey), with what, as the `surface` events told of it. */
   ground?: Record<string, Doer>;
   /** Who last harmed each unit, and with what: theirs is the kill. */
@@ -533,14 +536,24 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
         target.taken += e.amount;
         bump(target.takenFrom, key, e.amount);
         setHp(e.target, (t.hp[e.target] ?? 0) - e.amount);
-        if (e.stacks) {
-          // In stacks: the newest `stacks` of them ticked, an equal share each (the odd HP to the oldest), each its maker's.
-          const held = (t.stacks ??= {})[`${e.target}|${e.kind}`] ?? [];
-          const live: (Doer | null)[] = [...Array<null>(Math.max(0, e.stacks - held.length)).fill(null), ...held.slice(-e.stacks)];
-          t.stacks[`${e.target}|${e.kind}`] = live;
+        if (e.parts || e.stacks) {
+          // In stacks: whose each that ticked is, and how much of the tick it did (the shares come to all of it).
+          let live: { src: Doer | null; tick: number }[];
+          if (e.parts) live = e.parts.map((p) => ({ src: t!.dots?.[`${e.target}|${e.kind}|${p.id}`] ?? null, tick: p.tick }));
+          else {
+            // All alike: the newest `stacks` of them.
+            const held = (t.stacks ??= {})[`${e.target}|${e.kind}`] ?? [];
+            const whose: (Doer | null)[] = [...Array<null>(Math.max(0, e.stacks! - held.length)).fill(null), ...held.slice(-e.stacks!)];
+            t.stacks[`${e.target}|${e.kind}`] = whose;
+            live = whose.map((src) => ({ src, tick: 1 }));
+          }
+          const whole = live.reduce((n, s) => n + s.tick, 0);
+          let upTo = 0;
           const shares = new Map<string, { src: Doer; n: number }>();
-          live.forEach((src, i) => {
-            const n = Math.floor(e.amount / e.stacks!) + (i < e.amount % e.stacks! ? 1 : 0);
+          live.forEach(({ src, tick }) => {
+            const before = Math.ceil((e.amount * upTo) / whole - 1e-9);
+            upTo += tick;
+            const n = Math.ceil((e.amount * upTo) / whole - 1e-9) - before;
             if (!src || n <= 0) return;
             const k = `${src.actor}|${src.key}`;
             const s = shares.get(k) ?? { src, n: 0 };
@@ -596,7 +609,8 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
           bump(ability(by, maker.key).conditions, e.kind);
           t.over[`${e.target}|${e.kind}`] = maker;
         }
-        if (e.added) {
+        if (e.laid) for (const id of e.laid) (t.dots ??= {})[`${e.target}|${e.kind}|${id}`] = maker;
+        else if (e.added) {
           // The new stacks are its maker's; those that were there stay whose they were, as many as there are now.
           const k = `${e.target}|${e.kind}`;
           const held = [...((t.stacks ??= {})[k] ?? []), ...Array<Doer | null>(e.added).fill(maker)];

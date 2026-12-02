@@ -140,26 +140,26 @@ describe("how an ability grows", () => {
     }
   });
 
-  it("the knives: Stab's share with advantage grows with Dexterity, and Eviscerate leaves more Bleeding", () => {
+  it("the knives: Stab's share with advantage grows with Dexterity, and Eviscerate's Bleeding takes more", () => {
     expect(tacticFor(hero({ dex: 20 }), "stab").edgePct).toBe(20);
     const user = hero({ dex: 20, agi: 10, int_stat: 10 }, 3);
     expect(damageDice(user, ABILITIES.eviscerate)).toEqual(diceFor(Math.max(2, ABILITIES.eviscerate.damage! - 2) + 20));
     // 20 Agility and Intelligence together.
     expect(abilitySaveDc(user, "eviscerate")).toBe(2);
-    // 1 stack, +2 for 20 Dexterity, +2 for 10 Agility.
-    expect(saveOrFor(user, ABILITIES.eviscerate)).toEqual({ effect: "bleeding", stacks: 5 });
-    expect(saveOrFor(hero({ dex: 0, agi: 0 }), ABILITIES.eviscerate)).toEqual({ effect: "bleeding", stacks: 1 });
+    // Always one stack: 2 a turn, 2% more for each of 30 Dexterity and Agility: 3.2.
+    expect(saveOrFor(user, ABILITIES.eviscerate)).toEqual({ effect: "bleeding", tick: 3 });
+    expect(saveOrFor(hero({ dex: 0, agi: 0 }), ABILITIES.eviscerate)).toEqual({ effect: "bleeding" });
     // An ability that says nothing of it leaves what it always has.
     expect(saveOrFor(hero({ str: 40 }), ABILITIES.bash)).toEqual(ABILITIES.bash.saveOr);
   });
 
-  it("Branding Strike: hits with Strength, and sets more stacks of Burning with Wisdom", () => {
+  it("Branding Strike: hits with Strength, and its Burning is hotter with Wisdom", () => {
     const user = hero({ str: 10, wis: 15 });
     expect(abilityToHit(user, "branding_strike")).toBe(2);
     expect(damageDice(user, ABILITIES.branding_strike)).toEqual(diceFor(Math.max(2, ABILITIES.branding_strike.damage! - 2) + 3));
-    // 1 stack, +3 for 15 Wisdom.
-    expect(targetEffectFor(user, ABILITIES.branding_strike)).toEqual({ effect: "burning", stacks: 4 });
-    expect(targetEffectFor(hero({ wis: 0 }), ABILITIES.branding_strike)).toEqual({ effect: "burning", stacks: 1 });
+    // Always one stack: 3 a turn, 4% more for each of 15 Wisdom: 4.8.
+    expect(targetEffectFor(user, ABILITIES.branding_strike)).toEqual({ effect: "burning", tick: 5 });
+    expect(targetEffectFor(hero({ wis: 0 }), ABILITIES.branding_strike)).toEqual({ effect: "burning" });
     // An ability that says nothing of it leaves what it always has.
     expect(targetEffectFor(hero({ int_stat: 40 }), ABILITIES.chorus)).toEqual(ABILITIES.chorus.targetEffect);
     expect(targetEffectFor(user, ABILITIES.bash)).toBeUndefined();
@@ -188,9 +188,9 @@ describe("how an ability grows", () => {
     expect(healAmount(user, ABILITIES.clarion_call, TACTICS.clarion_call.ripple, TACTICS.clarion_call.besideGrowth)).toBe(TACTICS.clarion_call.ripple! - 1 + 4.5);
   });
 
-  it("St. Elmo's Fire leaves more Burning a blow with Wisdom and Intelligence together", () => {
-    // 2 × 9 Wisdom + 4 Intelligence = 22: 1 stack and +2.
-    expect(tacticFor(hero({ wis: 9, int_stat: 4 }), "st_elmos_fire").starlitStacks).toBe(3);
+  it("St. Elmo's Fire leaves hotter Burning a blow with Wisdom and Intelligence together", () => {
+    // 3 a turn, 2% more for each of 13 (rounded as it is laid).
+    expect(tacticFor(hero({ wis: 9, int_stat: 4 }), "st_elmos_fire").starlitTick).toBeCloseTo(3.78);
   });
 
   it("Water Burst's spray gets half the growth of its blow", () => {
@@ -199,9 +199,9 @@ describe("how an ability grows", () => {
     expect(damageDice(user, ABILITIES.water_burst, 2, TACTICS.water_burst.besideGrowth)).toEqual(diceFor(2 + 2));
   });
 
-  it("Focus Light leaves more Burning on the lit with Wisdom and Intelligence together", () => {
-    // 9 Wisdom + 2 × 8 Intelligence = 25: 1 stack and +2.
-    expect(tacticFor(hero({ wis: 9, int_stat: 8 }), "focus_light").kindleLit).toBe(3);
+  it("Focus Light leaves hotter Burning on the lit with Wisdom and Intelligence together", () => {
+    // 3 a turn, 2% more for each of 17.
+    expect(tacticFor(hero({ wis: 9, int_stat: 8 }), "focus_light").kindleLit).toBeCloseTo(4.02);
     expect(tacticOf("moonlight").dice).toBeUndefined();
   });
 

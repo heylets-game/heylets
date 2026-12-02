@@ -48,7 +48,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { d20, heroInitiative, heroMove, rollDice, rollShown, statOf } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
 import { quakeAtTurn, tickWeather, weatherAtTurn } from "./weather";
-import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces } from "./surfaces";
+import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces, tierGround } from "./surfaces";
 import { exploreRound, passTime } from "./clock";
 import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors";
 import { checkForage, forage } from "./forage";
@@ -220,12 +220,25 @@ export function tierEnemies(state: ZoneState): ZoneState {
   return state;
 }
 
-/** A saved zone, brought up to date as it is loaded: enemies by tier (tierEnemies), ground, conditions and props under their new names (renameGround, renameConditions, renameProps), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), and room for the big ones (makeRoom). */
-export const loadZone = (state: ZoneState): ZoneState => makeRoom(ensureEnemyAbilities(ensureMouth(renameProps(renameConditions(renameGround(tierEnemies(state)))))));
+/**
+ * A hero saved with a torch swung in the main hand, which is no longer done: it is in the off hand, and what was put
+ * away for it is taken up again. Returns the same state, changed in place.
+ */
+export function offhandTorches(state: ZoneState): ZoneState {
+  for (const u of [...state.units, ...(state.parked ?? [])] as (Unit & { torchHand?: "main"; stowed?: string[] })[]) {
+    if (u.stowed) u.abilities = u.stowed;
+    delete u.torchHand;
+    delete u.stowed;
+  }
+  return state;
+}
+
+/** A saved zone, brought up to date as it is loaded: enemies by tier (tierEnemies), ground, conditions and props under their new names (renameGround, renameConditions, renameProps), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), torches in the off hand (offhandTorches), and room for the big ones (makeRoom). */
+export const loadZone = (state: ZoneState): ZoneState => makeRoom(offhandTorches(ensureEnemyAbilities(ensureMouth(renameProps(renameConditions(renameGround(tierEnemies(state))))))));
 
 export function createZone(code: string, seed: string, options: ZoneOptions): ZoneState {
   const plan = options.voyage ? { ...deckPlan(options.voyage), groups: [] } : options.delve ? generateDelve(seed, options) : generateZone(seed, options);
-  const state: ZoneState = { v: 1, code, seed, rng: seedFromString(`zone-run|${seed}`), options, map: plan.map, start: plan.start, units: [], groups: {}, surfaces: { ...(plan.surfaces ?? {}) }, encounter: null, seq: 0 };
+  const state: ZoneState = { v: 1, code, seed, rng: seedFromString(`zone-run|${seed}`), options, map: plan.map, start: plan.start, units: [], groups: {}, surfaces: tierGround(plan.surfaces ?? {}, options.tier), encounter: null, seq: 0 };
   if (plan.keys && plan.keys.length > 0) state.keyHolders = [...plan.keys];
   if (plan.scene) state.scene = { ...plan.scene };
   for (const group of plan.groups) {
@@ -1208,9 +1221,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     // Fought in a dev kit, not in what they brought: the metrics are not to read their gear as what made the numbers.
     delete u.sheet;
     u.outfit = { ...u.outfit, main_hand: { icon: item.icon, ref: item.ref, rarity: item.rarity } };
-    // A torch swung in the main hand stays there: the new weapon is what is taken up when it goes.
-    if (u.torchHand === "main") u.stowed = abilities;
-    else u.abilities = abilities;
+    u.abilities = abilities;
   } else if (op.op === "ai") {
     state.aiOff = op.off;
   } else if (op.op === "heroes_idle") {
@@ -1409,9 +1420,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       // Not in a fight, though: that is fought in the gear it was started in. Nor a hero given a dev kit.
       if (inFight(state, here.id) || here.devKit) return null;
       Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp });
-      // A torch swung in the main hand stays there: the new weapon is what is taken up when it goes.
-      if (here.torchHand === "main") here.stowed = heroAbilities(hero);
-      else here.abilities = heroAbilities(hero);
+      here.abilities = heroAbilities(hero);
       here.hp = Math.min(here.hp, here.maxHp);
       return null;
     }
@@ -1708,7 +1717,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     if (wrong) return wrong;
     const cost = spend(budget, ITEM_AP.light);
     if (cost) return cost;
-    lightTorch(ctx, unit, action.hand);
+    lightTorch(ctx, unit);
     return null;
   }
   if (action.type === "stow") {

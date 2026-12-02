@@ -5,14 +5,14 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, type AbilityDef, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort } from "../content";
+import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type AbilityDef, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
 import { BLINK_AP } from "../gearstats";
 import { modsOf } from "./mods";
-import { DEFAULT_SCALE, POINTS_PER_BONUS, diceFor, diceText, scaled, type Dice } from "./rules";
-import type { CommonAction, Condition, GroundPower, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
+import { DEFAULT_SCALE, diceFor, diceText, scaled, type Dice, type ScaleRate } from "./rules";
+import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
 
 /**
  * - `single`: one enemy, an attack roll.
@@ -79,8 +79,8 @@ export interface Tactic {
   /** Extra damage against something Wet. */
   vsWet?: number;
   /**
-   * What every hex of ground it lays is grown by (types.ts GroundPower: more damage, more of what it leaves, a harder
-   * save), carried on the ground. Its numbers can grow (`scales`: "ground.damage", "ground.applies", "ground.dc"); one
+   * What every hex of ground it lays is grown by (types.ts GroundPower: more damage, hotter Burning, a harder
+   * save), carried on the ground. Its numbers can grow (`scales`: "ground.damage", "ground.tick", "ground.dc"); one
    * left out counts from 0. None: ground as its kind always is.
    */
   ground?: GroundPower;
@@ -101,14 +101,14 @@ export interface Tactic {
   standStrong?: typeof STAND_STRONG;
   /** Single: a hit leaves the target Taunted by the user for this many of its turns, unless it saves (Goading Strike). */
   goad?: number;
-  /** Single: a hit also adds this many stacks of Burning to the target if it is lit by Guiding Light (Focus Light). It can grow. */
+  /** Single: a hit also adds a stack of Burning to the target if it is lit by Guiding Light, taking this much a turn (Focus Light). It can grow. */
   kindleLit?: number;
   /** With `guide`: the enemy saves against being lit (Starbeam). */
   guideSave?: boolean;
   /** Ally: leaves the ally with North Star for this many of their turns, no strike (St. Elmo's Fire). */
   starlit?: number;
-  /** With `starlit`: how many stacks of Burning each blow of theirs leaves, carried on their North Star (1 unless said; it can grow). */
-  starlitStacks?: number;
+  /** With `starlit` or `northStar`: what the stack of Burning each blow of theirs leaves takes a turn, carried on their North Star (EFFECT_TICK unless said; it can grow). */
+  starlitTick?: number;
   /** Single: landed, every other enemy beside the target takes a little damage too, no roll, this much before bonuses (Water Burst). */
   spray?: number;
   /** Blast: covers this many hexes in a clump about the one aimed at, in place of a radius (Rust Armor). */
@@ -253,6 +253,15 @@ export const standardScaling = (stat: StatKey): AbilityScale[] => [
   { what: "damage", by: stat, add: 1, per: 3 },
   { what: "to_hit", by: stat, add: 1, per: 5 },
 ];
+/** How much more each stack of Bleeding or Burning a hero leaves takes, as a share of EFFECT_TICK, for every point of the stats it grows with (shared out between them: dotScales). */
+export const DOT_PER_POINT = 0.04;
+/**
+ * What each stack of `kind` an ability leaves takes a turn, grown with these stats: DOT_PER_POINT of EFFECT_TICK a point,
+ * split evenly between them (two stats: 2% a point of either). Set to keep pace with enemies' HP (ENEMY_TIER_GROWTH.hp)
+ * for a hero in common gear of their tier with its stats evenly spread. `what`: the number it is (ScaledNumber).
+ */
+export const dotScales = (what: AbilityScale["what"], kind: StackingEffect, ...stats: StatKey[]): AbilityScale[] =>
+  stats.map((by) => ({ what, by, add: (EFFECT_TICK[kind] * DOT_PER_POINT) / stats.length, per: 1 }));
 /** Half of standardScaling: +1 damage per 6 of `stat`, +1 to hit per 10. Give it two stats and they count together (pooled). */
 export const halfStandardScaling = (stat: StatKey): AbilityScale[] => [
   { what: "damage", by: stat, add: 1, per: 6 },
@@ -440,8 +449,6 @@ export const BLOCK = { range: 0, shield: 8 };
 
 export const TACTICS: Record<string, Tactic> = {
   punch: melee({ scales: standardScaling("str") }),
-  // A torch swung in the hand hits with the torch, not the weapon put away for it: its stat and level, no weapon.
-  torch_swing: melee({ scales: [{ what: "damage", by: "str", add: 1, per: POINTS_PER_BONUS, atLeast: 0 }] }),
   // Paladin
   bash: melee({
     scales: [...standardScaling("str"), { what: "save_dc", by: { str: 1, wis: 1 }, add: 1, per: 10 }],
@@ -454,7 +461,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Paladin class abilities
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "beacon", rounds: 4 }, cooldown: 1 },
   healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4, heal: 0 }, cooldown: 1, scales: [{ what: "aura.heal", by: "vit", add: 1, per: 8 }, { what: "aura.heal", by: "wis", add: 1, per: 8 }] },
-  branding_strike: melee({ cooldown: 3, scales: [...standardScaling("str"), { what: "target_effect.stacks", by: "wis", add: 1, per: 5 }] }),
+  branding_strike: melee({ cooldown: 3, scales: [...standardScaling("str"), ...dotScales("target_effect.tick", "burning", "wis")] }),
   // A burst round the user that everyone in it saves against for half, Burning only on a failed save.
   stoke_the_fire: spell(0, {
     shape: "burst",
@@ -462,7 +469,7 @@ export const TACTICS: Record<string, Tactic> = {
     cooldown: 3,
     scales: [
       { what: "damage", by: "str", add: 1, per: 4 },
-      { what: "save_or.stacks", by: "wis", add: 1, per: 8 },
+      ...dotScales("save_or.tick", "burning", "wis"),
       { what: "save_dc", by: "vit", add: 1, per: 10 },
       { what: "save_dc", by: "wis", add: 1, per: 10 },
     ],
@@ -491,8 +498,7 @@ export const TACTICS: Record<string, Tactic> = {
       { what: "to_hit", by: "dex", add: 1, per: 5 },
       { what: "save_dc", by: "agi", add: 1, per: 10 },
       { what: "save_dc", by: "int_stat", add: 1, per: 10 },
-      { what: "save_or.stacks", by: "dex", add: 1, per: 10 },
-      { what: "save_or.stacks", by: "agi", add: 1, per: 5 },
+      ...dotScales("save_or.tick", "bleeding", "dex", "agi"),
     ],
   }),
   bow_shot: shot(7, { scales: standardScaling("dex") }),
@@ -501,8 +507,7 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [
       ...standardScaling("dex"),
       { what: "save_dc", by: "agi", add: 1, per: 5 },
-      { what: "save_or.stacks", by: "int_stat", add: 1, per: 10 },
-      { what: "save_or.stacks", by: "agi", add: 1, per: 10 },
+      ...dotScales("save_or.tick", "bleeding", "int_stat", "agi"),
     ],
   }),
   snag: shot(3, {
@@ -561,9 +566,7 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [
       { what: "save_dc", by: "wis", add: 1, per: 10 },
       { what: "save_dc", by: "vit", add: 1, per: 10 },
-      { what: "save_or.stacks", by: "wis", add: 1, per: 10 },
-      { what: "save_or.stacks", by: "vit", add: 1, per: 10 },
-      { what: "save_or.stacks", by: "agi", add: 1, per: 10 },
+      ...dotScales("save_or.tick", "bleeding", "wis", "vit", "agi"),
     ],
   }),
   restore: mend(5, { cost: 1, cooldown: 2, cleanse: true, scales: [{ what: "heal", by: "wis", add: 1, per: 4 }, { what: "heal", by: "vit", add: 1, per: 4 }] }),
@@ -605,25 +608,24 @@ export const TACTICS: Record<string, Tactic> = {
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, guide: GUIDING_LIGHT.rounds, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "wis", add: 1, per: 10 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }] }),
   focus_light: spell(5, {
     cost: 1,
-    kindleLit: 1,
+    kindleLit: EFFECT_TICK.burning,
     cooldown: 1,
     scales: [
       { what: "to_hit", by: "wis", add: 1, per: 5 },
       { what: "damage", by: "wis", add: 1, per: 3 },
-      { what: "kindleLit", by: "wis", add: 1, per: 10 },
-      { what: "kindleLit", by: "int_stat", add: 1, per: 5 },
+      ...dotScales("kindleLit", "burning", "wis", "int_stat"),
     ],
   }),
   starbeam: spell(6, { guide: GUIDING_LIGHT.rounds, guideSave: true, scales: [...standardScaling("wis"), { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
-  st_elmos_fire: mend(4, { cost: 1, cooldown: 3, starlit: NORTH_STAR.rounds, starlitStacks: 1, scales: [{ what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
+  st_elmos_fire: mend(4, { cost: 1, cooldown: 3, starlit: NORTH_STAR.rounds, starlitTick: EFFECT_TICK.burning, scales: [...dotScales("starlitTick", "burning", "wis", "int_stat")] }),
   water_burst: spell(5, { spray: 4, besideGrowth: 0.5, scales: standardScaling("wis") }),
   rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "save_dc", by: "int_stat", add: 1, per: 10 }, { what: "save_dc", by: "wis", add: 1, per: 10 }] }),
   // Sage class abilities
-  falling_star: spell(7, { cooldown: 4, ignites: true, guide: GUIDING_LIGHT.rounds, scales: [...standardScaling("wis"), { what: "target_effect.stacks", by: "wis", add: 1, per: 10 }, { what: "target_effect.stacks", by: "int_stat", add: 1, per: 10 }] }),
+  falling_star: spell(7, { cooldown: 4, ignites: true, guide: GUIDING_LIGHT.rounds, scales: [...standardScaling("wis"), ...dotScales("target_effect.tick", "burning", "wis", "int_stat")] }),
   constellation: { cost: 2, reach: "spell", range: 5, shape: "blast", radius: 0, cooldown: 3, guide: GUIDING_LIGHT.rounds, constellation: CONSTELLATION, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }] },
   new_moon: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 5, newMoon: true, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "damage", by: "int_stat", add: 1, per: 6 }] },
   chart_a_course: { cost: 1, reach: "spell", range: CHART.range, shape: "blast", radius: 0, cooldown: 3, chart: CHART },
-  north_star: mend(6, { cooldown: 4, guide: GUIDING_LIGHT.rounds, northStar: NORTH_STAR, starlitStacks: 1, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, { what: "starlitStacks", by: "wis", add: 1, per: 5 }, { what: "starlitStacks", by: "int_stat", add: 1, per: 10 }] }),
+  north_star: mend(6, { cooldown: 4, guide: GUIDING_LIGHT.rounds, northStar: NORTH_STAR, starlitTick: EFFECT_TICK.burning, scales: [{ what: "damage", by: "wis", add: 1, per: 3 }, ...dotScales("starlitTick", "burning", "wis", "int_stat")] }),
   // Warden
   // Warden class abilities
   sturdy_blow: melee({ ward: STURDY, scales: [...standardScaling("str"), { what: "ward.shield", by: "vit", add: 1, per: 8 }] }),
@@ -677,8 +679,7 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [
       { what: "ground.damage", by: "int_stat", add: 1, per: 4 },
       { what: "ground.damage", by: "dex", add: 1, per: 6 },
-      { what: "ground.applies", by: "int_stat", add: 1, per: 5 },
-      { what: "ground.applies", by: "dex", add: 1, per: 5 },
+      ...dotScales("ground.tick", "burning", "int_stat", "dex"),
     ],
   }),
   the_black_spot: spell(5, { cooldown: 5, sure: true, blackSpot: BLACK_SPOT }),
@@ -769,8 +770,8 @@ const info = (kind: EffectKind, blurb: string) => ({ name: EFFECT_INFO[kind].nam
 
 /** Every condition as it works on the tiles. Names and colours are the old ones where there was one. */
 export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; color: string }> = {
-  bleeding: info("bleeding", `Loses ${EFFECT_TICK.bleeding} HP for each stack at the start of each of its turns. Lasts ${STACK_TURNS.bleeding} turns; a new stack starts them all over. Any healing closes one stack.`),
-  burning: info("burning", `Loses ${EFFECT_TICK.burning} HP for each stack at the start of each of its turns. Each stack burns out ${STACK_TURNS.burning} turns after it caught. Water puts it all out.`),
+  bleeding: info("bleeding", `Loses HP for each stack at the start of each of its turns: ${EFFECT_TICK.bleeding}, or more from a stronger source. Lasts ${STACK_TURNS.bleeding} turns; a new stack starts them all over. Any healing closes its worst stack.`),
+  burning: info("burning", `Loses HP for each stack at the start of each of its turns: ${EFFECT_TICK.burning}, or more from a stronger source. Each stack burns out ${STACK_TURNS.burning} turns after it caught. Water puts it all out.`),
   stunned: info("stunned", "Loses its next turn, and cannot strike at anyone passing it until then. Attacks against it have advantage."),
   guarded: info("guarded", "Takes half damage until its next turn."),
   taunting: info("taunting", "Draws the enemy: they would far sooner attack it than anyone else, until its next turn."),
@@ -826,21 +827,36 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const nextOf = (n: number, one: string, many: string) => (n === 1 ? `its next ${one}` : `each of its next ${n} ${many}`);
 
 /**
+ * Each stack of a Bleeding or Burning. One with none of its own yet (from before stacks had them, or put on by hand)
+ * is read as its `amount` of them, each as a stack always is.
+ */
+export const dotStacks = (c: UnitCondition): DotStack[] =>
+  c.stacks?.map((s, i) => ({ ...s, id: s.id ?? i + 1, tick: s.tick ?? EFFECT_TICK[c.kind as StackingEffect] })) ??
+  Array.from({ length: c.amount ?? 1 }, (_, i) => ({ id: i + 1, rounds: c.rounds, tick: EFFECT_TICK[c.kind as StackingEffect], ...(c.fresh ? { fresh: true } : {}) }));
+
+/** "Loses 11 HP at the start of each of its turns (2 stacks: 7 and 4)": what a Bleeding or Burning takes, all its stacks together. */
+function dotText(c: UnitCondition): string {
+  const ticks = dotStacks(c).map((s) => s.tick).sort((a, b) => b - a);
+  const all = ticks.reduce((n, t) => n + t, 0);
+  const each = ticks.every((t) => t === ticks[0])
+    ? `${ticks[0]} for each of its ${plural(ticks.length, "stack")}`
+    : `${plural(ticks.length, "stack")}: ${ticks.slice(0, -1).join(", ")} and ${ticks[ticks.length - 1]}`;
+  return `Loses ${all} HP at the start of each of its turns (${each})`;
+}
+
+/**
  * What one condition does, told with the numbers it has on the unit that bears it (its stacks, its AP, its reach),
  * for the closer look at a unit (holding Alt over it). `by` is the name of whoever laid it (Taunted, the Black Spot).
  * A condition with no numbers of its own is not here: CONDITION_INFO's blurb says all it does.
  */
 const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string) => string>> = {
   heartwood: (c) => `Its next attack does ${diceText(diceFor(c.carried?.damage ?? 1))} more damage. Kept until it attacks or the fight ends.`,
-  bleeding: (c) => {
-    const n = c.amount ?? 1;
-    return `Loses ${EFFECT_TICK.bleeding * n} HP at the start of each of its turns (${EFFECT_TICK.bleeding} for each of its ${plural(n, "stack")}), for ${plural(c.rounds, "more turn")}. A new stack starts them all over. Any healing closes one stack.`;
-  },
+  bleeding: (c) => `${dotText(c)}, for ${plural(c.rounds, "more turn")}. A new stack starts them all over. Any healing closes the worst one.`,
   burning: (c) => {
-    const turns = (c.stacks ?? [{ rounds: c.rounds }]).map((s) => s.rounds).sort((a, b) => b - a);
+    const turns = dotStacks(c).map((s) => s.rounds).sort((a, b) => b - a);
     const n = turns.length;
     const left = n === 1 ? `It burns out in ${plural(turns[0], "turn")}` : `Each stack burns out on its own: in ${turns.join(", ")} turns`;
-    return `Loses ${EFFECT_TICK.burning * n} HP at the start of each of its turns (${EFFECT_TICK.burning} for each of its ${plural(n, "stack")}). ${left}. Water puts it all out.`;
+    return `${dotText(c)}. ${left}. Water puts it all out.`;
   },
   reeling: (c) => `Shaken by a heavy blow: ${c.amount ?? REELING_AP} AP less to spend on ${c.rounds > 1 ? `each of its next ${c.rounds} turns` : "its next turn"}.`,
   weakened: (c) => `Hexed: ${c.amount ?? WEAKENED_SAVES} less on every save, for ${plural(c.rounds, "more turn")}.`,
@@ -929,7 +945,7 @@ export interface ThrowableDef {
   ground?: GroundPower;
   /**
    * How it grows with whoever throws it, as an ability does (abilityscale.ts): "damage" its blast's dice, "save_dc" the
-   * save against it (THROW_SAVE), "heal" a potion's, and "ground.damage", "ground.applies", "ground.dc" the ground it
+   * save against it (THROW_SAVE), "heal" a potion's, and "ground.damage", "ground.tick", "ground.dc" the ground it
    * leaves (throwableFor).
    */
   scales?: readonly AbilityScale[];
@@ -958,8 +974,7 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
       { what: "damage", by: "agi", add: 1, per: 20 },
       { what: "save_dc", by: "agi", add: 1, per: 10 },
       { what: "save_dc", by: "dex", add: 1, per: 10 },
-      { what: "ground.applies", by: "int_stat", add: 1, per: 30 },
-      { what: "ground.applies", by: "agi", add: 1, per: 30 },
+      ...dotScales("ground.tick", "burning", "int_stat", "agi"),
       { what: "ground.damage", by: "dex", add: 1, per: 16 },
       { what: "ground.damage", by: "agi", add: 1, per: 16 },
     ],
@@ -1178,7 +1193,7 @@ export const MIN_ENEMY_TIER = 0;
 export const enemyTierOf = (tier: number): number => Math.max(MIN_ENEMY_TIER, Math.floor(Number.isFinite(tier) ? tier : 1));
 
 /** What a flat per-tier growth (ENEMY_TIER_GROWTH) adds at `tier`: nothing at tier 1, less than nothing below it. */
-const tierAdd = (perTier: number, tier: number): number => Math.floor(perTier * (enemyTierOf(tier) - 1));
+export const tierAdd = (perTier: number, tier: number): number => Math.floor(perTier * (enemyTierOf(tier) - 1));
 
 /**
  * Enemy abilities (by id) as they work on the tiles, for an enemy of this tier. `more` is what
@@ -1205,6 +1220,16 @@ export function abilityStrikes(ids: readonly string[], tier: number, more = 0): 
 // by every enemy weighing what to do. Frozen, as they are shared: nobody may change one.
 const strikeMemo = new Map<string, { def: EnemyAbilityDef; strike: EnemyStrike }>();
 
+/** What each stack of Bleeding or Burning an enemy of this tier leaves takes a turn: grown as its blows are, so it keeps up with heroes' HP. */
+export const enemyTick = (kind: StackingEffect, tier: number, rate: ScaleRate = DEFAULT_SCALE): number => Math.max(1, Math.round(scaled(EFFECT_TICK[kind], rate, tier)));
+
+/** What an enemy's ability leaves, at this tier: as many stacks as it says, each taking more a turn (enemyTick). Anything but Bleeding and Burning is as written. */
+function grownLeft(left: Inflict | undefined, rate: ScaleRate | undefined, tier: number): Inflict | undefined {
+  if (!left || !isStacking(left.effect)) return left;
+  const tick = enemyTick(left.effect, tier, rate);
+  return tick === EFFECT_TICK[left.effect] ? left : (Object.freeze({ ...left, tick }) as Inflict);
+}
+
 function buildStrike(id: string, tier: number, more: number): EnemyStrike | undefined {
   const edge = ENEMY_EDGE + more;
   const a = ENEMY_ABILITIES[id];
@@ -1214,7 +1239,9 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
   const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, behaviour: _behaviour, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, hull: _hull, ...rest } = a;
   const heal = a.heal ? Object.freeze(diceFor(scaled(a.heal, a.scales?.heal ?? DEFAULT_SCALE, tier))) : undefined;
   const hull = a.hull ? Object.freeze(diceFor(scaled(a.hull, a.scales?.damage ?? DEFAULT_SCALE, tier))) : undefined;
-  const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(diceFor(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier) + edge)), saveOr: a.aftershock.saveOr }) : undefined;
+  const left = (what: Inflict | undefined) => grownLeft(what, a.scales?.tick, tier);
+  const saveOr = left(a.saveOr);
+  const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(diceFor(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier) + edge)), saveOr: left(a.aftershock.saveOr) }) : undefined;
   return Object.freeze({
     id,
     name: a.name,
@@ -1223,7 +1250,7 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
     dice: Object.freeze(diceFor(scaled(a.damage, a.scales?.damage ?? DEFAULT_SCALE, tier) + edge)),
     harmless: a.damage <= 0,
     potency: a.potency + tierAdd(ENEMY_TIER_GROWTH.potency, tier) + edge,
-    saveOr: a.saveOr,
+    saveOr,
     weight: a.weight,
     behaviour: (a.behaviour ?? (a.summon ? "summon" : burst ? "burst" : "strike")) as BehaviourId,
     cost: a.cost ?? ACTION_AP,
@@ -1231,6 +1258,8 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
     def: a,
     kit: Object.freeze({
       ...rest,
+      ...(saveOr ? { saveOr } : {}),
+      ...(a.onSave ? { onSave: left(a.onSave) } : {}),
       ...(heal ? { heal } : {}),
       ...(hull ? { hull } : {}),
       ...(aftershock ? { aftershock } : {}),

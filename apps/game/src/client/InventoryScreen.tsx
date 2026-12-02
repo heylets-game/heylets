@@ -156,8 +156,8 @@ const DOLL: Record<Slot, { x: number; y: number; w: number; h: number }> = {
   legs: { x: 2.7, y: 5.55, w: 2, h: 2 },
   boots: { x: 7.3, y: 5.55, w: 2, h: 2 },
 };
-/** The gear slot of each hand a lit torch can be held in. */
-const TORCH_SLOT: Record<"main" | "off", Slot> = { main: "main_hand", off: "off_hand" };
+/** The gear slot of the hand a lit torch is held in. */
+const TORCH_SLOT: Slot = "off_hand";
 const DOLL_ROWS = 8.3;
 /** Every slot's place, for the chart behind them to be drawn round. */
 const CHART_SLOTS: ChartSlot[] = Object.values(DOLL);
@@ -307,11 +307,11 @@ interface Props {
   /** Why the gear worn cannot be changed just now (a fight is on), if it cannot. */
   gearLocked?: string;
   /**
-   * On a map, a lit torch held in a hand: it is shown in that hand's slot, over what is worn there (put away, or
-   * set aside, while it is held). `stow` puts it out and back in the pack (absent when it cannot be done now;
+   * On a map, a lit torch held in the off hand: it is shown in that hand's slot, over what is worn there (set aside
+   * while it is held). `stow` puts it out and back in the pack (absent when it cannot be done now;
    * `why` says why).
    */
-  torch?: { hand: "main" | "off"; rounds: number; stow?(): void; why?: string };
+  torch?: { rounds: number; stow?(): void; why?: string };
   /**
    * On a map: something dragged out of a loot window (zone/LootPanel.tsx, a "loot" drag in dragDrop.ts carrying its
    * index there, and its own number where it has one) was dropped anywhere on the bag. The server
@@ -872,8 +872,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (gearLocked) return;
     const item = items.find((i) => i.id === id && !i.equipped);
     if (!item || equipProblem(item, c.class_id, c.level)) return void act(() => api.equip(id));
-    // Put into the hand a lit torch is held in, it is what the hand holds: the torch is put out and stowed.
-    if (torch && item.slot === TORCH_SLOT[torch.hand]) torch.stow?.();
+    // Put into the off hand while a lit torch is in it, it is what the hand holds: the torch is put out and stowed.
+    if (torch && item.slot === TORCH_SLOT) torch.stow?.();
     send((op) => setWearing((was) => [...was, { op, itemId: id, on: true }]), () => api.equip(id));
   };
   const unequip = (id: number) => {
@@ -959,10 +959,10 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const wearHeld = () => {
     const inHand = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
     if (inHand && !equipProblem(inHand, c.class_id, c.level)) void equip(inHand.id);
-    // The weapon or shield worn in a hand a lit torch is held in, lifted and set back there: it is taken up
-    // again, and the torch put out and stowed. (Otherwise it would just go back where it was, still put away.)
+    // The shield worn in the hand a lit torch is held in, lifted and set back there: it is taken up again, and the
+    // torch put out and stowed. (Otherwise it would just go back where it was, still set aside.)
     const back = held?.stack.t === "gear" && held.from === "worn" ? held.stack.item : null;
-    if (back && torch && back.slot === TORCH_SLOT[torch.hand]) torch.stow?.();
+    if (back && torch && back.slot === TORCH_SLOT) torch.stow?.();
     setHeld(null);
   };
   /** Set what is in hand down on a tab of the town chest that has no squares: out of the pack it goes in; out of the tab itself it goes back. */
@@ -1031,9 +1031,9 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     const both = slot === "off_hand" && !item && main && isTwoHanded(main.ref) ? main : null;
     const shown = item ?? both;
     const style: CSSProperties = { left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu, ...(shown ? ({ borderColor: RARITY_COLOR[shown.rarity], "--tint": RARITY_COLOR[shown.rarity] } as CSSProperties) : {}) };
-    // A lit torch held in this hand, on a map: what is worn here is put away (or set aside) while it is.
-    const lit = torch && TORCH_SLOT[torch.hand] === slot ? torch : null;
-    const aside = !item ? "" : slot === "main_hand" ? ` Your ${item.name} is put away while you hold it.` : ` Your ${item.name} is set aside while you hold it.`;
+    // A lit torch held in this hand, on a map: what is worn here is set aside while it is.
+    const lit = torch && TORCH_SLOT === slot ? torch : null;
+    const aside = !item ? "" : ` Your ${item.name} is set aside while you hold it.`;
     return (
       <Fragment key={slot}>
       <button
@@ -1066,17 +1066,17 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         {!item && !both && <span className="slot-name">{SLOT_LABEL[slot]}</span>}
         {item && <TraitBadge item={item} />}
       </button>
-      {/* Over the slot, not in it (a button cannot hold a button): the lit torch held in this hand. A click puts it away. */}
+      {/* Over the whole slot, not in it (a button cannot hold a button): the lit torch, as what this hand holds. A click puts it away. */}
       {lit && (
         <button
           className="doll-torch"
-          style={{ left: at.x * bu, top: at.y * bu, width: at.w * bu }}
-          aria-label={`Put away the lit torch in your ${lit.hand} hand`}
+          style={{ left: at.x * bu, top: at.y * bu, width: at.w * bu, height: at.h * bu }}
+          aria-label="Put away the lit torch in your off hand"
           aria-disabled={!lit.stow}
-          title={`Lit torch, in your ${lit.hand} hand: ${lit.rounds} round${lit.rounds === 1 ? "" : "s"} of light left.${aside} ${lit.stow ? `Click to put it out and stow it in your pack${item ? `, and take up your ${item.name} again` : ""}.` : (lit.why ?? "You cannot put it away now.")}`}
+          title={`Lit torch, in your off hand: ${lit.rounds} round${lit.rounds === 1 ? "" : "s"} of light left.${aside} ${lit.stow ? `Click to put it out and stow it in your pack${item ? `, and take up your ${item.name} again` : ""}.` : (lit.why ?? "You cannot put it away now.")}`}
           onClick={() => lit.stow?.()}
         >
-          <Icon name={ITEM_ICON.torch.name} color={ITEM_ICON.torch.color} size={iconPx(1, 1, bu)} />
+          <Icon name={ITEM_ICON.torch.name} color={ITEM_ICON.torch.color} size={iconPx(at.w, at.h, bu)} />
           <span className="doll-torch-text"><strong>Lit torch</strong>{lit.rounds} left</span>
         </button>
       )}

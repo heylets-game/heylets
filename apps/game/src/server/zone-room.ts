@@ -154,7 +154,7 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
   }
   if (a.type === "unlock") return text(a.poi) ? { type: "unlock", by, unit: a.unit, poi: a.poi } : null;
   if (a.type === "forage") return text(a.poi) ? { type: "forage", by, unit: a.unit, poi: a.poi } : null;
-  if (a.type === "light") return { type: "light", by, unit: a.unit, ...(a.hand === "main" ? { hand: "main" as const } : {}) };
+  if (a.type === "light") return { type: "light", by, unit: a.unit };
   if (a.type === "stow") return { type: "stow", by, unit: a.unit };
   return { type: "end_turn", by, unit: a.unit };
 }

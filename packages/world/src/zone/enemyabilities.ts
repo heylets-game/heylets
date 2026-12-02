@@ -19,6 +19,8 @@ import type { FieldKind, SurfaceKind } from "./types";
 export interface AbilityScales {
   damage?: ScaleRate;
   heal?: ScaleRate;
+  /** What each stack of Bleeding or Burning it leaves takes a turn (`saveOr`, `onSave`, an aftershock's). How many it leaves does not grow. */
+  tick?: ScaleRate;
 }
 
 /**

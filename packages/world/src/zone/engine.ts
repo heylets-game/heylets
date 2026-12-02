@@ -6,16 +6,16 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@gantt-quest/cor
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gearstats";
 import { PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear";
-import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, tacticOf, unitTier } from "./kit";
+import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
 import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
 import { songDefence, songHit, windward } from "./song";
 import type { TurnBegun } from "./metrics";
-import type { Budget, Condition, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
+import type { Budget, Condition, DotStack, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
 
 /** This unit's budget, if it is in the middle of its turn in a fight: acting now and not done. */
 export function liveBudget(state: ZoneState, unit: Unit): Budget | undefined {
@@ -96,8 +96,14 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
   ctx.events.push({ t: "condition", target: unit.id, kind, rounds, ...(now.amount !== undefined ? { amount: now.amount } : {}), ...(now.at ? { at: now.at } : {}), ...(shown.length > 0 ? { mods: shown } : {}), ...(told?.added ? { added: told.added } : {}), ...(told?.from ? { from: told.from } : {}) });
 }
 
-/** Each stack of a Burning: one count of turns apiece (a Burning from before stacks had their own is read as that many of its `rounds`). */
-const burnStacks = (c: UnitCondition): { rounds: number; fresh?: boolean }[] => (c.stacks ??= Array.from({ length: c.amount ?? 1 }, () => ({ rounds: c.rounds })));
+/** Put these stacks on a Bleeding or Burning, its `amount` and `rounds` told from them. */
+function setStacks(c: UnitCondition, stacks: DotStack[]): void {
+  c.stacks = stacks;
+  c.amount = stacks.length;
+  c.rounds = Math.max(0, ...stacks.map((s) => s.rounds));
+  // Each stack knows this of itself.
+  delete c.fresh;
+}
 
 /** Whether a trait of a hero's gear keeps this condition off them. */
 export function gearWards(unit: Unit, kind: Condition): boolean {
@@ -108,69 +114,86 @@ export function gearWards(unit: Unit, kind: Condition): boolean {
 }
 
 /**
- * Add `n` stacks of Bleeding or Burning, each lasting STACK_TURNS. A new stack of Bleeding starts the count of every
- * stack over; each stack of Burning has its own, and the others burn on as they were. Something soaked cannot be set burning.
- * `from`: what laid them, when it is not whoever is acting (the ground), for the combat metrics (metrics.ts).
+ * Add `n` stacks of Bleeding or Burning, each lasting STACK_TURNS and taking `tick` off its bearer a turn (EFFECT_TICK
+ * when not said), to the nearest whole one. Each keeps the tick it was laid with, whoever lays more. A new stack of
+ * Bleeding starts the count of every stack over; each stack of Burning has its own, and the others burn on as they
+ * were. Something soaked cannot be set burning. `from`: what laid them, when it is not whoever is acting (the ground),
+ * for the combat metrics (metrics.ts).
+ *
+ * The ground does not pile up: `n` is the most a unit holds from the ground at once, whichever hexes it came from.
+ * Those it has are started over, and raised to this `tick` if it is more; only what is missing is added. What
+ * abilities leave is apart from it.
  */
-export function addStacks(ctx: Ctx, unit: Unit, kind: StackingEffect, n = 1, from?: StackSource): void {
+export function addStacks(ctx: Ctx, unit: Unit, kind: StackingEffect, n = 1, { tick, from }: { tick?: number; from?: StackSource } = {}): void {
   if (unit.down || n <= 0 || !takesHold(ctx, unit, kind)) return;
   if (kind === "burning" && has(unit, "wet")) return;
   if (gearWards(unit, kind)) return;
   const enc = ctx.state.encounter;
   // Put on during its own turn, the end of that turn does not count against it.
   const fresh = !!enc && enc.acting.includes(unit.id) && !enc.done.includes(unit.id);
-  const turns = STACK_TURNS[kind];
-  let now = unit.conditions.find((c) => c.kind === kind);
-  if (!now) unit.conditions.push((now = { kind, rounds: 0, amount: 0 }));
-  if (kind === "bleeding") {
-    now.amount = (now.amount ?? 1) + n;
-    now.rounds = turns;
-    if (fresh) now.fresh = true;
-    else delete now.fresh;
-  } else {
-    const stacks = burnStacks(now);
-    for (let i = 0; i < n; i++) stacks.push(fresh ? { rounds: turns, fresh: true } : { rounds: turns });
-    now.amount = stacks.length;
-    now.rounds = Math.max(...stacks.map((s) => s.rounds));
+  const count = { rounds: STACK_TURNS[kind], ...(fresh ? { fresh: true } : {}) };
+  const each = Math.max(1, Math.round(tick ?? EFFECT_TICK[kind]));
+  const ground = !!from && "ground" in from;
+  const held = unit.conditions.find((c) => c.kind === kind);
+  const restart = ({ fresh: _fresh, ...s }: DotStack): DotStack => ({ ...s, ...count });
+  const laid: number[] = [];
+  let changed = false;
+  let stacks = (held ? dotStacks(held) : []).map((s) => {
+    if (!ground || !s.ground) return kind === "bleeding" ? restart(s) : s;
+    if (each > s.tick) laid.push(s.id);
+    if (each > s.tick || s.rounds !== count.rounds || !!s.fresh !== fresh) changed = true;
+    return { ...restart(s), tick: Math.max(s.tick, each) };
+  });
+  const added = ground ? Math.max(0, n - stacks.filter((s) => s.ground).length) : n;
+  // Fire underfoot step after step in the one turn: nothing is any different, so nothing is said.
+  if (added === 0 && !changed) return;
+  const next = Math.max(0, ...stacks.map((s) => s.id)) + 1;
+  for (let i = 0; i < added; i++) {
+    stacks = [...stacks, { id: next + i, ...count, tick: each, ...(ground ? { ground: true } : {}) }];
+    laid.push(next + i);
   }
-  ctx.events.push({ t: "condition", target: unit.id, kind, rounds: now.rounds, amount: now.amount, added: n, ...(from ? { from } : {}) });
+  const now: UnitCondition = held ?? { kind, rounds: 0 };
+  if (!held) unit.conditions.push(now);
+  setStacks(now, stacks);
+  ctx.events.push({ t: "condition", target: unit.id, kind, rounds: now.rounds, amount: now.amount, ...(added > 0 ? { added } : {}), laid, ...(from ? { from } : {}) });
 }
 
-/** One stack of Bleeding closes (any healing does it): the rest bleed on, and the last gone, it stops. */
+/** One stack of Bleeding closes, the one that takes the most (any healing does it): the rest bleed on, and the last gone, it stops. */
 export function staunch(unit: Unit): void {
   const bleed = unit.conditions.find((c) => c.kind === "bleeding");
   if (!bleed) return;
-  bleed.amount = (bleed.amount ?? 1) - 1;
-  if (bleed.amount <= 0) removeCondition(unit, "bleeding");
+  const stacks = dotStacks(bleed);
+  const worst = stacks.reduce((a, b) => (b.tick > a.tick ? b : a), stacks[0]);
+  setStacks(bleed, stacks.filter((s) => s !== worst));
+  if (bleed.amount === 0) removeCondition(unit, "bleeding");
 }
 
-/** What a stacking effect takes off a unit at the start of its turn: the tick for each of its stacks. */
-export const dotOf = (unit: Unit, kind: StackingEffect): number => EFFECT_TICK[kind] * (unit.conditions.find((c) => c.kind === kind)?.amount ?? 1);
+/** What a stacking effect takes off a unit at the start of its turn: what each of its stacks does, together. 0 without it. */
+export function dotOf(unit: Unit, kind: StackingEffect): number {
+  const c = unit.conditions.find((x) => x.kind === kind);
+  return c ? dotStacks(c).reduce((n, s) => n + s.tick, 0) : 0;
+}
 
 /** What Burning takes off a unit at the start of its turn. */
 export const burnOf = (unit: Unit): number => dotOf(unit, "burning");
 
 /** The start of a unit's turn (or a round out of a fight): each of its Bleeding and Burning stacks hurts it. */
 export function tickStacks(ctx: Ctx, unit: Unit): void {
-  for (const kind of ["bleeding", "burning"] as const) if (has(unit, kind)) tick(ctx, unit, kind, dotOf(unit, kind), unit.conditions.find((c) => c.kind === kind)?.amount ?? 1);
+  for (const kind of STACKING) {
+    const c = unit.conditions.find((x) => x.kind === kind);
+    if (c) tick(ctx, unit, kind, dotOf(unit, kind), { parts: dotStacks(c).map((s) => ({ id: s.id, tick: s.tick })) });
+  }
 }
 
 /**
  * The end of a unit's turn (or a round out of a fight): each condition has a turn less to run, bar those put on during
- * that very turn; each stack of Burning counts down on its own.
+ * that very turn; each stack of Bleeding and Burning counts down on its own.
  */
 export function countDown(unit: Unit): void {
   for (const c of unit.conditions) {
     if (UNTIMED.has(c.kind) || c.until) continue;
-    if (c.kind === "burning") {
-      const stacks = burnStacks(c).filter((s) => {
-        if (s.fresh) delete s.fresh;
-        else s.rounds -= 1;
-        return s.rounds > 0;
-      });
-      c.stacks = stacks;
-      c.amount = stacks.length;
-      c.rounds = stacks.length > 0 ? Math.max(...stacks.map((s) => s.rounds)) : 0;
+    if (isStacking(c.kind)) {
+      setStacks(c, dotStacks(c).map(({ fresh, ...s }) => (fresh ? s : { ...s, rounds: s.rounds - 1 })).filter((s) => s.rounds > 0));
       continue;
     }
     if (c.fresh) c.fresh = false;
@@ -185,7 +208,7 @@ export function countDown(unit: Unit): void {
  */
 export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
   const stacks = "stacks" in what ? (what.stacks ?? 1) : 1;
-  if (isStacking(what.effect)) addStacks(ctx, unit, what.effect, stacks);
+  if (isStacking(what.effect)) addStacks(ctx, unit, what.effect, stacks, { tick: "tick" in what ? what.tick : undefined });
   else if (isSpent(what.effect)) addUses(ctx, unit, what.effect, stacks, by);
   else if ("turns" in what) addCondition(ctx, unit, what.effect, what.turns, what.amount);
 }
@@ -249,7 +272,7 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   if (song) out.push({ name: "Dour Shanty", n: song });
   const wall = state ? wallDefence(state, unit) : 0;
   if (wall) out.push({ name: "Wall", n: wall });
-  if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.torchHand !== "main" && unit.outfit?.off_hand) out.push({ name: "Shield set aside", n: -SHIELD_SET_ASIDE });
+  if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.outfit?.off_hand) out.push({ name: "Shield set aside", n: -SHIELD_SET_ASIDE });
   const armor = unit.conditions.find((c) => c.kind === "coral_armor");
   if (armor) out.push({ name: "Coral Armor", n: armor.carried?.defence ?? CORAL_ARMOR.defence });
   if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
@@ -492,22 +515,23 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   }
   // North Star: whatever its bearer strikes on the other side catches fire.
   const star = by && by.side !== target.side ? by.conditions.find((c) => c.kind === "north_star") : undefined;
-  if (star) addStacks(ctx, target, "burning", star.amount ?? 1);
+  if (star) addStacks(ctx, target, "burning", 1, { tick: star.carried?.tick });
   // What its bearer's attacks are spurred on with (SPURS: a Frenzy's Bleeding) is left on whoever they draw blood from.
-  if (by && by.side !== target.side && dealt > 0) for (const [, spur] of spursOn(by)) if (spur.leaves) addStacks(ctx, target, spur.leaves);
+  if (by && by.side !== target.side && dealt > 0) for (const [, spur] of spursOn(by)) if (spur.leaves) addStacks(ctx, target, spur.leaves, 1, { tick: by.side === "enemy" ? enemyTick(spur.leaves, unitTier(by)) : undefined });
   return dealt;
 }
 
 /**
  * Damage from a condition or from the ground: no guard against it, but a shield held takes its share off (heldCut).
- * `stacks`: a stacking condition's, how many stacks it comes from, so the metrics can credit each its maker's share.
+ * `of`: a stacking condition's stacks, so the metrics can credit each its maker's share: how many there are when each
+ * does the same (Drowning), or which they are and what each takes (Bleeding, Burning: `parts`).
  */
-export function tick(ctx: Ctx, target: Unit, kind: Condition | "poison" | "fire" | "oil" | "water" | "ice", amount: number, stacks?: number): void {
+export function tick(ctx: Ctx, target: Unit, kind: Condition | "poison" | "fire" | "oil" | "water" | "ice", amount: number, of: { stacks?: number; parts?: { id: number; tick: number }[] } = {}): void {
   if (target.down || amount <= 0) return;
   const element = TICK_ELEMENT[kind];
   const weak = weakness(target, element);
   const dealt = wound(ctx, target, heldCut(target, Math.round(amount * weak)));
-  ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt, ...(weak > 1 && element ? { weak: element } : {}), ...(stacks ? { stacks } : {}) });
+  ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt, ...(weak > 1 && element ? { weak: element } : {}), ...of });
   if (target.hp <= 0) fall(ctx, target);
 }
 

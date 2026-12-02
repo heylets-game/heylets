@@ -14,7 +14,6 @@ const icon = (name: string, color: string): ActionIcon => ({ name: `act-${name}`
 
 export const ABILITY_ICON: Record<string, ActionIcon> = {
   punch: icon("fist", "#8a5a2b"),
-  torch_swing: { name: "item-torch", color: "#ffb070" },
   // Paladin
   bash: icon("heavy", "#ffd23f"),
   recover: icon("recover", "#ff6b6b"),

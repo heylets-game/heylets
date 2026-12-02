@@ -49,8 +49,8 @@ export interface UnitCondition {
   fresh?: boolean;
   /** Bolstered: the points of shield left, spent before HP. Bleeding, Burning: its stacks (none said is one), each hurting for the full tick. Drowning: its stacks. Tailwind: the movement it adds. Slowing Field: how many hexes it reaches. Fettered: how far from its spot it may go. */
   amount?: number;
-  /** Burning: each stack's own count of turns (`rounds` is the longest of them, `amount` how many there are). */
-  stacks?: { rounds: number; fresh?: boolean }[];
+  /** Bleeding, Burning: each stack of it (`rounds` is the longest any has left, `amount` how many there are). */
+  stacks?: DotStack[];
   /** A course charted (Chart a Course): the hex marked. Fettered: the hex it is chained to. */
   at?: HexPos;
   /** Fettered: how the hold is drawn (EnemyAbilityDef `tether` look; a chain when not said). Who holds them is `by`. */
@@ -115,12 +115,8 @@ export interface Unit {
   down: boolean;
   /** Rounds until each ability can be used again. */
   cooldowns: Record<string, number>;
-  /** Rounds left on a lit torch held in a hand; none held when missing or 0. It burns only while a fight goes on. */
+  /** Rounds left on a lit torch held in the off hand, with any shield set aside; none held when missing or 0. It burns only while a fight goes on. */
   torch?: number;
-  /** The torch is in the main hand, swung as a weapon (else it is in the off hand, and the shield is set aside). */
-  torchHand?: "main";
-  /** The weapon's abilities, put away while a torch is swung in the main hand. */
-  stowed?: string[];
   /** Heroes: the items they carry (potions, flasks, bombs), and how many of each. */
   items: Partial<Record<Throwable, number>>;
   /** Enemies: the group they stand with, and the post they go back to. */
@@ -197,6 +193,18 @@ export interface UnitSheet {
   fed?: string;
 }
 
+/** One stack of Bleeding or Burning, as whoever laid it made it (engine.ts addStacks). */
+export interface DotStack {
+  /** Which it is of its bearer's stacks of that kind: how the combat metrics know whose it is. */
+  id: number;
+  rounds: number;
+  fresh?: boolean;
+  /** What it takes off its bearer a turn: set as it is laid, by how strong its maker is. */
+  tick: number;
+  /** The ground laid it: a unit has only so many of these at once. */
+  ground?: boolean;
+}
+
 export type StackSource = { ground: HexPos } | { condition: Condition };
 
 export interface GroundSurface {
@@ -213,12 +221,11 @@ export interface GroundSurface {
 
 /**
  * What a hex of ground is grown by, from whoever laid it (an ability's Tactic `ground`, a thrown flask's `ground`):
- * `damage` more to its hurt, `applies` more of what it leaves (stacks of Burning, turns of Poisoned, Wet, Slowed or
- * Prone), `dc` more to the save it asks (ice). Each 0 unless said.
+ * `damage` more to its hurt, `tick` more a turn from each stack of Burning it leaves (rounded as it is laid), `dc` more to the save it asks (ice). Each 0 unless said.
  */
 export interface GroundPower {
   damage?: number;
-  applies?: number;
+  tick?: number;
   dc?: number;
 }
 
@@ -608,11 +615,11 @@ export type ZoneAction =
    * what lies at a place in it may have changed since you looked.
    */
   | { type: "take"; by: string; unit: string; spot: string; index?: number; uid?: number }
-  /** Light a torch from the pack and hold it: in the off hand, or in the main hand to swing as a weapon. */
-  | { type: "light"; by: string; unit: string; hand?: "main" }
+  /** Light a torch from the pack and hold it in the off hand. */
+  | { type: "light"; by: string; unit: string }
   /** Pick up a torch burning on the ground beside you: into a free hand still lit, or put out and into the pack. */
   | { type: "pickup"; by: string; unit: string; at: HexPos }
-  /** Put out the lit torch in your hand and stow it in the pack: a weapon or shield set aside for it is taken up again. */
+  /** Put out the lit torch in your hand and stow it in the pack: a shield set aside for it is taken up again. */
   | { type: "stow"; by: string; unit: string }
   /** Pick a cluster of glowing mushrooms from beside it, for a few mushrooms. */
   | { type: "forage"; by: string; unit: string; poi: string }
@@ -755,10 +762,11 @@ export type ZoneEvent =
    * A condition put on, or lengthened; `spent`: one use of an untimed one spent, `amount` what is left (0: it is gone).
    * A stacking one (Bleeding, Burning, Drowning): `added`, how many stacks this laid, and `from`, what laid them when it
    * is not whoever is acting (the ground, a curse on the bearer): so each stack's harm can be credited to its own maker.
+   * Bleeding and Burning: `laid`, the ids (DotStack) of the stacks that are this maker's from now on.
    */
-  | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[]; added?: number; from?: StackSource }
+  | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[]; added?: number; laid?: number[]; from?: StackSource }
   /** Harm from a condition or the ground. `stacks`: a stacking condition's, how many stacks it came from (an equal share each). */
-  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element; stacks?: number }
+  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element; stacks?: number; /** Bleeding, Burning: which stacks it came from, and what each would take. */ parts?: { id: number; tick: number }[] }
   /** Weather made over some hexes, or (`kind` null) cleared from them. */
   | { t: "weather"; kind: WeatherKind | null; hexes: HexPos[]; by: string }
   | { t: "skip"; id: string; kind: Condition }
