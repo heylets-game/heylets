@@ -27,6 +27,7 @@ import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@gantt-q
 import type { Tile, WorldMap } from "../map";
 import type { Unit, ZoneState } from "../zone/types";
 import { makeRng, seedFromString } from "../rng";
+import { rangeFor } from "../zone/rules";
 import { LANE_MS, PIECES_N, TROUBLE_N, driftAt, driftField, harpoonHit, hullStrikes, leeway, type Drifting, type Piece, type Sea, type Steer } from "./drift";
 import { SEA_THINGS, haulOf, type Salvage } from "./seathings";
 import { troublePlan } from "./trouble";
@@ -487,7 +488,7 @@ export function founder(voyage: VoyageState): boolean {
 export const BREAK_SPREAD = 1.6;
 
 /** The damage a cannonball does, by how dangerous the water is: a strong hit that grows with the level. */
-export const cannonDice = (level: number) => ({ n: 2, d: 8, plus: 2 + Math.floor(level / 2) });
+export const cannonDamage = (level: number) => rangeFor(11 + Math.floor(level / 2));
 
 /** Why a hero standing at `at` cannot work a station now, or null if they can. */
 export function stationProblem(v: VoyageOptions, voyage: VoyageState, station: Station | undefined, at: HexPos): string | null {

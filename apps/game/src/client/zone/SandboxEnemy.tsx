@@ -5,7 +5,7 @@
 // What it does is what its own turn would do (world: strikes.ts, enemyAct).
 
 import { useState } from "react";
-import { ENEMY_DEV_MAX_TIER, MIN_ENEMY_TIER, diceText, unitTier, strikeAim, unitStrike, type EnemyStrike, type Unit, type ZoneState } from "@gantt-quest/world";
+import { ENEMY_DEV_MAX_TIER, MIN_ENEMY_TIER, rangeText, unitTier, strikeAim, unitStrike, type EnemyStrike, type Unit, type ZoneState } from "@gantt-quest/world";
 import type { HudSlot } from "../ui/Hud";
 import { abilityIcon } from "./actionIcons";
 import { setZoneDev, useZoneDev, type ZoneDevState } from "./zoneDev";
@@ -38,7 +38,7 @@ export function sandboxSlots(state: ZoneState, foe: Unit, dev: ZoneDevState): Hu
       id: `foe:${id}`,
       icon: { ...abilityIcon(id), flat: true },
       name: s.name,
-      line: [`${s.cost} AP`, s.cooldown ? `cooldown ${s.cooldown} (not in the sandbox)` : "", reach, s.kit.heal ? `${diceText(s.kit.heal)} healing` : s.harmless ? "" : `${diceText(s.dice)} damage`].filter(Boolean).join(" · "),
+      line: [`${s.cost} AP`, s.cooldown ? `cooldown ${s.cooldown} (not in the sandbox)` : "", reach, s.kit.heal ? `${rangeText(s.kit.heal)} healing` : s.harmless ? "" : `${rangeText(s.dice)} damage`].filter(Boolean).join(" · "),
       more: aimHint(s),
       picked: armed === id,
       run: () => use(s),

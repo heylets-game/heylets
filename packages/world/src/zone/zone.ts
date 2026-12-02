@@ -37,7 +37,7 @@ import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
 import { troublePlan } from "../voyage/trouble";
 import { SEA_TROUBLE } from "../voyage/trouble";
-import { STATIONS, blastAdrift, cannonDice, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
@@ -45,7 +45,7 @@ import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead,
 import { ACTION_AP, AP_MAX, AP_TURN, SUMMON_AP_TURN, AURAS, ENEMY_MOVE_AP, FLEE_RANGE, ITEM_AP, STROLL_GRACE_MS, STROLL_STEP_MS, SUMMONS, STARTING_ITEMS, THROWABLES, THROWABLE_KINDS, cleanItems, unitStrike, commonCostFor, enemyMove, enemyXpShare, MIN_ENEMY_TIER, unitTier } from "./kit";
 import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { d20, heroInitiative, heroMove, rollDice, rollShown, statOf } from "./rules";
+import { d20, heroInitiative, heroMove, rangeFor, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
 import { quakeAtTurn, tickWeather, weatherAtTurn } from "./weather";
 import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces, tierGround } from "./surfaces";
@@ -53,7 +53,7 @@ import { exploreRound, passTime } from "./clock";
 import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors";
 import { checkForage, forage } from "./forage";
 import { dismiss, enemyMaxHp, enemyUnit } from "./summon";
-import { drown, drowningAtStart, drowningOwed, holdBreath } from "./drowning";
+import { curseDc, drown, drowningAtStart, drowningOwed, holdBreath } from "./drowning";
 import { shantyOf, songMove, windward } from "./song";
 import { courseMarks } from "./stars";
 import { modsOf } from "./mods";
@@ -233,8 +233,24 @@ export function offhandTorches(state: ZoneState): ZoneState {
   return state;
 }
 
-/** A saved zone, brought up to date as it is loaded: enemies by tier (tierEnemies), ground, conditions and props under their new names (renameGround, renameConditions, renameProps), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), torches in the off hand (offhandTorches), and room for the big ones (makeRoom). */
-export const loadZone = (state: ZoneState): ZoneState => makeRoom(offhandTorches(ensureEnemyAbilities(ensureMouth(renameProps(renameConditions(renameGround(tierEnemies(state))))))));
+/** What was saved as dice (`n` dice of `d` sides and `plus`) as the range it averages (rules.ts rangeFor); a range as it is. */
+const rangeOfDice = (saved: RollRange): RollRange => {
+  const old = saved as unknown as { n: number; d: number; plus: number };
+  return "d" in saved ? rangeFor((old.n * (old.d + 1)) / 2 + old.plus) : saved;
+};
+
+/** A zone saved when damage and healing were dice: its weather rolls ranges now. Returns the same state, changed in place. */
+export function rangeWeather(state: ZoneState): ZoneState {
+  for (const w of state.weather ?? []) {
+    if (w.heal) w.heal = rangeOfDice(w.heal);
+    if (w.damage) w.damage = rangeOfDice(w.damage);
+    if (w.shock) w.shock.dice = rangeOfDice(w.shock.dice);
+  }
+  return state;
+}
+
+/** A saved zone, brought up to date as it is loaded: weather that rolls ranges (rangeWeather), enemies by tier (tierEnemies), ground, conditions and props under their new names (renameGround, renameConditions, renameProps), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), torches in the off hand (offhandTorches), and room for the big ones (makeRoom). */
+export const loadZone = (state: ZoneState): ZoneState => makeRoom(offhandTorches(ensureEnemyAbilities(ensureMouth(renameProps(renameConditions(renameGround(tierEnemies(rangeWeather(state)))))))));
 
 export function createZone(code: string, seed: string, options: ZoneOptions): ZoneState {
   const plan = options.voyage ? { ...deckPlan(options.voyage), groups: [] } : options.delve ? generateDelve(seed, options) : generateZone(seed, options);
@@ -777,9 +793,9 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   const mending = unit.conditions.find((c) => c.kind === "mending");
   if (mending) {
     // What the healer's aura adds to each heal, from their stats as they raised it (Tactic `aura.heal`).
-    const dice = { ...AURAS.heal, plus: AURAS.heal.plus + (mending.amount ?? 0) };
+    const dice = rangeFor(AURAS.heal + (mending.amount ?? 0));
     for (const u of ctx.state.units) {
-      if (u.side === unit.side && !u.down && u.hp < u.maxHp && hexDistance(u.pos, unit.pos) <= AURAS.range) heal(ctx, u, rollDice(ctx.rng, dice), { actor: unit.id, what: "healing_aura" });
+      if (u.side === unit.side && !u.down && u.hp < u.maxHp && hexDistance(u.pos, unit.pos) <= AURAS.range) heal(ctx, u, rollRange(ctx.rng, dice), { actor: unit.id, what: "healing_aura" });
     }
   }
   // Aqueous Regeneration comes again.
@@ -851,8 +867,10 @@ function endTurn(ctx: Ctx, unit: Unit): void {
     if (unit.cooldowns[key] <= 0) delete unit.cooldowns[key];
   }
   const owed = drowningOwed(ctx.state, unit);
+  // Read now: a curse on its last turn is gone by the time its stack is laid.
+  const owedDc = { drowning_curse: curseDc(unit, "drowning_curse"), black_spot: curseDc(unit, "black_spot") };
   countDown(unit);
-  for (const curse of owed) drown(ctx, unit, 1, { condition: curse });
+  for (const curse of owed) drown(ctx, unit, 1, owedDc[curse], { condition: curse });
 }
 
 /**
@@ -1649,7 +1667,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     if (cost) return cost;
     if (round !== null) voyage.fired = { ...(voyage.fired ?? {}), [station!.id]: round };
     ctx.events.push({ t: "cannon", id: unit.id, station: station!.id, target: target.id });
-    const rolled = rollShown(ctx.rng, cannonDice(state.options.tier));
+    const rolled = rollShown(ctx.rng, cannonDamage(state.options.tier));
     damage(ctx, target, rolled.total, { actor: unit.id, what: "Cannon", dice: rolled });
     // A shot out of a fight starts one with whatever it was fired at.
     if (!state.encounter && target.group && !target.down) engage(ctx, [target.group], { kind: "struck", by: unit.id });

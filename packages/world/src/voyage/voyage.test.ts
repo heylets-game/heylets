@@ -9,7 +9,7 @@ import { must, fails, unit } from "../test/zoneBoard";
 import { PIECES_N, TROUBLE_N, driftAt, driftField, hullStrikes, type Piece } from "./drift";
 import { SEA_THINGS, type SeaThingId } from "./seathings";
 import { SEA_TROUBLE, TRIP_TROUBLE, troublePlan } from "./trouble";
-import { DECK_MARGIN, LEAKS, blastAdrift, burst, looseHarpoon, offHull, QUARTERDECK, holdWood, onQuarterdeck, cannonDice, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
+import { DECK_MARGIN, LEAKS, blastAdrift, burst, looseHarpoon, offHull, QUARTERDECK, holdWood, onQuarterdeck, cannonDamage, hullOf, newVoyage, passSea, STATIONS, VOYAGE_TAIL_MS, deckGrid, holdShare, lanesOver, onDeck, seaOf, shipFrame, stationsOn, type VoyageOptions } from "./voyage";
 
 const SLOOP: VoyageOptions = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8, ms: 60_000 };
 const T0 = 1_000_000;
@@ -373,7 +373,7 @@ describe("a cannon", () => {
     const after = must(state, { type: "cannon", by: "ann", unit: "ann", station: cannon.id, target: squid.id }, events);
     expect(events).toContainEqual({ t: "cannon", id: "ann", station: cannon.id, target: squid.id });
     const hit = events.find((e) => e.t === "hit" && e.target === squid.id)!;
-    expect(hit.t === "hit" && hit.amount).toBeGreaterThanOrEqual(cannonDice(2).n + cannonDice(2).plus - 2);
+    expect(hit.t === "hit" && hit.amount).toBeGreaterThanOrEqual(cannonDamage(2).min - 2);
     expect(after.encounter?.budgets.ann?.ap ?? 0).toBeLessThanOrEqual(ap - 2);
   });
 

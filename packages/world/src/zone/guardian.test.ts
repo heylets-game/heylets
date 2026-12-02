@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rangeAverage } from "./rules";
 import { GRID, at, fails, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
 import { makeRng } from "../rng";
@@ -125,9 +126,7 @@ describe("a Guardian's Earthquake", () => {
   });
 
   it("deals more on the heave than on the first shaking", () => {
-    expect(earthquake.kit.aftershock!.dice.n * (earthquake.kit.aftershock!.dice.d + 1) / 2 + earthquake.kit.aftershock!.dice.plus).toBeGreaterThan(
-      earthquake.dice.n * (earthquake.dice.d + 1) / 2 + earthquake.dice.plus,
-    );
+    expect(rangeAverage(earthquake.kit.aftershock!.dice)).toBeGreaterThan(rangeAverage(earthquake.dice));
   });
 
   it("heaves when the Guardian's turn comes round in the fight, not before", () => {

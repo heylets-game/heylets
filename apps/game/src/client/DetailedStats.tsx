@@ -1,6 +1,6 @@
 // A hero's full sheet in numbers, opened from the sea bag: every stat and what makes it up (the hero, their gear,
 // today's meal), what those come to in a fight (hit points, Defence, initiative, saves, critical hits, throws and
-// shoves), and each ability they fight with (to hit, the save DC it asks, its dice). Every number is worked out by
+// shoves), and each ability they fight with (to hit, the save DC it asks, its damage). Every number is worked out by
 // the rules (herostats.ts heroFigures), so it says what a fight does.
 
 import {
@@ -70,7 +70,7 @@ export function DetailedStats({ me, worn, onClose }: { me: Me; worn: ItemDef[]; 
             <Row name="Defence" value={num(f.defence.total)} figure={f.defence} note="what a roll to hit you has to reach" />
             <Row name="Initiative" value={signed(f.initiative.total)} figure={f.initiative} note="on a d20, for your place in the turns" />
             <Row name="Save bonus" value={signed(f.saves.total)} figure={f.saves} note="on a d20, for every save you make" />
-            <Row name="Critical hit" value={`×${num(f.crit.total)}`} figure={f.crit} note="what a natural 20 multiplies its damage dice by" />
+            <Row name="Critical hit" value={`×${num(f.crit.total)}`} figure={f.crit} note="what a natural 20 multiplies its damage by" />
             {f.healing.total !== 0 && <Row name="Healing" value={signed(f.healing.total)} note="added to every heal you make" />}
             <Row name="Move" value={`${num(f.move.total)} hexes`} note="for each AP" />
             <Row name="Throw" value={`${num(f.throwRange.total)} hexes`} figure={f.throwRange} />

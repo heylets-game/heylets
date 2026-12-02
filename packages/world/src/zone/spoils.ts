@@ -89,8 +89,8 @@ export function tidy(items: LootItem[]): LootItem[] {
   return out;
 }
 
-/** What is on the body of an enemy of this kind and tier: one lot, however many are in the party. `hero`: whose gear a piece in it would be. */
-export function rollBody(rng: Rng, kind: string, tier: number, hero: { classId: string; level: number }, options: Pick<ZoneOptions, "rings" | "mods">): LootItem[] {
+/** What is on the body of an enemy of this kind and tier: one lot, however many are in the party. `classId`: whose gear a piece in it would be, of the enemy's tier. */
+export function rollBody(rng: Rng, kind: string, tier: number, classId: string, options: Pick<ZoneOptions, "rings" | "mods">): LootItem[] {
   const family = ENEMY_FAMILY[kind];
   if (!family) return [];
   const table = FAMILY_LOOT[family];
@@ -106,7 +106,7 @@ export function rollBody(rng: Rng, kind: string, tier: number, hero: { classId: 
     else if (line.use) items.push({ t: "use", kind: line.use, n });
   }
   const gear = boss ? BOSS_LOOT.gear : (table.gear ?? 0);
-  if (gear > 0 && rng.chance(gear)) items.push({ t: "gear", item: rollItem(rng, hero.classId, boss ? BOSS_LOOT.quality : 0.3, hero.level) });
+  if (gear > 0 && rng.chance(gear)) items.push({ t: "gear", item: rollItem(rng, classId, boss ? BOSS_LOOT.quality : 0.3, Math.max(1, tier)) });
   // A boss on one of the atlas's maps may have a lodestone on it: one of the lesser sort for its ring.
   if (boss && options.rings && rng.chance(BOSS_LOOT.stone + modsOf(options).stones)) items.push({ t: "stone", stone: rollStone(rng, options.rings) });
   return tidy(items);
@@ -121,12 +121,12 @@ export interface Pay {
   potion: number;
 }
 
-/** What is in a chest that pays `pay` (one lot, however many are in the party): its gold, a few materials, and now and then gear, a potion, a blueprint or a furnishing. */
-export function rollChest(rng: Rng, pay: Pay, hero: { classId: string; level: number }): LootItem[] {
+/** What is in a chest that pays `pay` (one lot, however many are in the party): its gold, a few materials, and now and then gear (of `tier`, the map's, for a hero of `classId`), a potion, a blueprint or a furnishing. */
+export function rollChest(rng: Rng, pay: Pay, classId: string, tier: number): LootItem[] {
   const drops = cacheDrops(rng);
   const items: LootItem[] = [{ t: "gold", n: rng.int(pay.gold[0], pay.gold[1]) }];
   for (const [kind, n] of Object.entries(drops.resources) as [ResourceKind, number][]) if (n > 0) items.push({ t: "res", kind, n });
-  if (rng.chance(pay.gear)) items.push({ t: "gear", item: rollItem(rng, hero.classId, pay.quality, hero.level) });
+  if (rng.chance(pay.gear)) items.push({ t: "gear", item: rollItem(rng, classId, pay.quality, Math.max(1, tier)) });
   if (rng.chance(pay.potion)) items.push({ t: "use", kind: "healing", n: 1 });
   if (drops.blueprint) items.push({ t: "blueprint", id: drops.blueprint });
   if (drops.furnishing) items.push({ t: "furnishing", grant: drops.furnishing });
@@ -155,10 +155,10 @@ export function bountyPay(tier: number, share: number, boons: Partial<Pick<ModSu
  * its lodestones (lodestone.ts `spoilStones`): always one, as good as the stone that opened the place or a little
  * better, and more of them the more that stone carried.
  */
-export function rollSpoils(rng: Rng, hero: { classId: string; level: number }, options: Pick<ZoneOptions, "rings" | "mods" | "stone">): LootItem[] {
+export function rollSpoils(rng: Rng, classId: string, options: Pick<ZoneOptions, "tier" | "rings" | "mods" | "stone">): LootItem[] {
   const rings = options.rings ?? 1;
   const sum = modsOf(options);
-  const items = rollChest(rng, bountyPay(rings, sum.pay, sum), hero);
+  const items = rollChest(rng, bountyPay(rings, sum.pay, sum), classId, options.tier);
   for (const stone of spoilStones(rng, rings, options.stone, sum.stones)) items.push({ t: "stone", stone });
   return items;
 }

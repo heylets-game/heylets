@@ -9,7 +9,7 @@
 // onto it), and a block the same size and place where they have none.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ACTION_AP, AP_MAX, AP_TURN, BONUS_AP, FURNISHINGS, HERO_CLASSES, apForMove, moveLeft, weaponItem, type Budget, type LootItem, type Roll, type RollMod, type Rolled } from "@gantt-quest/world";
+import { ACTION_AP, AP_MAX, AP_TURN, BONUS_AP, FURNISHINGS, HERO_CLASSES, apForMove, makeRng, moveLeft, rangeFor, rollShown, weaponItem, type Budget, type LootItem, type Roll, type RollMod, type Rolled } from "@gantt-quest/world";
 import type { Me } from "../api";
 import { InventoryScreen } from "../InventoryScreen";
 import { useDropTarget } from "../dragDrop";
@@ -80,10 +80,8 @@ const swingRoll = (c: SwingCase): Roll => roll({
 });
 const LAB_NAMES: Record<string, string> = { h1: "Mira Tidewright", e1: "Dire Wolf", e2: "Bandit Cutter" };
 
-const rolled = (d: number, n: number, plus: number, more: Partial<Rolled> = {}): Rolled => {
-  const faces = Array.from({ length: n }, () => 1 + Math.floor(Math.random() * d));
-  return { d, faces, plus, total: faces.reduce((a, b) => a + b, 0) + plus, ...more };
-};
+/** A made-up roll averaging `avg`, with `plus` added, as the rules make them. */
+const rolled = (avg: number, plus: number, more: Partial<Rolled> = {}, crit = false): Rolled => ({ ...rollShown(makeRng(Math.floor(Math.random() * 1e9)), rangeFor(avg), plus, crit), ...more });
 
 const BANNERS: Record<TurnBannerKind, { title: string; sub?: string }> = {
   yours: { title: "Your turn", sub: "Mira Tidewright · Round 2" },
@@ -208,7 +206,7 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
     const out: LogEntry[] = [{ k: "roll", id: nid(), who: "Mira Tidewright", side: "hero", roll: r, target: "Dire Wolf" }];
     let dmg: Rolled | undefined;
     if (r.ok) {
-      dmg = rolled(8, r.crit ? 2 : 1, 3, r.crit ? { crit: true } : {});
+      dmg = rolled(12, 3, {}, r.crit);
       out.push({ k: "hit", id: nid(), actor: "Mira Tidewright", side: "hero", target: "Dire Wolf", what: "Cleave", amount: dmg.total, dice: dmg, crit: r.crit });
     } else out.push({ k: "miss", id: nid(), actor: "Mira Tidewright", side: "hero", target: "Dire Wolf", what: "Cleave" });
     add(...out);
@@ -220,7 +218,7 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
     const out: LogEntry[] = [{ k: "roll", id: nid(), who: "Dire Wolf", side: "enemy", roll: r, target: "Mira Tidewright" }];
     let dmg: Rolled | undefined;
     if (r.ok) {
-      dmg = rolled(6, 2, 2);
+      dmg = rolled(80, 2);
       out.push({ k: "hit", id: nid(), actor: "Dire Wolf", side: "enemy", target: "Mira Tidewright", what: "Bite", amount: Math.max(0, dmg.total - 4), dice: dmg, blocked: 4 });
     } else out.push({ k: "miss", id: nid(), actor: "Dire Wolf", side: "enemy", target: "Mira Tidewright", what: "Bite" });
     add(...out);
@@ -228,7 +226,7 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
   };
   const save = (ok: boolean) => {
     const r = roll({ kind: "save", label: "Agility save", d20: ok ? [17] : [5], bonus: 2, vs: 14, adv: 0, id: "e2" });
-    const dmg = rolled(6, 2, 0, ok ? { halved: true } : {});
+    const dmg = rolled(7, 0, ok ? { halved: true } : {});
     add(
       { k: "note", id: nid(), text: "Brann throws a Fire bomb at the Bandit Cutter." },
       { k: "roll", id: nid(), who: "Bandit Cutter", side: "enemy", roll: r },
@@ -245,7 +243,7 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
     const out: LogEntry[] = [{ k: "roll", id: nid(), who, side, roll: r, target }];
     let dmg: Rolled | undefined;
     if (r.kind === "attack" && r.ok) {
-      dmg = rolled(8, 1, 3);
+      dmg = rolled(12, 3);
       out.push({ k: "hit", id: nid(), actor: who, side, target: target!, what: c.label.split(" · ")[0], amount: dmg.total, dice: dmg });
     } else if (r.kind === "attack") out.push({ k: "miss", id: nid(), actor: who, side, target: target!, what: c.label.split(" · ")[0] });
     add(...out);
@@ -254,7 +252,7 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
   /** A blow that lands, and the save it forces coming in behind it as soon as a fight would send it: the card's queue. */
   const hitThenSave = () => {
     const blow = roll({ kind: "attack", label: "Shock · attack", d20: [14], bonus: 5, vs: 13, adv: 0, target: "e1", mods: [HIGH] });
-    const dmg = rolled(8, 1, 5, { mods: [{ name: "Rallied", n: 2 }] });
+    const dmg = rolled(12, 2, { mods: [{ name: "Rallied", n: 2 }] });
     add({ k: "roll", id: nid(), who: "Mira Tidewright", side: "hero", roll: blow, target: "Dire Wolf" }, { k: "hit", id: nid(), actor: "Mira Tidewright", side: "hero", target: "Dire Wolf", what: "Shock", amount: dmg.total, dice: dmg });
     setToast({ roll: blow, dice: dmg });
     setTimeout(() => {
@@ -275,7 +273,7 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
     fire("fight");
   };
   const heal = () => {
-    const dice = rolled(4, 2, 2);
+    const dice = rolled(9, 0);
     add({ k: "heal", id: nid(), actor: "Brann", target: "Mira Tidewright", what: "Mend", amount: dice.total, dice });
   };
   const fall = () => add({ k: "hit", id: nid(), side: "none", target: "Bandit Cutter", what: "Burning", amount: 3 }, { k: "note", id: nid(), text: "Cave Bat falls.", tone: "bad" }, { k: "note", id: nid(), text: "Sela slips out of sight.", tone: "dim" }, { k: "note", id: nid(), text: "Mira Tidewright has a shield of 6.", tone: "good" });
@@ -285,7 +283,7 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
       const r = roll({ kind: "attack", label: "Stab · attack", d20: [d20()], bonus: 4, vs: 12, adv: 0 });
       out.push({ k: "turn", id: nid(), name: i % 2 ? "Dire Wolf" : "Sela", side: i % 2 ? "enemy" : "hero" }, { k: "roll", id: nid(), who: i % 2 ? "Dire Wolf" : "Sela", side: i % 2 ? "enemy" : "hero", roll: r, target: i % 2 ? "Sela" : "Dire Wolf" });
       if (r.ok) {
-        const dmg = rolled(i % 2 ? 6 : 4, r.crit ? 2 : 1, 2, r.crit ? { crit: true } : {});
+        const dmg = rolled(i % 2 ? 9 : 6, 2, {}, r.crit);
         out.push({ k: "hit", id: nid(), actor: i % 2 ? "Dire Wolf" : "Sela", side: i % 2 ? "enemy" : "hero", target: i % 2 ? "Sela" : "Dire Wolf", what: i % 2 ? "Bite" : "Stab", amount: dmg.total, dice: dmg, crit: r.crit });
       } else out.push({ k: "miss", id: nid(), actor: i % 2 ? "Dire Wolf" : "Sela", side: i % 2 ? "enemy" : "hero", target: i % 2 ? "Sela" : "Dire Wolf", what: i % 2 ? "Bite" : "Stab" });
     }

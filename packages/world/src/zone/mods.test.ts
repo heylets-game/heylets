@@ -12,7 +12,7 @@ import { SITE_IDS, siteFor, siteInside, siteOpen, type SiteId } from "./sites";
 import { EXPLORE_ROUND_MS, enemyHp, enemyMove, enemyStrikes } from "./kit";
 import { BOON_IDS, MAX_BOONS, MAX_MODS, PERIL_IDS, ZONE_MODS, ZONE_MOD_IDS, cleanMods, modEffect, modName, modOf, modRanks, modToken, modsOf, rollMod, type ZoneModId } from "./mods";
 import { makeRng } from "../rng";
-import { diceAverage } from "./rules";
+import { rangeAverage } from "./rules";
 import { tierPower } from "./surfaces";
 import { createZone, stepZone } from "./zone";
 import type { SurfaceKind, ZoneAction, ZoneEffect, ZoneEvent, ZoneState } from "./types";
@@ -142,7 +142,7 @@ describe("a map's modifiers", () => {
       savage.forEach((s, i) => {
         expect(s.potency).toBe(plain[i].potency + 1);
         // A shove does no harm, Savage or not.
-        if (!s.harmless) expect(diceAverage(s.dice)).toBeGreaterThan(diceAverage(plain[i].dice));
+        if (!s.harmless) expect(rangeAverage(s.dice)).toBeGreaterThan(rangeAverage(plain[i].dice));
       });
     }
   });

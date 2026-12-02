@@ -57,13 +57,13 @@ export interface AbilityTally {
   instances: number;
   /** The most HP one hit of it took. */
   biggest: number;
-  /** What its dice came to on the hits where dice were rolled, before shields, guards, halving and overkill. */
+  /** What was rolled for it on the hits where damage was rolled, before shields, guards, halving and overkill. */
   rolled: number;
   /** Of the harm it dealt, what the targets' shields (Bolstered) took instead of HP. */
   absorbed: number;
   /** HP it took off the user's own side. */
   allyDamage: number;
-  /** HP it healed, and what it would have healed past full (from the dice where they were rolled). */
+  /** HP it healed, and what it would have healed past full (from the roll where there was one). */
   healing: number;
   overheal: number;
   /** Shield (Bolstered) points it gave. */

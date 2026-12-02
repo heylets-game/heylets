@@ -14,11 +14,11 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, sameHex, seesFor, solid, stepCost, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, abilityDice as abilityDiceFor, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDice, tacticOf, unitStrikes } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
-import { critMultiplier, d20, diceAverage, diceFor, heroInitiative, heroMove, heroSave, hitChance, rollShown, statOf } from "./rules";
-import { damageDice, healAmount, healDiceFor, tacticFor } from "./abilityscale";
+import { critMultiplier, d20, rangeAverage, rangeFor, heroInitiative, heroMove, HERO_ROLLS, hitChance, rollShown, statOf } from "./rules";
+import { damageRange, healAmount, healRangeFor, tacticFor } from "./abilityscale";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
 import { litHexes } from "./light";
@@ -99,7 +99,7 @@ const savedAll = (events: ZoneEvent[]) => events.some((e) => e.t === "roll" && e
 
 describe("dice", () => {
   it("turns an old damage number into dice that average about the same", () => {
-    for (const amount of [2, 4, 5, 6, 7, 9, 12, 13]) expect(Math.abs(diceAverage(diceFor(amount)) - amount)).toBeLessThanOrEqual(0.75);
+    for (const amount of [2, 4, 5, 6, 7, 9, 12, 13]) expect(Math.abs(rangeAverage(rangeFor(amount)) - amount)).toBeLessThanOrEqual(0.75);
   });
 
   it("keeps the better of two with advantage and the worse with disadvantage", () => {
@@ -133,32 +133,29 @@ describe("dice", () => {
     expect(heroInitiative({ int_stat: 15 })).toBe(3);
   });
 
-  it("adds +1 to every save a hero makes for every 5 points of Wisdom, whatever stat the save is", () => {
-    expect(heroSave({ wis: 4 })).toBe(0);
-    expect(heroSave({ wis: 5 })).toBe(1);
-    expect(heroSave({ wis: 10 })).toBe(2);
+  it("gives every hero the same to every save, to hit and to Defence, whatever their stats", () => {
     const { state } = duel();
     const ann = unit(state, "ann");
-    ann.stats = { ...ann.stats!, agi: 20, vit: 1, wis: 10 };
-    expect(saveBonus(ann, "agi")).toBe(2);
-    expect(saveBonus(ann, "vit")).toBe(2);
+    const bare = { agi: saveBonus(ann, "agi"), vit: saveBonus(ann, "vit"), defence: defenceOf(ann) };
+    expect(bare).toEqual({ agi: HERO_ROLLS.saves, vit: HERO_ROLLS.saves, defence: HERO_ROLLS.defence });
+    ann.stats = { ...ann.stats!, agi: 200, vit: 100, wis: 150 };
+    expect({ agi: saveBonus(ann, "agi"), vit: saveBonus(ann, "vit"), defence: defenceOf(ann) }).toEqual(bare);
   });
 
-  it("multiplies a critical hit's dice by 2, and 0.01 more for each point of Dexterity", () => {
-    expect(critMultiplier({ stats: { ...STARTING_STATS.qa_paladin, dex: 0 } })).toBe(2);
-    expect(critMultiplier({ stats: { ...STARTING_STATS.qa_paladin, dex: 10 } })).toBeCloseTo(2.1);
-    expect(critMultiplier({ stats: { ...STARTING_STATS.qa_paladin, dex: 50 } })).toBeCloseTo(2.5);
-    // An enemy has no Dexterity: its dice are rolled twice and no more.
-    expect(critMultiplier({})).toBe(2);
-    // The dice are rolled twice, then scaled up to the multiplier, rounded down, and what that adds is shown.
-    const dice = { n: 2, d: 6, plus: 1 };
-    const plain = rollShown(makeRng(7), dice, 0, true);
-    const deft = rollShown(makeRng(7), dice, 0, { times: 2.5, why: "Dexterity" });
-    expect(deft.faces).toEqual(plain.faces);
-    const sum = plain.faces.reduce((n, f) => n + f, 0);
-    const extra = Math.floor(sum * 0.25);
-    expect(deft.total).toBe(plain.total + extra);
-    expect(deft.mods ?? []).toEqual(extra ? [{ name: "Dexterity", n: extra }] : []);
+  it("makes a range that averages what it is given, a quarter either way, however big that is", () => {
+    expect(rangeFor(12)).toEqual({ min: 9, max: 15 });
+    expect(rangeFor(80)).toEqual({ min: 60, max: 100 });
+    expect(rangeFor(0)).toEqual({ min: 1, max: 1 });
+    for (let n = 1; n <= 2000; n += 0.5) {
+      expect(rangeAverage(rangeFor(n))).toBe(n);
+      expect(rangeFor(n).min).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("multiplies a critical hit by 1.75, whatever the stats of who lands it", () => {
+    expect(critMultiplier({})).toBe(1.75);
+    const plain = rollShown(makeRng(7), { min: 60, max: 100 });
+    expect(rollShown(makeRng(7), { min: 60, max: 100 }, 0, 2).total).toBe(plain.total * 2);
   });
 });
 
@@ -1310,7 +1307,7 @@ describe("enemy strength", () => {
     expect(Math.abs(hp[3] - (ENEMIES.ogre.hp + 9 * step))).toBeLessThanOrEqual(0.5);
     expect(Math.abs(hp[4] - (ENEMIES.ogre.hp + 19 * step))).toBeLessThanOrEqual(0.5);
     // Damage the same way: a straight line at the ability's rate, a strong blow stronger than a weak one at every tier.
-    const avg = (kind: string, t: number) => diceAverage(enemyStrikes(kind, t)[0].dice);
+    const avg = (kind: string, t: number) => rangeAverage(enemyStrikes(kind, t)[0].dice);
     expect(avg("ogre", 20) - avg("ogre", 10)).toBeCloseTo(avg("ogre", 10) - avg("ogre", 0), -1);
     for (const t of [0, 1, 5, 20]) expect(avg("ogre", t)).toBeGreaterThan(avg("wolf", t));
   });
@@ -1319,9 +1316,7 @@ describe("enemy strength", () => {
     expect(enemyHp("bandit", 0)).toBeLessThan(enemyHp("bandit", 1));
     expect(enemyHp("bandit", 0)).toBeGreaterThanOrEqual(1);
     expect(enemyHp("bandit", -3)).toBe(enemyHp("bandit", 0));
-    expect(enemyDefence("bandit", 0)).toBeLessThan(enemyDefence("bandit", 1));
-    expect(enemyStrikes("bandit", 0)[0].potency).toBeLessThan(enemyStrikes("bandit", 1)[0].potency);
-    expect(diceAverage(enemyStrikes("bandit", 0)[0].dice)).toBeLessThan(diceAverage(enemyStrikes("bandit", 1)[0].dice));
+    expect(rangeAverage(enemyStrikes("bandit", 0)[0].dice)).toBeLessThan(rangeAverage(enemyStrikes("bandit", 1)[0].dice));
     // A spiderling, the weakest there is, still stands with a hit point at tier 0.
     expect(enemyHp("spiderling", 0)).toBeGreaterThanOrEqual(1);
     const state = createZone("T0", "tier-zero", zoneOptions({ groups: 1, kinds: ["bandit"], party: 1, tier: 0 }));
@@ -1348,9 +1343,10 @@ describe("enemy strength", () => {
   it("rises with tier, and each band has as many as its leader would bring", () => {
     expect(enemyHp("wolf", 1)).toBe(ENEMIES.wolf.hp);
     expect(enemyHp("wolf", 4)).toBeGreaterThan(enemyHp("wolf", 1));
-    expect(enemyStrikes("wolf", 5)[0].potency).toBe(enemyStrikes("wolf", 1)[0].potency + Math.floor(ENEMY_TIER_GROWTH.potency * 4));
-    expect(enemyDefence("wolf", 5)).toBe(ENEMIES.wolf.defence + ENEMY_TIER_GROWTH.defence * 4);
-    expect(enemySave("wolf", 5)).toBe(ENEMIES.wolf.save + ENEMY_TIER_GROWTH.save * 4);
+    // What goes on a d20, or is rolled against, never does.
+    expect(enemyStrikes("wolf", 50)[0].potency).toBe(enemyStrikes("wolf", 1)[0].potency);
+    expect(enemyDefence("wolf")).toBe(ENEMIES.wolf.defence);
+    expect(enemySave("wolf")).toBe(ENEMIES.wolf.save);
     // A band is as many as the party (one more, for a party of three or four): never fewer than two.
     const bands = (party: number) => {
       const zone = createZone("T", "bands", zoneOptions({ groups: 2, kinds: ["wolf"], party }));
@@ -3112,7 +3108,7 @@ describe("a cave slime", () => {
       if (landed) burned++;
     }
     expect(burned).toBeGreaterThan(0);
-    expect(retortDice(ENEMIES.slime.retort!, 1)).toEqual({ n: 1, d: 4, plus: 1 });
+    expect(retortDamage(ENEMIES.slime.retort!, 1)).toEqual({ n: 1, d: 4, plus: 1 });
   });
 });
 
@@ -3200,7 +3196,7 @@ describe("the Paladin's class abilities", () => {
     expect(healed("ann")).toHaveLength(4);
     expect(healed("bo")).toHaveLength(4);
     expect(healed("cy")).toHaveLength(0);
-    for (const e of healed("ann")) if (e.t === "heal") expect(e.amount).toBeGreaterThanOrEqual(AURAS.heal.plus + 1);
+    for (const e of healed("ann")) if (e.t === "heal") expect(e.amount).toBeGreaterThanOrEqual(rangeFor(AURAS.heal).min);
     expect(unit(state, "cy").hp).toBe(1);
   });
 
@@ -3735,7 +3731,7 @@ describe("the Rogue's class abilities", () => {
 
   it("Pickpocket: a Bonus action blow that, landing, pays gold equal to your level, once an enemy", () => {
     // A light cut: 3.5 before it grows.
-    expect(diceAverage(abilityDiceFor(ABILITIES.pickpocket))).toBe(3.5);
+    expect(ABILITIES.pickpocket.damage).toBe(3.5);
     let paid = 0;
     let missed = 0;
     for (let seed = 1; seed <= 12; seed++) {
@@ -3975,14 +3971,14 @@ describe("the Druid's class abilities", () => {
     const amount = healAmount(unit(state, "ann"), ABILITIES.aqueous_regeneration);
     expect(unit(state, "bo").conditions.find((c) => c.kind === "regenerating")?.amount).toBe(amount);
     // Rolled afresh on the first heal's dice, every time it comes again.
-    const dice = diceFor(amount);
+    const dice = rangeFor(amount);
     for (let turn = 1; turn <= 3; turn++) {
       unit(state, "bo").hp = 1;
       const seen: ZoneEvent[] = [];
       state = nextTurn(state, seen);
       const tick = seen.find((e) => e.t === "heal" && e.target === "bo" && e.what === "aqueous_regeneration" && e.actor === null);
-      expect(tick?.t === "heal" && tick.amount, `turn ${turn}`).toBeGreaterThanOrEqual(dice.n + dice.plus);
-      expect(tick?.t === "heal" && tick.amount, `turn ${turn}`).toBeLessThanOrEqual(dice.n * dice.d + dice.plus);
+      expect(tick?.t === "heal" && tick.amount, `turn ${turn}`).toBeGreaterThanOrEqual(dice.min);
+      expect(tick?.t === "heal" && tick.amount, `turn ${turn}`).toBeLessThanOrEqual(dice.max);
     }
   });
 
@@ -3995,8 +3991,8 @@ describe("the Druid's class abilities", () => {
     const first = events.find((e) => e.t === "heal" && e.target === "bo" && e.what === "rejuvenate");
     if (first?.t !== "heal" || !first.dice) throw new Error("no heal");
     // Its dice, grown by the Druid's stat and level.
-    const made = healDiceFor(unit(state, "ann"), ABILITIES.rejuvenate);
-    expect([first.dice.faces.length, first.dice.d, first.dice.plus]).toEqual([made.n, made.d, made.plus]);
+    const made = healRangeFor(unit(state, "ann"), ABILITIES.rejuvenate);
+    expect(first.dice).toMatchObject(made);
     expect(has(state, "bo", "rejuvenating")).toBe(true);
     const again = (evs: ZoneEvent[]) => evs.filter((e) => e.t === "heal" && e.target === "bo" && e.what === "rejuvenate" && e.actor === null);
     unit(state, "bo").hp = 1;
@@ -4005,8 +4001,7 @@ describe("the Druid's class abilities", () => {
     const second = again(seen);
     expect(second).toHaveLength(1);
     // The same heal: the same dice.
-    expect(second[0].t === "heal" && second[0].dice).toMatchObject({ d: first.dice.d, plus: first.dice.plus });
-    expect(second[0].t === "heal" && second[0].dice!.faces).toHaveLength(first.dice.faces.length);
+    expect(second[0].t === "heal" && second[0].dice).toMatchObject({ min: first.dice.min, max: first.dice.max, plus: first.dice.plus });
     unit(state, "bo").hp = 1;
     const after: ZoneEvent[] = [];
     state = nextTurn(state, after);
@@ -4823,9 +4818,9 @@ describe("the Warden's wall", () => {
     expect(walled.seed).toBe(bare.seed);
     // Half the shield carried (the shield it gives first included), but never more than the most the blow could
     // roll without it (BULWARK.upTo): a shield far too big adds just that.
-    const { n, d } = damageDice(unit(party().state, "ann"), ABILITIES.bulwark_strike);
+    const { max } = damageRange(unit(party().state, "ann"), ABILITIES.bulwark_strike);
     const plus = bare.dice.plus - Math.floor(own * BULWARK.perShield);
-    expect(walled.dice.plus - plus).toBe(n * d + plus);
+    expect(walled.dice.plus - plus).toBe(max + plus);
     expect(braced.amount - bare.amount).toBe(Math.floor((20 + own) * BULWARK.perShield) - Math.floor(own * BULWARK.perShield));
   });
 
@@ -5065,8 +5060,8 @@ describe("the Warlock's drowning", () => {
     // The cutlass stands up to more and hits harder; the gunner's pistol reaches 4 hexes.
     expect(cutlass.maxHp).toBeGreaterThan(gunner.maxHp);
     expect(defenceOf(cutlass)).toBeGreaterThan(defenceOf(gunner));
-    expect(abilityDiceOf("sailor_pistol")).toEqual({ n: 1, d: 6, plus: 2 });
-    expect(diceAverage(abilityDiceOf("sailor_scimitar"))).toBeGreaterThan(diceAverage(abilityDiceOf("sailor_pistol")));
+    expect(abilityDiceOf("sailor_pistol")).toEqual(rangeFor(ABILITIES.sailor_pistol.damage!));
+    expect(rangeAverage(abilityDiceOf("sailor_scimitar"))).toBeGreaterThan(rangeAverage(abilityDiceOf("sailor_pistol")));
     expect(TACTICS.sailor_pistol).toMatchObject({ reach: "ranged", range: 4 });
     expect(TACTICS.sailor_scimitar).toMatchObject({ reach: "melee" });
     // Straight after the Warlock in the order, in the turn they share.
@@ -5103,7 +5098,7 @@ describe("the Warlock's drowning", () => {
 });
 
 /** An ability's damage dice, from its content. */
-const abilityDiceOf = (id: string) => abilityDiceFor(ABILITIES[id]);
+const abilityDiceOf = (id: string) => rangeFor(ABILITIES[id].damage ?? 0);
 
 describe("Paladin weapons", () => {
   it("gives each weapon two abilities of its own, the second once a turn", () => {
@@ -5234,7 +5229,7 @@ describe("Rogue weapons", () => {
     for (const id of ["stab", "bow_shot", "take_aim", "tear", "snag"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(tacticOf("eviscerate").cooldown).toBe(3);
     expect(tacticOf("take_aim").cost).toBe(BONUS_AP);
-    expect(tacticOf("stab").edgePct).toBe(10);
+    expect(tacticOf("stab").edgePct).toBe(20);
     expect(ABILITIES.tear.saveOr).toEqual({ effect: "bleeding" });
     expect(ABILITIES.snag.saveOr).toEqual({ effect: "slowed", turns: 2 });
   });
@@ -5579,12 +5574,12 @@ describe("Bard weapons", () => {
     const blow = after.events.find((e) => e.t === "hit" && e.target === foe);
     if (blow?.t !== "hit" || !blow.dice) throw new Error("no blow");
     // Dissonance's dice grown by the Bard, and the Rally's share of what they came to on top, shown as Rallied.
-    const own = damageDice(unit(after.state, "ann"), ABILITIES.dissonance);
-    expect(blow.dice.d).toBe(own.d);
+    const own = damageRange(unit(after.state, "ann"), ABILITIES.dissonance);
+    expect(blow.dice).toMatchObject(own);
     const rally = blow.dice.mods?.find((m) => m.name === "Rallied")?.n ?? 0;
     const pct = tacticFor(unit(after.state, "ann"), "hornpipe").rally!.pct;
     expect(rally).toBe(Math.max(RALLY.atLeast, Math.floor(((blow.dice.total - rally) * pct) / 100 + 1e-9)));
-    expect(blow.dice.plus).toBe(own.plus + rally);
+    expect(blow.dice.plus).toBe(rally + (blow.dice.crit ?? 0));
   });
 
   it("Clarion Call: a good heal on the target, and a lesser one on every ally beside it, but none further off", () => {
@@ -5801,7 +5796,6 @@ describe("Warlock weapons", () => {
   it("keeps Hex and Soul Drain on the grimoire, Hex with no share of max HP and Soul Drain on a 2-turn wait", () => {
     expect(WEAPONS.grimoire.abilities).toEqual(["hex", "soul_drain"]);
     expect(WEAPONS.void_staff.abilities).toEqual(["sink", "pull_of_the_deep"]);
-    expect(abilityDiceFor(ABILITIES.hex)).toEqual({ n: 1, d: 6, plus: 2 });
     expect(ABILITIES.soul_drain.damage).toBe(9);
     expect(tacticOf("soul_drain").cooldown).toBe(3);
     expect(tacticOf("hex").cooldown).toBeUndefined();
@@ -5862,11 +5856,7 @@ describe("Warlock weapons", () => {
     const blow = after.events.find((e) => e.t === "hit" && e.target === foe);
     const healed = after.events.find((e) => e.t === "heal" && e.target === "ann");
     if (blow?.t !== "hit" || healed?.t !== "heal") throw new Error("no drain");
-    // 40%, and a percent more for every 4 Dexterity and every 8 Intelligence together.
-    const pct = tacticFor(unit(state, "ann"), "soul_drain").drainPct!;
-    const { dex, int_stat } = unit(state, "ann").stats!;
-    expect(pct).toBe(40 + Math.floor((2 * dex + int_stat) / 8));
-    expect(healed.amount).toBe(Math.min(unit(state, "ann").maxHp - 1, Math.max(1, Math.round((blow.amount * pct) / 100))));
+    expect(healed.amount).toBe(Math.min(unit(state, "ann").maxHp - 1, Math.max(1, Math.round(blow.amount * 0.5))));
   });
 
   it("gives the chalice Vile Splash and Drink Deeply, Drink Deeply on a cooldown", () => {

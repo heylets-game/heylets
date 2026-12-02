@@ -47,7 +47,7 @@ import {
   boardingHexes,
   ENEMY_ABILITIES,
   clusterHexes,
-  retortDice,
+  retortDamage,
   unitTier,
   modsOf,
   checkStrike,
@@ -98,7 +98,7 @@ import {
   crateHp,
   defenceOf,
   shieldOf,
-  diceText,
+  rangeText,
   isCrateId,
   jumpRange,
   previewAttack,
@@ -3223,8 +3223,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const tactic = tacticNow(id);
     const wait = act.cooldowns[id] ?? 0;
     const reachText = reachLabel(tactic);
-    // As this hero would roll it now: the ability's dice grown by their stat, weapon and level, and what the moment adds.
-    const dice = def.damage ? `${diceText(damageRoll(asState(state), act, def))} damage` : def.heal ? `heals ${diceText(healRoll(act, def))}` : "";
+    // As this hero would roll it now: the ability's range grown by their stats, and what the moment adds.
+    const dice = def.damage ? `${rangeText(damageRoll(asState(state), act, def))} damage` : def.heal ? `heals ${rangeText(healRoll(act, def))}` : "";
     entries[`ab:${id}`] = {
       id: `ab:${id}`,
       icon: { ...abilityIcon(id), flat: true },
@@ -3364,7 +3364,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       {/* Its passive that bites back (EnemyDef retort), with what it hurts for at its level. */}
       {u.side === "enemy" && ENEMIES[u.kind]?.retort && (() => {
         const retort = ENEMIES[u.kind]!.retort!;
-        return <div className="muted"><strong>{retort.name}</strong>: {retort.blurb} ({diceText(retortDice(retort, unitTier(u), modsOf(asState(state).options).edge))})</div>;
+        return <div className="muted"><strong>{retort.name}</strong>: {retort.blurb} ({rangeText(retortDamage(retort, unitTier(u), modsOf(asState(state).options).edge))})</div>;
       })()}
       {/* Ground that does nothing to it (EnemyDef groundImmune). */}
       {u.side === "enemy" && ENEMIES[u.kind]?.groundImmune?.length ? (

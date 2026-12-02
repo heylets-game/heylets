@@ -98,7 +98,7 @@ export const HERO_CLASSES: HeroClass[] = [
   {
     id: "refactor_rogue",
     name: "Smuggler Rogue",
-    blurb: "Fast and precise. Opens wounds with Dexterity, and lands the hardest critical hits.",
+    blurb: "Fast and precise. Opens wounds with Dexterity.",
     weapons: ["daggers", "shortbow", "gaff_hook"],
   },
   {
@@ -164,10 +164,10 @@ export interface AbilityDef {
   target: AbilityTarget;
   /**
    * Its base damage: exactly what it does on average with no stats at all, any number (2.4 as well as 6). Its growth is
-   * a share of this, and only what that comes to is made into dice (zone/abilityscale.ts damageDice).
+   * a share of this, and only what that comes to is made into a range (zone/abilityscale.ts damageRange).
    */
   damage?: number;
-  /** Its base heal, any number, grown and made into dice the same way (abilityscale.ts healDiceFor). */
+  /** Its base heal, any number, grown and made into a range the same way (abilityscale.ts healRangeFor). */
   heal?: number;
   /** Applied to the user when the ability lands. */
   selfEffect?: Inflict;
@@ -189,14 +189,14 @@ export const ABILITIES: Record<string, AbilityDef> = {
   flail_strike: { id: "flail_strike", name: "Strike", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "slowed", turns: 2 }, blurb: "A swing of the flail. On a hit, the target must save or be Slowed." },
   armor_crush: { id: "armor_crush", name: "Armor Crush", stat: "str", target: "enemy", damage: 2, saveOr: { effect: "sundered", turns: 2 }, blurb: "A quick blow at the joints of its armor. On a hit, the target must save or be Sundered, with 2 less Defence for 2 turns." },
   // Mage weapons. Staff: Shock and Mend. Logbook: Slicing Wind and Wind's Blessing. Rod: Waterbolt and Lightning Strike.
-  shock: { id: "shock", name: "Shock", stat: "int_stat", target: "enemy", damage: 5, blurb: "A bolt of lightning. Does 10% more to anything Wet, and half a percent more again for each point of Dexterity." },
+  shock: { id: "shock", name: "Shock", stat: "int_stat", target: "enemy", damage: 5, blurb: "A bolt of lightning. Does 20% more to anything Wet." },
   mend: { id: "mend", name: "Mend", stat: "int_stat", target: "ally", heal: 9, blurb: "Heal an ally (or yourself) a good amount." },
   slicing_wind: { id: "slicing_wind", name: "Slicing Wind", stat: "int_stat", target: "enemy", damage: 5, blurb: "A blade of wind at an enemy, and the gust carries you: 1 more movement for each AP for the rest of this turn." },
   winds_blessing: { id: "winds_blessing", name: "Wind's Blessing", stat: "int_stat", target: "ally", heal: 3, blurb: "Heal an ally (or yourself) a little, and put the wind at their back: 1 more movement for each AP, this turn if they are taking it, else their next." },
   waterbolt: { id: "waterbolt", name: "Waterbolt", stat: "int_stat", target: "enemy", damage: 5, blurb: "A bolt of seawater. On a hit, it leaves water under the target, soaking it Wet." },
-  lightning_strike: { id: "lightning_strike", name: "Lightning Strike", stat: "int_stat", target: "enemy", damage: 10, saveOr: { effect: "stunned", turns: 1 }, blurb: "Lightning out of the sky: a heavy blow, 10% harder on anything Wet, and half a percent more again for each point of Dexterity. On a hit, the target must save or be Stunned." },
+  lightning_strike: { id: "lightning_strike", name: "Lightning Strike", stat: "int_stat", target: "enemy", damage: 10, saveOr: { effect: "stunned", turns: 1 }, blurb: "Lightning out of the sky: a heavy blow, 20% harder on anything Wet. On a hit, the target must save or be Stunned." },
   // Rogue weapons. Knives: Stab and Eviscerate. Shortbow: Shot and Take Aim. Gaff Hook: Tear and Snag.
-  stab: { id: "stab", name: "Stab", stat: "dex", target: "enemy", damage: 6, blurb: "A quick stab with the knives. Made with advantage, it finds a gap: 10% more damage, and half a percent more again for each point of Dexterity." },
+  stab: { id: "stab", name: "Stab", stat: "dex", target: "enemy", damage: 6, blurb: "A quick stab with the knives. Made with advantage, it finds a gap: 20% more damage." },
   eviscerate: { id: "eviscerate", name: "Eviscerate", stat: "dex", target: "enemy", damage: 12, saveOr: { effect: "bleeding" }, blurb: "Open them up with both knives: a heavy blow, and on a hit the target must save or start Bleeding, harder the more Dexterity and Agility you have." },
   bow_shot: { id: "bow_shot", name: "Shot", stat: "dex", target: "enemy", damage: 5, blurb: "An arrow from the shortbow." },
   take_aim: { id: "take_aim", name: "Take Aim", target: "self", blurb: "Steady your hand. Your next roll to hit has advantage." },
@@ -220,7 +220,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   blasting_tone: { id: "blasting_tone", name: "Blasting Tone", stat: "int_stat", target: "all_enemies", damage: 4, blurb: "A blast of sound in a line 4 hexes long. Every enemy on it takes a little damage (half if they brace). Your allies on the line are spared." },
   soothing_tone: { id: "soothing_tone", name: "Soothing Tone", stat: "int_stat", target: "self", heal: 5, blurb: "A calming tone: you and every ally within 2 hexes heal a fair amount." },
   bellows_blast: { id: "bellows_blast", name: "Bellows Blast", stat: "int_stat", target: "all_enemies", damage: 4, blurb: "Squeeze the bellows shut on a great blare of a chord. Every enemy beside you takes a little damage (half if they brace), and those that fail to brace are pushed 1 hex back. 1 turn to wait." },
-  hornpipe: { id: "hornpipe", name: "Hornpipe", stat: "int_stat", target: "self", blurb: "A rousing jig: you and every ally within 2 hexes are Rallied, 10% more damage on your next attack, and half a percent more again for every 5 Intelligence and every 5 Agility." },
+  hornpipe: { id: "hornpipe", name: "Hornpipe", target: "self", blurb: "A rousing jig: you and every ally within 2 hexes are Rallied, 20% more damage on your next attack." },
   peal: { id: "peal", name: "Peal", stat: "int_stat", target: "enemy", damage: 5, blurb: "A ringing blow of sound at an enemy up to 4 hexes off. On a hit, the target must save or be pushed 1 hex back." },
   clarion_call: { id: "clarion_call", name: "Clarion Call", stat: "int_stat", target: "ally", heal: 9, blurb: "A call that carries: heal an ally (or yourself) a good amount, and every ally beside them heals a fair amount too." },
   // Sage weapons. Orb: Starbeam and St. Elmo's Fire. Scepter: Water Burst and Rust Armor. Astrolabe: Moonlight and Focus Light.
@@ -235,7 +235,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   sturdy_blow: { id: "sturdy_blow", name: "Sturdy Blow", stat: "str", target: "enemy", damage: 6, blurb: "A heavy, careful blow with the maul. Hit or miss, you gain a shield of 2, 5% bigger for each point of Vitality, on top of any you have, until it is spent or the fight ends." },
   stand_strong: { id: "stand_strong", name: "Stand Strong", stat: "vit", target: "self", blurb: "Plant your feet. A shield of 2, 12.5% bigger for each point of Vitality, and half as much again for each enemy beside you, on top of any you have, until it is spent or the fight ends." },
   disarming_chop: { id: "disarming_chop", name: "Disarming Chop", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "fumbling", stacks: 1 }, blurb: "A chop at the weapon arm. On a hit, the target must save or its next attack is rolled with disadvantage." },
-  raise_guard: { id: "raise_guard", name: "Against the Waves", stat: "vit", target: "self", blurb: "Set yourself behind the axe as the sea breaks on you: a shield of 2, 5% bigger for each point of Vitality, and 20% bigger again if you stand in water (more with Strength and Vitality), until it is spent or the fight ends. 1 turn to wait." },
+  raise_guard: { id: "raise_guard", name: "Against the Waves", stat: "vit", target: "self", blurb: "Set yourself behind the axe as the sea breaks on you: a shield of 2, 5% bigger for each point of Vitality, and 40% bigger again if you stand in water, until it is spent or the fight ends. 1 turn to wait." },
   goading_strike: { id: "goading_strike", name: "Goading Strike", stat: "str", target: "enemy", damage: 6, blurb: "A jab with the pike to get its attention. On a hit, the target must save or be Taunted for 2 turns: it attacks no one but you, and comes at you if it cannot reach you yet." },
   throw_pike: { id: "throw_pike", name: "Throw Pike", stat: "str", target: "enemy", damage: 5, blurb: "Hurl the pike at an enemy up to 4 hexes off. On a hit, it is dragged straight toward you, as far as beside you. 2 turns to wait." },
   // Warlock weapons. Grimoire: Hex and Soul Drain. Undertow Staff: Sink and Pull of the Deep. Bilge Chalice: Vile Splash and Drink Deeply.
@@ -248,14 +248,14 @@ export const ABILITIES: Record<string, AbilityDef> = {
   thornlash: { id: "thornlash", name: "Thornlash", stat: "wis", target: "enemy", damage: 5, saveOr: { effect: "slowed", turns: 2 }, blurb: "Thorns that dig in. On a hit, the target must save or be Slowed." },
   rejuvenate: { id: "rejuvenate", name: "Rejuvenate", stat: "wis", target: "ally", heal: 6, blurb: "Heal an ally (or yourself) now, and the same again at the start of their next turn." },
   hex: { id: "hex", name: "Hex", stat: "int_stat", target: "enemy", damage: 5, saveOr: { effect: "fumbling", stacks: 1 }, blurb: "A slow curse on the target. On a hit, it must save or be Fumbling: its next attack is rolled with disadvantage." },
-  soul_drain: { id: "soul_drain", name: "Soul Drain", stat: "int_stat", target: "enemy", damage: 9, drain: { share: 0.4 }, blurb: "Takes some of their life for yours: heals you 40% of the damage dealt, a percent more for every 4 Dexterity and every 8 Intelligence, with no top. 2 turns to wait." },
+  soul_drain: { id: "soul_drain", name: "Soul Drain", stat: "int_stat", target: "enemy", damage: 9, drain: { share: 0.5 }, blurb: "Takes some of their life for yours: heals you half the damage dealt. 2 turns to wait." },
   // Class abilities: chosen for a hero's slots from their class's pool (classabilities.ts), not given by a weapon.
   // Paladin. The two auras are conditions on the Paladin in a fight (zone/kit.ts AURAS).
   beacon_aura: { id: "beacon_aura", name: "Beacon Aura", target: "self", blurb: "For 4 turns you shine: you light the dark around you, and you and allies within 2 hexes get +2 to hit." },
   healing_aura: { id: "healing_aura", name: "Healing Aura", stat: "vit", target: "self", blurb: "For 4 turns, at the start of each of your turns, you and every ally within 2 hexes heal a little, 1 more for every 8 of your Vitality and Wisdom together." },
   branding_strike: { id: "branding_strike", element: "fire", name: "Branding Strike", stat: "str", target: "enemy", damage: 9, targetEffect: { effect: "burning" }, blurb: "A searing blow that hits harder than most, and sets the target Burning, hotter the more Wisdom you have." },
   soothing_rain: { id: "soothing_rain", name: "Soothing Rain", stat: "int_stat", target: "ally", blurb: "A rain cloud over 3 hexes for 3 turns. It lays water under itself, and heals your side a little as it comes (more with Intelligence), as each of you starts a turn in it, and the first time on a turn each of you walks into it." },
-  chain_lightning: { id: "chain_lightning", name: "Chain Lightning", stat: "int_stat", target: "enemy", damage: 2.5, blurb: "Lightning strikes an enemy, then leaps to the nearest enemy within 2 hexes it has not struck yet, and on, to every one it can reach. Each braces for half. 10% more to anything Wet, and half a percent more again for each point of Dexterity." },
+  chain_lightning: { id: "chain_lightning", name: "Chain Lightning", stat: "int_stat", target: "enemy", damage: 2.5, blurb: "Lightning strikes an enemy, then leaps to the nearest enemy within 2 hexes it has not struck yet, and on, to every one it can reach. Each braces for half. 20% more to anything Wet." },
   roar_of_thunder: { id: "roar_of_thunder", name: "Roar of Thunder", stat: "int_stat", target: "enemy", saveOr: { effect: "stunned", turns: 1 }, blurb: "A thunderclap that never misses: the enemy is thrown a hex back from you, and must save or be Stunned." },
   trade_winds: { id: "trade_winds", name: "Trade Winds", target: "ally", blurb: "Winds over 19 hexes for 3 turns: your side moves twice as far in them, and the enemy is Slowed." },
   tidal_wave: { id: "tidal_wave", name: "Tidal Wave", stat: "int_stat", target: "all_enemies", damage: 7, blurb: "A wave rolls out 5 hexes in a line, striking every enemy in it. Those that fail to brace are swept to the end of it, and the line is left under water." },
@@ -364,7 +364,7 @@ export interface EnemyDef {
   move: number;
   /** Added to its initiative roll, as a hero's Intelligence adds to theirs (rules.ts heroInitiative). */
   init: number;
-  /** Added to every saving throw it makes, and to the DC of catching the edge when it shoves (as 10 + this), at tier 1 (zone/kit.ts enemySave grows it with the tier). Saves against its abilities are made against their potency (zone/enemyabilities.ts). */
+  /** Added to every saving throw it makes, and to the DC of catching the edge when it shoves (as 10 + this), the same at every tier (zone/kit.ts enemySave). Saves against its abilities are made against their potency (zone/enemyabilities.ts). */
   save: number;
   xp: number;
   boss?: boolean;
@@ -413,7 +413,7 @@ export interface EnemyDef {
 
 /**
  * A passive that bites back: whoever lands a blow on its bearer up close takes `damage` (at tier 1, grown with the
- * bearer's tier at `scale`, rules.ts SCALE_RATES, then turned into dice as an ability's is), told as `name`.
+ * bearer's tier at `scale`, rules.ts SCALE_RATES, then turned into a range as an ability's is), told as `name`.
  */
 export interface Retort {
   name: string;

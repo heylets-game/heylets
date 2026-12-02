@@ -197,11 +197,10 @@ export function look(ctx: Ctx, hero: Unit, spot: LootSpot): LootItem[] {
   // Whose a piece of gear in it would be: the looker's, in a share of their own. In what is everyone's, one of the
   // players' heroes on the map as the dice have it, so that what is found is nothing to do with who looked first.
   const owner = shared ? (ctx.rng.pick(players(ctx.state)) ?? hero) : hero;
-  const who = (u: Unit) => ({ classId: u.kind, level: u.level });
   const rolled =
-    spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.tier ?? 1, who(owner), options)
-    : spot.kind === "chest" ? rollChest(ctx.rng, CHEST_PAY[spot.chest ?? "chest"], who(owner))
-    : tidy(partyRollers(ctx, hero, key).flatMap((u) => rollSpoils(ctx.rng, who(u), options)));
+    spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.tier ?? 1, owner.kind, options)
+    : spot.kind === "chest" ? rollChest(ctx.rng, CHEST_PAY[spot.chest ?? "chest"], owner.kind, options.tier)
+    : tidy(partyRollers(ctx, hero, key).flatMap((u) => rollSpoils(ctx.rng, u.kind, options)));
   const found = rolled.map((item, i) => ({ ...item, uid: i + 1 }));
   if (shared) spot.shared = found;
   else {

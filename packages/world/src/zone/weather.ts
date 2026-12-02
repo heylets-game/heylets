@@ -17,9 +17,9 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { addCondition, damage, heal, inPlay, inflict, saveRoll, type Ctx } from "./engine";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
 import { FORTIFY, WEATHER } from "./kit";
-import { grownDice } from "./abilityscale";
+import { grownRange } from "./abilityscale";
 import { tileAt } from "../map";
-import { rollDice, rollShown, type Dice } from "./rules";
+import { rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { placeSurface } from "./surfaces";
 import type { Unit, Weather, WeatherKind, ZoneState } from "./types";
 import type { Inflict } from "../content";
@@ -92,14 +92,14 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number): void {
   if (w.kind === "rain") {
     if (!friend || w.touched[unit.id] === turn) return;
     w.touched[unit.id] = turn;
-    if (unit.hp < unit.maxHp) heal(ctx, unit, rollDice(ctx.rng, w.heal ?? WEATHER.rain.heal), { actor: w.by, what: "soothing_rain" });
+    if (unit.hp < unit.maxHp) heal(ctx, unit, rollRange(ctx.rng, w.heal ?? rangeFor(WEATHER.rain.heal)), { actor: w.by, what: "soothing_rain" });
     return;
   }
   if (w.kind === "coral") {
     // It grows on the ground: what flies is over it.
     if (friend || flies(unit) || w.touched[unit.id] === turn) return;
     w.touched[unit.id] = turn;
-    damage(ctx, unit, rollDice(ctx.rng, w.damage ?? WEATHER.coral.damage), { actor: w.by, what: "coral_field" });
+    damage(ctx, unit, rollRange(ctx.rng, w.damage ?? rangeFor(WEATHER.coral.damage)), { actor: w.by, what: "coral_field" });
     addCondition(ctx, unit, "slowed", 1);
     return;
   }
@@ -121,9 +121,9 @@ const turnOf = (state: ZoneState, unit: Unit) => (state.encounter && inFight(sta
 export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string): void {
   const state = ctx.state;
   const w: Weather = { kind, hexes, rounds: WEATHER[kind].rounds, fresh: true, by: by.id, side: by.side, touched: {} };
-  const made = WEATHER[kind] as { heal?: Dice; damage?: Dice };
-  if (made.heal && ability) w.heal = grownDice(by, ability, "heal", made.heal);
-  if (made.damage && ability) w.damage = grownDice(by, ability, "damage", made.damage);
+  const made = WEATHER[kind] as { heal?: number; damage?: number };
+  if (made.heal && ability) w.heal = grownRange(by, ability, "heal", made.heal);
+  if (made.damage && ability) w.damage = grownRange(by, ability, "damage", made.damage);
   state.weather = [...(state.weather ?? []), w];
   ctx.events.push({ t: "weather", kind, hexes, by: by.id });
   if (kind === "rain") wetGround(ctx, w);
@@ -180,10 +180,10 @@ export function quakeHexes(state: Pick<ZoneState, "map">, from: readonly HexPos[
 }
 
 /**
- * The ground shakes under every one of `by`'s foes on `hexes` who is not flying: `dice` of damage,
+ * The ground shakes under every one of `by`'s foes on `hexes` who is not flying: `dice` (a range) of damage,
  * or half on an Agility save against `dc`, and `saveOr` on a failure.
  */
-function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: Dice, dc: number, saveOr?: Inflict, ability?: string): void {
+function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: RollRange, dc: number, saveOr?: Inflict, ability?: string): void {
   const state = ctx.state;
   const rolled = rollShown(ctx.rng, dice);
   // Whoever stands on it, in the fight or not, as any area attack hits (bar a hero whose player is away).
@@ -198,7 +198,7 @@ function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: Dice, dc
  * An Earthquake, begun: the ground round `by` shakes now (`first` damage), and is left cracked over `hexes` until
  * `by`'s next turn, when it heaves (`shock`).
  */
-export function makeQuake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, first: Dice, dc: number, shock: { dice: Dice; saveOr?: Inflict }, ability?: string): void {
+export function makeQuake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, first: RollRange, dc: number, shock: { dice: RollRange; saveOr?: Inflict }, ability?: string): void {
   const state = ctx.state;
   // One quake at a time from each maker: a new one takes the place of the old.
   state.weather = [...(state.weather ?? []).filter((w) => !(w.kind === "quake" && w.by === by.id)), { kind: "quake", hexes, rounds: WEATHER.quake.rounds, fresh: true, by: by.id, side: by.side, touched: {}, shock: { name, ...(ability ? { ability } : {}), dice: shock.dice, dc, saveOr: shock.saveOr, from: { ...by.pos } } }];

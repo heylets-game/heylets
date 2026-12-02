@@ -13,23 +13,23 @@
 
 import { addCondition, has, inWater, removeCondition, saveRoll, tick, type Ctx } from "./engine";
 import { flies } from "./geometry";
-import { ACTION_AP, DROWNING, SAVE_STAT, drowningDamage } from "./kit";
+import { ACTION_AP, DROWNING, SAVE_STAT, breathDc, drowningDamage } from "./kit";
 import type { Budget, StackSource, Unit, ZoneState } from "./types";
 
 /** The stacks of Drowning on a unit, 0 for none. */
 export const drowningStacks = (unit: Pick<Unit, "conditions">): number => unit.conditions.find((c) => c.kind === "drowning")?.amount ?? 0;
 
-/** What a unit must reach to hold its breath with this many stacks on it. */
-export const breathDc = (stacks: number): number => DROWNING.dc + DROWNING.perStack * stacks;
-
 /**
  * Lay `stacks` more stacks of Drowning on a unit. All of them, old and new, run DROWNING.rounds more of its turns.
- * `from`: the curse on it that lays them, when it is not whoever is acting (the combat metrics credit its layer).
+ * `dc`: the save DC of whoever lays them, what holding its breath is rolled against (breathDc); of several layers', the
+ * hardest. `from`: the curse on it that lays them, when it is not whoever is acting (the combat metrics credit its layer).
  */
-export function drown(ctx: Ctx, unit: Unit, stacks = 1, from?: StackSource): void {
+export function drown(ctx: Ctx, unit: Unit, stacks: number, dc?: number, from?: StackSource): void {
   if (unit.down || stacks <= 0) return;
   // The count starts again: addCondition keeps the longer of what is left and what is laid, and what is left is never more.
   addCondition(ctx, unit, "drowning", DROWNING.rounds, drowningStacks(unit) + stacks, undefined, { added: stacks, ...(from ? { from } : {}) });
+  const laid = unit.conditions.find((c) => c.kind === "drowning");
+  if (laid && dc !== undefined) laid.carried = { ...laid.carried, dc: Math.max(dc, laid.carried?.dc ?? 0) };
 }
 
 /** The Curse of Drowning bites: the unit carries it and stands in water (not flying over it). */
@@ -38,7 +38,7 @@ const cursedInWater = (state: ZoneState, unit: Unit): boolean => has(unit, "drow
 /** A unit's turn starts: the Curse takes hold if it starts in water, then every stack of Drowning takes its HP. */
 export function drowningAtStart(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
-  if (cursedInWater(ctx.state, unit)) drown(ctx, unit, 1, { condition: "drowning_curse" });
+  if (cursedInWater(ctx.state, unit)) drown(ctx, unit, 1, curseDc(unit, "drowning_curse"), { condition: "drowning_curse" });
   const stacks = drowningStacks(unit);
   if (stacks > 0) tick(ctx, unit, "drowning", drowningDamage(unit, stacks), { stacks });
 }
@@ -47,7 +47,7 @@ export function drowningAtStart(ctx: Ctx, unit: Unit): void {
 export function holdBreath(ctx: Ctx, unit: Unit, budget: Budget): void {
   const stacks = drowningStacks(unit);
   if (unit.down || stacks <= 0) return;
-  if (saveRoll(ctx, unit, SAVE_STAT.drowning, breathDc(stacks), "Hold your breath").ok) return;
+  if (saveRoll(ctx, unit, SAVE_STAT.drowning, breathDc(stacks, unit.conditions.find((c) => c.kind === "drowning")?.carried?.dc), "Hold your breath").ok) return;
   budget.ap = Math.max(0, budget.ap - ACTION_AP);
   ctx.events.push({ t: "choked", id: unit.id });
 }
@@ -60,11 +60,16 @@ export function holdBreath(ctx: Ctx, unit: Unit, budget: Budget): void {
 export const drowningOwed = (state: ZoneState, unit: Unit): ("drowning_curse" | "black_spot")[] =>
   unit.down ? [] : [...(cursedInWater(state, unit) ? (["drowning_curse"] as const) : []), ...(has(unit, "black_spot") ? (["black_spot"] as const) : [])];
 
-/** Lay a curse that remembers who laid it (Curse of Drowning, the Black Spot) on an enemy, afresh. */
-export function layCurse(ctx: Ctx, by: Unit, target: Unit, kind: "drowning_curse" | "black_spot", rounds: number): void {
+/** The save DC of whoever laid a curse on a unit, as the curse carries it (layCurse): what the Drowning it lays is held against. */
+export const curseDc = (unit: Unit, kind: "drowning_curse" | "black_spot"): number | undefined => unit.conditions.find((c) => c.kind === kind)?.carried?.dc;
+
+/** Lay a curse that remembers who laid it (Curse of Drowning, the Black Spot), and their save DC, on an enemy, afresh. */
+export function layCurse(ctx: Ctx, by: Pick<Unit, "id">, target: Unit, kind: "drowning_curse" | "black_spot", rounds: number, dc?: number): void {
   if (target.down) return;
   removeCondition(target, kind);
   addCondition(ctx, target, kind, rounds);
   const laid = target.conditions.find((c) => c.kind === kind);
-  if (laid) laid.by = by.id;
+  if (!laid) return;
+  laid.by = by.id;
+  if (dc !== undefined) laid.carried = { dc };
 }

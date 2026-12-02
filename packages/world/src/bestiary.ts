@@ -10,9 +10,9 @@
 
 import { EFFECT_INFO, EFFECT_TICK, ENEMIES, isStacking, type Inflict } from "./content";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
-import { CONDITION_INFO, abilityStrikes, enemyDefence, enemyHp, enemyRegen, enemySave, retortDice, unitTier, type EnemyStrike } from "./zone/kit";
+import { CONDITION_INFO, abilityStrikes, enemyDefence, enemyHp, enemyRegen, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/kit";
 import { hiddenEnemies } from "./zone/light";
-import { diceText } from "./zone/rules";
+import { rangeText } from "./zone/rules";
 import { SURFACE_INFO } from "./zone/surfaces";
 import type { Unit, ZoneEvent, ZoneState } from "./zone/types";
 
@@ -107,8 +107,8 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   // What it is for.
   if (def.summon) parts.push(`Calls to its side: ${def.summon.count} × ${ENEMIES[def.summon.kind]?.name ?? def.summon.kind}${def.summon.most ? `, ${def.summon.most} at most at once` : ""}`);
   else if (def.rally) parts.push(`Its allies within ${hexes(range)} are ${CONDITION_INFO.frenzied.name} for ${plural(def.rally.attacks, "attack")}`);
-  else if (strike?.kit.heal) parts.push(`Heals its own side for ${diceText(strike.kit.heal)}`);
-  else if (strike && !strike.harmless) parts.push(`${diceText(strike.dice)} damage`);
+  else if (strike?.kit.heal) parts.push(`Heals its own side for ${rangeText(strike.kit.heal)}`);
+  else if (strike && !strike.harmless) parts.push(`${rangeText(strike.dice)} damage`);
   // Where it lands.
   if (def.field) parts.push(`a field ${hexes(def.field.radius)} round it for ${plural(def.field.rounds, "turn")}`);
   else if (def.dash) parts.push(`dashes up to ${hexes(range)}, through everyone in the way`);
@@ -146,12 +146,12 @@ export function bestiaryEntry(kind: string, tier = 1): BestiaryEntry | undefined
   });
   // What it is, besides what it does.
   if (def.regen) moves.push({ id: "regen", name: def.regen.name, text: `Grows back ${enemyRegen(def, tier)} HP at the start of each of its turns, unless it is ${EFFECT_INFO[def.regen.unless].name}`, passive: true });
-  if (def.retort) moves.push({ id: "retort", name: def.retort.name, text: `${def.retort.blurb} (${diceText(retortDice(def.retort, tier))})`, passive: true });
+  if (def.retort) moves.push({ id: "retort", name: def.retort.name, text: `${def.retort.blurb} (${rangeText(retortDamage(def.retort, tier))})`, passive: true });
   const ground = (kinds: readonly (keyof typeof SURFACE_INFO)[]) => kinds.map((k) => SURFACE_INFO[k].name.toLowerCase()).join(", ");
   if (def.groundImmune?.length) moves.push({ id: "ground_immune", name: "Unharmed by", text: `${ground(def.groundImmune)} on the ground`, passive: true });
   if (def.homeGround?.length) moves.push({ id: "home_ground", name: "At home on", text: `${ground(def.homeGround)}: what slows anyone else there quickens it`, passive: true });
   if ((def.size ?? 1) > 1) moves.push({ id: "heavy", name: "Huge", text: `Stands on ${hexes(def.size ?? 1)}, and is too heavy to be pushed, pulled or knocked about`, passive: true });
-  return { kind, name: def.name, tier, boss: !!def.boss, hp: enemyHp(kind, tier), defence: enemyDefence(kind, tier), move: def.move, init: def.init, save: enemySave(kind, tier), moves };
+  return { kind, name: def.name, tier, boss: !!def.boss, hp: enemyHp(kind, tier), defence: enemyDefence(kind), move: def.move, init: def.init, save: enemySave(kind), moves };
 }
 
 // ---------- what a fight adds to a book ----------

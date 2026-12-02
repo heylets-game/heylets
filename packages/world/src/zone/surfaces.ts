@@ -10,11 +10,11 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
 import { addCondition, addStacks, has, inPlay, saveRoll, tick, type Ctx } from "./engine";
-import { diceAverage, rollDice, type Dice } from "./rules";
+import { rangeFor, rollRange } from "./rules";
 import { flies, hovers, traitOf, solid, span } from "./geometry";
 import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit } from "./types";
 import { EFFECT_TICK, ENEMIES, isStacking } from "../content";
-import { CONDITION_INFO, ENEMY_TIER_GROWTH, TORCH_HELD_ROUNDS, enemyTick, hpScale, tierAdd, unitTier } from "./kit";
+import { CONDITION_INFO, TORCH_HELD_ROUNDS, enemyTick, hpScale, unitTier } from "./kit";
 
 export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; color: string }> = {
   poison: { name: "Poison", blurb: "Hurts and Poisons whoever enters it or starts a turn in it. Fire sets it off.", color: "#84cc16" },
@@ -57,16 +57,16 @@ const SPREAD_FIRE_ROUNDS = 2;
 
 /**
  * What each kind of ground does to whoever is caught in it, before what its maker grew it by (GroundSurface `power`):
- * `damage` (a number, or dice to roll), `applies` (a condition and how much of it: stacks, or turns), `dc` for one it is
+ * `damage` (on average: rules.ts rangeFor), `applies` (a condition and how much of it: stacks, or turns), `dc` for one it is
  * saved against (ice: Agility, or Prone). Ground that is not here does none of these (oil, web: their own rules).
  * `tiered`: the map's own, and an enemy's, grows with their tier (tierPower).
  */
-export const GROUND: Partial<Record<SurfaceKind, { damage?: number | Dice; applies?: { kind: Condition; amount: number }; dc?: number; tiered?: boolean }>> = {
+export const GROUND: Partial<Record<SurfaceKind, { damage?: number; applies?: { kind: Condition; amount: number }; dc?: number; tiered?: boolean }>> = {
   fire: { damage: 2, applies: { kind: "burning", amount: 1 }, tiered: true },
-  poison: { damage: { n: 1, d: 4, plus: 0 }, applies: { kind: "poisoned", amount: 2 }, tiered: true },
+  poison: { damage: 2.5, applies: { kind: "poisoned", amount: 2 }, tiered: true },
   water: { applies: { kind: "wet", amount: 2 } },
   slime: { applies: { kind: "slowed", amount: 1 } },
-  ice: { dc: 12, applies: { kind: "prone", amount: 1 }, tiered: true },
+  ice: { dc: 12, applies: { kind: "prone", amount: 1 } },
 };
 
 /** What fire does to whoever enters it or starts a turn in it, besides its Burning (GROUND.fire). */
@@ -76,8 +76,8 @@ export const FIRE_TILE_DAMAGE = GROUND.fire!.damage as number;
  * What `tiered` ground is grown by at a tier: its damage, and what the Burning it leaves takes a turn, go up as
  * enemies' HP does (kit.ts hpScale), so it takes about the same share of their health at every tier; the Burning an
  * enemy's leaves (`laid`) goes up as that of its abilities does instead (enemyTick). How many stacks or turns it
- * leaves never grows. The save it asks (ice) goes up as the saves against
- * enemies' abilities do (ENEMY_TIER_GROWTH.potency). Undefined for ground that does not grow.
+ * leaves never grows. The save it asks (ice) never grows.
+ * Undefined for ground that does not grow.
  */
 export function tierPower(kind: SurfaceKind, tier: number, laid: "map" | "enemy" = "map"): GroundPower | undefined {
   const of = GROUND[kind];
@@ -85,9 +85,8 @@ export function tierPower(kind: SurfaceKind, tier: number, laid: "map" | "enemy"
   // (`|| 0`: never -0.)
   const more = (base: number) => Math.round(base * (hpScale(undefined, tier) - 1)) || 0;
   const power: GroundPower = {
-    ...(of.damage !== undefined ? { damage: more(typeof of.damage === "number" ? of.damage : diceAverage(of.damage)) } : {}),
+    ...(of.damage !== undefined ? { damage: more(of.damage) } : {}),
     ...(of.applies && isStacking(of.applies.kind) ? { tick: laid === "enemy" ? enemyTick(of.applies.kind, tier) - EFFECT_TICK[of.applies.kind] : more(EFFECT_TICK[of.applies.kind]) } : {}),
-    ...(of.dc !== undefined ? { dc: tierAdd(ENEMY_TIER_GROWTH.potency, tier) } : {}),
   };
   return Object.values(power).some((n) => n) ? power : undefined;
 }
@@ -106,11 +105,11 @@ function laidPower(state: Ctx["state"], kind: SurfaceKind, by: string | null): G
   return unit?.side === "enemy" ? tierPower(kind, unitTier(unit), "enemy") : undefined;
 }
 
-/** What `kind` of ground hurts with, grown by `power`: its number, or its dice rolled. 0 for ground that does no harm. */
+/** What `kind` of ground hurts with, grown by `power`, rolled. 0 for ground that does no harm. */
 function groundHurt(ctx: Ctx, kind: SurfaceKind, power: GroundPower | undefined): number {
   const base = GROUND[kind]?.damage;
   if (base === undefined) return 0;
-  return Math.max(0, (typeof base === "number" ? base : rollDice(ctx.rng, base)) + (power?.damage ?? 0));
+  return rollRange(ctx.rng, rangeFor(base + (power?.damage ?? 0)));
 }
 
 /** How much of what `kind` of ground leaves it leaves: stacks, or turns. */
@@ -139,7 +138,8 @@ export function groundBonusText(ground: Pick<GroundSurface, "kind" | "power"> & 
 /** What a save against `kind` of ground must reach, grown by `power`. */
 const groundDc = (kind: SurfaceKind, power: GroundPower | undefined): number => (GROUND[kind]?.dc ?? 0) + (power?.dc ?? 0);
 
-const d = (ctx: Ctx, sides: number) => ctx.rng.int(1, sides);
+/** What oil or poison going up does to whoever stands in it, and fire to a crate, on average. */
+const BURST_DAMAGE = 3.5;
 
 /**
  * What a surface does to a unit standing on it. `moving` is true as it walks on, false when its turn
@@ -305,12 +305,12 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
   for (const unit of ctx.state.units) {
     // A big one is caught once, however many of its hexes it is caught on.
     const keys = span(unit).map(posKey);
-    if (keys.some((key) => burst.has(key)) && !unit.down && !flies(unit) && inPlay(ctx, unit)) tick(ctx, unit, "fire", d(ctx, 6) + (kind === "fire" ? (grown?.damage ?? 0) : 0));
+    if (keys.some((key) => burst.has(key)) && !unit.down && !flies(unit) && inPlay(ctx, unit)) tick(ctx, unit, "fire", rollRange(ctx.rng, rangeFor(BURST_DAMAGE + (kind === "fire" ? (grown?.damage ?? 0) : 0))));
     const now = keys.find((key) => changed.get(key)?.kind);
     if (now) act(ctx, unit, surfaces[now], fromKey(now), false);
   }
   const burning = [...changed.values()].filter((c) => c.kind === "fire").map((c) => c.pos);
-  for (const crate of cratesOn(ctx.state, [...burning, ...burst.values()])) hurtCrate(ctx, crate, d(ctx, 6), { actor: by, what: "fire" });
+  for (const crate of cratesOn(ctx.state, [...burning, ...burst.values()])) hurtCrate(ctx, crate, rollRange(ctx.rng, rangeFor(BURST_DAMAGE)), { actor: by, what: "fire" });
 }
 
 /** Take surfaces off some hexes. */
@@ -425,7 +425,7 @@ export function chill(ctx: Ctx, pos: HexPos, by: string | null): void {
 export function tickSurfaces(ctx: Ctx): void {
   // A crate standing in a fire burns on.
   for (const crate of cratesOn(ctx.state, Object.keys(ctx.state.surfaces).filter((k) => ctx.state.surfaces[k].kind === "fire").map(fromKey))) {
-    hurtCrate(ctx, crate, d(ctx, 6), { actor: ctx.state.surfaces[posKey(crate.pos)].by, what: "fire" });
+    hurtCrate(ctx, crate, rollRange(ctx.rng, rangeFor(BURST_DAMAGE)), { actor: ctx.state.surfaces[posKey(crate.pos)].by, what: "fire" });
   }
   const gone: HexPos[] = [];
   for (const [key, surface] of Object.entries(ctx.state.surfaces)) {

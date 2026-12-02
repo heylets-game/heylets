@@ -352,7 +352,7 @@ describe("traits that better a first roll, heals and range", () => {
     ally.id = "ally";
     ally.hp = 1;
     const ctx = ctxOf(state);
-    expect(heal(ctx, ally, 10, { actor: "ann", what: "mend", dice: { d: 4, faces: [2, 3], plus: 5, total: 10 } })).toBe(12);
+    expect(heal(ctx, ally, 10, { actor: "ann", what: "mend", dice: { min: 4, max: 6, n: 5, plus: 5, total: 10 } })).toBe(12);
     const told = ctx.events.find((e) => e.t === "heal");
     expect(told && "dice" in told ? told.dice?.mods : undefined).toEqual([{ name: "Healer", n: 2 }]);
     delete u.traits;

@@ -50,7 +50,7 @@ describe("gear extras in a fight", () => {
     expect(saveBonus(u, "agi")).toBe(saveBonus(plain, "agi") + 1);
   });
 
-  it("critical hit multiplier: on top of what Dexterity adds", () => {
+  it("critical hit multiplier: on top of what every hero has", () => {
     const u = hero(board(), at(4, 6), { crit: 0.25 });
     const plain = hero(board(), at(4, 6));
     expect(critMultiplier(u)).toBeCloseTo(critMultiplier(plain) + 0.25, 5);

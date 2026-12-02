@@ -18,7 +18,7 @@ import { attackContext, defenceOf, type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
 import { HEX_DIRS, HEX_ROOM, HIGH_REACH, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, reachFrom, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
 import { ACTION_AP, AP_MAX, AP_TURN, POTION_PCT, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
-import { rollShown, statBonus } from "./rules";
+import { CRIT_BASE, rangeFor, rollShown, statBonus } from "./rules";
 import { SITE_IDS, siteInside, siteOpen } from "./sites";
 import { stepZone } from "./zone";
 import { pickBellGoer } from "./bell";
@@ -84,13 +84,11 @@ const wentOver = (o: Outcome) => rolls(o.events, "Catch the edge").some((r) => !
 
 /** What was rolled for a blow, a fall or a heal adds up, and is what was told. */
 function checkDice(dice: Rolled, where: string): void {
-  expect(dice.faces.length, where).toBeGreaterThan(0);
-  for (const f of dice.faces) {
-    expect(Number.isInteger(f), where).toBe(true);
-    expect(f, where).toBeGreaterThanOrEqual(1);
-    expect(f, where).toBeLessThanOrEqual(dice.d);
-  }
-  expect(dice.total, where).toBe(Math.max(0, dice.faces.reduce((n, f) => n + f, 0) + dice.plus));
+  expect(Number.isInteger(dice.n), where).toBe(true);
+  expect(dice.min, where).toBeGreaterThanOrEqual(1);
+  expect(dice.n, where).toBeGreaterThanOrEqual(dice.min);
+  expect(dice.n, where).toBeLessThanOrEqual(dice.max);
+  expect(dice.total, where).toBe(Math.max(0, dice.n + dice.plus));
 }
 
 // ---------- turns ----------
@@ -774,8 +772,7 @@ describe("a jump", () => {
       const hit = got(events, "hit").find((e) => e.what === "fall")!;
       // Her own leap: nobody did it to her.
       expect(hit).toMatchObject({ actor: null, target: "ann", crit: false });
-      expect(hit.dice).toMatchObject({ d: 4, plus: 0 });
-      expect(hit.dice!.faces).toHaveLength(levels - JUMP_DOWN);
+      expect(hit.dice).toMatchObject({ ...rangeFor(2.5 * (levels - JUMP_DOWN)), plus: 0 });
       checkDice(hit.dice!, `${levels} levels`);
       expect(hit.amount).toBe(hit.dice!.total);
       expect(unit(state, "ann").hp).toBe(unit(state, "ann").maxHp - hit.amount);
@@ -858,8 +855,7 @@ describe("knocked toward a drop", () => {
       expect(over.events).toContainEqual({ t: "fell", id: foe, levels });
       const hit = got(over.events, "hit").find((e) => e.what === "fall")!;
       expect(hit).toMatchObject({ actor: "ann", target: foe });
-      expect(hit.dice).toMatchObject({ d: 4, plus: 0 });
-      expect(hit.dice!.faces).toHaveLength(levels - 1);
+      expect(hit.dice).toMatchObject({ ...rangeFor(2.5 * (levels - 1)), plus: 0 });
       checkDice(hit.dice!, `${levels} levels`);
       expect(unit(over.state, foe)).toMatchObject({ pos: at(7, 6), hp: 80 - hit.dice!.total });
       expect(has(over.state, foe, "prone")).toBe(true);
@@ -911,8 +907,7 @@ describe("knocked toward a drop", () => {
       expect(events, why).toContainEqual({ t: "shoved", id: "ann", target: foe, from: at(6, 6), to: null });
       expect(rolls(events, "Catch the edge"), why).toEqual([]);
       const hit = got(events, "hit").find((e) => e.what === "shove")!;
-      expect(hit.dice, why).toMatchObject({ d: 4, plus: Math.floor(unit(state, "ann").stats!.str / 5) });
-      expect(hit.dice!.faces, why).toHaveLength(1);
+      expect(hit.dice, why).toMatchObject({ ...rangeFor(2.5 + Math.floor(unit(state, "ann").stats!.str / 5)), plus: 0 });
       expect(unit(after, foe), why).toMatchObject({ pos: at(6, 6), hp: 80 - hit.dice!.total });
       expect(has(after, foe, "prone"), why).toBe(true);
     }
@@ -1195,21 +1190,20 @@ describe("a fight is heard", () => {
 // ---------- the dice, as they are told ----------
 
 describe("dice told with a blow or a heal", () => {
-  it("keeps what each die showed: a critical hit rolls twice as many, and the flat part is added once", () => {
+  it("keeps the range, the number that came up and what was added: a critical hit multiplies the lot", () => {
     for (let seed = 1; seed <= 30; seed++) {
-      const plain = rollShown(makeRng(seed), { n: 2, d: 6, plus: 3 }, 2);
-      expect(plain).toEqual({ d: 6, faces: plain.faces, plus: 5, total: plain.faces[0] + plain.faces[1] + 5 });
-      expect(plain.faces).toHaveLength(2);
-      const crit = rollShown(makeRng(seed), { n: 2, d: 6, plus: 3 }, 2, true);
-      expect(crit.faces).toHaveLength(4);
-      expect(crit.crit).toBe(true);
-      // The same dice as far as they go: a critical hit is two more of them.
-      expect(crit.faces.slice(0, 2)).toEqual(plain.faces);
+      const plain = rollShown(makeRng(seed), { min: 9, max: 15 }, 2);
+      expect(plain).toEqual({ min: 9, max: 15, n: plain.n, plus: 2, total: plain.n + 2 });
+      const crit = rollShown(makeRng(seed), { min: 9, max: 15 }, 2, true);
+      // The same number comes up, and the whole of it with what was added is worth CRIT_BASE times as much.
+      expect(crit.n).toBe(plain.n);
+      expect(crit.crit).toBe(Math.round(plain.total * (CRIT_BASE - 1)));
+      expect(crit.total).toBe(plain.total + crit.crit!);
       checkDice(plain, `seed ${seed}`);
       checkDice(crit, `seed ${seed}`);
     }
     // What comes to less than nothing is nothing.
-    expect(rollShown(makeRng(1), { n: 1, d: 4, plus: -9 }).total).toBe(0);
+    expect(rollShown(makeRng(1), { min: 1, max: 4 }, -9).total).toBe(0);
   });
 
   it("is carried on every blow, blast and heal that was rolled, and adds up to what was dealt", () => {
@@ -1253,7 +1247,6 @@ describe("dice told with a blow or a heal", () => {
         const dice = e.dice!;
         checkDice(dice, where);
         expect(!!dice.crit, where).toBe(e.crit);
-        if (dice.crit) expect(dice.faces.length % 2, where).toBe(0);
         // What it cost: the dice (half, saved against), never less than 1; a guard up or a shield takes its share of that.
         const due = Math.max(1, dice.halved ? Math.floor(dice.total / 2) : dice.total);
         const guarded = e.target === "ann" && e.amount + (e.blocked ?? 0) < due;
@@ -1324,7 +1317,7 @@ describe("the enemy uses the ground", () => {
       expect(unit(after, "ann").pos, `seed ${seed}`).toEqual(at(8, 6));
       const hit = got(events, "hit").find((e) => e.what === "fall")!;
       expect(hit).toMatchObject({ actor: foe, target: "ann" });
-      expect(hit.dice!.faces).toHaveLength(2);
+      expect(hit.dice).toMatchObject(rangeFor(2.5 * 2));
       expect(has(after, "ann", "prone") || unit(after, "ann").conditions.length === 0, `seed ${seed}`).toBe(true);
       // She is out of its reach down there: it has no blow at her for the rest of this turn.
       expect(did(events.slice(over), foe), `seed ${seed}`).toEqual([]);

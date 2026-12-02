@@ -73,7 +73,7 @@ export interface ItemDef {
   slot: Slot;
   statBonus: Partial<Stats>;
   /**
-   * How strong a piece it is: the level it was made for (a drop takes the finder's level, the market a buyer's), 1
+   * How strong a piece it is: the level it was made for (a drop takes the tier of the map it is found on, the market a buyer's level), 1
    * and up with no top. It sets its gear rating (gearRating) and who can wear it (equipProblem, TIER_REACH).
    */
   tier: number;
@@ -175,7 +175,7 @@ export const PASSIVE_TUNING = {
   longReach: 1,
   /** Hooked: the turns of Slowed a blow of opportunity that lands leaves. */
   hookedTurns: 1,
-  /** Heartwood: the share of the healer's Wisdom an ally they heal hurts for more on their next attack (made into dice). */
+  /** Heartwood: the share of the healer's Wisdom an ally they heal hurts for more on their next attack (made into a range). */
   heartwoodWis: 0.25,
   /** Coral Ward: what an ally healed gets to Defence and to saves, until the healer's next turn starts. */
   coralDefence: 1,
@@ -207,7 +207,7 @@ export const GEAR_PASSIVES: Record<GearPassive, { name: string; blurb: string; e
   hooked: { name: "Hooked", blurb: "Your blows of opportunity leave an enemy Slowed when they land" },
   heartwood: {
     name: "Heartwood",
-    blurb: `Anyone you heal, you too, does more damage on their next attack: ${Math.round(PASSIVE_TUNING.heartwoodWis * 100)}% of your Wisdom, in dice. It does not stack, and keeps until they use it or the fight ends`,
+    blurb: `Anyone you heal, you too, does more damage on their next attack: ${Math.round(PASSIVE_TUNING.heartwoodWis * 100)}% of your Wisdom, give or take. It does not stack, and keeps until they use it or the fight ends`,
   },
   coral_ward: {
     name: "Coral Ward",

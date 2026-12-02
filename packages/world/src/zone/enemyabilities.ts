@@ -52,11 +52,11 @@ export interface EnemyAbilityDef {
   element?: Element;
   /** What it is called in the fight's log and on the enemy's card. */
   name: string;
-  /** How hard it hits at tier 1, before edge: grown by `scales.damage`, then turned into dice (rules.ts diceFor). 0: it does no harm (a shove). */
+  /** How hard it hits at tier 1, before edge: grown by `scales.damage`, then turned into a range (rules.ts rangeFor). 0: it does no harm (a shove). */
   damage: number;
   /**
    * How sure and how strong it is, before tier and edge: added to its roll to hit, and what saves against what it
-   * leaves are made against (8 + it, combat.ts enemyAct).
+   * leaves are made against (kit.ts strikeDc).
    */
   potency: number;
   /**
@@ -107,7 +107,7 @@ export interface EnemyAbilityDef {
   summon?: KinCall;
   /**
    * A mending for its own side, not an attack (a Hedge Witch's Witches' Brew): HP at tier 1 (grown by `scales.heal`,
-   * then turned into dice), healed to every one of its side in the fight, itself as well, standing on the hexes it
+   * then turned into a range), healed to every one of its side in the fight, itself as well, standing on the hexes it
    * lands on. Thrown at a hex up to `range` off, it lands on the hexes its `area` or `blast` covers round it (neither:
    * that hex alone). It needs a clear line, as a shot does, and does no harm (`damage` 0). Weighed up by behaviour `mend`.
    */
@@ -171,7 +171,7 @@ export interface EnemyAbilityDef {
   behaviour?: string;
   /**
    * Strikes the ship it is beside, not anyone aboard (a Kraken's Crushing Hold): on a voyage, from within `range`
-   * hexes of her deck, it takes this much off her hull (at tier 1, grown by `scales.damage`, then turned into dice).
+   * hexes of her deck, it takes this much off her hull (at tier 1, grown by `scales.damage`, then turned into a range).
    * It is aimed at nobody, needs no roll, and is no use anywhere but at sea. A hull it holes through sinks her.
    */
   hull?: number;

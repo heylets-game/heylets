@@ -1,16 +1,16 @@
 // A hero's numbers as the rules work them out, each with what it is made of: their stats (from the hero, their gear
 // and today's meal), and what those come to in a fight (hit points, Defence, initiative, saves, critical hits, how
-// far they throw) and in each of their abilities (to hit, the save it asks for, its dice). For a window that shows a
+// far they throw) and in each of their abilities (to hit, the save it asks for, its damage). For a window that shows a
 // hero's full sheet; every number is worked out by the same functions the fights use, so it says what a fight does.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
 import { ABILITIES } from "./content";
 import type { Extras } from "./gearstats";
-import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, STAT_LABEL, maxHpFor } from "./progression";
-import { abilitySaveDc, abilityToHit, damageDice, healDiceFor, scalesOf } from "./zone/abilityscale";
+import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, maxHpFor } from "./progression";
+import { damageRange, healRangeFor } from "./zone/abilityscale";
 import { abilityChecks } from "./zone/combat";
 import { tacticOf, throwRange } from "./zone/kit";
-import { CRIT_BASE, CRIT_PER_DEX, HERO_STRIDE, diceText, heroDefence, heroInitiative, heroSave, statBonus } from "./zone/rules";
+import { CRIT_BASE, HERO_ROLLS, HERO_STRIDE, rangeText, heroDefence, heroInitiative, statBonus } from "./zone/rules";
 
 /** One thing a number is made of, by name: "Agility +2", "Gear +1". */
 export interface Part {
@@ -50,7 +50,7 @@ export interface HeroFigures {
   initiative: Figure;
   /** Added to the d20 of every save the hero makes. */
   saves: Figure;
-  /** What a critical hit multiplies its damage dice by. */
+  /** What a critical hit multiplies its damage by. */
   crit: Figure;
   /** Added to every heal the hero makes. */
   healing: Figure;
@@ -67,12 +67,6 @@ const figure = (parts: Part[]): Figure => {
   const shown = parts.filter((p, i) => i === 0 || p.n !== 0);
   return { total: shown.reduce((n, p) => n + p.n, 0), parts: shown };
 };
-
-/** The stats that grow an ability's `what` (its to hit, its save), by name: "Strength and Wisdom". */
-function grownBy(ability: string, what: string): string {
-  const stats = STAT_KEYS.filter((k) => scalesOf(ability).some((s) => s.what === what && (s.by === k || (typeof s.by === "object" && k in s.by))));
-  return stats.length > 0 ? stats.map((k) => STAT_LABEL[k]).join(" and ") : "Stats";
-}
 
 /**
  * Every number of a hero's, and what each is made of. `base`: the hero's own stats (as levelling and their points
@@ -106,23 +100,23 @@ export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partia
     const out: AbilityFigures = { id, name: def.name };
     const checks = abilityChecks(id);
     if (checks.toHit) {
-      out.toHit = figure([{ name: grownBy(id, "to_hit"), n: abilityToHit(unit, id) }, { name: "Ability", n: tactic.toHit ?? 0 }, gearPart("to_hit")]);
+      out.toHit = figure([{ name: "Base", n: HERO_ROLLS.toHit }, { name: "Ability", n: tactic.toHit ?? 0 }, gearPart("to_hit")]);
     }
     if (checks.save) {
-      out.saveDc = figure([{ name: "Base", n: 8 }, { name: grownBy(id, "save_dc"), n: abilitySaveDc(unit, id) }, gearPart("save_dc")]);
+      out.saveDc = figure([{ name: "Base", n: HERO_ROLLS.saveDc }, gearPart("save_dc")]);
     }
-    if (def.damage) out.damage = diceText(damageDice(unit, def));
-    if (def.heal) out.heal = diceText(healDiceFor(unit, def)) + (ex("healing") ? ` +${ex("healing")}` : "");
+    if (def.damage) out.damage = rangeText(damageRange(unit, def));
+    if (def.heal) out.heal = rangeText(healRangeFor(unit, def)) + (ex("healing") ? ` +${ex("healing")}` : "");
     return [out];
   });
 
   return {
     stats,
     maxHp,
-    defence: figure([{ name: "Base", n: heroDefence({ ...total, agi: 0 }, 0) }, { name: "Agility", n: statBonus(total.agi) }, gearPart("defence")]),
+    defence: figure([{ name: "Base", n: heroDefence() }, gearPart("defence")]),
     initiative: figure([{ name: "Intelligence", n: heroInitiative(total) }, gearPart("initiative")]),
-    saves: figure([{ name: "Wisdom", n: heroSave(total) }, gearPart("saves")]),
-    crit: figure([{ name: "Base", n: CRIT_BASE }, { name: "Dexterity", n: CRIT_PER_DEX * Math.max(0, total.dex) }, gearPart("crit")]),
+    saves: figure([{ name: "Base", n: HERO_ROLLS.saves }, gearPart("saves")]),
+    crit: figure([{ name: "Base", n: CRIT_BASE }, gearPart("crit")]),
     healing: figure([gearPart("healing")]),
     throwRange: { total: throwRange(statBonus(total.str), ex("throw_range")), parts: figure([{ name: "Base", n: 5 }, { name: "Strength", n: statBonus(total.str) }, gearPart("throw_range")]).parts },
     shove: figure([{ name: "Base", n: 1 }, gearPart("shove")]),

@@ -216,7 +216,7 @@ describe("searching", () => {
       // And it is what one hero's share was: a single roll of the bandit's table, whoever is in the party (a piece of gear in it for one of them, as the dice have it).
       const rng = makeRng(seed * 101);
       const whose = rng.pick(state.units.filter((u) => u.side === "hero" && !u.controller));
-      expect(bare(found)).toEqual(rollBody(rng, "bandit", 1, { classId: whose.kind, level: whose.level }, state.options));
+      expect(bare(found)).toEqual(rollBody(rng, "bandit", 1, whose.kind, state.options));
       if (found.length > 0) some++;
     }
     expect(some).toBeGreaterThan(15);
@@ -820,7 +820,7 @@ describe("what each player is sent of the loot", () => {
 // ---------- the tables ----------
 
 describe("what a body holds", () => {
-  const who = { classId: "qa_paladin", level: 4 };
+  const who = "qa_paladin";
   const KINDS = Object.keys(ENEMIES).filter((k) => k !== "dummy");
   const TRIES = 300;
   /** What one kind of enemy held over many bodies of it. */
@@ -928,12 +928,26 @@ describe("what a body holds", () => {
 });
 
 describe("what a chest holds, and a place's spoils", () => {
-  const who = { classId: "devops_mage", level: 3 };
+  const who = "devops_mage";
+
+  it("gear in a chest, on a body and in a place's spoils is of the tier it was found at, however high", () => {
+    const tiers = (items: LootItem[]) => items.flatMap((i) => (i.t === "gear" ? [i.item.tier] : []));
+    for (const tier of [1, 20, 75]) {
+      const seeds = Array.from({ length: 300 }, (_, i) => i * 31 + 5);
+      const found = [
+        ...seeds.flatMap((s) => tiers(rollChest(makeRng(s), CHEST_PAY.hoard, who, tier))),
+        ...seeds.flatMap((s) => tiers(rollBody(makeRng(s), "bandit", tier, who, {}))),
+        ...seeds.flatMap((s) => tiers(rollSpoils(makeRng(s), who, { tier, rings: 5 }))),
+      ];
+      expect(found.length).toBeGreaterThan(0);
+      expect(new Set(found)).toEqual(new Set([tier]));
+    }
+  });
 
   it("a chest: its gold first, within its span, a few materials, and gear and a potion as often as its kind says", () => {
     for (const kind of ["chest", "vault", "hoard"] as const) {
       const pay = CHEST_PAY[kind];
-      const all = Array.from({ length: 300 }, (_, i) => rollChest(makeRng(i * 31 + 5), pay, who));
+      const all = Array.from({ length: 300 }, (_, i) => rollChest(makeRng(i * 31 + 5), pay, who, 3));
       for (const items of all) {
         expect(items[0].t).toBe("gold");
         expect(items[0].t === "gold" && items[0].n).toBeGreaterThanOrEqual(pay.gold[0]);
@@ -951,7 +965,7 @@ describe("what a chest holds, and a place's spoils", () => {
     const count = (stone: number | undefined) => {
       let n = 0;
       for (let i = 0; i < 300; i++) {
-        const items = rollSpoils(makeRng(i * 53 + 1), who, { rings: 5, stone });
+        const items = rollSpoils(makeRng(i * 53 + 1), who, { tier: 3, rings: 5, stone });
         const pay = bountyPay(5, 0);
         expect(items[0].t === "gold" && items[0].n >= pay.gold[0]).toBe(true);
         const stones = items.filter((i) => i.t === "stone");

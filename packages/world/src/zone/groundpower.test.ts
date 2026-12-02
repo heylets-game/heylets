@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { posKey } from "@gantt-quest/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
-import { diceFor } from "./rules";
+import { rangeAverage, rangeFor } from "./rules";
 import { throwableFor, tacticFor } from "./abilityscale";
 import { THROWABLES, TACTICS } from "./kit";
 import { GROUND, groundBonusText, placeSurface, standInSurface, tierPower } from "./surfaces";
@@ -98,13 +98,12 @@ describe("ground grown by its maker", () => {
     expect(tiles.some((t) => t.kind === "fire") && tiles.some((t) => t.kind === "water")).toBe(true);
   });
 
-  it("the poison flask's pool hurts more with Dexterity, and acid hits and asks more with Agility, from a save of 10", () => {
+  it("the poison flask's pool hurts more with Dexterity, and acid hits harder with Agility, against a save no stat moves", () => {
     const thrower = { stats: { str: 5, int_stat: 5, vit: 5, agi: 10, dex: 20, wis: 5 }, level: 1 };
-    expect(throwableFor(thrower, THROWABLES.poison, 12).ground).toEqual({ damage: 2 });
-    const acid = throwableFor(thrower, THROWABLES.acid, THROWABLES.acid.save!);
-    expect(THROWABLES.acid.save).toBe(10);
-    expect(acid.dc).toBe(10 + 2);
-    expect(acid.damage).not.toEqual(THROWABLES.acid.damage);
+    expect(throwableFor(thrower, THROWABLES.poison).ground).toEqual({ damage: 2 });
+    const acid = throwableFor(thrower, THROWABLES.acid);
+    expect(THROWABLES.acid.save).toBe(13);
+    expect(rangeAverage(acid.damage!)).toBeGreaterThan(THROWABLES.acid.damage!);
   });
 
   it("every ability that knocks into walls knocks harder with its stat", () => {
@@ -112,33 +111,29 @@ describe("ground grown by its maker", () => {
     for (const id of ["peal", "bellows_blast", "roar_of_thunder"]) expect(tacticFor(bard, id).knock, id).toBe(3);
   });
 
-  it("a thrown flask grows with its thrower: its blast, the save against it and the ground it leaves", () => {
+  it("a thrown flask grows with its thrower: its blast and the ground it leaves", () => {
     const thrower = { stats: { str: 10, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 };
     // With no scales of its own it is as it is.
-    expect(throwableFor(thrower, { ...THROWABLES.fire, scales: [] }, 12)).toEqual({ damage: THROWABLES.fire.damage, heal: undefined, dc: 12 });
+    expect(throwableFor(thrower, { ...THROWABLES.fire, scales: [] })).toEqual({ damage: rangeFor(THROWABLES.fire.damage!), heal: undefined });
     const bomb = {
       ...THROWABLES.fire,
       scales: [
         { what: "damage" as const, by: "str" as const, add: 1, per: 2 },
-        { what: "save_dc" as const, by: "str" as const, add: 1, per: 5 },
         { what: "ground.damage" as const, by: "str" as const, add: 1, per: 5 },
       ],
     };
-    const as = throwableFor(thrower, bomb, 12);
-    expect(as.dc).toBe(14);
+    const as = throwableFor(thrower, bomb);
     expect(as.ground).toEqual({ damage: 2 });
-    expect(as.damage).not.toEqual(THROWABLES.fire.damage);
+    expect(as.damage).toEqual(rangeFor(THROWABLES.fire.damage! + 5));
   });
 
-  it("a fire bomb: its blast grows with Dexterity and Agility, its save with Agility and Dexterity, its fire's Burning with Intelligence and Agility and its burn with Dexterity and Agility", () => {
+  it("a fire bomb: its blast grows with Dexterity and Agility, its fire's Burning with Intelligence and Agility and its burn with Dexterity and Agility", () => {
     const none = { stats: { str: 0, int_stat: 0, vit: 0, agi: 0, dex: 0, wis: 0 }, level: 1 };
-    expect(throwableFor(none, THROWABLES.fire, 12)).toEqual({ damage: THROWABLES.fire.damage, heal: undefined, dc: 12 });
+    expect(throwableFor(none, THROWABLES.fire)).toEqual({ damage: rangeFor(THROWABLES.fire.damage!), heal: undefined });
     const thrower = { stats: { str: 0, int_stat: 10, vit: 0, agi: 20, dex: 40, wis: 0 }, level: 1 };
-    const as = throwableFor(thrower, THROWABLES.fire, 12);
-    // 1d6 (3.5 on average), 3 more for 60 Dexterity and Agility together (1 a 20).
-    expect(as.damage).toEqual(diceFor(3.5 + 3));
-    // 6 for 60 Agility and Dexterity together.
-    expect(as.dc).toBe(18);
+    const as = throwableFor(thrower, THROWABLES.fire);
+    // 3.5 on average, 3 more for 60 Dexterity and Agility together (1 a 20).
+    expect(as.damage).toEqual(rangeFor(3.5 + 3));
     // Its Burning 2% of 3 hotter for each of 30 Intelligence and Agility; the fire hurts 3 more for 60 Dexterity and Agility together (1 a 16).
     expect(as.ground).toEqual({ tick: 1.8, damage: 3 });
   });

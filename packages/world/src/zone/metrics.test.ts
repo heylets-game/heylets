@@ -26,7 +26,7 @@ describe("a fight's tally", () => {
       { t: "fight_start", units: ["ann", foe] },
       { t: "used", id: "ann", what: "bash", name: "Bash", target: foe },
       { t: "roll", roll: roll({ kind: "attack", id: "ann", target: foe, d20: [20], kept: 20, crit: true }) },
-      { t: "hit", actor: "ann", target: foe, amount: 9, what: "bash", crit: true, dice: { d: 8, faces: [5, 4], plus: 2, total: 11 } },
+      { t: "hit", actor: "ann", target: foe, amount: 9, what: "bash", crit: true, dice: { min: 4, max: 8, n: 6, plus: 5, total: 11, crit: 5 } },
       // A save the bash forced, and what it put on.
       { t: "roll", roll: roll({ kind: "save", id: foe, label: "Stun", ok: false, bonus: 1, vs: 13 }) },
       { t: "condition", target: foe, kind: "stunned", rounds: 1 },

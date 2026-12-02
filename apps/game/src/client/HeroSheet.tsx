@@ -267,7 +267,7 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
       <div className="hs-doll">
         <div className="hs-col">{LEFT.map(slot)}</div>
         <div className="hs-numbers">
-          <div title="How hard they are to hit: 10, +1 for every 5 Agility, and what their gear adds"><strong>{heroDefence(stats, 0) + (extras.defence ?? 0)}</strong><span>Defence</span></div>
+          <div title="How hard they are to hit: the same for every hero, and what their gear adds"><strong>{heroDefence() + (extras.defence ?? 0)}</strong><span>Defence</span></div>
           <div title="Added to their initiative roll: +1 for every 5 Intelligence, and what their gear adds"><strong>+{heroInitiative(stats) + (extras.initiative ?? 0)}</strong><span>Initiative</span></div>
         </div>
         <div className="hs-col">{RIGHT.map(slot)}</div>

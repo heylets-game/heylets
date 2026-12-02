@@ -28,9 +28,9 @@ function setUp(o: { wolfIn?: "undergrowth" } = {}) {
   return { state, ann, wolf };
 }
 
-describe("what of the moment damage dice carry", () => {
+describe("what of the moment a damage roll carries", () => {
   it("keeps the parts it is given, and leaves out any that add nothing", () => {
-    const rolled = rollShown(makeRng(3), { n: 1, d: 8, plus: 0 }, 5, false, [{ name: "Rallied", n: 2 }, { name: "Chorus", n: 0 }]);
+    const rolled = rollShown(makeRng(3), { min: 3, max: 6 }, 5, false, [{ name: "Rallied", n: 2 }, { name: "Chorus", n: 0 }]);
     expect(rolled.mods).toEqual([{ name: "Rallied", n: 2 }]);
     expect(rolled.plus).toBe(5);
   });
@@ -56,7 +56,7 @@ describe("what of the moment damage dice carry", () => {
   });
 
   it("carries none when there are none", () => {
-    expect(rollShown(makeRng(3), { n: 1, d: 8, plus: 0 }, 3)).not.toHaveProperty("mods");
+    expect(rollShown(makeRng(3), { min: 3, max: 6 }, 3)).not.toHaveProperty("mods");
   });
 });
 

@@ -12,7 +12,7 @@ import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gearstat
 import { PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear";
 import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
-import { d20, diceFor, heroDefence, heroSave, netAdvantage, rollShown, statOf } from "./rules";
+import { HERO_ROLLS, d20, rangeFor, heroDefence, netAdvantage, rollShown, statOf } from "./rules";
 import { songDefence, songHit, windward } from "./song";
 import type { TurnBegun } from "./metrics";
 import type { Budget, Condition, DotStack, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
@@ -259,7 +259,7 @@ export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): numb
 
 /** A unit's Defence. With the board (`state`), a Dour Shanty it stands in, and a wall of its side's it stands beside, count too. */
 export const defenceOf = (unit: Unit, state?: Pick<ZoneState, "units" | "weather">): number =>
-  (unit.side === "hero" && unit.stats ? heroDefence(unit.stats, unit.armor) : enemyDefence(unit.kind, unitTier(unit))) + extraOf(unit, "defence") + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
+  (unit.side === "hero" && unit.stats ? heroDefence(unit.armor) : enemyDefence(unit.kind)) + extraOf(unit, "defence") + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
 
 /**
  * What of a unit's Defence comes from the moment rather than its armour, its stats and its gear, a short name each
@@ -285,32 +285,32 @@ export const inWater = (state: ZoneState, unit: Unit): boolean => span(unit).som
 
 /**
  * Heals that come again as a unit's turn starts (or a round passes out of a fight): Aqueous Regeneration, more for one
- * standing in water, and Rejuvenate's second heal, its dice rolled again with the bonus the first one had.
+ * standing in water, and Rejuvenate's second heal, its range rolled again with the bonus the first one had.
  */
 export function regrow(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
   const regen = unit.conditions.find((c) => c.kind === "regenerating");
   if (regen && unit.hp < unit.maxHp) {
     const water = inWater(ctx.state, unit) ? AQUEOUS.water : 0;
-    // The heal it was laid on with, as the Druid grew it then (combat.ts useSupport): its dice made from it, rolled afresh.
-    const rolled = rollShown(ctx.rng, diceFor(regen.amount ?? 0), water, false, water ? [{ name: "In water", n: water }] : []);
+    // The heal it was laid on with, as the Druid grew it then (combat.ts useSupport): its range made from it, rolled afresh.
+    const rolled = rollShown(ctx.rng, rangeFor(regen.amount ?? 0), water, false, water ? [{ name: "In water", n: water }] : []);
     heal(ctx, unit, rolled.total, { actor: null, what: "aqueous_regeneration", dice: rolled });
   }
   const again = unit.conditions.find((c) => c.kind === "rejuvenating");
   if (again && unit.hp < unit.maxHp) {
-    // The heal as it was made, grown by the healer then (combat.ts useSupport): its dice made from it now.
-    const rolled = rollShown(ctx.rng, diceFor(again.amount ?? 0));
+    // The heal as it was made, grown by the healer then (combat.ts useSupport): its range made from it now.
+    const rolled = rollShown(ctx.rng, rangeFor(again.amount ?? 0));
     heal(ctx, unit, rolled.total, { actor: null, what: "rejuvenate", dice: rolled });
   }
 }
 
 /**
  * What a unit adds to a save with `stat`: its own bonus, less what Weakened takes off every save (its `amount`). One
- * with stats (a hero, a creature one called) saves with its Wisdom, whatever the save's stat (rules.ts heroSave);
+ * with stats (a hero, a creature one called) saves with the same for every one of them, whatever the save's stat (rules.ts HERO_ROLLS);
  * `stat` still names the save (an Agility save) and is what an enemy's would go by.
  */
 export const saveBonus = (unit: Unit, _stat: StatKey): number =>
-  (unit.side === "hero" ? heroSave(unit.stats ?? { wis: statOf(unit, "wis") }) : enemySave(unit.kind, unitTier(unit))) + extraOf(unit, "saves") + saveMods(unit).reduce((n, m) => n + m.n, 0);
+  (unit.side === "hero" ? HERO_ROLLS.saves : enemySave(unit.kind)) + extraOf(unit, "saves") + saveMods(unit).reduce((n, m) => n + m.n, 0);
 
 /** What of a unit's save bonus (saveBonus) comes from the moment, a short name each (Roll `mods`): Coral Ward, Weakened. Its stat's and its gear's are its own. */
 export const saveMods = (unit: Unit): RollMod[] => {
@@ -387,7 +387,9 @@ function passSpot(ctx: Ctx, from: Unit, spot: UnitCondition): void {
   if (!next) return;
   addCondition(ctx, next, "black_spot", spot.rounds);
   const laid = next.conditions.find((c) => c.kind === "black_spot");
-  if (laid) laid.by = spot.by;
+  if (!laid) return;
+  laid.by = spot.by;
+  if (spot.carried) laid.carried = spot.carried;
 }
 
 /**
@@ -801,7 +803,7 @@ export function spendUse(ctx: Ctx, unit: Unit, kind: Condition): void {
  * entry here, and an UNTIMED condition.
  * - `advantage`: its attacks are rolled with advantage.
  * - `leaves`: a stack of this is left on whoever on the other side one of its attacks draws blood from.
- * - `damage`: its attacks do more damage: the condition's `carried.damage`, made into dice (combat.ts rollDamage).
+ * - `damage`: its attacks do more damage: the condition's `carried.damage`, made into a range (combat.ts rollDamage).
  */
 export const SPURS: Partial<Record<Condition, { advantage?: boolean; leaves?: StackingEffect; damage?: true }>> = {
   frenzied: { advantage: true, leaves: "bleeding" },

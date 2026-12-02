@@ -10,7 +10,7 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
 import { ENEMIES } from "../content";
 import { tileAt } from "../map";
-import { summonGrowth } from "./abilityscale";
+import { summonHp } from "./abilityscale";
 import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
 import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type Tactic } from "./kit";
@@ -109,11 +109,10 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
     const pos = spots[i];
     if (!pos) return;
     const def = SUMMONS[kind];
-    // What the spell gives it (Tactic `calls`): the caller's stats it takes in place of its own, and its HP and
-    // Defence grown with them, not with their level. Its attacks grow with the stats it now has.
+    // What the spell gives it (Tactic `calls`): the caller's stats it takes in place of its own, and its HP
+    // grown with them, not with their level. Its attacks grow with the stats it now has.
     const given = calls[kind];
-    const grow = summonGrowth(caller, given?.grows);
-    const hp = def.hp + grow.hp;
+    const hp = def.hp + summonHp(caller, given?.grows);
     const stats = { ...def.stats };
     for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
     const unit: Unit = {
@@ -136,7 +135,6 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
       summon: { by: caller.id },
       // A swimmer: each AP takes it `swim` hexes further over water, so a step there costs that share of one.
       ...(def.swim ? { waterStep: def.move / (def.move + def.swim) } : {}),
-      ...(grow.defence ? { extras: { defence: grow.defence } } : {}),
     };
     state.units.push(unit);
     ctx.events.push({ t: "summoned", id: unit.id, by: caller.id, at: { ...unit.pos } });

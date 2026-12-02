@@ -98,7 +98,7 @@ describe("the chart", () => {
 
   it("is more dangerous the further out: a tier a ring, and more modifiers", () => {
     expect([1, 2, 5, 12].map(atlasTier)).toEqual([1, 2, 5, 12]);
-    expect(atlasTier(900)).toBe(40);
+    expect(atlasTier(900)).toBe(900);
     for (const seed of SEEDS) {
       for (const n of nodes(seed, 9)) {
         if (n.ring === 0) continue;

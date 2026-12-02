@@ -2,7 +2,7 @@
 // fights are played on the tiles themselves: everyone has a hex, a reach
 // or a range, and the ground can be set alight, poisoned or frozen.
 //
-// This file is the shape of it. The rules are in rules.ts (dice), kit.ts
+// This file is the shape of it. The rules are in rules.ts (rolls), kit.ts
 // (what each ability does on the tiles), surfaces.ts (the ground), ai.ts
 // (the enemy's turn) and zone.ts (the reducer that ties them together).
 
@@ -10,7 +10,7 @@ import type { VoyageOptions, VoyageState } from "../voyage/voyage";
 import type { Salvage, SeaThingId } from "../voyage/seathings";
 import type { HexPos, Stats } from "@gantt-quest/core";
 import type { EffectKind, Element, Inflict } from "../content";
-import type { Dice } from "./rules";
+import type { RollRange } from "./rules";
 import type { GearPassive, ItemDef, Outfit, WornPiece } from "../gear";
 import type { Extras, GearTrait, Traits } from "../gearstats";
 import type { ResourceKind, Resources } from "../hut";
@@ -65,7 +65,7 @@ export interface UnitCondition {
   by?: string;
   /**
    * Numbers its maker grew, read by what it does in place of its kind's own (kit.ts): Coral Armor's `defence` and
-   * `cut`, a shanty's `hit`, `damage` and `defence`. Each one left out is as its kind always is.
+   * `cut`, a shanty's `hit`, `damage` and `defence`, the save DC (`dc`) of whoever laid a Drowning or the curse that lays it. Each one left out is as its kind always is.
    */
   carried?: Record<string, number>;
   /** Lasts until the start of this unit's next turn, whatever the bearer's own turns (a Coral Ward: its healer). */
@@ -168,16 +168,16 @@ export interface Weather {
   side: Side;
   /** Rain and coral: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
   touched: Record<string, number>;
-  /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownDice). Its WEATHER heal when not set. */
-  heal?: Dice;
+  /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownRange). Its WEATHER heal when not set. */
+  heal?: RollRange;
   /** A weather that hurts (coral): what it hurts with, as its maker grew it. Its WEATHER damage when not set. */
-  damage?: Dice;
+  damage?: RollRange;
   /**
    * A quake: the shaking still to come as its maker's next turn begins (weather.ts quakeAtTurn), as the ability that
    * made it (its name, for the log) rolls it, the DC of the Agility save against it, and where its maker stood (its
    * anchor) as it cracked the ground: the middle of it, where the heave is drawn from.
    */
-  shock?: { name: string; ability?: string; dice: Dice; dc: number; saveOr?: Inflict; from: HexPos };
+  shock?: { name: string; ability?: string; dice: RollRange; dc: number; saveOr?: Inflict; from: HexPos };
 }
 
 export type SurfaceKind = "poison" | "fire" | "oil" | "water" | "ice" | "slime" | "web";
@@ -690,17 +690,18 @@ export interface RollMod {
   n: number;
 }
 
-/** Damage or healing dice as they fell, as shown in the log: "1d8 (6) + 3 = 9". */
+/** Damage or healing as it was rolled, for the log: 13, of 9–15, + 3 = 16. */
 export interface Rolled {
-  /** The size of the dice: each of `faces` is one of them. */
-  d: number;
-  /** What each die showed. A critical hit rolls twice as many. */
-  faces: number[];
-  /** The flat part added to them. */
+  /** The range it was rolled from (rules.ts RollRange), and the number in it that came up. */
+  min: number;
+  max: number;
+  n: number;
+  /** What was added to it: what the moment adds, and what a critical hit did. */
   plus: number;
-  /** What they came to (before a save halved it, or a guard or a shield took its share). */
+  /** What it came to (before a save halved it, or a guard or a shield took its share). */
   total: number;
-  crit?: boolean;
+  /** What a critical hit added (in `plus`). Only on one. */
+  crit?: number;
   /** The target saved, and took half. */
   halved?: boolean;
   /** What of `plus` came from the moment (a Lively Shanty, Rallied, a Wet target), as Roll `mods`. The rest is the roller's own. */
@@ -745,7 +746,7 @@ export type ZoneEvent =
   | { t: "used"; id: string; what: string; name: string; /** An enemy ability's id (enemyabilities.ts): its animation is found by it, not by its name. */ ability?: string; target?: string; at?: HexPos; lean?: Lean; again?: true }
   | { t: "reaction"; id: string; target: string }
   /**
-   * `dice`: what was rolled for it, where dice were. `splash`: not struck itself, but caught by the shock of the same
+   * `dice`: what was rolled for it, where anything was. `splash`: not struck itself, but caught by the shock of the same
    * blow landing on someone beside it (EnemyAbilityDef `splash`).
    */
   | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }

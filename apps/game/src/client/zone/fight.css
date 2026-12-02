@@ -548,7 +548,6 @@
 .fl-math { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; margin-top: 1px; color: #d9c7ab; font-variant-numeric: tabular-nums; }
 .fl-math strong { color: #fff3d6; font-size: 13px; }
 .fl-math i { font-style: normal; color: #a98a72; }
-.fl-math .fl-nd { color: #a98a72; }
 .fl-math .fl-mod { padding: 0 4px; font-size: 10px; line-height: 14px; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid; }
 .fl-math .fl-mod.adv { color: var(--f-good); }
 .fl-math .fl-mod.dis { color: var(--f-bad); }
@@ -585,20 +584,18 @@
 
 /* A die, as a chip in its own shape: three corners for a d4, a square d6, a d8's diamond, a kite, a d12's five
    sides, a d20's six. Bone, with the number inked on; the one dropped is struck through. */
-.fd { --s: 19px; position: relative; flex: none; display: inline-grid; place-items: center; width: var(--s); height: var(--s); vertical-align: middle; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.7)); }
+.fd { --s: 23px; --shape: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); position: relative; flex: none; display: inline-grid; place-items: center; width: var(--s); height: var(--s); vertical-align: middle; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.7)); }
 .fd::before { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, #fff6dc, #e3cf9f 60%, #bfa670); clip-path: var(--shape); }
 .fd > span { position: relative; font: bold 11px/1 ui-monospace, Consolas, monospace; color: #2a160c; letter-spacing: -0.04em; }
-.fd.d4 { --s: 19px; --shape: polygon(50% 2%, 100% 94%, 0 94%); }
-.fd.d4 > span { translate: 0 3px; font-size: 10px; }
-.fd.d6 { --s: 17px; --shape: polygon(8% 0, 92% 0, 100% 8%, 100% 92%, 92% 100%, 8% 100%, 0 92%, 0 8%); }
-.fd.d8 { --s: 21px; --shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-.fd.d8 > span { font-size: 10px; }
-.fd.d10 { --s: 21px; --shape: polygon(50% 0, 100% 40%, 50% 100%, 0 40%); }
-.fd.d10 > span { translate: 0 -1px; font-size: 10px; }
-.fd.d12 { --s: 21px; --shape: polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%); }
-.fd.d20 { --s: 23px; --shape: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 .fd.top::before { background: linear-gradient(160deg, #fffbe6, #ffe08a 55%, #e0a534); }
 .fd.low::before { background: linear-gradient(160deg, #ffd9cf, #e8907e 60%, #b8503e); }
+/* Damage or healing rolled in its range: the range, a bar of where in it the number came, what was added, what it came to. */
+.rr { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; }
+.rr-of { color: #a98a72; }
+.rr-bar { flex: none; width: 30px; height: 5px; background: #2a160c; border: 1px solid #6d5440; }
+.rr-bar > i { display: block; height: 100%; background: #d9c7ab; }
+.rr-bar.top > i { background: #ffe08a; }
+.rr-crit { color: #ffe08a; }
 .fd.dropped { opacity: 0.8; }
 .fd.dropped::before { background: linear-gradient(160deg, #a89c84, #7b705c); }
 .fd.dropped > span { color: #3a2c20; }
@@ -700,8 +697,7 @@
 .fight-roll.landed .fr-part.swung { animation: fr-lit 0.5s ease-out 0.75s both; }
 .fight-roll.landed .fr-swing { animation: fr-rise 0.3s ease-out 0.8s both; }
 @keyframes fr-lit { from { box-shadow: none; background: transparent; scale: 1; } 40% { scale: 1.12; } to { scale: 1; } }
-.fr-dmg .fd { --s: 26px; }
-.fr-dmg .fd > span { font-size: 13px; }
+.fr-dmg .rr-bar { width: 48px; height: 7px; }
 
 /* ==========================================================================
    The loot window: a fallen enemy, a chest, or the spoils of a place, as a

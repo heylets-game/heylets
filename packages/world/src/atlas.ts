@@ -486,8 +486,8 @@ const KIND_LAST: Partial<Record<AtlasNodeKind, string[]>> = {
   lair: ["Den", "Lair", "Warren", "Roost", "Hold", "Maw"],
 };
 
-/** How dangerous a ring is: the tier of what stands there. A ring out is a tier up; none is below 1 (tier 0 is for weaker still, which the atlas does not put out). */
-export const atlasTier = (ring: number): number => Math.max(1, Math.min(40, Math.round(ring)));
+/** How dangerous a ring is: the tier of what stands there. A ring out is a tier up, with no top; none is below 1 (tier 0 is for weaker still, which the atlas does not put out). */
+export const atlasTier = (ring: number): number => Math.max(1, Math.round(ring));
 /** How many modifiers a node in this ring may carry: none beside the Harbor, more the further out. */
 export function atlasModCount(ring: number): [number, number] {
   return ring <= 1 ? [0, 0] : ring <= 3 ? [0, 1] : ring <= 6 ? [1, 2] : [1, 3];

@@ -8,7 +8,7 @@ export { TALLY_VERSION, tallyStep, type AbilityTally, type CrewMember, type Figh
 export type { Unless, Drain } from "./unless";
 export { stopped } from "./unless";
 export { createZone, ensureEnemyAbilities, ensureMouth, loadZone, stepZone, zoneView, zoneAwaiting, zoneUntimed, zoneHero, standInHero, growGroups, MAX_PARTY, MAP_FULL } from "./zone";
-export { ZONE_GRIDS, ALERT_RANGE, DEFAULT_ZONE_OPTIONS, BIOME_LEADS, zoneOptions, generateZone, groupKinds, type ZonePlan } from "./gen";
+export { ZONE_GRIDS, ALERT_RANGE, DEFAULT_ZONE_OPTIONS, MAX_MAP_TIER, BIOME_LEADS, zoneOptions, generateZone, groupKinds, type ZonePlan } from "./gen";
 export {
   FREE_WALK, MAX_ELEV, HEX_ROOM, HIGH_REACH,
   zoneReach, pathIn, sees, sameHex, elevOf, inFight, flies, hovers, traitOf, extraOf, unitAt, unitsAt, roomAt, heldAgainst, unitById, isDead, lineFrom, stepCost, blockerAt, seesFor, wallAt, ladderBetween, strikes, inArmsReach, reachFrom, pitAt, solid as zoneSolid,
@@ -17,12 +17,10 @@ export {
 export { PROPS, PROP_KINDS, propOf, type PropKind, type PropDef } from "./props";
 export { SITES, SITE_IDS, FACTIONS, siteInside, siteOpen, siteFor, placeName, SITE_GROUNDS, LOOKOUT_INSIDE, LAIR_INSIDE, backdropOf, factionsOf, bandOf, type SiteId, type SiteGround, type SiteDef, type Backdrop, type PieceKind, type FactionId } from "./sites";
 export { LAY_GRIDS, layZone } from "./lay";
-export { abilitySaveDc, abilityStats, abilityToHit, countOf, pooled, saveOrFor, summonGrowth, throwableFor, type ThrownAs, damageDice, defaultScales, growthOf, grown, healAmount, healDiceFor, scalesOf, sourceOf, tacticFor, targetEffectFor, type AbilityScale, type ScaleBy, type ScaleSource, type ScaledNumber, type TacticNumber } from "./abilityscale";
+export { abilityStats, countOf, pooled, saveOrFor, summonHp, throwableFor, type ThrownAs, damageRange, defaultScales, growthOf, grown, healAmount, healRangeFor, scalesOf, sourceOf, tacticFor, targetEffectFor, type AbilityScale, type ScaleBy, type ScaleSource, type ScaledNumber, type TacticNumber } from "./abilityscale";
 export {
   TACTICS,
   tacticOf,
-  abilityDice,
-  healDice,
   CONDITION_INFO,
   conditionText,
   COMMON_ACTIONS,
@@ -47,6 +45,7 @@ export {
   SUMMONS,
   SUMMON_CALLS,
   DROWNING,
+  breathDc,
   DROWNING_CURSE,
   BLACK_SPOT,
   RED_SKY,
@@ -83,7 +82,7 @@ export {
   ENEMY_BURST,
   abilityStrikes,
   enemyStrikes,
-  retortDice,
+  retortDamage,
   unitStrikes,
   unitStrike,
   mindOf,
@@ -110,14 +109,14 @@ export {
   type ThrowableDef,
   type EnemyStrike,
 } from "./kit";
-export { statBonus, POINTS_PER_BONUS, heroMove, heroDefence, heroInitiative, heroSave, diceFor, diceText, diceAverage, hitChance, rollShown, swingsOf, scaled, SCALE_RATES, DEFAULT_SCALE, type Dice, type ScaleRate, type Swing } from "./rules";
+export { statBonus, POINTS_PER_BONUS, heroMove, heroDefence, heroInitiative, HERO_ROLLS, rangeFor, rangeText, rangeAverage, hitChance, rollShown, swingsOf, scaled, SCALE_RATES, DEFAULT_SCALE, type RollRange, type ScaleRate, type Swing } from "./rules";
 export { SPURS, UNTIMED, attackContext, defenceOf, has as hasCondition, shieldOf, unseen, usesLeft, type AttackContext } from "./engine";
 export { FIGHTS_ONLY, abilityArea, abilityChecks, damageRoll, healRoll, carrySpot, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, crateBlow, isBlink, moveLeft, walkAp, apForMove, payMove, previewAttack, leavesReach, shiftInto, shoveDest, edgeDc, EDGE_DC, type Aim, type Shift } from "./combat";
 export { chartOf, constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
 export { GROUND, SURFACE_INFO, HARMFUL as HARMFUL_SURFACES, groundBonusText } from "./surfaces";
 export { WEATHER_INFO, clusterHexes, wallHexes } from "./weather";
 export { summonsOf, summonSpots } from "./summon";
-export { breathDc, drowningStacks } from "./drowning";
+export { drowningStacks } from "./drowning";
 export { SHANTIES, isShanty, joinable, shantyOf, shantyRadius, songsOn, type Song } from "./song";
 export { carriesLantern, isDark, litHexes, inDark, seenByHeroes, lightSources, hiddenEnemies } from "./light";
 export { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";

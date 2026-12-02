@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STARTING_STATS } from "@gantt-quest/core";
-import { abilityChecks, abilitySaveDc, abilityToHit, heroDefence, heroFigures, maxHpFor } from "./index";
+import { HERO_ROLLS, abilityChecks, heroDefence, heroFigures, maxHpFor } from "./index";
 
 const sum = (parts: { n: number }[]) => parts.reduce((n, p) => n + p.n, 0);
 
@@ -17,11 +17,11 @@ describe("a hero's numbers, part by part", () => {
   it("comes to what a fight works out, and its parts add up to it", () => {
     expect(f.maxHp.total).toBe(maxHpFor(total, 4, { max_hp: 3 }));
     expect(sum(f.maxHp.parts)).toBe(f.maxHp.total);
-    expect(f.defence.total).toBe(heroDefence(total, 0) + 1);
+    expect(f.defence.total).toBe(heroDefence() + 1);
     expect(sum(f.defence.parts)).toBe(f.defence.total);
     const bash = f.abilities.find((a) => a.id === "bash")!;
-    expect(bash.toHit!.total).toBe(abilityToHit({ stats: total, level: 4 }, "bash") + 1);
-    expect(bash.saveDc!.total).toBe(8 + abilitySaveDc({ stats: total, level: 4 }, "bash") + 1);
+    expect(bash.toHit!.total).toBe(HERO_ROLLS.toHit + 1);
+    expect(bash.saveDc!.total).toBe(HERO_ROLLS.saveDc + 1);
   });
 
   it("shows a to hit and a save only where a fight rolls one", () => {

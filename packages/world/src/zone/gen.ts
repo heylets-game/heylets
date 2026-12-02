@@ -42,8 +42,8 @@ export const BIOME_LEADS: Record<ZoneBiome, string[]> = {
 
 /** The furthest ring a map's `rings` is counted to. */
 const ATLAS_RINGS = 500;
-/** The highest tier a map's enemies are put at. */
-const MAX_MAP_TIER = 40;
+/** The highest tier a map's enemies are put at: far past anywhere a ship gets to (ATLAS_RINGS, and a tier more for a lair), only there to keep a number off the wire sane. */
+export const MAX_MAP_TIER = ATLAS_RINGS + 1;
 const SIZES: ZoneSize[] = ["small", "medium", "large"];
 const BIOMES: ZoneBiome[] = ["meadow", "woods", "caves", "shore"];
 const whole = (v: unknown, lo: number, hi: number, otherwise: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : otherwise);

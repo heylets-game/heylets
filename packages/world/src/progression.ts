@@ -12,7 +12,7 @@ import {
   type StatKey,
   type Stats,
 } from "@gantt-quest/core";
-import { CRIT_PER_DEX, POINTS_PER_BONUS } from "./zone/rules";
+import { POINTS_PER_BONUS } from "./zone/rules";
 import type { Extras } from "./gearstats";
 
 export const STAT_KEYS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
@@ -42,9 +42,9 @@ export const STAT_BLURB: Record<StatKey, string> = {
   str: "Felling trees, reeling in a hooked fish, and how much your creel holds.",
   int_stat: `+1 to initiative for every ${POINTS_PER_BONUS} points, so you act sooner in a fight.`,
   vit: `+${HP_PER_VIT} max HP per point. Breaking rock at the quarry.`,
-  agi: `+1 Defence for every ${POINTS_PER_BONUS} points: harder to hit.`,
-  dex: `A critical hit rolls its damage dice twice, and each point adds ${Math.round(CRIT_PER_DEX * 100)}% of the dice on top. Hooking a fish when it bites.`,
-  wis: `+1 to every save you make for every ${POINTS_PER_BONUS} points.`,
+  agi: "Nothing of its own for now: it grows the abilities that use it.",
+  dex: "Hooking a fish when it bites. In a fight, nothing of its own for now: it grows the abilities that use it.",
+  wis: "Nothing of its own for now: it grows the abilities that use it.",
 };
 
 /** Starting stats for a new character: their class's, as they are. There is no rolling; they place CREATION_FREE_POINTS on top. */

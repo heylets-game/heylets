@@ -10,6 +10,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   out of the piece's stat points" and "common pieces have no traits, and the strongest traits only come on the
   rarest gear" (no trait budget; one trait per piece above common), and the shields' lines (they have the Shield
   passive in place of their extras). Some contradict a later line (Chain Lightning, Hornpipe's Rally, the sunken
-  sailors, the fire bomb). Pushed commits can't be reworded, so when the branch merges, write the notes yourself
+  sailors, the fire bomb, Dexterity's critical hits, ice on the ground growing with the map's tier: the save
+  against it never grows now). Pushed commits can't be reworded, so when the branch merges, write the notes yourself
   (`gh pr merge --squash --subject "…" --body "Release-note: …"`), or override the squash commit in
   `apps/game/scripts/release-note-overrides.ts` before the release is tagged.

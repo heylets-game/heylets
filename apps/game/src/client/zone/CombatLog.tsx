@@ -1,18 +1,18 @@
 // The combat log: the whole fight, line by line, at the bottom right of the
 // view. This is where a player reads what happened: whose turn began, what
-// was tried, the dice as they fell, whether it landed, and what it did.
+// was tried, what was rolled, whether it landed, and what it did.
 //
 //   ── Round 2 ──
 //   Mira's turn
 //   Mira · Attack roll ▸ Dire Wolf
 //     [14] + 5 = 19 vs 13                      HIT
 //   Mira hits Dire Wolf with Cleave              9
-//     1d8 <6> + 3 = 9
+//     5–9 ▮▮▯ 7 +2 = 9
 //
 // A d20 is a six-sided chip, and both are shown when two were rolled (with
 // advantage or disadvantage), the one that did not count struck through.
-// Damage and healing dice are chips in the shape of their die: a d4's three
-// corners, a square d6, a d8's diamond. Lines are coloured by side: your crew
+// Damage and healing show the range they were rolled from, and a short bar of
+// how good the number was. Lines are coloured by side: your crew
 // warm gold, the enemy red.
 //
 // The log keeps everything it is handed (the view caps it), scrolls, and
@@ -28,7 +28,7 @@
 // shows as a blow lands (ZoneView's `roll`), so it stands in that card's place.
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { swingsOf, type Roll, type RollMod, type Rolled, type Swing } from "@gantt-quest/world";
+import { rangeText, swingsOf, type Roll, type RollMod, type Rolled, type Swing } from "@gantt-quest/world";
 import { ChatInput } from "../ChatInput";
 import "./fight.css";
 
@@ -72,8 +72,6 @@ export function rollOutcome(roll: Roll): { word: string; tone: "ok" | "no" | "cr
 /** Which of the d20s rolled is the one that counted (the first that shows `kept`). */
 const keptIndex = (roll: Roll) => Math.max(0, roll.d20.indexOf(roll.kept));
 const signed = (n: number) => `${n < 0 ? "−" : "+"} ${Math.abs(n)}`;
-const SHAPES = new Set([4, 6, 8, 10, 12, 20]);
-
 /** What a roll that went against its roller lost them, in a word: "cost the hit". */
 const LOST: Record<Roll["kind"], string> = { attack: "hit", save: "save", shove: "shove", initiative: "roll" };
 const listOf = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
@@ -146,15 +144,32 @@ function Cancelled({ roll }: { roll: Roll }) {
 /** Whether advantage or disadvantage made the difference to a roll, for its badge. */
 const advSwung = (swings: Swing[]) => swings.some((s) => s.adv);
 
-/**
- * One die as a chip in its own shape, showing what it rolled. `dropped` strikes it through (the d20 that did not
- * count); the highest and lowest faces of a d20 are tinted, and a damage die that rolled its most is too.
- */
-export function Die({ d, n, dropped = false }: { d: number; n: number; dropped?: boolean }) {
-  const shape = SHAPES.has(d) ? d : d < 6 ? 4 : d < 8 ? 6 : d < 10 ? 8 : d < 12 ? 10 : d < 20 ? 12 : 20;
+/** A d20 as a chip, showing what it rolled. `dropped` strikes it through (the one that did not count); its highest and lowest faces are tinted. */
+export function Die({ n, dropped = false }: { n: number; dropped?: boolean }) {
   return (
-    <span className={`fd d${shape} ${dropped ? "dropped" : n >= d ? "top" : d === 20 && n === 1 ? "low" : ""}`} title={`d${d}: ${n}`}>
+    <span className={`fd ${dropped ? "dropped" : n === 20 ? "top" : n === 1 ? "low" : ""}`} title={`d20: ${n}`}>
       <span>{n}</span>
+    </span>
+  );
+}
+
+/**
+ * What was rolled of damage or healing: its range, the number that came up, a short bar of where in the range that is
+ * (empty at the least, full and gold at the most), what was added to it and what a critical hit did, and what it came to.
+ */
+function RangeRoll({ dice }: { dice: Rolled }) {
+  const { min, max, n } = dice;
+  const share = max > min ? (n - min) / (max - min) : 1;
+  const added = dice.plus - (dice.crit ?? 0);
+  const plain = added === 0 && !dice.crit;
+  return (
+    <span className="rr" title={min === max ? `Always ${n}` : `Rolled ${n}, of ${rangeText(dice)}`}>
+      {min < max && <span className="rr-of">{rangeText(dice)}</span>}
+      {min < max && <span className={`rr-bar ${n === max ? "top" : ""}`}><i style={{ width: `${Math.round(share * 100)}%` }} /></span>}
+      {!plain && <span>{n}</span>}
+      {added !== 0 && <span>{signed(added)}</span>}
+      {!!dice.crit && <span className="rr-crit" title="What the critical hit added">{signed(dice.crit)} crit</span>}
+      <span>= <strong>{dice.total}</strong></span>
     </span>
   );
 }
@@ -174,15 +189,11 @@ function ModChips({ parts, chip }: { parts: readonly Chip[]; chip: "fl-part" | "
   return <>{parts.map((p, i) => <span key={i} className={`${chip} ${p.good ? "good" : "bad"}${p.swung === undefined ? "" : ` ${p.swung ? "swung" : ""}`}`}>{p.text}</span>)}</>;
 }
 
-/** Damage or healing dice written out: "1d8 <6> + 3 = 9", with what a save or a shield did to it after. */
+/** Damage or healing written out: "9–15 [bar] 13 +3 = 16", with what a save or a shield did to it after. */
 export function DiceSum({ dice, blocked }: { dice: Rolled; blocked?: number }) {
   return (
     <>
-      <span className="fl-nd">{dice.faces.length}d{dice.d}</span>
-      {dice.faces.map((n, i) => <Die key={i} d={dice.d} n={n} />)}
-      {dice.plus !== 0 && <span>{signed(dice.plus)}</span>}
-      <span>= <strong>{dice.total}</strong></span>
-      {dice.crit && <span className="fl-mod adv" title="A critical hit rolls twice the dice">crit</span>}
+      <RangeRoll dice={dice} />
       {dice.halved && <span className="fl-mod half" title="The target saved, and took half">halved</span>}
       {!!blocked && <span className="fl-mod blk" title="Taken by a shield or a guard">({blocked} blocked)</span>}
       <ModChips parts={chipsOf(dice.mods ?? [])} chip="fl-part" />
@@ -190,7 +201,7 @@ export function DiceSum({ dice, blocked }: { dice: Rolled; blocked?: number }) {
   );
 }
 
-/** What of the moment went into damage dice (Rolled `mods`), a chip each, as the roll card shows them under the dice. */
+/** What of the moment went into damage (Rolled `mods`), a chip each, as the roll card shows them under the sum. */
 function DiceParts({ dice }: { dice: Rolled }) {
   if (!dice.mods?.length) return null;
   return <div className="fr-parts dmg"><ModChips parts={chipsOf(dice.mods)} chip="fr-part" /></div>;
@@ -206,7 +217,7 @@ function RollSum({ roll }: { roll: Roll }) {
   return (
     <>
       <div className="fl-math">
-        {roll.d20.map((n, i) => <Die key={i} d={20} n={n} dropped={i !== kept} />)}
+        {roll.d20.map((n, i) => <Die key={i} n={n} dropped={i !== kept} />)}
         <span>{signed(roll.bonus)}</span>
         <span>= <strong>{roll.total}</strong></span>
         {roll.kind !== "initiative" && <i>vs {roll.vs}</i>}
@@ -368,7 +379,7 @@ export interface RollToastProps {
   roll: Roll | null;
   /** Who rolled. */
   who?: string;
-  /** The damage or healing dice that followed it, shown under the outcome. */
+  /** The damage or healing that followed it, shown under the outcome. */
   dice?: Rolled | null;
   /** How long a card stays before it fades by itself, in milliseconds, when nothing is waiting behind it. */
   hold?: number;
@@ -494,10 +505,7 @@ function RollCard({ roll, who, dice, hold, onGone }: { roll: Roll; who?: string;
         <SwingLine roll={roll} swings={swings} className="fr-swing" />
         {dice && (
           <div className="fr-dmg">
-            <i>{dice.faces.length}d{dice.d}</i>
-            {dice.faces.map((n, i) => <Die key={i} d={dice.d} n={n} />)}
-            {dice.plus !== 0 && <span>{signed(dice.plus)}</span>}
-            <span>= <strong>{dice.total}</strong></span>
+            <RangeRoll dice={dice} />
             {dice.halved && <i>halved</i>}
           </div>
         )}
