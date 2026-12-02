@@ -25,6 +25,8 @@
 // it can get and waits its chance; and if what holds the way is someone it
 // has no quarrel with just now (a hero lying there down, or one not in the
 // fight), it leaps over them, where there is ground beyond to land on.
+// Where the ground gives no way at all but through a shut door, it goes to the
+// door and opens it (doors.ts), and on through with what it has left.
 // Taunted, it attacks no one but the one who taunted it: if it can get no
 // blow in on them this turn, it goes toward them, and it leaves the alarm bell
 // to another. Which of its abilities it uses on them is still its own choice.
@@ -41,10 +43,12 @@ import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./be
 import { apForMove, checkCommon, doCommon, enemyAct, leavesReach, walk, walkAp } from "./combat";
 import { has, unseen, type Ctx } from "./engine";
 import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, mayAim, pathIn, sameHex, stepCost, unitById, zoneReach, type Reached } from "./geometry";
+import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { ACTION_AP, AP_MAX, COMMON_ACTIONS, ENEMY_WHIM, jumpRange, mindOf, unitStrikes, type EnemyStrike, type Mind } from "./kit";
+import { ACTION_AP, AP_MAX, COMMON_ACTIONS, ENEMY_WHIM, ITEM_AP, jumpRange, mindOf, unitStrikes, type EnemyStrike, type Mind } from "./kit";
 import { seedFromString } from "../rng";
 import { harms } from "./surfaces";
+import type { Poi } from "../map";
 import type { Budget, Unit, ZoneState } from "./types";
 
 interface Option {
@@ -127,6 +131,15 @@ interface Plan {
   leap?: HexPos;
 }
 
+/** The way toward somewhere it could strike from, as far as this turn's movement goes, and what is to be done at the end of it to go on. */
+interface Approach {
+  path: HexPos[];
+  /** Where to leap to, over whoever holds the way (a Jump). */
+  leap?: HexPos;
+  /** The shut door the way goes on through. */
+  door?: Poi;
+}
+
 /**
  * Play one enemy's turn: its steps in order (TURN_STEPS). No more than ENEMY_MOVE_AP of its AP go on movement in the
  * turn (Budget.walk, which walkAp reckons with), and what AP it has left over it keeps for its next turn. True if it
@@ -163,8 +176,8 @@ export interface Turn {
   out(): boolean;
   /** The best place to end a move (with AP kept back for a blow from there, if `strike`): at the one who taunted it, and no one else, if it is Taunted. */
   choose(strike: boolean): Plan | null;
-  /** Nothing to strike: the way toward where there would be a blow at one of `targets`, and a leap at the end of it. */
-  approach(targets: Unit[]): { path: HexPos[]; leap?: HexPos } | null;
+  /** Nothing to strike: the way toward where there would be a blow at one of `targets`, and a leap, or a door to open, at the end of it. */
+  approach(targets: Unit[]): Approach | null;
   /** Walk toward the nearest hex `goal` likes, as far as this turn's movement goes. False if the ground gives no way, or it is there. */
   toward(goal: (r: Reached) => boolean): boolean;
 }
@@ -324,9 +337,20 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
    * heroes leave it no such hex (a doorway or a bridge held, and the ground before it full of its own), it takes the
    * way it would go were nobody standing anywhere, as far as that is open: up behind its friends, to wait its chance, or
    * up to whoever lies or stands in the way and is none of `targets`, and over them (`leap`, see leapOver).
-   * It keeps out of fire, poison and ice where there is another way. Null: the ground itself gives it no way to a blow.
+   * If the ground gives no way even so, it looks again with every shut door open, and goes as far as the first of them
+   * on its way (`door`, to be opened from beside it): a door is only opened when there is no other way.
+   * It keeps out of fire, poison and ice where there is another way. Null: there is no way to a blow, doors or no doors.
    */
-  const approach = (targets: Unit[]): { path: HexPos[]; leap?: HexPos } | null => {
+  const approach = (targets: Unit[]): Approach | null => {
+    const way = approachOver(state, targets);
+    const opened = withDoorsOpen(state);
+    if (way || opened === state) return way;
+    // Only somewhere past a door will do: one that shoots may have a line from this side with the door open, but it has to go to it to open it.
+    const near = zoneReach({ ...state, units: [enemy] }, enemy, APPROACH_LOOKS[APPROACH_LOOKS.length - 1]);
+    return approachOver(opened, targets, near);
+  };
+  /** `approach` over the ground as `place` has it (as it is, or with its doors open), to nowhere in `but`. */
+  const approachOver = (place: ZoneState, targets: Unit[], but?: ReadonlyMap<string, Reached>): Approach | null => {
     const movement = budget.move + walkAp(budget) * budget.stride;
     // Whether a blow could be struck from a hex is asked of the same hexes look after look (and by the flood as well as
     // of what it found), and nothing it depends on changes while a way is being looked for: each answer is kept.
@@ -335,13 +359,13 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
       const key = posKey(pos);
       let can = blowAt.get(key);
       if (can === undefined) {
-        can = t.blows.some((a) => behaviourOf(a).reaches({ state, enemy, mind }, pos, a, targets.filter((h) => mayAim(state, enemy, a, h))));
+        can = !but?.has(key) && t.blows.some((a) => behaviourOf(a).reaches({ state: place, enemy, mind }, pos, a, targets.filter((h) => mayAim(place, enemy, a, h))));
         blowAt.set(key, can);
       }
       return can;
     };
     const shuts = air || harmful.size === 0 ? [undefined] : [harmful, undefined];
-    for (const ground of [state, { ...state, units: [enemy] }]) {
+    for (const ground of [place, { ...place, units: [enemy] }]) {
       // The looks that took in all the ground there is to reach and found no goal on it: looking further would find the same.
       const done = new Set<ReadonlySet<string> | undefined>();
       for (const far of APPROACH_LOOKS) {
@@ -359,7 +383,9 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
           }
           const whole = pathIn(reach, goal.pos) ?? [];
           const walked = along(whole, movement);
-          return { path: walked.path, leap: ground === state ? undefined : leapOver(whole, walked) };
+          const next = whole[walked.path.length];
+          const door = next && shutDoorAt(state, enemy, next);
+          return { path: walked.path, leap: ground === place || door ? undefined : leapOver(whole, walked), door };
         }
       }
     }
@@ -445,14 +471,16 @@ const bellStep: TurnStep = {
  * The fight: while it has the AP for an attack, move to the best hex it can reach with the AP an attack leaves
  * (leaping a ledge, if that is the only way to a blow), and use the best of its abilities from there, again and
  * again. With nothing in reach before its first, it goes toward where there would be (approach), over whoever is in
- * the way if it must.
+ * the way if it must, or through a shut door if there is no other way.
  */
 const fightStep: TurnStep = {
   id: "fight",
   run(t) {
     const { ctx, state, enemy, budget } = t;
     const jumpAp = COMMON_ACTIONS.jump.cost;
-    for (let attacks = 0; attacks <= AP_MAX; attacks++) {
+    // It goes toward a blow it cannot reach yet only before its first, and once: but again after opening a door.
+    let mayApproach = true;
+    for (let tries = 0; tries <= AP_MAX; tries++) {
       if (t.out()) return "end";
       if (t.look().length === 0) return "end";
       // The cheapest thing it has to use: with less AP than that, there is no blow to plan for.
@@ -462,10 +490,17 @@ const fightStep: TurnStep = {
       if (!plan?.attacks) {
         // Nothing it can reach and still strike: before any blow, it goes toward where it could (at the one who taunted it, and
         // them only, if it is Taunted); after one, it waits. With no way over the ground, it at least gets as near as it can.
-        if (attacks === 0) {
-          const way = t.approach(t.goaded ? [t.goaded] : t.heroes) ?? { path: t.choose(false)?.path ?? [], leap: undefined };
+        if (mayApproach) {
+          mayApproach = false;
+          const way: Approach = t.approach(t.goaded ? [t.goaded] : t.heroes) ?? { path: t.choose(false)?.path ?? [] };
           const stand = way.path[way.path.length - 1] ?? enemy.pos;
           if (way.path.length > 0) walk(ctx, enemy, way.path, budget);
+          // Through the door, if it got to it with the AP to open it: then it may have a blow, or go on.
+          if (way.door && !t.out() && sameHex(enemy.pos, stand) && budget.ap >= ITEM_AP.unlock && enemyOpensDoor(ctx, enemy, way.door)) {
+            budget.ap -= ITEM_AP.unlock;
+            mayApproach = true;
+            continue;
+          }
           // Over whoever holds the way and is not to be struck, if it got to where it meant to leap from. Then it may have a blow.
           if (way.leap && !t.out() && sameHex(enemy.pos, stand) && budget.ap >= jumpAp && !checkCommon(state, enemy, "jump", { at: way.leap }, budget)) {
             budget.ap -= jumpAp;
@@ -475,6 +510,7 @@ const fightStep: TurnStep = {
         }
         return "end";
       }
+      mayApproach = false;
       const wanted = plan.path.length > 0 ? plan.path[plan.path.length - 1] : enemy.pos;
       if (plan.path.length > 0) walk(ctx, enemy, plan.path, budget);
       if (t.out()) return "end";

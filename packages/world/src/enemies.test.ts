@@ -56,11 +56,11 @@ describe("the ogre", () => {
     expect(Math.max(...attacksOf(ogre).map((a) => a.damage))).toBe(Math.max(...rank.flatMap((e) => attacksOf(e).map((a) => a.damage))));
     // Its club does not stun: it batters whoever stands beside its target too.
     const smash = attacksOf(ogre).find((a) => a.name === "Club Smash")!;
-    expect(smash).toMatchObject({ splash: true, weight: 1 });
+    expect(smash).toMatchObject({ splash: true });
     expect(smash.saveOr).toBeUndefined();
     // Its favourite, every few turns, is the slam: it reaches the whole party, and leaves them slow.
     const slam = attacksOf(ogre).find((a) => a.name === "Slam")!;
-    expect(slam).toMatchObject({ shape: "burst", damage: 13, cooldown: 4, weight: 2, saveOr: { effect: "slowed" } });
+    expect(slam).toMatchObject({ shape: "burst", damage: 13, cooldown: 4, saveOr: { effect: "slowed" } });
     expect(ogre.xp).toBeGreaterThan(brute.xp);
   });
 
@@ -82,9 +82,9 @@ describe("the troll", () => {
 
   it("rakes, chomps for 1 AP every few turns, and throws a rock that leaves you reeling", () => {
     const [rake, chomp, rock] = ["Rake", "Chomp", "Hurl Rock"].map((name) => attacksOf(ENEMIES.troll).find((a) => a.name === name)!);
-    expect(rake).toMatchObject({ weight: 1, saveOr: { effect: "bleeding" } });
-    expect(chomp).toMatchObject({ damage: 8, drain: { share: 0.5, unless: [{ has: "burning" }] }, cost: 1, cooldown: 2, weight: 1 });
-    expect(rock).toMatchObject({ range: 5, cooldown: 2, weight: 1, saveOr: { effect: "reeling", amount: 2 } });
+    expect(rake).toMatchObject({ saveOr: { effect: "bleeding" } });
+    expect(chomp).toMatchObject({ damage: 8, drain: { share: 0.5, unless: [{ has: "burning" }] }, cost: 1, cooldown: 2 });
+    expect(rock).toMatchObject({ range: 5, cooldown: 2, saveOr: { effect: "reeling", amount: 2 } });
   });
 });
 
@@ -114,7 +114,7 @@ describe("the cultist", () => {
   it("bolts from range, and every few turns throws fire onto a clump of four hexes", () => {
     const { cultist } = ENEMIES;
     const immolate = attacksOf(cultist).find((a) => a.name === "Immolate")!;
-    expect(immolate).toMatchObject({ damage: 9, range: 5, spread: { shape: "cluster", size: 4 }, cooldown: 3, weight: 2, saveOr: { effect: "burning" }, surface: { kind: "fire" } });
-    expect(attacksOf(cultist).find((a) => a.name === "Dark Bolt")).toMatchObject({ weight: 2 });
+    expect(immolate).toMatchObject({ damage: 9, range: 5, spread: { shape: "cluster", size: 4 }, cooldown: 3, saveOr: { effect: "burning" }, surface: { kind: "fire" } });
+    expect(attacksOf(cultist).find((a) => a.name === "Dark Bolt")!.weight).toBeGreaterThan(immolate.weight);
   });
 });

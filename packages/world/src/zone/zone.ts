@@ -50,7 +50,7 @@ import { hiddenEnemies, sentToClient } from "./light";
 import { quakeAtTurn, tickWeather, weatherAtTurn } from "./weather";
 import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces } from "./surfaces";
 import { exploreRound, passTime } from "./clock";
-import { checkUnlock, dropKeys, heardBy, workDoor } from "./doors";
+import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors";
 import { checkForage, forage } from "./forage";
 import { dismiss, enemyMaxHp, enemyUnit } from "./summon";
 import { drown, drowningAtStart, drowningOwed, holdBreath } from "./drowning";
@@ -647,8 +647,8 @@ const open = (state: ZoneState) => !!state.scene && siteOpen(state.scene.site);
 
 /**
  * The alarm bell (bell.ts), rung by an enemy, rouses the whole place: every band that has noticed nobody is in it from now on, and comes.
- * A band with a boss in it comes too. Only a band with no way to the fight on foot stays where it is (shut in behind
- * a locked door, or on ground nothing joins to it). "A way" is a matter of the ground alone:
+ * A band with a boss in it comes too. Only a band with no way to the fight on foot stays where it is (on ground nothing
+ * joins to it). A shut door is a way: they open it (doors.ts). "A way" is a matter of the ground alone:
  * whoever is standing in a doorway or on a bridge just now does not make it no way. Under a roof, or under ground, nothing is
  * roused: walls keep the noise in, and only those near enough to hear come. Called when the bell is rung, and by nothing else:
  * a fight no longer rouses the place of itself.
@@ -670,7 +670,7 @@ function rouse(ctx: Ctx, ringer: Unit): void {
   const coming: string[] = [];
   for (const [group, members] of bands) {
     // One of them that can get to anyone in the fight is enough: the rest follow. Over the ground as it lies, with nobody standing on it.
-    const ground = { ...state, units: [] };
+    const ground = { ...withDoorsOpen(state), units: [] };
     const way = members.some((m) => {
       // Whether any such hex is reached is all that is asked, so the flood stops at the first (zoneReach `enough`).
       const reach = zoneReach(ground, m, ROUSE_REACH, undefined, undefined, (r) => near.has(posKey(r.pos)));

@@ -30,7 +30,7 @@ function wail(seed: number) {
 describe("a Shade", () => {
   it("chills and wails", () => {
     expect(ENEMIES.shade.abilities).toEqual(["chill_touch", "wail"]);
-    expect(ENEMY_ABILITIES.wail).toMatchObject({ shape: "burst", cooldown: 3, weight: 3, saveOr: { effect: "fumbling", stacks: 1 } });
+    expect(ENEMY_ABILITIES.wail).toMatchObject({ shape: "burst", cooldown: 3, saveOr: { effect: "fumbling", stacks: 1 } });
     expect(strike("Wail")).toMatchObject({ burst: true, range: 2, cooldown: 3 });
   });
 

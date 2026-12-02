@@ -1890,7 +1890,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       } else if (ev.t === "foraged") {
         say(`${name(ev.id)} picks the glowing mushrooms.`);
       } else if (ev.t === "door") {
-        say(ev.how === "key" ? `${name(ev.id)} unlocks the door.` : ev.how === "forced" ? `${name(ev.id)} forces the door: it gives way with a crash.` : `${name(ev.id)} throws a shoulder at the door: it holds.`);
+        say(ev.how === "key" ? `${name(ev.id)} unlocks the door.` : ev.how === "opened" ? `${name(ev.id)} opens the door.` : ev.how === "forced" ? `${name(ev.id)} forces the door: it gives way with a crash.` : `${name(ev.id)} throws a shoulder at the door: it holds.`);
       } else if (ev.t === "bell_goer") {
         say(`${name(ev.id)} makes for the alarm bell! Stop it before it rings.`, "bad");
       } else if (ev.t === "bell") {

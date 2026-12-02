@@ -2482,7 +2482,9 @@ describe("a delve", () => {
       const roll = events.find((e) => e.t === "roll" && e.roll.kind === "save");
       expect(roll).toBeDefined();
       const ok = roll!.t === "roll" && roll!.roll.ok;
-      expect(step.state.map.pois.find((p) => p.id === door.id)!.cleared).toBe(ok);
+      // Held against her, the band that heard it may yet open it from its own side to get at her.
+      const answered = events.some((e) => e.t === "door" && e.poi === door.id && e.how === "opened");
+      expect(step.state.map.pois.find((p) => p.id === door.id)!.cleared).toBe(ok || answered);
       expect(events).toContainEqual({ t: "door", id: "ann", poi: door.id, how: ok ? "forced" : "held" });
       // Heard either way, if a band is near enough.
       expect(events.some((e) => e.t === "alert" && e.why.kind === "noise" && e.why.by === "ann")).toBe(near.length > 0);

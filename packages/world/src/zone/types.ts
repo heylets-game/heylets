@@ -809,8 +809,8 @@ export type ZoneEvent =
   | { t: "stowed"; id: string; item: string; place: "storage" | "overfull" }
   /** A key goes on the party's ring: found in a chest (by `id`), or taken from a beaten band. */
   | { t: "key"; keys: number; from: "chest" | "band"; id?: string }
-  /** A door is worked: unlocked with a key, forced open, or forced and held. */
-  | { t: "door"; id: string; poi: string; how: "key" | "forced" | "held" }
+  /** A door is worked: unlocked with a key, forced open, forced and held, or opened by an enemy. */
+  | { t: "door"; id: string; poi: string; how: "key" | "forced" | "held" | "opened" }
   /** An enemy is picked to go and ring the alarm bell (bell.ts pickBellGoer); it is marked to the players. */
   | { t: "bell_goer"; id: string }
   /** An enemy rings the alarm bell (bell.ts): the rest of the place is roused next. */

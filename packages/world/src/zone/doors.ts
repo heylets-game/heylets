@@ -11,10 +11,15 @@
 //   or it holds, and either way the crash is heard. The nearest band within
 //   NOISE_RANGE that has not yet noticed anyone comes running (zone.ts sets
 //   it on whoever made the noise). A key is worth looking for.
+//
+// An enemy in a fight opens one too, when the ground gives it no other way to
+// anyone it could strike (ai.ts approach). The place is its own: it needs no
+// key and no roll, makes no noise, and leaves the party's ring alone.
 
-import { hexDistance, posKey } from "@gantt-quest/core";
-import { BASE_HEIGHT, tileAt, type Poi } from "../map";
+import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { BASE_HEIGHT, type Poi, type Tile } from "../map";
 import { saveRoll, type Ctx } from "./engine";
+import { covers, inFight, span } from "./geometry";
 import type { Unit, ZoneState } from "./types";
 
 /** What forcing a door takes: a Strength roll at least this. */
@@ -32,6 +37,22 @@ export function checkUnlock(state: ZoneState, unit: Unit, door: Poi | undefined)
   return null;
 }
 
+/** A doorway once its door is open: cave floor. */
+const openedTile = (tile: Tile): Tile => ({ ...tile, biome: "cave", h: BASE_HEIGHT.cave });
+
+/**
+ * Open a door, however it was done. The tiles are shared with the state before this step (zone.ts stepZone) and what is
+ * reckoned from them is kept by the array, so the tile is not changed where it lies: the map gets a new array with a new
+ * tile in it.
+ */
+function openDoor(ctx: Ctx, unit: Unit, door: Poi, how: "key" | "forced" | "opened"): void {
+  const { map } = ctx.state;
+  ctx.events.push({ t: "door", id: unit.id, poi: door.id, how });
+  door.cleared = true;
+  const key = posKey(door.pos);
+  map.tiles = map.tiles.map((t) => (posKey(t) === key ? openedTile(t) : t));
+}
+
 /** Unlock a door with a key from the ring, or force it. Says whether it was forced (and so heard), and whether it opened. */
 export function workDoor(ctx: Ctx, unit: Unit, door: Poi): { forced: boolean; opened: boolean } {
   const { state } = ctx;
@@ -42,15 +63,32 @@ export function workDoor(ctx: Ctx, unit: Unit, door: Poi): { forced: boolean; op
   } else {
     how = saveRoll(ctx, unit, "str", FORCE_DC, "Force the door").ok ? "forced" : "held";
   }
-  ctx.events.push({ t: "door", id: unit.id, poi: door.id, how });
-  if (how !== "held") {
-    door.cleared = true;
-    // The doorway is cave floor now. The tiles are shared with the state before this step (zone.ts stepZone) and what is
-    // reckoned from them is kept by the array, so the tile is not changed where it lies: the map gets a new array with a new tile in it.
-    const tile = tileAt(state.map, door.pos);
-    if (tile) state.map.tiles = state.map.tiles.map((t) => (t === tile ? { ...t, biome: "cave", h: BASE_HEIGHT.cave } : t));
-  }
+  if (how === "held") ctx.events.push({ t: "door", id: unit.id, poi: door.id, how });
+  else openDoor(ctx, unit, door, how);
   return { forced: how !== "key", opened: how !== "held" };
+}
+
+/** An enemy in a fight opens a shut door it stands beside (any of its hexes, for a big one). False if it cannot. */
+export function enemyOpensDoor(ctx: Ctx, enemy: Unit, door: Poi): boolean {
+  if (door.cleared || enemy.side !== "enemy" || enemy.down || !inFight(ctx.state, enemy.id)) return false;
+  if (!span(enemy).some((p) => hexDistance(p, door.pos) <= 1)) return false;
+  openDoor(ctx, enemy, door, "opened");
+  return true;
+}
+
+/** The shut door `unit` would have to open to stand at `at`, if there is one. */
+export const shutDoorAt = (state: Pick<ZoneState, "map">, unit: Unit, at: HexPos): Poi | undefined =>
+  state.map.pois.find((p) => p.kind === "gate" && !p.cleared && covers(unit, p.pos, at));
+
+// Kept by the tiles it was made from, so what is reckoned from the opened ones (geometry.ts sightBlockers) is kept too.
+const openedTiles = new WeakMap<Tile[], Tile[]>();
+
+/** The place as it would be with every door in it open, to look for a way through them: the same state if none is shut. */
+export function withDoorsOpen(state: ZoneState): ZoneState {
+  if (!state.map.pois.some((p) => p.kind === "gate" && !p.cleared)) return state;
+  let tiles = openedTiles.get(state.map.tiles);
+  if (!tiles) openedTiles.set(state.map.tiles, (tiles = state.map.tiles.map((t) => (t.biome === "gate" ? openedTile(t) : t))));
+  return { ...state, map: { ...state.map, tiles } };
 }
 
 /** The band the crash of a forced door at `at` brings: the nearest within NOISE_RANGE that has not noticed anyone yet. */

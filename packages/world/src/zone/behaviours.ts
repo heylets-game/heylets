@@ -6,6 +6,12 @@
 // - `reaches`: could it be used on any of these from there at all? Cheap, and asked of a great many hexes while
 //   the enemy looks for somewhere to go.
 // - `value`: at its best from there, on whom, and what is that worth? Null when there is nobody to use it on.
+//
+// What an ability is worth is a flat amount for each one it would land on (HIT_WORTH, and its like below), times how
+// much its user favours it (EnemyAbilityDef `weight`) for the AP it takes (ai.ts bestAttack). Its damage, its dice, its
+// user's tier and a hero's HP never come into it, so an enemy fights the same way at every tier: to have one ability
+// used more than another, change its weight.
+//
 // What the ability then does when used is the rules' business (combat.ts enemyAct), not the behaviour's.
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
@@ -13,8 +19,7 @@ import { tileAt } from "../map";
 import { alliesReached, dashWay, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
 import { has, unseen } from "./engine";
 import { HIGH_REACH, blast, covers, gap, inFight, meet, nearOf, reachFrom, reaches, sameHex, seesFor, span, strikes } from "./geometry";
-import { SPLASH_SHARE, unitTier, type EnemyStrike, type Mind } from "./kit";
-import { DEFAULT_SCALE, diceAverage, scaled } from "./rules";
+import { SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
 import { diveSpot } from "../voyage/voyage";
@@ -207,20 +212,18 @@ export function leapRisk(state: ZoneState, enemy: Unit, from: HexPos, land: HexP
 const caughtBy = (look: Look, pos: HexPos, attack: EnemyStrike, targets: readonly Unit[]): Unit[] =>
   targets.filter((h) => gap(look.enemy, h, pos) <= attack.range && seesFor(look.state, look.enemy.side, ...meet(look.enemy, h, pos)));
 
-/**
- * What a burst that does no harm (Memento Mori) is worth for each hero it would leave its condition on: about a blow,
- * for what it spoils of theirs after. One who has it already is worth nothing to it. At tier 1; it grows with the
- * enemy's tier as a blow does (curseWorth), so it is still about a blow at every tier.
- */
-export const CURSE_WORTH = 8;
+/** What landing an ability on one of the other side is worth, whatever it does to them: the measure the other worths here are set against. */
+export const HIT_WORTH = 8;
 
-/** CURSE_WORTH for this enemy: grown with its tier as an ability's damage is (rules.ts DEFAULT_SCALE). */
-const curseWorth = (enemy: Unit): number => scaled(CURSE_WORTH, DEFAULT_SCALE, unitTier(enemy));
+/** What knocking someone over a drop of so many levels is worth (behaviour `shove`): more the further down it is. */
+const dropWorth = (levels: number): number => 2.5 * (levels - 1) + 2;
+/** And into a pit (behaviour `shove`: deep water, lava, off the edge): several blows' worth, as it may be the end of them. */
+export const PIT_WORTH = 30;
 
 /**
- * One hero: the damage it does. Neither how likely it is to land nor how hurt they are comes into it: it picks no one
- * out for being easy to hit or near down, and does not mind if they are guarded. It rises to a taunt. A leap is worth
- * less for what it risks on the way (leapRisk).
+ * One hero, or each it catches of several: HIT_WORTH apiece. Neither how likely it is to land nor how hurt they are comes
+ * into it: it picks no one out for being easy to hit or near down, and does not mind if they are guarded. It rises to a
+ * taunt. A leap is worth less for what it risks on the way (leapRisk).
  */
 const strike: Behaviour = {
   reaches: (look, from, attack, targets) => {
@@ -229,9 +232,8 @@ const strike: Behaviour = {
     return (spreadAims(look, from, attack, targets)?.length ?? 0) > 0;
   },
   value(look, from, attack, targets) {
-    const average = diceAverage(attack.dice);
-    // One that lands on several hexes (thrown onto a clump, or swept through rows) is worth what a burst is to each
-    // hero caught: about half save for half. It is weighed at every hex it could be aimed at, and its whim and any
+    // One that lands on several hexes (thrown onto a clump, or swept through rows) is worth the same for each
+    // hero caught. It is weighed at every hex it could be aimed at, and its whim and any
     // taunt go by whoever is on that hex, or else the first caught. Its own side caught under ground that hurts counts
     // against it (FRIENDLY_FIRE).
     const aims = spreadAims(look, from, attack, targets);
@@ -240,12 +242,11 @@ const strike: Behaviour = {
         for (const aim of aims) {
           const { at, caught } = aim;
           const hero = caught.find((h) => sameHex(h.pos, at)) ?? caught[0];
-          // One that does no harm (Spin Web) is worth what it leaves on the ground: CURSE_WORTH for each hero caught who is
+          // One that does no harm (Spin Web) is worth what it leaves on the ground, so it counts only the heroes caught who are
           // not standing in that ground already.
           const ground = attack.kit.surface?.kind;
-          const fresh = attack.harmless ? caught.filter((h) => !ground || !span(h).some((p) => look.state.surfaces[posKey(p)]?.kind === ground)).length : 0;
-          const per = attack.harmless ? curseWorth(look.enemy) : average * 0.75;
-          const worth = per * (attack.harmless ? fresh : caught.length) - per * FRIENDLY_FIRE * burnsOwn(look, attack, aim);
+          const hit = attack.harmless ? caught.filter((h) => !ground || !span(h).some((p) => look.state.surfaces[posKey(p)]?.kind === ground)) : caught;
+          const worth = HIT_WORTH * (hit.length - FRIENDLY_FIRE * burnsOwn(look, attack, aim));
           if (worth <= 0) continue;
           yield { target: hero, at, worth, taunted: caught.some((h) => has(h, "taunting")) };
         }
@@ -254,12 +255,11 @@ const strike: Behaviour = {
     return bestOf(look, attack, function* (): Generator<Candidate> {
       for (const hero of targets) {
         if (!strikeReaches(look.state, look.enemy, from, attack, hero)) continue;
-        // A blow that splashes is worth its share again for every other hero beside the one it is aimed at.
+        // A blow that splashes counts for its share again for every other hero beside the one it is aimed at.
         const beside = attack.kit.splash ? targets.filter((h) => h !== hero && hexDistance(h.pos, hero.pos) === 1).length : 0;
-        const share = 1 + beside * SPLASH_SHARE;
         yield {
           target: hero,
-          worth: average * share,
+          worth: HIT_WORTH * (1 + beside * SPLASH_SHARE),
           after: leaps(attack) ? leapRisk(look.state, look.enemy, from, lungeLanding(look.state, look.enemy, from, attack, hero)!) : undefined,
           taunted: has(hero, "taunting"),
         };
@@ -269,27 +269,21 @@ const strike: Behaviour = {
 };
 
 /**
- * Everyone round it at once: about half save for half, so three quarters of the damage, to each one caught. One that
- * does no harm is worth CURSE_WORTH for each it would catch who does not have what it leaves already.
+ * Everyone round it at once: HIT_WORTH for each one caught. One that does no harm counts only those it would catch who do
+ * not have what it leaves already.
  */
 const burst: Behaviour = {
   reaches: (look, from, attack, targets) => caughtBy(look, from, attack, targets).length > 0,
   value(look, from, attack, targets) {
-    if (attack.harmless) {
-      const effect = attack.saveOr?.effect;
-      const fresh = caughtBy(look, from, attack, targets).filter((h) => !effect || !has(h, effect)).length;
-      return fresh > 0 ? bestOf(look, attack, [{ target: null, worth: fresh * curseWorth(look.enemy) }]) : null;
-    }
-    const caught = caughtBy(look, from, attack, targets);
-    // An Earthquake's heave on its next turn counts for half: some will have got off the cracked ground by then.
-    const heave = attack.kit.aftershock ? diceAverage(attack.kit.aftershock.dice) * 0.5 : 0;
-    return caught.length > 0 ? bestOf(look, attack, [{ target: null, worth: caught.length * (diceAverage(attack.dice) + heave) * 0.75 }]) : null;
+    const effect = attack.harmless ? attack.saveOr?.effect : undefined;
+    const caught = caughtBy(look, from, attack, targets).filter((h) => !effect || !has(h, effect)).length;
+    return caught > 0 ? bestOf(look, attack, [{ target: null, worth: caught * HIT_WORTH }]) : null;
   },
 };
 
 /**
- * A hero beside it with a drop or a pit at their back, knocked over it: worth what the fall would do to them, and
- * into a pit (deep water, lava, off the edge) as much as their whole life. Shoving someone onto open ground is worth
+ * A hero beside it with a drop or a pit at their back, knocked over it: worth more the further the drop, and
+ * into a pit (deep water, lava, off the edge) PIT_WORTH. Shoving someone onto open ground is worth
  * nothing to it: it does not use it then. As with a blow, how likely it is to land, or that they catch the edge, does
  * not come into it.
  */
@@ -302,7 +296,7 @@ const shove: Behaviour = {
         // Shoved straight away from the hex of a big one nearest them.
         const into = shiftInto(look.state, hero.pos, shoveDest(nearOf(look.enemy, hero.pos, from), hero.pos), hero);
         if (!into || into.how === "open") continue;
-        yield { target: hero, worth: into.how === "pit" ? Math.max(8, hero.hp) : 2.5 * (into.levels - 1) + 2, taunted: has(hero, "taunting") };
+        yield { target: hero, worth: into.how === "pit" ? PIT_WORTH : dropWorth(into.levels), taunted: has(hero, "taunting") };
       }
     }());
   },
@@ -375,35 +369,34 @@ const summon: Behaviour = {
 };
 
 /**
- * What each HP a mending of its own side gives back is worth (behaviour `mend`), against each HP of damage a blow would
- * do (worth 1 to `strike`): twice as much, so a hurt ally is mended before another blow is struck, as long as the
- * mending would make good about half as much as the blow would do.
+ * What a mending of its own side is worth for each hurt ally it would land on (behaviour `mend`): more than a blow, so a
+ * hurt ally is mended before another blow is struck.
  */
-export const HEAL_WORTH = 2;
+export const HEAL_WORTH = 13;
+/** How much of its health an ally must have lost to count as hurt: a share of its most HP, so it is the same at every tier. */
+export const HURT_SHARE = 0.2;
 
 /**
  * A mending for its own side (EnemyAbilityDef `heal`, a Hedge Witch's Witches' Brew): weighed at every hex it could be
- * thrown at that would land on one of its side who is hurt (itself too), and worth HEAL_WORTH for each HP it would give
- * back there: for each it lands on, its average heal, or what they have lost if that is less. Nothing where none it would
- * land on is hurt. It reaches none of the other side, so it is nothing to walk toward by itself; but where it stands is
- * weighed with the rest, so it will step to where it can reach a hurt ally.
+ * thrown at that would land on one of its side who is hurt (HURT_SHARE; itself too), and worth HEAL_WORTH for each of
+ * them it lands on. Nothing where none it would land on is hurt. It reaches none of the other side, so it is nothing to
+ * walk toward by itself; but where it stands is weighed with the rest, so it will step to where it can reach a hurt ally.
  */
 const mend: Behaviour = {
   reaches: () => false,
   value(look, from, attack, targets) {
-    const dice = attack.kit.heal;
-    if (!dice || targets.length === 0) return null;
+    if (!attack.kit.heal || targets.length === 0) return null;
     const { state, enemy } = look;
-    const average = diceAverage(dice);
-    const hurt = state.units.filter((u) => u.side === enemy.side && !u.down && u.hp < u.maxHp && inFight(state, u.id));
+    const isHurt = (u: Unit) => u.maxHp - u.hp >= u.maxHp * HURT_SHARE;
+    const hurt = state.units.filter((u) => u.side === enemy.side && !u.down && isHurt(u) && inFight(state, u.id));
     if (hurt.length === 0) return null;
     // Where it could land on one of them: their own hexes, and every hex as near to them as it spreads (a clump, `area`,
     // covers no hex further than one from the hex it is aimed at).
     const wide = clumpRadius(attack.kit.spread);
     return bestOf(look, attack, function* (): Generator<Candidate> {
       for (const at of aimsNear(look, from, attack, hurt.flatMap((ally) => span(ally)), (spot) => blast(state.map, spot, wide))) {
-        const given = mendedBy(state, enemy, from, attack, at).reduce((sum, u) => sum + Math.min(average, u.maxHp - u.hp), 0);
-        if (given > 0) yield { target: null, at, worth: given * HEAL_WORTH };
+        const mended = mendedBy(state, enemy, from, attack, at).filter(isHurt).length;
+        if (mended > 0) yield { target: null, at, worth: mended * HEAL_WORTH };
       }
     }());
   },
@@ -445,21 +438,19 @@ export function maxReach(attack: EnemyStrike): number | null {
   }
 }
 
-/** What each point of hull a strike at the ship would take off her is worth (behaviour `hull`), against each HP of a blow. */
-export const HULL_WORTH = 1.2;
+/** What a strike at the ship herself is worth (behaviour `hull`), however much it takes off her: a little under a blow. */
+export const HULL_WORTH = 7;
 
 /**
- * A strike at the ship, not at anyone aboard (EnemyAbilityDef `hull`, a Kraken's Crushing Hold): worth HULL_WORTH for
- * each point it would take off her, on a voyage that is not over, from where it is in reach of her deck (hullReach), and
+ * A strike at the ship, not at anyone aboard (EnemyAbilityDef `hull`, a Kraken's Crushing Hold): worth HULL_WORTH, on a voyage that is not over, from where it is in reach of her deck (hullReach), and
  * only while one of the other side is in the fight. It is aimed at nobody.
  */
 const hull: Behaviour = {
   riskFree: true,
   reaches: () => false,
   value(look, from, attack, targets) {
-    const dice = attack.kit.hull;
-    if (!dice || targets.length === 0 || !hullReach(look.state, from, attack.range)) return null;
-    return bestOf(look, attack, [{ target: null, worth: diceAverage(dice) * HULL_WORTH }]);
+    if (!attack.kit.hull || targets.length === 0 || !hullReach(look.state, from, attack.range)) return null;
+    return bestOf(look, attack, [{ target: null, worth: HULL_WORTH }]);
   },
 };
 
