@@ -3,7 +3,7 @@ import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../te
 import { ABILITIES } from "../content";
 import { abilityDice, healDice } from "./kit";
 import { damageRoll, healRoll } from "./combat";
-import { diceAverage, diceFor, statBonus, statOf } from "./rules";
+import { STAT_GROWTH, diceAverage, diceFor, statBonus, statOf } from "./rules";
 import type { Unit, ZoneEvent } from "./types";
 
 // What an ability's tooltip says it rolls is what it rolls: the ability's own dice, grown by the hero's stat, weapon
@@ -23,8 +23,8 @@ describe("an ability's roll as its user would make it", () => {
     const low = board(1);
     const high = board(9);
     const bash = ABILITIES.bash;
-    // The number the dice are made from: the ability's, and what Bash grows it by (+1 for every 3 Strength).
-    const made = (u: Unit) => diceFor(Math.max(2, bash.damage! - 2) + Math.floor(statOf(u, "str") / 3));
+    // The number the dice are made from: the ability's, and what Bash grows it by (STAT_GROWTH of it for every Strength).
+    const made = (u: Unit) => diceFor(bash.damage! * (1 + STAT_GROWTH * statOf(u, "str")));
     expect(damageRoll(low.state, unit(low.state, "ann"), bash)).toEqual(made(unit(low.state, "ann")));
     expect(damageRoll(high.state, unit(high.state, "ann"), bash)).toEqual(made(unit(high.state, "ann")));
     expect(diceAverage(damageRoll(high.state, unit(high.state, "ann"), bash))).toBeGreaterThan(diceAverage(abilityDice(bash)));

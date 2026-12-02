@@ -111,7 +111,7 @@ export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partia
     if (checks.save) {
       out.saveDc = figure([{ name: "Base", n: 8 }, { name: grownBy(id, "save_dc"), n: abilitySaveDc(unit, id) }, gearPart("save_dc")]);
     }
-    if (def.damage || tactic.dice) out.damage = diceText(damageDice(unit, def));
+    if (def.damage) out.damage = diceText(damageDice(unit, def));
     if (def.heal) out.heal = diceText(healDiceFor(unit, def)) + (ex("healing") ? ` +${ex("healing")}` : "");
     return [out];
   });

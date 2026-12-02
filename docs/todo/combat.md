@@ -6,6 +6,11 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 
 - Class ability slots can only be changed in the Harbor, but only the logbook says so (its slots are disabled on a map):
   `POST /api/character/ability` (`routes/character.ts`) does not refuse a hero who is on a map.
+- Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.
+  They were left as they were, so at tier 10 low ones do far less than before (Wind's Blessing, Pistol Whip, Restore,
+  Armor Crush, Focus Light, Coral Field, most two-stat heals) and high ones more (Soothing Rain, Starbeam, Falling Star).
+- Dice average 2.5 at the least (`diceFor`, `zone/rules.ts`: the smallest is 1d4), so a base under that shows only once grown.
+- Flasks, ground, and what starts from nothing (Healing Aura, a summon's HP) still grow by flat steps.
 - Merge the hero and enemy ability engines into one effect list (docs/combat-effects-design.md).
 - The golden combat recordings (`packages/world/src/zone/golden.test.ts`) are off and not kept in git. Do not record
   or rely on them until the progression and item reworks are finalized (not only the progression-and-item-reworks

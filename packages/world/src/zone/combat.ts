@@ -963,7 +963,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning", 1, { tick: tactic.kindleLit });
   // Water Burst: the drench reaches whoever stands beside the target, no roll to hit.
   if (tactic.spray) {
-    const spray = damageDice(unit, def, Math.max(2, tactic.spray - 2), tactic.besideGrowth);
+    const spray = damageDice(unit, def, tactic.spray, tactic.besideGrowth);
     splashAround(ctx, unit.side, target, { amount: { roll: () => rollDamage(ctx, unit, spray) }, actor: unit.id, what: def.id, minGap: 0 });
   }
   if (melee) thorns(ctx, unit, target);

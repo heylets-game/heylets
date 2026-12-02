@@ -105,6 +105,12 @@ export const DEFAULT_SCALE: ScaleRate = "standard";
  */
 export const scaled = (base: number, rate: ScaleRate, tier: number): number => Math.max(0, base * (1 + SCALE_RATES[rate] * (Math.max(0, tier) - 1)));
 
+/**
+ * What a hero's stats add to an ability's damage, heal or shield: this share of its base for every point. An ability that
+ * grows with two stats shares it out between them (kit.ts growsWith), so it is never worth more than one that grows with one.
+ */
+export const STAT_GROWTH = 0.05;
+
 export const diceAverage = (dice: Dice): number => (dice.n * (dice.d + 1)) / 2 + dice.plus;
 
 /** "2d6+1"; a flat number with no dice ({ n: 0 }) as just that number. */

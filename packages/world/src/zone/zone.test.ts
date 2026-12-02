@@ -3734,8 +3734,8 @@ describe("the Rogue's class abilities", () => {
   });
 
   it("Pickpocket: a Bonus action blow that, landing, pays gold equal to your level, once an enemy", () => {
-    // A light cut: plain 1d6, its dice set outright rather than worked out from its damage.
-    expect(abilityDiceFor(ABILITIES.pickpocket)).toEqual({ n: 1, d: 6, plus: 0 });
+    // A light cut: 3.5 before it grows.
+    expect(diceAverage(abilityDiceFor(ABILITIES.pickpocket))).toBe(3.5);
     let paid = 0;
     let missed = 0;
     for (let seed = 1; seed <= 12; seed++) {
@@ -5152,7 +5152,7 @@ describe("Paladin weapons", () => {
     state = duel("dummy", "qa_paladin", at(5, 6), at(7, 6)).state;
     unit(state, "ann").abilities = ["block"];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "block" });
-    expect(shieldOf(unit(state, "ann"))).toBe(BLOCK.shield + unit(state, "ann").stats!.vit + Math.floor(unit(state, "ann").stats!.wis / 3));
+    expect(shieldOf(unit(state, "ann"))).toBe(Math.floor(BLOCK.shield * (1 + 0.125 * unit(state, "ann").stats!.vit + 0.04 * unit(state, "ann").stats!.wis)));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
   });
 
@@ -5612,8 +5612,6 @@ describe("Sage weapons", () => {
     expect(tacticOf("st_elmos_fire").cooldown).toBe(3);
     expect(tacticOf("rust_armor").cooldown).toBe(2);
     expect(tacticOf("st_elmos_fire").cost).toBe(BONUS_AP);
-    // Starbeam's dice are made from its damage, as every ability's are.
-    expect(tacticOf("starbeam").dice).toBeUndefined();
     expect(ABILITIES.rust_armor.saveOr).toEqual({ effect: "sundered", turns: 3 });
   });
 
@@ -5804,7 +5802,7 @@ describe("Warlock weapons", () => {
     expect(WEAPONS.grimoire.abilities).toEqual(["hex", "soul_drain"]);
     expect(WEAPONS.void_staff.abilities).toEqual(["sink", "pull_of_the_deep"]);
     expect(abilityDiceFor(ABILITIES.hex)).toEqual({ n: 1, d: 6, plus: 2 });
-    expect(ABILITIES.soul_drain.damage).toBe(11);
+    expect(ABILITIES.soul_drain.damage).toBe(9);
     expect(tacticOf("soul_drain").cooldown).toBe(3);
     expect(tacticOf("hex").cooldown).toBeUndefined();
     expect(tacticOf("sink").cooldown).toBeUndefined();
