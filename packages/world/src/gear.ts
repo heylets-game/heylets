@@ -204,7 +204,7 @@ export const PASSIVE_TUNING = {
   /** Man Overboard (Lifebuoy): the AP off a Help, and how far it reaches. */
   manOverboard: { ap: 1, range: 3 },
   /** Hard Shell (Conch Shell): the share of each heal kept, and the shield given as a share of what is kept. */
-  hardShell: { heal: 0.5, shield: 1.2 },
+  hardShell: { heal: 0.5, shield: 1.1 },
   /** Far Sight (Spyglass): the hexes further every ability that reaches past arm's length goes. */
   farSight: 1,
   /** Static Charge (Bottled Storm): the damage an enemy that steps beside the holder saves against, grown evenly with Dexterity and Intelligence. */
@@ -302,7 +302,7 @@ export const GEAR_PASSIVES: Record<GearPassive, PassiveDef> = {
   },
   hard_shell: {
     name: "Hard Shell",
-    blurb: `Your heals do half as much, but leave a shield of what they heal and ${Math.round((PASSIVE_TUNING.hardShell.shield - 1) * 100)}% more, on top of any shield they have`,
+    blurb: `Your heals do half as much, but leave a shield of ${Math.round(PASSIVE_TUNING.hardShell.shield * 100)}% of what they heal, on top of any shield they have`,
     healShield: PASSIVE_TUNING.hardShell,
   },
   far_sight: {

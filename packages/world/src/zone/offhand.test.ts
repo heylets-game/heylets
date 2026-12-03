@@ -101,7 +101,7 @@ describe("off-hand passives", () => {
     expect(state.units.find((u) => u.id === "down")!.down).toBe(false);
   });
 
-  it("Hard Shell: a heal does half, and leaves a shield of what it healed and a fifth more", () => {
+  it("Hard Shell: a heal does half, and leaves a shield of what it healed and a tenth more, stacking", () => {
     const state = board();
     hero(state, "druid", 4, 6, "hard_shell");
     const ally = hero(state, "ally", 5, 6);
