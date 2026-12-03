@@ -120,7 +120,7 @@ export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneActi
   }
   if (!text(a.unit)) return null;
   // `from`: where the hero has got to on a walk still being played, to call it off there (the reducer decides whether it may).
-  if (a.type === "move") return isHex(a.to) ? { type: "move", by, unit: a.unit, to: hex(a.to)!, ...(isHex(a.from) ? { from: hex(a.from)! } : {}) } : null;
+  if (a.type === "move") return isHex(a.to) ? { type: "move", by, unit: a.unit, to: hex(a.to)!, ...(isHex(a.from) ? { from: hex(a.from)! } : {}), ...(a.wary === true ? { wary: true } : {}) } : null;
   // `lean`: where in `at` it is aimed; the rules keep it inside that hex (leanWithin).
   const lean = a.lean && typeof a.lean === "object" && Number.isFinite((a.lean as { q: unknown }).q) && Number.isFinite((a.lean as { r: unknown }).r) ? { q: Number((a.lean as { q: number }).q), r: Number((a.lean as { r: number }).r) } : undefined;
   if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}) } : null;

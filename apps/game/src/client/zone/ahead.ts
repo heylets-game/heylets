@@ -27,7 +27,7 @@
 // what is drawn while the answer is on its way.
 
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
-import { ALERT_RANGE, FLEE_RANGE, FREE_WALK, courseFor, hasCondition, leavesReach, moveLeft, pathIn, payMove, sameHex, sees, zoneReach, type Budget, type Unit, type ZoneEvent, type ZoneState, type ZoneView } from "@gantt-quest/world";
+import { ALERT_RANGE, FLEE_RANGE, FREE_WALK, courseFor, hasCondition, leavesReach, moveLeft, pathIn, payMove, groundQuiet, sameHex, sees, watchedHexes, zoneReach, type Budget, type Unit, type ZoneEvent, type ZoneState, type ZoneView } from "@gantt-quest/world";
 
 /** A walk shown before the server has made it. */
 export interface WalkAhead {
@@ -91,7 +91,9 @@ function budgetOf(view: ZoneView, unit: Unit): Budget | null | undefined {
  * near enough to be drawn into. The server stops the walk for the same reasons (zone.ts onStep, surfaces.ts).
  */
 function mayStopAt(view: ZoneView, unit: Unit, pos: HexPos): boolean {
-  if (view.surfaces[posKey(pos)]) return true;
+  // Ground that will do nothing to them (out of a fight, or Wet already in water) does not stop them.
+  const ground = view.surfaces[posKey(pos)];
+  if (ground && !groundQuiet(asState(view), unit, ground.kind)) return true;
   const enc = view.encounter;
   for (const other of view.units) {
     if (other.side !== "enemy" || other.down) continue;
@@ -126,12 +128,15 @@ function drawsBlow(view: ZoneView, unit: Unit, from: HexPos, next: HexPos, budge
  * server finds it, so what is returned is always the start of the walk the server makes, unless the map holds
  * something this client has not been told of (an enemy the dark hides, a crewmate who moved a moment ago).
  */
-export function foreseeWalk(view: ZoneView, unitId: string, to: HexPos): { path: HexPos[]; cost: number } | null {
+export function foreseeWalk(view: ZoneView, unitId: string, to: HexPos, wary = false): { path: HexPos[]; cost: number } | null {
   const unit = view.units.find((u) => u.id === unitId);
   if (!unit || unit.side !== "hero" || unit.down || (unit.id !== view.you && unit.controller !== view.you)) return null;
   const budget = budgetOf(view, unit);
   if (budget === undefined || sameHex(to, unit.pos)) return null;
-  const reach = zoneReach(asState(view), unit, budget ? moveLeft(budget) : FREE_WALK, undefined, courseFor(asState(view), unit, budget));
+  // A wary walk goes round where a band would see them, as the server's does (zone.ts move).
+  const shut = wary && !budget ? watchedHexes(asState(view), unit) : undefined;
+  shut?.delete(posKey(unit.pos));
+  const reach = zoneReach(asState(view), unit, budget ? moveLeft(budget) : FREE_WALK, shut, courseFor(asState(view), unit, budget));
   const end = reach.get(posKey(to));
   if (!end || !end.stop) return null;
   const path: HexPos[] = [];

@@ -257,46 +257,116 @@ export function shiftInto(state: ZoneState, from: HexPos, to: HexPos, who?: Unit
 }
 
 /**
- * Move `target` one hex onto `dest` by force (a shove, a blast, a wave, a hook). Toward a drop of two levels or
- * more, or a pit, it first rolls to catch the edge (Agility, against `dc`; a boss with advantage): made, it stays
- * where it is. Failed, it goes over: down a drop it falls (tumble), and into a pit it is lost (sink). `by` is
- * whoever is doing it. Says what became of it; the caller says what a blocked way means.
+ * One forced movement of `target` by `by` (a shove, a knock back, a drag, a drive, a wave's sweep), however many hexes
+ * it goes: its hexes are told as one `shoved` event with the whole way (drawn as one slide, said once), and it counts
+ * once for what answers being moved by force (Off Balance), not once a hex. What happens on the way (an edge caught,
+ * the ground underfoot, being seen) is told where it happens: run it through `tell`, and the hexes gone before it are
+ * told first. `end` tells the rest; every Force made must be ended.
  */
-export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: number, told?: { pulled?: number; stat?: StatKey }): Shift {
+export interface Force {
+  readonly target: Unit;
+  readonly by: string;
+  /** What they moved it with, for the harm of a knock or a fall (forceDamage). */
+  readonly stat?: StatKey;
+  /** `target` has been put on `to`, the next hex of the way. */
+  step(to: HexPos): void;
+  /** Tell the hexes gone so far, as one event. */
+  flush(): void;
+  /** Run `fn`; whatever it tells is told after the hexes gone so far. */
+  tell<T>(fn: () => T): T;
+  /** It is over: the rest of the way told, and what answers being moved by force answers, once. */
+  end(): void;
+}
+
+/** Start a forced movement (Force). `pulled`: hauled toward `by` on a line, not struck back (told so, and drawn on its feet). */
+export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boolean; stat?: StatKey } = {}): Force {
+  let from = target.pos;
+  let way: HexPos[] = [];
+  let moved = false;
+  const flush = () => {
+    if (way.length === 0) return;
+    const to = way[way.length - 1];
+    ctx.events.push({ t: "shoved", id: by, target: target.id, from, to, ...(way.length > 1 ? { path: way } : {}), ...(opts.pulled ? { pulled: true as const } : {}) });
+    from = to;
+    way = [];
+  };
+  return {
+    target, by, stat: opts.stat, flush,
+    step(to) {
+      way.push(to);
+      moved = true;
+    },
+    tell(fn) {
+      const mark = ctx.events.length;
+      const out = fn();
+      if (way.length > 0 && ctx.events.length > mark) {
+        const said = ctx.events.splice(mark);
+        flush();
+        ctx.events.push(...said);
+      }
+      return out;
+    },
+    end() {
+      flush();
+      // Off Balance: whoever is moved by force by one holding it is left Fumbling, once for the whole of it.
+      const mover = unitById(ctx.state, by);
+      if (moved && !target.down && mover && mover.side !== target.side && holds(mover, "off_balance")) addUses(ctx, target, "fumbling", 1, mover);
+    },
+  };
+}
+
+/**
+ * Move `target` one hex onto `dest` by force (a shove, a blast, a wave, a hook), as a step of `moving` (a Force: one
+ * hex alone, if none is given). Toward a drop of two levels or more, or a pit, it first rolls to catch the edge
+ * (Agility, against `dc`; a boss with advantage): made, it stays where it is. Failed, it goes over: down a drop it
+ * falls (tumble), and into a pit it is lost (sink). `by` is whoever is doing it. Says what became of it; the caller
+ * says what a blocked way means.
+ */
+export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: number, moving?: Force, stat?: StatKey): Shift {
+  if (moving) return shiftIn(ctx, moving, dest, dc);
+  const alone = force(ctx, target, by, { stat });
+  const went = shiftIn(ctx, alone, dest, dc);
+  alone.end();
+  return went;
+}
+
+/** shift, a hex of the Force `f`. */
+function shiftIn(ctx: Ctx, f: Force, dest: HexPos, dc?: number): Shift {
   const { state } = ctx;
-  if (tooHeavy(ctx, target)) return "heavy";
+  const { target, by } = f;
+  if (f.tell(() => tooHeavy(ctx, target))) return "heavy";
   const into = shiftInto(state, target.pos, dest, target);
   if (!into) return "blocked";
   const was = target.pos;
   // Over a ship's side there is no edge to catch: the sea is a sheer drop from her rail, and whoever goes over it is
   // lost to it at once (a voyage's water: voyage/voyage.ts). Anywhere else they roll to catch the edge.
   if (into.how === "pit" && state.options.voyage) {
-    sink(ctx, target, dest, into.pit, by);
+    f.tell(() => sink(ctx, target, dest, into.pit, by));
     return "lost";
   }
   if (into.how !== "open") {
-    const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
-    const vs = dc ?? edgeDc(unitById(state, by));
-    const down = [has(target, "prone") && "Prone", has(target, "stunned") && "Stunned"].filter((w): w is string => !!w);
-    const { adv, advWhy, cancelled } = advantageOf([...(boss ? ["Boss"] : []), ...firstSave(ctx.state, target)], down);
-    const roll = d20(ctx.rng, { kind: "save", id: target.id, label: "Catch the edge", bonus: saveBonus(target), vs, adv, ...momentOf({ mods: saveMods(target), advWhy, cancelled }) });
-    ctx.events.push({ t: "roll", roll });
-    if (roll.ok) {
-      ctx.events.push({ t: "held", id: target.id, at: dest });
-      return "held";
-    }
+    const held = f.tell(() => {
+      const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
+      const vs = dc ?? edgeDc(unitById(state, by));
+      const down = [has(target, "prone") && "Prone", has(target, "stunned") && "Stunned"].filter((w): w is string => !!w);
+      const { adv, advWhy, cancelled } = advantageOf([...(boss ? ["Boss"] : []), ...firstSave(ctx.state, target)], down);
+      const roll = d20(ctx.rng, { kind: "save", id: target.id, label: "Catch the edge", bonus: saveBonus(target), vs, adv, ...momentOf({ mods: saveMods(target), advWhy, cancelled }) });
+      ctx.events.push({ t: "roll", roll });
+      if (roll.ok) ctx.events.push({ t: "held", id: target.id, at: dest });
+      return roll.ok;
+    });
+    if (held) return "held";
   }
   if (into.how === "pit") {
-    sink(ctx, target, dest, into.pit, by);
+    f.tell(() => sink(ctx, target, dest, into.pit, by));
     return "lost";
   }
   target.pos = dest;
-  ctx.events.push({ t: "shoved", id: by, target: target.id, from: was, to: dest, ...(told?.pulled ? { pulled: told.pulled } : {}) });
-  // Off Balance: whoever is moved by force by one holding it is left Fumbling.
-  const mover = unitById(state, by);
-  if (mover && mover.side !== target.side && holds(mover, "off_balance")) addUses(ctx, target, "fumbling", 1, mover);
+  f.step(dest);
   if (into.how === "drop") {
-    tumble(ctx, target, was, by, 1, told?.stat);
+    // Over the edge it goes, and then down: the way there is told before the fall.
+    f.flush();
+    tumble(ctx, target, was, by, 1, f.stat);
     return "fell";
   }
   return "moved";
@@ -381,28 +451,33 @@ function arrive(ctx: Ctx, unit: Unit, flush: () => void = () => {}): boolean {
  * of its own side it takes a knock (KNOCK_DAMAGE, grown by forceDamage: `by` and the `stat` they knocked it with) and
  * falls Prone instead. Toward a drop or a pit it may catch the edge; if it does not, it goes over (shift).
  */
-export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: StatKey): Shift {
+export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: StatKey, moving?: Force): Shift {
+  const f = moving ?? force(ctx, target, by, { stat });
   const dest = shoveDest(from, target.pos);
-  const went = shift(ctx, target, dest, by, undefined, stat ? { stat } : undefined);
-  if (went === "heavy") return went;
+  const went = shiftIn(ctx, f, dest);
   if (went === "blocked") {
-    ctx.events.push({ t: "shoved", id: by, target: target.id, from: target.pos, to: null });
-    const rolled = rollShown(ctx.rng, rangeFor(forceDamage(ctx.state, KNOCK_DAMAGE, by, stat)));
-    damage(ctx, target, rolled.total, { actor: by, what: "shove", dice: rolled });
-    addCondition(ctx, target, "prone", 1);
+    f.tell(() => {
+      ctx.events.push({ t: "shoved", id: by, target: target.id, from: target.pos, to: null });
+      const rolled = rollShown(ctx.rng, rangeFor(forceDamage(ctx.state, KNOCK_DAMAGE, by, stat)));
+      damage(ctx, target, rolled.total, { actor: by, what: "shove", dice: rolled });
+      addCondition(ctx, target, "prone", 1);
+    });
   } else if ((went === "moved" || went === "fell") && !target.down) {
-    arrive(ctx, target);
+    f.tell(() => arrive(ctx, target));
   }
+  if (!moving) f.end();
   return went;
 }
 
 /**
  * Knock `target` back up to `hexes`, a hex at a time, straight away from `by` (from the hex of it nearest them, if it is
  * a big one): it stops at the first that does not simply move it. Against a wall it is one knock, not one for every hex
- * still to go; over an edge it falls and that is the end of it.
+ * still to go; over an edge it falls and that is the end of it. However far it goes, it is one forced movement (Force).
  */
 function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey): void {
-  for (let k = 0; k < hexes && !target.down; k++) if (push(ctx, nearOf(by, target.pos), target, by.id, stat) !== "moved") break;
+  const f = force(ctx, target, by.id, { stat });
+  for (let k = 0; k < hexes && !target.down; k++) if (push(ctx, nearOf(by, target.pos), target, by.id, stat, f) !== "moved") break;
+  f.end();
 }
 
 /**
@@ -419,20 +494,25 @@ function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { 
     return false;
   }
   const dir = directionToward(unit.pos, target.pos);
+  // The whole drive is one forced movement (Force).
+  const f = force(ctx, target, unit.id, { stat: def.stat });
   for (let i = 0; i < opts.hexes && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     const full = !pitAt(state.map, dest) && !solid(tileAt(state.map, dest)) && !blockerAt(state, dest) && elevOf(state.map, dest) - elevOf(state.map, target.pos) < 2 && !roomAt(state, dest, target);
-    const went = shift(ctx, target, dest, unit.id, undefined, def.stat ? { stat: def.stat } : undefined);
-    if (went === "heavy") return true;
+    const went = shiftIn(ctx, f, dest);
+    if (went === "heavy") break;
     if (went === "blocked") {
-      if (!full || i === 0) ctx.events.push({ t: "shoved", id: unit.id, target: target.id, from: target.pos, to: null });
-      if (!full) addCondition(ctx, target, "stunned", opts.stun);
-      return true;
+      f.tell(() => {
+        if (!full || i === 0) ctx.events.push({ t: "shoved", id: unit.id, target: target.id, from: target.pos, to: null });
+        if (!full) addCondition(ctx, target, "stunned", opts.stun);
+      });
+      break;
     }
-    if (went !== "moved") return true;
+    if (went !== "moved") break;
     // Ground that trips it (ice) ends the drive there.
-    if (!arrive(ctx, target)) return true;
+    if (!f.tell(() => arrive(ctx, target))) break;
   }
+  f.end();
   return true;
 }
 
@@ -443,35 +523,40 @@ function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { 
 function pull(ctx: Ctx, unit: Unit, target: Unit, hexes: number, stat?: StatKey): void {
   if (sameHex(target.pos, unit.pos)) return;
   const dir = directionToward(target.pos, unit.pos);
+  // The whole drag is one forced movement (Force): one haul.
+  const f = force(ctx, target, unit.id, { pulled: true, stat });
   for (let i = 0; i < hexes && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
-    if (sameHex(dest, unit.pos)) return;
-    // Each hex of a drag is told with how far along it is, so it is drawn as one haul.
-    const went = shift(ctx, target, dest, unit.id, undefined, { pulled: i + 1, stat });
-    if (went !== "moved") return;
+    if (sameHex(dest, unit.pos)) break;
+    if (shiftIn(ctx, f, dest) !== "moved") break;
     // Ground that trips it (ice) ends the drag there.
-    if (!arrive(ctx, target)) return;
+    if (!f.tell(() => arrive(ctx, target))) break;
   }
+  f.end();
 }
 
 /** Carry a unit along `line` from where it stands toward the far end, as far as the way is open: over an edge or into a pit, if that is where the line goes. */
 function sweepAlong(ctx: Ctx, target: Unit, line: HexPos[], by: string, stat?: StatKey): void {
   if (tooHeavy(ctx, target)) return;
+  // The whole sweep, over the edge at its end too, is one forced movement (Force).
+  const f = force(ctx, target, by, { stat });
+  sweepIn(ctx, f, line);
+  f.end();
+}
+
+/** sweepAlong, as the Force `f`. */
+function sweepIn(ctx: Ctx, f: Force, line: HexPos[]): void {
+  const { target } = f;
   const from = line.findIndex((p) => sameHex(p, target.pos));
-  // Across open ground it is one sweep, told as one: as far along the line as the way is level and open.
-  let dest = target.pos;
+  // Across open ground it is one sweep: as far along the line as the way is level and open.
   let j = from + 1;
   for (; j < line.length; j++) {
-    const into = shiftInto(ctx.state, dest, line[j], target);
+    const into = shiftInto(ctx.state, target.pos, line[j], target);
     if (!into || into.how !== "open") break;
-    dest = line[j];
+    target.pos = line[j];
+    f.step(line[j]);
   }
-  if (!sameHex(dest, target.pos)) {
-    const was = target.pos;
-    target.pos = dest;
-    ctx.events.push({ t: "shoved", id: by, target: target.id, from: was, to: dest });
-    if (!arrive(ctx, target)) return;
-  }
+  if (j > from + 1 && !f.tell(() => arrive(ctx, target))) return;
   // And then, if the line goes on over an edge or into a pit (or ends at the water's edge, or the land's): so does the wave.
   let over: HexPos | null = j < line.length ? line[j] : null;
   const last = line[line.length - 1];
@@ -483,7 +568,7 @@ function sweepAlong(ctx: Ctx, target: Unit, line: HexPos[], by: string, stat?: S
   if (!over || target.down) return;
   const into = shiftInto(ctx.state, target.pos, over, target);
   if (!into || into.how === "open") return;
-  if (shift(ctx, target, over, by, undefined, stat ? { stat } : undefined) === "fell" && !target.down) arrive(ctx, target);
+  if (shiftIn(ctx, f, over) === "fell" && !target.down) f.tell(() => arrive(ctx, target));
 }
 
 /** Open ground `who` could be put down on: a floor, nothing built on it, and room for them to stand (roomAt: with nobody named, nobody there at all). */

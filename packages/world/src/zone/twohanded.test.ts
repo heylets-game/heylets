@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, inAFight, standEnemy, standHero } from "../test/zoneBoard";
 import { GEAR_PASSIVES, PASSIVE_TUNING, WEAPON_GEAR, loadoutOf, weaponItem, type GearPassive } from "../gear";
 import { makeRng } from "../rng";
-import { checkAbility, shift, walk } from "./combat";
+import { checkAbility, force, push, shift, walk } from "./combat";
 import { addUses, attackContext, attackMade, damage, defenceMods, has, heal, leaveFight, saveMods, untilOver, type Ctx } from "./engine";
 import { tacticFor } from "./abilityscale";
 import { statOf } from "./rules";
@@ -203,6 +203,19 @@ describe("two-handed passives", () => {
     hero(state, "gunner", 4, 6, "off_balance");
     const bandit = foe(state, 5, 6);
     expect(shift(ctxOf(state), bandit, at(6, 6), "gunner")).toBe("moved");
+    expect(stacksOf(bandit, "fumbling")).toBe(1);
+  });
+
+  it("Off Balance: driven back several hexes is one forced movement, told as one and Fumbling once", () => {
+    const state = board();
+    const gunner = hero(state, "gunner", 4, 6, "off_balance");
+    const bandit = foe(state, 5, 6);
+    const ctx = ctxOf(state);
+    const drive = force(ctx, bandit, gunner.id);
+    for (let k = 0; k < 3; k++) expect(push(ctx, gunner.pos, bandit, gunner.id, undefined, drive)).toBe("moved");
+    drive.end();
+    expect(bandit.pos).toEqual(at(8, 6));
+    expect(ctx.events.filter((e) => e.t === "shoved")).toEqual([{ t: "shoved", id: "gunner", target: bandit.id, from: at(5, 6), to: at(8, 6), path: [at(6, 6), at(7, 6), at(8, 6)] }]);
     expect(stacksOf(bandit, "fumbling")).toBe(1);
   });
 });

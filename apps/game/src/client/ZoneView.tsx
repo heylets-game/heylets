@@ -140,6 +140,7 @@ import {
   type LootSpot,
   zoneBlast,
   zoneReach,
+  watchedHexes,
   type CommonAction,
   type GroundSurface,
   type Poi,
@@ -358,7 +359,8 @@ function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carrie
     case "surface": return many ? 80 : 240;
     case "up": case "fight_join": case "round": case "alert": return 240;
     case "burst": case "reaction": return 300;
-    case "shoved": return 400;
+    // A drive over several hexes is one slide: a little longer for each hex past the first.
+    case "shoved": return 400 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1);
     // Gone in: an enemy is gone as it goes under; a hero goes in, comes up and is hauled out, waited out whole.
     case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;
     // The crouch, the leap and the landing: what follows waits for the feet to come down.
@@ -850,7 +852,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       while (k < events.length && !CAUSES.has(events[k].t) && events[k].t !== "down") k++;
       if (k >= events.length || events[k].t !== "down" || !many[k]) lastFall.add(i);
     });
+    /** Whether an attack roll has come up since the last thing anyone set out to do (CAUSES): the saves after it are not given cards of their own. */
+    let attacked = false;
     for (const [i, ev] of events.entries()) {
+      // (A shove's driving them back is still the attack's doing: catching the edge after it is one of its saves.)
+      if (CAUSES.has(ev.t) && ev.t !== "shoved") attacked = false;
       // What is not a far-off march waits for the marchers before it to finish their walks: nothing is cut short.
       if (!marching[i] && marchEnd > at) at = marchEnd;
       /** Run once the picture has caught up with this event (see the end of the loop). */
@@ -1035,12 +1041,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         later(() => {
           // Flung back and off their feet; with nowhere to go, flattened where they stand. Hauled in on a line, they stay on their feet.
           sounds.zone("shove", view?.whereIs(ev.target));
-          if (to) view?.knock(ev.target, to, !ev.pulled);
+          if (to) view?.knock(ev.target, ev.path ?? to, !ev.pulled);
           else view?.floor(ev.target, undefined, ev.id);
-          if (!ev.pulled) timers.current.push(setTimeout(() => sounds.zone("fall", view?.whereIs(ev.target)), 260));
+          if (!ev.pulled) timers.current.push(setTimeout(() => sounds.zone("fall", view?.whereIs(ev.target)), 260 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1)));
         });
-        // A haul of two hexes is two events; it is said once.
-        if (!ev.pulled || ev.pulled === 1) say(!to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : hexDistance(ev.from, to) > 1 ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);
+        // One forced movement is one event, however far it goes (combat.ts Force): said once.
+        say(!to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : wave ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);
       } else if (ev.t === "used") {
         // Getting away has a line of its own (fled).
         if (ev.again) say(`The ground heaves: ${name(ev.id)}'s ${ev.name}.`);
@@ -1413,6 +1419,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         });
       } else if (ev.t === "roll") {
         const rolled = ev.roll;
+        if (rolled.kind === "attack") attacked = true;
         const entry = { k: "roll" as const, who: name(rolled.id), side: sideOf(rolled.id), roll: rolled, ...(rolled.target ? { target: name(rolled.target) } : {}) };
         if (ev.roll.kind === "initiative") {
           // Each fighter's roll comes up over their head, one after another.
@@ -1423,10 +1430,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           });
         } else if (!carried.has(ev.roll)) {
           // One of several struck at once has no card of its own: the numbers over their heads say how each fared.
-          // One a blow decides comes up as that blow lands (see hit), not before the swing. Every one is in the log.
+          // One a blow decides comes up as that blow lands (see hit), not before the swing. A save against what an
+          // attack did (an effect it leaves, an edge after a shove) is not queued after the attack's card: the attack's
+          // is the one shown. Every one is in the log.
+          const afterAttack = attacked && rolled.kind === "save";
           later(() => {
             logAdd(entry);
-            if (many[i]) return;
+            if (many[i] || afterAttack) return;
             sounds.zone("roll");
             setRoll(ev.roll);
           });
@@ -2779,21 +2789,37 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (fighting && watching) return;
     const shown: Ahead[] = [];
     walkOne(act, to, shown);
-    // The rest of the group, out of a fight: each to the free hex nearest where the lead is going that they can reach.
+    // The rest of the group, out of a fight: never where a band that has noticed nobody would see them (only the lead
+    // may walk into sight). Each goes to the free hex nearest where the lead is going, or, if the lead's way goes into
+    // sight, nearest the last hex of it before that: they follow right up to the edge. Their walks are sent `wary`, so
+    // the server finds them a way round as well.
     const claimed: HexPos[] = [to];
+    const s = asState(state);
+    const leadWay = followers.length > 0 ? (pathIn(zoneReach(s, act, FREE_WALK, undefined, courseFor(s, act, null)), to) ?? []) : [];
     for (const f of followers) {
-      const theirs = zoneReach(asState(state), f, FREE_WALK, undefined, courseFor(asState(state), f, null));
+      const watched = watchedHexes(s, f);
+      watched.delete(posKey(f.pos));
+      let aim = to;
+      let before = act.pos;
+      for (const p of leadWay) {
+        if (watched.has(posKey(p))) {
+          aim = before;
+          break;
+        }
+        before = p;
+      }
+      const theirs = zoneReach(s, f, FREE_WALK, watched, courseFor(s, f, null));
       const spot = [...theirs.values()]
         .filter((r) => r.stop && !claimed.some((c) => sameHex(c, r.pos)))
-        .sort((a, b) => hexDistance(a.pos, to) - hexDistance(b.pos, to) || a.cost - b.cost)[0];
+        .sort((a, b) => hexDistance(a.pos, aim) - hexDistance(b.pos, aim) || a.cost - b.cost)[0];
       if (!spot) continue;
       claimed.push(spot.pos);
-      if (!sameHex(spot.pos, f.pos)) walkOne(f, spot.pos, shown);
+      if (!sameHex(spot.pos, f.pos)) walkOne(f, spot.pos, shown, true);
     }
     if (shown.length > 0) setAhead([...aheadNow.current, ...shown]);
   };
-  /** One hero's walk (walkTo), with what can be foreseen of it put in `shown`. */
-  const walkOne = (unit: Unit, to: HexPos, shown: Ahead[]) => {
+  /** One hero's walk (walkTo), with what can be foreseen of it put in `shown`. `wary`: round where a band would see them (ZoneAction move). */
+  const walkOne = (unit: Unit, to: HexPos, shown: Ahead[], wary = false) => {
     if (!state) return;
     const view = renderer.current;
     const unsure = owed.current.has(unit.id) || aheadNow.current.some((a) => a.kind === "walk" && a.off && a.unit === unit.id);
@@ -2802,8 +2828,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const held = (pos: HexPos) => state.units.some((u) => u.id !== unit.id && !(u.down && u.side === "enemy") && covers(u, pos));
     const cut = left.length > 1 && !held(left[0]) ? left[0] : null;
     const from = cut ? { ...state, units: state.units.map((u) => (u.id === unit.id ? { ...u, pos: cut } : u)) } : state;
-    const seen = unsure ? null : foreseeWalk(from, unit.id, to);
-    const n = zone.send({ type: "move", unit: unit.id, to, ...(cut ? { from: cut } : {}) });
+    const seen = unsure ? null : foreseeWalk(from, unit.id, to, wary);
+    const n = zone.send({ type: "move", unit: unit.id, to, ...(cut ? { from: cut } : {}), ...(wary ? { wary } : {}) });
     strolling.current.add(unit.id);
     if (n === null) return;
     if (cut) view?.stopWalkAt(unit.id, cut);
