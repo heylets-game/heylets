@@ -590,7 +590,14 @@ export type DevOp =
   | { op: "kit"; unit: string; classId: string; weapon: string; level: number; abilities: string[] };
 
 /** `by` is the player an action came from: the server sets it, never the client. */
-export type ZoneAction =
+/**
+ * Anything done on a map. `calm`: asked for by one who was not in a fight, as far as their player had heard. If a fight
+ * has taken them in by the time it comes (a crewmate's walk, or the lead's of a group walking together, set it off),
+ * it is refused rather than done there, where it would spend their turn on something meant for out of it.
+ */
+export type ZoneAction = ZoneActionOf & { calm?: true };
+
+type ZoneActionOf =
   /** `near`: arrive beside this unit (a crewmate teleported to) and not at the start, unless they are in a fight. */
   | { type: "join"; hero: ZoneHero; near?: string }
   /**
