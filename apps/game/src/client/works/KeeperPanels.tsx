@@ -205,7 +205,7 @@ export function ApothecaryKeeperPanel({ view, setView, reload, refresh, onSay, o
       onDone={onDone}
       purse={<RewardChips zeros gold={view.gold} resources={{ herbs: view.resources.herbs ?? 0, mushrooms: view.resources.mushrooms ?? 0, bone: view.resources.bone ?? 0, wood: view.resources.wood ?? 0, copper: view.resources.copper ?? 0, fur: view.resources.fur ?? 0, slime: view.resources.slime ?? 0 }} />}
       shelves={[
-        { id: "shelf", title: "On the shelf", sub: `Ready-made, for gold · ${SHELF_DAILY} of each a day`, wares: shelf },
+        { id: "shelf", title: "On the shelf", sub: `Ready-made, for gold · ${SHELF_DAILY} of each a day · dearer the better your gear`, wares: shelf },
         { id: "brew", title: "Brewed from what you bring", sub: "For your pack · no charge but the makings", wares: brews },
       ]}
     />

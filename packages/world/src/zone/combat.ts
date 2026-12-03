@@ -641,6 +641,9 @@ function pocket(ctx: Ctx, unit: Unit, target: Unit, take = 1): void {
   ctx.events.push({ t: "spoils", id: unit.id, xp: 0, resources: {}, gold });
 }
 
+/** What using an ability costs `unit` in gold (Tactic `price`), as they grow it. Nothing for a stand-in, whose player banks nothing from it either (pocket). */
+export const goldPrice = (unit: Unit, ability: string): number => (unit.controller ? 0 : (tacticFor(unit, ability).price?.gold ?? 0));
+
 // ---------- a hero's abilities ----------
 
 /**

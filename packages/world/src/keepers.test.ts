@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { hexDistance } from "@gantt-quest/core";
-import { DEALER, HAGGLE_ASKS, HEX_DIRS, fittingHexes, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, forgeStock, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, smithyCost } from "./index";
+import { DEALER, HAGGLE_ASKS, HEX_DIRS, fittingHexes, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, forgeStock, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, ownedTier, SHELF_PRICES, shelfPrice, smithyCost, tacticFor } from "./index";
+
+describe("the apothecary's prices", () => {
+  it("go by the best piece owned for each slot, averaged", () => {
+    expect(ownedTier([])).toBe(1);
+    expect(ownedTier([{ slot: "ring", tier: 2 }, { slot: "ring", tier: 10 }, { slot: "boots", tier: 4 }])).toBe(7);
+  });
+
+  it("start at the list and rise with tier, the fire bomb well under a Rogue's Contraband", () => {
+    expect(shelfPrice("healing", 1)).toBe(SHELF_PRICES.healing);
+    // About what a Rogue in common gear of each tier has, measured on 2026-12-03.
+    for (const [tier, dex, agi] of [[1, 21, 17], [5, 71, 61], [10, 137, 112], [20, 270, 218], [40, 511, 425], [60, 749, 624]]) {
+      const contraband = tacticFor({ stats: { str: 0, int_stat: 0, vit: 0, wis: 0, dex, agi }, level: 1 }, "contraband").price!.gold;
+      const share = shelfPrice("fire", tier) / contraband;
+      expect(share, `tier ${tier}`).toBeGreaterThan(0.6);
+      expect(share, `tier ${tier}`).toBeLessThan(0.8);
+    }
+  });
+});
 
 describe("the keepers' rooms", () => {
   it("lets a customer walk from the door to the keeper in every one, around the fittings", () => {

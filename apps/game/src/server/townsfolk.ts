@@ -239,7 +239,7 @@ const KEEPER_MANNER: Record<KeeperHouse, { manner: string; trade: string; knows:
     manner: "You are nervous and precise, and fond of warnings, especially about the green bottles.",
     trade: "your flasks are bought from your shelf, and any haggling is done there too",
     knows: [
-      `You sell flasks made up and ready to throw in a fight, a few of each a day: ${Object.entries(SHELF_PRICES).map(([k, p]) => `${k} for ${p} gold`).join(", ")}. Making them yourself from what you gather is cheaper, which you think is the point of gathering. A buyer may haggle.`,
+      `You sell flasks made up and ready to throw in a fight, a few of each a day. For someone in the plainest gear: ${Object.entries(SHELF_PRICES).map(([k, p]) => `${k} for ${p} gold`).join(", ")}. The better the gear a customer owns, the more you ask, and your shelf shows each their own price. Making them yourself from what you gather is cheaper, which you think is the point of gathering. A buyer may haggle.`,
     ],
     shrug: "I wouldn't know. I'd want to test it first. Carefully.",
   },

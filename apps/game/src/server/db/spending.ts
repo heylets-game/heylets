@@ -109,6 +109,12 @@ export async function payStatements(db: D1Database, playerId: string, cost: Cost
   return spendStatements(db, await shareCost(db, playerId, cost, extra), alsoIf);
 }
 
+/** Take `gold` from `playerId`'s party (purse.ts) now, the hero's own first. Gives why not, in words, or null once it is paid. */
+export async function payGold(db: D1Database, playerId: string, gold: number): Promise<string | null> {
+  const [first] = await db.batch(await payStatements(db, playerId, { gold }));
+  return first.meta.changes > 0 ? null : `That costs ${gold} gold, and you have ${await partyGold(db, playerId)}.`;
+}
+
 /** What the owner has to build with at home: the pack's materials and everything in the hut's containers. */
 export function atHome(hut: Pick<HutSummary, "resources" | "stash">): Resources {
   const all: Resources = { ...hut.resources };

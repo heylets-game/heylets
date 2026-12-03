@@ -1026,6 +1026,17 @@ export const TIER_REACH = 2;
 /** A tier as it is kept: a whole number, 1 at the least. */
 export const tierOf = (tier: number): number => Math.max(1, Math.floor(Number.isFinite(tier) ? tier : 1));
 
+/**
+ * The tier a hero is geared for, from every piece they own: the best they have for each slot, averaged over the slots
+ * they have anything for (so it may be a fraction). 1 with nothing. What a price that keeps up with a hero goes by:
+ * it counts what is owned, not worn, so taking gear off changes nothing.
+ */
+export function ownedTier(pieces: readonly Pick<ItemDef, "slot" | "tier">[]): number {
+  const best = new Map<Slot, number>();
+  for (const p of pieces) best.set(p.slot, Math.max(best.get(p.slot) ?? 1, tierOf(p.tier)));
+  return best.size > 0 ? [...best.values()].reduce((a, n) => a + n, 0) / best.size : 1;
+}
+
 /** Whether a hero of `level` can wear gear of `tier`: up to TIER_REACH above their level, any at all at the top level (MAX_LEVEL). */
 export const canWearTier = (tier: number, level: number): boolean => atMaxLevel(level) || tier <= level + TIER_REACH;
 

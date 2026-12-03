@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
 import { abilityStats, countOf, pooled, saveOrFor, scalesOf, summonHp, damageRange, healAmount, defaultScales, growthOf, grown, grownRange, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
-import { AURAS, BLOCK, DROWNED_CUTLASS, DROWNED_GUNNER, PICKPOCKET_GOLD, PICKPOCKET_GROWTH, SEA_TURTLE, TACTICS, WEATHER, growsWith, tacticOf } from "./kit";
+import { AURAS, BLOCK, CONTRABAND_GROWTH, CONTRABAND_PRICE, DROWNED_CUTLASS, DROWNED_GUNNER, PICKPOCKET_GOLD, PICKPOCKET_GROWTH, SEA_TURTLE, TACTICS, WEATHER, growsWith, tacticOf } from "./kit";
 import { SCALE_RATES, STAT_GROWTH, rangeAverage, rangeFor } from "./rules";
 
 const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
@@ -107,6 +107,11 @@ describe("how an ability grows", () => {
     expect(tacticFor(hero({ dex: 0, agi: 0 }), "pickpocket").steal).toEqual({ gold: Math.floor(PICKPOCKET_GOLD) });
     // 50 Dexterity and 50 Agility: 50 points at 0.7 and 0.3.
     expect(tacticFor(hero({ dex: 50, agi: 50 }), "pickpocket").steal).toEqual({ gold: Math.floor(PICKPOCKET_GOLD * (1 + PICKPOCKET_GROWTH * 50)) });
+  });
+
+  it("Contraband's price grows a share for each point of Dexterity and Agility, together", () => {
+    expect(tacticFor(hero({ dex: 0, agi: 0 }), "contraband").price).toEqual({ gold: Math.floor(CONTRABAND_PRICE) });
+    expect(tacticFor(hero({ dex: 50, agi: 50 }), "contraband").price).toEqual({ gold: Math.floor(CONTRABAND_PRICE * (1 + CONTRABAND_GROWTH * 50)) });
   });
 
   it("grows a number its own scales say nothing of as every ability's does", () => {

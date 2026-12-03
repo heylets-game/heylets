@@ -30,7 +30,7 @@ const blowBase = (blow: Blow): number =>
   0;
 import { songDefence, songHit, windward } from "./song";
 import type { TurnBegun } from "./metrics";
-import type { Budget, Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
+import type { Budget, Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneOwed, ZoneState } from "./types";
 
 /** This unit's budget, if it is in the middle of its turn in a fight: acting now and not done. */
 export function liveBudget(state: ZoneState, unit: Unit): Budget | undefined {
@@ -43,6 +43,8 @@ export interface Ctx {
   rng: Rng;
   events: ZoneEvent[];
   effects: ZoneEffect[];
+  /** Gold owed for what is being done (ZoneStep `owed`). */
+  owed?: ZoneOwed;
   /**
    * Called after each step a unit takes, by the reducer: has it walked into a fight? Returns true to
    * stop it there. `flush` writes out the steps taken so far, so what follows is told in order.

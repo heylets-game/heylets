@@ -17,7 +17,6 @@ import {
   KEEPER_PLACES,
   flaskYield,
   SHELF_DAILY,
-  SHELF_PRICES,
   SMITHY_PROJECT,
   THROWABLES,
   THROWABLE_KINDS,
@@ -34,7 +33,9 @@ import {
   haggledPrice,
   isKeeperShop,
   itemCells,
+  ownedTier,
   shelfKey,
+  shelfPrice,
   smithyCost,
   smithied,
   smithyProblem,
@@ -85,9 +86,16 @@ export interface ApothecaryView {
   chances: Record<HaggleAsk, number>;
 }
 
+/** The tier a hero's gear puts them at (ownedTier): all they own, worn, carried or stored. */
+async function customerTier(db: D1Database, playerId: string): Promise<number> {
+  const rows = await db.prepare("SELECT slot, MAX(tier) AS tier FROM inventory WHERE player_id = ? GROUP BY slot").bind(playerId).all<{ slot: Slot; tier: number }>();
+  return ownedTier(rows.results);
+}
+
 export async function apothecaryView(db: D1Database, playerId: string): Promise<ApothecaryView> {
   const day = dealDay();
-  const [built, held, carried, carry, c, deals] = await Promise.all([
+  const [tier, built, held, carried, carry, c, deals] = await Promise.all([
+    customerTier(db, playerId),
     crewBuilt(db, playerId, APOTHECARY_PROJECT),
     holdings(db, playerId),
     consumablesOf(db, playerId),
@@ -99,13 +107,14 @@ export async function apothecaryView(db: D1Database, playerId: string): Promise<
     const key = shelfKey(kind);
     const row = deals.get(key);
     const qty = flaskYield(kind);
-    const price = haggledPrice(SHELF_PRICES[kind], row?.pct ?? 0);
+    const list = shelfPrice(kind, tier);
+    const price = haggledPrice(list, row?.pct ?? 0);
     const left = Math.max(0, SHELF_DAILY - (row?.bought ?? 0));
     const problem = !built ? "The crew has not built the apothecary yet."
       : left <= 0 ? `That is all the ${THROWABLES[kind].name.toLowerCase()}s he will sell you today.`
       : held.gold < price ? "Not enough gold."
       : carry ? carryProblem(carry, addedSlots(carried[kind] ?? 0, qty)) : null;
-    return { key, goods: { kind: "flask", flask: kind, qty }, list: SHELF_PRICES[kind], price, deal: dealOf(row), left, problem };
+    return { key, goods: { kind: "flask", flask: kind, qty }, list, price, deal: dealOf(row), left, problem };
   });
   return { built, gold: held.gold, resources: held.resources, carried, carry, wares, chances: haggleChances(c?.class_id ?? "") };
 }

@@ -174,6 +174,12 @@ export interface Tactic {
    * picked yet. Used Unseen it is no blow, just the gold, and does not give the user away.
    */
   steal?: { gold: number };
+  /**
+   * What using it costs besides AP: `gold` (which grows: "price.gold"), rounded down. The rules only say what is owed
+   * (ZoneStep `owed`): the server takes it from the user's own gold, then their party's, and refuses the ability if
+   * there is not enough.
+   */
+  price?: { gold: number };
   /** Makes the user and every ally within `range` of them Unseen for `rounds` of each one's turns. */
   hide?: { range: number; rounds: number };
   /**
@@ -407,6 +413,14 @@ export const RETREAT_RANGE = 4;
 export const SNEAK = { range: 1, rounds: 3 };
 /** Contraband: how many fire bombs it slips into one pack (the user's or an ally's), and for how many of its holder's turns they are good. */
 export const CONTRABAND = { rounds: 3, bombs: 1 };
+/**
+ * What Contraband costs in gold with no stats, and what that grows by a point of Dexterity and Agility (0.7 and 0.3), as a
+ * share of it. Set on 2026-12-03 to grow as fast as what a map pays a hero alone, its coin and half its gear sold: for a
+ * Rogue in common gear of the map's tier, about 15% of that at every tier from 1 to 60 (15 gold at tier 1, 122 at tier
+ * 20, 330 at tier 60). The apothecary's own fire bomb is about 30% cheaper (keepers.ts SHELF_PRICES): change them together.
+ */
+export const CONTRABAND_PRICE = 6.5;
+export const CONTRABAND_GROWTH = 0.07;
 /** The item Contraband slips into a pack. */
 export const SMUGGLED: Throwable = "fire";
 
@@ -549,7 +563,13 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [growsWith("damage", "dex"), { what: "steal.gold", by: { dex: 0.7, agi: 0.3 }, share: PICKPOCKET_GROWTH }],
   }),
   tactical_retreat: melee({ cooldown: 3, blink: { range: RETREAT_RANGE }, scales: [growsWith("damage", "dex")] }),
-  contraband: mend(5, { cost: 1, cooldown: 4, smuggle: CONTRABAND }),
+  contraband: mend(5, {
+    cost: 1,
+    cooldown: 4,
+    smuggle: CONTRABAND,
+    price: { gold: CONTRABAND_PRICE },
+    scales: [{ what: "price.gold", by: { dex: 0.7, agi: 0.3 }, share: CONTRABAND_GROWTH }],
+  }),
   // Druid
   thornlash: spell(5, { scales: [growsWith("damage", "wis")] }),
   rejuvenate: mend(5, { cooldown: 1, echo: 1, scales: [growsWith("heal", "wis", "vit")] }),

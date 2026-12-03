@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { APOTHECARY_PROJECT, CARRY_BASE, GALLEY_PROJECT, SHELF_DAILY, SHELF_PRICES, SMITHY_PROJECT, gatherDay, shelfKey, workKey } from "@gantt-quest/world";
+import { APOTHECARY_PROJECT, CARRY_BASE, GALLEY_PROJECT, SHELF_DAILY, SHELF_PRICES, SMITHY_PROJECT, gatherDay, shelfKey, shelfPrice, workKey } from "@gantt-quest/world";
 import { consumablesOf } from "../src/server/consumables";
 import { carryState, heroInitFor, orderAtPub } from "../src/server/db";
 import { apothecaryView, brewFlask, buyFromKeeper, galleyView, haggle, smithItem, smithyView } from "../src/server/workshops";
@@ -85,6 +85,18 @@ describe("the apothecary's shelf", () => {
     expect(await consumablesOf(db, "ann")).toEqual({ healing: SHELF_DAILY });
     expect(await buyFromKeeper(db, "ann", "apothecary", key)).toMatch(/all the healing potions/);
     expect(gold()).toBe(1000 - SHELF_DAILY * SHELF_PRICES.healing);
+  });
+
+  it("asks more of a hero who owns better gear, worn or not", async () => {
+    build();
+    setGold(1000);
+    sql.prepare("DELETE FROM inventory WHERE player_id = 'ann'").run();
+    const ring = sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, equipped, created_at) VALUES ('ann', 'trinket', 'ring', 'Ring', 'common', 'ring', ?, ?, 1)");
+    ring.run(2, 1);
+    ring.run(20, 0);
+    expect(shelfPrice("fire", 20)).toBeGreaterThan(SHELF_PRICES.fire);
+    await buyFromKeeper(db, "ann", "apothecary", shelfKey("fire"));
+    expect(gold()).toBe(1000 - shelfPrice("fire", 20));
   });
 
   it("takes nothing without the gold, and sells nothing before the crew has built the place", async () => {

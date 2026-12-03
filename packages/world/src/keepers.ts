@@ -440,19 +440,27 @@ export function haggleLine(shop: KeeperShop, deal: Deal, pick = 0): string {
 export const SHELF_DAILY = 3;
 
 /**
- * What the apothecary asks for one made up and ready, in gold. Dearer than making it yourself from what you
- * gathered (herbs and mushrooms fetch 3 gold apiece at the stall), which is the point of gathering.
+ * What the apothecary asks a customer in tier 1 gear for one made up and ready, in gold (shelfPrice: more for one in
+ * better). Dearer than making it yourself from what you gathered (herbs and mushrooms fetch 3 gold apiece at the
+ * stall), which is the point of gathering. The fire bomb is about 30% cheaper than a Rogue's Contraband at every tier
+ * (zone/kit.ts CONTRABAND_PRICE): he sells only so many a day, and only in the Harbor.
  */
 export const SHELF_PRICES: Record<Throwable, number> = {
-  healing: 28,
-  poison: 30,
-  fire: 36,
-  oil: 22,
-  water: 14,
-  acid: 44,
-  slime: 30,
-  torch: 12,
+  healing: 10,
+  poison: 9,
+  fire: 11,
+  oil: 7,
+  water: 4,
+  acid: 13,
+  slime: 9,
+  torch: 4,
 };
+
+/** What each tier of the customer's gear past the first adds to a price on the shelf, as a share of it: the pace Contraband's price grows at. */
+export const SHELF_GROWTH = 0.35;
+
+/** What the apothecary asks for one of these, before any haggling, of a customer geared for `tier` (gear.ts ownedTier; it may be a fraction). */
+export const shelfPrice = (kind: Throwable, tier: number): number => Math.round(SHELF_PRICES[kind] * (1 + SHELF_GROWTH * (Math.max(1, tier) - 1)));
 
 /** The key a ready-made flask is bought and haggled over by. */
 export const shelfKey = (kind: Throwable) => `flask:${kind}`;

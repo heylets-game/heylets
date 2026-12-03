@@ -43,7 +43,7 @@ import { DurableObject } from "cloudflare:workers";
 import { bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
-import { applyZoneGrant, crewFor, heroInitFor, refreshHarbor, wearShip, type Env } from "./db";
+import { applyZoneGrant, crewFor, heroInitFor, payGold, refreshHarbor, wearShip, type Env } from "./db";
 import { isDev } from "./dev";
 import { clearNode, wearForLetGo } from "./atlas";
 import { bestiaryStatements, onePerAccount } from "./bestiary";
@@ -437,6 +437,10 @@ export class ZoneRoom extends DurableObject<Env> {
       console.error("zone-room:step-failed", { type: action.type, err: err instanceof Error ? err.message : String(err) });
       return "That could not be done.";
     }
+    // What it costs in gold is taken before anything else is written: if it cannot be paid, none of it happened.
+    const owed = res.ok ? res.owed : undefined;
+    const unpaid = owed ? await payGold(db, owed.heroId, owed.gold) : null;
+    if (unpaid) res = { ok: false, error: unpaid };
     if (!res.ok) {
       // Refused, but the count may have been wrong on screen (the pack held fewer than the map thought): put it right.
       if (prev !== this.zone) {

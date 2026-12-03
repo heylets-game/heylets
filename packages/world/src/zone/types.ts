@@ -843,6 +843,8 @@ export type ZoneEvent =
   | { t: "torch_stowed"; id: string }
   /** What a hero took, from a won fight or a chest: the XP, and whatever else came with it. */
   | { t: "spoils"; id: string; xp: number; resources: Resources; gold?: number; item?: string; blueprint?: string; furnishing?: string; potions?: number; torches?: number; /** A lodestone, in a bounty: what it carries. It goes to the crew's case. */ stone?: ZoneMod[] }
+  /** A hero pays gold for an ability (kit.ts Tactic `price`). */
+  | { t: "paid"; id: string; gold: number }
   /** A piece of gear found had no room in the pack: it went home to storage, or into the pack over its limit. Told by the server. */
   | { t: "stowed"; id: string; item: string; place: "storage" | "overfull" }
   /** A key goes on the party's ring: found in a chest (by `id`), or taken from a beaten band. */
@@ -896,6 +898,12 @@ export type ZoneEvent =
   /** It went under and came up again elsewhere in the water (EnemyAbilityDef `dive`). */
   | { t: "dived"; id: string; from: HexPos; to: HexPos };
 
+/** Gold a hero owes for what a step did (kit.ts Tactic `price`). The server takes it first, and refuses the whole step if it cannot be paid. */
+export interface ZoneOwed {
+  heroId: string;
+  gold: number;
+}
+
 /** Things the server must carry out: what a player's own hero earned, from a won fight or a chest. */
 export type ZoneEffect = {
   type: "grant";
@@ -912,8 +920,8 @@ export type ZoneEffect = {
   stone?: ZoneMod[];
 };
 
-/** `fights`: each fight the step ended, all that was done in it, for the server to keep for the combat metrics (metrics.ts). */
-export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effects: ZoneEffect[]; fights: FightRecord[] } | { ok: false; error: string };
+/** `owed`: gold to take before the step counts. `fights`: each fight the step ended, all that was done in it, for the server to keep for the combat metrics (metrics.ts). */
+export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effects: ZoneEffect[]; owed?: ZoneOwed; fights: FightRecord[] } | { ok: false; error: string };
 
 /** What a client is sent: the zone, less its dice. */
 /** `dark`: enemies in the fight that stand where the party cannot see them (those out of a fight are not sent at all). */

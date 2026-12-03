@@ -3828,6 +3828,16 @@ describe("the Rogue's class abilities", () => {
     expect(has(later, "ann", "contraband")).toBe(false);
   });
 
+  it("Contraband: whoever uses it owes its price, not who it goes to; a stand-in owes nothing", () => {
+    const { state } = party();
+    const gold = tacticFor(unit(state, "ann"), "contraband").price!.gold;
+    const s = step(state, use("contraband", { target: "bo" }));
+    expect(s.owed).toEqual({ heroId: "ann", gold });
+    expect(s.events).toContainEqual({ t: "paid", id: "ann", gold });
+    unit(state, "ann").controller = "ann";
+    expect(step(state, use("contraband", { target: "bo" })).owed).toBeUndefined();
+  });
+
   it("Contraband: used on yourself, the one bomb is yours", () => {
     let { state } = party();
     unit(state, "ann").items.fire = 0;

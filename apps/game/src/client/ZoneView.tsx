@@ -79,6 +79,7 @@ import {
   CHART,
   shantyRadius,
   checkAbility,
+  goldPrice,
   FIGHTS_ONLY,
   onlyInFights,
   checkCommon,
@@ -2132,6 +2133,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           if (at) spells.current?.splinters(at, 18, true);
         });
         say(ev.id ? `${name(ev.id)} breaks the crate open.` : "The crate burns through and falls apart.");
+      } else if (ev.t === "paid") {
+        say(`${name(ev.id)} pays ${ev.gold} gold.`);
+        later(() => view?.pickups(ev.id, [{ text: `-${ev.gold} gold`, color: "#ffd23f" }]));
+        if (ownHero(next, ev.id)) later(() => void refresh());
       } else if (ev.t === "stowed") {
         say(ev.place === "storage" ? `${ev.item} goes home to the storage chest: the pack is full.` : `${ev.item} is crammed into the pack, over what it holds.`);
       } else if (ev.t === "lit") {
@@ -3408,6 +3413,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const def = ABILITIES[id];
     const tactic = tacticNow(id);
     const wait = act.cooldowns[id] ?? 0;
+    // Paid from the party's gold between them, which is what `me` has (server/purse.ts). The server has the last word.
+    const price = goldPrice(act, id);
+    const poor = price > (me.character?.gold ?? 0);
     const reachText = reachLabel(tactic);
     // As this hero would roll it now: the ability's range grown by their stats, and what the moment adds.
     const dice = def.damage ? `${rangeText(damageRoll(asState(state), act, def))} damage` : def.heal ? `heals ${rangeText(healRoll(act, def))}` : "";
@@ -3415,12 +3423,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       id: `ab:${id}`,
       icon: { ...abilityIcon(id), flat: true },
       name: def.name,
-      line: [costName(tactic.cost), cooldownText(tactic.cooldown ?? 0), reachText, dice].filter(Boolean).join(" · "),
-      more: !fighting && onlyInFights(def) ? `${def.blurb} ${FIGHTS_ONLY}` : def.blurb,
+      line: [costName(tactic.cost), price > 0 ? `${price} gold` : "", cooldownText(tactic.cooldown ?? 0), reachText, dice].filter(Boolean).join(" · "),
+      more: [def.blurb, !fighting && onlyInFights(def) ? FIGHTS_ONLY : "", poor ? `You have ${me.character?.gold ?? 0} gold.` : ""].filter(Boolean).join(" "),
       wait: wait || undefined,
       picked: (pick?.kind === "ability" && pick.id === id) || taken.has(`ab:${id}`),
       // One for fights alone (onlyInFights) is shown spent out of one, while no fight is on for it to reach a friend in.
-      spent: !canPay(tactic.cost) || (fighting && wait > 0) || (!fighting && onlyInFights(def) && !state.encounter),
+      spent: !canPay(tactic.cost) || poor || (fighting && wait > 0) || (!fighting && onlyInFights(def) && !state.encounter),
       run: () => choose(id),
     };
   }

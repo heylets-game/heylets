@@ -28,7 +28,7 @@ import { addStats, maxHpFor } from "../progression";
 import { makeRng, seedFromString } from "../rng";
 import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
-import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
+import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
@@ -1542,12 +1542,17 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     if ((unit.cooldowns[action.ability] ?? 0) > 0) return `${def.name} is not ready yet.`;
     const cost = spend(budget, tactic.cost);
     if (cost) return cost;
+    const price = goldPrice(unit, action.ability);
     if (tactic.cooldown) unit.cooldowns[action.ability] = tactic.cooldown;
     // A heal splashed among enemies is a kindness, as a healing potion thrown is: it starts nothing.
     const struck = tactic.splash ? [] : touched.filter((u) => u.side === "enemy" && !u.down).map((u) => u.group!);
     ctx.opening = opens(state, struck, touched);
     resolveAbility(ctx, unit, action.ability, aim);
     ctx.opening = false;
+    if (price > 0) {
+      ctx.owed = { heroId: unit.id, gold: price };
+      ctx.events.push({ t: "paid", id: unit.id, gold: price });
+    }
     engage(ctx, struck, { kind: "struck", by: unit.id });
     reachIn(ctx, unit, touched);
     shedOutside(state, [unit, ...touched]);
@@ -1835,5 +1840,5 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   state.rng = ctx.rng.state();
   // The combat metrics: the step folded into the fight's tally, and each fight it ended handed to the server.
   const fights = tallyStep(prev, state, ctx.events, ctx.begun);
-  return { ok: true, state, events: ctx.events, effects: ctx.effects, fights };
+  return { ok: true, state, events: ctx.events, effects: ctx.effects, ...(ctx.owed ? { owed: ctx.owed } : {}), fights };
 }
