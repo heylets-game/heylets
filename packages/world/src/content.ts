@@ -7,6 +7,9 @@ import type { Drain } from "./zone/unless";
 import type { SurfaceKind } from "./zone/types";
 
 /** What an ability or an enemy's attack can leave on whoever it lands on. A fight on the tiles has more conditions of its own (zone/types.ts). */
+/** What each ally singing along in a Chorus adds to its damage: this percentage of its base, grown by the Bard's Agility (zone/kit.ts). */
+export const CHORUS_PCT = 40;
+
 /** What Guarded takes off every hit its bearer takes, as a percentage (zone/engine.ts damage). */
 export const GUARDED_CUT_PCT = 30;
 
@@ -290,7 +293,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   lively_shanty: { id: "lively_shanty", name: "Lively Shanty", stat: "int_stat", target: "self", blurb: "Strike up a lively shanty for 4 turns: you and every ally within 2 hexes get +2 to hit and 10% more damage. An ally in it can join the song (1 AP, once): it reaches a hex further, they get advantage on their next attack, and everyone in it gets +1 more to hit until your next turn. One shanty at a time." },
   dour_shanty: { id: "dour_shanty", name: "Dour Shanty", target: "self", blurb: "Strike up a dour shanty for 4 turns: you and every ally within 2 hexes get +2 Defence. An ally in it can join the song (1 AP, once): it reaches a hex further, they are Guarded, and everyone in it gets +1 more Defence until your next turn. One shanty at a time." },
   windgod_shanty: { id: "windgod_shanty", name: "Wind-god's Shanty", target: "self", blurb: "Strike up a shanty to the wind-god for 4 turns: you and every ally within 2 hexes move 1 further for each AP of movement and cannot be Slowed. An ally in it can join the song (1 AP, once): it reaches a hex further, they Disengage (no blows drawn moving away this turn), and everyone in it moves 1 further for each AP until your next turn. One shanty at a time." },
-  chorus: { id: "chorus", name: "Chorus", stat: "int_stat", target: "all_enemies", damage: 6, targetEffect: { effect: "slowed", turns: 2 }, blurb: "A roar of voices over 7 hexes: every enemy in it is struck (a fifth if they brace) and those who fail are Slowed. Your allies in it are not hurt: each one sings along, for +3 damage." },
+  chorus: { id: "chorus", name: "Chorus", stat: "int_stat", target: "all_enemies", damage: 6, targetEffect: { effect: "slowed", turns: 2 }, blurb: `A roar of voices over 7 hexes: every enemy in it is struck (a fifth if they brace) and those who fail are Slowed. Your allies in it are not hurt: each one sings along, adding ${CHORUS_PCT}% of its base damage, more with your Agility.` },
   lead_by_example: { id: "lead_by_example", name: "Lead by Example", stat: "int_stat", target: "enemy", damage: 11, blurb: "A heavy blow of sound at an enemy. If it lands, the ally nearest the target is Inspired: advantage on their next attack." },
   falling_star: { id: "falling_star", element: "fire", name: "Falling Star", stat: "wis", target: "enemy", damage: 11, targetEffect: { effect: "burning" }, blurb: "Bring a star down on an enemy up to 7 hexes off: a heavy blow that, if it lands, sets them Burning, hotter the more Wisdom and Intelligence you have, and lights them with Guiding Light for 3 turns (every attack on them has advantage)." },
   constellation: { id: "constellation", name: "Constellation", stat: "wis", target: "self", damage: 3, blurb: "Set a star on a hex up to 5 off and draw lines of starlight from it to the nearest ally within 4 hexes (you too), from them to the next, and on through every ally it can reach. Your side is untouched; every enemy under the star or a line takes a little damage and is lit with Guiding Light for 3 turns." },

@@ -792,8 +792,8 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // A Healing Aura mends the bearer and everyone of theirs standing beside them.
   const mending = unit.conditions.find((c) => c.kind === "mending");
   if (mending) {
-    // What the healer's aura adds to each heal, from their stats as they raised it (Tactic `aura.heal`).
-    const dice = rangeFor(AURAS.heal + (mending.amount ?? 0));
+    // Its heal, as the healer grew it as they raised it (Tactic `aura.heal`), carried on the aura.
+    const dice = rangeFor(mending.amount ?? AURAS.heal);
     for (const u of ctx.state.units) {
       if (u.side === unit.side && !u.down && u.hp < u.maxHp && hexDistance(u.pos, unit.pos) <= AURAS.range) heal(ctx, u, rollRange(ctx.rng, dice), { actor: unit.id, what: "healing_aura" });
     }

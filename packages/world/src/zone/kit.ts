@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
+import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
@@ -248,7 +248,7 @@ export const growsWith = (what: AbilityScale["what"], main: StatKey, second?: St
 });
 
 /** How much more each stack of Bleeding or Burning a hero leaves takes, as a share of EFFECT_TICK, for every point of the stats it grows with (shared out between them: dotScales). */
-export const DOT_PER_POINT = 0.04;
+export const DOT_PER_POINT = 0.05;
 /**
  * What each stack of `kind` an ability leaves takes a turn, grown with these stats: DOT_PER_POINT of EFFECT_TICK a point,
  * split evenly between them (two stats: 2% a point of either). Set to keep pace with enemies' HP (ENEMY_TIER_GROWTH.hp)
@@ -328,8 +328,6 @@ export const SHANTY = {
   windgod: { move: 1, perJoin: 1 },
 };
 
-/** Chorus: extra damage for each of the Bard's allies standing in it. */
-export const CHORUS_PER_ALLY = 3;
 /** Hornpipe: who it reaches round the Bard, how long a Rally waits to be used, and what it adds to the blow that uses it. */
 /**
  * Hornpipe: everyone of the Bard's side within `range` is Rallied for `rounds`, their next attack `pct`% harder, and never by less than `atLeast`.
@@ -437,6 +435,13 @@ export const UNHOLY_WATERS = { water: 3, fire: 2 };
 /** Block (the greatsword): a shield of `shield` points (grown by the user's Vitality and Wisdom) on themselves. */
 export const BLOCK = { range: 0, shield: 6 };
 
+export const AURAS = {
+  range: 2,
+  beaconLight: 2,
+  beaconHit: 2,
+  heal: 3.5,
+};
+
 export const TACTICS: Record<string, Tactic> = {
   punch: melee({ scales: [growsWith("damage", "str")] }),
   // Paladin
@@ -451,7 +456,8 @@ export const TACTICS: Record<string, Tactic> = {
   cleave: melee({ shape: "arc", scales: [growsWith("damage", "str")] }),
   // Paladin class abilities
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "beacon", rounds: 4 }, cooldown: 1 },
-  healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4, heal: 0 }, cooldown: 1, scales: [{ what: "aura.heal", by: "vit", add: 1, per: 8 }, { what: "aura.heal", by: "wis", add: 1, per: 8 }] },
+  // Its heal each turn: AURAS.heal, grown by Vitality and Wisdom as any heal is, carried on the aura.
+  healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", aura: { kind: "mending", rounds: 4, heal: AURAS.heal }, cooldown: 1, scales: [growsWith("aura.heal", "vit", "wis")] },
   branding_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), ...dotScales("target_effect.tick", "burning", "wis")] }),
   // A burst round the user that everyone in it saves against for a weak hit, Burning only on a failed save.
   stoke_the_fire: spell(0, {
@@ -566,7 +572,7 @@ export const TACTICS: Record<string, Tactic> = {
     cooldown: 5,
     summon: "sea_turtle",
     // The Druid's Vitality and Wisdom: its bite grows with the Wisdom (turtle_bite), its HP with the Vitality.
-    calls: { sea_turtle: { passes: ["vit", "wis"], grows: [{ what: "hp", by: "vit", add: 1 }] } },
+    calls: { sea_turtle: { passes: ["vit", "wis"], grows: [{ what: "hp", by: "vit", share: 0.05 }] } },
   },
   // The sea turtle's own
   turtle_bite: melee({ scales: [growsWith("damage", "wis")] }),
@@ -584,7 +590,8 @@ export const TACTICS: Record<string, Tactic> = {
   lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: {} },
   dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty" },
   windgod_shanty: { ...guard(), cooldown: 5, shanty: "windgod_shanty" },
-  chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY, scales: [growsWith("damage", "int_stat"), { what: "chorus", by: "agi", add: 1, per: 10 }] }),
+  // What each ally singing along adds: CHORUS_PCT of its base damage, grown by Agility as damage is.
+  chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: ((ABILITIES.chorus.damage ?? 0) * CHORUS_PCT) / 100, scales: [growsWith("damage", "int_stat"), growsWith("chorus", "agi")] }),
   lead_by_example: spell(5, { cooldown: 3, inspire: true, scales: [growsWith("damage", "int_stat")] }),
   // Sage
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, guide: GUIDING_LIGHT.rounds, scales: [growsWith("damage", "wis")] }),
@@ -643,8 +650,8 @@ export const TACTICS: Record<string, Tactic> = {
     summon: "sunken_sailors",
     // The Warlock's Intelligence (and the gunner their Dexterity too): their blows grow with it, their HP too.
     calls: {
-      drowned_cutlass: { passes: ["int_stat"], grows: [{ what: "hp", by: "int_stat", add: 1 }] },
-      drowned_gunner: { passes: ["int_stat", "dex"], grows: [{ what: "hp", by: "int_stat", add: 1, per: 2 }] },
+      drowned_cutlass: { passes: ["int_stat"], grows: [{ what: "hp", by: "int_stat", share: 0.04 }] },
+      drowned_gunner: { passes: ["int_stat", "dex"], grows: [{ what: "hp", by: "int_stat", share: 0.03 }] },
     },
   },
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, redSky: RED_SKY }),
@@ -678,12 +685,6 @@ export function reactionStrike(abilities: string[]): string {
  * `range` get `beaconHit` on their rolls to hit. Mending: at the start of each of the bearer's turns, the bearer and every ally
  * standing within `range` heal `heal` (the fallen are not got up).
  */
-export const AURAS = {
-  range: 2,
-  beaconLight: 2,
-  beaconHit: 2,
-  heal: 3.5,
-};
 
 
 /** The stat that shrugs off each condition. */
@@ -833,7 +834,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   fumbling: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit is", "rolls to hit is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   inspired: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   lucky: (c) => `A coin in the town well: ${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit, one for each coin, has")} advantage.`,
-  mending: (c) => `At the start of each of its turns, it and every ally within ${plural(AURAS.range, "hex", "hexes")} heal ${rangeText(rangeFor(AURAS.heal + (c.amount ?? 0)))}.`,
+  mending: (c) => `At the start of each of its turns, it and every ally within ${plural(AURAS.range, "hex", "hexes")} heal ${rangeText(rangeFor(c.amount ?? AURAS.heal))}.`,
   frenzied: (c) => `Driven on by a howl: ${nextOf(c.amount ?? c.rounds, "attack has", "attacks has")} advantage, and every one that draws blood leaves a stack of Bleeding.`,
   drowning: (c) => {
     const n = c.amount ?? 1;
@@ -924,11 +925,11 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
   healing: { name: "Healing potion", blurb: `Drink it, or throw it: it heals ${POTION_PCT}% of the max HP of whoever drinks it, or of everyone on the hexes it splashes, each their own.`, radius: 1, healPct: POTION_PCT, drink: true },
   poison: {
     name: "Poison flask",
-    blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it, more for every 10 of your Dexterity. Fire sets it off.",
+    blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it, more with your Dexterity. Fire sets it off.",
     radius: 1,
     surface: { kind: "poison", rounds: 4 },
     ground: {},
-    scales: [{ what: "ground.damage", by: "dex", add: 1, per: 10 }],
+    scales: [{ what: "ground.damage", by: "dex", share: STAT_GROWTH }],
   },
   fire: {
     name: "Fire bomb",
@@ -938,17 +939,12 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
     damage: 3.5,
     surface: { kind: "fire", rounds: 2 },
     save: 13,
-    scales: [
-      { what: "damage", by: "dex", add: 1, per: 20 },
-      { what: "damage", by: "agi", add: 1, per: 20 },
-      ...dotScales("ground.tick", "burning", "int_stat", "agi"),
-      { what: "ground.damage", by: "dex", add: 1, per: 16 },
-      { what: "ground.damage", by: "agi", add: 1, per: 16 },
-    ],
+    // Its blast, its fire's hex and that fire's Burning: each grown by Dexterity and Agility, as any two-stat number is.
+    scales: [growsWith("damage", "dex", "agi"), growsWith("ground.damage", "dex", "agi"), growsWith("ground.tick", "dex", "agi")],
   },
   oil: { name: "Oil flask", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
   water: { name: "Water skin", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: 3 } },
-  acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. It hurts more for every 5 of your Agility. No pool is left behind.", radius: 1, damage: 3.5, condition: { kind: "exposed", rounds: 2 }, save: 13, scales: [{ what: "damage", by: "agi", add: 1, per: 5 }] },
+  acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. It hurts more with your Agility. No pool is left behind.", radius: 1, damage: 3.5, condition: { kind: "exposed", rounds: 2 }, save: 13, scales: [{ what: "damage", by: "agi", share: STAT_GROWTH }] },
   slime: { name: "Slime flask", blurb: "Leaves a sticky slick for 3 rounds: it costs a step more to cross and slows whoever walks into it.", radius: 1, surface: { kind: "slime", rounds: 3 } },
   torch: { name: "Torch", blurb: "Light it to hold in your off hand (1 AP) and see in the dark, with your shield set aside. Thrown, it lies burning where it lands, and sets oil alight.", radius: 0, light: true },
 };

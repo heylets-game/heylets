@@ -13,6 +13,7 @@ import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, ty
 import { SMUGGLED, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
 import { SCALE_RATES, STAT_GROWTH, rangeFor, statOf, type RollRange, type ScaleRate } from "./rules";
 import type { GroundPower, Landed, Unit } from "./types";
+import { GROUND } from "./surfaces";
 
 /** What an ability's number can grow with: one of the user's stats, or their level. */
 export type ScaleSource = StatKey | "level";
@@ -323,7 +324,11 @@ export function throwableFor(unit: Pick<Unit, "stats" | "level">, def: Throwable
   const ground = (["damage", "tick", "dc"] as const).reduce<GroundPower>((out, k) => {
     // Its Burning's `tick` is kept to a hundredth, as an ability's is (tacticFor): it is rounded as it is laid.
     const fine = k === "tick" ? 100 : 1;
-    const n = Math.floor(grown(scales, `ground.${k}`, unit, def.ground?.[k] ?? 0) * fine + 1e-9) / fine;
+    // What it adds over what its kind of ground always does: a share grows that (GROUND, EFFECT_TICK), a flat step only itself.
+    const kind = def.surface?.kind;
+    const of = kind ? GROUND[kind] : undefined;
+    const usual = k === "damage" ? (of?.damage ?? 0) : k === "tick" && of?.applies && isStacking(of.applies.kind) ? EFFECT_TICK[of.applies.kind] : 0;
+    const n = Math.floor((grown(scales, `ground.${k}`, unit, usual + (def.ground?.[k] ?? 0)) - usual) * fine + 1e-9) / fine;
     return n ? { ...out, [k]: n } : out;
   }, {});
   return {
@@ -334,7 +339,7 @@ export function throwableFor(unit: Pick<Unit, "stats" | "level">, def: Throwable
 }
 
 /** The HP `caller` adds to a creature they call (Tactic `calls` `grows`), rounded down. */
-export const summonHp = (caller: Pick<Unit, "stats" | "level">, grows: readonly AbilityScale[] | undefined): number => Math.max(0, Math.floor(grown(grows ?? [], "hp", caller, 0) + 1e-9));
+export const summonHp = (caller: Pick<Unit, "stats" | "level">, grows: readonly AbilityScale[] | undefined, base = 0): number => Math.max(0, Math.floor(grown(grows ?? [], "hp", caller, base) - base + 1e-9));
 
 /** The stats a list of scales reads, in order, level left out. */
 const statsIn = (scales: readonly AbilityScale[] | undefined): StatKey[] =>
