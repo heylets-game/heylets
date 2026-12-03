@@ -757,11 +757,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       settled.current = { units: next.units, surfaces: next.surfaces, pois: next.map.pois };
       return;
     }
-    // One that comes while another is being shown waits for it to finish (playNext), and the one being shown goes a
-    // little faster for each waiting. Too many behind, or a hidden tab that draws nothing: each is cut short by the
-    // next, as soon as it comes, and only the last is played out in full.
+    // In a fight, one that comes while another is being shown waits for it to finish (playNext), and the one being
+    // shown goes a little faster for each waiting: turns are seen one after another. Out of one, nothing waits its
+    // turn (a group walking together is a walk each, and all set off at once): each cuts short the one before, as
+    // does each when too many are behind, or in a hidden tab that draws nothing; only the last is played out in full.
+    const fighting = !!next.encounter || (!!prev && !!asState(prev).encounter);
     backlog.current.push({ next, events, prev, told });
-    if (!replaying.current || document.hidden || backlog.current.length > BACKLOG_MAX) {
+    if (!replaying.current || !fighting || document.hidden || backlog.current.length > BACKLOG_MAX) {
       while (backlog.current.length > 0) playOut(backlog.current.shift()!);
     } else playing.current?.rate(paceBehind(backlog.current.length));
   } });
