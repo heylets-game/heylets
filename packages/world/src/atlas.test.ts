@@ -395,7 +395,7 @@ describe("the land a place stands on", () => {
       expect(picked[0], kind).toBe(LIKELIEST[clime][TABLE[land].ground]);
       expect(siteInside(picked[3]), kind).toBe(true);
     }
-  });
+  }, 30_000);
 
   it("makes every place's map of the tile under it: its climate, its ground and so its kind of place, on any chart", () => {
     const found = new Set<string>();

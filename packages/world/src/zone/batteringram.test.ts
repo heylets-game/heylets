@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hexDistance } from "@gantt-quest/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
@@ -36,14 +37,18 @@ describe("a brute's Battering Ram", () => {
       const { events, was, now } = charge(seed);
       // A hit that got through: a weak one drives nobody back.
       const hit = events.some((e) => e.t === "hit" && e.target === "ann" && !e.dice?.weak);
-      const shoves = events.filter((e) => e.t === "shoved" && e.target === "ann").length;
+      // However far it goes, it is told as one shove with its whole way (combat.ts Force).
+      const shoves = events.flatMap((e) => (e.t === "shoved" && e.target === "ann" ? [e] : []));
       if (!hit) {
         expect(now, `seed ${seed}`).toEqual(was);
         continue;
       }
       landed++;
-      expect(shoves, `seed ${seed}`).toBe(3);
-      expect(now, `seed ${seed}`).not.toEqual(was);
+      expect(shoves, `seed ${seed}`).toHaveLength(1);
+      expect(shoves[0].path, `seed ${seed}`).toHaveLength(3);
+      expect(shoves[0].from, `seed ${seed}`).toEqual(was);
+      expect(now, `seed ${seed}`).toEqual(shoves[0].to);
+      expect(hexDistance(was, now), `seed ${seed}`).toBe(3);
     }
     expect(landed).toBeGreaterThan(0);
   });

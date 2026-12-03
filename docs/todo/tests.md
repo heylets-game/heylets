@@ -2,15 +2,11 @@
 
 See [TODO.md](../../TODO.md) for how these lists are kept.
 
-- `packages/world/src/atlas.test.ts` "has a map environment for every kind of tile the atlas can draw under a
-  place" failed in full `pnpm --filter @gantt-quest/world test` runs and passes on its own: find what makes it
-  flaky. It took 6.1s when it failed (over the 5s default), so most likely a timeout under load.
 - `packages/world/src/banter.test.ts` "talks about what the crew has been up to, by name, every way of it short
   enough for a bubble" failed once in a full `pnpm --filter @gantt-quest/world test` run and passed alone and on
   the next full run: it loops over 30 game days of banter, and took 5.2s when it failed (over the 5s default), so most
   likely a timeout under load.
 - `packages/world/src/zone/lay.test.ts` "on an island the party rows to lies in the sea all round…" failed once in a
-  full `pnpm --filter @gantt-quest/world test` run (5s) and passed alone: likely a timeout under load, as the two above.
+  full `pnpm --filter @gantt-quest/world test` run (5s) and passed alone: likely a timeout under load, as the one above.
 - `packages/world/src/zone/golden.test.ts` "a pike drags a far enemy over an edge" fires the Harpoon (`harpoon_shot`),
   not the pike: rename it, or give the Boarding Pike its own.
-- `zone/batteringram.test.ts` ("drives the target three hexes back on a hit") fails on `progression-and-item-reworks` as of 2026-12-02: seed 1 moves the target 1 hex, not 3.

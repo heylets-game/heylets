@@ -66,23 +66,28 @@ describe("a walk shown ahead of the server", () => {
     expect(fights).toBeGreaterThan(20);
   });
 
-  it("stops at the first hex where the ground may stop it", () => {
-    let state = meadow("ground", { groups: 0, obstacles: 0, elevation: 0, site: "wilds" });
-    const me = ann(state);
-    const far = state.map.tiles.filter((t) => t.biome === "plains" && hexDistance(t, me.pos) === 4)[0];
-    const whole = foreseeWalk(zoneView(state, "ann"), "ann", far)!;
-    expect(whole.path).toHaveLength(4);
-    // Fire on the second hex of the way: the walk shown ends on it, and the server's goes at least that far.
-    const paint = stepZone(state, { type: "dev", by: "ann", dev: { op: "paint", kind: "fire", hexes: [whole.path[1]] } });
-    if (!paint.ok) throw new Error(paint.error);
-    state = paint.state;
-    const seen = foreseeWalk(zoneView(state, "ann"), "ann", far);
-    const step = stepZone(state, { type: "move", by: "ann", unit: "ann", to: far });
-    if (!step.ok) throw new Error(step.error);
-    if (seen) {
-      const burning = seen.path.findIndex((p) => state.surfaces[`${p.q},${p.r}`]);
-      // Either the way goes round the fire, or it is shown only as far as the fire.
-      if (burning >= 0) expect(burning).toBe(seen.path.length - 1);
+  it("in a fight, stops at the first hex where the ground may stop it; out of one, the ground stops nobody", () => {
+    for (const fight of [false, true]) {
+      let state = meadow("ground", { groups: fight ? 1 : 0, obstacles: 0, elevation: 0, site: "wilds" });
+      const dev = (op: Extract<Parameters<typeof stepZone>[1], { type: "dev" }>["dev"]) => {
+        const step = stepZone(state, { type: "dev", by: "ann", dev: op });
+        if (!step.ok) throw new Error(step.error);
+        state = step.state;
+      };
+      if (fight) {
+        dev({ op: "start_fight" });
+        expect(state.encounter!.acting).toContain("ann");
+      }
+      const me = ann(state);
+      const far = state.map.tiles.filter((t) => t.biome === "plains" && hexDistance(t, me.pos) === 4)[0];
+      expect(foreseeWalk(zoneView(state, "ann"), "ann", far)!.path).toHaveLength(4);
+      // A ring of fire two hexes out, so there is no way round it.
+      dev({ op: "paint", kind: "fire", hexes: state.map.tiles.filter((t) => hexDistance(t, me.pos) === 2).map((t) => hex(t.q, t.r)) });
+      const seen = foreseeWalk(zoneView(state, "ann"), "ann", far)!;
+      // In a fight the walk shown ends on the fire; out of one it goes the whole way. The server's goes at least that far.
+      expect(seen.path, `fight: ${fight}`).toHaveLength(fight ? 2 : 4);
+      const step = stepZone(state, { type: "move", by: "ann", unit: "ann", to: far });
+      if (!step.ok) throw new Error(step.error);
       expect(walkedBy(step.events).slice(0, seen.path.length)).toEqual(seen.path);
     }
   });
