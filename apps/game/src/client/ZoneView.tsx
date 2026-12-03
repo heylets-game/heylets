@@ -149,6 +149,7 @@ import {
   type RollMod,
   type Throwable,
   type Budget,
+  type Tactic,
   type Unit,
   type ZoneEvent,
   type ShantyKind,
@@ -2645,6 +2646,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const found = there.find((u) => !u.down && suits(u)) ?? there.find(suits);
     return found ?? (want === "any" ? unitOn(pos) : undefined);
   };
+  /** An ally an ability that carries someone along (Tactic `blink.carry`) could take: beside you, or on your own hex. */
+  const carriable = (u: Unit) => !!act && u.side === act.side && u.id !== act.id && !u.lost && hexDistance(u.pos, act.pos) <= 1;
+  /** Whether an ability is aimed at a friend (to help them, or to take them along) or at an enemy. */
+  const aimsAt = (tactic: Tactic): "friend" | "foe" => (tactic.shape === "ally" || tactic.blink?.carry ? "friend" : "foe");
   /** The hexes of whoever a click at `pos` would aim at (unitFor): all of one that stands on more than one, else just `pos`. */
   const bodyOn = (pos: HexPos, want: "foe" | "friend" | "any"): HexPos[] => {
     const u = unitFor(pos, want);
@@ -2739,9 +2744,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       }
       const aim = (at: HexPos) => ({ at, ...(first ? { target: first.id } : {}) });
       out.push({ hexes: within(tactic.blink!.range, false).filter((t) => !checkAbility(z, act, pick.id, aim(t))), color: "#a78bfa", fill: 0.14, line: 0.8 });
-      if (self && !first) out.push({ hexes: state.units.filter((u) => u.side === "hero" && u.id !== act.id && hexDistance(u.pos, act.pos) === 1).map((u) => u.pos), color: "#7dff9a", fill: 0.22, line: 0.9 });
+      if (self && !first) out.push({ hexes: state.units.filter(carriable).map((u) => u.pos), color: "#7dff9a", fill: 0.22, line: 0.9 });
       if (first) out.push({ hexes: span(first), color: self ? "#7dff9a" : "#ff6b6b", fill: 0.35, line: 0.9 });
-      if (hover && !checkAbility(z, act, pick.id, aim(hover))) {
+      // A click on an ally who could come along picks them, and is not where to go.
+      if (self && hover && state.units.some((u) => carriable(u) && sameHex(u.pos, hover))) out.push({ hexes: [hover], color: "#7dff9a", fill: 0.4, line: 0.9 });
+      else if (hover && !checkAbility(z, act, pick.id, aim(hover))) {
         out.push({ hexes: [hover], color: "#a78bfa", fill: 0.4, line: 0.9 });
         const spot = self && first ? carrySpot(z, act, first, hover) : null;
         if (spot) out.push({ hexes: [spot], color: "#7dff9a", fill: 0.3, line: 0.9 });
@@ -3104,17 +3111,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         return;
       }
     }
-    const want = pick?.kind === "ability" ? (tacticNow(pick.id).shape === "ally" ? "friend" : "foe") : pick?.kind === "common" ? (pick.what === "help" ? "friend" : "foe") : "any";
+    const want = pick?.kind === "ability" ? aimsAt(tacticNow(pick.id)) : pick?.kind === "common" ? (pick.what === "help" ? "friend" : "foe") : "any";
     // Aiming at someone on a hex where more than one could be meant: ask which, rather than guess.
     if (!chosen && z && !dev.tool) {
       const tactic = pick?.kind === "ability" ? tacticNow(pick.id) : null;
       const atUnit = pick?.kind === "ability"
-        ? tactic!.blink ? !pick.first : !tactic!.summon && (tactic!.shape === "single" || tactic!.shape === "chain" || tactic!.shape === "ally")
+        ? tactic!.blink ? !!tactic!.blink.carry || !pick.first : !tactic!.summon && (tactic!.shape === "single" || tactic!.shape === "chain" || tactic!.shape === "ally")
         : pick?.kind === "common" && pick.what !== "jump";
       if (atUnit) {
-        // (A blink that carries someone along takes an ally first, never yourself; one that strikes takes an enemy.)
-        const ally = want === "friend" || (tactic?.blink && tactic.shape === "self");
-        const suits = (u: Unit) => (ally ? u.side === act.side && !(tactic?.blink && u.id === act.id) : u.side !== act.side && !u.down);
+        // (A blink that carries someone along takes an ally it could carry, or yourself to go alone; one that strikes takes an enemy.)
+        const suits = (u: Unit) => (tactic?.blink?.carry ? u.id === act.id || carriable(u) : want === "friend" ? u.side === act.side : u.side !== act.side && !u.down);
         const ids = unitsAt(z, pos).filter((u) => !u.lost && !state.dark?.includes(u.id) && suits(u)).map((u) => u.id);
         if (ids.length > 1) {
           // The menu hangs over their heads, so both of them stay in sight; by the pointer if they are not on screen.
@@ -3202,7 +3208,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const onSelf = pos.q === act.pos.q && pos.r === act.pos.r;
       if (self) {
         // Smuggler's Route: who goes first (an ally beside you comes along; yourself, or that ally again, and you go alone), then where to.
-        if (there && there.side === "hero" && there.id !== act.id && hexDistance(there.pos, act.pos) === 1) return setPick({ ...pick, first: pick.first === there.id ? undefined : there.id });
+        if (there && carriable(there)) return setPick({ ...pick, first: pick.first === there.id ? undefined : there.id });
         if (onSelf) return setPick({ ...pick, first: undefined });
         return use(pick.id, { at: pos, ...(pick.first ? { target: pick.first } : {}) });
       }
