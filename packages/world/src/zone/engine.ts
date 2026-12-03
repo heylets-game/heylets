@@ -738,7 +738,8 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
   target.hp += healed;
   ctx.events.push({ t: "heal", actor: opts.actor, target: target.id, amount: healed, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), ...(dice ? { dice } : {}) });
   if (healer && amount > 0) healedBy(ctx, healer, target);
-  if (shieldOn > 0) shieldUnit(ctx, target, shieldOn, [{ name: GEAR_PASSIVES.hard_shell.name, n: shieldOn }]);
+  // It stacks: added to whatever shield they have already.
+  if (shieldOn > 0) addShield(ctx, target, shieldOn, [{ name: GEAR_PASSIVES.hard_shell.name, n: shieldOn }]);
   return healed;
 }
 

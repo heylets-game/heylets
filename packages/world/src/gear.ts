@@ -242,7 +242,7 @@ export interface PassiveDef {
   range?: { add: number; aimed?: true };
   /** A Help: the AP off its cost, and how far it reaches (a buoy thrown, kit.ts commonCostFor, combat.ts checkCommon). */
   help?: { ap: number; range: number };
-  /** Every heal the holder gives: `heal` of it is kept, and it leaves a shield of `shield` times what is kept (engine.ts heal). */
+  /** Every heal the holder gives: `heal` of it is kept, and it adds a shield of `shield` times what is kept to any already there (engine.ts heal). */
   healShield?: { heal: number; shield: number };
   /** An enemy critically fails a save the holder asked for (engine.ts saveRoll): stacks of Drowning on it, a heal for the holder. */
   critFailed?: { drowning?: number; heal?: PassiveGrows };
@@ -302,7 +302,7 @@ export const GEAR_PASSIVES: Record<GearPassive, PassiveDef> = {
   },
   hard_shell: {
     name: "Hard Shell",
-    blurb: `Your heals do half as much, but leave a shield of what they heal and ${Math.round((PASSIVE_TUNING.hardShell.shield - 1) * 100)}% more`,
+    blurb: `Your heals do half as much, but leave a shield of what they heal and ${Math.round((PASSIVE_TUNING.hardShell.shield - 1) * 100)}% more, on top of any shield they have`,
     healShield: PASSIVE_TUNING.hardShell,
   },
   far_sight: {

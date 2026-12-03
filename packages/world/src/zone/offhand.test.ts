@@ -108,6 +108,9 @@ describe("off-hand passives", () => {
     const ctx = ctxOf(state);
     expect(heal(ctx, ally, 10, { actor: "druid", what: "mend" })).toBe(5);
     expect(shieldOf(ally)).toBe(Math.round(5 * PASSIVE_TUNING.hardShell.shield));
+    // It stacks on the shield already there.
+    heal(ctx, ally, 10, { actor: "druid", what: "mend" });
+    expect(shieldOf(ally)).toBe(2 * Math.round(5 * PASSIVE_TUNING.hardShell.shield));
     // A hand up is not halved.
     const down = hero(state, "down", 6, 6);
     down.down = true;
