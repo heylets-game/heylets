@@ -3,7 +3,7 @@
 // asks the engine for the names in names.ts, most specific first.
 
 import { audio, type SeaArea, type StartedTake } from "./engine";
-import { soundName, type AttackStyle, type Fighter, type SeaSound, type TableSound, type ZoneSound } from "./names";
+import { soundName, type AttackStyle, type Fighter, type Outcome, type SeaSound, type TableSound, type ZoneSound } from "./names";
 
 /** Where on the map it happens, for distance falloff. */
 type At = { x: number; z: number } | undefined;
@@ -17,15 +17,24 @@ export const sounds = {
     audio.play(soundName.attack(ability, style), { at });
     if (actor) audio.play(soundName.attackVoice(actor), { at });
   },
-  /** `actor` is who landed it, for a critical hit's sound; without one, the side against the target is taken. */
-  impact(ability: string, style: AttackStyle, crit: boolean, target: Fighter | undefined, at: At, actor?: Fighter) {
-    audio.play(soundName.impact(ability, style), { at });
+  /**
+   * `actor` is who landed it, for a critical hit's sound; without one, the side against the target is taken. `how`: how
+   * its roll came out (Outcome): a weak one glances, and the target's voice is quieter.
+   */
+  impact(ability: string, style: AttackStyle, crit: boolean, target: Fighter | undefined, at: At, actor?: Fighter, how: Outcome = {}) {
+    audio.play(how.weak ? soundName.weakImpact(style) : soundName.impact(ability, style), { at });
     const by = actor?.side ?? (target ? (target.side === "hero" ? "enemy" : "hero") : undefined);
     if (crit && by) audio.play(soundName.crit(by), { at });
-    if (target) audio.play(soundName.hurt(target), { at, delay: 0.05 });
+    if (target) audio.play(soundName.hurt(target), { at, delay: 0.05, gainDb: how.weak ? -5 : 0 });
+    sounds.rolled(how, at);
   },
-  miss(ability: string, style: AttackStyle, at: At) {
+  miss(ability: string, style: AttackStyle, at: At, how: Outcome = {}) {
     audio.play(soundName.miss(ability, style), { at });
+    sounds.rolled(how, at);
+  },
+  /** What a blow's d20 came to, laid over it, if it is worth a sound (Outcome `moment`). */
+  rolled(how: Outcome, at: At) {
+    if (how.moment) audio.play(soundName.rolled(how.moment.what, how.moment.by), { at });
   },
   heal(ability: string, at: At) {
     audio.play(soundName.heal(ability), { at });

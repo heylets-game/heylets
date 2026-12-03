@@ -18,6 +18,9 @@ export type SynthGround = "grass" | "stone" | "wood" | "floor" | "mud" | "water"
 export type SynthCombat =
   | "blade" | "blunt" | "swing" | "arrow_loose" | "arrow_hit" | "spell_cast" | "spell_hit" | "zap" | "crit" | "crit_blade" | "crack"
   | "whiff" | "fizzle"
+  // What a d20 came to: a blow glancing off (a weak hit, a save made), a save braced for, a natural 1 to hit by a hero or
+  // an enemy, and a natural 20 on a save by a hero or an enemy.
+  | "glance" | "brace" | "fumble_hero" | "fumble_enemy" | "evade_hero" | "evade_enemy"
   | "heal" | "heal_fail"
   | "bleed" | "burn" | "stun" | "buff" | "debuff"
   | "hero_down" | "enemy_down" | "boss_down"
@@ -87,6 +90,7 @@ const STEP: Record<SynthGround, { filter: BiquadFilterType; freq: number; q: num
 const COMBAT_LENGTH: Record<SynthCombat, number> = {
   blade: 0.45, blunt: 0.4, swing: 0.28, arrow_loose: 0.4, arrow_hit: 0.3, spell_cast: 0.5, spell_hit: 0.55, zap: 0.6, crit: 1.0, crit_blade: 2.5, crack: 0.45,
   whiff: 0.25, fizzle: 0.25,
+  glance: 0.3, brace: 0.35, fumble_hero: 0.65, fumble_enemy: 0.75, evade_hero: 0.7, evade_enemy: 0.55,
   heal: 0.8, heal_fail: 0.3,
   bleed: 0.15, burn: 0.35, stun: 0.35, buff: 0.3, debuff: 0.3,
   hero_down: 0.8, enemy_down: 0.5, boss_down: 1.0,
@@ -315,6 +319,61 @@ function combat(r: Render, sound: SynthCombat) {
     case "fizzle":
       toneAt(r, t, { type: "sine", freq: 620 * p, freqTo: 260 * p, decay: 0.12, gain: v * 0.35 });
       noiseAt(r, t, { filter: "highpass", freq: 3000, decay: 0.1, gain: v * 0.15 });
+      break;
+    case "glance":
+      // A blow that connects but does not bite: a muffled thud with the top cut off, and steel scraping off steel as
+      // it skids away. Short and dry: nothing rings after it.
+      toneAt(r, t, { type: "sine", freq: 105 * p, freqTo: 60, decay: 0.09, gain: v * 0.6 });
+      noiseAt(r, t, { filter: "lowpass", freq: 420 * p, q: 0.7, decay: 0.06, gain: v * 0.55 });
+      noiseAt(r, t + 0.01, { filter: "bandpass", freq: 3400 * p, freqTo: 1300 * p, q: 6, attack: 0.01, decay: 0.13, gain: v * 0.22 });
+      break;
+    case "brace":
+      // Bracing for it: a boot scuffing as weight shifts, and a short breath let out.
+      noiseAt(r, t, { filter: "bandpass", freq: 650 * p, freqTo: 380 * p, q: 1.4, attack: 0.015, decay: 0.08, gain: v * 0.4 });
+      noiseAt(r, t + 0.05, { filter: "bandpass", freq: 1300 * p, freqTo: 600 * p, q: 0.9, attack: 0.04, decay: 0.16, gain: v * 0.16 });
+      break;
+    case "fumble_hero": {
+      // A hero's natural 1, an "oops" rather than a disaster: the weapon knocked against something with a wooden clonk,
+      // a stumble of boots catching themselves, and a soft note sagging down.
+      toneAt(r, t, { type: "triangle", freq: 430 * p, freqTo: 310 * p, decay: 0.07, gain: v * 0.4 });
+      noiseAt(r, t, { filter: "bandpass", freq: 1150 * p, q: 2.5, decay: 0.03, gain: v * 0.4 });
+      for (const [at, f] of [[0.1, 520], [0.2, 420]] as const) noiseAt(r, t + at, { filter: "bandpass", freq: f * p, q: 1.3, attack: 0.01, decay: 0.05, gain: v * 0.3 });
+      toneAt(r, t + 0.16, { type: "triangle", freq: 560 * p, freqTo: 350 * p, attack: 0.02, decay: 0.38, gain: v * 0.13, cut: 1800 });
+      break;
+    }
+    case "fumble_enemy": {
+      // An enemy's natural 1, a small reward for you: its weapon dropped with a dull clank and clattering on the
+      // ground, bouncing quicker and quieter each time, and a low, comic bwomp under it.
+      let at = t;
+      let gap = 0.11;
+      for (let i = 0; i < 4; i++) {
+        const g = v * (0.42 - i * 0.09);
+        toneAt(r, at, { type: "square", freq: (610 + r.rnd() * 60) * p, decay: 0.05, gain: g * 0.3, cut: 2600 });
+        toneAt(r, at, { type: "square", freq: (955 + r.rnd() * 80) * p, decay: 0.035, gain: g * 0.2, cut: 3200 });
+        noiseAt(r, at, { filter: "bandpass", freq: 2400 * p, q: 3, decay: 0.02, gain: g });
+        at += gap;
+        gap *= 0.65;
+      }
+      toneAt(r, t + 0.06, { type: "sawtooth", freq: 190 * p, freqTo: 85 * p, attack: 0.02, decay: 0.42, gain: v * 0.24, cut: 700 });
+      break;
+    }
+    case "evade_hero":
+      // A hero's natural 20 on a save: a quick rush of cloth as they twist clear, a bright tick as steel turns it aside,
+      // and a little rising pluck, a fourth up.
+      noiseAt(r, t, { filter: "bandpass", freq: 900 * p, freqTo: 3600 * p, q: 1.3, attack: 0.03, decay: 0.08, gain: v * 0.45 });
+      noiseAt(r, t + 0.07, { filter: "highpass", freq: 5200 * p, q: 1.2, decay: 0.015, gain: v * 0.55 });
+      toneAt(r, t + 0.07, { type: "sine", freq: 3520 * p, decay: 0.12, gain: v * 0.12 });
+      toneAt(r, t + 0.07, { type: "sine", freq: 5280 * p, decay: 0.08, gain: v * 0.06 });
+      toneAt(r, t + 0.13, { type: "triangle", freq: 1319 * p, attack: 0.004, decay: 0.16, gain: v * 0.16 });
+      toneAt(r, t + 0.22, { type: "triangle", freq: 1760 * p, attack: 0.004, decay: 0.34, gain: v * 0.16 });
+      break;
+    case "evade_enemy":
+      // An enemy's natural 20 on a save: it slips the whole of your blow. A rush of air past it, the harm puffing out
+      // into nothing, and two dull notes falling, flat.
+      noiseAt(r, t, { filter: "bandpass", freq: 2600 * p, freqTo: 700 * p, q: 1.2, attack: 0.02, decay: 0.14, gain: v * 0.4 });
+      noiseAt(r, t + 0.06, { filter: "highpass", freq: 2800 * p, q: 0.8, attack: 0.02, decay: 0.12, gain: v * 0.12 });
+      toneAt(r, t + 0.08, { type: "triangle", freq: 660 * p, decay: 0.12, gain: v * 0.2, cut: 1400 });
+      toneAt(r, t + 0.18, { type: "triangle", freq: 494 * p, freqTo: 470 * p, decay: 0.3, gain: v * 0.2, cut: 1200 });
       break;
     case "heal":
       // A soft rising chime, a different chord each take.

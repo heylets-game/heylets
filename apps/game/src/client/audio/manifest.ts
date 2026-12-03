@@ -107,6 +107,18 @@ export const AUDIO: AudioManifest = {
     // blade's shwink and a hard, dark impact, so a crit against you is felt rather than cheered.
     "impact.crit.hero": { files: "sfx/combat/crit_#", fallback: built("crit"), gainDb: -2 },
     "impact.crit.enemy": { files: "sfx/combat/crit_enemy_#", fallback: built("crit_blade"), gainDb: -2, pitch: [-1, 1], reverb: -8 },
+    // A weak hit, or a save made against a blow: played in place of the impact. It connects but does not bite, a muffled
+    // thud and a scrape with nothing ringing after; a spell's is its own hit, smaller, lower and duller.
+    "impact.weak": { files: "sfx/combat/glance_#", fallback: built("glance"), pitch: [-2, 2], volume: [-2, 0], reverb: -10 },
+    "impact.weak.magic": { files: "sfx/combat/magic_glance_#", fallback: built("spell_hit"), pitch: [-5, -3], gainDb: -7, reverb: -8 },
+    // What a d20 came to, laid over the blow once for everything one move does: a save made (a brace), a natural 1 to
+    // hit (a hero's is an "oops", an enemy's a dropped weapon clattering), and a natural 20 on a save (a hero's twists
+    // clear bright and rising; an enemy's slips yours flat and falling). A natural 1 on a save is a crit (impact.crit.*).
+    "save.made": { files: "sfx/combat/brace_#", fallback: built("brace"), gainDb: -6, pitch: [-2, 2], reverb: -12 },
+    "fumble.hero": { files: "sfx/combat/fumble_#", fallback: built("fumble_hero"), gainDb: -3, pitch: [-1, 1], reverb: -10 },
+    "fumble.enemy": { files: "sfx/combat/fumble_enemy_#", fallback: built("fumble_enemy"), gainDb: -3, pitch: [-1, 1], reverb: -8 },
+    "save.perfect.hero": { files: "sfx/combat/evade_#", fallback: built("evade_hero"), gainDb: -3, reverb: -8 },
+    "save.perfect.enemy": { files: "sfx/combat/evade_enemy_#", fallback: built("evade_enemy"), gainDb: -4, pitch: [-1, 1], reverb: -8 },
     miss: { files: "sfx/combat/miss_#", fallback: built("whiff"), pitch: [-2, 2], gainDb: -4 },
     "miss.magic": { files: "sfx/combat/fizzle_#", fallback: built("fizzle"), pitch: [-2, 2], gainDb: -4 },
     heal: { files: "sfx/combat/heal_#", fallback: built("heal") },

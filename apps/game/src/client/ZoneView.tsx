@@ -168,6 +168,7 @@ import { Logbook } from "./Logbook";
 import { Trading } from "./TradePanel";
 import { useAudioScene } from "./audio/useAudioScene";
 import { sounds } from "./audio/gameSounds";
+import type { Fighter, Outcome, RollMoment } from "./audio/names";
 import { OptionsMenu } from "./OptionsMenu";
 import { LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
@@ -307,16 +308,57 @@ function runs(events: ZoneEvent[]): { many: boolean[]; last: boolean[] } {
  */
 function cardsFor(events: ZoneEvent[], many: boolean[]): Map<number, Roll> {
   const cards = new Map<number, Roll>();
+  for (const [k, { roll, at }] of decidingRolls(events)) if (!many[at]) cards.set(k, roll);
+  return cards;
+}
+
+/**
+ * The roll that decided each blow, by the blow's index, and the roll's own index: an attack's roll or a save against
+ * harm, the next hit or miss on whoever it was rolled against before anything else is done or rolled.
+ */
+function decidingRolls(events: ZoneEvent[]): Map<number, { roll: Roll; at: number }> {
+  const out = new Map<number, { roll: Roll; at: number }>();
   events.forEach((ev, i) => {
-    if (ev.t !== "roll" || ev.roll.kind === "initiative" || many[i]) return;
+    if (ev.t !== "roll" || ev.roll.kind === "initiative") return;
     const on = ev.roll.target ?? ev.roll.id;
     for (let k = i + 1; k < events.length; k++) {
       const next = events[k];
       if (CAUSES.has(next.t) || next.t === "roll") return;
-      if ((next.t === "hit" || next.t === "miss") && next.target === on) return void cards.set(k, ev.roll);
+      if ((next.t === "hit" || next.t === "miss") && next.target === on) return void out.set(k, { roll: ev.roll, at: i });
     }
   });
-  return cards;
+  return out;
+}
+
+/** Which of the moments a d20 can come to is laid over a run's blows, when several are: the most telling. */
+const MOMENT_RANK: Record<RollMoment, number> = { perfect: 3, fumble: 2, made: 1 };
+
+/**
+ * How each blow's roll came out, for its sound (audio/names.ts Outcome), by the blow's index: whether it landed weakly,
+ * and what its d20 came to that is worth a sound over it (a save made, a natural 1 to hit, a natural 20 on a save). That
+ * is laid over one blow only of everything one move does, the most telling (MOMENT_RANK): a blast five heroes save
+ * against is heard once, not five times over. `sideOf`: whose side a unit is on.
+ */
+function outcomesFor(events: ZoneEvent[], sideOf: (id: string) => Fighter["side"] | undefined): Map<number, Outcome> {
+  const out = new Map<number, Outcome>();
+  const deciding = decidingRolls(events);
+  let best: { of: Outcome; rank: number } | null = null;
+  events.forEach((ev, i) => {
+    if (CAUSES.has(ev.t)) best = null;
+    if (ev.t !== "hit" && ev.t !== "miss") return;
+    const how: Outcome = ev.t === "hit" && ev.dice?.weak ? { weak: true } : {};
+    out.set(i, how);
+    const roll = deciding.get(i)?.roll;
+    const what: RollMoment | null = ev.t === "hit" ? (ev.dice?.weak === "save" ? "made" : null) : ev.saved ? "perfect" : roll?.kind === "attack" && roll.kept === 1 ? "fumble" : null;
+    // A natural 1 to hit is the attacker's; a save, the one who made it.
+    const by = what === "fumble" ? ev.actor : ev.target;
+    const side = what && by ? sideOf(by) : undefined;
+    if (!what || !side || (best && best.rank >= MOMENT_RANK[what])) return;
+    if (best) delete best.of.moment;
+    how.moment = { what, by: side };
+    best = { of: how, rank: MOMENT_RANK[what] };
+  });
+  return out;
 }
 
 /**
@@ -825,6 +867,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     let marchEnd = 0;
     const cards = cardsFor(events, many);
     const carried = new Set([...cards.values()]);
+    const outcomes = outcomesFor(events, (id) => [...next.units, ...from.units].find((u) => u.id === id)?.side);
 
     const draft: Picture = structuredClone(from);
     /** The thing last used, whose blows the hits and misses after it are. */
@@ -1522,6 +1565,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           if (shield && !shield.amount) target.conditions = target.conditions.filter((c) => c !== shield);
         }
         const card = cards.get(i);
+        const how = outcomes.get(i);
         // A weak hit hurts, but nothing else comes of it: what an attack's picture does once it has got through waits on this.
         const through = hit && ev.dice?.weak !== "hit";
         const marked = !hit
@@ -1593,7 +1637,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               }
             };
             if (!view) return mark();
-            return view.blow(ev.actor!, ev.target, what, { crit: hit && ev.crit, landed: hit, onImpact: landedBlow, color: mine && ABILITIES[mine.what] ? mine.look.color : undefined });
+            return view.blow(ev.actor!, ev.target, what, { crit: hit && ev.crit, landed: hit, onImpact: landedBlow, color: mine && ABILITIES[mine.what] ? mine.look.color : undefined, how });
           }
           if (fxs && from && to && target && kind === "drench") {
             // A bolt of seawater, bursting on them and spraying whoever stands beside them.
@@ -1601,7 +1645,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             const beside = draft.units.filter((u) => u.side === target.side && u.id !== target.id && u.hp > 0 && hexDistance(u.pos, target.pos) === 1).map((u) => point(u.pos, 0.6));
             cast(ev.actor!, what, to.x, to.z, () =>
               fxs.launch("bolt", from, end, color, () => {
-                view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+                view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
                 mark();
                 if (hit) fxs.drench(end, color, through ? beside : []);
               }),
@@ -1622,7 +1666,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
                 muzzle,
                 !hit ? "stuck" : haul && through ? "haul" : "reel",
                 () => {
-                  view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+                  view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
                   mark();
                 },
                 caught,
@@ -1641,7 +1685,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               to.z,
               () =>
                 fxs.hook(from, end, hand, () => {
-                  view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+                  view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
                   mark();
                 }),
               true,
@@ -1667,7 +1711,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
                   from,
                   end,
                   () => {
-                    view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+                    view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
                     mark();
                   },
                   through ? { hand: chest(ev.actor!), caught: low(ev.target) } : undefined,
@@ -1682,7 +1726,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             const end = hit ? to : to.clone().add(new THREE.Vector3(0.7, 0.5, 0.5));
             cast(ev.actor!, what, to.x, to.z, () =>
               fxs.launch(kind, from, end, color, () => {
-                view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+                view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
                 mark();
               }),
             );
@@ -1691,7 +1735,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           if (fxs && from && to && (kind === "thunder" || kind === "blade" || kind === "sound")) {
             const end = hit ? to : to.clone().add(new THREE.Vector3(0.7, 0.5, 0.5));
             const land = () => {
-              view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+              view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
               mark();
             };
             cast(ev.actor!, what, to.x, to.z, () =>
@@ -1705,7 +1749,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             const ground = point(target.pos, 0.05);
             const end = hit ? to : to.clone().add(new THREE.Vector3(0.7, 0.5, 0.5));
             const land = () => {
-              view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+              view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
               mark();
             };
             const after = () => {
@@ -1729,7 +1773,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               fxs.strike(hit ? ground : ground.clone().add(new THREE.Vector3(0.6, 0, 0.5)), color);
               if (chained !== from) fxs.spark([chained, to], color);
               if (mine) mine.hopAt = performance.now();
-              view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+              view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
               mark();
             };
             // Only the first is cast. The lightning leaps on from it by itself, each leap CHAIN_HOP_MS after the one
@@ -1739,8 +1783,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             return;
           }
           whenReached(kind === "wave" && to ? mine?.wave : undefined, to ?? new THREE.Vector3(), () => {
-            if (kind === "ground") view?.landed(ev.target, what, hit);
-            else if (kind !== "none") view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor);
+            if (kind === "ground") view?.landed(ev.target, what, hit, false, null, how);
+            else if (kind !== "none") view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
+            // Nothing swung or flew (a bomb thrown, a shove): its blow has no sound, but what its roll came to does.
+            else if (how) sounds.rolled(how, to ? { x: to.x, z: to.z } : undefined);
             mark();
           });
         });

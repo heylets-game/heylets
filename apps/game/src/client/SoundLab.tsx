@@ -40,6 +40,7 @@ const SECTIONS: [string, string[]][] = [
   ["Attacks", ["attack"]],
   ["Blows landing", ["impact"]],
   ["Misses", ["miss"]],
+  ["Rolls: saves and natural 1s", ["save", "fumble"]],
   ["Heals", ["heal"]],
   ["Effects", ["effect", "tick"]],
   ["Going down", ["down", "enemy", "hero"]],

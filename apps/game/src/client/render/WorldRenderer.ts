@@ -70,7 +70,7 @@ import { bedsSig } from "./places/garden";
 import { SQRT3, UP, hexToWorld, placeOf, yawOf } from "./places/placing";
 import { buildHexGrid, disposeHexGrid } from "./hexGrid";
 import { nearWater, openEar, sounds } from "../audio/gameSounds";
-import type { AttackStyle, Fighter } from "../audio/names";
+import type { AttackStyle, Fighter, Outcome } from "../audio/names";
 import { PUFFS, footfalls, stepGround, worldToHex, type PuffLook } from "./footsteps";
 import { badgeTexture, badgesKey, bubbleTexture, markTexture, fxTexture, labelTexture, lookFor, plateFontsReady, plateKey, sleepZTexture, spriteKey, textTexture, type Badge, type FxKind, type PlateStats, type PlateTone } from "./sprites";
 
@@ -2424,15 +2424,15 @@ export class WorldRenderer {
 
   /**
    * One blow or shot from one unit at another, named for its look and sound. `onImpact` runs as it lands (or flies
-   * wide). `color` tints a blow's slash (a critical one is gold whatever it is).
+   * wide). `color` tints a blow's slash (a critical one is gold whatever it is). `how`: how its roll came out, for its sound.
    */
-  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string } = {}) {
+  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome } = {}) {
     const style = attackStyle(name);
     this.attack(actorId, targetId, name, !!opts.crit, () => {
       if (opts.landed) {
-        sounds.impact(name, style, !!opts.crit, this.fighter(targetId), this.spot(targetId), this.fighter(actorId));
+        sounds.impact(name, style, !!opts.crit, this.fighter(targetId), this.spot(targetId), this.fighter(actorId), opts.how);
         this.recoil(targetId, actorId, opts.crit ? 0.6 : 0.38);
-      } else sounds.miss(name, style, this.spot(targetId));
+      } else sounds.miss(name, style, this.spot(targetId), opts.how);
       opts.onImpact?.();
     }, !!opts.landed, opts.color);
   }
@@ -2690,12 +2690,12 @@ export class WorldRenderer {
     if (unit && !unit.lying) unit.figure.guard();
   }
 
-  /** That shot or spell arriving: the sound of it landing on its target, or going wide. */
-  landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null) {
+  /** That shot or spell arriving: the sound of it landing on its target, or going wide. `how`: how its roll came out, for its sound. */
+  landed(targetId: string, name: string, hit: boolean, crit = false, fromId: string | null = null, how?: Outcome) {
     if (hit) {
-      sounds.impact(name, attackStyle(name), crit, this.fighter(targetId), this.spot(targetId), fromId ? this.fighter(fromId) : undefined);
+      sounds.impact(name, attackStyle(name), crit, this.fighter(targetId), this.spot(targetId), fromId ? this.fighter(fromId) : undefined, how);
       this.recoil(targetId, fromId, crit ? 0.5 : 0.3);
-    } else sounds.miss(name, attackStyle(name), this.spot(targetId));
+    } else sounds.miss(name, attackStyle(name), this.spot(targetId), how);
   }
 
   /** Text rising off a unit: damage, healing, a condition's name. */

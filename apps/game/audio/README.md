@@ -29,6 +29,8 @@ The game asks for sounds by name, most specific first, and plays the first one t
 | `footstep.<ground>` → `footstep` | A foot lands. Ground is `plains`, `forest`, `hills`, `cobble`, `dock`, `mud`, `floor`, `rampart`. |
 | `attack.<ability>` → `attack.<melee\|ranged\|magic>` → `attack` | An attack sets off. |
 | `impact.<ability>` → `impact.<style>` → `impact` | A blow lands. On a critical hit `impact.crit.<hero\|enemy>` is laid over it, by the side that landed it. |
+| `impact.weak.<style>` → `impact.weak` | A blow lands weakly, as a weak hit or through a save made. Played in place of the impact: it connects but does not bite. |
+| `save.made`, `fumble.<hero\|enemy>`, `save.perfect.<hero\|enemy>` | What a d20 came to, laid over the blow, by the side that rolled it: a save made, a natural 1 to hit, a natural 20 on a save. Heard once for everything one move does (the most telling, if a blast catches several). A natural 1 on a save is a critical hit, and plays `impact.crit.<side>` of whoever dealt it. Each is built in (`synth/combat/brace`, `fumble_hero`, `fumble_enemy`, `evade_hero`, `evade_enemy`) until recorded. |
 | `miss.<ability>` → `miss.<style>` → `miss` | An attack misses. |
 | `hero.<class>.<attack\|hurt\|down>` → `hero.<…>` | A hero's voice. |
 | `enemy.<kind>.<attack\|hurt\|down>` → `enemy.<…>` | An enemy's voice, such as `enemy.wolf.attack`. |
