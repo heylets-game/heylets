@@ -12,7 +12,8 @@
 //   Audio/visual  open the model preview, a stage for trying any figure's
 //                 animations (FigureLab.tsx), or the sound lab, every sound
 //                 in the game to search and play (SoundLab.tsx), or (local dev only)
-//                 go to the fight UI lab (zone/FightUiLab.tsx); hold the time of day and the
+//                 go to the fight UI lab (zone/FightUiLab.tsx) or the
+//                 wardrobe lab (WardrobeLab.tsx); hold the time of day and the
 //                 weather where you want them, and see what the audio engine
 //                 is doing. Your own tab only.
 //   Characters/Items  set your hero's level (or the whole party's); add gold to your hero's purse, or take it away; put a
@@ -224,6 +225,15 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
                   <p className="muted">The turn bar, turn order, combat log, roll card and loot window with made-up data, and a button for each state they can be in.</p>
                   <div className="dev-row">
                     <button className="small primary" onClick={() => (location.hash = "#lab/fightui")}>Open the fight UI lab</button>
+                  </div>
+                </DevSection>
+              )}
+              {/* Like the fight UI lab, built into local dev alone (App.tsx). */}
+              {import.meta.env.DEV && (
+                <DevSection id="av.wardrobe" title="Wardrobe" open>
+                  <p className="muted">Every armor and trinket piece on a hero beside its icons, slot by slot, to hold each look up against its name.</p>
+                  <div className="dev-row">
+                    <button className="small primary" onClick={() => (location.hash = "#lab/wardrobe")}>Open the wardrobe lab</button>
                   </div>
                 </DevSection>
               )}
