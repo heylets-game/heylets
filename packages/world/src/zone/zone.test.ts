@@ -4536,7 +4536,7 @@ describe("the Sage's stars", () => {
     for (const id of foes.slice(0, 2)) unit(state, id).conditions.push({ kind: "guiding_light", rounds: 3 });
     const ap = state.encounter!.budgets.ann.ap;
     state = must(state, cast("new_moon"));
-    expect(state.encounter!.budgets.ann.ap).toBe(ap - ACTION_AP);
+    expect(state.encounter!.budgets.ann.ap).toBe(ap - 3);
     expect(unit(state, "ann").cooldowns.new_moon).toBe(5);
     for (const id of foes.slice(0, 2)) {
       expect(has(state, id, "guiding_light")).toBe(false);

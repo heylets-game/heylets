@@ -617,7 +617,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Sage class abilities
   falling_star: spell(7, { cooldown: 4, ignites: true, guide: GUIDING_LIGHT.rounds, scales: [growsWith("damage", "wis"), ...dotScales("target_effect.tick", "burning", "wis", "int_stat")] }),
   constellation: { cost: 2, reach: "spell", range: 5, shape: "blast", radius: 0, cooldown: 3, guide: GUIDING_LIGHT.rounds, constellation: CONSTELLATION, scales: [growsWith("damage", "wis")] },
-  new_moon: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 5, newMoon: true, scales: [growsWith("damage", "wis", "int_stat")] },
+  new_moon: { cost: 3, reach: "spell", range: 0, shape: "self", cooldown: 5, newMoon: true, scales: [growsWith("damage", "wis", "int_stat")] },
   chart_a_course: { cost: 1, reach: "spell", range: CHART.range, shape: "blast", radius: 0, cooldown: 3, chart: CHART },
   north_star: mend(6, { cooldown: 4, guide: GUIDING_LIGHT.rounds, northStar: NORTH_STAR, starlitTick: EFFECT_TICK.burning, scales: [growsWith("damage", "wis"), ...dotScales("starlitTick", "burning", "wis", "int_stat")] }),
   // Warden
