@@ -5038,13 +5038,13 @@ describe("the Warlock's drowning", () => {
     expect(fails(state, { ...use("red_sky_at_morning", { at: at(11, 6) }) })).toMatch(/Out of range/);
   });
 
-  it("Unholy Waters: a Bonus action, 5 hexes, 2 turns to wait; water over 7 hexes, but fire under each enemy in them", () => {
+  it("Unholy Waters: an Action, 5 hexes, 2 turns to wait; water over 7 hexes, but fire under each enemy in them", () => {
     let { state, foes } = party([at(8, 6), at(9, 6)], { bo: at(7, 6) });
     // Water already under one of them: it still comes up burning.
     state = paint(state, "water", [at(9, 6)]);
     const events: ZoneEvent[] = [];
     state = must(state, use("unholy_waters", { at: at(8, 6) }), events);
-    expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
+    expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - ACTION_AP });
     expect(unit(state, "ann").cooldowns.unholy_waters).toBe(3);
     const kind = (p: HexPos) => state.surfaces[posKey(p)]?.kind;
     expect(kind(at(8, 6))).toBe("fire");

@@ -664,7 +664,6 @@ export const TACTICS: Record<string, Tactic> = {
   },
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, redSky: RED_SKY }),
   unholy_waters: spell(5, {
-    cost: 1,
     shape: "blast",
     radius: 1,
     cooldown: 3,
