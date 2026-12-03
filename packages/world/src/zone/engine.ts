@@ -20,7 +20,12 @@ import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeF
  * a hero's ability by its id (Blow `what`), an enemy's by its (Blow `ability`: its tier-1 damage; an Earthquake's
  * aftershock counts as the Earthquake). 0 for a blow from no ability.
  */
-const blowBase = (blow: Blow): number => (blow.ability ? ENEMY_ABILITIES[blow.ability]?.damage : undefined) ?? ABILITIES[blow.what]?.damage ?? 0;
+const blowBase = (blow: Blow): number =>
+  (blow.ability ? ENEMY_ABILITIES[blow.ability]?.damage : undefined) ??
+  // Something thrown (`throw:<item>`): its own base damage (kit.ts ThrowableDef `damage`), as an ability's.
+  (blow.what.startsWith("throw:") ? THROWABLES[blow.what.slice(6) as Throwable]?.damage : undefined) ??
+  ABILITIES[blow.what]?.damage ??
+  0;
 import { songDefence, songHit, windward } from "./song";
 import type { TurnBegun } from "./metrics";
 import type { Budget, Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";

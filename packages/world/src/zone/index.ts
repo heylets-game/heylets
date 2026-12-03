@@ -78,6 +78,7 @@ export {
   BONUS_AP,
   ITEM_AP,
   POTION_PCT,
+  POTION_DRINK_PCT,
   ENEMY_KIT,
   ENEMY_BURST,
   abilityStrikes,

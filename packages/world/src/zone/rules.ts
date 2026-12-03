@@ -40,7 +40,7 @@ export const WEAK_SHARE = 0.2;
  * What each stat does for every hero, whatever they fight with, on how a blow lands (landing): `pct` percent of the
  * base damage of the ability the blow is from (its AbilityDef `damage`, before stats grow it; an enemy's, its
  * tier-1 damage) for every point, rounded down. So a strong blow and a weak one get as much of their size from it, at
- * every tier. One row a stat, so a stat's job is changed here alone. A blow from no ability (a thrown flask) has none.
+ * every tier. One row a stat, so a stat's job is changed here alone. A thrown flask counts its own base damage (kit.ts ThrowableDef `damage`); a blow from neither has none.
  *
  * Set on 2026-12-02 to come to what each did before, a flat 1 for every so many points, at tier 1: against a base of
  * 5 for the bonuses (most heroes' everyday attacks) and 10 for the reductions (about what enemies' are).

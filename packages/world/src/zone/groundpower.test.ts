@@ -100,11 +100,10 @@ describe("ground grown by its maker", () => {
     expect(tiles.some((t) => t.kind === "fire") && tiles.some((t) => t.kind === "water")).toBe(true);
   });
 
-  it("the poison flask's pool hurts more with Dexterity, and acid hits harder with Agility, against a save no stat moves", () => {
+  it("the poison flask's pool hurts more with Dexterity, and acid hits harder with Agility", () => {
     const thrower = { stats: { str: 5, int_stat: 5, vit: 5, agi: 10, dex: 20, wis: 5 }, level: 1 };
     expect(throwableFor(thrower, THROWABLES.poison).ground).toEqual({ damage: 2 });
     const acid = throwableFor(thrower, THROWABLES.acid);
-    expect(THROWABLES.acid.save).toBe(13);
     expect(rangeAverage(acid.damage!)).toBeGreaterThan(THROWABLES.acid.damage!);
   });
 

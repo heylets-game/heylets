@@ -889,8 +889,10 @@ export const ITEM_AP = { drink: BONUS_AP, throw: ACTION_AP, light: BONUS_AP, sto
 export const JUMP_UP = 2;
 export const JUMP_DOWN = 2;
 /** What a healing potion heals: all of it when drunk or at the heart of where it lands, half of it on the hexes around. */
-/** A healing potion: the share of each one's own max HP it heals, as a percentage (ThrowableDef `healPct`). */
-export const POTION_PCT = 25;
+/** A healing potion thrown: the share of each one's own max HP it heals, as a percentage (ThrowableDef `healPct`). */
+export const POTION_PCT = 20;
+/** A healing potion drunk: the share of the drinker's own max HP it heals, as a percentage (ThrowableDef `drinkPct`). */
+export const POTION_DRINK_PCT = 33;
 
 // ---------- throwables ----------
 
@@ -902,7 +904,7 @@ export interface ThrowableDef {
   /** How far from where it lands it reaches. */
   radius: number;
   surface?: { kind: SurfaceKind; rounds: number };
-  /** Damage to everyone caught in it; an Agility save makes it a weak hit. */
+  /** Damage to everyone caught in it; a save against the thrower's save DC (as their abilities ask) makes it a weak hit. */
   damage?: number;
   /** Healing to everyone caught in it: in full on the hex it lands on, and half of that on the hexes around. */
   heal?: number;
@@ -911,14 +913,14 @@ export interface ThrowableDef {
    * caught in it's, wherever they stand in it. It grows with nobody.
    */
   healPct?: number;
+  /** Healing when drunk, as a share of the drinker's own max HP, a percentage: `healPct` unless said. */
+  drinkPct?: number;
   /** Can be drunk instead of thrown, for 1 AP: its healing, in full, for the drinker alone. */
   drink?: boolean;
   /** Left on everyone caught in it who fails the Agility save. */
   condition?: { kind: Condition; rounds: number };
   /** A torch: lit and held in the off hand instead of drunk, and thrown it lies burning where it lands (light.ts). */
   light?: boolean;
-  /** What the save against it must reach, whoever throws it (THROW_SAVE unless said). */
-  save?: number;
   /** What the ground it leaves is grown by, before `scales` grow it (Tactic `ground`). */
   ground?: GroundPower;
   /**
@@ -930,7 +932,7 @@ export interface ThrowableDef {
 }
 
 export const THROWABLES: Record<Throwable, ThrowableDef> = {
-  healing: { name: "Healing potion", blurb: `Drink it, or throw it: it heals ${POTION_PCT}% of the max HP of whoever drinks it, or of everyone on the hexes it splashes, each their own.`, radius: 1, healPct: POTION_PCT, drink: true },
+  healing: { name: "Healing potion", blurb: `Drink it to heal ${POTION_DRINK_PCT}% of your max HP, or throw it to heal everyone on the hexes it splashes ${POTION_PCT}% of their own.`, radius: 1, healPct: POTION_PCT, drinkPct: POTION_DRINK_PCT, drink: true },
   poison: {
     name: "Poison flask",
     blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it, more with your Dexterity. Fire sets it off.",
@@ -946,13 +948,12 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
     radius: 1,
     damage: 3.5,
     surface: { kind: "fire", rounds: 2 },
-    save: 13,
     // Its blast, its fire's hex and that fire's Burning: each grown by Dexterity and Agility, as any two-stat number is.
     scales: [growsWith("damage", "dex", "agi"), growsWith("ground.damage", "dex", "agi"), growsWith("ground.tick", "dex", "agi")],
   },
   oil: { name: "Oil flask", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
   water: { name: "Water skin", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: 3 } },
-  acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. It hurts more with your Agility. No pool is left behind.", radius: 1, damage: 3.5, condition: { kind: "exposed", rounds: 2 }, save: 13, scales: [{ what: "damage", by: "agi", share: STAT_GROWTH }] },
+  acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. It hurts more with your Agility. No pool is left behind.", radius: 1, damage: 3.5, condition: { kind: "exposed", rounds: 2 }, scales: [{ what: "damage", by: "agi", share: STAT_GROWTH }] },
   slime: { name: "Slime flask", blurb: "Leaves a sticky slick for 3 rounds: it costs a step more to cross and slows whoever walks into it.", radius: 1, surface: { kind: "slime", rounds: 3 } },
   torch: { name: "Torch", blurb: "Light it to hold in your off hand (1 AP) and see in the dark, with your shield set aside. Thrown, it lies burning where it lands, and sets oil alight.", radius: 0, light: true },
 };

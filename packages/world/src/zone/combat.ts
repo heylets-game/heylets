@@ -29,7 +29,6 @@ import { SHANTIES, joinable, shantyOf, songDamagePct, songMove, windward } from 
 import { constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
 
 /** What a thrown bomb's blast is saved against. */
-const THROW_SAVE = 12;
 
 export interface Aim {
   target?: string;
@@ -2066,7 +2065,8 @@ export function drinkItem(ctx: Ctx, unit: Unit, item: Throwable): void {
   const def = THROWABLES[item];
   unit.items[item] = carried(unit, item) - 1;
   ctx.events.push({ t: "used", id: unit.id, what: `drink:${item}`, name: def.name });
-  if (def.healPct) heal(ctx, unit, shareOfMax(unit, def.healPct), { actor: unit.id, what: `drink:${item}` });
+  const pct = def.drinkPct ?? def.healPct;
+  if (pct) heal(ctx, unit, shareOfMax(unit, pct), { actor: unit.id, what: `drink:${item}` });
   else if (def.heal) {
     const rolled = rollShown(ctx.rng, rangeFor(def.heal));
     heal(ctx, unit, rolled.total, { actor: unit.id, what: `drink:${item}`, dice: rolled });
@@ -2122,7 +2122,8 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
   if (thrown.damage) {
     const dice = rollShown(ctx.rng, thrown.damage);
     saveAgainst(ctx, inIt.filter((c) => !c.down), {
-      stat: "agi", dc: def.save ?? THROW_SAVE, label: def.name, dice,
+      // Saved against as the thrower's own abilities are: their save DC, gear and all.
+      stat: "agi", dc: saveDc(unit), label: def.name, dice,
       blow: { actor: unit.id, what: `throw:${item}` },
       // What it leaves on them (acid's holes) only sticks to those who did not dodge it.
       after: (u, how) => {
