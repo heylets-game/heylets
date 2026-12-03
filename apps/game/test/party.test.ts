@@ -115,6 +115,23 @@ describe("a party of an account's heroes", () => {
     expect(await partyOf(db, second)).toEqual([first]);
   });
 
+  it("keeps the party together when someone else joins another world", async () => {
+    const { db, sql, app, first, second } = await threeHeroes("stranger@example.com");
+    await app.call("/api/party/add", { id: second });
+    const other = appFor(db);
+    await other.call("/api/auth/sign-up/email", { email: "stranger2@example.com", password: "a long password", name: "stranger" });
+    const stranger = (await other.whoami()).id;
+    giveHero(sql, stranger, "Stranger");
+    inWorld(sql, stranger, "WORLDC");
+    // The last to join any world, whatever the clock said.
+    sql.prepare("UPDATE crew_members SET joined_at = joined_at + 60000 WHERE player_id = ?").run(stranger);
+
+    expect(await partyOf(db, first)).toEqual([second]);
+    const listed = (await app.call("/api/heroes")).data as { heroes: { id: string; crew: { id: string } | null }[] };
+    expect(listed.heroes.find((h) => h.id === first)?.crew?.id).toBe("WORLDA");
+    expect(listed.heroes.find((h) => h.id === second)?.crew?.id).toBe("WORLDA");
+  });
+
   it("takes at most four heroes, the one being played among them", async () => {
     const { db, sql, app, first, second, third } = await threeHeroes("four@example.com");
     const more: string[] = [];

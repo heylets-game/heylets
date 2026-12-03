@@ -145,9 +145,11 @@ export const statsOf = (c: CharacterRow): Stats => statsFrom((k) => c[k]);
 /**
  * SQL for the world (crew id) a player is in now, with `param` the placeholder for their id: the one they last went
  * into (players.current_crew_id) while they still belong to it, else the one they joined most recently. Null if none.
+ * `param` may be a column of the query around it (`p.id`), so the names in here are ones no other query uses: an inner
+ * `p` would be taken for the outer one, and every hero would be in whichever world anyone joined last.
  */
 export const currentCrewSql = (param: string) =>
-  `(SELECT m.crew_id FROM crew_members m LEFT JOIN players p ON p.id = m.player_id WHERE m.player_id = ${param} ORDER BY m.crew_id = p.current_crew_id DESC, m.joined_at DESC LIMIT 1)`;
+  `(SELECT cur_m.crew_id FROM crew_members cur_m LEFT JOIN players cur_p ON cur_p.id = cur_m.player_id WHERE cur_m.player_id = ${param} ORDER BY cur_m.crew_id = cur_p.current_crew_id DESC, cur_m.joined_at DESC LIMIT 1)`;
 
 // ---------- a home in each world ----------
 // A hero's hut, its furniture (and so what its chests hold) and its garden are theirs in one world (huts.crew_id,
