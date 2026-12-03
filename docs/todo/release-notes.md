@@ -9,7 +9,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   "Gear: a … leans to …, with extras to …" line (gear has no extras now), "a piece's special power… pays for itself
   out of the piece's stat points" and "common pieces have no traits, and the strongest traits only come on the
   rarest gear" (no trait budget; one trait per piece above common), and the shields' lines (they have the Shield
-  passive in place of their extras). Some contradict a later line (Chain Lightning, Hornpipe's Rally, the Lively Shanty (0dcee7bb says it grows with Intelligence; 04de482b makes it a flat 10%), the sunken
+  passive in place of their extras). Some contradict a later line (Chain Lightning, Hornpipe's Rally, the Lively Shanty (0dcee7bb says it grows with Intelligence; 04de482b makes it a flat 10%), falls and knocks (0dcee7bb says a share of max HP; 71a4c197 grows them with whoever caused them), the sunken
   sailors, the fire bomb, Dexterity's critical hits, ice on the ground growing with the map's tier: the save
   against it never grows now). Pushed commits can't be reworded, so when the branch merges, write the notes yourself
   (`gh pr merge --squash --subject "…" --body "Release-note: …"`), or override the squash commit in
