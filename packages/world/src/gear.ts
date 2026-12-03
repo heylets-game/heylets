@@ -18,7 +18,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
 import { STAT_KEYS, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, TRAITS, extraText, gearRating, traitAt, pickFavoured, ratingSpent, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_TRAITS, TRAITS, extraText, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -132,6 +132,8 @@ export interface Base extends GearProfile {
   min?: Rarity;
   /** What it does held in the off hand (GEAR_PASSIVES). Only for off-hand bases. */
   offhandPassive?: GearPassive;
+  /** The older base it is drawn as on a hero (by ref), while it has no model of its own (drawnAs, lookOf). */
+  look?: string;
 }
 
 /** What pieces of a weapon can be made with (GearProfile), and how it is held. */
@@ -272,21 +274,21 @@ export function traitsOf(worn: ItemDef[]): Traits {
   return out;
 }
 
-/** The classes that wear armor: the Paladin and the Warden. Every other class favours clothing. */
-const ARMOR_CLASSES = ["qa_paladin", "sre_warden"] as const;
-const CLOTHING_CLASSES = HERO_CLASSES.map((c) => c.id).filter((id) => !(ARMOR_CLASSES as readonly string[]).includes(id));
-/** Body armor: +3 Defence, a point more from epic up, favoured by the armor classes. */
-const ARMOR: GearProfile = { typeBonus: { defence: [3, 3, 3, 4, 4] }, favours: ARMOR_CLASSES };
-/** Body clothing: +1 Defence, a point more from epic up, and +1 to saves, favoured by every other class. */
-const CLOTHING: GearProfile = { typeBonus: { defence: [1, 1, 1, 2, 2], saves: 1 }, favours: CLOTHING_CLASSES };
-/** A helmet (armor on the head): +1 Defence and +1 to saves, a point more to saves from epic up, favoured by the armor classes. */
-const HELMET: GearProfile = { typeBonus: { defence: 1, saves: [1, 1, 1, 2, 2] }, favours: ARMOR_CLASSES };
-/** A hat (clothing on the head): +2 to saves, a point more from epic up. Each hat names the classes it favours itself. */
+/**
+ * Body armor: +3 Defence, a point more from epic up. Armor and clothing differ only in their type bonus: which classes
+ * a piece favours comes from its shape (gearstats.ts shaped), and the shapes worn by the Paladin and the Warden are
+ * made as armor in the body, head and legs.
+ */
+const ARMOR: GearProfile = { typeBonus: { defence: [3, 3, 3, 4, 4] } };
+/** Body clothing: +1 Defence, a point more from epic up, and +1 to saves. */
+const CLOTHING: GearProfile = { typeBonus: { defence: [1, 1, 1, 2, 2], saves: 1 } };
+/** A helmet (armor on the head): +1 Defence and +1 to saves, a point more to saves from epic up. */
+const HELMET: GearProfile = { typeBonus: { defence: 1, saves: [1, 1, 1, 2, 2] } };
+/** A hat (clothing on the head): +2 to saves, a point more from epic up. */
 const HAT: GearProfile = { typeBonus: { saves: [2, 2, 2, 3, 3] } };
-/** Greaves (armor on the legs): +2 Defence, a point more from epic up, favoured by the armor classes. */
-const GREAVES: GearProfile = { typeBonus: { defence: [2, 2, 2, 3, 3] }, favours: ARMOR_CLASSES };
-/** Pants (clothing on the legs): +1 to saves and +1 Initiative, a point more Initiative from epic up. Each pair names
- *  the classes it favours itself. */
+/** Greaves (armor on the legs): +2 Defence, a point more from epic up. */
+const GREAVES: GearProfile = { typeBonus: { defence: [2, 2, 2, 3, 3] } };
+/** Pants (clothing on the legs): +1 to saves and +1 Initiative, a point more Initiative from epic up. */
 const PANTS: GearProfile = { typeBonus: { saves: 1, initiative: [1, 1, 1, 2, 2] } };
 /** Heavy boots: +1 to saves and +1 Initiative, a point more Initiative from epic up. */
 const HEAVY_BOOTS: GearProfile = { typeBonus: { saves: 1, initiative: [1, 1, 1, 2, 2] } };
@@ -296,87 +298,148 @@ const SHOES: GearProfile = { typeBonus: { initiative: [2, 2, 2, 3, 3] } };
 const TRINKET: GearProfile = { typeBonus: { saves: [2, 2, 2, 3, 3] } };
 /** A crown: +3 to saves, favoured by every class. */
 const CROWN: GearProfile = { typeBonus: { saves: 3 }, favours: HERO_CLASSES.map((c) => c.id) };
+/** A shield: +2 Defence, and its passive (GEAR_PASSIVES shield). */
+const SHIELD: Partial<Base> = { typeBonus: { defence: 2 }, offhandPassive: "shield" };
 
-const BASES: Record<Exclude<Slot, "main_hand">, Base[]> = {
+/**
+ * A base with no art of its own yet, drawn as `look` (an older base, by ref) and shown with its icon. A stopgap, so
+ * that a piece can drop before it is drawn: give it its own icon and model and take the look away (TODO.md, Gear).
+ */
+const drawnAs = (look: string, icon: string): Pick<Base, "look" | "icon"> => ({ look, icon });
+
+/**
+ * Every armor and trinket base, by slot. Each is made in one of the shapes (gearstats.ts GEAR_SHAPES), which sets its
+ * stats and the classes it favours; every slot has a base of every shape that can be worn there (gear.test.ts checks
+ * each class has three it can find from common). The pieces that come only at a rarer floor, with the trait they are
+ * named for, are on top of those.
+ */
+const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
   off_hand: [
-    {
-      ref: "buckler",
-      name: "Barrel-Lid Buckler",
-      icon: "round-shield",
-      stats: { vit: "very_high", str: "medium", agi: "low" },
-      typeBonus: { defence: 2 },
-      offhandPassive: "shield",
-      favours: ["qa_paladin", "sre_warden"],
-    },
-    {
-      ref: "firewall",
-      name: "Seawall Shield",
-      icon: "shield",
-      stats: { vit: "very_high", str: "medium" },
-      typeBonus: { defence: 2 },
-      offhandPassive: "shield",
-      favours: ["qa_paladin", "sre_warden"],
-    },
+    { ref: "firewall", name: "Seawall Shield", icon: "shield", shape: "str_vit", ...SHIELD },
+    { ref: "buckler", name: "Barrel-Lid Buckler", icon: "round-shield", shape: "vit_str", ...SHIELD },
+    // Off-hand pieces still to have a passive and a type bonus chosen (TODO.md, Gear).
+    { ref: "hatch_shield", name: "Hatch-Cover Shield", ...drawnAs("firewall", "shield"), shape: "str_vit_even" },
+    { ref: "signal_lantern", name: "Signal Lantern", ...drawnAs("buckler", "round-shield"), shape: "wis_vit" },
+    { ref: "lifebuoy", name: "Lifebuoy", ...drawnAs("buckler", "round-shield"), shape: "vit_wis" },
+    { ref: "conch", name: "Conch Shell", ...drawnAs("buckler", "round-shield"), shape: "wis_agi" },
+    { ref: "spyglass", name: "Spyglass", ...drawnAs("buckler", "round-shield"), shape: "wis_int" },
+    { ref: "bottled_storm", name: "Bottled Storm", ...drawnAs("buckler", "round-shield"), shape: "int_dex" },
+    { ref: "doubloon", name: "Cursed Doubloon", ...drawnAs("buckler", "round-shield"), shape: "dex_int" },
+    { ref: "message_bottle", name: "Message in a Bottle", ...drawnAs("buckler", "round-shield"), shape: "int_vit" },
+    { ref: "tambourine", name: "Tambourine", ...drawnAs("buckler", "round-shield"), shape: "int_agi" },
+    { ref: "hand_drum", name: "Hand Drum", ...drawnAs("buckler", "round-shield"), shape: "agi_int" },
   ],
   body: [
-    { ref: "hauberk", name: "Hauberk of Calm Seas", icon: "chest-armor", stats: { vit: "very_high", str: "low", agi: "low" }, ...ARMOR },
-    { ref: "greatcoat", name: "Oilskin Greatcoat", icon: "oilskin-coat", stats: { vit: "high", int_stat: "medium", agi: "medium" }, ...CLOTHING },
+    { ref: "hauberk", name: "Hauberk of Calm Seas", icon: "chest-armor", shape: "str_vit", ...ARMOR },
     // The diving set (with the Diving Helm): riveted iron and brass, as worn on the sea floor.
-    { ref: "diving_plate", name: "Diver's Plate", icon: "diving-plate", stats: { vit: "very_high", str: "low" }, ...ARMOR },
-    { ref: "jersey", name: "Striped Jersey", icon: "striped-jersey", stats: { vit: "medium", agi: "medium", dex: "low", int_stat: "low" }, ...CLOTHING },
-    { ref: "jerkin", name: "Leather Jerkin", icon: "leather-jerkin", stats: { vit: "medium", agi: "medium", dex: "medium" }, ...CLOTHING },
-    { ref: "gambeson", name: "Quilted Gambeson", icon: "gambeson", stats: { vit: "high", agi: "medium", wis: "low" }, ...ARMOR },
-    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", stats: { vit: "high", agi: "low" }, ...CLOTHING, min: "rare", traits: traitsFrom("rare", ["fireproof"]) },
-    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", stats: { vit: "very_high", str: "medium" }, ...ARMOR, min: "epic", traits: traitsFrom("epic", ["thorns"]) },
-    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", stats: { dex: "high", agi: "high", vit: "low" }, ...CLOTHING, min: "legendary", traits: traitsFrom("legendary", ["ghostly"]) },
+    { ref: "diving_plate", name: "Diver's Plate", icon: "diving-plate", shape: "vit_str", ...ARMOR },
+    { ref: "brigandine", name: "Boarding Brigandine", ...drawnAs("hauberk", "chest-armor"), shape: "str_vit_even", ...ARMOR },
+    { ref: "keepers_coat", name: "Lightkeeper's Coat", ...drawnAs("greatcoat", "oilskin-coat"), shape: "wis_vit", ...CLOTHING },
+    { ref: "gambeson", name: "Quilted Gambeson", icon: "gambeson", shape: "vit_wis", ...ARMOR },
+    { ref: "kelp_robe", name: "Kelpweave Robe", ...drawnAs("jerkin", "leather-jerkin"), shape: "wis_agi", ...CLOTHING },
+    { ref: "star_robe", name: "Stargazer's Robe", ...drawnAs("greatcoat", "oilskin-coat"), shape: "int_wis", ...CLOTHING },
+    { ref: "storm_mantle", name: "Stormcaller's Mantle", ...drawnAs("greatcoat", "oilskin-coat"), shape: "int_dex", ...CLOTHING },
+    { ref: "frock_coat", name: "Smuggler's Frock Coat", ...drawnAs("jerkin", "leather-jerkin"), shape: "dex_int", ...CLOTHING },
+    { ref: "greatcoat", name: "Oilskin Greatcoat", icon: "oilskin-coat", shape: "int_vit", ...CLOTHING },
+    { ref: "doublet", name: "Minstrel's Doublet", ...drawnAs("jersey", "striped-jersey"), shape: "int_agi", ...CLOTHING },
+    { ref: "jersey", name: "Striped Jersey", icon: "striped-jersey", shape: "agi_int", ...CLOTHING },
+    { ref: "jerkin", name: "Leather Jerkin", icon: "leather-jerkin", shape: "dex_agi", ...CLOTHING },
+    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", shape: "vit_wis", ...CLOTHING, min: "rare", traits: traitsFrom("rare", ["fireproof"]) },
+    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", shape: "vit_str", ...ARMOR, min: "epic", traits: traitsFrom("epic", ["thorns"]) },
+    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", shape: "agi_dex", ...CLOTHING, min: "legendary", traits: traitsFrom("legendary", ["ghostly"]) },
   ],
   helmet: [
-    { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm", stats: { vit: "high", str: "medium", wis: "low" }, ...HELMET },
-    { ref: "hood", name: "Squall Hood", icon: "hood", stats: { int_stat: "high", dex: "medium", agi: "medium", wis: "low" }, ...HAT, favours: ["devops_mage", "staff_sage", "data_warlock", "refactor_rogue"] },
-    { ref: "visor", name: "Spyglass Visor", icon: "brutal-helm", stats: { int_stat: "high", dex: "low", agi: "low", wis: "medium" }, ...HAT, favours: ["devops_mage", "staff_sage", "data_warlock", "refactor_rogue", "backend_druid"] },
-    { ref: "tricorn", name: "Tricorn", icon: "tricorn", stats: { wis: "high", int_stat: "low", agi: "low" }, ...HAT, favours: ["backend_druid", "staff_sage"] },
-    { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat", stats: { wis: "high", agi: "low", str: "low" }, ...HAT, favours: ["qa_paladin", "backend_druid", "staff_sage"] },
-    { ref: "bandana", name: "Bandana", icon: "bandana", stats: { dex: "high", agi: "medium" }, ...HAT, favours: ["frontend_bard", "refactor_rogue", "devops_mage", "data_warlock"] },
+    { ref: "boarding_helm", name: "Boarding Helm", ...drawnAs("hardhat", "heavy-helm"), shape: "str_vit", ...HELMET },
+    { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm", shape: "vit_str", ...HELMET },
+    { ref: "kettle_helm", name: "Kettle Helm", ...drawnAs("hardhat", "heavy-helm"), shape: "str_vit_even", ...HELMET },
+    { ref: "keepers_cap", name: "Lightkeeper's Cap", ...drawnAs("tricorn", "tricorn"), shape: "wis_vit", ...HAT },
+    { ref: "souwester", name: "Sou'wester", ...drawnAs("sun_hat", "sun-hat"), shape: "vit_wis", ...HAT },
+    { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat", shape: "wis_agi", ...HAT },
+    { ref: "tricorn", name: "Tricorn", icon: "tricorn", shape: "wis_int", ...HAT },
+    { ref: "visor", name: "Spyglass Visor", icon: "brutal-helm", shape: "int_wis", ...HAT },
+    { ref: "hood", name: "Squall Hood", icon: "hood", shape: "int_dex", ...HAT },
+    { ref: "cowl", name: "Smuggler's Cowl", ...drawnAs("hood", "hood"), shape: "dex_int", ...HAT },
+    { ref: "watch_cap", name: "Watch Cap", ...drawnAs("lookout_cap", "lookout-cap"), shape: "int_vit", ...HAT },
+    { ref: "feathered_cap", name: "Feathered Cap", ...drawnAs("tricorn", "tricorn"), shape: "int_agi", ...HAT },
+    { ref: "beret", name: "Shanty Beret", ...drawnAs("lookout_cap", "lookout-cap"), shape: "agi_int", ...HAT },
+    { ref: "bandana", name: "Bandana", icon: "bandana", shape: "dex_agi", ...HAT },
     // A hat, and Initiative on top: +1 at uncommon, a point more each rarity up.
-    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", stats: { agi: "high", dex: "medium", wis: "low" }, ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] }, favours: ["frontend_bard", "refactor_rogue", "backend_druid"] },
-    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", stats: { vit: "medium", str: "medium", wis: "low" }, ...HELMET, traits: traitsFrom("rare", ["lamp"]) },
+    { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", shape: "agi_dex", ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] } },
+    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", shape: "str_vit", ...HELMET, traits: traitsFrom("rare", ["lamp"]) },
     { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, traits: traitsFrom("legendary", ["clear_head"]) },
   ],
   legs: [
-    { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants", stats: { str: "medium", vit: "high", agi: "low", wis: "low" }, ...GREAVES },
-    { ref: "trousers", name: "Sailcloth Trousers", icon: "sailcloth-trousers", stats: { vit: "low", int_stat: "medium", agi: "medium", dex: "medium" }, ...PANTS, favours: ["frontend_bard", "devops_mage", "data_warlock"] },
-    { ref: "diving_legs", name: "Riveted Leggings", icon: "riveted-leggings", stats: { vit: "low", dex: "medium", int_stat: "low", agi: "low" }, ...PANTS, favours: ["refactor_rogue", "devops_mage", "data_warlock"] },
-    { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches", stats: { dex: "high", agi: "medium", vit: "low" }, ...PANTS, favours: ["refactor_rogue", "devops_mage", "data_warlock", "backend_druid"] },
-    { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps", stats: { dex: "high", agi: "high", int_stat: "low" }, ...PANTS, favours: ["refactor_rogue", "devops_mage", "data_warlock"] },
-    { ref: "kilt", name: "Kilt", icon: "kilt", stats: { agi: "high", int_stat: "medium", vit: "low" }, ...PANTS, favours: ["frontend_bard", "devops_mage", "backend_druid", "staff_sage"] },
-    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", stats: { vit: "high", wis: "medium", agi: "low" }, ...GREAVES, favours: [...ARMOR_CLASSES, "backend_druid", "staff_sage"], traits: traitsFrom("rare", ["steady"]) },
-    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", stats: { vit: "high", wis: "low", agi: "low" }, ...PANTS, traits: traitsFrom("rare", ["trailblazer"]) },
-    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", stats: { agi: "very_high", dex: "medium" }, ...PANTS, traits: traitsFrom("legendary", ["fleet"]) },
+    { ref: "tassets", name: "Plated Tassets", ...drawnAs("greaves", "armored-pants"), shape: "str_vit", ...GREAVES },
+    { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants", shape: "vit_str", ...GREAVES },
+    { ref: "chausses", name: "Mail Chausses", ...drawnAs("greaves", "armored-pants"), shape: "str_vit_even", ...GREAVES },
+    { ref: "oilskin_trousers", name: "Oilskin Trousers", ...drawnAs("trousers", "sailcloth-trousers"), shape: "wis_vit", ...PANTS },
+    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", shape: "vit_wis", ...GREAVES, traits: traitsFrom("rare", ["steady"]) },
+    { ref: "waders", name: "Tidepool Waders", ...drawnAs("sea_legs", "sea-legs"), shape: "wis_agi", ...PANTS },
+    { ref: "star_hose", name: "Astronomer's Hose", ...drawnAs("breeches", "striped-breeches"), shape: "int_wis", ...PANTS },
+    { ref: "storm_trousers", name: "Stormcloth Trousers", ...drawnAs("trousers", "sailcloth-trousers"), shape: "int_dex", ...PANTS },
+    { ref: "diving_legs", name: "Riveted Leggings", icon: "riveted-leggings", shape: "dex_int", ...PANTS },
+    { ref: "padded_trousers", name: "Padded Trousers", ...drawnAs("pathfinders", "pathfinder-breeches"), shape: "int_vit", ...PANTS },
+    { ref: "trousers", name: "Sailcloth Trousers", icon: "sailcloth-trousers", shape: "int_agi", ...PANTS },
+    { ref: "kilt", name: "Kilt", icon: "kilt", shape: "agi_int", ...PANTS },
+    { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches", shape: "dex_agi", ...PANTS },
+    { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps", shape: "agi_dex", ...PANTS },
+    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", shape: "vit_wis", ...PANTS, traits: traitsFrom("rare", ["trailblazer"]) },
+    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", shape: "agi_dex", ...PANTS, traits: traitsFrom("legendary", ["fleet"]) },
   ],
   boots: [
-    { ref: "boots", name: "Sea Boots", icon: "boots", stats: { agi: "low", str: "low", wis: "low" }, ...HEAVY_BOOTS, favours: ["sre_warden", "qa_paladin", "backend_druid"] },
-    { ref: "treads", name: "Gangplank Treads", icon: "treads", stats: { dex: "medium", agi: "medium", int_stat: "low", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "devops_mage", "frontend_bard", "data_warlock", "backend_druid"] },
-    { ref: "lead_boots", name: "Lead Boots", icon: "lead-boots", stats: { vit: "medium", str: "low", agi: "low" }, ...HEAVY_BOOTS, favours: ["sre_warden", "qa_paladin"] },
-    { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs", stats: { agi: "high", int_stat: "medium", wis: "low" }, ...SHOES, favours: ["frontend_bard", "devops_mage", "data_warlock", "backend_druid", "staff_sage"] },
-    { ref: "sandals", name: "Rope Sandals", icon: "rope-sandals", stats: { int_stat: "high", wis: "high", agi: "low" }, ...SHOES, favours: ["frontend_bard", "devops_mage", "staff_sage"] },
-    { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes", stats: { dex: "high", agi: "high", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "frontend_bard", "staff_sage"] },
-    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: traitsFrom("epic", ["sure_footed"]), stats: { str: "medium", vit: "medium", agi: "very_low" }, ...HEAVY_BOOTS, favours: ["sre_warden", "qa_paladin"] },
-    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: traitsFrom("rare", ["long_jump"]), stats: { agi: "high", dex: "medium", int_stat: "low", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "frontend_bard", "staff_sage", "data_warlock", "backend_druid", "devops_mage"] },
-    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", traits: traitsFrom("rare", ["swift"]), stats: { agi: "high", dex: "medium", int_stat: "low", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "frontend_bard", "staff_sage", "data_warlock", "backend_druid", "devops_mage"] },
-    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", traits: traitsFrom("legendary", ["light_step"]), stats: { dex: "high", agi: "low" }, ...SHOES, favours: ["refactor_rogue"] },
+    { ref: "boots", name: "Sea Boots", icon: "boots", shape: "str_vit", ...HEAVY_BOOTS },
+    { ref: "lead_boots", name: "Lead Boots", icon: "lead-boots", shape: "vit_str", ...HEAVY_BOOTS },
+    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: traitsFrom("epic", ["sure_footed"]), shape: "str_vit_even", ...HEAVY_BOOTS },
+    { ref: "wading_boots", name: "Wading Boots", ...drawnAs("boots", "boots"), shape: "wis_vit", ...HEAVY_BOOTS },
+    { ref: "hobnails", name: "Hobnail Boots", ...drawnAs("lead_boots", "lead-boots"), shape: "vit_wis", ...HEAVY_BOOTS },
+    { ref: "reef_walkers", name: "Reef Walkers", ...drawnAs("sandals", "rope-sandals"), shape: "wis_agi", ...SHOES },
+    { ref: "sandals", name: "Rope Sandals", icon: "rope-sandals", shape: "int_wis", ...SHOES },
+    { ref: "slippers", name: "Storm Slippers", ...drawnAs("buckled_shoes", "buckled-shoes"), shape: "int_dex", ...SHOES },
+    { ref: "treads", name: "Gangplank Treads", icon: "treads", shape: "dex_int", ...SHOES },
+    { ref: "felt_boots", name: "Felt Boots", ...drawnAs("treads", "treads"), shape: "int_vit", ...SHOES },
+    { ref: "dancing_shoes", name: "Dancing Shoes", ...drawnAs("clogs", "cork-clogs"), shape: "int_agi", ...SHOES },
+    { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs", shape: "agi_int", ...SHOES },
+    { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes", shape: "dex_agi", ...SHOES },
+    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: traitsFrom("rare", ["long_jump"]), shape: "agi_int", ...SHOES },
+    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", traits: traitsFrom("rare", ["swift"]), shape: "agi_dex", ...SHOES },
+    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", traits: traitsFrom("legendary", ["light_step"]), shape: "dex_agi", ...SHOES },
     { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", traits: traitsFrom("legendary", ["hover"]), stats: { agi: "medium", vit: "medium", wis: "medium" }, ...SHOES, favours: HERO_CLASSES.map((c) => c.id) },
-    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: traitsFrom("legendary", ["blink"]), stats: { agi: "high", vit: "low", wis: "low" }, ...SHOES, favours: ["refactor_rogue", "backend_druid", "frontend_bard"] },
+    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: traitsFrom("legendary", ["blink"]), shape: "agi_dex", ...SHOES },
   ],
   ring: [
-    { ref: "ring", name: "Ring of Steady Tides", icon: "ring", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...TRINKET, favours: HERO_CLASSES.map((c) => c.id) },
-    { ref: "bands", name: "Mooring Bands", icon: "linked-rings", stats: { int_stat: "high", wis: "high", str: "very_low", vit: "very_low", agi: "very_low", dex: "very_low" }, ...TRINKET, favours: ["devops_mage", "backend_druid", "data_warlock", "frontend_bard"] },
+    { ref: "chain_ring", name: "Anchor-Chain Ring", ...drawnAs("bands", "linked-rings"), shape: "str_vit", ...TRINKET },
+    { ref: "hawser_ring", name: "Hawser Ring", ...drawnAs("ring", "ring"), shape: "vit_str", ...TRINKET },
+    { ref: "signet", name: "Bosun's Signet", ...drawnAs("ring", "ring"), shape: "str_vit_even", ...TRINKET },
+    { ref: "ring", name: "Ring of Steady Tides", icon: "ring", shape: "wis_vit", ...TRINKET },
+    { ref: "whalebone_ring", name: "Whalebone Ring", ...drawnAs("ring", "ring"), shape: "vit_wis", ...TRINKET },
+    { ref: "coral_ring", name: "Coral Ring", ...drawnAs("ring", "ring"), shape: "wis_agi", ...TRINKET },
+    { ref: "bands", name: "Mooring Bands", icon: "linked-rings", shape: "int_wis", ...TRINKET },
+    { ref: "stormglass_ring", name: "Storm-Glass Ring", ...drawnAs("ring", "ring"), shape: "int_dex", ...TRINKET },
+    { ref: "cutpurse_ring", name: "Cutpurse's Ring", ...drawnAs("ring", "ring"), shape: "dex_int", ...TRINKET },
+    { ref: "seaglass_ring", name: "Sea-Glass Ring", ...drawnAs("ring", "ring"), shape: "int_vit", ...TRINKET },
+    { ref: "fiddlers_ring", name: "Fiddler's Ring", ...drawnAs("ring", "ring"), shape: "int_agi", ...TRINKET },
+    { ref: "hornpipe_band", name: "Hornpipe Band", ...drawnAs("bands", "linked-rings"), shape: "agi_int", ...TRINKET },
+    { ref: "knot_ring", name: "Sailor's Knot Ring", ...drawnAs("bands", "linked-rings"), shape: "dex_agi", ...TRINKET },
   ],
   amulet: [
-    { ref: "lanyard", name: "Lucky Lanyard", icon: "gem-chain", stats: { dex: "high", agi: "high", int_stat: "medium" }, ...TRINKET, favours: ["devops_mage", "data_warlock", "frontend_bard", "refactor_rogue"] },
-    { ref: "keystone", name: "Lighthouse Key", icon: "key", stats: { wis: "high", vit: "low", agi: "low" }, ...TRINKET, favours: ["qa_paladin", "backend_druid", "staff_sage"] },
-    { ref: "badge", name: "Harbormaster's Badge", icon: "crowned-heart", stats: { vit: "medium", str: "medium", wis: "low" }, ...TRINKET, favours: ["qa_paladin", "sre_warden"] },
+    { ref: "badge", name: "Harbormaster's Badge", icon: "crowned-heart", shape: "str_vit", ...TRINKET },
+    { ref: "ballast_pendant", name: "Ballast-Stone Pendant", ...drawnAs("lanyard", "gem-chain"), shape: "vit_str", ...TRINKET },
+    { ref: "anchor_pendant", name: "Anchor Pendant", ...drawnAs("badge", "crowned-heart"), shape: "str_vit_even", ...TRINKET },
+    { ref: "keystone", name: "Lighthouse Key", icon: "key", shape: "wis_vit", ...TRINKET },
+    { ref: "shell_necklace", name: "Shell Necklace", ...drawnAs("lanyard", "gem-chain"), shape: "vit_wis", ...TRINKET },
+    { ref: "driftwood_charm", name: "Driftwood Charm", ...drawnAs("lanyard", "gem-chain"), shape: "wis_agi", ...TRINKET },
+    { ref: "star_locket", name: "Star-Chart Locket", ...drawnAs("lanyard", "gem-chain"), shape: "wis_int", ...TRINKET },
+    { ref: "storm_pendant", name: "Storm Pendant", ...drawnAs("lanyard", "gem-chain"), shape: "int_dex", ...TRINKET },
+    { ref: "compass", name: "Smuggler's Compass", ...drawnAs("keystone", "key"), shape: "dex_int", ...TRINKET },
+    { ref: "scrimshaw", name: "Scrimshaw Pendant", ...drawnAs("lanyard", "gem-chain"), shape: "int_vit", ...TRINKET },
+    { ref: "tin_whistle", name: "Tin Whistle", ...drawnAs("lanyard", "gem-chain"), shape: "int_agi", ...TRINKET },
+    { ref: "medallion", name: "Sailor's Medallion", ...drawnAs("badge", "crowned-heart"), shape: "agi_int", ...TRINKET },
+    { ref: "lanyard", name: "Lucky Lanyard", icon: "gem-chain", shape: "agi_dex", ...TRINKET },
   ],
 };
+
+/** BASE_DEFS with each base's shape worked out into its stats and the classes it favours (gearstats.ts shaped). */
+const BASES = Object.fromEntries(Object.entries(BASE_DEFS).map(([slot, bases]) => [slot, bases.map(shaped)])) as Record<Exclude<Slot, "main_hand">, Base[]>;
 
 /** Every armor and trinket base, for the content catalogue. Read-only: the rules use BASES. */
 export const GEAR_BASES: readonly Base[] = Object.values(BASES).flat();
@@ -840,10 +903,16 @@ export const wornOf = (equipped: readonly ItemDef[]): WornPiece[] =>
     ...(i.upgrades ? { upgrades: i.upgrades } : {}), ...(i.traits ? { traits: { ...i.traits } } : {}), ...(i.hidden ? { hidden: true } : {}),
   }));
 
+/** The ref a piece is drawn as: its base's look (Base.look), while it has no model of its own, or its own. */
+export function lookOf(ref: string): string {
+  const slot = slotOfRef(ref);
+  return (slot && slot !== "main_hand" ? BASES[slot].find((b) => b.ref === ref)?.look : undefined) ?? ref;
+}
+
 export function outfitOf(equipped: ItemDef[]): Outfit {
   const out: Outfit = {};
   // Hidden gear is worn for what it does, not for how it looks. What is in the hands is always shown.
-  for (const item of equipped) if (!(item.hidden && canHide(item.slot))) out[item.slot] = { icon: item.icon, ref: item.ref, rarity: item.rarity };
+  for (const item of equipped) if (!(item.hidden && canHide(item.slot))) out[item.slot] = { icon: item.icon, ref: lookOf(item.ref), rarity: item.rarity };
   return out;
 }
 

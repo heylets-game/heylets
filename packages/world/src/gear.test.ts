@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { GARB_HAT, GEAR_BASES, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
+import { GARB_HAT, GEAR_BASES, lookOf, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
 import { heldCut } from "./zone/engine";
 import { fillBare, isBare, rerollItem } from "./reroll";
 import { smithied } from "./smithy";
-import { GEAR_TUNING, TRAITS, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
+import { GEAR_SHAPES, GEAR_TUNING, TRAITS, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
   ABILITIES,
+  HERO_CLASSES,
+  heroClass,
   RARITIES,
   SLOTS,
   WEAPONS,
@@ -370,16 +372,11 @@ describe("a type bonus", () => {
     }
   });
 
-  it("body armor favours the Paladin and the Warden, and clothing every other class", () => {
-    const armor = ["hauberk", "diving_plate", "gambeson", "barnacle_mail"];
-    const clothing = ["greatcoat", "jersey", "jerkin", "stoker_apron", "ghostsail"];
-    for (const ref of armor) expect([...(profileOfRef(ref)?.favours ?? [])].sort(), ref).toEqual(["qa_paladin", "sre_warden"]);
-    for (const ref of clothing) {
-      const favours = profileOfRef(ref)?.favours ?? [];
-      expect(favours.length, ref).toBe(6);
-      expect(favours, ref).not.toContain("qa_paladin");
-      expect(favours, ref).not.toContain("sre_warden");
-    }
+  it("a piece favours the classes whose build its shape fits, unless it names its own", () => {
+    for (const ref of ["hauberk", "diving_plate", "barnacle_mail"]) expect([...(profileOfRef(ref)?.favours ?? [])].sort(), ref).toEqual(["qa_paladin", "sre_warden"]);
+    expect([...(profileOfRef("gambeson")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin"]);
+    expect([...(profileOfRef("greatcoat")?.favours ?? [])].sort()).toEqual(["data_warlock", "devops_mage", "frontend_bard", "staff_sage"]);
+    expect(profileOfRef("jerkin")?.favours).toEqual(["refactor_rogue"]);
   });
 
   it("is a helmet's, a hat's or a crown's on the head", () => {
@@ -392,8 +389,8 @@ describe("a type bonus", () => {
       expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 2 });
       expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ saves: 3 });
     }
-    expect([...(profileOfRef("sun_hat")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin", "staff_sage"]);
-    expect([...(profileOfRef("lookout_cap")?.favours ?? [])].sort()).toEqual(["backend_druid", "frontend_bard", "refactor_rogue"]);
+    expect(profileOfRef("sun_hat")?.favours).toEqual(["backend_druid"]);
+    expect(profileOfRef("lookout_cap")?.favours).toEqual(["refactor_rogue"]);
     expect(typeBonusOf({ ref: "lookout_cap", rarity: "epic" })).toEqual({ saves: 3, initiative: 3 });
     expect(typeBonusOf({ ref: "lookout_cap", rarity: "legendary" })).toEqual({ saves: 3, initiative: 4 });
     expect(typeBonusOf({ ref: "storm_crown", rarity: "legendary" })).toEqual({ saves: 3 });
@@ -406,12 +403,12 @@ describe("a type bonus", () => {
       expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 3 });
     }
     expect([...(profileOfRef("greaves")?.favours ?? [])].sort()).toEqual(["qa_paladin", "sre_warden"]);
-    expect([...(profileOfRef("sea_legs")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin", "sre_warden", "staff_sage"]);
+    expect([...(profileOfRef("sea_legs")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin"]);
     for (const ref of ["trousers", "diving_legs", "breeches", "chaps", "kilt", "pathfinders", "windrunners"]) {
       expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 1, initiative: 1 });
       expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ saves: 1, initiative: 2 });
     }
-    expect([...(profileOfRef("kilt")?.favours ?? [])].sort()).toEqual(["backend_druid", "devops_mage", "frontend_bard", "staff_sage"]);
+    expect([...(profileOfRef("kilt")?.favours ?? [])].sort()).toEqual(["frontend_bard", "refactor_rogue"]);
   });
 
   it("is heavy boots' or shoes' on the feet", () => {
@@ -432,12 +429,48 @@ describe("a type bonus", () => {
       expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 2 });
       expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ saves: 3 });
     }
-    expect(profileOfRef("ring")?.favours?.length).toBe(8);
+    expect([...(profileOfRef("ring")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin", "staff_sage"]);
     expect([...(profileOfRef("badge")?.favours ?? [])].sort()).toEqual(["qa_paladin", "sre_warden"]);
   });
 
   it("is +2 Defence on a shield, whatever its rarity", () => {
     for (const ref of ["buckler", "firewall"]) for (const rarity of RARITIES) expect(typeBonusOf({ ref, rarity })).toEqual({ defence: 2 });
+  });
+});
+
+describe("shapes", () => {
+  const droppable = (b: (typeof GEAR_BASES)[number]) => rarityIndex(b.min ?? "common") <= rarityIndex("uncommon");
+  const oneHanded = (classId: string) => heroClass(classId)!.weapons.some((w) => !WEAPON_GEAR[w]?.twoHanded);
+
+  it("gives every class at least three pieces in every slot that fit its build and drop from uncommon down", () => {
+    for (const cls of HERO_CLASSES) {
+      for (const slot of SLOTS.filter((s) => s !== "main_hand")) {
+        // A class whose weapons are all held in both hands never holds an off-hand piece.
+        if (slot === "off_hand" && !oneHanded(cls.id)) continue;
+        const fit = GEAR_BASES.filter((b) => slotOfRef(b.ref) === slot && droppable(b) && fitsBuild(profileStats(b), cls.id));
+        expect(fit.length, `${cls.id} ${slot}: ${fit.map((b) => b.ref).join(", ")}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("makes a shaped piece with its shape's stats, and favours whoever it fits", () => {
+    for (const b of GEAR_BASES.filter((b) => b.shape)) {
+      expect(b.stats, b.ref).toEqual(GEAR_SHAPES[b.shape!]);
+      expect(b.favours?.length, b.ref).toBeGreaterThan(0);
+    }
+  });
+
+  it("splits a led shape about 62 / 31 / 8 and an even one 44 / 44 / 11", () => {
+    const pct = (split: Record<string, number | undefined>) => Object.values(split).map((n) => Math.round(n! * 100)).sort((a, b) => b - a);
+    expect(pct(expectedSplit(GEAR_SHAPES.int_dex))).toEqual([62, 31, 8]);
+    expect(pct(expectedSplit(GEAR_SHAPES.str_vit_even))).toEqual([44, 44, 11]);
+  });
+
+  it("draws a piece with no model of its own as its look, and every other as itself", () => {
+    expect(lookOf("brigandine")).toBe("hauberk");
+    expect(lookOf("hauberk")).toBe("hauberk");
+    expect(lookOf("mace")).toBe("mace");
+    for (const b of GEAR_BASES.filter((b) => b.look)) expect(slotOfRef(b.look!), b.ref).toBe(slotOfRef(b.ref));
   });
 });
 
