@@ -202,7 +202,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   // Bare hands: what a hero has with no weapon. Weak on purpose, and never on a weapon.
   // Paladin weapons. Mace: Bash and Recover. Greatsword: Cleave and Block. Flail: Strike and Armor Crush.
   bash: { id: "bash", name: "Bash", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "prone", turns: 1 }, blurb: "A heavy blow with the mace. On a hit, the target must save or be knocked Prone." },
-  recover: { id: "recover", name: "Recover", stat: "vit", target: "self", heal: 6, blurb: "Catch your breath and heal yourself a fair amount." },
+  recover: { id: "recover", name: "Recover", stat: "wis", target: "self", heal: 6, blurb: "Catch your breath and heal yourself a fair amount." },
   block: { id: "block", name: "Block", stat: "vit", target: "self", blurb: "Set the flat of the blade before you, for a shield of 6, 3.75% bigger for each point of Vitality and 1.25% for each point of Wisdom, that takes the damage of blows before HP does, until it is spent or the fight ends." },
   flail_strike: { id: "flail_strike", name: "Strike", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "slowed", turns: 2 }, blurb: "A swing of the flail. On a hit, the target must save or be Slowed." },
   armor_crush: { id: "armor_crush", name: "Armor Crush", stat: "str", target: "enemy", damage: 3, saveOr: { effect: "sundered", turns: 2 }, blurb: "A quick blow at the joints of its armor. On a hit, the target must save or be Sundered, with 2 less Defence for 2 turns." },

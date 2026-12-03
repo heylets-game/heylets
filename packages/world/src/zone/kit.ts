@@ -455,7 +455,7 @@ export const TACTICS: Record<string, Tactic> = {
   bash: melee({
     scales: [growsWith("damage", "str")],
   }),
-  recover: { ...guard(), cooldown: 1, scales: [growsWith("heal", "vit", "wis")] },
+  recover: { ...guard(), cooldown: 1, scales: [growsWith("heal", "wis", "vit")] },
   // Block: its shield grows at STAT_GROWTH with Vitality and Wisdom added together, three parts Vitality to one of Wisdom.
   block: { ...guard(), shield: BLOCK, cooldown: 1, scales: [{ what: "shield.shield", by: { vit: 0.75, wis: 0.25 }, share: STAT_GROWTH }] },
   flail_strike: melee({ scales: [growsWith("damage", "str")] }),
