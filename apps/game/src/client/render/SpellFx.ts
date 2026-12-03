@@ -28,7 +28,7 @@ import type { WorldRenderer } from "./WorldRenderer";
 import { AMBER, BARK_BROWN, BONE_WHITE, CREAM_GLOW, DUST_BROWN, FROST_PALE, GOLD, ICE_WHITE, MUD_BROWN, PALE_GOLD, SAND, YELLOW } from "./fxPalette";
 
 /** Something that flies from one point to another. */
-export type Missile = "arrow" | "bolt" | "flask" | "meteor" | "water";
+export type Missile = "arrow" | "bolt" | "flask" | "meteor" | "water" | "buoy";
 
 /**
  * What comes up out of the ground over the hexes a spell covers: thorns or kelp winding up round whoever stands there,
@@ -604,7 +604,7 @@ export class SpellFx {
 
   /** How high the arc of a throw or a shot stands over the straight line between its ends. */
   static arcHeight(kind: Missile | "spell", distance: number): number {
-    return kind === "flask" || kind === "water" ? 1.3 + distance * 0.22 : kind === "arrow" ? 0.35 + distance * 0.09 : kind === "meteor" ? 0 : 0.25 + distance * 0.04;
+    return kind === "flask" || kind === "water" || kind === "buoy" ? 1.3 + distance * 0.22 : kind === "arrow" ? 0.35 + distance * 0.09 : kind === "meteor" ? 0 : 0.25 + distance * 0.04;
   }
 
   /** A point `t` of the way along an arc from `from` to `to`. */
@@ -622,14 +622,14 @@ export class SpellFx {
     // A meteor comes down out of the sky, wherever it was called from.
     const start = kind === "meteor" ? to.clone().add(new THREE.Vector3(-3.5, 9, -2)) : from.clone();
     const distance = start.distanceTo(to);
-    const speed = kind === "arrow" ? 15 : kind === "bolt" ? 11 : kind === "flask" || kind === "water" ? 7.5 : 19;
+    const speed = kind === "arrow" ? 15 : kind === "bolt" ? 11 : kind === "flask" || kind === "water" || kind === "buoy" ? 7.5 : 19;
     const time = Math.max(0.22, Math.min(0.95, distance / speed));
     const height = SpellFx.arcHeight(kind, distance);
-    const body = kind === "arrow" ? this.arrow(color) : kind === "flask" ? this.flask(color) : kind === "water" ? this.globe(color) : kind === "meteor" ? this.meteor() : this.orb(color);
+    const body = kind === "arrow" ? this.arrow(color) : kind === "flask" ? this.flask(color) : kind === "buoy" ? this.buoy(color) : kind === "water" ? this.globe(color) : kind === "meteor" ? this.meteor() : this.orb(color);
     body.position.copy(start);
     // What it leaves behind it: a streak of air, a tail of light, a trail of fire.
     const tail =
-      kind === "flask" || kind === "water"
+      kind === "flask" || kind === "water" || kind === "buoy"
         ? null
         : new Ribbon(kind === "arrow" ? 6 : 14, kind === "bolt" ? tinted(color, 0.9, streakTex()) : light(kind === "meteor" ? "#f08a24" : "#ffffff", kind === "arrow" ? 0.35 : 0.85, streakTex()));
     if (tail) this.add(tail.mesh);
@@ -652,6 +652,8 @@ export class SpellFx {
         body.position.copy(at);
         if (kind === "arrow") body.lookAt(ahead);
         else if (kind === "flask") body.rotation.set(t * 14, t * 5, 0);
+        // A buoy spins flat as it sails, tipping a little.
+        else if (kind === "buoy") body.rotation.set(0.5 + Math.sin(t * 6) * 0.25, t * 16, 0);
         else if (kind === "meteor") body.rotation.set(t * 6, t * 4, 0);
         else if (kind === "water") {
           // It wobbles as it flies, squashing one way and then the other.
@@ -694,6 +696,7 @@ export class SpellFx {
         } else if (kind === "bolt") this.burst(to, color, 10);
         else if (kind === "flask") this.shatter(to, color);
         else if (kind === "water") this.splat(to, color);
+        else if (kind === "buoy") this.fling(to, "#ffffff", 6, { out: 0.9, up: 1.1 });
         else this.crash(to);
         onLand?.();
         return false;
@@ -883,6 +886,24 @@ export class SpellFx {
     const cork = new THREE.Mesh(CORK, flat("#9a7046"));
     g.add(body, cork);
     g.scale.setScalar(0.32);
+    return g;
+  }
+
+  /** A lifebuoy: a ring of white banded in `color` at four places round it. */
+  private buoy(color: string): THREE.Group {
+    const g = this.add(new THREE.Group());
+    const white = new THREE.Mesh(new THREE.TorusGeometry(1, 0.38, 6, 16), flat("#f4f1ea"));
+    white.rotation.x = Math.PI / 2;
+    g.add(white);
+    for (let i = 0; i < 4; i++) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(1, 0.41, 6, 3, Math.PI / 5), flat(color));
+      band.rotation.set(Math.PI / 2, 0, (i * Math.PI) / 2);
+      g.add(band);
+    }
+    g.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.userData.ownGeometry = true;
+    });
+    g.scale.setScalar(0.3);
     return g;
   }
 

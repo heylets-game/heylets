@@ -1054,6 +1054,7 @@ describe("light and the dark", () => {
     let { state } = duel("dummy");
     const ann = unit(state, "ann");
     ann.outfit = { off_hand: { icon: "round-shield", ref: "buckler", rarity: "common" } };
+    ann.passives = ["shield"];
     const guarded = defenceOf(ann);
     ann.torch = 2;
     expect(defenceOf(ann)).toBe(guarded - SHIELD_SET_ASIDE);
@@ -1226,6 +1227,7 @@ describe("putting a held torch away", () => {
     const ann = hero(state, "ann", "qa_paladin", at(3, 6));
     ann.items = { torch: 1 };
     ann.outfit = { off_hand: { icon: "round-shield", ref: "buckler", rarity: "common" } };
+    ann.passives = ["shield"];
     const guarded = defenceOf(ann);
     const weapon = [...ann.abilities];
     state = must(state, { type: "light", by: "ann", unit: "ann" });

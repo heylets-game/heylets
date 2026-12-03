@@ -9,12 +9,12 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@gantt-quest/core";
 import { ABILITIES, EFFECT_TICK, ENEMIES, isStacking, onlyInFights, type AbilityDef, type EffectKind } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, advantageOf, firstSave, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, spursOn, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, saveDcOf, rollGrows, advantageOf, firstSave, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, spursOn, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
-import { PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { modsOf } from "./mods";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, d20, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
@@ -161,16 +161,42 @@ export function walk(ctx: Ctx, unit: Unit, path: HexPos[], budget: Budget | null
     if (budget && step.cost - share > budget.move) break;
     provoke(ctx, unit, next, budget, flush);
     if (unit.down) break;
+    const was = unit.pos;
     unit.pos = next;
     if (budget) budget.move -= step.cost - share;
     if (course && share > 0) course.left = budget!.course = course.left - share;
     taken.push(next);
     if (enterSurface(ctx, unit, flush) || unit.down) break;
     enterWeather(ctx, unit, flush);
+    if (steppedBeside(ctx, unit, was, flush) || unit.down) break;
     if (ctx.onStep?.(unit, flush)) break;
   }
   flush();
   standClear(ctx, unit);
+}
+
+/**
+ * `unit` has stepped from `was` to beside someone of the other side it was not beside before: what they hold answers
+ * it the first time each round (PassiveDef `foeBeside`: Static Charge, a save against their save DC or the damage).
+ * Only in a fight. True if it fell.
+ */
+function steppedBeside(ctx: Ctx, unit: Unit, was: HexPos, flush: () => void): boolean {
+  const enc = ctx.state.encounter;
+  if (!enc || !inFight(ctx.state, unit.id)) return false;
+  for (const holder of ctx.state.units) {
+    if (unit.down) return true;
+    if (holder.side === unit.side || holder.down || !inFight(ctx.state, holder.id)) continue;
+    if (gap(holder, unit) !== 1 || gap(holder, { ...unit, pos: was }) <= 1) continue;
+    for (const p of holder.passives ?? []) {
+      const on = GEAR_PASSIVES[p].foeBeside;
+      const mine = ((enc.firsts ??= {})[holder.id] ??= {});
+      if (!on || mine[p] === enc.round) continue;
+      mine[p] = enc.round;
+      flush();
+      saveAgainst(ctx, [unit], { dc: saveDcOf(holder), label: GEAR_PASSIVES[p].name, dice: rollGrows(ctx, holder, on.damage, "damage"), blow: { actor: holder.id, what: p } });
+    }
+  }
+  return unit.down;
 }
 
 /**
@@ -350,7 +376,7 @@ function shiftIn(ctx: Ctx, f: Force, dest: HexPos, dc?: number): Shift {
       const vs = dc ?? edgeDc(unitById(state, by));
       const down = [has(target, "prone") && "Prone", has(target, "stunned") && "Stunned"].filter((w): w is string => !!w);
       const { adv, advWhy, cancelled } = advantageOf([...(boss ? ["Boss"] : []), ...firstSave(ctx.state, target)], down);
-      const roll = d20(ctx.rng, { kind: "save", id: target.id, label: "Catch the edge", bonus: saveBonus(target), vs, adv, ...momentOf({ mods: saveMods(target), advWhy, cancelled }) });
+      const roll = d20(ctx.rng, { kind: "save", id: target.id, label: "Catch the edge", bonus: saveBonus(target, ctx.state), vs, adv, ...momentOf({ mods: saveMods(target, ctx.state), advWhy, cancelled }) });
       ctx.events.push({ t: "roll", roll });
       if (roll.ok) ctx.events.push({ t: "held", id: target.id, at: dest });
       return roll.ok;
@@ -958,7 +984,8 @@ export const damageRoll = (state: ZoneState, unit: Unit, def: AbilityDef): RollR
 export const healRoll = (unit: Unit, def: AbilityDef): RollRange => healRangeFor(unit, def);
 
 /** The save anything `unit` does asks for: every hero's (HERO_ROLLS), and what the user's gear adds to it. */
-const saveDc = (unit: Unit): number => HERO_ROLLS.saveDc + extraOf(unit, "save_dc");
+/** The save DC a hero's abilities ask for (engine.ts saveDcOf). */
+const saveDc = saveDcOf;
 
 /** Why an ability for fights alone (onlyInFights) cannot be used out of one. */
 export const FIGHTS_ONLY = "That is for a fight.";
@@ -972,7 +999,7 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, how: { hit
   if (target.down) return;
   const effect = savesAgainst(def.saveOr, def.bySave);
   if (effect && how.hit !== "weak") {
-    const saved = how.saved ?? landing(saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { against: effect }));
+    const saved = how.saved ?? landing(saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { against: effect, by: unit.id }));
     inflictAll(ctx, target, saveLeaves(unit, def, saved), unit);
   }
   inflictAll(ctx, target, hitLeaves(unit, def, how.hit ?? how.saved ?? "full"), unit);
@@ -1043,9 +1070,9 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   drainInto(ctx, unit, dealt, def.drain, def.id);
   afflict(ctx, unit, def, target, { hit: landed });
   if (!gotThrough(landed)) return false;
-  if (tactic.guide && !target.down && (!tactic.guideSave || !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`).ok)) addCondition(ctx, target, "guiding_light", tactic.guide);
-  if (tactic.drowns && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`).ok) drown(ctx, target, tactic.drowns, saveDc(unit));
-  if (tactic.goad && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`).ok) {
+  if (tactic.guide && !target.down && (!tactic.guideSave || !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok)) addCondition(ctx, target, "guiding_light", tactic.guide);
+  if (tactic.drowns && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok) drown(ctx, target, tactic.drowns, saveDc(unit));
+  if (tactic.goad && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok) {
     tauntBy(ctx, target, tactic.goad, unit.id);
   }
   if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning", 1, { tick: tactic.kindleLit });
@@ -1065,7 +1092,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
 /** Binding Kelp: no blow and no roll to hit, but the enemy saves or is held: Slowed, or Stunned if it stands in water. */
 function bind(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, turns: { slowed: number; stunned: number }): boolean {
   const effect = inWater(ctx.state, target) ? "stunned" : "slowed";
-  if (!saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { against: effect }).ok) addCondition(ctx, target, effect, turns[effect]);
+  if (!saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { against: effect, by: unit.id }).ok) addCondition(ctx, target, effect, turns[effect]);
   return true;
 }
 
@@ -1291,7 +1318,7 @@ function useSingle({ ctx, unit, def, tactic, aim, wasUnseen }: AbilityUse): bool
   } else landed = strike(ctx, unit, def, tactic, target);
   // Knocked back unless it saves (Peal), or at once (Roar of Thunder).
   let shoved = landed && !!tactic.knockback && !target.down;
-  if (shoved && tactic.knockSave) shoved = !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`).ok;
+  if (shoved && tactic.knockSave) shoved = !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok;
   if (shoved) knockBack(ctx, unit, target, tactic.knockback ?? 0, def.stat);
   if (landed && tactic.pull && !target.down) pull(ctx, unit, target, tactic.pull, def.stat);
   if (tactic.steal && landed) pocket(ctx, unit, target, tactic.steal.gold);
@@ -2017,7 +2044,10 @@ export function checkCommon(state: ZoneState, unit: Unit, what: CommonAction, ai
   if (what === "help") {
     const target = aim.target ? unitById(state, aim.target) : undefined;
     if (!target || target.side !== unit.side || !target.down) return "Pick a fallen ally.";
-    return reaches(state.map, unit, target) ? null : "You have to be next to them.";
+    // Further for a buoy to throw them (helpOf): as far as it reaches, in sight.
+    const range = helpOf(unit).range;
+    if (reaches(state.map, unit, target) || (range > 1 && inArmsReach(state.map, unit.pos, target.pos, range))) return null;
+    return range > 1 ? `They have to be within ${range} hexes, in sight.` : "You have to be next to them.";
   }
   if (what === "shove") {
     const target = aim.target ? unitById(state, aim.target) : undefined;
@@ -2065,7 +2095,9 @@ export function shoveBonus(state: Pick<ZoneState, "options">, unit: Unit): numbe
 
 /** Take a common action that has passed its check. */
 export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, budget: Budget | null): void {
-  ctx.events.push({ t: "used", id: unit.id, what, name: COMMON_ACTIONS[what].name, target: aim.target, at: aim.at });
+  // A hand up given from further than arm's length is a buoy thrown (helpOf): told, for it to be shown flying.
+  const tossed = what === "help" && aim.target && !reaches(ctx.state.map, unit, unitById(ctx.state, aim.target)!) ? { tossed: true as const } : {};
+  ctx.events.push({ t: "used", id: unit.id, what, name: COMMON_ACTIONS[what].name, target: aim.target, at: aim.at, ...tossed });
   if (what === "join") joinSong(ctx, unit, aim, budget);
   else if (what === "disengage" && budget) {
     markDisengaged(ctx, unit, budget);

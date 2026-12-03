@@ -10,6 +10,7 @@ import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
 import { BLINK_AP } from "../gearstats";
+import { passiveDefs } from "../gear";
 import { modsOf } from "./mods";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, scaled, type RollRange, type ScaleRate } from "./rules";
 import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
@@ -960,7 +961,17 @@ export const blinkRange = (unit: Pick<Unit, "traits">): number => unit.traits?.b
  * The AP a common action costs this unit: as commonCost, but a Jump is 1 AP less in Springheel Boots, and a blink
  * (`blink`: a Jump made as one in Phase Treads, isBlink) is BLINK_AP.
  */
-export function commonCostFor(unit: Pick<Unit, "kind" | "traits">, what: CommonAction, blink = false): number {
+/**
+ * What a Help is for what `unit` holds (PassiveDef `help`: the Lifebuoy's Man Overboard): the AP off its cost, and how
+ * far it reaches (1: beside them). The best of each, of all they hold.
+ */
+export function helpOf(unit: Pick<Unit, "passives">): { ap: number; range: number } {
+  const helps = passiveDefs(unit.passives).flatMap((d) => (d.help ? [d.help] : []));
+  return { ap: Math.max(0, ...helps.map((h) => h.ap)), range: Math.max(1, ...helps.map((h) => h.range)) };
+}
+
+export function commonCostFor(unit: Pick<Unit, "kind" | "traits" | "passives">, what: CommonAction, blink = false): number {
+  if (what === "help") return Math.max(1, commonCost(what) - helpOf(unit).ap);
   if (what !== "jump") return commonCost(what);
   if (blink) return BLINK_AP;
   return COMMON_ACTIONS.jump.cost - (unit.traits?.long_jump ? 1 : 0);

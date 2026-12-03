@@ -294,7 +294,7 @@ export interface Encounter {
    * When each unit last used each trait of its gear that betters its first roll of a round or a turn (TraitDef
    * `firstRoll`): the round, or for one by the turn the turn's number (`turnNo`). Missing: never yet.
    */
-  firsts?: Record<string, Partial<Record<GearTrait, number>>>;
+  firsts?: Record<string, Partial<Record<GearTrait | GearPassive, number>>>;
   /** The alarm bell (bell.ts): which enemy is going to ring it, and the last round the enemy side rolled for one to. */
   bell?: { goer: string | null; rolled: number };
   /**
@@ -767,7 +767,7 @@ export type ZoneEvent =
    * `again`: the second part of something used on an earlier turn (an Earthquake's heave), not a new use of it; `at`
    * then is where its user stood (its anchor) when it was first used, where it goes off from.
    */
-  | { t: "used"; id: string; what: string; name: string; /** An enemy ability's id (enemyabilities.ts): its animation is found by it, not by its name. */ ability?: string; target?: string; at?: HexPos; lean?: Lean; again?: true }
+  | { t: "used"; id: string; what: string; name: string; /** An enemy ability's id (enemyabilities.ts): its animation is found by it, not by its name. */ ability?: string; target?: string; at?: HexPos; lean?: Lean; again?: true; /** A Help given from out of arm's reach: a buoy thrown to them (kit.ts helpOf). */ tossed?: true }
   | { t: "reaction"; id: string; target: string }
   /**
    * `dice`: what was rolled for it, where anything was. `splash`: not struck itself, but caught by the shock of the same

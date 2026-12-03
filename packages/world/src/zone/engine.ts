@@ -10,8 +10,10 @@ import { ABILITIES, ENEMIES, EFFECT_TICK, GUARDED_CUT_PCT, type Element, STACKIN
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gearstats";
-import { PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear";
-import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
+import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, passiveDefs, type GearPassive, type PassiveGrows } from "../gear";
+import { grown } from "./abilityscale";
+import { drown } from "./drowning";
+import { AQUEOUS, AURAS, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, netAdvantage, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
@@ -286,7 +288,8 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   if (song) out.push({ name: "Dour Shanty", n: song });
   const wall = state ? wallDefence(state, unit) : 0;
   if (wall) out.push({ name: "Wall", n: wall });
-  if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.outfit?.off_hand) out.push({ name: "Shield set aside", n: -SHIELD_SET_ASIDE });
+  // Only a shield is set aside for a torch (a lantern or a drum in the off hand gives no Defence to lose).
+  if (unit.side === "hero" && unit.stats && (unit.torch ?? 0) > 0 && unit.outfit?.off_hand && holds(unit, "shield")) out.push({ name: "Shield set aside", n: -SHIELD_SET_ASIDE });
   const armor = unit.conditions.find((c) => c.kind === "coral_armor");
   if (armor) out.push({ name: "Coral Armor", n: armor.carried?.defence ?? CORAL_ARMOR.defence });
   if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
@@ -322,17 +325,63 @@ export function regrow(ctx: Ctx, unit: Unit): void {
  * What a unit adds to a save: what its gear adds, and what the moment does (saveMods: Coral Ward, Weakened). No stat
  * moves it, and a hero has nothing of their own; an enemy has its own (EnemyDef `save`).
  */
-export const saveBonus = (unit: Unit): number =>
-  (unit.side === "hero" ? 0 : enemySave(unit.kind)) + extraOf(unit, "saves") + saveMods(unit).reduce((n, m) => n + m.n, 0);
+export const saveBonus = (unit: Unit, state?: ZoneState): number =>
+  (unit.side === "hero" ? 0 : enemySave(unit.kind)) + extraOf(unit, "saves") + saveMods(unit, state).reduce((n, m) => n + m.n, 0);
 
-/** What of a unit's save bonus (saveBonus) comes from the moment, a short name each (Roll `mods`): Coral Ward, Weakened. Its stat's and its gear's are its own. */
-export const saveMods = (unit: Unit): RollMod[] => {
+/**
+ * What of a unit's save bonus (saveBonus) comes from the moment, a short name each (Roll `mods`): Coral Ward, Weakened,
+ * and with the board (`state`) what allies beside it hold (auraSaves). Its stat's and its gear's are its own.
+ */
+export const saveMods = (unit: Unit, state?: ZoneState): RollMod[] => {
   const out: RollMod[] = [];
   if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralSaves });
+  if (state) out.push(...auraSaves(state, unit));
   const weak = weakenedBy(unit);
   if (weak) out.push({ name: "Weakened", n: -weak });
   return out;
 };
+
+/**
+ * What allies near a unit in a fight give its saves by what they hold (PassiveDef `aura`: Lamplight, Keep the Beat): each
+ * passive once, however many hold it, named for it.
+ */
+export function auraSaves(state: ZoneState, unit: Unit): RollMod[] {
+  if (!state.encounter || !inFight(state, unit.id)) return [];
+  const got = new Map<GearPassive, number>();
+  for (const ally of state.units) {
+    if (ally.id === unit.id || ally.side !== unit.side || ally.down || !inFight(state, ally.id)) continue;
+    for (const p of ally.passives ?? []) {
+      const aura = GEAR_PASSIVES[p].aura;
+      if (aura?.saves && gap(ally, unit) <= aura.range) got.set(p, Math.max(got.get(p) ?? 0, aura.saves));
+    }
+  }
+  return [...got].map(([p, n]) => ({ name: GEAR_PASSIVES[p].name, n }));
+}
+
+/** The save DC a hero's abilities ask for: the base, and what their gear adds (the `save_dc` extra). */
+export const saveDcOf = (unit: Unit): number => HERO_ROLLS.saveDc + extraOf(unit, "save_dc");
+
+/** A number a passive grows evenly with two stats (PassiveGrows), for `unit`, rolled as a range of it. */
+export const rollGrows = (ctx: Ctx, unit: Unit, g: PassiveGrows, what: "damage" | "heal"): Rolled =>
+  rollShown(ctx.rng, rangeFor(grown([growsWith(what, g.by[0], g.by[1], true)], what, unit, g.base)));
+
+/**
+ * `saver` has critically failed (a natural 1) a save that `askerId` asked of them: what the asker holds does to them
+ * (PassiveDef `critFailed`: Drowning laid at the asker's save DC, a heal for the asker). Only against the other side.
+ */
+function critFailedAgainst(ctx: Ctx, askerId: string, saver: Unit): void {
+  const asker = ctx.state.units.find((u) => u.id === askerId);
+  if (!asker || asker.down || asker.side === saver.side) return;
+  for (const p of asker.passives ?? []) {
+    const on = GEAR_PASSIVES[p].critFailed;
+    if (!on) continue;
+    if (on.drowning && !saver.down) drown(ctx, saver, on.drowning, saveDcOf(asker));
+    if (on.heal) {
+      const dice = rollGrows(ctx, asker, on.heal, "heal");
+      heal(ctx, asker, dice.total, { actor: asker.id, what: p, dice });
+    }
+  }
+}
 
 /** What Weakened takes off every save `unit` makes: its `amount` (WEAKENED_SAVES unless said), or 0 if it is not Weakened. */
 export const weakenedBy = (unit: Unit): number => {
@@ -589,7 +638,7 @@ export interface Blast {
  */
 export function saveAgainst(ctx: Ctx, victims: readonly Unit[], o: Blast): void {
   for (const victim of victims) {
-    const landed = landing(saveRoll(ctx, victim, o.dc, o.label, { against: o.against }));
+    const landed = landing(saveRoll(ctx, victim, o.dc, o.label, { against: o.against, by: o.blow.actor }));
     const extra = (o.more?.(victim) ?? []).filter((m) => m.n !== 0);
     const added = extra.reduce((n, m) => n + m.n, 0);
     const full = extra.length > 0 ? { ...o.dice, plus: o.dice.plus + added, total: o.dice.total + added, mods: [...(o.dice.mods ?? []), ...extra] } : o.dice;
@@ -671,6 +720,15 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
       if (dice && extra > 0) dice = { ...dice, plus: dice.plus + extra, total: dice.total + extra, mods: [...(dice.mods ?? []), { name: TRAITS[t].name, n: extra }] };
     }
   }
+  // Hard Shell: a share of it kept as a heal, and a shield made of what is kept (PassiveDef `healShield`). Not a Help's hand up.
+  const shell = healer && opts.what !== "help" ? passiveDefs(healer.passives).find((d) => d.healShield)?.healShield : undefined;
+  let shieldOn = 0;
+  if (shell && amount > 0) {
+    const kept = Math.floor(amount * shell.heal + 1e-9);
+    if (dice && kept < amount) dice = { ...dice, plus: dice.plus + kept - amount, total: dice.total + kept - amount, mods: [...(dice.mods ?? []), { name: GEAR_PASSIVES.hard_shell.name, n: kept - amount }] };
+    amount = kept;
+    shieldOn = Math.round(kept * shell.shield);
+  }
   if (amount > 0) staunch(target);
   if (target.down) {
     target.down = false;
@@ -680,6 +738,7 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
   target.hp += healed;
   ctx.events.push({ t: "heal", actor: opts.actor, target: target.id, amount: healed, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), ...(dice ? { dice } : {}) });
   if (healer && amount > 0) healedBy(ctx, healer, target);
+  if (shieldOn > 0) shieldUnit(ctx, target, shieldOn, [{ name: GEAR_PASSIVES.hard_shell.name, n: shieldOn }]);
   return healed;
 }
 
@@ -916,16 +975,19 @@ export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "fren
 /**
  * Roll a save against a difficulty and say so. `disadvantage`: it is made with disadvantage, for this reason (a short
  * name). `against`: the condition it keeps off, so that a trait of the unit's gear that is good against it gives
- * advantage (gearstats.ts TraitDef advantageAgainst).
+ * advantage (gearstats.ts TraitDef advantageAgainst). `by`: the id of whoever asked for it, for what they hold to answer
+ * a critical failure (critFailedAgainst).
  */
-export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string; against?: Condition } = {}): Roll {
+export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string; against?: Condition; by?: string } = {}): Roll {
   // Within a Terror Aura of the other side's, every save is made with disadvantage.
   const worse = [opts.disadvantage, dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
   const against = opts.against;
   const better = against ? GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name) : [];
   better.push(...firstSave(ctx.state, unit));
   const { adv, advWhy } = advantageOf(better, worse);
-  const roll = d20(ctx.rng, { kind: "save", id: unit.id, label, bonus: saveBonus(unit), vs, adv, ...momentOf({ mods: saveMods(unit), advWhy }) });
+  const roll = d20(ctx.rng, { kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state), vs, adv, ...momentOf({ mods: saveMods(unit, ctx.state), advWhy }) });
   ctx.events.push({ t: "roll", roll });
+  // A critical failure (a natural 1) on a save someone asked for: what they hold may have its say (PassiveDef `critFailed`).
+  if (!roll.ok && roll.kept === 1 && opts.by) critFailedAgainst(ctx, opts.by, unit);
   return roll;
 }

@@ -16,7 +16,7 @@
 import { appearanceKey, type Appearance } from "./appearance";
 import type { StatKey, Stats } from "@gantt-quest/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
-import { STAT_KEYS, atMaxLevel } from "./progression";
+import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
 import { GEAR_TRAITS, TRAITS, extraText, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
@@ -162,7 +162,15 @@ export type GearPassive =
   | "long_reach"
   | "undertow"
   | "point_blank"
-  | "off_balance";
+  | "off_balance"
+  | "lamplight"
+  | "man_overboard"
+  | "hard_shell"
+  | "far_sight"
+  | "static_charge"
+  | "davy_jones"
+  | "second_wind"
+  | "keep_the_beat";
 
 /** How much less damage a hero holding a shield takes, from everything, in percent. */
 export const SHIELD_CUT = 15;
@@ -191,13 +199,67 @@ export const PASSIVE_TUNING = {
   undertowPct: 5,
   /** Point Blank: how much more damage the hero's abilities that reach past arm's length do to an enemy beside them, in percent. */
   pointBlankPct: 25,
+  /** Lamplight (Signal Lantern): the hexes of light round the holder in the dark, and what allies beside them get to saves. */
+  lamplight: { light: 2, saves: 1 },
+  /** Man Overboard (Lifebuoy): the AP off a Help, and how far it reaches. */
+  manOverboard: { ap: 1, range: 3 },
+  /** Hard Shell (Conch Shell): the share of each heal kept, and the shield given as a share of what is kept. */
+  hardShell: { heal: 0.5, shield: 1.1 },
+  /** Far Sight (Spyglass): the hexes further every ability that reaches past arm's length goes. */
+  farSight: 1,
+  /** Static Charge (Bottled Storm): the damage an enemy that steps beside the holder saves against, grown evenly with Dexterity and Intelligence. */
+  staticCharge: { base: 2, by: ["dex", "int_stat"] },
+  /** Davy Jones' Due (Cursed Doubloon): the stacks of Drowning an enemy gets for critically failing a save the holder asked for. */
+  davyJones: 1,
+  /** Second Wind (Message in a Bottle): the heal the holder gets when an enemy critically fails a save they asked for, grown evenly with Intelligence and Vitality. */
+  secondWind: { base: 2, by: ["int_stat", "vit"] },
+  /** Keep the Beat (Tambourine, Hand Drum): hexes more each AP of walking takes the holder, and what allies beside them get to saves. */
+  keepTheBeat: { stride: 1, saves: 1 },
 } as const;
+
+/** A number that grows evenly with two stats, as an ability's does (kit.ts growsWith, `even`): `base` and what it grows by. */
+export interface PassiveGrows {
+  base: number;
+  by: readonly [StatKey, StatKey];
+}
+
+/**
+ * What a passive does, as data the rules read, for one whose whole effect is of a kind others can share. A passive
+ * with none of these does what the rules say for it by name (Flanking, Hooked and the rest).
+ */
+export interface PassiveDef {
+  name: string;
+  blurb: string;
+  /** What it adds to the hero's gear bonuses while it is held (summed into the Loadout's extras with the pieces' own). */
+  extras?: Extras;
+  /** Hexes of light it gives round its holder in the dark (light.ts lightSources). */
+  light?: number;
+  /** What every ally within `range` of its holder (not the holder) gets while it is held: to saves (engine.ts saveMods). */
+  aura?: { range: number; saves: number };
+  /** Hexes more each AP of walking takes its holder (zone.ts, a turn's stride). */
+  stride?: number;
+  /** Hexes further the holder's abilities that reach past arm's length go: every one, or only those aimed at a target or a hex (`aimed`). */
+  range?: { add: number; aimed?: true };
+  /** A Help: the AP off its cost, and how far it reaches (a buoy thrown, kit.ts commonCostFor, combat.ts checkCommon). */
+  help?: { ap: number; range: number };
+  /** Every heal the holder gives: `heal` of it is kept, and it leaves a shield of `shield` times what is kept (engine.ts heal). */
+  healShield?: { heal: number; shield: number };
+  /** An enemy critically fails a save the holder asked for (engine.ts saveRoll): stacks of Drowning on it, a heal for the holder. */
+  critFailed?: { drowning?: number; heal?: PassiveGrows };
+  /** The first time each round an enemy steps beside the holder: it saves against the holder's save DC, or takes this damage (combat.ts walk). */
+  foeBeside?: { damage: PassiveGrows };
+}
+
+/** "evenly with Dexterity and Intelligence", for a blurb. */
+const evenly = (g: PassiveGrows): string => `${g.base}, growing evenly with ${STAT_LABEL[g.by[0]]} and ${STAT_LABEL[g.by[1]]}`;
+/** Saves for allies beside the holder, for a blurb. */
+const besideSaves = (n: number): string => `allies beside you get +${n} to saves`;
 
 /**
  * Each passive, as it reads on its piece. `extras`: what it adds to the hero's gear bonuses while it is held (summed
  * into the Loadout's extras with the pieces' own), for one whose whole effect is a bonus of that kind.
  */
-export const GEAR_PASSIVES: Record<GearPassive, { name: string; blurb: string; extras?: Extras }> = {
+export const GEAR_PASSIVES: Record<GearPassive, PassiveDef> = {
   shield: { name: "Shield", blurb: `Take ${SHIELD_CUT}% less damage from everything` },
   drenched_mending: { name: "Drenched Mending", blurb: `Your heals do ${PASSIVE_TUNING.drenchedPct}% more on anyone (you too) who is Wet or standing in water` },
   flanking: { name: "Flanking", blurb: "Your attacks have advantage against an enemy beside one of your allies" },
@@ -205,6 +267,7 @@ export const GEAR_PASSIVES: Record<GearPassive, { name: string; blurb: string; e
     name: "Long Shot",
     blurb: `Your throws, and your abilities aimed at a target or a hex, reach ${PASSIVE_TUNING.longShot} hex further`,
     extras: { throw_range: PASSIVE_TUNING.longShot },
+    range: { add: PASSIVE_TUNING.longShot, aimed: true },
   },
   hooked: { name: "Hooked", blurb: "Your blows of opportunity leave an enemy Slowed when they land" },
   heartwood: {
@@ -226,7 +289,52 @@ export const GEAR_PASSIVES: Record<GearPassive, { name: string; blurb: string; e
   undertow: { name: "Undertow", blurb: `You do ${PASSIVE_TUNING.undertowPct}% more damage for each stack of Drowning on your enemies, all told` },
   point_blank: { name: "Point Blank", blurb: `Your abilities that reach past arm's length do ${PASSIVE_TUNING.pointBlankPct}% more damage to an enemy beside you` },
   off_balance: { name: "Off Balance", blurb: "An enemy you move by force gets a stack of Fumbling" },
+  lamplight: {
+    name: "Lamplight",
+    blurb: `Lights ${PASSIVE_TUNING.lamplight.light} hexes round you in the dark, and ${besideSaves(PASSIVE_TUNING.lamplight.saves)}`,
+    light: PASSIVE_TUNING.lamplight.light,
+    aura: { range: 1, saves: PASSIVE_TUNING.lamplight.saves },
+  },
+  man_overboard: {
+    name: "Man Overboard",
+    blurb: `Help costs ${PASSIVE_TUNING.manOverboard.ap} AP less, and reaches a fallen ally up to ${PASSIVE_TUNING.manOverboard.range} hexes away: you throw them the buoy`,
+    help: PASSIVE_TUNING.manOverboard,
+  },
+  hard_shell: {
+    name: "Hard Shell",
+    blurb: `Your heals do half as much, but leave a shield of what they heal and ${Math.round((PASSIVE_TUNING.hardShell.shield - 1) * 100)}% more`,
+    healShield: PASSIVE_TUNING.hardShell,
+  },
+  far_sight: {
+    name: "Far Sight",
+    blurb: `Every ability of yours that reaches past arm's length reaches ${PASSIVE_TUNING.farSight} hex further`,
+    range: { add: PASSIVE_TUNING.farSight },
+  },
+  static_charge: {
+    name: "Static Charge",
+    blurb: `The first time each round an enemy steps beside you, it saves against your save DC or takes ${evenly(PASSIVE_TUNING.staticCharge)} damage`,
+    foeBeside: { damage: PASSIVE_TUNING.staticCharge },
+  },
+  davy_jones: {
+    name: "Davy Jones' Due",
+    blurb: `An enemy that critically fails a save against you gets ${PASSIVE_TUNING.davyJones} ${PASSIVE_TUNING.davyJones === 1 ? "stack" : "stacks"} of Drowning`,
+    critFailed: { drowning: PASSIVE_TUNING.davyJones },
+  },
+  second_wind: {
+    name: "Second Wind",
+    blurb: `When an enemy critically fails a save against you, you heal ${evenly(PASSIVE_TUNING.secondWind)}`,
+    critFailed: { heal: PASSIVE_TUNING.secondWind },
+  },
+  keep_the_beat: {
+    name: "Keep the Beat",
+    blurb: `Each AP of walking takes you ${PASSIVE_TUNING.keepTheBeat.stride} hex further, and ${besideSaves(PASSIVE_TUNING.keepTheBeat.saves)}`,
+    stride: PASSIVE_TUNING.keepTheBeat.stride,
+    aura: { range: 1, saves: PASSIVE_TUNING.keepTheBeat.saves },
+  },
 };
+
+/** What each passive held does, as data (PassiveDef), for a unit's held passives. */
+export const passiveDefs = (passives: readonly GearPassive[] | undefined): PassiveDef[] => (passives ?? []).map((p) => GEAR_PASSIVES[p]);
 
 /** What a piece does by being held, if anything: its off-hand passive, or its two-handed one. */
 export function passiveOf(item: Pick<ItemDef, "ref" | "slot">): GearPassive | undefined {
@@ -317,17 +425,16 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
   off_hand: [
     { ref: "firewall", name: "Seawall Shield", icon: "shield", shape: "str_vit", ...SHIELD },
     { ref: "buckler", name: "Barrel-Lid Buckler", icon: "round-shield", shape: "vit_str", ...SHIELD },
-    // Off-hand pieces still to have a passive and a type bonus chosen (TODO.md, Gear).
-    { ref: "hatch_shield", name: "Hatch-Cover Shield", ...drawnAs("firewall", "shield"), shape: "str_vit_even" },
-    { ref: "signal_lantern", name: "Signal Lantern", ...drawnAs("buckler", "round-shield"), shape: "wis_vit" },
-    { ref: "lifebuoy", name: "Lifebuoy", ...drawnAs("buckler", "round-shield"), shape: "vit_wis" },
-    { ref: "conch", name: "Conch Shell", ...drawnAs("buckler", "round-shield"), shape: "wis_agi" },
-    { ref: "spyglass", name: "Spyglass", ...drawnAs("buckler", "round-shield"), shape: "wis_int" },
-    { ref: "bottled_storm", name: "Bottled Storm", ...drawnAs("buckler", "round-shield"), shape: "int_dex" },
-    { ref: "doubloon", name: "Cursed Doubloon", ...drawnAs("buckler", "round-shield"), shape: "dex_int" },
-    { ref: "message_bottle", name: "Message in a Bottle", ...drawnAs("buckler", "round-shield"), shape: "int_vit" },
-    { ref: "tambourine", name: "Tambourine", ...drawnAs("buckler", "round-shield"), shape: "int_agi" },
-    { ref: "hand_drum", name: "Hand Drum", ...drawnAs("buckler", "round-shield"), shape: "agi_int" },
+    { ref: "hatch_shield", name: "Hatch-Cover Shield", ...drawnAs("firewall", "shield"), shape: "str_vit_even", ...SHIELD },
+    { ref: "signal_lantern", name: "Signal Lantern", ...drawnAs("buckler", "round-shield"), shape: "wis_vit", offhandPassive: "lamplight", typeBonus: { saves: [2, 2, 2, 3, 3] } },
+    { ref: "lifebuoy", name: "Lifebuoy", ...drawnAs("buckler", "round-shield"), shape: "vit_wis", offhandPassive: "man_overboard", typeBonus: { throw_range: 1 } },
+    { ref: "conch", name: "Conch Shell", ...drawnAs("buckler", "round-shield"), shape: "wis_agi", offhandPassive: "hard_shell", typeBonus: { saves: [2, 2, 2, 3, 3] } },
+    { ref: "spyglass", name: "Spyglass", ...drawnAs("buckler", "round-shield"), shape: "wis_int", offhandPassive: "far_sight", typeBonus: { throw_range: 1 } },
+    { ref: "bottled_storm", name: "Bottled Storm", ...drawnAs("buckler", "round-shield"), shape: "int_dex", offhandPassive: "static_charge", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
+    { ref: "doubloon", name: "Cursed Doubloon", ...drawnAs("buckler", "round-shield"), shape: "dex_int", offhandPassive: "davy_jones", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
+    { ref: "message_bottle", name: "Message in a Bottle", ...drawnAs("buckler", "round-shield"), shape: "int_vit", offhandPassive: "second_wind", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
+    { ref: "tambourine", name: "Tambourine", ...drawnAs("buckler", "round-shield"), shape: "int_agi", offhandPassive: "keep_the_beat", typeBonus: { saves: [1, 1, 1, 2, 2], save_dc: [1, 1, 1, 2, 2] } },
+    { ref: "hand_drum", name: "Hand Drum", ...drawnAs("buckler", "round-shield"), shape: "agi_int", offhandPassive: "keep_the_beat", typeBonus: { saves: [1, 1, 1, 2, 2], save_dc: [1, 1, 1, 2, 2] } },
   ],
   body: [
     { ref: "hauberk", name: "Hauberk of Calm Seas", icon: "chest-armor", shape: "str_vit", ...ARMOR },

@@ -159,6 +159,9 @@ import {
   carriesLantern,
   FIELD_KINDS,
   GUARDED_CUT_PCT,
+  GEAR_PASSIVES,
+  helpOf,
+  type GearPassive,
 } from "@gantt-quest/world";
 import { api, type Me } from "./api";
 import { actAs, actingHero } from "./party";
@@ -563,7 +566,11 @@ function marches(events: ZoneEvent[], where: { id: string; side: string; pos: He
 type Wave = { from: THREE.Vector3; at: number; rolled: Promise<number> };
 
 /** What an attack is called, for its look and sound: an ability's name, or an enemy attack's own. */
-const blowName = (what: string) => ABILITIES[what]?.name ?? what;
+/** What a blow or a heal came of, by name: an ability, or a passive of something held (Static Charge, Second Wind). */
+/** A lifebuoy's red, as it is thrown. */
+const BUOY_COLOR = "#e0443a";
+
+const blowName = (what: string) => ABILITIES[what]?.name ?? (Object.hasOwn(GEAR_PASSIVES, what) ? GEAR_PASSIVES[what as GearPassive].name : what);
 
 /** One thing taken out of something searched, in a few words: "12 gold", "2 bone", "a fine charter". */
 function lootLine(item: LootSpot["loot"][string][number]): string {
@@ -1254,6 +1261,17 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               },
               true,
             );
+            return;
+          }
+          // A buoy thrown to a fallen ally out of arm's reach (the Lifebuoy): it sails over, and they are hauled up as it lands.
+          const caught = ev.tossed && ev.target ? find(ev.target) : undefined;
+          if (caught) {
+            sounds.zone("throw", view?.whereIs(ev.id));
+            const land = point(caught.pos, 0.3);
+            cast(ev.id, ev.name, land.x, land.z, () => {
+              const down = landing();
+              fxs.launch("buoy", from, land, BUOY_COLOR, down);
+            }, true);
             return;
           }
           if (ev.what.startsWith("drink:")) return fxs.motes(point(user.pos, 0.3), "#7dff9a");
@@ -2765,10 +2783,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (blinks.length > 0) out.push({ hexes: blinks, color: PHASE_COLOR, fill: 0.2, line: 0.9 });
       if (hover) out.push({ hexes: [hover], color: blinks.some((t) => t.q === hover.q && t.r === hover.r) ? PHASE_COLOR : "#8fd3ff", fill: 0.35, line: 0.9 });
     } else {
-      out.push({ hexes: inArm(), color: pick.what === "help" ? "#7dff9a" : "#ffd23f", fill: 0.12, line: 0.8 });
+      // A hand up reaches further with a buoy to throw (helpOf: the Lifebuoy).
+      const arm = inArm(pick.what === "help" ? helpOf(act).range : 1);
+      out.push({ hexes: arm, color: pick.what === "help" ? "#7dff9a" : "#ffd23f", fill: 0.12, line: 0.8 });
       // Whoever a shove (or a hand up) would go to, under the pointer and in reach: all of them.
       const to = hover ? unitFor(hover, pick.what === "help" ? "friend" : "foe") : undefined;
-      if (to && to.id !== act.id && inArm().some((t) => covers(to, t))) out.push({ hexes: span(to), color: pick.what === "help" ? "#7dff9a" : "#ff6b6b", fill: 0.3, line: 0.9 });
+      if (to && to.id !== act.id && arm.some((t) => covers(to, t))) out.push({ hexes: span(to), color: pick.what === "help" ? "#7dff9a" : "#ff6b6b", fill: 0.3, line: 0.9 });
     }
     return out;
   }, [state, z, act, pick, hover, pointerSpot, dev.tool, foe, dev.anywhere, courseOnly, fighting, mover, reach, picking]);

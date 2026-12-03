@@ -21,7 +21,7 @@
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
 import { classAbilitiesOf, poolFor, withClassAbilities } from "../classabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
-import { weaponItem } from "../gear";
+import { passiveDefs, weaponItem } from "../gear";
 import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
 import { addStats, maxHpFor } from "../progression";
@@ -839,7 +839,9 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   const sung = base > 0 ? songMove(ctx.state, unit) : 0;
   // A Tailwind given since its last turn: the wind at its back.
   // Courier's Shoes: further for every AP walked.
-  let stride = base > 0 ? base + sung + traitOf(unit, "swift") + (unit.conditions.find((c) => c.kind === "tailwind")?.amount ?? 0) : 0;
+  // What they hold (PassiveDef `stride`: Keep the Beat).
+  const held = passiveDefs(unit.passives).reduce((n, d) => n + (d.stride ?? 0), 0);
+  let stride = base > 0 ? base + sung + traitOf(unit, "swift") + held + (unit.conditions.find((c) => c.kind === "tailwind")?.amount ?? 0) : 0;
   if (has(unit, "slowed") && windward(ctx.state, unit)) removeCondition(unit, "slowed");
   if (has(unit, "slowed") && stride > 0) stride = Math.max(1, Math.floor(stride / 2));
   if (has(unit, "hasted")) stride *= 2;

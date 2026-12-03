@@ -6,7 +6,7 @@
 // as an enemy's do; what the moment adds on top (a Bard's
 // tune, Rallied) is left to combat.ts.
 
-import { PASSIVE_TUNING } from "../gear";
+import { PASSIVE_TUNING, passiveDefs } from "../gear";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import type { StatKey } from "@gantt-quest/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
@@ -221,15 +221,19 @@ export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Uni
 const AIMED_OFF: ReadonlySet<Tactic["shape"]> = new Set(["single", "chain", "blast", "ally"]);
 
 /**
- * How far an ability reaches for what the user holds (gear.ts GEAR_PASSIVES) and wears: Long Shot, and a trait that adds
- * range (Far range), hexes further for one aimed at a target or a hex past arm's length (the area it covers there is
- * as it was); Long Reach, a hex further for a blow by hand at one target.
+ * How far an ability reaches for what the user holds (gear.ts GEAR_PASSIVES) and wears, past arm's length: what a
+ * passive held adds to range (PassiveDef `range`: Long Shot only for one aimed at a target or a hex, Far Sight for
+ * every one), and a trait that adds range (Far range) for one aimed at a target or a hex. The area it covers there is
+ * as it was. Long Reach: a hex further for a blow by hand at one target.
  */
 function reachHeld(unit: Partial<Pick<Unit, "passives" | "traits">>, tactic: Tactic): Tactic {
   const passives = unit.passives ?? [];
-  if (tactic.reach !== "melee" && AIMED_OFF.has(tactic.shape) && tactic.range > 0) {
-    // Long Shot, and every trait of the user's gear that adds to range (gearstats.ts TraitDef `adds`: Far range).
-    const further = (passives.includes("long_shot") ? PASSIVE_TUNING.longShot : 0) + GEAR_TRAITS.reduce((n, t) => n + (TRAITS[t].adds === "range" ? (unit.traits?.[t] ?? 0) : 0), 0);
+  if (tactic.reach !== "melee" && tactic.range > 0) {
+    const aimed = AIMED_OFF.has(tactic.shape);
+    // Every trait of the user's gear that adds to range (gearstats.ts TraitDef `adds`: Far range), and what they hold.
+    const traits = aimed ? GEAR_TRAITS.reduce((n, t) => n + (TRAITS[t].adds === "range" ? (unit.traits?.[t] ?? 0) : 0), 0) : 0;
+    const held = passiveDefs(passives).reduce((n, d) => n + (d.range && (aimed || !d.range.aimed) ? d.range.add : 0), 0);
+    const further = traits + held;
     return further > 0 ? { ...tactic, range: tactic.range + further } : tactic;
   }
   if (passives.includes("long_reach") && tactic.reach === "melee" && tactic.shape === "single") return { ...tactic, range: tactic.range + PASSIVE_TUNING.longReach };

@@ -1,6 +1,6 @@
 // Light and the dark. Underground (a caves zone) nothing is lit but what
 // a torch or a fire lights, and the daylight at the mouth: a lit torch held in a hero's off hand, one
-// thrown down and still burning, a Paladin's lantern helm, and the ground on fire. A hero can only
+// thrown down and still burning, a Paladin's lantern helm, a lantern held, and the ground on fire. A hero can only
 // make out an enemy that stands in the light or right beside one of the
 // party; one in the dark cannot be picked out to strike or shoot at, and a
 // blow at one that is beside you but unlit is struck blind (disadvantage).
@@ -13,7 +13,7 @@ import { gap, inFight, sees, span } from "./geometry";
 import { propOf } from "./props";
 import { AURAS, FIRE_GLOW, LIGHT_RADIUS } from "./kit";
 import { GLOWCAP_LIGHT } from "./forage";
-import { wearsLanternHelm } from "../gear";
+import { passiveDefs, wearsLanternHelm } from "../gear";
 
 /** How far the daylight at a cave mouth reaches into the dark. */
 export const DAYLIGHT_RADIUS = 2;
@@ -31,6 +31,11 @@ export function lightSources(state: ZoneState): { at: HexPos; radius: number }[]
   for (const u of state.units) if ((u.torch ?? 0) > 0) out.push({ at: u.pos, radius: LIGHT_RADIUS });
   // A hero in a lantern helm carries a torch's light on their head, and it never burns down.
   for (const u of state.units) if (!u.torch && carriesLantern(u)) out.push({ at: u.pos, radius: LIGHT_RADIUS });
+  // A light held in the hand (PassiveDef `light`: the Signal Lantern's Lamplight), the brightest they hold.
+  for (const u of state.units) {
+    const radius = u.down ? 0 : Math.max(0, ...passiveDefs(u.passives).map((d) => d.light ?? 0));
+    if (radius > 0) out.push({ at: u.pos, radius });
+  }
   // A hero shining with a Beacon Aura.
   for (const u of state.units) if (!u.down && u.conditions.some((c) => c.kind === "beacon")) out.push({ at: u.pos, radius: AURAS.beaconLight });
   for (const key of Object.keys(state.lights ?? {})) {
