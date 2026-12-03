@@ -157,6 +157,7 @@ import {
   stoneName,
   carriesLantern,
   FIELD_KINDS,
+  GUARDED_CUT_PCT,
 } from "@gantt-quest/world";
 import { api, type Me } from "./api";
 import { actAs, actingHero } from "./party";
@@ -252,7 +253,7 @@ function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
 /** What joining a shanty does, in a few lines, for the Join button's tooltip. */
 function joinTip(bard: string, kind: ShantyKind, summoned = false): string {
   const who = bard.split(" ")[0];
-  const lift = kind === "lively_shanty" ? ["You: advantage on your next attack", "Everyone in it: +1 to hit"] : kind === "dour_shanty" ? ["You: Guarded (half damage)", "Everyone in it: +1 Defence"] : ["You: Disengage (no blows drawn moving away)", "Everyone in it: +1 movement for each AP"];
+  const lift = kind === "lively_shanty" ? ["You: advantage on your next attack", "Everyone in it: +1 to hit"] : kind === "dour_shanty" ? [`You: Guarded (${GUARDED_CUT_PCT}% less damage)`, "Everyone in it: +1 Defence"] : ["You: Disengage (no blows drawn moving away)", "Everyone in it: +1 movement for each AP"];
   // A creature called into the fight gets its own lift, and nothing for the rest.
   if (summoned) return [`Join ${who}'s ${CONDITION_INFO[kind].name}`, `${COMMON_ACTIONS.join.cost} AP · once per shanty`, lift[0].replace(/^You/, "It"), "Called into the fight: the shanty reaches no further, and nobody else gets more of it"].join("\n");
   return [`Join ${who}'s ${CONDITION_INFO[kind].name}`, `${COMMON_ACTIONS.join.cost} AP · once per shanty`, lift[0], `${lift[1]}, until ${who}'s next turn`, "The shanty reaches 1 hex further"].join("\n");

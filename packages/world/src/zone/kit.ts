@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
+import { ABILITIES, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
@@ -435,7 +435,7 @@ export const RED_SKY = { rounds: 3 };
 export const UNHOLY_WATERS = { water: 3, fire: 2 };
 
 /** Block (the greatsword): a shield of `shield` points (grown by the user's Vitality and Wisdom) on themselves. */
-export const BLOCK = { range: 0, shield: 8 };
+export const BLOCK = { range: 0, shield: 6 };
 
 export const TACTICS: Record<string, Tactic> = {
   punch: melee({ scales: [growsWith("damage", "str")] }),
@@ -654,14 +654,9 @@ export const TACTICS: Record<string, Tactic> = {
     radius: 1,
     cooldown: 3,
     unholy: UNHOLY_WATERS,
-    // Its fire grows with the Warlock: the water it lays is as water always is.
-    ground: {},
-    groundKinds: ["fire"],
-    scales: [
-      { what: "ground.damage", by: "int_stat", add: 1, per: 4 },
-      { what: "ground.damage", by: "dex", add: 1, per: 6 },
-      ...dotScales("ground.tick", "burning", "int_stat", "dex"),
-    ],
+    // It does no harm itself: its fire does, grown as a blow of its would (combat.ts abilityGround), by Intelligence and
+    // Dexterity: its hex's damage and its Burning, a share of each a point. The water it lays is as water always is.
+    scales: [growsWith("damage", "int_stat", "dex")],
   }),
   the_black_spot: spell(5, { cooldown: 5, sure: true, blackSpot: BLACK_SPOT }),
   // The sunken sailors' own
@@ -747,7 +742,7 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   bleeding: info("bleeding", `Loses HP for each stack at the start of each of its turns: ${EFFECT_TICK.bleeding}, or more from a stronger source. Lasts ${STACK_TURNS.bleeding} turns; a new stack starts them all over. Any healing closes its worst stack.`),
   burning: info("burning", `Loses HP for each stack at the start of each of its turns: ${EFFECT_TICK.burning}, or more from a stronger source. Each stack burns out ${STACK_TURNS.burning} turns after it caught. Water puts it all out.`),
   stunned: info("stunned", "Loses its next turn, and cannot strike at anyone passing it until then. Attacks against it have advantage."),
-  guarded: info("guarded", "Takes half damage until its next turn."),
+  guarded: info("guarded", `Takes ${GUARDED_CUT_PCT}% less damage until its next turn.`),
   taunting: info("taunting", "Draws the enemy: they would far sooner attack it than anyone else, until its next turn."),
   slowed: info("slowed", "Half movement for each AP."),
   hasted: info("hasted", "Double movement for each AP."),

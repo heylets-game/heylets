@@ -6,7 +6,7 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@gantt-quest/cor
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gearstats";
@@ -509,7 +509,7 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
   amount += more.reduce((n, m) => n + m.n, 0);
   let dealt = heldCut(target, Math.max(weakly ? 0 : 1, Math.round(amount * weak)));
-  if (has(target, "guarded")) dealt = Math.ceil(dealt / 2);
+  if (has(target, "guarded")) dealt = Math.ceil((dealt * (100 - GUARDED_CUT_PCT)) / 100 - 1e-9);
   const blocked = soak(target, dealt);
   dealt = wound(ctx, target, dealt - blocked);
   const dice = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;

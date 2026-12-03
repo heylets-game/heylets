@@ -1169,6 +1169,7 @@ function useRedSky({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
 
 /** Unholy Waters: water over the area, and fire where an enemy stands. */
 function useUnholy({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
+  const def = ABILITIES[ability];
   const { state } = ctx;
   // Water over it all, bar where an enemy stands: that hex comes up burning, whatever water or ice was on it gone first.
   // (Oil or poison under an enemy goes up with it, and takes the rest of its spill along.)
@@ -1177,7 +1178,7 @@ function useUnholy({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
   const burning = area.filter((p) => held.has(posKey(p)));
   placeSurface(ctx, area.filter((p) => !held.has(posKey(p))), "water", tactic.unholy!.water, unit.id, groundOf(tactic, "water"));
   clearSurfaces(ctx, burning.filter((p) => ["water", "ice"].includes(state.surfaces[posKey(p)]?.kind ?? "")));
-  placeSurface(ctx, burning, "fire", tactic.unholy!.fire, unit.id, groundOf(tactic, "fire"));
+  placeSurface(ctx, burning, "fire", tactic.unholy!.fire, unit.id, abilityGround(unit, def.id, tactic, "fire"));
   return true;
 }
 
