@@ -113,7 +113,7 @@ export const AUDIO: AudioManifest = {
     "impact.weak.magic": { files: "sfx/combat/magic_glance_#", fallback: built("spell_hit"), pitch: [-5, -3], gainDb: -7, reverb: -8 },
     // What a d20 came to, laid over the blow once for everything one move does: a save made (a brace), a natural 1 to
     // hit (a hero's is an "oops", an enemy's a dropped weapon clattering), and a natural 20 on a save (a hero's twists
-    // clear bright and rising; an enemy's slips yours flat and falling). A natural 1 on a save is a crit (impact.crit.*).
+    // clear bright and rising; an enemy's slips yours, two dull notes always stepping down a tritone). A natural 1 on a save is a crit (impact.crit.*).
     "save.made": { files: "sfx/combat/brace_#", fallback: built("brace"), gainDb: -6, pitch: [-2, 2], reverb: -12 },
     "fumble.hero": { files: "sfx/combat/fumble_#", fallback: built("fumble_hero"), gainDb: -3, pitch: [-1, 1], reverb: -10 },
     "fumble.enemy": { files: "sfx/combat/fumble_enemy_#", fallback: built("fumble_enemy"), gainDb: -3, pitch: [-1, 1], reverb: -8 },
