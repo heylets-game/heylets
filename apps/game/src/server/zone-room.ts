@@ -82,6 +82,12 @@ const SURFACES = ["poison", "fire", "oil", "water", "ice", "slime"];
  * Dev actions pass only on a development deployment.
  */
 export function zoneActionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
+  const action = actionFrom(raw, by, dev);
+  // Asked for out of a fight: the reducer refuses it if one has taken them in since (ZoneAction `calm`).
+  return action && (raw as { calm?: unknown } | null)?.calm === true ? { ...action, calm: true } : action;
+}
+
+function actionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
   const a = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (!ZONE_CLIENT_ACTIONS.has(a.type as ZoneAction["type"])) return null;
   const hex = (v: unknown) => (isHex(v) ? { q: v.q, r: v.r } : undefined);

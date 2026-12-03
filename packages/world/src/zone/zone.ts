@@ -1491,6 +1491,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
   if (typeof unit === "string") return unit;
   const budget = budgetOf(state, unit);
   if (typeof budget === "string") return budget;
+  if (budget && action.calm) return "A fight has begun.";
 
   if (action.type === "end_turn") {
     if (!budget) return "There is no turn to end.";

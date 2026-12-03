@@ -170,7 +170,9 @@ export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
     // Whose this is: the hero whose unit it moves, or who plays it (a stand-in, a creature called in).
     const unit = "unit" in action ? latest.current?.units.find((u) => u.id === action.unit) : undefined;
     const as = unit ? (unit.controller ?? unit.id) : actingHero();
-    if (!post({ type: "action", action, n, ...(as ? { as } : {}) })) return null;
+    // Not in a fight as far as has been heard: if one has taken them in by the time it gets there, it is not done in it.
+    const calm = !!unit && !latest.current?.encounter?.order.includes(unit.id);
+    if (!post({ type: "action", action: calm ? { ...action, calm: true } : action, n, ...(as ? { as } : {}) })) return null;
     sent.current = n;
     return answers.current ? n : null;
   }, []);
