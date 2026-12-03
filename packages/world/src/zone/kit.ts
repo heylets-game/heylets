@@ -169,8 +169,8 @@ export interface Tactic {
    */
   blink?: { range: number; carry?: boolean };
   /**
-   * Pickpocket: gold equal to the user's level and `gold` more (which can grow: "steal.gold") from an enemy whose
-   * pockets are not picked yet. Used Unseen it is no blow, just the gold, and does not give the user away.
+   * Pickpocket: `gold` (which grows: "steal.gold"), rounded down and never under 1, from an enemy whose pockets are not
+   * picked yet. Used Unseen it is no blow, just the gold, and does not give the user away.
    */
   steal?: { gold: number };
   /** Makes the user and every ally within `range` of them Unseen for `rounds` of each one's turns. */
@@ -393,6 +393,12 @@ export type SummonCall = "sea_turtle" | "sunken_sailors";
 export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_turtle"], sunken_sailors: ["drowned_cutlass", "drowned_gunner"] };
 
 /** How far Smuggler's Route takes the Rogue (and whoever comes along), and how far Tactical Retreat does. */
+/**
+ * What Pickpocket's gold grows by, a point of Dexterity and Agility (0.7 and 0.3), as a share of its 1: set on 2026-12-02 so
+ * that a Rogue in common gear of the map's tier takes gold growing as fast as an enemy's drop does (about 4 at tier 1, 14 at
+ * tier 20: spoils.ts), within 3% from tier 1 to 60.
+ */
+export const PICKPOCKET_GROWTH = 0.016;
 export const ROUTE_RANGE = 3;
 export const RETREAT_RANGE = 4;
 /** Sneak: everyone beside the Rogue goes Unseen with them, for this many of their turns. */
@@ -534,13 +540,11 @@ export const TACTICS: Record<string, Tactic> = {
   sneak: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 5, hide: SNEAK },
   pickpocket: melee({
     cost: 1,
-    steal: { gold: 0 },
+    steal: { gold: 1 },
     cooldown: 1,
-    scales: [
-      growsWith("damage", "dex"),
-      { what: "steal.gold", by: "dex", add: 1, per: 5 },
-      { what: "steal.gold", by: "agi", add: 1, per: 10 },
-    ],
+    // Its gold: PICKPOCKET_GROWTH of 1 a point of Dexterity and Agility (0.7 and 0.3), set to keep pace with what a
+    // fallen enemy drops (spoils.ts: its table's gold and half the tier more).
+    scales: [growsWith("damage", "dex"), { what: "steal.gold", by: { dex: 0.7, agi: 0.3 }, share: PICKPOCKET_GROWTH }],
   }),
   tactical_retreat: melee({ cooldown: 3, blink: { range: RETREAT_RANGE }, scales: [growsWith("damage", "dex")] }),
   contraband: mend(5, { cost: 1, cooldown: 4, smuggle: CONTRABAND }),

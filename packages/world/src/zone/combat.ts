@@ -518,12 +518,14 @@ function blinkTo(ctx: Ctx, unit: Unit, to: HexPos, phase = false): void {
   arrive(ctx, unit);
 }
 
-/** Pickpocket: gold equal to the user's level, from an enemy whose pockets are not picked yet. A stand-in shows it but banks none. */
-/** `extra`: the gold a hand takes over the user's level (Tactic `steal.gold`, as the user grows it). */
-function pocket(ctx: Ctx, unit: Unit, target: Unit, extra = 0): void {
+/**
+ * Pickpocket: `take` gold (Tactic `steal.gold`, as the user grows it), at least 1, from an enemy whose pockets are not picked
+ * yet. A stand-in shows it but banks none.
+ */
+function pocket(ctx: Ctx, unit: Unit, target: Unit, take = 1): void {
   if (target.picked || target.side !== "enemy") return;
   target.picked = true;
-  const gold = Math.max(1, unit.level + extra);
+  const gold = Math.max(1, Math.floor(take));
   if (!unit.controller) ctx.effects.push({ type: "grant", heroId: unit.id, xp: 0, resources: {}, gold });
   ctx.events.push({ t: "spoils", id: unit.id, xp: 0, resources: {}, gold });
 }
