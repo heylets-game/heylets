@@ -545,7 +545,7 @@ export type Blow = { actor: string; what: string; ability?: string; splash?: boo
  * `full`: what it does landing in full, everything in it. What the two sides' stats make of it (STAT_EDGES, a share of
  * its ability's base: blowBase) counts only against the other side. Nothing landing is told as a miss. Returns the HP it cost.
  */
-export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: LandedBy, blow: Blow): number {
+export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: LandedBy, blow: Blow, from?: Pick<Unit, "stats" | "extras">): number {
   if (target.down) return 0;
   if (landed === "none") {
     ctx.events.push({ t: "miss", actor: blow.actor, target: target.id, what: blow.what, ...(blow.ability ? { ability: blow.ability } : {}), ...(by === "save" ? { saved: true } : {}) });
@@ -554,10 +554,12 @@ export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: L
   const actor = ctx.state.units.find((u) => u.id === blow.actor);
   const foes = !!actor && actor.side !== target.side;
   const base = blowBase(blow);
-  const edge = (unit: Unit | undefined, of: StatEdge): RollMod => ({ name: STAT_LABEL[STAT_EDGES[of].stat], n: foes ? statEdge(unit, of, base) : 0 });
+  // Whose stats and gear its side of it comes from: its actor's, unless it says (`from`: a smuggled bomb's smuggler).
+  const own = from ?? actor;
+  const edge = (unit: Pick<Unit, "stats"> | undefined, of: StatEdge): RollMod => ({ name: STAT_LABEL[STAT_EDGES[of].stat], n: foes ? statEdge(unit, of, base) : 0 });
   const dice = rollLanded(ctx.rng, full, landed, by, {
-    times: actor ? critMultiplier(actor) : CRIT_BASE,
-    more: edge(actor, landed === "crit" ? "crit" : by === "hit" ? "weakHit" : "weakSave"),
+    times: own ? critMultiplier(own) : CRIT_BASE,
+    more: edge(own, landed === "crit" ? "crit" : by === "hit" ? "weakHit" : "weakSave"),
     less: edge(target, by === "hit" ? "dodge" : "brace"),
   });
   return damage(ctx, target, dice.total, { ...blow, crit: landed === "crit", dice });
@@ -576,6 +578,8 @@ export interface Blast {
   blow: Blow;
   /** What this one victim takes on top of the roll, as parts of the moment (a Wet one takes more from lightning): shown with their roll. */
   more?: (victim: Unit) => RollMod[];
+  /** Whose stats and gear its crits and its stat edges come from, if not its actor's own (a smuggled bomb: its smuggler's). */
+  from?: Pick<Unit, "stats" | "extras">;
   /** After the damage, for each who did not shrug it off whole: how it landed on them (rules.ts landing). */
   after?: (victim: Unit, landed: Landed) => void;
 }
@@ -591,7 +595,7 @@ export function saveAgainst(ctx: Ctx, victims: readonly Unit[], o: Blast): void 
     const extra = (o.more?.(victim) ?? []).filter((m) => m.n !== 0);
     const added = extra.reduce((n, m) => n + m.n, 0);
     const full = extra.length > 0 ? { ...o.dice, plus: o.dice.plus + added, total: o.dice.total + added, mods: [...(o.dice.mods ?? []), ...extra] } : o.dice;
-    land(ctx, victim, full, landed, "save", o.blow);
+    land(ctx, victim, full, landed, "save", o.blow, o.from);
     if (landed !== "none") o.after?.(victim, landed);
   }
 }

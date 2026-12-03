@@ -1457,8 +1457,8 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
   // Into the pack of whoever it is used on: the user's own, or an ally's.
   if (tactic.smuggle) {
     addCondition(ctx, target, "contraband", tactic.smuggle.rounds, tactic.smuggle.bombs);
-    // The bombs are the Rogue's: thrown with their stats, whoever throws them (Tactic `smuggle`).
-    carry(target, "contraband", { ...unit.stats });
+    // The bombs are the Rogue's, whoever throws them (Tactic `smuggle`): their stats, their save DC and their crits.
+    carry(target, "contraband", { ...unit.stats, dc: saveDc(unit), crit: unit.extras?.crit ?? 0 });
   }
   return true;
 }
@@ -2100,9 +2100,10 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
   const area = blast(ctx.state.map, at, def.radius);
   const keys = new Set(area.map(posKey));
   const inIt = ctx.state.units.filter((u) => caught(u, keys));
-  // As the thrower throws it: its blast, its heal, the save against it and the ground it leaves, grown with them.
-  // A smuggled bomb grows with whoever smuggled it, by the stats Contraband carries.
-  const smuggledBy = contraband?.carried ? { stats: { ...(unit.stats ?? {}), ...contraband.carried } as Stats, level: unit.level } : unit;
+  // As the thrower throws it: its blast, its heal, the save against it, its crits and what stats make of how it lands
+  // (STAT_EDGES), and the ground it leaves, grown with them. A smuggled bomb is all its smuggler's, as Contraband carries them.
+  const { dc: smuggledDc, crit: smuggledCrit, ...smuggledStats } = contraband?.carried ?? {};
+  const smuggledBy = contraband?.carried ? { stats: { ...(unit.stats ?? {}), ...smuggledStats } as Stats, level: unit.level, extras: { ...unit.extras, crit: smuggledCrit ?? 0 } } : unit;
   const thrown = throwableFor(smuggledBy, def);
   // A share of each one's own max HP, wherever in it they stand: it gets a fallen hero up. The enemy's dead stay dead.
   if (def.healPct) {
@@ -2123,8 +2124,9 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
     const dice = rollShown(ctx.rng, thrown.damage);
     saveAgainst(ctx, inIt.filter((c) => !c.down), {
       // Saved against as the thrower's own abilities are: their save DC, gear and all.
-      stat: "agi", dc: saveDc(unit), label: def.name, dice,
+      stat: "agi", dc: smuggledDc ?? saveDc(unit), label: def.name, dice,
       blow: { actor: unit.id, what: `throw:${item}` },
+      from: smuggledBy,
       // What it leaves on them (acid's holes) only sticks to those who did not dodge it.
       after: (u, how) => {
         if (def.condition && gotThrough(how) && !u.down) addCondition(ctx, u, def.condition.kind, def.condition.rounds);
