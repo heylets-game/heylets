@@ -32,18 +32,28 @@ async function allInTown(db: D1Database, playerId: string, heroId: string): Prom
 }
 
 /**
- * The other heroes in `playerId`'s party who are in the same world as them now, oldest first. The hero being played is
- * always in the party; `member` asks only of a hero who is in it themselves (one walking for another in town). At most
- * PARTY_MOST less one: the rest of a party bigger than that stay behind.
+ * SQL for the id of the hero account `user` is playing: its most recently chosen finished hero, as a device with no
+ * hero of its own picked plays (auth.ts playerForRequest). They are in the party whether flagged or not.
+ */
+const leadSql = (user: string) =>
+  `(SELECT l.id FROM players l JOIN characters lc ON lc.player_id = l.id AND lc.status = 'active'
+     WHERE l.user_id = ${user} ORDER BY l.last_played_at DESC, l.created_at, l.id LIMIT 1)`;
+
+/**
+ * The other heroes in `playerId`'s party who are in the same world as them now: the hero being played first, then the
+ * rest oldest first. The hero being played is always in the party, flagged or not, so a new hero made and played beside
+ * an old party shows in each flagged member's party too (not in that of a hero played alone on another device).
+ * `member` asks only of a hero who is in it themselves (one walking for another in town). At most PARTY_MOST less one:
+ * the rest of a party bigger than that stay behind.
  */
 export async function partyOf(db: D1Database, playerId: string, member = false): Promise<string[]> {
   const rows = await db
     .prepare(
       `SELECT p.id FROM players p
-         JOIN players me ON me.id = ?1 AND me.user_id IS NOT NULL AND me.user_id = p.user_id${member ? " AND me.party = 1" : ""}
+         JOIN players me ON me.id = ?1 AND me.user_id IS NOT NULL AND me.user_id = p.user_id${member ? ` AND (me.party = 1 OR me.id = ${leadSql("me.user_id")})` : ""}
          JOIN characters ch ON ch.player_id = p.id AND ch.status = 'active'
-        WHERE p.id != ?1 AND p.party = 1 AND ${currentCrewSql("p.id")} IS ${currentCrewSql("?1")}
-        ORDER BY p.created_at, p.id
+        WHERE p.id != ?1 AND (p.party = 1 OR (me.party = 1 AND p.id = ${leadSql("p.user_id")})) AND ${currentCrewSql("p.id")} IS ${currentCrewSql("?1")}
+        ORDER BY p.id = ${leadSql("p.user_id")} DESC, p.created_at, p.id
         LIMIT ?2`,
     )
     .bind(playerId, PARTY_MOST - 1)
