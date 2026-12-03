@@ -1134,6 +1134,674 @@ const ART: Record<string, Art> = {
     p.r(4, 5, 2, 1, C.shine);
   },
 
+  "chain-ring": (p) => {
+    // An iron band of links, a link in the rarity's colour hung from the top.
+    ringBand(p, C.iron, 7);
+    for (const [x, y] of [[5, 7], [10, 7], [4, 10], [11, 10], [7, 13]]) p.r(x, y, 1, 1, C.steel);
+    spans(p, p.accent, [[1, 7, 8], [2, 6, 6], [2, 9, 9], [3, 6, 6], [3, 9, 9], [4, 6, 6], [4, 9, 9], [5, 7, 8]]);
+    p.r(7, 6, 2, 1, C.iron);
+  },
+  "hawser-ring": (p) => {
+    // A thick band of laid rope, the strands on the slant, bound with a bead.
+    thickBand(p, C.leather, 6);
+    for (const [x, y] of [[5, 6], [9, 6], [3, 8], [12, 8], [3, 10], [12, 10], [5, 12], [9, 12]]) p.r(x, y, 1, 1, C.paper);
+    p.r(7, 4, 2, 3, p.accent);
+    p.r(7, 4, 1, 1, C.shine);
+  },
+  "signet-ring": (p) => {
+    // A gold band with a flat face, a seal cut into it.
+    ringBand(p, C.gold, 7);
+    p.r(5, 3, 6, 5, C.gold);
+    p.r(6, 4, 4, 3, p.accent);
+    p.r(7, 5, 2, 1, p.shade);
+    p.r(5, 3, 2, 1, C.shine);
+  },
+  "whalebone-ring": (p) => {
+    // A broad bone band, notched, a sliver of colour set in its top.
+    thickBand(p, C.bone, 6);
+    for (const [x, y] of [[3, 9], [12, 9], [5, 12], [10, 12]]) p.r(x, y, 1, 1, C.paper);
+    p.r(6, 6, 4, 1, p.accent);
+  },
+  "coral-ring": (p) => {
+    // A gold band with a sprig of red coral on it, a pearl in the sprig.
+    ringBand(p, C.gold, 8);
+    const coral = "#e0604e";
+    p.l(6, 8, 4, 4, coral);
+    p.l(4, 4, 4, 2, coral);
+    p.l(9, 8, 11, 4, coral);
+    p.l(11, 4, 12, 2, coral);
+    p.l(8, 8, 8, 3, coral);
+    p.r(7, 5, 3, 2, p.accent);
+    p.r(7, 5, 1, 1, C.shine);
+  },
+  "stormglass-ring": (p) => {
+    // A silver band holding a tall drop of glass with a storm in it.
+    ringBand(p, C.steel, 9);
+    spans(p, p.accent, [[1, 7, 8], [2, 6, 9], [3, 6, 9], [4, 5, 10], [5, 5, 10], [6, 5, 10], [7, 6, 9], [8, 7, 8]]);
+    for (const [x, y] of [[8, 2], [7, 3], [8, 4], [7, 5], [8, 6]]) p.r(x, y, 1, 1, C.shine);
+  },
+  "cutpurse-ring": (p) => {
+    // A dark band with a little hooked blade on top, for a purse's strings.
+    ringBand(p, "#4a4f5c", 7);
+    p.l(8, 6, 11, 2, C.steel);
+    p.l(9, 6, 12, 2, C.steel);
+    p.r(12, 3, 1, 1, C.shine);
+    p.r(5, 5, 2, 2, p.accent);
+  },
+  "seaglass-ring": (p) => {
+    // A silver band and a worn chunk of sea glass.
+    ringBand(p, C.steel, 8);
+    spans(p, p.accent, [[2, 7, 9], [3, 5, 10], [4, 4, 10], [5, 5, 11], [6, 5, 10], [7, 6, 9]]);
+    p.r(6, 3, 2, 1, C.shine);
+    p.r(5, 4, 1, 1, C.shine);
+  },
+  "fiddlers-ring": (p) => {
+    // A gold band crowned with a fiddle's curled scroll.
+    ringBand(p, C.gold, 8);
+    spans(p, C.wood, [[1, 7, 9], [2, 6, 6], [2, 10, 10], [3, 6, 6], [3, 10, 10], [4, 7, 7], [4, 10, 10], [5, 8, 9], [6, 8, 8], [7, 8, 8]]);
+    p.r(7, 2, 3, 2, p.accent);
+    p.r(7, 2, 1, 1, C.shine);
+  },
+  "hornpipe-bands": (p) => {
+    // Two copper bands linked, one in the rarity's colour, and a note above.
+    smallBand(p, 2, 8, "#c87a4a");
+    smallBand(p, 7, 8, p.accent);
+    p.r(9, 1, 1, 5, C.dark);
+    p.r(10, 1, 2, 1, C.dark);
+    p.r(11, 2, 1, 1, C.dark);
+    p.r(7, 5, 3, 2, C.dark);
+  },
+  "knot-ring": (p) => {
+    // A band of cord tied off in a fat knot on top.
+    ringBand(p, C.leather, 8);
+    spans(p, p.accent, [[2, 6, 9], [3, 5, 10], [4, 5, 10], [5, 5, 10], [6, 6, 9]]);
+    p.l(6, 3, 9, 6, p.shade);
+    p.l(9, 3, 7, 5, p.shade);
+    p.r(6, 2, 1, 1, C.shine);
+  },
+  "ballast-stone": (p) => {
+    // A smooth grey stone on a cord, bound round with a strip of colour.
+    cord(p, C.leather);
+    spans(p, "#7c8088", [[9, 6, 9], [10, 5, 10], [11, 4, 11], [12, 4, 11], [13, 5, 10], [14, 6, 9]]);
+    p.r(4, 11, 8, 1, p.accent);
+    p.r(6, 10, 1, 1, C.steel);
+  },
+  "anchor-pendant": (p) => {
+    // A little anchor on a chain.
+    cord(p, C.iron, 7);
+    p.r(7, 7, 2, 2, p.accent);
+    p.r(7, 9, 2, 5, p.accent);
+    p.r(5, 10, 6, 1, C.iron);
+    spans(p, p.accent, [[12, 3, 3], [12, 12, 12], [13, 4, 5], [13, 10, 11], [14, 6, 9]]);
+    p.r(7, 9, 1, 4, C.shine);
+  },
+  "shell-necklace": (p) => {
+    // A string of little shells, a scallop in the middle.
+    cord(p, C.paper);
+    for (const [x, y] of [[4, 2], [5, 4], [6, 6], [11, 2], [10, 4], [9, 6]]) p.r(x, y, 1, 1, "#f2b8a8");
+    spans(p, p.accent, [[9, 7, 8], [10, 6, 9], [11, 5, 10], [12, 5, 10], [13, 6, 9]]);
+    p.r(6, 11, 1, 2, p.shade);
+    p.r(9, 11, 1, 2, p.shade);
+    p.r(7, 14, 2, 1, "#f2b8a8");
+  },
+  "driftwood-charm": (p) => {
+    // A twist of driftwood on a cord, a bead where it hangs.
+    cord(p, C.leather);
+    p.r(7, 9, 2, 2, p.accent);
+    p.r(3, 11, 10, 2, C.wood);
+    p.r(3, 12, 10, 1, C.bark);
+    p.r(5, 13, 3, 1, C.bark);
+    p.r(10, 10, 2, 1, C.wood);
+    p.r(4, 11, 2, 1, C.paper);
+  },
+  "star-locket": (p) => {
+    // A round gold locket with a star on its lid.
+    cord(p, C.gold);
+    spans(p, C.gold, [[9, 6, 9], [10, 5, 10], [11, 4, 11], [12, 4, 11], [13, 5, 10], [14, 6, 9]]);
+    p.r(7, 10, 2, 4, p.accent);
+    p.r(5, 11, 6, 2, p.accent);
+    p.r(7, 11, 1, 1, C.shine);
+  },
+  "storm-pendant": (p) => {
+    // A bolt of lightning on a chain.
+    cord(p, C.iron);
+    spans(p, p.accent, [[8, 8, 10], [9, 7, 9], [10, 6, 8], [11, 6, 10], [12, 8, 9], [13, 7, 8], [14, 7, 7]]);
+    p.r(8, 8, 1, 1, C.shine);
+    p.r(7, 11, 1, 1, C.shine);
+  },
+  compass: (p) => {
+    // A brass compass on a chain, its needle in the rarity's colour.
+    cord(p, C.gold, 7);
+    p.r(7, 7, 2, 2, C.gold);
+    spans(p, C.gold, [[9, 6, 9], [10, 5, 10], [11, 4, 11], [12, 4, 11], [13, 5, 10], [14, 6, 9]]);
+    spans(p, C.paper, [[10, 6, 9], [11, 5, 10], [12, 5, 10], [13, 6, 9]]);
+    p.r(7, 10, 1, 2, p.accent);
+    p.r(8, 12, 1, 2, C.dark);
+  },
+  scrimshaw: (p) => {
+    // A whale's tooth, carved with a ship in coloured lines.
+    cord(p, C.leather);
+    spans(p, C.bone, [[9, 6, 9], [10, 6, 10], [11, 6, 10], [12, 7, 10], [13, 8, 10], [14, 9, 10], [15, 10, 10]]);
+    p.l(6, 10, 9, 13, p.accent);
+    p.r(7, 11, 1, 1, p.accent);
+    p.r(9, 10, 1, 2, p.shade);
+  },
+  "tin-whistle": (p) => {
+    // A tin whistle on a cord, a band of colour at its mouth.
+    cord(p, C.leather);
+    p.r(2, 10, 12, 2, C.steel);
+    p.r(2, 10, 10, 1, C.shine);
+    for (const x of [4, 6, 8]) p.r(x, 10, 1, 1, C.dark);
+    p.r(12, 9, 2, 4, p.accent);
+  },
+  medallion: (p) => {
+    // A broad gold medallion, a disc of colour in its middle.
+    cord(p, C.gold, 7);
+    spans(p, C.gold, [[8, 6, 9], [9, 5, 10], [10, 4, 11], [11, 4, 11], [12, 4, 11], [13, 5, 10], [14, 6, 9]]);
+    spans(p, p.accent, [[10, 6, 9], [11, 6, 9], [12, 6, 9]]);
+    p.r(6, 9, 1, 1, C.shine);
+    p.r(7, 10, 1, 1, C.shine);
+  },
+
+  "wading-boots": (p) => {
+    // Wading Boots: tall green waterproof boots up past the knee, the top turned down, a band of the accent below it.
+    const [rub, lit, sole] = ["#3e5a48", "#557a62", "#26352c"];
+    p.r(5, 2, 5, 9, rub);
+    p.r(4, 0, 7, 3, lit);
+    p.r(4, 3, 7, 1, p.accent);
+    p.r(6, 4, 1, 6, lit);
+    p.r(5, 10, 9, 3, rub);
+    p.r(11, 10, 2, 1, lit);
+    p.r(4, 13, 11, 1, sole);
+  },
+  "hobnail-boots": (p) => {
+    // Hobnail Boots: stout brown boots laced in the accent, iron nail heads all along the thick sole.
+    const [brown, lit, collar] = ["#6a4a30", "#86603e", "#4e3622"];
+    p.r(5, 4, 5, 7, brown);
+    p.r(4, 3, 7, 2, collar);
+    p.r(5, 10, 9, 3, brown);
+    p.r(10, 10, 3, 1, lit);
+    for (const y of [5, 7, 9]) p.r(8, y, 2, 1, p.accent);
+    p.r(4, 13, 11, 1, C.dark);
+    for (const x of [4, 6, 8, 10, 12, 14]) p.r(x, 14, 1, 1, C.steel);
+  },
+  "reef-walkers": (p) => {
+    // Reef Walkers: snug sea-green shoes on a pale ridged sole, a strap of the accent over the instep with a shell on it.
+    const [sea, lit, sole, ridge] = ["#3f8f8a", "#5fb3ab", "#d9d0b8", "#b8ac8e"];
+    spans(p, sea, [[8, 2, 7], [9, 2, 11], [10, 2, 13], [11, 2, 14]]);
+    p.r(3, 8, 4, 1, C.dark);
+    p.r(3, 9, 3, 1, lit);
+    p.r(11, 10, 2, 1, lit);
+    p.r(8, 8, 2, 4, p.accent);
+    p.r(8, 7, 2, 1, "#f2b8a8");
+    p.r(2, 12, 13, 2, sole);
+    for (let x = 3; x <= 14; x += 2) p.r(x, 13, 1, 1, ridge);
+  },
+  "storm-slippers": (p) => {
+    // Storm Slippers: soft slate slippers, the toe pointed and curled up, a zigzag of the accent stitched along the side.
+    const [blue, lit, sole] = ["#3a4466", "#56628a", "#262c44"];
+    spans(p, blue, [[8, 3, 7], [9, 2, 10], [10, 2, 12], [11, 2, 13], [12, 3, 13]]);
+    p.r(13, 10, 1, 1, blue);
+    p.r(14, 7, 1, 4, blue);
+    p.r(13, 6, 1, 1, p.accent);
+    p.r(3, 8, 4, 1, C.dark);
+    p.r(3, 9, 3, 1, lit);
+    for (let x = 4; x <= 11; x++) p.r(x, x % 2 ? 10 : 11, 1, 1, p.accent);
+    p.r(3, 13, 11, 1, sole);
+  },
+  "felt-boots": (p) => {
+    // Felt Boots: thick grey felt boots to mid-calf with no seams, a pale cuff, and an embroidered band of the accent.
+    const [felt, lit, dark] = ["#a49c90", "#bfb8ad", "#837b70"];
+    p.r(5, 2, 6, 9, felt);
+    p.r(4, 1, 8, 2, lit);
+    p.r(5, 5, 6, 2, p.accent);
+    p.r(6, 5, 1, 1, p.shade);
+    p.r(9, 6, 1, 1, p.shade);
+    p.r(7, 3, 1, 2, lit);
+    p.r(5, 10, 9, 3, felt);
+    p.r(13, 11, 1, 1, felt);
+    p.r(10, 10, 2, 1, lit);
+    p.r(4, 13, 11, 1, dark);
+  },
+  "dancing-shoes": (p) => {
+    // Dancing Shoes: light cream shoes on a thin sole, ribbons of the accent crossed up the ankle.
+    const [cream, lit] = ["#e8dcc8", "#f6efe2"];
+    spans(p, cream, [[10, 3, 10], [11, 3, 13], [12, 3, 14]]);
+    p.r(6, 11, 5, 1, lit);
+    p.r(3, 13, 12, 1, C.bark);
+    p.r(3, 14, 2, 1, C.bark);
+    p.l(4, 9, 8, 5, p.accent);
+    p.l(8, 9, 4, 5, p.accent);
+    p.l(4, 5, 8, 1, p.accent);
+    p.l(8, 5, 4, 1, p.accent);
+  },
+  "plated-tassets": (p) => {
+    // Plated Tassets: steel lames hung from the belt over each thigh, lapping one another, edged in the accent, over
+    // dark leather; steel knees and shins below.
+    const leather = "#4a3a2c";
+    p.r(4, 1, 8, 2, C.hide);
+    p.r(7, 1, 2, 2, C.gold);
+    p.r(4, 3, 8, 3, leather);
+    p.r(4, 6, 3, 9, leather);
+    p.r(9, 6, 3, 9, leather);
+    for (const x0 of [3, 9]) {
+      p.r(x0, 3, 4, 2, C.steel);
+      p.r(x0, 5, 4, 2, C.iron);
+      p.r(x0, 7, 4, 2, C.steel);
+      p.r(x0, 9, 4, 1, p.accent);
+      p.r(x0, 3, 1, 1, C.shine);
+    }
+    p.r(4, 11, 3, 1, C.steel);
+    p.r(9, 11, 3, 1, C.steel);
+    p.r(5, 12, 1, 3, C.iron);
+    p.r(10, 12, 1, 3, C.iron);
+  },
+  "mail-chausses": (p) => {
+    // Mail Chausses: mail from the waist to the ankle, the rings in a checker, gartered below the knee in the accent.
+    const [mail, dark] = ["#9aa3ae", "#6e7782"];
+    p.r(4, 1, 8, 2, C.leather);
+    p.r(7, 1, 2, 2, C.gold);
+    const leg = (x0: number, y0: number, w: number, h: number) => {
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) p.r(x, y, 1, 1, (x + y) % 2 ? dark : mail);
+    };
+    leg(4, 3, 8, 3);
+    leg(4, 6, 3, 9);
+    leg(9, 6, 3, 9);
+    p.r(4, 10, 3, 1, p.accent);
+    p.r(9, 10, 3, 1, p.accent);
+  },
+  "oilskin-trousers": (p) => {
+    // Oilskin Trousers: loose yellow oilskin, shining, held up by braces of the accent, the cuffs turned up.
+    const [oil, lit, dark] = ["#d8b13a", "#ecc95a", "#b08a24"];
+    p.r(4, 2, 8, 4, oil);
+    p.r(3, 6, 10, 1, oil);
+    p.r(3, 7, 4, 6, oil);
+    p.r(9, 7, 4, 6, oil);
+    p.r(3, 13, 4, 2, dark);
+    p.r(9, 13, 4, 2, dark);
+    p.r(4, 7, 1, 5, lit);
+    p.r(10, 7, 1, 5, lit);
+    p.r(5, 3, 2, 1, lit);
+    p.r(10, 9, 2, 2, dark);
+    p.r(5, 0, 1, 3, p.accent);
+    p.r(10, 0, 1, 3, p.accent);
+    p.r(5, 3, 1, 1, C.gold);
+    p.r(10, 3, 1, 1, C.gold);
+  },
+  "tidepool-waders": (p) => {
+    // Tidepool Waders: olive waders from the hip to the boot in one piece, worn patches at the knee, held up by straps
+    // of the accent buckled at the top.
+    const [wade, lit, dark] = ["#5c6b4a", "#73855d", "#454f37"];
+    p.r(4, 2, 8, 4, wade);
+    p.r(3, 6, 10, 1, wade);
+    p.r(3, 7, 4, 5, wade);
+    p.r(9, 7, 4, 5, wade);
+    p.r(3, 12, 4, 3, dark);
+    p.r(9, 12, 4, 3, dark);
+    p.r(4, 9, 2, 2, dark);
+    p.r(10, 9, 2, 2, dark);
+    p.r(4, 7, 1, 2, lit);
+    p.r(4, 0, 1, 2, p.accent);
+    p.r(11, 0, 1, 2, p.accent);
+    p.r(4, 2, 1, 1, C.gold);
+    p.r(11, 2, 1, 1, C.gold);
+  },
+  "star-hose": (p) => {
+    // Astronomer's Hose: close-fitting indigo hose scattered with little gold stars, a band of the accent at each knee.
+    const ind = "#2c2a5a";
+    p.r(4, 1, 8, 2, C.hide);
+    p.r(4, 3, 8, 3, ind);
+    p.r(4, 6, 3, 9, ind);
+    p.r(9, 6, 3, 9, ind);
+    for (const [x, y] of [[5, 4], [9, 3], [10, 7], [5, 7], [4, 12], [10, 13], [6, 14], [11, 11]]) p.r(x, y, 1, 1, C.gold);
+    p.r(9, 3, 1, 1, C.shine);
+    p.r(4, 10, 3, 1, p.accent);
+    p.r(9, 10, 3, 1, p.accent);
+  },
+  "stormcloth-trousers": (p) => {
+    // Stormcloth Trousers: dark slate trousers with a bolt of the accent zigzagging down the outside of each leg.
+    const [slate, lit] = ["#3c4250", "#525a6c"];
+    p.r(4, 1, 8, 2, "#2a2d36");
+    p.r(7, 1, 2, 2, C.steel);
+    p.r(4, 3, 8, 3, slate);
+    p.r(3, 6, 4, 9, slate);
+    p.r(9, 6, 4, 9, slate);
+    p.r(5, 6, 1, 8, lit);
+    p.r(10, 6, 1, 8, lit);
+    for (let y = 4; y <= 14; y++) {
+      p.r(y % 2 ? 3 : 4, y, 1, 1, p.accent);
+      p.r(y % 2 ? 12 : 11, y, 1, 1, p.accent);
+    }
+  },
+  "padded-trousers": (p) => {
+    // Padded Trousers: thick quilted trousers in pale brown, the quilting in rows, patched at the knees in the accent.
+    const [pad, lit, dark] = ["#b39a72", "#c9b089", "#957d58"];
+    p.r(4, 1, 8, 2, C.leather);
+    p.r(4, 3, 8, 3, pad);
+    p.r(3, 6, 4, 9, pad);
+    p.r(9, 6, 4, 9, pad);
+    for (const y of [4, 7, 11, 13]) {
+      if (y < 6) p.r(4, y, 8, 1, dark);
+      else {
+        p.r(3, y, 4, 1, dark);
+        p.r(9, y, 4, 1, dark);
+      }
+    }
+    p.r(4, 8, 2, 2, p.accent);
+    p.r(10, 8, 2, 2, p.accent);
+    p.r(4, 5, 2, 1, lit);
+  },
+  "boarding-helm": (p) => {
+    // The Boarding Helm: a steel morion, a tall comb over its crown and its brim swept up to a point front and back,
+    // a plume of the accent at the side.
+    spans(p, C.steel, [[1, 7, 8], [2, 6, 9], [3, 5, 10], [4, 4, 11], [5, 3, 12], [6, 3, 12], [7, 3, 12], [8, 3, 12]]);
+    p.r(7, 1, 1, 3, C.shine);
+    p.r(5, 4, 2, 1, C.shine);
+    spans(p, C.iron, [[6, 0, 0], [6, 15, 15], [7, 0, 1], [7, 14, 15], [8, 0, 2], [8, 13, 15], [9, 1, 14]]);
+    for (const x of [4, 7, 10]) p.r(x, 8, 1, 1, C.gold);
+    spans(p, p.accent, [[1, 12, 13], [2, 12, 14], [3, 13, 14], [4, 13, 13]]);
+  },
+  "kettle-helm": (p) => {
+    // The Kettle Helm: a round steel cap with a broad brim all round, a band of the accent, and a leather chin strap.
+    spans(p, C.steel, [[2, 6, 9], [3, 4, 11], [4, 3, 12], [5, 3, 12], [6, 3, 12], [7, 3, 12]]);
+    p.r(5, 3, 2, 1, C.shine);
+    p.r(7, 1, 2, 1, C.iron);
+    p.r(3, 8, 10, 1, p.accent);
+    p.r(0, 9, 16, 1, C.steel);
+    p.r(0, 10, 16, 1, C.iron);
+    spans(p, C.leather, [[11, 4, 4], [11, 11, 11], [12, 4, 4], [12, 11, 11], [13, 5, 5], [13, 10, 10], [14, 6, 9]]);
+    p.r(7, 14, 2, 1, C.gold);
+  },
+  "keepers-cap": (p) => {
+    // The Lightkeeper's Cap: a white-topped peaked cap with a dark band and a gold cord, a little gold lighthouse on
+    // the front with its lamp in the accent.
+    const [white, lit, band] = ["#e8e4da", "#ffffff", "#2a2a34"];
+    spans(p, white, [[3, 4, 11], [4, 2, 13], [5, 2, 13], [6, 3, 12]]);
+    p.r(4, 3, 6, 1, lit);
+    p.r(3, 7, 10, 2, band);
+    p.r(3, 9, 10, 1, C.gold);
+    spans(p, C.dark, [[10, 3, 12], [11, 4, 11]]);
+    p.r(7, 6, 2, 3, C.gold);
+    p.r(7, 5, 2, 1, p.accent);
+  },
+  souwester: (p) => {
+    // The Sou'wester: a yellow oilskin rain hat, its brim short at the front and long and sloping down behind, a
+    // band of the accent round it.
+    const [oil, lit, dark] = ["#d8b13a", "#ecc95a", "#b08a24"];
+    spans(p, oil, [[3, 5, 10], [4, 4, 11], [5, 4, 11], [6, 4, 11], [7, 4, 11]]);
+    p.r(5, 4, 2, 1, lit);
+    p.r(7, 3, 1, 5, dark);
+    p.r(4, 8, 8, 1, p.accent);
+    spans(p, oil, [[9, 2, 13], [10, 1, 15], [11, 9, 15], [12, 11, 15]]);
+    spans(p, dark, [[11, 2, 8], [12, 13, 15]]);
+    p.r(4, 12, 1, 3, dark);
+  },
+  "smugglers-cowl": (p) => {
+    // The Smuggler's Cowl: a deep charcoal hood, its opening lined in the accent, a scarf drawn up over the mouth so
+    // only the eyes show.
+    const [cloth, deep, scarf] = ["#3a3644", "#2a2733", "#5a5466"];
+    spans(p, cloth, [[0, 7, 8], [1, 6, 9], [2, 5, 10], [3, 4, 11], [4, 4, 11], [5, 4, 11], [6, 4, 11], [7, 4, 11], [8, 4, 11], [9, 4, 11], [10, 4, 11], [11, 3, 12]]);
+    spans(p, deep, [[12, 2, 13], [13, 2, 13], [14, 3, 12]]);
+    spans(p, p.accent, [[4, 6, 9], [5, 5, 10], [6, 5, 10], [7, 5, 10], [8, 5, 10], [9, 5, 10], [10, 6, 9]]);
+    spans(p, C.dark, [[5, 6, 9], [6, 6, 9], [7, 6, 9]]);
+    p.r(6, 6, 1, 1, C.shine);
+    p.r(9, 6, 1, 1, C.shine);
+    spans(p, scarf, [[8, 5, 10], [9, 5, 10], [10, 6, 9], [11, 6, 9]]);
+  },
+  "watch-cap": (p) => {
+    // The Watch Cap: a snug knitted cap with a deep turned-up cuff, a stripe of the accent round it.
+    const [knit, cuff, rib] = ["#3a4a5e", "#4b5d74", "#2c3a4c"];
+    spans(p, knit, [[2, 6, 9], [3, 4, 11], [4, 3, 12], [5, 3, 12], [6, 3, 12], [7, 3, 12]]);
+    for (let x = 4; x <= 11; x += 2) p.r(x, 3, 1, 5, rib);
+    p.r(2, 8, 12, 4, cuff);
+    for (let x = 3; x <= 12; x += 2) p.r(x, 8, 1, 4, rib);
+    p.r(2, 9, 12, 1, p.accent);
+  },
+  "feathered-cap": (p) => {
+    // The Feathered Cap: a soft green cap with a narrow brim and a gold band, a long feather of the accent sweeping
+    // up behind.
+    const [green, brim] = ["#2f6a4a", "#24543a"];
+    spans(p, green, [[5, 3, 10], [6, 2, 11], [7, 2, 12], [8, 2, 12]]);
+    p.r(4, 6, 3, 1, "#3f8460");
+    p.r(1, 9, 13, 2, brim);
+    p.r(2, 8, 11, 1, C.gold);
+    p.l(9, 7, 15, 0, p.accent);
+    p.l(10, 7, 15, 1, p.accent);
+    p.l(9, 6, 14, 0, p.shade);
+    p.r(9, 7, 1, 1, C.paper);
+  },
+  "shanty-beret": (p) => {
+    // The Shanty Beret: a wide soft beret of deep red, worn flat and tipped to one side, a pompom of the accent on top.
+    const [ber, lit, dark] = ["#7a2f3a", "#94404c", "#5a2029"];
+    spans(p, ber, [[4, 3, 11], [5, 1, 14], [6, 0, 15], [7, 0, 15], [8, 1, 14]]);
+    p.r(3, 5, 3, 1, lit);
+    p.r(3, 9, 10, 2, dark);
+    p.r(7, 1, 3, 3, p.accent);
+    p.r(7, 1, 1, 1, C.shine);
+  },
+  brigandine: (p) => {
+    // The Boarding Brigandine: a coat of deep red cloth riveted in rows of brass over the plates inside it, over mail
+    // sleeves, a dark belt with a buckle of the accent.
+    const [red, deep, course] = ["#7a2a2a", "#5a1e1e", "#6f7888"];
+    p.r(2, 4, 2, 6, C.iron);
+    p.r(12, 4, 2, 6, C.iron);
+    p.r(2, 8, 2, 1, course);
+    p.r(12, 8, 2, 1, course);
+    p.r(2, 2, 4, 3, red);
+    p.r(10, 2, 4, 3, red);
+    p.r(4, 3, 8, 11, red);
+    p.r(6, 2, 4, 1, C.dark);
+    for (const y of [4, 6, 8, 12]) for (const x of [5, 7, 8, 10]) p.r(x, y, 1, 1, C.gold);
+    p.r(4, 10, 8, 1, C.dark);
+    p.r(7, 10, 2, 1, p.accent);
+    p.r(4, 13, 8, 1, deep);
+    p.r(4, 14, 8, 1, C.iron);
+  },
+  "keepers-coat": (p) => {
+    // The Lightkeeper's Coat: a long navy coat, double-breasted with brass buttons, a stand-up collar, piped down the
+    // front in the accent, gold at the cuffs.
+    const [navy, lit, deep] = ["#2a3550", "#3a4a6c", "#1e2740"];
+    p.r(4, 3, 8, 12, navy);
+    p.r(2, 4, 2, 7, navy);
+    p.r(12, 4, 2, 7, navy);
+    p.r(2, 10, 2, 1, C.gold);
+    p.r(12, 10, 2, 1, C.gold);
+    p.r(3, 3, 10, 1, lit);
+    p.r(6, 1, 4, 2, deep);
+    for (const y of [5, 7, 9]) {
+      p.r(6, y, 1, 1, C.gold);
+      p.r(9, y, 1, 1, C.gold);
+    }
+    p.r(8, 4, 1, 8, p.accent);
+    p.r(7, 12, 2, 3, deep);
+  },
+  "kelp-robe": (p) => {
+    // The Kelpweave Robe: a long robe woven of kelp, dark strands hanging down it, wide sleeves, a shell clasp at the
+    // collar with a pearl of the accent.
+    const [kelp, dark] = ["#3f5a34", "#2c4224"];
+    p.r(4, 3, 8, 12, kelp);
+    p.r(3, 13, 10, 2, kelp);
+    spans(p, kelp, [[4, 2, 3], [5, 1, 3], [6, 1, 3], [7, 0, 3], [8, 0, 3], [9, 0, 3], [4, 12, 13], [5, 12, 14], [6, 12, 14], [7, 12, 15], [8, 12, 15], [9, 12, 15]]);
+    for (const [x, y] of [[5, 7], [7, 8], [9, 6], [10, 9], [1, 8], [14, 8]]) p.r(x, y, 1, 15 - y, dark);
+    p.r(5, 2, 6, 2, dark);
+    p.r(7, 4, 2, 2, "#f0dcc8");
+    p.r(8, 5, 1, 1, p.accent);
+  },
+  "star-robe": (p) => {
+    // The Stargazer's Robe: a long indigo robe scattered with gold stars, wide sleeves, a gold cord at the waist and a
+    // crescent of the accent at the chest.
+    const [ind, lit] = ["#2a2858", "#3c3a7a"];
+    p.r(4, 3, 8, 12, ind);
+    p.r(3, 12, 10, 3, ind);
+    spans(p, ind, [[4, 2, 3], [5, 1, 3], [6, 1, 3], [7, 0, 3], [8, 0, 3], [9, 0, 3], [4, 12, 13], [5, 12, 14], [6, 12, 14], [7, 12, 15], [8, 12, 15], [9, 12, 15]]);
+    p.r(6, 2, 4, 1, lit);
+    p.r(4, 8, 8, 1, C.gold);
+    p.r(6, 9, 1, 3, C.gold);
+    for (const [x, y] of [[5, 5], [10, 4], [9, 11], [4, 12], [11, 13], [1, 7], [14, 8], [6, 13]]) p.r(x, y, 1, 1, C.gold);
+    p.r(7, 4, 2, 2, p.accent);
+    p.r(8, 4, 1, 1, ind);
+  },
+  "storm-mantle": (p) => {
+    // The Stormcaller's Mantle: a long slate robe under a short cape, a bolt of the accent zigzagging down its front.
+    const [slate, lit, deep] = ["#3a4052", "#525a6e", "#2a2f3e"];
+    p.r(4, 5, 8, 10, slate);
+    p.r(2, 5, 2, 6, slate);
+    p.r(12, 5, 2, 6, slate);
+    p.r(2, 10, 2, 1, p.accent);
+    p.r(12, 10, 2, 1, p.accent);
+    spans(p, lit, [[2, 4, 11], [3, 3, 12], [4, 2, 13], [5, 2, 13]]);
+    p.r(2, 6, 12, 1, deep);
+    p.r(6, 0, 4, 2, deep);
+    p.r(7, 2, 2, 1, C.steel);
+    for (let y = 7; y <= 14; y++) p.r(y % 2 ? 7 : 8, y, 1, 1, p.accent);
+  },
+  "frock-coat": (p) => {
+    // The Smuggler's Frock Coat: a long dark wine-red coat edged in gold, open over a waistcoat of the accent, deep
+    // turned-back cuffs and a white jabot at the throat.
+    const [frock, deep] = ["#3a2228", "#2a181c"];
+    p.r(4, 3, 8, 12, frock);
+    p.r(2, 4, 2, 7, frock);
+    p.r(12, 4, 2, 7, frock);
+    p.r(1, 9, 3, 2, deep);
+    p.r(12, 9, 3, 2, deep);
+    p.r(1, 9, 3, 1, C.gold);
+    p.r(12, 9, 3, 1, C.gold);
+    spans(p, p.accent, [[4, 7, 8], [5, 6, 9], [6, 6, 9], [7, 6, 9], [8, 6, 9], [9, 6, 9], [10, 6, 9]]);
+    for (const y of [6, 8, 10]) p.r(7, y, 1, 1, C.gold);
+    p.l(5, 3, 5, 11, C.gold);
+    p.l(10, 3, 10, 11, C.gold);
+    p.r(7, 2, 2, 2, "#f0ebe0");
+    p.r(7, 12, 2, 3, deep);
+  },
+  doublet: (p) => {
+    // The Minstrel's Doublet: a short mustard doublet slashed to show the accent beneath, puffed sleeves slashed to
+    // match, a short skirt at the waist and a white ruff.
+    const [mus, deep] = ["#c48a2a", "#9a6a1e"];
+    p.r(4, 3, 8, 9, mus);
+    p.r(3, 12, 10, 2, deep);
+    spans(p, mus, [[3, 1, 3], [4, 0, 3], [5, 0, 3], [6, 1, 3], [3, 12, 14], [4, 12, 15], [5, 12, 15], [6, 12, 14]]);
+    p.r(1, 7, 2, 4, deep);
+    p.r(13, 7, 2, 4, deep);
+    for (const x of [5, 10]) for (const y of [4, 8]) p.r(x, y, 1, 2, p.accent);
+    p.r(1, 4, 1, 2, p.accent);
+    p.r(14, 4, 1, 2, p.accent);
+    for (const y of [4, 6, 8, 10]) p.r(7, y, 2, 1, C.gold);
+    spans(p, "#f0ebe0", [[1, 5, 10], [2, 4, 11]]);
+  },
+  "hatch-shield": (p) => {
+    // The Hatch-Cover Shield: a square grating off a ship's hatch, its frame bound at the corners in iron, a ring of
+    // the accent at its middle to pull it by.
+    const [wood, lit, dark] = ["#8a5a2b", "#a8743c", "#3a2a1a"];
+    p.r(2, 2, 12, 12, dark);
+    for (const x of [5, 7, 9]) p.r(x, 4, 1, 8, lit);
+    for (const y of [5, 7, 9]) p.r(4, y, 8, 1, wood);
+    p.r(2, 2, 12, 2, wood);
+    p.r(2, 12, 12, 2, wood);
+    p.r(2, 2, 2, 12, wood);
+    p.r(12, 2, 2, 12, wood);
+    for (const [x, y] of [[2, 2], [12, 2], [2, 12], [12, 12]]) p.r(x, y, 2, 2, C.iron);
+    p.r(7, 7, 2, 2, p.accent);
+    p.r(3, 2, 1, 1, C.steel);
+  },
+  "signal-lantern": (p) => {
+    // The Signal Lantern: a brass lantern on a bail, its glass lit in the accent.
+    spans(p, C.iron, [[0, 6, 9], [1, 5, 5], [1, 10, 10], [2, 5, 5], [2, 10, 10]]);
+    spans(p, C.gold, [[3, 5, 10], [4, 4, 11]]);
+    p.r(5, 5, 6, 6, p.accent);
+    p.r(6, 6, 1, 3, C.shine);
+    p.r(4, 5, 1, 6, C.gold);
+    p.r(11, 5, 1, 6, C.gold);
+    p.r(7, 5, 2, 6, p.shade);
+    p.r(4, 11, 8, 2, C.gold);
+    p.r(5, 13, 6, 1, "#a07a22");
+  },
+  lifebuoy: (p) => {
+    // The Lifebuoy: a ring in red and white quarters, a grab line of the accent round it.
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      if (d < 3 || d > 7.2) continue;
+      if (d > 6.4) {
+        if ((x + y) % 3 === 0) p.r(x, y, 1, 1, p.accent);
+        continue;
+      }
+      const q = Math.floor((Math.atan2(y - 7.5, x - 7.5) + Math.PI * 1.25) / (Math.PI / 2)) % 2;
+      p.r(x, y, 1, 1, q ? "#f2ede0" : "#d23a30");
+    }
+  },
+  conch: (p) => {
+    // The Conch Shell: a pale spiral shell ridged round, its lip in the accent.
+    const [shell, ridge] = ["#f0dcc8", "#cdb594"];
+    spans(p, shell, [[1, 10, 11], [2, 9, 12], [3, 8, 12], [4, 7, 13], [5, 6, 13], [6, 5, 13], [7, 4, 12], [8, 3, 12], [9, 3, 11], [10, 3, 10], [11, 3, 9], [12, 4, 8], [13, 5, 7]]);
+    p.l(7, 4, 12, 9, ridge);
+    p.l(9, 2, 13, 6, ridge);
+    p.r(13, 4, 2, 1, shell);
+    p.r(4, 6, 1, 1, shell);
+    spans(p, p.accent, [[9, 5, 7], [10, 4, 8], [11, 4, 7], [12, 5, 6]]);
+  },
+  spyglass: (p) => {
+    // The Spyglass: a brass telescope drawn out, its grip wrapped in leather, its lens in the accent.
+    for (let i = 0; i < 12; i++) p.r(2 + i, 12 - i, 2, 2, i < 4 ? C.gold : i < 8 ? C.leather : C.steel);
+    for (const i of [3, 7]) p.r(2 + i, 12 - i, 2, 2, "#a07a22");
+    p.r(13, 0, 2, 2, p.accent);
+    p.r(1, 13, 2, 2, C.dark);
+  },
+  "bottled-storm": (p) => {
+    // The Bottled Storm: a stoppered bottle of dark glass with a storm cloud in it and a bolt of the accent.
+    const [glass, cloud] = ["#2c3a52", "#5a6478"];
+    p.r(6, 0, 4, 2, "#b88a5a");
+    p.r(6, 2, 4, 1, p.accent);
+    p.r(6, 3, 4, 1, glass);
+    spans(p, glass, [[4, 4, 11], [5, 3, 12], [6, 3, 12], [7, 3, 12], [8, 3, 12], [9, 3, 12], [10, 3, 12], [11, 3, 12], [12, 3, 12], [13, 3, 12], [14, 4, 11]]);
+    spans(p, cloud, [[5, 6, 9], [6, 4, 11], [7, 5, 10]]);
+    for (const [x, y] of [[8, 8], [8, 9], [7, 10], [7, 11], [8, 12]]) p.r(x, y, 1, 1, p.accent);
+    p.r(4, 8, 1, 4, "#4a5a76");
+  },
+  "cursed-doubloon": (p) => {
+    // The Cursed Doubloon: a fat gold coin stamped with a skull, a glow of the accent about it.
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      if (d < 5.6) p.r(x, y, 1, 1, d > 4.6 ? "#b8891f" : C.gold);
+      else if (d < 6.8 && (x + y) % 2 === 0) p.r(x, y, 1, 1, p.accent);
+    }
+    p.r(6, 5, 4, 3, C.bone);
+    p.r(7, 8, 2, 2, C.bone);
+    p.r(6, 6, 1, 1, C.dark);
+    p.r(9, 6, 1, 1, C.dark);
+    p.r(5, 4, 1, 1, C.shine);
+  },
+  "message-bottle": (p) => {
+    // The Message in a Bottle: a green bottle, its cork out, the rolled message poking from its neck tied in the accent.
+    const [glass, lit] = ["#3f7a5a", "#6aa080"];
+    p.r(7, 0, 2, 4, C.paper);
+    p.r(7, 2, 2, 1, p.accent);
+    p.r(6, 4, 4, 2, glass);
+    spans(p, glass, [[6, 4, 11], [7, 3, 12], [8, 3, 12], [9, 3, 12], [10, 3, 12], [11, 3, 12], [12, 3, 12], [13, 3, 12], [14, 4, 11]]);
+    p.r(5, 8, 6, 4, C.paper);
+    p.r(5, 9, 6, 1, "#c9bfa6");
+    p.r(4, 7, 1, 5, lit);
+  },
+  tambourine: (p) => {
+    // The Tambourine: a wooden hoop with a skin across it, brass jingles round it, and ribbons of the accent.
+    for (let y = 0; y < 14; y++) for (let x = 0; x < 16; x++) {
+      const d = Math.hypot(x - 7.5, y - 6.5);
+      if (d < 5) p.r(x, y, 1, 1, C.paper);
+      else if (d < 6.6) p.r(x, y, 1, 1, "#a8743c");
+    }
+    for (const [x, y] of [[1, 6], [14, 6], [4, 1], [11, 1], [4, 11], [11, 11]]) p.r(x, y, 1, 2, C.gold);
+    p.l(7, 13, 6, 15, p.accent);
+    p.l(8, 13, 10, 15, p.accent);
+  },
+  "hand-drum": (p) => {
+    // The Hand Drum: a small wooden drum, skins laced on with rope, a band of the accent round it.
+    const [wood, rope] = ["#8a5a2b", "#c8a46a"];
+    p.r(3, 5, 10, 8, wood);
+    spans(p, C.paper, [[2, 5, 10], [3, 3, 12], [4, 3, 12], [5, 5, 10]]);
+    for (let x = 3; x <= 12; x++) p.r(x, x % 2 ? 6 : 10, 1, 1, rope);
+    for (let x = 3; x <= 12; x++) p.r(x, 8, 1, 1, x % 2 ? rope : wood);
+    p.r(3, 11, 10, 1, p.accent);
+    p.r(3, 12, 10, 1, C.bark);
+    p.r(4, 13, 8, 1, C.bark);
+  },
   // ---- hut materials ----
   "res-wood": (p) => {
     // Two stacked logs, cut ends to the right.
@@ -1277,6 +1945,29 @@ const ART: Record<string, Art> = {
 };
 
 /** A cast bar seen from above and in front: lit top face, darker front, a glint. */
+/** A ring's band (as `ring` draws it), its top row at `y`. */
+function ringBand(p: Pen, color: string, y = 6) {
+  const rows: [number, number, number][] = [[0, 5, 10], [1, 4, 5], [1, 10, 11], [2, 4, 4], [2, 11, 11], [3, 4, 4], [3, 11, 11], [4, 4, 4], [4, 11, 11], [5, 4, 5], [5, 10, 11], [6, 5, 10]];
+  spans(p, color, rows.map(([r, a, b]) => [r + y, a, b]));
+}
+
+/** A broad ring's band, two pixels thick, its top row at `y`. */
+function thickBand(p: Pen, color: string, y = 6) {
+  const rows: [number, number, number][] = [[0, 5, 10], [1, 4, 11], [2, 3, 5], [2, 10, 12], [3, 3, 4], [3, 11, 12], [4, 3, 4], [4, 11, 12], [5, 3, 5], [5, 10, 12], [6, 4, 11], [7, 5, 10]];
+  spans(p, color, rows.map(([r, a, b]) => [r + y, a, b]));
+}
+
+/** A small band, seven pixels across, its top left at (x, y) (two of them make `linked-rings`). */
+function smallBand(p: Pen, x: number, y: number, color: string) {
+  spans(p, color, [[y, x + 1, x + 5], [y + 1, x, x], [y + 1, x + 6, x + 6], [y + 2, x, x], [y + 2, x + 6, x + 6], [y + 3, x, x], [y + 3, x + 6, x + 6], [y + 4, x, x], [y + 4, x + 6, x + 6], [y + 5, x + 1, x + 5]]);
+}
+
+/** A necklace's cord or chain, from the top corners down to meet over the middle at `bottom`. */
+function cord(p: Pen, color: string, bottom = 8) {
+  p.l(3, 1, 7, bottom, color);
+  p.l(12, 1, 8, bottom, color);
+}
+
 function ingot(p: Pen, top: string, front: string, under: string, glint: string) {
   spans(p, top, [[4, 5, 12], [5, 4, 13], [6, 3, 14]]);
   spans(p, front, [[7, 2, 14], [8, 2, 14], [9, 1, 14], [10, 1, 14]]);

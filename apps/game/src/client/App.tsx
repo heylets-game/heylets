@@ -53,7 +53,7 @@ const DevToolbox = lazy(() => import("./DevToolbox").then((m) => ({ default: m.D
 const FightUiLab = import.meta.env.DEV ? lazy(() => import("./zone/FightUiLab")) : null;
 /** A sample map carrying every kind of zone scenery, in any climate and over any backdrop (development only): #lab/scenery. */
 const SceneryLab = import.meta.env.DEV ? lazy(() => import("./SceneryLab")) : null;
-/** Every piece worn on the body and the legs, on a hero beside its icons (development only): #lab/wardrobe. */
+/** Every armor and trinket piece, on a hero beside its icons (development only): #lab/wardrobe. */
 const WardrobeLab = import.meta.env.DEV ? lazy(() => import("./WardrobeLab")) : null;
 
 export function App() {
@@ -106,6 +106,11 @@ export function App() {
   // Acting as another of the party (on a map): everything the screens show of "you" is that hero's.
   useEffect(() => onActing(() => void refresh()), [refresh]);
 
+  // The wardrobe lab uses nothing of the server's, so it opens without waiting to be signed in (and with no server at all).
+  if (WardrobeLab && lab === "wardrobe") {
+    dismissBoot();
+    return <Suspense fallback={null}><WardrobeLab /></Suspense>;
+  }
   // Nothing to wait for behind the opening screen.
   if (error) dismissBoot();
   if (error) return <div className="centre"><div className="panel">Something went wrong: {error}</div></div>;

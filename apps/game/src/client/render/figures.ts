@@ -1015,6 +1015,33 @@ const HOLD: Record<string, Hold> = {
   "bilge-chalice": { grip: [4.6, 0.4, 0], scale: 0.5, at: [0, 0, 0.4], turn: [0, HALF_PI, 0], pose: { arm: -0.9 } },
   "round-shield": { grip: [0, 0, 0], scale: 0.39, at: [0.5, -3.4, 1.9], turn: ON_ARM },
   shield: { grip: [0, -0.5, 0], scale: 0.43, at: [0.5, -2.9, 1.95], turn: ON_ARM },
+  "hatch-shield": { grip: [0, 0, 0], scale: 0.4, at: [0.5, -3, 1.95], turn: ON_ARM },
+  // Slung on the forearm like a shield, ready to throw.
+  lifebuoy: { grip: [0, 0, 0], scale: 0.36, at: [0.5, -3.2, 1.95], turn: ON_ARM },
+  // Off-hand pieces held in the fist (see OFF_HAND_CARRY): held up by the bail, the neck, the rim; or across the body.
+  "signal-lantern": { grip: [0, 8.2, 0], scale: 0.36 },
+  "bottled-storm": { grip: [0, 5, 0], scale: 0.36 },
+  "cursed-doubloon": { grip: [0, -4.6, 0], scale: 0.26 },
+  tambourine: { grip: [0, -4.6, 0], scale: 0.33 },
+  conch: { grip: [0, -1, 0], scale: 0.36, turn: [0, 0, 0.5] },
+  spyglass: { grip: [0, -1, 0], scale: 0.4, turn: [0.35, 0, -1.0] },
+  "message-bottle": { grip: [0, -1, 0], scale: 0.36, turn: [0, 0, 1.2] },
+  "hand-drum": { grip: [0, 0, 0], scale: 0.36, at: [0, 0, 0.6] },
+};
+
+/**
+ * How the left hand carries an off-hand piece that is not worn on the forearm (a shield's way), by its icon: held up
+ * in the fist (a torch's way: a lantern, a tambourine) or across the front of the body (a bow's way: a conch, a drum).
+ */
+const OFF_HAND_CARRY: Record<string, "aloft" | "across"> = {
+  "signal-lantern": "aloft",
+  "bottled-storm": "aloft",
+  "cursed-doubloon": "aloft",
+  tambourine: "aloft",
+  conch: "across",
+  spyglass: "across",
+  "message-bottle": "across",
+  "hand-drum": "across",
 };
 
 /** What a bard plays (see Biped.instrument). */
@@ -6163,7 +6190,36 @@ function lowSpyglassVisor(head: Part, trim: string) {
 }
 
 /** The hats worn in the helmet slot that are drawn by their ref (lowWornHat, blockyHat): no diving helm's bowl. */
-const WORN_HATS = new Set(["tricorn", "sun_hat", "bandana", "lookout_cap", "miners_lamp", "storm_crown"]);
+const WORN_HATS = new Set(["tricorn", "sun_hat", "bandana", "lookout_cap", "miners_lamp", "storm_crown", "keepers_cap", "souwester", "watch_cap", "feathered_cap", "beret"]);
+
+/** Headgear worn as a hood (a mantle over the shoulders, see lowHood), by its ref: the hood's colour. */
+const HOODS: Record<string, string> = { hood: GEAR.leather, cowl: "#3a3644" };
+/** Whether worn headgear is a hood (see HOODS; an icon of "hood" is one too). */
+const isHood = (helmet: { ref: string; icon: string }) => helmet.ref in HOODS || helmet.icon === "hood";
+
+/**
+ * A peaked cap: a crown wider at the top than its band, a line round the top of the band, a short shiny peak, and a
+ * badge on the front (the Lookout's Cap's brass spyglass, or the Lightkeeper's Cap's lighthouse with its lamp lit).
+ */
+function peakedCap(head: Part, crownColor: string, bandColor: string, line: string, trim: string, badge: "spyglass" | "lighthouse") {
+  const crown = fitted([[3.9, 3.86, 3.56], [4.9, 3.9, 3.6, -0.02], [6.0, 4.25, 4.0, 0.05], [6.55, 4.15, 3.9, 0], [6.8, 3.3, 3.05, -0.05], [6.9, 0.5, 0.5, -0.05]]);
+  head.loft(crownColor, crown, 12);
+  const band = fitted([[3.85, 3.96, 3.66], [4.7, 3.98, 3.68, -0.02]]);
+  head.loft(bandColor, band, 12);
+  head.loft(line, fitted([[4.7, 4.0, 3.7, -0.02], [4.86, 4.0, 3.7, -0.02]]), 12);
+  brimPeak(head, GEAR.dark, band, 3.9);
+  if (badge === "spyglass") {
+    const f = facet(crown, 12, 5.4, 0, 0.12);
+    spot(head, DIVE_BRASS, 0.62, 0.5, 0.2, 0, 5.4, f.z, [-0.25, 0, 0]);
+    head.ball(trim, 0.2, 0, 5.4, f.z + 0.14, 0);
+    return;
+  }
+  // A little gold lighthouse standing on the band, its lamp alight in the trim.
+  const f = facet(band, 12, 4.3, 0, 0.1);
+  head.box(GEAR.gold, 0.42, 0.9, 0.2, 0, 4.75, f.z + 0.05, [-0.1, 0, 0]);
+  head.glowBall(trim, 0.24, 0, 5.4, f.z + 0.02);
+  head.cone(GEAR.gold, 0.3, 0.35, 0, 5.75, f.z, 4);
+}
 
 /**
  * A short peak over the brow, angled a little down, following the curve of a band (rings round the head, its
@@ -6208,19 +6264,40 @@ function lowWornHat(head: Part, ref: string, trim: string, look: Look): boolean 
       head.loft(trim, fitted([[5.15, 3.82, 3.55, -0.05], [5.85, 3.72, 3.45, -0.07]]), 12);
       return true;
     }
-    case "lookout_cap": {
-      // Lookout's Cap: a navy peaked cap, its flat top wider than its band, the band dark with a line of the trim, a
-      // shiny black peak, and a brass badge on the front with a stone of the trim.
-      const navy = "#24365a";
-      const crown = fitted([[3.9, 3.86, 3.56], [4.9, 3.9, 3.6, -0.02], [6.0, 4.25, 4.0, 0.05], [6.55, 4.15, 3.9, 0], [6.8, 3.3, 3.05, -0.05], [6.9, 0.5, 0.5, -0.05]]);
-      head.loft(navy, crown, 12);
-      const band = fitted([[3.85, 3.96, 3.66], [4.7, 3.98, 3.68, -0.02]]);
-      head.loft(tone(navy, -0.25), band, 12);
-      head.loft(trim, fitted([[4.7, 4.0, 3.7, -0.02], [4.86, 4.0, 3.7, -0.02]]), 12);
-      brimPeak(head, GEAR.dark, band, 3.9);
-      const f = facet(crown, 12, 5.4, 0, 0.12);
-      spot(head, DIVE_BRASS, 0.62, 0.5, 0.2, 0, 5.4, f.z, [-0.25, 0, 0]);
-      head.ball(trim, 0.2, 0, 5.4, f.z + 0.14, 0);
+    case "lookout_cap":
+      // Lookout's Cap: a navy peaked cap, its band dark with a line of the trim, and a brass spyglass badge.
+      peakedCap(head, "#24365a", tone("#24365a", -0.25), trim, trim, "spyglass");
+      return true;
+    case "keepers_cap":
+      // Lightkeeper's Cap: a white-topped peaked cap, a dark band with a gold cord, a gold lighthouse on the front.
+      peakedCap(head, "#e8e4da", "#2a2a34", GEAR.gold, trim, "lighthouse");
+      return true;
+    case "souwester": {
+      // Sou'wester: a yellow oilskin rain hat, a round crown, the brim short at the front and long behind, tipped
+      // down at the back to keep the rain off the neck; a band of the trim.
+      const oil = "#d8b13a";
+      head.loft(oil, fitted([[4.6, 3.86, 3.56, -0.05], [5.8, 3.8, 3.5, -0.08], [6.9, 3.2, 2.95, -0.1], [7.5, 2.1, 1.95, -0.1], [7.75, 0.5, 0.5, -0.1]]), 12);
+      head.loft(oil, fitted([[4.3, 5.1, 5.6, -1.0], [4.55, 5.1, 5.6, -1.0], [4.8, 3.9, 3.6, -0.05]]), 14, 0, 0, 0, [-0.16, 0, 0]);
+      head.loft(trim, fitted([[4.8, 3.9, 3.6, -0.05], [5.3, 3.86, 3.56, -0.06]]), 12);
+      return true;
+    }
+    case "watch_cap":
+      // Watch Cap: a slate knitted cap with its cuff turned up, a stripe of the trim round the cuff.
+      lowHat(head, { ...look, hat: "watchcap", hatColor: "#3a4a5e" });
+      head.loft(trim, fitted([[4.75, 4.18, 3.88, -0.04], [4.98, 4.17, 3.87, -0.045]]), 10);
+      return true;
+    case "feathered_cap":
+      // Feathered Cap: a soft green cap pushed back, and a long feather of the trim sweeping up behind, pinned with gold.
+      lowHat(head, { ...look, hat: "feather", body: "#2f6a4a", accent: trim });
+      head.ball(GEAR.gold, 0.32, -2.45, 5.6, -1.55, 0);
+      return true;
+    case "beret": {
+      // Shanty Beret: a wide soft beret of deep red over a dark band, worn flat and tipped to one side, a pompom of
+      // the trim on top.
+      const ber = "#7a2f3a";
+      head.loft(tone(ber, -0.15), fitted([[3.95, 3.88, 3.58], [4.55, 3.92, 3.62, -0.02]]), 12);
+      head.loft(ber, fitted([[4.5, 3.9, 3.6, -0.02], [5.3, 4.75, 4.45, -0.1], [6.0, 4.65, 4.35, -0.15], [6.5, 3.2, 3.0, -0.15], [6.7, 0.6, 0.6, -0.15]]), 12, 0.35, 0, 0, [0, 0, -0.12]);
+      head.ball(trim, 0.55, 0.95, 7.0, -0.15, 1);
       return true;
     }
     case "miners_lamp": {
@@ -6324,8 +6401,31 @@ function blockyHat(head: Part, ref: string, trim: string, look: Look): boolean {
 function lowWornHelmet(head: Part, helmet: { ref: string; icon: string }, trim: string, look: Look) {
   if (lowWornHat(head, helmet.ref, trim, look)) return;
   const rings = HEAD_RINGS[(chosen ?? face)?.headShape ?? "round"] ?? HEAD_RINGS.round;
-  if (helmet.ref === "hood" || helmet.icon === "hood") {
-    lowHood(head, GEAR.leather, rings, trim);
+  if (isHood(helmet)) {
+    lowHood(head, HOODS[helmet.ref] ?? GEAR.leather, rings, trim);
+    return;
+  }
+  if (helmet.ref === "boarding_helm") {
+    // Boarding Helm: a steel morion, its brim swept up to a point front and back, a tall comb over the crown, gold
+    // rivets round it, and a plume of the trim at the side.
+    const steel = "#b8c0cb";
+    const dome = fitted([[4.2, 3.95, 3.65], [5.5, 3.95, 3.65, -0.05], [6.8, 3.4, 3.15, -0.1], [7.7, 2.3, 2.15, -0.1], [8.1, 0.5, 0.5, -0.1]]);
+    head.loft(steel, dome, 12);
+    head.loft(GEAR.steel, fitted([[3.95, 4.75, 5.9, -0.1], [4.2, 4.75, 5.9, -0.1], [4.45, 3.98, 3.68]]), 14);
+    for (const sz of [-1, 1]) head.shape(GEAR.steel, sym([[1.4, 4.0, sz * 5.4], [0, 5.2, sz * 6.6], [0, 3.95, sz * 6.1], [1.0, 4.25, sz * 5.1]]));
+    head.shape(steel, [-0.13, 0.13].flatMap((x): Pt[] => [[x, 7.0, -2.8], [x, 8.05, 0], [x, 7.0, 2.6], [x, 8.4, -2.4], [x, 9.6, -0.2], [x, 8.5, 2.3]]));
+    for (let i = 0; i < 10; i++) head.ball(GEAR.gold, 0.12, ...onRing(dome, 4.7, (i / 10) * Math.PI * 2, 0.03), 0);
+    strut(head, trim, [-3.6, 5.4, -0.6], [-4.5, 7.7, -1.7], 0.36, 0.24);
+    head.ball(trim, 0.42, -4.6, 7.9, -1.8, 0);
+    return;
+  }
+  if (helmet.ref === "kettle_helm") {
+    // Kettle Helm: a round steel cap on a broad brim drooping a little all round, a band of the trim, a knob on top.
+    const steel = "#aeb6c2";
+    head.loft(steel, fitted([[4.4, 3.95, 3.65], [5.8, 3.95, 3.65, -0.05], [7.0, 3.3, 3.05, -0.1], [7.8, 2.0, 1.9, -0.1], [8.05, 0.5, 0.5, -0.1]]), 12);
+    head.loft(tone(steel, -0.1), fitted([[4.1, 6.1, 5.8, -0.05], [4.35, 6.2, 5.9, -0.05], [4.6, 3.98, 3.68]]), 16);
+    head.loft(trim, fitted([[4.6, 4.0, 3.7], [5.1, 4.0, 3.7, -0.02]]), 12);
+    head.ball(tone(steel, -0.1), 0.32, 0, 8.15, -0.1, 0);
     return;
   }
   if (helmet.ref === "visor" || helmet.icon === "brutal-helm") {
@@ -6392,17 +6492,40 @@ function onChest(rings: readonly Ring[], x: number, y: number, out: number): { a
  * pendant hangs (or the badge is pinned) on the front of the beard and swings with it. The stone glows in the
  * item's rarity colour.
  */
+/** What hangs from an amulet's chain (see AMULET_LOOKS). */
+type Pendant = "stone" | "key" | "rock" | "anchor" | "shell" | "wood" | "locket" | "bolt" | "compass" | "tooth" | "whistle" | "medallion";
+
+/** How an amulet is worn, by its ref: a badge pinned on, or a pendant on a chain or cord. */
+type AmuletLook = { badge: true } | { pendant: Pendant; chain: string; cord?: boolean; beads?: string };
+
+const AMULET_LOOKS: Record<string, AmuletLook> = {
+  badge: { badge: true },
+  keystone: { pendant: "key", chain: GEAR.gold },
+  lanyard: { pendant: "stone", chain: GEAR.gold },
+  ballast_pendant: { pendant: "rock", chain: GEAR.leather, cord: true },
+  anchor_pendant: { pendant: "anchor", chain: GEAR.iron },
+  shell_necklace: { pendant: "shell", chain: GEAR.paper, cord: true, beads: "#f2b8a8" },
+  driftwood_charm: { pendant: "wood", chain: GEAR.leather, cord: true },
+  star_locket: { pendant: "locket", chain: GEAR.gold },
+  storm_pendant: { pendant: "bolt", chain: GEAR.iron },
+  compass: { pendant: "compass", chain: GEAR.gold },
+  scrimshaw: { pendant: "tooth", chain: GEAR.leather, cord: true },
+  tin_whistle: { pendant: "whistle", chain: GEAR.leather, cord: true },
+  medallion: { pendant: "medallion", chain: GEAR.gold },
+};
+
 function lowAmulet(torso: Part, ref: string, trim: string, sh: number, over: number) {
+  const look = AMULET_LOOKS[ref] ?? AMULET_LOOKS.lanyard;
   const rings = chestRings(sh);
   const lift = over + 0.2;
   // The part it is drawn on, where on it the pendant hangs from (or the badge is pinned), and which way that
   // faces; `put` is a frame there: `dx` across, `dy` up, `dz` out.
   const beard = beardFront;
   const on = beard?.part ?? torso;
-  const { at, yaw } = beard ? { at: [beard.at[0], beard.at[1], beard.at[2] + 0.1] as Pt, yaw: 0 } : ref === "badge" ? onChest(rings, 1.75, 3.05, lift) : onChest(rings, 0, 3.2, lift);
+  const { at, yaw } = beard ? { at: [beard.at[0], beard.at[1], beard.at[2] + 0.1] as Pt, yaw: 0 } : "badge" in look ? onChest(rings, 1.75, 3.05, lift) : onChest(rings, 0, 3.2, lift);
   const rot: Rot = [0, yaw, 0];
   const put = (dx: number, dy: number, dz: number): [number, number, number] => [at[0] + Math.cos(yaw) * dx + Math.sin(yaw) * dz, at[1] + dy, at[2] - Math.sin(yaw) * dx + Math.cos(yaw) * dz];
-  if (ref === "badge") {
+  if ("badge" in look) {
     // The Harbormaster's Badge: a crowned heart on a gold boss, facing out.
     spot(on, GEAR.gold, 1.05, 1.15, 0.3, ...put(0, 0, 0), rot);
     // A heart: two lobes and a point, a little proud of the boss.
@@ -6412,9 +6535,10 @@ function lowAmulet(torso: Part, ref: string, trim: string, sh: number, over: num
     for (const s of [-1, 0, 1]) on.cone(GEAR.gold, 0.2, s === 0 ? 0.6 : 0.45, ...put(s * 0.42, 1.05 + (s === 0 ? 0.08 : 0), 0.2), 4, rot);
     return;
   }
+  const thick = look.cord ? 0.13 : 0.17;
   if (beard) {
     // Over a beard, the chain comes out from under it at the top.
-    for (const s of [-1, 1]) strut(on, GEAR.gold, put(s * 0.95, 1.6, -0.15), put(0, 0, 0), 0.17);
+    for (const s of [-1, 1]) strut(on, look.chain, put(s * 0.95, 1.6, -0.15), put(0, 0, 0), thick);
   } else {
     // The chain: from either shoulder, close round the neck, down over the chest to where the pendant hangs.
     const path: [number, number][] = [[1.45, 5.85], [1.4, 5.1], [1.15, 4.2], [0.65, 3.45], [0, 3.2]];
@@ -6422,42 +6546,193 @@ function lowAmulet(torso: Part, ref: string, trim: string, sh: number, over: num
       for (let i = 0; i + 1 < path.length; i++) {
         const a = onChest(rings, s * path[i][0], path[i][1], lift - 0.05).at;
         const b = onChest(rings, s * path[i + 1][0], path[i + 1][1], lift - 0.05).at;
-        strut(torso, GEAR.gold, a, b, 0.17);
+        strut(torso, look.chain, a, b, thick);
+        // Beads strung along it (a string of shells), at each bend below the collar.
+        if (look.beads && i > 0) torso.ball(look.beads, 0.22, ...b);
       }
     }
   }
-  if (ref === "keystone") {
-    // The Lighthouse Key, hanging by its bow: a gold ring with the stone in it, a shaft, and two teeth.
-    on.ring(GEAR.gold, 0.55, 0.18, ...put(0, -0.5, 0.05), rot);
-    on.glowBall(trim, 0.4, ...put(0, -0.5, 0.1));
-    on.box(GEAR.gold, 0.34, 1.25, 0.3, ...put(0, -1.55, 0), rot);
-    on.box(GEAR.gold, 0.55, 0.3, 0.3, ...put(0.4, -2, 0), rot);
-    on.box(GEAR.gold, 0.4, 0.3, 0.3, ...put(0.33, -1.62, 0), rot);
-    return;
-  }
-  // The Lucky Lanyard (or any other amulet): a stone in a gold setting.
-  spot(on, GEAR.gold, 0.75, 0.9, 0.3, ...put(0, -0.7, 0), rot);
-  on.glowBall(trim, 0.55, ...put(0, -0.7, 0.2));
+  pendant(on, look.pendant, trim, put, rot);
 }
 
+/** What hangs at the foot of an amulet's chain, by its kind (see lowAmulet: `put` is the frame there). */
+function pendant(on: Part, kind: Pendant, trim: string, put: (dx: number, dy: number, dz: number) => [number, number, number], rot: Rot) {
+  const yaw = rot[1];
+  const turned = (z: number): Rot => [0, yaw, z];
+  switch (kind) {
+    case "key":
+      // The Lighthouse Key, hanging by its bow: a gold ring with the stone in it, a shaft, and two teeth.
+      on.ring(GEAR.gold, 0.55, 0.18, ...put(0, -0.5, 0.05), rot);
+      on.glowBall(trim, 0.4, ...put(0, -0.5, 0.1));
+      on.box(GEAR.gold, 0.34, 1.25, 0.3, ...put(0, -1.55, 0), rot);
+      on.box(GEAR.gold, 0.55, 0.3, 0.3, ...put(0.4, -2, 0), rot);
+      on.box(GEAR.gold, 0.4, 0.3, 0.3, ...put(0.33, -1.62, 0), rot);
+      return;
+    case "rock":
+      // A smooth grey stone, bound round its middle.
+      on.ball("#7c8088", 0.72, ...put(0, -0.9, 0.05), 1, [1, 1.15, 0.7]);
+      on.box(trim, 1.5, 0.2, 1.05, ...put(0, -0.8, 0.05), rot);
+      return;
+    case "anchor":
+      on.ring(trim, 0.17, 0.07, ...put(0, -0.35, 0.1), rot);
+      on.box(trim, 0.2, 1.2, 0.2, ...put(0, -1.05, 0.1), rot);
+      on.box(GEAR.iron, 0.85, 0.16, 0.22, ...put(0, -0.65, 0.1), rot);
+      on.box(trim, 1, 0.18, 0.2, ...put(0, -1.62, 0.1), rot);
+      for (const s of [-1, 1]) on.cone(trim, 0.13, 0.35, ...put(s * 0.5, -1.42, 0.1), 4, turned(s * 0.35));
+      return;
+    case "shell":
+      // A scallop, its ridges darker.
+      spot(on, trim, 0.62, 0.55, 0.25, ...put(0, -0.8, 0.05), rot);
+      for (const s of [-1, 0, 1]) on.box(darker(trim, 0.7), 0.07, 0.75, 0.08, ...put(s * 0.28, -0.8, 0.2), turned(-s * 0.35));
+      return;
+    case "wood":
+      // A bead, and a twist of driftwood hung crosswise below it.
+      on.ball(trim, 0.24, ...put(0, -0.35, 0.12));
+      on.box("#a89880", 1.5, 0.28, 0.28, ...put(0, -0.85, 0.1), turned(0.15));
+      on.box("#a89880", 0.16, 0.5, 0.16, ...put(0.35, -1.12, 0.1), turned(0.5));
+      return;
+    case "locket":
+      // A round gold locket, an eight-pointed star glowing on its lid.
+      spot(on, GEAR.gold, 0.66, 0.66, 0.32, ...put(0, -0.85, 0), rot);
+      for (const z of [0, Math.PI / 4]) on.glowBox(trim, 0.36, 0.36, 0.1, ...put(0, -0.85, 0.2), turned(z));
+      return;
+    case "bolt":
+      // A bolt of lightning, in three strokes.
+      on.glowBox(trim, 0.2, 0.6, 0.14, ...put(0.12, -0.55, 0.12), turned(-0.5));
+      on.glowBox(trim, 0.45, 0.16, 0.14, ...put(0, -0.86, 0.12), turned(0.3));
+      on.glowBox(trim, 0.18, 0.65, 0.14, ...put(-0.1, -1.2, 0.12), turned(-0.5));
+      return;
+    case "compass":
+      // A brass compass, open: its card, and the needle's north end glowing.
+      spot(on, GEAR.gold, 0.68, 0.68, 0.32, ...put(0, -0.85, 0), rot);
+      spot(on, GEAR.paper, 0.52, 0.52, 0.1, ...put(0, -0.85, 0.16), rot);
+      on.glowBox(trim, 0.1, 0.4, 0.06, ...put(0, -0.68, 0.24), rot);
+      on.box(GEAR.dark, 0.1, 0.34, 0.06, ...put(0, -1.03, 0.24), rot);
+      return;
+    case "tooth":
+      // A whale's tooth hung point down from a leather cap, a line scratched on it.
+      on.cyl(GEAR.leather, 0.3, 0.3, 0.16, ...put(0, -0.45, 0.1), 6, rot);
+      on.cone(GEAR.bone, 0.3, 1.05, ...put(0, -1.05, 0.1), 6, turned(Math.PI));
+      on.box(trim, 0.32, 0.07, 0.06, ...put(0, -0.8, 0.36), rot);
+      return;
+    case "whistle":
+      // A tin whistle hung mouthpiece up, a band of colour below the mouth.
+      on.box(GEAR.iron, 0.3, 0.3, 0.3, ...put(0, -0.45, 0.12), rot);
+      on.cyl(GEAR.steel, 0.13, 0.13, 1.1, ...put(0, -1.1, 0.12), 6, rot);
+      on.cyl(trim, 0.16, 0.16, 0.18, ...put(0, -0.7, 0.12), 6, rot);
+      return;
+    case "medallion":
+      // A broad gold disc, a disc of colour in its middle.
+      spot(on, GEAR.gold, 0.88, 0.88, 0.3, ...put(0, -1, 0), rot);
+      spot(on, trim, 0.48, 0.48, 0.1, ...put(0, -1, 0.16), rot);
+      return;
+    case "stone":
+      // The Lucky Lanyard: a stone in a gold setting.
+      spot(on, GEAR.gold, 0.75, 0.9, 0.3, ...put(0, -0.7, 0), rot);
+      on.glowBall(trim, 0.55, ...put(0, -0.7, 0.2));
+  }
+}
+
+/** What sits on the outside of a worn ring (see RING_LOOKS). */
+type RingTop = "stone" | "seal" | "glass" | "blade" | "coral" | "knot" | "inlay" | "scroll" | "link" | "whipping" | "stripe";
+
+/** How a ring is worn on the low-poly mitt, by its ref: its band's colour ("trim", the rarity's), and what is on it. */
+interface RingLook {
+  band: string;
+  /** One on each hand (the Mooring Bands); else on the right. */
+  both?: boolean;
+  /** A broad band, taller and thicker. */
+  broad?: boolean;
+  top?: RingTop;
+}
+
+const RING_LOOKS: Record<string, RingLook> = {
+  ring: { band: GEAR.gold, top: "stone" },
+  bands: { band: "trim", both: true },
+  chain_ring: { band: GEAR.iron, top: "link" },
+  hawser_ring: { band: ROPE, broad: true, top: "whipping" },
+  signet: { band: GEAR.gold, top: "seal" },
+  whalebone_ring: { band: GEAR.bone, broad: true, top: "inlay" },
+  coral_ring: { band: GEAR.gold, top: "coral" },
+  stormglass_ring: { band: GEAR.steel, top: "glass" },
+  cutpurse_ring: { band: "#4a4f5c", top: "blade" },
+  seaglass_ring: { band: GEAR.steel, top: "stone" },
+  fiddlers_ring: { band: GEAR.gold, top: "scroll" },
+  hornpipe_band: { band: "#c87a4a", both: true, broad: true, top: "stripe" },
+  knot_ring: { band: GEAR.leather, top: "knot" },
+};
+
 /**
- * A ring on the low-poly mitt (lowHand), round the knuckles below the thumb: the Mooring Bands, one in the
- * trim's colour on each hand; any other, a gold band on the right hand with a stone on the outside that glows
- * in the trim's colour.
+ * A ring on the low-poly mitt (lowHand), round the knuckles below the thumb, as RING_LOOKS has it: a band on the
+ * right hand (or one on each), with whatever sits on its outside out to the side and a little forward.
  */
 function lowRing(armR: Part, armL: Part, ref: string, trim: string, hook = 0) {
-  const band: Ring[] = [[-5.82, 1.2, 1.15, 0.15], [-5.42, 1.26, 1.2, 0.13]];
-  // A hook has no fingers to wear one on (see lowHook): the bands on the hand there is, a single ring on the left.
-  if (ref === "bands") {
-    for (const [arm, s] of [[armR, -1], [armL, 1]] as const) if (hook !== s) arm.loft(trim, band, 8);
-    return;
+  const look = RING_LOOKS[ref] ?? RING_LOOKS.ring;
+  const band = look.band === "trim" ? trim : look.band;
+  const rings: Ring[] = look.broad ? [[-5.95, 1.2, 1.15, 0.15], [-5.62, 1.32, 1.27, 0.14], [-5.28, 1.22, 1.17, 0.13]] : [[-5.82, 1.2, 1.15, 0.15], [-5.42, 1.26, 1.2, 0.13]];
+  // A hook has no fingers to wear one on (see lowHook): a pair on the hand there is, a single ring on the left.
+  const hands = look.both ? ([[armR, -1], [armL, 1]] as const).filter(([, s]) => hook !== s) : [hook === -1 ? ([armL, 1] as const) : ([armR, -1] as const)];
+  for (const [arm, s] of hands) {
+    arm.loft(band, rings, 8);
+    if (look.top) ringTop(arm, look.top, s, band, trim);
   }
-  const [arm, s] = hook === -1 ? [armL, 1] : [armR, -1];
-  arm.loft(GEAR.gold, band, 8);
-  // The stone, out to the side and a little forward (the right hand is s = -1: outward is -x).
+}
+
+/** What sits on the outside of a ring on the hand `s` (the right is -1: outward is -x), by its kind. */
+function ringTop(arm: Part, top: RingTop, s: number, band: string, trim: string) {
   const a = 0.75;
-  arm.ball(GEAR.gold, 0.44, s * Math.sin(a) * 1.3, -5.62, Math.cos(a) * 1.22 + 0.14);
-  arm.glowBall(trim, 0.42, s * Math.sin(a) * 1.6, -5.62, Math.cos(a) * 1.5 + 0.14);
+  const y = -5.62;
+  /** A point `r` out from the finger's middle at `a` round from straight ahead (outward). */
+  const on = (r: number, at = a, dy = 0): [number, number, number] => [s * Math.sin(at) * r, y + dy, Math.cos(at) * r * 0.94 + 0.14];
+  const facing: Rot = [0, s * a, 0];
+  switch (top) {
+    case "stone":
+      arm.ball(band, 0.44, ...on(1.3));
+      arm.glowBall(trim, 0.42, ...on(1.6));
+      return;
+    case "seal":
+      arm.box(band, 0.85, 0.85, 0.35, ...on(1.42), facing);
+      arm.glowBox(trim, 0.55, 0.55, 0.1, ...on(1.62), facing);
+      return;
+    case "glass":
+      arm.ball(band, 0.36, ...on(1.3));
+      arm.glowBall(trim, 0.4, ...on(1.62));
+      arm.glowBall(trim, 0.28, ...on(1.95));
+      return;
+    case "blade":
+      arm.box(GEAR.steel, 0.16, 0.26, 0.85, ...on(1.65), facing);
+      arm.glowBall(trim, 0.26, ...on(1.35, 0.15));
+      return;
+    case "coral":
+      for (const [dx, lean] of [[-0.18, 0.4], [0.05, 0], [0.22, -0.45]] as const) {
+        const [x, , z] = on(1.4);
+        arm.cone("#e0604e", 0.13, 0.65, x + dx, y + 0.3, z, 4, [0, 0, lean]);
+      }
+      arm.ball(trim, 0.26, ...on(1.5, a, 0.05));
+      return;
+    case "knot":
+      arm.ball(trim, 0.42, ...on(1.4));
+      for (const dy of [-0.25, 0.25]) arm.ball(trim, 0.22, ...on(1.5, a + 0.3, dy));
+      return;
+    case "inlay":
+      arm.glowBox(trim, 0.6, 0.3, 0.12, ...on(1.36), facing);
+      return;
+    case "scroll":
+      arm.ring(GEAR.wood, 0.3, 0.11, ...on(1.55, a, 0.1), [0, s * a + Math.PI / 2, 0]);
+      arm.glowBall(trim, 0.2, ...on(1.55, a, 0.1));
+      return;
+    case "link":
+      arm.ring(trim, 0.32, 0.1, ...on(1.62), facing);
+      return;
+    case "whipping": {
+      // Turns of twine bound round the rope, across it.
+      const [tx, tz] = [s * Math.cos(a), -Math.sin(a)];
+      arm.ring(trim, 0.3, 0.12, ...on(1.24), [0, Math.atan2(tx, tz), 0]);
+      return;
+    }
+    case "stripe":
+      arm.loft(trim, [[-5.72, 1.36, 1.31, 0.14], [-5.52, 1.37, 1.32, 0.14]], 8);
+  }
 }
 
 /**
@@ -6919,7 +7194,50 @@ const GHOST = "#dde2e8";
 const GHOST_SHADE = "#aeb7c4";
 const GHOST_SHIRT = "#4a4f5c";
 /** The tops drawn here by their ref (lowTop, lowTopArm, blockyTop), and the cloth of each one's sleeves. */
-const TOP_CLOTH: Record<string, string> = { jersey: JERSEY, jerkin: SHIRT, gambeson: PAD, stoker_apron: STOKER_SHIRT, barnacle_mail: BARNACLE_IRON, ghostsail: GHOST };
+const BRIGANDINE = "#7a2a2a";
+const KEEPER_NAVY = "#2a3550";
+const KELP = "#3f5a34";
+const KELP_DARK = "#2c4224";
+const STAR_ROBE = "#2a2858";
+const STORM_SLATE = "#3a4052";
+const FROCK = "#3a2228";
+const DOUBLET = "#c48a2a";
+const TOP_CLOTH: Record<string, string> = {
+  jersey: JERSEY,
+  jerkin: SHIRT,
+  gambeson: PAD,
+  stoker_apron: STOKER_SHIRT,
+  barnacle_mail: BARNACLE_IRON,
+  ghostsail: GHOST,
+  brigandine: BRIGANDINE,
+  keepers_coat: KEEPER_NAVY,
+  kelp_robe: KELP,
+  star_robe: STAR_ROBE,
+  storm_mantle: STORM_SLATE,
+  frock_coat: FROCK,
+  doublet: DOUBLET,
+};
+
+/**
+ * A top whose skirts hang below the knee from the hips (see the skirts in buildFigure), by its ref: the skirts' front
+ * edge ("trim" for the rarity's colour), how far round from the front they open (radians; a robe barely does), a
+ * flap pocket at each hip, and a short cape over the shoulders (lowCape).
+ */
+interface LongTop {
+  edge: string;
+  open?: number;
+  pocket?: boolean;
+  cape?: boolean;
+}
+const LONG_TOPS: Record<string, LongTop> = {
+  greatcoat: { edge: "trim", pocket: true, cape: true },
+  ghostsail: { edge: GHOST_SHADE },
+  keepers_coat: { edge: "trim", pocket: true },
+  kelp_robe: { edge: KELP_DARK, open: 0.14 },
+  star_robe: { edge: GEAR.gold, open: 0.14 },
+  storm_mantle: { edge: "trim", open: 0.2, cape: true },
+  frock_coat: { edge: GEAR.gold },
+};
 
 /**
  * A barnacle on a surface at `at` facing `yaw` (radians about y, 0 straight ahead): a little cone of shell standing
@@ -7046,6 +7364,103 @@ function lowTop(torso: Part, ref: string, skin: string, sh: number, trim: string
       torso.glowBall(trim, 0.34, ...pearl.at);
       return front(rings, 0.25);
     }
+    case "brigandine": {
+      // Boarding Brigandine: a coat of deep red cloth over mail, riveted all over the front in rows of brass where the
+      // plates inside it are fixed, a dark collar, and a dark belt buckled in the trim.
+      const rings = lowChest(torso, skin, GEAR.iron, sh);
+      const coat = [-0.75, 0.4, 1.6, 3.6, 4.6, 5.3, 5.75].map((y) => around(rings, y, 0.14));
+      torso.loft(BRIGANDINE, coat);
+      torso.loft(tone(BRIGANDINE, -0.15), [around(coat, -0.8, 0.03), around(coat, -0.55, 0.03)]);
+      torso.loft(tone(BRIGANDINE, -0.22), [around(coat, 5.55, 0.02, -0.03), [6.25, 1.9, 1.7, -0.1]], 8);
+      for (const y of [-0.1, 1.9, 2.75, 3.6, 4.45, 5.2]) {
+        const r = ringAt(coat, y);
+        for (const x of [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4]) if (Math.abs(x) < r.rx * 0.82) torso.ball(GEAR.gold, 0.1, ...onChest(coat, x, y, 0.04).at, 0);
+      }
+      torso.loft(GEAR.dark, [around(coat, 0.6, 0.06), around(coat, 1.05, 0.06)]);
+      torso.box(trim, 0.9, 0.7, 0.3, 0, 0.82, faceAt(coat, 0.82) + 0.12);
+      return front(coat, 0.14);
+    }
+    case "keepers_coat": {
+      // Lightkeeper's Coat: a long navy coat, double-breasted with two rows of brass buttons, a stand-up collar,
+      // piped down its front edge in the trim (the skirts hang to the shins: see LONG_TOPS).
+      const rings = lowChest(torso, skin, KEEPER_NAVY, sh, GEAR.dark);
+      torso.loft(tone(KEEPER_NAVY, -0.1), [around(rings, 5.55, 0.18, -0.05), [6.55, 1.95, 1.75, -0.3]], 8);
+      placket(torso, tone(KEEPER_NAVY, 0.06), rings, 1.15, 1.9, 5.55, 0.1);
+      for (let i = 0; i < 4; i++) {
+        const [y0, y1] = [1.9 + (3.65 * i) / 4, 1.9 + (3.65 * (i + 1)) / 4];
+        strut(torso, trim, onChest(rings, 1.15, y0, 0.14).at, onChest(rings, 1.15, y1, 0.14).at, 0.09);
+      }
+      for (const y of [2.5, 3.5, 4.5]) for (const x of [-0.7, 0.7]) torso.ball(GEAR.gold, 0.22, ...onChest(rings, x, y, 0.28).at, 0);
+      return ringAt(rings, 4.5).rz * Math.cos(Math.PI / 8) + ringAt(rings, 4.5).dz + 0.1;
+    }
+    case "kelp_robe": {
+      // Kelpweave Robe: a long robe woven of kelp, dark strands hanging down it, a dark cowl collar, and a shell
+      // clasp at the collar with a pearl of the trim, glowing.
+      const rings = lowChest(torso, skin, KELP, sh, KELP_DARK);
+      for (let k = 0; k < 8; k++) {
+        if (k === 0) continue;
+        const ys = [5.3, 4.6, 3.6, 1.6, 0.4, -0.6].filter((y) => y < 5.3 - (k % 3) * 0.8);
+        cord(torso, KELP_DARK, ys.map((y): Pt => {
+          const f = facet(rings, 8, y, k, 0.03);
+          return [f.x, y, f.z];
+        }), 0.07);
+      }
+      torso.loft(KELP_DARK, [around(rings, 5.55, 0.16, -0.03), [6.45, 2.0, 1.8, -0.15]], 8);
+      const clasp = onChest(rings, 0, 5.0, 0.16);
+      spot(torso, "#f0dcc8", 0.5, 0.42, 0.18, ...clasp.at, [0, clasp.yaw, 0]);
+      torso.glowBall(trim, 0.2, clasp.at[0], clasp.at[1] - 0.05, clasp.at[2] + 0.12);
+      return front(rings, 0.12);
+    }
+    case "star_robe": {
+      // Stargazer's Robe: a long indigo robe scattered with little stars that glow, a gold cord round the waist, and a
+      // crescent of the trim at the chest, glowing.
+      const rings = lowChest(torso, skin, STAR_ROBE, sh);
+      for (const [x, y] of [[-1.6, 4.6], [1.9, 3.4], [-0.9, 2.2], [2.2, 1.2], [-2.3, 0.4], [0.6, -0.3], [-0.3, 4.9], [1.2, 5.3]] as const) {
+        torso.glowBall("#ffe27a", 0.09, ...onChest(rings, x, y, 0.03).at);
+      }
+      torso.loft(GEAR.gold, [around(rings, 0.8, 0.07), around(rings, 1.0, 0.07)]);
+      for (const dx of [-0.2, 0.2]) strut(torso, GEAR.gold, onChest(rings, dx, 0.9, 0.12).at, onChest(rings, dx * 1.8, -0.4, 0.2).at, 0.06);
+      torso.loft(tone(STAR_ROBE, 0.12), [around(rings, 5.6, 0.1, -0.03), [6.3, 1.85, 1.65, -0.1]], 8);
+      const moon = onChest(rings, 0, 4.0, 0.12);
+      torso.glowBall(trim, 0.34, ...moon.at);
+      torso.ball(STAR_ROBE, 0.3, moon.at[0] + 0.18, moon.at[1] + 0.06, moon.at[2] + 0.12, 0);
+      return front(rings, 0.15);
+    }
+    case "storm_mantle": {
+      // Stormcaller's Mantle: a long slate robe, a bolt of the trim zigzagging down its front, glowing (the short cape
+      // over the shoulders and the skirts: see LONG_TOPS).
+      const rings = lowChest(torso, skin, STORM_SLATE, sh, GEAR.dark);
+      const zig: Pt[] = [5.2, 4.5, 3.8, 3.1, 2.4, 1.7, 1.0, 0.3, -0.4].map((y, i): Pt => onChest(rings, i % 2 ? 0.35 : -0.35, y, 0.05).at);
+      for (let i = 0; i + 1 < zig.length; i++) glowStroke(torso, trim, zig[i], zig[i + 1], 0, 0.11);
+      torso.loft(tone(STORM_SLATE, -0.12), [around(rings, 5.55, 0.18, -0.05), [6.55, 1.95, 1.75, -0.3]], 8);
+      return front(rings, 0.12);
+    }
+    case "frock_coat": {
+      // Smuggler's Frock Coat: a long wine-red coat, open over a waistcoat of the trim with gold buttons, its lapels
+      // edged in gold, and a white jabot at the throat (the skirts: see LONG_TOPS).
+      const rings = lowChest(torso, skin, FROCK, sh, GEAR.dark);
+      placket(torso, trim, rings, 0.85, 0.6, 5.3, 0.06);
+      for (const y of [1.4, 2.3, 3.2, 4.1]) torso.ball(GEAR.gold, 0.12, 0, y, faceAt(rings, y) + 0.14, 0);
+      for (const s of [-1, 1]) cord(torso, GEAR.gold, [5.5, 4.2, 2.4, 0.6].map((y, i): Pt => onChest(rings, s * (0.95 + (i === 0 ? 0.2 : 0)), y, 0.1).at), 0.08);
+      torso.loft(tone(FROCK, -0.12), [around(rings, 5.55, 0.18, -0.05), [6.45, 1.95, 1.75, -0.25]], 8);
+      const jabot = onChest(rings, 0, 5.45, 0.2);
+      torso.ball("#f0ebe0", 0.42, ...jabot.at, 0, [1, 1.2, 0.6]);
+      return front(rings, 0.15);
+    }
+    case "doublet": {
+      // Minstrel's Doublet: a short mustard doublet slashed down the front to show the trim beneath, gold buttons, a
+      // short flared skirt at the waist, and a white ruff.
+      const rings = lowChest(torso, skin, DOUBLET, sh);
+      for (const x of [-1.7, -0.9, 0.9, 1.7]) for (const y of [2.2, 3.8]) {
+        const p = onChest(rings, x, y, 0.04);
+        spot(torso, trim, 0.12, 0.55, 0.1, ...p.at, [0, p.yaw, 0]);
+      }
+      for (const y of [1.6, 2.6, 3.6, 4.6]) torso.ball(GEAR.gold, 0.12, 0, y, faceAt(rings, y) + 0.08, 0);
+      const hip = ringAt(rings, -0.6);
+      torso.loft(tone(DOUBLET, -0.14), [[-1.1, hip.rx + 0.5, hip.rz + 0.45, hip.dz], around(rings, 0.6, 0.1)], 8);
+      torso.loft("#f0ebe0", [[6.0, 2.0, 1.8, 0], [6.25, 2.35, 2.1, 0], [6.5, 2.0, 1.8, 0]], 12);
+      return front(rings, 0.1);
+    }
     case "ghostsail": {
       // Ghostsail Cloak: a pale grey-white cloak over a dark shirt, round the back and over the shoulders and open
       // down the front, its edges in shade, fastened over the cape with a clasp of the trim, glowing. Its skirts
@@ -7114,6 +7529,54 @@ function lowTopArm(arm: Part, ref: string, s: number, trim: string, hood: boolea
       strut(arm, "#c4604f", [s * 0.52, 1.75, 0.16], [s * 0.95, 2.15, 0], 0.08, 0.05);
       arm.ball(trim, 0.12, s * 0.6, 2.25, 0.25, 0);
       return;
+    case "brigandine":
+      // Mail sleeves in courses of rings, and a red shoulder piece riveted in brass, edged in the trim.
+      lowSleeve(arm, GEAR.iron, GEAR.steel);
+      mailCourses(arm, SLEEVE, -1.1, -2.7, 0.03, 0.5, 6);
+      if (hood) return;
+      arm.ball(BRIGANDINE, 1.5, s * 0.25, 0.35, 0, 0, [1.05, 0.72, 1.15]);
+      for (const z of [-0.6, 0, 0.6]) arm.ball(GEAR.gold, 0.1, s * 1.45, 0.25, z, 0);
+      arm.loft(trim, [[-0.7, 1.45, 1.45], [-0.45, 1.45, 1.45]], 8, s * 0.2);
+      return;
+    case "keepers_coat":
+      // Navy sleeves cuffed in gold, piped above the cuff in the trim.
+      lowSleeve(arm, KEEPER_NAVY, GEAR.gold);
+      arm.loft(trim, [[-3.45, 1.12, 1.12], [-3.28, 1.12, 1.12]], 6);
+      return;
+    case "kelp_robe":
+      // Wide sleeves of kelp flaring at the wrist, hemmed dark.
+      arm.loft(KELP, grown(SLEEVE, 0.1), 6);
+      arm.loft(KELP, [[-4.1, 1.5, 1.5], [-3.4, 1.26, 1.26]], 6);
+      arm.loft(KELP_DARK, [[-4.15, 1.53, 1.53], [-3.95, 1.5, 1.5]], 6);
+      return;
+    case "star_robe":
+      // Wide indigo sleeves flaring at the wrist, cuffed in gold, a star or two on them.
+      arm.loft(STAR_ROBE, grown(SLEEVE, 0.1), 6);
+      arm.loft(STAR_ROBE, [[-4.1, 1.5, 1.5], [-3.4, 1.26, 1.26]], 6);
+      arm.loft(GEAR.gold, [[-4.15, 1.53, 1.53], [-3.97, 1.5, 1.5]], 6);
+      for (const [y, a] of [[-1.5, 0.4], [-2.8, -0.9]] as const) arm.glowBall("#ffe27a", 0.08, ...onRing(SLEEVE, y, s * a, 0.12));
+      return;
+    case "storm_mantle":
+      // Slate sleeves, cuffed in the trim.
+      lowSleeve(arm, STORM_SLATE, trim);
+      return;
+    case "frock_coat":
+      // Wine-red sleeves with deep turned-back cuffs, edged in gold and buttoned.
+      lowSleeve(arm, FROCK, FROCK);
+      arm.loft(tone(FROCK, -0.12), [[-3.75, 1.3, 1.3], [-2.95, 1.42, 1.42]], 6);
+      arm.loft(GEAR.gold, [[-3.0, 1.45, 1.45], [-2.85, 1.45, 1.45]], 6);
+      for (const y of [-3.5, -3.15]) arm.ball(GEAR.gold, 0.09, s * 1.38, y, 0.3, 0);
+      return;
+    case "doublet": {
+      // Puffed sleeves at the shoulder, slashed to show the trim, narrowing to a close sleeve below.
+      arm.loft(DOUBLET, [[-3.9, 0.95, 0.95], [-2.6, 1.0, 1.0], [-1.7, 1.12, 1.12], [-1.2, 1.5, 1.5], [0.1, 1.62, 1.62], [0.75, 1.3, 1.3], [0.95, 0.75, 0.75]], 8);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        arm.box(trim, 0.18, 1.0, 0.1, Math.sin(a) * 1.64, -0.45, Math.cos(a) * 1.64, [0, a, 0]);
+      }
+      arm.loft(tone(DOUBLET, -0.14), [[-4.15, 1.06, 1.06], [-3.6, 1.08, 1.08]], 6);
+      return;
+    }
     case "ghostsail":
       // Wide pale sleeves, flaring to ragged cuffs with tatters hanging from them.
       arm.loft(GHOST, grown(SLEEVE, 0.12), 6);
@@ -7319,7 +7782,11 @@ function blockyTop(torso: Part, ref: string, trim: string): number | null {
       torso.glowBox(trim, 0.8, 0.8, 0.4, 0, 5.4, 2.4);
       return 2.1;
   }
-  return null;
+  // Any other top (one with no box look of its own): its cloth, with a buckle of the trim.
+  if (!(ref in TOP_CLOTH)) return null;
+  torso.box(TOP_CLOTH[ref], 7.2, 6, 4, 0, 3, 0);
+  torso.box(trim, 1, 0.8, 0.3, 0, 1.0, 2.05);
+  return 2.05;
 }
 
 /** What is on the arm, on the box figure, for a top drawn by blockyTop (over the sleeve drawn in its TOP_CLOTH). */
@@ -7352,11 +7819,13 @@ function blockyTopArm(arm: Part, ref: string, s: number, trim: string): boolean 
       arm.box(GHOST_SHADE, 0.6, 1, 0.3, s * 0.6, -4.9, 1.2);
       return true;
   }
-  return false;
+  if (!(ref in TOP_CLOTH)) return false;
+  arm.box(TOP_CLOTH[ref], 2.2, 4.6, 2.6, 0, -2.1, 0);
+  return true;
 }
 
 /** How far out from the chest each top drawn by lowTop stands, where an amulet lies over it (see amuletOver). */
-const TOP_OVER: Record<string, number> = { jersey: 0.14, jerkin: 0.24, gambeson: 0.3, stoker_apron: 0.3, barnacle_mail: 0.36 };
+const TOP_OVER: Record<string, number> = { jersey: 0.14, jerkin: 0.24, gambeson: 0.3, stoker_apron: 0.3, barnacle_mail: 0.36, brigandine: 0.3, doublet: 0.18 };
 
 /**
  * What is worn on one leg, on the box figure, by its ref (the leg's box runs from the hip at 0 down to the ground at
@@ -7695,6 +8164,123 @@ function lowLegArmor(thigh: Part, shin: Part | null, ref: string, trim: string, 
     ribbon(shin, tone(trim, 0.12), [tie[0] + s * 0.3, -0.7, tie[2] - 1.4], [tie[0] + s * 0.4, -1.4, tie[2] - 2.4], 0.16, 0.08);
     return;
   }
+  if (ref === "tassets") {
+    // Plated Tassets: dark leather over the leg, and over the front and outside of the thigh three steel lames hung
+    // from the belt, each lapping the one below, the last edged in the trim; a steel knee cop and greave below.
+    const leather = "#4a3a2c";
+    const legs = grown(THIGH, 0.06);
+    thigh.loft(leather, legs, 6);
+    const turn: Rot = [0, s * 0.45, 0];
+    for (const [i, top] of [[0, 0.45], [1, -0.3], [2, -1.05]] as const) {
+      thigh.frontLoft(i % 2 ? GEAR.iron : GEAR.steel, [around(legs, top - 0.95, 0.14 + 0.06 * i), around(legs, top, 0.18 + 0.06 * i)], 2.3, 8, turn);
+    }
+    thigh.frontLoft(trim, [around(legs, -2.08, 0.32), around(legs, -1.9, 0.32)], 2.3, 8, turn);
+    for (const a of [-0.55, 0.55]) thigh.ball(GEAR.gold, 0.12, ...onRing(legs, 0.25, s * 0.45 + a, 0.24), 0);
+    if (!shin) return;
+    shin.loft(GEAR.iron, grown(SHIN, 0.08), 6);
+    shin.ball(GEAR.steel, 0.95, 0, 0.1, 0.9, 1, [1.15, 1, 0.8]);
+    shin.shape(GEAR.steel, sym([[0.95, -0.35, 1.4], [0.85, -1.85, 1.3], [0, -0.3, 1.82], [0, -1.95, 1.68]]));
+    return;
+  }
+  if (ref === "chausses") {
+    // Mail Chausses: mail from the hip to the ankle, rows of its rings showing over it, a leather garter of the trim
+    // buckled below the knee.
+    const mail = "#9aa3ae";
+    const links = (part: Part, rings: readonly Ring[], y0: number, y1: number) => {
+      for (let y = y0, row = 0; y < y1; y += 0.45, row++) {
+        for (let k = 0; k < 7; k++) part.ball(tone(mail, -0.22), 0.07, ...onRing(rings, y, ((k + (row % 2) * 0.5) / 7) * Math.PI * 2, 0.02), 0);
+      }
+    };
+    const legs = grown(THIGH, 0.08);
+    thigh.loft(mail, legs, 8);
+    links(thigh, legs, -2.6, 0.3);
+    if (!shin) return;
+    const lower = grown(SHIN, 0.06);
+    shin.loft(mail, lower, 8);
+    links(shin, lower, -2.1, 0.3);
+    shin.loft(trim, [around(lower, -0.45, 0.04), around(lower, -0.22, 0.04)], 8);
+    shin.box(GEAR.gold, 0.28, 0.28, 0.16, ...onRing(lower, -0.34, s * 0.6, 0.1), [0, s * 0.6, 0]);
+    return;
+  }
+  if (ref === "oilskin_trousers") {
+    // Oilskin Trousers: loose yellow oilskin, seamed down the outside and patched on one knee, the legs turned up in
+    // a deep cuff over the boot with a band of the trim above it.
+    const oil = "#d8b13a";
+    const legs = grown(THIGH, 0.2);
+    thigh.loft(oil, legs, 6);
+    strut(thigh, tone(oil, -0.14), outside(legs, -2.8, 0.02), outside(legs, 0.2, 0.02), 0.08);
+    if (s > 0) thigh.box(tone(oil, -0.12), 0.9, 1.0, 0.3, 0.4, -1.7, 1.5);
+    if (!shin) return;
+    shin.loft(oil, [[-2.15, 1.12, 1.18], [-1, 1.3, 1.36, -0.05], [-0.65, 1.42, 1.48], [0.45, 1.46, 1.5]], 6);
+    shin.loft(tone(oil, -0.15), [[-0.95, 1.5, 1.56], [-0.55, 1.54, 1.6]], 6);
+    shin.loft(trim, [[-0.5, 1.5, 1.56], [-0.32, 1.51, 1.57]], 6);
+    return;
+  }
+  if (ref === "waders") {
+    // Tidepool Waders: olive waders in one piece to the top of the thigh, a band of the trim round the top with a
+    // brass buckle, worn patches over the knees.
+    const wade = "#5c6b4a";
+    const legs = grown(THIGH, 0.14);
+    thigh.loft(wade, legs, 6);
+    thigh.loft(trim, [around(legs, 0.0, 0.04), around(legs, 0.3, 0.04)], 6);
+    thigh.box(GEAR.gold, 0.32, 0.32, 0.16, ...onRing(legs, 0.15, s * 0.5, 0.1), [0, s * 0.5, 0]);
+    strut(thigh, tone(wade, -0.12), outside(legs, -2.8, 0.02), outside(legs, 0.0, 0.02), 0.07);
+    if (!shin) return;
+    shin.loft(wade, grown(SHIN, 0.12), 6);
+    shin.ball(tone(wade, -0.12), 0.85, 0, 0.1, 0.85, 1, [1.12, 1, 0.65]);
+    return;
+  }
+  if (ref === "star_hose") {
+    // Astronomer's Hose: close-fitting indigo hose scattered with little stars that glow, a band of the trim at the
+    // knee.
+    const ind = "#2c2a5a";
+    const stars = (part: Part, rings: readonly Ring[], at: readonly [number, number][]) => {
+      for (const [y, a] of at) part.glowBall("#ffe27a", 0.085, ...onRing(rings, y, s * a, 0.03));
+    };
+    const legs = grown(THIGH, 0.04);
+    thigh.loft(ind, legs, 6);
+    stars(thigh, legs, [[-0.2, 0.3], [-0.9, 1.4], [-1.5, -0.4], [-2.2, 0.9], [-0.5, 2.4], [-2.6, -1.2], [0.1, -1.6]]);
+    if (!shin) return;
+    const lower = grown(SHIN, 0.03);
+    shin.loft(ind, lower, 6);
+    stars(shin, lower, [[-0.9, 0.6], [-1.5, -0.7], [-2.0, 1.5], [-1.2, 2.5]]);
+    shin.loft(trim, [around(lower, -0.05, 0.04), around(lower, 0.2, 0.04)], 6);
+    return;
+  }
+  if (ref === "storm_trousers") {
+    // Stormcloth Trousers: dark slate trousers, a bolt of the trim zigzagging down the outside of each leg, glowing.
+    const slate = "#3c4250";
+    const zig = (part: Part, rings: readonly Ring[], y0: number, y1: number) => {
+      const pts: Pt[] = [];
+      for (let y = y1, i = 0; y >= y0; y -= 0.5, i++) pts.push(onRing(rings, y, s * (HALF_PI + (i % 2 ? 0.2 : -0.2)), 0.03));
+      for (let i = 0; i + 1 < pts.length; i++) glowStroke(part, trim, pts[i], pts[i + 1], s * HALF_PI, 0.09);
+    };
+    const legs = grown(THIGH, 0.16);
+    thigh.loft(slate, legs, 6);
+    zig(thigh, legs, -2.7, 0.3);
+    if (!shin) return;
+    const lower: Ring[] = [[-2.15, 1.12, 1.18], [-1, 1.26, 1.32, -0.05], [0.45, 1.42, 1.46]];
+    shin.loft(slate, lower, 6);
+    zig(shin, lower, -1.9, 0.3);
+    return;
+  }
+  if (ref === "padded_trousers") {
+    // Padded Trousers: thick quilted trousers in pale brown, rows of quilting round each leg, a patch of the trim over
+    // each knee.
+    const pad = "#b39a72";
+    const quilt = (part: Part, rings: readonly Ring[], ys: readonly number[]) => {
+      for (const y of ys) part.loft(tone(pad, -0.12), [around(rings, y, 0.02), around(rings, y + 0.1, 0.02)], 6);
+    };
+    const legs = grown(THIGH, 0.2);
+    thigh.loft(pad, legs, 6);
+    quilt(thigh, legs, [-2.4, -1.7, -1.0, -0.3]);
+    if (!shin) return;
+    const lower = grown(SHIN, 0.16);
+    shin.loft(pad, lower, 6);
+    quilt(shin, lower, [-1.8, -1.1]);
+    shin.ball(trim, 0.72, 0, 0.1, 0.98, 1, [1.15, 1, 0.5]);
+    return;
+  }
   // Deckhand Greaves: iron over the thigh with a steel lame across it, a domed steel knee cop with a wing on the
   // outside, and a steel greave down the front of the shin, buckled on over the boot with a strap in the trim.
   const legs = grown(THIGH, 0.06);
@@ -7931,6 +8517,85 @@ function lowBoots(foot: Part, leg: Part, ref: string, trim: string, skin = "#f1c
     foot.shape(GEAR.iron, sym([[1.42, -0.05, -1.5], [1.5, -0.05, 1.5], [1.02, -0.05, 2.7], [0, -0.05, 2.95], [1.42, 0.4, -1.5], [1.5, 0.4, 1.5], [1.02, 0.4, 2.7], [0, 0.4, 2.95]]));
     shin.loft("#5a4632", [[-2.35, 1.06, 1.1], [-1.75, 1.1, 1.14]], 6);
     shin.loft(trim, [[-1.8, 1.14, 1.18], [-1.5, 1.14, 1.18]], 6);
+    return;
+  }
+  if (ref === "wading_boots") {
+    // Wading Boots: tall green waterproof boots up to the knee on a thick sole, the top turned down, a band of the trim
+    // below it.
+    const rub = "#3e5a48";
+    lowShoe(foot, rub);
+    foot.shape(tone(rub, -0.18), sym([[1.42, -0.05, -1.5], [1.48, -0.05, 1.5], [1.02, -0.05, 2.7], [0, -0.05, 2.95], [1.42, 0.42, -1.5], [1.48, 0.42, 1.5], [1.02, 0.42, 2.7], [0, 0.42, 2.95]]));
+    const shaft = bootShaft(shin, rub, 0.25, 0.04);
+    shin.loft(tone(rub, 0.12), [[-0.2, 1.52, 1.56, -0.05], [0.45, 1.62, 1.66, -0.05]], 6);
+    shin.loft(trim, [around(shaft, -0.55, 0.05), around(shaft, -0.32, 0.05)], 6);
+    return;
+  }
+  if (ref === "hobnails") {
+    // Hobnail Boots: stout brown boots to the shin, laced up the front in the trim, iron nail heads all round the
+    // edge of the thick sole.
+    const hide = "#6a4a30";
+    lowShoe(foot, hide);
+    foot.shape("#2e2a2a", sym([[1.4, -0.05, -1.48], [1.47, -0.05, 1.48], [1.0, -0.05, 2.65], [0, -0.05, 2.9], [1.4, 0.38, -1.48], [1.47, 0.38, 1.48], [1.0, 0.38, 2.65], [0, 0.38, 2.9]]));
+    for (const [x, z] of [[1.47, -1.1], [1.5, -0.1], [1.5, 0.9], [1.3, 1.9], [0.8, 2.6]] as const) for (const s of [-1, 1]) foot.ball(GEAR.steel, 0.12, s * x, 0.18, z, 0);
+    foot.ball(GEAR.steel, 0.12, 0, 0.18, 2.95, 0);
+    overFoot(foot, trim, 1.05, 0.07, 1.22);
+    const shaft = bootShaft(shin, hide, -1.0);
+    shin.loft(tone(hide, -0.15), [around(shaft, -1.15, 0.05), around(shaft, -0.92, 0.05)], 6);
+    for (const y of [-2.05, -1.7, -1.35]) for (const s of [-1, 1]) strut(shin, trim, onRing(shaft, y, s * 0.35, 0.04), onRing(shaft, y + 0.22, -s * 0.35, 0.04), 0.05);
+    return;
+  }
+  if (ref === "reef_walkers") {
+    // Reef Walkers: snug sea-green shoes on a pale ridged sole, a strap of the trim over the instep with a little
+    // pink shell on its side.
+    const sea = "#3f8f8a";
+    lowShoe(foot, sea);
+    foot.shape("#d9d0b8", sym([[1.36, -0.02, -1.44], [1.42, -0.02, 1.46], [0.98, -0.02, 2.6], [0, -0.02, 2.86], [1.36, 0.26, -1.44], [1.42, 0.26, 1.46], [0.98, 0.26, 2.6], [0, 0.26, 2.86]]));
+    for (const [w, z] of [[1.46, -1.1], [1.48, 0], [1.46, 1.1], [1.15, 2.1]] as const) foot.box("#b8ac8e", w * 2, 0.12, 0.22, 0, 0.06, z);
+    overFoot(foot, trim, 1.0, 0.14, 1.26);
+    foot.ball("#f2b8a8", 0.2, 1.38, 0.95, 1.0, 0, [0.5, 1, 1]);
+    shin.loft(sea, [[-2.35, 1.0, 1.04], [-2.05, 1.05, 1.09]], 6);
+    return;
+  }
+  if (ref === "slippers") {
+    // Storm Slippers: soft slate slippers with a pointed toe curled up, a glowing zigzag of the trim along each side.
+    const blue = "#3a4466";
+    foot.shape(blue, sym([[1.15, 0, -1.25], [1.22, 0, 1.3], [0.72, 0, 2.6], [0, 0, 3.05], [1.0, 1.15, -1.0], [1.02, 0.95, 0.7], [0.5, 0.55, 2.35], [0, 0.6, 2.8]]));
+    foot.shape(tone(blue, -0.18), sym([[1.2, 0, -1.3], [1.27, 0, 1.33], [0.76, 0, 2.65], [0, 0, 3.12], [1.2, 0.14, -1.3], [1.27, 0.14, 1.33], [0.76, 0.14, 2.65], [0, 0.14, 3.12]]));
+    foot.cone(blue, 0.26, 0.9, 0, 0.66, 3.22, 6, [0.6, 0, 0]);
+    foot.glowBall(trim, 0.13, 0, 1.05, 3.48);
+    for (const s of [-1, 1]) {
+      const zig: Pt[] = [-0.9, -0.3, 0.3, 0.9, 1.5].map((z, i): Pt => [s * 1.14, i % 2 ? 0.75 : 0.35, z]);
+      for (let i = 0; i + 1 < zig.length; i++) glowStroke(foot, trim, zig[i], zig[i + 1], s * HALF_PI, 0.08);
+    }
+    shin.loft(tone(blue, 0.1), [[-2.35, 0.98, 1.02], [-2.1, 1.0, 1.04]], 6);
+    return;
+  }
+  if (ref === "felt_boots") {
+    // Felt Boots: thick grey felt boots to mid-calf, rounded and seamless, a pale cuff, and an embroidered band of the
+    // trim with pale stitches round it.
+    const felt = "#a49c90";
+    foot.shape(felt, sym([[1.28, 0, -1.32], [1.36, 0, 1.38], [0.98, 0, 2.42], [0, 0, 2.68], [1.14, 1.45, -1.05], [1.18, 1.25, 0.7], [0.88, 0.9, 2.1], [0, 1.0, 2.38]]));
+    foot.shape(tone(felt, -0.18), sym([[1.32, 0, -1.36], [1.4, 0, 1.42], [1.0, 0, 2.48], [0, 0, 2.74], [1.32, 0.18, -1.36], [1.4, 0.18, 1.42], [1.0, 0.18, 2.48], [0, 0.18, 2.74]]));
+    const shaft = bootShaft(shin, felt, -0.6, 0.08);
+    shin.loft(tone(felt, 0.12), [[-0.75, 1.5, 1.55, -0.05], [-0.3, 1.56, 1.6, -0.05]], 6);
+    shin.loft(trim, [around(shaft, -1.6, 0.04), around(shaft, -1.3, 0.04)], 6);
+    for (let i = 0; i < 6; i++) shin.ball(tone(felt, 0.22), 0.1, ...onRing(shaft, -1.45, (i / 6) * Math.PI * 2, 0.08), 0);
+    return;
+  }
+  if (ref === "dancing_shoes") {
+    // Dancing Shoes: light cream shoes on a thin brown sole, pale stockings, and ribbons of the trim wound crossing up
+    // the ankle, tied in a bow at the front.
+    const cream = "#e8dcc8";
+    foot.shape(cream, sym([[1.12, 0, -1.2], [1.2, 0, 1.3], [0.8, 0, 2.35], [0, 0, 2.6], [0.95, 0.95, -0.95], [1.0, 0.8, 0.7], [0.65, 0.55, 2.1], [0, 0.6, 2.35]]));
+    foot.shape("#7a4a2a", sym([[1.16, -0.02, -1.24], [1.24, -0.02, 1.33], [0.83, -0.02, 2.4], [0, -0.02, 2.65], [1.16, 0.12, -1.24], [1.24, 0.12, 1.33], [0.83, 0.12, 2.4], [0, 0.12, 2.65]]));
+    if (!under) shin.loft(STOCKING, [[-2.35, 0.98, 1.02], [-1, 1.18, 1.23, -0.05], [-0.6, 1.18, 1.23, -0.05]], 6);
+    const ankle: Ring[] = [[-2.5, 0.9, 0.96], ...SHIN];
+    for (const turn of [-1, 1]) {
+      const pts: Pt[] = [];
+      for (let i = 0; i <= 10; i++) pts.push(onRing(ankle, -2.3 + i * 0.12, turn * (i / 10) * Math.PI * 2, 0.12));
+      cord(shin, turn > 0 ? trim : tone(trim, -0.08), pts, 0.08);
+    }
+    for (const s of [-1, 1]) shin.ball(trim, 0.17, ...onRing(ankle, -1.05, s * 0.28, 0.2), 0, [1.2, 0.7, 0.6]);
     return;
   }
   lowShoe(foot, GEAR.leather);
@@ -8713,7 +9378,8 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
   const oilskin = "#b1933c";
   const ghostsail = body?.ref === "ghostsail";
   // A coat to below the knee, its skirts hung from the hips (see the skirts below).
-  const longCoat = greatcoat || ghostsail;
+  const longTop = body ? LONG_TOPS[body.ref] : undefined;
+  const longCoat = !!longTop;
   const cloth = greatcoat ? oilskin : body ? (TOP_CLOTH[body.ref] ?? GEAR.iron) : look.body;
   let front = 1.95;
   if (!lowPoly) torso.box(look.skin, 2.6, 0.8, 2.6, 0, 6.1, 0);
@@ -8758,7 +9424,8 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
   }
   if (longCoat || (look.coat && !body && !undressed)) {
     // A long coat, open at the front, down over the legs (the Ghostsail Cloak's edged in shade, ragged at the hem).
-    const edgeColor = greatcoat ? trim("body") : ghostsail ? GHOST_SHADE : look.coatTrim ?? look.accent;
+    const edgeColor = longTop ? (longTop.edge === "trim" ? trim("body") : longTop.edge) : look.coatTrim ?? look.accent;
+    const open = longTop?.open ?? 0.42;
     if (lowPoly) {
       // Each side's skirt hangs from the hip on a joint of its own and turns with the leg on that side (see
       // skirts), so the legs stride under the coat instead of through it: hinged level with the hip joints, so
@@ -8775,16 +9442,16 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
         // The two overlap round the knee, the lower just inside the upper, so a bend slides one under the other
         // instead of opening a gap between them.
         const knee = KNEE * m.legs;
-        coatPanel(skirt, coatCloth, s, 0.42, Math.PI + 0.05, SKIRT_EASE, [1.4, knee - FOLD_OVERLAP]);
-        coatPanel(skirt, edgeColor, s, 0.38, 0.52, SKIRT_EASE + 0.06, [1.4, knee - FOLD_OVERLAP]);
-        // The greatcoat has a flap pocket on each skirt, at the hip.
-        if (greatcoat) coatPanel(skirt, tone(coatCloth, -0.1), s, 0.8, 1.3, SKIRT_EASE + 0.1, [0, -0.5]);
+        coatPanel(skirt, coatCloth, s, open, Math.PI + 0.05, SKIRT_EASE, [1.4, knee - FOLD_OVERLAP]);
+        coatPanel(skirt, edgeColor, s, open - 0.04, open + 0.1, SKIRT_EASE + 0.06, [1.4, knee - FOLD_OVERLAP]);
+        // A flap pocket on each skirt, at the hip (the greatcoat's).
+        if (longTop?.pocket) coatPanel(skirt, tone(coatCloth, -0.1), s, 0.8, 1.3, SKIRT_EASE + 0.1, [0, -0.5]);
         const fold = new Part(skirt.joint, 0, knee - SKIRT_PIVOT, 0);
         fold.skin.position.y = -knee;
         fold.skin.scale.set(m.girth, 1, m.girth);
-        coatPanel(fold, coatCloth, s, 0.42, Math.PI + 0.05, SKIRT_EASE - 0.14, [knee + FOLD_OVERLAP, coatHem()]);
-        coatPanel(fold, edgeColor, s, 0.38, 0.52, SKIRT_EASE - 0.08, [knee + FOLD_OVERLAP, coatHem()]);
-        if (ghostsail) tatters(fold, coatCloth, s, 0.42, Math.PI + 0.05, SKIRT_EASE - 0.14, 9);
+        coatPanel(fold, coatCloth, s, open, Math.PI + 0.05, SKIRT_EASE - 0.14, [knee + FOLD_OVERLAP, coatHem()]);
+        coatPanel(fold, edgeColor, s, open - 0.04, open + 0.1, SKIRT_EASE - 0.08, [knee + FOLD_OVERLAP, coatHem()]);
+        if (ghostsail) tatters(fold, coatCloth, s, open, Math.PI + 0.05, SKIRT_EASE - 0.14, 9);
         extraParts.push(skirt, fold);
         skirts.push({ joint: skirt.joint, thigh, fold: fold.joint, shin: (s > 0 ? b.shinL : b.shinR).joint });
       }
@@ -8995,7 +9662,7 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
   // A lantern helm on the head (the Lantern Helm on anyone, or any starter hat on a Paladin: wearsLanternHelm, the
   // same rule that lights the dark round them) is drawn as one, and is no hood.
   const lantern = !!outfit?.helmet && wearsLanternHelm(figureKind, outfit);
-  const hood = helmet ? helmet.ref === "hood" || helmet.icon === "hood" : !bare("helmet") && !lantern && look.hat === "hood";
+  const hood = helmet ? isHood(helmet) : !bare("helmet") && !lantern && look.hat === "hood";
   for (const [arm, s] of [[armR, -1], [armL, 1]] as const) {
     if (lowPoly) {
       // An iron hook in place of this hand (see ARMS), or the hand.
@@ -9115,8 +9782,8 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
   tier = TIER.headgear;
   if (lowPoly && helmet) {
     lowWornHelmet(head, helmet, trim("helmet"), look);
-  } else if (helmet?.ref === "hood" || helmet?.icon === "hood") {
-    drawHood(head, GEAR.leather, trim("helmet"));
+  } else if (helmet && isHood(helmet)) {
+    drawHood(head, HOODS[helmet.ref] ?? GEAR.leather, trim("helmet"));
   } else if (helmet && blockyHat(head, helmet.ref, trim("helmet"), look)) {
     // A hat drawn by its ref (see blockyHat).
   } else if (helmet?.ref === "visor" || helmet?.icon === "brutal-helm") {
@@ -9155,11 +9822,11 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
   // A hood's mantle lies on the shoulders, over what is worn on the body and under the hood.
   if (lowPoly && hood) {
     tier = TIER.mantle;
-    lowMantle(torso, helmet ? GEAR.leather : (look.hatColor ?? look.body), amuletOver, helmet ? trim("helmet") : look.accent, helmet ? trim("helmet") : undefined);
-  } else if (lowPoly && greatcoat) {
-    // The greatcoat's cape, where no hood's mantle covers the shoulders already.
+    lowMantle(torso, helmet ? (HOODS[helmet.ref] ?? GEAR.leather) : (look.hatColor ?? look.body), amuletOver, helmet ? trim("helmet") : look.accent, helmet ? trim("helmet") : undefined);
+  } else if (lowPoly && longTop?.cape) {
+    // A short cape (the greatcoat's), where no hood's mantle covers the shoulders already.
     tier = TIER.mantle;
-    lowCape(torso, oilskin, amuletOver);
+    lowCape(torso, cloth, amuletOver);
   } else if (lowPoly && ghostsail) {
     // The cloak's cape, and its hood down behind the neck where a diving helm's bowl leaves room for it.
     tier = TIER.mantle;
@@ -9172,7 +9839,10 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
   // Hands: a hero's weapon (signature weapons that have no shape of their own are drawn as the one they are like).
   const shield = outfit?.off_hand;
   if (shield?.icon === "torch") drawTorch(b.aloft());
-  else if (shield) drawShield(b.shield(), shield.ref, shield.icon, trim("off_hand"));
+  else if (shield) {
+    const carry = lowPoly ? OFF_HAND_CARRY[shield.icon] : undefined;
+    drawShield(carry === "aloft" ? b.aloft() : carry === "across" ? b.across() : b.shield(), shield.ref, shield.icon, trim("off_hand"));
+  }
   if (rodInHand) {
     // A townsperson, or a hero with nothing in hand, has no trim for it: the look's accent instead.
     apply(b, drawHeld("rod", b, outfit?.main_hand ? trim("main_hand") : look.accent, look, !!shield));

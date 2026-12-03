@@ -132,8 +132,6 @@ export interface Base extends GearProfile {
   min?: Rarity;
   /** What it does held in the off hand (GEAR_PASSIVES). Only for off-hand bases. */
   offhandPassive?: GearPassive;
-  /** The older base it is drawn as on a hero (by ref), while it has no model of its own (drawnAs, lookOf). */
-  look?: string;
 }
 
 /** What pieces of a weapon can be made with (GearProfile), and how it is held. */
@@ -409,11 +407,6 @@ const CROWN: GearProfile = { typeBonus: { saves: 3 }, favours: HERO_CLASSES.map(
 /** A shield: +2 Defence, and its passive (GEAR_PASSIVES shield). */
 const SHIELD: Partial<Base> = { typeBonus: { defence: 2 }, offhandPassive: "shield" };
 
-/**
- * A base with no art of its own yet, drawn as `look` (an older base, by ref) and shown with its icon. A stopgap, so
- * that a piece can drop before it is drawn: give it its own icon and model and take the look away (TODO.md, Gear).
- */
-const drawnAs = (look: string, icon: string): Pick<Base, "look" | "icon"> => ({ look, icon });
 
 /**
  * Every armor and trinket base, by slot. Each is made in one of the shapes (gearstats.ts GEAR_SHAPES), which sets its
@@ -425,30 +418,30 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
   off_hand: [
     { ref: "firewall", name: "Seawall Shield", icon: "shield", shape: "str_vit", ...SHIELD },
     { ref: "buckler", name: "Barrel-Lid Buckler", icon: "round-shield", shape: "vit_str", ...SHIELD },
-    { ref: "hatch_shield", name: "Hatch-Cover Shield", ...drawnAs("firewall", "shield"), shape: "str_vit_even", ...SHIELD },
-    { ref: "signal_lantern", name: "Signal Lantern", ...drawnAs("buckler", "round-shield"), shape: "wis_vit", offhandPassive: "lamplight", typeBonus: { saves: [2, 2, 2, 3, 3] } },
-    { ref: "lifebuoy", name: "Lifebuoy", ...drawnAs("buckler", "round-shield"), shape: "vit_wis", offhandPassive: "man_overboard", typeBonus: { throw_range: 1 } },
-    { ref: "conch", name: "Conch Shell", ...drawnAs("buckler", "round-shield"), shape: "wis_agi", offhandPassive: "hard_shell", typeBonus: { saves: [2, 2, 2, 3, 3] } },
-    { ref: "spyglass", name: "Spyglass", ...drawnAs("buckler", "round-shield"), shape: "wis_int", offhandPassive: "far_sight", typeBonus: { throw_range: 1 } },
-    { ref: "bottled_storm", name: "Bottled Storm", ...drawnAs("buckler", "round-shield"), shape: "int_dex", offhandPassive: "static_charge", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
-    { ref: "doubloon", name: "Cursed Doubloon", ...drawnAs("buckler", "round-shield"), shape: "dex_int", offhandPassive: "davy_jones", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
-    { ref: "message_bottle", name: "Message in a Bottle", ...drawnAs("buckler", "round-shield"), shape: "int_vit", offhandPassive: "second_wind", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
-    { ref: "tambourine", name: "Tambourine", ...drawnAs("buckler", "round-shield"), shape: "int_agi", offhandPassive: "keep_the_beat", typeBonus: { saves: [1, 1, 1, 2, 2], save_dc: [1, 1, 1, 2, 2] } },
-    { ref: "hand_drum", name: "Hand Drum", ...drawnAs("buckler", "round-shield"), shape: "agi_int", offhandPassive: "keep_the_beat", typeBonus: { saves: [1, 1, 1, 2, 2], save_dc: [1, 1, 1, 2, 2] } },
+    { ref: "hatch_shield", name: "Hatch-Cover Shield", icon: "hatch-shield", shape: "str_vit_even", ...SHIELD },
+    { ref: "signal_lantern", name: "Signal Lantern", icon: "signal-lantern", shape: "wis_vit", offhandPassive: "lamplight", typeBonus: { saves: [2, 2, 2, 3, 3] } },
+    { ref: "lifebuoy", name: "Lifebuoy", icon: "lifebuoy", shape: "vit_wis", offhandPassive: "man_overboard", typeBonus: { throw_range: 1 } },
+    { ref: "conch", name: "Conch Shell", icon: "conch", shape: "wis_agi", offhandPassive: "hard_shell", typeBonus: { saves: [2, 2, 2, 3, 3] } },
+    { ref: "spyglass", name: "Spyglass", icon: "spyglass", shape: "wis_int", offhandPassive: "far_sight", typeBonus: { throw_range: 1 } },
+    { ref: "bottled_storm", name: "Bottled Storm", icon: "bottled-storm", shape: "int_dex", offhandPassive: "static_charge", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
+    { ref: "doubloon", name: "Cursed Doubloon", icon: "cursed-doubloon", shape: "dex_int", offhandPassive: "davy_jones", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
+    { ref: "message_bottle", name: "Message in a Bottle", icon: "message-bottle", shape: "int_vit", offhandPassive: "second_wind", typeBonus: { save_dc: [2, 2, 2, 3, 3] } },
+    { ref: "tambourine", name: "Tambourine", icon: "tambourine", shape: "int_agi", offhandPassive: "keep_the_beat", typeBonus: { saves: [1, 1, 1, 2, 2], save_dc: [1, 1, 1, 2, 2] } },
+    { ref: "hand_drum", name: "Hand Drum", icon: "hand-drum", shape: "agi_int", offhandPassive: "keep_the_beat", typeBonus: { saves: [1, 1, 1, 2, 2], save_dc: [1, 1, 1, 2, 2] } },
   ],
   body: [
     { ref: "hauberk", name: "Hauberk of Calm Seas", icon: "chest-armor", shape: "str_vit", ...ARMOR },
     // The diving set (with the Diving Helm): riveted iron and brass, as worn on the sea floor.
     { ref: "diving_plate", name: "Diver's Plate", icon: "diving-plate", shape: "vit_str", ...ARMOR },
-    { ref: "brigandine", name: "Boarding Brigandine", ...drawnAs("hauberk", "chest-armor"), shape: "str_vit_even", ...ARMOR },
-    { ref: "keepers_coat", name: "Lightkeeper's Coat", ...drawnAs("greatcoat", "oilskin-coat"), shape: "wis_vit", ...CLOTHING },
+    { ref: "brigandine", name: "Boarding Brigandine", icon: "brigandine", shape: "str_vit_even", ...ARMOR },
+    { ref: "keepers_coat", name: "Lightkeeper's Coat", icon: "keepers-coat", shape: "wis_vit", ...CLOTHING },
     { ref: "gambeson", name: "Quilted Gambeson", icon: "gambeson", shape: "vit_wis", ...ARMOR },
-    { ref: "kelp_robe", name: "Kelpweave Robe", ...drawnAs("jerkin", "leather-jerkin"), shape: "wis_agi", ...CLOTHING },
-    { ref: "star_robe", name: "Stargazer's Robe", ...drawnAs("greatcoat", "oilskin-coat"), shape: "int_wis", ...CLOTHING },
-    { ref: "storm_mantle", name: "Stormcaller's Mantle", ...drawnAs("greatcoat", "oilskin-coat"), shape: "int_dex", ...CLOTHING },
-    { ref: "frock_coat", name: "Smuggler's Frock Coat", ...drawnAs("jerkin", "leather-jerkin"), shape: "dex_int", ...CLOTHING },
+    { ref: "kelp_robe", name: "Kelpweave Robe", icon: "kelp-robe", shape: "wis_agi", ...CLOTHING },
+    { ref: "star_robe", name: "Stargazer's Robe", icon: "star-robe", shape: "int_wis", ...CLOTHING },
+    { ref: "storm_mantle", name: "Stormcaller's Mantle", icon: "storm-mantle", shape: "int_dex", ...CLOTHING },
+    { ref: "frock_coat", name: "Smuggler's Frock Coat", icon: "frock-coat", shape: "dex_int", ...CLOTHING },
     { ref: "greatcoat", name: "Oilskin Greatcoat", icon: "oilskin-coat", shape: "int_vit", ...CLOTHING },
-    { ref: "doublet", name: "Minstrel's Doublet", ...drawnAs("jersey", "striped-jersey"), shape: "int_agi", ...CLOTHING },
+    { ref: "doublet", name: "Minstrel's Doublet", icon: "doublet", shape: "int_agi", ...CLOTHING },
     { ref: "jersey", name: "Striped Jersey", icon: "striped-jersey", shape: "agi_int", ...CLOTHING },
     { ref: "jerkin", name: "Leather Jerkin", icon: "leather-jerkin", shape: "dex_agi", ...CLOTHING },
     { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", shape: "vit_wis", ...CLOTHING, min: "rare", traits: traitsFrom("rare", ["fireproof"]) },
@@ -456,19 +449,19 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", shape: "agi_dex", ...CLOTHING, min: "legendary", traits: traitsFrom("legendary", ["ghostly"]) },
   ],
   helmet: [
-    { ref: "boarding_helm", name: "Boarding Helm", ...drawnAs("hardhat", "heavy-helm"), shape: "str_vit", ...HELMET },
+    { ref: "boarding_helm", name: "Boarding Helm", icon: "boarding-helm", shape: "str_vit", ...HELMET },
     { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm", shape: "vit_str", ...HELMET },
-    { ref: "kettle_helm", name: "Kettle Helm", ...drawnAs("hardhat", "heavy-helm"), shape: "str_vit_even", ...HELMET },
-    { ref: "keepers_cap", name: "Lightkeeper's Cap", ...drawnAs("tricorn", "tricorn"), shape: "wis_vit", ...HAT },
-    { ref: "souwester", name: "Sou'wester", ...drawnAs("sun_hat", "sun-hat"), shape: "vit_wis", ...HAT },
+    { ref: "kettle_helm", name: "Kettle Helm", icon: "kettle-helm", shape: "str_vit_even", ...HELMET },
+    { ref: "keepers_cap", name: "Lightkeeper's Cap", icon: "keepers-cap", shape: "wis_vit", ...HAT },
+    { ref: "souwester", name: "Sou'wester", icon: "souwester", shape: "vit_wis", ...HAT },
     { ref: "sun_hat", name: "Straw Sun Hat", icon: "sun-hat", shape: "wis_agi", ...HAT },
     { ref: "tricorn", name: "Tricorn", icon: "tricorn", shape: "wis_int", ...HAT },
     { ref: "visor", name: "Spyglass Visor", icon: "brutal-helm", shape: "int_wis", ...HAT },
     { ref: "hood", name: "Squall Hood", icon: "hood", shape: "int_dex", ...HAT },
-    { ref: "cowl", name: "Smuggler's Cowl", ...drawnAs("hood", "hood"), shape: "dex_int", ...HAT },
-    { ref: "watch_cap", name: "Watch Cap", ...drawnAs("lookout_cap", "lookout-cap"), shape: "int_vit", ...HAT },
-    { ref: "feathered_cap", name: "Feathered Cap", ...drawnAs("tricorn", "tricorn"), shape: "int_agi", ...HAT },
-    { ref: "beret", name: "Shanty Beret", ...drawnAs("lookout_cap", "lookout-cap"), shape: "agi_int", ...HAT },
+    { ref: "cowl", name: "Smuggler's Cowl", icon: "smugglers-cowl", shape: "dex_int", ...HAT },
+    { ref: "watch_cap", name: "Watch Cap", icon: "watch-cap", shape: "int_vit", ...HAT },
+    { ref: "feathered_cap", name: "Feathered Cap", icon: "feathered-cap", shape: "int_agi", ...HAT },
+    { ref: "beret", name: "Shanty Beret", icon: "shanty-beret", shape: "agi_int", ...HAT },
     { ref: "bandana", name: "Bandana", icon: "bandana", shape: "dex_agi", ...HAT },
     // A hat, and Initiative on top: +1 at uncommon, a point more each rarity up.
     { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", shape: "agi_dex", ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] } },
@@ -476,16 +469,16 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, traits: traitsFrom("legendary", ["clear_head"]) },
   ],
   legs: [
-    { ref: "tassets", name: "Plated Tassets", ...drawnAs("greaves", "armored-pants"), shape: "str_vit", ...GREAVES },
+    { ref: "tassets", name: "Plated Tassets", icon: "plated-tassets", shape: "str_vit", ...GREAVES },
     { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants", shape: "vit_str", ...GREAVES },
-    { ref: "chausses", name: "Mail Chausses", ...drawnAs("greaves", "armored-pants"), shape: "str_vit_even", ...GREAVES },
-    { ref: "oilskin_trousers", name: "Oilskin Trousers", ...drawnAs("trousers", "sailcloth-trousers"), shape: "wis_vit", ...PANTS },
+    { ref: "chausses", name: "Mail Chausses", icon: "mail-chausses", shape: "str_vit_even", ...GREAVES },
+    { ref: "oilskin_trousers", name: "Oilskin Trousers", icon: "oilskin-trousers", shape: "wis_vit", ...PANTS },
     { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", shape: "vit_wis", ...GREAVES, traits: traitsFrom("rare", ["steady"]) },
-    { ref: "waders", name: "Tidepool Waders", ...drawnAs("sea_legs", "sea-legs"), shape: "wis_agi", ...PANTS },
-    { ref: "star_hose", name: "Astronomer's Hose", ...drawnAs("breeches", "striped-breeches"), shape: "int_wis", ...PANTS },
-    { ref: "storm_trousers", name: "Stormcloth Trousers", ...drawnAs("trousers", "sailcloth-trousers"), shape: "int_dex", ...PANTS },
+    { ref: "waders", name: "Tidepool Waders", icon: "tidepool-waders", shape: "wis_agi", ...PANTS },
+    { ref: "star_hose", name: "Astronomer's Hose", icon: "star-hose", shape: "int_wis", ...PANTS },
+    { ref: "storm_trousers", name: "Stormcloth Trousers", icon: "stormcloth-trousers", shape: "int_dex", ...PANTS },
     { ref: "diving_legs", name: "Riveted Leggings", icon: "riveted-leggings", shape: "dex_int", ...PANTS },
-    { ref: "padded_trousers", name: "Padded Trousers", ...drawnAs("pathfinders", "pathfinder-breeches"), shape: "int_vit", ...PANTS },
+    { ref: "padded_trousers", name: "Padded Trousers", icon: "padded-trousers", shape: "int_vit", ...PANTS },
     { ref: "trousers", name: "Sailcloth Trousers", icon: "sailcloth-trousers", shape: "int_agi", ...PANTS },
     { ref: "kilt", name: "Kilt", icon: "kilt", shape: "agi_int", ...PANTS },
     { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches", shape: "dex_agi", ...PANTS },
@@ -497,14 +490,14 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "boots", name: "Sea Boots", icon: "boots", shape: "str_vit", ...HEAVY_BOOTS },
     { ref: "lead_boots", name: "Lead Boots", icon: "lead-boots", shape: "vit_str", ...HEAVY_BOOTS },
     { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: traitsFrom("epic", ["sure_footed"]), shape: "str_vit_even", ...HEAVY_BOOTS },
-    { ref: "wading_boots", name: "Wading Boots", ...drawnAs("boots", "boots"), shape: "wis_vit", ...HEAVY_BOOTS },
-    { ref: "hobnails", name: "Hobnail Boots", ...drawnAs("lead_boots", "lead-boots"), shape: "vit_wis", ...HEAVY_BOOTS },
-    { ref: "reef_walkers", name: "Reef Walkers", ...drawnAs("sandals", "rope-sandals"), shape: "wis_agi", ...SHOES },
+    { ref: "wading_boots", name: "Wading Boots", icon: "wading-boots", shape: "wis_vit", ...HEAVY_BOOTS },
+    { ref: "hobnails", name: "Hobnail Boots", icon: "hobnail-boots", shape: "vit_wis", ...HEAVY_BOOTS },
+    { ref: "reef_walkers", name: "Reef Walkers", icon: "reef-walkers", shape: "wis_agi", ...SHOES },
     { ref: "sandals", name: "Rope Sandals", icon: "rope-sandals", shape: "int_wis", ...SHOES },
-    { ref: "slippers", name: "Storm Slippers", ...drawnAs("buckled_shoes", "buckled-shoes"), shape: "int_dex", ...SHOES },
+    { ref: "slippers", name: "Storm Slippers", icon: "storm-slippers", shape: "int_dex", ...SHOES },
     { ref: "treads", name: "Gangplank Treads", icon: "treads", shape: "dex_int", ...SHOES },
-    { ref: "felt_boots", name: "Felt Boots", ...drawnAs("treads", "treads"), shape: "int_vit", ...SHOES },
-    { ref: "dancing_shoes", name: "Dancing Shoes", ...drawnAs("clogs", "cork-clogs"), shape: "int_agi", ...SHOES },
+    { ref: "felt_boots", name: "Felt Boots", icon: "felt-boots", shape: "int_vit", ...SHOES },
+    { ref: "dancing_shoes", name: "Dancing Shoes", icon: "dancing-shoes", shape: "int_agi", ...SHOES },
     { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs", shape: "agi_int", ...SHOES },
     { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes", shape: "dex_agi", ...SHOES },
     { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: traitsFrom("rare", ["long_jump"]), shape: "agi_int", ...SHOES },
@@ -514,33 +507,33 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: traitsFrom("legendary", ["blink"]), shape: "agi_dex", ...SHOES },
   ],
   ring: [
-    { ref: "chain_ring", name: "Anchor-Chain Ring", ...drawnAs("bands", "linked-rings"), shape: "str_vit", ...TRINKET },
-    { ref: "hawser_ring", name: "Hawser Ring", ...drawnAs("ring", "ring"), shape: "vit_str", ...TRINKET },
-    { ref: "signet", name: "Bosun's Signet", ...drawnAs("ring", "ring"), shape: "str_vit_even", ...TRINKET },
+    { ref: "chain_ring", name: "Anchor-Chain Ring", icon: "chain-ring", shape: "str_vit", ...TRINKET },
+    { ref: "hawser_ring", name: "Hawser Ring", icon: "hawser-ring", shape: "vit_str", ...TRINKET },
+    { ref: "signet", name: "Bosun's Signet", icon: "signet-ring", shape: "str_vit_even", ...TRINKET },
     { ref: "ring", name: "Ring of Steady Tides", icon: "ring", shape: "wis_vit", ...TRINKET },
-    { ref: "whalebone_ring", name: "Whalebone Ring", ...drawnAs("ring", "ring"), shape: "vit_wis", ...TRINKET },
-    { ref: "coral_ring", name: "Coral Ring", ...drawnAs("ring", "ring"), shape: "wis_agi", ...TRINKET },
+    { ref: "whalebone_ring", name: "Whalebone Ring", icon: "whalebone-ring", shape: "vit_wis", ...TRINKET },
+    { ref: "coral_ring", name: "Coral Ring", icon: "coral-ring", shape: "wis_agi", ...TRINKET },
     { ref: "bands", name: "Mooring Bands", icon: "linked-rings", shape: "int_wis", ...TRINKET },
-    { ref: "stormglass_ring", name: "Storm-Glass Ring", ...drawnAs("ring", "ring"), shape: "int_dex", ...TRINKET },
-    { ref: "cutpurse_ring", name: "Cutpurse's Ring", ...drawnAs("ring", "ring"), shape: "dex_int", ...TRINKET },
-    { ref: "seaglass_ring", name: "Sea-Glass Ring", ...drawnAs("ring", "ring"), shape: "int_vit", ...TRINKET },
-    { ref: "fiddlers_ring", name: "Fiddler's Ring", ...drawnAs("ring", "ring"), shape: "int_agi", ...TRINKET },
-    { ref: "hornpipe_band", name: "Hornpipe Band", ...drawnAs("bands", "linked-rings"), shape: "agi_int", ...TRINKET },
-    { ref: "knot_ring", name: "Sailor's Knot Ring", ...drawnAs("bands", "linked-rings"), shape: "dex_agi", ...TRINKET },
+    { ref: "stormglass_ring", name: "Storm-Glass Ring", icon: "stormglass-ring", shape: "int_dex", ...TRINKET },
+    { ref: "cutpurse_ring", name: "Cutpurse's Ring", icon: "cutpurse-ring", shape: "dex_int", ...TRINKET },
+    { ref: "seaglass_ring", name: "Sea-Glass Ring", icon: "seaglass-ring", shape: "int_vit", ...TRINKET },
+    { ref: "fiddlers_ring", name: "Fiddler's Ring", icon: "fiddlers-ring", shape: "int_agi", ...TRINKET },
+    { ref: "hornpipe_band", name: "Hornpipe Band", icon: "hornpipe-bands", shape: "agi_int", ...TRINKET },
+    { ref: "knot_ring", name: "Sailor's Knot Ring", icon: "knot-ring", shape: "dex_agi", ...TRINKET },
   ],
   amulet: [
     { ref: "badge", name: "Harbormaster's Badge", icon: "crowned-heart", shape: "str_vit", ...TRINKET },
-    { ref: "ballast_pendant", name: "Ballast-Stone Pendant", ...drawnAs("lanyard", "gem-chain"), shape: "vit_str", ...TRINKET },
-    { ref: "anchor_pendant", name: "Anchor Pendant", ...drawnAs("badge", "crowned-heart"), shape: "str_vit_even", ...TRINKET },
+    { ref: "ballast_pendant", name: "Ballast-Stone Pendant", icon: "ballast-stone", shape: "vit_str", ...TRINKET },
+    { ref: "anchor_pendant", name: "Anchor Pendant", icon: "anchor-pendant", shape: "str_vit_even", ...TRINKET },
     { ref: "keystone", name: "Lighthouse Key", icon: "key", shape: "wis_vit", ...TRINKET },
-    { ref: "shell_necklace", name: "Shell Necklace", ...drawnAs("lanyard", "gem-chain"), shape: "vit_wis", ...TRINKET },
-    { ref: "driftwood_charm", name: "Driftwood Charm", ...drawnAs("lanyard", "gem-chain"), shape: "wis_agi", ...TRINKET },
-    { ref: "star_locket", name: "Star-Chart Locket", ...drawnAs("lanyard", "gem-chain"), shape: "wis_int", ...TRINKET },
-    { ref: "storm_pendant", name: "Storm Pendant", ...drawnAs("lanyard", "gem-chain"), shape: "int_dex", ...TRINKET },
-    { ref: "compass", name: "Smuggler's Compass", ...drawnAs("keystone", "key"), shape: "dex_int", ...TRINKET },
-    { ref: "scrimshaw", name: "Scrimshaw Pendant", ...drawnAs("lanyard", "gem-chain"), shape: "int_vit", ...TRINKET },
-    { ref: "tin_whistle", name: "Tin Whistle", ...drawnAs("lanyard", "gem-chain"), shape: "int_agi", ...TRINKET },
-    { ref: "medallion", name: "Sailor's Medallion", ...drawnAs("badge", "crowned-heart"), shape: "agi_int", ...TRINKET },
+    { ref: "shell_necklace", name: "Shell Necklace", icon: "shell-necklace", shape: "vit_wis", ...TRINKET },
+    { ref: "driftwood_charm", name: "Driftwood Charm", icon: "driftwood-charm", shape: "wis_agi", ...TRINKET },
+    { ref: "star_locket", name: "Star-Chart Locket", icon: "star-locket", shape: "wis_int", ...TRINKET },
+    { ref: "storm_pendant", name: "Storm Pendant", icon: "storm-pendant", shape: "int_dex", ...TRINKET },
+    { ref: "compass", name: "Smuggler's Compass", icon: "compass", shape: "dex_int", ...TRINKET },
+    { ref: "scrimshaw", name: "Scrimshaw Pendant", icon: "scrimshaw", shape: "int_vit", ...TRINKET },
+    { ref: "tin_whistle", name: "Tin Whistle", icon: "tin-whistle", shape: "int_agi", ...TRINKET },
+    { ref: "medallion", name: "Sailor's Medallion", icon: "medallion", shape: "agi_int", ...TRINKET },
     { ref: "lanyard", name: "Lucky Lanyard", icon: "gem-chain", shape: "agi_dex", ...TRINKET },
   ],
 };
@@ -1010,16 +1003,11 @@ export const wornOf = (equipped: readonly ItemDef[]): WornPiece[] =>
     ...(i.upgrades ? { upgrades: i.upgrades } : {}), ...(i.traits ? { traits: { ...i.traits } } : {}), ...(i.hidden ? { hidden: true } : {}),
   }));
 
-/** The ref a piece is drawn as: its base's look (Base.look), while it has no model of its own, or its own. */
-export function lookOf(ref: string): string {
-  const slot = slotOfRef(ref);
-  return (slot && slot !== "main_hand" ? BASES[slot].find((b) => b.ref === ref)?.look : undefined) ?? ref;
-}
 
 export function outfitOf(equipped: ItemDef[]): Outfit {
   const out: Outfit = {};
   // Hidden gear is worn for what it does, not for how it looks. What is in the hands is always shown.
-  for (const item of equipped) if (!(item.hidden && canHide(item.slot))) out[item.slot] = { icon: item.icon, ref: lookOf(item.ref), rarity: item.rarity };
+  for (const item of equipped) if (!(item.hidden && canHide(item.slot))) out[item.slot] = { icon: item.icon, ref: item.ref, rarity: item.rarity };
   return out;
 }
 

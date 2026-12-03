@@ -27,8 +27,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   Wind, Keep the Beat) show in the fight log only through their effects. Static Charge fires on an enemy walking beside the
   holder, not one that leaps, is pushed or is pulled there. A critical failure on catching the edge of a drop does not
   count for Davy Jones' Due or Second Wind (combat.ts rolls that save itself, not through saveRoll).
-- 59 bases have no art of their own: each is drawn as an older base (`look`, `drawnAs` in `gear.ts`) with its icon.
-  Give each its own icon (`itemArt.ts`) and look on the hero (`render/figures.ts`), then take its `look` away. The
-  off-hand ones are drawn as shields until then. The dev labs (FigureLab, WardrobeLab) list them by their own ref,
-  so they show nothing there.
+- The box figure (the dev-only blocky look) has no look of its own for the 59 bases added with the gear shapes: tops
+  are a plain block of their cloth (`blockyTop`), other pieces fall back to an older base's box look or none. The
+  low-poly figure draws each of them.
 - The new bases have no trait pools, like most others (see the trait pools line above).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GARB_HAT, GEAR_BASES, lookOf, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
+import { GARB_HAT, GEAR_BASES, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
 import { heldCut } from "./zone/engine";
 import { fillBare, isBare, rerollItem } from "./reroll";
 import { smithied } from "./smithy";
@@ -464,13 +464,6 @@ describe("shapes", () => {
     const pct = (split: Record<string, number | undefined>) => Object.values(split).map((n) => Math.round(n! * 100)).sort((a, b) => b - a);
     expect(pct(expectedSplit(GEAR_SHAPES.int_dex))).toEqual([62, 31, 8]);
     expect(pct(expectedSplit(GEAR_SHAPES.str_vit_even))).toEqual([44, 44, 11]);
-  });
-
-  it("draws a piece with no model of its own as its look, and every other as itself", () => {
-    expect(lookOf("brigandine")).toBe("hauberk");
-    expect(lookOf("hauberk")).toBe("hauberk");
-    expect(lookOf("mace")).toBe("mace");
-    for (const b of GEAR_BASES.filter((b) => b.look)) expect(slotOfRef(b.look!), b.ref).toBe(slotOfRef(b.ref));
   });
 });
 

@@ -388,6 +388,43 @@ function mushroom(k: Kit, x: number, z: number, s: number) {
   }
 }
 
+/**
+ * A necklace's two sides, from behind the neck down to meet over the middle (the pendant hangs below, about
+ * y = -1): a chain of links or a plain cord. Returns the curve of each side, for beads along it.
+ */
+function necklace(k: Kit, paint: Paint, kind: "chain" | "cord"): THREE.CatmullRomCurve3[] {
+  return [-1, 1].map((sx) => {
+    const curve = new THREE.CatmullRomCurve3([v3([sx * 5.5, 7, -0.6]), v3([sx * 3.6, 2.6, 0.4]), v3([sx * 0.6, -0.9, 1])]);
+    if (kind === "cord") {
+      k.rod(curve.getPoints(10).map((p): V3 => [p.x, p.y, p.z]), 0.3, paint, {}, 5);
+      return curve;
+    }
+    const links = 9;
+    for (let i = 0; i <= links; i++) {
+      const t = i / links;
+      const at = curve.getPoint(t);
+      const along = curve.getTangent(t);
+      const link = k.ring(0.6, 0.2, paint, { at: [at.x, at.y, at.z], scale: [1.6, 1, 1] }, 4, 6);
+      link.rotation.order = "ZYX";
+      link.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, Math.atan2(along.y, along.x));
+    }
+    return curve;
+  });
+}
+
+/** A peaked hood in `cloth`, its opening lined in the accent with two eyes in the shadow, a mantle of `mantle` below. */
+function hoodModel(k: Kit, cloth: string, mantle: string) {
+  const cowl = new THREE.LatheGeometry([[0, 8.5], [1.2, 7.8], [3, 5.8], [4.4, 3], [4.9, 0], [4.8, -2.6], [4.4, -4]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 8);
+  const p = cowl.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - Math.max(0, p.getY(i) - 2) * 0.35);
+  k.add(cowl, cloth);
+  k.cyl(4.4, 6.4, 3, 8, mantle, { at: [0, -5.4, 0] });
+  k.cyl(2.8, 2.8, 1, 10, C.dark, { at: [0, 0.2, 4.2], rot: [Math.PI / 2, 0, 0], scale: [1, 1, 1.3] });
+  k.ring(2.9, 0.55, k.a, { at: [0, 0.2, 4.6], scale: [1, 1.3, 1] }, 5, 12);
+  for (const x of [-1, 1]) k.ball(0.4, { glow: C.shine }, { at: [x, 0.7, 4.8] });
+  k.ball(0.75, C.gold, { at: [0, -4.1, 4.6] });
+}
+
 /** A heart's outline, `size` across, its point at the bottom. */
 const heartOutline = (size: number): [number, number][] =>
   Array.from({ length: 18 }, (_, i) => {
@@ -1418,17 +1455,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
     // A peaked hood with a lined opening, two eyes in the shadow, and a mantle over the shoulders.
     spin: 0.35,
     tip: 0.15,
-    build: (k) => {
-      const cowl = new THREE.LatheGeometry([[0, 8.5], [1.2, 7.8], [3, 5.8], [4.4, 3], [4.9, 0], [4.8, -2.6], [4.4, -4]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 8);
-      const p = cowl.attributes.position;
-      for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - Math.max(0, p.getY(i) - 2) * 0.35);
-      k.add(cowl, C.leather);
-      k.cyl(4.4, 6.4, 3, 8, C.hide, { at: [0, -5.4, 0] });
-      k.cyl(2.8, 2.8, 1, 10, C.dark, { at: [0, 0.2, 4.2], rot: [Math.PI / 2, 0, 0], scale: [1, 1, 1.3] });
-      k.ring(2.9, 0.55, k.a, { at: [0, 0.2, 4.6], scale: [1, 1.3, 1] }, 5, 12);
-      for (const x of [-1, 1]) k.ball(0.4, { glow: C.shine }, { at: [x, 0.7, 4.8] });
-      k.ball(0.75, C.gold, { at: [0, -4.1, 4.6] });
-    },
+    build: (k) => hoodModel(k, C.leather, C.hide),
   },
   tricorn: {
     // Tricorn: a black three-cornered hat, its cocked brim edged in gold braid, a cockade of the accent on the left.
@@ -2078,18 +2105,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
     spin: 0.3,
     tip: 0.25,
     build: (k) => {
-      for (const sx of [-1, 1]) {
-        const curve = new THREE.CatmullRomCurve3([v3([sx * 5.5, 7, -0.6]), v3([sx * 3.6, 2.6, 0.4]), v3([sx * 0.6, -0.9, 1])]);
-        const links = 9;
-        for (let i = 0; i <= links; i++) {
-          const t = i / links;
-          const at = curve.getPoint(t);
-          const along = curve.getTangent(t);
-          const link = k.ring(0.6, 0.2, C.gold, { at: [at.x, at.y, at.z], scale: [1.6, 1, 1] }, 4, 6);
-          link.rotation.order = "ZYX";
-          link.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, Math.atan2(along.y, along.x));
-        }
-      }
+      necklace(k, C.gold, "chain");
       k.cyl(0.7, 1, 0.9, 6, C.gold, { at: [0, -1.7, 1] });
       k.add(new THREE.OctahedronGeometry(1), { glow: k.a }, { at: [0, -4.6, 1], scale: [2.2, 3.2, 1.2] });
     },
@@ -2121,6 +2137,921 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
     },
   },
 
+  "chain-ring": {
+    // A band of iron chain, a link in the rarity's colour hung from its top.
+    spin: 0.8,
+    tip: 0.3,
+    pad: 0.1,
+    build: (k) => {
+      const n = 10;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const link = k.ring(1.05, 0.34, C.iron, { at: [Math.cos(a) * 3.6, Math.sin(a) * 3.6, 0], scale: [1.5, 1, 1] }, 4, 8);
+        link.rotation.order = "ZYX";
+        link.rotation.set(i % 2 ? Math.PI / 2 : 0, 0, a + Math.PI / 2);
+      }
+      k.ring(1.2, 0.4, k.a, { at: [0, 5.6, 0], rot: [0, Math.PI / 2, 0], scale: [1, 1.4, 1] }, 4, 8);
+    },
+  },
+  "hawser-ring": {
+    // Two strands of rope laid round each other into a thick band, whipped at the top in the rarity's colour.
+    spin: 0.8,
+    tip: 0.3,
+    pad: 0.1,
+    build: (k) => {
+      for (const [strand, c] of [[0, "#c8a46a"], [Math.PI, "#a8844e"]] as const) {
+        const pts: V3[] = Array.from({ length: 49 }, (_, i) => {
+          const a = (i / 48) * Math.PI * 2;
+          const r = 3.6 + Math.cos(a * 8 + strand) * 0.45;
+          return [Math.cos(a) * r, Math.sin(a) * r, Math.sin(a * 8 + strand) * 0.45];
+        });
+        k.rod(pts, 0.55, c, {}, 5);
+      }
+      k.ring(1.15, 0.42, k.a, { at: [0, 3.6, 0], rot: [0, Math.PI / 2, 0] }, 5, 10);
+    },
+  },
+  "signet-ring": {
+    // A gold band with a flat face on top, a seal set in it.
+    spin: 0.6,
+    tip: 0.45,
+    pad: 0.1,
+    build: (k) => {
+      k.ring(3.6, 0.9, C.gold, {}, 6, 14);
+      k.cyl(2.1, 1.6, 1.4, 8, C.gold, { at: [0, 4.7, 0] });
+      k.cyl(1.5, 1.5, 0.3, 8, k.a, { at: [0, 5.45, 0] });
+    },
+  },
+  "whalebone-ring": {
+    // A broad band of bone, a sliver of colour set into its top.
+    spin: 0.8,
+    tip: 0.3,
+    pad: 0.1,
+    build: (k) => {
+      k.ring(3.6, 1.15, C.bone, { scale: [1, 1, 1.5] }, 6, 14);
+      k.box(2.2, 0.5, 1.8, k.a, { at: [0, 4.6, 0] }, 0.15);
+      for (const a of [0.6, 2.54]) k.box(0.4, 0.8, 1.9, "#d8ceb0", { at: [Math.cos(a) * 4.6, Math.sin(a) * 4.6, 0], rot: [0, 0, a + Math.PI / 2] });
+    },
+  },
+  "coral-ring": {
+    // A gold band with a sprig of red coral grown over its top, a pearl caught in it.
+    spin: 0.7,
+    tip: 0.25,
+    pad: 0.08,
+    build: (k) => {
+      const coral = "#e0604e";
+      k.ring(3.6, 0.85, C.gold, {}, 6, 14);
+      k.rod([[-0.4, 4.2, 0], [-1.4, 6, 0.3], [-2.4, 7.6, 0]], 0.42, coral);
+      k.rod([[-1.4, 6, 0.3], [-0.6, 7.4, 0.6]], 0.32, coral);
+      k.rod([[0.4, 4.2, 0], [1.6, 5.8, -0.2], [2.2, 7.8, 0]], 0.42, coral);
+      k.rod([[1.6, 5.8, -0.2], [2.8, 6.4, -0.3]], 0.3, coral);
+      k.ball(0.95, k.a, { at: [0.1, 5.4, 0.7] }, 1);
+    },
+  },
+  "stormglass-ring": {
+    // A silver band holding up a tall drop of glass with a storm glowing in it.
+    spin: 0.8,
+    tip: 0.25,
+    pad: 0.06,
+    build: (k) => {
+      k.ring(3.6, 0.8, C.steel, {}, 6, 14);
+      k.cyl(1.3, 1.6, 0.7, 8, C.steel, { at: [0, 4.6, 0] });
+      k.lathe([[0, 4.8], [1.4, 5.3], [1.9, 6.5], [1.4, 7.9], [0.5, 8.9], [0, 9.2]], 8, { glow: k.a });
+      for (const s of [-1, 1]) k.box(0.35, 1.6, 0.35, C.steel, { at: [s * 1.45, 5.6, 0], rot: [0, 0, -s * 0.35] });
+    },
+  },
+  "cutpurse-ring": {
+    // A dark band with a little hooked blade on its top, a stone beside it.
+    spin: 0.7,
+    tip: 0.2,
+    pad: 0.08,
+    build: (k) => {
+      k.ring(3.6, 0.85, "#4a4f5c", {}, 6, 14);
+      k.plate([[-0.5, 4], [0.6, 4], [1.6, 6.6], [3, 7.4], [1.8, 7.7], [0.6, 6.8]], 0.45, C.steel, {}, 0.12);
+      k.gem(0.8, 1.4, { glow: k.a }, { at: [-1.6, 4.6, 0], rot: [0, 0, 0.4] });
+    },
+  },
+  "seaglass-ring": {
+    // A silver band and a worn chunk of sea glass in a cup.
+    spin: 0.8,
+    tip: 0.3,
+    pad: 0.1,
+    build: (k) => {
+      k.ring(3.6, 0.8, C.steel, {}, 6, 14);
+      k.cyl(1.6, 1.3, 0.8, 6, C.steel, { at: [0, 4.6, 0] });
+      k.hull([[-1.7, 4.9, -1], [1.5, 5, -1.2], [1.9, 5.2, 0.9], [-1.4, 5, 1.3], [-0.9, 6.9, 0.4], [1, 6.6, -0.6], [0.2, 7.3, 0.1], [-1.9, 6, -0.2], [1.8, 6.1, 0.4]], k.a);
+    },
+  },
+  "fiddlers-ring": {
+    // A gold band crowned with a fiddle's scroll, curled round a stone.
+    spin: 1.1,
+    tip: 0.25,
+    pad: 0.08,
+    build: (k) => {
+      k.ring(3.6, 0.85, C.gold, {}, 6, 14);
+      k.cyl(0.6, 0.8, 1.6, 6, C.wood, { at: [0, 4.8, 0] });
+      k.ring(1.4, 0.5, C.wood, { at: [0, 6.6, 0], rot: [0, Math.PI / 2, 0] }, 5, 10);
+      k.ring(0.6, 0.3, C.wood, { at: [0, 6.8, 0.3], rot: [0, Math.PI / 2, 0] }, 4, 8);
+      k.ball(0.55, { glow: k.a }, { at: [0, 6.7, 0] });
+    },
+  },
+  "hornpipe-bands": {
+    // A stack of three bands, copper about one in the rarity's colour: worn one on each hand.
+    spin: 0.9,
+    tip: 0.35,
+    pad: 0.1,
+    build: (k) => {
+      for (const [z, c] of [[-1.25, "#c87a4a"], [0, k.a], [1.25, "#c87a4a"]] as const) k.ring(3.5, 0.6, c, { at: [0, 0, z] }, 6, 14);
+    },
+  },
+  "knot-ring": {
+    // A band of cord tied off on top in a fat knot of the rarity's colour.
+    spin: 0.75,
+    tip: 0.3,
+    pad: 0.1,
+    build: (k) => {
+      k.ring(3.6, 0.7, C.leather, {}, 5, 14);
+      k.ball(1.35, k.a, { at: [0, 4.3, 0], scale: [1.25, 1, 1] }, 1);
+      for (const s of [-1, 1]) k.ring(0.95, 0.42, k.a, { at: [s * 1.1, 4.7, 0.2], rot: [0, Math.PI / 2, s * 0.5] }, 4, 8);
+    },
+  },
+  "ballast-stone": {
+    // A smooth grey stone on a cord, bound round its middle in the rarity's colour.
+    spin: 0.35,
+    tip: 0.25,
+    build: (k) => {
+      necklace(k, C.leather, "cord");
+      k.cyl(0.6, 0.8, 1, 6, C.leather, { at: [0, -1.5, 1] });
+      k.ball(3, "#7c8088", { at: [0, -4.8, 1], scale: [1, 1.15, 0.75] }, 1);
+      k.ring(2.95, 0.38, k.a, { at: [0, -4.6, 1], rot: [Math.PI / 2, 0, 0], scale: [1, 0.75, 1] }, 4, 12);
+    },
+  },
+  "anchor-pendant": {
+    // A little anchor on a chain, the stock across it in iron.
+    spin: 0.3,
+    tip: 0.2,
+    build: (k) => {
+      necklace(k, C.iron, "chain");
+      k.ring(0.8, 0.28, k.a, { at: [0, -1.7, 1] }, 4, 8);
+      k.cyl(0.42, 0.42, 6.2, 6, k.a, { at: [0, -5.6, 1] });
+      k.box(4.2, 0.6, 0.6, C.iron, { at: [0, -3.3, 1] }, 0.12);
+      k.rod([[-3.2, -6.8, 1], [-2.5, -8.1, 1], [0, -8.7, 1], [2.5, -8.1, 1], [3.2, -6.8, 1]], 0.42, k.a);
+      for (const s of [-1, 1]) k.cone(0.75, 1.4, 4, k.a, { at: [s * 3.3, -6.3, 1], rot: [0, 0, s * 0.3] });
+    },
+  },
+  "shell-necklace": {
+    // A string of little shells, a scallop hanging in the middle.
+    spin: 0.3,
+    tip: 0.25,
+    build: (k) => {
+      const curves = necklace(k, C.paper, "cord");
+      for (const curve of curves) for (const t of [0.15, 0.45, 0.75]) {
+        const p = curve.getPoint(t);
+        k.ball(0.62, "#f2b8a8", { at: [p.x, p.y, p.z + 0.2], scale: [1, 1.2, 0.6] });
+      }
+      const fan: [number, number][] = [[0, 0], ...Array.from({ length: 9 }, (_, i): [number, number] => {
+        const a = Math.PI * (1.15 + (i / 8) * 0.7);
+        return [Math.cos(a) * 4.2, Math.sin(a) * 4.2 + 0.4];
+      })];
+      k.plate(fan, 0.9, k.a, { at: [0, -1.3, 1] }, 0.2);
+      for (let i = 0; i < 5; i++) {
+        const a = Math.PI * (1.25 + (i / 4) * 0.5);
+        k.rod([[0, -1.3, 1.5], [Math.cos(a) * 3.6, Math.sin(a) * 3.6 - 0.9, 1.5]], 0.18, k.s, {}, 4);
+      }
+    },
+  },
+  "driftwood-charm": {
+    // A twist of driftwood on a cord, a bead of the rarity's colour where it hangs.
+    spin: 0.35,
+    tip: 0.25,
+    build: (k) => {
+      necklace(k, C.leather, "cord");
+      k.ball(0.85, k.a, { at: [0, -1.7, 1] }, 1);
+      k.rod([[0, -2.4, 1], [0, -3.4, 1]], 0.22, C.leather, {}, 4);
+      k.rod([[-4.4, -4.2, 0.8], [-1.6, -3.6, 1.3], [1.2, -4.4, 0.9], [4.2, -3.8, 1]], 0.75, "#a89880");
+      k.rod([[1.2, -4.4, 0.9], [2.4, -6, 1.1]], 0.42, "#a89880");
+      k.rod([[-1.6, -3.6, 1.3], [-2.4, -2.4, 1.2]], 0.35, "#a89880");
+    },
+  },
+  "star-locket": {
+    // A round gold locket on a chain, a star raised on its lid.
+    spin: 0.35,
+    tip: 0.2,
+    build: (k) => {
+      necklace(k, C.gold, "chain");
+      k.ring(0.7, 0.25, C.gold, { at: [0, -1.5, 1] }, 4, 8);
+      k.cyl(3, 3, 1.3, 12, C.gold, { at: [0, -4.9, 1], rot: [Math.PI / 2, 0, 0] });
+      k.ring(3, 0.3, "#b8891f", { at: [0, -4.9, 1] }, 4, 16);
+      const star: [number, number][] = Array.from({ length: 10 }, (_, i) => {
+        const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
+        const r = i % 2 ? 0.9 : 2.2;
+        return [Math.cos(a) * r, Math.sin(a) * r];
+      });
+      k.plate(star, 0.5, { glow: k.a }, { at: [0, -4.9, 1.75] }, 0.1);
+    },
+  },
+  "storm-pendant": {
+    // A bolt of lightning on a chain, glowing.
+    spin: 0.4,
+    tip: 0.2,
+    build: (k) => {
+      necklace(k, C.iron, "chain");
+      k.ring(0.7, 0.25, C.iron, { at: [0, -1.5, 1] }, 4, 8);
+      k.plate([[-0.4, -2], [2.2, -2], [0.9, -4.6], [2.8, -4.6], [-1.6, -9.6], [-0.4, -5.8], [-2.2, -5.8]], 1, { glow: k.a }, { at: [0, 0, 1] }, 0.15);
+    },
+  },
+  compass: {
+    // A brass compass on a chain, open, its needle glowing in the rarity's colour.
+    spin: 0.3,
+    tip: 0.3,
+    build: (k) => {
+      necklace(k, C.gold, "chain");
+      k.ring(0.8, 0.3, C.gold, { at: [0, -1.4, 1] }, 4, 8);
+      k.cyl(0.55, 0.55, 0.9, 6, C.gold, { at: [0, -2.2, 1] });
+      k.cyl(3, 3, 1.4, 12, C.gold, { at: [0, -5, 1], rot: [Math.PI / 2, 0, 0] });
+      k.cyl(2.45, 2.45, 0.2, 12, C.paper, { at: [0, -5, 1.72], rot: [Math.PI / 2, 0, 0] });
+      k.cone(0.5, 2.2, 4, { glow: k.a }, { at: [0, -3.9, 1.95], scale: [1, 1, 0.4] });
+      k.cone(0.5, 2.2, 4, C.dark, { at: [0, -6.1, 1.95], rot: [0, 0, Math.PI], scale: [1, 1, 0.4] });
+    },
+  },
+  scrimshaw: {
+    // A whale's tooth on a cord, a ship scratched into it in the rarity's colour.
+    spin: 0.35,
+    tip: 0.2,
+    build: (k) => {
+      necklace(k, C.leather, "cord");
+      k.cyl(1.25, 1.45, 0.8, 8, C.leather, { at: [0, -1.6, 1] });
+      k.lathe([[0, 0], [1.6, 0.2], [1.75, 1.6], [1.4, 3.6], [0.8, 5.6], [0, 7]], 8, C.bone, { at: [0, -1.8, 1], rot: [0, 0, Math.PI + 0.22] });
+      k.box(2, 0.3, 0.3, k.a, { at: [-0.3, -4.6, 2.55] });
+      k.box(0.25, 1.8, 0.3, k.a, { at: [-0.3, -3.6, 2.6] });
+      k.plate([[0, 0], [1.1, 0], [0, 1.4]], 0.25, k.a, { at: [-0.15, -4.2, 2.6] }, 0.02);
+    },
+  },
+  "tin-whistle": {
+    // A tin whistle on a cord, a band of the rarity's colour by its mouthpiece.
+    spin: 0.35,
+    tip: 0.25,
+    build: (k) => {
+      necklace(k, C.leather, "cord");
+      k.rod([[0, -0.9, 1], [0.6, -2.3, 1]], 0.3, C.leather, {}, 4);
+      const across: V3 = [0, 0, Math.PI / 2];
+      k.cyl(0.85, 0.85, 9, 8, C.steel, { at: [-1, -3.2, 1], rot: across });
+      k.cyl(0.95, 0.95, 1.2, 8, k.a, { at: [2.4, -3.2, 1], rot: across });
+      k.box(1.6, 1.4, 1.5, C.iron, { at: [3.8, -3.2, 1] }, 0.25);
+      for (const x of [-4.2, -2.8, -1.4, 0]) k.cyl(0.3, 0.3, 0.3, 6, C.dark, { at: [x, -3.2, 1.8], rot: [Math.PI / 2, 0, 0] });
+    },
+  },
+  medallion: {
+    // A broad gold medallion on a chain, a disc of the rarity's colour in its middle.
+    spin: 0.35,
+    tip: 0.2,
+    build: (k) => {
+      necklace(k, C.gold, "chain");
+      k.ring(0.8, 0.3, C.gold, { at: [0, -1.4, 1] }, 4, 8);
+      k.cyl(3.8, 3.8, 0.9, 14, C.gold, { at: [0, -5.4, 1], rot: [Math.PI / 2, 0, 0] });
+      k.ring(3.8, 0.45, "#b8891f", { at: [0, -5.4, 1] }, 4, 18);
+      k.cyl(2.1, 2.1, 0.4, 10, k.a, { at: [0, -5.4, 1.55], rot: [Math.PI / 2, 0, 0] });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        k.ball(0.3, C.gold, { at: [Math.cos(a) * 2.9, -5.4 + Math.sin(a) * 2.9, 1.5] });
+      }
+    },
+  },
+
+  "wading-boots": {
+    // Wading Boots: tall green waterproof boots, the top turned down, a band of the accent below it.
+    spin: 0,
+    tip: 0.3,
+    build: (k) => {
+      const [rub, lit, sole] = ["#3e5a48", "#557a62", "#26352c"];
+      bootPair(k, () => {
+        k.cyl(2.1, 2.2, 9, 6, rub, { at: [0, 3.4, 0] });
+        k.cyl(2.75, 2.4, 1.9, 6, lit, { at: [0, 8.2, 0] });
+        k.cyl(2.3, 2.3, 0.7, 6, k.a, { at: [0, 6.7, 0] });
+        k.box(3.9, 2.8, 7.2, rub, { at: [0, -1.5, 1.6] }, 0.9);
+        k.box(4.2, 1, 7.8, sole, { at: [0, -3.3, 1.8] }, 0.25);
+      });
+    },
+  },
+  "hobnail-boots": {
+    // Hobnail Boots: stout brown boots laced in the accent, iron nail heads round the edge of the thick sole.
+    spin: 0,
+    tip: 0.3,
+    build: (k) => {
+      const [brown, collar] = ["#6a4a30", "#4e3622"];
+      bootPair(k, () => {
+        k.cyl(1.95, 2.1, 5, 6, brown, { at: [0, 1.5, 0] });
+        k.cyl(2.25, 2.2, 0.9, 6, collar, { at: [0, 4.3, 0] });
+        k.box(3.8, 2.8, 7, brown, { at: [0, -1.5, 1.6] }, 0.9);
+        for (const y of [3, 1.8, 0.6, -0.6]) k.box(1.6, 0.3, 0.3, k.a, { at: [0, y, 2.05 + (1.4 - Math.min(y, 1.4)) * 0.35] });
+        k.box(4.2, 1, 7.8, C.dark, { at: [0, -3.3, 1.8] }, 0.25);
+        for (const z of [-1.6, 0, 1.6, 3.2, 4.8]) for (const x of [-2.1, 2.1]) k.ball(0.3, C.steel, { at: [x, -3.3, z] });
+      });
+    },
+  },
+  "reef-walkers": {
+    // Reef Walkers: snug sea-green shoes on a pale ridged sole, a strap of the accent over the instep with a shell on it.
+    spin: 0,
+    tip: 0.3,
+    build: (k) => {
+      const [sea, sole, ridge] = ["#3f8f8a", "#d9d0b8", "#b8ac8e"];
+      bootPair(k, () => {
+        k.box(3.8, 2.4, 7, sea, { at: [0, -1.8, 1.6] }, 0.9);
+        k.cyl(1.3, 1.3, 0.2, 8, C.dark, { at: [0, -0.55, -0.2], scale: [1, 1, 1.4] });
+        k.box(4.1, 0.8, 7.7, sole, { at: [0, -3.2, 1.8] }, 0.25);
+        for (const z of [-1.4, 0.2, 1.8, 3.4, 5]) k.box(4.25, 0.3, 0.4, ridge, { at: [0, -3.35, z] }, 0.05);
+        k.box(4.1, 0.55, 1.2, k.a, { at: [0, -0.7, 2.5], rot: [0.25, 0, 0] }, 0.12);
+        k.ball(0.55, "#f2b8a8", { at: [2.05, -0.9, 2.5], scale: [0.5, 1, 1] });
+      });
+    },
+  },
+  "storm-slippers": {
+    // Storm Slippers: soft slate slippers, the toe pointed and curled up, a zigzag of the accent glowing down each side.
+    spin: 0,
+    tip: 0.3,
+    build: (k) => {
+      const [blue, sole] = ["#3a4466", "#262c44"];
+      bootPair(k, () => {
+        k.box(3.6, 2.2, 6.6, blue, { at: [0, -2, 1.4] }, 0.9);
+        k.cyl(1.25, 1.25, 0.2, 8, C.dark, { at: [0, -0.85, -0.3], scale: [1, 1, 1.4] });
+        k.cone(1.25, 3.2, 6, blue, { at: [0, -1.9, 5.8], rot: [Math.PI / 2 - 0.55, 0, 0] });
+        k.ball(0.45, { glow: k.a }, { at: [0, -0.5, 7.2] });
+        k.box(3.8, 0.4, 6.8, sole, { at: [0, -3.15, 1.6] }, 0.15);
+        for (const sx of [-1, 1]) k.rod([[sx * 1.85, -2.4, -1.2], [sx * 1.9, -1.5, 0], [sx * 1.9, -2.4, 1.2], [sx * 1.9, -1.5, 2.4], [sx * 1.85, -2.4, 3.6]], 0.2, { glow: k.a }, {}, 4);
+      });
+    },
+  },
+  "felt-boots": {
+    // Felt Boots: thick grey felt boots to mid-calf with no seams, a pale cuff, and an embroidered band of the accent.
+    spin: 0,
+    tip: 0.3,
+    build: (k) => {
+      const [felt, lit, dark] = ["#a49c90", "#bfb8ad", "#837b70"];
+      bootPair(k, () => {
+        k.cyl(2.1, 2.3, 6.5, 8, felt, { at: [0, 2.2, 0] });
+        k.cyl(2.45, 2.35, 1.3, 8, lit, { at: [0, 5.8, 0] });
+        k.cyl(2.3, 2.3, 0.9, 8, k.a, { at: [0, 3.4, 0] });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          k.ball(0.22, lit, { at: [Math.cos(a) * 2.3, 3.4, Math.sin(a) * 2.3] });
+        }
+        k.box(4, 3, 7, felt, { at: [0, -1.5, 1.6] }, 1.3);
+        k.box(4.1, 0.5, 7.4, dark, { at: [0, -3.1, 1.8] }, 0.2);
+      });
+    },
+  },
+  "dancing-shoes": {
+    // Dancing Shoes: light cream shoes on a thin sole with a small heel, ribbons of the accent crossed up the ankle and tied in a bow.
+    spin: 0,
+    tip: 0.3,
+    build: (k) => {
+      const [cream, sole] = ["#e8dcc8", "#7a4a2a"];
+      bootPair(k, () => {
+        k.box(3.4, 2, 6.6, cream, { at: [0, -2.1, 1.6] }, 0.9);
+        k.cyl(1.2, 1.2, 0.2, 8, C.dark, { at: [0, -1.05, -0.2], scale: [1, 1, 1.4] });
+        k.box(3.6, 0.4, 7, sole, { at: [0, -3.2, 1.8] }, 0.15);
+        k.box(1.6, 1.2, 1.4, sole, { at: [0, -3.8, -1.1] }, 0.15);
+        for (const y of [0.6, 2.4]) k.ring(1.45, 0.2, k.a, { at: [0, y, -0.4], rot: [Math.PI / 2, 0, 0] }, 4, 10);
+        for (const sx of [-1, 1]) k.rod([[sx * 1.6, -1.4, 0.8], [-sx * 1.2, 0.6, 0.6], [sx * 1.2, 2.4, -0.2]], 0.2, k.a, {}, 4);
+        for (const sx of [-1, 1]) k.ball(0.5, k.a, { at: [sx * 0.55, 2.5, 1.05], scale: [1.2, 0.7, 0.5] });
+      });
+    },
+  },
+  "plated-tassets": {
+    // Plated Tassets: steel lames hung from the belt over each thigh, lapping one another and edged in the accent, over
+    // dark leather; steel knee cops and greaves below.
+    spin: 0.45,
+    tip: 0.15,
+    build: (k) => {
+      const leather = "#4a3a2c";
+      k.box(8.6, 2, 4.2, C.hide, { at: [0, 6, 0] }, 0.4);
+      k.box(1.4, 1.4, 0.5, C.gold, { at: [0, 6, 2.2] }, 0.1);
+      k.box(8.2, 3, 4, leather, { at: [0, 3.8, 0] }, 0.5);
+      for (const sx of [-1, 1]) {
+        k.cyl(2, 1.7, 10, 6, leather, { at: [sx * 2.3, -2.6, 0], rot: [0, 0, sx * 0.05] });
+        for (let i = 0; i < 3; i++) k.box(4.4, 1.7, 0.5, i % 2 ? C.iron : C.steel, { at: [sx * 2.5, 4.4 - i * 1.4, 2.25 + i * 0.18], rot: [0.12, 0, sx * 0.05] }, 0.15);
+        k.box(4.4, 0.45, 0.55, k.a, { at: [sx * 2.5, 0.95, 2.75], rot: [0.12, 0, sx * 0.05] }, 0.1);
+        for (const dx of [-1.6, 1.6]) k.ball(0.28, C.gold, { at: [sx * 2.5 + dx, 4.7, 2.6] });
+        k.dome(1.7, 8, C.steel, { at: [sx * 2.4, -1.4, 1.2], rot: [Math.PI / 2, 0, 0], scale: [1, 0.7, 1] });
+        k.box(2.8, 3.8, 0.7, C.steel, { at: [sx * 2.4, -5.2, 1.6], rot: [0.05, 0, 0] }, 0.3);
+        k.cyl(1.95, 1.95, 1.2, 6, C.hide, { at: [sx * 2.6, -7.6, 0] });
+      }
+    },
+  },
+  "mail-chausses": {
+    // Mail Chausses: mail from the waist to the ankle, rows of rings over it, gartered below the knee in the accent.
+    spin: 0.45,
+    tip: 0.15,
+    build: (k) => {
+      const [mail, dark] = ["#9aa3ae", "#6e7782"];
+      k.box(8.6, 2, 4.2, C.leather, { at: [0, 6, 0] }, 0.4);
+      k.box(1.4, 1.4, 0.5, C.gold, { at: [0, 6, 2.2] }, 0.1);
+      k.box(8.2, 3, 4, mail, { at: [0, 3.8, 0] }, 0.5);
+      for (const sx of [-1, 1]) {
+        k.cyl(2.1, 1.8, 11, 8, mail, { at: [sx * 2.3, -2.2, 0], rot: [0, 0, sx * 0.05] });
+        for (let row = 0; row < 9; row++) {
+          const y = 2.6 - row * 1.15;
+          for (let i = 0; i < 4; i++) {
+            const a = -0.9 + (i + (row % 2) * 0.5) * 0.55;
+            const r = 2.05 - (2.6 - y) * 0.025;
+            k.ring(0.32, 0.12, dark, { at: [sx * 2.3 + Math.sin(a) * r, y, Math.cos(a) * r], rot: [0, a, 0] }, 3, 6);
+          }
+        }
+        k.cyl(2.05, 2.05, 0.6, 8, k.a, { at: [sx * 2.4, -2.6, 0] });
+        k.box(0.7, 0.6, 0.4, C.gold, { at: [sx * 2.4, -2.6, 2.1] }, 0.1);
+      }
+    },
+  },
+  "oilskin-trousers": {
+    // Oilskin Trousers: loose yellow oilskin held up by braces of the accent, a patch on one knee, the cuffs turned up.
+    spin: 0.45,
+    tip: 0.15,
+    build: (k) => {
+      const [oil, dark] = ["#d8b13a", "#b08a24"];
+      k.box(8.8, 4.4, 4.4, oil, { at: [0, 4.6, 0] }, 0.6);
+      for (const sx of [-1, 1]) {
+        k.box(0.9, 3.6, 0.4, k.a, { at: [sx * 2.4, 8, 2.1], rot: [0, 0, sx * 0.1] }, 0.1);
+        k.ball(0.45, C.gold, { at: [sx * 2.4, 6.4, 2.4] });
+        k.cyl(2.35, 2.55, 8.4, 6, oil, { at: [sx * 2.45, -1.6, 0], rot: [0, 0, sx * 0.06] });
+        k.cyl(2.5, 2.45, 1.6, 6, dark, { at: [sx * 2.75, -6.6, 0] });
+      }
+      k.box(2, 2, 0.4, dark, { at: [2.6, -2, 2.4] }, 0.1);
+    },
+  },
+  "tidepool-waders": {
+    // Tidepool Waders: olive waders up to the hip in one piece with the boots, worn patches at the knees, held up by
+    // straps of the accent buckled at the front.
+    spin: 0.45,
+    tip: 0.15,
+    build: (k) => {
+      const [wade, dark] = ["#5c6b4a", "#454f37"];
+      k.box(8.6, 5.4, 4.4, wade, { at: [0, 4.4, 0] }, 0.6);
+      for (const sx of [-1, 1]) {
+        k.box(0.9, 3, 0.4, k.a, { at: [sx * 2.8, 8.2, 2.1] }, 0.1);
+        k.box(0.8, 0.8, 0.5, C.gold, { at: [sx * 2.8, 7, 2.3] }, 0.1);
+        k.cyl(2.2, 2, 9, 6, wade, { at: [sx * 2.4, -1.6, 0], rot: [0, 0, sx * 0.05] });
+        k.ball(1.5, dark, { at: [sx * 2.5, -1.4, 1.2], scale: [1, 1, 0.6] });
+        k.cyl(2.15, 2.2, 2.2, 6, dark, { at: [sx * 2.7, -6.6, 0] });
+        k.box(3.6, 1.6, 4.6, dark, { at: [sx * 2.7, -7.6, 1.2] }, 0.6);
+      }
+    },
+  },
+  "star-hose": {
+    // Astronomer's Hose: close-fitting indigo hose scattered with little gold stars, a band of the accent at each knee.
+    spin: 0.45,
+    tip: 0.15,
+    build: (k) => {
+      const ind = "#2c2a5a";
+      k.box(8.4, 2, 4, C.hide, { at: [0, 6, 0] }, 0.4);
+      k.box(8, 3, 3.8, ind, { at: [0, 3.8, 0] }, 0.5);
+      const stars: [number, number, number][] = [[-0.6, 2.4, -1], [0.5, 0.2, 1], [-0.2, -2.2, -1], [0.7, -4.6, 1], [-0.5, -6.6, 1], [0.1, 1.2, 1], [-0.7, -3.6, 1], [0.4, -5.8, -1]];
+      for (const sx of [-1, 1]) {
+        k.cyl(1.85, 1.6, 11, 6, ind, { at: [sx * 2.2, -2.2, 0], rot: [0, 0, sx * 0.04] });
+        k.cyl(1.85, 1.85, 0.6, 6, k.a, { at: [sx * 2.3, -1.8, 0] });
+        for (const [a, y, f] of stars) k.ball(0.32, { glow: "#ffe27a" }, { at: [sx * 2.25 + Math.sin(a * f * sx) * 1.8, y, Math.cos(a) * 1.8] });
+      }
+      k.ball(0.32, { glow: "#ffe27a" }, { at: [1.6, 4.4, 1.95] });
+      k.ball(0.32, { glow: "#ffe27a" }, { at: [-1, 3.2, 1.95] });
+    },
+  },
+  "stormcloth-trousers": {
+    // Stormcloth Trousers: dark slate trousers, a bolt of the accent zigzagging down the outside of each leg.
+    spin: 0.45,
+    tip: 0.15,
+    build: (k) => {
+      const slate = "#3c4250";
+      k.box(8.6, 2, 4.2, "#2a2d36", { at: [0, 6, 0] }, 0.4);
+      k.box(1.4, 1.4, 0.5, C.steel, { at: [0, 6, 2.2] }, 0.1);
+      k.box(8.4, 3, 4.2, slate, { at: [0, 3.8, 0] }, 0.5);
+      for (const sx of [-1, 1]) {
+        k.cyl(2.3, 2.1, 10.6, 6, slate, { at: [sx * 2.4, -2.4, 0], rot: [0, 0, sx * 0.05] });
+        const zig: V3[] = Array.from({ length: 8 }, (_, i): V3 => [sx * (4.3 + (i % 2) * 0.35 + i * 0.03), 4 - i * 1.5, i % 2 ? 0.6 : -0.6]);
+        k.rod(zig, 0.28, { glow: k.a }, {}, 4);
+      }
+    },
+  },
+  "padded-trousers": {
+    // Padded Trousers: thick quilted trousers in pale brown, rows of quilting round each leg, patched at the knees in
+    // the accent.
+    spin: 0.45,
+    tip: 0.15,
+    build: (k) => {
+      const [pad, dark] = ["#b39a72", "#957d58"];
+      k.box(8.6, 2, 4.2, C.leather, { at: [0, 6, 0] }, 0.4);
+      k.box(8.8, 3.2, 4.6, pad, { at: [0, 3.8, 0] }, 0.6);
+      for (const sx of [-1, 1]) {
+        k.cyl(2.5, 2.3, 10, 6, pad, { at: [sx * 2.5, -2.4, 0], rot: [0, 0, sx * 0.05] });
+        for (const y of [1.6, -0.6, -4.2, -6.2]) k.ring(2.45 - (1.6 - y) * 0.025, 0.22, dark, { at: [sx * 2.5 - y * sx * 0.05, y, 0], rot: [Math.PI / 2, 0, 0] }, 4, 6);
+        k.box(2.4, 2.4, 0.6, k.a, { at: [sx * 2.5, -2.4, 2.25] }, 0.25);
+      }
+    },
+  },
+  "boarding-helm": {
+    // The Boarding Helm: a steel morion, a tall comb over its crown and its brim swept up to a point front and back,
+    // gold rivets round it and a plume of the accent at the side.
+    spin: 0.9,
+    tip: 0.2,
+    build: (k) => {
+      const steel = "#b8c0cb";
+      k.lathe([[3.9, -0.6], [4.3, 1], [4, 3], [3, 4.6], [1.5, 5.4], [0, 5.6]], 12, steel);
+      k.plate([[-3.6, 3.4], [-2.4, 6.2], [0, 7.6], [2.4, 6.2], [3.6, 3.4]], 0.45, steel, { rot: [0, Math.PI / 2, 0] }, 0.1);
+      k.cyl(5, 5, 0.35, 14, C.steel, { at: [0, -0.6, 0], scale: [0.95, 1, 1.25] });
+      for (const sz of [-1, 1]) k.plate([[-2.8, 0], [2.8, 0], [0, 2.6]], 0.35, C.steel, { at: [0, -0.6, sz * 5.9], rot: [sz * -1.0, 0, 0] }, 0.08);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        k.ball(0.28, C.gold, { at: [Math.sin(a) * 4.2, 0.2, Math.cos(a) * 4.2] });
+      }
+      k.rod([[-3.9, 1.2, -0.6], [-5, 3.6, -1.8], [-5.3, 6.2, -3.2]], 0.6, k.a, {}, 5);
+      k.ball(0.75, k.a, { at: [-5.3, 6.4, -3.3] });
+    },
+  },
+  "kettle-helm": {
+    // The Kettle Helm: a round steel cap with a broad brim all round drooping a little, a band of the accent, a knob
+    // on top and a leather chin strap.
+    spin: 0.4,
+    tip: 0.3,
+    build: (k) => {
+      k.lathe([[3.9, 0], [4.1, 1.8], [3.6, 3.6], [2.4, 4.8], [0, 5.2]], 12, C.steel);
+      k.cyl(7.2, 7.5, 0.45, 16, C.iron, { at: [0, -0.15, 0] });
+      k.cyl(7.5, 7.6, 0.25, 16, tone(C.iron, -0.08), { at: [0, -0.5, 0] });
+      k.cyl(4.05, 4.05, 0.8, 12, k.a, { at: [0, 0.6, 0] });
+      k.ball(0.55, C.iron, { at: [0, 5.3, 0] });
+      k.rod([[-3.6, -0.2, 0.6], [-3, -3, 1.2], [0, -4.4, 1.8], [3, -3, 1.2], [3.6, -0.2, 0.6]], 0.28, C.leather, {}, 4);
+      k.box(0.9, 0.7, 0.4, C.gold, { at: [0, -4.4, 1.95] }, 0.1);
+    },
+  },
+  "keepers-cap": {
+    // The Lightkeeper's Cap: a white-topped peaked cap, a dark band with a gold cord, a black peak, and on the front a
+    // little gold lighthouse, its lamp alight in the accent.
+    spin: 0.4,
+    tip: 0.25,
+    build: (k) => {
+      const [white, band] = ["#e8e4da", "#2a2a34"];
+      k.cyl(4.75, 4.75, 1.6, 12, band, { at: [0, -0.4, 0] });
+      k.cyl(5.5, 4.8, 2.2, 12, white, { at: [0, 1.5, 0] });
+      k.cyl(5.5, 5.5, 0.4, 12, tone(white, 0.04), { at: [0, 2.8, 0] });
+      k.ring(4.8, 0.2, C.gold, { at: [0, -0.9, 0.05], rot: [Math.PI / 2, 0, 0] }, 3, 12);
+      k.plate([[-4, 0], [4, 0], [3.2, 1.8], [0, 2.6], [-3.2, 1.8]], 0.3, "#1c1c24", { at: [0, -1.1, 4.4], rot: [Math.PI / 2 + 0.35, 0, 0] }, 0.08);
+      k.cyl(0.5, 0.75, 2, 6, C.gold, { at: [0, 0.9, 5.25] });
+      k.ball(0.5, { glow: k.a }, { at: [0, 2.2, 5.25] });
+      k.cone(0.65, 0.7, 6, C.gold, { at: [0, 2.9, 5.25] });
+      for (const sx of [-1, 1]) k.ball(0.35, C.gold, { at: [sx * 4.8, -0.4, 0.4] });
+    },
+  },
+  souwester: {
+    // The Sou'wester: a yellow oilskin rain hat, a round seamed crown, its brim short at the front and long and
+    // sloping down behind, a band of the accent and ties to knot under the chin.
+    spin: 0.9,
+    tip: 0.25,
+    build: (k) => {
+      const [oil, dark] = ["#d8b13a", "#b08a24"];
+      k.lathe([[3.9, 0], [4, 2.4], [3.4, 3.8], [2, 4.5], [0, 4.7]], 12, oil);
+      for (const a of [0, Math.PI / 2]) k.ring(3.9, 0.14, dark, { at: [0, 0.6, 0], rot: [0, a, 0], scale: [1, 1.05, 1] }, 3, 14);
+      k.cyl(4.6, 7.4, 0.5, 16, oil, { at: [0, -0.3, -1.3], scale: [0.9, 1, 1], rot: [-0.25, 0, 0] });
+      k.cyl(4.02, 4.02, 0.8, 12, k.a, { at: [0, 0.5, 0] });
+      for (const sx of [-1, 1]) k.rod([[sx * 3.7, 0.2, 0], [sx * 3.2, -3, 0.9], [sx * 0.5, -4.6, 1.6]], 0.22, dark, {}, 4);
+    },
+  },
+  "smugglers-cowl": {
+    // The Smuggler's Cowl: a deep charcoal hood, its opening lined in the accent, a scarf drawn up over the mouth so
+    // only the eyes show, and a mantle over the shoulders.
+    spin: 0.35,
+    tip: 0.15,
+    build: (k) => {
+      hoodModel(k, "#3a3644", "#2a2733");
+      k.box(5.6, 2.4, 1.4, "#5a5466", { at: [0, -1.5, 4.3] }, 0.5);
+    },
+  },
+  "watch-cap": {
+    // The Watch Cap: a snug knitted cap, ribbed, with a deep turned-up cuff and a stripe of the accent round it.
+    spin: 0.4,
+    tip: 0.3,
+    build: (k) => {
+      const [knit, cuff, rib] = ["#3a4a5e", "#4b5d74", "#2c3a4c"];
+      k.lathe([[4, 0], [4.1, 2], [3.6, 4.2], [2.4, 5.6], [0, 6]], 12, knit);
+      k.cyl(4.45, 4.45, 2.6, 12, cuff, { at: [0, 0.2, 0] });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        k.box(0.3, 2.6, 0.2, rib, { at: [Math.sin(a) * 4.5, 0.2, Math.cos(a) * 4.5], rot: [0, a, 0] });
+      }
+      k.cyl(4.55, 4.55, 0.6, 12, k.a, { at: [0, 0.5, 0] });
+    },
+  },
+  "feathered-cap": {
+    // The Feathered Cap: a soft green cap with a narrow brim, a gold band, and a long feather of the accent sweeping
+    // up behind it.
+    spin: 0.6,
+    tip: 0.25,
+    build: (k) => {
+      const [green, brim] = ["#2f6a4a", "#24543a"];
+      k.lathe([[4, 0], [4.2, 1.6], [3.7, 3.2], [2.2, 4.2], [0, 4.4]], 10, green);
+      k.cyl(5.6, 5.8, 0.4, 12, brim, { at: [0, -0.1, 0.3] });
+      k.cyl(4.25, 4.25, 0.7, 10, C.gold, { at: [0, 0.5, 0] });
+      const leaf: [number, number][] = [[0, 0], [0.9, 2], [1.1, 5], [0.6, 8], [0, 9.6], [-0.4, 7], [-0.5, 4], [-0.3, 1.5]];
+      k.plate(leaf, 0.2, k.a, { at: [-3.6, 0.8, -1.4], rot: [-0.5, 0.9, 0.45] }, 0.05);
+      k.ball(0.5, C.gold, { at: [-3.9, 0.8, -1.2] });
+    },
+  },
+  "shanty-beret": {
+    // The Shanty Beret: a wide soft beret of deep red, worn flat and tipped to one side over a dark band, a pompom of
+    // the accent on top.
+    spin: 0.4,
+    tip: 0.35,
+    build: (k) => {
+      const ber = "#7a2f3a";
+      k.cyl(4.1, 4.1, 1.2, 12, tone(ber, -0.15), { at: [0, 0, 0] });
+      k.ball(5.8, ber, { at: [0.6, 1.6, 0], scale: [1, 0.33, 1], rot: [0, 0, -0.12] }, 1);
+      k.ball(1, k.a, { at: [0.95, 3.6, 0] }, 1);
+    },
+  },
+  brigandine: {
+    // The Boarding Brigandine: a coat of deep red cloth riveted in rows of brass over the plates inside it, over mail
+    // sleeves under red shoulder pieces, a dark belt with a buckle of the accent.
+    spin: 0.45,
+    tip: 0.2,
+    build: (k) => {
+      const red = "#7a2a2a";
+      const rows: readonly Row[] = [...TORSO.slice(0, 3), [-6.6, 4.9, 2.8, 2.6]];
+      garment(k, red, rows, C.iron, C.steel);
+      for (const y of [4.4, 2.6, 0.8, -1, -5.2]) for (const x of [-3, -1.5, 0, 1.5, 3]) k.ball(0.3, C.gold, { at: [x, y, frontAt(y, rows) * (1 - (x / 5.5) ** 2 * 0.5) + 0.15] });
+      for (const sx of [-1, 1]) k.ball(2.2, red, { at: [sx * 4.6, 5.4, 0], scale: [1, 0.7, 1.1] }, 1);
+      k.hull(torsoPoints([[-3.25, 4.5, 2.7, 2.4], [-4.35, 4.5, 2.7, 2.4]], 0.35), C.dark);
+      k.box(1.4, 1.4, 0.5, k.a, { at: [0, -3.8, frontAt(-3.8, rows) + 0.6] }, 0.1);
+      k.cyl(2, 2.4, 0.5, 8, C.dark, { at: [0, 6.05, 0] });
+    },
+  },
+  "keepers-coat": {
+    // The Lightkeeper's Coat: a long navy coat to the shins, double-breasted with brass buttons, a stand-up collar,
+    // piped down the front in the accent, gold at the cuffs, the skirts open below the waist.
+    spin: 0.45,
+    tip: 0.2,
+    build: (k) => {
+      const [navy, deep] = ["#2a3550", "#1e2740"];
+      garment(k, navy, LONG_ROWS, navy, C.gold);
+      k.rod([5.6, 3, -1, -5].map((y): V3 => [0.9, y, frontAt(y, LONG_ROWS) + 0.2]), 0.24, k.a, {}, 4);
+      for (const y of [3.6, 1.6, -0.4]) for (const x of [-1.2, 1.9]) k.ball(0.38, C.gold, { at: [x, y, frontAt(y, LONG_ROWS) + 0.2] });
+      k.box(1.2, 5.6, 0.4, tone(navy, -0.3), { at: [0, -8.2, frontAt(-8.2, LONG_ROWS) + 0.1] });
+      k.cyl(2.3, 2.6, 1.8, 10, deep, { at: [0, 7, 0] });
+    },
+  },
+  "kelp-robe": {
+    // The Kelpweave Robe: a long robe woven of kelp, dark strands hanging down it, wide sleeves, a shell clasp at the
+    // collar with a pearl of the accent.
+    spin: 0.45,
+    tip: 0.2,
+    build: (k) => {
+      const [kelp, dark] = ["#3f5a34", "#2c4224"];
+      garment(k, kelp, LONG_ROWS, kelp, dark, 0.7);
+      for (const [x, top] of [[-3, 2], [-1.4, -1], [0.6, 3], [2.4, 0], [3.8, -3]] as const) k.rod([top, -4, -10.6].map((y): V3 => [x * (y < -4 ? 1.1 : 1), y, frontAt(y, LONG_ROWS) * (1 - (x / 6) ** 2 * 0.5) + 0.12]), 0.26, dark, {}, 4);
+      k.cyl(2.3, 2.8, 1.2, 10, dark, { at: [0, 6.6, 0] });
+      k.plate([[0, 0], ...Array.from({ length: 7 }, (_, i): [number, number] => [Math.cos(Math.PI * (1.1 + i * 0.13)) * 1.6, Math.sin(Math.PI * (1.1 + i * 0.13)) * 1.6])], 0.5, "#f0dcc8", { at: [0, 5.6, frontAt(5.4, LONG_ROWS) + 0.2] }, 0.1);
+      k.ball(0.5, k.a, { at: [0, 4.9, frontAt(4.9, LONG_ROWS) + 0.6] });
+    },
+  },
+  "star-robe": {
+    // The Stargazer's Robe: a long indigo robe scattered with glowing stars, wide sleeves, a gold cord at the waist
+    // with its tassels hanging, and a crescent of the accent at the chest.
+    spin: 0.45,
+    tip: 0.2,
+    build: (k) => {
+      const [ind, lit] = ["#2a2858", "#3c3a7a"];
+      garment(k, ind, LONG_ROWS, ind, C.gold, 0.7);
+      for (const [x, y] of [[-2.6, 3.4], [2.8, 1.6], [-1.2, -1.4], [3, -5.6], [-3.2, -7.4], [1, -9.6], [0.4, 0.6], [-3.6, -2.8]] as const) {
+        k.ball(0.36, { glow: "#ffe27a" }, { at: [x, y, frontAt(y, LONG_ROWS) * (1 - (x / 6) ** 2 * 0.5) + 0.1] });
+      }
+      k.ring(4.7, 0.3, C.gold, { at: [0, -3.6, 0.2], rot: [Math.PI / 2, 0, 0], scale: [1, 0.62, 1] }, 4, 14);
+      for (const dx of [-0.5, 0.5]) k.rod([[dx, -3.6, 2.9], [dx * 1.6, -6, 3.1]], 0.2, C.gold, {}, 4);
+      k.cyl(2.3, 2.6, 1, 10, lit, { at: [0, 6.6, 0] });
+      // A crescent: round the left of a circle, and back inside it round a smaller one set to the right.
+      const crescent: [number, number][] = [
+        ...Array.from({ length: 9 }, (_, i): [number, number] => [Math.cos(Math.PI * (0.3 + (i / 8) * 1.4)) * 1.4, Math.sin(Math.PI * (0.3 + (i / 8) * 1.4)) * 1.4]),
+        ...Array.from({ length: 7 }, (_, i): [number, number] => [Math.cos(Math.PI * (1.6 - (i / 6) * 1.2)) + 0.5, Math.sin(Math.PI * (1.6 - (i / 6) * 1.2))]),
+      ];
+      k.plate(crescent, 0.4, { glow: k.a }, { at: [0, 4.2, frontAt(4.2, LONG_ROWS) + 0.2] }, 0.05);
+    },
+  },
+  "storm-mantle": {
+    // The Stormcaller's Mantle: a long slate robe under a short cape, a bolt of the accent zigzagging down its front,
+    // the cape clasped in silver.
+    spin: 0.45,
+    tip: 0.2,
+    build: (k) => {
+      const [slate, lit, deep] = ["#3a4052", "#525a6e", "#2a2f3e"];
+      garment(k, slate, LONG_ROWS, slate, k.a);
+      const zig = Array.from({ length: 9 }, (_, i): V3 => {
+        const y = 3 - i * 1.6;
+        return [i % 2 ? 0.7 : -0.7, y, frontAt(y, LONG_ROWS) + 0.2];
+      });
+      k.rod(zig, 0.3, { glow: k.a }, {}, 4);
+      k.cyl(3, 6.6, 2.8, 12, lit, { at: [0, 5.6, 0], scale: [1, 1, 0.6] });
+      k.cyl(6.75, 6.75, 0.5, 12, deep, { at: [0, 4.15, 0], scale: [1, 1, 0.61] });
+      k.cyl(2.3, 2.6, 1.6, 10, deep, { at: [0, 7.6, 0] });
+      k.ring(0.7, 0.25, C.steel, { at: [0, 6.6, 2.6] }, 4, 10);
+    },
+  },
+  "frock-coat": {
+    // The Smuggler's Frock Coat: a long dark wine-red coat edged in gold, open over a waistcoat of the accent with gold
+    // buttons, deep turned-back cuffs and a white jabot at the throat.
+    spin: 0.45,
+    tip: 0.2,
+    build: (k) => {
+      const [frock, deep] = ["#3a2228", "#2a181c"];
+      garment(k, frock, LONG_ROWS, frock, deep, 0.4);
+      const vest: V3[] = [];
+      for (const [y, w] of [[5.4, 0.8], [2, 1.6], [-3.4, 1.6]] as const) for (const x of [-w, w]) vest.push([x, y, frontAt(y, LONG_ROWS) + 0.3], [x, y, frontAt(y, LONG_ROWS) - 0.5]);
+      k.hull(vest, k.a);
+      for (const y of [3.6, 1.6, -0.4, -2.4]) k.ball(0.3, C.gold, { at: [0, y, frontAt(y, LONG_ROWS) + 0.4] });
+      for (const sx of [-1, 1]) k.rod([[sx * 0.9, 5.6, frontAt(5.6, LONG_ROWS) + 0.25], [sx * 1.8, 2, frontAt(2, LONG_ROWS) + 0.25], [sx * 1.8, -3.4, frontAt(-3.4, LONG_ROWS) + 0.25], [sx * 1.2, -10.8, frontAt(-10.8, LONG_ROWS) + 0.25]], 0.22, C.gold, {}, 4);
+      k.box(1.2, 6, 0.4, tone(frock, -0.3), { at: [0, -7.8, frontAt(-7.8, LONG_ROWS) + 0.1] });
+      k.ball(0.9, "#f0ebe0", { at: [0, 5.6, frontAt(5.6, LONG_ROWS) + 0.5], scale: [1, 1.2, 0.6] }, 1);
+      k.cyl(2, 2.4, 0.6, 8, deep, { at: [0, 6.1, 0] });
+    },
+  },
+  doublet: {
+    // The Minstrel's Doublet: a short mustard doublet slashed to show the accent beneath, puffed sleeves slashed to
+    // match, a short flared skirt at the waist, gold buttons and a white ruff.
+    spin: 0.45,
+    tip: 0.2,
+    build: (k) => {
+      const [mus, deep] = ["#c48a2a", "#9a6a1e"];
+      const rows: readonly Row[] = [...TORSO.slice(0, 3), [-5, 5.4, 3.1, 2.8]];
+      k.hull(torsoPoints(rows), mus);
+      for (const x of [-2.6, -1.3, 1.3, 2.6]) for (const y of [3.6, 0.4]) k.box(0.4, 2, 0.3, k.a, { at: [x, y, frontAt(y, rows) * (1 - (x / 5) ** 2 * 0.5) + 0.05] });
+      for (const y of [4.4, 2.6, 0.8, -1, -2.8]) k.ball(0.3, C.gold, { at: [0, y, frontAt(y, rows) + 0.1] });
+      k.hull(torsoPoints([[-3.4, 4.6, 2.8, 2.5], [-5.8, 5.6, 3.3, 3]], 0.1), deep);
+      for (const sx of [-1, 1]) k.within({ at: [sx * 5.5, 3.9, 0], rot: [0, 0, sx * 0.5] }, () => {
+        k.ball(2.4, mus, { at: [0, 0.8, 0], scale: [1, 1.15, 1] }, 1);
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2;
+          k.box(0.35, 2, 0.3, k.a, { at: [Math.sin(a) * 2.35, 0.8, Math.cos(a) * 2.35], rot: [0, a, 0] });
+        }
+        k.cyl(1.4, 1.5, 2.8, 6, deep, { at: [0, -2, 0] });
+      });
+      k.cyl(2.6, 3.2, 1, 12, "#f0ebe0", { at: [0, 6.4, 0] });
+      k.cyl(3.2, 2.6, 0.8, 12, "#e2dccf", { at: [0, 7.2, 0] });
+    },
+  },
+  "hatch-shield": {
+    // The Hatch-Cover Shield: a square grating off a ship's hatch, its frame bound at the corners in iron, a ring of
+    // the accent at its middle to pull it by.
+    spin: 0.5,
+    tip: 0.15,
+    build: (k) => {
+      const [wood, lit, dark] = ["#8a5a2b", "#a8743c", "#3a2a1a"];
+      k.box(11, 11, 0.5, dark, { at: [0, 0, -0.4] });
+      for (const x of [-2.6, 0, 2.6]) k.box(0.9, 9, 0.6, lit, { at: [x, 0, 0.1] });
+      for (const y of [-2.6, 0, 2.6]) k.box(9, 0.9, 0.6, wood, { at: [0, y, 0.5] });
+      for (const s of [-1, 1]) {
+        k.box(12, 1.6, 1.4, wood, { at: [0, s * 5.2, 0.2] }, 0.2);
+        k.box(1.6, 12, 1.4, wood, { at: [s * 5.2, 0, 0.2] }, 0.2);
+      }
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        k.box(2.6, 0.5, 1.6, C.iron, { at: [sx * 4.7, sy * 5.6, 0.25] });
+        k.box(0.5, 2.6, 1.6, C.iron, { at: [sx * 5.6, sy * 4.7, 0.25] });
+        k.ball(0.3, C.steel, { at: [sx * 5.1, sy * 5.1, 1] });
+      }
+      k.ring(1.3, 0.35, k.a, { at: [0, -0.6, 1.1] }, 4, 12);
+      k.box(1.2, 0.8, 0.4, C.iron, { at: [0, 0.8, 0.9] });
+    },
+  },
+  "signal-lantern": {
+    // The Signal Lantern: a brass lantern hung from a bail, its glass lit in the accent.
+    spin: 0.4,
+    tip: 0.15,
+    build: (k) => {
+      const brass = "#b8893a";
+      k.ring(1.6, 0.3, C.iron, { at: [0, 8.2, 0] }, 4, 10);
+      k.dangle([0, 6.6, 0], [0, 1.6, 0], () => {
+        k.cone(3.4, 2, 8, brass, { at: [0, 6, 0] });
+        k.cyl(3, 3, 0.6, 8, brass, { at: [0, 4.8, 0] });
+        k.cyl(2.5, 2.5, 6, 8, { glow: k.a }, { at: [0, 1.6, 0] });
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          k.box(0.5, 6, 0.5, brass, { at: [Math.cos(a) * 2.75, 1.6, Math.sin(a) * 2.75] });
+        }
+        k.cyl(3.2, 3.4, 1.4, 8, brass, { at: [0, -2, 0] });
+      }, { size: 3 });
+    },
+  },
+  lifebuoy: {
+    // The Lifebuoy: a ring in red and white quarters, a grab line of the accent round it, bound at each quarter.
+    spin: 0.5,
+    tip: 0.2,
+    build: (k) => {
+      for (let i = 0; i < 4; i++) k.add(new THREE.TorusGeometry(4.2, 1.5, 6, 4, Math.PI / 2), i % 2 ? "#f2ede0" : "#d23a30", { rot: [0, 0, (i * Math.PI) / 2 + Math.PI / 4] });
+      k.ring(5.9, 0.22, k.a, {}, 3, 24);
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4;
+        const binding = k.ring(1.6, 0.3, k.a, { at: [Math.cos(a) * 4.2, Math.sin(a) * 4.2, 0] }, 4, 10);
+        binding.rotation.order = "ZYX";
+        binding.rotation.set(Math.PI / 2, 0, a);
+      }
+    },
+  },
+  conch: {
+    // The Conch Shell: a pale spiral shell, ridged round and spiked along its shoulder, its lip in the accent.
+    spin: 0.5,
+    tip: 0.2,
+    build: (k) => {
+      const [shell, ridge] = ["#f0dcc8", "#cdb594"];
+      k.within({ rot: [0, 0, -0.6] }, () => {
+        k.lathe([[0, -5], [2.2, -3.5], [3.4, -1], [3.2, 1.5], [2.2, 3.8], [1, 5.6], [0, 6.8]], 8, shell);
+        for (const [y, r] of [[-1, 3.45], [1.5, 3.25], [3.8, 2.25], [5.6, 1.05]] as const) k.ring(r, 0.28, ridge, { at: [0, y, 0], rot: [Math.PI / 2, 0, 0] }, 3, 10);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          k.cone(0.45, 1.4, 4, ridge, { at: [Math.cos(a) * 3.2, 2.2, Math.sin(a) * 3.2] });
+        }
+        k.ball(2.2, k.a, { at: [0, -2.6, 2.1], scale: [0.8, 1.4, 0.45] }, 1);
+      });
+    },
+  },
+  spyglass: {
+    // The Spyglass: a brass telescope drawn out, its grip wrapped in leather, its lens alight in the accent.
+    lean: -0.7,
+    spin: 0.4,
+    build: (k) => {
+      const [brass, deep] = ["#b8893a", "#8a6a2a"];
+      k.cyl(1.3, 1.3, 5, 10, brass, { at: [0, 4.5, 0] });
+      k.cyl(1.45, 1.45, 0.6, 10, deep, { at: [0, 7, 0] });
+      k.cyl(1.05, 1.05, 0.2, 10, { glow: k.a }, { at: [0, 7.35, 0] });
+      k.cyl(1.45, 1.45, 0.45, 10, deep, { at: [0, 2.1, 0] });
+      k.cyl(1.05, 1.05, 4, 10, C.leather, { at: [0, 0, 0] });
+      k.cyl(0.95, 0.95, 0.5, 10, deep, { at: [0, -1.9, 0] });
+      k.cyl(0.8, 0.8, 3.6, 10, brass, { at: [0, -3.8, 0] });
+      k.cyl(0.6, 0.6, 0.8, 8, C.dark, { at: [0, -6, 0] });
+    },
+  },
+  "bottled-storm": {
+    // The Bottled Storm: a stoppered bottle of dark glass, sealed with wax of the accent, a storm cloud pressed against
+    // its glass and a bolt of the accent flashing through it.
+    spin: 0.4,
+    tip: 0.15,
+    build: (k) => {
+      k.lathe([[0, -5], [3.4, -4.8], [3.8, -2], [3.6, 1.5], [2.2, 3], [1.2, 3.6], [1.2, 4.6], [0, 4.6]], 10, "#2c3a52");
+      for (const [x, y, r] of [[-1.4, 1.6, 1.3], [0.6, 1.9, 1.5], [1.9, 1.1, 1], [-0.4, 0.8, 1.2]] as const) k.ball(r, "#5a6478", { at: [x, y, 2.6], scale: [1, 0.7, 0.6] }, 1);
+      k.plate([[-0.3, 0.6], [1.4, 0.6], [0.5, -1.4], [1.7, -1.4], [-1.1, -4.2], [-0.2, -2], [-1.4, -2]], 0.4, { glow: k.a }, { at: [0, 0, 3.6] }, 0.05);
+      k.cyl(1.35, 1.35, 0.6, 8, k.a, { at: [0, 4.4, 0] });
+      k.cyl(1, 1.1, 1.6, 8, "#b88a5a", { at: [0, 5.4, 0] });
+    },
+  },
+  "cursed-doubloon": {
+    // The Cursed Doubloon: a fat gold coin with a raised rim, stamped with a skull, a glow of the accent about it.
+    spin: 0.5,
+    tip: 0.1,
+    build: (k) => {
+      k.cyl(5, 5, 1, 16, C.gold, { rot: [Math.PI / 2, 0, 0] });
+      k.ring(5, 0.4, "#b8891f", {}, 4, 20);
+      k.ball(1.8, C.bone, { at: [0, 0.6, 0.6], scale: [1, 1, 0.4] }, 1);
+      k.box(1.6, 1.2, 0.5, C.bone, { at: [0, -1.2, 0.6] }, 0.2);
+      for (const sx of [-1, 1]) k.ball(0.45, C.dark, { at: [sx * 0.7, 0.7, 1.2] });
+      k.ring(6.1, 0.18, { glow: k.a }, {}, 3, 24);
+    },
+  },
+  "message-bottle": {
+    // The Message in a Bottle: a green bottle, its cork out, a paper label on it, and the rolled message poking from
+    // its neck tied in the accent.
+    lean: 0.9,
+    spin: 0.4,
+    build: (k) => {
+      k.lathe([[0, -5], [3, -4.8], [3.3, -2], [3.1, 1.5], [1.8, 3], [1, 3.6], [1, 5], [0, 5]], 10, "#3f7a5a");
+      k.box(0.4, 5, 0.3, "#8ac0a0", { at: [-1.6, -1, 2.95] });
+      k.box(3.2, 2.4, 0.3, C.paper, { at: [0.4, -1.2, 3.05] }, 0.1);
+      k.cyl(0.65, 0.65, 3.4, 8, C.paper, { at: [0, 6.2, 0] });
+      k.cyl(0.75, 0.75, 0.5, 8, k.a, { at: [0, 6, 0] });
+    },
+  },
+  tambourine: {
+    // The Tambourine: a wooden hoop with a skin across it, pairs of brass jingles in slots round it, and ribbons of
+    // the accent hanging from it.
+    spin: 0.5,
+    tip: 0.15,
+    build: (k) => {
+      k.ring(4.6, 0.5, "#a8743c", { scale: [1, 1, 2.6] }, 4, 20);
+      k.cyl(4.4, 4.4, 0.2, 16, C.paper, { rot: [Math.PI / 2, 0, 0], at: [0, 0, 1.1] });
+      for (let i = 0; i < 5; i++) {
+        const a = Math.PI / 2 + ((i + 0.5) / 5) * Math.PI * 2;
+        for (const z of [-0.35, 0.35]) k.cyl(0.9, 0.9, 0.2, 8, C.gold, { at: [Math.cos(a) * 4.7, Math.sin(a) * 4.7, z], rot: [0, 0, a] });
+      }
+      for (const sx of [-1, 1]) k.rod([[sx * 0.4, -4.9, 0], [sx * 1.3, -7, 0.3], [sx * 0.6, -9, 0]], 0.25, k.a, {}, 4);
+    },
+  },
+  "hand-drum": {
+    // The Hand Drum: a small wooden drum, its skins laced on with rope in a zigzag, a band of the accent round it.
+    spin: 0.4,
+    tip: 0.4,
+    build: (k) => {
+      const [wood, hoop, rope] = ["#8a5a2b", "#5a3d22", "#c8a46a"];
+      k.cyl(3.6, 3.2, 5, 12, wood, {});
+      k.cyl(3.65, 3.65, 0.3, 12, C.paper, { at: [0, 2.6, 0] });
+      k.ring(3.7, 0.3, hoop, { at: [0, 2.6, 0], rot: [Math.PI / 2, 0, 0] }, 4, 14);
+      k.ring(3.3, 0.3, hoop, { at: [0, -2.6, 0], rot: [Math.PI / 2, 0, 0] }, 4, 14);
+      k.cyl(3.5, 3.45, 0.6, 12, k.a, {});
+      k.rod(Array.from({ length: 17 }, (_, i): V3 => {
+        const a = (i / 16) * Math.PI * 2;
+        const [y, r] = i % 2 ? [2.3, 3.85] : [-2.3, 3.5];
+        return [Math.cos(a) * r, y, Math.sin(a) * r];
+      }), 0.16, rope, {}, 4);
+    },
+  },
   // ---- hut materials ----
   "res-wood": {
     // Three logs, two below and one on top, their cut ends toward you.
@@ -2351,6 +3282,21 @@ function garbHat(k: Kit, look: Look) {
 /** A tunic's body, from the collar (y 6) to below the waist: rows of [y, half-width, front, back]. */
 type Row = readonly [y: number, halfWidth: number, front: number, back: number];
 const TORSO: readonly Row[] = [[6, 4.6, 2.4, 2.4], [3, 5, 3.2, 2.6], [-3, 4.4, 2.6, 2.3], [-6.2, 4.8, 2.7, 2.5]];
+
+/** A long coat's or robe's rows, down to the shins (as the greatcoat's). */
+const LONG_ROWS: readonly Row[] = [[6, 4.6, 2.4, 2.4], [3, 5, 3.2, 2.6], [-3, 4.4, 2.6, 2.3], [-6.2, 5, 2.8, 2.6], [-11, 5.8, 3.2, 3]];
+
+/**
+ * A garment's body through `rows` in `cloth`, and a sleeve each side in `sleeve` ending in a `cuff`: a sleeve `wide`
+ * wider at the wrist (a robe's).
+ */
+function garment(k: Kit, cloth: string, rows: readonly Row[], sleeve: string, cuff: Paint, wide = 0) {
+  k.hull(torsoPoints(rows), cloth);
+  for (const sx of [-1, 1]) k.within({ at: [sx * 5.5, 3.9, 0], rot: [0, 0, sx * 0.5] }, () => {
+    k.cyl(1.6, 1.9 + wide, 4.6, 6, sleeve, {});
+    k.cyl(1.95 + wide, 1.95 + wide, 0.9, 6, cuff, { at: [0, -2.3, 0] });
+  });
+}
 function torsoPoints(rows: readonly Row[], grow = 0): V3[] {
   const pts: V3[] = [];
   for (const [y, w0, f0, b0] of rows) {
