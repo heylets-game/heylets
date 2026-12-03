@@ -118,11 +118,11 @@ describe("how an ability grows", () => {
 
   it("counts every stat that grows the same number together, each keeping its rate", () => {
     // +1 for every 5 Wisdom and every 10 Strength: +1 for every 10 of twice the Wisdom and the Strength.
-    expect(pooled([{ what: "knock", by: "wis", add: 1, per: 5 }, { what: "knock", by: "str", add: 1, per: 10 }])).toEqual([{ what: "knock", by: { wis: 2, str: 1 }, add: 1, per: 10 }]);
+    expect(pooled([{ what: "range", by: "wis", add: 1, per: 5 }, { what: "range", by: "str", add: 1, per: 10 }])).toEqual([{ what: "range", by: { wis: 2, str: 1 }, add: 1, per: 10 }]);
     // 7 Wisdom and 7 Strength: apart, +1 and +0; together, 21 of 10, +2.
-    expect(grown([{ what: "knock", by: "wis", add: 1, per: 5 }, { what: "knock", by: "str", add: 1, per: 10 }], "knock", hero({ wis: 7, str: 7 }), 0)).toBe(2);
+    expect(grown([{ what: "range", by: "wis", add: 1, per: 5 }, { what: "range", by: "str", add: 1, per: 10 }], "range", hero({ wis: 7, str: 7 }), 0)).toBe(2);
     // Level keeps its own count, and so does another number or another size of step.
-    const apart: AbilityScale[] = [{ what: "damage", by: "str", add: 1, per: 2 }, { what: "damage", by: "level", add: 1, per: 2 }, { what: "knock", by: "str", add: 1, per: 5 }, { what: "damage", by: "dex", add: 2, per: 5 }];
+    const apart: AbilityScale[] = [{ what: "damage", by: "str", add: 1, per: 2 }, { what: "damage", by: "level", add: 1, per: 2 }, { what: "range", by: "str", add: 1, per: 5 }, { what: "damage", by: "dex", add: 2, per: 5 }];
     expect(pooled(apart)).toEqual(apart);
     // Grown from a list made anywhere, not only an ability's own, the stats still count together.
     expect(grown([{ what: "heal", by: "vit", add: 1, per: 4 }, { what: "heal", by: "wis", add: 1, per: 4 }], "heal", hero({ vit: 6, wis: 6 }), 0)).toBe(3);
@@ -130,7 +130,7 @@ describe("how an ability grows", () => {
 
   it("counts several stats together, each point worth its weight", () => {
     // Strength and Wisdom together, +1 for every 10.
-    const both: AbilityScale = { what: "knock", by: { str: 1, wis: 1 }, add: 1, per: 10 };
+    const both: AbilityScale = { what: "range", by: { str: 1, wis: 1 }, add: 1, per: 10 };
     expect(growthOf(both, hero({ str: 13, wis: 8 }), 0)).toBe(2);
     expect(growthOf(both, hero({ str: 13, wis: 6 }), 0)).toBe(1);
     // A point of Vitality counts as two of Wisdom, +1 for every 4.

@@ -1,3 +1,5 @@
+import { forceDamage, KNOCK_DAMAGE } from "./combat";
+import { DEFAULT_SCALE, STAT_GROWTH, scaled } from "./rules";
 import { describe, expect, it } from "vitest";
 import { posKey } from "@gantt-quest/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
@@ -106,9 +108,14 @@ describe("ground grown by its maker", () => {
     expect(rangeAverage(acid.damage!)).toBeGreaterThan(THROWABLES.acid.damage!);
   });
 
-  it("every ability that knocks into walls knocks harder with its stat", () => {
-    const bard = { stats: { str: 5, int_stat: 15, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 };
-    for (const id of ["peal", "bellows_blast", "roar_of_thunder"]) expect(tacticFor(bard, id).knock, id).toBe(3);
+  it("a knock or a fall grows with whoever caused it: a hero's stat, an enemy's tier, else the map's", () => {
+    const bard = { id: "bard", side: "hero", stats: { str: 5, int_stat: 15, vit: 5, agi: 5, dex: 5, wis: 5 } };
+    const wolf = { id: "wolf", side: "enemy", tier: 3 };
+    const state = { units: [bard, wolf], options: { tier: 5 } } as unknown as ZoneState;
+    expect(forceDamage(state, KNOCK_DAMAGE, "bard", "int_stat")).toBeCloseTo(KNOCK_DAMAGE * (1 + STAT_GROWTH * 15));
+    expect(forceDamage(state, KNOCK_DAMAGE, "bard")).toBeCloseTo(KNOCK_DAMAGE * (1 + STAT_GROWTH * 5));
+    expect(forceDamage(state, KNOCK_DAMAGE, "wolf")).toBeCloseTo(scaled(KNOCK_DAMAGE, DEFAULT_SCALE, 3));
+    expect(forceDamage(state, KNOCK_DAMAGE, null)).toBeCloseTo(scaled(KNOCK_DAMAGE, DEFAULT_SCALE, 5));
   });
 
   it("a thrown flask grows with its thrower: its blast and the ground it leaves", () => {

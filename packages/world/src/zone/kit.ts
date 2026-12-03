@@ -121,11 +121,6 @@ export interface Tactic {
    * Burst's spray. 0.5 is half as much. All of it unless said.
    */
   besideGrowth?: number;
-  /**
-   * With `knockback`: what a knock into a wall, a cliff or someone in the way does over its own (combat.ts knockDamage). It
-   * can grow, by the ability's stat (`scales` "knock"), as a Shove's does by Strength.
-   */
-  knock?: number;
   /** With `knockback`: the target saves (Strength) against being knocked back (Peal). */
   knockSave?: boolean;
   /** Single: no blow, but the enemy saves or is held for these turns: Slowed, or Stunned if it stands in water (Binding Kelp). */
@@ -524,7 +519,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Mage class abilities
   soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain", scales: [growsWith("heal", "int_stat")] }),
   chain_lightning: spell(5, { shape: "chain", jumps: Infinity, chainSave: true, cooldown: 3, against: VS_WET, scales: [growsWith("damage", "int_stat")] }),
-  roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1, knock: 0, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }] }),
+  roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1 }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, weather: "wind" }),
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, sweep: true, surface: { kind: "water", rounds: 2 }, scales: [growsWith("damage", "int_stat")] }),
   // Rogue
@@ -580,9 +575,9 @@ export const TACTICS: Record<string, Tactic> = {
   encore: mend(5, { cost: 1, steady: 1, cooldown: 1, scales: [growsWith("heal", "agi", "int_stat")] }),
   blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true, scales: [growsWith("damage", "int_stat")] }),
   soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, soothe: { range: 2 }, scales: [growsWith("heal", "agi", "int_stat")] },
-  peal: spell(4, { knockback: 1, knock: 0, knockSave: true, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, growsWith("damage", "int_stat")] }),
+  peal: spell(4, { knockback: 1, knockSave: true, scales: [growsWith("damage", "int_stat")] }),
   clarion_call: mend(5, { cooldown: 2, ripple: 5, besideGrowth: 0.5, scales: [growsWith("heal", "int_stat", "agi")] }),
-  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, knock: 0, scales: [{ what: "knock", by: "int_stat", add: 1, per: 5 }, growsWith("damage", "int_stat")] }),
+  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, knockback: 1, scales: [growsWith("damage", "int_stat")] }),
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY },
   // Bard class abilities
   // Its to-hit is a buff and stays as it is: only the damage grows.
@@ -872,7 +867,7 @@ export const conditionText = (c: UnitCondition, nameOf?: (id: string) => string 
 export const COMMON_ACTIONS: Record<CommonAction, { name: string; cost: number; blurb: string }> = {
   disengage: { name: "Disengage", cost: 2, blurb: "Moving away from enemies draws no opportunity attacks this turn. Once a fight." },
   help: { name: "Help", cost: 2, blurb: "Get a fallen ally beside you back on their feet with 1 HP." },
-  shove: { name: "Shove", cost: 1, blurb: "An attack that does no harm: on a hit, push an enemy beside you one hex away (further with gear that adds to Shove distance): into fire, out of reach, off a height (a drop of 2 levels costs them 15% of their max HP, 5% more for each level past that, and they land flat), or into deep water, lava or off the edge of the land, where they are lost. Toward a drop or a pit they roll to catch the edge. Into a wall or someone in the way, they are knocked down for 15% of their max HP, and 1 more for every 5 of your Strength." },
+  shove: { name: "Shove", cost: 1, blurb: "An attack that does no harm: on a hit, push an enemy beside you one hex away (further with gear that adds to Shove distance): into fire, out of reach, off a height (they fall: 2 or 3 damage for each level past the first, 5% more for each point of your Strength, and land flat), or into deep water, lava or off the edge of the land, where they are lost. Toward a drop or a pit they roll to catch the edge. Into a wall or someone in the way, they are knocked down for 2 or 3 damage, 5% more for each point of your Strength." },
   jump: { name: "Jump", cost: 2, blurb: "Leap up to two hexes, over whatever lies between: up a ledge two levels high, or down one. Further down than two levels is a fall." },
   join: { name: "Join the Song", cost: 1, blurb: "Join an ally's shanty you are standing in, once a shanty: it reaches a hex further, and you get its joining lift (Lively: advantage on your next attack; Dour: Guarded; Wind-god's: Disengaged), and everyone in it gets a little more of what it gives until the Bard's next turn." },
   flee: { name: "Flee", cost: 2, blurb: "Get out of the fight, once no enemy in it is within 2 hexes of you. You walk free and it goes on without you; an enemy coming that close again brings you back into it." },
@@ -886,7 +881,7 @@ export const commonCost = (what: CommonAction): number => COMMON_ACTIONS[what].c
 
 /** AP each of these takes in a fight (out of one they are free). */
 export const ITEM_AP = { drink: BONUS_AP, throw: ACTION_AP, light: BONUS_AP, stow: BONUS_AP, pickup: BONUS_AP, open: ACTION_AP, forage: ACTION_AP, unlock: ACTION_AP, attack: ACTION_AP };
-/** How many levels a jump can go up, and how many it can come down before it is a fall (combat.ts fallDamage for the levels past that, and landing flat). */
+/** How many levels a jump can go up, and how many it can come down before it is a fall (combat.ts FALL_DAMAGE a level past that, and landing flat). */
 export const JUMP_UP = 2;
 export const JUMP_DOWN = 2;
 /** What a healing potion heals: all of it when drunk or at the heart of where it lands, half of it on the hexes around. */

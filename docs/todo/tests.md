@@ -14,5 +14,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - `packages/world/src/zone/golden.test.ts` "a pike drags a far enemy over an edge" fires the Harpoon (`harpoon_shot`),
   not the pike: rename it, or give the Boarding Pike its own.
 - Tests not yet run after prog-scaling's changes (tests are run only before a PR): expect ones that pin a fall's or a
-  knock's damage (now a share of max HP), poison going up, the Thorns trait (now grows with its piece's tier, rolled as a
+  knock's damage (now grown by whoever caused it: `combat.ts` forceDamage), Vile Splash's poison, poison going up, the Thorns trait (now grows with its piece's tier, rolled as a
   range), Coral Armor's cut, the Lively Shanty's damage, and a weak hit's top (now the blow's lowest roll) to need new numbers.

@@ -17,7 +17,7 @@ import { PASSIVE_TUNING } from "../gear";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { modsOf } from "./mods";
-import { HERO_ROLLS, STAT_GROWTH, critMultiplier, d20, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
+import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, d20, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
 import { GROUND, HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
@@ -186,36 +186,34 @@ export function courseFor(state: ZoneState, unit: Unit, budget: Budget | null | 
 }
 
 /**
- * A unit has come down from `from` to where it stands now. A drop of more than `safe` levels hurts (fallDamage), and it
- * lands flat on the ground. Shoved off a height it was not ready for any of it (`safe` 1);
- * leaping down, the first `JUMP_DOWN` levels are its own doing.
+ * A unit has come down from `from` to where it stands now. A drop of more than `safe` levels hurts (FALL_DAMAGE a level
+ * past that, grown by forceDamage: `by`, and the `stat` they moved it with), and it lands flat on the ground. Shoved
+ * off a height it was not ready for any of it (`safe` 1); leaping down, the first `JUMP_DOWN` levels are its own doing.
  */
-export function tumble(ctx: Ctx, unit: Unit, from: HexPos, by: string | null, safe = 1): void {
+export function tumble(ctx: Ctx, unit: Unit, from: HexPos, by: string | null, safe = 1, stat?: StatKey): void {
   const drop = elevOf(ctx.state.map, from) - elevOf(ctx.state.map, unit.pos);
   if (drop <= safe || unit.down || flies(unit)) return;
   ctx.events.push({ t: "fell", id: unit.id, levels: drop });
-  const rolled = rollShown(ctx.rng, rangeFor(fallDamage(unit, drop - safe)));
+  const rolled = rollShown(ctx.rng, rangeFor(forceDamage(ctx.state, FALL_DAMAGE * (drop - safe), by, stat)));
   damage(ctx, unit, rolled.total, { actor: by, what: "fall", dice: rolled });
   addCondition(ctx, unit, "prone", 1);
 }
 
+/** What a fall does for each level of it that hurts, and what a knock into a wall or someone in the way does, on average, before forceDamage grows it. */
+export const FALL_DAMAGE = 2.5;
+export const KNOCK_DAMAGE = 2.5;
+
 /**
- * What a fall and a knock into a wall or someone in the way do, on average, as a percentage of the max HP of whoever takes
- * it, so they hurt as much at every tier: a fall FALL.pct for its first level that hurts and FALL.perLevel more for each
- * after, a knock KNOCK_PCT.
+ * `base` (a fall's or a knock's) grown by whoever caused it, `by`: a hero by `stat`, what they moved it with (an
+ * ability's own stat, Strength for a Shove, and Strength if not said), STAT_GROWTH of it a point, as an ability's damage
+ * grows; an enemy with its tier, as its blows do (rules.ts scaled, DEFAULT_SCALE); nobody (a jump, ground giving way)
+ * with the map's tier, the same way.
  */
-export const FALL = { pct: 15, perLevel: 5 };
-export const KNOCK_PCT = 15;
-
-/** What a fall of `levels` that hurt does to `unit`, on average (FALL). */
-export const fallDamage = (unit: Pick<Unit, "maxHp">, levels: number): number =>
-  levels > 0 ? (unit.maxHp * (FALL.pct + FALL.perLevel * (levels - 1))) / 100 : 0;
-
-/** What a knock does to `unit`, on average (KNOCK_PCT), before what the knock adds of its own. */
-export const knockDamage = (unit: Pick<Unit, "maxHp">): number => (unit.maxHp * KNOCK_PCT) / 100;
-
-/** A Shove into a wall, a cliff or someone in the way knocks 1 harder for every this many of the shover's Strength. */
-const SHOVE_KNOCK = 5;
+export function forceDamage(state: ZoneState, base: number, by: string | null, stat?: StatKey): number {
+  const who = by ? unitById(state, by) : undefined;
+  if (who?.side === "hero" && who.stats) return base * (1 + STAT_GROWTH * Math.max(0, statOf(who, stat ?? "str")));
+  return scaled(base, DEFAULT_SCALE, who?.side === "enemy" ? unitTier(who) : state.options.tier);
+}
 
 /** What a save to catch the edge is rolled against when nothing says otherwise: a thrown thing, the ground giving way. */
 export const EDGE_DC = 12;
@@ -264,7 +262,7 @@ export function shiftInto(state: ZoneState, from: HexPos, to: HexPos, who?: Unit
  * where it is. Failed, it goes over: down a drop it falls (tumble), and into a pit it is lost (sink). `by` is
  * whoever is doing it. Says what became of it; the caller says what a blocked way means.
  */
-export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: number, told?: { pulled?: number }): Shift {
+export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: number, told?: { pulled?: number; stat?: StatKey }): Shift {
   const { state } = ctx;
   if (tooHeavy(ctx, target)) return "heavy";
   const into = shiftInto(state, target.pos, dest, target);
@@ -298,7 +296,7 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
   const mover = unitById(state, by);
   if (mover && mover.side !== target.side && holds(mover, "off_balance")) addUses(ctx, target, "fumbling", 1, mover);
   if (into.how === "drop") {
-    tumble(ctx, target, was, by);
+    tumble(ctx, target, was, by, 1, told?.stat);
     return "fell";
   }
   return "moved";
@@ -380,16 +378,16 @@ function arrive(ctx: Ctx, unit: Unit, flush: () => void = () => {}): boolean {
 
 /**
  * Knock `target` one hex directly away from `from`. Against a wall, a cliff face, a hex its enemies hold or one full
- * of its own side it takes a knock (knockDamage, and `knock` more: a Shove's, by the shover's Strength) and falls Prone
- * instead. Toward a drop or a pit it may catch the edge; if it does not, it goes over (shift).
+ * of its own side it takes a knock (KNOCK_DAMAGE, grown by forceDamage: `by` and the `stat` they knocked it with) and
+ * falls Prone instead. Toward a drop or a pit it may catch the edge; if it does not, it goes over (shift).
  */
-export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, knock = 0): Shift {
+export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: StatKey): Shift {
   const dest = shoveDest(from, target.pos);
-  const went = shift(ctx, target, dest, by);
+  const went = shift(ctx, target, dest, by, undefined, stat ? { stat } : undefined);
   if (went === "heavy") return went;
   if (went === "blocked") {
     ctx.events.push({ t: "shoved", id: by, target: target.id, from: target.pos, to: null });
-    const rolled = rollShown(ctx.rng, rangeFor(knockDamage(target) + knock));
+    const rolled = rollShown(ctx.rng, rangeFor(forceDamage(ctx.state, KNOCK_DAMAGE, by, stat)));
     damage(ctx, target, rolled.total, { actor: by, what: "shove", dice: rolled });
     addCondition(ctx, target, "prone", 1);
   } else if ((went === "moved" || went === "fell") && !target.down) {
@@ -403,8 +401,8 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, knock = 0
  * a big one): it stops at the first that does not simply move it. Against a wall it is one knock, not one for every hex
  * still to go; over an edge it falls and that is the end of it.
  */
-function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, knock = 0): void {
-  for (let k = 0; k < hexes && !target.down; k++) if (push(ctx, nearOf(by, target.pos), target, by.id, knock) !== "moved") break;
+function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey): void {
+  for (let k = 0; k < hexes && !target.down; k++) if (push(ctx, nearOf(by, target.pos), target, by.id, stat) !== "moved") break;
 }
 
 /**
@@ -424,7 +422,7 @@ function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { 
   for (let i = 0; i < opts.hexes && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     const full = !pitAt(state.map, dest) && !solid(tileAt(state.map, dest)) && !blockerAt(state, dest) && elevOf(state.map, dest) - elevOf(state.map, target.pos) < 2 && !roomAt(state, dest, target);
-    const went = shift(ctx, target, dest, unit.id);
+    const went = shift(ctx, target, dest, unit.id, undefined, def.stat ? { stat: def.stat } : undefined);
     if (went === "heavy") return true;
     if (went === "blocked") {
       if (!full || i === 0) ctx.events.push({ t: "shoved", id: unit.id, target: target.id, from: target.pos, to: null });
@@ -442,14 +440,14 @@ function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { 
  * Drag `target` up to `hexes` straight toward `unit`, stopping beside them or at anything in the way, which a hex
  * the puller's side holds is (Throw Pike). Dragged over an edge, it falls.
  */
-function pull(ctx: Ctx, unit: Unit, target: Unit, hexes: number): void {
+function pull(ctx: Ctx, unit: Unit, target: Unit, hexes: number, stat?: StatKey): void {
   if (sameHex(target.pos, unit.pos)) return;
   const dir = directionToward(target.pos, unit.pos);
   for (let i = 0; i < hexes && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     if (sameHex(dest, unit.pos)) return;
     // Each hex of a drag is told with how far along it is, so it is drawn as one haul.
-    const went = shift(ctx, target, dest, unit.id, undefined, { pulled: i + 1 });
+    const went = shift(ctx, target, dest, unit.id, undefined, { pulled: i + 1, stat });
     if (went !== "moved") return;
     // Ground that trips it (ice) ends the drag there.
     if (!arrive(ctx, target)) return;
@@ -457,7 +455,7 @@ function pull(ctx: Ctx, unit: Unit, target: Unit, hexes: number): void {
 }
 
 /** Carry a unit along `line` from where it stands toward the far end, as far as the way is open: over an edge or into a pit, if that is where the line goes. */
-function sweepAlong(ctx: Ctx, target: Unit, line: HexPos[], by: string): void {
+function sweepAlong(ctx: Ctx, target: Unit, line: HexPos[], by: string, stat?: StatKey): void {
   if (tooHeavy(ctx, target)) return;
   const from = line.findIndex((p) => sameHex(p, target.pos));
   // Across open ground it is one sweep, told as one: as far along the line as the way is level and open.
@@ -485,7 +483,7 @@ function sweepAlong(ctx: Ctx, target: Unit, line: HexPos[], by: string): void {
   if (!over || target.down) return;
   const into = shiftInto(ctx.state, target.pos, over, target);
   if (!into || into.how === "open") return;
-  if (shift(ctx, target, over, by) === "fell" && !target.down) arrive(ctx, target);
+  if (shift(ctx, target, over, by, undefined, stat ? { stat } : undefined) === "fell" && !target.down) arrive(ctx, target);
 }
 
 /** Open ground `who` could be put down on: a floor, nothing built on it, and room for them to stand (roomAt: with nobody named, nobody there at all). */
@@ -902,7 +900,7 @@ const groundOf = (tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
  * ability's damage does: what a hex of it hurts with, and the Burning it leaves, grow by the ability's own damage scales
  * (abilityscale.ts scalesOf), the same stats at the same rates. Add a kind here for its ground to grow so too.
  */
-const GROWS_WITH_DAMAGE: ReadonlySet<SurfaceKind> = new Set(["fire"]);
+const GROWS_WITH_DAMAGE: ReadonlySet<SurfaceKind> = new Set(["fire", "poison"]);
 
 /** What `scales` (of "damage") grow a hex of `kind` by for `unit`: its damage and its Burning's, over what its kind always does. */
 function groundFromScales(unit: Unit, scales: readonly AbilityScale[], kind: SurfaceKind): GroundPower | undefined {
@@ -1206,8 +1204,8 @@ function useSingle({ ctx, unit, def, tactic, aim, wasUnseen }: AbilityUse): bool
   // Knocked back unless it saves (Peal), or at once (Roar of Thunder).
   let shoved = landed && !!tactic.knockback && !target.down;
   if (shoved && tactic.knockSave) shoved = !saveRoll(ctx, target, "str", saveDc(unit), `Resist ${def.name}`).ok;
-  if (shoved) knockBack(ctx, unit, target, tactic.knockback ?? 0, tactic.knock ?? 0);
-  if (landed && tactic.pull && !target.down) pull(ctx, unit, target, tactic.pull);
+  if (shoved) knockBack(ctx, unit, target, tactic.knockback ?? 0, def.stat);
+  if (landed && tactic.pull && !target.down) pull(ctx, unit, target, tactic.pull, def.stat);
   if (tactic.steal && landed) pocket(ctx, unit, target, tactic.steal.gold);
   if (tactic.inspire && landed) inspireNearest(ctx, unit, target);
   if (tactic.curse && landed) layCurse(ctx, unit, target, "drowning_curse", tactic.curse.rounds, saveDc(unit));
@@ -1234,7 +1232,7 @@ function useSweep({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean
     blow: { actor: unit.id, what: def.id },
     after: (victim, how) => {
       afflict(ctx, unit, def, victim, { saved: how });
-      if (gotThrough(how) && !victim.down) sweepAlong(ctx, victim, line, unit.id);
+      if (gotThrough(how) && !victim.down) sweepAlong(ctx, victim, line, unit.id, def.stat);
     },
   });
   if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, line)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
@@ -1330,7 +1328,7 @@ function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean 
       // Pull of the Deep: whoever fails to brace is dragged under.
       if (tactic.drowns) drown(ctx, victim, tactic.drowns, saveDc(unit));
       // Bellows Blast: whoever fails to brace is blown back, away from the user.
-      knockBack(ctx, unit, victim, tactic.knockback ?? 0, tactic.knock ?? 0);
+      knockBack(ctx, unit, victim, tactic.knockback ?? 0, def.stat);
     },
   });
   // A crate in it takes the lot: it cannot get out of the way.
@@ -1995,8 +1993,8 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
     const roll = attackRoll(ctx, unit, target, { label: "Shove", bonus: shoveBonus(ctx.state, unit), melee: true });
     giveAway(ctx, unit);
     // A hex, and a hex more for each their gear adds (the "shove" extra). Into a wall, it knocks harder for a hero's
-    // Strength (SHOVE_KNOCK: +1 for every so many).
-    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), unit.stats ? Math.floor(Math.max(0, statOf(unit, "str")) / SHOVE_KNOCK) : 0);
+    // Strength (forceDamage).
+    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), "str");
     else ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: "shove" });
   } else if (what === "jump" && isBlink(ctx.state, unit, aim.at)) {
     // Phase Treads: there at once, crossing nothing, drawing no blow on the way.
