@@ -209,7 +209,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   lightning_strike: { id: "lightning_strike", name: "Lightning Strike", stat: "int_stat", target: "enemy", damage: 10, saveOr: { effect: "stunned", turns: 1 }, blurb: "Lightning out of the sky: a heavy blow, 20% harder on anything Wet. On a hit, the target must save or be Stunned." },
   // Rogue weapons. Knives: Stab and Eviscerate. Shortbow: Shot and Take Aim. Gaff Hook: Tear and Snag.
   stab: { id: "stab", name: "Stab", stat: "dex", target: "enemy", damage: 6, blurb: "A quick stab with the knives. Made with advantage, it finds a gap: 20% more damage." },
-  eviscerate: { id: "eviscerate", name: "Eviscerate", stat: "dex", target: "enemy", damage: 12, saveOr: { effect: "bleeding" }, blurb: "Open them up with both knives: a heavy blow, and on a hit the target must save or start Bleeding, harder the more Dexterity and Agility you have." },
+  eviscerate: { id: "eviscerate", name: "Eviscerate", stat: "dex", target: "enemy", damage: 8, saveOr: { effect: "bleeding" }, blurb: "Open them up with both knives: a heavy blow, and on a hit the target must save or start Bleeding, harder the more Dexterity and Agility you have." },
   bow_shot: { id: "bow_shot", name: "Shot", stat: "dex", target: "enemy", damage: 5, blurb: "An arrow from the shortbow." },
   take_aim: { id: "take_aim", name: "Take Aim", target: "self", blurb: "Steady your hand. Your next roll to hit has advantage." },
   // Ship's guns, for anyone. Pistol: Pistol Shot and Pistol Whip. Blunderbuss: Scattershot and Butt Stroke. Harpoon gun: Harpoon and Barbed Line.
