@@ -186,22 +186,33 @@ export function courseFor(state: ZoneState, unit: Unit, budget: Budget | null | 
 }
 
 /**
- * A unit has come down from `from` to where it stands now. A drop of more than `safe` levels hurts: FALL_DAMAGE for each
- * level past that, and it lands flat on the ground. Shoved off a height it was not ready for any of it (`safe` 1);
+ * A unit has come down from `from` to where it stands now. A drop of more than `safe` levels hurts (fallDamage), and it
+ * lands flat on the ground. Shoved off a height it was not ready for any of it (`safe` 1);
  * leaping down, the first `JUMP_DOWN` levels are its own doing.
  */
 export function tumble(ctx: Ctx, unit: Unit, from: HexPos, by: string | null, safe = 1): void {
   const drop = elevOf(ctx.state.map, from) - elevOf(ctx.state.map, unit.pos);
   if (drop <= safe || unit.down || flies(unit)) return;
   ctx.events.push({ t: "fell", id: unit.id, levels: drop });
-  const rolled = rollShown(ctx.rng, rangeFor(FALL_DAMAGE * (drop - safe)));
+  const rolled = rollShown(ctx.rng, rangeFor(fallDamage(unit, drop - safe)));
   damage(ctx, unit, rolled.total, { actor: by, what: "fall", dice: rolled });
   addCondition(ctx, unit, "prone", 1);
 }
 
-/** What a fall does for each level of it that hurts, and what a knock into a wall or someone in the way does, on average. */
-const FALL_DAMAGE = 2.5;
-const KNOCK_DAMAGE = 2.5;
+/**
+ * What a fall and a knock into a wall or someone in the way do, on average, as a percentage of the max HP of whoever takes
+ * it, so they hurt as much at every tier: a fall FALL.pct for its first level that hurts and FALL.perLevel more for each
+ * after, a knock KNOCK_PCT.
+ */
+export const FALL = { pct: 15, perLevel: 5 };
+export const KNOCK_PCT = 15;
+
+/** What a fall of `levels` that hurt does to `unit`, on average (FALL). */
+export const fallDamage = (unit: Pick<Unit, "maxHp">, levels: number): number =>
+  levels > 0 ? (unit.maxHp * (FALL.pct + FALL.perLevel * (levels - 1))) / 100 : 0;
+
+/** What a knock does to `unit`, on average (KNOCK_PCT), before what the knock adds of its own. */
+export const knockDamage = (unit: Pick<Unit, "maxHp">): number => (unit.maxHp * KNOCK_PCT) / 100;
 
 /** A Shove into a wall, a cliff or someone in the way knocks 1 harder for every this many of the shover's Strength. */
 const SHOVE_KNOCK = 5;
@@ -369,7 +380,7 @@ function arrive(ctx: Ctx, unit: Unit, flush: () => void = () => {}): boolean {
 
 /**
  * Knock `target` one hex directly away from `from`. Against a wall, a cliff face, a hex its enemies hold or one full
- * of its own side it takes a knock (KNOCK_DAMAGE, and `knock` more: a Shove's, by the shover's Strength) and falls Prone
+ * of its own side it takes a knock (knockDamage, and `knock` more: a Shove's, by the shover's Strength) and falls Prone
  * instead. Toward a drop or a pit it may catch the edge; if it does not, it goes over (shift).
  */
 export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, knock = 0): Shift {
@@ -378,7 +389,7 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, knock = 0
   if (went === "heavy") return went;
   if (went === "blocked") {
     ctx.events.push({ t: "shoved", id: by, target: target.id, from: target.pos, to: null });
-    const rolled = rollShown(ctx.rng, rangeFor(KNOCK_DAMAGE + knock));
+    const rolled = rollShown(ctx.rng, rangeFor(knockDamage(target) + knock));
     damage(ctx, target, rolled.total, { actor: by, what: "shove", dice: rolled });
     addCondition(ctx, target, "prone", 1);
   } else if ((went === "moved" || went === "fell") && !target.down) {
@@ -962,11 +973,14 @@ function thorns(ctx: Ctx, attacker: Unit, target: Unit): void {
   }
   const armor = target.conditions.find((c) => c.kind === "coral_armor");
   if (armor) {
-    const rolled = rollShown(ctx.rng, rangeFor(CORAL_ARMOR.thorns + (armor.carried?.cut ?? 0)));
+    const rolled = rollShown(ctx.rng, rangeFor(armor.carried?.thorns ?? CORAL_ARMOR.thorns));
     damage(ctx, attacker, rolled.total, { actor: target.id, what: "coral_armor", dice: rolled });
   }
   const barbs = traitOf(target, "thorns");
-  if (barbs > 0 && !attacker.down) damage(ctx, attacker, barbs, { actor: target.id, what: "thorns" });
+  if (barbs > 0 && !attacker.down) {
+    const rolled = rollShown(ctx.rng, rangeFor(barbs));
+    damage(ctx, attacker, rolled.total, { actor: target.id, what: "thorns", dice: rolled });
+  }
 }
 
 /** The crates beside a unit. */
@@ -1367,7 +1381,7 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
   }
   if (tactic.armor) {
     addCondition(ctx, target, "coral_armor", tactic.armor.rounds);
-    carry(target, "coral_armor", { defence: tactic.armor.defence, cut: tactic.armor.cut });
+    carry(target, "coral_armor", { defence: tactic.armor.defence, thorns: tactic.armor.thorns });
   }
   if (tactic.shanty) {
     // One shanty at a time: the new one starts afresh, nobody joined yet.

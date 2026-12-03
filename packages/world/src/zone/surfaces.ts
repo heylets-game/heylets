@@ -138,8 +138,14 @@ export function groundBonusText(ground: Pick<GroundSurface, "kind" | "power"> & 
 /** What a save against `kind` of ground must reach, grown by `power`. */
 const groundDc = (kind: SurfaceKind, power: GroundPower | undefined): number => (GROUND[kind]?.dc ?? 0) + (power?.dc ?? 0);
 
-/** What oil or poison going up does to whoever stands in it, and fire to a crate, on average. */
+/**
+ * What fire does to a crate, on average, whoever lit it: a crate's HP does not grow with tier. Poison going up does to
+ * whoever stands in it what the fire that set it off does (burstDamage).
+ */
 const BURST_DAMAGE = 3.5;
+
+/** What poison going up does to whoever stands in it, on average: what a hex of the fire that set it off does (GROUND.fire and its `power`). */
+const burstDamage = (fire: GroundPower | undefined): number => (GROUND.fire!.damage as number) + (fire?.damage ?? 0);
 
 /**
  * What a surface does to a unit standing on it. `moving` is true as it walks on, false when its turn
@@ -250,7 +256,8 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
   const { surfaces, map } = ctx.state;
   /** What each touched hex ends up holding. */
   const changed = new Map<string, { pos: HexPos; kind: SurfaceKind | null }>();
-  const burst = new Map<string, HexPos>();
+  /** Each hex of poison going up, and what it does: what the fire that set it off does (burstDamage). */
+  const burst = new Map<string, { pos: HexPos; hurt: number }>();
   const given = power ?? laidPower(ctx.state, kind, by);
   const grown = given && Object.values(given).some((n) => n) ? given : undefined;
   const set = (pos: HexPos, to: SurfaceKind | null, life = rounds, heat = to === kind ? grown : undefined) => {
@@ -266,7 +273,7 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
     if (kind === "fire") {
       if (there === "oil" || there === "poison") {
         for (const p of joined(surfaces, map.grid, pos, there)) {
-          if (there === "poison") burst.set(posKey(p), p);
+          if (there === "poison") burst.set(posKey(p), { pos: p, hurt: burstDamage(grown) });
           set(p, "fire", Math.max(rounds, SPREAD_FIRE_ROUNDS));
         }
       } else if (there === "water") set(pos, null);
@@ -279,7 +286,7 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
       if (there === "fire" || there === "slime") set(pos, null);
       else if (there !== "ice") set(pos, "water");
     } else if (kind === "poison") {
-      if (there === "fire") burst.set(posKey(pos), pos);
+      if (there === "fire") burst.set(posKey(pos), { pos, hurt: burstDamage(surfaces[posKey(pos)]!.power) });
       else if (there !== "water") set(pos, "poison");
     } else if (kind === "oil") {
       if (there === "fire") set(pos, "fire", Math.max(rounds, surfaces[posKey(pos)]!.rounds + 1), surfaces[posKey(pos)]!.power);
@@ -301,16 +308,18 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
     const group = [...changed.values()].filter((c) => c.kind === to).map((c) => c.pos);
     if (group.length > 0) ctx.events.push({ t: "surface", kind: to, hexes: group });
   }
-  if (burst.size > 0) ctx.events.push({ t: "burst", hexes: [...burst.values()] });
+  if (burst.size > 0) ctx.events.push({ t: "burst", hexes: [...burst.values()].map((b) => b.pos) });
   for (const unit of ctx.state.units) {
     // A big one is caught once, however many of its hexes it is caught on.
     const keys = span(unit).map(posKey);
-    if (keys.some((key) => burst.has(key)) && !unit.down && !flies(unit) && inPlay(ctx, unit)) tick(ctx, unit, "fire", rollRange(ctx.rng, rangeFor(BURST_DAMAGE + (kind === "fire" ? (grown?.damage ?? 0) : 0))));
+    // A big one caught on several is hurt once, by the hottest.
+    const caught = keys.flatMap((key) => (burst.has(key) ? [burst.get(key)!.hurt] : []));
+    if (caught.length > 0 && !unit.down && !flies(unit) && inPlay(ctx, unit)) tick(ctx, unit, "fire", rollRange(ctx.rng, rangeFor(Math.max(...caught))));
     const now = keys.find((key) => changed.get(key)?.kind);
     if (now) act(ctx, unit, surfaces[now], fromKey(now), false);
   }
   const burning = [...changed.values()].filter((c) => c.kind === "fire").map((c) => c.pos);
-  for (const crate of cratesOn(ctx.state, [...burning, ...burst.values()])) hurtCrate(ctx, crate, rollRange(ctx.rng, rangeFor(BURST_DAMAGE)), { actor: by, what: "fire" });
+  for (const crate of cratesOn(ctx.state, [...burning, ...[...burst.values()].map((b) => b.pos)])) hurtCrate(ctx, crate, rollRange(ctx.rng, rangeFor(BURST_DAMAGE)), { actor: by, what: "fire" });
 }
 
 /** Take surfaces off some hexes. */

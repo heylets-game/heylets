@@ -10,7 +10,12 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   They were left as they were, so at tier 10 low ones do far less than before (Wind's Blessing, Pistol Whip, Restore,
   Armor Crush, Focus Light, Coral Field, most two-stat heals) and high ones more (Soothing Rain, Falling Star; Starbeam was brought from 10 to 7).
 - Flasks, ground, and what starts from nothing (Healing Aura, a summon's HP) still grow by flat steps.
-- Tune what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`): its rates are first guesses, sized at tier 20.
+- Make what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`) a share of the ability's base damage (an enemy's: its
+  tier-1 damage) for every point, in place of a flat 1 for every so many points. Waiting on the rate for each stat.
+- Fire a hero sets with no ground of its own (Falling Star's ignition, a thrown torch: `ignite`, `dropTorch`) burns at the base fire
+  hex's damage at every tier, and so does the poison it sets off (`surfaces.ts` burstDamage). Decide what it grows with.
+- Knocks add a flat bonus of their own on top of 15% of max HP (`combat.ts` knockDamage): a Shove's +1 for every 5 Strength, and
+  Peal's, Bellows Blast's and Roar of Thunder's +1 for every 5 Intelligence (`knock` scales in `kit.ts`). Decide whether they stay.
 - No ability leaves anything worse on a critical (`byHit`, `bySave` with `crit`, `content.ts` `ByLanding`) yet; only Savage Bite and
   Crushing Beak leave something on a save made.
 - Merge the hero and enemy ability engines into one effect list (docs/combat-effects-design.md).

@@ -40,7 +40,7 @@ export const WEAK_SHARE = 0.2;
  * What each stat does for every hero, whatever they fight with: so much flat damage for every `per` points, rounded
  * down, on how a blow lands (landing). One row a stat, so a stat's job is changed here alone.
  *
- * - `weakHit`: their attacks' weak hits do more (never past what the attack could roll as a full hit, no critical).
+ * - `weakHit`: their attacks' weak hits do more (never past the lowest the attack could roll as a full hit).
  * - `weakSave`: enemies that save against their damage take more, as above.
  * - `dodge`: weak hits against them do less, down to nothing. `brace`: damage they have saved against does less.
  * - `crit`: their criticals do more, an attack's natural 20 and an enemy's natural 1 on its save alike.
@@ -167,7 +167,7 @@ export const fixedRoll = (n: number): Rolled => ({ min: n, max: n, n, plus: 0, t
  *
  * A critical multiplies the whole of it by `times`. A weak one is rolled afresh, from WEAK_SHARE of its average, with
  * the same share of what was added to it. `more` and `less` are what stats then add and take away (STAT_EDGES): a weak
- * one is never raised past the most `full` could have rolled, nor lowered under nothing.
+ * one is never raised past the least `full` could have rolled, nor lowered under nothing.
  */
 export function rollLanded(rng: Rng, full: Rolled, landed: Exclude<Landed, "none">, by: LandedBy, o: { times?: number; more?: RollMod; less?: RollMod } = {}): Rolled {
   if (landed === "full") return full;
@@ -185,7 +185,7 @@ export function rollLanded(rng: Rng, full: Rolled, landed: Exclude<Landed, "none
   const range = rangeFor(rangeAverage(full) * WEAK_SHARE);
   const n = rng.int(range.min, range.max);
   const plus = plusOf(share) + Math.trunc((full.plus - plusOf(full.mods ?? [])) * WEAK_SHARE);
-  const raised = Math.max(0, Math.min(o.more?.n ?? 0, full.max + full.plus - n - plus));
+  const raised = Math.max(0, Math.min(o.more?.n ?? 0, full.min + full.plus - n - plus));
   const lowered = Math.min(o.less?.n ?? 0, Math.max(0, n + plus + raised));
   return done({ ...range, n, plus, weak: by }, [...(o.more ? [{ ...o.more, n: raised }] : []), ...(o.less ? [{ ...o.less, n: -lowered }] : [])]);
 }

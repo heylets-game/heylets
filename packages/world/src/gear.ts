@@ -18,7 +18,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
 import { STAT_KEYS, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, TRAITS, extraText, gearRating, pickFavoured, ratingSpent, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_TRAITS, TRAITS, extraText, gearRating, traitAt, pickFavoured, ratingSpent, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -253,19 +253,22 @@ export function typeBonusOf(item: Pick<ItemDef, "ref" | "rarity">): Extras {
 
 // ---------- traits ----------
 
-/** The traits a piece has, each as it reads on it ("Spring heels: Jump reaches 2 hexes farther…"), in TRAITS order. */
-export function traitLines(item: Pick<ItemDef, "traits">): { trait: GearTrait; name: string; blurb: string }[] {
-  return GEAR_TRAITS.filter((t) => item.traits?.[t] !== undefined).map((t) => ({ trait: t, name: TRAITS[t].name, blurb: TRAITS[t].blurb(item.traits![t]!) }));
+/** The traits a piece has, each as it reads on it ("Spring heels: Jump reaches 2 hexes farther…"), in TRAITS order, at its tier (traitAt; tier 1 if not given). */
+export function traitLines(item: Pick<ItemDef, "traits"> & Partial<Pick<ItemDef, "tier">>): { trait: GearTrait; name: string; blurb: string }[] {
+  return GEAR_TRAITS.filter((t) => item.traits?.[t] !== undefined).map((t) => ({ trait: t, name: TRAITS[t].name, blurb: TRAITS[t].blurb(traitAt(t, item.traits![t]!, item.tier ?? 1)) }));
 }
 
 /** A piece's type bonus, as it reads: "+2 Defence, +1 to hit". Empty when it has none. */
 export const typeBonusSummary = (item: Pick<ItemDef, "ref" | "rarity">): string =>
   Object.entries(typeBonusOf(item)).map(([k, n]) => extraText(k as keyof Extras, n!)).join(", ");
 
-/** Traits a hero has from what they wear, each at the strongest any piece has it. Hidden gear counts: it is worn for what it does. */
+/**
+ * Traits a hero has from what they wear, each at the strongest any piece has it, grown with that piece's tier where the
+ * trait does (traitAt). Hidden gear counts: it is worn for what it does.
+ */
 export function traitsOf(worn: ItemDef[]): Traits {
   const out: Traits = {};
-  for (const item of worn) for (const [t, n] of Object.entries(item.traits ?? {}) as [GearTrait, number][]) out[t] = Math.max(out[t] ?? 0, n);
+  for (const item of worn) for (const [t, n] of Object.entries(item.traits ?? {}) as [GearTrait, number][]) out[t] = Math.max(out[t] ?? 0, traitAt(t, n, item.tier));
   return out;
 }
 

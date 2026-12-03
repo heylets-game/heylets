@@ -122,7 +122,7 @@ export interface Tactic {
    */
   besideGrowth?: number;
   /**
-   * With `knockback`: what a knock into a wall, a cliff or someone in the way does over its own (combat.ts KNOCK_DAMAGE). It
+   * With `knockback`: what a knock into a wall, a cliff or someone in the way does over its own (combat.ts knockDamage). It
    * can grow, by the ability's stat (`scales` "knock"), as a Shove's does by Strength.
    */
   knock?: number;
@@ -318,11 +318,11 @@ export const WEATHER = {
  */
 export const AQUEOUS = { rounds: 3, water: 2 };
 /** Coral Armor: `defence` more, for `rounds` of the wearer's turns; whoever lands a blow on them up close takes `thorns`. */
-/** Coral Armor: `defence` more for `rounds`, and `thorns` (and `cut` more: the Druid's, grown) to whoever lands a blow on it up close. */
-export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: 3.5, cut: 0 };
+/** Coral Armor: `defence` more for `rounds`, and `thorns` (grown with the Druid's Wisdom and Vitality) to whoever lands a blow on it up close. */
+export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: 2 };
 /**
  * The Bard's shanties (song.ts): sung for `rounds` of the Bard's turns, reaching `radius` hexes and a hex more for each
- * ally who joins. Lively: `hit` to hit and `damage` more damage (and what the Bard grows it by). Dour: `defence`. Wind-god's: `move`
+ * ally who joins. Lively: `hit` to hit and `damage` more damage (grown with the Bard's Intelligence, carried on the song). Dour: `defence`. Wind-god's: `move`
  * more movement and no Slowing. Each joining adds `surge` (Lively) or `perJoin` more of it, until the Bard's next turn.
  */
 export const SHANTY = {
@@ -560,7 +560,8 @@ export const TACTICS: Record<string, Tactic> = {
   coral_field: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "coral", scales: [growsWith("damage", "wis", "vit", true)] }),
   aqueous_regeneration: mend(5, { cost: 1, cooldown: 4, regen: AQUEOUS, scales: [growsWith("heal", "wis", "vit")] }),
   // Its Defence is a buff and stays as it is: only the cut grows.
-  coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR, scales: [{ what: "armor.cut", by: "wis", add: 1, per: 4 }, { what: "armor.cut", by: "vit", add: 1, per: 8 }] }),
+  // Its cut grows at STAT_GROWTH with Wisdom and Vitality added together, three parts Wisdom to one of Vitality.
+  coral_armor: mend(3, { cost: 1, cooldown: 4, armor: CORAL_ARMOR, scales: [{ what: "armor.thorns", by: { wis: 0.75, vit: 0.25 }, share: STAT_GROWTH }] }),
   revitalizing_splash: spell(5, { shape: "blast", cooldown: 3, splash: SPLASH, scales: [growsWith("heal", "wis", "vit")] }),
   summon_sea_turtle: {
     cost: 3,
@@ -585,7 +586,7 @@ export const TACTICS: Record<string, Tactic> = {
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY },
   // Bard class abilities
   // Its to-hit is a buff and stays as it is: only the damage grows.
-  lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: {}, scales: [{ what: "song.damage", by: "int_stat", add: 1, per: 5 }] },
+  lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: { damage: SHANTY.lively.damage }, scales: [growsWith("song.damage", "int_stat")] },
   dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty" },
   windgod_shanty: { ...guard(), cooldown: 5, shanty: "windgod_shanty" },
   chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY, scales: [growsWith("damage", "int_stat"), { what: "chorus", by: "agi", add: 1, per: 10 }] }),
@@ -852,7 +853,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   slowing_field: (c) => `Every foe within ${plural(c.amount ?? 2, "hex", "hexes")} of it is Slowed: as their turn starts in it, or as they step into it.`,
   blizzard_aura: (c) => `A blizzard whirls round it: every foe within ${plural(c.amount ?? 1, "hex", "hexes")} of it is cut by the ice as their turn starts there or the first time in a turn they step in, and must save or be Reeling.`,
   rallied: (c) => `${c.amount ?? RALLY.pct}% more damage on its next attack.`,
-  coral_armor: (c) => `+${c.carried?.defence ?? CORAL_ARMOR.defence} Defence, and whoever lands a blow on it up close is cut for ${rangeText(rangeFor(CORAL_ARMOR.thorns + (c.carried?.cut ?? 0)))}.`,
+  coral_armor: (c) => `+${c.carried?.defence ?? CORAL_ARMOR.defence} Defence, and whoever lands a blow on it up close is cut for ${rangeText(rangeFor(c.carried?.thorns ?? CORAL_ARMOR.thorns))}.`,
   contraband: (c) => `${plural(c.amount ?? 1, "smuggled fire bomb")} in the pack, to throw before they are found out.`,
   taunted: (_c, by) => `Goaded${by ? ` by ${by}` : ""}: it attacks no one but ${by ?? "the one who taunted it"}, and comes at them if it cannot reach them yet.`,
   black_spot: (_c, by) => `${CONDITION_INFO.black_spot.blurb}${by ? ` Laid by ${by}.` : ""}`,
@@ -871,7 +872,7 @@ export const conditionText = (c: UnitCondition, nameOf?: (id: string) => string 
 export const COMMON_ACTIONS: Record<CommonAction, { name: string; cost: number; blurb: string }> = {
   disengage: { name: "Disengage", cost: 2, blurb: "Moving away from enemies draws no opportunity attacks this turn. Once a fight." },
   help: { name: "Help", cost: 2, blurb: "Get a fallen ally beside you back on their feet with 1 HP." },
-  shove: { name: "Shove", cost: 1, blurb: "An attack that does no harm: on a hit, push an enemy beside you one hex away (further with gear that adds to Shove distance): into fire, out of reach, off a height (they fall: 2 or 3 damage for each level past the first, and land flat), or into deep water, lava or off the edge of the land, where they are lost. Toward a drop or a pit they roll to catch the edge. Into a wall or someone in the way, they are knocked down for 2 or 3 damage, 1 more for every 5 of your Strength." },
+  shove: { name: "Shove", cost: 1, blurb: "An attack that does no harm: on a hit, push an enemy beside you one hex away (further with gear that adds to Shove distance): into fire, out of reach, off a height (a drop of 2 levels costs them 15% of their max HP, 5% more for each level past that, and they land flat), or into deep water, lava or off the edge of the land, where they are lost. Toward a drop or a pit they roll to catch the edge. Into a wall or someone in the way, they are knocked down for 15% of their max HP, and 1 more for every 5 of your Strength." },
   jump: { name: "Jump", cost: 2, blurb: "Leap up to two hexes, over whatever lies between: up a ledge two levels high, or down one. Further down than two levels is a fall." },
   join: { name: "Join the Song", cost: 1, blurb: "Join an ally's shanty you are standing in, once a shanty: it reaches a hex further, and you get its joining lift (Lively: advantage on your next attack; Dour: Guarded; Wind-god's: Disengaged), and everyone in it gets a little more of what it gives until the Bard's next turn." },
   flee: { name: "Flee", cost: 2, blurb: "Get out of the fight, once no enemy in it is within 2 hexes of you. You walk free and it goes on without you; an enemy coming that close again brings you back into it." },
@@ -885,7 +886,7 @@ export const commonCost = (what: CommonAction): number => COMMON_ACTIONS[what].c
 
 /** AP each of these takes in a fight (out of one they are free). */
 export const ITEM_AP = { drink: BONUS_AP, throw: ACTION_AP, light: BONUS_AP, stow: BONUS_AP, pickup: BONUS_AP, open: ACTION_AP, forage: ACTION_AP, unlock: ACTION_AP, attack: ACTION_AP };
-/** How many levels a jump can go up, and how many it can come down before it is a fall (combat.ts FALL_DAMAGE a level past that, and landing flat). */
+/** How many levels a jump can go up, and how many it can come down before it is a fall (combat.ts fallDamage for the levels past that, and landing flat). */
 export const JUMP_UP = 2;
 export const JUMP_DOWN = 2;
 /** What a healing potion heals: all of it when drunk or at the heart of where it lands, half of it on the hexes around. */

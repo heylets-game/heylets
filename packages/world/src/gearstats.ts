@@ -118,6 +118,11 @@ export interface TraitDef {
   adds?: "range" | "healing_pct";
   /** The least rare piece it can come on. Absent: any above common. A pool that names it for a rarer piece is passed over (rollTrait). */
   from?: TraitRarity;
+  /**
+   * Its strength is its tier-1 amount, and grows with the tier of the piece it is on, as heroes' abilities do
+   * (TRAIT_TIER_GROWTH, traitAt): for a trait whose number is damage, so it keeps up with what it is set against.
+   */
+  growsWithTier?: boolean;
 }
 
 /** The rolls a trait can make the first of better (TraitDef `firstRoll`). */
@@ -133,7 +138,7 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   lamp: { name: "Lamp", min: 1, max: 1, blurb: () => "Lights the dark around you, like a lantern that never burns down" },
   clear_head: { name: "Clear head", min: 1, max: 1, advantageAgainst: ["stunned", "reeling"], blurb: () => "Advantage on saves against being Stunned or Reeling" },
   fireproof: { name: "Fireproof", min: 1, max: 1, blurb: () => "Can't be set Burning (fire on the ground still scorches as you cross)" },
-  thorns: { name: "Thorns", min: 2, max: 4, blurb: (n) => `Enemies that hit you in melee take ${n} damage` },
+  thorns: { name: "Thorns", min: 2, max: 4, growsWithTier: true, blurb: (n) => `Enemies that hit you in melee take about ${Math.round(n * 10) / 10} damage` },
   ghostly: { name: "Ghostly", min: 1, max: 2, blurb: (n) => (n === 1 ? "The first attack against you each fight misses" : `The first ${n} attacks against you each fight miss`) },
   steady: { name: "Steady", min: 1, max: 1, blurb: () => "Can't be knocked Prone" },
   trailblazer: { name: "Trailblazer", min: 1, max: 1, blurb: () => "Thick undergrowth costs no extra walking" },
@@ -158,7 +163,20 @@ export const TRAIT_STRENGTH: Partial<Record<GearTrait, Partial<Record<Rarity, nu
   far_range: { epic: 2, legendary: 3 },
 };
 
-/** How strong `trait` is on a piece of `rarity` (TRAIT_STRENGTH). */
+/**
+ * What a trait that grows with tier (TraitDef `growsWithTier`) gains for every tier of its piece past the first, as a
+ * share of its tier-1 strength. Set to how fast heroes' basic attacks grow a tier in gear of their tier: measured on
+ * 2026-12-02 over the eight classes in common gear, 0.23 to 0.24 of their tier-1 damage a tier from tier 5 to 60.
+ */
+export const TRAIT_TIER_GROWTH = 0.24;
+
+/** What a trait of `strength` (its tier-1 amount) comes to on a piece of `tier`: grown if it grows with tier (TRAIT_TIER_GROWTH), as it is if not. */
+export function traitAt(trait: GearTrait, strength: number, tier: number): number {
+  if (!TRAITS[trait].growsWithTier) return strength;
+  return Math.round(strength * (1 + TRAIT_TIER_GROWTH * (Math.max(1, Math.floor(tier)) - 1)) * 100) / 100;
+}
+
+/** How strong `trait` is on a piece of `rarity` (TRAIT_STRENGTH), at tier 1 (traitAt grows it with the piece's tier). */
 export function traitStrength(trait: GearTrait, rarity: Rarity): number {
   const def = TRAITS[trait];
   let n = def.min;
