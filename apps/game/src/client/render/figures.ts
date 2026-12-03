@@ -1605,6 +1605,8 @@ interface Anim {
   aim: { across: number; up: number } | null;
   /** Out of it for good (dead: drawn dimmed, Figure.setDim), not only lying down for now. */
   down: boolean;
+  /** Seconds since it was last felled (Figure.fall), for a rig that falls in its own way (Rig.ownFall); Infinity for one never seen to fall: it lies as it ends up. */
+  fell: number;
 }
 
 /**
@@ -1974,6 +1976,21 @@ export const SPIT = {
   wide: [[0, 1], [0.22, 1.24], [0.34, 0.8], [0.5, 0.9], [0.66, 1.06], [0.85, 1]] as Keys,
   tip: [[0, 0], [0.22, -0.16], [0.34, 0.28], [0.5, 0.22], [0.85, 0]] as Keys,
 };
+/**
+ * An ooze's death: it starts up with a shudder, then loses its shape and sags away into a puddle that spreads from under
+ * it, all that is left of it a low swell in the middle (`tall` and `wide`, as shares of its own in life; `puddle`, the
+ * puddle's breadth as a share of its full one). Its eyes slide off down it (`eyes`, 0 in place to 1 where they end up)
+ * and are left lying on the puddle. Down, to anyone watching, at `down`. A Cave Slime's.
+ */
+const MELT = {
+  down: 0.95,
+  tall: [[0, 1], [0.14, 1.16], [0.42, 0.62], [0.8, 0.2], [1.15, 0.1]] as Keys,
+  wide: [[0, 1], [0.14, 0.9], [0.42, 1.12], [0.8, 1.2], [1.15, 1.05]] as Keys,
+  puddle: [[0, 0.01], [0.2, 0.4], [0.5, 0.82], [0.95, 1.06], [1.3, 1]] as Keys,
+  eyes: [[0, 0], [0.2, 0], [0.95, 1]] as Keys,
+};
+/** How long the shape an ooze was in as it died (slumped, mid-move) goes on telling in its melting: one already flat does not spring up first. */
+const MELT_INTO = 0.8;
 /** The moves an ooze (Rig.oozes) plays as animations of its own. */
 const OOZE_ACTS = new Set<Act["kind"]>(["engulf", "spit"]);
 
@@ -2788,11 +2805,13 @@ interface Rig {
    */
   reshapes?: boolean;
   /**
-   * It never falls as a ragdoll (a great tentacle is a chain of loose segments, and a ragdoll would throw them about
-   * every way): lying, its own `animate` draws it, sinking where it is once it is down (Anim.down), slumped if only
-   * knocked flat.
+   * It never falls as a ragdoll, but in a way of its own: lying, its own `animate` draws it, going by Anim.down (dead,
+   * or only knocked flat) and Anim.fell. For what a ragdoll does not suit: a great tentacle is a chain of loose
+   * segments it would throw about every way, and sinks where it is; a slime is one squat blob it would leave standing
+   * as it stood in life, and melts. The number is how many seconds it takes to be down, as far as anyone watching can
+   * tell (Figure.fall `onDown`): 0, at once.
    */
-  sinks?: boolean;
+  ownFall?: number;
   /** How far it has gone over to holding what it holds (Anim.holding): 0 not at all, 1 reached right out to it. */
   holdReached?: () => number;
   /** A great sea beast with a beak: it plays its bite (see KRAKEN_SNAP) as an animation of its own, out to Anim.aim. */
@@ -11003,7 +11022,7 @@ function bat(top: THREE.Group): Rig {
   return { parts, animate, clean: true, dives: true };
 }
 
-/** A cave slime: a green blob with a shine on it, two dark eyes, and a drip. */
+/** A cave slime: a green blob with a shine on it, two dark eyes, and a drip. Dead, it melts into a puddle (MELT). */
 function slime(top: THREE.Group): Rig {
   const green = "#6fcf5a";
   const deep = "#3f8f36";
@@ -11014,8 +11033,53 @@ function slime(top: THREE.Group): Rig {
   body.ball(green, 1.1, -5.9, 0.7, 1.4, 1);
   spot(body, "#c9f5b8", 1, 0.42, 0.6, -2, 7.35, 3.7, [-0.9, -0.4, 0]);
   spot(body, "#c9f5b8", 0.36, 0.72, 0.6, -3.6, 5.6, 4.3, [-0.45, -0.65, 0]);
-  for (const s of [-1, 1]) body.ball("#14301a", 1, s * 1.9, 4.6, 5.45, 1, [0.78, 0.95, 0.45]);
+  // Its eyes, each on a joint of its own, with where it ends up on the puddle: one further off than the other.
+  const eyes = [-1, 1].map((s) => {
+    const part = new Part(top, s * 1.9, 4.6, 5.45);
+    part.ball("#14301a", 1, 0, 0, 0, 1, [0.78, 0.95, 0.45]);
+    return { part, from: part.joint.position.clone(), to: new THREE.Vector3(s < 0 ? -2.6 : 3.7, 0.95, s < 0 ? 5.9 : 4.3) };
+  });
+  // What it melts into, out of sight in life: a broad flat pool, lobes run out of it every way, and drops flung clear.
+  const puddle = new Part(top, 0, 0, 0);
+  const pool = (color: string, r: number, h: number, x: number, z: number, long = 1) => puddle.loft(color, [[0, r, r * long], [h * 0.6, r * 0.97, r * long * 0.97], [h, r * 0.82, r * long * 0.82]], 12, x, 0, z);
+  pool(deep, 8, 0.5, 0, 0);
+  for (const [r, h, x, z, long] of [[3.6, 0.42, 6.4, 3.2, 0.8], [3.2, 0.38, -6.6, 2.4, 1.1], [3.8, 0.45, -3.6, -6, 0.85], [3, 0.36, 4.6, -5.8, 1], [3.3, 0.4, 1.2, 7, 0.9], [1, 0.4, 10.8, -1.6, 0.8], [0.8, 0.35, -9.6, -3.6, 1]] as const) pool(deep, r, h, x, z, long);
+  pool(green, 6.9, 0.75, 0.2, 0.2, 0.94);
+  spot(puddle, "#c9f5b8", 1.5, 0.45, 0.2, -4.2, 0.75, -2.6, [HALF_PI, 0, 0.6]);
+  /** Its height and breadth when last drawn alive, as shares of its own: what it melts from. */
+  const living = { tall: 1, wide: 1 };
+  const melt = (fell: number) => {
+    const into = Math.min(1, fell / MELT_INTO);
+    const tall = along(MELT.tall, fell) * (living.tall + (1 - living.tall) * into);
+    const wide = along(MELT.wide, fell) * (living.wide + (1 - living.wide) * into);
+    const slid = along(MELT.eyes, fell);
+    const spread = along(MELT.puddle, fell);
+    top.scale.set(1, 1, 1);
+    top.position.set(0, 0, 0);
+    top.rotation.x = 0;
+    body.joint.scale.set(wide, tall, wide);
+    puddle.joint.scale.set(spread, Math.min(1, spread), spread);
+    for (const { part, from, to } of eyes) {
+      // Carried on its front as that sags, and off it to where it is left, turned over to lie on its back.
+      part.joint.position.set(from.x * wide, from.y * tall, from.z * wide).lerp(to, slid);
+      part.joint.rotation.x = -HALF_PI * slid;
+    }
+  };
   const animate = (a: Anim) => {
+    if (a.lying && a.down) return melt(a.fell);
+    body.joint.scale.set(1, 1, 1);
+    // Next to nothing, under its foot (a scale of 0 cannot be undone, as a fall or a shadow needs).
+    puddle.joint.scale.setScalar(0.01);
+    for (const { part, from } of eyes) {
+      part.joint.position.copy(from);
+      part.joint.rotation.x = 0;
+    }
+    shape(a);
+    living.tall = top.scale.y;
+    living.wide = top.scale.x;
+  };
+  /** In life: stretched and squashed, all of it at once. */
+  const shape = (a: Anim) => {
     const act = a.act?.kind === "engulf" || a.act?.kind === "spit" ? a.act : null;
     if (act && !a.lying) {
       // Its own moves (ENGULF, SPIT): stretched and squashed as their keys say, and churning as it holds what it engulfs.
@@ -11034,7 +11098,8 @@ function slime(top: THREE.Group): Rig {
     top.position.set(0, 0, a.strike * 1.5);
     top.rotation.x = 0;
   };
-  return { parts: [body], animate, clean: true, oozes: true };
+  // (Its own pieces throw its shadow: the one shape at rest would stand over the puddle.)
+  return { parts: [body, puddle, ...eyes.map((e) => e.part)], animate, clean: true, oozes: true, reshapes: true, ownFall: MELT.down };
 }
 
 /** A Druid's sea turtle, nose toward +z: a high domed shell over four broad flippers, a blunt beaked head. */
@@ -11518,7 +11583,7 @@ function kraken(top: THREE.Group): Rig {
         part.skin.scale.y = stretch;
       });
     }
-    // Lying (Rig.sinks): knocked flat, it slumps back in the water; dead (Anim.down), it goes on to sink slowly out of
+    // Lying (Rig.ownFall): knocked flat, it slumps back in the water; dead (Anim.down), it goes on to sink slowly out of
     // sight where it is, tipping back as it goes, over three seconds or so.
     if (a.lying) {
       sinking = a.down ? Math.min(1, sinking + dt / 3.2) : 0;
@@ -11561,7 +11626,7 @@ function kraken(top: THREE.Group): Rig {
     lower.joint.position.y = 1.2 - gape * 1.1;
     lower.joint.rotation.x = -gape * 0.35;
   };
-  return { parts: [body, upper, lower, ...small.flatMap((arm) => arm.segs)], animate, clean: true, snaps: true, sinks: true };
+  return { parts: [body, upper, lower, ...small.flatMap((arm) => arm.segs)], animate, clean: true, snaps: true, ownFall: 0 };
 }
 
 /**
@@ -11712,7 +11777,7 @@ function krakenArm(top: THREE.Group): Rig {
     const idle = 1 - holdK;
     const sway = Math.sin(a.t * 1.3) * 0.07 * idle;
     top.rotation.set(lean + shake + sway, Math.sin(a.t * 0.6) * 0.12 * idle + twist, Math.sin(a.t * 1.1) * 0.06 * idle + shake);
-    // Dead (Rig.sinks), it goes limp and slides down into the sea where it stands, over a second and a half or so.
+    // Dead (Rig.ownFall), it goes limp and slides down into the sea where it stands, over a second and a half or so.
     // Knocked flat and not down, it slumps back across the water and lies there.
     sinking = a.lying && a.down ? Math.min(1, sinking + dt / 1.6) : 0;
     top.position.set(0, a.lying ? -2 - sinking * sinking * 42 : Math.sin(a.t * 1.5) * 0.5 * idle - 2 + lift, 0);
@@ -11739,7 +11804,7 @@ function krakenArm(top: THREE.Group): Rig {
       g.part.skin.scale.set(1, (o.len + (h.len - o.len) * holdK) / g.len, 1);
     });
   };
-  return { parts: [body, ...segs.map((g) => g.part)], animate, clean: true, tentacle: true, reshapes: true, sinks: true, holdReached: () => holdK };
+  return { parts: [body, ...segs.map((g) => g.part)], animate, clean: true, tentacle: true, reshapes: true, ownFall: 0, holdReached: () => holdK };
 }
 
 function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep: boolean): Rig {
@@ -11954,7 +12019,7 @@ function frameOf(p: Float32Array, c: number[], out: THREE.Matrix4) {
  * Let a figure go limp and fall: each part of it a solid box of eight particles, each joint a particle held to
  * the boxes either side of it, all of them dropped under gravity onto the ground under its feet (y = 0 in the
  * figure's own space) and pushed `push` (in that space, along the ground) by the blow that felled it. Each frame
- * the boxes are read back as turns of the joints, so whatever the rig is (a man, a wolf, a slime), it crumples
+ * the boxes are read back as turns of the joints, so whatever the rig is (a man, a wolf, a bat), it crumples
  * as it is jointed.
  */
 function ragdoll(top: THREE.Group, parts: Part[], push: THREE.Vector3): Ragdoll {
@@ -12031,7 +12096,7 @@ function ragdoll(top: THREE.Group, parts: Part[], push: THREE.Vector3): Ragdoll 
   // What carries the rest is turned over till the edge of its box that stood upright lies along the ground: a body
   // onto its back or its front, a beast onto its side. It rolls about its longest edge along the ground (across
   // the shoulders, a beast's length), the way the blow knocks it, and either way for a blow head on to that; one
-  // no wider one way than the other (a post) falls the way it was knocked. One squat already (a slime, a turtle)
+  // no wider one way than the other (a post) falls the way it was knocked. One squat already (a turtle)
   // is left be.
   const edgeAt = (p: ArrayLike<number>, k: number, out: THREE.Vector3) => {
     const a = main.corners[0];
@@ -12354,7 +12419,7 @@ export interface Figure {
    */
   jump(air: number): number;
   /**
-   * Go limp and fall where it stands (a ragdoll), knocked along `push` (in the world, along the ground: away from
+   * Go limp and fall where it stands (a ragdoll; or in a way of its own: a slime melts, Rig.ownFall), knocked along `push` (in the world, along the ground: away from
    * the blow) or, without one, any way. It lies as it fell for as long as it is posed lying; stood up again, it
    * gets up from how it lay (as from any lying down) and takes its usual poses. `onDown` runs once it is down and
    * lying still (at once if it has already fallen, or is got up again first).
@@ -12480,6 +12545,9 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
   let actions = 0;
   /** Fallen dead: the fall under way (or come to rest), which poses it in place of the rig while it lies. */
   let fallen: { doll: Ragdoll; moving: boolean; onDown?: () => void } | null = null;
+  /** Falling in its own way (Rig.ownFall): when it was last felled, on the render clock, and who is to be told it is down, and when. */
+  let fellAt = -Infinity;
+  let falling: { until: number; onDown: () => void } | null = null;
   /** Told the one fallen is down (fall's onDown), once: it may be got up again before it is. */
   const landed = () => {
     const told = fallen?.onDown;
@@ -12539,7 +12607,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
     const want = p.walking ? Math.sin(p.stride * 3.6) : 0;
     swing += (want - swing) * Math.min(1, dt * 20);
     const rowing = p.rowing !== undefined && !!rig.hands && !p.lying;
-    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind)) || (rig.tentacle && TENTACLE_ACTS.has(action.kind)) || (rig.snaps && action.kind === "snap")) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands, holding: p.lying ? null : holding, aim: p.lying ? null : aimed, down: dim };
+    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind)) || (rig.tentacle && TENTACLE_ACTS.has(action.kind)) || (rig.snaps && action.kind === "snap")) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands, holding: p.lying ? null : holding, aim: p.lying ? null : aimed, down: dim, fell: p.time - fellAt };
     // A rig with no animations of its own is leant into a blow, and a little into a hit, easing off as it always has.
     if (action && !rig.acts && !anim.act) anim.strike = Math.max(anim.strike, Math.min(1, (action.kind === "hit" ? 0.5 : 1.8) * Math.exp(-8 * since)));
     if (sling) stow(sling, p.walking, Math.max(anim.strike, anim.act && anim.act.kind !== "hit" ? 1 : 0), dt);
@@ -12566,6 +12634,11 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
       if (stages.length > 0) turnToLie(from, stages);
       put(posed);
       rising = { at: p.time, from, stages, posed };
+    }
+    if (falling && (!p.lying || p.time >= falling.until)) {
+      const { onDown } = falling;
+      falling = null;
+      onDown();
     }
     if (p.lying) rising = null;
     wasLying = p.lying;
@@ -12801,8 +12874,16 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
       return rig.acts ? JUMP.spring : 0;
     },
     fall(push, onDown) {
-      // One that sinks (Rig.sinks) lies down in its own way, as its animate draws it lying: it is down at once.
-      if (fallen || rig.sinks) return onDown?.();
+      if (fallen) return onDown?.();
+      if (rig.ownFall !== undefined) {
+        // Its animate draws the fall, from now; one never drawn yet is simply found lying.
+        falling?.onDown();
+        falling = null;
+        if (last >= 0) fellAt = last;
+        if (last < 0 || rig.ownFall === 0) return onDown?.();
+        if (onDown) falling = { until: last + rig.ownFall, onDown };
+        return;
+      }
       // Into the figure's own space, along the ground; a blow from nowhere in particular knocks it any way.
       const dir = push ? push.clone() : new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5);
       dir.applyQuaternion(scaler.getWorldQuaternion(new THREE.Quaternion()).invert());
