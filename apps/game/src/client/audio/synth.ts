@@ -369,11 +369,12 @@ function combat(r: Render, sound: SynthCombat) {
       break;
     case "evade_enemy":
       // An enemy's natural 20 on a save: it slips the whole of your blow. A rush of air past it, the harm puffing out
-      // into nothing, and two dull notes falling, flat.
+      // into nothing, and two dull notes stepping down a tritone (the second the first over the square root of 2), held
+      // steady so the interval is always exactly that: the take's pitch moves both together.
       noiseAt(r, t, { filter: "bandpass", freq: 2600 * p, freqTo: 700 * p, q: 1.2, attack: 0.02, decay: 0.14, gain: v * 0.4 });
       noiseAt(r, t + 0.06, { filter: "highpass", freq: 2800 * p, q: 0.8, attack: 0.02, decay: 0.12, gain: v * 0.12 });
       toneAt(r, t + 0.08, { type: "triangle", freq: 660 * p, decay: 0.12, gain: v * 0.2, cut: 1400 });
-      toneAt(r, t + 0.18, { type: "triangle", freq: 494 * p, freqTo: 470 * p, decay: 0.3, gain: v * 0.2, cut: 1200 });
+      toneAt(r, t + 0.18, { type: "triangle", freq: (660 * p) / Math.SQRT2, decay: 0.3, gain: v * 0.2, cut: 1200 });
       break;
     case "heal":
       // A soft rising chime, a different chord each take.
