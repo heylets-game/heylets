@@ -1,4 +1,5 @@
 // Traits from gear in a fight: what Cloudstep Boots, Springheel Boots, Phase Treads and the rest do on the tiles
+import { rangeFor } from "./rules";
 // (gearstats.ts TRAITS; hooked into surfaces.ts, geometry.ts, combat.ts, engine.ts and zone.ts).
 
 import { describe, expect, it } from "vitest";
@@ -284,11 +285,15 @@ describe("Soft-Sole Sneaks, Ghostsail Cloak and Barnacle Mail", () => {
       bandit.hp = bandit.maxHp = 100;
       const ctx = ctxOf(state, seed);
       enemyAct(ctx, bandit, enemyStrikes("bandit", 1)[0], u);
-      const landed = ctx.events.some((e) => e.t === "hit" && e.actor === bandit.id && e.target === "ann");
+      // A weak hit leaves nothing of what a blow sets off: no thorns.
+      const landed = ctx.events.some((e) => e.t === "hit" && e.actor === bandit.id && e.target === "ann" && !e.dice?.weak);
       const barbed = ctx.events.find((e) => e.t === "hit" && e.what === "thorns" && e.target === bandit.id);
       expect(!!barbed).toBe(landed);
       if (barbed) {
-        expect(barbed).toMatchObject({ actor: "ann", amount: 3 });
+        // Rolled from the range about it.
+        expect(barbed).toMatchObject({ actor: "ann" });
+        const about = rangeFor(3);
+        expect(barbed!.t === "hit" && barbed!.amount >= about.min && barbed!.amount <= about.max).toBe(true);
         cut++;
       }
     }

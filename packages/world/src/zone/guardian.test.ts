@@ -49,7 +49,8 @@ describe("a Guardian's Stone Fist", () => {
       const ctx = ctxOf(state, seed);
       const was = { ...unit(ctx.state, "ann").pos };
       enemyAct(ctx, unit(ctx.state, guardian), stoneFist, unit(ctx.state, "ann"));
-      const hit = ctx.events.some((e) => e.t === "hit" && e.target === "ann");
+      // A hit that got through: a weak one knocks nobody back.
+      const hit = ctx.events.some((e) => e.t === "hit" && e.target === "ann" && !e.dice?.weak);
       const now = unit(ctx.state, "ann").pos;
       if (!hit) {
         expect(now, `seed ${seed}`).toEqual(was);

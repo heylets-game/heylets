@@ -37,7 +37,9 @@ describe("an archer's Rain of Arrows", () => {
     for (let seed = 1; seed <= 10; seed++) {
       const events = turn(seed);
       expect(events, `seed ${seed}`).toContainEqual(expect.objectContaining({ t: "used", name: "Rain of Arrows", at: at(6, 6) }));
-      for (const id of ["ann", "bob"]) expect(events.some((e) => e.t === "hit" && e.target === id), `seed ${seed}: ${id}`).toBe(true);
+      // Each is hit, or kept clear of it with a natural 20 on their save.
+      const clear = (id: string) => events.some((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === id && e.roll.kept === 20);
+      for (const id of ["ann", "bob"]) expect(events.some((e) => e.t === "hit" && e.target === id) || clear(id), `seed ${seed}: ${id}`).toBe(true);
     }
   });
 });

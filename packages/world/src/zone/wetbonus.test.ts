@@ -46,7 +46,7 @@ describe("a wave that does more to the Wet", () => {
 });
 
 describe("Shock does a share more to the Wet", () => {
-  it("10% more, half a percent more for each point of Dexterity, shown as Wet with its dice", () => {
+  it("a flat 20% more, whatever the Dexterity, shown as Wet with its dice", () => {
     expect(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 20, wis: 5 }, level: 3 }, "shock").against).toEqual({ condition: "wet", pct: 20 });
     expect(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 0, wis: 5 }, level: 3 }, "shock").against?.pct).toBe(tacticOf("shock").against?.pct);
     let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
@@ -61,11 +61,12 @@ describe("Shock does a share more to the Wet", () => {
       const ctx: Ctx = { state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] };
       resolveAbility(ctx, unit(ctx.state, "ann"), "shock", { target: wet });
       const hit = ctx.events.find((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.target === wet);
-      if (!hit?.dice) continue;
+      // A full hit: a weak one and a critical remake the roll and what it adds (rules.ts rollLanded).
+      if (!hit?.dice || hit.dice.weak || hit.dice.crit) continue;
       seen++;
       const extra = hit.dice.mods?.find((m) => m.name === "Wet")?.n ?? 0;
-      // 30% of what the blow came to before it, rounded down.
-      expect(extra).toBe(Math.floor((hit.dice.total - extra) * 0.3 + 1e-9));
+      // 20% of what the blow came to before it, rounded down.
+      expect(extra).toBe(Math.floor((hit.dice.total - extra) * 0.2 + 1e-9));
     }
     expect(seen).toBeGreaterThan(0);
   });

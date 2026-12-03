@@ -52,7 +52,9 @@ describe("ground grown by its maker", () => {
     expect(ticks(ctx, foe).map((t) => t.amount)).toEqual([(GROUND.fire!.damage as number) + 3]);
     expect(burnOf(unit(ctx.state, foe))).toBe(EFFECT_TICK.burning + 2);
     standInSurface(ctx, unit(ctx.state, foe));
-    expect(ticks(ctx, foe).map((t) => t.amount)).toEqual([5, 5]);
+    // Each time rolled from the range about 5.
+    const five = rangeFor((GROUND.fire!.damage as number) + 3);
+    for (const n of ticks(ctx, foe).map((t) => t.amount)) expect(n >= five.min && n <= five.max, `${n}`).toBe(true);
     expect(cond(ctx, foe, "burning")?.amount).toBe(1);
   });
 
@@ -87,15 +89,16 @@ describe("ground grown by its maker", () => {
 
   it("Unholy Waters grows the fire it lays with the Warlock, and leaves its water as water is", () => {
     const user = { stats: { str: 5, int_stat: 12, vit: 5, agi: 5, dex: 6, wis: 5 }, level: 3 };
-    // Damage: 3 × 12 + 2 × 6 = 48, +4 for every 12. Its Burning: 2% of 3 for each of 18.
-    expect(tacticFor(user, "unholy_waters").ground).toEqual({ damage: 4, tick: 1.08 });
-    expect(TACTICS.unholy_waters.groundKinds).toEqual(["fire"]);
+    // Nothing on the tactic: its fire is grown as its damage is, when it is laid (combat.ts abilityGround).
+    expect(tacticFor(user, "unholy_waters").ground).toBeUndefined();
     const { state, foe } = board();
     unit(state, "ann").stats = { ...unit(state, "ann").stats!, int_stat: 12, dex: 6 };
     unit(state, "ann").abilities = ["unholy_waters"];
+    // 5% of the fire's own a point of 0.7 × 12 Intelligence + 0.3 × 6 Dexterity: its hex's 2, its Burning's 3.
+    const fireMore = (base: number) => base * STAT_GROWTH * (0.7 * 12 + 0.3 * 6);
     const after = must(state, { type: "use", by: "ann", unit: "ann", ability: "unholy_waters", at: unit(state, foe).pos });
     const tiles = Object.values(after.surfaces);
-    expect(tiles.filter((t) => t.kind === "fire").every((t) => t.power?.damage === 4 && t.power?.tick === 1.08)).toBe(true);
+    expect(tiles.filter((t) => t.kind === "fire").every((t) => Math.abs((t.power?.damage ?? 0) - fireMore(2)) < 0.011 && Math.abs((t.power?.tick ?? 0) - fireMore(3)) < 0.011)).toBe(true);
     expect(tiles.filter((t) => t.kind === "water").every((t) => t.power === undefined)).toBe(true);
     expect(tiles.some((t) => t.kind === "fire") && tiles.some((t) => t.kind === "water")).toBe(true);
   });
@@ -133,15 +136,17 @@ describe("ground grown by its maker", () => {
     expect(as.damage).toEqual(rangeFor(THROWABLES.fire.damage! + 5));
   });
 
-  it("a fire bomb: its blast grows with Dexterity and Agility, its fire's Burning with Intelligence and Agility and its burn with Dexterity and Agility", () => {
+  it("a fire bomb: its blast, its fire's hex and its Burning all grow with Dexterity and Agility", () => {
     const none = { stats: { str: 0, int_stat: 0, vit: 0, agi: 0, dex: 0, wis: 0 }, level: 1 };
     expect(throwableFor(none, THROWABLES.fire)).toEqual({ damage: rangeFor(THROWABLES.fire.damage!), heal: undefined });
     const thrower = { stats: { str: 0, int_stat: 10, vit: 0, agi: 20, dex: 40, wis: 0 }, level: 1 };
     const as = throwableFor(thrower, THROWABLES.fire);
-    // 3.5 on average, 3 more for 60 Dexterity and Agility together (1 a 20).
-    expect(as.damage).toEqual(rangeFor(3.5 + 3));
-    // Its Burning 2% of 3 hotter for each of 30 Intelligence and Agility; the fire hurts 3 more for 60 Dexterity and Agility together (1 a 16).
-    expect(as.ground).toEqual({ tick: 1.8, damage: 3 });
+    // 5% of each a point of 0.7 × 40 Dexterity + 0.3 × 20 Agility: 34 points.
+    const more = (base: number) => base * STAT_GROWTH * 34;
+    expect(as.damage).toEqual(rangeFor(3.5 + more(3.5)));
+    // The hex's extra kept to whole points, its Burning's to hundredths.
+    expect(as.ground?.damage).toBe(Math.floor(more(2)));
+    expect(as.ground?.tick).toBeCloseTo(more(3), 1);
   });
 });
 
@@ -188,14 +193,15 @@ describe("ground grown by tier", () => {
       return ctx.state.surfaces[posKey(at(5, 3))].power;
     };
     expect(laid("poison", foe)).toEqual({ damage: 3 });
-    expect(laid("ice", foe)).toEqual({ dc: 7 });
+    // The save ice asks never grows (tierPower).
+    expect(laid("ice", foe)).toBeUndefined();
     expect(laid("water", foe)).toBeUndefined();
     expect(laid("poison", "ann")).toBeUndefined();
     expect(laid("ice", "ann")).toBeUndefined();
     // The map's own ice goes by the map's tier.
     expect(laid("ice", null)).toBeUndefined();
     state.options.tier = 10;
-    expect(laid("ice", null)).toEqual({ dc: 15 });
+    expect(laid("ice", null)).toBeUndefined();
   });
 
   it("a Smouldering map is made with its fire at its tier, and oil fed to it leaves it as hot", () => {

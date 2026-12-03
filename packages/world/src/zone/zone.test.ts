@@ -17,7 +17,7 @@ import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
 import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
-import { critMultiplier, d20, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, statOf } from "./rules";
+import { critMultiplier, d20, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, STAT_GROWTH, statOf } from "./rules";
 import { damageRange, healAmount, healRangeFor, tacticFor } from "./abilityscale";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
@@ -3087,7 +3087,7 @@ describe("a troll", () => {
 });
 
 describe("a cave slime", () => {
-  it("Acid Armor: whoever lands a blow on it up close is burned, for about a d4+1 at tier 1", () => {
+  it("Acid Armor: whoever lands a blow on it up close is burned, for about 3 at tier 1", () => {
     let burned = 0;
     for (let seed = 1; seed <= 12; seed++) {
       let { state, foe } = duel("slime", "qa_paladin", at(5, 6), at(7, 6));
@@ -3106,7 +3106,8 @@ describe("a cave slime", () => {
       if (landed) burned++;
     }
     expect(burned).toBeGreaterThan(0);
-    expect(retortDamage(ENEMIES.slime.retort!, 1)).toEqual({ n: 1, d: 4, plus: 1 });
+    // About 3 at tier 1.
+    expect(retortDamage(ENEMIES.slime.retort!, 1)).toEqual({ min: 2, max: 4 });
   });
 });
 
@@ -3728,7 +3729,7 @@ describe("the Rogue's class abilities", () => {
     expect(state.encounter).toBeNull();
   });
 
-  it("Pickpocket: a Bonus action blow that, landing, pays gold equal to your level, once an enemy", () => {
+  it("Pickpocket: a Bonus action blow that, landing, pays about an enemy's gold, once an enemy", () => {
     // A light cut: 3.5 before it grows.
     expect(ABILITIES.pickpocket.damage).toBe(3.5);
     let paid = 0;
@@ -3742,8 +3743,8 @@ describe("the Rogue's class abilities", () => {
       expect(first.state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
       const hit = first.events.some((e) => e.t === "hit" && e.target === dummy);
       const gold = first.effects.filter((e) => e.type === "grant").map((e) => e.gold);
-      // Her level, and what her Dexterity and Agility add.
-      expect(gold).toEqual(hit ? [3 + tacticFor(unit(state, "ann"), "pickpocket").steal!.gold] : []);
+      // About an enemy's gold, grown by her Dexterity and Agility.
+      expect(gold).toEqual(hit ? [tacticFor(unit(state, "ann"), "pickpocket").steal!.gold] : []);
       if (!hit) {
         missed += 1;
         continue;
@@ -3769,7 +3770,7 @@ describe("the Rogue's class abilities", () => {
     const s = step(state, use("pickpocket", { target: dummy }));
     expect(s.events.some((e) => e.t === "roll")).toBe(false);
     expect(unit(s.state, dummy).hp).toBe(hp);
-    expect(s.effects).toEqual([{ type: "grant", heroId: "ann", xp: 0, resources: {}, gold: unit(state, "ann").level + tacticFor(unit(state, "ann"), "pickpocket").steal!.gold }]);
+    expect(s.effects).toEqual([{ type: "grant", heroId: "ann", xp: 0, resources: {}, gold: tacticFor(unit(state, "ann"), "pickpocket").steal!.gold }]);
     expect(has(s.state, "ann", "invisible")).toBe(true);
   });
 
@@ -3806,8 +3807,8 @@ describe("the Rogue's class abilities", () => {
     expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - BONUS_AP);
     expect(has(state, "ann", "contraband")).toBe(false);
     expect(unit(state, "bo").conditions.find((c) => c.kind === "contraband")?.amount).toBe(CONTRABAND.bombs);
-    // Bo's bomb is Ann's: it carries her stats, to be thrown with them, whatever his are.
-    expect(unit(state, "bo").conditions.find((c) => c.kind === "contraband")?.carried).toEqual({ ...unit(state, "ann").stats });
+    // Bo's bomb is Ann's: it carries her stats, her save DC and her crits, to be thrown with them, whatever his are.
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "contraband")?.carried).toEqual({ ...unit(state, "ann").stats, dc: HERO_ROLLS.saveDc + (unit(state, "ann").extras?.save_dc ?? 0), crit: unit(state, "ann").extras?.crit ?? 0 });
     // Ann has none of her own, and none smuggled.
     state.encounter!.budgets.ann.ap = AP_MAX;
     expect(fails(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) })).toMatch(/no fire bomb/i);
@@ -4050,7 +4051,8 @@ describe("the Druid's class abilities", () => {
       const ctx: Ctx = { state, rng: makeRng(seed), events: [], effects: [] };
       enemyAct(ctx, bandit, enemyStrikes("bandit", 1)[0], unit(state, "bo"));
       enemyAct(ctx, archer, enemyStrikes("archer", 1).find((s) => s.range > 1)!, unit(state, "bo"));
-      const landed = (id: string) => ctx.events.some((e) => e.t === "hit" && e.actor === id && e.target === "bo");
+      // A weak hit leaves nothing of what a blow sets off: no cut.
+      const landed = (id: string) => ctx.events.some((e) => e.t === "hit" && e.actor === id && e.target === "bo" && !e.dice?.weak);
       const thorns = (id: string) => ctx.events.some((e) => e.t === "hit" && e.what === "coral_armor" && e.target === id);
       expect(thorns(bandit.id)).toBe(landed(bandit.id));
       expect(thorns(archer.id)).toBe(false);
@@ -4348,7 +4350,7 @@ describe("the Bard's shanties", () => {
     return e.id;
   }
 
-  it("Chorus: 7 hexes that strike and Slow only the enemy, 3 harder for each ally in it", () => {
+  it("Chorus: 7 hexes that strike and Slow only the enemy, harder for each ally in it by a share of its base", () => {
     const strike = (allyIn: boolean, seed: number) => {
       let { state } = party();
       const foe = addFoe(state, at(8, 6));
@@ -4359,12 +4361,15 @@ describe("the Bard's shanties", () => {
       state = must(state, { type: "use", by: "ann", unit: "ann", ability: "chorus", at: at(8, 6) }, events);
       const saved = events.some((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === foe && e.roll.ok);
       const amount = events.filter((e) => e.t === "hit" && e.target === foe).map((e) => (e.t === "hit" ? e.amount : 0))[0];
-      return { state, events, saved, amount, foe };
+      const crit = events.some((e) => e.t === "hit" && e.target === foe && e.crit);
+      return { state, events, saved, crit, amount, foe };
     };
-    const seed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].find((n) => !strike(false, n).saved)!;
+    const seed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].find((n) => !strike(false, n).saved && !strike(false, n).crit)!;
     const alone = strike(false, seed);
     const sung = strike(true, seed);
-    expect(sung.amount).toBe(alone.amount + 3);
+    // What one voice adds: CHORUS_PCT of its base, grown by the Bard's Agility.
+    const voice = tacticFor(unit(party().state, "ann"), "chorus").chorus!;
+    expect(Math.abs(sung.amount - alone.amount - voice)).toBeLessThan(1);
     expect(sung.events.some((e) => e.t === "hit" && e.target === "bo")).toBe(false);
     expect(sung.state.units.find((u) => u.id === sung.foe)!.conditions.some((c) => c.kind === "slowed")).toBe(true);
     expect(sung.state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - ACTION_AP);
@@ -4793,9 +4798,9 @@ describe("the Warden's wall", () => {
   });
 
   it("Bulwark Strike: an Action, 2 turns to wait; shields first, on top of what is there, then hits harder for the shield, up to its highest roll", () => {
-    // The shield it gives first: 2, and 1 more for every 8 of her Vitality.
+    // The shield it gives first: 5% more for each point of her Vitality.
     const own = tacticFor(unit(party().state, "ann"), "bulwark_strike").bulwark!.shield;
-    expect(own).toBe(BULWARK.shield + Math.floor(unit(party().state, "ann").stats!.vit / 8));
+    expect(own).toBe(Math.floor(BULWARK.shield * (1 + STAT_GROWTH * unit(party().state, "ann").stats!.vit) + 1e-9));
     const blow = (shield: number) => {
       for (let seed = 1; seed < 60; seed++) {
         let { state, foes } = party();
@@ -4806,12 +4811,14 @@ describe("the Warden's wall", () => {
         expect(unit(state, "ann").cooldowns.bulwark_strike).toBe(3);
         expect(shieldOf(unit(state, "ann"))).toBe(shield + own);
         const hit = events.find((e) => e.t === "hit" && e.what === "bulwark_strike");
-        if (hit?.t === "hit" && !hit.crit) return { seed, amount: hit.amount, dice: hit.dice! };
+        // A full hit: a weak one or a critical remakes what it adds.
+        if (hit?.t === "hit" && !hit.crit && !hit.dice?.weak) return { seed, amount: hit.amount, dice: hit.dice! };
       }
       throw new Error("never landed");
     };
     const bare = blow(0);
-    const braced = blow(20);
+    // A shield small enough that what it adds stays under the cap.
+    const braced = blow(10);
     const walled = blow(1000);
     expect(braced.seed).toBe(bare.seed);
     expect(walled.seed).toBe(bare.seed);
@@ -4820,7 +4827,7 @@ describe("the Warden's wall", () => {
     const { max } = damageRange(unit(party().state, "ann"), ABILITIES.bulwark_strike);
     const plus = bare.dice.plus - Math.floor(own * BULWARK.perShield);
     expect(walled.dice.plus - plus).toBe(max + plus);
-    expect(braced.amount - bare.amount).toBe(Math.floor((20 + own) * BULWARK.perShield) - Math.floor(own * BULWARK.perShield));
+    expect(braced.amount - bare.amount).toBe(Math.floor((10 + own) * BULWARK.perShield) - Math.floor(own * BULWARK.perShield));
   });
 
   it("Taunt: 2 AP, 3 turns to wait; every enemy within 2 hexes of the Warden is Taunted by them for 2 of its turns", () => {
@@ -5168,8 +5175,8 @@ describe("Mage weapons", () => {
     for (const id of ["shock", "mend", "slicing_wind", "winds_blessing", "waterbolt"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(tacticOf("lightning_strike").cooldown).toBe(2);
     // Lightning hits harder on the Wet, and a Waterbolt leaves them Wet.
-    expect(tacticOf("shock").against).toEqual({ condition: "wet", pct: 10 });
-    expect(tacticOf("lightning_strike").against).toEqual({ condition: "wet", pct: 10 });
+    expect(tacticOf("shock").against).toEqual({ condition: "wet", pct: 20 });
+    expect(tacticOf("lightning_strike").against).toEqual({ condition: "wet", pct: 20 });
     expect(tacticOf("waterbolt").surface?.kind).toBe("water");
     expect(ABILITIES.lightning_strike.saveOr).toEqual({ effect: "stunned", turns: 1 });
     expect(tacticOf("mend").cost).toBe(ACTION_AP);
@@ -5736,7 +5743,8 @@ describe("Warden weapons", () => {
     const beside = state.units.filter((u) => u.side === "enemy" && adjacent(u.pos, unit(state, "ann").pos)).length;
     expect(beside).toBe(2);
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "stand_strong" });
-    const own = STAND_STRONG.shield + Math.floor(unit(state, "ann").stats!.vit / 4);
+    // 5% more for each point of her Vitality.
+    const own = Math.floor(STAND_STRONG.shield * (1 + STAT_GROWTH * unit(state, "ann").stats!.vit) + 1e-9);
     expect(shieldOf(unit(state, "ann"))).toBe(own + Math.floor((own * STAND_STRONG.perFoePct) / 100) * beside);
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
   });
@@ -5757,7 +5765,7 @@ describe("Warden weapons", () => {
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
     expect(unit(state, "ann").conditions.some((c) => c.kind === "guarded")).toBe(false);
     const grownGuard = tacticFor(unit(state, "ann"), "raise_guard").shield!;
-    expect(grownGuard.shield).toBe(AGAINST_WAVES.shield + Math.floor(unit(state, "ann").stats!.vit / 8));
+    expect(grownGuard.shield).toBe(Math.floor(AGAINST_WAVES.shield * (1 + STAT_GROWTH * unit(state, "ann").stats!.vit) + 1e-9));
     expect(shieldOf(unit(state, "ann"))).toBe(grownGuard.shield);
     const soaked = must(wet, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
     expect(shieldOf(unit(soaked, "ann"))).toBe(grownGuard.shield + Math.floor((grownGuard.shield * grownGuard.waterPct!) / 100 + 1e-9));

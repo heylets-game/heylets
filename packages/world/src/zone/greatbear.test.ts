@@ -27,6 +27,9 @@ function use(name: string, seed: number) {
   return { events, state: ctx.state, bear };
 }
 
+/** Whoever a save that came up a natural 20 kept clear of it entirely, so it was told on nobody of theirs. */
+const clear = (events: ZoneEvent[]) => new Set(events.flatMap((e) => (e.t === "roll" && e.roll.kind === "save" && e.roll.kept === 20 ? [e.roll.id] : [])));
+
 /** Each hero the blow was told on: whether they saved, what they took, and whether it left `effect` on them. */
 function outcomes(events: ZoneEvent[], state: ReturnType<typeof use>["state"], effect: string) {
   return ["ann", "bob", "cal"].flatMap((id) => {
@@ -52,7 +55,7 @@ describe("a Great Bear", () => {
       const { events, state } = use("Rending Cleave", seed);
       expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
       const out = outcomes(events, state, "bleeding");
-      expect(out.map((o) => o.id).sort(), `seed ${seed}`).toEqual(["ann", "bob"]);
+      expect(out.map((o) => o.id).sort(), `seed ${seed}`).toEqual(["ann", "bob"].filter((id) => !clear(events).has(id)));
       for (const o of out) {
         seen.add(o.saved);
         expect(o.amount).toBe(o.rolled);
@@ -67,7 +70,7 @@ describe("a Great Bear", () => {
     for (let seed = 1; seed <= 12; seed++) {
       const { events, state } = use("Thunderous Roar", seed);
       const out = outcomes(events, state, "reeling");
-      expect(out.map((o) => o.id).sort(), `seed ${seed}`).toEqual(["ann", "bob", "cal"]);
+      expect(out.map((o) => o.id).sort(), `seed ${seed}`).toEqual(["ann", "bob", "cal"].filter((id) => !clear(events).has(id)));
       for (const o of out) {
         seen.add(o.saved);
         expect(o.amount).toBe(o.rolled);

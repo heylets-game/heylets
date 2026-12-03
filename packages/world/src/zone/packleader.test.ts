@@ -102,7 +102,8 @@ describe("a Frenzied ally", () => {
       let s = act(state, leader, howl, null).after;
       for (const n of [1, 2]) {
         const { after, events } = act(s, pack[0], wolfBite, "ann", seed * 7 + n);
-        const hit = events.some((e) => e.t === "hit" && e.target === "ann" && e.amount > 0);
+        // Blood drawn by a blow that got through: a weak hit leaves nothing of what it carries.
+        const hit = events.some((e) => e.t === "hit" && e.target === "ann" && e.amount > 0 && !e.dice?.weak);
         expect(bleeding(after, "ann"), `seed ${seed}, attack ${n}`).toBe(bleeding(s, "ann") + (hit ? 1 : 0));
         if (hit) drew++;
         expect(frenzyLeft(after, pack[0]), `seed ${seed}, attack ${n}`).toBe(n === 1 ? 1 : undefined);

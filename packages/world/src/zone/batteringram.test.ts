@@ -34,7 +34,8 @@ describe("a brute's Battering Ram", () => {
     let landed = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const { events, was, now } = charge(seed);
-      const hit = events.some((e) => e.t === "hit" && e.target === "ann");
+      // A hit that got through: a weak one drives nobody back.
+      const hit = events.some((e) => e.t === "hit" && e.target === "ann" && !e.dice?.weak);
       const shoves = events.filter((e) => e.t === "shoved" && e.target === "ann").length;
       if (!hit) {
         expect(now, `seed ${seed}`).toEqual(was);

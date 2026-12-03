@@ -11,13 +11,13 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { ENEMIES } from "../content";
 import type { Biome, Tile } from "../map";
 import { makeRng } from "../rng";
-import { abilityArea, checkAbility, checkCommon, edgeDc, leavesReach, moveLeft, push, shiftInto, shoveBonus, shoveDest } from "./combat";
+import { FALL_DAMAGE, KNOCK_DAMAGE, abilityArea, checkAbility, checkCommon, edgeDc, forceDamage, leavesReach, moveLeft, push, shiftInto, shoveBonus, shoveDest } from "./combat";
 import { strikeReaches } from "./ai";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { attackContext, defenceOf, type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
 import { HEX_DIRS, HEX_ROOM, HIGH_REACH, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, reachFrom, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
-import { ACTION_AP, AP_MAX, AP_TURN, POTION_PCT, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, POTION_DRINK_PCT, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
 import { CRIT_BASE, HERO_ROLLS, rangeFor, rollShown } from "./rules";
 import { SITE_IDS, siteInside, siteOpen } from "./sites";
 import { stepZone } from "./zone";
@@ -530,8 +530,8 @@ describe("a hex is one side's or the other's", () => {
     const knocked = seek(pinned, shove(foe.id), (o) => won(o.events));
     expect(knocked.events).toContainEqual({ t: "shoved", id: "ann", target: foe.id, from: at(6, 6), to: null });
     const hit = got(knocked.events, "hit").find((e) => e.what === "shove")!;
-    // A d4, and 1 more for every 5 of Ann's Strength.
-    expect(hit.dice).toMatchObject({ d: 4, plus: Math.floor(unit(pinned, "ann").stats!.str / 5) });
+    // A knock, 5% more for each point of Ann's Strength.
+    expect(hit.dice).toMatchObject({ ...rangeFor(forceDamage(pinned, KNOCK_DAMAGE, "ann")), plus: 0 });
     expect(unit(knocked.state, foe.id)).toMatchObject({ pos: at(6, 6), hp: 80 - hit.dice!.total });
     expect(has(knocked.state, foe.id, "prone")).toBe(true);
     apart(knocked.state);
@@ -855,7 +855,8 @@ describe("knocked toward a drop", () => {
       expect(over.events).toContainEqual({ t: "fell", id: foe, levels });
       const hit = got(over.events, "hit").find((e) => e.what === "fall")!;
       expect(hit).toMatchObject({ actor: "ann", target: foe });
-      expect(hit.dice).toMatchObject({ ...rangeFor(2.5 * (levels - 1)), plus: 0 });
+      // A fall's damage for each level past the first, 5% more for each point of the shover's Strength.
+      expect(hit.dice).toMatchObject({ ...rangeFor(forceDamage(state, FALL_DAMAGE * (levels - 1), "ann")), plus: 0 });
       checkDice(hit.dice!, `${levels} levels`);
       expect(unit(over.state, foe)).toMatchObject({ pos: at(7, 6), hp: 80 - hit.dice!.total });
       expect(has(over.state, foe, "prone")).toBe(true);
@@ -1235,10 +1236,10 @@ describe("dice told with a blow or a heal", () => {
           checkDice(e.dice, where);
           expect(e.amount, where).toBeLessThanOrEqual(e.dice.total);
         }
-        // A potion drunk is no roll: a quarter of her max HP, no more than she had to gain.
+        // A potion drunk is no roll: a third of her max HP, no more than she had to gain.
         if (e.t === "heal" && e.what === "drink:healing") {
           expect(e.dice, where).toBeUndefined();
-          expect(e.amount, where).toBeLessThanOrEqual(Math.floor((400 * POTION_PCT) / 100));
+          expect(e.amount, where).toBeLessThanOrEqual(Math.floor((400 * POTION_DRINK_PCT) / 100));
           seen.heal++;
         }
         if (e.t !== "hit") continue;
