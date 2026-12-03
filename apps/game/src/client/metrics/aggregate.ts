@@ -91,6 +91,8 @@ export interface Sums {
   kills: number;
   taken: number;
   critTaken: number;
+  weakDealt: number;
+  weakTaken: number;
   absorbed: number;
   healingDone: number;
   overheal: number;
@@ -105,9 +107,9 @@ export interface Sums {
   startHp: number;
   lowestHp: number;
   maxHp: number;
-  attack: UnitTally["attack"];
-  defence: UnitTally["defence"];
-  saves: UnitTally["saves"];
+  attack: Required<UnitTally["attack"]>;
+  defence: Required<UnitTally["defence"]>;
+  saves: Required<UnitTally["saves"]>;
   shovesDone: number;
   shovesTaken: number;
   inflicted: Record<string, number>;
@@ -116,19 +118,20 @@ export interface Sums {
 
 const zeroSums = (): Sums => ({
   units: 0, fights: 0, rounds: 0, turns: 0, actions: 0, reactions: 0, moved: 0, dealt: 0, critDealt: 0, allyDamage: 0, kills: 0, taken: 0, critTaken: 0,
-  absorbed: 0, healingDone: 0, overheal: 0, healingTaken: 0, shieldingDone: 0, shieldingTaken: 0, downs: 0, revives: 0, standing: 0, fled: 0, lostTurns: 0,
+  weakDealt: 0, weakTaken: 0, absorbed: 0, healingDone: 0, overheal: 0, healingTaken: 0, shieldingDone: 0, shieldingTaken: 0, downs: 0, revives: 0, standing: 0, fled: 0, lostTurns: 0,
   startHp: 0, lowestHp: 0, maxHp: 0,
-  attack: { made: 0, hit: 0, missed: 0, crit: 0, fumble: 0, adv: 0, dis: 0, bonusSum: 0, vsSum: 0 },
-  defence: { against: 0, hitBy: 0, missedBy: 0, critBy: 0, bonusSum: 0 },
-  saves: { rolled: 0, passed: 0, bonusSum: 0, vsSum: 0, forced: 0, forcedPassed: 0 },
+  attack: { made: 0, hit: 0, missed: 0, weak: 0, crit: 0, fumble: 0, adv: 0, dis: 0, bonusSum: 0, vsSum: 0 },
+  defence: { against: 0, hitBy: 0, missedBy: 0, weakBy: 0, critBy: 0, bonusSum: 0 },
+  saves: { rolled: 0, passed: 0, nat1: 0, nat20: 0, bonusSum: 0, vsSum: 0, forced: 0, forcedPassed: 0 },
   shovesDone: 0, shovesTaken: 0, inflicted: {}, received: {},
 });
 
 const addRecord = (to: Record<string, number>, from: Record<string, number>) => {
   for (const [k, n] of Object.entries(from)) to[k] = (to[k] ?? 0) + n;
 };
-const addNums = <T extends Record<string, number>>(to: T, from: T) => {
-  for (const k of Object.keys(from) as (keyof T)[]) (to[k] as number) += from[k] as number;
+/** Adds each number of `from` into `to`; one missing from `from` (a record from before it was kept) adds nothing. */
+const addNums = <T extends Record<string, number>>(to: T, from: Partial<T>) => {
+  for (const k of Object.keys(from) as (keyof T)[]) (to[k] as number) += (from[k] as number | undefined) ?? 0;
 };
 
 function addUnit(s: Sums, seen: Seen, fights: Set<string>): void {
@@ -137,7 +140,7 @@ function addUnit(s: Sums, seen: Seen, fights: Set<string>): void {
   fights.add(seen.fight.id);
   s.fights = fights.size;
   s.rounds += seen.rounds;
-  for (const k of ["turns", "actions", "reactions", "moved", "dealt", "critDealt", "allyDamage", "kills", "taken", "critTaken", "absorbed", "healingDone", "overheal", "healingTaken", "shieldingDone", "shieldingTaken", "downs", "revives", "startHp", "lowestHp", "maxHp"] as const) s[k] += u[k] ?? 0;
+  for (const k of ["turns", "actions", "reactions", "moved", "dealt", "critDealt", "allyDamage", "kills", "taken", "critTaken", "weakDealt", "weakTaken", "absorbed", "healingDone", "overheal", "healingTaken", "shieldingDone", "shieldingTaken", "downs", "revives", "startHp", "lowestHp", "maxHp"] as const) s[k] += u[k] ?? 0;
   if (u.downRound === null && !u.fled) s.standing += 1;
   if (u.fled) s.fled += 1;
   s.lostTurns += Object.values(u.lostTurns ?? {}).reduce((a, b) => a + b, 0);
@@ -191,7 +194,9 @@ export const UNIT_COLUMNS: Column<Sums>[] = [
   { id: "dmgRound", label: "Dmg/round", title: "HP taken off the other side, a round in the fight", value: (s) => per(s.dealt, s.rounds), fmt: "dec" },
   { id: "dmgTurn", label: "Dmg/turn", title: "HP taken off the other side, a turn taken", value: (s) => per(s.dealt, s.turns), fmt: "dec" },
   { id: "critShare", label: "Crit dmg %", title: "Share of its damage that came on crits", value: (s) => per(s.critDealt, s.dealt), fmt: "pct" },
-  { id: "hit", label: "Hit %", title: "Attack rolls that hit", value: (s) => per(s.attack.hit, s.attack.made), fmt: "pct" },
+  { id: "weakShare", label: "Weak dmg %", title: "Share of its damage that landed weakly (attacks that missed their roll, saves made against it)", value: (s) => per(s.weakDealt, s.dealt), fmt: "pct" },
+  { id: "hit", label: "Hit %", title: "Attack rolls that made their roll (crits among them)", value: (s) => per(s.attack.hit, s.attack.made), fmt: "pct" },
+  { id: "weak", label: "Weak hit %", title: "Attack rolls that missed their roll but still landed a weak hit", value: (s) => per(s.attack.weak, s.attack.made), fmt: "pct" },
   { id: "crit", label: "Crit %", title: "Attack rolls that crit", value: (s) => per(s.attack.crit, s.attack.made), fmt: "pct" },
   { id: "fumble", label: "Nat 1 %", title: "Attack rolls that came up 1", value: (s) => per(s.attack.fumble, s.attack.made), fmt: "pct" },
   { id: "attacks", label: "Attacks/turn", title: "Attack rolls made, a turn", value: (s) => per(s.attack.made, s.turns), fmt: "dec" },
@@ -203,12 +208,16 @@ export const UNIT_COLUMNS: Column<Sums>[] = [
   { id: "takenFight", label: "Taken/fight", title: "HP lost, a fight", value: (s) => per(s.taken, s.units), fmt: "dec" },
   { id: "takenRound", label: "Taken/round", title: "HP lost, a round in the fight", value: (s) => per(s.taken, s.rounds), fmt: "dec" },
   { id: "critTaken", label: "Crit taken %", title: "Share of the HP it lost that came on crits", value: (s) => per(s.critTaken, s.taken), fmt: "pct" },
-  { id: "dodge", label: "Missed by %", title: "Attack rolls at it that missed", value: (s) => per(s.defence.missedBy, s.defence.against), fmt: "pct" },
+  { id: "weakTaken", label: "Weak taken %", title: "Share of the HP it lost that landed weakly (attacks that missed their roll, saves it made)", value: (s) => per(s.weakTaken, s.taken), fmt: "pct" },
+  { id: "dodge", label: "Missed by %", title: "Attack rolls at it that missed their roll (weak hits among them)", value: (s) => per(s.defence.missedBy, s.defence.against), fmt: "pct" },
+  { id: "weakBy", label: "Weak hit by %", title: "Attack rolls at it that missed their roll but still landed a weak hit", value: (s) => per(s.defence.weakBy, s.defence.against), fmt: "pct" },
   { id: "critBy", label: "Crit by %", title: "Attack rolls at it that crit", value: (s) => per(s.defence.critBy, s.defence.against), fmt: "pct" },
   { id: "against", label: "Attacked/round", title: "Attack rolls made at it, a round", value: (s) => per(s.defence.against, s.rounds), fmt: "dec" },
   { id: "hitAgainst", label: "Hit vs it", title: "Average bonus of the attack rolls made at it", value: (s) => per(s.defence.bonusSum, s.defence.against), fmt: "dec" },
   { id: "absorbed", label: "Shield took/fight", title: "Damage its shield (Bolstered) took instead of HP, a fight", value: (s) => per(s.absorbed, s.units), fmt: "dec" },
-  { id: "save", label: "Save %", title: "Saves it made", value: (s) => per(s.saves.passed, s.saves.rolled), fmt: "pct" },
+  { id: "save", label: "Save %", title: "Saves it made (taking a weak share of any damage, or none on a natural 20)", value: (s) => per(s.saves.passed, s.saves.rolled), fmt: "pct" },
+  { id: "saveNat20", label: "Save nat 20 %", title: "Its saves that came up 20, taking nothing", value: (s) => per(s.saves.nat20, s.saves.rolled), fmt: "pct" },
+  { id: "saveNat1", label: "Save nat 1 %", title: "Its saves that came up 1, taking a critical", value: (s) => per(s.saves.nat1, s.saves.rolled), fmt: "pct" },
   { id: "saveBonus", label: "Save bonus", title: "Average bonus on its saves", value: (s) => per(s.saves.bonusSum, s.saves.rolled), fmt: "dec" },
   { id: "dcFaced", label: "DC faced", title: "Average difficulty of the saves it rolled", value: (s) => per(s.saves.vsSum, s.saves.rolled), fmt: "dec" },
   { id: "forced", label: "Saves forced", title: "Saves it made others roll", value: (s) => s.saves.forced, fmt: "int" },
@@ -246,7 +255,7 @@ export interface AbilityRow {
 }
 
 const zeroAbility = (name: string): AbilityTally => ({
-  name, uses: 0, attacks: 0, hits: 0, misses: 0, crits: 0, fumbles: 0, damage: 0, critDamage: 0, instances: 0, biggest: 0, rolled: 0, absorbed: 0,
+  name, uses: 0, attacks: 0, hits: 0, misses: 0, weak: 0, crits: 0, fumbles: 0, damage: 0, critDamage: 0, instances: 0, weakDamage: 0, weakInstances: 0, biggest: 0, rolled: 0, absorbed: 0,
   allyDamage: 0, healing: 0, overheal: 0, shielding: 0, saves: 0, saved: 0, kills: 0, conditions: {},
 });
 
@@ -265,7 +274,7 @@ export function groupAbilities(seen: readonly Seen[], side: "hero" | "enemy", by
       let row = rows.get(key);
       if (!row) rows.set(key, (row = { key: id, label: a.name, group: g.key, groupLabel: g.label, side, units: 0, groupDealt: 0, a: zeroAbility(a.name) }));
       const t = row.a;
-      for (const k of ["uses", "attacks", "hits", "misses", "crits", "fumbles", "damage", "critDamage", "instances", "rolled", "absorbed", "allyDamage", "healing", "overheal", "shielding", "saves", "saved", "kills"] as const) t[k] += a[k] ?? 0;
+      for (const k of ["uses", "attacks", "hits", "misses", "weak", "crits", "fumbles", "damage", "critDamage", "instances", "weakDamage", "weakInstances", "rolled", "absorbed", "allyDamage", "healing", "overheal", "shielding", "saves", "saved", "kills"] as const) t[k] += a[k] ?? 0;
       t.biggest = Math.max(t.biggest, a.biggest ?? 0);
       addRecord(t.conditions, a.conditions ?? {});
     }
@@ -284,13 +293,16 @@ export const ABILITY_COLUMNS: Column<AbilityRow>[] = [
   { id: "damage", label: "Damage", title: "HP it took off the other side, in all (over time too)", value: (r) => r.a.damage, fmt: "int" },
   { id: "share", label: "Dmg share %", title: "Of all the group's damage, what this did", value: (r) => per(r.a.damage, r.groupDealt), fmt: "pct" },
   { id: "dmgUse", label: "Dmg/use", title: "HP it took off the other side, a use", value: (r) => per(r.a.damage, r.a.uses), fmt: "dec" },
-  { id: "dmgHit", label: "Dmg/hit", title: "HP a hit that did harm took", value: (r) => per(r.a.damage, r.a.instances), fmt: "dec" },
+  { id: "dmgHit", label: "Dmg/hit", title: "HP a full or critical hit that did harm took (weak landings left out)", value: (r) => per(r.a.damage - (r.a.weakDamage ?? 0), r.a.instances - (r.a.weakInstances ?? 0)), fmt: "dec" },
+  { id: "weakHit", label: "Weak dmg/hit", title: "HP a weak landing that did harm took (an attack that missed its roll, a save made)", value: (r) => per(r.a.weakDamage ?? 0, r.a.weakInstances ?? 0), fmt: "dec" },
   { id: "biggest", label: "Biggest", title: "The most HP one hit took", value: (r) => r.a.biggest, fmt: "int" },
-  { id: "hits", label: "Hits/use", title: "Hits that did harm, a use (more than 1: it hits several)", value: (r) => per(r.a.instances, r.a.uses), fmt: "dec" },
-  { id: "hit", label: "Hit %", title: "Its attack rolls that hit", value: (r) => per(r.a.hits, r.a.attacks), fmt: "pct" },
+  { id: "hits", label: "Hits/use", title: "Hits that did harm, weak ones among them, a use (more than 1: it hits several)", value: (r) => per(r.a.instances, r.a.uses), fmt: "dec" },
+  { id: "hit", label: "Hit %", title: "Its attack rolls that made their roll (crits among them)", value: (r) => per(r.a.hits, r.a.attacks), fmt: "pct" },
+  { id: "weak", label: "Weak hit %", title: "Its attack rolls that missed their roll but still landed a weak hit", value: (r) => per(r.a.weak ?? 0, r.a.attacks), fmt: "pct" },
   { id: "crit", label: "Crit %", title: "Its attack rolls that crit", value: (r) => per(r.a.crits, r.a.attacks), fmt: "pct" },
   { id: "critShare", label: "Crit dmg %", title: "Share of its damage that came on crits", value: (r) => per(r.a.critDamage, r.a.damage), fmt: "pct" },
-  { id: "rolled", label: "Rolled/hit", title: "What its dice came to, a hit (before shields, guards, halving and overkill)", value: (r) => per(r.a.rolled, r.a.instances), fmt: "dec" },
+  { id: "weakShare", label: "Weak dmg %", title: "Share of its damage that landed weakly", value: (r) => per(r.a.weakDamage ?? 0, r.a.damage), fmt: "pct" },
+  { id: "rolled", label: "Rolled/hit", title: "What was rolled for it, a full or critical hit (before shields, guards and overkill)", value: (r) => per(r.a.rolled, r.a.instances - (r.a.weakInstances ?? 0)), fmt: "dec" },
   { id: "absorbed", label: "Shields took", title: "Of what it dealt, what shields (Bolstered) took", value: (r) => r.a.absorbed, fmt: "int" },
   { id: "saves", label: "Saves forced", title: "Saves it made others roll", value: (r) => r.a.saves, fmt: "int" },
   { id: "saveFail", label: "Save fail %", title: "Of the saves it forced, those failed", value: (r) => per(r.a.saves - r.a.saved, r.a.saves), fmt: "pct" },
@@ -375,7 +387,7 @@ export function unitsCsv(rows: readonly FightRow[]): string {
   return toCsv([...FIGHT_HEAD, "rounds_alive", ...COMPANION_HEAD, ...keys], flat.map((r) => [...fightCells(r.f), r.rounds, ...companionCells(r.f, r.raw), ...keys.map((k) => r.u[k])]));
 }
 
-const ABILITY_KEYS = ["uses", "attacks", "hits", "misses", "crits", "fumbles", "damage", "critDamage", "instances", "biggest", "rolled", "absorbed", "allyDamage", "healing", "overheal", "shielding", "saves", "saved", "kills", "conditions"] as const;
+const ABILITY_KEYS = ["uses", "attacks", "hits", "misses", "weak", "crits", "fumbles", "damage", "critDamage", "instances", "weakDamage", "weakInstances", "biggest", "rolled", "absorbed", "allyDamage", "healing", "overheal", "shielding", "saves", "saved", "kills", "conditions"] as const;
 
 /** One row a unit's ability a fight: for a spreadsheet. Each row has the unit's stats and gear, as its Units CSV row does. */
 export function abilitiesCsv(rows: readonly FightRow[]): string {

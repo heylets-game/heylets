@@ -184,7 +184,7 @@ function FightUnits({ fight }: { fight: FightRow }) {
     <table className="metrics-table metrics-inner">
       <thead>
         <tr>
-          {["Unit", "Level / tier", "HP", "Dealt", "Taken", "Shield took", "Healed", "Shield given", "Attacks hit", "Crits", "Saves made", "Kills", "Turns", "Down in round", "What it used"].map((h, i) => (
+          {["Unit", "Level / tier", "HP", "Dealt", "Taken", "Shield took", "Healed", "Shield given", "Attacks hit", "Weak hits", "Crits", "Saves made", "Kills", "Turns", "Down in round", "What it used"].map((h, i) => (
             <th key={h} className={i === 0 ? "stick" : undefined}>{h}</th>
           ))}
         </tr>
@@ -201,6 +201,7 @@ function FightUnits({ fight }: { fight: FightRow }) {
             <td>{u.healingDone}</td>
             <td>{u.shieldingDone}</td>
             <td>{`${u.attack.hit}/${u.attack.made}`}</td>
+            <td>{u.attack.weak ?? ""}</td>
             <td>{u.attack.crit}</td>
             <td>{`${u.saves.passed}/${u.saves.rolled}`}</td>
             <td>{u.kills}</td>
