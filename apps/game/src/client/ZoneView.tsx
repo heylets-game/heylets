@@ -271,7 +271,7 @@ const AHEAD_WAIT_MS = 6000;
 /** The shimmer of a blink through Phase Treads, and the hexes only a blink reaches. */
 const PHASE_COLOR = "#b98cff";
 
-const CAUSES = new Set<ZoneEvent["t"]>(["stood", "reeled", "used", "moved", "jumped", "blinked", "shoved", "reaction", "turn", "round", "fight_start", "fight_end"]);
+const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "used", "moved", "jumped", "blinked", "shoved", "reaction", "turn", "round", "fight_start", "fight_end"]);
 
 /**
  * Which events land on several at once, and which is the last of its run. What comes of one thing done
@@ -396,6 +396,9 @@ function involved(ev: ZoneEvent): string[] {
  */
 const ARRIVE_MAX_MS = 4000;
 
+/** How long the view is given to go over to a hero whose turn begins with something of its own (a Healing Aura), in ms. */
+const BEGIN_PAN_MS = 450;
+
 /** How long the camera is given to pan over to the alarm bell before it is seen to ring, in ms. */
 const BELL_PAN_MS = 500;
 
@@ -519,8 +522,7 @@ function shotFloor(canvas: HTMLCanvasElement | undefined): number | undefined {
 }
 
 /**
- * Which events are a turn that is only a far-off enemy walking. An enemy's turn has no `turn` event of its own
- * (the rules send one only when a hero's comes up), so it is told by what the enemy does: a walk (one `moved`, or
+ * Which events are a turn that is only a far-off enemy walking. It is told by what the enemy does: a walk (one `moved`, or
  * several on end) by an enemy that ends far from every hero, when it did nothing before the walk and what follows
  * is somebody else's doing, so nothing came of it either. `where` gives where each unit stands at the end of what
  * is being shown.
@@ -539,18 +541,22 @@ function marches(events: ZoneEvent[], where: { id: string; side: string; pos: He
   for (let i = 0; i < events.length; ) {
     const ev = events[i];
     if (ev.t !== "moved") {
-      last = ev.t === "turn" || ev.t === "round" || ev.t === "fight_start" ? null : (doer(ev) ?? last);
+      last = ev.t === "turn" || ev.t === "began" || ev.t === "round" || ev.t === "fight_start" ? null : (doer(ev) ?? last);
       i += 1;
       continue;
     }
     let end = i + 1;
     while (end < events.length && events[end].t === "moved" && doer(events[end]) === ev.id) end++;
     const after = events[end];
-    const alone = last !== ev.id && (!after || after.t === "turn" || after.t === "round" || after.t === "fight_end" || (doer(after) !== null && doer(after) !== ev.id));
+    const alone = last !== ev.id && (!after || after.t === "turn" || after.t === "began" || after.t === "round" || after.t === "fight_end" || (doer(after) !== null && doer(after) !== ev.id));
     if (alone && far(ev.id)) for (let k = i; k < end; k++) out[k] = true;
     last = ev.id;
     i = end;
   }
+  // The start of a marcher's turn, with nothing coming of it before it sets off, is part of its march.
+  events.forEach((ev, i) => {
+    if (ev.t === "began" && out[i + 1] && doer(events[i + 1]) === ev.id) out[i] = true;
+  });
   return out;
 }
 /** A wave on its way: who sent it from where, when on the playback's timeline, and when it really set off. */
@@ -979,15 +985,18 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       /** The unit makes its gesture (a cast, or a bow drawn), and `go`, what leaves its hand, runs as the gesture ends: at once with no view to draw it. */
       const cast = (id: string, name: string, x: number, z: number, go: () => void, thrown = false) => (view ? view.cast(id, name, x, z, go, thrown) : go());
       const reacts = ev.t === "used" && ev.id === reacting;
-      if (ev.t === "stood" || ev.t === "reeled" || ev.t === "moved" || ev.t === "used" || ev.t === "jumped" || ev.t === "blinked") reacting = null;
-      if ((ev.t === "stood" || ev.t === "reeled" || ev.t === "moved" || ev.t === "used" || ev.t === "jumped" || ev.t === "blinked") && !reacts && next.encounter?.order.includes(ev.id)) {
-        // An enemy's turn has no event of its own: it begins with the first thing that enemy does. So the pace of
-        // turns is kept here: a beat after the last thing the one before it did, its turn is announced, and a beat
-        // more before it acts. (Not for one marching in from afar, and not for a hero, whose player sets the pace.)
+      const doing = ev.t === "began" || ev.t === "stood" || ev.t === "reeled" || ev.t === "moved" || ev.t === "used" || ev.t === "jumped" || ev.t === "blinked";
+      if (doing) reacting = null;
+      if (doing && !reacts && next.encounter?.order.includes(ev.id)) {
+        // A turn begins with its `began`, before anything its start does (a Healing Aura, the ground). So the pace of
+        // an enemy's turns is kept here: a beat after the last thing the one before it did, its turn is announced, and
+        // a beat more before anything of it is shown. (Not for one marching in from afar, and not for a hero, whose player sets the pace.)
         const fresh = ev.id !== acting && !marching[i] && find(ev.id)?.side === "enemy";
         if (fresh && acting !== null) at += TURN_END_BEAT;
         nowActing(ev.id, marching[i]);
         if (fresh) at += TURN_BEAT;
+        // A hero's turn beginning with something of its own (a Healing Aura, the ground): the view goes to them first.
+        else if (ev.t === "began" && !marching[i] && find(ev.id)?.side === "hero" && events[i + 1] && !CAUSES.has(events[i + 1].t)) at += BEGIN_PAN_MS;
       }
       /** How many of this walk's first hexes were shown ahead of the answer, and are walked (or being walked) already. */
       const already = ev.t === "moved" && walked && ev.id === walked.unit ? (walked.shown.get(i) ?? 0) : 0;

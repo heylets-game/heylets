@@ -794,6 +794,7 @@ function onStep(ctx: Ctx, unit: Unit, flush: () => void): boolean {
 
 /** Start a unit's turn: its conditions and the ground act on it, and it gets its budget. False if it has no turn to take. */
 function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
+  ctx.events.push({ t: "began", id: unit.id });
   // A new turn of its own: the fields it is in may catch it again.
   delete unit.caughtBy;
   // What it left on others until its next turn (a Coral Ward) is over.
