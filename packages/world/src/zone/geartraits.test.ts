@@ -213,14 +213,14 @@ describe("what gear keeps off", () => {
     const u = ann(state, at(4, 6), { clear_head: 1 });
     const ctx = ctxOf(state);
     for (const against of ["stunned", "reeling"] as const) {
-      const r = saveRoll(ctx, u, "vit", 12, "Resist", { against });
+      const r = saveRoll(ctx, u, 12, "Resist", { against });
       expect(r.adv).toBe(1);
       expect(r.advWhy).toContain("Clear head");
     }
-    expect(saveRoll(ctx, u, "vit", 12, "Resist", { against: "slowed" }).adv).toBe(0);
-    expect(saveRoll(ctx, u, "vit", 12, "Resist").adv).toBe(0);
+    expect(saveRoll(ctx, u, 12, "Resist", { against: "slowed" }).adv).toBe(0);
+    expect(saveRoll(ctx, u, 12, "Resist").adv).toBe(0);
     delete u.traits;
-    expect(saveRoll(ctx, u, "vit", 12, "Resist", { against: "stunned" }).adv).toBe(0);
+    expect(saveRoll(ctx, u, 12, "Resist", { against: "stunned" }).adv).toBe(0);
     // It no longer keeps a Stun off by itself.
     inAFight(state, "ann");
     addCondition(ctx, u, "stunned", 2);
@@ -334,15 +334,15 @@ describe("traits that better a first roll, heals and range", () => {
     let state = board();
     const u = ann(state, at(5, 6), { resolute: 1 });
     foe(state, at(8, 6), "bandit");
-    expect(saveRoll(ctxOf(state), u, "vit", 12, "Resist").adv).toBe(0);
+    expect(saveRoll(ctxOf(state), u, 12, "Resist").adv).toBe(0);
     state = fight(state);
     const ctx = ctxOf(state);
-    const first = saveRoll(ctx, u, "vit", 12, "Resist");
+    const first = saveRoll(ctx, u, 12, "Resist");
     expect(first.adv).toBe(1);
     expect(first.advWhy).toContain("Resolute");
-    expect(saveRoll(ctx, u, "vit", 12, "Resist").adv).toBe(0);
+    expect(saveRoll(ctx, u, 12, "Resist").adv).toBe(0);
     state.encounter!.round += 1;
-    expect(saveRoll(ctx, u, "vit", 12, "Resist").adv).toBe(1);
+    expect(saveRoll(ctx, u, 12, "Resist").adv).toBe(1);
   });
 
   it("Healer: Ann's heals do her trait's percent more, shown in the dice", () => {

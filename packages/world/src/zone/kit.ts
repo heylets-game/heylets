@@ -695,54 +695,6 @@ export function reactionStrike(abilities: string[]): string {
  */
 
 
-/** The stat that shrugs off each condition. */
-export const SAVE_STAT: Record<Condition, StatKey> = {
-  bleeding: "vit",
-  burning: "agi",
-  stunned: "vit",
-  guarded: "vit",
-  taunting: "vit",
-  slowed: "str",
-  hasted: "agi",
-  fumbling: "int_stat",
-  exposed: "agi",
-  sundered: "str",
-  memento_mori: "int_stat",
-  reeling: "vit",
-  weakened: "vit",
-  poisoned: "vit",
-  prone: "agi",
-  wet: "agi",
-  beacon: "vit",
-  mending: "vit",
-  bolstered: "vit",
-  invisible: "agi",
-  contraband: "agi",
-  regenerating: "vit",
-  rejuvenating: "vit",
-  rallied: "int_stat",
-  coral_armor: "vit",
-  lively_shanty: "int_stat",
-  dour_shanty: "int_stat",
-  windgod_shanty: "int_stat",
-  inspired: "int_stat",
-  guiding_light: "int_stat",
-  north_star: "int_stat",
-  charted: "int_stat",
-  taunted: "int_stat",
-  drowning: "vit",
-  drowning_curse: "vit",
-  black_spot: "int_stat",
-  red_sky: "int_stat",
-  tailwind: "agi",
-  lucky: "dex",
-  frenzied: "int_stat",
-  slowing_field: "vit",
-  blizzard_aura: "vit",
-  fettered: "str",
-  heartwood: "str",
-  coral_ward: "vit",
-};
 
 const info = (kind: EffectKind, blurb: string) => ({ name: EFFECT_INFO[kind].name, color: EFFECT_INFO[kind].color, blurb });
 
@@ -917,7 +869,7 @@ export interface ThrowableDef {
   drinkPct?: number;
   /** Can be drunk instead of thrown, for 1 AP: its healing, in full, for the drinker alone. */
   drink?: boolean;
-  /** Left on everyone caught in it who fails the Agility save. */
+  /** Left on everyone caught in it who fails the save. */
   condition?: { kind: Condition; rounds: number };
   /** A torch: lit and held in the off hand instead of drunk, and thrown it lies burning where it lands (light.ts). */
   light?: boolean;
@@ -1147,10 +1099,10 @@ export const ENEMY_WHIM = 0.35;
 export const ENEMY_EDGE = 0;
 
 /**
- * What the save against an enemy's ability must reach before its potency is added. High enough that a hero in common
- * gear, which adds 6 to 8 to their saves, fails between one in four and two in five.
+ * What the save against an enemy's ability must reach before its potency is added: a hero saves with what their gear
+ * adds alone, 4 to 6 in common gear (2026-12-02: lowered by 2 as heroes' own flat +2 to saves went).
  */
-export const ENEMY_SAVE_DC = 13;
+export const ENEMY_SAVE_DC = 11;
 
 /** What a hero must reach to save against an enemy's ability. */
 export const strikeDc = (strike: { potency: number }): number => ENEMY_SAVE_DC + strike.potency;

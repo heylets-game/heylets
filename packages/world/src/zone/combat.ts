@@ -14,7 +14,7 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { modsOf } from "./mods";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, d20, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
@@ -221,7 +221,8 @@ export const EDGE_DC = 12;
 export function edgeDc(by: Unit | undefined): number {
   if (!by) return EDGE_DC;
   if (by.side === "hero") return HERO_ROLLS.saveDc;
-  return 10 + enemySave(by.kind) + ENEMY_EDGE;
+  // 8: 2 under the 10 it was, as heroes' own flat +2 to saves went (2026-12-02).
+  return 8 + enemySave(by.kind) + ENEMY_EDGE;
 }
 
 /**
@@ -278,7 +279,7 @@ export function shift(ctx: Ctx, target: Unit, dest: HexPos, by: string, dc?: num
     const vs = dc ?? edgeDc(unitById(state, by));
     const down = [has(target, "prone") && "Prone", has(target, "stunned") && "Stunned"].filter((w): w is string => !!w);
     const { adv, advWhy, cancelled } = advantageOf([...(boss ? ["Boss"] : []), ...firstSave(ctx.state, target)], down);
-    const roll = d20(ctx.rng, { kind: "save", id: target.id, label: "Catch the edge", bonus: saveBonus(target, "agi"), vs, adv, ...momentOf({ mods: saveMods(target), advWhy, cancelled }) });
+    const roll = d20(ctx.rng, { kind: "save", id: target.id, label: "Catch the edge", bonus: saveBonus(target), vs, adv, ...momentOf({ mods: saveMods(target), advWhy, cancelled }) });
     ctx.events.push({ t: "roll", roll });
     if (roll.ok) {
       ctx.events.push({ t: "held", id: target.id, at: dest });
@@ -339,8 +340,8 @@ function drainInto(ctx: Ctx, user: Unit, dealt: number, drain: Drain | undefined
 interface SplashSpec {
   /** What it does to one beside the target, in full: rolled for each. */
   roll: () => Rolled;
-  /** They may save against it (with this stat, against this DC), or it lands in full. */
-  save?: { stat: StatKey; dc: number; label: string };
+  /** They may save against it (against this DC), or it lands in full. */
+  save?: { dc: number; label: string };
   /** Who did it and with what. `splash`: it is logged as the shock of a blow on someone beside its target, not a blow at them. */
   blow: Blow;
   /** The nearest to the target that counts as beside it: 1 leaves out one on the very same hex, 0 does not. */
@@ -886,7 +887,7 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, how: { hit
   if (target.down) return;
   const effect = savesAgainst(def.saveOr, def.bySave);
   if (effect && how.hit !== "weak") {
-    const saved = how.saved ?? landing(saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit), `Resist ${def.name}`, { against: effect }));
+    const saved = how.saved ?? landing(saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { against: effect }));
     inflictAll(ctx, target, saveLeaves(unit, def, saved), unit);
   }
   inflictAll(ctx, target, hitLeaves(unit, def, how.hit ?? how.saved ?? "full"), unit);
@@ -957,9 +958,9 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   drainInto(ctx, unit, dealt, def.drain, def.id);
   afflict(ctx, unit, def, target, { hit: landed });
   if (!gotThrough(landed)) return false;
-  if (tactic.guide && !target.down && (!tactic.guideSave || !saveRoll(ctx, target, SAVE_STAT.guiding_light, saveDc(unit), `Resist ${def.name}`).ok)) addCondition(ctx, target, "guiding_light", tactic.guide);
-  if (tactic.drowns && !target.down && !saveRoll(ctx, target, SAVE_STAT.drowning, saveDc(unit), `Resist ${def.name}`).ok) drown(ctx, target, tactic.drowns, saveDc(unit));
-  if (tactic.goad && !target.down && !saveRoll(ctx, target, SAVE_STAT.taunted, saveDc(unit), `Resist ${def.name}`).ok) {
+  if (tactic.guide && !target.down && (!tactic.guideSave || !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`).ok)) addCondition(ctx, target, "guiding_light", tactic.guide);
+  if (tactic.drowns && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`).ok) drown(ctx, target, tactic.drowns, saveDc(unit));
+  if (tactic.goad && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`).ok) {
     tauntBy(ctx, target, tactic.goad, unit.id);
   }
   if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning", 1, { tick: tactic.kindleLit });
@@ -979,7 +980,7 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
 /** Binding Kelp: no blow and no roll to hit, but the enemy saves or is held: Slowed, or Stunned if it stands in water. */
 function bind(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, turns: { slowed: number; stunned: number }): boolean {
   const effect = inWater(ctx.state, target) ? "stunned" : "slowed";
-  if (!saveRoll(ctx, target, SAVE_STAT[effect], saveDc(unit), `Resist ${def.name}`, { against: effect }).ok) addCondition(ctx, target, effect, turns[effect]);
+  if (!saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { against: effect }).ok) addCondition(ctx, target, effect, turns[effect]);
   return true;
 }
 
@@ -1205,7 +1206,7 @@ function useSingle({ ctx, unit, def, tactic, aim, wasUnseen }: AbilityUse): bool
   } else landed = strike(ctx, unit, def, tactic, target);
   // Knocked back unless it saves (Peal), or at once (Roar of Thunder).
   let shoved = landed && !!tactic.knockback && !target.down;
-  if (shoved && tactic.knockSave) shoved = !saveRoll(ctx, target, "str", saveDc(unit), `Resist ${def.name}`).ok;
+  if (shoved && tactic.knockSave) shoved = !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`).ok;
   if (shoved) knockBack(ctx, unit, target, tactic.knockback ?? 0, def.stat);
   if (landed && tactic.pull && !target.down) pull(ctx, unit, target, tactic.pull, def.stat);
   if (tactic.steal && landed) pocket(ctx, unit, target, tactic.steal.gold);
@@ -1229,7 +1230,7 @@ function useSweep({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean
   const dice = rollDamage(ctx, unit, damageRange(unit, def));
   const rolled = dice.total;
   saveAgainst(ctx, swept, {
-    stat: "agi", dc: saveDc(unit), label: def.name, dice,
+    dc: saveDc(unit), label: def.name, dice,
     more: (victim) => [...(tactic.vsWet && has(victim, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []), ...againstMods(tactic, victim, rolled)],
     blow: { actor: unit.id, what: def.id },
     after: (victim, how) => {
@@ -1290,7 +1291,7 @@ function useChain({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
     const dice = rollDamage(ctx, unit, damageRange(unit, def));
     const reached = chain.filter((u) => !u.down);
     saveAgainst(ctx, reached, {
-      stat: "agi", dc: saveDc(unit), label: def.name, dice,
+      dc: saveDc(unit), label: def.name, dice,
       more: (victim) => againstMods(tactic, victim, dice.total),
       blow: { actor: unit.id, what: def.id },
       after: (victim, how) => afflict(ctx, unit, def, victim, { saved: how }),
@@ -1319,7 +1320,7 @@ function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean 
   const dice = rollDamage(ctx, unit, damageRange(unit, def), [{ name: "Chorus", n: (tactic.chorus ?? 0) * voices }]);
   const rolled = dice.total;
   saveAgainst(ctx, inIt, {
-    stat: "agi", dc: saveDc(unit), label: def.name, dice,
+    dc: saveDc(unit), label: def.name, dice,
     more: (victim) => [...(tactic.vsWet && has(victim, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []), ...againstMods(tactic, victim, rolled)],
     blow: { actor: unit.id, what: def.id },
     after: (victim, how) => {
@@ -1775,7 +1776,7 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
     }
     const effect = savesAgainst(strike.saveOr, strike.kit.bySave);
     if (unit.down || !effect) continue;
-    const saved = landing(saveRoll(ctx, unit, SAVE_STAT[effect], strikeDc(strike), `Resist ${strike.name}`, { against: effect }));
+    const saved = landing(saveRoll(ctx, unit, strikeDc(strike), `Resist ${strike.name}`, { against: effect }));
     for (const leave of leavesOn(strike.saveOr, strike.kit.bySave, saved)) {
       const had = has(unit, leave.effect);
       inflictAll(ctx, unit, [leave]);
@@ -1815,13 +1816,13 @@ function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | 
   const leave = (victim: Unit, saved?: Landed) => {
     // Nothing it leaves takes hold on one out of the fight (engine.ts takesHold), so they are asked for no save.
     if (victim.down || !effect || !inPlay(ctx, victim)) return;
-    const how = saved ?? landing(saveRoll(ctx, victim, SAVE_STAT[effect], dc, `Resist ${attack.name}`, { against: effect }));
+    const how = saved ?? landing(saveRoll(ctx, victim, dc, `Resist ${attack.name}`, { against: effect }));
     inflictAll(ctx, victim, leavesOn(attack.saveOr, attack.kit.bySave, how));
     if (attack.kit.tether && gotThrough(how)) fetter(ctx, victim, attack.kit.tether, enemy);
   };
   // Everyone it catches saves against it, and is left what it leaves by how they did.
   const blast = (victims: readonly Unit[]) =>
-    saveAgainst(ctx, victims, { stat: "agi", dc, label: attack.name, dice: rollShown(ctx.rng, attack.dice), blow, after: leave });
+    saveAgainst(ctx, victims, { dc, label: attack.name, dice: rollShown(ctx.rng, attack.dice), blow, after: leave });
   // An Earthquake: the ground round it shakes now, and is left cracked to heave again as its next turn begins.
   if (attack.kit.aftershock) {
     makeQuake(ctx, enemy, quakeHexes(state, span(enemy), ENEMY_BURST), attack.name, attack.dice, dc, attack.kit.aftershock, attack.id);
@@ -1870,8 +1871,8 @@ function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | 
   // One that is only saved against (`saves`): no roll to hit. They save against what it leaves (Agility, if it leaves
   // nothing), a success taking a weak hit; on a failure, all of it and what it leaves.
   if (attack.kit.saves) {
-    const save = { stat: effect ? SAVE_STAT[effect] : ("agi" as const), dc, label: attack.name, against: effect };
-    if (attack.harmless) leave(target, landing(saveRoll(ctx, target, save.stat, dc, save.label, { against: effect })));
+    const save = { dc, label: attack.name, against: effect };
+    if (attack.harmless) leave(target, landing(saveRoll(ctx, target, dc, save.label, { against: effect })));
     else saveAgainst(ctx, [target], { ...save, dice: rollShown(ctx.rng, attack.dice), blow, after: leave });
     return;
   }
@@ -1887,10 +1888,10 @@ function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | 
     drainInto(ctx, enemy, dealt, attack.kit.drain, attack.name, attack.id);
     if (melee && gotThrough(landed)) thorns(ctx, enemy, target);
     // A splash: the shock of the blow pulses out, and every other hero in the fight beside the target is battered by
-    // a share of it (of a critical too), or weakly if they get clear (an Agility save).
+    // a share of it (of a critical too), or weakly if they get clear (a save).
     if (attack.kit.splash && gotThrough(landed)) {
       const shock = fixedRoll(Math.floor(rolled.total * SPLASH_SHARE * (landed === "crit" ? critMultiplier(enemy) : 1)));
-      splashAround(ctx, enemy.side, target, { roll: () => shock, save: { stat: "agi", dc, label: attack.name }, blow: { ...blow, splash: true }, minGap: 1 });
+      splashAround(ctx, enemy.side, target, { roll: () => shock, save: { dc, label: attack.name }, blow: { ...blow, splash: true }, minGap: 1 });
     }
   }
   if (!target.down) inflictAll(ctx, target, leavesOn(undefined, attack.kit.byHit, landed));
@@ -2124,7 +2125,7 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
     const dice = rollShown(ctx.rng, thrown.damage);
     saveAgainst(ctx, inIt.filter((c) => !c.down), {
       // Saved against as the thrower's own abilities are: their save DC, gear and all.
-      stat: "agi", dc: smuggledDc ?? saveDc(unit), label: def.name, dice,
+      dc: smuggledDc ?? saveDc(unit), label: def.name, dice,
       blow: { actor: unit.id, what: `throw:${item}` },
       from: smuggledBy,
       // What it leaves on them (acid's holes) only sticks to those who did not dodge it.

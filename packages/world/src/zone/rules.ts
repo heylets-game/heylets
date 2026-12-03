@@ -25,7 +25,7 @@ export const statOf = (unit: Pick<Unit, "stats">, stat: StatKey): number => unit
  * an attack on them must reach. `saves`: added to every save they make. `initiative`: added to
  * their initiative roll. Set to what a tier 1 hero had of each, on average, when stats still gave them.
  */
-export const HERO_ROLLS = { toHit: 4, saveDc: 11, defence: 12, saves: 2, initiative: 2 } as const;
+export const HERO_ROLLS = { toHit: 4, saveDc: 11, defence: 12, initiative: 2 } as const;
 
 /** What a critical hit multiplies its damage by, before gear. */
 export const CRIT_BASE = 1.75;

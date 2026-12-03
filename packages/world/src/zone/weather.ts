@@ -181,7 +181,7 @@ export function quakeHexes(state: Pick<ZoneState, "map">, from: readonly HexPos[
 
 /**
  * The ground shakes under every one of `by`'s foes on `hexes` who is not flying: `dice` (a range) of damage,
- * or a weak hit on an Agility save against `dc`, and `saveOr` on a failure.
+ * or a weak hit on a save against `dc`, and `saveOr` on a failure.
  */
 function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: RollRange, dc: number, saveOr?: Inflict, ability?: string): void {
   const state = ctx.state;
@@ -189,7 +189,7 @@ function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: RollRang
   // Whoever stands on it, in the fight or not, as any area attack hits (bar a hero whose player is away).
   const caught = state.units.filter((u) => u.side !== by.side && !u.down && !u.away && !flies(u) && hexes.some((p) => covers(u, p)));
   saveAgainst(ctx, caught, {
-    stat: "agi", dc, label: name, against: saveOr?.effect, dice: rolled, blow: { actor: by.id, what: name, ...(ability ? { ability } : {}) },
+    dc, label: name, against: saveOr?.effect, dice: rolled, blow: { actor: by.id, what: name, ...(ability ? { ability } : {}) },
     after: (victim, landed) => inflictAll(ctx, victim, leavesOn(saveOr, undefined, landed)),
   });
 }

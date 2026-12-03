@@ -114,8 +114,8 @@ describe("a Haunt's Terror Aura", () => {
     expect(dreadOver(state, unit(state, "ann"))).toBe("Terror Aura");
     expect(dreadOver(state, unit(state, "bo"))).toBeNull();
     const ctx = ctxOf(state, 3);
-    expect(saveRoll(ctx, unit(ctx.state, "ann"), "agi", 10, "test").adv).toBe(-1);
-    expect(saveRoll(ctx, unit(ctx.state, "bo"), "agi", 10, "test").adv).toBe(0);
+    expect(saveRoll(ctx, unit(ctx.state, "ann"), 10, "test").adv).toBe(-1);
+    expect(saveRoll(ctx, unit(ctx.state, "bo"), 10, "test").adv).toBe(0);
   });
 
   it("is gone with the Haunt", () => {

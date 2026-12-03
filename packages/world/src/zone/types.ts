@@ -174,7 +174,7 @@ export interface Weather {
   damage?: RollRange;
   /**
    * A quake: the shaking still to come as its maker's next turn begins (weather.ts quakeAtTurn), as the ability that
-   * made it (its name, for the log) rolls it, the DC of the Agility save against it, and where its maker stood (its
+   * made it (its name, for the log) rolls it, the DC of the save against it, and where its maker stood (its
    * anchor) as it cracked the ground: the middle of it, where the heave is drawn from.
    */
   shock?: { name: string; ability?: string; dice: RollRange; dc: number; saveOr?: Inflict; from: HexPos };

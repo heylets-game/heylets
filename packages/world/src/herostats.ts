@@ -117,7 +117,7 @@ export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partia
     maxHp,
     defence: figure([{ name: "Base", n: heroDefence() }, gearPart("defence")]),
     initiative: figure([{ name: "Base", n: HERO_ROLLS.initiative }, gearPart("initiative")]),
-    saves: figure([{ name: "Base", n: HERO_ROLLS.saves }, gearPart("saves")]),
+    saves: figure([gearPart("saves")]),
     crit: figure([{ name: "Base", n: CRIT_BASE }, gearPart("crit")]),
     healing: figure([gearPart("healing")]),
     throwRange: figure([{ name: "Base", n: THROW_RANGE }, gearPart("throw_range")]),

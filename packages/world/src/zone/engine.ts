@@ -318,12 +318,11 @@ export function regrow(ctx: Ctx, unit: Unit): void {
 }
 
 /**
- * What a unit adds to a save with `stat`: its own bonus, less what Weakened takes off every save (its `amount`). One
- * with stats (a hero, a creature one called) saves with the same for every one of them, whatever the save's stat (rules.ts HERO_ROLLS);
- * `stat` still names the save (an Agility save) and is what an enemy's would go by.
+ * What a unit adds to a save: what its gear adds, and what the moment does (saveMods: Coral Ward, Weakened). No stat
+ * moves it, and a hero has nothing of their own; an enemy has its own (EnemyDef `save`).
  */
-export const saveBonus = (unit: Unit, _stat: StatKey): number =>
-  (unit.side === "hero" ? HERO_ROLLS.saves : enemySave(unit.kind)) + extraOf(unit, "saves") + saveMods(unit).reduce((n, m) => n + m.n, 0);
+export const saveBonus = (unit: Unit): number =>
+  (unit.side === "hero" ? 0 : enemySave(unit.kind)) + extraOf(unit, "saves") + saveMods(unit).reduce((n, m) => n + m.n, 0);
 
 /** What of a unit's save bonus (saveBonus) comes from the moment, a short name each (Roll `mods`): Coral Ward, Weakened. Its stat's and its gear's are its own. */
 export const saveMods = (unit: Unit): RollMod[] => {
@@ -567,8 +566,6 @@ export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: L
 
 /** A blast that everyone it catches saves against (saveAgainst). */
 export interface Blast {
-  /** The stat they save with: Agility for most. */
-  stat: StatKey;
   dc: number;
   label: string;
   /** The condition the save keeps off as well, if it does (saveRoll). */
@@ -591,7 +588,7 @@ export interface Blast {
  */
 export function saveAgainst(ctx: Ctx, victims: readonly Unit[], o: Blast): void {
   for (const victim of victims) {
-    const landed = landing(saveRoll(ctx, victim, o.stat, o.dc, o.label, { against: o.against }));
+    const landed = landing(saveRoll(ctx, victim, o.dc, o.label, { against: o.against }));
     const extra = (o.more?.(victim) ?? []).filter((m) => m.n !== 0);
     const added = extra.reduce((n, m) => n + m.n, 0);
     const full = extra.length > 0 ? { ...o.dice, plus: o.dice.plus + added, total: o.dice.total + added, mods: [...(o.dice.mods ?? []), ...extra] } : o.dice;
@@ -920,14 +917,14 @@ export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "fren
  * name). `against`: the condition it keeps off, so that a trait of the unit's gear that is good against it gives
  * advantage (gearstats.ts TraitDef advantageAgainst).
  */
-export function saveRoll(ctx: Ctx, unit: Unit, stat: StatKey, vs: number, label: string, opts: { disadvantage?: string; against?: Condition } = {}): Roll {
+export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string; against?: Condition } = {}): Roll {
   // Within a Terror Aura of the other side's, every save is made with disadvantage.
   const worse = [opts.disadvantage, dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
   const against = opts.against;
   const better = against ? GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name) : [];
   better.push(...firstSave(ctx.state, unit));
   const { adv, advWhy } = advantageOf(better, worse);
-  const roll = d20(ctx.rng, { kind: "save", id: unit.id, label, bonus: saveBonus(unit, stat), vs, adv, ...momentOf({ mods: saveMods(unit), advWhy }) });
+  const roll = d20(ctx.rng, { kind: "save", id: unit.id, label, bonus: saveBonus(unit), vs, adv, ...momentOf({ mods: saveMods(unit), advWhy }) });
   ctx.events.push({ t: "roll", roll });
   return roll;
 }

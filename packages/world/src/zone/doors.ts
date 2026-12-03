@@ -7,7 +7,7 @@
 // opens): 2 AP in a fight, free out of one.
 //
 // - With a key on the ring, it is unlocked, quietly, and the key is used up.
-// - Without one, it is forced: a Strength roll against FORCE_DC. It gives way
+// - Without one, it is forced: a save-style roll against FORCE_DC. It gives way
 //   or it holds, and either way the crash is heard. The nearest band within
 //   NOISE_RANGE that has not yet noticed anyone comes running (zone.ts sets
 //   it on whoever made the noise). A key is worth looking for.
@@ -22,8 +22,8 @@ import { saveRoll, type Ctx } from "./engine";
 import { covers, inFight, span } from "./geometry";
 import type { Unit, ZoneState } from "./types";
 
-/** What forcing a door takes: a Strength roll at least this. */
-export const FORCE_DC = 13;
+/** What forcing a door takes: a roll at least this (2026-12-02: 2 under the 13 it was, as heroes' own flat +2 to saves went). */
+export const FORCE_DC = 11;
 /** How far the crash of a forced door carries, in hexes. */
 export const NOISE_RANGE = 8;
 
@@ -61,7 +61,7 @@ export function workDoor(ctx: Ctx, unit: Unit, door: Poi): { forced: boolean; op
     state.keys! -= 1;
     how = "key";
   } else {
-    how = saveRoll(ctx, unit, "str", FORCE_DC, "Force the door").ok ? "forced" : "held";
+    how = saveRoll(ctx, unit, FORCE_DC, "Force the door").ok ? "forced" : "held";
   }
   if (how === "held") ctx.events.push({ t: "door", id: unit.id, poi: door.id, how });
   else openDoor(ctx, unit, door, how);

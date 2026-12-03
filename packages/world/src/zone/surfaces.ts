@@ -184,7 +184,7 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
     const c = unit.conditions.find((x) => x.kind === effect);
     if (c) delete c.fresh;
   } else if (kind === "ice" && moving && !sure) {
-    if (!saveRoll(ctx, unit, "agi", groundDc(kind, power), "Keep your feet").ok) {
+    if (!saveRoll(ctx, unit, groundDc(kind, power), "Keep your feet").ok) {
       addCondition(ctx, unit, "prone", groundApplies(kind));
       return true;
     }

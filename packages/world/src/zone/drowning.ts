@@ -1,6 +1,6 @@
 // The Warlock's sea. Drowning is a condition on an enemy that comes in
 // stacks (its `amount`): at the start of each of its turns it loses a little
-// HP for every stack, then must hold its breath (a Vitality save, harder for
+// HP for every stack, then must hold its breath (a save, harder for
 // every stack) or lose 2 of its AP. Every stack laid on starts the count again
 // for all of them. Two curses lay the stacks: the Curse of Drowning, one
 // whenever the enemy starts or ends a turn standing in water, and the Black
@@ -13,7 +13,7 @@
 
 import { addCondition, has, inWater, removeCondition, saveRoll, tick, type Ctx } from "./engine";
 import { flies } from "./geometry";
-import { ACTION_AP, DROWNING, SAVE_STAT, breathDc, drowningDamage } from "./kit";
+import { ACTION_AP, DROWNING, breathDc, drowningDamage } from "./kit";
 import type { Budget, StackSource, Unit, ZoneState } from "./types";
 
 /** The stacks of Drowning on a unit, 0 for none. */
@@ -47,7 +47,7 @@ export function drowningAtStart(ctx: Ctx, unit: Unit): void {
 export function holdBreath(ctx: Ctx, unit: Unit, budget: Budget): void {
   const stacks = drowningStacks(unit);
   if (unit.down || stacks <= 0) return;
-  if (saveRoll(ctx, unit, SAVE_STAT.drowning, breathDc(stacks, unit.conditions.find((c) => c.kind === "drowning")?.carried?.dc), "Hold your breath").ok) return;
+  if (saveRoll(ctx, unit, breathDc(stacks, unit.conditions.find((c) => c.kind === "drowning")?.carried?.dc), "Hold your breath").ok) return;
   budget.ap = Math.max(0, budget.ap - ACTION_AP);
   ctx.events.push({ t: "choked", id: unit.id });
 }

@@ -71,7 +71,7 @@ const SWING_CASES: SwingCase[] = [
   { name: "Adv. made a crit", by: "h1", label: "Cleave · attack", d20: [20, 15], adv: 1, own: 3, vs: 14, advWhy: ["Exposed"] },
   { name: "Dis. cost a crit", by: "h1", label: "Longshot · attack", d20: [20, 11], adv: -1, own: 1, mods: [HIGH], vs: 14, advWhy: ["Poisoned"] },
   { name: "Cancelled", by: "h1", label: "Longshot · attack", d20: [13], own: 3, mods: [HIGH], vs: 15, cancelled: { adv: ["Exposed"], dis: ["Poisoned", "Dark"] } },
-  { name: "Weakened save", by: "e2", kind: "save", label: "Agility save", d20: [12], own: 2, mods: [{ name: "Weakened", n: -2 }], vs: 13 },
+  { name: "Weakened save", by: "e2", kind: "save", label: "Save", d20: [12], own: 2, mods: [{ name: "Weakened", n: -2 }], vs: 13 },
   { name: "Enemy vs Coral", by: "e1", label: "Bite · attack", d20: [13], own: 4, vs: 16, vsMods: [{ name: "Coral Armor", n: 2 }] },
 ];
 const swingRoll = (c: SwingCase): Roll => roll({
@@ -230,7 +230,7 @@ export default function FightUiLab({ me, refresh }: { me?: Me; refresh?: () => P
     setToast({ roll: r, dice: dmg });
   };
   const save = (d: number) => {
-    const r = roll({ kind: "save", label: "Agility save", d20: [d], bonus: 2, vs: 14, adv: 0, id: "e2" });
+    const r = roll({ kind: "save", label: "Save", d20: [d], bonus: 2, vs: 14, adv: 0, id: "e2" });
     const dmg = landedBy(r, rolled(30, 0));
     const blow = { id: nid(), actor: "Brann", side: "hero" as const, target: "Bandit Cutter", what: "Fire bomb" };
     add(

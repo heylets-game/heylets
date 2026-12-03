@@ -44,10 +44,10 @@ describe("gear extras in a fight", () => {
   it("saves: added to every save, and no chip beside Weakened", () => {
     const u = hero(board(), at(4, 6), { saves: 2 });
     const plain = hero(board(), at(4, 6));
-    expect(saveBonus(u, "agi")).toBe(saveBonus(plain, "agi") + 2);
+    expect(saveBonus(u)).toBe(saveBonus(plain) + 2);
     expect(saveMods(u)).toEqual([]);
     u.conditions.push({ kind: "weakened", rounds: 2, amount: 1 });
-    expect(saveBonus(u, "agi")).toBe(saveBonus(plain, "agi") + 1);
+    expect(saveBonus(u)).toBe(saveBonus(plain) + 1);
   });
 
   it("critical hit multiplier: on top of what every hero has", () => {

@@ -129,10 +129,10 @@ describe("dice", () => {
   it("gives every hero the same to every save, to hit and to Defence, whatever their stats", () => {
     const { state } = duel();
     const ann = unit(state, "ann");
-    const bare = { agi: saveBonus(ann, "agi"), vit: saveBonus(ann, "vit"), defence: defenceOf(ann) };
-    expect(bare).toEqual({ agi: HERO_ROLLS.saves, vit: HERO_ROLLS.saves, defence: HERO_ROLLS.defence });
+    const bare = { agi: saveBonus(ann), vit: saveBonus(ann), defence: defenceOf(ann) };
+    expect(bare).toEqual({ agi: 0, vit: 0, defence: HERO_ROLLS.defence });
     ann.stats = { ...ann.stats!, agi: 200, vit: 100, wis: 150 };
-    expect({ agi: saveBonus(ann, "agi"), vit: saveBonus(ann, "vit"), defence: defenceOf(ann) }).toEqual(bare);
+    expect({ agi: saveBonus(ann), vit: saveBonus(ann), defence: defenceOf(ann) }).toEqual(bare);
   });
 
   it("makes a range that averages what it is given, a quarter either way, however big that is", () => {

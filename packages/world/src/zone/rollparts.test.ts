@@ -106,11 +106,11 @@ describe("what of the moment a roll carries", () => {
   it("a save carries Weakened, and a Terror Aura's disadvantage by name", () => {
     const { state, ann } = setUp();
     ann.conditions.push({ kind: "weakened", rounds: 2, amount: 2 });
-    const weak = saveRoll(ctxOf(state), ann, "agi", 12, "Resist");
+    const weak = saveRoll(ctxOf(state), ann, 12, "Resist");
     expect(weak.mods).toEqual([{ name: "Weakened", n: -2 }]);
     const haunt = standEnemy(state, "haunt", at(3, 6));
     inAFight(state, haunt.id);
-    const dread = saveRoll(ctxOf(state), ann, "agi", 12, "Resist");
+    const dread = saveRoll(ctxOf(state), ann, 12, "Resist");
     expect(dread.adv).toBe(-1);
     expect(dread.advWhy).toEqual(["Terror Aura"]);
   });

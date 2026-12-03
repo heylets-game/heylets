@@ -65,15 +65,15 @@ describe("Weakened", () => {
   it("takes its amount off every save, and nothing once it is gone", () => {
     const { state } = setUp(at(5, 1));
     const ann = unit(state, "ann");
-    const before = saveBonus(ann, "agi");
+    const before = saveBonus(ann);
     ann.conditions.push({ kind: "weakened", rounds: 1, amount: 2 });
-    expect(saveBonus(ann, "agi")).toBe(before - 2);
-    expect(saveBonus(ann, "vit")).toBe(saveBonus({ ...ann, conditions: [] }, "vit") - 2);
+    expect(saveBonus(ann)).toBe(before - 2);
+    expect(saveBonus(ann)).toBe(saveBonus({ ...ann, conditions: [] }) - 2);
     ann.conditions[ann.conditions.length - 1].amount = 3;
-    expect(saveBonus(ann, "str")).toBe(saveBonus({ ...ann, conditions: [] }, "str") - 3);
+    expect(saveBonus(ann)).toBe(saveBonus({ ...ann, conditions: [] }) - 3);
     // The roll told carries the lower bonus too.
     const ctx: Ctx = { state, rng: makeRng(1), events: [], effects: [] };
-    const roll = saveRoll(ctx, ann, "agi", 12, "Test");
+    const roll = saveRoll(ctx, ann, 12, "Test");
     expect(roll.bonus).toBe(before - 3);
   });
 
