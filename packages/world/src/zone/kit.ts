@@ -289,7 +289,7 @@ export const STURDY = { shield: 2 };
  */
 export const STAND_STRONG = { shield: 2, perFoePct: 50 };
 /** Against the Waves (the axe): a shield of `shield` (grown by the user's Vitality), `waterPct`% more standing in water. */
-export const AGAINST_WAVES = { range: 0, shield: 2, waterPct: 40 };
+export const AGAINST_WAVES = { range: 0, shield: 4, waterPct: 40 };
 
 /**
  * Weather (weather.ts), by kind: how many rounds of a fight it hangs on after the one it is made in. Rain heals
@@ -531,7 +531,7 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   // Mage class abilities
   soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, weather: "rain", scales: [growsWith("heal", "int_stat")] }),
-  chain_lightning: spell(5, { shape: "chain", jumps: Infinity, chainSave: true, cooldown: 3, against: VS_WET, scales: [growsWith("damage", "int_stat")] }),
+  chain_lightning: spell(5, { cost: 3, shape: "chain", jumps: Infinity, chainSave: true, cooldown: 3, against: VS_WET, scales: [growsWith("damage", "int_stat")] }),
   roar_of_thunder: spell(5, { cooldown: 2, sure: true, knockback: 1 }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, weather: "wind" }),
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, sweep: true, surface: { kind: "water", rounds: 2 }, scales: [growsWith("damage", "int_stat")] }),
