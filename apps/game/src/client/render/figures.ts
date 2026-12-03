@@ -1026,7 +1026,7 @@ const HOLD: Record<string, Hold> = {
   conch: { grip: [0, -1, 0], scale: 0.36, turn: [0, 0, 0.5] },
   spyglass: { grip: [0, -1, 0], scale: 0.4, turn: [0.35, 0, -1.0] },
   "message-bottle": { grip: [0, -1, 0], scale: 0.36, turn: [0, 0, 1.2] },
-  "hand-drum": { grip: [0, 0, 0], scale: 0.36, at: [0, 0, 0.6] },
+  "hand-drum": { grip: [0, 0, 0], scale: 0.62, at: [0, 0, 1.4] },
 };
 
 /**
@@ -6292,12 +6292,17 @@ function lowWornHat(head: Part, ref: string, trim: string, look: Look): boolean 
       head.ball(GEAR.gold, 0.32, -2.45, 5.6, -1.55, 0);
       return true;
     case "beret": {
-      // Shanty Beret: a wide soft beret of deep red over a dark band, worn flat and tipped to one side, a pompom of
-      // the trim on top.
-      const ber = "#7a2f3a";
-      head.loft(tone(ber, -0.15), fitted([[3.95, 3.88, 3.58], [4.55, 3.92, 3.62, -0.02]]), 12);
-      head.loft(ber, fitted([[4.5, 3.9, 3.6, -0.02], [5.3, 4.75, 4.45, -0.1], [6.0, 4.65, 4.35, -0.15], [6.5, 3.2, 3.0, -0.15], [6.7, 0.6, 0.6, -0.15]]), 12, 0.35, 0, 0, [0, 0, -0.12]);
-      head.ball(trim, 0.55, 0.95, 7.0, -0.15, 1);
+      // Shanty Beret: a soft beret of deep red on a narrow band of the same cloth set straight on the brow, its full
+      // crown puffed out past the head all round and slouched down over one ear, a pompom of the trim on top. One
+      // loft from the band up, so no hair shows between them; the crown is tipped about the band (moved back across
+      // by as much as the tip carries the band over) so the band stays put.
+      const ber = "#8a3040";
+      const tip = -0.16;
+      head.loft(tone(ber, -0.1), fitted([[3.95, 3.9, 3.6], [4.35, 3.92, 3.62, -0.02]]), 12);
+      head.loft(ber, fitted([[4.2, 3.86, 3.56, -0.02], [4.75, 4.45, 4.15, -0.08], [5.4, 5.0, 4.7, -0.14], [6.15, 5.05, 4.75, -0.16], [6.85, 4.4, 4.12, -0.16], [7.45, 3.2, 3.0, -0.16], [7.85, 1.5, 1.4, -0.16], [7.95, 0.3, 0.3, -0.16]]), 14, Math.sin(tip) * 4.2, 0, 0, [0, 0, tip]);
+      // A seam round the crown where the top meets the side, a shade deeper.
+      head.loft(tone(ber, -0.12), fitted([[5.98, 5.09, 4.79, -0.16], [6.18, 5.09, 4.79, -0.16]]), 14, Math.sin(tip) * 4.2, 0, 0, [0, 0, tip]);
+      head.ball(trim, 0.45, -Math.sin(tip) * 3.75, 8.2, -0.16, 1);
       return true;
     }
     case "miners_lamp": {
