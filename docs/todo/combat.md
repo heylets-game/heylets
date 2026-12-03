@@ -8,7 +8,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   `POST /api/character/ability` (`routes/character.ts`) does not refuse a hero who is on a map.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.
   They were left as they were, so at tier 10 low ones do far less than before (Wind's Blessing, Pistol Whip, Restore,
-  Armor Crush, Focus Light, Coral Field, most two-stat heals) and high ones more (Soothing Rain, Starbeam, Falling Star).
+  Armor Crush, Focus Light, Coral Field, most two-stat heals) and high ones more (Soothing Rain, Falling Star; Starbeam was brought from 10 to 7).
 - Flasks, ground, and what starts from nothing (Healing Aura, a summon's HP) still grow by flat steps.
 - Tune what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`): its rates are first guesses, sized at tier 20.
 - No ability leaves anything worse on a critical (`byHit`, `bySave` with `crit`, `content.ts` `ByLanding`) yet; only Savage Bite and
