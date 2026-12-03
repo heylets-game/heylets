@@ -65,6 +65,37 @@ describe("a fight's tally", () => {
     expect(bandit.abilities.bandit_slash).toMatchObject({ name: "Slash", uses: 1, attacks: 2, hits: 1, misses: 1, fumbles: 1, damage: 2, absorbed: 4 });
   });
 
+  it("keeps weak landings apart: a missed roll's weak hit, a save made against a blast, and saves' natural 1s and 20s", () => {
+    const { state: prev, foe } = setUp();
+    const next = inAFight(structuredClone(prev), "ann", foe);
+    const [fight] = tallyStep(prev, next, [
+      { t: "fight_start", units: ["ann", foe] },
+      { t: "used", id: "ann", what: "bash", name: "Bash", target: foe },
+      // Missed its roll, but landed weakly.
+      { t: "roll", roll: roll({ kind: "attack", id: "ann", target: foe, ok: false, weak: true, kept: 5, total: 9 }) },
+      { t: "hit", actor: "ann", target: foe, amount: 2, what: "bash", crit: false, dice: { min: 1, max: 3, n: 2, plus: 0, total: 2, weak: "hit" } },
+      // A full hit.
+      { t: "used", id: "ann", what: "bash", name: "Bash", target: foe },
+      { t: "roll", roll: roll({ kind: "attack", id: "ann", target: foe }) },
+      { t: "hit", actor: "ann", target: foe, amount: 10, what: "bash", crit: false, dice: { min: 8, max: 12, n: 10, plus: 0, total: 10 } },
+      // A blast the bandit saved against (a share of it), then one it rolled a 20 on (nothing), then a 1 (a critical).
+      { t: "used", id: "ann", what: "bash", name: "Bash", target: foe },
+      { t: "roll", roll: roll({ kind: "save", id: foe, ok: true }) },
+      { t: "hit", actor: "ann", target: foe, amount: 3, what: "bash", crit: false, dice: { min: 2, max: 4, n: 3, plus: 0, total: 3, weak: "save" } },
+      { t: "roll", roll: roll({ kind: "save", id: foe, ok: true, d20: [20], kept: 20 }) },
+      { t: "roll", roll: roll({ kind: "save", id: foe, ok: false, d20: [1], kept: 1 }) },
+      { t: "fight_end", outcome: "victory" },
+    ]);
+    const ann = fight.units.find((u) => u.id === "ann")!;
+    const bandit = fight.units.find((u) => u.id === foe)!;
+    expect(ann.attack).toMatchObject({ made: 2, hit: 1, missed: 1, weak: 1 });
+    expect(ann).toMatchObject({ dealt: 15, weakDealt: 5 });
+    expect(ann.abilities.bash).toMatchObject({ attacks: 2, hits: 1, misses: 1, weak: 1, damage: 15, instances: 3, weakDamage: 5, weakInstances: 2, rolled: 10 });
+    expect(bandit.defence).toMatchObject({ against: 2, missedBy: 1, weakBy: 1 });
+    expect(bandit).toMatchObject({ taken: 15, weakTaken: 5 });
+    expect(bandit.saves).toMatchObject({ rolled: 3, passed: 2, nat1: 1, nat20: 1 });
+  });
+
   it("credits harm over time to whoever put it on, and the kill it makes", () => {
     const { state: prev, foe } = setUp();
     const next = inAFight(structuredClone(prev), "ann", foe);

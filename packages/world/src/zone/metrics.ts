@@ -35,9 +35,11 @@ import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 /**
  * Bumped when the shape of a record changes, so old records can be read for what they are. 2: enemies went by tier,
  * not level: a unit's `tier` and the zone's `tier` and `rings` (in 1, the zone's `level` was its tier, its `tier` its
- * rings, and an enemy's `level` its tier).
+ * rings, and an enemy's `level` its tier). 3: weak hits and saves' natural 1s and 20s are counted (`weak`, `weakBy`,
+ * `weakDamage`, `weakInstances`, `weakDealt`, `weakTaken`, `nat1`, `nat20`), and `rolled` leaves weak landings out.
+ * Before 3 an attack that missed did nothing and a save made took half; a record of 2 has none of these, and reads as 0.
  */
-export const TALLY_VERSION = 2;
+export const TALLY_VERSION = 3;
 
 /** What one unit did with one thing: an ability, an enemy ability, a common action, a throw, or harm over time (`dot:<kind>`). */
 export interface AbilityTally {
@@ -45,19 +47,26 @@ export interface AbilityTally {
   name: string;
   /** Times it was used (a reaction or a second part of an earlier use is no new use). */
   uses: number;
-  /** Attack rolls made with it, and how they went. `misses`: every one that did not make its roll, most of them weak hits that still do a little (rules.ts landing). `fumbles`: a natural 1, which does nothing. */
+  /**
+   * Attack rolls made with it, and how they went. `hits`: made its roll (crits among them). `misses`: did not, `weak`
+   * of them still landing a weak hit (rules.ts landing). `fumbles`: a natural 1, which does nothing.
+   */
   attacks: number;
   hits: number;
   misses: number;
+  weak?: number;
   crits: number;
   fumbles: number;
   /** HP it took off the other side, and how much of that came on crits. `instances`: separate hits that did harm. */
   damage: number;
   critDamage: number;
   instances: number;
+  /** Of `damage` and `instances`, what landed weakly: an attack that missed its roll, or a target that saved (the roll's `weak`). */
+  weakDamage?: number;
+  weakInstances?: number;
   /** The most HP one hit of it took. */
   biggest: number;
-  /** What was rolled for it on the hits where damage was rolled, before shields, guards, halving and overkill. */
+  /** What was rolled for it on the full and critical hits where damage was rolled, before shields, guards and overkill (weak landings left out). */
   rolled: number;
   /** Of the harm it dealt, what the targets' shields (Bolstered) took instead of HP. */
   absorbed: number;
@@ -140,6 +149,9 @@ export interface UnitTally {
   /** HP lost, how much on crits, and what its shield took instead. */
   taken: number;
   critTaken: number;
+  /** Of `dealt` and `taken`, what landed weakly (a missed attack roll, or a save made). */
+  weakDealt?: number;
+  weakTaken?: number;
   absorbed: number;
   /** What its HP was taken by: the attacker's kind (an enemy kind, a hero's class) or the harm (`dot:burning`, `fall`). */
   takenFrom: Record<string, number>;
@@ -148,12 +160,15 @@ export interface UnitTally {
   healingTaken: number;
   shieldingDone: number;
   shieldingTaken: number;
-  /** Attack rolls it made: hit, missed (weak hits among them), crits, natural 1s, with advantage or disadvantage, and the sums of its bonus and the Defence faced. */
-  attack: { made: number; hit: number; missed: number; crit: number; fumble: number; adv: number; dis: number; bonusSum: number; vsSum: number };
-  /** Attack rolls made at it: hit by, missed by (weak hits among them), crits taken, and the sum of the bonuses rolled against it. */
-  defence: { against: number; hitBy: number; missedBy: number; critBy: number; bonusSum: number };
-  /** Saves it rolled (passed, and the sums of its bonus and the difficulty), and saves it forced on others. */
-  saves: { rolled: number; passed: number; bonusSum: number; vsSum: number; forced: number; forcedPassed: number };
+  /** Attack rolls it made: hit, missed (`weak` of them a weak hit), crits, natural 1s, with advantage or disadvantage, and the sums of its bonus and the Defence faced. */
+  attack: { made: number; hit: number; missed: number; weak?: number; crit: number; fumble: number; adv: number; dis: number; bonusSum: number; vsSum: number };
+  /** Attack rolls made at it: hit by, missed by (`weakBy` of them a weak hit), crits taken, and the sum of the bonuses rolled against it. */
+  defence: { against: number; hitBy: number; missedBy: number; weakBy?: number; critBy: number; bonusSum: number };
+  /**
+   * Saves it rolled (passed, the natural 1s that take a critical and the natural 20s that take nothing, and the sums of
+   * its bonus and the difficulty), and saves it forced on others.
+   */
+  saves: { rolled: number; passed: number; nat1?: number; nat20?: number; bonusSum: number; vsSum: number; forced: number; forcedPassed: number };
   /** Conditions it put on others (and on itself), and that were put on it, by kind. */
   inflicted: Record<string, number>;
   received: Record<string, number>;
@@ -231,7 +246,7 @@ export interface TurnBegun {
 const DEV_FLAGS = ["sandbox", "undying", "aiOff", "heroesIdle", "timerOff"] as const;
 
 const emptyAbility = (name: string): AbilityTally => ({
-  name, uses: 0, attacks: 0, hits: 0, misses: 0, crits: 0, fumbles: 0, damage: 0, critDamage: 0, instances: 0, biggest: 0, rolled: 0, absorbed: 0,
+  name, uses: 0, attacks: 0, hits: 0, misses: 0, weak: 0, crits: 0, fumbles: 0, damage: 0, critDamage: 0, instances: 0, weakDamage: 0, weakInstances: 0, biggest: 0, rolled: 0, absorbed: 0,
   allyDamage: 0, healing: 0, overheal: 0, shielding: 0, saves: 0, saved: 0, kills: 0, conditions: {},
 });
 
@@ -289,9 +304,9 @@ function newUnit(u: Unit | undefined, id: string, round: number): UnitTally {
     healingTaken: 0,
     shieldingDone: 0,
     shieldingTaken: 0,
-    attack: { made: 0, hit: 0, missed: 0, crit: 0, fumble: 0, adv: 0, dis: 0, bonusSum: 0, vsSum: 0 },
-    defence: { against: 0, hitBy: 0, missedBy: 0, critBy: 0, bonusSum: 0 },
-    saves: { rolled: 0, passed: 0, bonusSum: 0, vsSum: 0, forced: 0, forcedPassed: 0 },
+    attack: { made: 0, hit: 0, missed: 0, weak: 0, crit: 0, fumble: 0, adv: 0, dis: 0, bonusSum: 0, vsSum: 0 },
+    defence: { against: 0, hitBy: 0, missedBy: 0, weakBy: 0, critBy: 0, bonusSum: 0 },
+    saves: { rolled: 0, passed: 0, nat1: 0, nat20: 0, bonusSum: 0, vsSum: 0, forced: 0, forcedPassed: 0 },
     inflicted: {},
     received: {},
     shoves: { done: 0, taken: 0 },
@@ -364,6 +379,7 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
     a.attacks += 1;
     if (roll.ok) a.hits += 1;
     else a.misses += 1;
+    if (roll.weak) a.weak = (a.weak ?? 0) + 1;
     if (roll.crit) a.crits += 1;
     if (roll.kept === 1) a.fumbles += 1;
   };
@@ -461,6 +477,7 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
           u.attack.made += 1;
           if (r.ok) u.attack.hit += 1;
           else u.attack.missed += 1;
+          if (r.weak) u.attack.weak = (u.attack.weak ?? 0) + 1;
           if (r.crit) u.attack.crit += 1;
           if (r.kept === 1) u.attack.fumble += 1;
           if (r.adv > 0) u.attack.adv += 1;
@@ -472,12 +489,15 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
             at.defence.against += 1;
             if (r.ok) at.defence.hitBy += 1;
             else at.defence.missedBy += 1;
+            if (r.weak) at.defence.weakBy = (at.defence.weakBy ?? 0) + 1;
             if (r.crit) at.defence.critBy += 1;
             at.defence.bonusSum += r.bonus;
           }
         } else if (r.kind === "save") {
           u.saves.rolled += 1;
           if (r.ok) u.saves.passed += 1;
+          if (r.kept === 1) u.saves.nat1 = (u.saves.nat1 ?? 0) + 1;
+          if (r.kept === 20) u.saves.nat20 = (u.saves.nat20 ?? 0) + 1;
           u.saves.bonusSum += r.bonus;
           u.saves.vsSum += r.vs;
           const by = doer && doer.actor !== r.id ? unit(doer.actor) : undefined;
@@ -501,8 +521,10 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
         const target = unit(e.target);
         if (!target) break;
         const by = e.actor ? unit(e.actor) : undefined;
+        const weakly = !!e.dice?.weak;
         target.taken += e.amount;
         if (e.crit) target.critTaken += e.amount;
+        if (weakly) target.weakTaken = (target.weakTaken ?? 0) + e.amount;
         target.absorbed += e.blocked ?? 0;
         bump(target.takenFrom, by ? by.kind : key, e.amount);
         if (t.shield[e.target]) t.shield[e.target] = Math.max(0, t.shield[e.target] - (e.blocked ?? 0));
@@ -520,8 +542,12 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
               a.critDamage += e.amount;
             }
             if (e.amount > 0) a.instances += 1;
+            if (weakly) {
+              by.weakDealt = (by.weakDealt ?? 0) + e.amount;
+              a.weakDamage = (a.weakDamage ?? 0) + e.amount;
+              if (e.amount > 0) a.weakInstances = (a.weakInstances ?? 0) + 1;
+            } else a.rolled += e.dice?.total ?? 0;
             a.biggest = Math.max(a.biggest, e.amount);
-            a.rolled += e.dice?.total ?? 0;
             a.absorbed += e.blocked ?? 0;
           }
           if (e.amount > 0 || e.blocked) t.lastHarm[e.target] = { actor: e.actor, key };
