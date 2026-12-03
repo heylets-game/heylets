@@ -260,6 +260,8 @@ export interface RenderHero {
   shield?: number;
   /** Knocked down in a fight: drawn lying where they fell. */
   down?: boolean;
+  /** Gone for good when it falls (a creature called into a fight), not lying there to be got up: no mark that it is down. */
+  fleeting?: boolean;
   /** Knocked flat (Prone) but still in the fight: lying, not dimmed. */
   prone?: boolean;
   /** Unseen (Sneak): drawn thinned out. */
@@ -5594,7 +5596,7 @@ export class WorldRenderer {
       const label = plate && full ? firstName(full) : full;
       // A player's hero is named in their side's colour: yours gold, the rest sea-green. Townsfolk in plain parchment.
       const tone: PlateTone = !plate ? "plain" : h.id === state.you ? "you" : "ally";
-      want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), size: 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, falls: true, prone: h.prone, effects: h.effects, mark: h.down ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
+      want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), size: 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, falls: true, prone: h.prone, effects: h.effects, mark: h.down && !h.fleeting ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
     }
     // A zone's enemies: beside whoever else is on their hex. The fallen lie in the middle of theirs.
     for (const u of state.units ?? []) {
