@@ -51,8 +51,8 @@ function best(state: Pick<ZoneState, "units">, unit: Unit, kind: ShantyKind, wor
 export const songHit = (state: Pick<ZoneState, "units">, unit: Unit): number =>
   best(state, unit, "lively_shanty", (s) => SHANTY.lively.hit + (s.song.carried?.hit ?? 0) + SHANTY.lively.surge * (s.song.surge ?? 0));
 
-/** Added to a unit's damage: a Lively Shanty's, as the Bard grew it (carried on the song; SHANTY.lively.damage if nothing was). */
-export const songDamage = (state: Pick<ZoneState, "units">, unit: Unit): number => best(state, unit, "lively_shanty", (s) => s.song.carried?.damage ?? SHANTY.lively.damage);
+/** The percentage a Lively Shanty adds to a unit's damage (SHANTY.lively.damagePct): 0 out of reach of one. */
+export const songDamagePct = (state: Pick<ZoneState, "units">, unit: Unit): number => best(state, unit, "lively_shanty", () => SHANTY.lively.damagePct);
 
 /** Added to a unit's Defence: a Dour Shanty, and its lift from those who joined since the Bard's turn. */
 export const songDefence = (state: Pick<ZoneState, "units">, unit: Unit): number =>

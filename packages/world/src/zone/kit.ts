@@ -322,13 +322,13 @@ export const AQUEOUS = { rounds: 3, water: 2 };
 export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: 2 };
 /**
  * The Bard's shanties (song.ts): sung for `rounds` of the Bard's turns, reaching `radius` hexes and a hex more for each
- * ally who joins. Lively: `hit` to hit and `damage` more damage (grown with the Bard's Intelligence, carried on the song). Dour: `defence`. Wind-god's: `move`
+ * ally who joins. Lively: `hit` to hit and `damagePct`% more damage (a share of each blow, as Rallied's). Dour: `defence`. Wind-god's: `move`
  * more movement and no Slowing. Each joining adds `surge` (Lively) or `perJoin` more of it, until the Bard's next turn.
  */
 export const SHANTY = {
   rounds: 4,
   radius: 2,
-  lively: { hit: 2, damage: 1, surge: 1 },
+  lively: { hit: 2, damagePct: 10, surge: 1 },
   dour: { defence: 2, perJoin: 1 },
   windgod: { move: 1, perJoin: 1 },
 };
@@ -586,7 +586,7 @@ export const TACTICS: Record<string, Tactic> = {
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, rally: RALLY },
   // Bard class abilities
   // Its to-hit is a buff and stays as it is: only the damage grows.
-  lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: { damage: SHANTY.lively.damage }, scales: [growsWith("song.damage", "int_stat")] },
+  lively_shanty: { ...guard(), cooldown: 5, shanty: "lively_shanty", song: {} },
   dour_shanty: { ...guard(), cooldown: 5, shanty: "dour_shanty" },
   windgod_shanty: { ...guard(), cooldown: 5, shanty: "windgod_shanty" },
   chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, chorus: CHORUS_PER_ALLY, scales: [growsWith("damage", "int_stat"), { what: "chorus", by: "agi", add: 1, per: 10 }] }),
@@ -776,7 +776,7 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   rejuvenating: { name: "Rejuvenating", blurb: "Heals again at the start of its next turn.", color: "#8be38f" },
   rallied: { name: "Rallied", blurb: `${RALLY.pct}% more damage on its next attack.`, color: "#facc15" },
   coral_armor: { name: "Coral Armor", blurb: `+${CORAL_ARMOR.defence} Defence, and whoever lands a blow on it up close is cut.`, color: "#ff8f7a" },
-  lively_shanty: { name: "Lively Shanty", blurb: `Singing: allies within reach get +${SHANTY.lively.hit} to hit and a little more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`, color: "#ffb020" },
+  lively_shanty: { name: "Lively Shanty", blurb: `Singing: allies within reach get +${SHANTY.lively.hit} to hit and ${SHANTY.lively.damagePct}% more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`, color: "#ffb020" },
   dour_shanty: { name: "Dour Shanty", blurb: `Singing: allies within reach get +${SHANTY.dour.defence} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`, color: "#6f8fff" },
   windgod_shanty: { name: "Wind-god's Shanty", blurb: `Singing: allies within reach move ${SHANTY.windgod.move} further for each AP of movement and cannot be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more for each AP until the Bard's next turn.`, color: "#3fe0c5" },
   // Its stacks are the inspired rolls left: they do not run down with the turns, only with the rolls.
@@ -858,7 +858,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   taunted: (_c, by) => `Goaded${by ? ` by ${by}` : ""}: it attacks no one but ${by ?? "the one who taunted it"}, and comes at them if it cannot reach them yet.`,
   black_spot: (_c, by) => `${CONDITION_INFO.black_spot.blurb}${by ? ` Laid by ${by}.` : ""}`,
   drowning_curse: (_c, by) => `${CONDITION_INFO.drowning_curse.blurb}${by ? ` Laid by ${by}.` : ""}`,
-  lively_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.lively.hit + (c.carried?.hit ?? 0) + (c.surge ?? 0) * SHANTY.lively.surge} to hit and a little more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`,
+  lively_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.lively.hit + (c.carried?.hit ?? 0) + (c.surge ?? 0) * SHANTY.lively.surge} to hit and ${SHANTY.lively.damagePct}% more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`,
   dour_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.dour.defence + (c.carried?.defence ?? 0) + (c.surge ?? 0) * SHANTY.dour.perJoin} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`,
   windgod_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: ${SHANTY.windgod.move + (c.surge ?? 0) * SHANTY.windgod.perJoin} more movement for each AP, and none of them can be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more until the Bard's next turn.`,
 };

@@ -25,7 +25,7 @@ import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type Field
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
 import { layCurse, drown } from "./drowning";
-import { SHANTIES, joinable, shantyOf, songDamage, songMove, windward } from "./song";
+import { SHANTIES, joinable, shantyOf, songDamagePct, songMove, windward } from "./song";
 import { constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
 
 /** What a thrown bomb's blast is saved against. */
@@ -778,24 +778,9 @@ export function wayBetween(state: ZoneState, unit: Unit, to: HexPos): HexPos[] {
 }
 
 /**
- * What the moment adds to a hero's damage, on top of their dice, a short name each, to be shown with them (Rolled
- * `mods`): a Lively Shanty, Rallied. Only those there are. What is the hero's own (their stat,
- * level and weapon) is in the range already (abilityscale.ts damageRange).
- */
-function damageMods(state: ZoneState, unit: Unit): RollMod[] {
-  const out: RollMod[] = [];
-  const song = songDamage(state, unit);
-  if (song) out.push({ name: "Lively Shanty", n: song });
-  return out;
-}
-
-/** What the moment adds to a hero's damage (damageMods), all told. */
-const momentDamage = (state: ZoneState, unit: Unit): number => damageMods(state, unit).reduce((n, m) => n + m.n, 0);
-
-/**
- * Damage as `unit` rolls them: `dice` (the ability's, grown by the hero: abilityscale.ts damageRange), what the
- * moment adds (damageMods) and `more` besides (`also`: what that is). It is the blow landing in full: how it did land
- * is engine.ts land's.
+ * Damage as `unit` rolls them: `dice` (the ability's, grown by the hero: abilityscale.ts damageRange), `more` besides
+ * (`also`: what that is), and what the moment adds as a share of it (damageShares). It is the blow landing in full: how
+ * it did land is engine.ts land's.
  */
 const rollDamage = (ctx: Ctx, unit: Unit, dice: RollRange, also: RollMod[] = []): Rolled => {
   // What a spur puts into its bearer's next attack (SPURS `damage`: Heartwood), rolled.
@@ -803,19 +788,27 @@ const rollDamage = (ctx: Ctx, unit: Unit, dice: RollRange, also: RollMod[] = [])
     const n = spur.damage ? unit.conditions.find((c) => c.kind === kind)?.carried?.damage : 0;
     if (n) also = [...also, { name: CONDITION_INFO[kind].name, n: rollRange(ctx.rng, rangeFor(n)) }];
   }
-  const rolled = rollShown(ctx.rng, dice, momentDamage(ctx.state, unit) + also.reduce((n, m) => n + m.n, 0), false, [...damageMods(ctx.state, unit), ...also]);
-  addShares(rolled, damageShares(unit));
+  const rolled = rollShown(ctx.rng, dice, also.reduce((n, m) => n + m.n, 0), false, also);
+  addShares(rolled, damageShares(ctx.state, unit));
   return rolled;
 };
 
 /**
- * What the moment adds to a hero's damage as a share of what it comes to (a percentage each, a short name each), on
- * top of damageMods: Rallied (Hornpipe), by its percentage, never less than RALLY.atLeast.
+ * What the moment adds to a hero's damage as a share of what it comes to (a percentage each, a short name each, shown
+ * with the roll): a Lively Shanty (song.ts songDamagePct), and Rallied (Hornpipe), by its percentage, never less than
+ * RALLY.atLeast. Only those there are. What is the hero's own (their stat and weapon) is in the range already.
  */
-function damageShares(unit: Unit): Share[] {
+function damageShares(state: ZoneState, unit: Unit): Share[] {
+  const out: Share[] = [];
+  const song = songDamagePct(state, unit);
+  if (song) out.push({ name: "Lively Shanty", pct: song });
   const rally = unit.conditions.find((c) => c.kind === "rallied");
-  return rally ? [{ name: "Rallied", pct: rally.amount ?? RALLY.pct, atLeast: RALLY.atLeast }] : [];
+  if (rally) out.push({ name: "Rallied", pct: rally.amount ?? RALLY.pct, atLeast: RALLY.atLeast });
+  return out;
 }
+
+/** `n` raised by each of `shares`, as addShares raises a roll: for a range shown before it is rolled, and a blow on a crate. */
+const withShares = (n: number, shares: Share[]): number => n + shares.reduce((t, s) => t + Math.max(s.atLeast ?? 0, Math.floor((n * s.pct) / 100 + 1e-9)), 0);
 
 /** A share more of what a roll came to: `pct` percent of it, rounded down, never less than `atLeast` (0 unless said). */
 interface Share {
@@ -869,11 +862,11 @@ function addAgainst(rolled: Rolled, tactic: Tactic, victim: Unit, edged = false)
   }
 }
 
-/** An ability's damage as `unit` would roll it now: its dice, grown by the hero, and what the moment adds in `plus`. What its tooltip shows. */
+/** An ability's damage as `unit` would roll it now: its dice, grown by the hero, and what the moment adds (damageShares). What its tooltip shows. */
 export const damageRoll = (state: ZoneState, unit: Unit, def: AbilityDef): RollRange => {
   const dice = damageRange(unit, def);
-  const more = momentDamage(state, unit);
-  return { min: dice.min + more, max: dice.max + more };
+  const shares = damageShares(state, unit);
+  return { min: withShares(dice.min, shares), max: withShares(dice.max, shares) };
 };
 
 /** An ability's healing as `unit` would roll it now: its dice, grown by the healer. */
@@ -991,7 +984,7 @@ const cratesBeside = (state: ZoneState, unit: Unit) => cratesOn(state, hexNeighb
  * critical hit. Fire lights what will catch under it, and what an ability leaves on the ground is left there.
  */
 function smash(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, crate: Poi): void {
-  hurtCrate(ctx, crate, rollRange(ctx.rng, damageRange(unit, def)) + momentDamage(ctx.state, unit), { actor: unit.id, what: def.id });
+  hurtCrate(ctx, crate, withShares(rollRange(ctx.rng, damageRange(unit, def)), damageShares(ctx.state, unit)), { actor: unit.id, what: def.id });
   if (tactic.ignites) ignite(ctx, crate.pos, unit.id);
   if (tactic.surface) placeSurface(ctx, [crate.pos], tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
 }
