@@ -215,7 +215,7 @@ export const GEAR_PASSIVES: Record<GearPassive, { name: string; blurb: string; e
   },
   close_harmony: {
     name: "Close Harmony",
-    blurb: `A stack of Fumbling or Inspired you give to someone within ${PASSIVE_TUNING.harmonyRange} hexes of you is ${PASSIVE_TUNING.harmonyStacks} stacks`,
+    blurb: `A stack of Fumbling or Inspired you give to someone within ${PASSIVE_TUNING.harmonyRange} hexes of you who has none of it yet is ${PASSIVE_TUNING.harmonyStacks} stacks`,
   },
   pipers_call: { name: "Piper's Call", blurb: "When one of your abilities hurts an enemy, the ally nearest it gets a stack of Inspired (once an ability)" },
   rousing_air: { name: "Rousing Air", blurb: "Anyone you heal, you too, gets a stack of Inspired" },

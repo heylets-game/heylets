@@ -132,7 +132,7 @@ describe("two-handed passives", () => {
     expect(has(druid, "coral_ward") || has(ally, "coral_ward")).toBe(false);
   });
 
-  it("Close Harmony: Fumbling or Inspired given within two hexes is two stacks", () => {
+  it("Close Harmony: Fumbling or Inspired given within two hexes, to someone with none, is two stacks", () => {
     const state = board();
     const bard = hero(state, "bard", 4, 6, "close_harmony", "frontend_bard");
     const near = foe(state, 6, 6);
@@ -142,6 +142,10 @@ describe("two-handed passives", () => {
     addUses(ctx, far, "fumbling", 1, bard);
     addUses(ctx, bard, "inspired", 1, bard);
     expect([stacksOf(near, "fumbling"), stacksOf(far, "fumbling"), stacksOf(bard, "inspired")]).toEqual([2, 1, 2]);
+    // Only to someone with none of it yet: a second stack near at hand is one.
+    addUses(ctx, near, "fumbling", 1, bard);
+    addUses(ctx, bard, "inspired", 1, bard);
+    expect([stacksOf(near, "fumbling"), stacksOf(bard, "inspired")]).toEqual([3, 3]);
   });
 
   it("Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once", () => {

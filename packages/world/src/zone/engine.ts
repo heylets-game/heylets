@@ -232,9 +232,10 @@ export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
  */
 export function addUses(ctx: Ctx, unit: Unit, kind: Condition, uses: number, by?: Unit): void {
   if (uses <= 0) return;
-  // Close Harmony: a stack of Fumbling or Inspired given near at hand is more than one.
-  if ((kind === "fumbling" || kind === "inspired") && holds(by, "close_harmony") && gap(by!, unit) <= PASSIVE_TUNING.harmonyRange) uses = Math.max(uses, PASSIVE_TUNING.harmonyStacks);
   const held = unit.conditions.find((c) => c.kind === kind);
+  // Close Harmony: a stack of Fumbling or Inspired given near at hand, to someone with none of it yet, is more than one.
+  if ((kind === "fumbling" || kind === "inspired") && !(held && usesLeft(held) > 0) && holds(by, "close_harmony") && gap(by!, unit) <= PASSIVE_TUNING.harmonyRange)
+    uses = Math.max(uses, PASSIVE_TUNING.harmonyStacks);
   addCondition(ctx, unit, kind, UNTIMED_KEEPS, (held ? usesLeft(held) : 0) + uses);
 }
 
