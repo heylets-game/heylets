@@ -7,7 +7,7 @@
 
 import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@gantt-quest/core";
-import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef, type EffectKind } from "../content";
+import { ABILITIES, EFFECT_TICK, ENEMIES, isStacking, onlyInFights, type AbilityDef, type EffectKind } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS, advantageOf, firstSave, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, spursOn, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, momentOf, saveBonus, saveMods, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
@@ -15,11 +15,11 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, RALLY, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SAVE_STAT, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
-import { damageRange, hitLeaves, leavesOn, saveLeaves, savesAgainst, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor } from "./abilityscale";
+import { damageRange, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { modsOf } from "./mods";
-import { HERO_ROLLS, critMultiplier, d20, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
+import { HERO_ROLLS, STAT_GROWTH, critMultiplier, d20, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
-import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
+import { GROUND, HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
 import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type GroundPower, type Landed, type RollMod, type SurfaceKind, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
@@ -897,6 +897,38 @@ function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, how: { hit
 const groundOf = (tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
   !tactic.groundKinds || tactic.groundKinds.includes(kind) ? tactic.ground : undefined;
 
+/**
+ * Ground a hero's ability lays with nothing of its own to grow it by (Tactic `ground`), of a kind that grows as the
+ * ability's damage does: what a hex of it hurts with, and the Burning it leaves, grow by the ability's own damage scales
+ * (abilityscale.ts scalesOf), the same stats at the same rates. Add a kind here for its ground to grow so too.
+ */
+const GROWS_WITH_DAMAGE: ReadonlySet<SurfaceKind> = new Set(["fire"]);
+
+/** What `scales` (of "damage") grow a hex of `kind` by for `unit`: its damage and its Burning's, over what its kind always does. */
+function groundFromScales(unit: Unit, scales: readonly AbilityScale[], kind: SurfaceKind): GroundPower | undefined {
+  const more = (base: number) => Math.floor((grown(scales, "damage", unit, base) - base) * 100 + 1e-9) / 100;
+  const of = GROUND[kind];
+  const power: GroundPower = {
+    ...(of?.damage !== undefined ? { damage: more(of.damage) } : {}),
+    ...(of?.applies && isStacking(of.applies.kind) ? { tick: more(EFFECT_TICK[of.applies.kind]) } : {}),
+  };
+  return Object.values(power).some((n) => n) ? power : undefined;
+}
+
+/** What ground of `kind` `unit` lays with ability `id` is grown by: its tactic's own (groundOf), or as its damage grows (GROWS_WITH_DAMAGE). */
+const abilityGround = (unit: Unit, id: string, tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
+  groundOf(tactic, kind) ?? (unit.side === "hero" && GROWS_WITH_DAMAGE.has(kind) ? groundFromScales(unit, scalesOf(id), kind) : undefined);
+
+/**
+ * What the fire a hero's thrown torch sets grows by: as an ability's damage grows (STAT_GROWTH a point), with the
+ * thrower's highest stat. Nothing for one with no stats.
+ */
+function torchGround(unit: Unit): GroundPower | undefined {
+  if (!unit.stats) return undefined;
+  const top = (Object.keys(unit.stats) as StatKey[]).reduce((a, b) => (unit.stats![b] > unit.stats![a] ? b : a));
+  return groundFromScales(unit, [{ what: "damage", by: top, share: STAT_GROWTH }], "fire");
+}
+
 /** One attack roll with an ability against one target. Returns whether it landed: a weak hit hurts, but nothing else of the ability comes of it unless it says so (AbilityDef `byHit`). */
 function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: Unit): boolean {
   const melee = tactic.reach === "melee";
@@ -940,8 +972,8 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   if (melee) thorns(ctx, unit, target);
   // On a big one, what it leaves goes on the hex of it nearest the one who struck.
   const struck = nearOf(target, unit.pos);
-  if (tactic.ignites) ignite(ctx, struck, unit.id);
-  if (tactic.surface) placeSurface(ctx, tactic.surface.self ? [struck, unit.pos] : [struck], tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
+  if (tactic.ignites) ignite(ctx, struck, unit.id, abilityGround(unit, def.id, tactic, "fire"));
+  if (tactic.surface) placeSurface(ctx, tactic.surface.self ? [struck, unit.pos] : [struck], tactic.surface.kind, tactic.surface.rounds, unit.id, abilityGround(unit, def.id, tactic, tactic.surface.kind));
   return true;
 }
 
@@ -985,8 +1017,8 @@ const cratesBeside = (state: ZoneState, unit: Unit) => cratesOn(state, hexNeighb
  */
 function smash(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, crate: Poi): void {
   hurtCrate(ctx, crate, withShares(rollRange(ctx.rng, damageRange(unit, def)), damageShares(ctx.state, unit)), { actor: unit.id, what: def.id });
-  if (tactic.ignites) ignite(ctx, crate.pos, unit.id);
-  if (tactic.surface) placeSurface(ctx, [crate.pos], tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
+  if (tactic.ignites) ignite(ctx, crate.pos, unit.id, abilityGround(unit, def.id, tactic, "fire"));
+  if (tactic.surface) placeSurface(ctx, [crate.pos], tactic.surface.kind, tactic.surface.rounds, unit.id, abilityGround(unit, def.id, tactic, tactic.surface.kind));
 }
 
 /**
@@ -1207,7 +1239,7 @@ function useSweep({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean
   });
   if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, line)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
   // It leaves the line awash: whoever ends up on it is soaked.
-  if (tactic.surface) placeSurface(ctx, line, tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
+  if (tactic.surface) placeSurface(ctx, line, tactic.surface.kind, tactic.surface.rounds, unit.id, abilityGround(unit, def.id, tactic, tactic.surface.kind));
   return true;
 }
 
@@ -1304,8 +1336,8 @@ function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean 
   // A crate in it takes the lot: it cannot get out of the way.
   if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, area)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
   landed = true;
-  if (tactic.ignites) for (const pos of area) ignite(ctx, pos, unit.id);
-  if (tactic.surface) placeSurface(ctx, area, tactic.surface.kind, tactic.surface.rounds, unit.id, groundOf(tactic, tactic.surface.kind));
+  if (tactic.ignites) for (const pos of area) ignite(ctx, pos, unit.id, abilityGround(unit, def.id, tactic, "fire"));
+  if (tactic.surface) placeSurface(ctx, area, tactic.surface.kind, tactic.surface.rounds, unit.id, abilityGround(unit, def.id, tactic, tactic.surface.kind));
   return landed;
 }
 
@@ -2054,7 +2086,7 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
     if (held > 0) delete unit.torch;
     else unit.items[item] = carried(unit, item) - 1;
     ctx.events.push({ t: "used", id: unit.id, what: `throw:${item}`, name: def.name, at });
-    dropTorch(ctx, at, held > 0 ? held : TORCH_GROUND_ROUNDS, unit.id);
+    dropTorch(ctx, at, held > 0 ? held : TORCH_GROUND_ROUNDS, unit.id, torchGround(unit));
     return;
   }
   const contraband = item === SMUGGLED ? unit.conditions.find((c) => c.kind === "contraband") : undefined;

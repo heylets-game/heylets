@@ -110,7 +110,7 @@ export {
   type ThrowableDef,
   type EnemyStrike,
 } from "./kit";
-export { heroMove, heroDefence, WEAK_SHARE, STAT_EDGES, statEdge, type StatEdge, landing, gotThrough, rollLanded, fixedRoll, HERO_ROLLS, rangeFor, rangeText, rangeAverage, hitChance, rollShown, swingsOf, scaled, SCALE_RATES, DEFAULT_SCALE, type RollRange, type ScaleRate, type Swing } from "./rules";
+export { heroMove, heroDefence, WEAK_SHARE, STAT_EDGES, statEdge, statEdgePct, type StatEdge, landing, gotThrough, rollLanded, fixedRoll, HERO_ROLLS, rangeFor, rangeText, rangeAverage, hitChance, rollShown, swingsOf, scaled, SCALE_RATES, DEFAULT_SCALE, type RollRange, type ScaleRate, type Swing } from "./rules";
 export { SPURS, UNTIMED, attackContext, defenceOf, has as hasCondition, shieldOf, unseen, usesLeft, type AttackContext } from "./engine";
 export { FIGHTS_ONLY, abilityArea, abilityChecks, damageRoll, healRoll, carrySpot, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, crateBlow, isBlink, moveLeft, walkAp, apForMove, payMove, previewAttack, leavesReach, shiftInto, shoveDest, edgeDc, EDGE_DC, type Aim, type Shift } from "./combat";
 export { chartOf, constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";

@@ -10,10 +10,10 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   They were left as they were, so at tier 10 low ones do far less than before (Wind's Blessing, Pistol Whip, Restore,
   Armor Crush, Focus Light, Coral Field, most two-stat heals) and high ones more (Soothing Rain, Falling Star; Starbeam was brought from 10 to 7).
 - Flasks, ground, and what starts from nothing (Healing Aura, a summon's HP) still grow by flat steps.
-- Make what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`) a share of the ability's base damage (an enemy's: its
-  tier-1 damage) for every point, in place of a flat 1 for every so many points. Waiting on the rate for each stat.
-- Fire a hero sets with no ground of its own (Falling Star's ignition, a thrown torch: `ignite`, `dropTorch`) burns at the base fire
-  hex's damage at every tier, and so does the poison it sets off (`surfaces.ts` burstDamage). Decide what it grows with.
+- Tune what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`): a share of the ability's base damage a point, set to
+  match the old flat rates at tier 1. An Earthquake's aftershock counts as the Earthquake's base (`engine.ts` blowBase).
+- Vile Splash's poison (and any ground a hero's ability lays with no `ground` of its own but fire) never grows: add its kind to
+  `GROWS_WITH_DAMAGE` (`combat.ts`) for it to grow as the ability's damage does, if it should.
 - Knocks add a flat bonus of their own on top of 15% of max HP (`combat.ts` knockDamage): a Shove's +1 for every 5 Strength, and
   Peal's, Bellows Blast's and Roar of Thunder's +1 for every 5 Intelligence (`knock` scales in `kit.ts`). Decide whether they stay.
 - No ability leaves anything worse on a critical (`byHit`, `bySave` with `crit`, `content.ts` `ByLanding`) yet; only Savage Bite and

@@ -50,15 +50,15 @@ describe("how a blow lands", () => {
   it("what stats add stops at the most the blow could do in full, and what they take off at nothing", () => {
     const rng = makeRng(3);
     const full = rollShown(rng, { min: 8, max: 12 }, 2, false, [{ name: "Rallied", n: 2 }]);
-    expect(rollLanded(rng, full, "weak", "hit", { more: { name: "Strength", n: 500 } }).total).toBe(14);
+    expect(rollLanded(rng, full, "weak", "hit", { more: { name: "Strength", n: 500 } }).total).toBe(10);
     expect(rollLanded(rng, full, "weak", "save", { less: { name: "Wisdom", n: 500 } }).total).toBe(0);
     expect(rollLanded(rng, full, "crit", "hit", { times: 2, more: { name: "Dexterity", n: 7 } }).total).toBe(full.total * 2 + 7);
   });
 
-  it("each stat gives 1 for every so many points, and an enemy, with none, nothing", () => {
+  it("each stat gives a share of the blow's base damage a point, rounded down, and an enemy, with none, nothing", () => {
     const stats = { str: 29, int_stat: 0, vit: 0, agi: 0, dex: 0, wis: 0 };
-    expect(statEdge({ stats }, "weakHit")).toBe(Math.floor(29 / STAT_EDGES.weakHit.per));
-    expect(statEdge({}, "weakHit")).toBe(0);
+    expect(statEdge({ stats }, "weakHit", 6)).toBe(Math.floor((6 * 29 * STAT_EDGES.weakHit.pct) / 100));
+    expect(statEdge({}, "weakHit", 6)).toBe(0);
   });
 });
 

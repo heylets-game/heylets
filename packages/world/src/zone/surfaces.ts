@@ -329,21 +329,21 @@ export function clearSurfaces(ctx: Ctx, hexes: HexPos[]): void {
   if (gone.length > 0) ctx.events.push({ t: "surface", kind: null, hexes: gone });
 }
 
-/** A flame touches a hex: oil or poison on it catches, and slime and web burn off. */
-export function ignite(ctx: Ctx, pos: HexPos, by: string | null): void {
+/** A flame touches a hex: oil or poison on it catches, and slime and web burn off. `power`: what the fire it makes is grown by (placeSurface). */
+export function ignite(ctx: Ctx, pos: HexPos, by: string | null, power?: GroundPower): void {
   const there = ctx.state.surfaces[posKey(pos)]?.kind;
-  if (there === "oil" || there === "poison" || there === "slime" || there === "web") placeSurface(ctx, [pos], "fire", SPREAD_FIRE_ROUNDS, by);
+  if (there === "oil" || there === "poison" || there === "slime" || there === "web") placeSurface(ctx, [pos], "fire", SPREAD_FIRE_ROUNDS, by, power);
 }
 
 /**
  * A lit torch lands on a hex: it lies there burning for `rounds`, lighting the dark, and sets alight what
- * will catch. Into water or onto ice it goes out at once.
+ * will catch (with `power`, as ignite). Into water or onto ice it goes out at once.
  */
-export function dropTorch(ctx: Ctx, at: HexPos, rounds: number, by: string | null): void {
+export function dropTorch(ctx: Ctx, at: HexPos, rounds: number, by: string | null, power?: GroundPower): void {
   const key = posKey(at);
   const there = ctx.state.surfaces[key]?.kind;
   if (there === "water" || there === "ice") return;
-  ignite(ctx, at, by);
+  ignite(ctx, at, by, power);
   ctx.state.lights = { ...(ctx.state.lights ?? {}), [key]: { rounds, by } };
   ctx.events.push({ t: "light", at, on: true });
 }

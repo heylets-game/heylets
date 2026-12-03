@@ -37,8 +37,13 @@ export const critMultiplier = (unit: Pick<Unit, "extras">): number => CRIT_BASE 
 export const WEAK_SHARE = 0.2;
 
 /**
- * What each stat does for every hero, whatever they fight with: so much flat damage for every `per` points, rounded
- * down, on how a blow lands (landing). One row a stat, so a stat's job is changed here alone.
+ * What each stat does for every hero, whatever they fight with, on how a blow lands (landing): `pct` percent of the
+ * base damage of the ability the blow is from (its AbilityDef `damage`, before stats grow it; an enemy's, its
+ * tier-1 damage) for every point, rounded down. So a strong blow and a weak one get as much of their size from it, at
+ * every tier. One row a stat, so a stat's job is changed here alone. A blow from no ability (a thrown flask) has none.
+ *
+ * Set on 2026-12-02 to come to what each did before, a flat 1 for every so many points, at tier 1: against a base of
+ * 5 for the bonuses (most heroes' everyday attacks) and 10 for the reductions (about what enemies' are).
  *
  * - `weakHit`: their attacks' weak hits do more (never past the lowest the attack could roll as a full hit).
  * - `weakSave`: enemies that save against their damage take more, as above.
@@ -48,17 +53,21 @@ export const WEAK_SHARE = 0.2;
  * Vitality's is HP (progression.ts HP_PER_VIT). Enemies have no stats, so none of these.
  */
 export const STAT_EDGES = {
-  weakHit: { stat: "str", per: 10 },
-  weakSave: { stat: "int_stat", per: 20 },
-  dodge: { stat: "agi", per: 25 },
-  brace: { stat: "wis", per: 25 },
-  crit: { stat: "dex", per: 4 },
-} as const satisfies Record<string, { stat: StatKey; per: number }>;
+  weakHit: { stat: "str", pct: 2 },
+  weakSave: { stat: "int_stat", pct: 1 },
+  dodge: { stat: "agi", pct: 0.4 },
+  brace: { stat: "wis", pct: 0.4 },
+  crit: { stat: "dex", pct: 5 },
+} as const satisfies Record<string, { stat: StatKey; pct: number }>;
 export type StatEdge = keyof typeof STAT_EDGES;
 
-/** What `unit`'s stat gives it of this (STAT_EDGES): 0 for one with no stats. */
-export const statEdge = (unit: Pick<Unit, "stats"> | undefined, edge: StatEdge): number =>
-  unit?.stats ? Math.floor(Math.max(0, unit.stats[STAT_EDGES[edge].stat]) / STAT_EDGES[edge].per) : 0;
+/** The percentage of a blow's base damage `unit`'s stat gives it of this (STAT_EDGES), not rounded: 0 for one with no stats. */
+export const statEdgePct = (unit: Pick<Unit, "stats"> | undefined, edge: StatEdge): number =>
+  unit?.stats ? Math.max(0, unit.stats[STAT_EDGES[edge].stat]) * STAT_EDGES[edge].pct : 0;
+
+/** What `unit`'s stat gives it of this (STAT_EDGES) on a blow of `base` damage (its ability's, before growth), rounded down. */
+export const statEdge = (unit: Pick<Unit, "stats"> | undefined, edge: StatEdge, base: number): number =>
+  Math.floor((Math.max(0, base) * statEdgePct(unit, edge)) / 100 + 1e-9);
 
 /** Steps of open ground 1 AP buys a hero, whatever their stats. */
 export const HERO_STRIDE = 2;

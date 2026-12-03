@@ -10,7 +10,7 @@ import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, STAT_LABEL, maxHpFor } fr
 import { damageRange, healRangeFor } from "./zone/abilityscale";
 import { abilityChecks } from "./zone/combat";
 import { THROW_RANGE, tacticOf } from "./zone/kit";
-import { CRIT_BASE, HERO_ROLLS, HERO_STRIDE, STAT_EDGES, rangeText, heroDefence, statEdge, type StatEdge } from "./zone/rules";
+import { CRIT_BASE, HERO_ROLLS, HERO_STRIDE, STAT_EDGES, rangeText, heroDefence, statEdgePct, type StatEdge } from "./zone/rules";
 
 /** One thing a number is made of, by name: "Agility +2", "Gear +1". */
 export interface Part {
@@ -58,7 +58,7 @@ export interface HeroFigures {
   throwRange: Figure;
   /** Hexes a shove that lands pushes. */
   shove: Figure;
-  /** What each stat does on how blows land (zone/rules.ts STAT_EDGES). */
+  /** What each stat does on how blows land (zone/rules.ts STAT_EDGES): a percentage of the blow's base damage, to a tenth. */
   edges: Record<StatEdge, Figure>;
   /** Hexes of open ground 1 AP takes them. */
   move: Figure;
@@ -122,7 +122,7 @@ export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partia
     healing: figure([gearPart("healing")]),
     throwRange: figure([{ name: "Base", n: THROW_RANGE }, gearPart("throw_range")]),
     shove: figure([{ name: "Base", n: 1 }, gearPart("shove")]),
-    edges: Object.fromEntries((Object.keys(STAT_EDGES) as StatEdge[]).map((e) => [e, figure([{ name: STAT_LABEL[STAT_EDGES[e].stat], n: statEdge(unit, e) }])])) as Record<StatEdge, Figure>,
+    edges: Object.fromEntries((Object.keys(STAT_EDGES) as StatEdge[]).map((e) => [e, figure([{ name: STAT_LABEL[STAT_EDGES[e].stat], n: Math.round(statEdgePct(unit, e) * 10) / 10 }])])) as Record<StatEdge, Figure>,
     move: figure([{ name: "Base", n: HERO_STRIDE }]),
     abilities,
   };

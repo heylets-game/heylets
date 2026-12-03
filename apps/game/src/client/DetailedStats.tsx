@@ -41,11 +41,11 @@ function Row({ name, value, figure, unit, note }: { name: string; value: string;
 
 /** What each stat does on how blows land (herostats.ts `edges`): its name, whether it adds or takes away, and on what. */
 const EDGE_ROWS: [edge: StatEdge, name: string, sign: 1 | -1, note: string][] = [
-  ["crit", "Critical damage", 1, "Dexterity: added to each of those"],
-  ["weakHit", "Weak hit damage", 1, "Strength: added when your attack falls short"],
-  ["weakSave", "Saved damage", 1, "Intelligence: added when an enemy saves against your damage"],
-  ["dodge", "Weak hits taken", -1, "Agility: off the damage when an attack on you falls short"],
-  ["brace", "Saved damage taken", -1, "Wisdom: off the damage when you save"],
+  ["crit", "Critical damage", 1, "Dexterity: of the ability's base damage, added to each of those"],
+  ["weakHit", "Weak hit damage", 1, "Strength: of the ability's base damage, added when your attack falls short"],
+  ["weakSave", "Saved damage", 1, "Intelligence: of the ability's base damage, added when an enemy saves against your damage"],
+  ["dodge", "Weak hits taken", -1, "Agility: of the enemy ability's base damage, off when an attack on you falls short"],
+  ["brace", "Saved damage taken", -1, "Wisdom: of the enemy ability's base damage, off when you save"],
 ];
 
 export function DetailedStats({ me, worn, onClose }: { me: Me; worn: ItemDef[]; onClose(): void }) {
@@ -81,7 +81,7 @@ export function DetailedStats({ me, worn, onClose }: { me: Me; worn: ItemDef[]; 
             <Row name="Initiative" value={signed(f.initiative.total)} figure={f.initiative} note="on a d20, for your place in the turns" />
             <Row name="Save bonus" value={signed(f.saves.total)} figure={f.saves} note="on a d20, for every save you make" />
             <Row name="Critical hit" value={`×${num(f.crit.total)}`} figure={f.crit} note="what a natural 20 multiplies its damage by, and an enemy's natural 1 on a save against you" />
-            {EDGE_ROWS.map(([edge, name, sign, note]) => <Row key={edge} name={name} value={f.edges[edge].total === 0 ? "0" : signed(sign * f.edges[edge].total)} figure={f.edges[edge]} note={note} />)}
+            {EDGE_ROWS.map(([edge, name, sign, note]) => <Row key={edge} name={name} value={f.edges[edge].total === 0 ? "0%" : `${signed(sign * f.edges[edge].total)}%`} figure={f.edges[edge]} note={note} />)}
             {f.healing.total !== 0 && <Row name="Healing" value={signed(f.healing.total)} note="added to every heal you make" />}
             <Row name="Move" value={`${num(f.move.total)} hexes`} note="for each AP" />
             <Row name="Throw" value={`${num(f.throwRange.total)} hexes`} figure={f.throwRange} />

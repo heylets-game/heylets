@@ -14,6 +14,13 @@ import { PASSIVE_TUNING, SHIELD_CUT, type GearPassive } from "../gear";
 import { AQUEOUS, AURAS, CONDITION_INFO, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, netAdvantage, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
+
+/**
+ * The base damage of the ability a blow is from, what the stats on how it lands are a share of (rules.ts STAT_EDGES):
+ * a hero's ability by its id (Blow `what`), an enemy's by its (Blow `ability`: its tier-1 damage; an Earthquake's
+ * aftershock counts as the Earthquake). 0 for a blow from no ability.
+ */
+const blowBase = (blow: Blow): number => (blow.ability ? ENEMY_ABILITIES[blow.ability]?.damage : undefined) ?? ABILITIES[blow.what]?.damage ?? 0;
 import { songDefence, songHit, windward } from "./song";
 import type { TurnBegun } from "./metrics";
 import type { Budget, Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneState } from "./types";
@@ -530,8 +537,8 @@ export type Blow = { actor: string; what: string; ability?: string; splash?: boo
 
 /**
  * A blow or a blast lands on `target` as `landed` says (rules.ts landing), by a roll to hit or by the target's save.
- * `full`: what it does landing in full, everything in it. What the two sides' stats make of it (STAT_EDGES) counts only
- * against the other side. Nothing landing is told as a miss. Returns the HP it cost.
+ * `full`: what it does landing in full, everything in it. What the two sides' stats make of it (STAT_EDGES, a share of
+ * its ability's base: blowBase) counts only against the other side. Nothing landing is told as a miss. Returns the HP it cost.
  */
 export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: LandedBy, blow: Blow): number {
   if (target.down) return 0;
@@ -541,7 +548,8 @@ export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: L
   }
   const actor = ctx.state.units.find((u) => u.id === blow.actor);
   const foes = !!actor && actor.side !== target.side;
-  const edge = (unit: Unit | undefined, of: StatEdge): RollMod => ({ name: STAT_LABEL[STAT_EDGES[of].stat], n: foes ? statEdge(unit, of) : 0 });
+  const base = blowBase(blow);
+  const edge = (unit: Unit | undefined, of: StatEdge): RollMod => ({ name: STAT_LABEL[STAT_EDGES[of].stat], n: foes ? statEdge(unit, of, base) : 0 });
   const dice = rollLanded(ctx.rng, full, landed, by, {
     times: actor ? critMultiplier(actor) : CRIT_BASE,
     more: edge(actor, landed === "crit" ? "crit" : by === "hit" ? "weakHit" : "weakSave"),

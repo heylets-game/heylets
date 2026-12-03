@@ -33,8 +33,8 @@ export const HP_PER_VIT = 2;
 /** Hit points each level gives a hero. */
 export const HP_PER_LEVEL = 3;
 
-/** "For every 10 points," of the stat this goes by (zone/rules.ts STAT_EDGES). */
-const per = (edge: StatEdge): string => `For every ${STAT_EDGES[edge].per} points,`;
+/** "2% of the ability's base damage for each point": what a point of the stat this goes by gives (zone/rules.ts STAT_EDGES). */
+const per = (edge: StatEdge): string => `${STAT_EDGES[edge].pct}% of the ability's base damage for each point`;
 
 /**
  * What each stat does in this game besides the abilities that grow with it, in a line. Shown wherever stats are
@@ -42,12 +42,12 @@ const per = (edge: StatEdge): string => `For every ${STAT_EDGES[edge].per} point
  * the logbook lists the hero's own beside each stat.
  */
 export const STAT_BLURB: Record<StatKey, string> = {
-  str: `${per("weakHit")} your attacks' weak hits do 1 more damage. Also felling trees, reeling in a hooked fish, and how much your creel holds.`,
-  int_stat: `${per("weakSave")} enemies that save against your damage take 1 more.`,
+  str: `Your attacks' weak hits do ${per("weakHit")} more, up to the attack's lowest full roll. Also felling trees, reeling in a hooked fish, and how much your creel holds.`,
+  int_stat: `Enemies that save against your damage take ${per("weakSave")} more.`,
   vit: `+${HP_PER_VIT} max HP per point. Breaking rock at the quarry.`,
-  agi: `${per("dodge")} weak hits against you do 1 less damage, down to none.`,
-  dex: `${per("crit")} your critical hits do 1 more damage, and so does what enemies critically fail to save against. Also hooking a fish when it bites.`,
-  wis: `${per("brace")} damage you save against does 1 less, down to none.`,
+  agi: `Weak hits against you do ${per("dodge")} less (the enemy's), down to none.`,
+  dex: `Your critical hits, and what enemies critically fail to save against, do ${per("crit")} more. Also hooking a fish when it bites.`,
+  wis: `Damage you save against does ${per("brace")} less (the enemy's), down to none.`,
 };
 
 /** Starting stats for a new character: their class's, as they are. There is no rolling; they place CREATION_FREE_POINTS on top. */
