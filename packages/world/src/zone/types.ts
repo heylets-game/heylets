@@ -754,6 +754,12 @@ export type ZoneEvent =
   | { t: "roll"; roll: Roll }
   | { t: "round"; n: number }
   | { t: "turn"; ids: string[] }
+  /**
+   * A unit's turn begins, before anything its start does to it or round it (a Healing Aura, regrowing, the ground it
+   * stands in, Drowning, a stun that skips it), so whose turn those come from can be shown first. Every unit's, an
+   * enemy's too; a hero's `turn` follows once their turn is ready to be played.
+   */
+  | { t: "began"; id: string }
   /** Something done, said before its rolls: an ability, a common action, a throw, an enemy's attack by name. */
   /** Something tried to move a big unit by force (a shove, a pull, a wave), and it was too heavy to budge. */
   | { t: "heavy"; id: string }
