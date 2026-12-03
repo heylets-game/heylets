@@ -25,8 +25,14 @@ export type Playback = {
   /**
    * Stop the clock until the function returned is called (once is enough; later calls do nothing). Called with
    * `upTo`, the clock also jumps ahead to that time if it is short of it: a pause already spent waiting is not waited again.
+   * `max`: the longest it is held for, if not the playback's own.
    */
-  hold(): (upTo?: number) => void;
+  hold(max?: number): (upTo?: number) => void;
+  /**
+   * How fast the clock runs from now on: 1 as asked, 2 twice as fast (more is waiting to be shown after this). Only the
+   * times between things are hurried: a hold still lasts as long as what it waits on.
+   */
+  rate(speed: number): void;
   /** Everything not yet shown is dropped. */
   stop(): void;
 };
@@ -41,9 +47,10 @@ export function playback(clock: PlaybackClock = PAGE, holdMax = HOLD_MAX_MS): Pl
   let running = false;
   let stopped = false;
   let timer: unknown = null;
+  let speed = 1;
 
   const tick = () => {
-    if (holds === 0) reached += clock.now() - since;
+    if (holds === 0) reached += (clock.now() - since) * speed;
     since = clock.now();
   };
   const pump = () => {
@@ -55,7 +62,7 @@ export function playback(clock: PlaybackClock = PAGE, holdMax = HOLD_MAX_MS): Pl
     // One at a time: any of them may stop the clock, and what comes after it waits.
     while (holds === 0 && !stopped && next < queue.length && queue[next].at <= reached) queue[next++].run();
     running = false;
-    if (holds === 0 && !stopped && next < queue.length) timer = clock.set(pump, queue[next].at - reached);
+    if (holds === 0 && !stopped && next < queue.length) timer = clock.set(pump, (queue[next].at - reached) / speed);
   };
 
   return {
@@ -64,7 +71,7 @@ export function playback(clock: PlaybackClock = PAGE, holdMax = HOLD_MAX_MS): Pl
       // Never run there and then, even at 0: only the first waiting thing has a timer, and the rest are reached in turn.
       if (next === queue.length - 1 && !running && holds === 0 && !stopped && timer === null) timer = clock.set(pump, 0);
     },
-    hold() {
+    hold(max = holdMax) {
       if (stopped) return () => {};
       tick();
       holds++;
@@ -78,8 +85,15 @@ export function playback(clock: PlaybackClock = PAGE, holdMax = HOLD_MAX_MS): Pl
         holds--;
         if (holds === 0) pump();
       };
-      const limit = clock.set(() => release(), holdMax);
+      const limit = clock.set(() => release(), max);
       return release;
+    },
+    rate(to) {
+      if (!(to > 0) || to === speed) return;
+      tick();
+      speed = to;
+      // The timer set for the next thing was set at the old speed.
+      if (timer !== null && !running) pump();
     },
     stop() {
       stopped = true;
