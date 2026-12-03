@@ -394,10 +394,11 @@ export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_tu
 
 /** How far Smuggler's Route takes the Rogue (and whoever comes along), and how far Tactical Retreat does. */
 /**
- * What Pickpocket's gold grows by, a point of Dexterity and Agility (0.7 and 0.3), as a share of its 1: set on 2026-12-02 so
- * that a Rogue in common gear of the map's tier takes gold growing as fast as an enemy's drop does (about 4 at tier 1, 14 at
- * tier 20: spoils.ts), within 3% from tier 1 to 60.
+ * Pickpocket's gold, and what it grows by a point of Dexterity and Agility (0.7 and 0.3), as a share of it: set on
+ * 2026-12-02 so that a Rogue in common gear of the map's tier takes about what an enemy there drops when it drops gold
+ * (spoils.ts: about 4 at tier 1, 14 at tier 20, 34 at tier 60), within 3% from tier 1 to 60.
  */
+export const PICKPOCKET_GOLD = 3.1;
 export const PICKPOCKET_GROWTH = 0.016;
 export const ROUTE_RANGE = 3;
 export const RETREAT_RANGE = 4;
@@ -540,10 +541,10 @@ export const TACTICS: Record<string, Tactic> = {
   sneak: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 5, hide: SNEAK },
   pickpocket: melee({
     cost: 1,
-    steal: { gold: 1 },
+    steal: { gold: PICKPOCKET_GOLD },
     cooldown: 1,
-    // Its gold: PICKPOCKET_GROWTH of 1 a point of Dexterity and Agility (0.7 and 0.3), set to keep pace with what a
-    // fallen enemy drops (spoils.ts: its table's gold and half the tier more).
+    // Its gold: PICKPOCKET_GOLD, grown PICKPOCKET_GROWTH a point of Dexterity and Agility (0.7 and 0.3): about what a
+    // fallen enemy of the map's tier drops (spoils.ts: its table's gold and half the tier more).
     scales: [growsWith("damage", "dex"), { what: "steal.gold", by: { dex: 0.7, agi: 0.3 }, share: PICKPOCKET_GROWTH }],
   }),
   tactical_retreat: melee({ cooldown: 3, blink: { range: RETREAT_RANGE }, scales: [growsWith("damage", "dex")] }),
