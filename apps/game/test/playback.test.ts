@@ -117,6 +117,43 @@ describe("playing out a fight", () => {
     expect(seen).toEqual(["after"]);
   });
 
+  it("a hold can be given a longest wait of its own", () => {
+    const { clock, advance } = handClock();
+    const play = playback(clock, 500);
+    const seen: string[] = [];
+    play.at(0, () => void play.hold(2000));
+    play.at(0, () => seen.push("after"));
+    advance(1999);
+    expect(seen).toEqual([]);
+    advance(1);
+    expect(seen).toEqual(["after"]);
+  });
+
+  it("runs faster from when it is told to, but holds as long as the blow takes", () => {
+    const { clock, advance } = handClock();
+    const play = playback(clock);
+    const seen: string[] = [];
+    let land = () => {};
+    play.at(400, () => seen.push("first"));
+    play.at(400, () => (land = play.hold()));
+    play.at(800, () => seen.push("second"));
+    advance(200);
+    // Halfway to the first, and twice as fast now: the other 200 take 100.
+    play.rate(2);
+    advance(99);
+    expect(seen).toEqual([]);
+    advance(1);
+    expect(seen).toEqual(["first"]);
+    // The hold is not hurried.
+    advance(1000);
+    expect(seen).toEqual(["first"]);
+    land();
+    advance(199);
+    expect(seen).toEqual(["first"]);
+    advance(1);
+    expect(seen).toEqual(["first", "second"]);
+  });
+
   it("goes on at once when a blow lands as it is struck", () => {
     const { clock, advance } = handClock();
     const play = playback(clock);

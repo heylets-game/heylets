@@ -1282,6 +1282,8 @@ export class WorldRenderer {
   /** Speech over units' heads, by unit id; kept apart from the unit so a change of gear does not cut it short. */
   private bubbles = new Map<string, Bubble>();
   private pending: { at: number; run: () => void }[] = [];
+  /** What is waiting for figures to get where they are going (whenThere): looked at every frame. */
+  private waiting: { there: () => boolean; then: () => void }[] = [];
 
   private state: RenderState | null = null;
   private reach = new Map<string, { cost: number; prev: string | null; pos: HexPos; way?: HexPos[] }>();
@@ -1467,6 +1469,7 @@ export class WorldRenderer {
     canvas.addEventListener("pointerleave", this.onPointerLeave);
     canvas.addEventListener("wheel", this.onWheel, { passive: false });
     canvas.addEventListener("contextmenu", this.onContextMenu);
+    document.addEventListener("visibilitychange", this.onHidden);
     if (!opts.backdrop && !this.resting) {
       addEventListener("keydown", this.onKeyDown);
       addEventListener("keyup", this.onKeyUp);
@@ -1666,6 +1669,8 @@ export class WorldRenderer {
   dispose() {
     this.gone = true;
     notShowing(this);
+    this.allThere();
+    document.removeEventListener("visibilitychange", this.onHidden);
     this.carried?.release();
     this.noWait();
     cancelAnimationFrame(this.raf);
@@ -2101,6 +2106,42 @@ export class WorldRenderer {
     const stage: MoveStage = { ...this.moveStage(id, id, name, unit, dir, false), dash: () => ({ passes, over }) };
     move.play(stage, { figure: unit.figure, hitAt: ends.clone().setY(ends.y + unit.size * 0.4), dir, crit: false, onImpact: () => {} });
   }
+
+  /**
+   * Whether this unit's figure has got to `at`: it is not still on its way there (walking, leaping, flung or dashing),
+   * nor under the water or going into a pit. One that has gone on past it, on a walk asked for after (client/zone/ahead.ts),
+   * has got there; so has one with no figure, or none to be seen.
+   */
+  isThere(id: string, at: HexPos): boolean {
+    const unit = this.units.get(id);
+    if (!unit || !unit.root.visible) return true;
+    if (unit.dive || (unit.sinkUntil ?? 0) > this.clock) return false;
+    // A walk's and a fling's points are where its body stands (bodyAt); a leap's, where its feet do (standAt).
+    const spots = [this.bodyAt(unit.kind, at), this.standAt(at)];
+    return !unit.path.some((p) => spots.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < 0.05));
+  }
+
+  /**
+   * Run `then` once every one of these units' figures has got to its hex (isThere): at once if they all have. So
+   * whatever a fight plays next is not shown at a hex the figure has yet to reach. Nothing is drawn in a hidden tab,
+   * so there, and when the view is let go, it runs straight away.
+   */
+  whenThere(where: readonly { id: string; at: HexPos }[], then: () => void) {
+    const there = () => where.every((w) => this.isThere(w.id, w.at));
+    if (this.gone || document.hidden || there()) return then();
+    this.waiting.push({ there, then });
+  }
+
+  /** Everything waiting on figures (whenThere) goes on now. */
+  private allThere() {
+    const all = this.waiting;
+    this.waiting = [];
+    for (const w of all) w.then();
+  }
+
+  private onHidden = () => {
+    if (document.hidden) this.allThere();
+  };
 
   /**
    * A walk that was shown before the server had made it (client/zone/ahead.ts) turned out shorter than shown, or
@@ -6605,6 +6646,11 @@ export class WorldRenderer {
 
     for (let i = this.pending.length - 1; i >= 0; i--) {
       if (this.pending[i].at <= this.clock) this.pending.splice(i, 1)[0].run();
+    }
+    if (this.waiting.length > 0) {
+      const ready = this.waiting.filter((w) => w.there());
+      if (ready.length > 0) this.waiting = this.waiting.filter((w) => !ready.includes(w));
+      for (const w of ready) w.then();
     }
 
     // Held movement keys slide the view, at a speed that covers the screen in about a second and a half.

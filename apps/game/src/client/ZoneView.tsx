@@ -189,7 +189,7 @@ import { RETORTS, enemyAbilityNamed, ownMove, ownRoute } from "./zone/ownMoves";
 import { SEA_STATES } from "./render/seaState";
 import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
-import { believe, foreseeWalk, giveUp, settle, standing, type Ahead } from "./zone/ahead";
+import { believe, foreseeWalk, giveUp, settle, standing, type Ahead, type Settled } from "./zone/ahead";
 import { playback, type Playback } from "./zone/playback";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
 import { SandboxEnemy, SandboxTier, sandboxFoe, sandboxSlots } from "./zone/SandboxEnemy";
@@ -332,6 +332,27 @@ function lungeBlow(events: ZoneEvent[], i: number): boolean {
   }
   return false;
 }
+
+/** An update from the server waiting to be played out, its answer to anything of your own already settled. */
+type Queued = { next: ZoneViewState; events: ZoneEvent[]; prev: ZoneViewState | null; told: Settled | null };
+
+/** The most updates kept waiting behind the one being played out: past that, they are cut short to catch up. */
+const BACKLOG_MAX = 3;
+
+/** How fast an update is played out with `behind` more waiting after it: a half again for each, up to two and a half times. */
+const paceBehind = (behind: number) => Math.min(2.5, 1 + 0.5 * behind);
+
+/** The units a thing that happened is done by or to: its `id`, `actor` and `target`, whichever it has. */
+function involved(ev: ZoneEvent): string[] {
+  const e = ev as { id?: unknown; actor?: unknown; target?: unknown };
+  return [e.id, e.actor, e.target].filter((x): x is string => typeof x === "string");
+}
+
+/**
+ * The longest the playback waits for figures to get where they are going (WorldRenderer.whenThere) before it goes
+ * on without them: a walk the renderer has fallen far behind on is not waited on for ever.
+ */
+const ARRIVE_MAX_MS = 4000;
 
 /** How long the camera is given to pan over to the alarm bell before it is seen to ring, in ms. */
 const BELL_PAN_MS = 500;
@@ -650,6 +671,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const settled = useRef<Picture | null>(null);
   /** An update is being played out, its last step (the picture it ends on) still to come. */
   const replaying = useRef(false);
+  /** Updates that came while another was being played out, in the order they came: each is played out in turn (playNext). */
+  const backlog = useRef<Queued[]>([]);
   /**
    * The fight as it was, held while an update that ends it is played out: the fight's UI (the turn bar, the order,
    * the log) stays up until the end is shown, not from the moment the answer comes. Null: the state's own is shown.
@@ -713,18 +736,47 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     renderer.current?.say(id, text);
     logAdd({ k: "chat", who, text, ...(id === youNow.current ? { mine: true } : {}) });
   }, onUpdate: (next, events, prev, ack) => {
-    // What a voyage plays of its own (a harpoon's flight, and its catch hauled in).
-    voyageNow.current?.onEvents(events);
     for (const u of next.units) names.current.set(u.id, u.name);
     mapNow.current = next.map;
     youNow.current = next.you;
-    const name = (id: string | null | undefined) => (id ? (names.current.get(id) ?? (isCrateId(next, id) ? "the crate" : "Someone")) : "Something");
-    // An update with nothing to show (a pack sent again, someone away or back) does not cut short one being shown:
-    // it is where the picture ends up once that one has played out (its last step takes settled.current).
-    if (events.length === 0 && ack === undefined && replaying.current) {
+    // The answer to something of your own that was shown ahead of it: what of that stood, and what is taken back.
+    // Settled as it comes, even if it is played out later: the state believed (believe) is the newest the server
+    // has sent with what is still unanswered on top, and an answered thing left on top would be counted twice.
+    const told = ack !== undefined ? settle(aheadNow.current, ack, true, events) : null;
+    if (told) {
+      takeBack(told);
+      uncut(told.entry, events, true);
+      setAhead(told.ahead);
+      // Something came of a walk (a band took notice, the ground acted): it is not to be called off part of the way.
+      const entry = told.entry;
+      if (entry?.kind === "walk" && !events.every((ev) => ev.t === "moved" && ev.id === entry.unit)) strolling.current.delete(entry.unit);
+    }
+    // An update with nothing to show (a pack sent again, someone away or back) does not wait its turn: it is where
+    // the picture ends up once the one being shown has played out (its last step takes settled.current).
+    if (events.length === 0 && !told && replaying.current && backlog.current.length === 0) {
       settled.current = { units: next.units, surfaces: next.surfaces, pois: next.map.pois };
       return;
     }
+    // One that comes while another is being shown waits for it to finish (playNext), and the one being shown goes a
+    // little faster for each waiting. Too many behind, or a hidden tab that draws nothing: each is cut short by the
+    // next, as soon as it comes, and only the last is played out in full.
+    backlog.current.push({ next, events, prev, told });
+    if (!replaying.current || document.hidden || backlog.current.length > BACKLOG_MAX) {
+      while (backlog.current.length > 0) playOut(backlog.current.shift()!);
+    } else playing.current?.rate(paceBehind(backlog.current.length));
+  } });
+
+  /** The next update waiting to be played out, if any, now that the one before it has been. */
+  function playNext() {
+    const item = backlog.current.shift();
+    if (item) playOut(item);
+  }
+
+  /** Play out one update from the server: what happened in it, shown in turn, on its own clock (zone/playback.ts). */
+  function playOut({ next, events, prev, told }: Queued) {
+    // What a voyage plays of its own (a harpoon's flight, and its catch hauled in).
+    voyageNow.current?.onEvents(events);
+    const name = (id: string | null | undefined) => (id ? (names.current.get(id) ?? (isCrateId(next, id) ? "the crate" : "Someone")) : "Something");
     setHeldFight(prev && asState(prev).encounter && !next.encounter && events.some((ev) => ev.t === "fight_end") ? asState(prev).encounter : null);
     // Anything still playing from the last update is finished at once.
     for (const t of timers.current) clearTimeout(t);
@@ -736,21 +788,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     for (const go of unwalked.current) go();
     unwalked.current.clear();
     const play = playback();
+    play.rate(paceBehind(backlog.current.length));
     playing.current = play;
     owed.current.clear();
     const end: Picture = { units: next.units, surfaces: next.surfaces, pois: next.map.pois };
     let from = settled.current;
     settled.current = end;
-    // The answer to something of your own that was shown ahead of it: what of that stood, and what is taken back.
-    const told = ack !== undefined ? settle(aheadNow.current, ack, true, events) : null;
-    if (told) {
-      takeBack(told);
-      uncut(told.entry, events, true);
-      setAhead(told.ahead);
-      // Something came of a walk (a band took notice, the ground acted): it is not to be called off part of the way.
-      const entry = told.entry;
-      if (entry?.kind === "walk" && !events.every((ev) => ev.t === "moved" && ev.id === entry.unit)) strolling.current.delete(entry.unit);
-    }
     const walked = told?.walk ?? null;
     if (walked && walked.kept > 0 && told?.entry?.kind === "walk" && from) {
       // As much of the walk as stood is already on screen: the picture starts from there, with no step back first.
@@ -767,7 +810,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       replaying.current = false;
       setSpot(null);
       setWatching(false);
-      return setPicture(end);
+      setPicture(end);
+      return playNext();
     }
     replaying.current = true;
     const yours = (id: string) => next.units.some((u) => u.id === id && (ownHero(next, u.id) || ownHero(next, u.controller)));
@@ -812,6 +856,25 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const struck = new Map<string, string>();
     let at = 0;
     const later = (run: () => void) => play.at(at, run);
+    /**
+     * Hold the clock, from now on the timeline, until each of these units' figures is where the picture being drawn
+     * has it now (the draft): a walk, a leap or a fling of theirs is seen to finish before what comes next is shown.
+     * The times on the timeline are guesses at how long each takes; this is the figure itself. So a blow or a spell
+     * is never played at a hex its target has yet to walk into.
+     */
+    const arrive = (ids: Iterable<string | null | undefined>) => {
+      const where = [...new Set(ids)].flatMap((id) => {
+        const u = id ? find(id) : undefined;
+        return u && !u.lost ? [{ id: u.id, at: u.pos }] : [];
+      });
+      if (where.length === 0) return;
+      later(() => {
+        const view = renderer.current;
+        if (!view) return;
+        const go = play.hold(ARRIVE_MAX_MS);
+        view.whenThere(where, () => go());
+      });
+    };
     /** Whoever the last thing shown was done by, so a new actor can be announced once as their turn comes up. */
     let acting: string | null = null;
     /**
@@ -859,6 +922,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (CAUSES.has(ev.t) && ev.t !== "shoved") attacked = false;
       // What is not a far-off march waits for the marchers before it to finish their walks: nothing is cut short.
       if (!marching[i] && marchEnd > at) at = marchEnd;
+      // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going.
+      if (!marching[i]) arrive([...involved(ev), acting]);
       /** Run once the picture has caught up with this event (see the end of the loop). */
       let afterShown: (() => void) | null = null;
       /** A shot of this event's that the view has drawn back to frame (shotFrom): let go once it is all seen. */
@@ -1062,6 +1127,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         use = { id: ev.id, what: ev.what === "attack" ? ev.name : ev.what, look, last: from, wave };
         // What it covers, for the things that come up out of the ground or roll across it.
         const covered = user && ABILITIES[ev.what] ? abilityArea(asState({ ...next, units: draft.units }), user, ev.what, ev.at, ev.target, ev.lean) : [];
+        // Whoever stands where it lands has got there before it is shown (see arrive).
+        const aimed = ev.at ? [...covered, ev.at] : covered;
+        arrive(draft.units.filter((u) => u.hp > 0 && aimed.some((p) => p.q === u.pos.q && p.r === u.pos.r)).map((u) => u.id));
         // Constellation: the lines of starlight, from the star it was cast at through each ally in turn, as they stood when it was cast.
         const links = user && ev.at && tacticOf(ev.what)?.constellation ? constellationLinks(asState({ ...next, units: draft.units }), user, ev.at).map((l) => [point(l.from, 0.9), point(l.to.pos, 0.9)] as const) : [];
         const said = named === ev.id;
@@ -2057,12 +2125,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       replaying.current = false;
       setSpot(null);
       setWatching(false);
+      playNext();
     });
-  } });
+  }
   useEffect(
     () => () => {
       timers.current.forEach(clearTimeout);
       playing.current?.stop();
+      backlog.current = [];
     },
     [],
   );
