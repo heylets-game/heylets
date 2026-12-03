@@ -13,3 +13,4 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   full `pnpm --filter @gantt-quest/world test` run (5s) and passed alone: likely a timeout under load, as the two above.
 - `packages/world/src/zone/golden.test.ts` "a pike drags a far enemy over an edge" fires the Harpoon (`harpoon_shot`),
   not the pike: rename it, or give the Boarding Pike its own.
+- `zone/batteringram.test.ts` ("drives the target three hexes back on a hit") fails on `progression-and-item-reworks` as of 2026-12-02: seed 1 moves the target 1 hex, not 3.

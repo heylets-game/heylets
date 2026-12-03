@@ -197,8 +197,10 @@ export function traitsFrom(from: TraitRarity, pool: readonly GearTrait[]): Parti
 
 /** What a piece of gear can be made with. Set per weapon (gear.ts WEAPON_GEAR) and per base (gear.ts BASES). */
 export interface GearProfile {
-  /** How likely each stat is to be spent on. A stat left out is never. Absent: DEFAULT_STATS. */
+  /** How likely each stat is to be spent on. A stat left out is never. Absent: its shape's, or DEFAULT_STATS. */
   stats?: Partial<Record<StatKey, GearRank>>;
+  /** The stat mix it is made in (GEAR_SHAPES), in place of `stats`: also what it favours, unless `favours` is given (shaped). */
+  shape?: GearShape;
   /** What every piece of it adds besides its stats, by rarity (typeBonusAt). Absent: nothing. */
   typeBonus?: TypeBonus;
   /** The traits a piece of each rarity can have, one drawn evenly. A rarity not named, or an empty pool, has none. */
@@ -210,6 +212,103 @@ export interface GearProfile {
    * the group's pieces there, evenly, before the favoured ones are chosen from. A piece added to the group shares it.
    */
   group?: GearGroup;
+}
+
+// ---------- shapes ----------
+
+/**
+ * The stat mixes armor and trinkets are made in, each a lead stat, a second and a little of a third. "Led": very high,
+ * high, low (about 62 / 31 / 8 of a piece's points); "even": high, high, low (44 / 44 / 11). A base names its shape
+ * (GearProfile.shape) in place of ranks of its own, and the classes it favours are the ones the shape is built for
+ * (CLASS_BUILDS, fitsBuild), so a new base needs only a shape to drop for the right heroes.
+ *
+ * The set is the fewest that give every class at least three pieces in every slot that fit its build: each slot has a
+ * base in each, but for the Sage's pair (Wisdom-led or Intelligence-led) and the Rogue's (Dexterity-led or
+ * Agility-led), of which a slot needs one. The Rogue holds no off-hand piece (its weapons are all two-handed), so the
+ * off hand has neither of its own two.
+ */
+export const GEAR_SHAPES = {
+  /** Paladin, Warden. */
+  str_vit: { str: "very_high", vit: "high", wis: "low" },
+  /** Paladin, Warden. */
+  vit_str: { vit: "very_high", str: "high", agi: "low" },
+  /** Paladin, Warden. */
+  str_vit_even: { str: "high", vit: "high", wis: "low" },
+  /** Paladin, Druid, Sage. */
+  wis_vit: { wis: "very_high", vit: "high", str: "low" },
+  /** Paladin, Druid. */
+  vit_wis: { vit: "very_high", wis: "high", agi: "low" },
+  /** Druid. */
+  wis_agi: { wis: "very_high", agi: "high", vit: "low" },
+  /** Sage. */
+  wis_int: { wis: "very_high", int_stat: "high", vit: "low" },
+  /** Sage. */
+  int_wis: { int_stat: "very_high", wis: "high", vit: "low" },
+  /** Mage, Warlock. */
+  int_dex: { int_stat: "very_high", dex: "high", vit: "low" },
+  /** Mage, Warlock, Rogue. */
+  dex_int: { dex: "very_high", int_stat: "high", agi: "low" },
+  /** Mage, Warlock, Bard, Sage. */
+  int_vit: { int_stat: "very_high", vit: "high", agi: "low" },
+  /** Bard. */
+  int_agi: { int_stat: "very_high", agi: "high", vit: "low" },
+  /** Bard, Rogue. */
+  agi_int: { agi: "very_high", int_stat: "high", dex: "low" },
+  /** Rogue. */
+  dex_agi: { dex: "very_high", agi: "high", vit: "low" },
+  /** Rogue. */
+  agi_dex: { agi: "very_high", dex: "high", int_stat: "low" },
+} as const satisfies Record<string, Partial<Record<StatKey, GearRank>>>;
+export type GearShape = keyof typeof GEAR_SHAPES;
+
+/**
+ * What each class builds on, by class id: `leads`, the stats a piece of theirs may have most of; `uses`, every stat
+ * their abilities grow with (abilityscale.ts abilityStats), the leads among them. Vitality is good for everyone
+ * (BUILD_FIT.always).
+ */
+export const CLASS_BUILDS: Record<string, { leads: readonly StatKey[]; uses: readonly StatKey[] }> = {
+  qa_paladin: { leads: ["str", "wis", "vit"], uses: ["str", "wis", "vit"] },
+  devops_mage: { leads: ["int_stat", "dex"], uses: ["int_stat", "dex"] },
+  refactor_rogue: { leads: ["dex", "agi"], uses: ["dex", "agi", "int_stat"] },
+  backend_druid: { leads: ["wis", "vit"], uses: ["wis", "vit", "agi"] },
+  frontend_bard: { leads: ["int_stat", "agi"], uses: ["int_stat", "agi"] },
+  staff_sage: { leads: ["wis", "int_stat"], uses: ["wis", "int_stat"] },
+  sre_warden: { leads: ["str", "vit"], uses: ["str", "vit"] },
+  data_warlock: { leads: ["int_stat", "dex"], uses: ["int_stat", "dex"] },
+};
+
+/** When a piece fits a class's build (fitsBuild): `share` of its points, all told, on what the class uses or on `always`. */
+export const BUILD_FIT = { share: 0.85, always: ["vit"] as readonly StatKey[] };
+
+/** The share of a piece's points each stat comes to, as many pieces made from these ranks would average out (GEAR_TUNING.weight). */
+export function expectedSplit(stats: Partial<Record<StatKey, GearRank>>): Partial<Record<StatKey, number>> {
+  const entries = Object.entries(stats) as [StatKey, GearRank][];
+  const total = entries.reduce((n, [, r]) => n + GEAR_TUNING.weight[r], 0);
+  return total > 0 ? Object.fromEntries(entries.map(([k, r]) => [k, GEAR_TUNING.weight[r] / total])) : {};
+}
+
+/**
+ * Whether pieces made from these ranks fit a class's build (CLASS_BUILDS): the stat they have most of is one the class
+ * leads with, and BUILD_FIT.share of their points are on what it uses or on Vitality.
+ */
+export function fitsBuild(stats: Partial<Record<StatKey, GearRank>>, classId: string): boolean {
+  const build = CLASS_BUILDS[classId];
+  const split = expectedSplit(stats);
+  const keys = Object.keys(split) as StatKey[];
+  if (!build || keys.length === 0) return false;
+  const top = keys.reduce((a, k) => (split[k]! > split[a]! ? k : a));
+  const on = keys.filter((k) => build.uses.includes(k) || BUILD_FIT.always.includes(k)).reduce((n, k) => n + split[k]!, 0);
+  return build.leads.includes(top) && on >= BUILD_FIT.share - 1e-9;
+}
+
+/** The ranks a profile makes pieces with: its own, its shape's (GEAR_SHAPES), or DEFAULT_STATS. */
+export const profileStats = (profile: GearProfile): Partial<Record<StatKey, GearRank>> => profile.stats ?? (profile.shape ? GEAR_SHAPES[profile.shape] : DEFAULT_STATS);
+
+/** A profile with its shape worked out: its ranks, and (unless it names its own) the classes whose build they fit. */
+export function shaped<T extends GearProfile>(profile: T): T {
+  if (!profile.shape) return profile;
+  const stats = profileStats(profile);
+  return { ...profile, stats, favours: profile.favours ?? Object.keys(CLASS_BUILDS).filter((c) => fitsBuild(stats, c)) };
 }
 
 /** Groups of pieces with a share of the drops of their own (GearProfile.group). */
@@ -277,7 +376,7 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, rari
   const traits = rollTrait(rng, profile, rarity, keptTrait);
   const statBonus: Partial<Stats> = {};
   let left = rating;
-  const stats = Object.entries(profile.stats ?? DEFAULT_STATS) as [StatKey, GearRank][];
+  const stats = Object.entries(profileStats(profile)) as [StatKey, GearRank][];
   for (;;) {
     const buys = stats.filter(([stat, rank]) => t.weight[rank] > 0 && t.stats[stat] <= left + EPS);
     if (buys.length === 0) break;

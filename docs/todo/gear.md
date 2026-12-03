@@ -23,3 +23,11 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   shield's Bolstered block is.
 - `extras_json` on `inventory` and `town_gear` is no longer read or written (always null): drop the column, and
   migration 0075's move of Quick off the mark into it no longer matters.
+- The ten new off-hand pieces (Hatch-Cover Shield, Signal Lantern, Lifebuoy, Conch Shell, Spyglass, Bottled Storm,
+  Cursed Doubloon, Message in a Bottle, Tambourine, Hand Drum) have no passive and no type bonus yet: the user is
+  choosing them.
+- 59 bases have no art of their own: each is drawn as an older base (`look`, `drawnAs` in `gear.ts`) with its icon.
+  Give each its own icon (`itemArt.ts`) and look on the hero (`render/figures.ts`), then take its `look` away. The
+  off-hand ones are drawn as shields until then. The dev labs (FigureLab, WardrobeLab) list them by their own ref,
+  so they show nothing there.
+- The new bases have no trait pools, like most others (see the trait pools line above).
