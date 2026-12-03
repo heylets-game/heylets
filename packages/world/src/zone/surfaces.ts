@@ -11,8 +11,8 @@ import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
 import { addCondition, addStacks, has, inPlay, saveRoll, tick, type Ctx } from "./engine";
 import { rangeFor, rollRange } from "./rules";
-import { flies, hovers, traitOf, solid, span } from "./geometry";
-import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit } from "./types";
+import { flies, hovers, inFight, traitOf, solid, span } from "./geometry";
+import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit, ZoneState } from "./types";
 import { EFFECT_TICK, ENEMIES, isStacking } from "../content";
 import { CONDITION_INFO, TORCH_HELD_ROUNDS, enemyTick, hpScale, unitTier } from "./kit";
 
@@ -168,7 +168,10 @@ function act(ctx: Ctx, unit: Unit, ground: Pick<GroundSurface, "kind" | "power">
     tick(ctx, unit, "fire", groundHurt(ctx, kind, power));
     addStacks(ctx, unit, "burning", groundApplies(kind), { tick: EFFECT_TICK.burning + (power?.tick ?? 0), from: { ground: at } });
   } else if (kind === "water") {
-    addCondition(ctx, unit, "wet", groundApplies(kind));
+    // Already Wet: a further puddle only keeps it so, and nothing is said (no word, no pause, step after step).
+    const wet = unit.conditions.find((c) => c.kind === "wet");
+    if (wet) wet.rounds = Math.max(wet.rounds, groundApplies(kind));
+    else addCondition(ctx, unit, "wet", groundApplies(kind));
   } else if (kind === "slime" && moving && !sure) {
     // Already Slowed: each further hex of it changes nothing, so nothing is said (no word, no pause, step after step).
     if (!has(unit, "slowed")) addCondition(ctx, unit, "slowed", groundApplies(kind));
@@ -209,8 +212,27 @@ function underfoot(state: Ctx["state"], unit: Unit): { surface: GroundSurface; a
 export function enterSurface(ctx: Ctx, unit: Unit, flush?: () => void): boolean {
   const under = underfoot(ctx.state, unit);
   if (!under) return false;
-  flush?.();
-  return act(ctx, unit, under.surface, under.at, true);
+  // The way so far is told before what the ground does; ground that does nothing to them leaves the walk one walk.
+  const mark = ctx.events.length;
+  const stop = act(ctx, unit, under.surface, under.at, true);
+  if (flush && ctx.events.length > mark) {
+    const said = ctx.events.splice(mark);
+    flush();
+    ctx.events.push(...said);
+  }
+  return stop;
+}
+
+/**
+ * Whether stepping onto ground of `kind` would surely do nothing to `unit`, so a walk need not be shown stopping
+ * there (the client foreseeing one: zone/ahead.ts): out of a fight, over it or proof against it, or already as it
+ * would leave them (Wet in water, Slowed in slime). It says false for what it cannot be sure of.
+ */
+export function groundQuiet(state: ZoneState, unit: Unit, kind: SurfaceKind): boolean {
+  if (!inFight(state, unit.id) || flies(unit) || (hovers(unit) && kind !== "fire") || groundImmune(unit, kind)) return true;
+  if (kind === "water") return has(unit, "wet");
+  if (kind === "slime") return has(unit, "slowed") || traitOf(unit, "sure_footed") > 0;
+  return false;
 }
 
 /** A unit's turn starts: whatever it is standing in acts again. */

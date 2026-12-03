@@ -737,16 +737,34 @@ function reinforce(ctx: Ctx, only?: readonly string[]): void {
   if (heard.size > 0) engage(ctx, [...heard.keys()], (g) => ({ kind: "heard", near: heard.get(g)!.near }));
 }
 
-/** The groups, not yet alerted, with someone who can see `unit` from close by. */
-function noticedBy(state: ZoneState, unit: Unit): string[] {
+/** The groups, not yet alerted, with someone who can see `unit` from close by (standing on `at`, where it stands if not said). */
+function noticedBy(state: ZoneState, unit: Unit, at: HexPos = unit.pos): string[] {
   const out = new Set<string>();
   // Nobody notices the Unseen creeping past.
   if (unseen(unit)) return [];
+  const there = sameHex(at, unit.pos) ? unit : { ...unit, pos: at };
   for (const e of standing(state, "enemy")) {
     if (!e.group || state.groups[e.group]?.alerted) continue;
-    if (gap(e, unit) <= ALERT_RANGE && sees(state.map, ...meet(e, unit))) out.add(e.group);
+    if (gap(e, there) <= ALERT_RANGE && sees(state.map, ...meet(e, there))) out.add(e.group);
   }
   return [...out];
+}
+
+/**
+ * Every hex where `unit` would be noticed by a band that has not noticed anyone yet (noticedBy): what a wary walk
+ * (ZoneAction move `wary`) goes round. Keys as posKey. Only the hexes near enough an enemy to be seen from are looked at.
+ */
+export function watchedHexes(state: ZoneState, unit: Unit): Set<string> {
+  const out = new Set<string>();
+  if (unseen(unit)) return out;
+  const near = new Map<string, HexPos>();
+  for (const e of standing(state, "enemy")) {
+    if (!e.group || state.groups[e.group]?.alerted) continue;
+    // Big ones reach further than their middle hex: a hex or two of slack, and gap says the rest.
+    for (const t of state.map.tiles) if (hexDistance(e.pos, t) <= ALERT_RANGE + 2) near.set(posKey(t), t);
+  }
+  for (const [key, pos] of near) if (noticedBy(state, unit, pos).length > 0) out.add(key);
+  return out;
 }
 
 /** After each step: has this unit walked into a fight, or brought one to somebody? True stops it where it is. */
@@ -1490,7 +1508,10 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       return null;
     }
     // Only the hex asked for and the way to it are read, so the flood stops at it (zoneReach `enough`).
-    const reach = zoneReach(state, unit, budget ? moveLeft(budget) : FREE_WALK, undefined, courseFor(state, unit, budget), (r) => sameHex(r.pos, action.to));
+    // A wary walk out of a fight (one of a group following its lead) goes round wherever a band would see them.
+    const shut = action.wary && !budget ? watchedHexes(state, unit) : undefined;
+    shut?.delete(posKey(unit.pos));
+    const reach = zoneReach(state, unit, budget ? moveLeft(budget) : FREE_WALK, shut, courseFor(state, unit, budget), (r) => sameHex(r.pos, action.to));
     const end = reach.get(posKey(action.to));
     if (!end) return noWayThere(state, unit, action.to) ?? (budget ? "You cannot get there with the AP you have left." : "You cannot get there.");
     if (!end.stop) return "Someone is standing there.";

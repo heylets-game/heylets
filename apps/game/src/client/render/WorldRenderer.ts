@@ -2135,16 +2135,31 @@ export class WorldRenderer {
    * A unit knocked from where it stands to another hex (a shove, a blow that throws it back): it is
    * flung there, not walked, and with `fall` lands on its back for a moment before getting up.
    */
-  knock(id: string, to: HexPos, fall = true) {
+  knock(id: string, to: HexPos | readonly HexPos[], fall = true) {
     const unit = this.units.get(id);
     if (!unit) return;
-    const dest = this.standAt(to);
-    // Knocked off a height: out over the edge first, then straight down to the ground below.
-    const drop = unit.root.position.y - dest.y;
-    unit.path = drop > 0.6 ? [new THREE.Vector3(dest.x, unit.root.position.y, dest.z), dest] : [dest];
+    // Driven over several hexes at once: one slide through them all, without a stop on any.
+    const hexes = Array.isArray(to) ? (to as readonly HexPos[]) : [to as HexPos];
+    if (hexes.length === 0) return;
+    const path: THREE.Vector3[] = [];
+    let y = unit.root.position.y;
+    let dropped = false;
+    for (const hex of hexes) {
+      const dest = this.standAt(hex);
+      // Knocked off a height: out over the edge first, then straight down to the ground below.
+      if (y - dest.y > 0.6) {
+        path.push(new THREE.Vector3(dest.x, y, dest.z));
+        dropped = true;
+      }
+      path.push(dest);
+      y = dest.y;
+    }
+    const last = path[path.length - 1];
+    const before = path.length > 1 ? path[path.length - 2] : unit.root.position;
+    unit.path = path;
     unit.rush = 3.2;
     unit.bob = 0.22;
-    if (fall) this.knockDown(unit, dest.clone().sub(unit.root.position).setY(0), FLOORED_S + (drop > 0.6 ? 0.35 : 0));
+    if (fall) this.knockDown(unit, last.clone().sub(before).setY(0), FLOORED_S + (dropped ? 0.35 : 0) + (hexes.length - 1) / (4.2 * 3.2));
   }
 
   /**

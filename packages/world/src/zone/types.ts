@@ -598,7 +598,8 @@ export type ZoneAction =
    * called off there and this one sets off from it, if nothing came of the last (see ZoneState.strolls). `now`: server
    * time, set by the room.
    */
-  | { type: "move"; by: string; unit: string; to: HexPos; from?: HexPos; now?: number }
+  /** `wary`: out of a fight, the way goes round every hex a band that has not noticed anyone would see them on (zone.ts watchedHexes). */
+  | { type: "move"; by: string; unit: string; to: HexPos; from?: HexPos; now?: number; wary?: boolean }
   /** `target`: a unit's id, or a crate's (it is a poi on the map) for an ability that does damage. */
   /** `lean`: where in `at` it is aimed, for a shape that turns with the pointer (Aim). */
   | { type: "use"; by: string; unit: string; ability: string; target?: string; at?: HexPos; lean?: Lean }
@@ -792,8 +793,12 @@ export type ZoneEvent =
   | { t: "up"; id: string }
   | { t: "surface"; kind: SurfaceKind | null; hexes: HexPos[] }
   | { t: "burst"; hexes: HexPos[] }
-  /** Driven from `from` to `to`, or flattened where it stands (`to` null). `pulled`: hauled toward `id` on a line, not struck back (Throw Pike, Harpoon); the number of this step of the haul, from 1. */
-  | { t: "shoved"; id: string; target: string; from: HexPos; to: HexPos | null; pulled?: number }
+  /**
+   * Driven from `from` to `to`, or flattened where it stands (`to` null). One forced movement, however many hexes
+   * (combat.ts Force): `path`, the hexes it went over in turn (`to` last), when there was more than one. `pulled`:
+   * hauled toward `id` on a line, not struck back (Throw Pike, Harpoon).
+   */
+  | { t: "shoved"; id: string; target: string; from: HexPos; to: HexPos | null; path?: HexPos[]; pulled?: true }
   /**
    * `lunge`: not a Jump but the leap of a leaping attack (a Dire Wolf's Lunge) at this target, drawn as part of the blow.
    * `dash`: not a Jump but a dash (a Cave Bat's Fell Swoop, its `name`) in a straight line through these hexes on the way.
