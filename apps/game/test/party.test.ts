@@ -136,6 +136,24 @@ describe("a party of an account's heroes", () => {
     expect(await partyOf(db, first)).toEqual([second, third, more[0]]);
   });
 
+  it("counts a new hero, made and played in the party's world, in each member's party", async () => {
+    const { db, sql, app, first, second, third } = await threeHeroes("newlead@example.com");
+    await app.call("/api/party/add", { id: second });
+    await app.call("/api/party/add", { id: third });
+    const lead = (await app.call("/api/heroes/new", {})).data.id as string;
+    giveHero(sql, lead, "Lead");
+    inWorld(sql, lead, "WORLDA");
+    // Never added (its flag is not set), but it is the hero being played.
+    expect((await partyOf(db, lead)).sort()).toEqual([first, second, third].sort());
+    expect(await partyOf(db, second)).toEqual([lead, first, third]);
+    // Played alone on another device, a hero outside the party does not take it in.
+    const alone = (await app.call("/api/heroes/new", {})).data.id as string;
+    giveHero(sql, alone, "Alone");
+    inWorld(sql, alone, "WORLDA");
+    expect((await app.call("/api/heroes/choose", { id: lead })).status).toBe(200);
+    expect(await partyOf(db, alone)).toEqual([first, second, third]);
+  });
+
   it("leaves out a member who has gone into another world", async () => {
     const { db, sql, app, first, second } = await threeHeroes("elsewhere@example.com");
     await app.call("/api/party/add", { id: second });
