@@ -5,7 +5,7 @@
 // plays them as the fight's events arrive.
 
 import { ABILITIES, tacticOf, type Throwable } from "@gantt-quest/world";
-import type { EruptStyle, SongMood, SoundKind } from "../render/SpellFx";
+import type { BarbLook, EruptStyle, SongMood, SoundKind } from "../render/SpellFx";
 
 export type FxKind =
   /** A blow up close: the attacker lunges and a slash lands. */
@@ -241,6 +241,13 @@ const ABILITY_FX: Record<string, Fx> = {
 
 /** Guards: shown as a wall of light round whoever puts one up. */
 export const GUARDS = new Set(["block", "raise_guard", "stand_strong", "against_the_waves", "coral_armor"]);
+/**
+ * What bites back out of someone's armor at whoever lands a blow on them up close, by the name its hit is told by
+ * (combat.ts thorns): shown as barbs bursting out of the one struck and into the striker (SpellFx.barbs), not swung.
+ */
+export const BARBS: Record<string, BarbLook> = {
+  thorns: { color: "#c9bea2", tip: "#f6f0e0", chips: "#8a8170" },
+};
 /** Calls for help: water breaks where the help comes up. */
 export const SUMMONS = new Set(["summon_sea_turtle", "summon_sunken_sailors"]);
 

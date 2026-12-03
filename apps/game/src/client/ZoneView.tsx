@@ -184,7 +184,7 @@ import { EmoteWheel } from "./EmoteWheel";
 import { useZone, type ZoneSend } from "./useZone";
 import { Icon } from "./items";
 import { label } from "./labels";
-import { FLOURISH, GUARDS, SONG_MOOD, SOUND_KIND, SUMMONS, THROW_COLOR, aimKind, fxFor } from "./zone/abilityFx";
+import { BARBS, FLOURISH, GUARDS, SONG_MOOD, SOUND_KIND, SUMMONS, THROW_COLOR, aimKind, fxFor } from "./zone/abilityFx";
 import { HERO_JOIN_WORDS, JOIN_WORDS, bandName, heroJoinUnit, joinCauseUnit } from "./zone/joinCause";
 import { RETORTS, enemyAbilityNamed, ownMove, ownRoute } from "./zone/ownMoves";
 import { SEA_STATES } from "./render/seaState";
@@ -1590,7 +1590,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // A field round an enemy biting whoever is in it (a Blizzard Aura) is the field's doing: nobody swings.
         const fielded = actor?.side === "enemy" && !!enemyAbilityNamed(ev.what, actor.kind, ev.ability)?.field;
         const passive = (!mine && (ev.what === "coral_field" || ev.what === "coral_armor")) || fielded || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
-        const kind = passive ? "ground" : own === "blow" ? "melee" : !ev.actor || ev.actor === ev.target || ev.what.startsWith("throw:") || ev.what === "shove" || ev.what === "fall" ? "none" : (mine?.look.kind ?? "melee");
+        // Barbs out of armor (Barnacle Mail's Thorns) bite back at whoever struck its wearer: they burst out of the
+        // wearer into the striker, and the wearer does not swing.
+        const barbed = hit && !mine && ev.actor && ev.actor !== ev.target ? BARBS[ev.what] : undefined;
+        const kind = barbed ? "barbs" : passive ? "ground" : own === "blow" ? "melee" : !ev.actor || ev.actor === ev.target || ev.what.startsWith("throw:") || ev.what === "shove" || ev.what === "fall" ? "none" : (mine?.look.kind ?? "melee");
         // The log's line for it: the roll that decided it (if it has a card), then what it did.
         const logged = () => {
           if (card) logAdd({ k: "roll", who: name(card.id), side: sideOf(card.id), roll: card, ...(card.target ? { target: name(card.target) } : {}) });
@@ -1603,7 +1606,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const chained = mine?.last ?? from;
         if (mine && to) mine.last = to;
         // Anything that flies to them from further off than a hand reaches: the view takes in both ends till it lands.
-        const shot = ev.actor && kind !== "melee" && kind !== "none" && kind !== "ground" ? shotFrom(ev.actor, target?.pos, ev.target) : null;
+        const shot = ev.actor && kind !== "melee" && kind !== "none" && kind !== "ground" && kind !== "barbs" ? shotFrom(ev.actor, target?.pos, ev.target) : null;
         later(() => {
           framed = shot?.();
           const fxs = spells.current;
@@ -1640,6 +1643,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             };
             if (!view) return mark();
             return view.blow(ev.actor!, ev.target, what, { crit: hit && ev.crit, landed: hit, onImpact: landedBlow, color: mine && ABILITIES[mine.what] ? mine.look.color : undefined, how });
+          }
+          if (fxs && from && to && barbed) {
+            fxs.barbs(from, to, barbed, () => {
+              view?.landed(ev.target, what, hit, false, ev.actor, how);
+              mark();
+            });
+            return;
           }
           if (fxs && from && to && target && kind === "drench") {
             // A bolt of seawater, bursting on them and spraying whoever stands beside them.

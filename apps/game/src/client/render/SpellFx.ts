@@ -54,7 +54,6 @@ export type SongMood = "lively" | "dour" | "wind";
 /** A blow of sound (see SpellFx.sound): plain, heavy (Lead by Example), ringing like a bell (Peal), or out of tune (Dissonance). */
 export type SoundKind = "plain" | "heavy" | "bell" | "discord";
 
-/** Vines caught round someone (see SpellFx.wrap): where their feet are now (null once they are gone), and whether they are still caught. */
 /** The colours of a great arm's coils (SpellFx.coil): its skin, the bands between (else its skin), and its suckers. */
 export interface CoilLook {
   skin: string;
@@ -62,6 +61,14 @@ export interface CoilLook {
   pale: string;
 }
 
+/** How barbs biting back out of someone's armor look (see `barbs`): the spines, their points, and the chips struck off. */
+export interface BarbLook {
+  color: string;
+  tip: string;
+  chips: string;
+}
+
+/** Vines caught round someone (see SpellFx.wrap): where their feet are now (null once they are gone), and whether they are still caught. */
 export interface Binding {
   /** Who is caught: vines caught round them again send the old ones withering. */
   key: string;
@@ -2137,6 +2144,77 @@ export class SpellFx {
     this.flash(at, "#e8f0ff", 0.9);
     this.fling(at, "#dfe5ec", 10, { out: 2.6, up: 2.2, fall: 8, life: 0.4, size: 0.4 });
     this.fling(at, "#ffe9a8", 5, { out: 2.2, up: 2, fall: 8, life: 0.35, size: 0.36 });
+  }
+
+  /**
+   * Barbs biting back out of someone's armor at whoever struck them up close (Barnacle Mail's Thorns, or anything that
+   * takes a BarbLook): a crown of spines flaring out of them all round, and a few lancing out across to the one who
+   * struck, chips of `look.chips` flying where they go in. `at` is the chest of the one wearing them, `toward` the
+   * chest of the one struck back; `onLand` runs as the barbs go in. Returns how long they take to get there, in seconds.
+   */
+  barbs(at: THREE.Vector3, toward: THREE.Vector3, look: BarbLook, onLand?: () => void): number {
+    const out = toward.clone().sub(at);
+    const dist = out.length();
+    const aim = dist > 0.01 ? out.clone().normalize() : new THREE.Vector3(1, 0, 0);
+    const spine = grown(look.color, 0.15);
+    const point = grown(look.tip, 0.25);
+    // One spine: a thorn from the body's surface out along `dir`, a pale point on it.
+    const barb = (dir: THREE.Vector3, r: number) => {
+      const holder = this.add(new THREE.Group());
+      holder.quaternion.setFromUnitVectors(UP, dir);
+      holder.position.copy(at).addScaledVector(dir, 0.22);
+      const body = new THREE.Mesh(THORN, spine);
+      const tip = new THREE.Mesh(THORN, point);
+      body.scale.set(r, 1, r);
+      tip.scale.set(r * 0.55, 0.3, r * 0.55);
+      tip.position.y = 0.7;
+      holder.add(body, tip);
+      holder.scale.set(1, 0.001, 1);
+      return holder;
+    };
+    // The crown: short spines standing out all round, in a band about the chest.
+    const crown = Array.from({ length: 11 }, (_, i) => {
+      const a = (i / 11) * Math.PI * 2 + rand(-0.2, 0.2);
+      const up = rand(-0.35, 0.55);
+      const dir = new THREE.Vector3(Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up));
+      return { h: barb(dir, rand(0.05, 0.07)), len: rand(0.26, 0.4), late: rand(0, 0.05) };
+    });
+    // The lances: three long ones at the one who struck, a little apart, reaching just into them.
+    const reach = Math.max(0.3, dist - 0.22 - 0.1);
+    const side = new THREE.Vector3(-aim.z, 0, aim.x).normalize();
+    const lances = [-1, 0, 1].map((n) => {
+      const end = toward.clone().addScaledVector(side, n * 0.16).add(new THREE.Vector3(0, n === 0 ? 0.08 : -0.1, 0));
+      const dir = end.sub(at).normalize();
+      return { h: barb(dir, n === 0 ? 0.075 : 0.06), len: reach * (n === 0 ? 1 : 0.9), late: 0.07 + Math.abs(n) * 0.025 };
+    });
+    const strike = 0.08 + 0.11;
+    this.flash(at, paler(look.color, 0.3), 0.8);
+    this.later(strike, () => {
+      this.flash(toward, paler(look.tip, 0.2), 0.9);
+      this.chips(toward.clone().setY(toward.y - 0.5), look.chips, 5, 0.06, diamond);
+      this.fling(toward, look.tip, 5, { out: 1.6, up: 1.4, life: 0.35, size: 0.36 });
+      this.renderer.shake(0.04, 0.15);
+      onLand?.();
+    });
+    const life = 0.62;
+    this.run([...crown.map((c) => c.h), ...lances.map((l) => l.h)], (age) => {
+      // The crown springs out, holds, and draws back in.
+      for (const c of crown) {
+        const t = age - c.late;
+        const grow = t <= 0 ? 0 : springOut(Math.min(1, t / 0.12));
+        const back = Math.max(0, Math.min(1, (age - 0.38) / 0.2));
+        c.h.scale.set(1, Math.max(0.001, c.len * grow * (1 - back)), 1);
+      }
+      // The lances shoot out fast (eased to a stop as they go in), hold a moment in them, and are torn back out.
+      for (const l of lances) {
+        const t = (age - l.late) / 0.11;
+        const shoot = t <= 0 ? 0 : 1 - (1 - Math.min(1, t)) ** 3;
+        const back = Math.max(0, Math.min(1, (age - 0.34) / 0.16));
+        l.h.scale.set(1, Math.max(0.001, l.len * shoot * (1 - back * back)), 1);
+      }
+      return age < life;
+    });
+    return strike;
   }
 
   /** Someone thrown bodily at another (Overwhelm): a slam of dust and chips round the one struck, and the ground jolted. */
