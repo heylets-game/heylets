@@ -142,7 +142,7 @@ describe("how an ability grows", () => {
   it("Cleave grows by Strength, and Block's shield by Vitality and Wisdom", () => {
     const user = hero({ str: 11, vit: 9, wis: 7 }, 8);
     expect(damageRange(user, ABILITIES.cleave)).toEqual(rangeFor(by(ABILITIES.cleave.damage!, 11)));
-    expect(tacticFor(user, "block").shield?.shield).toBe(Math.floor(8 * (1 + 0.125 * 9 + 0.04 * 7)));
+    expect(tacticFor(user, "block").shield?.shield).toBe(Math.floor(8 * (1 + 0.05 * (0.75 * 9 + 0.25 * 7))));
   });
 
   it("the knives: Stab's share with advantage stays as it is, and Eviscerate's Bleeding takes more", () => {

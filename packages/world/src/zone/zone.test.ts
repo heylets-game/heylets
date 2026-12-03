@@ -5146,7 +5146,7 @@ describe("Paladin weapons", () => {
     state = duel("dummy", "qa_paladin", at(5, 6), at(7, 6)).state;
     unit(state, "ann").abilities = ["block"];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "block" });
-    expect(shieldOf(unit(state, "ann"))).toBe(Math.floor(BLOCK.shield * (1 + 0.125 * unit(state, "ann").stats!.vit + 0.04 * unit(state, "ann").stats!.wis)));
+    expect(shieldOf(unit(state, "ann"))).toBe(Math.floor(BLOCK.shield * (1 + 0.05 * (0.75 * unit(state, "ann").stats!.vit + 0.25 * unit(state, "ann").stats!.wis))));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
   });
 

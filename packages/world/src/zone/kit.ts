@@ -449,8 +449,8 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [growsWith("damage", "str")],
   }),
   recover: { ...guard(), cooldown: 1, scales: [growsWith("heal", "vit", "wis")] },
-  // Block and Stand Strong are nothing but their shield, and grow it faster than a shield that comes with a blow.
-  block: { ...guard(), shield: BLOCK, cooldown: 1, scales: [{ what: "shield.shield", by: "vit", share: 0.125 }, { what: "shield.shield", by: "wis", share: 0.04 }] },
+  // Block: its shield grows at STAT_GROWTH with Vitality and Wisdom added together, three parts Vitality to one of Wisdom.
+  block: { ...guard(), shield: BLOCK, cooldown: 1, scales: [{ what: "shield.shield", by: { vit: 0.75, wis: 0.25 }, share: STAT_GROWTH }] },
   flail_strike: melee({ scales: [growsWith("damage", "str")] }),
   armor_crush: melee({ cost: 1, cooldown: 1, scales: [growsWith("damage", "str")] }),
   cleave: melee({ shape: "arc", scales: [growsWith("damage", "str")] }),
@@ -614,7 +614,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Warden
   // Warden class abilities
   sturdy_blow: melee({ ward: STURDY, scales: [growsWith("damage", "str"), growsWith("ward.shield", "vit")] }),
-  stand_strong: { ...guard(), standStrong: STAND_STRONG, cooldown: 1, scales: [{ what: "standStrong.shield", by: "vit", share: 0.125 }] },
+  stand_strong: { ...guard(), standStrong: STAND_STRONG, cooldown: 1, scales: [growsWith("standStrong.shield", "vit")] },
   disarming_chop: melee({ scales: [growsWith("damage", "str")] }),
   raise_guard: {
     ...guard(),
