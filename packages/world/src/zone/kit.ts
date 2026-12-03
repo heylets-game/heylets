@@ -340,7 +340,7 @@ export const SPLASH = { hexes: 4, water: 3 };
 /** A creature a hero can call into a fight (summon.ts): played by the hero's player, on the hero's initiative. Defence is a hero's before gear, and half its natural armor (rules.ts heroDefence). */
 export interface SummonDef {
   name: string;
-  /** Its HP before the spell that calls it grows it (Tactic `calls`). */
+  /** Its HP before the spell that calls it grows it (Tactic `calls`): any number, the HP it is called with rounded down. */
   hp: number;
   /** Hexes more it covers for each AP of movement over water (a sea turtle's 1), on top of its `move` (Unit `waterStep`). */
   swim?: number;
@@ -356,7 +356,7 @@ export interface SummonDef {
  */
 export const SEA_TURTLE: SummonDef = {
   name: "Sea Turtle",
-  hp: 38,
+  hp: 17,
   swim: 1,
   move: 1,
   armor: 12,
@@ -370,7 +370,7 @@ export const SEA_TURTLE: SummonDef = {
  */
 export const DROWNED_GUNNER: SummonDef = {
   name: "Drowned Gunner",
-  hp: 17,
+  hp: 1.6,
   move: 2,
   armor: 10,
   stats: { str: 4, int_stat: 3, vit: 5, agi: 6, dex: 9, wis: 5 },
@@ -378,7 +378,7 @@ export const DROWNED_GUNNER: SummonDef = {
 };
 export const DROWNED_CUTLASS: SummonDef = {
   name: "Drowned Cutlass",
-  hp: 26,
+  hp: 2.4,
   move: 2,
   armor: 12,
   stats: { str: 8, int_stat: 3, vit: 8, agi: 5, dex: 4, wis: 5 },
@@ -577,7 +577,8 @@ export const TACTICS: Record<string, Tactic> = {
     cooldown: 5,
     summon: "sea_turtle",
     // The Druid's Vitality and Wisdom: its bite grows with the Wisdom (turtle_bite), its HP with the Vitality.
-    calls: { sea_turtle: { passes: ["vit", "wis"], grows: [{ what: "hp", by: "vit", share: 0.05 }] } },
+    // Its HP grows 13% a point of Vitality: about the Druid's own HP at every tier, as a Druid in gear of it has.
+    calls: { sea_turtle: { passes: ["vit", "wis"], grows: [{ what: "hp", by: "vit", share: 0.13 }] } },
   },
   // The sea turtle's own
   turtle_bite: melee({ scales: [growsWith("damage", "wis")] }),
@@ -655,8 +656,10 @@ export const TACTICS: Record<string, Tactic> = {
     summon: "sunken_sailors",
     // The Warlock's Intelligence (and the gunner their Dexterity too): their blows grow with it, their HP too.
     calls: {
-      drowned_cutlass: { passes: ["int_stat"], grows: [{ what: "hp", by: "int_stat", share: 0.04 }] },
-      drowned_gunner: { passes: ["int_stat", "dex"], grows: [{ what: "hp", by: "int_stat", share: 0.03 }] },
+      // Their HP grows 74% a point of Intelligence: the cutlass about three quarters of the Warlock's own HP, the gunner
+      // about half, at every tier, as a Warlock in gear of it has.
+      drowned_cutlass: { passes: ["int_stat"], grows: [{ what: "hp", by: "int_stat", share: 0.74 }] },
+      drowned_gunner: { passes: ["int_stat", "dex"], grows: [{ what: "hp", by: "int_stat", share: 0.74 }] },
     },
   },
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, redSky: RED_SKY }),

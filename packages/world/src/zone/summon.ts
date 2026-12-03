@@ -112,7 +112,7 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
     // What the spell gives it (Tactic `calls`): the caller's stats it takes in place of its own, and its HP
     // grown with them, not with their level. Its attacks grow with the stats it now has.
     const given = calls[kind];
-    const hp = def.hp + summonHp(caller, given?.grows, def.hp);
+    const hp = Math.max(1, Math.floor(def.hp + summonHp(caller, given?.grows, def.hp) + 1e-9));
     const stats = { ...def.stats };
     for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
     const unit: Unit = {
