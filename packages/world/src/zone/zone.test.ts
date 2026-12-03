@@ -11,7 +11,7 @@ import { addCondition, addShield, addStacks, attackContext, burnOf, damage, defe
 import { shantyOf, shantyRadius, songsOn } from "./song";
 import { chartOf, constellationLinks } from "./stars";
 import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./gen";
-import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, sameHex, seesFor, solid, stepCost, unitAt, zoneReach } from "./geometry";
+import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, pathIn, sameHex, seesFor, solid, stepCost, tolledReach, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
 import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
@@ -1502,6 +1502,49 @@ describe("the enemy's turn", () => {
       expect(walked.some((p) => state.surfaces[posKey(p)]), kind).toBe(false);
       expect(events.some((e) => e.t === "tick" && e.target === wolf.id), kind).toBe(false);
     }
+  });
+
+  /** Fire right across the board between Ann and a wolf, three deep but for one row well off the straight line, where it is one deep. */
+  const wallOfFire = (wolfAt: number, from: number) => {
+    let state = board();
+    Object.assign(hero(state, "ann", "qa_paladin", at(4, 6)), { hp: 900, maxHp: 900 });
+    // Bite only: a Lunge would spring the last of the way.
+    const wolf = enemy(state, "wolf", at(wolfAt, 6), "g1", { abilities: ["wolf_bite"] });
+    Object.assign(wolf, { hp: 900, maxHp: 900 });
+    const here = new Set(state.map.tiles.map((t) => posKey(t)));
+    const thin = new Set([at(from, 3), at(from + 2, 3)].map(posKey));
+    const wall = [from, from + 1, from + 2].flatMap((col) => Array.from({ length: 60 }, (_, row) => at(col, row))).filter((p) => here.has(posKey(p)) && !thin.has(posKey(p)));
+    state = paint(state, "fire", wall);
+    return { state, wolf: wolf.id };
+  };
+
+  it("finds the way of least toll its movement runs to", () => {
+    const { state, wolf } = wallOfFire(9, 6);
+    const burns = (p: HexPos) => (state.surfaces[posKey(p)] ? 1 : 0);
+    const to = at(5, 6);
+    const plain = zoneReach(state, unit(state, wolf), 14);
+    const ways = tolledReach(state, unit(state, wolf), 14, burns);
+    const least = ways.get(posKey(to))!;
+    expect(least.toll).toBe(1);
+    expect(pathIn(ways, to)!.reduce((n, p) => n + burns(p), 0)).toBe(1);
+    expect(least.cost).toBeGreaterThan(plain.get(posKey(to))!.cost);
+    expect([...ways.values()].every((r) => r.cost <= 14)).toBe(true);
+    expect([...ways.keys()].sort()).toEqual([...plain.keys()].sort());
+    // With only the movement for the shortest way, it goes that way, fire and all.
+    const tight = plain.get(posKey(to))!.cost;
+    expect(tolledReach(state, unit(state, wolf), tight, burns).get(posKey(to))).toMatchObject({ cost: tight, toll: 3 });
+  });
+
+  it("goes through as little fire as it can where every way has some, and still goes", () => {
+    // Too far off to strike this turn: it has the time to go by the thin of it.
+    let { state, wolf } = wallOfFire(15, 8);
+    const events: ZoneEvent[] = [];
+    state = provoke(state, "ann", events);
+    const burnt = new Set(Object.keys(state.surfaces));
+    for (let i = 0; i < 8 && !events.some((e) => e.t === "used" && e.id === wolf); i++) state = must(state, { type: "timeout" }, events);
+    const walked = events.filter((e): e is Extract<ZoneEvent, { t: "moved" }> => e.t === "moved" && e.id === wolf).flatMap((e) => e.path);
+    expect(events.some((e) => e.t === "used" && e.id === wolf)).toBe(true);
+    expect(walked.filter((p) => burnt.has(posKey(p))).length).toBe(1);
   });
 
   it("keeps an archer at a distance when it can shoot from where it is", () => {

@@ -376,7 +376,12 @@ export interface Reached {
   way?: HexPos[];
   /** Reckoned with a course charted: the course's movement still unspent here. */
   courseLeft?: number;
+  /** Reckoned by tolledReach: what the steps of the way here add up to in toll. */
+  toll?: number;
 }
+
+/** What stepping onto a hex counts for over the movement it takes (harm, say): 0 or more. For a big unit, `at` is its anchor. */
+export type Toll = (at: HexPos) => number;
 
 /** A course charted for a walk: the marks it heads for, and the movement it has left to spend on steps nearer one of them. */
 export interface Course {
@@ -523,7 +528,9 @@ function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: 
 /**
  * Everywhere `unit` can get to within `budget`, cheapest way first (Dijkstra): round whoever of the other
  * side stands in the way, and through its own (stepCost). `shut` closes hexes
- * off altogether: the enemy uses it to look for a way round a burning or poisoned hex. With a `course`
+ * off altogether. `toll` is added to what each step costs, in `cost` and against `budget` alike, so a way goes round
+ * what it is set on if that is no longer than the toll (to spend no more than the movement there is, and still go
+ * the way of least toll: tolledReach). It is not reckoned with a course charted. With a `course`
  * (Chart a Course), steps nearer a mark spend its movement first, and `cost` is what is spent of `budget`.
  *
  * `enough` is for a caller that wants one answer and not the whole ground: the first hex it says yes to, as the
@@ -536,7 +543,7 @@ function hexStep(state: ZoneState, unit: Unit, from: HexPos, to: HexPos, shut?: 
  * where no count is kept). Where it is not set, the flood took in all the ground there is to reach, and a bigger
  * budget would find the same Map again.
  */
-export function zoneReach(state: ZoneState, unit: Unit, budget: number, shut?: ReadonlySet<string>, course?: Course, enough?: (r: Reached) => boolean, told?: { short: boolean }): Map<string, Reached> {
+export function zoneReach(state: ZoneState, unit: Unit, budget: number, shut?: ReadonlySet<string>, course?: Course, enough?: (r: Reached) => boolean, told?: { short: boolean }, toll?: Toll): Map<string, Reached> {
   if (course && course.left > 0 && course.marks.length > 0) {
     if (told) told.short = true;
     return chartedReach(state, unit, budget, course, shut);
@@ -560,7 +567,7 @@ export function zoneReach(state: ZoneState, unit: Unit, budget: number, shut?: R
       const key = posKey(n);
       const step = stepCost(state, unit, cur.pos, n, shut, footing, fromElev, key);
       if (!Number.isFinite(step.cost)) continue;
-      const cost = cur.cost + step.cost;
+      const cost = cur.cost + step.cost + (toll ? toll(n) : 0);
       if (cost > budget) {
         if (told) told.short = true;
         continue;
@@ -571,6 +578,50 @@ export function zoneReach(state: ZoneState, unit: Unit, budget: number, shut?: R
       out.set(key, entry);
       frontier.push(entry);
     }
+  }
+  return out;
+}
+
+/**
+ * Everywhere `unit` can get to within `budget`, as zoneReach finds it, but each hex by the way of least `toll` the
+ * budget runs to, and the cheapest of those. `cost` is the movement alone, and `toll` what the way adds up to.
+ *
+ * A hex can be worth reaching twice: by a longer way of less toll, and by a shorter one that leaves the movement to go
+ * on further. Ways are taken up in order of toll, then cost, so the first to a hex is its best, and a later one is
+ * only worth going on from if it is cheaper than every one before it.
+ */
+export function tolledReach(state: ZoneState, unit: Unit, budget: number, toll: Toll): Map<string, Reached> {
+  interface Label { cost: number; toll: number; pos: HexPos; prev: Label | null; stop: boolean }
+  const footing = footingFor(state, unit);
+  const best = new Map<string, Label>();
+  /** The cheapest way yet taken up to each hex. */
+  const cheapest = new Map<string, number>();
+  const frontier: Label[] = [{ cost: 0, toll: 0, pos: unit.pos, prev: null, stop: true }];
+  while (frontier.length > 0) {
+    let first = 0;
+    for (let i = 1; i < frontier.length; i++) {
+      const [a, b] = [frontier[i], frontier[first]];
+      if (a.toll < b.toll || (a.toll === b.toll && a.cost < b.cost)) first = i;
+    }
+    const cur = frontier.splice(first, 1)[0];
+    const curKey = posKey(cur.pos);
+    if (cur.cost >= (cheapest.get(curKey) ?? Infinity)) continue;
+    cheapest.set(curKey, cur.cost);
+    if (!best.has(curKey)) best.set(curKey, cur);
+    const fromElev = footing.tiles.get(curKey)?.elev ?? 0;
+    for (const n of hexNeighbors(cur.pos, state.map.grid)) {
+      const key = posKey(n);
+      const step = stepCost(state, unit, cur.pos, n, undefined, footing, fromElev, key);
+      const cost = cur.cost + step.cost;
+      if (!Number.isFinite(cost) || cost > budget || cost >= (cheapest.get(key) ?? Infinity)) continue;
+      frontier.push({ cost, toll: cur.toll + toll(n), pos: n, prev: cur, stop: step.stop });
+    }
+  }
+  const out = new Map<string, Reached>();
+  for (const [key, label] of best) {
+    const way: HexPos[] = [];
+    for (let l: Label | null = label; l && l.prev; l = l.prev) way.unshift(l.pos);
+    out.set(key, { cost: label.cost, toll: label.toll, prev: label.prev ? posKey(label.prev.pos) : null, pos: label.pos, stop: label.stop, way });
   }
   return out;
 }

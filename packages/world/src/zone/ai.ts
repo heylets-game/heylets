@@ -42,7 +42,7 @@ import { behaviourOf, maxReach, type Look } from "./behaviours";
 import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
 import { apForMove, checkCommon, doCommon, enemyAct, leavesReach, walk, walkAp } from "./combat";
 import { has, unseen, type Ctx } from "./engine";
-import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, mayAim, pathIn, sameHex, stepCost, unitById, zoneReach, type Reached } from "./geometry";
+import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
 import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ACTION_AP, AP_MAX, COMMON_ACTIONS, ENEMY_WHIM, ITEM_AP, jumpRange, mindOf, unitStrikes, type EnemyStrike, type Mind } from "./kit";
@@ -119,9 +119,15 @@ function taunter(enemy: Unit, heroes: Unit[]): Unit | undefined {
 
 /**
  * How far ahead an enemy with nothing to strike this turn looks for a way to somewhere it could, in movement: near
- * at hand first, and then as far as any map goes.
+ * at hand first, and then as far as the ground does (no limit: what harm is on the way counts too, HARM_DETOUR).
  */
-const APPROACH_LOOKS = [24, 400];
+const APPROACH_LOOKS = [24, Infinity];
+
+/**
+ * How much further it would walk, in movement, to set foot on one hex fewer that harms it, on its way to somewhere it
+ * cannot get to and strike from this turn. It never keeps it from going: with no better way, it goes through.
+ */
+const HARM_DETOUR = 24;
 
 interface Plan {
   path: HexPos[];
@@ -178,7 +184,7 @@ export interface Turn {
   choose(strike: boolean): Plan | null;
   /** Nothing to strike: the way toward where there would be a blow at one of `targets`, and a leap, or a door to open, at the end of it. */
   approach(targets: Unit[]): Approach | null;
-  /** Walk toward the nearest hex `goal` likes, as far as this turn's movement goes. False if the ground gives no way, or it is there. */
+  /** Walk toward the nearest hex `goal` likes (round what harms it: HARM_DETOUR), as far as this turn's movement goes. False if the ground gives no way, or it is there. */
   toward(goal: (r: Reached) => boolean): boolean;
 }
 
@@ -198,6 +204,12 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
   const harmful = new Set(Object.entries(state.surfaces).filter(([, s]) => harms(enemy, s.kind)).map(([key]) => key));
   // The other side's coral cuts as well as fire does.
   for (const w of state.weather ?? []) if (w.kind === "coral" && w.side !== enemy.side) for (const p of w.hexes) harmful.add(posKey(p));
+  /** Nothing on the ground is anything to it: it flies, there is nothing there that harms it, or it does not care (Mind `caution`). */
+  const heedless = air || harmful.size === 0 || mind.caution === 0;
+  /** Whether it would be standing in harm with its anchor at `pos`: any of its hexes, for a big one, which the ground acts on once a step (surfaces.ts underfoot). */
+  const harmedAt = (pos: HexPos): boolean => !heedless && span(enemy, pos).some((p) => harmful.has(posKey(p)));
+  /** What the harm on a hex is worth going round, for a way longer than this turn. */
+  const detour: Toll | undefined = heedless ? undefined : (pos) => (harmedAt(pos) ? HARM_DETOUR * mind.caution : 0);
   const jumpAp = COMMON_ACTIONS.jump.cost;
   /** Its caller, if it was called into the fight by one that can still call more of its side, and it minds standing beside it (Mind `clear`). */
   const caller = mind.clear > 0 && enemy.summon ? unitById(state, enemy.summon.by) : undefined;
@@ -229,14 +241,13 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
     /** The abilities it could still use after a walk costing `walked`, with `extra` AP spent besides (a jump). */
     const fitting = (walked: number, extra: number): EnemyStrike[] =>
       usable.filter((b) => b.cost + extra <= budget.ap && (extra ? reach(b.cost + extra) : room.get(b.cost)!) >= walked);
-    // Two looks at the ground: one that will not set foot in fire, poison or ice, and one that will.
-    const clean = zoneReach(state, enemy, movement, air || harmful.size === 0 ? undefined : harmful);
-    const any = air || harmful.size === 0 ? clean : zoneReach(state, enemy, movement);
-    /** What ending on `pos` is worth, come to by `path` at `cost` (`walked` of it on foot, and `extra` AP besides). */
-    const weigh = (pos: HexPos, path: HexPos[], cost: number, walked = cost, extra = 0): { score: number; attacks: boolean } => {
+    // Each hex by the way there that sets foot in the least fire, poison and ice (`toll`: how many times).
+    const ways = heedless ? zoneReach(state, enemy, movement) : tolledReach(state, enemy, movement, (pos) => (harmedAt(pos) ? 1 : 0));
+    /** What ending on `pos` is worth, come to by `path` at `cost` (`walked` of it on foot, and `extra` AP besides), stepping into harm `hurts` times. */
+    const weigh = (pos: HexPos, path: HexPos[], hurts: number, cost: number, walked = cost, extra = 0): { score: number; attacks: boolean } => {
       let score = -cost * 0.05;
       // The ground on the way, and where it would end up standing.
-      if (!air) score -= mind.caution * (4 * path.filter((p) => harmful.has(posKey(p))).length + (harmful.has(posKey(pos)) ? 2 : 0));
+      score -= mind.caution * (4 * hurts + (harmedAt(pos) ? 2 : 0));
       // Blows drawn by walking out of reach.
       const drawn = new Set<string>();
       if (!budget.disengaged) {
@@ -264,11 +275,10 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
       return { score, attacks: !!option };
     };
     let best: Plan | null = null;
-    for (const [key, reached] of any) {
+    for (const reached of ways.values()) {
       if (!reached.stop) continue;
-      const viaClean = clean.get(key);
-      const path = pathIn(viaClean ? clean : any, reached.pos) ?? [];
-      const w = weigh(reached.pos, path, (viaClean ?? reached).cost);
+      const path = pathIn(ways, reached.pos) ?? [];
+      const w = weigh(reached.pos, path, reached.toll ?? 0, reached.cost);
       if (!best || w.score > best.score) best = { path, ...w };
     }
     // No blow to be had on foot: is there a ledge to leap that would give one? (A Jump, and the AP it takes.)
@@ -277,7 +287,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
     if (best && !best.attacks && strike && !air && !big(enemy) && leapable.length > 0) {
       const afoot = Math.max(...leapable.map((b) => reach(b.cost + jumpAp)));
       const range = jumpRange(enemy);
-      for (const reached of clean.values()) {
+      for (const reached of ways.values()) {
         if (!reached.stop || reached.cost > afoot) continue;
         const from = { ...enemy, pos: reached.pos };
         // The way to where it would leap from is the same wherever it would land: found once, when first wanted.
@@ -285,9 +295,11 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
         for (const land of blast(state.map, reached.pos, range)) {
           // Where no blow of any it could still use would reach anyone from, there is nothing to find.
           if (!fitting(reached.cost, jumpAp).some((b) => { const r = maxReach(b); return r === null || targets.some((h) => gap(enemy, h, land) <= r); })) continue;
-          if (clean.has(posKey(land)) || checkCommon(state, from, "jump", { at: land }, budget)) continue;
-          path ??= pathIn(clean, reached.pos) ?? [];
-          const w = weigh(land, path, reached.cost + 2, reached.cost, jumpAp);
+          // Nor is there any need to leap to where it can walk unharmed.
+          const onFoot = ways.get(posKey(land));
+          if ((onFoot && !onFoot.toll) || checkCommon(state, from, "jump", { at: land }, budget)) continue;
+          path ??= pathIn(ways, reached.pos) ?? [];
+          const w = weigh(land, path, (reached.toll ?? 0) + (harmedAt(land) ? 1 : 0), reached.cost + 2, reached.cost, jumpAp);
           if (w.attacks && w.score - 0.5 > best.score) best = { path, score: w.score - 0.5, attacks: true, leap: land };
         }
       }
@@ -311,7 +323,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
       from = path[i];
       if (!step.stop) continue;
       keep = { n: i + 1, cost: spent };
-      if (air || !harmful.has(posKey(path[i]))) safe = keep;
+      if (!harmedAt(path[i])) safe = keep;
     }
     const end = safe.n > 0 ? safe : keep;
     return { path: path.slice(0, end.n), cost: end.cost };
@@ -326,7 +338,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
     if (air || !next || !heldAgainst(state, next, enemy.side) || budget.ap - apForMove(budget, walked.cost) < jumpAp) return undefined;
     const from = { ...enemy, pos: walked.path[walked.path.length - 1] ?? enemy.pos };
     for (let i = whole.length - 1; i > walked.path.length; i--) {
-      if (!harmful.has(posKey(whole[i])) && !checkCommon(state, from, "jump", { at: whole[i] }, budget)) return whole[i];
+      if (!harmedAt(whole[i]) && !checkCommon(state, from, "jump", { at: whole[i] }, budget)) return whole[i];
     }
     return undefined;
   };
@@ -339,7 +351,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
    * up to whoever lies or stands in the way and is none of `targets`, and over them (`leap`, see leapOver).
    * If the ground gives no way even so, it looks again with every shut door open, and goes as far as the first of them
    * on its way (`door`, to be opened from beside it): a door is only opened when there is no other way.
-   * It keeps out of fire, poison and ice where there is another way. Null: there is no way to a blow, doors or no doors.
+   * It goes round fire, poison and ice, or through as little of it as it can (HARM_DETOUR). Null: there is no way to a blow, doors or no doors.
    */
   const approach = (targets: Unit[]): Approach | null => {
     const way = approachOver(state, targets);
@@ -364,29 +376,24 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
       }
       return can;
     };
-    const shuts = air || harmful.size === 0 ? [undefined] : [harmful, undefined];
     for (const ground of [place, { ...place, units: [enemy] }]) {
-      // The looks that took in all the ground there is to reach and found no goal on it: looking further would find the same.
-      const done = new Set<ReadonlySet<string> | undefined>();
       for (const far of APPROACH_LOOKS) {
-        for (const shut of shuts) {
-          if (done.has(shut)) continue;
-          // The goal is the nearest hex a blow could be struck from, so the flood stops at the first it comes to (zoneReach
-          // `enough`): any other as near is in the Map already, and the choice among them below falls as it always did.
-          const told = { short: false };
-          const reach = zoneReach(ground, enemy, far, shut, undefined, (r) => r.stop && blowFrom(r.pos), told);
-          let goal: Reached | undefined;
-          for (const r of reach.values()) if (r.stop && (!goal || r.cost < goal.cost) && blowFrom(r.pos)) goal = r;
-          if (!goal) {
-            if (!told.short) done.add(shut);
-            continue;
-          }
-          const whole = pathIn(reach, goal.pos) ?? [];
-          const walked = along(whole, movement);
-          const next = whole[walked.path.length];
-          const door = next && shutDoorAt(state, enemy, next);
-          return { path: walked.path, leap: ground === place || door ? undefined : leapOver(whole, walked), door };
+        // The goal is the nearest hex a blow could be struck from, harm on the way and all, so the flood stops at the first it
+        // comes to (zoneReach `enough`): any other as near is in the Map already, and the choice among them below falls as it always did.
+        const told = { short: false };
+        const reach = zoneReach(ground, enemy, far, undefined, undefined, (r) => r.stop && blowFrom(r.pos), told, detour);
+        let goal: Reached | undefined;
+        for (const r of reach.values()) if (r.stop && (!goal || r.cost < goal.cost) && blowFrom(r.pos)) goal = r;
+        if (!goal) {
+          // It took in all the ground there is to reach: looking further would find the same.
+          if (!told.short) break;
+          continue;
         }
+        const whole = pathIn(reach, goal.pos) ?? [];
+        const walked = along(whole, movement);
+        const next = whole[walked.path.length];
+        const door = next && shutDoorAt(state, enemy, next);
+        return { path: walked.path, leap: ground === place || door ? undefined : leapOver(whole, walked), door };
       }
     }
     return null;
@@ -394,7 +401,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
 
   const toward = (goal: (r: Reached) => boolean): boolean => {
     const movement = budget.move + walkAp(budget) * budget.stride;
-    const reach = zoneReach(state, enemy, APPROACH_LOOKS[APPROACH_LOOKS.length - 1], undefined, undefined, goal);
+    const reach = zoneReach(state, enemy, APPROACH_LOOKS[APPROACH_LOOKS.length - 1], undefined, undefined, goal, undefined, detour);
     let best: Reached | undefined;
     for (const r of reach.values()) if (goal(r) && (!best || r.cost < best.cost)) best = r;
     if (!best) return false;
