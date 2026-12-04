@@ -83,6 +83,7 @@ export interface Sums {
   rounds: number;
   turns: number;
   actions: number;
+  apSpent: number;
   reactions: number;
   moved: number;
   dealt: number;
@@ -93,6 +94,7 @@ export interface Sums {
   critTaken: number;
   weakDealt: number;
   weakTaken: number;
+  unlaidTaken: number;
   absorbed: number;
   healingDone: number;
   overheal: number;
@@ -117,8 +119,8 @@ export interface Sums {
 }
 
 const zeroSums = (): Sums => ({
-  units: 0, fights: 0, rounds: 0, turns: 0, actions: 0, reactions: 0, moved: 0, dealt: 0, critDealt: 0, allyDamage: 0, kills: 0, taken: 0, critTaken: 0,
-  weakDealt: 0, weakTaken: 0, absorbed: 0, healingDone: 0, overheal: 0, healingTaken: 0, shieldingDone: 0, shieldingTaken: 0, downs: 0, revives: 0, standing: 0, fled: 0, lostTurns: 0,
+  units: 0, fights: 0, rounds: 0, turns: 0, actions: 0, apSpent: 0, reactions: 0, moved: 0, dealt: 0, critDealt: 0, allyDamage: 0, kills: 0, taken: 0, critTaken: 0,
+  weakDealt: 0, weakTaken: 0, unlaidTaken: 0, absorbed: 0, healingDone: 0, overheal: 0, healingTaken: 0, shieldingDone: 0, shieldingTaken: 0, downs: 0, revives: 0, standing: 0, fled: 0, lostTurns: 0,
   startHp: 0, lowestHp: 0, maxHp: 0,
   attack: { made: 0, hit: 0, missed: 0, weak: 0, crit: 0, fumble: 0, adv: 0, dis: 0, bonusSum: 0, vsSum: 0 },
   defence: { against: 0, hitBy: 0, missedBy: 0, weakBy: 0, critBy: 0, bonusSum: 0 },
@@ -140,7 +142,7 @@ function addUnit(s: Sums, seen: Seen, fights: Set<string>): void {
   fights.add(seen.fight.id);
   s.fights = fights.size;
   s.rounds += seen.rounds;
-  for (const k of ["turns", "actions", "reactions", "moved", "dealt", "critDealt", "allyDamage", "kills", "taken", "critTaken", "weakDealt", "weakTaken", "absorbed", "healingDone", "overheal", "healingTaken", "shieldingDone", "shieldingTaken", "downs", "revives", "startHp", "lowestHp", "maxHp"] as const) s[k] += u[k] ?? 0;
+  for (const k of ["turns", "actions", "apSpent", "reactions", "moved", "dealt", "critDealt", "allyDamage", "kills", "taken", "critTaken", "weakDealt", "weakTaken", "unlaidTaken", "absorbed", "healingDone", "overheal", "healingTaken", "shieldingDone", "shieldingTaken", "downs", "revives", "startHp", "lowestHp", "maxHp"] as const) s[k] += u[k] ?? 0;
   if (u.downRound === null && !u.fled) s.standing += 1;
   if (u.fled) s.fled += 1;
   s.lostTurns += Object.values(u.lostTurns ?? {}).reduce((a, b) => a + b, 0);
@@ -199,6 +201,7 @@ export const UNIT_COLUMNS: Column<Sums>[] = [
   { id: "weak", label: "Weak hit %", title: "Attack rolls that missed their roll but still landed a weak hit", value: (s) => per(s.attack.weak, s.attack.made), fmt: "pct" },
   { id: "crit", label: "Crit %", title: "Attack rolls that crit", value: (s) => per(s.attack.crit, s.attack.made), fmt: "pct" },
   { id: "fumble", label: "Nat 1 %", title: "Attack rolls that came up 1", value: (s) => per(s.attack.fumble, s.attack.made), fmt: "pct" },
+  { id: "apTurn", label: "AP/turn", title: "AP it spent, a turn it began (kept since tally version 4: older fights count as none)", value: (s) => per(s.apSpent, s.turns), fmt: "dec" },
   { id: "attacks", label: "Attacks/turn", title: "Attack rolls made, a turn", value: (s) => per(s.attack.made, s.turns), fmt: "dec" },
   { id: "toHit", label: "To hit", title: "Average bonus on its attack rolls", value: (s) => per(s.attack.bonusSum, s.attack.made), fmt: "dec" },
   { id: "defFaced", label: "Def faced", title: "Average Defence its attacks had to reach", value: (s) => per(s.attack.vsSum, s.attack.made), fmt: "dec" },
@@ -208,6 +211,7 @@ export const UNIT_COLUMNS: Column<Sums>[] = [
   { id: "takenFight", label: "Taken/fight", title: "HP lost, a fight", value: (s) => per(s.taken, s.units), fmt: "dec" },
   { id: "takenRound", label: "Taken/round", title: "HP lost, a round in the fight", value: (s) => per(s.taken, s.rounds), fmt: "dec" },
   { id: "critTaken", label: "Crit taken %", title: "Share of the HP it lost that came on crits", value: (s) => per(s.critTaken, s.taken), fmt: "pct" },
+  { id: "unlaidTaken", label: "Unlaid taken %", title: "Share of the HP it lost to harm over time nobody laid (the map's own ground), so nobody has it as dealt (kept since tally version 4)", value: (s) => per(s.unlaidTaken, s.taken), fmt: "pct" },
   { id: "weakTaken", label: "Weak taken %", title: "Share of the HP it lost that landed weakly (attacks that missed their roll, saves it made)", value: (s) => per(s.weakTaken, s.taken), fmt: "pct" },
   { id: "dodge", label: "Missed by %", title: "Attack rolls at it that missed their roll (weak hits among them)", value: (s) => per(s.defence.missedBy, s.defence.against), fmt: "pct" },
   { id: "weakBy", label: "Weak hit by %", title: "Attack rolls at it that missed their roll but still landed a weak hit", value: (s) => per(s.defence.weakBy, s.defence.against), fmt: "pct" },

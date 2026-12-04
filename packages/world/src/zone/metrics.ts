@@ -38,8 +38,9 @@ import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
  * rings, and an enemy's `level` its tier). 3: weak hits and saves' natural 1s and 20s are counted (`weak`, `weakBy`,
  * `weakDamage`, `weakInstances`, `weakDealt`, `weakTaken`, `nat1`, `nat20`), and `rolled` leaves weak landings out.
  * Before 3 an attack that missed did nothing and a save made took half; a record of 2 has none of these, and reads as 0.
+ * 4: AP spent (`apSpent`) and harm over time nobody laid (`unlaidTaken`) are counted; a record of 3 has neither.
  */
-export const TALLY_VERSION = 3;
+export const TALLY_VERSION = 4;
 
 /** What one unit did with one thing: an ability, an enemy ability, a common action, a throw, or harm over time (`dot:<kind>`). */
 export interface AbilityTally {
@@ -136,6 +137,11 @@ export interface UnitTally {
   lostTurns: Record<string, number>;
   /** Things used (every `used`), reactions taken, hexes walked in the fight. */
   actions: number;
+  /**
+   * AP it spent in the fight, on anything (abilities, common actions, items, movement): read off its budget before and
+   * after each thing it did, not off the events. AP it lost (getting up, Reeling, choking) is not spent. (Version 4 on.)
+   */
+  apSpent?: number;
   reactions: number;
   moved: number;
   downs: number;
@@ -153,6 +159,11 @@ export interface UnitTally {
   weakDealt?: number;
   weakTaken?: number;
   absorbed: number;
+  /**
+   * Of `taken`, what harm over time nobody laid did, so nobody has it as dealt: the map's own ground (a lava field,
+   * fire that was there before the fight) and stacks of it, or a condition put on before the tally began. (Version 4 on.)
+   */
+  unlaidTaken?: number;
   /** What its HP was taken by: the attacker's kind (an enemy kind, a hero's class) or the harm (`dot:burning`, `fall`). */
   takenFrom: Record<string, number>;
   healingDone: number;
@@ -243,6 +254,13 @@ export interface TurnBegun {
   ids: string[];
 }
 
+/** AP a unit spent on one thing it did (zone.ts notes these): `at`, where among the step's events the thing began. */
+export interface ApSpent {
+  at: number;
+  id: string;
+  ap: number;
+}
+
 const DEV_FLAGS = ["sandbox", "undying", "aiOff", "heroesIdle", "timerOff"] as const;
 
 const emptyAbility = (name: string): AbilityTally => ({
@@ -286,6 +304,7 @@ function newUnit(u: Unit | undefined, id: string, round: number): UnitTally {
     initiative: null,
     lostTurns: {},
     actions: 0,
+    apSpent: 0,
     reactions: 0,
     moved: 0,
     downs: 0,
@@ -298,6 +317,7 @@ function newUnit(u: Unit | undefined, id: string, round: number): UnitTally {
     taken: 0,
     critTaken: 0,
     absorbed: 0,
+    unlaidTaken: 0,
     takenFrom: {},
     healingDone: 0,
     overheal: 0,
@@ -327,7 +347,7 @@ function flagsOf(state: ZoneState): string[] {
  * that ended in it, for the server to keep. `prev` is the state the step began from: a unit gone by the end of the
  * step (a called creature dismissed) is found there.
  */
-export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[], begun: TurnBegun[] = []): FightRecord[] {
+export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[], begun: TurnBegun[] = [], spent: ApSpent[] = []): FightRecord[] {
   const done: FightRecord[] = [];
   const unitOf = (id: string): Unit | undefined => next.units.find((u) => u.id === id) ?? prev.units.find((u) => u.id === id);
   let t = next.tally;
@@ -412,6 +432,9 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
   if (!t && prev.encounter && next.encounter) start();
 
   let turnAt = 0;
+  let spentAt = 0;
+  // In order of where each began (a turn played inside a dev's action is noted before the action is).
+  spent = [...spent].sort((a, b) => a.at - b.at);
   for (let i = 0; i <= events.length; i++) {
     for (; turnAt < begun.length && begun[turnAt].at === i; turnAt++) {
       doer = null;
@@ -419,6 +442,10 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
         const u = unit(id);
         if (u) u.turns += 1;
       }
+    }
+    for (; spentAt < spent.length && spent[spentAt].at === i; spentAt++) {
+      const u = unit(spent[spentAt].id);
+      if (u) u.apSpent = (u.apSpent ?? 0) + spent[spentAt].ap;
     }
     const e = events[i];
     if (!e) break;
@@ -587,6 +614,8 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
             shares.set(k, s);
           });
           for (const { src, n } of shares.values()) creditOver(target, e.target, src, n);
+          const owned = [...shares.values()].reduce((m, s) => m + s.n, 0);
+          if (e.amount > owned) target.unlaidTaken = (target.unlaidTaken ?? 0) + e.amount - owned;
           // The kill is whoever's stacks did the most of it (the newest of them on a tie).
           const most = [...shares.values()].reduce<{ src: Doer; n: number } | undefined>((m, s) => (!m || s.n >= m.n ? s : m), undefined);
           if (most && e.amount > 0) t.lastHarm[e.target] = most.src;
@@ -596,7 +625,10 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
         const tu = unitOf(e.target);
         const ground = tu ? prev.surfaces[posKey(tu.pos)] ?? next.surfaces[posKey(tu.pos)] : undefined;
         const src: Doer | undefined = t.over[`${e.target}|${e.kind}`] ?? (tu && ground?.kind === e.kind ? groundAt(tu.pos) : undefined);
-        if (!src) break;
+        if (!src) {
+          target.unlaidTaken = (target.unlaidTaken ?? 0) + e.amount;
+          break;
+        }
         creditOver(target, e.target, src, e.amount);
         if (e.amount > 0) t.lastHarm[e.target] = src;
         break;

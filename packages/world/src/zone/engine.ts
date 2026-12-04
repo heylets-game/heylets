@@ -29,7 +29,7 @@ const blowBase = (blow: Blow): number =>
   ABILITIES[blow.what]?.damage ??
   0;
 import { songDefence, songHit, windward } from "./song";
-import type { TurnBegun } from "./metrics";
+import type { ApSpent, TurnBegun } from "./metrics";
 import type { Budget, Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneOwed, ZoneState } from "./types";
 
 /** This unit's budget, if it is in the middle of its turn in a fight: acting now and not done. */
@@ -57,6 +57,8 @@ export interface Ctx {
   opening?: boolean;
   /** Where each turn begun in this step began among its events, and whose it is: for the combat metrics (metrics.ts). */
   begun?: TurnBegun[];
+  /** AP spent in this step, by whom, and where among its events (the action or turn it went on began): for the combat metrics. */
+  spent?: ApSpent[];
   /** Piper's Call: the abilities (`<unit id>:<ability>`) that have already given someone a stack of Inspired this action. */
   piped?: Set<string>;
 }

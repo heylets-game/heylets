@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
+import { tacticFor } from "./abilityscale";
 import { tallyStep, type FightRecord } from "./metrics";
 import type { Roll, ZoneAction, ZoneEvent, ZoneState } from "./types";
 import { stepZone, zoneView } from "./zone";
@@ -116,8 +117,21 @@ describe("a fight's tally", () => {
     const ann = fight.units.find((u) => u.id === "ann")!;
     expect(ann.abilities["throw:fire"]).toMatchObject({ uses: 1, damage: 4, kills: 1, conditions: { burning: 1 } });
     expect(ann).toMatchObject({ dealt: 4, kills: 1 });
-    expect(fight.units.find((u) => u.id === foe)).toMatchObject({ turns: 1, takenFrom: { "dot:burning": 4 }, downRound: 2 });
+    expect(fight.units.find((u) => u.id === foe)).toMatchObject({ turns: 1, takenFrom: { "dot:burning": 4 }, downRound: 2, unlaidTaken: 0 });
     expect(fight.rounds).toBe(2);
+  });
+
+  it("counts harm over time nobody laid as taken, and apart, as nobody's dealt", () => {
+    const { state: prev, foe } = setUp();
+    const next = inAFight(structuredClone(prev), "ann", foe);
+    const [fight] = tallyStep(prev, next, [
+      { t: "fight_start", units: ["ann", foe] },
+      // Fire that was on the map before anyone came: nobody's.
+      { t: "tick", target: foe, kind: "fire", amount: 3 },
+      { t: "fight_end", outcome: "victory" },
+    ]);
+    expect(fight.units.find((u) => u.id === foe)).toMatchObject({ taken: 3, unlaidTaken: 3, takenFrom: { "dot:fire": 3 } });
+    expect(fight.units.find((u) => u.id === "ann")).toMatchObject({ dealt: 0 });
   });
 
   it("credits each stack of a condition to whoever laid it, though a later stack lengthens it", () => {
@@ -214,6 +228,10 @@ describe("a fight's tally", () => {
     expect(ann.attack.made).toBe(ann.attack.hit + ann.attack.missed);
     expect(ann.abilities.bash.uses).toBe(ann.abilities.bash.attacks);
     expect(ann.abilities.block.shielding).toBeGreaterThan(0);
+    // AP, off her budget: what each Block and Bash cost her.
+    const me = unit(state, "ann");
+    expect(ann.apSpent).toBe(ann.abilities.block.uses * tacticFor(me, "block").cost + ann.abilities.bash.uses * tacticFor(me, "bash").cost);
+    expect(ann.apSpent).toBeGreaterThan(0);
     expect(ann.initiative).not.toBeNull();
     expect(fight.crew).toEqual([{ id: "ann", name: unit(state, "ann").name, kind: "qa_paladin", level: 1, inFight: true }]);
     // What she brought, piece by piece (a hidden one too), and her stats without it.

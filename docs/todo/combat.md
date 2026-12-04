@@ -14,8 +14,3 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - The golden combat recordings (`packages/world/src/zone/golden.test.ts`) are off and not kept in git. Do not record
   or rely on them until the progression and item reworks are finalized (not only the progression-and-item-reworks
   branch merging: more of that work may follow). Then use them for the engine merge above, as the test file says.
-
-## Combat metrics
-
-- Not tallied yet: AP spent (the step's budgets, not its events), and harm from the ground or weather nobody laid
-  (it counts as taken, not dealt).

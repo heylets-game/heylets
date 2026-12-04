@@ -1105,7 +1105,7 @@ function advance(ctx: Ctx): void {
     // In the sandbox an enemy's turn waits on the dev, as a hero's does.
     if (next[0].side === "enemy" && !state.sandbox) {
       // The bell, rung: the whole place is roused.
-      if (enemyTurn(ctx, next[0], enc.budgets[next[0].id])) rouse(ctx, next[0]);
+      if (spending(ctx, next[0].id, enc.budgets[next[0].id], () => enemyTurn(ctx, next[0], enc.budgets[next[0].id]))) rouse(ctx, next[0]);
       enc.done = [next[0].id];
       continue;
     }
@@ -1165,6 +1165,19 @@ function budgetOf(state: ZoneState, unit: Unit): Budget | null | string {
  * whatever it did has played out in full (stepZone), so nobody has to press End turn with nothing left to do.
  */
 export const spentOut = (budget: Budget): boolean => budget.ap <= 0 && budget.move < 1 && (budget.course ?? 0) < 1;
+
+/**
+ * Run what `id` does (an action, an enemy's turn), noting what it spent of `budget` on it, and where among the step's
+ * events it began (Ctx `spent`): for the combat metrics, which read AP spent off budgets, not events. AP lost before a
+ * turn's first move (getting up, Reeling, choking: beginTurn) is not in it.
+ */
+function spending<T>(ctx: Ctx, id: string, budget: Budget | undefined, fn: () => T): T {
+  const was = budget?.ap;
+  const at = ctx.events.length;
+  const out = fn();
+  if (budget && was !== undefined && was > budget.ap) (ctx.spent ??= []).push({ at, id, ap: was - budget.ap });
+  return out;
+}
 
 /** Take `cost` AP from the budget, if there is one (out of a fight everything is free), or say why not. */
 function spend(budget: Budget | null, cost: number): string | null {
@@ -1280,7 +1293,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     }
     const foe = enc?.acting.map((id) => unitById(state, id)).find((u) => u?.side === "enemy" && !u.down && !enc.done.includes(u.id));
     if (enc && foe && enc.budgets[foe.id]) {
-      if (enemyTurn(ctx, foe, enc.budgets[foe.id])) rouse(ctx, foe);
+      if (spending(ctx, foe.id, enc.budgets[foe.id], () => enemyTurn(ctx, foe, enc.budgets[foe.id]))) rouse(ctx, foe);
       enc.done.push(foe.id);
     }
   } else if (op.op === "strike") {
@@ -1808,7 +1821,7 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   ctx.onStep = (unit, flush) => onStep(ctx, unit, flush);
   const was = "unit" in action ? unitById(state, action.unit)?.pos : undefined;
   topUp(ctx);
-  const error = act(ctx, action);
+  const error = "unit" in action ? spending(ctx, action.unit, state.encounter?.budgets[action.unit], () => act(ctx, action)) : act(ctx, action);
   if (error) return { ok: false, error };
   pullIn(ctx);
   // Out of a fight nobody stays down: a hero who falls to the ground alone gets back up on 1 HP.
@@ -1839,6 +1852,6 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   keepStroll(state, action, ctx.events, was);
   state.rng = ctx.rng.state();
   // The combat metrics: the step folded into the fight's tally, and each fight it ended handed to the server.
-  const fights = tallyStep(prev, state, ctx.events, ctx.begun);
+  const fights = tallyStep(prev, state, ctx.events, ctx.begun, ctx.spent);
   return { ok: true, state, events: ctx.events, effects: ctx.effects, ...(ctx.owed ? { owed: ctx.owed } : {}), fights };
 }
