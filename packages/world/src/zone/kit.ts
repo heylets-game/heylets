@@ -57,6 +57,11 @@ export interface Tactic {
   /** Chain: no roll to hit, and no miss to break it: everyone it reaches saves (Agility) for a weak hit (Chain Lightning). */
   chainSave?: boolean;
   /**
+   * Single: no roll to hit: the target saves against the user's save DC as against a blast, and it lands by that save (a
+   * weak hit on a success, nothing on a natural 20, a critical on a natural 1). What it leaves goes by the same save (Vile Splash).
+   */
+  saved?: boolean;
+  /**
    * The user's turns it is not ready for, counted from the one it is used in, each ticking off as that turn ends: 1 is
    * once a turn, 3 is not again until the third turn after. None (0): as often as the AP allow (a weapon's basic attack).
    */
@@ -663,7 +668,7 @@ export const TACTICS: Record<string, Tactic> = {
   hex: spell(6, { scales: [growsWith("damage", "int_stat")] }),
   soul_drain: spell(5, { cooldown: 3, scales: [growsWith("damage", "int_stat")] }),
   sink: spell(6, { drowns: 1, scales: [growsWith("damage", "int_stat")] }),
-  vile_splash: spell(5, { surface: { kind: "poison", rounds: 3 }, scales: [growsWith("damage", "int_stat")] }),
+  vile_splash: spell(5, { saved: true, surface: { kind: "poison", rounds: 3 }, scales: [growsWith("damage", "int_stat")] }),
   drink_deeply: { ...guard(), cooldown: 3, sicken: 2, scales: [growsWith("heal", "dex", "int_stat")] },
   pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, drowns: 1, scales: [growsWith("damage", "int_stat")] }),
   // Warlock class abilities

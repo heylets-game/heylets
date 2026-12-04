@@ -21,7 +21,7 @@ import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, d20, scaled, fi
 import { seenByHeroes } from "./light";
 import { GROUND, HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
-import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type GroundPower, type Landed, type RollMod, type SurfaceKind, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
+import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type GroundPower, type Landed, type LandedBy, type RollMod, type SurfaceKind, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
 import { layCurse, drown } from "./drowning";
@@ -1047,20 +1047,26 @@ function torchGround(unit: Unit): GroundPower | undefined {
 /** One attack roll with an ability against one target. Returns whether it landed: a weak hit hurts, but nothing else of the ability comes of it unless it says so (AbilityDef `byHit`). */
 function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: Unit): boolean {
   const melee = tactic.reach === "melee";
-  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: HERO_ROLLS.toHit + (tactic.toHit ?? 0), melee, harms: !!def.damage });
+  // A roll to hit, or (`saved`) the target's save against the user's DC, as against a blast.
+  const by: LandedBy = tactic.saved ? "save" : "hit";
+  const roll = tactic.saved
+    ? saveRoll(ctx, target, saveDc(unit), def.name, { against: savesAgainst(def.saveOr, def.bySave), by: unit.id })
+    : attackRoll(ctx, unit, target, { label: def.name, bonus: HERO_ROLLS.toHit + (tactic.toHit ?? 0), melee, harms: !!def.damage });
   const landed = landing(roll);
+  // Advantage on the roll to hit is the user's; on a save it is the target's, and adds nothing to the blow.
+  const adv = tactic.saved ? 0 : roll.adv;
   if (landed === "none") {
-    ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id });
+    ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id, ...(tactic.saved ? { saved: true } : {}) });
     return false;
   }
   // What this blow adds for the moment, over what every blow of the user's does.
   const also: RollMod[] = [];
   if (tactic.vsWet && has(target, "wet")) also.push({ name: "Wet", n: tactic.vsWet });
-  if (tactic.edge && roll.adv === 1) also.push({ name: "Advantage", n: tactic.edge });
+  if (tactic.edge && adv === 1) also.push({ name: "Advantage", n: tactic.edge });
   if (tactic.wading && inWater(ctx.state, unit)) also.push({ name: "In water", n: tactic.wading });
   const dice = damageRange(unit, def);
   const rolled = rollDamage(ctx, unit, dice, also);
-  addAgainst(rolled, tactic, target, roll.adv === 1);
+  addAgainst(rolled, tactic, target, adv === 1);
   // Bulwark Strike: harder for the shield carried, but by no more than the most the blow could roll without it.
   if (tactic.bulwark) {
     const most = dice.max + rolled.plus;
@@ -1069,9 +1075,9 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
     rolled.total += extra;
     if (extra > 0) rolled.mods = [...(rolled.mods ?? []), { name: "Shield", n: extra }];
   }
-  const dealt = land(ctx, target, rolled, landed, "hit", { actor: unit.id, what: def.id });
+  const dealt = land(ctx, target, rolled, landed, by, { actor: unit.id, what: def.id });
   drainInto(ctx, unit, dealt, def.drain, def.id);
-  afflict(ctx, unit, def, target, { hit: landed });
+  afflict(ctx, unit, def, target, tactic.saved ? { saved: landed } : { hit: landed });
   if (!gotThrough(landed)) return false;
   if (tactic.guide && !target.down && (!tactic.guideSave || !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok)) addCondition(ctx, target, "guiding_light", tactic.guide);
   if (tactic.drowns && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok) drown(ctx, target, tactic.drowns, saveDc(unit));
@@ -1156,7 +1162,7 @@ export function crateBlow(state: ZoneState, unit: Unit, crateId: string): string
 export function previewAttack(state: ZoneState, unit: Unit, ability: string, target: Unit): { chance: number; bonus: number; vs: number; adv: -1 | 0 | 1; notes: string[] } | null {
   const def = ABILITIES[ability];
   const tactic = tacticFor(unit, ability);
-  if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind || tactic.chainSave) return null;
+  if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind || tactic.chainSave || tactic.saved) return null;
   const c = attackContext(state, unit, target, { melee: tactic.reach === "melee" });
   const bonus = HERO_ROLLS.toHit + (tactic.toHit ?? 0) + c.mods;
   const vs = defenceOf(target, state);
@@ -1613,8 +1619,8 @@ export function abilityChecks(ability: string): { toHit: boolean; save: boolean 
   const def = ABILITIES[ability];
   const t = tacticOf(ability);
   const kind = ABILITY_KINDS.find((k) => k.id !== "crate" && k.is(t, {} as Aim, undefined as unknown as ZoneState))?.id;
-  const toHit = (kind === "single" && !t.bind && !t.sure && !t.steal) || kind === "adjacent" || kind === "arc" || (kind === "chain" && !t.chainSave);
-  const save = !!savesAgainst(def?.saveOr, def?.bySave) || kind === "area" || kind === "sweep" || (kind === "chain" && !!t.chainSave) || !!(t.bind || t.knockSave || t.guideSave || t.drowns || t.goad);
+  const toHit = (kind === "single" && !t.bind && !t.sure && !t.steal && !t.saved) || kind === "adjacent" || kind === "arc" || (kind === "chain" && !t.chainSave);
+  const save = !!savesAgainst(def?.saveOr, def?.bySave) || !!t.saved || kind === "area" || kind === "sweep" || (kind === "chain" && !!t.chainSave) || !!(t.bind || t.knockSave || t.guideSave || t.drowns || t.goad);
   return { toHit, save };
 }
 

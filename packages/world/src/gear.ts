@@ -662,7 +662,7 @@ export const SHIPS_GUNS: string[] = Object.values(WEAPONS).filter((w) => !w.clas
 
 /**
  * A weapon's type bonus: to hit if its basic attack (the ability on it with no cooldown) rolls to hit, to the save DC
- * its abilities ask for if that one is saved against with no roll to hit (Blasting Tone, Coral Burst, Moonlight; the
+ * its abilities ask for if that one is saved against with no roll to hit (Blasting Tone, Coral Burst, Moonlight, Vile Splash; the
  * Squeeze Box, with no basic attack, by Bellows Blast). +1 at uncommon, and a point more each rarity up.
  */
 const TO_HIT = { to_hit: [0, 1, 2, 3, 4] } as const;
@@ -785,7 +785,7 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { dex: "extreme", str: "high", vit: "low", agi: "low", wis: "low", int_stat: "low" },
   },
   bilge_chalice: {
-    typeBonus: TO_HIT,
+    typeBonus: SAVE_DC,
     stats: { int_stat: "very_high", dex: "high", vit: "medium", agi: "low" },
   },
   boarding_pike: {

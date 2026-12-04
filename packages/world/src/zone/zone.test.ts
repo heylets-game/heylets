@@ -6,7 +6,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, SUNDERED_DEFENCE, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { CLIMES, type Tile } from "../map";
 import { makeRng } from "../rng";
-import { FIGHTS_ONLY, abilityArea, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
+import { FIGHTS_ONLY, abilityArea, abilityChecks, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
 import { addCondition, addShield, addStacks, attackContext, burnOf, damage, defenceOf, saveBonus, shieldOf, shieldUnit, type Ctx } from "./engine";
 import { shantyOf, shantyRadius, songsOn } from "./song";
 import { chartOf, constellationLinks } from "./stars";
@@ -5935,21 +5935,33 @@ describe("Warlock weapons", () => {
     expect(tacticOf("drink_deeply").cost).toBe(BONUS_AP);
   });
 
-  it("Vile Splash: a hit leaves poison under the target, which Poisons it", () => {
+  it("Vile Splash: the target braces, no roll to hit; failing, it is left in poison, which Poisons it", () => {
     const { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["vile_splash"];
+    expect(abilityChecks("vile_splash")).toEqual({ toHit: false, save: true });
+    let braced = 0;
+    let failed = 0;
     for (let seed = 1; seed < 80; seed++) {
       const tryState = structuredClone(state);
       tryState.rng = seed;
       const events: ZoneEvent[] = [];
       const next = must(tryState, { type: "use", by: "ann", unit: "ann", ability: "vile_splash", target: foe }, events);
-      const hit = events.some((e) => e.t === "hit" && e.target === foe);
-      expect(next.surfaces[posKey(unit(next, foe).pos)]?.kind === "poison").toBe(hit);
-      if (!hit) continue;
-      expect(unit(next, foe).conditions.some((c) => c.kind === "poisoned")).toBe(true);
-      return;
+      expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
+      expect(events.some((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === foe)).toBe(true);
+      const hit = events.find((e) => e.t === "hit" && e.target === foe);
+      const through = hit?.t === "hit" && !hit.dice?.weak;
+      if (hit?.t === "hit" && hit.dice?.weak) {
+        expect(hit.dice.weak).toBe("save");
+        braced++;
+      }
+      expect(next.surfaces[posKey(unit(next, foe).pos)]?.kind === "poison").toBe(through);
+      if (through) {
+        failed++;
+        expect(unit(next, foe).conditions.some((c) => c.kind === "poisoned")).toBe(true);
+      }
     }
-    throw new Error("never landed");
+    expect(braced).toBeGreaterThan(0);
+    expect(failed).toBeGreaterThan(0);
   });
 
   it("Drink Deeply: a Bonus action that heals the Warlock a lot and Poisons them, then waits", () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { GARB_HAT, GEAR_BASES, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
 import { heldCut } from "./zone/engine";
+import { abilityChecks } from "./zone/combat";
+import { tacticOf } from "./zone/kit";
 import { fillBare, isBare, rerollItem } from "./reroll";
 import { smithied } from "./smithy";
 import { GEAR_SHAPES, GEAR_TUNING, TRAITS, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
@@ -353,9 +355,10 @@ describe("a type bonus", () => {
   });
 
   it("is to hit on every weapon, or the save DC on one whose basic attack is saved against, +1 a rarity from uncommon", () => {
-    const saves = ["flute", "coral_staff", "astrolabe", "accordion"];
     for (const id of Object.keys(WEAPONS)) {
-      const kind = saves.includes(id) ? "save_dc" : "to_hit";
+      // Its basic attack: the ability on it with no cooldown, or its first (the Squeeze Box has none: Bellows Blast).
+      const basic = WEAPONS[id].abilities.find((a) => !tacticOf(a).cooldown) ?? WEAPONS[id].abilities[0];
+      const kind = abilityChecks(basic).toHit ? "to_hit" : "save_dc";
       expect(typeBonusOf({ ref: id, rarity: "common" }), id).toEqual({});
       for (const [i, rarity] of (["uncommon", "rare", "epic", "legendary"] as const).entries()) expect(typeBonusOf({ ref: id, rarity }), `${id} ${rarity}`).toEqual({ [kind]: i + 1 });
     }
