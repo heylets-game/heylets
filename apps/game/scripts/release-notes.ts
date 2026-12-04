@@ -18,6 +18,10 @@
 //   Release-note: Fishing pays out a little more on a perfect catch.
 //   Release-note: skip
 // Several Release-note lines make several lines; "skip" leaves it out.
+// A squash-merged PR's message is the messages of the commits squashed into
+// it, a "* subject" section each: a "skip" there leaves out only its own
+// section (its lines and its summary), and the PR goes off the board only when
+// every section says skip, or the PR's own lines above them do (spokenFor).
 // Commits already merged are corrected in release-note-overrides.ts instead.
 //
 // A release's summary is a short paragraph over its lines, in a seafaring
@@ -76,23 +80,56 @@ interface Commit {
   files: string[];
 }
 
+const noteTrailers = (text: string) => [...text.matchAll(/^Release-note:[ \t]*(.*)$/gim)].map((m) => m[1].trim());
+const skips = (text: string) => noteTrailers(text).some((t) => /^skip\.?$/i.test(t));
+
+/**
+ * The squash sections of a commit message: where GitHub joins the messages of the commits a PR is squashed from, each
+ * begins with a "* subject" line standing alone between blank lines. Null unless there are two or more, so a plain
+ * commit's own bullet list is not taken for them. `before`: what comes first (the PR's own title and lines).
+ */
+export function sectionsOf(body: string): { before: string; sections: string[] } | null {
+  const lines = body.split("\n");
+  const blank = (i: number) => i < 0 || i >= lines.length || lines[i].trim() === "";
+  const heads = lines.flatMap((l, i) => (/^\* \S/.test(l) && blank(i - 1) && blank(i + 1) ? [i] : []));
+  if (heads.length < 2) return null;
+  return {
+    before: lines.slice(0, heads[0]).join("\n"),
+    sections: heads.map((h, k) => lines.slice(h, heads[k + 1] ?? lines.length).join("\n")),
+  };
+}
+
+/**
+ * What of a commit's message speaks for it on the board, its Release-note and Release-summary lines read from it: the
+ * whole of it, or none (null) if it says skip. A squash-merged PR's: its own lines and every section that does not
+ * say skip, or none if its own lines say it or every section does.
+ */
+export function spokenFor(body: string): string | null {
+  const cut = sectionsOf(body);
+  if (!cut) return skips(body) ? null : body;
+  if (skips(cut.before)) return null;
+  const kept = cut.sections.filter((s) => !skips(s));
+  return kept.length > 0 ? [cut.before, ...kept].join("\n") : null;
+}
+
 /** What one commit adds to its release's notes: nothing, its subject, or its Release-note lines. */
 export function notesFor(c: Commit, overrides: Record<string, string[]> = OVERRIDES): ReleaseNote[] {
   const fixed = c.hash ? overrides[c.hash] : undefined;
   if (fixed) return fixed.map(noteFrom).filter((n): n is ReleaseNote => !!n);
   if (/^(Revert|Merge|Bump) /.test(c.subject)) return [];
-  const trailers = [...c.body.matchAll(/^Release-note:[ \t]*(.*)$/gim)].map((m) => m[1].trim());
-  if (trailers.some((t) => /^skip\.?$/i.test(t))) return [];
+  const spoken = spokenFor(c.body);
+  if (spoken === null) return [];
+  const trailers = noteTrailers(spoken);
   if (trailers.length > 0) return trailers.map(noteFrom).filter((n): n is ReleaseNote => !!n);
   if (!c.files.some((f) => SHIPPED.test(f) && !TEST.test(f))) return [];
   const note = noteFrom(c.subject);
   return note ? [note] : [];
 }
 
-/** A commit's Release-summary trailers, when it makes lines: a commit left off the board says nothing in the summary either. */
+/** A commit's Release-summary trailers, when it makes lines: a commit (or a squashed section) left off the board says nothing in the summary either. */
 export function summariesFor(c: Commit, notes: readonly ReleaseNote[]): string[] {
   if (notes.length === 0) return [];
-  return [...c.body.matchAll(/^Release-summary:[ \t]*(.+)$/gim)].map((m) => m[1].trim()).filter(Boolean);
+  return [...(spokenFor(c.body) ?? "").matchAll(/^Release-summary:[ \t]*(.+)$/gim)].map((m) => m[1].trim()).filter(Boolean);
 }
 
 /** Ends a sentence that has no stop of its own. */

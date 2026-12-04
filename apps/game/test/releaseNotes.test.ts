@@ -41,6 +41,39 @@ describe("notesFor", () => {
     ]);
   });
 
+  describe("a squash-merged PR", () => {
+    /** A squash message as GitHub writes it: the PR's own title, then a "* subject" section for each commit squashed. */
+    const squash = (title: string, ...sections: [string, string?][]) =>
+      [title, "", ...sections.flatMap(([subject, body]) => [`* ${subject}`, "", ...(body ? [body, ""] : []), "Co-Authored-By: Someone <x@y>", ""])].join("\n");
+
+    it("leaves out only a section that says skip, and keeps the PR's title for the rest", () => {
+      const body = squash("Enemies: every enemy reworked (#650)", ["Dev tools: a switch", "Release-note: skip"], ["Great Bear: its mane"]);
+      expect(notesFor({ subject: "Enemies: every enemy reworked (#650)", body, files: game })).toEqual([{ area: "Enemies", text: "Every enemy reworked" }]);
+    });
+
+    it("takes the Release-note lines of the sections kept, and none from a skipped one", () => {
+      const body = squash("Enemies: rework (#650)", ["Dev tools", "Release-note: skip\nRelease-note: Dev: hidden"], ["Pack Leader: Howl", "Release-note: Pack Leader: its Howl reaches 3 hexes"]);
+      expect(notesFor({ subject: "Enemies: rework (#650)", body, files: game })).toEqual([{ area: "Pack Leader", text: "Its Howl reaches 3 hexes" }]);
+    });
+
+    it("is off the board when every section says skip, or the PR's own lines do", () => {
+      const all = squash("Refactor (#9)", ["One", "Release-note: skip"], ["Two", "Release-note: skip"]);
+      expect(notesFor({ subject: "Refactor (#9)", body: all, files: game })).toEqual([]);
+      const own = squash("Refactor (#9)\n\nRelease-note: skip", ["One"], ["Two"]);
+      expect(notesFor({ subject: "Refactor (#9)", body: own, files: game })).toEqual([]);
+    });
+
+    it("does not take a plain commit's bullet list for sections", () => {
+      const body = "Tidy up\n\n* the hut\n* the pub\n\nRelease-note: skip\n";
+      expect(notesFor({ subject: "Tidy up", body, files: game })).toEqual([]);
+    });
+
+    it("says nothing in the summary from a skipped section", () => {
+      const body = squash("Hut: refit (#3)", ["Dev: x", "Release-note: skip\nRelease-summary: Hidden"], ["Hut: rail", "Release-summary: The hut's had a refit"]);
+      expect(releaseFrom([{ subject: "Hut: refit (#3)", body, files: game }]).summary).toBe("The hut's had a refit.");
+    });
+  });
+
   it("takes an override for a commit already merged, over everything else", () => {
     const c = { hash: "abc123", subject: "Game: fix sign-in (#9)", body: "Release-note: skip", files: game };
     expect(notesFor(c, { abc123: ["Sign-in: fix sign-in"] })).toEqual([{ area: "Sign-in", text: "Fix sign-in" }]);

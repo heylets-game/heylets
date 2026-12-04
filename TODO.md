@@ -13,4 +13,4 @@ Take a line off once it is done.
 | UI | [ui.md](docs/todo/ui.md) | windows still in the old frame |
 | Charters and old names | [names.md](docs/todo/names.md) | renaming old ids, lodestone leftovers |
 | Tests | [tests.md](docs/todo/tests.md) | flaky timeouts under load |
-| Release notes | [release-notes.md](docs/todo/release-notes.md) | `skip` hiding whole PRs; stale notes on progression-and-item-reworks |
+| Release notes | [release-notes.md](docs/todo/release-notes.md) | stale notes on progression-and-item-reworks |
