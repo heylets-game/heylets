@@ -13,8 +13,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   yet; each has the least rarity it comes at (`from` in `TRAITS`), so a pool can name it from uncommon up.
 - Set how strong each trait is at each rarity (`TRAIT_STRENGTH` in `gearstats.ts`): only Swift, Ghostly, Healer and
   Far range grow with rarity now; every other trait is at its least (Spring heels 1, Thorns 2, Blink 5).
-- The Squeeze Box has no ability without a cooldown, so its type bonus (save DC) goes by Bellows Blast. Check that is
-  what it should be.
 - The two-handed passives (`GEAR_PASSIVES` in `gear.ts`) have only the item card's plain line: the fight log shows
   their share of damage and heals in the roll, but Flanking's advantage, Hooked's Slowed and the rest show only as
   their effect. Tune their numbers (`PASSIVE_TUNING`) once played.

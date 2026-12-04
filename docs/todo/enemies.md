@@ -2,9 +2,6 @@
 
 See [TODO.md](../../TODO.md) for how these lists are kept.
 
-- Set each enemy ability's own growth where it should differ from the rest: every one grows with tier at the default
-  rate now (`scales` in `packages/world/src/zone/enemyabilities.ts`, rates in `rules.ts` SCALE_RATES), and each enemy's
-  HP at ENEMY_TIER_GROWTH.hp unless its entry sets `hpGrowth`.
 - Tune the per-tier growth once fights at high tiers have been played (`kit.ts` ENEMY_TIER_GROWTH, `rules.ts`
   SCALE_RATES). Set on 2026-12-01 from heroes in common gear with every stat drawn evenly (GARB_PROFILES not set yet);
   measure again when gear profiles favour stats. Only HP, damage and XP
