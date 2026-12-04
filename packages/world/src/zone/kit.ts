@@ -1272,7 +1272,7 @@ export const unitStrikes = (state: Pick<ZoneState, "options" | "units" | "encoun
 };
 
 /** What a hero's attack has to roll to hit this kind, at any tier: its entry's. */
-export const enemyDefence = (kind: string): number => ENEMIES[kind]?.defence ?? 7;
+export const enemyDefence = (kind: string): number => ENEMIES[kind]?.defence ?? 11;
 
 /**
  * Steps 1 AP buys an enemy, as its entry sets it, and `more` for what the map's modifiers add. One whose entry says 0

@@ -23,9 +23,11 @@ export const statOf = (unit: Pick<Unit, "stats">, stat: StatKey): number => unit
  *
  * `toHit`: added to every attack roll. `saveDc`: what a target's save against what they do must reach. `defence`: what
  * an attack on them must reach. `saves`: added to every save they make. `initiative`: added to
- * their initiative roll. Set to what a tier 1 hero had of each, on average, when stats still gave them.
+ * their initiative roll. Set to what a tier 1 hero had of each, on average, when stats still gave them; `toHit` since
+ * set to 0 (2026-12-04) so that a hero's roll to hit lands in full about as often as an enemy fails its save against
+ * them: d20 against an enemy's Defence, as d20 against 11 + its save (ENEMIES `defence` was raised by 4 with it).
  */
-export const HERO_ROLLS = { toHit: 4, saveDc: 11, defence: 12, initiative: 2 } as const;
+export const HERO_ROLLS = { toHit: 0, saveDc: 11, defence: 12, initiative: 2 } as const;
 
 /** What a critical hit multiplies its damage by, before gear. */
 export const CRIT_BASE = 1.75;
@@ -43,7 +45,8 @@ export const WEAK_SHARE = 0.2;
  * every tier. One row a stat, so a stat's job is changed here alone. A thrown flask counts its own base damage (kit.ts ThrowableDef `damage`); a blow from neither has none.
  *
  * Set on 2026-12-02 to come to what each did before, a flat 1 for every so many points, at tier 1: against a base of
- * 5 for the bonuses (most heroes' everyday attacks) and 10 for the reductions (about what enemies' are).
+ * 5 for the bonuses (most heroes' everyday attacks) and 10 for the reductions (about what enemies' are). `weakSave` was
+ * raised to `weakHit`'s on 2026-12-04, once a roll to hit and a save against a hero came to land weakly about as often.
  *
  * - `weakHit`: their attacks' weak hits do more (never past the lowest the attack could roll as a full hit).
  * - `weakSave`: enemies that save against their damage take more, as above.
@@ -54,7 +57,7 @@ export const WEAK_SHARE = 0.2;
  */
 export const STAT_EDGES = {
   weakHit: { stat: "str", pct: 2 },
-  weakSave: { stat: "int_stat", pct: 1 },
+  weakSave: { stat: "int_stat", pct: 2 },
   dodge: { stat: "agi", pct: 0.4 },
   brace: { stat: "wis", pct: 0.4 },
   crit: { stat: "dex", pct: 5 },

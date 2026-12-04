@@ -3141,7 +3141,8 @@ describe("a cave slime", () => {
       state.rng = seed;
       const events: ZoneEvent[] = [];
       state = must(state, use("branding_strike", { target: foe }), events);
-      const landed = events.some((e) => e.t === "hit" && e.actor === "ann" && e.target === foe);
+      // Landed in full: a weak hit sets off no Acid Armor.
+      const landed = events.some((e) => e.t === "hit" && e.actor === "ann" && e.target === foe && !e.dice?.weak);
       const acid = events.filter((e) => e.t === "hit" && e.what === "Acid Armor" && e.target === "ann");
       expect(acid.length).toBe(landed ? 1 : 0);
       for (const e of acid) {
@@ -3260,7 +3261,8 @@ describe("the Paladin's class abilities", () => {
       state.rng = seed;
       const events: ZoneEvent[] = [];
       state = must(state, { type: "use", by: "ann", unit: "ann", ability: "branding_strike", target: dummy }, events);
-      const hit = events.some((e) => e.t === "hit" && e.target === dummy);
+      // Landed in full: a weak hit sets nothing Burning.
+      const hit = events.some((e) => e.t === "hit" && e.target === dummy && !e.dice?.weak);
       if (hit) hits++;
       expect(unit(state, dummy).conditions.some((c) => c.kind === "burning")).toBe(hit);
       expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - ACTION_AP);
@@ -3787,7 +3789,8 @@ describe("the Rogue's class abilities", () => {
       unit(state, dummy).pos = at(6, 6);
       const first = step(state, use("pickpocket", { target: dummy }));
       expect(first.state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
-      const hit = first.events.some((e) => e.t === "hit" && e.target === dummy);
+      // Landed in full: a weak hit picks no pocket.
+      const hit = first.events.some((e) => e.t === "hit" && e.target === dummy && !e.dice?.weak);
       const gold = first.effects.filter((e) => e.type === "grant").map((e) => e.gold);
       // About an enemy's gold, grown by her Dexterity and Agility.
       expect(gold).toEqual(hit ? [tacticFor(unit(state, "ann"), "pickpocket").steal!.gold] : []);
@@ -4441,7 +4444,8 @@ describe("the Bard's shanties", () => {
       state.rng = seed;
       const events: ZoneEvent[] = [];
       state = must(state, { type: "use", by: "ann", unit: "ann", ability: "lead_by_example", target: foe }, events);
-      const landed = events.some((e) => e.t === "hit" && e.target === foe);
+      // Landed in full: a weak hit inspires nobody.
+      const landed = events.some((e) => e.t === "hit" && e.target === foe && !e.dice?.weak);
       landedOnce ||= landed;
       expect(has(state, "cy", "inspired")).toBe(landed);
       expect(has(state, "bo", "inspired")).toBe(false);
@@ -5277,7 +5281,8 @@ describe("Mage weapons", () => {
     unit(state, "ann").abilities = ["waterbolt"];
     const events: ZoneEvent[] = [];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "waterbolt", target: foe }, events);
-    const hit = events.some((e) => e.t === "hit" && e.target === foe);
+    // Landed in full: a weak hit leaves no water.
+    const hit = events.some((e) => e.t === "hit" && e.target === foe && !e.dice?.weak);
     expect(state.surfaces[posKey(unit(state, foe).pos)]?.kind === "water").toBe(hit);
     expect(unit(state, foe).conditions.some((c) => c.kind === "wet")).toBe(hit);
   });
@@ -5631,7 +5636,8 @@ describe("Bard weapons", () => {
     unit(state, foe).hp = 999;
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "hornpipe" });
     expect(has(state, "ann", "rallied")).toBe(true);
-    const after = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "dissonance", target: foe }, foe);
+    // A blow that lands in full, so its dice are Dissonance's own range (a weak one is rolled from a share of it).
+    const after = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "dissonance", target: foe }, foe, (ev) => ev.some((e) => e.t === "hit" && e.target === foe && !e.dice?.weak));
     expect(has(after.state, "ann", "rallied")).toBe(false);
     const blow = after.events.find((e) => e.t === "hit" && e.target === foe);
     if (blow?.t !== "hit" || !blow.dice) throw new Error("no blow");
