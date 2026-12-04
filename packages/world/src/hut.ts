@@ -364,8 +364,6 @@ export interface StowedGear {
   tier: number;
   stat_bonus_json: string;
   upgrades?: number;
-  /** Extras it rolled when gear had them: no longer read (gear.ts savedGear). */
-  extras_json?: string | null;
   /** Its traits (ItemDef.traits) as JSON, or null for none. */
   traits_json?: string | null;
 }

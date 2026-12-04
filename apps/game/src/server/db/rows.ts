@@ -85,8 +85,6 @@ export interface InventoryRow {
   upgrades: number;
   /** 1 while worn but not drawn on the hero. */
   hidden: number;
-  /** Extras it rolled when gear had them: no longer read or written (gear.ts savedGear). */
-  extras_json?: string | null;
   /** Its traits (ItemDef.traits) as JSON, or null for none. */
   traits_json?: string | null;
 }
@@ -107,16 +105,13 @@ export function rowToItem(row: InventoryRow): ItemDef {
   };
 }
 
-/** An item's trait, as an INSERT binds it (extras_json, always null now, and traits_json). */
-const gearBinds = (item: ItemDef): [string | null, string | null] => {
-  const c = gearColumns(item);
-  return [c.extras_json, c.traits_json];
-};
+/** An item's trait, as an INSERT binds it (traits_json). */
+const gearBinds = (item: ItemDef): [string | null] => [gearColumns(item).traits_json];
 
 export function insertItem(db: D1Database, playerId: string, item: ItemDef, equipped: boolean, storedIn: number | null = null): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, extras_json, traits_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, traits_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), ...gearBinds(item));
 }
@@ -129,7 +124,7 @@ export function insertItem(db: D1Database, playerId: string, item: ItemDef, equi
 export function paidItemStatement(db: D1Database, playerId: string, item: ItemDef): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, extras_json, traits_json) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ? WHERE changes() > 0",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, traits_json) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? WHERE changes() > 0",
     )
     .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), Date.now(), ...gearBinds(item));
 }

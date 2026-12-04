@@ -90,8 +90,6 @@ export interface InventoryItem {
   upgrades?: number;
   /** 1 while worn but not drawn on the hero. */
   hidden?: number;
-  /** Extras it rolled when gear had them: no longer read (gear.ts savedGear). */
-  extras_json?: string | null;
   /** Its traits (ItemDef.traits) as JSON, or null for none. */
   traits_json?: string | null;
 }

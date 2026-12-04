@@ -14,3 +14,4 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   against it never grows now). Pushed commits can't be reworded, so when the branch merges, write the notes yourself
   (`gh pr merge --squash --subject "…" --body "Release-note: …"`), or override the squash commit in
   `apps/game/scripts/release-note-overrides.ts` before the release is tagged.
+  Also leave off "Gear: no more leftover extras column" (dropping `extras_json`, migration 0078): nothing a player sees.

@@ -50,7 +50,7 @@ describe("a piece with a trait", () => {
     const boots: ItemDef = { kind: "trinket", ref: "springheels", name: "Masterwork Springheel Boots", rarity: "epic", slot: "boots", statBonus: { agi: 2 }, tier: 4, icon: "springheel-boots", traits: { long_jump: 2 } };
     await grant(boots);
     const [row] = (await getInventory(db, "ann")).filter((i) => i.ref === "springheels");
-    expect(row).toMatchObject({ traits_json: '{"long_jump":2}', extras_json: null });
+    expect(row).toMatchObject({ traits_json: '{"long_jump":2}' });
     expect(rowToItem(row)).toMatchObject({ ref: "springheels", traits: { long_jump: 2 } });
   });
 });

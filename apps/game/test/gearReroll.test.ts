@@ -22,18 +22,16 @@ const put = (ref: string, slot: string, kind: string, stats: object, traits: obj
       .run(kind, ref, ref, slot, JSON.stringify(stats), traits ? JSON.stringify(traits) : null, reroll).lastInsertRowid,
   );
 const row = (table: string, id: number) =>
-  sql.prepare(`SELECT stat_bonus_json, extras_json, traits_json, reroll FROM ${table} WHERE id = ?`).get(id) as { stat_bonus_json: string; extras_json: string | null; traits_json: string | null; reroll: number };
+  sql.prepare(`SELECT stat_bonus_json, traits_json, reroll FROM ${table} WHERE id = ?`).get(id) as { stat_bonus_json: string; traits_json: string | null; reroll: number };
 
-it("makes a player's marked gear again from its profile, keeping its trait and dropping its extras, once", async () => {
+it("makes a player's marked gear again from its profile, keeping its trait, once", async () => {
   const mail = put("barnacle_mail", "body", "armor", { str: 9 }, { thorns: 3 });
-  sql.prepare("UPDATE inventory SET extras_json = '{\"defence\":2}' WHERE id = ?").run(mail);
   const fresh = put("hauberk", "body", "armor", { str: 9 }, null, 0);
   expect(await rerollOldGear(db, "ann", null)).toBe(true);
   const got = row("inventory", mail);
   expect(got.reroll).toBe(0);
   const item = { statBonus: JSON.parse(got.stat_bonus_json), ...savedGear(got) };
   expect(item.traits).toEqual({ thorns: traitStrength("thorns", "epic") });
-  expect(got.extras_json).toBeNull();
   expect(ratingSpent(item)).toBe(gearRating(rarityIndex("epic"), 8));
   expect(item.statBonus).not.toEqual({ str: 9 });
   // Gear made since is left alone, and it is all done once.

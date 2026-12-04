@@ -841,10 +841,10 @@ export function savedGear(row: { traits_json?: string | null }): Pick<ItemDef, "
   return madeOf({ traits: Object.fromEntries(Object.entries(all).filter(([k]) => (GEAR_TRAITS as readonly string[]).includes(k))) });
 }
 
-/** An item's trait as a row is saved with it (savedGear reads it back): JSON, or null for none. `extras_json` is always null now. */
-export function gearColumns(item: Pick<ItemDef, "traits">): { extras_json: null; traits_json: string | null } {
+/** An item's trait as a row is saved with it (savedGear reads it back): JSON, or null for none. */
+export function gearColumns(item: Pick<ItemDef, "traits">): { traits_json: string | null } {
   const { traits } = madeOf(item);
-  return { extras_json: null, traits_json: traits ? JSON.stringify(traits) : null };
+  return { traits_json: traits ? JSON.stringify(traits) : null };
 }
 
 /** Traits as an item keeps them: only when there are any. */

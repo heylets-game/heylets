@@ -16,8 +16,8 @@ function rewrites(db: D1Database, table: "inventory" | "town_gear", rows: Marked
     const item = mark === 2 ? fillBare(rowToItem(row), row.id) : rerollItem(rowToItem(row), row.id);
     const c = gearColumns(item);
     return db
-      .prepare(`UPDATE ${table} SET stat_bonus_json = ?, extras_json = ?, traits_json = ?, tier = ?, reroll = 0 WHERE id = ? AND reroll = ?`)
-      .bind(JSON.stringify(item.statBonus), c.extras_json, c.traits_json, item.tier, row.id, mark);
+      .prepare(`UPDATE ${table} SET stat_bonus_json = ?, traits_json = ?, tier = ?, reroll = 0 WHERE id = ? AND reroll = ?`)
+      .bind(JSON.stringify(item.statBonus), c.traits_json, item.tier, row.id, mark);
   });
 }
 

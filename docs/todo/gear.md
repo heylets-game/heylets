@@ -19,8 +19,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`). The fight
   log shows the shield's share taken off a hit (the hit event's `cut`), but not off what Burning, poison or the ground
   does (`tick` in `zone/engine.ts` has no `cut` yet).
-- `extras_json` on `inventory` and `town_gear` is no longer read or written (always null): drop the column, and
-  migration 0075's move of Quick off the mark into it no longer matters.
 - The new off-hand passives (Lamplight, Man Overboard, Hard Shell, Far Sight, Static Charge, Davy Jones' Due, Second
   Wind, Keep the Beat) show in the fight log only through their effects. Static Charge fires on an enemy walking beside the
   holder, not one that leaps, is pushed or is pulled there. A critical failure on catching the edge of a drop does not
