@@ -9,8 +9,9 @@
 //   - what one step of a map adds to whose book (`bestiaryMarks`), for the map's room to write down.
 
 import { EFFECT_INFO, EFFECT_TICK, ENEMIES, isStacking, type Inflict } from "./content";
+import { enemyTraits } from "./enemytraits";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
-import { CONDITION_INFO, abilityStrikes, enemyDefence, enemyHp, enemyRegen, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/kit";
+import { CONDITION_INFO, abilityStrikes, enemyDefence, enemyHp, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/kit";
 import { hiddenEnemies } from "./zone/light";
 import { rangeText } from "./zone/rules";
 import { SURFACE_INFO } from "./zone/surfaces";
@@ -145,7 +146,8 @@ export function bestiaryEntry(kind: string, tier = 1): BestiaryEntry | undefined
     return ability ? [{ id, name: ability.name, text: moveText(ability, strikes.get(id)), ...(ability.aura ? { passive: true } : {}) }] : [];
   });
   // What it is, besides what it does.
-  if (def.regen) moves.push({ id: "regen", name: def.regen.name, text: `Grows back ${enemyRegen(def, tier)} HP at the start of each of its turns, unless it is ${EFFECT_INFO[def.regen.unless].name}`, passive: true });
+  // Its weaknesses and how it mends, as its card in a fight words them (enemytraits.ts).
+  for (const t of enemyTraits(def, tier)) moves.push({ ...t, passive: true });
   if (def.retort) moves.push({ id: "retort", name: def.retort.name, text: `${def.retort.blurb} (${rangeText(retortDamage(def.retort, tier))})`, passive: true });
   const ground = (kinds: readonly (keyof typeof SURFACE_INFO)[]) => kinds.map((k) => SURFACE_INFO[k].name.toLowerCase()).join(", ");
   if (def.groundImmune?.length) moves.push({ id: "ground_immune", name: "Unharmed by", text: `${ground(def.groundImmune)} on the ground`, passive: true });

@@ -48,6 +48,8 @@ describe("the bestiary", () => {
     expect(move("wolf", "wolf_lunge").text).toMatch(/damage · leaps from up to 3 hexes off · save or Prone for 1 turn · 2 AP · 2 turns to ready again/);
     expect(move("bandit", "shove").text).toBe("Up close · knocks back 1 hex · 1 AP · 1 turn to ready again");
     expect(move("troll", "regen")).toMatchObject({ passive: true, text: expect.stringMatching(/3 HP.*Burning/) });
+    expect(move("squid", "weak_fire_ice")).toMatchObject({ passive: true, name: "Weak to fire and ice" });
+    expect(move("squid", "regen")).toMatchObject({ passive: true, name: "Mends in water" });
     expect(move("haunt", "terror_aura")).toMatchObject({ passive: true });
     expect(move("broodmother", "brood_swarm").text).toMatch(/^Calls to its side: 2 × Spiderling, /);
   });
