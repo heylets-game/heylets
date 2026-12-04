@@ -11,8 +11,8 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   Stoker's Apron, Springheel Boots and the like, each from the rarity its trait came at before); every other piece has
   none, so it rolls no trait at all until it has one. Healer, Far range, Wary, First strike and Resolute are in no pool
   yet; each has the least rarity it comes at (`from` in `TRAITS`), so a pool can name it from uncommon up.
-- Set how strong each trait is at each rarity (`TRAIT_STRENGTH` in `gearstats.ts`): only Swift and Ghostly grow with
-  rarity now; every other trait is at its least (Spring heels 1, Thorns 2, Blink 5).
+- Set how strong each trait is at each rarity (`TRAIT_STRENGTH` in `gearstats.ts`): only Swift, Ghostly, Healer and
+  Far range grow with rarity now; every other trait is at its least (Spring heels 1, Thorns 2, Blink 5).
 - The Squeeze Box has no ability without a cooldown, so its type bonus (save DC) goes by Bellows Blast. Check that is
   what it should be.
 - The two-handed passives (`GEAR_PASSIVES` in `gear.ts`) have only the item card's plain line: the fight log shows

@@ -4,12 +4,10 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 
 ## Combat
 
-- Class ability slots can only be changed in the Harbor, but only the logbook says so (its slots are disabled on a map):
-  `POST /api/character/ability` (`routes/character.ts`) does not refuse a hero who is on a map.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.
-  They were left as they were, so at tier 10 low ones do far less than before (Wind's Blessing, Pistol Whip, Restore,
-  Armor Crush, Focus Light, Coral Field, most two-stat heals) and high ones more (Soothing Rain, Falling Star; Starbeam was brought from 10 to 7).
-- Flasks, ground, and what starts from nothing (Healing Aura, a summon's HP) still grow by flat steps.
+  Armor Crush, Focus Light, Constellation, Coral Burst, Cleave, Chain Lightning and Starbeam have been set; the rest
+  were left as they were, so at tier 10 low ones do far less than before (Wind's Blessing, Pistol Whip, Restore,
+  Coral Field, the two-stat heals) and high ones more (Soothing Rain, Falling Star).
 - Tune what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`): a share of the ability's base damage a point, set to
   match the old flat rates at tier 1. An Earthquake's aftershock counts as the Earthquake's base (`engine.ts` blowBase).
 - No ability leaves anything worse on a critical (`byHit`, `bySave` with `crit`, `content.ts` `ByLanding`) yet; only Savage Bite and
