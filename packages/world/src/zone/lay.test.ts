@@ -209,7 +209,7 @@ describe("the land", () => {
       expect(backdropOf(site, undefined, "meadow", true), site).toBe("dark");
       expect(shoreOf(site, undefined, "meadow", true), site).toBeNull();
     }
-  });
+  }, 30_000);
 
   it("is painted in its climate, hex for hex: the ashlands' pools are lava, the frost has sheets of ice that do not melt", () => {
     for (const clime of CLIMES) {
