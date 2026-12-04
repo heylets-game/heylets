@@ -113,6 +113,9 @@
   .book .ribbon { clip-path: none; padding: 5px 12px; }
   .book .ribbon.catch { margin-top: 0; }
   .book-marker, .book-corner { display: none; }
+  /* The book scrolls here, so a close button hanging off its corner would scroll it sideways: tuck it in, beside the ribbons. */
+  .book-close { top: 6px; right: 6px; }
+  .book-ribbons { padding-right: 32px; }
 }
 
 /* Class ability slots (Skills page): three slots, and the class's pool to fill the one being changed. */
