@@ -163,6 +163,24 @@ describe("off-hand passives", () => {
     expect(stacksOf(saver, "drowning")).toBe(PASSIVE_TUNING.davyJones);
   });
 
+  it("Davy Jones' Due: a natural 1 catching the edge of a drop the holder shoved it toward counts too", () => {
+    // The holder and the bandit up on a ledge three levels high; past the bandit, the drop.
+    const high = [at(4, 6), at(5, 6)];
+    for (let seed = 1; seed <= 400; seed++) {
+      const state = flatBoard({ rng: seed, start: at(1, 1), options: { party: 2 }, flags: { aiOff: true }, edit: (t) => void (high.some((p) => p.q === t.q && p.r === t.r) && (t.elev = 3)) });
+      const asker = hero(state, "warlock", 4, 6, "davy_jones");
+      const bandit = foe(state, 5, 6);
+      const ctx = ctxOf(state, seed);
+      push(ctx, asker.pos, bandit, asker.id);
+      const edge = ctx.events.find((e) => e.t === "roll" && e.roll.label === "Catch the edge");
+      expect(edge).toBeDefined();
+      if (edge?.t !== "roll" || edge.roll.kept !== 1) continue;
+      expect(stacksOf(bandit, "drowning")).toBe(PASSIVE_TUNING.davyJones);
+      return;
+    }
+    throw new Error("no natural 1 in 400 seeds");
+  });
+
   it("Second Wind: the holder heals when an enemy critically fails a save against them", () => {
     const { ctx, asker } = critFail(() => {
       const state = board();
