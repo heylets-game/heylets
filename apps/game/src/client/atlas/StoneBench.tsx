@@ -1,5 +1,5 @@
 // The chartmaker's bench (the lapidary's, in the code: players see lodestones
-// as charters): where a hero has the stones in their pack worked into
+// as charters): where a hero has the stones in their party's packs worked into
 // the ones they want (packages/world/src/stonecraft.ts has the rules;
 // server/lodestones.ts does the work and rolls what comes of it). It is in
 // Charter & Trade, the shop on the Harbor's docks, and this is the
@@ -19,7 +19,7 @@
 // A peril (teal for the ground, red for the enemy) makes a place harder and
 // its bounty bigger; a boon (gold) is more of one thing in the bounty.
 //
-// The stones in the pack are along the top; click one to lay it on the
+// The stones in the party's packs are along the top; click one to lay it on the
 // bench (three for fusing, one for the rest). What a stone carries is told
 // by pointing at it, as everywhere.
 
@@ -116,7 +116,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
   return (
     <div className="stone-bench">
       <p className="bench-do">
-        <button className="small primary" disabled={busy || !canCut} onClick={() => void cut()} title={canCut ? "Into your pack" : "You have not the materials in your pack"}>
+        <button className="small primary" disabled={busy || !canCut} onClick={() => void cut()} title={canCut ? "Into your pack" : "Your party's packs have not the materials between them"}>
           Draw up a blank charter <span className="bench-cost">· {cutCost.map(([kind, n]) => `${n} ${label("resource", kind).toLowerCase()}`).join(", ")}</span>
         </button>
         <span className="muted small-note">It says nothing: it only opens a place.</span>
@@ -129,13 +129,13 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
       </div>
       <p className="muted small-note">{WORKS.find((w) => w.id === work)!.blurb}</p>
 
-      <h5>In your pack</h5>
+      <h5>In your party's packs</h5>
       {held.length === 0 ? (
-        <p className="muted">You carry no charters.</p>
+        <p className="muted">Your party carries no charters.</p>
       ) : (
         <div className="bench-row">
           {held.map(({ stone, qty }) => (
-            <StoneTile key={stoneKey(stone)} stone={stone} qty={left(stone)} dim={left(stone) <= 0} onClick={left(stone) > 0 ? () => lay(stone) : undefined} label={`${stoneName(stone)}, ${qty} in your pack: lay it on the bench`} />
+            <StoneTile key={stoneKey(stone)} stone={stone} qty={left(stone)} dim={left(stone) <= 0} onClick={left(stone) > 0 ? () => lay(stone) : undefined} label={`${stoneName(stone)}, ${qty} in your party's packs: lay it on the bench`} />
           ))}
         </div>
       )}
@@ -184,7 +184,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
                       <br />
                       <span className="small-note">{modEffect(id).blurb}</span>
                     </span>
-                    <button className="small" disabled={busy || !can} title={can ? "It is spent from your pack" : "You have not the gold and materials for it in your pack"} onClick={() => void run("attune", () => api.benchAttune(stoneKey(one), id))}>
+                    <button className="small" disabled={busy || !can} title={can ? "It is spent from your party's packs" : "Your party's packs have not the gold and materials for it between them"} onClick={() => void run("attune", () => api.benchAttune(stoneKey(one), id))}>
                       {cost.gold} gold, {needs.map(([kind, n]) => `${n} ${label("resource", kind).toLowerCase()}`).join(", ")}
                     </button>
                   </li>
@@ -213,7 +213,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
                       <br />
                       <span className="small-note">{modEffect(next).blurb}</span>
                     </span>
-                    <button className="small" disabled={busy || !can} title={can ? "It is spent from your pack" : "You have not the gold and materials for it in your pack"} onClick={() => void run("temper", () => api.benchTemper(stoneKey(one), id))}>
+                    <button className="small" disabled={busy || !can} title={can ? "It is spent from your party's packs" : "Your party's packs have not the gold and materials for it between them"} onClick={() => void run("temper", () => api.benchTemper(stoneKey(one), id))}>
                       {cost.gold} gold, {needs.map(([kind, n]) => `${n} ${label("resource", kind).toLowerCase()}`).join(", ")}
                     </button>
                   </li>

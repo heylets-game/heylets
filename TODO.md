@@ -11,7 +11,7 @@ Take a line off once it is done.
 | Gear | [gear.md](docs/todo/gear.md) | trait pools and trait strengths to set before migration 0074 ships; the box figure for 59 new bases; passives' fight-log lines; a dead column |
 | Enemies | [enemies.md](docs/todo/enemies.md) | the bestiary's passive lines; per-ability tier growth and tuning; level-named columns; heroes have no ice damage |
 | Ships and voyages | [ships-and-voyages.md](docs/todo/ships-and-voyages.md) | first-guess numbers to tune; stations, sounds and looks still to build; the ferry; cut walls |
-| UI | [ui.md](docs/todo/ui.md) | windows still in the old frame; the bench's "your pack" wording; the logbook's sideways scroll on phones |
+| UI | [ui.md](docs/todo/ui.md) | windows still in the old frame; the logbook's sideways scroll on phones |
 | Charters and old names | [names.md](docs/todo/names.md) | renaming old ids, lodestone leftovers |
 | Tests | [tests.md](docs/todo/tests.md) | flaky timeouts under load; a misnamed golden test |
 | Release notes | [release-notes.md](docs/todo/release-notes.md) | `skip` hiding whole PRs; stale notes on progression-and-item-reworks |
