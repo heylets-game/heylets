@@ -50,7 +50,7 @@ interface ModEffect {
   patches?: number;
   /** Enemy health, as a multiplier. */
   hp?: number;
-  /** Added to every enemy attack's damage and its bonus to hit. */
+  /** Edge added to every enemy: a point is one more to hit and to its save DCs, and a share more damage (kit.ts EDGE_DAMAGE_SHARE). */
   edge?: number;
   /** Hexes of movement added to each AP of every enemy's movement. */
   move?: number;

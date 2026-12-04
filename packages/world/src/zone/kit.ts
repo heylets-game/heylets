@@ -1125,8 +1125,18 @@ export interface EnemyStrike {
  */
 export const ENEMY_WHIM = 0.35;
 
-/** What every enemy adds to the damage and the to-hit of its abilities, and to the saves against what it does. */
+/**
+ * What every enemy has on top of its abilities, as the map's modifiers add to it (zone/mods.ts `edge`): a point is
+ * one more to hit and to the saves against what it does, and EDGE_DAMAGE_SHARE more damage. Left at 0, as a knob for
+ * tuning (it was the old threat's step).
+ */
 export const ENEMY_EDGE = 0;
+
+/** What a point of edge adds to an enemy's damage: a share of it as it is at the enemy's tier (edgedDamage). */
+export const EDGE_DAMAGE_SHARE = 0.1;
+
+/** `damage` (already grown with tier) with `edge` points of edge on it: a share more each (EDGE_DAMAGE_SHARE), never below nothing. */
+export const edgedDamage = (damage: number, edge: number): number => Math.max(0, damage * (1 + EDGE_DAMAGE_SHARE * edge));
 
 /**
  * What the save against an enemy's ability must reach before its potency is added: a hero saves with what their gear
@@ -1156,8 +1166,8 @@ export const MIN_ENEMY_TIER = 0;
 export const enemyTierOf = (tier: number): number => Math.max(MIN_ENEMY_TIER, Math.floor(Number.isFinite(tier) ? tier : 1));
 
 /**
- * Enemy abilities (by id) as they work on the tiles, for an enemy of this tier. `more` is what
- * the map's modifiers add to every attack's damage and its potency (zone/mods.ts). An id the pool does not
+ * Enemy abilities (by id) as they work on the tiles, for an enemy of this tier. `more` is the edge
+ * the map's modifiers add (zone/mods.ts): to every attack's potency, and a share more to its damage (edgedDamage). An id the pool does not
  * have is passed over, and so is a passive one (an `aura`): it is never used, only had (engine.ts saveRoll).
  */
 export function abilityStrikes(ids: readonly string[], tier: number, more = 0): EnemyStrike[] {
@@ -1202,13 +1212,13 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
   const left = (what: Inflict | undefined) => grownLeft(what, a.scales?.tick, tier);
   const leftBy = (by: ByLanding): ByLanding => Object.freeze(Object.fromEntries((Object.entries(by) as [keyof ByLanding, Inflict | Inflict[]][]).map(([k, v]) => [k, [v].flat().map((x) => left(x)!)])));
   const saveOr = left(a.saveOr);
-  const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(rangeFor(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier) + edge)), saveOr: left(a.aftershock.saveOr) }) : undefined;
+  const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(rangeFor(edgedDamage(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier), edge))), saveOr: left(a.aftershock.saveOr) }) : undefined;
   return Object.freeze({
     id,
     name: a.name,
     range: burst ? (a.range ?? ENEMY_BURST) : (a.range ?? 1),
     burst,
-    dice: Object.freeze(rangeFor(scaled(a.damage, a.scales?.damage ?? DEFAULT_SCALE, tier) + edge)),
+    dice: Object.freeze(rangeFor(edgedDamage(scaled(a.damage, a.scales?.damage ?? DEFAULT_SCALE, tier), edge))),
     harmless: a.damage <= 0,
     potency: a.potency + edge,
     saveOr,
@@ -1229,8 +1239,8 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
   });
 }
 
-/** What an enemy's retort (EnemyDef `retort`: a slime's Acid Armor) hurts with at this tier, with the map's `more` and the edge added, as an ability's damage is. */
-export const retortDamage = (retort: Retort, tier: number, more = 0): RollRange => rangeFor(scaled(retort.damage, retort.scale ?? DEFAULT_SCALE, tier) + ENEMY_EDGE + more);
+/** What an enemy's retort (EnemyDef `retort`: a slime's Acid Armor) hurts with at this tier, with the edge (ENEMY_EDGE and the map's `more`) on it as on an ability's damage (edgedDamage). */
+export const retortDamage = (retort: Retort, tier: number, more = 0): RollRange => rangeFor(edgedDamage(scaled(retort.damage, retort.scale ?? DEFAULT_SCALE, tier), ENEMY_EDGE + more));
 
 /** What an enemy kind starts with, as abilityStrikes makes them. */
 export const enemyStrikes = (kind: string, tier: number, more = 0): EnemyStrike[] => abilityStrikes(ENEMIES[kind]?.abilities ?? [], tier, more);

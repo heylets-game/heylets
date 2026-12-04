@@ -9,7 +9,7 @@ import { solid } from "./geometry";
 import { LAY_GRIDS } from "./lay";
 import { propOf } from "./props";
 import { SITE_IDS, siteFor, siteInside, siteOpen, type SiteId } from "./sites";
-import { EXPLORE_ROUND_MS, enemyHp, enemyMove, enemyStrikes } from "./kit";
+import { EDGE_DAMAGE_SHARE, EXPLORE_ROUND_MS, enemyHp, enemyMove, enemyStrikes } from "./kit";
 import { BOON_IDS, MAX_BOONS, MAX_MODS, PERIL_IDS, ZONE_MODS, ZONE_MOD_IDS, cleanMods, modEffect, modName, modOf, modRanks, modToken, modsOf, rollMod, type ZoneModId } from "./mods";
 import { makeRng } from "../rng";
 import { rangeAverage } from "./rules";
@@ -134,15 +134,19 @@ describe("a map's modifiers", () => {
     }
   });
 
-  it("Savage: every attack does more and lands more often", () => {
+  it("Savage: every attack does a share more and lands more often", () => {
     const more = modsOf({ mods: ["savage"] }).edge;
     for (const kind of ["wolf", "bandit", "ogre"]) {
       const plain = enemyStrikes(kind, 3);
       const savage = enemyStrikes(kind, 3, more);
       savage.forEach((s, i) => {
         expect(s.potency).toBe(plain[i].potency + 1);
-        // A shove does no harm, Savage or not.
-        if (!s.harmless) expect(rangeAverage(s.dice)).toBeGreaterThan(rangeAverage(plain[i].dice));
+        // A shove does no harm, Savage or not. Anything else does a tenth more a point of edge, of what it does at its
+        // tier (kit.ts EDGE_DAMAGE_SHARE), give or take the range's rounding.
+        if (!s.harmless) {
+          expect(rangeAverage(s.dice)).toBeGreaterThan(rangeAverage(plain[i].dice));
+          expect(Math.abs(rangeAverage(s.dice) - rangeAverage(plain[i].dice) * (1 + EDGE_DAMAGE_SHARE * more))).toBeLessThanOrEqual(1);
+        }
       });
     }
   });
