@@ -2,7 +2,8 @@
 
 See [TODO.md](../../TODO.md) for how these lists are kept.
 
-- Windows still in the old pixel frame and orange buttons: the party picker (`PartyPicker.tsx`, `panel`), the hero
-  sheet (`HeroSheet.tsx`, `hs-sheet panel`), the sea bag's `primary` buttons (`InventoryScreen.tsx`). The party's
-  packs window is done. Move them to the new wood (`ui/WoodWindow.tsx`, theme.css `.timber`), as the menus, the account
-  window and the chat are.
+- Still in the old pixel buttons: the sea bag's `primary` buttons (`InventoryScreen.tsx`: Use, Put in the slot), and
+  with them every other button in the bag (Sell, Tidy, the × and the rest), as the bag is not `.timber`. Move them to
+  the new wood (theme.css `.timber`), as the menus, the party picker, the hero sheet and the chat are.
+- The crew chat, open, draws over the party picker's dimmed backdrop (`.party-ask`, z-index 40), so on a phone it
+  covers the foot of the picker.

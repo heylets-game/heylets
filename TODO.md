@@ -10,6 +10,6 @@ Take a line off once it is done.
 | Combat | [combat.md](docs/todo/combat.md) | ability bases and stat edges to set; merging the hero and enemy ability engines; golden recordings off |
 | Gear | [gear.md](docs/todo/gear.md) | trait pools and trait strengths to set before migration 0074 ships; the box figure for 59 new bases; passives' fight-log lines |
 | Enemies | [enemies.md](docs/todo/enemies.md) | level-named columns; heroes have no ice damage |
-| UI | [ui.md](docs/todo/ui.md) | windows still in the old frame |
+| UI | [ui.md](docs/todo/ui.md) | the sea bag's buttons; the chat over the party picker |
 | Charters and old names | [names.md](docs/todo/names.md) | renaming old ids, lodestone leftovers |
 | Release notes | [release-notes.md](docs/todo/release-notes.md) | stale notes on progression-and-item-reworks |

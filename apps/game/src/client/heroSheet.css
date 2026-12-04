@@ -1,15 +1,20 @@
-/* A hero's sheet: a small card at the right of the view. */
-.hs-sheet {
+/* A hero's sheet: a small window of the new wood (ui/WoodWindow.tsx) at the right of the view. Two classes, to be
+   placed over the wood window's own `position: relative`. */
+.wood-window.hs-sheet {
   position: fixed;
-  top: 64px;
+  top: 76px;
   right: 12px;
   z-index: 40;
   width: 300px;
-  max-height: calc(100vh / var(--ui-z, 1) - 80px);
-  overflow-y: auto;
-  padding: 10px 12px;
+  max-height: calc(100vh / var(--ui-z, 1) - 92px);
+  display: flex;
+  flex-direction: column;
   font-size: 12px;
 }
+/* What is in it scrolls, inside the wood, so the ribbon and the brass corners over its edges are never cut off. */
+.hs-sheet > .hs-body, .hs-sheet > p { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 16px; }
+/* Room at its top right for the window's ×. */
+.hs-sheet .hs-head { padding-right: 34px; }
 .hs-sheet h4 { margin: 10px 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .hs-sheet .abilities li { margin-bottom: 3px; }
 
@@ -56,11 +61,11 @@
 
 /* A phone: a sheet along the bottom, over the map, short enough to keep most of it in view. */
 @media (max-width: 640px) {
-  .hs-sheet {
+  .wood-window.hs-sheet {
     top: auto;
-    left: 8px;
-    right: 8px;
-    bottom: 8px;
+    left: 12px;
+    right: 12px;
+    bottom: 14px;
     width: auto;
     max-height: calc(55vh / var(--ui-z, 1));
   }
