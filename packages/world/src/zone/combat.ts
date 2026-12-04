@@ -168,7 +168,7 @@ export function walk(ctx: Ctx, unit: Unit, path: HexPos[], budget: Budget | null
     taken.push(next);
     if (enterSurface(ctx, unit, flush) || unit.down) break;
     enterWeather(ctx, unit, flush);
-    if (steppedBeside(ctx, unit, was, flush) || unit.down) break;
+    if (cameBeside(ctx, unit, was, flush) || unit.down) break;
     if (ctx.onStep?.(unit, flush)) break;
   }
   flush();
@@ -176,11 +176,11 @@ export function walk(ctx: Ctx, unit: Unit, path: HexPos[], budget: Budget | null
 }
 
 /**
- * `unit` has stepped from `was` to beside someone of the other side it was not beside before: what they hold answers
- * it the first time each round (PassiveDef `foeBeside`: Static Charge, a save against their save DC or the damage).
- * Only in a fight. True if it fell.
+ * `unit` has come from `was` to beside someone of the other side it was not beside before, by any way (a step of its
+ * walk, or `arrive`: a leap, a dash, a blink, a shove, a drag): what they hold answers it the first time each round
+ * (PassiveDef `foeBeside`: Static Charge, a save against their save DC or the damage). Only in a fight. True if it fell.
  */
-function steppedBeside(ctx: Ctx, unit: Unit, was: HexPos, flush: () => void): boolean {
+function cameBeside(ctx: Ctx, unit: Unit, was: HexPos, flush: () => void): boolean {
   const enc = ctx.state.encounter;
   if (!enc || !inFight(ctx.state, unit.id)) return false;
   for (const holder of ctx.state.units) {
@@ -457,17 +457,19 @@ function splashAround(ctx: Ctx, side: Side, target: Unit, spec: SplashSpec): voi
 }
 
 /**
- * A unit has come to stand on a hex by some other way than a step of its own walk (a leap, a dash, a blink, or moved by
- * force): it meets the ground there, then the weather, then whatever greets anyone arriving on a hex (zone.ts onStep: a
- * field of the other side's, being seen, being drawn into a fight). It is on the hex whatever the ground does to it, so
- * all three happen even when the ground trips it. Says whether it is still on its feet and free to go on (false: the ground
+ * A unit has come from `was` to stand on a hex by some other way than a step of its own walk (a leap, a dash, a blink,
+ * or moved by force): it meets the ground there, then the weather, then what the other side holds if it has come
+ * beside them (cameBeside), then whatever greets anyone arriving on a hex (zone.ts onStep: a field of the other side's,
+ * being seen, being drawn into a fight). It is on the hex whatever the ground does to it, so all of them happen even
+ * when the ground trips it. Says whether it is still on its feet and free to go on (false: the ground
  * stopped it or it went down). What `onStep` answers ("stop walking") is ignored here: a shove or a drag goes as far as it
  * would have gone, and only a unit's own walk stops on it.
  */
-function arrive(ctx: Ctx, unit: Unit, flush: () => void = () => {}): boolean {
+function arrive(ctx: Ctx, unit: Unit, was: HexPos, flush: () => void = () => {}): boolean {
   if (unit.down) return false;
   const stopped = enterSurface(ctx, unit, flush);
   if (!unit.down) enterWeather(ctx, unit, flush);
+  if (!unit.down) cameBeside(ctx, unit, was, flush);
   if (!unit.down) ctx.onStep?.(unit, flush);
   return !stopped && !unit.down;
 }
@@ -480,6 +482,7 @@ function arrive(ctx: Ctx, unit: Unit, flush: () => void = () => {}): boolean {
 export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: StatKey, moving?: Force): Shift {
   const f = moving ?? force(ctx, target, by, { stat });
   const dest = shoveDest(from, target.pos);
+  const was = target.pos;
   const went = shiftIn(ctx, f, dest);
   if (went === "blocked") {
     f.tell(() => {
@@ -489,7 +492,7 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: St
       addCondition(ctx, target, "prone", 1);
     });
   } else if ((went === "moved" || went === "fell") && !target.down) {
-    f.tell(() => arrive(ctx, target));
+    f.tell(() => arrive(ctx, target, was));
   }
   if (!moving) f.end();
   return went;
@@ -525,6 +528,7 @@ function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { 
   for (let i = 0; i < opts.hexes && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     const full = !pitAt(state.map, dest) && !solid(tileAt(state.map, dest)) && !blockerAt(state, dest) && elevOf(state.map, dest) - elevOf(state.map, target.pos) < 2 && !roomAt(state, dest, target);
+    const was = target.pos;
     const went = shiftIn(ctx, f, dest);
     if (went === "heavy") break;
     if (went === "blocked") {
@@ -536,7 +540,7 @@ function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { 
     }
     if (went !== "moved") break;
     // Ground that trips it (ice) ends the drive there.
-    if (!f.tell(() => arrive(ctx, target))) break;
+    if (!f.tell(() => arrive(ctx, target, was))) break;
   }
   f.end();
   return true;
@@ -554,9 +558,10 @@ function pull(ctx: Ctx, unit: Unit, target: Unit, hexes: number, stat?: StatKey)
   for (let i = 0; i < hexes && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     if (sameHex(dest, unit.pos)) break;
+    const was = target.pos;
     if (shiftIn(ctx, f, dest) !== "moved") break;
     // Ground that trips it (ice) ends the drag there.
-    if (!f.tell(() => arrive(ctx, target))) break;
+    if (!f.tell(() => arrive(ctx, target, was))) break;
   }
   f.end();
 }
@@ -573,6 +578,7 @@ function sweepAlong(ctx: Ctx, target: Unit, line: HexPos[], by: string, stat?: S
 /** sweepAlong, as the Force `f`. */
 function sweepIn(ctx: Ctx, f: Force, line: HexPos[]): void {
   const { target } = f;
+  const start = target.pos;
   const from = line.findIndex((p) => sameHex(p, target.pos));
   // Across open ground it is one sweep: as far along the line as the way is level and open.
   let j = from + 1;
@@ -582,7 +588,7 @@ function sweepIn(ctx: Ctx, f: Force, line: HexPos[]): void {
     target.pos = line[j];
     f.step(line[j]);
   }
-  if (j > from + 1 && !f.tell(() => arrive(ctx, target))) return;
+  if (j > from + 1 && !f.tell(() => arrive(ctx, target, start))) return;
   // And then, if the line goes on over an edge or into a pit (or ends at the water's edge, or the land's): so does the wave.
   let over: HexPos | null = j < line.length ? line[j] : null;
   const last = line[line.length - 1];
@@ -594,7 +600,8 @@ function sweepIn(ctx: Ctx, f: Force, line: HexPos[]): void {
   if (!over || target.down) return;
   const into = shiftInto(ctx.state, target.pos, over, target);
   if (!into || into.how === "open") return;
-  if (shiftIn(ctx, f, over) === "fell" && !target.down) f.tell(() => arrive(ctx, target));
+  const was = target.pos;
+  if (shiftIn(ctx, f, over) === "fell" && !target.down) f.tell(() => arrive(ctx, target, was));
 }
 
 /** Open ground `who` could be put down on: a floor, nothing built on it, and room for them to stand (roomAt: with nobody named, nobody there at all). */
@@ -626,7 +633,7 @@ function blinkTo(ctx: Ctx, unit: Unit, to: HexPos, phase = false): void {
   const from = unit.pos;
   unit.pos = to;
   ctx.events.push({ t: "blinked", id: unit.id, from, to, ...(phase ? { phase: true as const } : {}) });
-  arrive(ctx, unit);
+  arrive(ctx, unit, from);
 }
 
 /**
@@ -1714,7 +1721,7 @@ function lungeAt(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit): bool
   enemy.pos = to;
   ctx.events.push({ t: "jumped", id: enemy.id, from, to, lunge: target.id });
   tumble(ctx, enemy, from, null, JUMP_DOWN);
-  if (!arrive(ctx, enemy)) return false;
+  if (!arrive(ctx, enemy, from)) return false;
   return !enemy.down && !has(enemy, "prone") && !target.down;
 }
 
@@ -1981,7 +1988,7 @@ function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | 
     ctx.events.push({ t: "jumped", id: enemy.id, from, to: way.land, dash: { name: attack.name, through: way.through } });
     blast(struckBy(state, enemy.side, (u) => way.through.some((p) => covers(u, p))));
     tumble(ctx, enemy, from, null, JUMP_DOWN);
-    arrive(ctx, enemy);
+    arrive(ctx, enemy, from);
     return;
   }
   if (!target) return;
@@ -2136,7 +2143,7 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
     ctx.events.push({ t: "jumped", id: unit.id, from, to: unit.pos });
     // A leap down is the leaper's own doing, as far as it goes: past that it is a fall.
     tumble(ctx, unit, from, null, JUMP_DOWN);
-    arrive(ctx, unit);
+    arrive(ctx, unit, from);
   }
 }
 

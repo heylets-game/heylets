@@ -310,7 +310,7 @@ export const GEAR_PASSIVES: Record<GearPassive, PassiveDef> = {
   },
   static_charge: {
     name: "Static Charge",
-    blurb: `The first time each round an enemy steps beside you, it saves against your save DC or takes ${evenly(PASSIVE_TUNING.staticCharge)} damage`,
+    blurb: `The first time each round an enemy comes beside you, it saves against your save DC or takes ${evenly(PASSIVE_TUNING.staticCharge)} damage`,
     foeBeside: { damage: PASSIVE_TUNING.staticCharge },
   },
   davy_jones: {

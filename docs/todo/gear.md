@@ -18,8 +18,8 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   their effect. Tune their numbers (`PASSIVE_TUNING`) once played.
 - The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`).
 - The new off-hand passives (Lamplight, Man Overboard, Hard Shell, Far Sight, Static Charge, Davy Jones' Due, Second
-  Wind, Keep the Beat) show in the fight log only through their effects. Static Charge fires on an enemy walking beside the
-  holder, not one that leaps, is pushed or is pulled there. A critical failure on catching the edge of a drop does not
+  Wind, Keep the Beat) show in the fight log only through their effects.
+  A critical failure on catching the edge of a drop does not
   count for Davy Jones' Due or Second Wind (combat.ts rolls that save itself, not through saveRoll).
 - The box figure (the dev-only blocky look) has no look of its own for the 59 bases added with the gear shapes: tops
   are a plain block of their cloth (`blockyTop`), other pieces fall back to an older base's box look or none. The

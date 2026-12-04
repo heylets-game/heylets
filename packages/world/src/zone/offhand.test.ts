@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, inAFight, must, standEnemy, standHero } from "../test/zoneBoard";
 import { GEAR_BASES, GEAR_PASSIVES, PASSIVE_TUNING, itemOfRef, loadoutOf, passiveOf, slotOfRef, typeBonusOf, type GearPassive } from "../gear";
 import { makeRng } from "../rng";
-import { checkCommon, walk } from "./combat";
+import { checkCommon, push, walk } from "./combat";
 import { heal, saveMods, saveRoll, shieldOf, type Ctx } from "./engine";
 import { tacticFor } from "./abilityscale";
 import { commonCostFor, COMMON_ACTIONS } from "./kit";
@@ -141,6 +141,17 @@ describe("off-hand passives", () => {
     state.encounter!.round += 1;
     walk(ctx, bandit, [at(6, 6), at(5, 6)], null);
     expect(saves()).toHaveLength(2);
+  });
+
+  it("Static Charge: an enemy shoved beside the holder saves too, as one walking there does", () => {
+    const state = board();
+    const mage = hero(state, "mage", 4, 6, "static_charge");
+    mage.hp = 1000;
+    const bandit = foe(state, 6, 6);
+    const ctx = ctxOf(state);
+    push(ctx, at(7, 6), bandit, mage.id);
+    expect(bandit.pos).toEqual(at(5, 6));
+    expect(ctx.events.filter((e) => e.t === "roll" && e.roll.label === "Static Charge")).toHaveLength(1);
   });
 
   it("Davy Jones' Due: an enemy that critically fails a save against the holder gets a stack of Drowning", () => {
