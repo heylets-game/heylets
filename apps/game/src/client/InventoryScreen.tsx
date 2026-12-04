@@ -1127,7 +1127,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} card={partyCard} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
       )}
       {trade && (
-        <div className={`bag trade-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
+        <div className={`bag trade-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
           <span className="win-plate">Trade</span>
           <BrassCorners />
           <button className="bag-close hud-btn" aria-label="Cancel the trade" title="Cancel the trade (Esc)" onClick={onClose}>×</button>
@@ -1209,7 +1209,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </div>
       )}
       {chest && box && (
-        <div className={`bag chest-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label={box.label} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
+        <div className={`bag chest-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label={box.label} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
           <span className="win-plate">{box.label}</span>
           <BrassCorners />
           <button className="bag-close hud-btn" aria-label={`Close the ${box.label}`} title="Close (Esc)" onClick={chest.onClose}>×</button>
@@ -1271,7 +1271,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </div>
       )}
       {town && (
-        <div className={`bag chest-window town-window panel window ${held ? "holding" : ""}`} role="dialog" aria-label="The town chest" style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
+        <div className={`bag chest-window town-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label="The town chest" style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
           <span className="win-plate">Town Chest</span>
           <BrassCorners />
           <button className="bag-close hud-btn" aria-label="Close the town chest" title="Close (Esc)" onClick={town.onClose}>×</button>
@@ -1357,7 +1357,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
 
       <div
         {...move.bind}
-        className={`bag panel window ${held ? "holding" : ""} ${move.dragging ? "dragging" : ""} ${folded ? "folded" : ""}`}
+        className={`bag panel window timber ${held ? "holding" : ""} ${move.dragging ? "dragging" : ""} ${folded ? "folded" : ""}`}
         role="dialog"
         aria-label="Sea bag"
         style={{ ...move.bind.style, "--u": `${bu}px` } as CSSProperties}

@@ -758,7 +758,7 @@
 .loot-card .detail p, .loot-card .mat-detail p { margin: 0; }
 .loot-card .loot-how { color: var(--f-brass-hi); font-size: 12px; }
 /* The sea bag while loot is dragged over it: it is where the loot goes. */
-.bag.panel.loot-over, .bag.panel[data-drag-over] { outline: 3px solid var(--good, #86d86c); outline-offset: 4px; box-shadow: 0 0 0 9px rgba(134, 216, 108, 0.16), 0 9px 0 16px rgba(0, 0, 0, 0.45); }
+.overlay .bag.panel.window.loot-over, .overlay .bag.panel.window[data-drag-over] { outline: 3px solid var(--good, #86d86c); outline-offset: 4px; box-shadow: 0 0 0 1px var(--t-rim), 0 0 0 4px var(--t-out), 0 0 0 9px rgba(134, 216, 108, 0.16), 0 14px 40px rgba(0, 0, 0, 0.65); }
 
 /* ==========================================================================
    A phone held upright: the turn bar is two rows (whose turn and End Turn

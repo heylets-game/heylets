@@ -22,7 +22,8 @@
 .run:has(> .hud) .overlay.bag-overlay { padding-top: 38px; padding-bottom: calc(var(--hud-h, 140px) / var(--ui-z, 1) + 12px); }
 .overlay .bag.panel { --u: 51px; position: relative; pointer-events: auto; width: calc(var(--u) * 12 + 46px); max-width: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 22px 18px 14px; gap: 10px; }
 /* The sea bag and the windows beside it (a chest, the town chest, a trade) are boards of the same tarred timber as the
-   bottom bar and the shops' shelves, in the window's copper frame with the logbook's brass corners over it. */
+   bottom bar and the shops' shelves, rimmed as a wood window is (ui/wood.css), with the logbook's brass corners over it.
+   They are `timber`, so every control in them takes the new UI's look (theme.css). */
 .overlay .bag.panel.window {
   --corner-at: -19px; --corner-size: 46px;
   background:
@@ -30,12 +31,15 @@
     linear-gradient(rgba(96, 30, 24, 0.34), rgba(96, 30, 24, 0.34)),
     var(--tex-wood, none) 0 0 / 128px 128px,
     #2a1614;
+  border: 3px solid var(--t-out); border-image: none; border-radius: 0;
+  box-shadow: inset 0 1px 0 rgba(214, 150, 96, 0.25), 0 0 0 1px var(--t-rim), 0 0 0 4px var(--t-out), 0 14px 40px rgba(0, 0, 0, 0.65);
 }
 /* Minimized, the bag is one row: smaller corners. */
 .overlay .bag.panel.window.folded { --corner-at: -16px; --corner-size: 32px; }
 .bag.folded > .brass-corner { display: block; }
 .bag-close { position: absolute; top: -6px; right: -6px; width: 30px; height: 30px; font-size: 20px; line-height: 1; z-index: 5; }
-.bag-top { display: flex; align-items: center; gap: 10px; flex: none; }
+/* Its buttons go onto a second row where the bag is too narrow for them (a phone). */
+.bag-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; flex: none; }
 .bag-top .bag-close { position: relative; top: auto; right: auto; }
 .bag-top .bag-min { font-size: 18px; font-weight: bold; }
 /* Minimized: only its top row, the rest put away. */
@@ -110,13 +114,13 @@
     var(--tex-cell, none) 0 0 / var(--u) var(--u),
     #0a0806;
 }
-.pack-item {
+.bag .pack-item {
   position: absolute; padding: 0; display: grid; place-items: center; border: 2px solid transparent; border-radius: 0; background-clip: padding-box;
   background-color: color-mix(in srgb, var(--tint, #8a7a5c) 14%, rgba(22, 18, 14, 0.9));
   background-image: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--tint, #8a7a5c) 22%, transparent), transparent 75%);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint, #8a7a5c) 60%, #000), inset 0 0 10px rgba(0, 0, 0, 0.55); text-shadow: none;
 }
-.pack-item:hover:not(:disabled) { background-color: color-mix(in srgb, var(--tint, #8a7a5c) 28%, rgba(22, 18, 14, 0.9)); background-image: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--tint, #8a7a5c) 34%, transparent), transparent 75%); border-color: transparent; box-shadow: inset 0 0 0 1px var(--tint, var(--brass-hi)), 0 0 10px color-mix(in srgb, var(--tint, #e3b757) 45%, transparent); }
+.bag .pack-item:hover:not(:disabled) { background-color: color-mix(in srgb, var(--tint, #8a7a5c) 28%, rgba(22, 18, 14, 0.9)); background-image: radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--tint, #8a7a5c) 34%, transparent), transparent 75%); border-color: transparent; box-shadow: inset 0 0 0 1px var(--tint, var(--brass-hi)), 0 0 10px color-mix(in srgb, var(--tint, #e3b757) 45%, transparent); }
 .pack-item.locked { background-color: rgba(120, 30, 24, 0.45); }
 .pack-item.lifted > * { opacity: 0.2; }
 .pack-item.spilt { box-shadow: inset 0 0 0 1px var(--bad); }

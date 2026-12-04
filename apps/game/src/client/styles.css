@@ -339,7 +339,7 @@ body.drag-carrying, body.drag-carrying * { cursor: grabbing !important; }
 .crew.folded > .panel-title { padding: 3px 56px 3px 8px; }
 /* A minimized modal steps aside so the Harbor behind it can be used. */
 .inv-overlay:has(> .folded) { background: none; pointer-events: none; align-items: flex-start; justify-content: flex-end; padding-top: 48px; }
-.inv-overlay:has(> .folded) > .folded { pointer-events: auto; max-width: 220px; }
+.inv-overlay:has(> .folded) > .folded { pointer-events: auto; max-width: min(100%, 440px); }
 @media (pointer: coarse) {
   .panel-title { width: calc(100% - 68px); padding: 4px 0 6px; font-size: 13px; }
   .draggable.folded { min-height: 34px; padding: 7px 72px 7px 10px; }
