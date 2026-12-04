@@ -9,7 +9,7 @@ Take a line off once it is done.
 | --- | --- | --- |
 | Combat, combat metrics | [combat.md](docs/todo/combat.md) | ability bases and stat edges to set; merging the hero and enemy ability engines; golden recordings off; metrics not tallied |
 | Gear | [gear.md](docs/todo/gear.md) | trait pools and trait strengths to set before migration 0074 ships; the box figure for 59 new bases; passives' fight-log lines; a dead column |
-| Enemies | [enemies.md](docs/todo/enemies.md) | tier growth tuning; level-named columns; heroes have no ice damage |
+| Enemies | [enemies.md](docs/todo/enemies.md) | level-named columns; heroes have no ice damage |
 | UI | [ui.md](docs/todo/ui.md) | windows still in the old frame |
 | Charters and old names | [names.md](docs/todo/names.md) | renaming old ids, lodestone leftovers |
 | Tests | [tests.md](docs/todo/tests.md) | flaky timeouts under load |
