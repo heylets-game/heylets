@@ -202,7 +202,7 @@ golden("golden D: terrain, pushes, falls, wet", () => {
   it("a peal knocks an enemy back", heroUses("peal"));
   it("a bellows blast knocks them back", heroUses("bellows_blast", { aim: (f) => ({ at: f.pos }) }));
   it("a pike drags an enemy", heroUses("throw_pike", { aim: (f) => ({ target: f.id }), prep: (s) => { standEnemy(s, "bandit", at(8, 6), "g1", { hp: 900, maxHp: 900 }); } }));
-  it("a pike drags a far enemy over an edge", heroUses("harpoon_shot", { aim: (f) => ({ target: f.id }), edit: on([at(5, 6)], { elev: -2 }) }));
+  it("a harpoon drags an enemy over an edge", heroUses("harpoon_shot", { aim: (f) => ({ target: f.id }), edit: on([at(5, 6)], { elev: -2 }) }));
   it("a pike drags a far enemy in, more dice", heroUses("throw_pike", { seeds: MORE_SEEDS, firstAt: at(8, 6) }));
   it("a harpoon drags a far enemy over an edge, more dice", heroUses("harpoon_shot", { seeds: MORE_SEEDS, firstAt: at(8, 6), edit: on([at(6, 6)], { elev: -2 }) }));
   it("chain lightning on the Wet", heroUses("chain_lightning", { seeds: MORE_SEEDS, prep: (s) => { for (const u of s.units) if (u.side === "enemy") u.conditions.push({ kind: "wet", rounds: 3 }); } }));

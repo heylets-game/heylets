@@ -8,5 +8,3 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   likely a timeout under load.
 - `packages/world/src/zone/lay.test.ts` "on an island the party rows to lies in the sea all round…" failed once in a
   full `pnpm --filter @gantt-quest/world test` run (5s) and passed alone: likely a timeout under load, as the one above.
-- `packages/world/src/zone/golden.test.ts` "a pike drags a far enemy over an edge" fires the Harpoon (`harpoon_shot`),
-  not the pike: rename it, or give the Boarding Pike its own.
