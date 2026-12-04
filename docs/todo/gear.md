@@ -18,9 +18,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - The two-handed passives (`GEAR_PASSIVES` in `gear.ts`) have only the item card's plain line: the fight log shows
   their share of damage and heals in the roll, but Flanking's advantage, Hooked's Slowed and the rest show only as
   their effect. Tune their numbers (`PASSIVE_TUNING`) once played.
-- The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`), and the
-  fight log does not show the shield's share taken off a hit (`heldCut`, `zone/engine.ts`). Show it there as a
-  shield's Bolstered block is.
+- The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`). The fight
+  log shows the shield's share taken off a hit (the hit event's `cut`), but not off what Burning, poison or the ground
+  does (`tick` in `zone/engine.ts` has no `cut` yet).
 - `extras_json` on `inventory` and `town_gear` is no longer read or written (always null): drop the column, and
   migration 0075's move of Quick off the mark into it no longer matters.
 - The new off-hand passives (Lamplight, Man Overboard, Hard Shell, Far Sight, Static Charge, Davy Jones' Due, Second

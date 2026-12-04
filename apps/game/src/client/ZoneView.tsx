@@ -1626,7 +1626,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // The log's line for it: the roll that decided it (if it has a card), then what it did.
         const logged = () => {
           if (card) logAdd({ k: "roll", who: name(card.id), side: sideOf(card.id), roll: card, ...(card.target ? { target: name(card.target) } : {}) });
-          if (ev.t === "hit") logAdd({ k: "hit", ...(ev.actor ? { actor: name(ev.actor) } : {}), side: sideOf(ev.actor), target: name(ev.target), what: ev.what === "fall" ? "the fall" : what, amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.crit ? { crit: true } : {}), ...(ev.blocked ? { blocked: ev.blocked } : {}), ...(ev.weak ? { weak: ev.weak } : {}) });
+          if (ev.t === "hit") logAdd({ k: "hit", ...(ev.actor ? { actor: name(ev.actor) } : {}), side: sideOf(ev.actor), target: name(ev.target), what: ev.what === "fall" ? "the fall" : what, amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.crit ? { crit: true } : {}), ...(ev.blocked ? { blocked: ev.blocked } : {}), ...(ev.cut ? { cut: ev.cut } : {}), ...(ev.weak ? { weak: ev.weak } : {}) });
           else logAdd({ k: "miss", actor: name(ev.actor), side: sideOf(ev.actor), target: name(ev.target), what, ...(ev.saved ? { saved: true } : {}) });
         };
         const color = mine?.look.color ?? "#dfe9ff";

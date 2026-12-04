@@ -28,6 +28,20 @@ describe("a shield in the off hand", () => {
     expect(damage(ctxOf(bare), hero(bare, false), 20, { actor: null, what: "test" })).toBe(20);
   });
 
+  it("tells what it took off on the hit, with Guarded's share after it", () => {
+    const state = board();
+    const u = hero(state, true);
+    u.conditions.push({ kind: "guarded", rounds: 1 });
+    const ctx = ctxOf(state);
+    damage(ctx, u, 20, { actor: null, what: "test" });
+    const hit = ctx.events.find((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit")!;
+    expect(hit.cut).toEqual([{ name: "Shield", n: 20 - cut(20) }, { name: "Guarded", n: cut(20) - hit.amount }]);
+    const bare = board();
+    const plain = ctxOf(bare);
+    damage(plain, hero(bare, false), 20, { actor: null, what: "test" });
+    expect(plain.events.find((e) => e.t === "hit")).not.toHaveProperty("cut");
+  });
+
   it("takes its share off what burns them", () => {
     const state = board();
     const u = hero(state, true);

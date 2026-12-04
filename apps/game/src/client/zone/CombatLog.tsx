@@ -44,7 +44,7 @@ export type LogEntry =
   | { k: "note"; id: number; text: string; tone?: "good" | "bad" | "dim"; mods?: RollMod[] }
   /** A d20: an attack, a save, a shove, initiative. */
   | { k: "roll"; id: number; who: string; side: LogSide; roll: Roll; target?: string }
-  | { k: "hit"; id: number; actor?: string; side: LogSide; target: string; what: string; amount: number; dice?: Rolled; crit?: boolean; blocked?: number; /** Of an element the target is weak to (fire on a squid): hurt the more for it. */ weak?: string }
+  | { k: "hit"; id: number; actor?: string; side: LogSide; target: string; what: string; amount: number; dice?: Rolled; crit?: boolean; blocked?: number; /** What took a share off it first (a shield held, Guarded), by name: hit event `cut`. */ cut?: RollMod[]; /** Of an element the target is weak to (fire on a squid): hurt the more for it. */ weak?: string }
   /** `saved`: not a miss, but the target's natural 20 on its save. */
   | { k: "miss"; id: number; actor: string; side: LogSide; target: string; what: string; saved?: boolean }
   | { k: "heal"; id: number; actor?: string; target: string; what: string; amount: number; dice?: Rolled }
@@ -199,12 +199,18 @@ const WEAK_TIP: Record<LandedBy, string> = {
   save: `The target saved, and took ${WEAK_SHARE * 100}% of the damage`,
 };
 
+/** What took a share off a hit before it landed (a shield held, Guarded), a chip each: "-3 Shield". */
+function CutChips({ cut }: { cut?: readonly RollMod[] }) {
+  return <>{(cut ?? []).map((c, i) => <span key={i} className="fl-mod blk" title={`${c.name} took ${c.n} off it`}>-{c.n} {c.name}</span>)}</>;
+}
+
 /** Damage or healing written out: "9–15 [bar] 13 +3 = 16", with whether it landed weakly and what a shield took after. */
-export function DiceSum({ dice, blocked }: { dice: Rolled; blocked?: number }) {
+export function DiceSum({ dice, blocked, cut }: { dice: Rolled; blocked?: number; cut?: readonly RollMod[] }) {
   return (
     <>
       <RangeRoll dice={dice} />
       {dice.weak && <span className="fl-mod soft" title={WEAK_TIP[dice.weak]}>{WEAK_WORD[dice.weak]}</span>}
+      <CutChips cut={cut} />
       {!!blocked && <span className="fl-mod blk" title="Taken by a shield or a guard">({blocked} blocked)</span>}
       <ModChips parts={chipsOf(dice.mods ?? [])} chip="fl-part" />
     </>
@@ -296,8 +302,8 @@ const Row = memo(function Row({ e, fresh }: { e: LogEntry; fresh: boolean }) {
           </div>
           {e.weak && <div className="fl-math"><span className="fl-mod weak" title={`${e.target} takes more from ${e.weak}`}>Weak to {e.weak}</span></div>}
           {e.dice
-            ? <div className="fl-math"><DiceSum dice={e.dice} blocked={e.blocked} /></div>
-            : !!e.blocked && <div className="fl-math"><span className="fl-mod blk">({e.blocked} blocked)</span></div>}
+            ? <div className="fl-math"><DiceSum dice={e.dice} blocked={e.blocked} cut={e.cut} /></div>
+            : (!!e.blocked || !!e.cut) && <div className="fl-math"><CutChips cut={e.cut} />{!!e.blocked && <span className="fl-mod blk">({e.blocked} blocked)</span>}</div>}
         </div>
       );
     case "miss":

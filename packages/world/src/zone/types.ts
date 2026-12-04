@@ -773,7 +773,7 @@ export type ZoneEvent =
    * `dice`: what was rolled for it, where anything was. `splash`: not struck itself, but caught by the shock of the same
    * blow landing on someone beside it (EnemyAbilityDef `splash`).
    */
-  | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
+  | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; /** What took a share off it before it was blocked or hurt (a shield held, Guarded), by name: what each took. */ cut?: RollMod[]; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
   /** Nothing of it lands. `saved`: not a miss, but the target's natural 20 on its save. */
   | { t: "miss"; actor: string; target: string; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; saved?: true }
   | { t: "heal"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; dice?: Rolled }

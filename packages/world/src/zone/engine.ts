@@ -548,6 +548,7 @@ export function inspireNearest(ctx: Ctx, unit: Unit, target: Unit): void {
 
 /**
  * Deal damage from a blow or a blast. A shield held takes its share off (heldCut); Guarded halves it (rounding up)
+ * (each told on the hit as its `cut`)
  * unless it goes through a guard; a hit that lands always does at least 1, a weak one perhaps nothing. A shield
  * (Bolstered) takes what it can before HP does. Returns the HP it cost. `dice`: what was rolled for it, told with the
  * hit (its `weak`: it landed weakly, so what its dealer's blows leave on whoever they hurt is not left).
@@ -564,12 +565,19 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.ability) : [];
   const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
   amount += more.reduce((n, m) => n + m.n, 0);
-  let dealt = heldCut(target, Math.max(weakly ? 0 : 1, Math.round(amount * weak)));
-  if (has(target, "guarded")) dealt = Math.ceil((dealt * (100 - GUARDED_CUT_PCT)) / 100 - 1e-9);
+  // What took a share off before HP did, each told on the hit with what it took (its `cut`).
+  const cut: RollMod[] = [];
+  const cutBy = (name: string, from: number, to: number) => {
+    if (to < from) cut.push({ name, n: from - to });
+    return to;
+  };
+  const whole = Math.max(weakly ? 0 : 1, Math.round(amount * weak));
+  let dealt = cutBy(GEAR_PASSIVES.shield.name, whole, heldCut(target, whole));
+  if (has(target, "guarded")) dealt = cutBy(CONDITION_INFO.guarded.name, dealt, Math.ceil((dealt * (100 - GUARDED_CUT_PCT)) / 100 - 1e-9));
   const blocked = soak(target, dealt);
   dealt = wound(ctx, target, dealt - blocked);
   const dice = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;
-  ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
+  ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(cut.length > 0 ? { cut } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
   // Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once.
   if (by && holds(by, "pipers_call") && by.side !== target.side && dealt > 0) {
