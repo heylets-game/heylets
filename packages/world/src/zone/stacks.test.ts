@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, inAFight, standEnemy } from "../test/zoneBoard";
 import { ABILITIES, EFFECT_TICK, STACK_TURNS, isStacking, type Inflict } from "../content";
 import { makeRng } from "../rng";
-import { addCondition, addStacks, burnOf, countDown, heal, tickStacks, type Ctx } from "./engine";
+import { addCondition, addStacks, burnOf, countDown, heal, heldCut, tickStacks, type Ctx } from "./engine";
+import { GEAR_PASSIVES } from "../gear";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { abilityStrikes } from "./kit";
 import { FIRE_TILE_DAMAGE, placeSurface, standInSurface } from "./surfaces";
@@ -54,6 +55,21 @@ describe("stacking Bleeding and Burning", () => {
     // The first burns out, and only the ground's is left.
     countDown(foe);
     expect(burnOf(foe)).toBe(4);
+  });
+
+  it("a shield held takes its share off what Burning does, and the tick says how much, as a hit does", () => {
+    const { ctx, foe } = setUp();
+    foe.passives = ["shield"];
+    addStacks(ctx, foe, "burning", 1, { tick: 20 });
+    const was = foe.hp;
+    tickStacks(ctx, foe);
+    const kept = heldCut(foe, 20);
+    expect(was - foe.hp).toBe(kept);
+    expect(ctx.events.filter((e) => e.t === "tick").at(-1)).toMatchObject({ amount: kept, cut: [{ name: GEAR_PASSIVES.shield.name, n: 20 - kept }] });
+    // Without one, nothing is cut, and the tick says nothing of it.
+    foe.passives = undefined;
+    tickStacks(ctx, foe);
+    expect(ctx.events.filter((e) => e.t === "tick").at(-1)).not.toHaveProperty("cut");
   });
 
   it("healing closes the Bleeding that takes the most", () => {

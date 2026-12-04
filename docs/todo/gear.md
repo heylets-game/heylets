@@ -16,9 +16,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - The two-handed passives (`GEAR_PASSIVES` in `gear.ts`) have only the item card's plain line: the fight log shows
   their share of damage and heals in the roll, but Flanking's advantage, Hooked's Slowed and the rest show only as
   their effect. Tune their numbers (`PASSIVE_TUNING`) once played.
-- The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`). The fight
-  log shows the shield's share taken off a hit (the hit event's `cut`), but not off what Burning, poison or the ground
-  does (`tick` in `zone/engine.ts` has no `cut` yet).
+- The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`).
 - The new off-hand passives (Lamplight, Man Overboard, Hard Shell, Far Sight, Static Charge, Davy Jones' Due, Second
   Wind, Keep the Beat) show in the fight log only through their effects. Static Charge fires on an enemy walking beside the
   holder, not one that leaps, is pushed or is pulled there. A critical failure on catching the edge of a drop does not

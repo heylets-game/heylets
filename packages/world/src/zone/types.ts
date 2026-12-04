@@ -792,7 +792,7 @@ export type ZoneEvent =
    */
   | { t: "condition"; target: string; kind: Condition; rounds: number; amount?: number; spent?: boolean; /** Fettered: the hex it is chained to. */ at?: HexPos; /** What of the moment went into its `amount` (a shield's: standing in water), as Roll `mods`. */ mods?: RollMod[]; added?: number; laid?: number[]; from?: StackSource }
   /** Harm from a condition or the ground. `stacks`: a stacking condition's, how many stacks it came from (an equal share each). */
-  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element; stacks?: number; /** Bleeding, Burning: which stacks it came from, and what each would take. */ parts?: { id: number; tick: number }[] }
+  | { t: "tick"; target: string; kind: Condition | SurfaceKind; amount: number; weak?: Element; /** What a shield held took off it, as on a hit. */ cut?: RollMod[]; stacks?: number; /** Bleeding, Burning: which stacks it came from, and what each would take. */ parts?: { id: number; tick: number }[] }
   /** Weather made over some hexes, or (`kind` null) cleared from them. */
   | { t: "weather"; kind: WeatherKind | null; hexes: HexPos[]; by: string }
   | { t: "skip"; id: string; kind: Condition }

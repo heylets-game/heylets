@@ -1855,7 +1855,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           sounds.tick(ev.kind, view?.whereIs(ev.target));
           view?.floatOver(ev.target, `-${ev.amount}`, "#ffa94d");
         });
-        say(`${name(ev.target)} takes ${ev.amount} from ${what.toLowerCase()}.`);
+        // As a hit with no one behind it (as a fall is), so a shield's share and a weakness show as on any hit.
+        later(() => logAdd({ k: "hit", side: "none", target: name(ev.target), what, amount: ev.amount, ...(ev.cut ? { cut: ev.cut } : {}), ...(ev.weak ? { weak: ev.weak } : {}) }));
       } else if (ev.t === "condition" && ev.spent) {
         // One use of it spent (a lucky roll, a Frenzied attack): its badge counts down now, and goes with the last.
         const u = find(ev.target);

@@ -663,7 +663,8 @@ export function inflictAll(ctx: Ctx, unit: Unit, what: readonly Inflict[], by?: 
 }
 
 /**
- * Damage from a condition or from the ground: no guard against it, but a shield held takes its share off (heldCut).
+ * Damage from a condition or from the ground: no guard against it, but a shield held takes its share off (heldCut),
+ * told on the tick as its `cut`, as on a hit.
  * `of`: a stacking condition's stacks, so the metrics can credit each its maker's share: how many there are when each
  * does the same (Drowning), or which they are and what each takes (Bleeding, Burning: `parts`).
  */
@@ -671,8 +672,11 @@ export function tick(ctx: Ctx, target: Unit, kind: Condition | "poison" | "fire"
   if (target.down || amount <= 0) return;
   const element = TICK_ELEMENT[kind];
   const weak = weakness(target, element);
-  const dealt = wound(ctx, target, heldCut(target, Math.round(amount * weak)));
-  ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt, ...(weak > 1 && element ? { weak: element } : {}), ...of });
+  const whole = Math.round(amount * weak);
+  const held = heldCut(target, whole);
+  const dealt = wound(ctx, target, held);
+  const cut: RollMod[] = held < whole ? [{ name: GEAR_PASSIVES.shield.name, n: whole - held }] : [];
+  ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt, ...(weak > 1 && element ? { weak: element } : {}), ...(cut.length > 0 ? { cut } : {}), ...of });
   if (target.hp <= 0) fall(ctx, target);
 }
 
