@@ -13,3 +13,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   (`DragPanel`, `ui/Ask`, `ui/Slots`, `audio/SoundButton`, `App`, `Crash`). Dev-only screens (admin, labs) last.
 - The crew chat, open, draws over the party picker's dimmed backdrop (`.party-ask`, z-index 40), so on a phone it
   covers the foot of the picker.
+- Phones, after the first pass (camera rail, one-row bar, compact roll): the "Your turn" banner (`TurnBanner`) still
+  sweeps the middle of the screen at full size; the turn bar is two tall rows held upright (about 145px), so with the
+  bar under it the map keeps only the top half; a turn order wider than the screen can only be slid with a mouse
+  wheel (`InitiativeStrip` has no touch drag); the Harbor, huts and the pub still have the emote button by the chat.

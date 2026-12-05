@@ -794,6 +794,67 @@
   .fight-log { right: auto; left: 12px; }
 }
 
+/* ==========================================================================
+   A phone, held either way (useMedia PHONE_QUERY): the turn order, the log
+   and the roll each take a form of their own rather than shrinking.
+   ========================================================================== */
+@media (max-width: 760px), (max-height: 520px) {
+  /* The turn order: from the left edge to the party's portraits down the right one, never past either. Smaller faces,
+     and a narrower round. */
+  .fight-order {
+    --room: calc(100vw / var(--ui-z, 1) - 74px);
+    --face: clamp(24px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 36px);
+    left: 6px; translate: none; animation-name: fo-in-phone;
+  }
+  @keyframes fo-in-phone { from { translate: 0 -110%; } to { translate: 0 0; } }
+  .fo-round { width: 40px; font-size: 9px; letter-spacing: 0.06em; }
+  .fo-round strong { font-size: 24px; }
+  .fo-track { gap: 5px; padding: 6px 7px 0; }
+  .fo-now { font-size: 12px; max-width: 130px; }
+
+  /* The log, opened from the camera's rail (ZoneView), is a sheet over the top of the map: under the turn order in a
+     fight (clear of its largest faces and the name hung under whoever's turn it is), left of the portraits, and ending
+     above the rail's row of buttons (--rail-top, render/camera.css). Its head shuts it. */
+  .fight-log.sheet {
+    --sheet-top: 8px;
+    left: 6px; right: 62px; top: var(--sheet-top); bottom: auto; width: auto;
+    max-height: max(120px, min(330px, calc(var(--rail-top, 50dvh) - var(--sheet-top) - 8px)));
+  }
+  .run:has(.fight-order) .fight-log.sheet { --sheet-top: 116px; }
+  .fight-log.sheet .fl-body { min-height: 40px; }
+
+  /* The roll: a slim strip over the turn bar, the die small beside who rolled and how it came out. What made the
+     difference and the damage's makings are left to the log. */
+  /* Centred in the room left of the camera's button, which stands at the same height. */
+  .fight-roll { gap: 10px; padding: 6px 30px 7px; left: calc(50% - 31px); bottom: calc(var(--view-foot, var(--hud-h, 0px)) / var(--ui-z, 1) + 6px); max-width: calc(100% - 74px); }
+  .fr-dice { height: 44px; gap: 4px; }
+  .fr-d20 { width: 42px; height: 42px; }
+  .fr-d20 b { font-size: 18px; }
+  .fight-roll.landed .fr-d20.dropped { margin: 0 -8px; }
+  .fr-text { min-width: 0; gap: 1px; }
+  .fr-who { font-size: 12px; letter-spacing: 0.03em; white-space: normal; }
+  .fr-who em { margin-left: 4px; padding: 0 4px; font-size: 9px; }
+  .fr-line { gap: 10px; min-height: 0; }
+  .fr-sum { font-size: 12px; }
+  .fr-sum strong { font-size: 18px; margin: 0 2px; }
+  .fr-out, .fight-roll.crit .fr-out { font-size: 24px; }
+  .fr-dmg { font-size: 12px; }
+  .fr-dmg strong { font-size: 16px; }
+  .fr-dmg .rr-bar { width: 32px; height: 5px; }
+  .fr-parts, .fr-swing { display: none; }
+}
+/* A phone on its side, where height is what is short: the turn bar drawn smaller (from its foot, so it still stands on
+   the bar), smaller faces in the turn order, and the log a sheet down the left half, beside the rail's row rather than
+   over it, as tall as the room above the turn bar. */
+@media (max-height: 520px) and (min-width: 561px) {
+  .fight-turn { scale: 0.78; transform-origin: 50% 100%; }
+  .fight-order { --face: clamp(22px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 28px); }
+  .fight-log.sheet, .run:has(.fight-order) .fight-log.sheet {
+    --sheet-top: 8px; right: auto; width: min(360px, 48vw); z-index: 15;
+    max-height: max(120px, calc((100dvh - var(--view-foot, 0px)) / var(--ui-z, 1) - 16px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fight-turn *, .fight-turn *::before, .fight-turn *::after, .fight-turn-bar, .fight-turn-bar::before { animation: none !important; }
   .ft-song-note i { display: none; }

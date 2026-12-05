@@ -1345,6 +1345,11 @@ export class WorldRenderer {
   /** How high the last wall piece was aimed, for when the pointer is on top of a wall. */
   private wallY = 1.1;
   private rotateButtons: HTMLDivElement;
+  /**
+   * A place in the camera column for a view's own buttons (a map's combat log and emotes, on a phone), opened and
+   * folded with the camera's: a view draws into it (a React portal), and the column's look styles what is in it.
+   */
+  readonly rail: HTMLDivElement;
   /** The camera buttons in that column, hidden in a fight. */
   private turnButtons: HTMLButtonElement[] = [];
   /**
@@ -1478,10 +1483,10 @@ export class WorldRenderer {
       addEventListener("blur", this.onBlur);
     }
 
-    // A touch screen's camera buttons at the right edge: follow your hero, and (on a battle map) the combat view, folded
-    // away behind a camera button that opens them under it. Two fingers turn and zoom the view, so there are no
-    // turning buttons; a computer has keys for all of it (Q E R F C V, listed in the menu's Keys) and shows none of
-    // this column (camera.css).
+    // A touch screen's (or a phone-sized window's) camera buttons at the right edge: follow your hero, and (on a battle
+    // map) the combat view, folded away behind a camera button that opens them beside it, with the view's own (`rail`).
+    // Two fingers turn and zoom the view, so there are no turning buttons; a computer has keys for all of it (Q E R F C
+    // V, listed in the menu's Keys) and shows none of this column on a wide screen (camera.css).
     this.rotateButtons = document.createElement("div");
     this.rotateButtons.className = "camera-rotate";
     const fold = document.createElement("button");
@@ -1504,6 +1509,10 @@ export class WorldRenderer {
     this.showFollow();
     // And the combat view's, under Follow: there only on a battle map (see setCombat).
     this.rotateButtons.appendChild(cutawayButton(this.combat));
+    // And whatever the view puts in its rail, after the camera's own.
+    this.rail = document.createElement("div");
+    this.rail.className = "camera-rail";
+    this.rotateButtons.appendChild(this.rail);
     container.appendChild(this.rotateButtons);
     this.holdRing = document.createElement("div");
     this.holdRing.className = "hold-ring";

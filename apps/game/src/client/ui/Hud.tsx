@@ -38,6 +38,12 @@
 //
 // I (or B) opens and closes the bag and L opens the logbook, unless you are
 // typing. The bag's button does the same: press it again to put the bag away.
+//
+// A phone has no room for twenty slots across, nor keys to press them by. There the
+// bar is laid out afresh (hud.css): the hands, the meters, the bag and its tabs in
+// one row, experience under them, and under that one row of the slots at a time,
+// as two lines of five big enough for a thumb, with a button beside them that
+// switches to the other row. No keys are shown on it.
 
 import { Children, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { dragSource, useDropTarget } from "../dragDrop";
@@ -51,6 +57,7 @@ import { ITEM_ICON } from "../zone/actionIcons";
 import { logbookNews } from "../Logbook";
 import { GOLD_ICON, ThingIcon } from "../thingIcons";
 import { BAR_ROW } from "../zone/hotbar";
+import { PHONE_QUERY, useMedia } from "../useMedia";
 import "./hud.css";
 
 /** A campfire: rest. */
@@ -200,6 +207,10 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     };
   }, [!!given, heroId]);
   const meter: HudMeter | undefined = given ?? (energy ? { name: "Energy", note: "gathering outings left today", now: energy.left, max: energy.max, kind: "stamina" } : undefined);
+
+  // On a phone, one row of the slots is shown at a time: which one (0 the top row, 1 the bottom).
+  const phone = useMedia(PHONE_QUERY);
+  const [row, setRow] = useState(0);
 
   // The newest slots, for the key handler, which is not rebound each time they change.
   const slotsNow = useRef(slots);
@@ -441,12 +452,22 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
           </span>
 
           {/* On a map: what the hero can do, two rows of ten. */}
-          {slots && (
+          {slots && (phone && !slotsBelow ? (
+            // A phone: one row at a time, and the button that switches to the other.
+            <span className="hud-slots one-row" style={{ "--cols": BAR_ROW } as CSSProperties}>
+              {shown.slice(row * BAR_ROW, (row + 1) * BAR_ROW).map((s, k) => slotButton(s, row * BAR_ROW + k))}
+              <button type="button" className="hud-row-switch" aria-label={row === 0 ? "Show the bottom row of the bar" : "Show the top row of the bar"} onClick={() => setRow((r) => 1 - r)}>
+                <i className={row === 0 ? "on" : ""} aria-hidden />
+                <span className="hud-row-arrows" aria-hidden />
+                <i className={row === 1 ? "on" : ""} aria-hidden />
+              </button>
+            </span>
+          ) : (
             <span className="hud-slots" style={{ "--cols": BAR_ROW } as CSSProperties}>
               {shown.slice(0, BAR_ROW * (slotsBelow ? 1 : 2)).map(slotButton)}
               {slotsBelow && <span className="hud-slots-below">{slotsBelow}</span>}
             </span>
-          )}
+          ))}
         </span>
 
         {/* Right: the bag, and beside it the tabs for the logbook, rest (or, in a fight, the emote wheel) and the menu. */}

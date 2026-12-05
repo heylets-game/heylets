@@ -26,6 +26,7 @@
 // was already shown is not played twice. Nothing with dice in it is guessed.
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { holdTap } from "./holdTap";
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
 import {
@@ -191,6 +192,7 @@ import { spriteDataUrl } from "./render/sprites";
 import { DIVE, SINK, WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
 import { HudBar, type HudSlot } from "./ui/Hud";
 import { PixelIcon } from "./PixelIcon";
+import { PHONE_QUERY, useMedia } from "./useMedia";
 import { EmoteWheel } from "./EmoteWheel";
 import { useZone, type ZoneSend } from "./useZone";
 import { Icon } from "./items";
@@ -233,6 +235,8 @@ interface Picture {
 /** How long a turn of yours lasts with the dev switch "heroes take no turns" on, once all before it has been shown. */
 const IDLE_TURN_MS = 1000;
 /** A magnifying glass, for the card saying what is under the pointer. */
+/** A scroll, rolled at both ends, with lines written on it: the combat log's button in the camera's rail on a phone. */
+const SCROLL = [".#########.", "#.........#", ".#########.", "..#.....#..", "..#.###.#..", "..#.....#..", "..#.###.#..", "..#.....#..", ".#########.", "#.........#", ".#########."];
 const MAGNIFIER = ["..####.....", ".#....#....", "#..##..#...", "#.#....#...", "#......#...", "#......#...", ".#....#....", "..####.#...", ".......##..", "........##.", ".........##"];
 
 const asState = (view: ZoneViewState) => view as unknown as ZoneState;
@@ -631,8 +635,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   shownNow.current = picture;
   /** The fight's log (zone/CombatLog.tsx): everything said and every roll, oldest first, for as long as the map is open. */
   const [log, setLog] = useState<LogEntry[]>([]);
-  // Folded to its newest line on a phone, where an open log would cover the fight.
-  const [logOpen, setLogOpen] = useState(() => !window.matchMedia("(max-width: 640px)").matches);
+  // Shut on a phone, where an open log would cover the fight. There it is not drawn at all while shut: a button in the
+  // camera's rail opens it (`rail`), as it does the emote wheel.
+  const [logOpen, setLogOpen] = useState(() => !window.matchMedia(PHONE_QUERY).matches);
+  const phone = useMedia(PHONE_QUERY);
+  /** The camera column's place for the view's own buttons (WorldRenderer `rail`), once the renderer is made. */
+  const [rail, setRail] = useState<HTMLElement | null>(null);
   // The same function every time, so the log is drawn again only when it has something new to show.
   const toggleLog = useCallback(() => setLogOpen((o) => !o), []);
   const logSeq = useRef(0);
@@ -2393,6 +2401,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       { grow: true },
     );
     renderer.current = view;
+    setRail(view.rail);
     layer.current = new TacticsLayer(view);
     spells.current = new SpellFx(view);
     return () => {
@@ -2401,6 +2410,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       spells.current?.dispose();
       spells.current = null;
       renderer.current = null;
+      setRail(null);
       view.dispose();
     };
   }, []);
@@ -3670,7 +3680,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // What can be done right here, as buttons: over the rack out of a fight, over the turn bar in one.
   const quick = (
     <>
-        {!fighting && !act.down && <EmoteWheel onEmote={zone.emote} />}
+        {!fighting && !act.down && !phone && <EmoteWheel onEmote={zone.emote} />}
         {torchBeside && (!fighting || myTurn) && (
           <button className="small" disabled={!canPay(ITEM_AP.pickup)} title={fighting ? costName(ITEM_AP.pickup) : undefined} onClick={() => reachFor({ type: "pickup", unit: act.id, at: torchBeside }, ITEM_AP.pickup, torchBeside)}>
             {act.torch ? "Stow the torch" : "Pick up the torch"}
@@ -3807,7 +3817,17 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       )}
 
       {/* Everything that happens, and every roll: the whole fight, to read back through. */}
-      <CombatLog entries={log} open={logOpen} onToggle={toggleLog} onSay={zone.say} />
+      {/* On a phone only while open: its button is in the camera's rail, with the emote wheel's. */}
+      {(!phone || logOpen) && <CombatLog entries={log} open={logOpen} onToggle={toggleLog} onSay={zone.say} className={phone ? "sheet" : undefined} />}
+      {phone && rail && createPortal(
+        <>
+          <button type="button" className="camera-log" title="Combat log" aria-label="Combat log" aria-pressed={logOpen} onClick={toggleLog}>
+            <PixelIcon rows={SCROLL} size={20} />
+          </button>
+          {!act.down && <EmoteWheel onEmote={zone.emote} tab />}
+        </>,
+        rail,
+      )}
 
       {lootSpot && me.character && (
         <LootPanel
@@ -4109,7 +4129,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         onBag={() => !tradeWith && setBag((open) => !open)}
         onBook={() => !tradeWith && setBook((open) => !open)}
         // In a fight the emote wheel hangs off the side of the hotbar (out of one it is with the quick buttons).
-        emote={fighting && !act.down ? <EmoteWheel onEmote={zone.emote} tab /> : undefined}
+        emote={fighting && !act.down && !phone ? <EmoteWheel onEmote={zone.emote} tab /> : undefined}
         menu={<OptionsMenu mainMenuBlocked={fighting ? "You're in a fight: win it or flee first." : caves && !atMouth ? "Walk back to the cave mouth first." : undefined} title={state.options.name ?? `Map ${code}`} subtitle={<>{state.options.biome} · {state.options.size}{state.options.tier ? ` · ${state.options.tier} ${state.options.tier === 1 ? "ring" : "rings"} out` : ""}</>} actions={[caves
           ? {
               label: "Climb out",

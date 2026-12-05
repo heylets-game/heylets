@@ -1,5 +1,5 @@
-/* The renderer's camera buttons, at the right edge of the map: a touch screen's only. A computer has keys for them
-   (the menu's Keys page lists them), so the column is not shown there. */
+/* The renderer's camera buttons, at the right edge of the map: a touch screen's, or a phone-sized window's. A computer
+   has keys for them (the menu's Keys page lists them), so on a wide screen with a mouse the column is not shown. */
 .camera-rotate { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 8; display: flex; flex-direction: column; gap: 6px; }
 .camera-rotate button { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; background: var(--raise, rgba(27, 24, 48, 0.9)); }
 @media (pointer: coarse) { .camera-rotate button { width: 44px; height: 44px; font-size: 22px; } }
@@ -12,15 +12,27 @@
 .camera-rotate .camera-cutaway[aria-pressed="true"] { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
 .camera-rotate .camera-cutaway[hidden] { display: none; }
 
-/* The camera button: only on a touch screen, where it folds the column away. */
+/* What a view puts in the column (WorldRenderer `rail`: a map's combat log and emotes, on a phone): buttons like the
+   camera's own, in among them. */
+.camera-rail { display: contents; }
+.camera-rail button { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
+.camera-rail button[aria-pressed="true"], .camera-rail button[aria-expanded="true"] { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
+
+/* The column is a touch screen's, or a phone-sized window's: a wide screen with a mouse has keys for all of it. */
 .camera-rotate .camera-fold { display: none; }
-@media (pointer: fine) { .camera-rotate { display: none; } }
-@media (pointer: coarse) {
-  /* Opening downward from where the camera button stands, so it stays put under the finger. */
-  .camera-rotate { top: calc(50% - 22px); transform: none; }
+@media (pointer: fine) and (min-width: 761px) and (min-height: 521px) { .camera-rotate { display: none; } }
+@media (pointer: coarse), (max-width: 760px), (max-height: 520px) {
+  /* Folded behind the camera button; opened, what it holds is a row out to its left, so it stays put under the
+     finger and never runs down into the bar however short the screen. */
+  /* Half way down, unless what stands at the foot of the screen reaches up past that (the bar, and in a fight the turn
+     bar over it, two rows on a phone): then just above it. --rail-top is shared with what must keep clear of the row. */
+  :root {
+    --view-foot: max(var(--hud-all-h, 0px), var(--turn-all-h, 0px));
+    --rail-top: min(calc(50dvh / var(--ui-z, 1) - 22px), calc((100dvh - var(--view-foot)) / var(--ui-z, 1) - 56px));
+  }
+  .camera-rotate { top: var(--rail-top); transform: none; flex-direction: row-reverse; align-items: center; }
   .camera-rotate .camera-fold { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
   .camera-rotate .camera-fold[aria-expanded="true"] { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
-  /* Folded: the camera button alone. Opened: what it holds, under it. */
   .camera-rotate:not(.open) > :not(.camera-fold) { display: none; }
   .camera-rotate .camera-cutaway { margin-top: 0; }
 }
