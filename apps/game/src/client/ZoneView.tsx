@@ -639,8 +639,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // camera's rail opens it (`rail`), as it does the emote wheel.
   const [logOpen, setLogOpen] = useState(() => !window.matchMedia(PHONE_QUERY).matches);
   const phone = useMedia(PHONE_QUERY);
-  /** The camera column's place for the view's own buttons (WorldRenderer `rail`), once the renderer is made. */
-  const [rail, setRail] = useState<HTMLElement | null>(null);
+  /** The camera column's places for the view's own buttons (WorldRenderer `rail`, and `pinned`: out when it is folded), once the renderer is made. */
+  const [rail, setRail] = useState<{ rail: HTMLElement; pinned: HTMLElement } | null>(null);
+  /** On a phone the panel on what is under the finger (the magnifier's) is put away until its button asks for it. */
+  const [looking, setLooking] = useState(false);
   // The same function every time, so the log is drawn again only when it has something new to show.
   const toggleLog = useCallback(() => setLogOpen((o) => !o), []);
   const logSeq = useRef(0);
@@ -2401,7 +2403,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       { grow: true },
     );
     renderer.current = view;
-    setRail(view.rail);
+    setRail({ rail: view.rail, pinned: view.pinned });
     layer.current = new TacticsLayer(view);
     spells.current = new SpellFx(view);
     return () => {
@@ -3826,7 +3828,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           </button>
           {!act.down && <EmoteWheel onEmote={zone.emote} tab />}
         </>,
-        rail,
+        rail.rail,
+      )}
+      {/* And the magnifier, pinned under the column's button: it shows and hides the panel on what was last tapped. */}
+      {phone && rail && createPortal(
+        <button type="button" className="camera-look" title="What is there" aria-label="Show what is under your finger" aria-pressed={looking} onClick={() => setLooking((on) => !on)}>
+          <PixelIcon rows={MAGNIFIER} size={20} />
+        </button>,
+        rail.pinned,
       )}
 
       {lootSpot && me.character && (
@@ -3882,7 +3891,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       {/* The roll that has just decided something, large, as it lands: the die, the sum and how it came out. */}
       <RollToast roll={roll} who={roll ? names.current.get(roll.id) : undefined} />
 
-      {hover && ground && (
+      {hover && ground && (!phone || looking) && (
         <div className="zone-tip panel">
           {/* A magnifying glass on its corner: this is what the pointer is over, looked at closely. */}
           <span className="zone-tip-glass" aria-hidden><PixelIcon rows={MAGNIFIER} size={13} /></span>

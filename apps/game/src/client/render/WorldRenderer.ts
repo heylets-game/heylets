@@ -1350,6 +1350,8 @@ export class WorldRenderer {
    * folded with the camera's: a view draws into it (a React portal), and the column's look styles what is in it.
    */
   readonly rail: HTMLDivElement;
+  /** The same, for a view's buttons that stay out when the column is folded: just under its button (a map's magnifier, on a phone). */
+  readonly pinned: HTMLDivElement;
   /** The camera buttons in that column, hidden in a fight. */
   private turnButtons: HTMLButtonElement[] = [];
   /**
@@ -1500,6 +1502,9 @@ export class WorldRenderer {
     fold.addEventListener("click", () => fold.setAttribute("aria-expanded", String(this.rotateButtons.classList.toggle("open"))));
     this.rotateButtons.appendChild(fold);
     this.turnButtons.push(fold);
+    this.pinned = document.createElement("div");
+    this.pinned.className = "camera-pinned";
+    this.rotateButtons.appendChild(this.pinned);
     this.followButton = document.createElement("button");
     this.followButton.type = "button";
     this.followButton.className = "camera-follow";
@@ -6148,6 +6153,8 @@ export class WorldRenderer {
       this.pointer.button = e.button;
       this.pointer.downX = this.pointer.x = e.clientX;
       this.pointer.downY = this.pointer.y = e.clientY;
+      // A finger has no hover before it: the hex it comes down on is worked out now, as a pointer's move would have it.
+      if (e.pointerType === "touch") this.pointer.dirty = true;
       this.press = this.holdToTap && e.pointerType === "touch" && !this.rotating ? "hold" : "tap";
       if (this.press === "hold") this.armHold(e.clientX, e.clientY);
     } else if (this.touches.size === 2) {
@@ -6466,8 +6473,9 @@ export class WorldRenderer {
   }
 
   private onPointerLeave = (e: PointerEvent) => {
-    // A lifted finger leaves the canvas too; with hold-to-confirm, the hex it showed stays shown until the next.
-    if (this.touches.size > 0 || (this.holdToTap && e.pointerType === "touch")) return;
+    // A lifted finger leaves the canvas too: the hex it touched stays shown until the next (with hold-to-confirm, the one
+    // it would act on; and what the map's panel on what is there, opened by the magnifier on a phone, is about).
+    if (this.touches.size > 0 || e.pointerType === "touch") return;
     this.pointer.inside = false;
     this.setHovered(null);
     this.setHoveredPlace(null);

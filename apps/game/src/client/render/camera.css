@@ -14,9 +14,10 @@
 
 /* What a view puts in the column (WorldRenderer `rail`: a map's combat log and emotes, on a phone): buttons like the
    camera's own, in among them. */
-.camera-rail { display: contents; }
-.camera-rail button { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
-.camera-rail button[aria-pressed="true"], .camera-rail button[aria-expanded="true"] { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
+/* The pinned ones (WorldRenderer `pinned`) stay out, under the column's button, when it is folded. */
+.camera-rail, .camera-pinned { display: contents; }
+:is(.camera-rail, .camera-pinned) button { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
+:is(.camera-rail, .camera-pinned) button:is([aria-pressed="true"], [aria-expanded="true"]) { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
 
 /* The column is a touch screen's, or a phone-sized window's: a wide screen with a mouse has keys for all of it. */
 .camera-rotate .camera-fold { display: none; }
@@ -25,7 +26,7 @@
   /* Folded behind a button of three dots; opened, what it holds lines up beside it. */
   .camera-rotate .camera-fold { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
   .camera-rotate .camera-fold[aria-expanded="true"] { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
-  .camera-rotate:not(.open) > :not(.camera-fold) { display: none; }
+  .camera-rotate:not(.open) > :not(.camera-fold, .camera-pinned) { display: none; }
   .camera-rotate .camera-cutaway { margin-top: 0; }
   /* A bigger touch screen: half way down the right edge, opening as a row out to its left. */
   .camera-rotate { top: calc(50% - 22px); transform: none; flex-direction: row-reverse; align-items: center; }
