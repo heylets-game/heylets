@@ -22,17 +22,24 @@
 .camera-rotate .camera-fold { display: none; }
 @media (pointer: fine) and (min-width: 761px) and (min-height: 521px) { .camera-rotate { display: none; } }
 @media (pointer: coarse), (max-width: 760px), (max-height: 520px) {
-  /* Folded behind the camera button; opened, what it holds is a row out to its left, so it stays put under the
-     finger and never runs down into the bar however short the screen. */
-  /* Half way down, unless what stands at the foot of the screen reaches up past that (the bar, and in a fight the turn
-     bar over it, two rows on a phone): then just above it. --rail-top is shared with what must keep clear of the row. */
-  :root {
-    --view-foot: max(var(--hud-all-h, 0px), var(--turn-all-h, 0px));
-    --rail-top: min(calc(50dvh / var(--ui-z, 1) - 22px), calc((100dvh - var(--view-foot)) / var(--ui-z, 1) - 56px));
-  }
-  .camera-rotate { top: var(--rail-top); transform: none; flex-direction: row-reverse; align-items: center; }
+  /* Folded behind a button of three dots; opened, what it holds lines up beside it. */
   .camera-rotate .camera-fold { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
   .camera-rotate .camera-fold[aria-expanded="true"] { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
   .camera-rotate:not(.open) > :not(.camera-fold) { display: none; }
   .camera-rotate .camera-cutaway { margin-top: 0; }
+  /* A bigger touch screen: half way down the right edge, opening as a row out to its left. */
+  .camera-rotate { top: calc(50% - 22px); transform: none; flex-direction: row-reverse; align-items: center; }
+  /* How much of the screen's foot is taken (the bar, and in a fight the turn bar over it): what hangs from the top on a
+     phone (the party's portraits, the combat log) stops above it. */
+  :root { --view-foot: max(var(--hud-all-h, 0px), var(--turn-all-h, 0px)); }
+}
+@media (max-width: 760px), (max-height: 520px) {
+  /* A phone: in the top-left corner, opening downward, over whatever else is there while it is open. What sits in that
+     corner otherwise (the turn order, the place's name) starts beside it, --rail-w in. */
+  :root { --rail-w: 58px; }
+  .camera-rotate { left: 8px; right: auto; top: 8px; z-index: 16; flex-direction: column; }
+}
+@media (max-height: 520px) and (min-width: 561px) {
+  /* On its side, there is no height to open down into: it opens as a row out to the right instead. */
+  .camera-rotate { flex-direction: row; }
 }

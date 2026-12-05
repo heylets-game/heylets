@@ -75,16 +75,5 @@ export function followIconSvg(size = 22): SVGSVGElement {
   return pixelGlyphSvg(FOLLOW_ICON, size);
 }
 
-/** A camera: the button that opens the camera's column on a touch screen. */
-export const CAMERA_ICON = [
-  "...####.....",
-  "..######....",
-  "############",
-  "#....##....#",
-  "#...####...#",
-  "#..##..##..#",
-  "#..##..##..#",
-  "#...####...#",
-  "#....##....#",
-  "############",
-];
+/** Three dots, one over another: the button that opens the column of more buttons (the camera's, and a view's own) on a phone or a touch screen. */
+export const MORE_ICON = [".###.", "#####", "#####", ".###.", ".....", ".###.", "#####", "#####", ".###.", ".....", ".###.", "#####", "#####", ".###."];

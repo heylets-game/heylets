@@ -89,6 +89,10 @@
 @media (max-width: 700px) {
   .zone-tip { top: 100px; }
 }
+/* A phone: beside the button of more in the top-left corner (--rail-w, render/camera.css). */
+@media (max-width: 760px), (max-height: 520px) {
+  .zone-tip { left: var(--rail-w, 10px); }
+}
 @media (prefers-reduced-motion: reduce) { .zone-order, .zone-intro-band, .zone-view.my-turn .zone-frame { animation: none; } }
 
 /* A question over the map that waits for an answer: the cave is clear, so leave now or look round first. */

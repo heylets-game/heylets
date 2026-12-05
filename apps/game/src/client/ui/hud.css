@@ -577,5 +577,6 @@ body.mining .hud-left, body.fishing .hud-left, .harbor-view.felling .hud-left { 
    the camera's button half way down. */
 @media (max-width: 760px), (max-height: 520px) {
   .run .party-roster:has(.roster-avatars) { top: 8px; right: 8px; width: auto; max-width: none; padding: 0; background: none; }
-  .run .party-roster .roster-avatars .roster { max-height: max(60px, calc(min(50vh / var(--ui-z, 1), var(--rail-top, 50vh)) - 70px)); padding: 4px 8px 10px; }
+  /* As far down as the room above the turn bar and the bar allows (--view-foot, render/camera.css), then they scroll. */
+  .run .party-roster .roster-avatars .roster { max-height: max(60px, calc((100dvh - var(--view-foot, 0px)) / var(--ui-z, 1) - 80px)); padding: 4px 8px 10px; }
 }

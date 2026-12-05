@@ -13,7 +13,7 @@ import { makeRenderer } from "./graphics";
 import { apothecaryWallTexture, galleyWallTexture, lapidaryWallTexture, panelTexture, smithyWallTexture, wallpaperTexture } from "./groundArt";
 import { Ambience, type RoomLight, TILE_FILLET, TILE_RADIUS, TORCH_LIFT, dryPatch, hexTop, meadowAt, tallGrass, type BuildingGlow } from "./ambience";
 import "./camera.css";
-import { CAMERA_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
+import { MORE_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
 import type { HexPos } from "@gantt-quest/core";
 import { hexDistance } from "@gantt-quest/core";
 import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@gantt-quest/world";
@@ -1483,8 +1483,9 @@ export class WorldRenderer {
       addEventListener("blur", this.onBlur);
     }
 
-    // A touch screen's (or a phone-sized window's) camera buttons at the right edge: follow your hero, and (on a battle
-    // map) the combat view, folded away behind a camera button that opens them beside it, with the view's own (`rail`).
+    // A touch screen's (or a phone-sized window's) camera buttons: follow your hero, and (on a battle map) the combat
+    // view, folded away behind a button of three dots (in the top-left corner on a phone, half way down the right edge
+    // on a bigger touch screen) that opens them, with the view's own (`rail`).
     // Two fingers turn and zoom the view, so there are no turning buttons; a computer has keys for all of it (Q E R F C
     // V, listed in the menu's Keys) and shows none of this column on a wide screen (camera.css).
     this.rotateButtons = document.createElement("div");
@@ -1492,10 +1493,10 @@ export class WorldRenderer {
     const fold = document.createElement("button");
     fold.type = "button";
     fold.className = "camera-fold";
-    fold.title = "Camera";
-    fold.setAttribute("aria-label", "Camera");
+    fold.title = "More";
+    fold.setAttribute("aria-label", "More: the camera's buttons, and the view's own");
     fold.setAttribute("aria-expanded", "false");
-    fold.appendChild(pixelGlyphSvg(CAMERA_ICON, 22));
+    fold.appendChild(pixelGlyphSvg(MORE_ICON, 8));
     fold.addEventListener("click", () => fold.setAttribute("aria-expanded", String(this.rotateButtons.classList.toggle("open"))));
     this.rotateButtons.appendChild(fold);
     this.turnButtons.push(fold);

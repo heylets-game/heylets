@@ -187,6 +187,10 @@ input:focus, button:focus-visible, select:focus { outline: 2px solid var(--accen
   .harbor-top .top-name { display: flex; }
   .harbor-top .top-tab .top-tab-label { display: inline; }
   .harbor-top .top-drop { width: calc(100vw / var(--ui-z, 1) - 12px); }
+  /* Where the view has the button of more in the top-left corner (render/camera.css), the bar starts beside it. */
+  .run:has(.camera-rotate) .top-bar { left: var(--rail-w, 6px); }
+  .run:has(.camera-rotate) .top-bar.harbor-top { max-width: calc(100% - 82px - var(--rail-w, 0px)); }
+  .run:has(.camera-rotate) .harbor-top .top-drop { width: calc(100vw / var(--ui-z, 1) - 12px - var(--rail-w, 0px)); }
 }
 .ships li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed #37335a; }
 .ships { margin-bottom: 10px; }

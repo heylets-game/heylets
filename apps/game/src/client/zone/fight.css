@@ -799,12 +799,12 @@
    and the roll each take a form of their own rather than shrinking.
    ========================================================================== */
 @media (max-width: 760px), (max-height: 520px) {
-  /* The turn order: from the left edge to the party's portraits down the right one, never past either. Smaller faces,
-     and a narrower round. */
+  /* The turn order: from beside the button of more in the top-left corner (--rail-w, render/camera.css) to the party's
+     portraits down the right edge, never past either. Smaller faces, and a narrower round. */
   .fight-order {
-    --room: calc(100vw / var(--ui-z, 1) - 74px);
+    --room: calc(100vw / var(--ui-z, 1) - var(--rail-w, 0px) - 66px);
     --face: clamp(24px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 36px);
-    left: 6px; translate: none; animation-name: fo-in-phone;
+    left: var(--rail-w, 6px); translate: none; animation-name: fo-in-phone;
   }
   @keyframes fo-in-phone { from { translate: 0 -110%; } to { translate: 0 0; } }
   .fo-round { width: 40px; font-size: 9px; letter-spacing: 0.06em; }
@@ -812,21 +812,20 @@
   .fo-track { gap: 5px; padding: 6px 7px 0; }
   .fo-now { font-size: 12px; max-width: 130px; }
 
-  /* The log, opened from the camera's rail (ZoneView), is a sheet over the top of the map: under the turn order in a
-     fight (clear of its largest faces and the name hung under whoever's turn it is), left of the portraits, and ending
-     above the rail's row of buttons (--rail-top, render/camera.css). Its head shuts it. */
+  /* The log, opened from the button of more (ZoneView), is a sheet over the top of the map: beside that button's column,
+     under the turn order in a fight (clear of its largest faces and the name hung under whoever's turn it is), left of
+     the portraits, and ending above the turn bar and the bar (--view-foot, render/camera.css). Its head shuts it. */
   .fight-log.sheet {
     --sheet-top: 8px;
-    left: 6px; right: 62px; top: var(--sheet-top); bottom: auto; width: auto;
-    max-height: max(120px, min(330px, calc(var(--rail-top, 50dvh) - var(--sheet-top) - 8px)));
+    left: var(--rail-w, 6px); right: 62px; top: var(--sheet-top); bottom: auto; width: auto;
+    max-height: max(120px, min(360px, calc((100dvh - var(--view-foot, 0px)) / var(--ui-z, 1) - var(--sheet-top) - 12px)));
   }
   .run:has(.fight-order) .fight-log.sheet { --sheet-top: 116px; }
   .fight-log.sheet .fl-body { min-height: 40px; }
 
   /* The roll: a slim strip over the turn bar, the die small beside who rolled and how it came out. What made the
      difference and the damage's makings are left to the log. */
-  /* Centred in the room left of the camera's button, which stands at the same height. */
-  .fight-roll { gap: 10px; padding: 6px 30px 7px; left: calc(50% - 31px); bottom: calc(var(--view-foot, var(--hud-h, 0px)) / var(--ui-z, 1) + 6px); max-width: calc(100% - 74px); }
+  .fight-roll { gap: 10px; padding: 6px 30px 7px; bottom: calc(var(--view-foot, var(--hud-h, 0px)) / var(--ui-z, 1) + 6px); max-width: calc(100% - 12px); }
   .fr-dice { height: 44px; gap: 4px; }
   .fr-d20 { width: 42px; height: 42px; }
   .fr-d20 b { font-size: 18px; }
@@ -844,8 +843,8 @@
   .fr-parts, .fr-swing { display: none; }
 }
 /* A phone on its side, where height is what is short: the turn bar drawn smaller (from its foot, so it still stands on
-   the bar), smaller faces in the turn order, and the log a sheet down the left half, beside the rail's row rather than
-   over it, as tall as the room above the turn bar. */
+   the bar), smaller faces in the turn order, and the log a sheet down the left, beside the button of more, as tall as
+   the room above the turn bar. */
 @media (max-height: 520px) and (min-width: 561px) {
   .fight-turn { scale: 0.78; transform-origin: 50% 100%; }
   .fight-order { --face: clamp(22px, calc((var(--room) - 64px) / var(--n, 8) - 6px), 28px); }
