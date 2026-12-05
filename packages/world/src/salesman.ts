@@ -10,7 +10,7 @@
 
 import { FURNISHINGS, RESOURCE_KINDS, RESOURCE_LABEL, canAfford, type Resources } from "./hut";
 import { FOUND_BLUEPRINTS } from "./drops";
-import { itemPrice, rollItem, type ItemDef } from "./gear";
+import { SHOP_TOP_RARITY, itemPrice, rollItem, type ItemDef } from "./gear";
 import { makeRng, seedFromString, type Rng } from "./rng";
 
 // ---------- who they are ----------
@@ -137,9 +137,9 @@ export function salesmanStock(crewId: string, visit: SalesmanVisit, playerId: st
 
   switch (visit.salesmanId) {
     case "curio":
-      // Three pieces, none below rare.
+      // Three pieces, none below rare and none legendary.
       return [0, 1, 2].map((index) => {
-        const item = rollItem(rng, classId, 0.7, tier, undefined, "rare");
+        const item = rollItem(rng, classId, 0.7, tier, undefined, { minRarity: "rare", maxRarity: SHOP_TOP_RARITY });
         return entry(index, { kind: "item", item }, Math.round(itemPrice(item) * CURIO_MARKUP));
       });
     case "plans":

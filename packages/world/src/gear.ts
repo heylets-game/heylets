@@ -875,13 +875,24 @@ function makeWeapon(rng: Rng, weaponId: string, rarity: Rarity, tier: number): I
   return weaponItem(weaponId, rarity, tier, made.statBonus, made);
 }
 
+/** What a roll of gear may be held to: its rarity between `minRarity` and `maxRarity`, and (`guns: false`) no ship's gun. */
+export interface RollLimits {
+  minRarity?: Rarity;
+  maxRarity?: Rarity;
+  guns?: boolean;
+}
+
+/** The rarest gear any shop sells: never a legendary piece. */
+export const SHOP_TOP_RARITY: Rarity = "epic";
+
 /**
  * Roll one item of `tier` for a hero of `classId`. Pass `slot` to force where it goes (the shop does, to stock one of
- * everything). `minRarity` lifts anything rolled below it. Which weapon or base it is: pickFavoured, among those made
- * in its rarity; a weapon is always one the class can use, a ship's gun included unless `guns` is false (the shop
- * sells only class weapons). What it carries: spent from its gear rating on what its profile allows (spendRating).
+ * everything). `minRarity` lifts anything rolled below it, and `maxRarity` lowers anything rolled above it. Which
+ * weapon or base it is: pickFavoured, among those made in its rarity; a weapon is always one the class can use, a
+ * ship's gun included unless `guns` is false (the shop sells only class weapons). What it carries: spent from its gear
+ * rating on what its profile allows (spendRating).
  */
-export function rollItem(rng: Rng, classId: string, quality: number, tier: number, slot?: Slot, minRarity?: Rarity, guns = true): ItemDef {
+export function rollItem(rng: Rng, classId: string, quality: number, tier: number, slot?: Slot, { minRarity, maxRarity, guns = true }: RollLimits = {}): ItemDef {
   if (!slot) {
     const total = SLOT_WEIGHT.reduce((a, [, w]) => a + w, 0);
     let r = rng.next() * total;
@@ -895,8 +906,9 @@ export function rollItem(rng: Rng, classId: string, quality: number, tier: numbe
     }
   }
   const rolled = rollRarity(rng, quality);
-  // A floor on the rarity lifts the roll without drawing again, so it never changes what follows.
-  const rarity = minRarity && rarityIndex(rolled) < rarityIndex(minRarity) ? minRarity : rolled;
+  // A floor or a cap on the rarity moves the roll without drawing again, so it never changes what follows.
+  const capped = maxRarity && rarityIndex(rolled) > rarityIndex(maxRarity) ? maxRarity : rolled;
+  const rarity = minRarity && rarityIndex(capped) < rarityIndex(minRarity) ? minRarity : capped;
 
   if (slot === "main_hand") {
     const cls = heroClass(classId);
@@ -1098,14 +1110,14 @@ export interface ShopEntry {
 }
 
 /**
- * The market stall's stock for one player on one day: one item per slot, at the buyer's island tier (the highest tier
+ * The market stall's stock for one player on one day: one item per slot, none legendary, at the buyer's island tier (the highest tier
  * of island they have helped clear: world zone/clearing.ts). Deterministic in the seed, so the server can re-derive it
  * to check a purchase instead of storing it.
  */
 export function shopStock(seed: string, classId: string, tier: number): ShopEntry[] {
   const rng = makeRng(seedFromString(`shop|${seed}`));
   return SLOTS.map((slot, index) => {
-    const item = rollItem(rng, classId, 0.3, tier, slot, undefined, false);
+    const item = rollItem(rng, classId, 0.3, tier, slot, { guns: false, maxRarity: SHOP_TOP_RARITY });
     return { index, item, price: itemPrice(item) };
   });
 }

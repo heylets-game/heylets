@@ -23,6 +23,9 @@ import {
   rollItem,
   sellPrice,
   shopStock,
+  forgeStock,
+  salesmanStock,
+  type SalesmanVisit,
   weaponItem,
   statPoints,
   TIER_REACH,
@@ -116,6 +119,26 @@ describe("shop stock", () => {
     expect(a.map((e) => e.item.slot)).toEqual([...SLOTS]);
     expect(a.every((e) => e.price === itemPrice(e.item) && e.price > 0)).toBe(true);
     expect(WEAPONS[a[0].item.ref].classId).toBe("refactor_rogue");
+  });
+  it("never holds a legendary piece, in the market stall, at the smith or with the curio dealer", () => {
+    const rarities = new Set<string>();
+    for (let day = 0; day < 400; day++) {
+      for (const e of shopStock(`p|${day}`, "qa_paladin", 5)) rarities.add(e.item.rarity);
+      for (const e of forgeStock(`p|${day}`, "qa_paladin", 5)) rarities.add(e.item.rarity);
+      for (const e of salesmanStock(`crew|${day}`, { salesmanId: "curio", visit: day } as SalesmanVisit, "p", "qa_paladin", 5)) if (e.goods.kind === "item") rarities.add(e.goods.item.rarity);
+    }
+    expect(rarities.has("legendary")).toBe(false);
+    expect(rarities.has("epic")).toBe(true);
+  });
+
+  it("a cap on a roll lowers its rarity, and leaves a roll under it as it was", () => {
+    for (let seed = 1; seed < 300; seed++) {
+      const [free, capped] = [makeRng(seed), makeRng(seed)];
+      const a = rollItem(free, "qa_paladin", 1, 3);
+      const b = rollItem(capped, "qa_paladin", 1, 3, undefined, { maxRarity: "rare" });
+      expect(["common", "uncommon", "rare"]).toContain(b.rarity);
+      if (a.rarity !== "epic" && a.rarity !== "legendary") expect(b).toEqual(a);
+    }
   });
 });
 

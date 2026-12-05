@@ -8,7 +8,7 @@ import { stepZone } from "./zone";
 import type { ZoneAction, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 777, start: at(1, 1), options: { party: 3, tier: 4 }, flags: { aiOff: true } });
-const hero = (state: ZoneState, id: string, x: number, controller?: string) => standHero(state, id, at(x, 6), { classId: "qa_paladin", level: 2, abilities: ["bash"], controller });
+const hero = (state: ZoneState, id: string, x: number, controller?: string) => standHero(state, id, at(x, 6), { classId: "qa_paladin", level: 2, abilities: ["bash"], items: {}, controller });
 const startFight: ZoneAction = { type: "dev", by: "ann", dev: { op: "start_fight" } };
 /** Every enemy in the fight falls at once: the fight is won. */
 const winFight: ZoneAction = { type: "dev", by: "ann", dev: { op: "end_fight" } };

@@ -55,7 +55,7 @@ describe("weapon drops", () => {
     for (const quality of [0, 0.9]) {
       const count: Record<string, number> = {};
       for (let seed = 0; seed < 3000; seed++) {
-        const ref = rollItem(makeRng(seed), "qa_paladin", quality, 3, "main_hand", undefined, false).ref;
+        const ref = rollItem(makeRng(seed), "qa_paladin", quality, 3, "main_hand", { guns: false }).ref;
         count[ref] = (count[ref] ?? 0) + 1;
       }
       const weapons = HERO_CLASSES.find((c) => c.id === "qa_paladin")!.weapons;
