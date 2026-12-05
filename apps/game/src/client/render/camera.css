@@ -1,6 +1,8 @@
 /* The renderer's camera buttons, at the right edge of the map: a touch screen's, or a phone-sized window's. A computer
    has keys for them (the menu's Keys page lists them), so on a wide screen with a mouse the column is not shown. */
 .camera-rotate { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 8; display: flex; flex-direction: column; gap: 6px; }
+/* Its buttons are part of the UI, drawn at the UI scale the player chose, though they sit on the stage (which undoes it, styles.css). */
+.camera-rotate { zoom: var(--ui-z, 1); }
 .camera-rotate button { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; background: var(--raise, rgba(27, 24, 48, 0.9)); }
 @media (pointer: coarse) { .camera-rotate button { width: 44px; height: 44px; font-size: 22px; } }
 /* Follow my hero: lit gold while it is on. */
