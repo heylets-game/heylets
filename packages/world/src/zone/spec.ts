@@ -25,10 +25,7 @@ export interface AbilitySpec {
   lands: Landing;
   /** What it does besides its damage and what it leaves (Numbers), each at its own moment of the use (useAbility). */
   effects: Effect[];
-  /**
-   * Using it is an attack: it spends a use of each spur its user carries (engine.ts attackMade). Each side's rule for
-   * now: a hero's ability that does harm, an enemy's every attack (decision R4 settles one rule, in phase 3).
-   */
+  /** Using it is an attack that does harm: it spends a use of each spur its user carries (engine.ts attackMade; decision R4). */
   attack: boolean;
   /** Its user stays Unseen for it (going Unseen again, a pocket picked unseen): any other ability gives them away once it is done. */
   keepsUnseen?: boolean;
@@ -253,7 +250,8 @@ function buildStrikeSpec(strike: EnemyStrike): AbilitySpec {
   if (kit.chills) effects.push({ kind: "chill" });
   const push = kit.push === true ? 1 : kit.push || 0;
   if (push) effects.push({ kind: "push", hexes: push });
-  const attack = { ...base, effects, attack: true };
+  // An attack that does harm spends a spur (decision R4); a harmless one (a shove, a Spin Web) does not.
+  const attack = { ...base, effects, attack: !strike.harmless };
   if (kit.aftershock) return { ...attack, reach: { kind: "self" }, lands: { kind: "save" }, effects: [{ kind: "quake", aftershock: kit.aftershock }] };
   if (strike.burst) return { ...attack, reach: { kind: "around", range: strike.range, ...(strike.def.sight ? { sight: true } : {}) }, lands: { kind: "save" } };
   if (kit.spread) return { ...attack, reach: { kind: "spread", spread: kit.spread, catches: "foes" }, lands: { kind: "save" } };

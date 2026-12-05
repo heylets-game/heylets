@@ -5,7 +5,7 @@ import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
 import { attackContext, has } from "./engine";
 import { RALLY_WORTH, behaviourOf } from "./behaviours";
-import { mindOf } from "./kit";
+import { abilityStrikes, mindOf } from "./kit";
 import { enemyStrikes } from "./kit";
 import type { Ctx } from "./engine";
 import type { ZoneAction, ZoneEvent, ZoneState } from "./types";
@@ -129,6 +129,23 @@ describe("a Frenzy spent", () => {
       expect(events.findIndex((e) => e.t === "hit" || e.t === "miss")).toBeLessThan(spent);
       s = after;
     }
+  });
+});
+
+describe("a Frenzy and an attack that does no harm", () => {
+  it("a Frenzied shove gets no advantage from it, and spends none of it", () => {
+    const { state, leader, pack } = setUp(at(9, 6), [at(6, 6)]);
+    const s = act(state, leader, howl, null).after;
+    expect(frenzyLeft(s, pack[0])).toBe(2);
+    const shove = abilityStrikes(["shove"], 1)[0];
+    expect(shove.harmless).toBe(true);
+    const { after, events } = act(s, pack[0], shove, "ann");
+    const roll = events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.kind === "attack");
+    expect(roll).toBeDefined();
+    expect(JSON.stringify(roll)).not.toContain("Frenzied");
+    expect(frenzyLeft(after, pack[0])).toBe(2);
+    // A bite that does harm still spends one.
+    expect(frenzyLeft(act(after, pack[0], wolfBite, "ann").after, pack[0])).toBe(1);
   });
 });
 

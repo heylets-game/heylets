@@ -1204,7 +1204,7 @@ export function previewAttack(state: ZoneState, unit: Unit, ability: string, tar
   const def = ABILITIES[ability];
   const tactic = tacticFor(unit, ability);
   if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind || tactic.chainSave || tactic.saved) return null;
-  const c = attackContext(state, unit, target, { melee: tactic.reach === "melee" });
+  const c = attackContext(state, unit, target, { melee: tactic.reach === "melee", harmless: !def.damage });
   const bonus = HERO_ROLLS.toHit + (tactic.toHit ?? 0) + c.mods;
   const vs = defenceOf(target, state);
   return { chance: hitChance(bonus, vs, c.adv), bonus, vs, adv: c.adv, notes: c.notes };

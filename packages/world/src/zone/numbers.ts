@@ -112,7 +112,8 @@ export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
     // A dive is told by the diving alone; what is for its own side, or the ship, by its name alone (a mending, by where it is thrown).
     if (spec.effects.some((e) => e.kind === "dive")) return null;
     if (spec.reach.kind === "spread" && spec.reach.catches === "own") return { ...told, at: at ?? target?.pos ?? enemy.pos };
-    if (!spec.attack) return told;
+    const { kit } = strike;
+    if (kit.rally || kit.field || kit.summon || kit.hull) return told;
     // An attack, at whoever it is aimed at; one thrown at hexes or dashing, at where it is aimed too.
     const aim = at ?? target?.pos;
     return { ...told, target: target?.id, ...((strike.kit.spread || strike.kit.dash) && aim ? { at: aim } : {}) };

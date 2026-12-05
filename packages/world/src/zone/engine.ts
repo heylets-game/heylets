@@ -835,7 +835,7 @@ export interface AttackContext {
  * higher ground, -2 from lower, and -2 at a target standing among trees. A blow by hand down a ladder gets
  * +2, and one struck up it -2.
  */
-export function attackContext(state: ZoneState, attacker: Unit, target: Unit, opts: { melee: boolean }): AttackContext {
+export function attackContext(state: ZoneState, attacker: Unit, target: Unit, opts: { melee: boolean; harmless?: boolean }): AttackContext {
   const notes: string[] = [];
   // Each with its short name (for the roll) and why in a few words (for the tooltip).
   const ups: string[] = [];
@@ -848,7 +848,8 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (has(attacker, "invisible")) adv("Unseen", "you are Unseen");
   if (has(attacker, "inspired")) adv("Inspired", "you are Inspired");
   if (has(attacker, "lucky")) adv("Lucky", "you are Lucky");
-  for (const [kind, spur] of spursOn(attacker)) if (spur.advantage) adv(CONDITION_INFO[kind].name, `you are ${CONDITION_INFO[kind].name}`);
+  // A spur is for an attack that does harm (decision R4): a shove gets nothing from a Frenzy.
+  if (!opts.harmless) for (const [kind, spur] of spursOn(attacker)) if (spur.advantage) adv(CONDITION_INFO[kind].name, `you are ${CONDITION_INFO[kind].name}`);
   if (has(target, "guiding_light") && target.side !== attacker.side) adv("Guiding Light", "the target is lit by Guiding Light");
   if (holds(attacker, "flanking") && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, target) <= 1)) adv("Flanking", "an ally of yours is beside the target");
   if (attacker.side === "enemy" && ENEMY_KIT[attacker.kind]?.pack && state.units.some((u) => u.id !== attacker.id && u.side === "enemy" && !u.down && gap(u, target) <= 1)) adv("Pack", "the pack is on the target");
@@ -911,7 +912,7 @@ export const momentOf = (o: { mods?: RollMod[]; vsMods?: RollMod[]; advWhy?: str
 
 /** Roll an attack and say so. `harms`: it does damage, so short of a natural 1 it lands a weak hit at the least (rules.ts landing). A stack each of Fumbling, Inspired and Lucky is spent on it (spendUse). */
 export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label: string; bonus: number; melee: boolean; harms?: boolean }): Roll {
-  const c = attackContext(ctx.state, attacker, target, opts);
+  const c = attackContext(ctx.state, attacker, target, { melee: opts.melee, harmless: !opts.harms });
   useFirsts(ctx.state, attacker, "attack");
   useFirsts(ctx.state, target, "attacked");
   const roll = d20(ctx.rng, {
@@ -958,7 +959,8 @@ export function spendUse(ctx: Ctx, unit: Unit, kind: Condition): void {
 /**
  * Untimed conditions that spur on their bearer's next attacks, one use each (a Frenzy): what each gives every attack,
  * until its uses (usesLeft) are spent, one at the end of each attack made (attackMade). A new one of the kind is a new
- * entry here, and an UNTIMED condition.
+ * entry here, and an UNTIMED condition. Every gift here is for an attack that does harm (decision R4): one that does
+ * none (a shove, a Spin Web) neither gets them nor spends a use.
  * - `advantage`: its attacks are rolled with advantage.
  * - `leaves`: a stack of this is left on whoever on the other side one of its attacks draws blood from.
  * - `damage`: its attacks do more damage: the condition's `carried.damage`, made into a range (combat.ts rollDamage).
@@ -971,7 +973,7 @@ export const SPURS: Partial<Record<Condition, { advantage?: boolean; leaves?: St
 /** The spurs (SPURS) a unit has on it, by kind. */
 export const spursOn = (unit: Unit) => unit.conditions.flatMap((c) => (SPURS[c.kind] ? [[c.kind, SPURS[c.kind]!] as const] : []));
 
-/** An attack of the unit's is over (a blow, a shot, an ability that does harm): one use of each of its spurs is spent. */
+/** An attack of the unit's that does harm is over (a blow, a shot, a blast): one use of each of its spurs is spent. */
 export function attackMade(ctx: Ctx, unit: Unit): void {
   for (const [kind] of spursOn(unit)) spendUse(ctx, unit, kind);
 }
