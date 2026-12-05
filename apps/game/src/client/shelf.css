@@ -310,8 +310,9 @@
 @media (hover: none) { .shelf-card { display: none; } }
 /* Narrow: the cabinet is docked along the bottom, clear of the way back to the conversation. */
 @media (max-width: 760px) {
-  .story.pub-bar.shop-shelf.centred:not(.folded) { left: 6px; }
   .story.pub-bar.shop-shelf:not(.folded) { top: auto; left: 6px; bottom: 58px; width: calc(100vw / var(--ui-z, 1) - 12px); max-height: calc(64vh / var(--ui-z, 1)); z-index: 14; animation-name: shelf-up; }
+  /* Opened over the Harbor (the market stall), there is no conversation to keep clear: nearly the full height. */
+  .story.pub-bar.shop-shelf.centred:not(.folded) { left: 6px; bottom: 8px; max-height: calc(100dvh / var(--ui-z, 1) - 24px); }
   @keyframes shelf-up { from { opacity: 0; translate: 0 30px; } }
   .shelf-crown { padding: 8px 40px 8px 10px; gap: 10px; }
   .shelf-face { width: 44px; height: 44px; border-width: 2px; }
