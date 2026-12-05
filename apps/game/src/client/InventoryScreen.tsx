@@ -163,10 +163,11 @@ const DOLL_ROWS = 8.3;
 const CHART_SLOTS: ChartSlot[] = Object.values(DOLL);
 
 /**
- * How much room a narrow screen (a phone) leaves round the pack, in CSS pixels: the overlay's padding, the bag's,
- * and the pack's frame (slots.css). The bag's squares shrink until twelve of them fit across what is left.
+ * How much room a narrow screen (a phone) leaves round the pack, in CSS pixels: the overlay's padding, the bag's
+ * border and padding, and the pack's frame (slots.css). The bag's squares shrink until twelve of them fit across what
+ * is left.
  */
-const NARROW_SIDES = 2 * 14 + 2 * 8 + 2 * 4;
+const NARROW_SIDES = 2 * 6 + 2 * 3 + 2 * 6 + 2 * 4;
 /** A screen no taller than this is short (slots.css says the same): the bag fills its height and scrolls. */
 const SHORT_H = 520;
 /** What a short screen's bag needs above what is worn, in CSS pixels: the overlay's padding, the bag's, and its top row. */

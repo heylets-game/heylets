@@ -158,10 +158,16 @@
   .overlay .bag.panel { padding: 18px 10px 10px; }
 }
 @media (max-width: 760px) {
-  .overlay.bag-overlay { padding: 34px 14px 14px; }
-  /* Its squares (--u, set by InventoryScreen) shrink until the pack fits across the screen. */
-  .overlay .bag.panel { padding: 18px 8px 10px; }
+  /* As wide as the screen allows (InventoryScreen's NARROW_SIDES counts these): its squares (--u, set by InventoryScreen)
+     shrink until the pack fits across it. */
+  .overlay.bag-overlay { padding: 34px 6px 14px; }
+  .overlay .bag.panel { padding: 18px 6px 10px; }
   .bag-card { position: fixed; right: 14px; left: 14px; top: auto; bottom: 14px; width: auto; max-height: 45%; z-index: 6; }
+  /* Small squares: the eye is smaller and sits on the slot's corner, half outside it, so it never covers what is worn
+     (a ring's or an amulet's slot is a single square); and a count is smaller, in its square's corner. */
+  .bag .gear-eye { width: 15px; height: 15px; translate: calc(3px - 50%) calc(8px - 50%); opacity: 0.9; }
+  .bag .gear-eye svg { width: 11px; height: 11px; }
+  .bag .pack-item .badge.qty { font-size: 10px; right: 1px; bottom: 0; }
 }
 
 /* ---------- A chest, open beside the bag ----------
