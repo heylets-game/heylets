@@ -71,6 +71,8 @@
 .book-totals div { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px dotted #8a744a; }
 .book-totals dt { font-family: var(--font-head); }
 .book-totals dd { margin: 0; font-size: 20px; color: #1f4f86; }
+/* One entry across the page, with its note straight after it (the logbook's Hero Tier). */
+.book-totals.single { grid-template-columns: 1fr; margin-bottom: 4px; }
 .book-error { color: #9c2a1c; }
 .book-foot { display: flex; gap: 18px; justify-content: center; margin-top: 16px; }
 .book button { font-family: inherit; text-shadow: none; }

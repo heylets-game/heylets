@@ -21,14 +21,12 @@ import {
   poolFor,
   fedBy,
   loadoutOf,
-  maxHpFor,
   mealBonus,
   outfitOf,
   statBonusText,
   atMaxLevel,
   unlockedFor,
   xpToNext,
-  statsFrom,
 } from "@gantt-quest/world";
 import type { BestiaryRecord } from "@gantt-quest/world";
 import { api, type Me, type StatKey } from "./api";
@@ -106,7 +104,6 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
   const meal = mealBonus(c, Date.now());
   const fed = fedBy(c, Date.now());
   const total = (k: StatKey) => c[k] + (loadout.bonus[k] ?? 0) + (meal[k] ?? 0);
-  const stats = statsFrom(total);
   const weapon = worn.find((i) => i.slot === "main_hand");
   const abilities = abilitiesFor(weapon?.ref);
   const slotted = parseAbilityLoadout(c.ability_loadout);
@@ -139,8 +136,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
               From Harbor pastimes today: {me.harborXp.cap - me.harborXp.left} of {me.harborXp.cap}.
             </p>
           )}
-          <dl className="book-totals">
-            <div title="Hit points when you set out"><dt>Hit points</dt><dd>{maxHpFor(stats, c.level, loadout.extras)}</dd></div>
+          <dl className="book-totals single">
             <div title="The highest tier of island you have helped clear"><dt>Hero Tier</dt><dd>{c.island_tier ?? 1}</dd></div>
           </dl>
           <p className="book-note">
