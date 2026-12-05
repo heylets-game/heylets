@@ -14,3 +14,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   Also leave off "Gear: no more leftover extras column" (dropping `extras_json`, migration 0078): nothing a player sees.
   Also leave off every "Combat engine: …" commit (the hero and enemy engine merge, docs/combat-effects-design.md):
   each changes how the code is written, not what a player sees, except where its own `Release-note:` line says so.
+  f8a4473a's line is wrong: write it as "Gear: Point Blank adds its damage to every ranged ability at an enemy beside
+  you, as its text says" (it is a two-handed weapon's passive, not Scattershot's alone).
