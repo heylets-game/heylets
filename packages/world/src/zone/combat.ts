@@ -7,24 +7,24 @@
 
 import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@gantt-quest/core";
-import { ABILITIES, EFFECT_TICK, ENEMIES, isStacking, onlyInFights, type AbilityDef, type EffectKind } from "../content";
+import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
-import { damageRange, grown, leavesOn, savesAgainst, scalesOf, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { damageRange, leavesOn, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
-import { abilityGround, damageShares, enemyNumbers, groundOf, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
+import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
 import { effectOf, specOfStrike, specOfTactic, type AbilitySpec, type Effect, type Reach } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
-import { GROUND, HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
+import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
-import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type GroundPower, type Landed, type LandedBy, type RollMod, type SurfaceKind, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
+import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
 import { layCurse, drown } from "./drowning";
@@ -1224,79 +1224,8 @@ function markDisengaged(ctx: Ctx, unit: Unit, budget: Budget): void {
   if (enc && !enc.disengaged?.includes(unit.id)) enc.disengaged = [...(enc.disengaged ?? []), unit.id];
 }
 
-/** What a hero's ability is handed to do: who uses it, which, on what, and whether they were Unseen as they began. */
-interface AbilityUse {
-  ctx: Ctx;
-  unit: Unit;
-  def: AbilityDef;
-  tactic: Tactic;
-  aim: Aim;
-  ability: string;
-  wasUnseen: boolean;
-}
-
-/** One kind of hero ability: whether it is this kind, and what it does. */
-interface AbilityKind {
-  id: string;
-  is(tactic: Tactic, aim: Aim, state: ZoneState): boolean;
-  /** Does it. True if it landed: what waits on that (the ability's `selfEffect`) follows only then. */
-  run(use: AbilityUse): boolean;
-}
-
 /** The other side's units still standing. */
 const foesOf = (state: ZoneState, unit: Unit): Unit[] => state.units.filter((u) => u.side !== unit.side && !u.down);
-
-/** A call for help (a sea turtle): whoever comes is met by the ground they come to. */
-function useSummon({ ctx, unit, tactic, aim }: AbilityUse): boolean {
-  for (const called of summonCall(ctx, unit, tactic.summon!, aim.at!, tactic.calls)) if (!called.down) ctx.onStep?.(called, () => {});
-  return true;
-}
-
-/** A course charted to a hex (Chart a Course): the mark, and movement toward it for the side. */
-function useChart({ ctx, unit, tactic, aim }: AbilityUse): boolean {
-  // One mark at a time: the new one takes the old one's place.
-  removeCondition(unit, "charted");
-  addCondition(ctx, unit, "charted", tactic.chart!.rounds);
-  const mark = unit.conditions.find((c) => c.kind === "charted");
-  if (mark) mark.at = { q: aim.at!.q, r: aim.at!.r };
-  chartCourse(ctx, unit);
-  return true;
-}
-
-/** The Constellation: every enemy on its links struck once and lit. */
-function useConstellation({ ctx, unit, def, tactic, ability, aim }: AbilityUse): boolean {
-  const { state } = ctx;
-  // The links pass harmlessly over the user's side; every enemy on one (or on the star) is struck once and lit, however many cross it.
-  const keys = new Set(abilityArea(state, unit, ability, aim.at).map(posKey));
-  const rolled = rollDamage(ctx, unit, damageRange(unit, def));
-  for (const victim of foesOf(state, unit).filter((u) => caught(u, keys))) {
-    damage(ctx, victim, rolled.total, { actor: unit.id, what: def.id, dice: rolled });
-    if (!victim.down) addCondition(ctx, victim, "guiding_light", tactic.guide ?? 0);
-  }
-  return true;
-}
-
-/** New Moon: every lit enemy struck at once, the lights put out. */
-function useNewMoon({ ctx, unit, def }: AbilityUse): boolean {
-  const { state } = ctx;
-  // Every light put out at once, each for a blow that cannot be dodged.
-  const lit = litFoes(state, unit);
-  const rolled = rollDamage(ctx, unit, damageRange(unit, def));
-  for (const victim of lit) removeCondition(victim, "guiding_light");
-  for (const victim of lit) damage(ctx, victim, rolled.total, { actor: unit.id, what: def.id, dice: rolled });
-  return true;
-}
-
-/** A blink (Smuggler's Route): the user, and an ally beside them if one is named, there at once. */
-function useBlink({ ctx, unit, aim }: AbilityUse): boolean {
-  const { state } = ctx;
-  // Smuggler's Route: the ally's place beside the far end is settled before either of them goes.
-  const ally = aim.target && aim.target !== unit.id ? unitById(state, aim.target) : undefined;
-  const spot = ally ? carrySpot(state, unit, ally, aim.at!) : null;
-  blinkTo(ctx, unit, aim.at!);
-  if (ally && spot) blinkTo(ctx, ally, spot);
-  return true;
-}
 
 /**
  * Put the numbers an ability grew onto the condition of `kind` it left on `unit` (UnitCondition `carried`), for what
@@ -1309,130 +1238,38 @@ function carry(unit: Unit, kind: Condition, numbers: Record<string, number | und
   if (Object.keys(kept).length > 0) c.carried = { ...c.carried, ...kept };
 }
 
-/** Everything else: what a hero does for themselves or their side (heals, shields, shanties, taunts, hiding). */
-function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
-  const { state } = ctx;
-  const target = tactic.shape === "ally" && aim.target ? unitById(state, aim.target)! : unit;
-  const soaked = tactic.regen && inWater(state, target) ? tactic.regen.water : 0;
-  if (def.heal && !tactic.soothe) {
-    const amount = healAmount(unit, def);
-    const mended = rollHeal(ctx, unit, rangeFor(amount), soaked ? [{ name: "In water", n: soaked }] : []);
-    heal(ctx, target, mended.total, { actor: unit.id, what: def.id, dice: mended });
-    // The same heal again as their next turn starts (Rejuvenate): what its range is made from kept on the condition, rolled then.
-    if (tactic.echo) addCondition(ctx, target, "rejuvenating", tactic.echo, amount);
-  }
-  // A heal that spreads: to every ally beside the one it is aimed at (Clarion Call), or round the user (Soothing Tone).
-  const healed = (u: Unit, base: number, share?: number) => {
-    const mended = rollHeal(ctx, unit, healRangeFor(unit, def, base, share));
-    return heal(ctx, u, mended.total, { actor: unit.id, what: def.id, dice: mended });
-  };
-  if (tactic.ripple) for (const u of state.units) if (u.side === unit.side && !u.down && u.id !== target.id && gap(u, target) <= 1) healed(u, tactic.ripple, tactic.besideGrowth);
-  if (tactic.soothe) for (const u of state.units) if (u.side === unit.side && !u.down && gap(u, unit) <= tactic.soothe.range) healed(u, def.heal ?? 0);
-  if (tactic.northStar) {
-    // The blow round the ally first, then the star: what it strikes now is not set alight by it.
-    const rolled = rollDamage(ctx, unit, damageRange(unit, def));
-    for (const foe of foesOf(state, unit).filter((u) => gap(u, target) <= 1)) {
-      damage(ctx, foe, rolled.total, { actor: unit.id, what: def.id, dice: rolled });
-      if (!foe.down) addCondition(ctx, foe, "guiding_light", tactic.guide ?? 0);
-    }
-    addCondition(ctx, target, "north_star", tactic.northStar.rounds);
-    carry(target, "north_star", { tick: tactic.starlitTick });
-  }
-  // Its heals to come (Aqueous Regeneration): the same heal as this one, as the Druid grew it now, carried on the condition and rolled afresh each time.
-  if (tactic.regen) addCondition(ctx, target, "regenerating", tactic.regen.rounds, healAmount(unit, def));
-  if (tactic.starlit) {
-    addCondition(ctx, target, "north_star", tactic.starlit);
-    carry(target, "north_star", { tick: tactic.starlitTick });
-  }
-  if (tactic.sicken) addCondition(ctx, unit, "poisoned", tactic.sicken);
-  if (tactic.standStrong) {
-    const { shield, perFoePct } = tactic.standStrong;
-    const beside = Math.floor((shield * perFoePct) / 100 + 1e-9) * foesOf(state, unit).filter((u) => gap(u, unit) <= 1).length;
-    addShield(ctx, unit, shield + beside, [{ name: "Foes beside", n: beside }]);
-  }
-  if (tactic.armor) {
-    addCondition(ctx, target, "coral_armor", tactic.armor.rounds);
-    carry(target, "coral_armor", { defence: tactic.armor.defence, thorns: tactic.armor.thorns });
-  }
-  if (tactic.shanty) {
-    // One shanty at a time: the new one starts afresh, nobody joined yet.
-    for (const kind of SHANTIES) removeCondition(unit, kind);
-    addCondition(ctx, unit, tactic.shanty, SHANTY.rounds);
-    Object.assign(shantyOf(unit)!, { joined: [], joinedOwn: [], surge: 0 });
-    if (tactic.song) carry(unit, tactic.shanty, tactic.song);
-    retune(ctx);
-  }
-  const sure = targetEffectFor(unit, def);
-  if (sure) inflict(ctx, target, sure, unit);
-  if (tactic.aura) addCondition(ctx, unit, tactic.aura.kind, tactic.aura.rounds, tactic.aura.heal || undefined);
-  if (tactic.steady) addUses(ctx, target, "inspired", tactic.steady, unit);
-  // Wind's Blessing: more movement for each AP, now for one in the middle of their turn, else on their next.
-  if (tactic.tailwind && !moveMore(state, target, tactic.tailwind)) {
-    addCondition(ctx, target, "tailwind", 1, tactic.tailwind);
-    // An ally done with their turn in this same phase has it ended again as the phase does: it must outlast that.
-    const blessing = target.conditions.find((c) => c.kind === "tailwind");
-    if (blessing && state.encounter?.acting.includes(target.id)) blessing.fresh = true;
-  }
-  if (tactic.shield) {
-    const { range, shield, water, waterPct } = tactic.shield;
-    for (const u of state.units) {
-      if (u.side !== unit.side || u.down || gap(u, unit) > range) continue;
-      const wet = inWater(state, u);
-      const soaked = wet ? (water ?? 0) + Math.floor((shield * (waterPct ?? 0)) / 100 + 1e-9) : 0;
-      shieldUnit(ctx, u, shield + soaked, [{ name: "In water", n: soaked }]);
-    }
-  }
-  if (tactic.cleanse) for (const kind of DEBUFFS) removeCondition(target, kind);
-  if (tactic.clearWay) {
-    for (const kind of DEBUFFS) removeCondition(target, kind);
-    clearSurfaces(ctx, wayBetween(state, unit, target.pos).filter((p) => { const s = state.surfaces[posKey(p)]; return !!s && HINDERING.has(s.kind); }));
-  }
-  if (tactic.taunt) {
-    for (const foe of foesWithin(state, unit, tactic.taunt.range)) {
-      tauntBy(ctx, foe, tactic.taunt.rounds, unit.id);
-    }
-  }
-  if (tactic.rally) {
-    const { range, rounds, pct } = tactic.rally;
-    for (const u of state.units) if (u.side === unit.side && !u.down && gap(u, unit) <= range) addCondition(ctx, u, "rallied", rounds, pct);
-  }
-  if (tactic.hide) {
-    const { range, rounds } = tactic.hide;
-    for (const u of state.units) if (u.side === unit.side && !u.down && gap(u, unit) <= range) addCondition(ctx, u, "invisible", rounds);
-  }
-  // Into the pack of whoever it is used on: the user's own, or an ally's.
-  if (tactic.smuggle) {
-    addCondition(ctx, target, "contraband", tactic.smuggle.rounds, tactic.smuggle.bombs);
-    // The bombs are the Rogue's, whoever throws them (Tactic `smuggle`): their stats, their save DC and their crits.
-    carry(target, "contraband", { ...unit.stats, dc: saveDc(unit), crit: unit.extras?.crit ?? 0 });
-  }
-  return true;
-}
-
 /**
  * The kinds of hero ability, tried in this order: the first that matches is used, so the order is part of the rules.
  * A new kind of ability is a new entry here (and its own function), not a new branch in the middle of one.
  */
+interface AbilityKind {
+  id: string;
+  is(tactic: Tactic): boolean;
+  /** Who or where it reaches: useAbility does the rest, by the effects its tactic gives it (spec.ts specOfTactic). */
+  reach(tactic: Tactic): Reach;
+}
+
+const onHexes = (tactic: Tactic): Reach => ({ kind: "hexes", spread: tacticSpread(tactic) });
+const onSelf = (): Reach => ({ kind: "self" });
+
 const ABILITY_KINDS: readonly AbilityKind[] = [
-  { id: "weather", is: (tactic) => !!tactic.weather, run: () => true },
-  { id: "splash", is: (tactic) => !!tactic.splash, run: () => true },
-  { id: "summon", is: (tactic) => !!tactic.summon, run: useSummon },
-  { id: "chart", is: (tactic) => !!tactic.chart, run: useChart },
-  { id: "constellation", is: (tactic) => !!tactic.constellation, run: useConstellation },
-  { id: "newMoon", is: (tactic) => !!tactic.newMoon, run: useNewMoon },
-  { id: "redSky", is: (tactic) => !!tactic.redSky, run: () => true },
-  { id: "unholy", is: (tactic) => !!tactic.unholy, run: () => true },
-  // Carried out by useAbility's `single` reach (resolveAbility): here only so the kinds after it are not picked for it.
-  { id: "single", is: (tactic) => tactic.shape === "single", run: () => true },
-  // Carried out by useAbility's `spread` reach (resolveAbility).
-  { id: "sweep", is: (tactic) => !!tactic.sweep, run: () => true },
-  // Carried out by useAbility's `adjacent`, `arc` and `chain` reaches (resolveAbility).
-  { id: "adjacent", is: (tactic) => tactic.shape === "adjacent", run: () => true },
-  { id: "arc", is: (tactic) => tactic.shape === "arc", run: () => true },
-  { id: "chain", is: (tactic) => tactic.shape === "chain", run: () => true },
-  { id: "area", is: (tactic) => tactic.shape === "blast" || tactic.shape === "burst" || tactic.shape === "line" || tactic.shape === "cone", run: () => true },
-  { id: "blink", is: (tactic) => !!tactic.blink, run: useBlink },
-  { id: "support", is: () => true, run: useSupport },
+  { id: "weather", is: (t) => !!t.weather, reach: (t) => ({ kind: "hexes", spread: t.weather === "rain" ? "rain" : t.fortify ? "wall" : tacticSpread(t) }) },
+  { id: "splash", is: (t) => !!t.splash, reach: onHexes },
+  { id: "summon", is: (t) => !!t.summon, reach: onSelf },
+  { id: "chart", is: (t) => !!t.chart, reach: onSelf },
+  { id: "constellation", is: (t) => !!t.constellation, reach: () => ({ kind: "hexes", spread: "stars" }) },
+  { id: "newMoon", is: (t) => !!t.newMoon, reach: onSelf },
+  { id: "redSky", is: (t) => !!t.redSky, reach: onHexes },
+  { id: "unholy", is: (t) => !!t.unholy, reach: onHexes },
+  { id: "single", is: (t) => t.shape === "single", reach: (t) => ({ kind: "single", range: t.range, melee: t.reach === "melee" }) },
+  // Foes only (decision R6): an ability catches its user's own side only where it says it does.
+  { id: "sweep", is: (t) => !!t.sweep, reach: (t) => ({ kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
+  { id: "adjacent", is: (t) => t.shape === "adjacent", reach: (t) => ({ kind: "adjacent", melee: t.reach === "melee" }) },
+  { id: "arc", is: (t) => t.shape === "arc", reach: (t) => ({ kind: "arc", melee: t.reach === "melee" }) },
+  { id: "chain", is: (t) => t.shape === "chain", reach: (t) => ({ kind: "chain", range: t.range, jumps: t.jumps ?? 0, melee: t.reach === "melee" }) },
+  { id: "area", is: (t) => t.shape === "blast" || t.shape === "burst" || t.shape === "line" || t.shape === "cone", reach: (t) => ({ kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
+  { id: "blink", is: (t) => !!t.blink, reach: onSelf },
+  { id: "support", is: () => true, reach: (t) => (t.shape === "ally" ? { kind: "ally", range: t.range } : { kind: "self" }) },
 ];
 
 /**
@@ -1444,7 +1281,7 @@ const ABILITY_KINDS: readonly AbilityKind[] = [
 export function abilityChecks(ability: string): { toHit: boolean; save: boolean } {
   const def = ABILITIES[ability];
   const t = tacticOf(ability);
-  const kind = ABILITY_KINDS.find((k) => k.id !== "crate" && k.is(t, {} as Aim, undefined as unknown as ZoneState))?.id;
+  const kind = ABILITY_KINDS.find((k) => k.is(t))?.id;
   const toHit = (kind === "single" && !t.bind && !t.sure && !t.steal && !t.saved) || kind === "adjacent" || kind === "arc" || (kind === "chain" && !t.chainSave);
   const save = !!savesAgainst(def?.saveOr, def?.bySave) || !!t.saved || kind === "area" || kind === "sweep" || (kind === "chain" && !!t.chainSave) || !!(t.bind || t.knockSave || t.guideSave || t.drowns || t.goad);
   return { toHit, save };
@@ -1458,21 +1295,10 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const target = aim.target ? unitById(state, aim.target) : undefined;
   const crate = aim.target && !target ? crateById(state, aim.target) : undefined;
   // A blow at one, or one aimed at a crate (a chain goes no further from a crate: there is nothing in one to jump from).
-  const kind = ABILITY_KINDS.find((k) => k.is(tactic, aim, state))!;
-  const melee = tactic.reach === "melee";
   const reach: Reach =
-    tactic.shape === "single" || (tactic.shape === "chain" && crate)
-      ? { kind: "single", range: tactic.range, melee }
-      : tactic.shape === "chain"
-        ? { kind: "chain", range: tactic.range, jumps: tactic.jumps ?? 0, melee }
-        : kind.id === "adjacent" || kind.id === "arc"
-          ? { kind: kind.id, melee }
-          : kind.id === "weather" || kind.id === "splash" || kind.id === "redSky" || kind.id === "unholy"
-            ? { kind: "hexes", spread: tactic.weather === "rain" ? "rain" : tactic.fortify ? "wall" : tacticSpread(tactic) }
-          : kind.id === "area" || kind.id === "sweep"
-            ? // Foes only (decision R6): an ability catches its user's own side only where it says it does.
-              { kind: "spread", spread: tacticSpread(tactic), catches: "foes" }
-            : { kind: "heroKind", run: (wasUnseen) => kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen }) };
+    crate && (tactic.shape === "single" || tactic.shape === "chain")
+      ? { kind: "single", range: tactic.range, melee: tactic.reach === "melee" }
+      : ABILITY_KINDS.find((k) => k.is(tactic))!.reach(tactic);
   useAbility(ctx, unit, specOfTactic(def, tactic, reach), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean });
 }
 
@@ -1763,6 +1589,180 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
   if (spec.attack) attackMade(ctx, user);
 }
 
+/**
+ * What an ability does for one (`who`: its user, or the ally it is for), or with no one to land on: each of its effects
+ * of these kinds, in this order (SELF_STEPS), then what it leaves on them. `target` and `at`: where it was aimed.
+ */
+function forOne(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, target: Unit | undefined, at: HexPos | undefined): boolean {
+  for (const step of SELF_STEPS) {
+    if (step === "leave") {
+      for (const on of n.hitLeaves("full")) inflict(ctx, who, on, user);
+      continue;
+    }
+    for (const e of spec.effects) if (e.kind === step) forOneStep(ctx, user, spec, n, who, target, at, e);
+  }
+  return true;
+}
+
+/** The order forOne does an ability's effects in: "leave" is what it leaves on the one it is for (Numbers `hitLeaves`). */
+const SELF_STEPS = [
+  "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink",
+  "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "leave",
+  "aura", "steady", "tailwind", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+] as const satisfies readonly (Effect["kind"] | "leave")[];
+
+/** One of forOne's steps. */
+function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, target: Unit | undefined, at: HexPos | undefined, e: Effect): void {
+  const { state } = ctx;
+  // A heal for each, rolled afresh.
+  const healed = (u: Unit, dice: RollRange) => {
+    const mended = rollHeal(ctx, user, dice);
+    heal(ctx, u, mended.total, { ...n.blow, dice: mended });
+  };
+  const own = (range: number) => state.units.filter((u) => u.side === user.side && !u.down && gap(u, user) <= range);
+  const none: RollRange = { min: 0, max: 0 };
+  switch (e.kind) {
+    case "field":
+      return raiseField(ctx, user, e);
+    case "summon":
+      return callForKin(ctx, user, e.call);
+    case "hull":
+      return strikeHull(ctx, user, n.label, e);
+    case "dive":
+      return diveAcross(ctx, user);
+    // An Earthquake: the ground round it shakes now, and is left cracked to heave again as its next turn begins.
+    case "quake":
+      return makeQuake(ctx, user, quakeHexes(state, span(user), ENEMY_BURST), n.label, n.dice, n.dc, e.aftershock, spec.id);
+    // A call for help (a sea turtle): whoever comes is met by the ground they come to.
+    case "callAlly":
+      for (const called of summonCall(ctx, user, e.call, at!, e.calls)) if (!called.down) ctx.onStep?.(called, () => {});
+      return;
+    case "chart": {
+      // One mark at a time: the new one takes the old one's place.
+      removeCondition(user, "charted");
+      addCondition(ctx, user, "charted", e.rounds);
+      const mark = user.conditions.find((c) => c.kind === "charted");
+      if (mark) mark.at = { q: at!.q, r: at!.r };
+      chartCourse(ctx, user);
+      return;
+    }
+    case "newMoon": {
+      // Every light put out at once, each for a blow that cannot be dodged.
+      const lit = litFoes(state, user);
+      const rolled = rollDamage(ctx, user, n.dice);
+      for (const victim of lit) removeCondition(victim, "guiding_light");
+      for (const victim of lit) damage(ctx, victim, rolled.total, { ...n.blow, dice: rolled });
+      return;
+    }
+    case "blink": {
+      // Smuggler's Route: the ally's place beside the far end is settled before either of them goes.
+      const ally = target && target.id !== user.id ? target : undefined;
+      const spot = ally ? carrySpot(state, user, ally, at!) : null;
+      blinkTo(ctx, user, at!);
+      if (ally && spot) blinkTo(ctx, ally, spot);
+      return;
+    }
+    case "mend": {
+      const amount = n.healAmount ?? 0;
+      const soaked = e.wet && inWater(state, who) ? e.wet : 0;
+      const mended = rollHeal(ctx, user, rangeFor(amount), soaked ? [{ name: "In water", n: soaked }] : []);
+      heal(ctx, who, mended.total, { ...n.blow, dice: mended });
+      // The same heal again as their next turn starts (Rejuvenate): what its range is made from kept on the condition, rolled then.
+      if (e.echo) addCondition(ctx, who, "rejuvenating", e.echo, amount);
+      return;
+    }
+    // A heal that spreads: to every ally beside the one it is aimed at (Clarion Call), or round the user (Soothing Tone).
+    case "ripple":
+      for (const u of state.units) if (u.side === user.side && !u.down && u.id !== who.id && gap(u, who) <= 1) healed(u, n.healPart?.(e.base, e.growth) ?? none);
+      return;
+    case "soothe":
+      for (const u of own(e.range)) healed(u, n.heals ?? none);
+      return;
+    case "northStar": {
+      // The blow round the ally first, then the star: what it strikes now is not set alight by it.
+      const rolled = rollDamage(ctx, user, n.dice);
+      for (const foe of foesOf(state, user).filter((u) => gap(u, who) <= 1)) {
+        damage(ctx, foe, rolled.total, { ...n.blow, dice: rolled });
+        if (!foe.down) addCondition(ctx, foe, "guiding_light", e.guide);
+      }
+      addCondition(ctx, who, "north_star", e.rounds);
+      carry(who, "north_star", { tick: e.tick });
+      return;
+    }
+    // Its heals to come (Aqueous Regeneration): the same heal as this one, as its user grew it now, carried on the condition and rolled afresh each time.
+    case "regen":
+      addCondition(ctx, who, "regenerating", e.rounds, n.healAmount ?? 0);
+      return;
+    case "starlit":
+      addCondition(ctx, who, "north_star", e.rounds);
+      carry(who, "north_star", { tick: e.tick });
+      return;
+    case "sicken":
+      addCondition(ctx, user, "poisoned", e.rounds);
+      return;
+    case "standStrong": {
+      const beside = Math.floor((e.shield * e.perFoePct) / 100 + 1e-9) * foesOf(state, user).filter((u) => gap(u, user) <= 1).length;
+      addShield(ctx, user, e.shield + beside, [{ name: "Foes beside", n: beside }]);
+      return;
+    }
+    case "coralArmor":
+      addCondition(ctx, who, "coral_armor", e.rounds);
+      carry(who, "coral_armor", { defence: e.defence, thorns: e.thorns });
+      return;
+    case "shanty":
+      // One shanty at a time: the new one starts afresh, nobody joined yet.
+      for (const kind of SHANTIES) removeCondition(user, kind);
+      addCondition(ctx, user, e.shanty, SHANTY.rounds);
+      Object.assign(shantyOf(user)!, { joined: [], joinedOwn: [], surge: 0 });
+      if (e.song) carry(user, e.shanty, e.song);
+      retune(ctx);
+      return;
+    case "aura":
+      addCondition(ctx, user, e.condition, e.rounds, e.heal);
+      return;
+    case "steady":
+      addUses(ctx, who, "inspired", e.uses, user);
+      return;
+    // Wind's Blessing: more movement for each AP, now for one in the middle of their turn, else on their next.
+    case "tailwind":
+      if (!moveMore(state, who, e.n)) {
+        addCondition(ctx, who, "tailwind", 1, e.n);
+        // An ally done with their turn in this same phase has it ended again as the phase does: it must outlast that.
+        const blessing = who.conditions.find((c) => c.kind === "tailwind");
+        if (blessing && state.encounter?.acting.includes(who.id)) blessing.fresh = true;
+      }
+      return;
+    case "shieldAllies":
+      for (const u of own(e.range)) {
+        const soaked = inWater(state, u) ? (e.water ?? 0) + Math.floor((e.shield * (e.waterPct ?? 0)) / 100 + 1e-9) : 0;
+        shieldUnit(ctx, u, e.shield + soaked, [{ name: "In water", n: soaked }]);
+      }
+      return;
+    case "cleanse":
+      for (const kind of DEBUFFS) removeCondition(who, kind);
+      return;
+    case "clearWay":
+      for (const kind of DEBUFFS) removeCondition(who, kind);
+      clearSurfaces(ctx, wayBetween(state, user, who.pos).filter((p) => { const s = state.surfaces[posKey(p)]; return !!s && HINDERING.has(s.kind); }));
+      return;
+    case "taunt":
+      for (const foe of foesWithin(state, user, e.range)) tauntBy(ctx, foe, e.rounds, user.id);
+      return;
+    case "rally":
+      for (const u of own(e.range)) addCondition(ctx, u, "rallied", e.rounds, e.pct);
+      return;
+    case "hide":
+      for (const u of own(e.range)) addCondition(ctx, u, "invisible", e.rounds);
+      return;
+    // Into the pack of whoever it is used on: the user's own, or an ally's.
+    case "smuggle":
+      addCondition(ctx, who, "contraband", e.rounds, e.bombs);
+      // The bombs are the user's, whoever throws them: their stats, their save DC and their crits.
+      carry(who, "contraband", { ...user.stats, dc: n.dc, crit: user.extras?.crit ?? 0 });
+      return;
+  }
+}
+
 /** What `user` uses does to whoever and wherever it reaches (useAbility). True if it landed: what its user is left once it has (`self`) waits on that. */
 function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at, lean }: UseAim, wasUnseen: boolean): boolean {
   const { state } = ctx;
@@ -1779,17 +1779,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   const ground = effectOf(spec, "ground");
   switch (reach.kind) {
     case "self":
-      for (const e of spec.effects) {
-        if (e.kind === "field") raiseField(ctx, user, e);
-        else if (e.kind === "summon") callForKin(ctx, user, e.call);
-        else if (e.kind === "hull") strikeHull(ctx, user, n.label, e);
-        else if (e.kind === "dive") diveAcross(ctx, user);
-        // An Earthquake: the ground round it shakes now, and is left cracked to heave again as its next turn begins.
-        else if (e.kind === "quake") makeQuake(ctx, user, quakeHexes(state, span(user), ENEMY_BURST), n.label, n.dice, n.dc, e.aftershock, spec.id);
-      }
-      return true;
-    case "heroKind":
-      return reach.run(wasUnseen);
+      return forOne(ctx, user, spec, n, user, target, at);
+    case "ally":
+      return forOne(ctx, user, spec, n, target ?? user, target, at);
     case "allies": {
       // A call to its own side (a Pack Leader's Howl): every ally it reaches is Frenzied for so many attacks.
       const frenzy = effectOf(spec, "frenzy");
@@ -1861,12 +1853,22 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       const hexes =
         reach.spread === "rain"
           ? at ? rainHexes(state, user.pos, at, lean) : []
+          : reach.spread === "stars"
+            ? at ? constellationHexes(state, user, at) : []
           : reach.spread === "wall"
             ? at && !sameHex(at, user.pos) ? wallHexes(state, user.pos, at) : []
             : (spreadOn(state, reach.spread, user.pos, at, lean) ?? []);
       const keys = new Set(hexes.map(posKey));
       for (const e of spec.effects) {
         if (e.kind === "weather") makeWeather(ctx, e.weather, hexes, user, spec.id);
+        // The links pass harmlessly over the user's side; every foe on one (or on the star) is struck once and lit, however many cross it.
+        else if (e.kind === "starStrike") {
+          const rolled = rollDamage(ctx, user, n.dice);
+          for (const victim of foesOf(state, user).filter((u) => caught(u, keys))) {
+            damage(ctx, victim, rolled.total, { ...n.blow, dice: rolled });
+            if (!victim.down) addCondition(ctx, victim, "guiding_light", e.guide);
+          }
+        }
         // An omen, not a blow: no roll and no save, and only the other side reads it.
         else if (e.kind === "mark") for (const foe of foesOf(state, user).filter((u) => caught(u, keys))) addCondition(ctx, foe, e.condition, e.rounds);
         else if (e.kind === "unholy") {

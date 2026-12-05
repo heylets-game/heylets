@@ -11,8 +11,8 @@ import type { RollRange } from "./rules";
 import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
-import { SPLASH_SHARE, type EnemyStrike, type Tactic } from "./kit";
-import type { Condition, FieldKind, SurfaceKind, WeatherKind } from "./types";
+import { SPLASH_SHARE, type EnemyStrike, type SummonCall, type Tactic } from "./kit";
+import type { Condition, FieldKind, ShantyKind, SurfaceKind, WeatherKind } from "./types";
 import type { StatKey } from "@gantt-quest/core";
 
 /** An ability, as useAbility carries it out. */
@@ -39,8 +39,10 @@ export interface AbilitySpec {
  * allies (decision R6): ground it leaves hurts whoever stands on it all the same. Nobody `away` is ever caught.
  */
 export type Reach =
-  /** Nobody but its user, or nobody at all (a field round it, a dive, a strike at the ship). */
+  /** Nobody but its user, or nobody at all (a field round it, a dive, a strike at the ship, a call for help). */
   | { kind: "self" }
+  /** One of its user's side (`range` away at most), or its user if none is named: what it does is for them. */
+  | { kind: "ally"; range: number }
   /** Every ally of its user standing in the fight within `range`, itself left out: heard round corners, needing no line (alliesReached). */
   | { kind: "allies"; range: number }
   /** One target, `range` away at most: by hand if `melee`, after a leap to beside them first if `leap`. */
@@ -63,17 +65,14 @@ export type Reach =
    */
   | { kind: "spread"; spread?: Spread; catches: "foes" | "own" | "all" }
   /**
-   * Hexes alone (`spread`, a rain's: weather.ts rainHexes, or a wall's: wallHexes), landing on nobody: what it does is laid on them, or on
+   * Hexes alone (`spread`, a rain's: weather.ts rainHexes, a wall's: wallHexes, or a constellation's: stars.ts
+   * constellationHexes), landing on nobody: what it does is laid on them, or on
    * whoever stands there, by its effects, with no roll and no save.
    */
-  | { kind: "hexes"; spread?: Spread | "rain" | "wall" }
+  | { kind: "hexes"; spread?: Spread | "rain" | "wall" | "stars" }
   /** A dash `range` hexes long through everyone in the way, its user coming to rest beyond (dashWay). */
-  | { kind: "dash"; range: number }
-  /**
-   * For now, a hero's ability not yet moved onto these shapes: its kind's own code (combat.ts ABILITY_KINDS), true if it
-   * landed. It goes once every kind is moved (docs/combat-effects-design.md phase 2).
-   */
-  | { kind: "heroKind"; run(wasUnseen: boolean): boolean };
+  | { kind: "dash"; range: number };
+
 
 /** How an ability lands on each it reaches. */
 export type Landing =
@@ -165,6 +164,54 @@ export type Effect =
   | { kind: "unholy"; water: number; fire: number }
   /** Everyone of its user's side on its hexes healed by one roll (Numbers `heals`), the fallen got up with it; then water left for `water` rounds (Revitalizing Splash). */
   | { kind: "mendSplash"; water: number }
+  /** Every foe on its hexes struck by one roll of its damage, with no roll to hit and no save, and lit for `guide` (the Constellation). */
+  | { kind: "starStrike"; guide: number }
+  /** Every lit foe struck by one roll of its damage, the lights put out first (New Moon: stars.ts litFoes). */
+  | { kind: "newMoon" }
+  /** Help called to the hex aimed at (summon.ts summonCall). */
+  | { kind: "callAlly"; call: SummonCall; calls?: Tactic["calls"] }
+  /** A course charted to the hex aimed at, for `rounds`: the mark, and movement toward it for its user's side. */
+  | { kind: "chart"; rounds: number }
+  /** Healed by its user's heal (Numbers `healAmount`), `wet` more standing in water; `echo`: the same heal again as their next `echo` turns start. */
+  | { kind: "mend"; wet?: number; echo?: number }
+  /** Every other ally beside the one it is for healed by `base`, grown (`growth`: how much of the growth it keeps). */
+  | { kind: "ripple"; base: number; growth?: number }
+  /** Every ally within `range` of its user healed by its heal. */
+  | { kind: "soothe"; range: number }
+  /** Every foe beside the one it is for struck by one roll of its damage and lit for `guide`; then the North Star on them for `rounds`, its Burning at `tick`. */
+  | { kind: "northStar"; rounds: number; guide: number; tick?: number }
+  /** Its heal again each turn for `rounds` (Aqueous Regeneration). */
+  | { kind: "regen"; rounds: number }
+  /** The North Star on the one it is for, for `rounds`, its Burning at `tick` (St. Elmo's Fire). */
+  | { kind: "starlit"; rounds: number; tick?: number }
+  /** Its user Poisoned for `rounds` (Drink Deeply). */
+  | { kind: "sicken"; rounds: number }
+  /** A shield on its user, `perFoePct` percent more of it for each foe beside them (Stand Strong). */
+  | { kind: "standStrong"; shield: number; perFoePct: number }
+  /** Coral Armor on the one it is for. */
+  | { kind: "coralArmor"; rounds: number; defence: number; thorns: number }
+  /** A shanty struck up by its user (song.ts), what it does for those who join it as `song`. */
+  | { kind: "shanty"; shanty: ShantyKind; song?: Tactic["song"] }
+  /** A condition round its user (`heal`: what it heals by). */
+  | { kind: "aura"; condition: Condition; rounds: number; heal?: number }
+  /** Inspired, for `uses` rolls. */
+  | { kind: "steady"; uses: number }
+  /** `n` more movement for each AP, now for one mid-turn, else on their next. */
+  | { kind: "tailwind"; n: number }
+  /** A shield on every ally within `range` of its user (itself too), more standing in water. */
+  | { kind: "shieldAllies"; range: number; shield: number; water?: number; waterPct?: number }
+  /** Every debuff lifted off the one it is for (engine.ts DEBUFFS). */
+  | { kind: "cleanse" }
+  /** Every debuff lifted, and the ground that hinders cleared between its user and them (Show the Way). */
+  | { kind: "clearWay" }
+  /** Every foe within `range` of its user Taunted by them for `rounds`. */
+  | { kind: "taunt"; range: number; rounds: number }
+  /** Every ally within `range` of its user Rallied for `rounds`, `pct` percent more to their next harm. */
+  | { kind: "rally"; range: number; rounds: number; pct: number }
+  /** Every ally within `range` of its user Unseen for `rounds`. */
+  | { kind: "hide"; range: number; rounds: number }
+  /** Bombs put in the pack of the one it is for, thrown with its user's numbers (Contraband). */
+  | { kind: "smuggle"; rounds: number; bombs: number }
   /** It goes under and comes up across the ship (voyage.ts diveSpot). */
   | { kind: "dive" }
   /** The ground round it shakes by its damage, and heaves again by `aftershock` as its next turn begins (weather.ts makeQuake). */
@@ -253,6 +300,32 @@ export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): Abi
   if (t.curse) effects.push({ kind: "curse", condition: "drowning_curse", rounds: t.curse.rounds });
   if (t.blackSpot) effects.push({ kind: "curse", condition: "black_spot", rounds: t.blackSpot.rounds });
   if (t.blink) effects.push({ kind: "blink", range: t.blink.range, ...(t.blink.carry ? { carry: true } : {}) });
+  // The one-offs.
+  if (t.constellation) effects.push({ kind: "starStrike", guide: t.guide ?? 0 });
+  if (t.newMoon) effects.push({ kind: "newMoon" });
+  if (t.summon) effects.push({ kind: "callAlly", call: t.summon, ...(t.calls ? { calls: t.calls } : {}) });
+  if (t.chart) effects.push({ kind: "chart", rounds: t.chart.rounds });
+  // For one of its own side, in this order.
+  if (def.heal && !t.soothe) effects.push({ kind: "mend", ...(t.regen ? { wet: t.regen.water } : {}), ...(t.echo ? { echo: t.echo } : {}) });
+  if (t.ripple) effects.push({ kind: "ripple", base: t.ripple, ...(t.besideGrowth !== undefined ? { growth: t.besideGrowth } : {}) });
+  if (t.soothe) effects.push({ kind: "soothe", range: t.soothe.range });
+  if (t.northStar) effects.push({ kind: "northStar", rounds: t.northStar.rounds, guide: t.guide ?? 0, ...(t.starlitTick !== undefined ? { tick: t.starlitTick } : {}) });
+  if (t.regen) effects.push({ kind: "regen", rounds: t.regen.rounds });
+  if (t.starlit) effects.push({ kind: "starlit", rounds: t.starlit, ...(t.starlitTick !== undefined ? { tick: t.starlitTick } : {}) });
+  if (t.sicken) effects.push({ kind: "sicken", rounds: t.sicken });
+  if (t.standStrong) effects.push({ kind: "standStrong", shield: t.standStrong.shield, perFoePct: t.standStrong.perFoePct });
+  if (t.armor) effects.push({ kind: "coralArmor", rounds: t.armor.rounds, defence: t.armor.defence, thorns: t.armor.thorns });
+  if (t.shanty) effects.push({ kind: "shanty", shanty: t.shanty, ...(t.song ? { song: t.song } : {}) });
+  if (t.aura) effects.push({ kind: "aura", condition: t.aura.kind, rounds: t.aura.rounds, ...(t.aura.heal ? { heal: t.aura.heal } : {}) });
+  if (t.steady) effects.push({ kind: "steady", uses: t.steady });
+  if (t.tailwind) effects.push({ kind: "tailwind", n: t.tailwind });
+  if (t.shield) effects.push({ kind: "shieldAllies", range: t.shield.range, shield: t.shield.shield, ...(t.shield.water !== undefined ? { water: t.shield.water } : {}), ...(t.shield.waterPct !== undefined ? { waterPct: t.shield.waterPct } : {}) });
+  if (t.cleanse) effects.push({ kind: "cleanse" });
+  if (t.clearWay) effects.push({ kind: "clearWay" });
+  if (t.taunt) effects.push({ kind: "taunt", range: t.taunt.range, rounds: t.taunt.rounds });
+  if (t.rally) effects.push({ kind: "rally", range: t.rally.range, rounds: t.rally.rounds, pct: t.rally.pct });
+  if (t.hide) effects.push({ kind: "hide", range: t.hide.range, rounds: t.hide.rounds });
+  if (t.smuggle) effects.push({ kind: "smuggle", rounds: t.smuggle.rounds, bombs: t.smuggle.bombs });
   // Its user, once it is done.
   if (def.selfEffect) effects.push({ kind: "self", inflict: def.selfEffect });
   if (t.stride) effects.push({ kind: "stride", hexes: t.stride });

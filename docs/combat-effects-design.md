@@ -192,11 +192,15 @@ side's rule passed in until phase 3 settles R4. Then move one kind of ability at
    `abilityArea` shows too). A chorus and a wave's sweep are effects. Every area catches foes only (R6); `catches: "all"`
    is there for an ability that says it catches allies too. Weather (Fortify's wall too), Red Sky, Unholy Waters and
    Revitalizing Splash are done as well: a `hexes` reach, landing on nobody, with each as an effect on its hexes.
-5. `useSupport`, split into its effects (heal, ripple, soothe, shield, rally, hide, cleanse, tailwind, shanty, aura, …).
-6. The one-offs as `special`: constellation, new moon, chart, blink, summon, overwhelm, bind and crate.
+5. ~~`useSupport`, split into its effects (heal, ripple, soothe, shield, rally, hide, cleanse, tailwind, shanty, aura, …).~~
+6. ~~The one-offs as `special`: constellation, new moon, chart, blink, summon, overwhelm, bind and crate.~~
 
-After this phase `resolveAbility` and `enemyAct` are thin wrappers over `useAbility`, `ABILITY_KINDS` is gone, and so is
-`enemyAttack`.
+Done. `resolveAbility` and `enemyAct` are thin wrappers over `useAbility`, and `enemyAttack`, `useSupport` and every
+other `use*` are gone. What a hero's tactic does is all effects: the one-offs are effects of their own (`starStrike`,
+`newMoon`, `callAlly`, `chart`, `blink`, `overwhelm`, `bind`) rather than one `special`, and a blow at a crate is the
+single reach's. An ability for one (its user, or an ally: the `self` and `ally` reaches) does its effects in one fixed
+order (combat.ts `SELF_STEPS`), either side's. `ABILITY_KINDS` stays only to say which reach a hero's tactic has, until
+phase 5 writes the reach into the data.
 
 ### Phase 3: converge (changes fights, one decision a commit)
 
