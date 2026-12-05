@@ -73,6 +73,8 @@ export interface Character {
   /** The pub meal they last ate and the UTC day they ate it: its perks last that day (fedBy, mealBonus). */
   meal?: string | null;
   meal_day?: string | null;
+  /** The highest tier of island they have helped clear (world zone/clearing.ts): the shops stock gear of it. Absent from an older server. */
+  island_tier?: number;
 }
 
 export interface InventoryItem {

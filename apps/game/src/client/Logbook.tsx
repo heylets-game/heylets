@@ -1,5 +1,6 @@
 // The logbook: your hero, written up in an open book. The left-hand page is
-// who they are (level, experience, what their gear adds up to); the
+// who they are (level, experience, what their gear adds up to, the highest
+// tier of island they have cleared); the
 // right-hand page turns with the ribbons down its edge: Stats, where points
 // are spent, and Skills, what the weapon in hand can do and the class
 // abilities slotted on top, and the Bestiary, every enemy they have met
@@ -140,6 +141,9 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
           )}
           <dl className="book-totals">
             <div title="Hit points when you set out"><dt>Hit points</dt><dd>{maxHpFor(stats, c.level, loadout.extras)}</dd></div>
+            <div title="The highest tier of island you have helped clear: in the fight that cleared it, never down there. The shops stock gear of this tier.">
+              <dt>Highest island</dt><dd>Tier {c.island_tier ?? 1}</dd>
+            </div>
           </dl>
           {cls && <p className="book-note"><em>{cls.blurb}</em></p>}
           {error && <p className="book-error">{error}</p>}
