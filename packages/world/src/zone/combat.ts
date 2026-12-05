@@ -1000,18 +1000,20 @@ const saveDc = saveDcOf;
 export const FIGHTS_ONLY = "That is for a fight.";
 
 /**
- * The conditions an ability leaves on a target. `hit`: how its roll to hit landed, when it had one: a weak hit asks for
- * no save, and leaves only what the ability says one does (`byHit`). `saved`: how the target's save against its blast
- * came out, when there was one: otherwise it saves now, if the ability leaves anything to save against.
+ * The conditions an ability leaves on a target: first what it leaves with no save (`targetEffect`, `byHit`), then what
+ * the target saves against (`saveOr`, `bySave`), as an enemy's blow does. `hit`: how its roll to hit landed, when it
+ * had one: a weak hit asks for no save, and leaves only what the ability says one does (`byHit`). `saved`: how the
+ * target's save against its blast came out, when there was one: otherwise it saves now, if the ability leaves anything
+ * to save against.
  */
 function afflict(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, how: { hit?: Landed; saved?: Landed } = {}): void {
   if (target.down) return;
+  inflictAll(ctx, target, hitLeaves(unit, def, how.hit ?? how.saved ?? "full"), unit);
   const effect = savesAgainst(def.saveOr, def.bySave);
-  if (effect && how.hit !== "weak") {
+  if (effect && how.hit !== "weak" && !target.down) {
     const saved = how.saved ?? landing(saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { against: effect, by: unit.id }));
     inflictAll(ctx, target, saveLeaves(unit, def, saved), unit);
   }
-  inflictAll(ctx, target, hitLeaves(unit, def, how.hit ?? how.saved ?? "full"), unit);
 }
 
 /** What `tactic` grows ground of `kind` it lays by (Tactic `ground`), unless its `groundKinds` leave that kind out. */
@@ -1083,6 +1085,8 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
   }
   const dealt = land(ctx, target, rolled, landed, by, { actor: unit.id, what: def.id });
   drainInto(ctx, unit, dealt, def.drain, def.id);
+  // A retort bites back before the blow leaves anything, as it does on an enemy's blow.
+  if (melee && gotThrough(landed)) thorns(ctx, unit, target);
   afflict(ctx, unit, def, target, tactic.saved ? { saved: landed } : { hit: landed });
   if (!gotThrough(landed)) return false;
   if (tactic.guide && !target.down && (!tactic.guideSave || !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok)) addCondition(ctx, target, "guiding_light", tactic.guide);
@@ -1096,7 +1100,6 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
     const spray = damageRange(unit, def, tactic.spray, tactic.besideGrowth);
     splashAround(ctx, unit.side, target, { roll: () => rollDamage(ctx, unit, spray), blow: { actor: unit.id, what: def.id }, minGap: 0 });
   }
-  if (melee) thorns(ctx, unit, target);
   // On a big one, what it leaves goes on the hex of it nearest the one who struck.
   const struck = nearOf(target, unit.pos);
   if (tactic.ignites) ignite(ctx, struck, unit.id, abilityGround(unit, def.id, tactic, "fire"));
