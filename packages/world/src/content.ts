@@ -2,7 +2,6 @@
 // enemies. Data only; the fights on the tiles (zone/) give it meaning.
 
 import type { StatKey } from "@gantt-quest/core";
-import type { ScaleRate } from "./zone/rules";
 import type { Drain } from "./zone/unless";
 import type { SurfaceKind } from "./zone/types";
 
@@ -431,12 +430,11 @@ export interface EnemyDef {
 
 /**
  * A passive that bites back: whoever lands a blow on its bearer up close takes `damage` (at tier 1, grown with the
- * bearer's tier at `scale`, rules.ts SCALE_RATES, then turned into a range as an ability's is), told as `name`.
+ * bearer's tier as an ability's is, rules.ts scaled, then turned into a range as an ability's is), told as `name`.
  */
 export interface Retort {
   name: string;
   damage: number;
-  scale?: ScaleRate;
   /** What it says on the enemy's card. */
   blurb: string;
 }

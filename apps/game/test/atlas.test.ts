@@ -68,7 +68,7 @@ describe("a crew's chart", () => {
     const zone = (await getZoneRow(db, a.code))!;
     expect(zone).toMatchObject({ kind: "atlas", crew_id: CREW, node, status: "open" });
     const options = JSON.parse(zone.options_json) as ZoneOptions;
-    expect(options).toMatchObject({ rings: 1, tier: 1, party: 2, name: atlasNodeById(atlasSeed(CREW), node)!.name });
+    expect(options).toMatchObject({ rings: 1, tier: 0, party: 2, name: atlasNodeById(atlasSeed(CREW), node)!.name });
 
     const b = await went(node, CREW, "bo", 4);
     expect(b).toEqual({ code: a.code, fresh: false });

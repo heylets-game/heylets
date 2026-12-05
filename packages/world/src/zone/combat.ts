@@ -20,7 +20,7 @@ import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
 import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type Reach } from "./spec";
 import type { KinCall } from "./enemyabilities";
-import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
+import { HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
 import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
@@ -255,13 +255,13 @@ export const KNOCK_DAMAGE = 2.5;
 /**
  * `base` (a fall's or a knock's) grown by whoever caused it, `by`: a hero by `stat`, what they moved it with (an
  * ability's own stat, Strength for a Shove, and Strength if not said), STAT_GROWTH of it a point, as an ability's damage
- * grows; an enemy with its tier, as its blows do (rules.ts scaled, DEFAULT_SCALE); nobody (a jump, ground giving way)
+ * grows; an enemy with its tier, as its blows do (rules.ts scaled); nobody (a jump, ground giving way)
  * with the map's tier, the same way.
  */
 export function forceDamage(state: ZoneState, base: number, by: string | null, stat?: StatKey): number {
   const who = by ? unitById(state, by) : undefined;
   if (who?.side === "hero" && who.stats) return base * (1 + STAT_GROWTH * Math.max(0, statOf(who, stat ?? "str")));
-  return scaled(base, DEFAULT_SCALE, who?.side === "enemy" ? unitTier(who) : state.options.tier);
+  return scaled(base, who?.side === "enemy" ? unitTier(who) : state.options.tier);
 }
 
 /** What a save to catch the edge is rolled against when nothing says otherwise: a thrown thing, the ground giving way. */

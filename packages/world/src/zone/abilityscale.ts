@@ -11,7 +11,7 @@ import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import type { StatKey } from "@gantt-quest/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
 import { SMUGGLED, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
-import { SCALE_RATES, STAT_GROWTH, rangeFor, statOf, type RollRange, type ScaleRate } from "./rules";
+import { STAT_GROWTH, rangeFor, statOf, type RollRange } from "./rules";
 import type { GroundPower, Landed, Unit } from "./types";
 import { effectOf, type Effect } from "./spec";
 import { GROUND } from "./surfaces";
@@ -67,12 +67,12 @@ interface ScaleBase {
 }
 
 /**
- * One way an ability grows. Either by a share of the number it grows, for every point over `from` (`share`: a
- * rate by name, as an enemy's ability grows with tier, or a share outright: 0.1 is a tenth more per point), as damage,
+ * One way an ability grows. Either by a share of the number it grows, for every point over `from` (`share`: 0.1
+ * is a tenth more per point), as damage,
  * heals and shields do (kit.ts growsWith); or, for what starts from nothing, by `add` for every `per` points over `from`.
  * Nothing that goes on a d20 grows (rules.ts HERO_ROLLS).
  */
-export type AbilityScale = ScaleBase & ({ share: ScaleRate | number; add?: never; per?: never } | { add: number; per?: number; share?: never });
+export type AbilityScale = ScaleBase & ({ share: number; add?: never; per?: never } | { add: number; per?: number; share?: never });
 
 /** How much `unit` has of what a scale grows with. */
 export function sourceOf(unit: Pick<Unit, "stats" | "level">, by: ScaleSource): number {
@@ -91,7 +91,7 @@ export function growthOf(scale: AbilityScale, unit: Pick<Unit, "stats" | "level"
   const points = countOf(unit, scale.by) - (scale.from ?? 0);
   const n =
     scale.share !== undefined
-      ? base * (typeof scale.share === "number" ? scale.share : SCALE_RATES[scale.share]) * points
+      ? base * scale.share * points
       : scale.add * Math.floor(points / Math.max(1, scale.per ?? 1));
   return Math.min(scale.atMost ?? Infinity, Math.max(scale.atLeast ?? -Infinity, n));
 }

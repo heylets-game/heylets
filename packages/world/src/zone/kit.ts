@@ -12,7 +12,7 @@ import type { AbilitySpec, Effect } from "./spec";
 import { BLINK_AP } from "../gearstats";
 import { passiveDefs } from "../gear";
 import { modsOf } from "./mods";
-import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, scaled, type RollRange, type ScaleRate } from "./rules";
+import { HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, scaled, type RollRange } from "./rules";
 import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
 
 /**
@@ -1037,7 +1037,7 @@ export const ENEMY_SAVE_DC = 11;
 export const strikeDc = (strike: { potency: number }): number => ENEMY_SAVE_DC + strike.potency;
 
 /**
- * How an enemy grows with its tier, past what its abilities do (rules.ts SCALE_RATES): a straight line, the same
+ * How an enemy grows with its tier, past what its abilities do (rules.ts TIER_GROWTH): a straight line, the same
  * amount added every tier past the first, with no top, to keep pace with heroes in gear of the same tier (gearstats.ts
  * gearRating). What goes on a d20 or is rolled against (its Defence, saves and potency) never grows, as a hero's never
  * does (rules.ts HERO_ROLLS).
@@ -1080,12 +1080,12 @@ export function abilityStrikes(ids: readonly string[], tier: number, more = 0): 
 const strikeMemo = new Map<string, { def: EnemyAbilityDef; strike: EnemyStrike }>();
 
 /** What each stack of Bleeding or Burning an enemy of this tier leaves takes a turn: grown as its blows are, so it keeps up with heroes' HP. */
-export const enemyTick = (kind: StackingEffect, tier: number, rate: ScaleRate = DEFAULT_SCALE): number => Math.max(1, Math.round(scaled(EFFECT_TICK[kind], rate, tier)));
+export const enemyTick = (kind: StackingEffect, tier: number): number => Math.max(1, Math.round(scaled(EFFECT_TICK[kind], tier)));
 
 /** What an enemy's ability leaves, at this tier: as many stacks as it says, each taking more a turn (enemyTick). Anything but Bleeding and Burning is as written. */
-function grownLeft(left: Inflict | undefined, rate: ScaleRate | undefined, tier: number): Inflict | undefined {
+function grownLeft(left: Inflict | undefined, tier: number): Inflict | undefined {
   if (!left || !isStacking(left.effect)) return left;
-  const tick = enemyTick(left.effect, tier, rate);
+  const tick = enemyTick(left.effect, tier);
   return tick === EFFECT_TICK[left.effect] ? left : (Object.freeze({ ...left, tick }) as Inflict);
 }
 
@@ -1100,12 +1100,12 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
   const quake = of("quake");
   const burst = a.reach.kind === "around" || !!quake;
   // What it does is as written; the numbers that grow with tier are worked out here.
-  const heal = mend ? Object.freeze(rangeFor(scaled(mend.hp, a.scales?.heal ?? DEFAULT_SCALE, tier))) : undefined;
-  const hull = ship ? Object.freeze(rangeFor(scaled(ship.hp, a.scales?.damage ?? DEFAULT_SCALE, tier))) : undefined;
-  const left = (what: Inflict | undefined) => grownLeft(what, a.scales?.tick, tier);
+  const heal = mend ? Object.freeze(rangeFor(scaled(mend.hp, tier))) : undefined;
+  const hull = ship ? Object.freeze(rangeFor(scaled(ship.hp, tier))) : undefined;
+  const left = (what: Inflict | undefined) => grownLeft(what, tier);
   const leftBy = (by: ByLanding): ByLanding => Object.freeze(Object.fromEntries((Object.entries(by) as [keyof ByLanding, Inflict | Inflict[]][]).map(([k, v]) => [k, [v].flat().map((x) => left(x)!)])));
   const saveOr = left(a.saveOr);
-  const aftershock = quake ? Object.freeze({ dice: Object.freeze(rangeFor(edgedDamage(scaled(quake.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier), edge))), saveOr: left(quake.aftershock.saveOr) }) : undefined;
+  const aftershock = quake ? Object.freeze({ dice: Object.freeze(rangeFor(edgedDamage(scaled(quake.aftershock.damage, tier), edge))), saveOr: left(quake.aftershock.saveOr) }) : undefined;
   const harmless = a.damage <= 0;
   const cost = a.cost ?? ACTION_AP;
   const cooldown = a.cooldown ?? 0;
@@ -1116,7 +1116,7 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
     name: a.name,
     range,
     burst,
-    dice: Object.freeze(rangeFor(edgedDamage(scaled(a.damage, a.scales?.damage ?? DEFAULT_SCALE, tier), edge))),
+    dice: Object.freeze(rangeFor(edgedDamage(scaled(a.damage, tier), edge))),
     harmless,
     potency: a.potency + edge,
     saveOr,
@@ -1136,7 +1136,7 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
 }
 
 /** What an enemy's retort (EnemyDef `retort`: a slime's Acid Armor) hurts with at this tier, with the edge (ENEMY_EDGE and the map's `more`) on it as on an ability's damage (edgedDamage). */
-export const retortDamage = (retort: Retort, tier: number, more = 0): RollRange => rangeFor(edgedDamage(scaled(retort.damage, retort.scale ?? DEFAULT_SCALE, tier), ENEMY_EDGE + more));
+export const retortDamage = (retort: Retort, tier: number, more = 0): RollRange => rangeFor(edgedDamage(scaled(retort.damage, tier), ENEMY_EDGE + more));
 
 /** What an enemy kind starts with, as abilityStrikes makes them. */
 export const enemyStrikes = (kind: string, tier: number, more = 0): EnemyStrike[] => abilityStrikes(ENEMIES[kind]?.abilities ?? [], tier, more);

@@ -1,5 +1,5 @@
 import { forceDamage, KNOCK_DAMAGE } from "./combat";
-import { DEFAULT_SCALE, STAT_GROWTH, scaled } from "./rules";
+import { STAT_GROWTH, scaled } from "./rules";
 import { describe, expect, it } from "vitest";
 import { posKey } from "@gantt-quest/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
@@ -116,8 +116,8 @@ describe("ground grown by its maker", () => {
     const state = { units: [bard, wolf], options: { tier: 5 } } as unknown as ZoneState;
     expect(forceDamage(state, KNOCK_DAMAGE, "bard", "int_stat")).toBeCloseTo(KNOCK_DAMAGE * (1 + STAT_GROWTH * 15));
     expect(forceDamage(state, KNOCK_DAMAGE, "bard")).toBeCloseTo(KNOCK_DAMAGE * (1 + STAT_GROWTH * 5));
-    expect(forceDamage(state, KNOCK_DAMAGE, "wolf")).toBeCloseTo(scaled(KNOCK_DAMAGE, DEFAULT_SCALE, 3));
-    expect(forceDamage(state, KNOCK_DAMAGE, null)).toBeCloseTo(scaled(KNOCK_DAMAGE, DEFAULT_SCALE, 5));
+    expect(forceDamage(state, KNOCK_DAMAGE, "wolf")).toBeCloseTo(scaled(KNOCK_DAMAGE, 3));
+    expect(forceDamage(state, KNOCK_DAMAGE, null)).toBeCloseTo(scaled(KNOCK_DAMAGE, 5));
   });
 
   it("a thrown flask grows with its thrower: its blast and the ground it leaves", () => {

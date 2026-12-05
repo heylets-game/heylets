@@ -8,19 +8,7 @@
 
 import type { Element, ByLanding, Inflict } from "../content";
 import type { Effect, Landing, Reach } from "./spec";
-import type { ScaleRate } from "./rules";
 import type { Spread } from "./geometry";
-
-/**
- * How each of an ability's numbers grows with its user's tier, by name (rules.ts SCALE_RATES: a share more for
- * every tier past the first). A number not named grows at rules.ts DEFAULT_SCALE.
- */
-export interface AbilityScales {
-  damage?: ScaleRate;
-  heal?: ScaleRate;
-  /** What each stack of Bleeding or Burning it leaves takes a turn (`saveOr`, `byHit`, `bySave`, an aftershock's). How many it leaves does not grow. */
-  tick?: ScaleRate;
-}
 
 /**
  * A call for more of its side (a `summon` effect): how many of what kind, the most it has out at once (none: no
@@ -104,8 +92,6 @@ export interface EnemyAbilityDef {
    * others: a harder blow that should be favoured for it has to have a higher weight. The same at every tier.
    */
   weight: number;
-  /** How its numbers grow with tier. */
-  scales?: AbilityScales;
 }
 
 /** How far an attack on every hero reaches out from the enemy making it, unless it says (`around`). */

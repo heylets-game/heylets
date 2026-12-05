@@ -103,27 +103,19 @@ export function rangeFor(amount: number, spread = RANGE_SPREAD): RollRange {
 }
 
 /**
- * How fast a number on an enemy's ability grows with its tier: its share more for every tier past the first
- * (SCALE_RATES). Growth is a straight line, as gear's is (gearstats.ts gearRating): the same amount added every tier,
- * that amount a share of the number at tier 1, so a strong blow stays stronger than a weak one at every tier.
+ * How fast every number on an enemy's abilities (damage, heals, what a stack of Bleeding or Burning takes a turn) grows
+ * with its tier: this share of the number at tier 1, added for every tier past the first. Growth is a straight line, as
+ * gear's is (gearstats.ts gearRating), so a strong blow stays stronger than a weak one at every tier. Set to keep pace
+ * with a hero's HP in common gear of the same tier: measured on 2026-12-01, it grows by about 44% of their tier-1 HP a
+ * tier (gearstats.ts GEAR_TUNING), so an enemy takes about as many blows to bring them down at every tier.
  */
-export type ScaleRate = "none" | "low" | "standard" | "high" | "extreme";
+export const TIER_GROWTH = 0.4;
 
 /**
- * What each rate adds, per tier past the first, as a share of the number at tier 1. "standard" is set to keep pace
- * with a hero's HP in common gear of the same tier: measured on 2026-12-01, it grows by about 44% of their tier-1 HP
- * a tier (gearstats.ts GEAR_TUNING), so an enemy takes about as many blows to bring them down at every tier.
+ * `base` (its tier-1 value) at `tier`, growing by TIER_GROWTH: 6 is 6 at tier 1, 27.6 at 10, 51.6 at 20. Tier 0 is a
+ * step below tier 1 (3.6 there), never below nothing.
  */
-export const SCALE_RATES: Record<ScaleRate, number> = { none: 0, low: 0.2, standard: 0.4, high: 0.6, extreme: 0.8 };
-
-/** The rate a number grows at when an ability does not say. */
-export const DEFAULT_SCALE: ScaleRate = "standard";
-
-/**
- * `base` (its tier-1 value) at `tier`, growing at `rate`: 6 at standard is 6 at tier 1, 27.6 at 10, 51.6 at 20. Tier 0
- * is a step below tier 1 (3.6 there), never below nothing.
- */
-export const scaled = (base: number, rate: ScaleRate, tier: number): number => Math.max(0, base * (1 + SCALE_RATES[rate] * (Math.max(0, tier) - 1)));
+export const scaled = (base: number, tier: number): number => Math.max(0, base * (1 + TIER_GROWTH * (Math.max(0, tier) - 1)));
 
 /**
  * What a hero's stats add to an ability's damage, heal or shield: this share of its base for every point. An ability that

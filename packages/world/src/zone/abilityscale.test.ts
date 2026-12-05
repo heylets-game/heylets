@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
 import { abilityStats, countOf, pooled, saveOrFor, scalesOf, summonHp, damageRange, healAmount, defaultScales, growthOf, grown, grownRange, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { AURAS, BLOCK, CONTRABAND_GROWTH, CONTRABAND_PRICE, DROWNED_CUTLASS, DROWNED_GUNNER, PICKPOCKET_GOLD, PICKPOCKET_GROWTH, SEA_TURTLE, TACTICS, WEATHER, growsWith, tacticOf } from "./kit";
-import { SCALE_RATES, STAT_GROWTH, rangeAverage, rangeFor } from "./rules";
+import { STAT_GROWTH, rangeAverage, rangeFor } from "./rules";
 
 const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
   stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5, ...over },
@@ -42,7 +42,7 @@ describe("how an ability grows", () => {
   });
 
   it("by a share of the number for every point over where it starts counting, a rate by name or outright", () => {
-    expect(growthOf({ what: "damage", by: "int_stat", share: "high" }, hero({ int_stat: 9 }), 10)).toBeCloseTo(10 * SCALE_RATES.high * 9);
+    expect(growthOf({ what: "damage", by: "int_stat", share: 0.6 }, hero({ int_stat: 9 }), 10)).toBeCloseTo(10 * 0.6 * 9);
     expect(growthOf({ what: "damage", by: "level", share: 0.1, from: 1 }, hero({}, 11), 6)).toBeCloseTo(6);
   });
 
