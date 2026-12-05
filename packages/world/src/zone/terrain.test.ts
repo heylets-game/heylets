@@ -11,7 +11,7 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { ENEMIES } from "../content";
 import type { Biome, Tile } from "../map";
 import { makeRng } from "../rng";
-import { FALL_DAMAGE, KNOCK_DAMAGE, abilityArea, checkAbility, checkCommon, edgeDc, forceDamage, leavesReach, moveLeft, push, shiftInto, shoveBonus, shoveDest } from "./combat";
+import { FALL_DAMAGE, KNOCK_DAMAGE, abilityArea, checkAbility, checkCommon, edgeDc, forceDamage, leavesReach, moveLeft, push, shiftInto, shoveBonus, shoveDest, slipsAway, strikesAsLeaving } from "./combat";
 import { strikeReaches } from "./ai";
 import { BY_HAND, ENEMY_ABILITIES, HIT } from "./enemyabilities";
 import { attackContext, defenceOf, type Ctx } from "./engine";
@@ -474,6 +474,23 @@ describe("a hex is one side's or the other's", () => {
     const off: ZoneEvent[] = [];
     must(fight(pair), { type: "move", by: "ann", unit: "ann", to: at(3, 6) }, off);
     expect(got(off, "reaction")).toEqual([]);
+  });
+
+  it("is foretold by strikesAsLeaving, which the move preview reads: an enemy with no blow by hand ready draws none", () => {
+    const beside = board();
+    hero(beside, "ann", "qa_paladin", at(5, 6));
+    const foe = enemy(beside, "bandit", at(6, 6));
+    const ready = fight(beside);
+    expect(slipsAway(unit(ready, "ann"), ready.encounter!.budgets.ann)).toBe(false);
+    expect(strikesAsLeaving(ready, unit(ready, foe.id), unit(ready, "ann"), at(5, 6), at(4, 6))).toBe(true);
+    // Every blow by hand it has is waiting: it lets her go, and the preview says so.
+    const waiting = fight(beside);
+    const bandit = unit(waiting, foe.id);
+    for (const s of enemyStrikes(bandit.kind, 1)) if (s.range === 1) bandit.cooldowns[s.id] = 3;
+    expect(strikesAsLeaving(waiting, bandit, unit(waiting, "ann"), at(5, 6), at(4, 6))).toBe(false);
+    const away: ZoneEvent[] = [];
+    must(waiting, { type: "move", by: "ann", unit: "ann", to: at(3, 6) }, away);
+    expect(got(away, "reaction")).toEqual([]);
   });
 
   it("is within reach of itself only for a friend: a helping hand reaches whoever shares it, and no swing or blast takes in the user's own hex", () => {

@@ -27,7 +27,7 @@
 // what is drawn while the answer is on its way.
 
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
-import { ALERT_RANGE, FLEE_RANGE, FREE_WALK, courseFor, hasCondition, leavesReach, moveLeft, pathIn, payMove, groundQuiet, sameHex, sees, watchedHexes, zoneReach, type Budget, type Unit, type ZoneEvent, type ZoneState, type ZoneView } from "@gantt-quest/world";
+import { ALERT_RANGE, FLEE_RANGE, FREE_WALK, courseFor, moveLeft, pathIn, payMove, groundQuiet, sameHex, sees, slipsAway, strikesAsLeaving, watchedHexes, zoneReach, type Budget, type Unit, type ZoneEvent, type ZoneState, type ZoneView } from "@gantt-quest/world";
 
 /** A walk shown before the server has made it. */
 export interface WalkAhead {
@@ -110,15 +110,10 @@ function mayStopAt(view: ZoneView, unit: Unit, pos: HexPos): boolean {
   return false;
 }
 
-/** Whether stepping from `from` to `next` leaves the reach of an enemy that could strike as the hero goes (combat.ts provoke). */
+/** Whether stepping from `from` to `next` leaves the reach of an enemy that would strike as the hero goes (combat.ts provoke). */
 function drawsBlow(view: ZoneView, unit: Unit, from: HexPos, next: HexPos, budget: Budget | null): boolean {
-  const enc = view.encounter;
-  if (!enc || !enc.order.includes(unit.id) || budget?.disengaged) return false;
-  return view.units.some(
-    (foe) =>
-      foe.side !== unit.side && !foe.down && enc.order.includes(foe.id) && leavesReach(view, foe, unit, from, next) &&
-      !enc.reacted.includes(foe.id) && !hasCondition(foe, "stunned") && !hasCondition(foe, "prone"),
-  );
+  if (slipsAway(unit, budget)) return false;
+  return view.units.some((foe) => strikesAsLeaving(asState(view), foe, unit, from, next));
 }
 
 /**

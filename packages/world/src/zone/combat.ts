@@ -50,23 +50,44 @@ export const leavesReach = (state: Pick<ZoneState, "map">, foe: Unit, walker: Un
   reaches(state.map, foe, walker, foe.pos, from) && !reaches(state.map, foe, walker, foe.pos, next);
 
 /**
+ * Whether `walker` can step out of anyone's reach this turn with no blow drawn: Disengaged (`budget`), unseen (nobody
+ * strikes at what they cannot see), or on Soft-Sole Sneaks (away without a sound, as if Disengaged).
+ */
+export const slipsAway = (walker: Unit, budget: Pick<Budget, "disengaged"> | null | undefined): boolean =>
+  !!budget?.disengaged || unseen(walker) || traitOf(walker, "light_step") > 0;
+
+/**
+ * An enemy's blow of opportunity: the first of its abilities that reaches a hex beside it, or undefined if it has none
+ * (one that only casts, or whose melee blows are all waiting). One that spreads (a cone, a sweep: a Haunt's Grave
+ * Grasp, a Great Bear's Rending Cleave) goes off whole, at whoever steps away: meant so.
+ */
+const enemyBlowOfOpportunity = (state: Pick<ZoneState, "options" | "units" | "encounter">, foe: Unit) =>
+  unitStrikes(state, foe).find((s) => s.range === 1 && !s.burst);
+
+/**
+ * Whether `foe` strikes at `walker` as it steps from `from` to `next`: it is in the fight with its reaction still to
+ * use, standing and awake, with a blow to strike with, and the step takes `walker` out of its reach. Leaves out what is
+ * down to the walker alone (slipsAway). The server's walk (provoke) and every client preview go by this.
+ */
+export function strikesAsLeaving(state: ZoneState, foe: Unit, walker: Unit, from: HexPos, next: HexPos): boolean {
+  const enc = state.encounter;
+  if (!enc || foe.side === walker.side || foe.down || !inFight(state, foe.id) || !inFight(state, walker.id)) return false;
+  if (enc.reacted.includes(foe.id) || has(foe, "stunned") || has(foe, "prone")) return false;
+  if (foe.side === "enemy" && !enemyBlowOfOpportunity(state, foe)) return false;
+  return leavesReach(state, foe, walker, from, next);
+}
+
+/**
  * Enemies within reach of `unit` that it is about to step out of reach of strike at it, if they still have
  * their reaction. Disengaged, it slips away untouched.
  */
 function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flush: () => void): void {
+  if (!ctx.state.encounter || !inFight(ctx.state, unit.id) || slipsAway(unit, budget)) return;
   const enc = ctx.state.encounter;
-  // Nobody strikes at what they cannot see.
-  // Soft-Sole Sneaks: away without a sound, as if Disengaged.
-  if (!enc || !inFight(ctx.state, unit.id) || budget?.disengaged || unseen(unit) || traitOf(unit, "light_step") > 0) return;
   for (const foe of ctx.state.units) {
     if (unit.down) return;
-    if (foe.side === unit.side || foe.down || !inFight(ctx.state, foe.id)) continue;
-    if (!leavesReach(ctx.state, foe, unit, unit.pos, next)) continue;
-    if (enc.reacted.includes(foe.id) || has(foe, "stunned") || has(foe, "prone")) continue;
-    // An enemy's blow of opportunity is the first of its abilities that reaches a hex beside it. One that spreads (a cone,
-    // a sweep: a Haunt's Grave Grasp, a Great Bear's Rending Cleave) goes off whole, at whoever steps away: meant so.
-    const blow = foe.side === "enemy" ? unitStrikes(ctx.state, foe).find((s) => s.range === 1 && !s.burst) : undefined;
-    if (foe.side === "enemy" && !blow) continue;
+    if (!strikesAsLeaving(ctx.state, foe, unit, unit.pos, next)) continue;
+    const blow = foe.side === "enemy" ? enemyBlowOfOpportunity(ctx.state, foe) : undefined;
     flush();
     enc.reacted.push(foe.id);
     ctx.events.push({ t: "reaction", id: foe.id, target: unit.id });

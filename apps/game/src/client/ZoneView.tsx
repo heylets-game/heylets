@@ -131,7 +131,8 @@ import {
   lootGroup,
   sharedLoot,
   checkLoot,
-  leavesReach,
+  slipsAway,
+  strikesAsLeaving,
   shiftInto,
   shoveDest,
   heldAgainst,
@@ -2855,13 +2856,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (got.cost === 0) return null;
     const from = near ? reach : far!;
     const path = pathIn(from, hover) ?? [];
-    // Enemies whose reach the way out of here leaves, and who still have a blow to answer it with. Unseen, nobody strikes.
+    // Enemies whose reach the way out of here leaves, and who would strike as the hero goes (by the server's own rule).
     const drawn = new Set<string>();
     let at = mover.pos;
-    if (!moverBudget.disengaged && !mover.conditions.some((c) => c.kind === "invisible")) {
+    if (!slipsAway(mover, moverBudget)) {
       for (const step of path) {
         for (const u of state.units) {
-          if (u.side !== mover.side && !u.down && enc.order.includes(u.id) && !enc.reacted.includes(u.id) && leavesReach(state, u, mover, at, step)) drawn.add(u.id);
+          if (strikesAsLeaving(asState(state), u, mover, at, step)) drawn.add(u.id);
         }
         at = step;
       }
