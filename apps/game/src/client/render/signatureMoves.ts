@@ -6,7 +6,7 @@
 // figure lab (FigureLab.tsx), where each one has a button of its own. A new one added here shows in both.
 
 import * as THREE from "three";
-import { ENEMY_ABILITIES, type EnemyAbilityDef, type FieldKind } from "@gantt-quest/world";
+import { ENEMY_ABILITIES, spreadOf, type EnemyAbilityDef, type FieldKind } from "@gantt-quest/world";
 import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, KRAKEN_LOOK, SLICES_APART, type Figure } from "./figures";
 import type { FxKind } from "./sprites";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths, type CrackOpts } from "./cracks";
@@ -2461,11 +2461,12 @@ function iceHand(): { hand: THREE.Group; curl(k: number): void; fade(o: number):
 
 /** How many rows long an enemy ability's cone is (its `spread`), if it has one. */
 function coneRows(def: EnemyAbilityDef | undefined): number | undefined {
-  return def?.spread?.shape === "cone" ? def.spread.rows : undefined;
+  const spread = spreadOf(def);
+  return spread?.shape === "cone" ? spread.rows : undefined;
 }
 
 /**
- * A Grave Grasp: how far its hand reaches (to the far row of its cone, EnemyAbilityDef `spread`), and the seconds the hand
+ * A Grave Grasp: how far its hand reaches (to the far row of its cone, its reach's `spread`), and the seconds the hand
  * takes to reach out, to close on what it caught, and to drag it back.
  */
 export const GRAVE_GRASP = { reach: HEX * ((coneRows(ENEMY_ABILITIES.grave_grasp) ?? 3) - 0.1), out: 0.28, close: 0.14, back: 0.55 };
@@ -2558,10 +2559,10 @@ function graveGrasp(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx
 }
 
 /**
- * An Ice Spear: how far it flies (to the end of its line, EnemyAbilityDef `spread`), how long it is, how high over its
+ * An Ice Spear: how far it flies (to the end of its line, its reach's `spread`), how long it is, how high over its
  * user's head it forms, and the seconds it takes to fly.
  */
-export const ICE_SPEAR = { reach: HEX * (ENEMY_ABILITIES.ice_spear?.spread?.shape === "line" ? ENEMY_ABILITIES.ice_spear.spread.length : 5), length: 2, over: 0.6, fly: 0.3 };
+export const ICE_SPEAR = { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 5))(spreadOf(ENEMY_ABILITIES.ice_spear)), length: 2, over: 0.6, fly: 0.3 };
 
 /**
  * A Haunt's Ice Spear: it rises and leans back with its arms raised high and drawn together (figures.ts HURL), and a
@@ -2710,7 +2711,7 @@ function frostFan(from: THREE.Vector3, ahead: THREE.Vector3, o: { reach: number;
 }
 
 /**
- * A Frost Breath: how far it reaches (to the far row of its cone, EnemyAbilityDef `spread`), how wide it spreads (a
+ * A Frost Breath: how far it reaches (to the far row of its cone, its reach's `spread`), how wide it spreads (a
  * three-row cone on hexes is a sixth of a turn), and how long the frost it lays stays and fades.
  */
 export const FROST_BREATH = { reach: HEX * ((coneRows(ENEMY_ABILITIES.frost_breath) ?? 3) - 0.05), spread: Math.PI / 3, hold: 0.7, fade: 0.9 };
@@ -2824,11 +2825,11 @@ function rimeBite(stage: MoveStage, ctx: MoveCtx) {
 }
 
 /**
- * An Ember Burst: how far its fire rolls out (just past every hero its reach away: EnemyAbilityDef `range`, ENEMY_BURST
+ * An Ember Burst: how far its fire rolls out (just past every hero its reach away: its reach's `range`, ENEMY_BURST
  * when not said), how long each ring takes, the seconds between them, and how bright its eyes and coat flare as it
  * gathers itself (`held`) and as it lets go (`flash`), back to their own over `fade` seconds (Figure.setGlow).
  */
-export const EMBER_BURST = { radius: HEX * (ENEMY_ABILITIES.ember_burst?.range ?? 2) + 0.5, life: 0.55, apart: 0.1, held: 2.4, flash: 4, fade: 0.7 };
+export const EMBER_BURST = { radius: HEX * ((r) => (r.kind === "around" ? r.range : 2))(ENEMY_ABILITIES.ember_burst.reach) + 0.5, life: 0.55, apart: 0.1, held: 2.4, flash: 4, fade: 0.7 };
 /** The scorched glow left on the ground round it. */
 const EMBER_SCORCH = "#3a1a10";
 

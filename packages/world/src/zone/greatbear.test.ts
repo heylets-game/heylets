@@ -43,8 +43,8 @@ function outcomes(events: ZoneEvent[], state: ReturnType<typeof use>["state"], e
 describe("a Great Bear", () => {
   it("cleaves, roars and shoves", () => {
     expect(ENEMIES.great_bear.abilities).toEqual(["rending_cleave", "thunderous_roar", "shove"]);
-    expect(ENEMY_ABILITIES.rending_cleave).toMatchObject({ name: "Rending Cleave", damage: 13, spread: { shape: "sweep", rows: 1 }, saveOr: { effect: "bleeding" } });
-    expect(ENEMY_ABILITIES.thunderous_roar).toMatchObject({ damage: 10, shape: "burst", cooldown: 3, saveOr: { effect: "reeling", amount: 2 } });
+    expect(ENEMY_ABILITIES.rending_cleave).toMatchObject({ name: "Rending Cleave", damage: 13, reach: { spread: { shape: "sweep", rows: 1 } }, saveOr: { effect: "bleeding" } });
+    expect(ENEMY_ABILITIES.thunderous_roar).toMatchObject({ damage: 10, reach: { kind: "around" }, cooldown: 3, saveOr: { effect: "reeling", amount: 2 } });
   });
 
   it("cleaves the three hexes in front of it: no roll to hit, full and Bleeding on a failed save, half and no wound on a good one", () => {

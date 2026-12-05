@@ -15,7 +15,7 @@
 // - "blow": at one target, by hand or from afar. Played as each blow is told (WorldRenderer.blow, attack). An enemy's
 //   retort (a slime's Acid Armor, biting back at whoever struck it) is one too, at whoever struck it.
 
-import { ENEMIES, ENEMY_ABILITIES } from "@gantt-quest/world";
+import { ENEMIES, ENEMY_ABILITIES, effectOf } from "@gantt-quest/world";
 import { SIGNATURE_MOVES, type SignatureMove } from "../render/signatureMoves";
 
 export type OwnRoute = "burst" | "at" | "dash" | "blow";
@@ -45,9 +45,11 @@ export function ownRoute(name: string, kind?: string, ability?: string): OwnRout
   if (RETORTS.has(name)) return "blow";
   const def = enemyAbilityNamed(name, kind, ability);
   if (!def) return null;
-  if (def.shape === "burst" || def.rally || def.field || def.summon) return "burst";
-  if (def.dash) return "dash";
-  const shape = def.spread?.shape;
+  const { reach } = def;
+  // Round its user: a burst, a quake, a call to its own side or for more of it, a field.
+  if (reach.kind === "around" || reach.kind === "allies" || effectOf(def, "quake") || effectOf(def, "field") || effectOf(def, "summon")) return "burst";
+  if (reach.kind === "dash") return "dash";
+  const shape = reach.kind === "spread" ? reach.spread?.shape : undefined;
   return shape === "cluster" || shape === "blast" || shape === "cone" || shape === "line" || (shape === "sweep" && !SIGNATURE_MOVES[def.id]?.sweeps) ? "at" : "blow";
 }
 

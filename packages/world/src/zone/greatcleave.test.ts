@@ -28,7 +28,7 @@ function swing(seed: number) {
 
 describe("a brute's Great Cleave", () => {
   it("does 11, waits 4 turns, and weighs twice what Beatdown does", () => {
-    expect(ENEMY_ABILITIES.great_cleave).toMatchObject({ damage: 11, cooldown: 4, spread: { shape: "sweep", rows: 2 } });
+    expect(ENEMY_ABILITIES.great_cleave).toMatchObject({ damage: 11, cooldown: 4, reach: { spread: { shape: "sweep", rows: 2 } } });
     expect(ENEMY_ABILITIES.beatdown.weight).toBeLessThan(ENEMY_ABILITIES.great_cleave.weight);
   });
 

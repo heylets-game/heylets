@@ -18,11 +18,11 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { tileAt } from "../map";
 import { alliesReached, dashWay, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
 import { has, unseen } from "./engine";
-import { HIGH_REACH, blast, covers, gap, inFight, meet, nearOf, reachFrom, reaches, sameHex, seesFor, span, strikes } from "./geometry";
+import { HIGH_REACH, blast, covers, gap, inFight, meet, nearOf, reachFrom, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
 import { SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
-import { specOfStrike } from "./spec";
+import { dashes, effectOf, spreadOf } from "./spec";
 import { diveSpot } from "../voyage/voyage";
 import type { Unit, ZoneState } from "./types";
 
@@ -119,7 +119,7 @@ function bestOf(look: Look, attack: EnemyStrike, candidates: Iterable<Candidate>
 }
 
 /** How far from the hex aimed at a clump or a blast covers: a clump (`cluster`) no further than one, a blast as far as it is wide. */
-const clumpRadius = (spread: EnemyStrike["kit"]["spread"]): number => (spread?.shape === "blast" ? spread.radius : spread?.shape === "cluster" ? 1 : 0);
+const clumpRadius = (spread: Spread | undefined): number => (spread?.shape === "blast" ? spread.radius : spread?.shape === "cluster" ? 1 : 0);
 
 /**
  * Every hex it could be aimed at from `from` that is round one of `spots` (`around` says which hexes that is for each: in
@@ -160,8 +160,8 @@ export const FRIENDLY_FIRE = 1.75;
  * does harm.
  */
 function burnsOwn(look: Look, attack: EnemyStrike, aim: Aim): number {
-  const ground = attack.kit.surface?.kind;
-  const { reach } = specOfStrike(attack);
+  const ground = effectOf(attack.spec, "ground")?.surface;
+  const { reach } = attack.spec;
   const catchesOwn = reach.kind === "spread" && reach.catches === "all" && !attack.harmless;
   if (!ground && !catchesOwn) return 0;
   return look.state.units.filter((u) => u.side === look.enemy.side && !u.down && (catchesOwn || harms(u, ground)) && aim.hexes.some((p) => covers(u, p))).length;
@@ -174,7 +174,8 @@ function burnsOwn(look: Look, attack: EnemyStrike, aim: Aim): number {
  */
 function spreadAims(look: Look, from: HexPos, attack: EnemyStrike, targets: readonly Unit[]): Aim[] | null {
   const { state, enemy } = look;
-  const { spread, dash } = attack.kit;
+  const spread = spreadOf(attack.spec);
+  const dash = dashes(attack.spec);
   if (!spread && !dash) return null;
   if (dash) {
     // A dash goes as straight as hexes lie toward its aim: aimed at each hex of the ring as far out as it reaches, it
@@ -204,7 +205,7 @@ function spreadAims(look: Look, from: HexPos, attack: EnemyStrike, targets: read
   }
   const out: Aim[] = [];
   for (const at of aims) {
-    const hexes = spreadHexes(state, attack.kit, from, at) ?? [];
+    const hexes = spreadHexes(state, attack.spec, from, at) ?? [];
     const caught = targets.filter((h) => hexes.some((p) => covers(h, p)));
     if (caught.length > 0) out.push({ at, caught, hexes });
   }
@@ -228,7 +229,7 @@ export function leapRisk(state: ZoneState, enemy: Unit, from: HexPos, land: HexP
 
 /** The heroes a burst from `pos` catches: everyone within its reach (`range`) it can see. */
 const caughtBy = (look: Look, pos: HexPos, attack: EnemyStrike, targets: readonly Unit[]): Unit[] =>
-  targets.filter((h) => gap(look.enemy, h, pos) <= attack.range && (!attack.def.sight || seesFor(look.state, look.enemy.side, ...meet(look.enemy, h, pos))));
+  targets.filter((h) => gap(look.enemy, h, pos) <= attack.range && (!(attack.spec.reach.kind === "around" && attack.spec.reach.sight) || seesFor(look.state, look.enemy.side, ...meet(look.enemy, h, pos))));
 
 /** What landing an ability on one of the other side is worth, whatever it does to them: the measure the other worths here are set against. */
 export const HIT_WORTH = 8;
@@ -245,8 +246,8 @@ export const PIT_WORTH = 30;
  */
 const strike: Behaviour = {
   furthest(attack) {
-    const { spread, dash } = attack.kit;
-    if (dash) return Math.max(attack.range, 1) + SLACK;
+    const spread = spreadOf(attack.spec);
+    if (dashes(attack.spec)) return Math.max(attack.range, 1) + SLACK;
     if (leaps(attack)) return attack.range + 1 + SLACK;
     if (!spread) return attack.range + HIGH_REACH + SLACK;
     switch (spread.shape) {
@@ -260,6 +261,9 @@ const strike: Behaviour = {
         return spread.rows + SLACK;
       case "line":
         return spread.length + SLACK;
+      // No enemy's is any other shape: one that was would be worth looking at from anywhere, never too short.
+      default:
+        return Infinity;
     }
   },
   reaches: (look, from, attack, targets) => {
@@ -280,7 +284,7 @@ const strike: Behaviour = {
           const hero = caught.find((h) => sameHex(h.pos, at)) ?? caught[0];
           // One that does no harm (Spin Web) is worth what it leaves on the ground, so it counts only the heroes caught who are
           // not standing in that ground already.
-          const ground = attack.kit.surface?.kind;
+          const ground = effectOf(attack.spec, "ground")?.surface;
           const hit = attack.harmless ? caught.filter((h) => !ground || !span(h).some((p) => look.state.surfaces[posKey(p)]?.kind === ground)) : caught;
           const worth = HIT_WORTH * (hit.length - FRIENDLY_FIRE * burnsOwn(look, attack, aim));
           if (worth <= 0) continue;
@@ -292,7 +296,7 @@ const strike: Behaviour = {
       for (const hero of targets) {
         if (!strikeReaches(look.state, look.enemy, from, attack, hero)) continue;
         // A blow that splashes counts for its share again for every other hero beside the one it is aimed at.
-        const beside = attack.kit.splash ? targets.filter((h) => h !== hero && hexDistance(h.pos, hero.pos) === 1).length : 0;
+        const beside = effectOf(attack.spec, "splash") ? targets.filter((h) => h !== hero && hexDistance(h.pos, hero.pos) === 1).length : 0;
         yield {
           target: hero,
           worth: HIT_WORTH * (1 + beside * SPLASH_SHARE),
@@ -373,7 +377,7 @@ export const FIELD_WORTH = 6;
  * near it the likelier it is; nothing with none near. Heroes it would reach are worth walking toward.
  */
 const fielded = (look: Look, from: HexPos, attack: EnemyStrike, targets: readonly Unit[]): Unit[] => {
-  const field = attack.kit.field;
+  const field = effectOf(attack.spec, "field");
   if (!field) return [];
   const onlySlows = field.slows && attack.harmless && !attack.saveOr;
   return targets.filter((h) => !(onlySlows && has(h, "slowed")) && gap(look.enemy, h, from) <= field.radius);
@@ -400,7 +404,7 @@ const summon: Behaviour = {
   riskFree: true,
   reaches: () => false,
   value(look, from, attack, targets) {
-    const call = attack.kit.summon;
+    const call = effectOf(attack.spec, "summon")?.call;
     if (!call || targets.length === 0) return null;
     const room = kinSpots(look.state, look.enemy, call, from).length;
     return room > 0 ? bestOf(look, attack, [{ target: null, worth: room * KIN_WORTH }]) : null;
@@ -416,7 +420,7 @@ export const HEAL_WORTH = 13;
 export const HURT_SHARE = 0.2;
 
 /**
- * A mending for its own side (EnemyAbilityDef `heal`, a Hedge Witch's Witches' Brew): weighed at every hex it could be
+ * A mending for its own side (a `heal` effect, a Hedge Witch's Witches' Brew): weighed at every hex it could be
  * thrown at that would land on one of its side who is hurt (HURT_SHARE; itself too), and worth HEAL_WORTH for each of
  * them it lands on. Nothing where none it would land on is hurt. It reaches none of the other side, so it is nothing to
  * walk toward by itself; but where it stands is weighed with the rest, so it will step to where it can reach a hurt ally.
@@ -424,14 +428,14 @@ export const HURT_SHARE = 0.2;
 const mend: Behaviour = {
   reaches: () => false,
   value(look, from, attack, targets) {
-    if (!attack.kit.heal || targets.length === 0) return null;
+    if (!effectOf(attack.spec, "heal") || targets.length === 0) return null;
     const { state, enemy } = look;
     const isHurt = (u: Unit) => u.maxHp - u.hp >= u.maxHp * HURT_SHARE;
     const hurt = state.units.filter((u) => u.side === enemy.side && !u.down && isHurt(u) && inFight(state, u.id));
     if (hurt.length === 0) return null;
     // Where it could land on one of them: their own hexes, and every hex as near to them as it spreads (a clump, `area`,
     // covers no hex further than one from the hex it is aimed at).
-    const wide = clumpRadius(attack.kit.spread);
+    const wide = clumpRadius(spreadOf(attack.spec));
     return bestOf(look, attack, function* (): Generator<Candidate> {
       for (const at of aimsNear(look, from, attack, hurt.flatMap((ally) => span(ally)), (spot) => blast(state.map, spot, wide))) {
         const mended = mendedBy(state, enemy, from, attack, at).filter(isHurt).length;
@@ -455,14 +459,14 @@ export function maxReach(attack: EnemyStrike): number | null {
 export const HULL_WORTH = 7;
 
 /**
- * A strike at the ship, not at anyone aboard (EnemyAbilityDef `hull`, a Kraken's Crushing Hold): worth HULL_WORTH, on a voyage that is not over, from where it is in reach of her deck (hullReach), and
+ * A strike at the ship, not at anyone aboard (a `hull` effect, a Kraken's Crushing Hold): worth HULL_WORTH, on a voyage that is not over, from where it is in reach of her deck (hullReach), and
  * only while one of the other side is in the fight. It is aimed at nobody.
  */
 const hull: Behaviour = {
   riskFree: true,
   reaches: () => false,
   value(look, from, attack, targets) {
-    if (!attack.kit.hull || targets.length === 0 || !hullReach(look.state, from, attack.range)) return null;
+    if (!effectOf(attack.spec, "hull") || targets.length === 0 || !hullReach(look.state, from, attack.range)) return null;
     return bestOf(look, attack, [{ target: null, worth: HULL_WORTH }]);
   },
 };
@@ -478,14 +482,14 @@ export function hullReach(state: ZoneState, from: HexPos, range: number): boolea
 export const DIVE_WORTH = 6;
 
 /**
- * Going under and coming up elsewhere (behaviour `dive`, EnemyAbilityDef `dive`): worth DIVE_WORTH while there is
+ * Going under and coming up elsewhere (behaviour `dive`, a `dive` effect): worth DIVE_WORTH while there is
  * someone to fight and somewhere free to come up. It goes nowhere near anyone, and harms nobody.
  */
 const dive: Behaviour = {
   riskFree: true,
   reaches: () => false,
   value(look, _from, attack, targets) {
-    if (!attack.kit.dive || targets.length === 0 || !diveSpot(look.state, look.enemy)) return null;
+    if (!effectOf(attack.spec, "dive") || targets.length === 0 || !diveSpot(look.state, look.enemy)) return null;
     return bestOf(look, attack, [{ target: null, worth: DIVE_WORTH }]);
   },
 };
@@ -499,7 +503,7 @@ export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hu
  * (a shove) is worth the drop behind them; and anything else is a strike, worth whoever it lands on.
  */
 export function behaviourOf(attack: EnemyStrike): Behaviour {
-  const spec = specOfStrike(attack);
+  const { spec } = attack;
   const does = (kind: string) => spec.effects.some((e) => e.kind === kind);
   if (does("frenzy")) return rally;
   if (does("field")) return field;

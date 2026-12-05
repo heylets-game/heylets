@@ -39,7 +39,7 @@ describe("a Cave Bat", () => {
   it("bites, and swoops", () => {
     expect(ENEMIES.bat.abilities).toEqual(["bat_bite", "fell_swoop"]);
     expect(ENEMY_ABILITIES.bat_bite.saveOr).toBeUndefined();
-    expect(ENEMY_ABILITIES.fell_swoop).toMatchObject({ name: "Fell Swoop", dash: true, range: 4, cooldown: 2, saveOr: { effect: "bleeding" } });
+    expect(ENEMY_ABILITIES.fell_swoop).toMatchObject({ name: "Fell Swoop", reach: { kind: "dash", range: 4 }, cooldown: 2, saveOr: { effect: "bleeding" } });
     expect(strikeAim(swoop())).toBe("hex");
   });
 

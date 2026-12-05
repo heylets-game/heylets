@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { effectOf } from "./spec";
 import { at, has, must, standEnemy as enemy, standHero, flatBoard, unit } from "../test/zoneBoard";
 import type { HexPos } from "@gantt-quest/core";
 import { makeRng } from "../rng";
@@ -45,7 +46,7 @@ describe("a Snow Bear's Blizzard Aura", () => {
   it("lasts 3 of its turns, a hex deep, waits 4 turns, and leaves Reeling 1 for a turn on a failed save", () => {
     expect(behaviourOf(blizzard)).toBe(BEHAVIOURS.field);
     expect(blizzard).toMatchObject({ cooldown: 4, harmless: false, saveOr: { effect: "reeling", turns: 1, amount: 1 } });
-    expect(blizzard.kit.field).toEqual({ rounds: 3, radius: 1, kind: "blizzard_aura" });
+    expect(effectOf(blizzard.spec, "field")).toEqual({ kind: "field", rounds: 3, radius: 1, field: "blizzard_aura" });
   });
 
   it("goes up round it and harms nobody yet", () => {

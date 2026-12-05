@@ -13,7 +13,7 @@ import type { Biome, Tile } from "../map";
 import { makeRng } from "../rng";
 import { FALL_DAMAGE, KNOCK_DAMAGE, abilityArea, checkAbility, checkCommon, edgeDc, forceDamage, leavesReach, moveLeft, push, shiftInto, shoveBonus, shoveDest } from "./combat";
 import { strikeReaches } from "./ai";
-import { ENEMY_ABILITIES } from "./enemyabilities";
+import { BY_HAND, ENEMY_ABILITIES, HIT } from "./enemyabilities";
 import { attackContext, defenceOf, type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
 import { HEX_DIRS, HEX_ROOM, HIGH_REACH, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, reachFrom, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
@@ -1448,7 +1448,7 @@ describe("the enemy uses the ground", () => {
     foe.abilities = [ability];
     return { state, foe: foe.id };
   }
-  const own = { id: "test_haymaker", name: "Haymaker", damage: 6, potency: 3, weight: 1 };
+  const own = { id: "test_haymaker", name: "Haymaker", reach: BY_HAND, lands: HIT, damage: 6, potency: 3, weight: 1 };
 
   it("plans its walk round what the ability it means to use costs: with a 3 AP blow it walks only as far as leaves 3", () => {
     ENEMY_ABILITIES.test_haymaker = { ...own, cost: 3 };

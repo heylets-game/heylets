@@ -46,6 +46,8 @@ import {
   mastSteps,
   boardingHexes,
   ENEMY_ABILITIES,
+  effectOf,
+  spreadOf,
   clusterHexes,
   retortDamage,
   unitTier,
@@ -1294,7 +1296,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           if (own === "burst" && view) return void view.burst(ev.id, ev.name, false, thenOn(() => {}), !!ev.again, centre, calls);
           // One thrown onto a clump of hexes (`area`: an Acid Splash, an Immolate) lands in the middle of the clump, not
           // on the hex it was aimed at, which is at one edge of it.
-          const spread = enemyAbilityNamed(ev.name, user?.kind, ev.what)?.spread;
+          const spread = spreadOf(enemyAbilityNamed(ev.name, user?.kind, ev.what));
           const area = spread?.shape === "cluster" ? spread.size : undefined;
           const clump = own === "at" && area && ev.at && user ? clusterHexes({ map: next.map }, user.pos, ev.at, area) : [];
           const middle = clump.length > 0 ? clump.map((p) => point(p, 0.05)).reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(clump.length) : aim;
@@ -1619,7 +1621,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const own = ev.actor && !(hit && ev.splash) && actor?.side === "enemy" && view?.ownsMove(ev.actor, what, ev.what) ? ownRoute(what, actor?.kind, ev.what) : null;
         // A retort (a slime's Acid Armor) from one that cannot play it (it has just been killed): the victim just flinches.
         // A field round an enemy biting whoever is in it (a Blizzard Aura) is the field's doing: nobody swings.
-        const fielded = actor?.side === "enemy" && !!enemyAbilityNamed(what, actor.kind, ev.what)?.field;
+        const fielded = actor?.side === "enemy" && !!effectOf(enemyAbilityNamed(what, actor.kind, ev.what), "field");
         const passive = (!mine && (ev.what === "coral_field" || ev.what === "coral_armor")) || fielded || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
         // Barbs out of armor (Barnacle Mail's Thorns) bite back at whoever struck its wearer: they burst out of the
         // wearer into the striker, and the wearer does not swing.

@@ -28,7 +28,7 @@ function board(heroes: HexPos[], allies: HexPos[]) {
 function thrown(state: ZoneState, cultist: Unit, targets: Unit[], own: Unit[]) {
   const use = BEHAVIOURS.strike.value({ state, enemy: cultist } as never, cultist.pos, immolate, targets);
   if (!use?.at) return null;
-  const hexes = spreadHexes(state, immolate.kit, cultist.pos, use.at)!;
+  const hexes = spreadHexes(state, immolate.spec, cultist.pos, use.at)!;
   const on = (us: Unit[]) => us.filter((u) => hexes.some((p) => covers(u, p))).length;
   return { heroes: on(targets), allies: on(own) };
 }
@@ -38,7 +38,7 @@ describe("Immolate's fire and the Cultist's own side", () => {
     // Where it throws with nobody of its own about; then an ally stands on one of those hexes, beside the hero.
     const alone = board([at(7, 6)], []);
     const use = BEHAVIOURS.strike.value({ state: alone.state, enemy: alone.cultist } as never, cultAt, immolate, alone.targets)!;
-    const spot = spreadHexes(alone.state, immolate.kit, cultAt, use.at!)!.find((p) => posKey(p) !== posKey(at(7, 6)))!;
+    const spot = spreadHexes(alone.state, immolate.spec, cultAt, use.at!)!.find((p) => posKey(p) !== posKey(at(7, 6)))!;
     const { state, cultist, targets, own } = board([at(7, 6)], [spot]);
     expect(thrown(state, cultist, targets, own)).toEqual({ heroes: 1, allies: 0 });
   });

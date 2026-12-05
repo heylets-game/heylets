@@ -40,7 +40,7 @@ describe("a Skeleton", () => {
     expect(ENEMIES.skeleton.abilities).toContain("rusted_cutlass");
     expect(ENEMIES.skeleton.abilities).toContain("memento_mori");
     expect(ENEMIES.skeleton.abilities).not.toContain("bone_rattle");
-    expect(ENEMY_ABILITIES.memento_mori).toMatchObject({ shape: "burst", range: 1, cooldown: 4, weight: 3, saveOr: { effect: "memento_mori", turns: 4 } });
+    expect(ENEMY_ABILITIES.memento_mori).toMatchObject({ reach: { kind: "around", range: 1 }, cooldown: 4, weight: 3, saveOr: { effect: "memento_mori", turns: 4 } });
     expect(strike("Memento Mori")).toMatchObject({ burst: true, range: 1, cooldown: 4, harmless: true });
   });
 

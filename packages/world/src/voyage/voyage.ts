@@ -288,7 +288,7 @@ export const mastSteps = (v: VoyageOptions): { fore: HexPos; aft: HexPos }[] => 
  */
 export const acrossDeck = (v: VoyageOptions, p: HexPos): HexPos => hexAt(2 * DECK_MARGIN + v.deck.cols - 1 - colOf(p), p.r);
 /**
- * Where it comes up, diving across her (EnemyAbilityDef `dive`): the free water hex nearest the one mirroring where it is
+ * Where it comes up, diving across her (a `dive` effect): the free water hex nearest the one mirroring where it is
  * across her deck (voyage.ts acrossDeck). Null off a voyage, once it is over, or with no water free.
  */
 export function diveSpot(state: ZoneState, unit: Unit): HexPos | null {

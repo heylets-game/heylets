@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { effectOf } from "./spec";
 import { rangeAverage } from "./rules";
 import { GRID, at, fails, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
@@ -68,7 +69,7 @@ describe("a Guardian's Stone Fist", () => {
 describe("a Guardian's Earthquake", () => {
   it("costs 4 AP and waits 4 turns", () => {
     expect(earthquake).toMatchObject({ cost: 4, cooldown: 4, burst: true });
-    expect(earthquake.kit.aftershock?.saveOr).toEqual({ effect: "prone", turns: 1 });
+    expect(earthquake.aftershock?.saveOr).toEqual({ effect: "prone", turns: 1 });
   });
 
   it("shakes everyone within 2 hexes of any of its hexes now, for half on a save, and leaves the ground there cracked", () => {
@@ -127,7 +128,7 @@ describe("a Guardian's Earthquake", () => {
   });
 
   it("deals more on the heave than on the first shaking", () => {
-    expect(rangeAverage(earthquake.kit.aftershock!.dice)).toBeGreaterThan(rangeAverage(earthquake.dice));
+    expect(rangeAverage(earthquake.aftershock!.dice)).toBeGreaterThan(rangeAverage(earthquake.dice));
   });
 
   it("heaves when the Guardian's turn comes round in the fight, not before", () => {
@@ -250,7 +251,7 @@ describe("a Guardian's Slowing Field", () => {
   it("costs 2 AP, waits 4 turns, does no harm, and is weighed as a field", () => {
     expect(slowingField).toMatchObject({ cost: 2, cooldown: 4, harmless: true });
     expect(behaviourOf(slowingField)).toBe(BEHAVIOURS.field);
-    expect(slowingField.kit.field).toEqual({ rounds: 3, radius: 2, kind: "slowing_field", slows: true });
+    expect(effectOf(slowingField.spec, "field")).toEqual({ kind: "field", rounds: 3, radius: 2, field: "slowing_field", slows: true });
     expect(slowingField.weight).toBeGreaterThanOrEqual(2);
   });
 

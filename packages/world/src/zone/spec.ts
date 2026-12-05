@@ -2,16 +2,15 @@
 // and what it does then. combat.ts useAbility carries out any spec for any user, whichever side wrote it (decision R8):
 // it finds foes by the user's side, never the ability's. How big its numbers are is the user's side's own (numbers.ts).
 //
-// The data is still written each side's own way (an enemy's EnemyAbilityDef, a hero's AbilityDef and Tactic), and the
-// adapters here build a spec from it. When a new thing an ability can do is wanted, it is an Effect here, carried out
+// An enemy's ability is written as a spec (enemyabilities.ts, kept on its strike: kit.ts EnemyStrike `spec`). A hero's
+// is still its AbilityDef and Tactic, and specOfTactic builds a spec from them. When a new thing an ability can do is wanted, it is an Effect here, carried out
 // once in useAbility, for both sides.
 
 import type { AbilityDef, Inflict } from "../content";
-import type { RollRange } from "./rules";
 import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
-import { SPLASH_SHARE, type EnemyStrike, type SummonCall, type Tactic } from "./kit";
+import type { SummonCall, Tactic } from "./kit";
 import type { Condition, FieldKind, ShantyKind, SurfaceKind, WeatherKind } from "./types";
 import type { StatKey } from "@gantt-quest/core";
 
@@ -67,7 +66,7 @@ export type Reach =
    * fight, itself too; or (`all`) both, which an ability must say it does (decision R6: none does yet). With no
    * `spread`, the hex aimed at alone.
    */
-  | { kind: "spread"; spread?: Spread; catches: "foes" | "own" | "all" }
+  | { kind: "spread"; spread?: Spread; catches: "foes" | "own" | "all"; /** How far off the hex aimed at may be (an enemy's; a hero's is its Tactic's). */ range?: number }
   /**
    * Hexes alone (`spread`, a rain's: weather.ts rainHexes, a wall's: wallHexes, or a constellation's: stars.ts
    * constellationHexes), landing on nobody: what it does is laid on them, or on
@@ -147,16 +146,19 @@ export type Effect =
   | { kind: "curse"; condition: "drowning_curse" | "black_spot"; rounds: number }
   /** Its user blinks to the hex aimed at once it is done, landed or not, if they can stand there. */
   | { kind: "blink"; range: number; carry?: boolean }
-  /** Healed by `dice`, rolled for each. */
-  | { kind: "heal"; dice: RollRange }
+  /** Healed by `hp` at tier 1 (grown: Numbers `heals`), rolled for each. */
+  | { kind: "heal"; hp: number }
   /** Frenzied for `attacks` attacks. */
   | { kind: "frenzy"; attacks: number }
   /** Its user carries a field round it (combat.ts raiseField). */
-  | { kind: "field"; rounds: number; radius: number; field: FieldKind }
+  | { kind: "field"; rounds: number; radius: number; field: FieldKind; /** It leaves whoever it catches Slowed for that turn. */ slows?: boolean }
   /** More of its kind come to stand beside it (summon.ts callKin). */
   | { kind: "summon"; call: KinCall }
-  /** It strikes the ship it is beside: `dice` off her hull, taking hold of her nearest mast for `grip` rounds. */
-  | { kind: "hull"; dice: RollRange; grip?: number }
+  /**
+   * It strikes the ship it is beside, from within `range` hexes of her deck: `hp` off her hull at tier 1 (grown: Numbers
+   * `hull`), taking hold of her nearest mast for `grip` rounds.
+   */
+  | { kind: "hull"; hp: number; range: number; grip?: number }
   /** Weather laid over its hexes (weather.ts makeWeather). */
   | { kind: "weather"; weather: WeatherKind }
   /** Every foe on its hexes is marked with `condition` for `rounds` (Red Sky's omen). */
@@ -215,51 +217,24 @@ export type Effect =
   | { kind: "smuggle"; rounds: number; bombs: number }
   /** It goes under and comes up across the ship (voyage.ts diveSpot). */
   | { kind: "dive" }
-  /** The ground round it shakes by its damage, and heaves again by `aftershock` as its next turn begins (weather.ts makeQuake). */
-  | { kind: "quake"; aftershock: { dice: RollRange; saveOr?: EnemyStrike["saveOr"] } };
+  /**
+   * The ground round it shakes by its damage, and heaves again as its next turn begins (weather.ts makeQuake): by
+   * `aftershock.damage` at tier 1 (grown: Numbers `aftershock`), leaving its `saveOr`.
+   */
+  | { kind: "quake"; aftershock: { damage: number; saveOr?: Inflict } };
 
-/** The effect of `kind` an ability has, if it has one. */
-export const effectOf = <K extends Effect["kind"]>(spec: AbilitySpec, kind: K): Extract<Effect, { kind: K }> | undefined =>
-  spec.effects.find((e): e is Extract<Effect, { kind: K }> => e.kind === kind);
+/** The shape an ability (its spec, or an enemy's as written) covers round the hex it is aimed at (a `spread` reach), if it has one. */
+export const spreadOf = (spec: { readonly reach: Reach } | undefined): Spread | undefined => (spec?.reach.kind === "spread" ? spec.reach.spread : undefined);
 
-const strikeSpecs = new WeakMap<EnemyStrike, AbilitySpec>();
+/** Whether an ability is a dash through whoever is in the way (a `dash` reach). */
+export const dashes = (spec: { readonly reach: Reach }): boolean => spec.reach.kind === "dash";
 
-/** An enemy's ability, as a spec (built once for each strike: they are built once for each enemy, grown with its tier). */
-export function specOfStrike(strike: EnemyStrike): AbilitySpec {
-  let spec = strikeSpecs.get(strike);
-  if (!spec) strikeSpecs.set(strike, (spec = buildStrikeSpec(strike)));
-  return spec;
-}
+/** Whether an ability is a leap at one target, to beside them, before the blow (a `single` reach with `leap`). */
+export const leapsAt = (spec: { readonly reach: Reach }): boolean => spec.reach.kind === "single" && !!spec.reach.leap;
 
-function buildStrikeSpec(strike: EnemyStrike): AbilitySpec {
-  const { kit } = strike;
-  const base = { id: strike.id, name: strike.name, cost: strike.cost, cooldown: strike.cooldown };
-  const none = { ...base, lands: { kind: "sure" } as Landing };
-  // Its own side's, and the ship's: no attack, so no spur is spent.
-  if (kit.rally) return { ...none, reach: { kind: "allies", range: strike.range }, effects: [{ kind: "frenzy", attacks: kit.rally.attacks }], attack: false };
-  if (kit.field) return { ...none, reach: { kind: "self" }, effects: [{ kind: "field", rounds: kit.field.rounds, radius: kit.field.radius, field: kit.field.kind }], attack: false };
-  if (kit.summon) return { ...none, reach: { kind: "self" }, effects: [{ kind: "summon", call: kit.summon }], attack: false };
-  if (kit.heal) return { ...none, reach: { kind: "spread", spread: kit.spread, catches: "own" }, effects: [{ kind: "heal", dice: kit.heal }], attack: false };
-  if (kit.hull) return { ...none, reach: { kind: "self" }, effects: [{ kind: "hull", dice: kit.hull, ...(kit.grip ? { grip: kit.grip.rounds } : {}) }], attack: false };
-  if (kit.dive) return { ...none, reach: { kind: "self" }, effects: [{ kind: "dive" }], attack: false };
-  // An attack.
-  const effects: Effect[] = [];
-  if (kit.drain) effects.push({ kind: "drain", drain: kit.drain });
-  if (kit.splash) effects.push({ kind: "splash", share: SPLASH_SHARE, minGap: 1 });
-  if (kit.tether) effects.push({ kind: "tether", ...kit.tether });
-  if (kit.surface) effects.push({ kind: "ground", surface: kit.surface.kind, rounds: kit.surface.rounds });
-  if (kit.chills) effects.push({ kind: "chill" });
-  const push = kit.push === true ? 1 : kit.push || 0;
-  if (push) effects.push({ kind: "push", hexes: push });
-  // An attack that does harm spends a spur (decision R4); a harmless one (a shove, a Spin Web) does not.
-  const attack = { ...base, effects, attack: !strike.harmless };
-  if (kit.aftershock) return { ...attack, reach: { kind: "self" }, lands: { kind: "save" }, effects: [{ kind: "quake", aftershock: kit.aftershock }] };
-  if (strike.burst) return { ...attack, reach: { kind: "around", range: strike.range, ...(strike.def.sight ? { sight: true } : {}) }, lands: { kind: "save" } };
-  if (kit.spread) return { ...attack, reach: { kind: "spread", spread: kit.spread, catches: "foes" }, lands: { kind: "save" } };
-  if (kit.dash) return { ...attack, reach: { kind: "dash", range: strike.range }, lands: { kind: "save" } };
-  const leap = !!strike.def.leap;
-  return { ...attack, reach: { kind: "single", range: strike.range, melee: strike.range === 1 || leap, ...(leap ? { leap } : {}) }, lands: { kind: kit.saves ? "save" : "hit" } };
-}
+/** The effect of `kind` an ability has (its spec, or an enemy's as written), if it has one. */
+export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: readonly Effect[] } | undefined, kind: K): Extract<Effect, { kind: K }> | undefined =>
+  spec?.effects?.find((e): e is Extract<Effect, { kind: K }> => e.kind === kind);
 
 /**
  * A hero's ability, as a spec: built for each use, from the hero's own tactic (grown: abilityscale.ts tacticFor), and

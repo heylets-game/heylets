@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { spreadOf } from "./spec";
 import { at, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
 import { makeRng } from "../rng";
@@ -42,9 +43,9 @@ describe("a Haunt's kit", () => {
   it("is Grave Grasp, Ice Spear, Ghastly Fetter and Terror Aura, and only the first three are ever used", () => {
     expect(ENEMIES.haunt.abilities).toEqual(["grave_grasp", "ice_spear", "ghastly_fetter", "terror_aura"]);
     expect(enemyStrikes("haunt", 1).map((s) => s.name)).toEqual(["Grave Grasp", "Ice Spear", "Ghastly Fetter"]);
-    expect(graveGrasp.kit.spread).toEqual({ shape: "cone", rows: 3 });
+    expect(spreadOf(graveGrasp.spec)).toEqual({ shape: "cone", rows: 3 });
     expect(iceSpear).toMatchObject({ cooldown: 2 });
-    expect(iceSpear.kit.spread).toEqual({ shape: "line", length: 5 });
+    expect(spreadOf(iceSpear.spec)).toEqual({ shape: "line", length: 5 });
     expect(fetter).toMatchObject({ range: 5, cost: 1, cooldown: 3, saveOr: { effect: "reeling", turns: 3, amount: 1 } });
   });
 });
@@ -138,7 +139,7 @@ describe("a Haunt's Ghastly Fetter", () => {
   }
 
   it("is never rolled to hit: a save for half and nothing else, or all of it, Reeling and the chain", () => {
-    expect(fetter.kit.saves).toBe(true);
+    expect(fetter.spec.lands.kind).toBe("save");
     let saved = 0;
     let failed = 0;
     for (let seed = 1; seed <= 30; seed++) {

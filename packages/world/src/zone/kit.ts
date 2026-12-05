@@ -7,7 +7,8 @@
 import type { StatKey, Stats } from "@gantt-quest/core";
 import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
-import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
+import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
+import type { AbilitySpec, Effect } from "./spec";
 import { BLINK_AP } from "../gearstats";
 import { passiveDefs } from "../gear";
 import { modsOf } from "./mods";
@@ -1005,18 +1006,7 @@ export function commonCostFor(unit: Pick<Unit, "kind" | "traits" | "passives">, 
 
 // ---------- enemies ----------
 
-/** What an enemy's ability does besides its damage, when it lands. */
-export type EnemyAttackKit = Omit<EnemyAbilityDef, "id" | "name" | "damage" | "potency" | "weight" | "cost" | "cooldown" | "heal" | "aftershock" | "scales" | "shape" | "range" | "hull"> & {
-  /** What it heals each of its side it lands on (EnemyAbilityDef `heal`), grown with tier. */
-  heal?: RollRange;
-  /** What it takes off the hull of the ship it is beside (EnemyAbilityDef `hull`), grown with tier. */
-  hull?: RollRange;
-  /** Its second shaking (EnemyAbilityDef `aftershock`), its damage grown with tier as the first's is. */
-  aftershock?: { dice: RollRange; saveOr?: Inflict };
-};
-
-/** The share of a blow that splashes onto each other hero beside its target (EnemyAbilityDef `splash`). */
-export const SPLASH_SHARE = 0.5;
+export { ENEMY_BURST, SPLASH_SHARE } from "./enemyabilities";
 
 /**
  * How an enemy likes to fight, whatever it carries: what the turn (ai.ts) and its abilities' behaviours
@@ -1098,15 +1088,16 @@ export function mindOf(kind: string): Mind {
   return mind;
 }
 
-/** How far an attack on every hero reaches out from the enemy making it, unless it says (EnemyAbilityDef `range`). */
-export const ENEMY_BURST = 2;
-
 export interface EnemyStrike {
   /** The ability's id (enemyabilities.ts). */
   id: string;
   name: string;
-  /** 1 for a blow; more needs a clear line. An attack on every hero is a burst around the enemy, reaching this far. */
+  /**
+   * How far it reaches (its spec's reach): 1 for a blow; more needs a clear line. A burst round the enemy (and a quake,
+   * ENEMY_BURST), this far round it; a strike at the ship, as far as her deck may be.
+   */
   range: number;
+  /** It lands on everyone round its user at once (an `around` reach, or a quake). */
   burst: boolean;
   dice: RollRange;
   /** It does no harm when it lands (a shove): only what it does besides. */
@@ -1114,14 +1105,27 @@ export interface EnemyStrike {
   /** Its potency, with edge: added to its roll to hit, and the DC of saves against it is ENEMY_SAVE_DC + this (strikeDc). */
   potency: number;
   saveOr?: EnemyAbilityDef["saveOr"];
+  /** What it leaves by how its roll to hit landed, or how the hero saved (EnemyAbilityDef), their stacks grown with tier. */
+  byHit?: ByLanding;
+  bySave?: ByLanding;
   weight: number;
   /** Action Points it takes, and the turns it is not ready for after. */
   cost: number;
   cooldown: number;
   /** The ability as written (enemyabilities.ts), for whatever of it the numbers here do not carry. */
   def: EnemyAbilityDef;
-  kit: EnemyAttackKit;
+  /** What it does (spec.ts): as written, its numbers below. */
+  spec: AbilitySpec;
+  /** What a mending heals each of its side it lands on (a `heal` effect's `hp`), grown with tier. */
+  heal?: RollRange;
+  /** What a strike at the ship takes off her hull (a `hull` effect's `hp`), grown with tier. */
+  hull?: RollRange;
+  /** A quake's second shaking (a `quake` effect's `aftershock`), its damage grown with tier as the first's is. */
+  aftershock?: { dice: RollRange; saveOr?: Inflict };
 }
+
+/** Effects that make an ability something other than an attack: what it does is for its own side, the ship or itself. */
+const NOT_ATTACKS: ReadonlySet<Effect["kind"]> = new Set(["frenzy", "field", "summon", "heal", "hull", "dive"]);
 
 /**
  * How far an enemy's fancy sways what it does: each time it picks an attack, what each ability on each target is worth
@@ -1208,37 +1212,45 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
   const edge = ENEMY_EDGE + more;
   const a = ENEMY_ABILITIES[id];
   if (!a || a.aura) return undefined;
-  const burst = a.shape === "burst";
-  // What the ability says besides its numbers goes into its kit as written; the numbers that grow with tier are worked out here.
-  const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, hull: _hull, ...rest } = a;
-  const heal = a.heal ? Object.freeze(rangeFor(scaled(a.heal, a.scales?.heal ?? DEFAULT_SCALE, tier))) : undefined;
-  const hull = a.hull ? Object.freeze(rangeFor(scaled(a.hull, a.scales?.damage ?? DEFAULT_SCALE, tier))) : undefined;
+  const effects = a.effects ?? [];
+  const of = <K extends Effect["kind"]>(kind: K) => effects.find((e): e is Extract<Effect, { kind: K }> => e.kind === kind);
+  const mend = of("heal");
+  const ship = of("hull");
+  const quake = of("quake");
+  const burst = a.reach.kind === "around" || !!quake;
+  // What it does is as written; the numbers that grow with tier are worked out here.
+  const heal = mend ? Object.freeze(rangeFor(scaled(mend.hp, a.scales?.heal ?? DEFAULT_SCALE, tier))) : undefined;
+  const hull = ship ? Object.freeze(rangeFor(scaled(ship.hp, a.scales?.damage ?? DEFAULT_SCALE, tier))) : undefined;
   const left = (what: Inflict | undefined) => grownLeft(what, a.scales?.tick, tier);
   const leftBy = (by: ByLanding): ByLanding => Object.freeze(Object.fromEntries((Object.entries(by) as [keyof ByLanding, Inflict | Inflict[]][]).map(([k, v]) => [k, [v].flat().map((x) => left(x)!)])));
   const saveOr = left(a.saveOr);
-  const aftershock = a.aftershock ? Object.freeze({ dice: Object.freeze(rangeFor(edgedDamage(scaled(a.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier), edge))), saveOr: left(a.aftershock.saveOr) }) : undefined;
+  const aftershock = quake ? Object.freeze({ dice: Object.freeze(rangeFor(edgedDamage(scaled(quake.aftershock.damage, a.scales?.damage ?? DEFAULT_SCALE, tier), edge))), saveOr: left(quake.aftershock.saveOr) }) : undefined;
+  const harmless = a.damage <= 0;
+  const cost = a.cost ?? ACTION_AP;
+  const cooldown = a.cooldown ?? 0;
+  const { reach } = a;
+  const range = "range" in reach && reach.range !== undefined ? reach.range : ship ? ship.range : quake ? ENEMY_BURST : 1;
   return Object.freeze({
     id,
     name: a.name,
-    range: burst ? (a.range ?? ENEMY_BURST) : (a.range ?? 1),
+    range,
     burst,
     dice: Object.freeze(rangeFor(edgedDamage(scaled(a.damage, a.scales?.damage ?? DEFAULT_SCALE, tier), edge))),
-    harmless: a.damage <= 0,
+    harmless,
     potency: a.potency + edge,
     saveOr,
+    ...(a.byHit ? { byHit: leftBy(a.byHit) } : {}),
+    ...(a.bySave ? { bySave: leftBy(a.bySave) } : {}),
     weight: a.weight,
-    cost: a.cost ?? ACTION_AP,
-    cooldown: a.cooldown ?? 0,
+    cost,
+    cooldown,
     def: a,
-    kit: Object.freeze({
-      ...rest,
-      ...(saveOr ? { saveOr } : {}),
-      ...(a.byHit ? { byHit: leftBy(a.byHit) } : {}),
-      ...(a.bySave ? { bySave: leftBy(a.bySave) } : {}),
-      ...(heal ? { heal } : {}),
-      ...(hull ? { hull } : {}),
-      ...(aftershock ? { aftershock } : {}),
-    }),
+    // An attack that does harm spends a spur (decision R4); a harmless one (a shove, a Spin Web) does not, nor anything
+    // for its own side, the ship or itself.
+    spec: Object.freeze({ id, name: a.name, cost, cooldown, reach, lands: a.lands, effects, attack: !harmless && !effects.some((e) => NOT_ATTACKS.has(e.kind)) }),
+    ...(heal ? { heal } : {}),
+    ...(hull ? { hull } : {}),
+    ...(aftershock ? { aftershock } : {}),
   });
 }
 
@@ -1252,7 +1264,7 @@ export const enemyStrikes = (kind: string, tier: number, more = 0): EnemyStrike[
 export const unitStrike = (state: Pick<ZoneState, "options">, unit: Unit, id: string): EnemyStrike | undefined =>
   unit.abilities.includes(id) ? abilityStrikes([id], unitTier(unit), modsOf(state.options).edge)[0] : undefined;
 
-/** Whether this unit has hold of the ship just now (Mast Grip, EnemyAbilityDef `grip`): it took hold this fight and has not let go. */
+/** Whether this unit has hold of the ship just now (Mast Grip, its `hull` effect's `grip`): it took hold this fight and has not let go. */
 export const gripping = (state: Pick<ZoneState, "encounter">, unit: Unit): boolean => !!unit.grip && !unit.down && !!state.encounter && state.encounter.round <= unit.grip.until;
 
 /** Whether this unit, or any of its own group (a Kraken's arms), has hold of the ship just now (`gripping`). */

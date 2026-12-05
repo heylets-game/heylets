@@ -422,7 +422,7 @@ export interface EnemyDef {
    */
   struckFrom?: number;
   /**
-   * While its own have hold of her (a Kraken's arms on her mast, EnemyAbilityDef `grip`), it hauls itself up onto her
+   * While its own have hold of her (a Kraken's arms on her mast, its `hull` effect's `grip`), it hauls itself up onto her
    * rail by them: drawn there, the arms that hold her running from its body; its abilities that reach further then do
    * (EnemyAbilityDef `whileGripping` `range`).
    */

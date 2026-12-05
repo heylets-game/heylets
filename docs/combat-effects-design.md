@@ -239,7 +239,11 @@ FRIENDLY_FIRE): none does today, but the weighing is there when one comes.
 ### Phase 5: the data is written as specs
 
 1. Write `ENEMY_ABILITIES` as `AbilitySpec`s with tier numbers beside them, and drop `specOfStrike`, the optional
-   fields and `EnemyAttackKit`.
+   fields and `EnemyAttackKit`. **Done**: each entry is a `reach` (helpers `BY_HAND`, `shot`, `leapAt`, `around`,
+   `onto`, `ownOnto`, `dashUpTo`, `allies`, `ALONE`), a `lands` and its `effects`, beside its numbers. An effect's own
+   number (a mending's `hp`, a hull strike's, an aftershock's `damage`) is written at tier 1, and the enemy's
+   `Numbers` hand over the grown one (`heals`, `hull`, `aftershock`). The strike carries its spec (`EnemyStrike.spec`).
+   Every strike, behaviour, reach and bestiary line came out the same, bar a Dive's range (0, now 1: nothing reads it).
 2. Write `TACTICS` the same way: `AbilityDef` keeps the hero's numbers and growth, the spec says what it does. Drop
    `specOfTactic` and `Tactic`'s flags.
 3. Move the readers: the client's targeting and previews (`t.shape`, `t.length` and the like: about 200 reads in

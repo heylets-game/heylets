@@ -11,6 +11,8 @@
 import { EFFECT_INFO, EFFECT_TICK, ENEMIES, isStacking, type Inflict } from "./content";
 import { enemyTraits } from "./enemytraits";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
+import { effectOf } from "./zone/spec";
+import type { Spread } from "./zone/geometry";
 import { CONDITION_INFO, abilityStrikes, enemyDefence, enemyHp, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/kit";
 import { hiddenEnemies } from "./zone/light";
 import { rangeText } from "./zone/rules";
@@ -88,7 +90,7 @@ function inflictText(inflict: Inflict): string {
 }
 
 /** The hexes an ability lands on, for each shape it can be spread over (geometry.ts Spread): a new shape gets its phrase here. */
-type AbilitySpread = NonNullable<EnemyAbilityDef["spread"]>;
+type AbilitySpread = Extract<Spread, { shape: "cluster" | "blast" | "sweep" | "cone" | "line" }>;
 const SPREAD_TEXT: { [S in AbilitySpread["shape"]]: (spread: Extract<AbilitySpread, { shape: S }>, range: number) => string } = {
   blast: (s, range) => `thrown up to ${hexes(range)}, landing ${hexes(s.radius)} round`,
   cluster: (s, range) => `thrown up to ${hexes(range)}, landing on ${hexes(s.size)}`,
@@ -98,37 +100,45 @@ const SPREAD_TEXT: { [S in AbilitySpread["shape"]]: (spread: Extract<AbilitySpre
 };
 
 /**
- * What an ability does, read off its own entry: one phrase for each thing it says of itself, so an ability made of
- * parts the table already has needs no words written for it. A new part of EnemyAbilityDef gets its phrase here.
+ * What an ability does, read off its own entry: one phrase for its reach and for each effect it has (spec.ts), so an
+ * ability made of parts the table already has needs no words written for it. A new reach or effect gets its phrase here.
  */
 function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string {
   if (def.aura) return `Always on: everyone against it within ${hexes(def.aura.radius)} makes every save with disadvantage`;
   const parts: string[] = [];
-  const range = strike?.range ?? def.range ?? 1;
+  const { reach } = def;
+  const range = strike?.range ?? ("range" in reach && reach.range !== undefined ? reach.range : 1);
+  const summon = effectOf(def, "summon")?.call;
+  const frenzy = effectOf(def, "frenzy");
+  const field = effectOf(def, "field");
+  const quake = effectOf(def, "quake");
+  const tether = effectOf(def, "tether");
+  const push = effectOf(def, "push");
+  const ground = effectOf(def, "ground");
   // What it is for.
-  if (def.summon) parts.push(`Calls to its side: ${def.summon.count} × ${ENEMIES[def.summon.kind]?.name ?? def.summon.kind}${def.summon.most ? `, ${def.summon.most} at most at once` : ""}`);
-  else if (def.rally) parts.push(`Its allies within ${hexes(range)} are ${CONDITION_INFO.frenzied.name} for ${plural(def.rally.attacks, "attack")}`);
-  else if (strike?.kit.heal) parts.push(`Heals its own side for ${rangeText(strike.kit.heal)}`);
+  if (summon) parts.push(`Calls to its side: ${summon.count} × ${ENEMIES[summon.kind]?.name ?? summon.kind}${summon.most ? `, ${summon.most} at most at once` : ""}`);
+  else if (frenzy) parts.push(`Its allies within ${hexes(range)} are ${CONDITION_INFO.frenzied.name} for ${plural(frenzy.attacks, "attack")}`);
+  else if (strike?.heal) parts.push(`Heals its own side for ${rangeText(strike.heal)}`);
   else if (strike && !strike.harmless) parts.push(`${rangeText(strike.dice)} damage`);
   // Where it lands.
-  if (def.field) parts.push(`a field ${hexes(def.field.radius)} round it for ${plural(def.field.rounds, "turn")}`);
-  else if (def.dash) parts.push(`dashes up to ${hexes(range)}, through everyone in the way`);
-  else if (def.spread) parts.push(SPREAD_TEXT[def.spread.shape](def.spread as never, range));
-  else if (def.aftershock) parts.push(`the ground within ${hexes(range)} of it`);
+  if (field) parts.push(`a field ${hexes(field.radius)} round it for ${plural(field.rounds, "turn")}`);
+  else if (reach.kind === "dash") parts.push(`dashes up to ${hexes(range)}, through everyone in the way`);
+  else if (reach.kind === "spread" && reach.spread) parts.push(SPREAD_TEXT[(reach.spread as AbilitySpread).shape](reach.spread as never, range));
+  else if (quake) parts.push(`the ground within ${hexes(range)} of it`);
   else if (strike?.burst) parts.push(`everyone within ${hexes(range)}`);
-  else if (def.leap) parts.push(`leaps from up to ${hexes(range)} off`);
-  else if (!def.summon && !def.rally) parts.push(range > 1 ? `range ${range}` : "up close");
+  else if (reach.kind === "single" && reach.leap) parts.push(`leaps from up to ${hexes(range)} off`);
+  else if (!summon && !frenzy) parts.push(range > 1 ? `range ${range}` : "up close");
   // What it leaves.
-  if (def.field?.slows) parts.push(`whoever it catches is ${EFFECT_INFO.slowed.name} for that turn`);
+  if (field?.slows) parts.push(`whoever it catches is ${EFFECT_INFO.slowed.name} for that turn`);
   const left = strike?.saveOr ?? def.saveOr;
   if (left) parts.push(`save or ${inflictText(left)}`);
-  if (def.tether) parts.push(`held within ${hexes(def.tether.reach)} for ${plural(def.tether.turns, "turn")}`);
-  if (def.push) parts.push(`knocks back ${hexes(def.push === true ? 1 : def.push)}`);
-  if (def.splash) parts.push("batters whoever stands beside the target");
-  if (def.surface) parts.push(`leaves ${SURFACE_INFO[def.surface.kind].name.toLowerCase()} on the ground`);
-  if (def.chills) parts.push("freezes water");
-  if (def.drain) parts.push("heals itself as it hurts");
-  if (def.aftershock) parts.push("the ground heaves again on its next turn");
+  if (tether) parts.push(`held within ${hexes(tether.reach)} for ${plural(tether.turns, "turn")}`);
+  if (push) parts.push(`knocks back ${hexes(push.hexes)}`);
+  if (effectOf(def, "splash")) parts.push("batters whoever stands beside the target");
+  if (ground) parts.push(`leaves ${SURFACE_INFO[ground.surface].name.toLowerCase()} on the ground`);
+  if (effectOf(def, "chill")) parts.push("freezes water");
+  if (effectOf(def, "drain")) parts.push("heals itself as it hurts");
+  if (quake) parts.push("the ground heaves again on its next turn");
   // What it takes.
   if (strike) parts.push(`${strike.cost} AP`);
   if (strike && strike.cooldown > 0) parts.push(`${plural(strike.cooldown, "turn")} to ready again`);

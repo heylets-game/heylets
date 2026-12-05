@@ -128,7 +128,7 @@ describe("what an enemy weighs when it picks an attack", () => {
     enemyAct(round, unit(round.state, skeleton), wail, null);
     expect(hurt(round.events, "cal").length).toBe(1);
     const seen = ctxOf(state);
-    enemyAct(seen, unit(seen.state, skeleton), { ...wail, def: { ...wail.def, sight: true } }, null);
+    enemyAct(seen, unit(seen.state, skeleton), { ...wail, spec: { ...wail.spec, reach: { kind: "around", range: wail.range, sight: true } } }, null);
     expect(hurt(seen.events, "cal").length).toBe(0);
     expect(hurt(seen.events, "ann").length).toBe(1);
   });

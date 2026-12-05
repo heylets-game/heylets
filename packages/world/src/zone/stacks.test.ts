@@ -37,7 +37,7 @@ describe("stacking Bleeding and Burning", () => {
     const strike = (id: string, tier: number) => abilityStrikes([id], tier)[0];
     expect(strike("searing_bite", 1).saveOr).toEqual({ effect: "burning" });
     expect(strike("searing_bite", 10).saveOr).toEqual({ effect: "burning", tick: 14 });
-    expect(strike("savage_bite", 10)).toMatchObject({ saveOr: { effect: "bleeding", stacks: 2, tick: 9 }, kit: { bySave: { weak: [{ effect: "bleeding", tick: 9 }] } } });
+    expect(strike("savage_bite", 10)).toMatchObject({ saveOr: { effect: "bleeding", stacks: 2, tick: 9 }, bySave: { weak: [{ effect: "bleeding", tick: 9 }] } });
     expect(strike("ink_spit", 10).saveOr).toEqual(ENEMY_ABILITIES.ink_spit.saveOr);
     expect(strike("wolf_lunge", 10).saveOr).toEqual(ENEMY_ABILITIES.wolf_lunge.saveOr);
   });

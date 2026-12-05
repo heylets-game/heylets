@@ -56,8 +56,8 @@ const hurt = (state: ZoneState, id: string, by: number) => {
 describe("a Hedge Witch", () => {
   it("has Weakening Hex and Witches' Brew", () => {
     expect(ENEMIES.witch.abilities).toEqual(["weakening_hex", "witches_brew"]);
-    expect(ENEMY_ABILITIES.weakening_hex).toMatchObject({ damage: 8, potency: 4, range: 5, saveOr: { effect: "weakened", turns: 1, amount: 2 } });
-    expect(ENEMY_ABILITIES.witches_brew).toMatchObject({ range: 5, spread: { shape: "cluster", size: 3 }, cooldown: 3, heal: 6 });
+    expect(ENEMY_ABILITIES.weakening_hex).toMatchObject({ damage: 8, potency: 4, reach: { range: 5 }, saveOr: { effect: "weakened", turns: 1, amount: 2 } });
+    expect(ENEMY_ABILITIES.witches_brew).toMatchObject({ reach: { range: 5, spread: { shape: "cluster", size: 3 } }, cooldown: 3, effects: [{ kind: "heal", hp: 6 }] });
     expect(behaviourOf(brew)).toBe(BEHAVIOURS.mend);
   });
 });

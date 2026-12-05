@@ -32,7 +32,7 @@ export type Side = "hero" | "enemy";
  * and the Warden's: Taunted, on an enemy (it attacks no one but the Warden who taunted it);
  * and the Warlock's (drowning.ts), all on an enemy: Drowning (stacks, `amount`), the Curse of Drowning, the Black Spot and Red Sky at Morning.
  */
-/** What an enemy's field round it is (EnemyAbilityDef `field`): a condition on the one that carries it. */
+/** What an enemy's field round it is (a `field` effect): a condition on the one that carries it. */
 export const FIELD_KINDS = ["slowing_field", "blizzard_aura"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
@@ -53,7 +53,7 @@ export interface UnitCondition {
   stacks?: DotStack[];
   /** A course charted (Chart a Course): the hex marked. Fettered: the hex it is chained to. */
   at?: HexPos;
-  /** Fettered: how the hold is drawn (EnemyAbilityDef `tether` look; a chain when not said). Who holds them is `by`. */
+  /** Fettered: how the hold is drawn (a `tether` effect look; a chain when not said). Who holds them is `by`. */
   look?: "chain" | "coil";
   /** A shanty: the allies who have joined it (each once), each widening it a hex. */
   joined?: string[];
@@ -772,7 +772,7 @@ export type ZoneEvent =
   | { t: "reaction"; id: string; target: string }
   /**
    * `dice`: what was rolled for it, where anything was. `splash`: not struck itself, but caught by the shock of the same
-   * blow landing on someone beside it (EnemyAbilityDef `splash`).
+   * blow landing on someone beside it (a `splash` effect).
    */
   | { t: "hit"; actor: string | null; target: string; amount: number; /** The ability's id, as the `used` event's, or what else did it (a fall, a retort, a hex of fire). */ what: string; crit: boolean; blocked?: number; /** What took a share off it before it was blocked or hurt (a shield held, Guarded), by name: what each took. */ cut?: RollMod[]; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
   /** Nothing of it lands. `saved`: not a miss, but the target's natural 20 on its save. */
@@ -896,7 +896,7 @@ export type ZoneEvent =
   | { t: "voyage_over"; outcome: "through" | "sunk" }
   /** Something beside the ship struck her hull itself (a Kraken's Crushing Hold): so much off it, and by what. */
   | { t: "hull_crushed"; id: string; hull: number; name: string }
-  /** It went under and came up again elsewhere in the water (EnemyAbilityDef `dive`). */
+  /** It went under and came up again elsewhere in the water (a `dive` effect). */
   | { t: "dived"; id: string; from: HexPos; to: HexPos };
 
 /** Gold a hero owes for what a step did (kit.ts Tactic `price`). The server takes it first, and refuses the whole step if it cannot be paid. */

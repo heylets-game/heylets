@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { spreadOf } from "./spec";
 import { at, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { posKey, type HexPos } from "@gantt-quest/core";
 import { makeRng } from "../rng";
@@ -35,7 +36,7 @@ describe("a Frost Wolf's kit", () => {
     expect(ENEMIES.frost_wolf.abilities).toEqual(["rime_bite", "frost_breath"]);
     expect(rimeBite).toMatchObject({ range: 1 });
     expect(frostBreath).toMatchObject({ cooldown: 3, saveOr: { effect: "slowed", turns: 2 } });
-    expect(frostBreath.kit.spread).toEqual({ shape: "cone", rows: 3 });
+    expect(spreadOf(frostBreath.spec)).toEqual({ shape: "cone", rows: 3 });
     expect(ENEMY_ABILITIES.frost_breath.damage).toBe(9);
   });
 });

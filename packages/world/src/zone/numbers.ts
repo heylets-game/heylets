@@ -14,7 +14,7 @@ import { HERO_ROLLS, STAT_GROWTH, rangeFor, rollRange, rollShown, type RollRange
 import { songDamagePct } from "./song";
 import type { Condition, GroundPower, Landed, RollMod, Rolled, SurfaceKind, Unit, ZoneEvent, ZoneState } from "./types";
 import type { HexPos } from "@gantt-quest/core";
-import type { AbilitySpec } from "./spec";
+import { dashes, spreadOf, type AbilitySpec } from "./spec";
 import type { Lean } from "./geometry";
 import type { Poi } from "../map";
 
@@ -49,6 +49,10 @@ export interface Numbers {
   healAmount?: number;
   /** A heal of `base`, grown as its user grows its heal (`share`: how much of the growth it keeps): a ripple's. */
   healPart?(base: number, share?: number): RollRange;
+  /** What a strike at the ship takes off her hull (a `hull` effect), grown as its user grows it. */
+  hull?: RollRange;
+  /** What a quake heaves by the second time, and leaves (a `quake` effect's `aftershock`), grown as its user grows it. */
+  aftershock?: { dice: RollRange; saveOr?: Inflict };
   /** What ground of `kind` it lays is grown by (a hero's: combat.ts abilityGround), if anything. */
   ground(kind: SurfaceKind): GroundPower | undefined;
   /**
@@ -102,21 +106,23 @@ export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
   dice: strike.dice,
   toHit: strike.potency,
   dc: strikeDc(strike),
-  against: savesAgainst(strike.saveOr, strike.kit.bySave),
-  hitLeaves: (landed) => leavesOn(undefined, strike.kit.byHit, landed),
-  saveLeaves: (landed) => leavesOn(strike.saveOr, strike.kit.bySave, landed),
+  against: savesAgainst(strike.saveOr, strike.bySave),
+  hitLeaves: (landed) => leavesOn(undefined, strike.byHit, landed),
+  saveLeaves: (landed) => leavesOn(strike.saveOr, strike.bySave, landed),
   asksOutOfFight: false,
+  ...(strike.heal ? { heals: strike.heal } : {}),
+  ...(strike.hull ? { hull: strike.hull } : {}),
+  ...(strike.aftershock ? { aftershock: strike.aftershock } : {}),
   ground: () => undefined,
   used: (spec, { target, at }) => {
     const told = { t: "used" as const, id: enemy.id, what: strike.id, name: strike.name };
     // A dive is told by the diving alone; what is for its own side, or the ship, by its name alone (a mending, by where it is thrown).
     if (spec.effects.some((e) => e.kind === "dive")) return null;
     if (spec.reach.kind === "spread" && spec.reach.catches === "own") return { ...told, at: at ?? target?.pos ?? enemy.pos };
-    const { kit } = strike;
-    if (kit.rally || kit.field || kit.summon || kit.hull) return told;
+    if (spec.effects.some((e) => e.kind === "frenzy" || e.kind === "field" || e.kind === "summon" || e.kind === "hull")) return told;
     // An attack, at whoever it is aimed at; one thrown at hexes or dashing, at where it is aimed too.
     const aim = at ?? target?.pos;
-    return { ...told, target: target?.id, ...((strike.kit.spread || strike.kit.dash) && aim ? { at: aim } : {}) };
+    return { ...told, target: target?.id, ...((spreadOf(spec) || dashes(spec)) && aim ? { at: aim } : {}) };
   },
 });
 

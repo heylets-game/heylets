@@ -129,6 +129,7 @@ export { FORCE_DC, NOISE_RANGE, checkUnlock, doorAt } from "./doors";
 export { GLOWCAP_LIGHT, GLOWCAP_MUSHROOMS, checkForage } from "./forage";
 export { CRATE_HP, CRATE_PAY, crateAt, crateById, crateHp, isCrateId } from "./crates";
 export { ENEMY_ABILITIES, type AbilityScales, type EnemyAbilityDef } from "./enemyabilities";
+export { dashes, effectOf, leapsAt, spreadOf, type AbilitySpec, type Effect, type Landing, type Reach } from "./spec";
 export { TURN_STEPS, type Turn, type TurnStep } from "./ai";
 export { checkStrike, strikeAim, strikeHexes, type StrikeAim } from "./strikes";
 export { BEHAVIOURS, behaviourOf, type Behaviour, type Look, type Use } from "./behaviours";

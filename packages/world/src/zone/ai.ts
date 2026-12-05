@@ -41,7 +41,7 @@ import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
 import { behaviourOf, maxReach, type Look } from "./behaviours";
 import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
 import { apForMove, checkCommon, doCommon, enemyAct, leavesReach, walk, walkAp } from "./combat";
-import { specOfStrike } from "./spec";
+import { effectOf } from "./spec";
 import { has, unseen, type Ctx } from "./engine";
 import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
 import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
@@ -214,7 +214,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
   const jumpAp = COMMON_ACTIONS.jump.cost;
   /** Its caller, if it was called into the fight by one that can still call more of its side, and it minds standing beside it (Mind `clear`). */
   const caller = mind.clear > 0 && enemy.summon ? unitById(state, enemy.summon.by) : undefined;
-  const callsMore = caller && !caller.down && caller.abilities.some((id) => ENEMY_ABILITIES[id]?.summon) ? caller : undefined;
+  const callsMore = caller && !caller.down && caller.abilities.some((id) => !!effectOf(ENEMY_ABILITIES[id], "summon")) ? caller : undefined;
 
   /**
    * The best place to end this move, weighing what could be done from there against what getting there costs, with blows only
@@ -536,7 +536,7 @@ const fightStep: TurnStep = {
       const heaviest = Math.max(...t.blows.map((b) => b.weight));
       const option = t.goaded ? bestAttack(state, enemy, enemy.pos, affordable, [t.goaded], heaviest, t.whim) : still.length > 0 ? bestAttack(state, enemy, enemy.pos, affordable, still, heaviest, t.whim) : null;
       if (!option) return "end";
-      const spec = specOfStrike(option.attack);
+      const { spec } = option.attack;
       budget.ap -= spec.cost;
       if (spec.cooldown > 0) {
         enemy.cooldowns[spec.id] = spec.cooldown;

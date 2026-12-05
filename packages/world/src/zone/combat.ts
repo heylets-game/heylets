@@ -14,11 +14,11 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
-import { effectOf, specOfStrike, specOfTactic, type AbilitySpec, type Effect, type Reach } from "./spec";
+import { effectOf, leapsAt, specOfTactic, spreadOf, type AbilitySpec, type Effect, type Reach } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
@@ -749,7 +749,7 @@ export function sweepHexes(state: ZoneState, from: HexPos, toward: HexPos, rows:
 }
 
 /**
- * A dash's way (EnemyAbilityDef `dash`), from `from` toward `toward`: the straight line of up to `length` hexes out
+ * A dash's way (a `dash` reach), from `from` toward `toward`: the straight line of up to `length` hexes out
  * (lineFrom: it stops at rock and the map's edge), cut short before anything in the way that cannot be passed (a crate,
  * a chest) or, for one that does not fly, ground too high to spring up onto from the hex before. It comes to rest on the
  * furthest hex of what is left that it can stand on (`land`), and `through` is every hex before that. Null: there is
@@ -770,11 +770,11 @@ export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexP
 }
 
 /**
- * The hexes an enemy ability that lands on several at once (EnemyAbilityDef `area`, `blast`, `sweep`, `cone`, `line`) covers,
+ * The hexes an enemy ability that lands on several at once (its reach's `spread`: a cluster, a blast, a sweep, a cone, a line) covers,
  * used from `from` and aimed at `at`: everyone of the other side on them saves for a weak hit, with no roll to hit. Null for
  * one of any other shape.
  */
-export const spreadHexes = (state: ZoneState, kit: EnemyAttackKit, from: HexPos, at: HexPos): HexPos[] | null => spreadOn(state, kit.spread, from, at);
+export const spreadHexes = (state: ZoneState, spec: AbilitySpec, from: HexPos, at: HexPos): HexPos[] | null => spreadOn(state, spreadOf(spec), from, at);
 
 /** The hexes a burst of `unit`'s reaching `range` covers, standing at `pos`: within `range` of any hex of it, its own left out, on the map. */
 export function burstHexes(state: ZoneState, unit: Unit, range: number, pos: HexPos = unit.pos): HexPos[] {
@@ -817,8 +817,8 @@ function tacticSpread(tactic: Tactic): Spread | undefined {
   return undefined;
 }
 
-/** Whether an enemy ability lands on several hexes at once (spreadHexes), and so is aimed at a hex, not at anyone. */
-export const spreads = (kit: EnemyAttackKit): boolean => !!kit.spread;
+/** Whether an ability lands on several hexes at once (spreadHexes), and so is aimed at a hex, not at anyone. */
+export const spreads = (spec: AbilitySpec): boolean => !!spreadOf(spec);
 
 /** Why `unit` cannot use this ability on this aim, in words, or null if it can. */
 export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim: Aim): string | null {
@@ -1349,8 +1349,8 @@ export function retune(ctx: Ctx): void {
 // ---------- an enemy's attacks ----------
 
 /** One of an enemy's attacks: a blow or a shot at `target`, or (an attack on every hero) a burst around itself. */
-/** Whether an enemy's attack is a leap at its target (EnemyAbilityDef `leap`): a blow by hand, struck where it lands. */
-export const leaps = (attack: EnemyStrike): boolean => !!attack.def.leap;
+/** Whether an enemy's attack is a leap at its target (a reach with `leap`): a blow by hand, struck where it lands. */
+export const leaps = (attack: EnemyStrike): boolean => leapsAt(attack.spec);
 
 /**
  * Where a leaping attack (a Dire Wolf's Lunge) of `enemy`'s, made from `from`, lands to strike `target`: `from` itself
@@ -1398,7 +1398,7 @@ function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit): boolean {
  * bleeds); a call to its own side, or for more of it, or a mending of its own, is no attack, and spends none.
  */
 export function enemyAct(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | null, at?: HexPos): void {
-  useAbility(ctx, enemy, specOfStrike(attack), enemyNumbers(enemy, attack), { target: target ?? undefined, at });
+  useAbility(ctx, enemy, attack.spec, enemyNumbers(enemy, attack), { target: target ?? undefined, at });
 }
 
 /**
@@ -1412,22 +1412,22 @@ const alliesWithin = (state: ZoneState, unit: Unit, pos: HexPos, range: number):
   state.units.filter((u) => u.side === unit.side && u.id !== unit.id && !u.down && inFight(state, u.id) && gap(unit, u, pos) <= range);
 
 /**
- * Who a mending for its own side (EnemyAbilityDef `heal`, a Hedge Witch's Witches' Brew) thrown from `from` at `at` lands
+ * Who a mending for its own side (a `heal` effect, a Hedge Witch's Witches' Brew) thrown from `from` at `at` lands
  * on: every one of its user's side in the fight, standing (itself too), on any hex of it (spreadHexes; `at` alone for
  * one with no spread).
  */
-export const mendedBy = (state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, at: HexPos): Unit[] => ownOn(state, enemy, spreadOn(state, attack.kit.spread, from, at) ?? [at]);
+export const mendedBy = (state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, at: HexPos): Unit[] => ownOn(state, enemy, spreadOn(state, spreadOf(attack.spec), from, at) ?? [at]);
 
 /** Everyone of `unit`'s side standing in the fight, itself too, on any of `hexes` (Reach `spread` that catches its `own`). */
 const ownOn = (state: ZoneState, unit: Unit, hexes: readonly HexPos[]): Unit[] =>
   state.units.filter((u) => u.side === unit.side && !u.down && inFight(state, u.id) && hexes.some((p) => covers(u, p)));
 
 /**
- * A strike at the ship it is beside (EnemyAbilityDef `hull`, a Kraken's Crushing Hold): its damage off her hull, never below
+ * A strike at the ship it is beside (a `hull` effect, a Kraken's Crushing Hold): its damage off her hull, never below
  * nothing. A hull holed through is the reducer's to see to (zone.ts: she founders). No attack: no Frenzy is spent.
  */
 /**
- * It goes under and comes up across her (EnemyAbilityDef `dive`), where voyage.ts diveSpot says: there from now,
+ * It goes under and comes up across her (a `dive` effect), where voyage.ts diveSpot says: there from now,
  * and at home there (it keeps to where it came up).
  */
 function diveAcross(ctx: Ctx, enemy: Unit): void {
@@ -1453,15 +1453,14 @@ function haulAboard(ctx: Ctx, gripper: Unit): void {
   }
 }
 
-function strikeHull(ctx: Ctx, enemy: Unit, name: string, hull: Extract<Effect, { kind: "hull" }>): void {
+function strikeHull(ctx: Ctx, enemy: Unit, name: string, dice: RollRange, grip: number | undefined): void {
   const voyage = ctx.state.voyage;
   if (!voyage || voyage.outcome) return;
-  const rolled = rollShown(ctx.rng, hull.dice);
+  const rolled = rollShown(ctx.rng, dice);
   const took = Math.min(voyage.hull, rolled.total);
   voyage.hull -= took;
   // Taking hold of her nearest mast as it does (Mast Grip): there for so many rounds, in reach of whoever is beside it.
   const v = ctx.state.options.voyage;
-  const grip = hull.grip;
   if (grip && v && ctx.state.encounter) {
     const mast = mastsOn(v).sort((a, b) => hexDistance(a, enemy.pos) - hexDistance(b, enemy.pos))[0];
     const aboard = holdsShip(ctx.state, enemy);
@@ -1492,12 +1491,12 @@ function raiseField(ctx: Ctx, enemy: Unit, field: Extract<Effect, { kind: "field
 export interface FieldOver {
   holder: Unit;
   kind: FieldKind;
-  /** The carrier's ability that raises it (its EnemyAbilityDef `field` is of this kind). */
+  /** The carrier's ability that raises it (its a `field` effect is of this kind). */
   ability: string;
 }
 
 /**
- * Every field of the other side's that reaches `unit` where it stands (EnemyAbilityDef `field`): carried by one standing in
+ * Every field of the other side's that reaches `unit` where it stands (a `field` effect): carried by one standing in
  * the fight, as far as its condition's `amount` from any of its hexes.
  */
 export function fieldsOver(state: ZoneState, unit: Unit): FieldOver[] {
@@ -1507,7 +1506,7 @@ export function fieldsOver(state: ZoneState, unit: Unit): FieldOver[] {
     for (const kind of FIELD_KINDS) {
       const reach = u.conditions.find((c) => c.kind === kind)?.amount;
       if (reach === undefined || gap(u, unit) > reach) continue;
-      const ability = u.abilities.find((id) => ENEMY_ABILITIES[id]?.field?.kind === kind);
+      const ability = u.abilities.find((id) => effectOf(ENEMY_ABILITIES[id], "field")?.field === kind);
       if (ability) out.push({ holder: u, kind, ability });
     }
   }
@@ -1516,7 +1515,7 @@ export function fieldsOver(state: ZoneState, unit: Unit): FieldOver[] {
 
 /** Whoever of the other side carries a Slowing Field (a field that `slows`) that reaches `unit` where it stands, if anyone does. */
 export const fieldOver = (state: ZoneState, unit: Unit): Unit | undefined =>
-  fieldsOver(state, unit).find((f) => ENEMY_ABILITIES[f.ability].field!.slows)?.holder;
+  fieldsOver(state, unit).find((f) => effectOf(ENEMY_ABILITIES[f.ability], "field")?.slows)?.holder;
 
 /**
  * A unit in the fight is in fields of the other side's (as its turn starts, `start`, or as it steps in). One that slows
@@ -1532,7 +1531,7 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
   for (const { holder, ability } of fieldsOver(state, unit)) {
     if (unit.down) return;
     const def = ENEMY_ABILITIES[ability];
-    if (def.field!.slows && !has(unit, "slowed")) {
+    if (effectOf(def, "field")?.slows && !has(unit, "slowed")) {
       addCondition(ctx, unit, "slowed", 1);
       // Only for this turn of theirs: they are Slowed again next turn only if they are still in it then.
       const c = unit.conditions.find((x) => x.kind === "slowed");
@@ -1563,7 +1562,7 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
 }
 
 /**
- * Fetter `unit` where it stands (EnemyAbilityDef `tether`, a Haunt's Ghastly Fetter): for so many of its turns it goes
+ * Fetter `unit` where it stands (a `tether` effect, a Haunt's Ghastly Fetter): for so many of its turns it goes
  * no further than `reach` from here by its own doing (geometry.ts fetterBars). Fettered again while it holds, it is
  * chained to where it stands now instead, for as long as the longer of the two.
  */
@@ -1640,12 +1639,12 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
     case "summon":
       return callForKin(ctx, user, e.call);
     case "hull":
-      return strikeHull(ctx, user, n.label, e);
+      return strikeHull(ctx, user, n.label, n.hull!, e.grip);
     case "dive":
       return diveAcross(ctx, user);
     // An Earthquake: the ground round it shakes now, and is left cracked to heave again as its next turn begins.
     case "quake":
-      return makeQuake(ctx, user, quakeHexes(state, span(user), ENEMY_BURST), n.label, n.dice, n.dc, e.aftershock, spec.id);
+      return makeQuake(ctx, user, quakeHexes(state, span(user), ENEMY_BURST), n.label, n.dice, n.dc, n.aftershock!, spec.id);
     // A call for help (a sea turtle): whoever comes is met by the ground they come to.
     case "callAlly":
       for (const called of summonCall(ctx, user, e.call, at!, e.calls)) if (!called.down) ctx.onStep?.(called, () => {});
@@ -1809,7 +1808,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         const mend = effectOf(spec, "heal");
         for (const ally of ownOn(state, user, spreadOn(state, reach.spread, user.pos, to) ?? [to])) {
           if (!mend) continue;
-          const rolled = rollShown(ctx.rng, mend.dice);
+          const rolled = rollShown(ctx.rng, n.heals!);
           heal(ctx, ally, rolled.total, { ...n.blow, dice: rolled });
         }
         return true;
