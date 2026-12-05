@@ -321,6 +321,8 @@ export const AUDIO: AudioManifest = {
     // Under the rocks: no sky, no weather, and no music between fights. Silent until the caverns have an atmosphere of their own.
     caverns: { music: null },
     battle: { music: "battle", ambience: ["day", "night", "rain", "rainstorm"] },
+    // A fight under the rocks: the battle music and nothing from the sky.
+    cave_battle: { music: "battle" },
     // Under way on a voyage: no birds or crickets, only the sea and the weather.
     voyage: { music: null, ambience: ["waves", "rough_waves", "rain", "rainstorm"] },
     // A fight on deck: the battle music over the sea.
