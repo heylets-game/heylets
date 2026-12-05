@@ -156,7 +156,8 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
   };
   const cardActions = askedOf && asked?.card ? [clickAction(askedOf), ...offered].filter((a, i, all): a is RosterAction => !!a && all.findIndex((b) => b?.label === a.label) === i) : offered;
 
-  /** On a phone: a round portrait with their level, and health under it where it is known. A tap opens their card. */
+  /** On a phone: a round portrait with their level, and health under it where it is known. A tap on another hero of yours
+   *  plays them; on anyone else (or the one being played, or one of yours who cannot be played now) it opens their card. */
   const avatar = (m: RosterMember) => {
     const mine = m.id === (party?.acting ?? you);
     const ofYours = yours(m.id);
@@ -173,6 +174,7 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
           aria-expanded={!!opened}
           onClick={(e) => {
             if (opened) return setAsked(null);
+            if (ofYours && party && !mine && !party.blocked?.(m.id)) return party.onPick(m.id, "only");
             const z = uiZoom() || 1;
             const r = e.currentTarget.getBoundingClientRect();
             setAsked({ id: m.id, card: true, x: r.left / z, y: r.top / z, right: (innerWidth - r.left) / z + 8 });
