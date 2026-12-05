@@ -5588,7 +5588,7 @@ describe("Bard weapons", () => {
     expect(pushed && held).toBe(true);
   });
 
-  it("Bellows Blast: strikes every enemy beside you, spares an ally, pushes back whoever fails to brace, then waits a turn", () => {
+  it("Bellows Blast: strikes every enemy beside you, spares an ally, pushes back whoever fails to brace, and is ready again next turn", () => {
     let { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(7, 6));
     hero(state, "bo", "qa_paladin", at(6, 7));
     unit(state, "ann").abilities = ["bellows_blast"];
@@ -5613,7 +5613,7 @@ describe("Bard weapons", () => {
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "bellows_blast" });
     state = must(state, { type: "end_turn", by: "ann", unit: "ann" });
     while (!state.encounter!.acting.includes("ann") || state.encounter!.done.includes("ann")) state = must(state, { type: "timeout" });
-    expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "bellows_blast" })).toMatch(/not ready/);
+    must(state, { type: "use", by: "ann", unit: "ann", ability: "bellows_blast" });
   });
 
   it("Hornpipe: 2 AP that Rallies the Bard and every ally within 2 hexes, then waits two turns", () => {

@@ -487,7 +487,7 @@ export const TACTICS: Record<string, Tactic> = {
   soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, scales: [growsWith("heal", "agi", "int_stat")], effects: [{ kind: "soothe", range: 2 }] },
   peal: spell(4, { scales: [growsWith("damage", "int_stat")], effects: [{ kind: "push", hexes: 1, save: true }] }),
   clarion_call: mend(5, { cooldown: 2, scales: [growsWith("heal", "int_stat", "agi")], effects: [{ kind: "mend" }, { kind: "ripple", base: 5, growth: 0.5 }] }),
-  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 2, scales: [growsWith("damage", "int_stat")], effects: [{ kind: "push", hexes: 1 }] }),
+  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 1, scales: [growsWith("damage", "int_stat")], effects: [{ kind: "push", hexes: 1 }] }),
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, effects: [{ kind: "rally", range: RALLY.range, rounds: RALLY.rounds, pct: RALLY.pct }] },
   // Bard class abilities
   // Its to-hit is a buff and stays as it is: only the damage grows.
