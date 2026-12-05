@@ -4,13 +4,15 @@
 // them is shared (combat.ts landBlow, landArea, leaveOn), so a new way of landing or leaving something is written once,
 // for both.
 
-import type { AbilityDef, Inflict } from "../content";
-import { damageRange, hitLeaves, leavesOn, saveLeaves, savesAgainst } from "./abilityscale";
+import { EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../content";
+import type { StatKey } from "@gantt-quest/core";
+import { damageRange, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
+import { GROUND } from "./surfaces";
 import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
 import { CONDITION_INFO, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
-import { HERO_ROLLS, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
+import { HERO_ROLLS, STAT_GROWTH, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { songDamagePct } from "./song";
-import type { Condition, Landed, RollMod, Rolled, Unit, ZoneEvent, ZoneState } from "./types";
+import type { Condition, GroundPower, Landed, RollMod, Rolled, SurfaceKind, Unit, ZoneEvent, ZoneState } from "./types";
 import type { HexPos } from "@gantt-quest/core";
 import type { AbilitySpec } from "./spec";
 import type { Lean } from "./geometry";
@@ -41,6 +43,14 @@ export interface Numbers {
    * hero's ability asks, though nothing takes hold out of a fight (engine.ts takesHold); an enemy's does not.
    */
   asksOutOfFight: boolean;
+  /** What ground of `kind` it lays is grown by (a hero's: combat.ts abilityGround), if anything. */
+  ground(kind: SurfaceKind): GroundPower | undefined;
+  /**
+   * A share of its damage, as its user grows it (`growth`: how much of its growth the share keeps), for what it does to
+   * those beside its target (Tactic `spray`). None: its side has no such numbers yet (decision R8: they are decided with
+   * the content that first wants them).
+   */
+  part?(share: number, growth?: number): RollRange;
   /**
    * How its use is told (the `used` event), aimed at `target` or `at`; none, told by what it does alone (a dive). Each
    * side's own shape until decision C1 makes them one.
@@ -70,6 +80,8 @@ export const heroNumbers = (unit: Unit, def: AbilityDef, tactic: Tactic): Number
   hitLeaves: (landed) => hitLeaves(unit, def, landed),
   saveLeaves: (landed) => saveLeaves(unit, def, landed),
   asksOutOfFight: true,
+  ground: (kind) => abilityGround(unit, def.id, tactic, kind),
+  part: (share, growth) => damageRange(unit, def, share, growth),
   used: (_spec, { target, crate, at, lean }) => ({ t: "used", id: unit.id, what: def.id, name: def.name, target: target?.id ?? crate?.id, at, ...(lean ? { lean } : {}) }),
 });
 
@@ -85,6 +97,7 @@ export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
   hitLeaves: (landed) => leavesOn(undefined, strike.kit.byHit, landed),
   saveLeaves: (landed) => leavesOn(strike.saveOr, strike.kit.bySave, landed),
   asksOutOfFight: false,
+  ground: () => undefined,
   used: (spec, { target, at }) => {
     const told = { t: "used" as const, id: enemy.id, what: "attack", name: strike.name, ability: strike.id };
     // A dive is told by the diving alone; what is for its own side, or the ship, by its name alone (a mending, by where it is thrown).
@@ -96,6 +109,42 @@ export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
     return { ...told, target: target?.id, ...((strike.kit.spread || strike.kit.dash) && aim ? { at: aim } : {}) };
   },
 });
+
+/** What `tactic` grows ground of `kind` it lays by (Tactic `ground`), unless its `groundKinds` leave that kind out. */
+export const groundOf = (tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
+  !tactic.groundKinds || tactic.groundKinds.includes(kind) ? tactic.ground : undefined;
+
+/**
+ * Ground a hero's ability lays with nothing of its own to grow it by (Tactic `ground`), of a kind that grows as the
+ * ability's damage does: what a hex of it hurts with, and the Burning it leaves, grow by the ability's own damage scales
+ * (abilityscale.ts scalesOf), the same stats at the same rates. Add a kind here for its ground to grow so too.
+ */
+const GROWS_WITH_DAMAGE: ReadonlySet<SurfaceKind> = new Set(["fire", "poison"]);
+
+/** What `scales` (of "damage") grow a hex of `kind` by for `unit`: its damage and its Burning's, over what its kind always does. */
+function groundFromScales(unit: Unit, scales: readonly AbilityScale[], kind: SurfaceKind): GroundPower | undefined {
+  const more = (base: number) => Math.floor((grown(scales, "damage", unit, base) - base) * 100 + 1e-9) / 100;
+  const of = GROUND[kind];
+  const power: GroundPower = {
+    ...(of?.damage !== undefined ? { damage: more(of.damage) } : {}),
+    ...(of?.applies && isStacking(of.applies.kind) ? { tick: more(EFFECT_TICK[of.applies.kind]) } : {}),
+  };
+  return Object.values(power).some((n) => n) ? power : undefined;
+}
+
+/** What ground of `kind` `unit` lays with ability `id` is grown by: its tactic's own (groundOf), or as its damage grows (GROWS_WITH_DAMAGE). */
+export const abilityGround = (unit: Unit, id: string, tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
+  groundOf(tactic, kind) ?? (unit.side === "hero" && GROWS_WITH_DAMAGE.has(kind) ? groundFromScales(unit, scalesOf(id), kind) : undefined);
+
+/**
+ * What the fire a hero's thrown torch sets grows by: as an ability's damage grows (STAT_GROWTH a point), with the
+ * thrower's highest stat. Nothing for one with no stats.
+ */
+export function torchGround(unit: Unit): GroundPower | undefined {
+  if (!unit.stats) return undefined;
+  const top = (Object.keys(unit.stats) as StatKey[]).reduce((a, b) => (unit.stats![b] > unit.stats![a] ? b : a));
+  return groundFromScales(unit, [{ what: "damage", by: top, share: STAT_GROWTH }], "fire");
+}
 
 /**
  * Damage as `unit` rolls them, either side: `dice` (its ability's, grown: Numbers `dice`), `more` besides (`also`: what

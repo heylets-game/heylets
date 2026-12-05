@@ -183,7 +183,11 @@ side's rule passed in until phase 3 settles R4. Then move one kind of ability at
    are effects of their own (`field`, `summon`, `hull`, `dive`, `quake`) on a `self` reach rather than one `special`.
    What a use leaves stays Numbers' (`hitLeaves`, `saveLeaves`), not an effect. How a use is told is Numbers `used`
    until C1, so each side keeps its event's shape.
-3. Hero single blows (`useSingle`, with every flag on it as an effect), then adjacent, arc and chain.
+3. ~~Hero single blows (`useSingle`, with every flag on it as an effect)~~, then adjacent, arc and chain. Done for single
+   blows and a blow at a crate: `specOfTactic` turns each of the hero's flags into an effect, and one single path in
+   `useAbility` carries out both sides' blows (`blowAt`). A swing and a chain strike through `blowAt` too, but are not
+   moved yet. Before every use, resolveAbility and enemyAct both go through `useAbility`, which does what every use
+   does after it (what the user is left, a stride, giving away the Unseen, Rallied, a spur).
 4. Hero areas (`useArea`, `useSweep`), then weather, red sky and unholy waters.
 5. `useSupport`, split into its effects (heal, ripple, soothe, shield, rally, hide, cleanse, tailwind, shanty, aura, …).
 6. The one-offs as `special`: constellation, new moon, chart, blink, summon, overwhelm, bind and crate.

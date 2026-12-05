@@ -12,7 +12,8 @@ import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
 import { SPLASH_SHARE, type EnemyStrike, type Tactic } from "./kit";
-import type { FieldKind, SurfaceKind } from "./types";
+import type { Condition, FieldKind, SurfaceKind } from "./types";
+import type { StatKey } from "@gantt-quest/core";
 
 /** An ability, as useAbility carries it out. */
 export interface AbilitySpec {
@@ -63,8 +64,11 @@ export type Reach =
 export type Landing =
   /** A roll to hit against their defence. */
   | { kind: "hit" }
-  /** Their save against it, a success taking a weak hit. */
-  | { kind: "save" }
+  /**
+   * Their save against it, a success taking a weak hit. `damageFirst`: its damage is rolled before the save, as a
+   * blast's is (an enemy's blow today; a hero's rolls it after: one rule for both is phase 3's).
+   */
+  | { kind: "save"; damageFirst?: boolean }
   /** It lands, with no roll. */
   | { kind: "sure" };
 
@@ -74,18 +78,56 @@ export type Effect =
   | { kind: "self"; inflict: Inflict }
   /** Its user may move `hexes` more this turn once it is done (Tactic `stride`). */
   | { kind: "stride"; hexes: number }
+  /** A shield its user sets before the blow, which counts toward it (a Bulwark Strike's, a Sturdy Blow's). */
+  | { kind: "brace"; shield: number }
+  /** In place of a blow: a shove with Strength that drives them straight back up to `hexes`, Stunned against what nobody can pass (combat.ts overwhelm). */
+  | { kind: "overwhelm"; hexes: number; stun: number; stat?: StatKey }
+  /** In place of a blow: they save or are held, Slowed, or Stunned standing in water (Binding Kelp). */
+  | { kind: "bind"; slowed: number; stunned: number }
+  /** `n` more damage on one who is Wet. */
+  | { kind: "vsWet"; n: number }
+  /** Made with advantage: `n` more damage, and `pct` percent more of what it came to. */
+  | { kind: "edge"; n?: number; pct?: number }
+  /** `n` more damage while its user stands in water. */
+  | { kind: "wading"; n: number }
+  /** `pct` percent more of what it came to, on one who has `condition`. */
+  | { kind: "against"; condition: Condition; pct: number }
+  /** More for the shield its user carries, `perShield` a point, but no more than `upTo` of the most the blow could roll without it (Bulwark Strike). */
+  | { kind: "bulwark"; perShield: number; upTo: number }
   /** Its user grows back a share of what its blow tore off (unless.ts Drain). */
   | { kind: "drain"; drain: Drain }
+  /** Lit by Guiding Light for `turns`, by a blow that gets through; with `save`, unless they save. */
+  | { kind: "guide"; turns: number; save?: boolean }
+  /** Dragged under (drowning.ts drown), by a blow that gets through, unless they save. */
+  | { kind: "drown"; n: number }
+  /** Taunted by its user for `rounds`, by a blow that gets through, unless they save. */
+  | { kind: "goad"; rounds: number }
+  /** One who is lit (Guiding Light), struck by a blow that gets through, catches a stack of Burning at `tick`. */
+  | { kind: "kindle"; tick: number }
+  /** A blow that gets through drenches whoever stands beside its target too: `share` of its damage (Numbers `part`), no roll to hit. */
+  | { kind: "spray"; share: number; growth?: number }
+  /** Fire is set where a blow that gets through struck, and where it lands on a crate. */
+  | { kind: "ignite" }
   /** The shock of a blow that gets through pulses out onto every other foe beside its target, `share` of it (a critical's too); a save makes it weak. */
   | { kind: "splash"; share: number; minGap: 0 | 1 }
   /** Fettered where they stand, on a save against it that fails (combat.ts fetter). */
   | { kind: "tether"; reach: number; turns: number; look?: TetherLook }
-  /** Ground left where it lands: every hex of a spread, or where a blow that gets through struck. */
-  | { kind: "ground"; surface: SurfaceKind; rounds: number }
+  /** Ground left where it lands: every hex of a spread, or where a blow that gets through struck (and, `underUser`, under its user too). */
+  | { kind: "ground"; surface: SurfaceKind; rounds: number; underUser?: boolean }
   /** Water where a blow that gets through struck freezes (surfaces.ts chill). */
   | { kind: "chill" }
-  /** Pushed `hexes` straight away from its user by a blow that gets through. */
-  | { kind: "push"; hexes: number }
+  /** Pushed `hexes` straight away from its user once it has landed (`save`: unless they save). */
+  | { kind: "push"; hexes: number; save?: boolean; stat?: StatKey }
+  /** Dragged up to `hexes` straight toward its user once it has landed (combat.ts pull). */
+  | { kind: "pull"; hexes: number; stat?: StatKey }
+  /** Their pocket picked, once it has landed, for `gold`; used Unseen, there is no blow at all. */
+  | { kind: "steal"; gold: number }
+  /** Its user's side is inspired by it landing (engine.ts inspireNearest). */
+  | { kind: "inspire" }
+  /** A curse laid on them once it has landed, for `rounds` (drowning.ts layCurse). */
+  | { kind: "curse"; condition: "drowning_curse" | "black_spot"; rounds: number }
+  /** Its user blinks to the hex aimed at once it is done, landed or not, if they can stand there. */
+  | { kind: "blink"; range: number; carry?: boolean }
   /** Healed by `dice`, rolled for each. */
   | { kind: "heal"; dice: RollRange }
   /** Frenzied for `attacks` attacks. */
@@ -140,7 +182,7 @@ function buildStrikeSpec(strike: EnemyStrike): AbilitySpec {
   if (kit.spread) return { ...attack, reach: { kind: "spread", spread: kit.spread, catches: "foes" }, lands: { kind: "save" } };
   if (kit.dash) return { ...attack, reach: { kind: "dash", range: strike.range }, lands: { kind: "save" } };
   const leap = !!strike.def.leap;
-  return { ...attack, reach: { kind: "single", range: strike.range, melee: strike.range === 1 || leap, ...(leap ? { leap } : {}) }, lands: { kind: kit.saves ? "save" : "hit" } };
+  return { ...attack, reach: { kind: "single", range: strike.range, melee: strike.range === 1 || leap, ...(leap ? { leap } : {}) }, lands: kit.saves ? { kind: "save", damageFirst: true } : { kind: "hit" } };
 }
 
 /**
@@ -148,16 +190,46 @@ function buildStrikeSpec(strike: EnemyStrike): AbilitySpec {
  * reaching as `reach` says.
  */
 export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): AbilitySpec {
+  const t = tactic;
   const effects: Effect[] = [];
+  // Before the blow, and in place of one.
+  if (t.bulwark) effects.push({ kind: "brace", shield: t.bulwark.shield });
+  if (t.ward) effects.push({ kind: "brace", shield: t.ward.shield });
+  if (t.overwhelm) effects.push({ kind: "overwhelm", hexes: t.overwhelm.hexes, stun: t.overwhelm.stun, ...(def.stat ? { stat: def.stat } : {}) });
+  if (t.bind) effects.push({ kind: "bind", slowed: t.bind.slowed, stunned: t.bind.stunned });
+  // What the moment adds to the blow.
+  if (t.vsWet) effects.push({ kind: "vsWet", n: t.vsWet });
+  if (t.edge || t.edgePct) effects.push({ kind: "edge", ...(t.edge ? { n: t.edge } : {}), ...(t.edgePct ? { pct: t.edgePct } : {}) });
+  if (t.wading) effects.push({ kind: "wading", n: t.wading });
+  if (t.against) effects.push({ kind: "against", condition: t.against.condition, pct: t.against.pct });
+  if (t.bulwark) effects.push({ kind: "bulwark", perShield: t.bulwark.perShield, upTo: t.bulwark.upTo });
+  if (def.drain) effects.push({ kind: "drain", drain: def.drain });
+  // On a blow that gets through.
+  if (t.guide) effects.push({ kind: "guide", turns: t.guide, ...(t.guideSave ? { save: true } : {}) });
+  if (t.drowns) effects.push({ kind: "drown", n: t.drowns });
+  if (t.goad) effects.push({ kind: "goad", rounds: t.goad });
+  if (t.kindleLit) effects.push({ kind: "kindle", tick: t.kindleLit });
+  if (t.spray) effects.push({ kind: "spray", share: t.spray, ...(t.besideGrowth !== undefined ? { growth: t.besideGrowth } : {}) });
+  if (t.ignites) effects.push({ kind: "ignite" });
+  if (t.surface) effects.push({ kind: "ground", surface: t.surface.kind, rounds: t.surface.rounds, ...(t.surface.self ? { underUser: true } : {}) });
+  // Once it has landed.
+  if (t.knockback) effects.push({ kind: "push", hexes: t.knockback, ...(t.knockSave ? { save: true } : {}), ...(def.stat ? { stat: def.stat } : {}) });
+  if (t.pull) effects.push({ kind: "pull", hexes: t.pull, ...(def.stat ? { stat: def.stat } : {}) });
+  if (t.steal) effects.push({ kind: "steal", gold: t.steal.gold });
+  if (t.inspire) effects.push({ kind: "inspire" });
+  if (t.curse) effects.push({ kind: "curse", condition: "drowning_curse", rounds: t.curse.rounds });
+  if (t.blackSpot) effects.push({ kind: "curse", condition: "black_spot", rounds: t.blackSpot.rounds });
+  if (t.blink) effects.push({ kind: "blink", range: t.blink.range, ...(t.blink.carry ? { carry: true } : {}) });
+  // Its user, once it is done.
   if (def.selfEffect) effects.push({ kind: "self", inflict: def.selfEffect });
-  if (tactic.stride) effects.push({ kind: "stride", hexes: tactic.stride });
+  if (t.stride) effects.push({ kind: "stride", hexes: t.stride });
   return {
     id: def.id,
     name: def.name,
     reach,
-    lands: { kind: "sure" },
+    lands: t.saved ? { kind: "save" } : t.sure ? { kind: "sure" } : { kind: "hit" },
     effects,
     attack: !!def.damage,
-    ...(tactic.hide || tactic.steal ? { keepsUnseen: true } : {}),
+    ...(t.hide || t.steal ? { keepsUnseen: true } : {}),
   };
 }

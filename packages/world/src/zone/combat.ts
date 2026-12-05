@@ -17,7 +17,7 @@ import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, grown, leavesOn, savesAgainst, scalesOf, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { modsOf } from "./mods";
-import { damageShares, enemyNumbers, heroNumbers, rollDamage, withShares, type Numbers, type UseAim } from "./numbers";
+import { abilityGround, damageShares, enemyNumbers, groundOf, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
 import { effectOf, specOfStrike, specOfTactic, type AbilitySpec, type Effect, type Reach } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
@@ -517,16 +517,16 @@ function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatK
  * enemies hold, or one full of its own side), it just stops; over an edge, it falls (unless it catches the edge), and that ends the
  * drive. Returns whether it hit.
  */
-function overwhelm(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, opts: { hexes: number; stun: number }): boolean {
+function overwhelm(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, opts: { hexes: number; stun: number; stat?: StatKey }): boolean {
   const { state } = ctx;
-  const roll = attackRoll(ctx, unit, target, { label: def.name, bonus: HERO_ROLLS.toHit, melee: true });
+  const roll = attackRoll(ctx, unit, target, { label: n.label, bonus: HERO_ROLLS.toHit, melee: true });
   if (!roll.ok) {
-    ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: def.id });
+    ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: n.blow.what, ...(n.blow.ability ? { ability: n.blow.ability } : {}) });
     return false;
   }
   const dir = directionToward(unit.pos, target.pos);
   // The whole drive is one forced movement (Force).
-  const f = force(ctx, target, unit.id, { stat: def.stat });
+  const f = force(ctx, target, unit.id, { stat: opts.stat });
   for (let i = 0; i < opts.hexes && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     const full = !pitAt(state.map, dest) && !solid(tileAt(state.map, dest)) && !blockerAt(state, dest) && elevOf(state.map, dest) - elevOf(state.map, target.pos) < 2 && !roomAt(state, dest, target);
@@ -914,7 +914,7 @@ const rollHeal = (ctx: Ctx, unit: Unit, dice: RollRange, also: RollMod[] = []): 
  * What a blow of `tactic`'s adds against `victim` for a condition it has (Tactic `against`): its percentage of `base`,
  * rounded down, shown under the condition's name. Nothing when it has no such condition.
  */
-function againstMods(tactic: Tactic, victim: Unit, base: number): RollMod[] {
+function againstMods(tactic: Pick<Tactic, "against">, victim: Unit, base: number): RollMod[] {
   const a = tactic.against;
   if (!a || !has(victim, a.condition)) return [];
   const n = Math.floor((base * a.pct) / 100 + 1e-9);
@@ -925,10 +925,10 @@ function againstMods(tactic: Tactic, victim: Unit, base: number): RollMod[] {
  * `rolled` raised by what its blow adds against `victim` (againstMods), and by its share more for being made with
  * advantage (`edged`: Tactic `edgePct`), each a share of what it came to, shown with its other parts of the moment.
  */
-function addAgainst(rolled: Rolled, tactic: Tactic, victim: Unit, edged = false): void {
+function addAgainst(rolled: Rolled, against: Tactic["against"], edgePct: number | undefined, victim: Unit, edged = false): void {
   const base = rolled.total;
-  const edge = edged && tactic.edgePct ? Math.floor((base * tactic.edgePct) / 100 + 1e-9) : 0;
-  for (const m of [...againstMods(tactic, victim, base), ...(edge > 0 ? [{ name: "Advantage", n: edge }] : [])]) {
+  const edge = edged && edgePct ? Math.floor((base * edgePct) / 100 + 1e-9) : 0;
+  for (const m of [...againstMods({ against }, victim, base), ...(edge > 0 ? [{ name: "Advantage", n: edge }] : [])]) {
     rolled.plus += m.n;
     rolled.total += m.n;
     rolled.mods = [...(rolled.mods ?? []), m];
@@ -1037,91 +1037,87 @@ function landArea(ctx: Ctx, user: Unit, n: Numbers, victims: readonly Unit[], o:
   });
 }
 
-/** What `tactic` grows ground of `kind` it lays by (Tactic `ground`), unless its `groundKinds` leave that kind out. */
-const groundOf = (tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
-  !tactic.groundKinds || tactic.groundKinds.includes(kind) ? tactic.ground : undefined;
 
-/**
- * Ground a hero's ability lays with nothing of its own to grow it by (Tactic `ground`), of a kind that grows as the
- * ability's damage does: what a hex of it hurts with, and the Burning it leaves, grow by the ability's own damage scales
- * (abilityscale.ts scalesOf), the same stats at the same rates. Add a kind here for its ground to grow so too.
- */
-const GROWS_WITH_DAMAGE: ReadonlySet<SurfaceKind> = new Set(["fire", "poison"]);
-
-/** What `scales` (of "damage") grow a hex of `kind` by for `unit`: its damage and its Burning's, over what its kind always does. */
-function groundFromScales(unit: Unit, scales: readonly AbilityScale[], kind: SurfaceKind): GroundPower | undefined {
-  const more = (base: number) => Math.floor((grown(scales, "damage", unit, base) - base) * 100 + 1e-9) / 100;
-  const of = GROUND[kind];
-  const power: GroundPower = {
-    ...(of?.damage !== undefined ? { damage: more(of.damage) } : {}),
-    ...(of?.applies && isStacking(of.applies.kind) ? { tick: more(EFFECT_TICK[of.applies.kind]) } : {}),
-  };
-  return Object.values(power).some((n) => n) ? power : undefined;
-}
-
-/** What ground of `kind` `unit` lays with ability `id` is grown by: its tactic's own (groundOf), or as its damage grows (GROWS_WITH_DAMAGE). */
-const abilityGround = (unit: Unit, id: string, tactic: Tactic, kind: SurfaceKind): GroundPower | undefined =>
-  groundOf(tactic, kind) ?? (unit.side === "hero" && GROWS_WITH_DAMAGE.has(kind) ? groundFromScales(unit, scalesOf(id), kind) : undefined);
-
-/**
- * What the fire a hero's thrown torch sets grows by: as an ability's damage grows (STAT_GROWTH a point), with the
- * thrower's highest stat. Nothing for one with no stats.
- */
-function torchGround(unit: Unit): GroundPower | undefined {
-  if (!unit.stats) return undefined;
-  const top = (Object.keys(unit.stats) as StatKey[]).reduce((a, b) => (unit.stats![b] > unit.stats![a] ? b : a));
-  return groundFromScales(unit, [{ what: "damage", by: top, share: STAT_GROWTH }], "fire");
-}
-
-/** One attack roll with an ability against one target. Returns whether it landed: a weak hit hurts, but nothing else of the ability comes of it unless it says so (AbilityDef `byHit`). */
+/** One attack roll with a hero's ability against one target (a swing, a chain's link). Whether it got through (blowAt). */
 function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: Unit): boolean {
-  const n = heroNumbers(unit, def, tactic);
-  const landed = landBlow(ctx, unit, n, target, {
-    // A roll to hit, or (`saved`) the target's save against the user's DC, as against a blast.
-    by: tactic.saved ? "save" : "hit",
-    melee: tactic.reach === "melee",
+  const melee = tactic.reach === "melee";
+  return blowAt(ctx, unit, specOfTactic(def, tactic, { kind: "single", range: tactic.range, melee }), heroNumbers(unit, def, tactic), target, melee);
+}
+
+/**
+ * A blow with an ability at one target, by a roll to hit or (`lands` "save") their save, either side's: what the moment
+ * adds to it, its damage, and what it does on getting through. Whether it got through: a weak hit hurts, but nothing
+ * else of the ability comes of it unless it says so (`byHit`).
+ */
+function blowAt(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, target: Unit, melee: boolean): boolean {
+  const { state } = ctx;
+  const vsWet = effectOf(spec, "vsWet");
+  const edge = effectOf(spec, "edge");
+  const wading = effectOf(spec, "wading");
+  const bulwark = effectOf(spec, "bulwark");
+  const splash = effectOf(spec, "splash");
+  const tether = effectOf(spec, "tether");
+  const landed = landBlow(ctx, user, n, target, {
+    by: spec.lands.kind === "save" ? "save" : "hit",
+    melee,
     // What this blow adds for the moment, over what every blow of the user's does.
     also: (adv) => [
-      ...(tactic.vsWet && has(target, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []),
-      ...(tactic.edge && adv === 1 ? [{ name: "Advantage", n: tactic.edge }] : []),
-      ...(tactic.wading && inWater(ctx.state, unit) ? [{ name: "In water", n: tactic.wading }] : []),
+      ...(vsWet && has(target, "wet") ? [{ name: "Wet", n: vsWet.n }] : []),
+      ...(edge?.n && adv === 1 ? [{ name: "Advantage", n: edge.n }] : []),
+      ...(wading && inWater(state, user) ? [{ name: "In water", n: wading.n }] : []),
     ],
     raise: (rolled, adv) => {
-      addAgainst(rolled, tactic, target, adv === 1);
+      addAgainst(rolled, effectOf(spec, "against"), edge?.pct, target, adv === 1);
       // Bulwark Strike: harder for the shield carried, but by no more than the most the blow could roll without it.
-      if (tactic.bulwark) {
+      if (bulwark) {
         const most = n.dice.max + rolled.plus;
-        const extra = Math.min(Math.floor(shieldOf(unit) * tactic.bulwark.perShield), Math.max(0, Math.floor(most * tactic.bulwark.upTo)));
+        const extra = Math.min(Math.floor(shieldOf(user) * bulwark.perShield), Math.max(0, Math.floor(most * bulwark.upTo)));
         rolled.plus += extra;
         rolled.total += extra;
         if (extra > 0) rolled.mods = [...(rolled.mods ?? []), { name: "Shield", n: extra }];
       }
     },
-    drain: def.drain,
+    // A drain: its user grows back a share of what it tore off (a troll's, unless it is on fire).
+    drain: effectOf(spec, "drain")?.drain,
+    // A splash: the shock of the blow pulses out, and every other foe in the fight beside the target is battered by a
+    // share of it (of a critical too), or weakly if they get clear (a save).
+    shock: splash
+      ? (rolled, how) => {
+          if (!gotThrough(how)) return;
+          const shock = fixedRoll(Math.floor(rolled.total * splash.share * (how === "crit" ? critMultiplier(user) : 1)));
+          splashAround(ctx, user.side, target, { roll: () => shock, save: { dc: n.dc, label: n.label }, blow: { ...n.blow, splash: true }, minGap: splash.minGap });
+        }
+      : undefined,
+    // Fettered by it, on a failed save against what it leaves.
+    then: tether ? (victim, how) => { if (gotThrough(how)) fetter(ctx, victim, tether, user); } : undefined,
   });
   if (!gotThrough(landed)) return false;
-  if (tactic.guide && !target.down && (!tactic.guideSave || !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok)) addCondition(ctx, target, "guiding_light", tactic.guide);
-  if (tactic.drowns && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok) drown(ctx, target, tactic.drowns, saveDc(unit));
-  if (tactic.goad && !target.down && !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok) {
-    tauntBy(ctx, target, tactic.goad, unit.id);
-  }
-  if (tactic.kindleLit && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning", 1, { tick: tactic.kindleLit });
+  const resists = () => !saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { by: user.id }).ok;
+  const guide = effectOf(spec, "guide");
+  if (guide && !target.down && (!guide.save || resists())) addCondition(ctx, target, "guiding_light", guide.turns);
+  const drowns = effectOf(spec, "drown");
+  if (drowns && !target.down && resists()) drown(ctx, target, drowns.n, n.dc);
+  const goad = effectOf(spec, "goad");
+  if (goad && !target.down && resists()) tauntBy(ctx, target, goad.rounds, user.id);
+  const kindle = effectOf(spec, "kindle");
+  if (kindle && !target.down && has(target, "guiding_light")) addStacks(ctx, target, "burning", 1, { tick: kindle.tick });
   // Water Burst: the drench reaches whoever stands beside the target, no roll to hit.
-  if (tactic.spray) {
-    const spray = damageRange(unit, def, tactic.spray, tactic.besideGrowth);
-    splashAround(ctx, unit.side, target, { roll: () => rollDamage(ctx, unit, spray), blow: { actor: unit.id, what: def.id }, minGap: 0 });
-  }
+  const spray = effectOf(spec, "spray");
+  const sprayDice = spray && n.part?.(spray.share, spray.growth);
+  if (sprayDice) splashAround(ctx, user.side, target, { roll: () => rollDamage(ctx, user, sprayDice), blow: n.blow, minGap: 0 });
   // On a big one, what it leaves goes on the hex of it nearest the one who struck.
-  const struck = nearOf(target, unit.pos);
-  if (tactic.ignites) ignite(ctx, struck, unit.id, abilityGround(unit, def.id, tactic, "fire"));
-  if (tactic.surface) placeSurface(ctx, tactic.surface.self ? [struck, unit.pos] : [struck], tactic.surface.kind, tactic.surface.rounds, unit.id, abilityGround(unit, def.id, tactic, tactic.surface.kind));
+  const struck = nearOf(target, user.pos);
+  if (effectOf(spec, "ignite")) ignite(ctx, struck, user.id, n.ground("fire"));
+  const ground = effectOf(spec, "ground");
+  if (ground) placeSurface(ctx, ground.underUser ? [struck, user.pos] : [struck], ground.surface, ground.rounds, user.id, n.ground(ground.surface));
+  if (effectOf(spec, "chill")) chill(ctx, struck, user.id);
   return true;
 }
 
 /** Binding Kelp: no blow and no roll to hit, but the enemy saves or is held: Slowed, or Stunned if it stands in water. */
-function bind(ctx: Ctx, unit: Unit, def: AbilityDef, target: Unit, turns: { slowed: number; stunned: number }): boolean {
+function bind(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, turns: { slowed: number; stunned: number }): boolean {
   const effect = inWater(ctx.state, target) ? "stunned" : "slowed";
-  if (!saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { against: effect, by: unit.id }).ok) addCondition(ctx, target, effect, turns[effect]);
+  if (!saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { against: effect, by: unit.id }).ok) addCondition(ctx, target, effect, turns[effect]);
   return true;
 }
 
@@ -1157,9 +1153,15 @@ const cratesBeside = (state: ZoneState, unit: Unit) => cratesOn(state, hexNeighb
  * critical hit. Fire lights what will catch under it, and what an ability leaves on the ground is left there.
  */
 function smash(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, crate: Poi): void {
-  hurtCrate(ctx, crate, withShares(rollRange(ctx.rng, damageRange(unit, def)), damageShares(ctx.state, unit)), { actor: unit.id, what: def.id });
-  if (tactic.ignites) ignite(ctx, crate.pos, unit.id, abilityGround(unit, def.id, tactic, "fire"));
-  if (tactic.surface) placeSurface(ctx, [crate.pos], tactic.surface.kind, tactic.surface.rounds, unit.id, abilityGround(unit, def.id, tactic, tactic.surface.kind));
+  smashWith(ctx, unit, specOfTactic(def, tactic, { kind: "self" }), heroNumbers(unit, def, tactic), crate);
+}
+
+/** An ability at a crate, either side's (smash). */
+function smashWith(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, crate: Poi): void {
+  hurtCrate(ctx, crate, withShares(rollRange(ctx.rng, n.dice), damageShares(ctx.state, user)), n.blow);
+  if (effectOf(spec, "ignite")) ignite(ctx, crate.pos, user.id, n.ground("fire"));
+  const ground = effectOf(spec, "ground");
+  if (ground) placeSurface(ctx, [crate.pos], ground.surface, ground.rounds, user.id, n.ground(ground.surface));
 }
 
 /**
@@ -1190,9 +1192,8 @@ export function previewAttack(state: ZoneState, unit: Unit, ability: string, tar
 }
 
 /** A hero's blow that sets a shield before it lands (a Bulwark Strike's, a Sturdy Blow's): each it has, its size as the user's tactic has it (grown: tacticFor). */
-function raiseShields(ctx: Ctx, unit: Unit, tactic: Tactic): void {
-  if (tactic.bulwark) addShield(ctx, unit, tactic.bulwark.shield);
-  if (tactic.ward) addShield(ctx, unit, tactic.ward.shield);
+function raiseShields(ctx: Ctx, unit: Unit, spec: AbilitySpec): void {
+  for (const e of spec.effects) if (e.kind === "brace") addShield(ctx, unit, e.shield);
 }
 
 /** Taunted afresh, for `rounds`, by whoever did it last. */
@@ -1231,15 +1232,6 @@ interface AbilityKind {
 
 /** The other side's units still standing. */
 const foesOf = (state: ZoneState, unit: Unit): Unit[] => state.units.filter((u) => u.side !== unit.side && !u.down);
-
-/** A blow aimed at a crate: it is smashed (a shield set first, as for a blow at anyone). */
-function useCrate({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
-  const { state } = ctx;
-  raiseShields(ctx, unit, tactic);
-  // Aimed at a crate, a chain goes no further: there is nothing in a crate for it to jump from.
-  smash(ctx, unit, def, tactic, crateById(state, aim.target)!);
-  return true;
-}
 
 /** Weather laid over an area (a Soothing Rain, Trade Winds, a Coral Field). */
 function useWeather({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
@@ -1323,42 +1315,6 @@ function useUnholy({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
   clearSurfaces(ctx, burning.filter((p) => ["water", "ice"].includes(state.surfaces[posKey(p)]?.kind ?? "")));
   placeSurface(ctx, burning, "fire", tactic.unholy!.fire, unit.id, abilityGround(unit, def.id, tactic, "fire"));
   return true;
-}
-
-/** One target: a blow or a spell at them, and whatever comes after it (a knock back, a drag, a blink away). */
-function useSingle({ ctx, unit, def, tactic, aim, wasUnseen }: AbilityUse): boolean {
-  const { state } = ctx;
-  let landed = false;
-  const target = unitById(state, aim.target!)!;
-  // The shield is set before the swing, and counts toward it.
-  raiseShields(ctx, unit, tactic);
-  // A pocket picked unseen is no blow, just a quick hand.
-  if (tactic.steal && wasUnseen) landed = true;
-  else if (tactic.overwhelm) landed = overwhelm(ctx, unit, def, target, tactic.overwhelm);
-  else if (tactic.bind) landed = bind(ctx, unit, def, target, tactic.bind);
-  else if (tactic.sure) {
-    if (def.damage) {
-      const rolled = rollDamage(ctx, unit, damageRange(unit, def));
-      damage(ctx, target, rolled.total, { actor: unit.id, what: def.id, dice: rolled });
-    }
-    // It lands without a roll to hit, but what it would leave on the target can still be saved against (Roar of Thunder's Stun).
-    leaveOn(ctx, unit, heroNumbers(unit, def, tactic), target);
-    landed = true;
-  } else landed = strike(ctx, unit, def, tactic, target);
-  // Knocked back unless it saves (Peal), or at once (Roar of Thunder).
-  let shoved = landed && !!tactic.knockback && !target.down;
-  if (shoved && tactic.knockSave) shoved = !saveRoll(ctx, target, saveDc(unit), `Resist ${def.name}`, { by: unit.id }).ok;
-  if (shoved) knockBack(ctx, unit, target, tactic.knockback ?? 0, def.stat);
-  if (landed && tactic.pull && !target.down) pull(ctx, unit, target, tactic.pull, def.stat);
-  if (tactic.steal && landed) pocket(ctx, unit, target, tactic.steal.gold);
-  if (tactic.inspire && landed) inspireNearest(ctx, unit, target);
-  if (tactic.curse && landed) layCurse(ctx, unit, target, "drowning_curse", tactic.curse.rounds, saveDc(unit));
-  if (tactic.blackSpot && landed) layCurse(ctx, unit, target, "black_spot", tactic.blackSpot.rounds, saveDc(unit));
-  // Then away, hit or miss, if a hex was picked.
-  if (tactic.blink && aim.at && !unit.down && standable(state, aim.at, unit)) {
-    blinkTo(ctx, unit, aim.at);
-  }
-  return landed;
 }
 
 /** A wave (Tidal Wave): everyone on its line saves for a weak hit, and those who fail are swept along it. */
@@ -1604,7 +1560,6 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
  * A new kind of ability is a new entry here (and its own function), not a new branch in the middle of one.
  */
 const ABILITY_KINDS: readonly AbilityKind[] = [
-  { id: "crate", is: (tactic, aim, state) => (tactic.shape === "single" || tactic.shape === "chain") && !!crateById(state, aim.target), run: useCrate },
   { id: "weather", is: (tactic) => !!tactic.weather, run: useWeather },
   { id: "splash", is: (tactic) => !!tactic.splash, run: useSplash },
   { id: "summon", is: (tactic) => !!tactic.summon, run: useSummon },
@@ -1613,7 +1568,8 @@ const ABILITY_KINDS: readonly AbilityKind[] = [
   { id: "newMoon", is: (tactic) => !!tactic.newMoon, run: useNewMoon },
   { id: "redSky", is: (tactic) => !!tactic.redSky, run: useRedSky },
   { id: "unholy", is: (tactic) => !!tactic.unholy, run: useUnholy },
-  { id: "single", is: (tactic) => tactic.shape === "single", run: useSingle },
+  // Carried out by useAbility's `single` reach (resolveAbility): here only so the kinds after it are not picked for it.
+  { id: "single", is: (tactic) => tactic.shape === "single", run: () => true },
   { id: "sweep", is: (tactic) => !!tactic.sweep, run: useSweep },
   { id: "adjacent", is: (tactic) => tactic.shape === "adjacent", run: useAdjacent },
   { id: "arc", is: (tactic) => tactic.shape === "arc", run: useArc },
@@ -1643,10 +1599,14 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const def = ABILITIES[ability];
   const tactic = tacticFor(unit, ability);
   const { state } = ctx;
-  const kind = ABILITY_KINDS.find((k) => k.is(tactic, aim, state))!;
-  const reach: Reach = { kind: "heroKind", run: (wasUnseen) => kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen }) };
   const target = aim.target ? unitById(state, aim.target) : undefined;
   const crate = aim.target && !target ? crateById(state, aim.target) : undefined;
+  // A blow at one, or one aimed at a crate (a chain goes no further from a crate: there is nothing in one to jump from).
+  const kind = ABILITY_KINDS.find((k) => k.is(tactic, aim, state))!;
+  const reach: Reach =
+    tactic.shape === "single" || (tactic.shape === "chain" && crate)
+      ? { kind: "single", range: tactic.range, melee: tactic.reach === "melee" }
+      : { kind: "heroKind", run: (wasUnseen) => kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen }) };
   useAbility(ctx, unit, specOfTactic(def, tactic, reach), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean });
 }
 
@@ -1938,7 +1898,7 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
 }
 
 /** What `user` uses does to whoever and wherever it reaches (useAbility). True if it landed: what its user is left once it has (`self`) waits on that. */
-function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, at }: UseAim, wasUnseen: boolean): boolean {
+function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at }: UseAim, wasUnseen: boolean): boolean {
   const { state } = ctx;
   const { reach } = spec;
   // Fettered by it, on a failed save against what it leaves (`tether`).
@@ -2015,42 +1975,54 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
     case "single":
       break;
   }
+  // At a crate: smashed, a shield set first as for a blow at anyone.
+  if (crate) {
+    raiseShields(ctx, user, spec);
+    smashWith(ctx, user, spec, n, crate);
+    return true;
+  }
   if (!target) return false;
   // A leap: through the air to beside them first, then a blow by hand.
   if (reach.leap && !lungeAt(ctx, user, reach.range, target)) return false;
-  // One that is only saved against: no roll to hit. They save against what it leaves (Agility, if it leaves nothing), a
-  // success taking a weak hit; on a failure, all of it and what it leaves. Its damage is rolled before the save, as a
-  // blast's is.
-  if (spec.lands.kind === "save") {
+  // One that rolls its damage before their save (an enemy's): no roll to hit. They save against what it leaves
+  // (Agility, if it leaves nothing), a success taking a weak hit; on a failure, all of it and what it leaves.
+  if (spec.lands.kind === "save" && spec.lands.damageFirst) {
     if (!n.harms) leaveOn(ctx, user, n, target, { saved: landing(saveRoll(ctx, target, n.dc, n.label, { against: n.against, by: user.id })) }, then);
     else landArea(ctx, user, n, [target], { dice: rollDamage(ctx, user, n.dice), against: true, then });
     return true;
   }
-  const splash = effectOf(spec, "splash");
-  const landed = landBlow(ctx, user, n, target, {
-    by: "hit",
-    melee: reach.melee,
-    // A drain: its user grows back a share of what it tore off (a troll's, unless it is on fire).
-    drain: effectOf(spec, "drain")?.drain,
-    // A splash: the shock of the blow pulses out, and every other foe in the fight beside the target is battered by a
-    // share of it (of a critical too), or weakly if they get clear (a save).
-    shock: splash
-      ? (rolled, how) => {
-          if (!gotThrough(how)) return;
-          const shock = fixedRoll(Math.floor(rolled.total * splash.share * (how === "crit" ? critMultiplier(user) : 1)));
-          splashAround(ctx, user.side, target, { roll: () => shock, save: { dc: n.dc, label: n.label }, blow: { ...n.blow, splash: true }, minGap: splash.minGap });
-        }
-      : undefined,
-    then,
-  });
-  // A weak hit hurts, and leaves only what it says one does.
-  if (!gotThrough(landed)) return false;
-  const struck = nearOf(target, user.pos);
-  if (ground) placeSurface(ctx, [struck], ground.surface, ground.rounds, user.id);
-  if (effectOf(spec, "chill")) chill(ctx, struck, user.id);
+  // The shield is set before the swing, and counts toward it.
+  raiseShields(ctx, user, spec);
+  const steal = effectOf(spec, "steal");
+  const drive = effectOf(spec, "overwhelm");
+  const held = effectOf(spec, "bind");
+  let landed: boolean;
+  // A pocket picked unseen is no blow, just a quick hand.
+  if (steal && wasUnseen) landed = true;
+  else if (drive) landed = overwhelm(ctx, user, n, target, drive);
+  else if (held) landed = bind(ctx, user, n, target, held);
+  else if (spec.lands.kind === "sure") {
+    if (n.harms) {
+      const rolled = rollDamage(ctx, user, n.dice);
+      damage(ctx, target, rolled.total, { ...n.blow, dice: rolled });
+    }
+    // It lands without a roll to hit, but what it would leave on the target can still be saved against (Roar of Thunder's Stun).
+    leaveOn(ctx, user, n, target);
+    landed = true;
+  } else landed = blowAt(ctx, user, spec, n, target, reach.melee);
+  // Knocked back (unless it saves: Peal), dragged in, robbed, cursed.
   const push = effectOf(spec, "push");
-  if (push) knockBack(ctx, user, target, push.hexes);
-  return true;
+  let shoved = landed && !!push && !target.down;
+  if (shoved && push!.save) shoved = !saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { by: user.id }).ok;
+  if (shoved) knockBack(ctx, user, target, push!.hexes, push!.stat);
+  const drag = effectOf(spec, "pull");
+  if (landed && drag && !target.down) pull(ctx, user, target, drag.hexes, drag.stat);
+  if (steal && landed) pocket(ctx, user, target, steal.gold);
+  if (effectOf(spec, "inspire") && landed) inspireNearest(ctx, user, target);
+  if (landed) for (const e of spec.effects) if (e.kind === "curse") layCurse(ctx, user, target, e.condition, e.rounds, n.dc);
+  // Then away, hit or miss, if a hex was picked.
+  if (effectOf(spec, "blink") && at && !user.down && standable(state, at, user)) blinkTo(ctx, user, at);
+  return landed;
 }
 
 // ---------- common actions ----------
