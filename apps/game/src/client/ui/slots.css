@@ -251,3 +251,8 @@
   .town-places, .town-ledger.lodestones .town-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .town-window .bag-foot button { flex: none; white-space: nowrap; }
+
+/* A thing's card opened by a finger's press and hold (InventoryScreen): over the whole screen, closed by its X. */
+.bag-card.bag-sheet { position: fixed; inset: 12px; width: auto; max-height: none; z-index: 40; padding: 44px 16px 16px; pointer-events: auto; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.bag-sheet-close { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; font-size: 22px; line-height: 1; }
+.bag-sheet-foot { display: flex; justify-content: flex-end; margin-top: auto; }

@@ -181,7 +181,7 @@ const MIN_U = 20;
 const FINGER_LIFT = 30;
 /** How far a press has to travel before it is a drag and not a tap: a fingertip wobbles more than a mouse. */
 const DRAG_START = { mouse: 6, touch: 10 };
-/** A finger has no hover: a thing's card shows only once it has been pressed this long (ms), and until the finger lifts. */
+/** A finger has no hover: a thing pressed this long (ms) opens its card over the whole screen, until it is closed. */
 const HOLD_TO_READ = 300;
 
 /** The square of a grid (a PackGrid's element) under a point on the screen, or null off it. */
@@ -515,14 +515,17 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   /** What is in hand: lifted out of the pack or the chest, or off the figure. */
   const [held, setHeld] = useState<Held | null>(null);
   const [hover, setHover] = useState<{ zone: Zone | "worn" | "theirs"; key: string } | null>(null);
+  const hoverNow = useRef(hover);
+  hoverNow.current = hover;
   /** Whether the pointer now on the screen is a finger, whose card waits for a press and hold. */
   const finger = useRef(false);
-  /** A finger has held a thing long enough: its card is up until the finger lifts. */
-  const [holdOpen, setHoldOpenState] = useState(false);
-  const holdOpenNow = useRef(false);
-  const setHoldOpen = (open: boolean) => {
-    holdOpenNow.current = open;
-    setHoldOpenState(open);
+  /** The thing a finger pressed and held: its card, over the whole screen, until its X is tapped. */
+  const [sheet, setSheetState] = useState<{ zone: Zone | "worn" | "theirs"; key: string } | null>(null);
+  /** The card was opened by the press still under way: its lift is not a tap on the thing. */
+  const sheetByPress = useRef(false);
+  const setSheet = (open: typeof sheet) => {
+    sheetByPress.current = !!open;
+    setSheetState(open);
   };
   const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The square under the pointer, and which grid it is in. */
@@ -772,8 +775,9 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     setChestEdits({ id: sideId, saved: Object.fromEntries(chestLayout.spots) });
   }, [sideId, boxId, chestShapes, chestSaved, chestLayout, me.player.id]);
 
-  // A finger reads a thing's card by pressing and holding it; lifting puts the card away, and the thing stays where it
-  // lies (the lift is not a tap). A quick tap picks it up, as a click does, with no card.
+  // A finger reads a thing's card by pressing and holding it: the card opens over the whole screen, and stays open
+  // until its X is tapped. The thing stays where it lies (the lift is not a tap). A quick tap picks it up, as a click
+  // does, with no card.
   useEffect(() => {
     // Heard before any element's own handlers: a finger's hover, set as it lands, is not shown until it has held.
     const over = (e: PointerEvent) => {
@@ -782,13 +786,13 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     const down = (e: PointerEvent) => {
       over(e);
       clearTimeout(holdTimer.current);
-      if (finger.current) holdTimer.current = setTimeout(() => !press.current?.dragging && setHoldOpen(true), HOLD_TO_READ);
+      if (finger.current) holdTimer.current = setTimeout(() => !press.current?.dragging && hoverNow.current && setSheet(hoverNow.current), HOLD_TO_READ);
     };
     const up = (e: PointerEvent) => {
       if (e.pointerType !== "touch") return;
       clearTimeout(holdTimer.current);
-      if (!holdOpenNow.current) return;
-      setHoldOpen(false);
+      if (!sheetByPress.current) return;
+      sheetByPress.current = false;
       setHover(null);
       press.current = null;
       // The lift would otherwise count as a tap on the thing, and pick it up.
@@ -881,6 +885,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       // The catch, open over the bag, shuts first.
       if (catchOpen) setCatchOpen(false);
       else if (statsOpen) setStatsOpen(false);
+      else if (sheet) setSheet(null);
       else if (held) setHeld(null);
       else if (chest) chest.onClose();
       else onClose();
@@ -914,7 +919,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       removeEventListener("keydown", key);
       removeEventListener("click", click, { capture: true });
     };
-  }, [held, onClose, catchOpen, statsOpen, chest, bu]);
+  }, [held, onClose, catchOpen, statsOpen, chest, bu, sheet]);
   // A thing in hand that is no longer where it was lifted from (sold, stowed, traded away, its chest shut) is let go of.
   useEffect(() => {
     if (!held) return;
@@ -958,7 +963,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     setHeld({ stack, from });
     setHover(null);
     clearTimeout(holdTimer.current);
-    setHoldOpen(false);
+    setSheet(null);
     // Put the picture under the pointer at once, before it next moves.
     requestAnimationFrame(() => {
       if (!float.current) return;
@@ -1164,7 +1169,18 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const loadout = loadoutOf([...worn.values()]);
   const bonus = loadout.bonus;
   const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
-  const shown = hover ? (hover.zone === "worn" ? wornStacks : hover.zone === "theirs" ? theirStacks : stacksOf(hover.zone)).find((s) => s.key === hover.key) ?? null : null;
+  /** Whose card is up: what a finger opened over the screen, or else what the pointer is on. */
+  const look = sheet ?? hover;
+  const shown = look ? (look.zone === "worn" ? wornStacks : look.zone === "theirs" ? theirStacks : stacksOf(look.zone)).find((s) => s.key === look.key) ?? null : null;
+  /** The stack on the open sheet, if it could be split across as a right click on it would (the grids' onSplit, below). */
+  const sheetSplit: Splittable | null =
+    !sheet || !shown || !(shown.t === "mat" || (shown.t === "stone" && tab)) ? null
+    : sheet.zone === "chest" || (sheet.zone === "pack" && sideOpen) ? shown : null;
+  // The thing on the sheet is gone (sold, sent, taken by a crewmate): the sheet goes with it.
+  const sheetGone = !!sheet && !shown;
+  useEffect(() => {
+    if (sheetGone) setSheet(null);
+  }, [sheetGone]);
   const holding = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
   /** A potion or a flask in hand, and why it cannot be used from here just now (if this is a map at all). */
   const holdingUse = held?.stack.t === "use" ? held.stack : null;
@@ -1552,16 +1568,31 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </footer>
         </div>
 
-        {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at). */}
-        {shown && !held && !split && hover && (!finger.current || holdOpen) && (
-          <aside className={`bag-card panel ${sideOpen && hover.zone !== "worn" ? "over-doll" : ""}`}>
+        {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at).
+            Opened by a finger's press and hold, it is over the whole screen, with an X, and a Split button where a right click would split the stack. */}
+        {shown && look && !held && !split && (sheet || !finger.current) && (
+          <aside className={sheet ? "bag-card bag-sheet panel timber" : `bag-card panel ${sideOpen && look.zone !== "worn" ? "over-doll" : ""}`} role={sheet ? "dialog" : undefined} aria-label={sheet ? stackName(shown) : undefined}>
+            {sheet && <button className="bag-sheet-close hud-btn" aria-label="Close" onClick={() => setSheet(null)}>×</button>}
             {shown.t === "gear"
               ? <ItemDetail item={shown.item} current={worn.get(shown.item.slot) ?? null} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
               : shown.t === "stone"
-              ? <LodestoneDetail stone={shown.stone} total={shown.total} inChest={hover.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (hover.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
+              ? <LodestoneDetail stone={shown.stone} total={shown.total} inChest={look.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (look.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
               : shown.t === "use"
               ? <ConsumableDetail kind={shown.kind} total={shown.total} how={usable ? (usable.blocked(shown.kind) ?? "Shift-click to take it in hand, then click where it goes.") : "Used on a map: thrown, or drunk."} />
-              : <MaterialDetail kind={shown.kind} total={shown.total} where={hover.zone === "theirs" ? "theirs" : hover.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />}
+              : <MaterialDetail kind={shown.kind} total={shown.total} where={look.zone === "theirs" ? "theirs" : look.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />}
+            {sheet && sheetSplit && (
+              <div className="bag-sheet-foot">
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setSheet(null);
+                    setSplit({ stack: sheetSplit, into: look.zone === "pack", at: { x: innerWidth / 2, y: innerHeight / 3 } });
+                  }}
+                >
+                  Split…
+                </button>
+              </div>
+            )}
           </aside>
         )}
       </div>
