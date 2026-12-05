@@ -1820,13 +1820,15 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       const keys = new Set(hexes.map(posKey));
       for (const e of spec.effects) {
         if (e.kind === "weather") makeWeather(ctx, e.weather, hexes, user, spec.id);
-        // The links pass harmlessly over the user's side; every foe on one (or on the star) is struck once and lit, however many cross it.
+        // The links pass harmlessly over the user's side; every foe on one (or on the star) saves once for a weak hit,
+        // however many cross it, and whoever fails is lit.
         else if (e.kind === "starStrike") {
-          const rolled = rollDamage(ctx, user, n.dice);
-          for (const victim of foesOf(state, user).filter((u) => caught(u, keys))) {
-            damage(ctx, victim, rolled.total, { ...n.blow, dice: rolled });
-            if (!victim.down) addCondition(ctx, victim, "guiding_light", e.guide);
-          }
+          landArea(ctx, user, n, foesOf(state, user).filter((u) => caught(u, keys)), {
+            dice: rollDamage(ctx, user, n.dice),
+            after: (victim, how) => {
+              if (gotThrough(how) && !victim.down) addCondition(ctx, victim, "guiding_light", e.guide);
+            },
+          });
         }
         // An omen, not a blow: no roll and no save, and only the other side reads it.
         else if (e.kind === "mark") for (const foe of foesOf(state, user).filter((u) => caught(u, keys))) addCondition(ctx, foe, e.condition, e.rounds);

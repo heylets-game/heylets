@@ -4558,25 +4558,34 @@ describe("the Sage's stars", () => {
     expect(fails(state, cast("falling_star", { target: foes[0] }))).toMatch(/range/);
   });
 
-  it("Constellation: an Action that sets a star on a hex up to 5 off and links from it ally after ally within 4, the Sage among them; enemies under the star or on the links are struck and lit, the Sage's side untouched", () => {
+  it("Constellation: an Action that sets a star on a hex up to 5 off and links from it ally after ally within 4, the Sage among them; enemies under the star or on the links save for a weak hit and are lit if they fail, the Sage's side untouched", () => {
     // ann at (5,6), bo at (8,6), cy at (11,6). The star at (9,8): bo is nearest, then ann (3 from bo, as cy is, and
     // first by name); cy, 6 from ann, is left out. A foe on the star, one between bo and ann, one off the links altogether.
-    let { state, foes } = party([at(9, 8), at(7, 6), at(14, 10)]);
+    const { state, foes } = party([at(9, 8), at(7, 6), at(14, 10)]);
     const star = at(9, 8);
     const links = constellationLinks(state, unit(state, "ann"), star);
     expect(links.map((l) => l.to.id)).toEqual(["bo", "ann"]);
     expect(links[0].from).toEqual(star);
     const ap = state.encounter!.budgets.ann.ap;
-    state = must(state, cast("constellation", { at: star }));
-    expect(state.encounter!.budgets.ann.ap).toBe(ap - ACTION_AP);
-    expect(unit(state, "ann").cooldowns.constellation).toBe(3);
+    const saves = (events: ZoneEvent[]) => events.flatMap((e) => (e.t === "roll" && e.roll.kind === "save" ? [e.roll] : []));
+    const allFail = (events: ZoneEvent[]) => saves(events).length === 2 && saves(events).every((r) => !r.ok);
+    const allSave = (events: ZoneEvent[]) => saves(events).length === 2 && saves(events).every((r) => r.ok);
+    const failed = untilHit(state, cast("constellation", { at: star }), foes[0], allFail).state;
+    expect(failed.encounter!.budgets.ann.ap).toBe(ap - ACTION_AP);
+    expect(unit(failed, "ann").cooldowns.constellation).toBe(3);
     for (const id of foes.slice(0, 2)) {
-      expect(hurt(state, id)).toBeGreaterThan(0);
-      expect(has(state, id, "guiding_light")).toBe(true);
+      expect(hurt(failed, id)).toBeGreaterThan(0);
+      expect(has(failed, id, "guiding_light")).toBe(true);
     }
-    expect(hurt(state, foes[2])).toBe(0);
-    expect(has(state, foes[2], "guiding_light")).toBe(false);
-    for (const id of ["ann", "bo", "cy"]) expect(hurt(state, id)).toBe(0);
+    expect(hurt(failed, foes[2])).toBe(0);
+    expect(has(failed, foes[2], "guiding_light")).toBe(false);
+    for (const id of ["ann", "bo", "cy"]) expect(hurt(failed, id)).toBe(0);
+    // Those that brace still take a little, but are not lit.
+    const saved = untilHit(state, cast("constellation", { at: star }), foes[0], allSave).state;
+    for (const id of foes.slice(0, 2)) {
+      expect(hurt(saved, id)).toBeGreaterThan(0);
+      expect(has(saved, id, "guiding_light")).toBe(false);
+    }
   });
 
   it("Constellation: the star goes no further than 5 hexes, an ally more than 4 from the last one linked is left out, and with nobody to link it cannot be used", () => {

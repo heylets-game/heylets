@@ -168,7 +168,7 @@ export type Effect =
   | { kind: "unholy"; water: number; fire: number }
   /** Everyone of its user's side on its hexes healed by one roll (Numbers `heals`), the fallen got up with it; then water left for `water` rounds (Revitalizing Splash). */
   | { kind: "mendSplash"; water: number }
-  /** Every foe on its hexes struck by one roll of its damage, with no roll to hit and no save, and lit for `guide` (the Constellation). */
+  /** Every foe on its hexes saves against one roll of its damage for a weak hit, with no roll to hit, and those that fail are lit for `guide` (the Constellation). */
   | { kind: "starStrike"; guide: number }
   /** Every lit foe struck by one roll of its damage, the lights put out first (New Moon: stars.ts litFoes). */
   | { kind: "newMoon" }
