@@ -142,18 +142,21 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
           <p className="book-note">
             Clear islands of a higher tier to raise your Hero Tier. To count, be in the fight that clears the island, earn XP there and never go down there. The shops stock gear of your Hero Tier.
           </p>
-          {cls && <p className="book-note"><em>{cls.blurb}</em></p>}
           {error && <p className="book-error">{error}</p>}
-          {!onIsland && (
-            <p className="book-foot">
-              <button className="book-link" disabled={busy} onClick={() => confirm(retireWarning(c.name)) && void act(() => {
-                // Off to the main menu, to choose another hero or make one.
-                location.hash = MAIN_MENU_HASH;
-                return api.retireHero(me.player.id);
-              })}>Retire hero</button>
-              <button className="book-link" disabled={busy} onClick={() => confirm("Leave this crew? You can rejoin with its invite code.") && void act(() => api.leaveCrew())}>Leave crew</button>
-            </p>
-          )}
+          {/* At the foot of the page, apart from the hero's figures: their class, and what they can do about the hero itself. */}
+          <footer className="book-page-foot">
+            {cls && <p className="book-note"><em>{cls.blurb}</em></p>}
+            {!onIsland && (
+              <p className="book-foot">
+                <button className="book-link" disabled={busy} onClick={() => confirm(retireWarning(c.name)) && void act(() => {
+                  // Off to the main menu, to choose another hero or make one.
+                  location.hash = MAIN_MENU_HASH;
+                  return api.retireHero(me.player.id);
+                })}>Retire hero</button>
+                <button className="book-link" disabled={busy} onClick={() => confirm("Leave this crew? You can rejoin with its invite code.") && void act(() => api.leaveCrew())}>Leave crew</button>
+              </p>
+            )}
+          </footer>
         </section>
 
         <section className="book-page right">

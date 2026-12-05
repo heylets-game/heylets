@@ -74,7 +74,11 @@
 /* One entry across the page, with its note straight after it (the logbook's Hero Tier). */
 .book-totals.single { grid-template-columns: 1fr; margin-bottom: 4px; }
 .book-error { color: #9c2a1c; }
-.book-foot { display: flex; gap: 18px; justify-content: center; margin-top: 16px; }
+.book-foot { display: flex; gap: 18px; justify-content: center; margin-top: 10px; }
+/* The left page is a column, its foot (the class, Retire hero, Leave crew) kept to the bottom of it, under a rule. */
+.book-page.left { display: flex; flex-direction: column; }
+.book-page-foot { margin-top: auto; padding-top: 10px; border-top: 3px double #9a7a3a; text-align: center; }
+.book-page-foot .book-note { margin: 0; }
 .book button { font-family: inherit; text-shadow: none; }
 .book .book-link { background: none; border: none; box-shadow: none; border-radius: 0; padding: 0; color: #8a3a2a; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
 .book .book-link:hover:not(:disabled) { background: none; box-shadow: none; color: #b0402a; }
