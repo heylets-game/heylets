@@ -1536,14 +1536,15 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
     const strike = unitStrike(state, holder, ability);
     if (!strike) continue;
     (unit.caughtBy ??= []).push(holder.id);
-    if (!strike.harmless) {
-      const rolled = rollShown(ctx.rng, strike.dice);
-      damage(ctx, unit, rolled.total, { actor: holder.id, what: strike.name, ability: strike.id, dice: rolled });
+    const n = enemyNumbers(holder, strike);
+    if (n.harms) {
+      const rolled = rollDamage(ctx, holder, n.dice);
+      damage(ctx, unit, rolled.total, { ...n.blow, dice: rolled });
     }
-    const effect = savesAgainst(strike.saveOr, strike.kit.bySave);
-    if (unit.down || !effect) continue;
-    const saved = landing(saveRoll(ctx, unit, strikeDc(strike), `Resist ${strike.name}`, { against: effect }));
-    for (const leave of leavesOn(strike.saveOr, strike.kit.bySave, saved)) {
+    if (unit.down || !n.against) continue;
+    // Asked by the field's holder (decision C3), as every save an ability asks is.
+    const saved = landing(saveRoll(ctx, unit, n.dc, `Resist ${n.label}`, { against: n.against, by: holder.id }));
+    for (const leave of n.saveLeaves(saved)) {
       const had = has(unit, leave.effect);
       inflictAll(ctx, unit, [leave]);
       const c = start && !had ? unit.conditions.find((x) => x.kind === leave.effect) : undefined;
