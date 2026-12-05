@@ -1,72 +1,217 @@
-# One effect list for heroes and enemies (a design, not yet built)
+# One ability engine for heroes and enemies: the plan
 
-A hero's ability is an `AbilityDef` (content.ts) plus a `Tactic` (zone/kit.ts), an enemy's is an `EnemyAbilityDef`
-(zone/enemyabilities.ts). Each side has its own engine: `resolveAbility` (a table of kinds, `ABILITY_KINDS`) and
-`enemyAttack` (a single function that walks the same effects in a fixed order). This note says what still differs after
-the shared pieces landed, and proposes one effect list for both. **Nothing here is built. It needs agreeing first.**
+Status (2026-12-04): **a plan, agreed in outline; nothing built yet.** The owner wants the whole merge done, and the
+differences between the two sides converged on one rule each (not kept as settings). Each difference is listed in
+[Decisions](#decisions-the-owner-makes) for the owner to settle before the phase that needs it. It is built on the
+`progression-and-item-reworks` branch.
 
-## What is already shared
+## Why
 
-Arriving on a hex (`arrive`), how a blow or a blast lands (`landing`, `land`, `saveAgainst`), the splash (`splashAround`), the knockback
-(`knockBack`), the drain and what stops an effect (`unless.ts`), and the area shapes (`Spread`, `spreadOver`). The
-enemy's strike also carries its whole definition (`EnemyStrike.def`).
+A hero's ability is an `AbilityDef` (content.ts) plus a `Tactic` (zone/kit.ts, 101 of them, about 80 optional flags).
+An enemy's is an `EnemyAbilityDef` (zone/enemyabilities.ts, 65 of them, about 30 optional fields), built into an
+`EnemyStrike`. Each side has its own engine in zone/combat.ts:
 
-## What still differs
+- heroes: `resolveAbility` picks one of 17 handlers from `ABILITY_KINDS` (`useSingle`, `useArea`, `useSupport`, …);
+- enemies: `enemyAct` sends the non-attacks to their own functions (`howl`, `raiseField`, `callForKin`, `mendAllies`,
+  `strikeHull`, `diveAcross`), and `enemyAttack` walks the rest in one 100-line function.
 
-| | Hero (`Tactic` / `AbilityDef`) | Enemy (`EnemyAbilityDef`) |
+The two do the same things with separate code. A new effect (a pull, a tether, a splash) is written once a side, or
+only one side gets it.
+
+| What both do | Hero code | Enemy code |
 | --- | --- | --- |
-| Choosing it | the player picks, `checkAbility` says if it can | `behaviours.ts` weighs it, `strikes.ts` checks a dev's aim |
-| Damage | `abilityDice`, plus the user's stat, level and the parts of the moment (`rollDamage`) | `diceFor(scaled(...))` by level, no parts |
-| To hit | `attackRoll` with a stat; or none (`sure`) | `attackRoll` with `potency`; or none (an area, a `saves` blow) |
-| Aim | `Aim` (target, hex, lean) | a target and a hex |
-| What it leaves | `afflict` with `saveOr` / `targetEffect` / `selfEffect`, `byHit`, `bySave` | `saveOr`, `byHit`, `bySave`, `tether` |
-| The ground | `surface`, `ignites`, `weather` | `surface`, `chills`, `field`, `aftershock` |
-| Moving someone | `knockback`, `pull`, `overwhelm`, a wave's sweep | `push` |
-| Moving the user | `blink`, `stride`, a Jump | `dash`, `leap` |
-| Its own side | heals, shields, shanties, rally, hide, taunt | `rally`, `heal`, `summon`, `field` |
-| Cost | AP and a cooldown, from the ability | `cost`, `cooldown` |
+| A blow at one target: roll to hit, miss, damage, drain, thorns, conditions, ground under it, knockback | `strike` | the tail of `enemyAttack` |
+| A blow only saved against | `strike` with `tactic.saved` | `enemyAttack` with `kit.saves` |
+| An area everyone in saves against, then conditions and ground | `useArea`, `useSweep`, `useChain` (`chainSave`) | `enemyAttack` (`spread`, `burst`, `dash`) |
+| What a blow leaves (`saveOr`, `bySave`, `byHit`) | `afflict` | `leave` inside `enemyAttack` |
+| Damage dice | `rollDamage(damageRange(…))` | `rollShown(attack.dice)` |
+| Healing its own side | `useSupport` (`heal`, `ripple`, `soothe`), `useSplash` | `mendAllies` |
+| A call to its own side | `rally` (Rallied), `hide`, `shield` | `howl` (Frenzied) |
+| Calling more of its side | `useSummon` (summon.ts, kit.ts SUMMONS) | `callForKin` (summon.ts callKin) |
+| Moving the user | `blink`, `stride` | `dash`, `leap` (`lungeAt`) |
+| Something it carries round it | `aura` (AURAS) | `field` (`raiseField`, `fieldsCatch`) |
 
-Several of these are deliberate features of one ability (Soul Drain's rounding, a hero's blast reaching hexes with no
-ground, an enemy's away-player protection), so merging means keeping each as a setting, not dropping it.
+Already shared: `land`, `saveAgainst`, `landing`, `saveRoll`, `attackRoll`, `splashAround`, `knockBack`, `push`,
+`drainInto`, `arrive`, `placeSurface`, `inflictAll`, `leavesOn`, `attackMade` (spurs), the area shapes (`Spread`,
+`spreadOver`).
 
-## A proposal: effects as data
+## The shape we are heading for
 
-Give both sides one list of what an ability does, applied in order to what it reaches:
+**What an ability does is shared; how big its numbers are stays each side's own.** A hero's numbers grow with stats,
+level and weapon (abilityscale.ts); an enemy's with tier (kit.ts `abilityStrikes`). That difference is real and stays.
+Everything else is one engine.
 
 ```ts
-type Effect =
-  | { kind: "damage"; dice: Dice | "scaled"; save?: StatKey; unless?: Unless[] }
-  | { kind: "drain"; share: number; unless?: Unless[] }
-  | { kind: "condition"; effect: Inflict; by?: ByLanding }
-  | { kind: "push"; hexes: number; stopAtWall?: boolean }
-  | { kind: "pull"; hexes: number }
-  | { kind: "splash"; share: number; save?: boolean }
-  | { kind: "surface"; surface: SurfaceKind; rounds: number }
-  | { kind: "field"; ... }
-  | { kind: "heal" | "shield" | "summon" | "rally"; ... };
-
-interface AbilityShape {
-  reach: { range: number; shape: "single" | Spread; sees?: boolean };
-  roll: { stat: StatKey | "potency" } | "none";
-  effects: Effect[];
+/** What an ability does, for either side. Built from data, never from a side. */
+interface AbilitySpec {
+  id: string;
+  name: string;
+  cost: number;          // AP (ACTION_AP when not said)
+  cooldown: number;      // the user's turns it is not ready for (0: every time the AP allow)
+  reach: Reach;          // who or where it can be aimed at, and what it covers
+  lands: Landing;        // how it lands on each one it reaches
+  effects: Effect[];     // what it does, in order, by how it landed
 }
+
+type Reach =
+  | { kind: "self" } | { kind: "ally"; range: number }
+  | { kind: "single"; range: number; melee: boolean; leap?: boolean }
+  | { kind: "adjacent" } | { kind: "arc" }
+  | { kind: "chain"; range: number; jumps: number }
+  | { kind: "area"; range: number; spread: Spread; who: "foes" | "all" }   // blast, cluster, cone, line, sweep, around the user
+  | { kind: "dash"; range: number };
+
+type Landing = { kind: "hit"; toHit?: number } | { kind: "save" } | { kind: "sure" } | { kind: "none" };
+
+type Effect =                         // each one says whom it is for: the one reached, the user, the user's side, the ground
+  | { kind: "damage" } | { kind: "drain"; share: number; unless?: Unless[] }
+  | { kind: "leave"; saveOr?: Inflict; bySave?: ByLanding; byHit?: ByLanding; targetEffect?: Inflict }
+  | { kind: "splash"; share?: number; dice?: number; save: boolean; minGap: 0 | 1 }
+  | { kind: "push"; hexes: number; save?: boolean } | { kind: "pull"; hexes: number } | { kind: "sweep" }
+  | { kind: "tether"; reach: number; turns: number; look?: TetherLook }
+  | { kind: "ground"; surface?: SurfaceKind; rounds?: number; ignites?: boolean; chills?: boolean; underUser?: boolean }
+  | { kind: "heal"; who: Who } | { kind: "shield"; who: Who; ... } | { kind: "condition"; who: Who; condition: Condition; ... }
+  | { kind: "summon"; ... } | { kind: "move"; how: "blink" | "stride" | "dash" | "leap"; ... }
+  | { kind: "field"; ... } | { kind: "weather"; ... } | { kind: "quake"; ... }
+  | { kind: "special"; id: SpecialId };   // the one-offs (Constellation, New Moon, Chart a Course, Hull, Dive, …): a named handler each
+
+/** Where an ability's numbers come from: the one place the two sides differ. */
+interface Numbers {
+  damage(ctx, user, spec, also?): Rolled;   // hero: rollDamage(damageRange) with the parts of the moment; enemy: rollShown(dice)
+  heal(ctx, user, spec): Rolled;
+  toHit(user, spec): number;               // hero: HERO_ROLLS.toHit + tactic.toHit; enemy: potency
+  dc(user, spec): number;                  // hero: saveDcOf; enemy: strikeDc
+  leaves(user, spec, on: Inflict): Inflict; // hero: grownInflict; enemy: as written (its ticks grown at build)
+  ground(user, spec, kind): GroundPower | undefined;
+}
+
+function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, aim: Aim): void;
 ```
 
-A hero's `Tactic` flags and an enemy's optional fields both become `effects`. `resolveAbility` and `enemyAttack` become
-one `applyEffects(ctx, user, shape, aim)`, with the hero-only rules (the parts of the moment, spurs, Unseen) as hooks
-the hero side supplies. The enemy AI weighs an ability by walking its `effects` instead of naming a `behaviour`.
+`useAbility` takes the place of both `resolveAbility` and `enemyAct`. It says what was used, works out who and where the
+reach covers, lands it on each (a roll to hit, their save, or sure), runs the effects in order on each by how it
+landed, then the ground's, the user's and their side's. Last come the after-effects every ability has (spending a spur,
+giving away the Unseen, spending Rallied).
 
-## Order of migration
+The behaviour-based AI (behaviours.ts) then weighs an ability by its spec: its `reach` says where it can be used from,
+its `effects` what it is worth (damage, a push toward a drop, a heal, a summon). `behaviour` goes away.
 
-1. Give each shared effect above an `Effect` entry and have the existing code build and run it (no data change).
-2. Move enemy abilities to `effects` one behaviour at a time (`strike`, `burst`, `shove`, then the rest), keeping the
-   golden recordings (`golden.test.ts`, off unless `GOLDEN=1`: record on the starting commit) unchanged at every step.
-3. Move the hero tactics over by shape (`single`, areas, then the many one-off flags), splitting `use_support` as it goes.
-4. Let the AI weigh `effects` directly, and drop `behaviour`.
-5. Retire `Tactic`'s flags and `EnemyAbilityDef`'s optional fields.
+Every `Tactic` flag and `EnemyAbilityDef` field becomes one of these effects. Most map straight across. A few are
+real one-offs, such as Constellation, New Moon, Chart a Course, Red Sky, Unholy Waters, Overwhelm, Binding Kelp and the
+Kraken's hull, dive and grip. Those keep a named handler each, under `special`, and are not forced into a general shape.
 
-## Questions for the owner before starting
+## Decisions the owner makes
 
-- Should heroes ever use an enemy's abilities (a charmed foe, a summon)? The shared list makes it possible.
-- Is the hero's blast meant to reach hexes with no ground? (`Spread.onMapOnly`: an enemy's leaves them out, a hero's does not.)
-- How should an enemy's cooldown and AP, which a hero's ability sets differently, be written in one place?
+The owner chose to converge the two sides. These are the places they differ today. Each needs one rule before the phase
+that touches it (phase 3). Each change is its own commit: the golden recordings show exactly what moved, and a change
+players can notice gets a release note. I give a recommendation only where the choice is about code, not play.
+
+### Rules of play (owner's call)
+
+| # | Where | Heroes now | Enemies now |
+| --- | --- | --- | --- |
+| R1 | Order of what a blow leaves | save against `saveOr` first, then `byHit` | `byHit` first, then the save against `saveOr` (and a tether) |
+| R2 | Out of the fight | asked to save against what a blow leaves, though it cannot take hold | asked no save |
+| R3 | Thorns (a retort, Coral Armor) | after the conditions, a pull or a push | before the conditions |
+| R4 | Spending a spur (a Frenzy's charge, Heartwood) | only an ability that does harm spends one | every attack spends one, a harmless one too (a shove, Spin Web) |
+| R5 | Crates | an ability that does harm breaks the crates it reaches | never touches crates |
+| R6 | Who an area catches | a blast or a line catches both sides (`foesOnly`, `burst`, `cone` and a chorus only the other); away heroes too | only the other side, never anyone `away` |
+| R7 | The parts of the moment (Rallied, a Lively Shanty, spurs that add damage) | added to the damage | none (no enemy has those conditions today, so no fight changes until one does) |
+| R8 | Heroes using enemy abilities | never | never. Should a charmed foe or a hero's summon ever use one? The one engine makes it possible; no content would use it yet |
+
+### Code only (my recommendation in brackets)
+
+| # | Where | Now | Proposed |
+| --- | --- | --- | --- |
+| C1 | The "used" event | hero `{ what: id, name }`, enemy `{ what: "attack", name, ability: id }` | one shape `{ what: id, name, side }`. ZoneView.tsx, metrics.ts and weather.ts read it and move with it |
+| C2 | The "miss" event | hero `what: id`, enemy `what: name, ability: id` | the same shape as `land`'s miss |
+| C3 | A save asked by an enemy's blow | no `by` (so nothing answers a natural 1) | always pass `by`. No change today: enemies hold no gear |
+| C4 | Two meanings of "burst" | a hero's is thrown at a hex; an enemy's is round itself | rename the enemy's to an area round the user (`Spread` "around") |
+| C5 | Cost and cooldown | hero `Tactic.cost` / `cooldown`; enemy `EnemyAbilityDef.cost` / `cooldown` (ACTION_AP when not said) | one field each on the spec, with the same default |
+
+The old design question about a hero's blast reaching hexes with no ground (`Spread.onMapOnly`) is gone: that setting no
+longer exists.
+
+## Phases
+
+Each phase is one or more commits on a branch off `progression-and-item-reworks`, merged back after each commit as
+usual. Each commit marked "no change" must replay the golden recordings exactly.
+
+**The golden recordings** (zone/golden.test.ts, 213 cases: every enemy ability, every hero ability, enemy turns with
+the AI on, terrain and forced moves, the parts of the moment) are recorded locally and are never committed:
+
+```bash
+cd packages/world
+GOLDEN=1 npx vitest run src/zone/golden.test.ts -u   # record, on the commit a phase starts from
+GOLDEN=1 npx vitest run src/zone/golden.test.ts      # after each change: any difference is a rule that moved
+```
+
+The first recording was made on f553c3fe. **Whenever newer work from `progression-and-item-reworks` is merged in,
+record again on the merge before going on**: that branch still changes combat, and its changes are not ours to explain.
+
+### Phase 1: shared pieces under both engines (no change)
+
+Pull out what both engines already do the same way, with the differences above kept as they are for now (each side
+passes its own setting):
+
+1. `Numbers`, with a hero and an enemy implementation, in a new `zone/numbers.ts`.
+2. `leaveOn(ctx, user, target, leaves, how, order)`, replacing `afflict` and enemyAttack's `leave`.
+3. `landBlow(ctx, user, target, blow)`: one target, landing by a roll to hit, a save or sure. Then damage, drain,
+   splash, thorns and conditions. `strike` and the single-target tail of `enemyAttack` both call it.
+4. `landArea(ctx, user, victims, blow)`: `useArea`, `useSweep`, a saved chain and every area branch of
+   `enemyAttack` (spread, burst, dash, a `saves` blow, a harmless one) call it.
+5. `useAbility`'s after-effects (spur, Unseen, Rallied) in one place, each side passing its rule.
+
+### Phase 2: specs built from today's data (no change)
+
+Add `AbilitySpec`, `Effect` and `useAbility`. **The data stays as it is.** Two adapters build specs from it when a
+fight loads: `specOfTactic(id)` and `specOfStrike(strike)`, both cached. Then move one kind of ability at a time:
+
+1. Enemy attacks: single, saved, then the areas (spread, burst, dash, quake).
+2. Enemy non-attacks: heal, rally, field, summon, then hull and dive as `special`.
+3. Hero single blows (`useSingle`, with every flag on it as an effect), then adjacent, arc and chain.
+4. Hero areas (`useArea`, `useSweep`), then weather, red sky and unholy waters.
+5. `useSupport`, split into its effects (heal, ripple, soothe, shield, rally, hide, cleanse, tailwind, shanty, aura, …).
+6. The one-offs as `special`: constellation, new moon, chart, blink, summon, overwhelm, bind and crate.
+
+After this phase `resolveAbility` and `enemyAct` are thin wrappers over `useAbility`, `ABILITY_KINDS` is gone, and so is
+`enemyAttack`.
+
+### Phase 3: converge (changes fights, one decision a commit)
+
+One commit for each decision R1–R8 and C1–C5 that changes something, in the order the owner settles them. The golden diff is read before it is
+re-recorded, and each change players can notice gets its `Release-note:` line.
+
+### Phase 4: the AI weighs specs
+
+behaviours.ts reads `reach` and `effects` instead of `behaviour`. Strike, burst and shove are where a spec can be used
+from and what its damage and push are worth; rally, field, summon, mend, hull and dive are worth what their effect is.
+`EnemyAbilityDef.behaviour` and `BehaviourId` go. The recorded enemy turns ("golden C") must replay unchanged.
+
+### Phase 5: the data is written as specs
+
+1. Write `ENEMY_ABILITIES` as `AbilitySpec`s with tier numbers beside them, and drop `specOfStrike`, the optional
+   fields and `EnemyAttackKit`.
+2. Write `TACTICS` the same way: `AbilityDef` keeps the hero's numbers and growth, the spec says what it does. Drop
+   `specOfTactic` and `Tactic`'s flags.
+3. Move the readers: the client's targeting and previews (`t.shape`, `t.length` and the like: about 200 reads in
+   apps/game/src, most of them in targeting), abilityFx.ts, signatureMoves.ts, herostats.ts `abilityChecks` (worked
+   out from `lands` and `effects`), bestiary.ts and smithy.ts.
+
+Each step changes no fight (golden), and the client is checked in the browser: aiming every shape, the previews, a
+second player.
+
+### Phase 6: tidy up
+
+Update apps/game/README.md (where combat lives), this file (built, and how to add an effect), and docs/todo/combat.md.
+
+## Risks
+
+- **The order of dice is part of the rules.** Moving a roll moves every roll after it, so a "no change" step that
+  reorders anything shows up in the recordings. That is the point of them: fix the step, don't re-record.
+- **`progression-and-item-reworks` keeps changing combat.** Merge it in often, in small pieces, and record again after
+  each merge.
+- **The events are what the client draws and what the metrics count.** C1 and C2 change them, so they come with the
+  client and metrics changes in the same commit.
+- **Hero summons fight with hero abilities** (kit.ts SUMMONS: the Sea Turtle's Bite uses `wading`). They move with
+  the hero side, not the enemy side.
