@@ -763,22 +763,31 @@
 /* ==========================================================================
    A phone held upright: the turn bar is two rows (whose turn and End Turn
    over, the points and the walking under), so the points are never squeezed
-   out, and what stands above it stands clear of the taller bar.
+   out, and what stands above it stands clear of the taller bar. Both rows are
+   kept squat, so the bar covers as little of the map as it can.
    ========================================================================== */
 @container fight-turn (max-width: 600px) {
-  .fight-turn-bar { flex-wrap: wrap; height: auto; gap: 5px 8px; padding: 0 7px 6px 0; }
-  .ft-plate { flex: 1 1 0; width: auto; min-width: 0; height: 54px; margin: -7px 0 0 -7px; }
-  .ft-plate-in { padding: 0 24px 2px 12px; }
-  .ft-plate strong, .fight-turn.waiting .ft-plate strong { font-size: 21px; }
-  .fight-turn.mine .ft-plate strong { font-size: 27px; }
-  .fight-ui button.ft-end { align-self: flex-start; width: 150px; height: 46px; margin-top: 3px; gap: 7px; padding: 0 8px 0 5px; }
-  .ft-end-text strong { font-size: 22px; }
-  .ft-ring { width: 36px; height: 36px; }
-  .ft-ring b { font-size: 14px; }
-  .ft-res { order: 3; flex: 1 0 100%; padding-left: 9px; }
-  .ft-sockets { justify-content: flex-start; gap: 7px; }
-  .ft-sockets i { width: 36px; height: 36px; }
-  .ft-walk { gap: 6px; font-size: 12px; }
+  .fight-turn-bar { flex-wrap: wrap; height: auto; gap: 2px 8px; padding: 0 7px 4px 0; }
+  .ft-plate { flex: 1 1 0; width: auto; min-width: 0; height: 42px; margin: -7px 0 0 -7px; }
+  .ft-plate-in { padding: 0 22px 1px 12px; }
+  .ft-plate small { font-size: 11px; line-height: 1.05; }
+  .ft-plate strong, .fight-turn.waiting .ft-plate strong { font-size: 19px; }
+  .fight-turn.mine .ft-plate strong { font-size: 23px; }
+  .fight-ui button.ft-end { align-self: flex-start; width: 140px; height: 38px; margin-top: 2px; gap: 6px; padding: 0 8px 0 4px; }
+  .ft-end-text strong { font-size: 20px; }
+  .ft-ring { width: 30px; height: 30px; }
+  .ft-ring b { font-size: 12px; }
+  .ft-res { order: 3; flex: 1 0 100%; gap: 3px; padding-left: 9px; }
+  .ft-ap { gap: 7px; }
+  .ft-ap-num { width: 40px; }
+  .ft-ap-num b { font-size: 30px; line-height: 24px; }
+  .ft-ap-num i { font-size: 16px; }
+  .ft-ap-num small { font-size: 10px; }
+  .ft-sockets { justify-content: flex-start; gap: 6px; }
+  .ft-sockets i { width: 30px; height: 30px; }
+  .ft-sockets i::before { inset: 3px; }
+  .ft-sockets i::after { inset: 5px; }
+  .ft-walk { gap: 6px; height: 19px; padding-top: 2px; font-size: 12px; }
   .ft-tip { left: 0; translate: 0 4px; max-width: min(270px, 100cqw); }
   :hover > .ft-tip, :focus-visible > .ft-tip { translate: 0 0; }
   /* No room off the end of the bar: the songs are a row over it, each a smaller square. */
@@ -789,7 +798,7 @@
   .ft-song-text strong { font-size: 18px; }
 }
 @media (max-width: 640px) {
-  .fight-ui { --f-turn-h: var(--fight-turn-h, 180px); }
+  .fight-ui { --f-turn-h: var(--fight-turn-h, 150px); }
   /* The log keeps to the left, clear of the camera's buttons down the right edge. */
   .fight-log { right: auto; left: 12px; }
 }
