@@ -64,6 +64,8 @@ export interface EnemyAbilityDef {
    * said), each saving for a weak hit; one that does no harm (`damage` 0) has them save against its `saveOr` instead.
    */
   shape?: "single" | "burst";
+  /** A burst that catches only those its user can see. Left out, a burst reaches round corners, as every one does today. */
+  sight?: boolean;
   /** Hexes it reaches: 1 (the default) is a blow by hand; more is a shot, and needs a clear line. For a burst, how far round it reaches. */
   range?: number;
   /**

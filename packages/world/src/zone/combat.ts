@@ -776,6 +776,12 @@ export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexP
  */
 export const spreadHexes = (state: ZoneState, kit: EnemyAttackKit, from: HexPos, at: HexPos): HexPos[] | null => spreadOn(state, kit.spread, from, at);
 
+/** The hexes a burst of `unit`'s reaching `range` covers, standing at `pos`: within `range` of any hex of it, its own left out, on the map. */
+export function burstHexes(state: ZoneState, unit: Unit, range: number, pos: HexPos = unit.pos): HexPos[] {
+  const all = new Map(span(unit, pos).flatMap((p) => blast(state.map, p, range)).map((p) => [posKey(p), p]));
+  return [...all.values()].filter((p) => !covers(unit, p, pos) && !!tileAt(state.map, p));
+}
+
 /**
  * The hexes `shape` covers, used from `from` and aimed at `at` (`lean`: where in it, for a clump). One round its user
  * needs no aim. Null for no shape, or none aimed where one is needed.
@@ -1267,7 +1273,7 @@ const ABILITY_KINDS: readonly AbilityKind[] = [
   { id: "adjacent", is: (t) => t.shape === "adjacent", reach: (t) => ({ kind: "adjacent", melee: t.reach === "melee" }) },
   { id: "arc", is: (t) => t.shape === "arc", reach: (t) => ({ kind: "arc", melee: t.reach === "melee" }) },
   { id: "chain", is: (t) => t.shape === "chain", reach: (t) => ({ kind: "chain", range: t.range, jumps: t.jumps ?? 0, melee: t.reach === "melee" }) },
-  { id: "area", is: (t) => t.shape === "blast" || t.shape === "burst" || t.shape === "line" || t.shape === "cone", reach: (t) => ({ kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
+  { id: "area", is: (t) => t.shape === "blast" || t.shape === "burst" || t.shape === "line" || t.shape === "cone", reach: (t) => (t.shape === "burst" ? { kind: "around", range: t.radius ?? 1, ...(t.sight ? { sight: true } : {}) } : { kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
   { id: "blink", is: (t) => !!t.blink, reach: onSelf },
   { id: "support", is: () => true, reach: (t) => (t.shape === "ally" ? { kind: "ally", range: t.range } : { kind: "self" }) },
 ];
@@ -1789,12 +1795,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       return true;
     }
     case "around":
-      // Whoever of the other side is within its reach and in its sight: hidden or out of the fight, they are there all the same.
-      blast(struckBy(state, user.side, (u) => gap(user, u) <= reach.range && seesFor(state, user.side, ...meet(user, u))));
-      return true;
     case "spread": {
       // A mending for its own side (a Hedge Witch's Witches' Brew): its dice, rolled once for each it lands on.
-      if (reach.catches === "own") {
+      if (reach.kind === "spread" && reach.catches === "own") {
         const to = at ?? target?.pos ?? user.pos;
         const mend = effectOf(spec, "heal");
         for (const ally of ownOn(state, user, spreadOn(state, reach.spread, user.pos, to) ?? [to])) {
@@ -1808,10 +1811,16 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // its user, swept through rows of hexes, reached out over a cone, or flung down a line. Everyone there saves for a
       // weak hit, and whatever it leaves on the ground is left on all of it. (Aimed at a hex, it needs nobody on it: the
       // combat sandbox aims these by hand.)
-      const hexes = spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
+      const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
       if (!hexes) return false;
       const on = (u: Unit) => hexes.some((p) => covers(u, p));
-      let victims = reach.catches === "all" ? state.units.filter((u) => !u.down && !u.away && on(u)) : struckBy(state, user.side, on);
+      // A burst: every foe within its reach of its user, round corners unless it needs sight of them.
+      let victims =
+        reach.kind === "around"
+          ? struckBy(state, user.side, (u) => gap(user, u) <= reach.range && (!reach.sight || seesFor(state, user.side, ...meet(user, u))))
+          : reach.catches === "all"
+            ? state.units.filter((u) => !u.down && !u.away && on(u))
+            : struckBy(state, user.side, on);
       // A wave: the far ones are swept first, so the near ones have somewhere to go.
       const sweep = effectOf(spec, "sweep");
       const along = (u: Unit) => hexes.findIndex((p) => covers(u, p));

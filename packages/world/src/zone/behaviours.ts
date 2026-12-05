@@ -210,7 +210,7 @@ export function leapRisk(state: ZoneState, enemy: Unit, from: HexPos, land: HexP
 
 /** The heroes a burst from `pos` catches: everyone within its reach (`range`) it can see. */
 const caughtBy = (look: Look, pos: HexPos, attack: EnemyStrike, targets: readonly Unit[]): Unit[] =>
-  targets.filter((h) => gap(look.enemy, h, pos) <= attack.range && seesFor(look.state, look.enemy.side, ...meet(look.enemy, h, pos)));
+  targets.filter((h) => gap(look.enemy, h, pos) <= attack.range && (!attack.def.sight || seesFor(look.state, look.enemy.side, ...meet(look.enemy, h, pos))));
 
 /** What landing an ability on one of the other side is worth, whatever it does to them: the measure the other worths here are set against. */
 export const HIT_WORTH = 8;

@@ -127,7 +127,7 @@ release note.
 | C1 | The "used" event | hero `{ what: id, name }`, enemy `{ what: "attack", name, ability: id }` | one shape `{ what: id, name, side }`. ZoneView.tsx, metrics.ts and weather.ts read it and move with it |
 | C2 | The "miss" event | hero `what: id`, enemy `what: name, ability: id` | the same shape as `land`'s miss |
 | C3 | A save asked by an enemy's blow | no `by` (so nothing answers a natural 1) | always pass `by`. No change today: enemies hold no gear |
-| C4 | Two meanings of "burst" | a hero's is thrown at a hex; an enemy's is round itself | rename the enemy's to an area round the user (`Spread` "around") |
+| C4 | Bursts | a hero's burst (Bellows Blast, Stoke the Fire) is every hex round them, round corners; an enemy's (Slam, Wail) every hero within its range that it can see. A blast is the one thrown at a hex (radius 1: 7 hexes) | **Decided by the owner (2026-12-04): one burst, centred on its user, for both.** It reaches round corners unless its ability says it needs sight (`sight`, either side's data; none does). Done: enemies changed |
 | C5 | Cost and cooldown | hero `Tactic.cost` / `cooldown`; enemy `EnemyAbilityDef.cost` / `cooldown` (ACTION_AP when not said) | one field each on the spec, with the same default |
 
 The old design question about a hero's blast reaching hexes with no ground (`Spread.onMapOnly`) is gone: that setting no
@@ -214,7 +214,8 @@ players can notice gets its `Release-note:` line.
    items), and the enemy AI does not aim at crates. (Enemies.)
 4. A saved blow at one target rolls its damage at one point for both sides (Vile Splash after the save, Ghastly
    Fetter before it today).
-5. C1–C5, once confirmed, each with the client and the metrics in the same commit where they read it.
+5. ~~C4~~: done (the `around` reach, with `sight`). C1–C3 and C5, each with the client and the metrics in the same
+   commit where they read it.
 
 R2, R6, R7 and R8 change no fight: they are built as settings and hooks in phases 1 and 2.
 

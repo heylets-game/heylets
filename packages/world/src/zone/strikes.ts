@@ -4,8 +4,8 @@
 
 import type { HexPos } from "@gantt-quest/core";
 import { aimReaches, strikeReaches } from "./behaviours";
-import { alliesReached, dashWay, spreadHexes, spreads } from "./combat";
-import { blast, covers, sameHex, span } from "./geometry";
+import { alliesReached, burstHexes, dashWay, spreadHexes, spreads } from "./combat";
+import { sameHex, span } from "./geometry";
 import { ENEMY_BURST, type EnemyStrike } from "./kit";
 import { quakeHexes } from "./weather";
 import { kinSpots } from "./summon";
@@ -47,10 +47,7 @@ export function strikeHexes(state: ZoneState, enemy: Unit, attack: EnemyStrike, 
   if (attack.kit.aftershock) return quakeHexes(state, span(enemy), ENEMY_BURST);
   if (attack.kit.field) return quakeHexes(state, span(enemy), attack.kit.field.radius);
   if (attack.kit.summon) return kinSpots(state, enemy, attack.kit.summon);
-  if (strikeAim(attack) === "self") {
-    const all = new Map(span(enemy).flatMap((p) => blast(state.map, p, attack.range)).map((p) => [`${p.q},${p.r}`, p]));
-    return [...all.values()].filter((p) => !covers(enemy, p));
-  }
+  if (strikeAim(attack) === "self") return burstHexes(state, enemy, attack.range);
   if (!at) return [];
   const spread = spreadHexes(state, attack.kit, enemy.pos, at);
   if (spread) return spread;

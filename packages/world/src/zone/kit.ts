@@ -50,6 +50,8 @@ export interface Tactic {
   shape: Shape;
   /** Blast and burst: how far out from the middle. */
   radius?: number;
+  /** A burst that catches only those its user can see. Left out, a burst reaches round corners, as every one does today. */
+  sight?: boolean;
   /** Line: how many hexes. */
   length?: number;
   /** Chain: how many more targets after the first. */

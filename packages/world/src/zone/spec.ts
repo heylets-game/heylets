@@ -56,8 +56,11 @@ export type Reach =
    * one does not get through, or, landing by a save, one blast on them all.
    */
   | { kind: "chain"; range: number; jumps: number; melee: boolean }
-  /** Every foe within `range` of its user and in its sight, hidden or out of the fight (decision C4: an enemy's "burst"). */
-  | { kind: "around"; range: number }
+  /**
+   * A burst: every foe within `range` of any hex of its user, at once, hidden or out of the fight. It reaches round
+   * corners unless it says it needs `sight` of them (decision C4: one burst for both sides).
+   */
+  | { kind: "around"; range: number; sight?: boolean }
   /**
    * Everyone on the hexes of `spread`, aimed at a hex (combat.ts spreadOn): foes; or (`own`) its user's own side in the
    * fight, itself too; or (`all`) both, which an ability must say it does (decision R6: none does yet). With no
@@ -252,7 +255,7 @@ function buildStrikeSpec(strike: EnemyStrike): AbilitySpec {
   if (push) effects.push({ kind: "push", hexes: push });
   const attack = { ...base, effects, attack: true };
   if (kit.aftershock) return { ...attack, reach: { kind: "self" }, lands: { kind: "save" }, effects: [{ kind: "quake", aftershock: kit.aftershock }] };
-  if (strike.burst) return { ...attack, reach: { kind: "around", range: strike.range }, lands: { kind: "save" } };
+  if (strike.burst) return { ...attack, reach: { kind: "around", range: strike.range, ...(strike.def.sight ? { sight: true } : {}) }, lands: { kind: "save" } };
   if (kit.spread) return { ...attack, reach: { kind: "spread", spread: kit.spread, catches: "foes" }, lands: { kind: "save" } };
   if (kit.dash) return { ...attack, reach: { kind: "dash", range: strike.range }, lands: { kind: "save" } };
   const leap = !!strike.def.leap;

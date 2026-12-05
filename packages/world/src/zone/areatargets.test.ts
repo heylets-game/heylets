@@ -111,4 +111,25 @@ describe("what an enemy weighs when it picks an attack", () => {
       }
     }
   });
+
+  it("a burst reaches round a wall, unless its ability says it needs sight of them", () => {
+    let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
+    state.aiOff = true;
+    sturdy(standHero(state, "ann", at(4, 6), hero));
+    sturdy(standHero(state, "cal", at(8, 6), hero));
+    const skeleton = enemy(state, "skeleton", at(6, 6)).id;
+    // A wall between the skeleton and Cal: it cannot see them.
+    const wall = at(7, 6);
+    state.map.tiles = state.map.tiles.map((t) => (t.q === wall.q && t.r === wall.r ? { ...t, biome: "rock" } : t));
+    state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
+    const wail = abilityStrikes(["wail"], 3)[0];
+    expect(wail.range).toBeGreaterThanOrEqual(2);
+    const round = ctxOf(state);
+    enemyAct(round, unit(round.state, skeleton), wail, null);
+    expect(hurt(round.events, "cal").length).toBe(1);
+    const seen = ctxOf(state);
+    enemyAct(seen, unit(seen.state, skeleton), { ...wail, def: { ...wail.def, sight: true } }, null);
+    expect(hurt(seen.events, "cal").length).toBe(0);
+    expect(hurt(seen.events, "ann").length).toBe(1);
+  });
 });
