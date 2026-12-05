@@ -45,6 +45,15 @@ export type Reach =
   | { kind: "allies"; range: number }
   /** One target, `range` away at most: by hand if `melee`, after a leap to beside them first if `leap`. */
   | { kind: "single"; range: number; melee: boolean; leap?: boolean }
+  /** A blow at every foe its user reaches from where it stands (and every crate beside it). */
+  | { kind: "adjacent"; melee: boolean }
+  /** A swing through the three hexes before its user, toward the hex aimed at: a blow at each one in them. */
+  | { kind: "arc"; melee: boolean }
+  /**
+   * From its target to the next nearest foe within 2 and in sight of the last, `jumps` more times: a blow at each until
+   * one does not get through, or, landing by a save, one blast on them all.
+   */
+  | { kind: "chain"; range: number; jumps: number; melee: boolean }
   /** Every foe within `range` of its user and in its sight, hidden or out of the fight (decision C4: an enemy's "burst"). */
   | { kind: "around"; range: number }
   /**
@@ -227,7 +236,7 @@ export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): Abi
     id: def.id,
     name: def.name,
     reach,
-    lands: t.saved ? { kind: "save" } : t.sure ? { kind: "sure" } : { kind: "hit" },
+    lands: t.saved || t.chainSave ? { kind: "save" } : t.sure ? { kind: "sure" } : { kind: "hit" },
     effects,
     attack: !!def.damage,
     ...(t.hide || t.steal ? { keepsUnseen: true } : {}),

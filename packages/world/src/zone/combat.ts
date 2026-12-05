@@ -1149,14 +1149,9 @@ function thorns(ctx: Ctx, attacker: Unit, target: Unit): void {
 const cratesBeside = (state: ZoneState, unit: Unit) => cratesOn(state, hexNeighbors(unit.pos, state.map.grid));
 
 /**
- * A hero's ability at a crate. It cannot dodge, so there is no roll: the damage lands, never as a
- * critical hit. Fire lights what will catch under it, and what an ability leaves on the ground is left there.
+ * An ability at a crate, either side's. It cannot dodge, so there is no roll: the damage lands, never as a critical
+ * hit. Fire lights what will catch under it, and what an ability leaves on the ground is left there.
  */
-function smash(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, crate: Poi): void {
-  smashWith(ctx, unit, specOfTactic(def, tactic, { kind: "self" }), heroNumbers(unit, def, tactic), crate);
-}
-
-/** An ability at a crate, either side's (smash). */
 function smashWith(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, crate: Poi): void {
   hurtCrate(ctx, crate, withShares(rollRange(ctx.rng, n.dice), damageShares(ctx.state, user)), n.blow);
   if (effectOf(spec, "ignite")) ignite(ctx, crate.pos, user.id, n.ground("fire"));
@@ -1340,65 +1335,6 @@ function useSweep({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean
   return true;
 }
 
-/** Everyone beside the user, a blow at each (and every crate there). */
-function useAdjacent({ ctx, unit, def, tactic }: AbilityUse): boolean {
-  const { state } = ctx;
-  let landed = false;
-  for (const foe of foesOf(state, unit).filter((u) => reaches(state.map, unit, u))) landed = strike(ctx, unit, def, tactic, foe) || landed;
-  if (unit.side === "hero" && def.damage) {
-    for (const box of cratesBeside(state, unit)) {
-      smash(ctx, unit, def, tactic, box);
-      landed = true;
-    }
-  }
-  return landed;
-}
-
-/** A swing through the three hexes before the user, a blow at each one in them. */
-function useArc({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
-  const { state } = ctx;
-  let landed = false;
-  const keys = new Set(arcHexes(state, unit.pos, aim.at!).map(posKey));
-  for (const foe of foesOf(state, unit).filter((u) => span(u).some((p) => keys.has(posKey(p)) && strikes(state.map, unit.pos, p)))) landed = strike(ctx, unit, def, tactic, foe) || landed;
-  if (unit.side === "hero" && def.damage) {
-    for (const box of cratesBeside(state, unit).filter((c) => keys.has(posKey(c.pos)))) {
-      smash(ctx, unit, def, tactic, box);
-      landed = true;
-    }
-  }
-  return landed;
-}
-
-/** A chain (Chain Lightning): from one to the next nearest, until a miss breaks it, or to every one it can reach when it is saved against (Tactic `chainSave`). */
-function useChain({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
-  const { state } = ctx;
-  let landed = false;
-  const chain = [unitById(state, aim.target!)!];
-  for (let i = 0; i < (tactic.jumps ?? 0); i++) {
-    const last = chain[chain.length - 1];
-    const next = foesOf(state, unit)
-      .filter((u) => !chain.includes(u) && gap(u, last) <= 2 && sees(state.map, ...meet(last, u)))
-      .sort((a, b) => gap(a, last) - gap(b, last) || a.id.localeCompare(b.id))[0];
-    if (!next) break;
-    chain.push(next);
-  }
-  // Saved against: one roll for them all, and it goes on to every one of them, braced or not.
-  if (tactic.chainSave) {
-    const n = heroNumbers(unit, def, tactic);
-    const dice = rollDamage(ctx, unit, n.dice);
-    const reached = chain.filter((u) => !u.down);
-    landArea(ctx, unit, n, reached, { dice, more: (victim) => againstMods(tactic, victim, dice.total) });
-    return reached.length > 0;
-  }
-  // A weak hit or a miss breaks the chain: it goes no further than the enemy that dodged it.
-  for (const foe of chain) {
-    if (foe.down) continue;
-    if (!strike(ctx, unit, def, tactic, foe)) break;
-    landed = true;
-  }
-  return landed;
-}
-
 /** A blast, a burst, a line or a cone: everyone caught saves for a weak hit. */
 function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean {
   const { state } = ctx;
@@ -1571,9 +1507,10 @@ const ABILITY_KINDS: readonly AbilityKind[] = [
   // Carried out by useAbility's `single` reach (resolveAbility): here only so the kinds after it are not picked for it.
   { id: "single", is: (tactic) => tactic.shape === "single", run: () => true },
   { id: "sweep", is: (tactic) => !!tactic.sweep, run: useSweep },
-  { id: "adjacent", is: (tactic) => tactic.shape === "adjacent", run: useAdjacent },
-  { id: "arc", is: (tactic) => tactic.shape === "arc", run: useArc },
-  { id: "chain", is: (tactic) => tactic.shape === "chain", run: useChain },
+  // Carried out by useAbility's `adjacent`, `arc` and `chain` reaches (resolveAbility).
+  { id: "adjacent", is: (tactic) => tactic.shape === "adjacent", run: () => true },
+  { id: "arc", is: (tactic) => tactic.shape === "arc", run: () => true },
+  { id: "chain", is: (tactic) => tactic.shape === "chain", run: () => true },
   { id: "area", is: (tactic) => tactic.shape === "blast" || tactic.shape === "burst" || tactic.shape === "line" || tactic.shape === "cone", run: useArea },
   { id: "blink", is: (tactic) => !!tactic.blink, run: useBlink },
   { id: "support", is: () => true, run: useSupport },
@@ -1603,10 +1540,15 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const crate = aim.target && !target ? crateById(state, aim.target) : undefined;
   // A blow at one, or one aimed at a crate (a chain goes no further from a crate: there is nothing in one to jump from).
   const kind = ABILITY_KINDS.find((k) => k.is(tactic, aim, state))!;
+  const melee = tactic.reach === "melee";
   const reach: Reach =
     tactic.shape === "single" || (tactic.shape === "chain" && crate)
-      ? { kind: "single", range: tactic.range, melee: tactic.reach === "melee" }
-      : { kind: "heroKind", run: (wasUnseen) => kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen }) };
+      ? { kind: "single", range: tactic.range, melee }
+      : tactic.shape === "chain"
+        ? { kind: "chain", range: tactic.range, jumps: tactic.jumps ?? 0, melee }
+        : kind.id === "adjacent" || kind.id === "arc"
+          ? { kind: kind.id, melee }
+          : { kind: "heroKind", run: (wasUnseen) => kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen }) };
   useAbility(ctx, unit, specOfTactic(def, tactic, reach), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean });
 }
 
@@ -1971,6 +1913,49 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       tumble(ctx, user, from, null, JUMP_DOWN);
       arrive(ctx, user, from);
       return true;
+    }
+    case "adjacent":
+    case "arc": {
+      // Everyone beside it, or in the three hexes before it, a blow at each (and every crate there).
+      const keys = reach.kind === "arc" ? new Set(at ? arcHexes(state, user.pos, at).map(posKey) : []) : undefined;
+      const foes = foesOf(state, user).filter((u) => (keys ? span(u).some((p) => keys.has(posKey(p)) && strikes(state.map, user.pos, p)) : reaches(state.map, user, u)));
+      let landed = false;
+      for (const foe of foes) landed = blowAt(ctx, user, spec, n, foe, reach.melee) || landed;
+      if (user.side === "hero" && n.harms) {
+        for (const box of cratesBeside(state, user).filter((c) => !keys || keys.has(posKey(c.pos)))) {
+          smashWith(ctx, user, spec, n, box);
+          landed = true;
+        }
+      }
+      return landed;
+    }
+    case "chain": {
+      if (!target) return false;
+      const chain = [target];
+      for (let i = 0; i < reach.jumps; i++) {
+        const last = chain[chain.length - 1];
+        const next = foesOf(state, user)
+          .filter((u) => !chain.includes(u) && gap(u, last) <= 2 && sees(state.map, ...meet(last, u)))
+          .sort((a, b) => gap(a, last) - gap(b, last) || a.id.localeCompare(b.id))[0];
+        if (!next) break;
+        chain.push(next);
+      }
+      // Saved against: one roll for them all, and it goes on to every one of them, braced or not.
+      if (spec.lands.kind === "save") {
+        const dice = rollDamage(ctx, user, n.dice);
+        const reached = chain.filter((u) => !u.down);
+        const against = effectOf(spec, "against");
+        landArea(ctx, user, n, reached, { dice, more: (victim) => againstMods({ against }, victim, dice.total) });
+        return reached.length > 0;
+      }
+      // A weak hit or a miss breaks the chain: it goes no further than the foe that dodged it.
+      let landed = false;
+      for (const foe of chain) {
+        if (foe.down) continue;
+        if (!blowAt(ctx, user, spec, n, foe, reach.melee)) break;
+        landed = true;
+      }
+      return landed;
     }
     case "single":
       break;
