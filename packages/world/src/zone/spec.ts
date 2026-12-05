@@ -12,7 +12,7 @@ import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
 import { SPLASH_SHARE, type EnemyStrike, type Tactic } from "./kit";
-import type { Condition, FieldKind, SurfaceKind } from "./types";
+import type { Condition, FieldKind, SurfaceKind, WeatherKind } from "./types";
 import type { StatKey } from "@gantt-quest/core";
 
 /** An ability, as useAbility carries it out. */
@@ -62,6 +62,11 @@ export type Reach =
    * `spread`, the hex aimed at alone.
    */
   | { kind: "spread"; spread?: Spread; catches: "foes" | "own" | "all" }
+  /**
+   * Hexes alone (`spread`, a rain's: weather.ts rainHexes, or a wall's: wallHexes), landing on nobody: what it does is laid on them, or on
+   * whoever stands there, by its effects, with no roll and no save.
+   */
+  | { kind: "hexes"; spread?: Spread | "rain" | "wall" }
   /** A dash `range` hexes long through everyone in the way, its user coming to rest beyond (dashWay). */
   | { kind: "dash"; range: number }
   /**
@@ -152,6 +157,14 @@ export type Effect =
   | { kind: "summon"; call: KinCall }
   /** It strikes the ship it is beside: `dice` off her hull, taking hold of her nearest mast for `grip` rounds. */
   | { kind: "hull"; dice: RollRange; grip?: number }
+  /** Weather laid over its hexes (weather.ts makeWeather). */
+  | { kind: "weather"; weather: WeatherKind }
+  /** Every foe on its hexes is marked with `condition` for `rounds` (Red Sky's omen). */
+  | { kind: "mark"; condition: Condition; rounds: number }
+  /** Water over its hexes, bar where a foe stands: that hex comes up burning (Unholy Waters). */
+  | { kind: "unholy"; water: number; fire: number }
+  /** Everyone of its user's side on its hexes healed by one roll (Numbers `heals`), the fallen got up with it; then water left for `water` rounds (Revitalizing Splash). */
+  | { kind: "mendSplash"; water: number }
   /** It goes under and comes up across the ship (voyage.ts diveSpot). */
   | { kind: "dive" }
   /** The ground round it shakes by its damage, and heaves again by `aftershock` as its next turn begins (weather.ts makeQuake). */
@@ -225,6 +238,10 @@ export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): Abi
   if (t.kindleLit) effects.push({ kind: "kindle", tick: t.kindleLit });
   if (t.spray) effects.push({ kind: "spray", share: t.spray, ...(t.besideGrowth !== undefined ? { growth: t.besideGrowth } : {}) });
   if (t.ignites) effects.push({ kind: "ignite" });
+  if (t.weather) effects.push({ kind: "weather", weather: t.weather });
+  if (t.redSky) effects.push({ kind: "mark", condition: "red_sky", rounds: t.redSky.rounds });
+  if (t.unholy) effects.push({ kind: "unholy", water: t.unholy.water, fire: t.unholy.fire });
+  if (t.splash) effects.push({ kind: "mendSplash", water: t.splash.water });
   if (t.chorus) effects.push({ kind: "chorus", n: t.chorus });
   if (t.sweep) effects.push({ kind: "sweep", ...(def.stat ? { stat: def.stat } : {}) });
   if (t.surface) effects.push({ kind: "ground", surface: t.surface.kind, rounds: t.surface.rounds, ...(t.surface.self ? { underUser: true } : {}) });

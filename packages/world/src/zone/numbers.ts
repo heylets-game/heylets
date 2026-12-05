@@ -6,7 +6,7 @@
 
 import { EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../content";
 import type { StatKey } from "@gantt-quest/core";
-import { damageRange, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
+import { damageRange, healRangeFor, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
 import { GROUND } from "./surfaces";
 import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
 import { CONDITION_INFO, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
@@ -43,6 +43,8 @@ export interface Numbers {
    * hero's ability asks, though nothing takes hold out of a fight (engine.ts takesHold); an enemy's does not.
    */
   asksOutOfFight: boolean;
+  /** What it heals, as its user grows it, for an ability that heals by its user's numbers (a hero's: abilityscale.ts healRangeFor). */
+  heals?: RollRange;
   /** What ground of `kind` it lays is grown by (a hero's: combat.ts abilityGround), if anything. */
   ground(kind: SurfaceKind): GroundPower | undefined;
   /**
@@ -80,6 +82,7 @@ export const heroNumbers = (unit: Unit, def: AbilityDef, tactic: Tactic): Number
   hitLeaves: (landed) => hitLeaves(unit, def, landed),
   saveLeaves: (landed) => saveLeaves(unit, def, landed),
   asksOutOfFight: true,
+  heals: healRangeFor(unit, def),
   ground: (kind) => abilityGround(unit, def.id, tactic, kind),
   part: (share, growth) => damageRange(unit, def, share, growth),
   used: (_spec, { target, crate, at, lean }) => ({ t: "used", id: unit.id, what: def.id, name: def.name, target: target?.id ?? crate?.id, at, ...(lean ? { lean } : {}) }),

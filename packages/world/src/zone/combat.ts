@@ -698,7 +698,6 @@ export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: 
   }
   if (tactic.weather === "rain") return at ? rainHexes(state, unit.pos, at, lean) : [];
   if (tactic.fortify) return at && !sameHex(at, unit.pos) ? wallHexes(state, unit.pos, at) : [];
-  if (tactic.splash) return at ? spreadOver(state, { shape: "cluster", size: tactic.splash.hexes, lean }, unit.pos, at) : [];
   return spreadOn(state, tacticSpread(tactic), unit.pos, at, lean) ?? [];
 }
 
@@ -792,6 +791,7 @@ function spreadOn(state: ZoneState, shape: Spread | undefined, from: HexPos, at:
 
 /** The shape a hero's ability lands on, as its tactic says, if it is one of those every side's can take (Spread). */
 function tacticSpread(tactic: Tactic): Spread | undefined {
+  if (tactic.splash) return { shape: "cluster", size: tactic.splash.hexes };
   if (tactic.cluster) return { shape: "cluster", size: tactic.cluster };
   switch (tactic.shape) {
     case "blast":
@@ -1246,25 +1246,6 @@ interface AbilityKind {
 /** The other side's units still standing. */
 const foesOf = (state: ZoneState, unit: Unit): Unit[] => state.units.filter((u) => u.side !== unit.side && !u.down);
 
-/** Weather laid over an area (a Soothing Rain, Trade Winds, a Coral Field). */
-function useWeather({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
-  const { state } = ctx;
-  makeWeather(ctx, tactic.weather!, abilityArea(state, unit, ability, aim.at, undefined, aim.lean), unit, ability);
-  return true;
-}
-
-/** A splash for the user's side (Revitalizing Splash): a heal on everyone of it there, then the water left. */
-function useSplash({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean {
-  const { state } = ctx;
-  // Healing for the caster's side alone, the fallen got up with it; then the water, which soaks whoever is there.
-  const area = abilityArea(state, unit, ability, aim.at, undefined, aim.lean);
-  const keys = new Set(area.map(posKey));
-  const mended = rollHeal(ctx, unit, healRangeFor(unit, def));
-  for (const u of state.units.filter((x) => x.side === unit.side && caught(x, keys))) heal(ctx, u, mended.total, { actor: unit.id, what: def.id, dice: mended });
-  placeSurface(ctx, area, "water", tactic.splash!.water, unit.id, groundOf(tactic, "water"));
-  return true;
-}
-
 /** A call for help (a sea turtle): whoever comes is met by the ground they come to. */
 function useSummon({ ctx, unit, tactic, aim }: AbilityUse): boolean {
   for (const called of summonCall(ctx, unit, tactic.summon!, aim.at!, tactic.calls)) if (!called.down) ctx.onStep?.(called, () => {});
@@ -1303,30 +1284,6 @@ function useNewMoon({ ctx, unit, def }: AbilityUse): boolean {
   const rolled = rollDamage(ctx, unit, damageRange(unit, def));
   for (const victim of lit) removeCondition(victim, "guiding_light");
   for (const victim of lit) damage(ctx, victim, rolled.total, { actor: unit.id, what: def.id, dice: rolled });
-  return true;
-}
-
-/** Red Sky: an omen on every enemy in the area, no roll and no save. */
-function useRedSky({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
-  const { state } = ctx;
-  // An omen, not a blow: no roll and no save, and only the other side reads it.
-  const keys = new Set(abilityArea(state, unit, ability, aim.at, undefined, aim.lean).map(posKey));
-  for (const foe of foesOf(state, unit).filter((u) => caught(u, keys))) addCondition(ctx, foe, "red_sky", tactic.redSky!.rounds);
-  return true;
-}
-
-/** Unholy Waters: water over the area, and fire where an enemy stands. */
-function useUnholy({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
-  const def = ABILITIES[ability];
-  const { state } = ctx;
-  // Water over it all, bar where an enemy stands: that hex comes up burning, whatever water or ice was on it gone first.
-  // (Oil or poison under an enemy goes up with it, and takes the rest of its spill along.)
-  const area = abilityArea(state, unit, ability, aim.at, undefined, aim.lean);
-  const held = new Set(foesOf(state, unit).map((u) => posKey(u.pos)));
-  const burning = area.filter((p) => held.has(posKey(p)));
-  placeSurface(ctx, area.filter((p) => !held.has(posKey(p))), "water", tactic.unholy!.water, unit.id, groundOf(tactic, "water"));
-  clearSurfaces(ctx, burning.filter((p) => ["water", "ice"].includes(state.surfaces[posKey(p)]?.kind ?? "")));
-  placeSurface(ctx, burning, "fire", tactic.unholy!.fire, unit.id, abilityGround(unit, def.id, tactic, "fire"));
   return true;
 }
 
@@ -1457,14 +1414,14 @@ function useSupport({ ctx, unit, def, tactic, aim }: AbilityUse): boolean {
  * A new kind of ability is a new entry here (and its own function), not a new branch in the middle of one.
  */
 const ABILITY_KINDS: readonly AbilityKind[] = [
-  { id: "weather", is: (tactic) => !!tactic.weather, run: useWeather },
-  { id: "splash", is: (tactic) => !!tactic.splash, run: useSplash },
+  { id: "weather", is: (tactic) => !!tactic.weather, run: () => true },
+  { id: "splash", is: (tactic) => !!tactic.splash, run: () => true },
   { id: "summon", is: (tactic) => !!tactic.summon, run: useSummon },
   { id: "chart", is: (tactic) => !!tactic.chart, run: useChart },
   { id: "constellation", is: (tactic) => !!tactic.constellation, run: useConstellation },
   { id: "newMoon", is: (tactic) => !!tactic.newMoon, run: useNewMoon },
-  { id: "redSky", is: (tactic) => !!tactic.redSky, run: useRedSky },
-  { id: "unholy", is: (tactic) => !!tactic.unholy, run: useUnholy },
+  { id: "redSky", is: (tactic) => !!tactic.redSky, run: () => true },
+  { id: "unholy", is: (tactic) => !!tactic.unholy, run: () => true },
   // Carried out by useAbility's `single` reach (resolveAbility): here only so the kinds after it are not picked for it.
   { id: "single", is: (tactic) => tactic.shape === "single", run: () => true },
   // Carried out by useAbility's `spread` reach (resolveAbility).
@@ -1510,6 +1467,8 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
         ? { kind: "chain", range: tactic.range, jumps: tactic.jumps ?? 0, melee }
         : kind.id === "adjacent" || kind.id === "arc"
           ? { kind: kind.id, melee }
+          : kind.id === "weather" || kind.id === "splash" || kind.id === "redSky" || kind.id === "unholy"
+            ? { kind: "hexes", spread: tactic.weather === "rain" ? "rain" : tactic.fortify ? "wall" : tacticSpread(tactic) }
           : kind.id === "area" || kind.id === "sweep"
             ? // Foes only (decision R6): an ability catches its user's own side only where it says it does.
               { kind: "spread", spread: tacticSpread(tactic), catches: "foes" }
@@ -1896,6 +1855,35 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       }
       if (effectOf(spec, "ignite")) for (const pos of hexes) ignite(ctx, pos, user.id, n.ground("fire"));
       if (ground) placeSurface(ctx, hexes, ground.surface, ground.rounds, user.id, n.ground(ground.surface));
+      return true;
+    }
+    case "hexes": {
+      const hexes =
+        reach.spread === "rain"
+          ? at ? rainHexes(state, user.pos, at, lean) : []
+          : reach.spread === "wall"
+            ? at && !sameHex(at, user.pos) ? wallHexes(state, user.pos, at) : []
+            : (spreadOn(state, reach.spread, user.pos, at, lean) ?? []);
+      const keys = new Set(hexes.map(posKey));
+      for (const e of spec.effects) {
+        if (e.kind === "weather") makeWeather(ctx, e.weather, hexes, user, spec.id);
+        // An omen, not a blow: no roll and no save, and only the other side reads it.
+        else if (e.kind === "mark") for (const foe of foesOf(state, user).filter((u) => caught(u, keys))) addCondition(ctx, foe, e.condition, e.rounds);
+        else if (e.kind === "unholy") {
+          // Water over it all, bar where a foe stands: that hex comes up burning, whatever water or ice was on it gone
+          // first. (Oil or poison under a foe goes up with it, and takes the rest of its spill along.)
+          const held = new Set(foesOf(state, user).map((u) => posKey(u.pos)));
+          const burning = hexes.filter((p) => held.has(posKey(p)));
+          placeSurface(ctx, hexes.filter((p) => !held.has(posKey(p))), "water", e.water, user.id, n.ground("water"));
+          clearSurfaces(ctx, burning.filter((p) => ["water", "ice"].includes(state.surfaces[posKey(p)]?.kind ?? "")));
+          placeSurface(ctx, burning, "fire", e.fire, user.id, n.ground("fire"));
+        } else if (e.kind === "mendSplash") {
+          // Healing for the user's side alone, the fallen got up with it; then the water, which soaks whoever is there.
+          const mended = rollHeal(ctx, user, n.heals ?? { min: 0, max: 0 });
+          for (const u of state.units.filter((x) => x.side === user.side && caught(x, keys))) heal(ctx, u, mended.total, { ...n.blow, dice: mended });
+          placeSurface(ctx, hexes, "water", e.water, user.id, n.ground("water"));
+        }
+      }
       return true;
     }
     case "dash": {
