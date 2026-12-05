@@ -188,8 +188,8 @@ export function ShopScreen({ me, refresh, onClose }: { me: Me; refresh(): Promis
     { id: "gear", title: "Today's gear", sub: `Made for your class and level${me.carry ? ` · you carry ${me.carry.carried} of ${me.carry.limit}` : ""}`, wares: gear, empty: "Sold out until the new stock comes in." },
     { id: "garden", title: "For the garden", sub: "Seeds and a can for your hut's herb beds", wares: garden },
     { id: "furniture", title: "For your hut", sub: "Plain pieces, always in stock · to your hut's storage", wares: furniture },
-    { id: "forage", title: "It buys herbs", sub: `Foraged herbs and mushrooms, by the piece${packs.length ? " · from every pack in your party" : ""}`, wares: forage },
-    { id: "sell", title: "It buys gear", sub: `From ${packs.length ? "every pack in your party" : "your pack"} · take worn gear off first`, wares: yours, empty: "Nothing to sell. Worn gear has to be taken off first." },
+    { id: "forage", title: "Sell herbs", sub: `Foraged herbs and mushrooms, by the piece${packs.length ? " · from every pack in your party" : ""}`, wares: forage },
+    { id: "sell", title: "Sell gear", sub: `From ${packs.length ? "every pack in your party" : "your pack"} · take worn gear off first`, wares: yours, empty: "Nothing to sell. Worn gear has to be taken off first." },
   ];
 
   return (

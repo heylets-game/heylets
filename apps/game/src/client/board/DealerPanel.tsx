@@ -163,7 +163,7 @@ export function DealerPanel({ tab, refresh, onClose }: { tab: DealerTab; refresh
 
   const shelves: Shelf[] = view
     ? [
-        { id: "buys", title: "He buys", sub: `Up to ${DEALER_BUY_DAILY} of each a day · prices change ${dueIn(view.board.endsAt - now)}`, wares: DEALER_KINDS.map((k) => ware("sell", k)) },
+        { id: "buys", title: "Sell materials", sub: `Up to ${DEALER_BUY_DAILY} of each a day · prices change ${dueIn(view.board.endsAt - now)}`, wares: DEALER_KINDS.map((k) => ware("sell", k)) },
         { id: "sells", title: "He sells", sub: `Up to ${DEALER_SELL_DAILY} of each a day`, wares: DEALER_KINDS.map((k) => ware("buy", k)) },
         { id: "contracts", title: `Contracts${view.contract ? " · 1 held" : ""}`, sub: "On his slate today", wares: [], body: slate },
       ]

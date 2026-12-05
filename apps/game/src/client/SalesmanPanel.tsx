@@ -95,7 +95,7 @@ export function SalesmanPanel({ me, refresh, onClose }: { me: Me; refresh(): Pro
   // Theirs first, then what they buy off you.
   const shelves: Shelf[] = [
     { id: "wares", title: "Their wares", sub: "One of each, per person, this visit", wares: entries.filter((e) => e.goods.kind !== "gold").map(toWare) },
-    { id: "buys", title: "What they buy", sub: "Better than the stall pays", wares: entries.filter((e) => e.goods.kind === "gold").map(toWare) },
+    { id: "buys", title: "Sell herbs", sub: "Better than the stall pays", wares: entries.filter((e) => e.goods.kind === "gold").map(toWare) },
   ].filter((s) => s.wares.length > 0);
 
   return (

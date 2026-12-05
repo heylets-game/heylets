@@ -101,7 +101,7 @@ export function LapidaryKeeperPanel({ me, refresh, onSay, onDone }: {
       onDone={onDone}
       purse={<RewardChips zeros gold={gold} resources={{ gem: gems, fur: held.fur ?? 0, wood: held.wood ?? 0 }} />}
       shelves={[
-        { id: "gems", title: "Gems she buys", sub: `${GEM_PRICE}g each · sealing and annotating take them too`, wares: [gemWare] },
+        { id: "gems", title: "Sell gems", sub: `${GEM_PRICE}g each · sealing and annotating take them too`, wares: [gemWare] },
         { id: "bench", title: "At her bench", sub: "Charters drawn up blank, or worked · out of your pack", wares: [], body: <StoneBench me={me} refresh={refresh} onMade={made} /> },
       ]}
       notes={<p>Gems turn up in the quarry's seams and geodes, in a pearl oyster on the line, and now and then on what you beat out on the maps.</p>}
