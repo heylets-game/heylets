@@ -136,10 +136,11 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
               From Harbor pastimes today: {me.harborXp.cap - me.harborXp.left} of {me.harborXp.cap}.
             </p>
           )}
-          <dl className="book-totals single">
-            <div title="The highest tier of island you have helped clear"><dt>Hero Tier</dt><dd>{c.island_tier ?? 1}</dd></div>
-          </dl>
-          <p className="book-note">
+          <div className="book-tier" title="The highest tier of island you have helped clear">
+            <span className="book-tier-name">Hero Tier</span>
+            <span className="book-tier-n">{c.island_tier ?? 1}</span>
+          </div>
+          <p className="book-note book-tier-note">
             Clear islands of a higher tier to raise your Hero Tier. To count, be in the fight that clears the island, earn XP there and never go down there. The shops stock gear of your Hero Tier.
           </p>
           {error && <p className="book-error">{error}</p>}
