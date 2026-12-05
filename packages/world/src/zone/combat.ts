@@ -1851,8 +1851,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
           },
           then,
         });
-        // A crate in it takes the lot: it cannot get out of the way.
-        if (user.side === "hero") for (const box of cratesOn(state, hexes)) hurtCrate(ctx, box, dice.total, n.blow);
+        // A crate in it takes the lot: it cannot get out of the way. Either side's breaks it (decision R5).
+        for (const box of cratesOn(state, hexes)) hurtCrate(ctx, box, dice.total, n.blow);
       }
       if (effectOf(spec, "ignite")) for (const pos of hexes) ignite(ctx, pos, user.id, n.ground("fire"));
       if (ground) placeSurface(ctx, hexes, ground.surface, ground.rounds, user.id, n.ground(ground.surface));
@@ -1919,7 +1919,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       const foes = foesOf(state, user).filter((u) => (keys ? span(u).some((p) => keys.has(posKey(p)) && strikes(state.map, user.pos, p)) : reaches(state.map, user, u)));
       let landed = false;
       for (const foe of foes) landed = blowAt(ctx, user, spec, n, foe, reach.melee) || landed;
-      if (user.side === "hero" && n.harms) {
+      if (n.harms) {
         for (const box of cratesBeside(state, user).filter((c) => !keys || keys.has(posKey(c.pos)))) {
           smashWith(ctx, user, spec, n, box);
           landed = true;

@@ -20,7 +20,7 @@ import { posKey, type HexPos } from "@gantt-quest/core";
 import type { ResourceKind, Resources } from "../hut";
 import type { Poi } from "../map";
 import type { Ctx } from "./engine";
-import type { Throwable, Unit, ZoneState } from "./types";
+import type { LootItem, Throwable, Unit, ZoneState } from "./types";
 
 /** What a crate can take before it breaks: a good blow and a bit, or two ordinary ones. */
 export const CRATE_HP = 10;
@@ -74,6 +74,34 @@ export function hurtCrate(ctx: Ctx, crate: Poi, amount: number, opts: { actor: s
   ctx.events.push({ t: "crate_broken", poi: crate.id, id: opts.actor });
   const hero = payee(ctx.state, opts.actor);
   if (hero) pay(ctx, hero);
+  // Broken by an enemy (decision R5): what it held spills onto its hex, to be searched like a body, first come first served.
+  else if (opts.actor && ctx.state.units.find((u) => u.id === opts.actor)?.side === "enemy") spill(ctx, crate);
+}
+
+/** What a broken crate held, rolled: its wood, maybe something else stored in it, a few coins, a potion or a torch. */
+function crateFinds(rng: Ctx["rng"]): { resources: Resources; gold: number; items: Partial<Record<Throwable, number>> } {
+  const p = CRATE_PAY;
+  const resources: Resources = { wood: rng.int(p.wood[0], p.wood[1]) };
+  if (rng.chance(p.extra)) {
+    const kind = rng.pick(p.finds);
+    resources[kind] = (resources[kind] ?? 0) + 1;
+  }
+  const gold = rng.chance(p.goldChance) ? rng.int(p.gold[0], p.gold[1]) : 0;
+  const items: Partial<Record<Throwable, number>> = {};
+  if (rng.chance(p.potion)) items.healing = 1;
+  if (rng.chance(p.torch)) items.torch = 1;
+  return { resources, gold, items };
+}
+
+/** What a crate held, left lying on its hex (a loot spot: loot.ts), rolled now. */
+function spill(ctx: Ctx, crate: Poi): void {
+  const { resources, gold, items } = crateFinds(ctx.rng);
+  const found: LootItem[] = [
+    ...(gold > 0 ? [{ t: "gold" as const, n: gold }] : []),
+    ...(Object.entries(resources) as [ResourceKind, number][]).filter(([, n]) => n > 0).map(([kind, n]) => ({ t: "res" as const, kind, n })),
+    ...(Object.entries(items) as [Throwable, number][]).map(([kind, n]) => ({ t: "use" as const, kind, n })),
+  ].map((item, i) => ({ ...item, uid: i + 1 }));
+  (ctx.state.loot ??= []).push({ id: crate.id, kind: "crate", name: "Broken crate", pos: { q: crate.pos.q, r: crate.pos.r }, loot: {}, shared: found });
 }
 
 /** Who takes what a crate held: the player's own hero who broke it, or the player who plays the stand-in that did. */
@@ -85,17 +113,7 @@ function payee(state: ZoneState, actor: string | null): Unit | undefined {
 }
 
 function pay(ctx: Ctx, hero: Unit): void {
-  const { rng } = ctx;
-  const p = CRATE_PAY;
-  const resources: Resources = { wood: rng.int(p.wood[0], p.wood[1]) };
-  if (rng.chance(p.extra)) {
-    const kind = rng.pick(p.finds);
-    resources[kind] = (resources[kind] ?? 0) + 1;
-  }
-  const gold = rng.chance(p.goldChance) ? rng.int(p.gold[0], p.gold[1]) : 0;
-  const items: Partial<Record<Throwable, number>> = {};
-  if (rng.chance(p.potion)) items.healing = 1;
-  if (rng.chance(p.torch)) items.torch = 1;
+  const { resources, gold, items } = crateFinds(ctx.rng);
   // What can be drunk or thrown is in the pack at once, on the map as in the bag.
   for (const [kind, n] of Object.entries(items) as [Throwable, number][]) hero.items[kind] = (hero.items[kind] ?? 0) + n;
   const found = Object.keys(items).length > 0;

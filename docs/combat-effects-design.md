@@ -211,8 +211,9 @@ players can notice gets its `Release-note:` line.
 2. ~~R4~~: done. Every SPURS gift is for an attack that does harm, so none needed its own setting: attackContext gives a
    spur's advantage only to a roll that is not `harmless` (attackRoll's `harms`), and an enemy's spec is an `attack`
    only when it does harm. (Enemies: a Frenzied shove or Spin Web neither gets the advantage nor spends a charge.)
-3. R5: an enemy's ability breaks crates. A crate it breaks leaves a loot spot on its hex (the crate's pay as loot
-   items), and the enemy AI does not aim at crates. (Enemies.)
+3. ~~R5~~: done. An enemy's area, burst or swing that does harm breaks the crates it reaches, as a hero's does. A crate
+   an enemy breaks leaves a loot spot of kind `crate` on its hex, what it held rolled as it breaks (crates.ts spill),
+   searched like a body. The enemy AI does not aim at crates. A crate broken by nobody (ground) still pays nobody.
 4. A saved blow at one target rolls its damage at one point for both sides (Vile Splash after the save, Ghastly
    Fetter before it today).
 5. ~~C4~~: done (the `around` reach, with `sight`). C1–C3 and C5, each with the client and the metrics in the same

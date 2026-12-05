@@ -200,6 +200,8 @@ export function look(ctx: Ctx, hero: Unit, spot: LootSpot): LootItem[] {
   const rolled =
     spot.kind === "body" ? rollBody(ctx.rng, spot.unit ?? "", spot.tier ?? 1, owner.kind, options)
     : spot.kind === "chest" ? rollChest(ctx.rng, CHEST_PAY[spot.chest ?? "chest"], owner.kind, options.tier)
+    // A crate's is rolled as it breaks (crates.ts spill): there is nothing left to roll.
+    : spot.kind === "crate" ? []
     : tidy(partyRollers(ctx, hero, key).flatMap((u) => rollSpoils(ctx.rng, u.kind, options)));
   const found = rolled.map((item, i) => ({ ...item, uid: i + 1 }));
   if (shared) spot.shared = found;

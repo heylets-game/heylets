@@ -35,7 +35,7 @@ export interface LootPanelProps {
   /** Whose, or what: "Dire Wolf", "Iron-bound chest", "Spoils of Gull Rock". */
   title: string;
   subtitle?: string;
-  kind: "body" | "chest" | "spoils";
+  kind: "body" | "chest" | "spoils" | "crate";
   items: LootItem[];
   /** Which lot each of `items` is from, where several are shown at once (a heap of the fallen): its things keep their own squares apart. */
   sources?: string[];
@@ -202,7 +202,7 @@ function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelPro
   );
 }
 
-const WORD: Record<LootPanelProps["kind"], string> = { body: "Fallen", chest: "Chest", spoils: "Spoils" };
+const WORD: Record<LootPanelProps["kind"], string> = { body: "Fallen", chest: "Chest", spoils: "Spoils", crate: "Crate" };
 const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
 
 /** Whose it is, in a short line. */

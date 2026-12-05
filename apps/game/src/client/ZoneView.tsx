@@ -1141,7 +1141,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       } else if (ev.t === "took") {
         // Said to everyone, with where it came out of: a body or a chest is first come, first served, and the rest should know what has gone.
         const from = next.loot?.find((s) => s.id === ev.spot);
-        const where = !from ? "" : from.kind === "spoils" ? " from their share of the spoils" : from.kind === "chest" ? ` from ${from.chest === "hoard" ? "the hoard" : from.chest === "vault" ? "the strongbox" : "the chest"}` : ` from the fallen ${from.name}`;
+        const where = !from ? "" : from.kind === "spoils" ? " from their share of the spoils" : from.kind === "chest" ? ` from ${from.chest === "hoard" ? "the hoard" : from.chest === "vault" ? "the strongbox" : "the chest"}` : from.kind === "crate" ? " from a broken crate" : ` from the fallen ${from.name}`;
         say(`${name(ev.id)} takes ${ev.items.map(lootLine).join(", ")}${where}.`, "good");
         // Someone else has had the last of what you were looking into: its window shuts, and this is why.
         if (from && !ownHero(next, ev.id) && lootingNow.current === ev.spot && sharedLoot(from) && from.shared?.length === 0) setNote(`${name(ev.id)} took the last of it.`);

@@ -132,4 +132,22 @@ describe("what an enemy weighs when it picks an attack", () => {
     expect(hurt(seen.events, "cal").length).toBe(0);
     expect(hurt(seen.events, "ann").length).toBe(1);
   });
+
+  it("a crate an enemy's burst breaks spills what it held onto its hex, for anyone to search", () => {
+    let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
+    state.aiOff = true;
+    sturdy(standHero(state, "ann", at(4, 6), hero));
+    const skeleton = enemy(state, "skeleton", at(6, 6)).id;
+    const pos = at(7, 6);
+    state.map.pois.push({ id: "box", kind: "crate", pos, hidden: false, cleared: false, usedBy: [], enemies: [], hp: 1, maxHp: 1 });
+    state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
+    const ctx = ctxOf(state);
+    enemyAct(ctx, unit(ctx.state, skeleton), abilityStrikes(["wail"], 3)[0], null);
+    expect(ctx.events.some((e) => e.t === "crate_broken" && e.poi === "box")).toBe(true);
+    // Nobody is paid for it: it lies there instead.
+    expect(ctx.effects.some((e) => e.type === "grant")).toBe(false);
+    const spot = ctx.state.loot?.find((l) => l.id === "box");
+    expect(spot).toMatchObject({ kind: "crate", pos });
+    expect(spot!.shared!.some((i) => i.t === "res" && i.kind === "wood")).toBe(true);
+  });
 });

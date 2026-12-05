@@ -385,9 +385,10 @@ export type LootItem = (
  * served (`shared`); the spoils hold each hero's own share (`loot`).
  */
 export interface LootSpot {
-  /** A body keeps the id of whoever fell; a chest, its place's. */
+  /** A body keeps the id of whoever fell; a chest or a crate, its place's. */
   id: string;
-  kind: "body" | "chest" | "spoils";
+  /** `crate`: what a crate an enemy broke held, spilt on its hex (crates.ts), rolled as it broke. */
+  kind: "body" | "chest" | "spoils" | "crate";
   name: string;
   pos: HexPos;
   /** A body: the enemy kind it was (it drives the figure lying there, and what it carried), and its tier. */
