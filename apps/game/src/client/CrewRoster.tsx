@@ -180,8 +180,9 @@ export function CrewRoster({ members, you, heading, onOpen, openId, menu, party,
         >
           <img className="pixel-icon" src={face(m.classId, m.outfit)} width={36} height={44} alt="" />
           <span className="cm-av-lv" aria-hidden>{m.level}</span>
-          {hp !== null && <span className="cm-av-hp" aria-hidden><i style={{ width: `${hp}%` }} /></span>}
         </button>
+        {/* Health under the ring, in the stack: the next portrait starts below it. */}
+        {hp !== null && <span className="cm-av-hp" aria-hidden><i style={{ width: `${hp}%` }} /></span>}
       </li>
     );
   };

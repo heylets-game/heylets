@@ -316,38 +316,41 @@
   .run:has(> .hud) .chat.panel:not(.folded) .chat-lines { max-height: max(40px, calc((100dvh - var(--hud-all-h, 150px)) / var(--ui-z, 1) - 120px)); }
   .hud-left { bottom: calc(var(--hud-all-h, 150px) / var(--ui-z, 1) + 48px); }
 }
-/* A map's bar on a phone (Hud.tsx `phone`): laid out afresh rather than shrunk. One row across the top, of the hands,
-   the meters under the crest, the bag and its tabs; experience under it; and one row of the slots at a time, as two
-   lines of five big enough for a thumb, with the button that switches rows beside them. The sides and the middle
-   give up their own boxes (display: contents) so their pieces sit in the board's one grid. */
+/* A map's bar on a phone (Hud.tsx `phone`): laid out afresh rather than shrunk, and across the whole width of the
+   screen. One row across the top, of the hands, the meters under the crest, the bag and its tabs; experience under it;
+   and one row of the slots at a time, as two lines of five filling the width (wider than tall, to keep the bar low),
+   with the button that switches rows beside them. The sides and the middle give up their own boxes (display:
+   contents) so their pieces sit in the board's one grid. */
 @media (max-width: 760px), (max-height: 520px) {
   .hud.full {
-    --u: 0.8px; --hud-w: min(calc(100vw - 12px), 460px); --hand-w: 44px; --slot-w: min(52px, calc((var(--hud-w) - 80px) / 5));
-    --m-h: 20px; --m-thin: 7px; --m-slope: 40px;
+    --u: 0.8px; --hud-w: min(calc(100vw - 12px), 640px); --hand-w: 40px; --slot-h: 44px;
+    --m-h: 18px; --m-thin: 6px; --m-slope: 40px;
     width: var(--hud-w);
   }
   .hud.full .hud-rack {
-    width: 100%; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 6px; padding: 6px;
+    width: 100%; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 5px 6px; padding: 5px 6px;
   }
   .hud.full :is(.hud-side, .hud-hands, .hud-core) { display: contents; }
   .hud.full .hud-slot.hand { --w: var(--hand-w); }
   .hud.full .hud-gauges { grid-column: 3; grid-row: 1; }
-  /* The crest over the meters, standing proud of the board's top edge: placed in the meters' cell, it is centred on them. */
-  .hud.full .hud-crest { grid-column: 3; grid-row: 1; top: calc(-1 * (6px + max(4px, calc(var(--u) * 6)) + 12px)); }
+  /* The crest over the meters, standing proud of the board's top edge: placed in the meters' cell, it is centred on them.
+     Both ends of the column are given: an absolutely placed box with only its start would run to the board's far edge. */
+  .hud.full .hud-crest { grid-column: 3 / 4; grid-row: 1 / 2; top: calc(-1 * (5px + max(4px, calc(var(--u) * 6)) + 12px)); }
   .hud.full .hud-xp { grid-column: 1 / -1; grid-row: 2; }
   .hud.full .hud-slots { grid-column: 1 / -1; grid-row: 3; }
   /* The bag, square here, with the gold along its foot as it is on the slim bar. */
-  .hud.full .hud-slot.bag { --w: var(--hand-w); grid-column: 4; grid-row: 1; width: 56px; height: var(--hand-w); display: grid; place-items: center; }
+  .hud.full .hud-slot.bag { --w: var(--hand-w); grid-column: 4; grid-row: 1; width: 54px; height: var(--hand-w); display: grid; place-items: center; }
   .hud.full .hud-slot.bag > .voxel-icon { width: calc(var(--w) * 0.9); height: calc(var(--w) * 0.9); margin: 0; translate: 0 calc(var(--w) * -0.12); }
   .hud.full .hud-gold { position: absolute; padding: 0; background: none; box-shadow: none; }
   /* Its tabs (the logbook and the menu) as tall as the row between them, and wide enough to tap. */
   .hud.full .hud-side.end .hud-tabs { grid-column: 5; grid-row: 1; align-self: stretch; justify-content: stretch; padding-block: 0; gap: 4px; }
   .hud.full .hud-tab { width: 30px; height: auto; flex: 1 1 0; }
   .hud.full .hud-tab .pixel-glyph { width: 12px; }
-  /* One row of the bar: five across, two lines, and the switch the height of both beside them. */
-  .hud.full .hud-slots.one-row { grid-template-columns: repeat(5, var(--slot-w)) 34px; grid-auto-rows: var(--slot-w); gap: 4px; justify-content: center; }
-  .hud.full .hud-slots .hud-slot { --w: var(--slot-w); }
-  .hud.full .hud-slots:not(.one-row) { grid-template-columns: repeat(5, var(--slot-w)); }
+  /* One row of the bar: five across, two lines, each slot as wide as its share and --slot-h tall (its picture sized by
+     the height), and the switch the height of both beside them. */
+  .hud.full .hud-slots.one-row { grid-template-columns: repeat(5, minmax(0, 1fr)) 32px; grid-auto-rows: var(--slot-h); gap: 4px; }
+  .hud.full .hud-slots .hud-slot { --w: var(--slot-h); width: 100%; }
+  .hud.full .hud-slots:not(.one-row) { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: var(--slot-h); }
   .hud .hud-row-switch {
     grid-column: 6; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0;
     color: var(--h-brass-hi); background: linear-gradient(180deg, rgba(255, 214, 170, 0.12), rgba(0, 0, 0, 0.25)), var(--h-wood-hi);
@@ -367,12 +370,12 @@
 /* A phone on its side: height is what is short, so the slots are one line of ten, with the meters and experience over
    them, and the hands and the bag either side of all three. */
 @media (max-height: 520px) and (min-width: 561px) {
-  .hud.full { --hud-w: min(calc(100vw - 12px), 820px); --hand-w: 40px; --slot-w: min(46px, calc((var(--hud-w) - 300px) / 10)); }
+  .hud.full { --hud-w: min(calc(100vw - 12px), 900px); --hand-w: 40px; --slot-h: 42px; }
   .hud.full .hud-rack { row-gap: 4px; }
   .hud.full :is(.hud-slot.hand, .hud-slot.bag) { grid-row: 1 / span 3; }
   .hud.full .hud-side.end .hud-tabs { grid-row: 1 / span 3; align-self: center; height: calc(var(--hand-w) + 8px); }
   .hud.full :is(.hud-xp, .hud-slots) { grid-column: 3; }
-  .hud.full .hud-slots.one-row { grid-template-columns: repeat(10, var(--slot-w)) 30px; }
+  .hud.full .hud-slots.one-row { grid-template-columns: repeat(10, minmax(0, 1fr)) 30px; }
   .hud .hud-row-switch { grid-column: 11; grid-row: 1; gap: 3px; }
   .hud-row-switch > i { width: 8px; height: 8px; }
   .hud-row-arrows { height: 14px; }

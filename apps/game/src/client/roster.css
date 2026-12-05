@@ -108,9 +108,10 @@ button.cm-main:hover:not(:disabled) { border-color: var(--line); background: rgb
    Down the right-hand edge, each a portrait in a ring (gold for the one you play, brass for the rest of yours, blue
    for the crew's), the level on a badge at its foot and health in a thin bar under it. A tap opens a card beside it. */
 .crew-roster.roster-avatars { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-/* Far enough apart that the level badge and the health bar under each ring stand clear of the ring below. */
-.roster-avatars .roster { display: flex; flex-direction: column; align-items: center; gap: 15px; margin: 0; padding: 3px; list-style: none; overflow-y: auto; scrollbar-width: none; }
-.roster-avatars .cm-av-li { position: relative; }
+/* Each portrait a stack, its ring and its health bar under it, with room between one stack and the next. (Also the
+   crew cards' list, whose phone rule in hud.css closes its gap up: this one is the more particular.) */
+.roster-avatars .roster, .crew-cards .roster-avatars .roster { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; padding: 3px; list-style: none; overflow-y: auto; scrollbar-width: none; }
+.roster-avatars .cm-av-li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .roster-avatars button.cm-av {
   position: relative; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; overflow: visible;
   border-radius: 50%; border: 2px solid #1c0d0e; background: radial-gradient(circle at 50% 35%, #4a2a22, #1b110f 75%);
@@ -126,12 +127,12 @@ button.cm-main:hover:not(:disabled) { border-color: var(--line); background: rgb
 .roster-avatars .away button.cm-av { opacity: 0.8; }
 /* The level: a small brass badge over the foot of the ring. */
 .cm-av-lv {
-  position: absolute; right: -7px; bottom: -4px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box;
+  position: absolute; right: -7px; bottom: -2px; min-width: 16px; height: 14px; padding: 0 3px; box-sizing: border-box;
   display: grid; place-items: center; font: bold 10px/1 ui-monospace, Consolas, monospace; color: #2a1406; text-shadow: none;
   background: linear-gradient(180deg, #fbe7a6, #e0b04a); border: 1px solid #6b4a12; border-radius: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 /* Health, where it is known (on a map): a thin bar under the ring. */
-.cm-av-hp { position: absolute; left: 4px; right: 4px; bottom: -7px; height: 4px; background: #2a1620; border: 1px solid #1c0d0e; border-radius: 2px; overflow: hidden; }
+.cm-av-hp { display: block; width: 36px; height: 5px; box-sizing: border-box; background: #2a1620; border: 1px solid #1c0d0e; border-radius: 2px; overflow: hidden; }
 .cm-av-hp i { display: block; height: 100%; background: linear-gradient(#e0525b, #a4313c); }
 .roster-avatars .roster-add { margin: 2px 0 0; }
 
