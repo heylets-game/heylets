@@ -1,0 +1,121 @@
+// What a use of an ability comes to: how big its numbers are, and how it is told. This is the one thing about an
+// ability the two sides work out differently (docs/combat-effects-design.md): a hero's grow with their stats, level
+// and weapon (abilityscale.ts), an enemy's with its tier (kit.ts abilityStrikes). Everything an ability then does with
+// them is shared (combat.ts landBlow, landArea, leaveOn), so a new way of landing or leaving something is written once,
+// for both.
+
+import type { AbilityDef, Inflict } from "../content";
+import { damageRange, hitLeaves, leavesOn, saveLeaves, savesAgainst } from "./abilityscale";
+import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
+import { CONDITION_INFO, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
+import { HERO_ROLLS, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
+import { songDamagePct } from "./song";
+import type { Condition, Landed, RollMod, Rolled, Unit, ZoneState } from "./types";
+
+/** An ability as its user uses it now: its numbers, and what it leaves, worked out the way the user's side does. */
+export interface Numbers {
+  /** Who and what its blows are told as (engine.ts Blow). */
+  blow: Blow;
+  /** Its name, in its rolls and the fight's log. */
+  label: string;
+  /** It does harm: its damage is rolled when it lands, and a miss by a roll to hit is never weak (engine.ts attackRoll). */
+  harms: boolean;
+  /** What it does landing in full, before what the moment adds (rollDamage). */
+  dice: RollRange;
+  /** Added to its rolls to hit. */
+  toHit: number;
+  /** What saves against it, and against what it leaves, are made against. */
+  dc: number;
+  /** What a save against what it leaves keeps off, and so the stat it is made with. None: nothing it leaves is saved against. */
+  against?: Condition;
+  /** What it leaves with no save, by how it landed (`targetEffect`, `byHit`). */
+  hitLeaves(landed: Landed): Inflict[];
+  /** What it leaves by how a save against it came out (`saveOr`, `bySave`). */
+  saveLeaves(landed: Landed): Inflict[];
+  /**
+   * Whether one out of the fight is asked to save against what it leaves (decision R2, kept as each side has it): a
+   * hero's ability asks, though nothing takes hold out of a fight (engine.ts takesHold); an enemy's does not.
+   */
+  asksOutOfFight: boolean;
+}
+
+/** A hero's ability, as `unit` uses it now: grown with their stats, level and weapon (abilityscale.ts). `tactic` is theirs, grown (tacticFor). */
+export const heroNumbers = (unit: Unit, def: AbilityDef, tactic: Tactic): Numbers => ({
+  blow: { actor: unit.id, what: def.id },
+  label: def.name,
+  harms: !!def.damage,
+  dice: damageRange(unit, def),
+  toHit: HERO_ROLLS.toHit + (tactic.toHit ?? 0),
+  dc: saveDcOf(unit),
+  against: savesAgainst(def.saveOr, def.bySave),
+  hitLeaves: (landed) => hitLeaves(unit, def, landed),
+  saveLeaves: (landed) => saveLeaves(unit, def, landed),
+  asksOutOfFight: true,
+});
+
+/** An enemy's ability, as `enemy` uses it: its numbers grown with tier and edge when it was built (kit.ts abilityStrikes). */
+export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
+  blow: { actor: enemy.id, what: strike.name, ability: strike.id },
+  label: strike.name,
+  harms: !strike.harmless,
+  dice: strike.dice,
+  toHit: strike.potency,
+  dc: strikeDc(strike),
+  against: savesAgainst(strike.saveOr, strike.kit.bySave),
+  hitLeaves: (landed) => leavesOn(undefined, strike.kit.byHit, landed),
+  saveLeaves: (landed) => leavesOn(strike.saveOr, strike.kit.bySave, landed),
+  asksOutOfFight: false,
+});
+
+/**
+ * Damage as `unit` rolls them, either side: `dice` (its ability's, grown: Numbers `dice`), `more` besides (`also`: what
+ * that is), and what the moment adds as a share of it (damageShares). It is the blow landing in full: how it did land
+ * is engine.ts land's.
+ */
+export const rollDamage = (ctx: Ctx, unit: Unit, dice: RollRange, also: RollMod[] = []): Rolled => {
+  // What a spur puts into its bearer's next attack (SPURS `damage`: Heartwood), rolled.
+  for (const [kind, spur] of spursOn(unit)) {
+    const n = spur.damage ? unit.conditions.find((c) => c.kind === kind)?.carried?.damage : 0;
+    if (n) also = [...also, { name: CONDITION_INFO[kind].name, n: rollRange(ctx.rng, rangeFor(n)) }];
+  }
+  const rolled = rollShown(ctx.rng, dice, also.reduce((n, m) => n + m.n, 0), false, also);
+  addShares(rolled, damageShares(ctx.state, unit));
+  return rolled;
+};
+
+/**
+ * What the moment adds to a unit's damage as a share of what it comes to (a percentage each, a short name each, shown
+ * with the roll): a Lively Shanty (song.ts songDamagePct), and Rallied (Hornpipe), by its percentage, never less than
+ * RALLY.atLeast. Only those there are. What is the user's own (a hero's stat and weapon) is in the range already.
+ * Either side's (decision R7), though nothing gives an enemy any of them today.
+ */
+export function damageShares(state: ZoneState, unit: Unit): Share[] {
+  const out: Share[] = [];
+  const song = songDamagePct(state, unit);
+  if (song) out.push({ name: "Lively Shanty", pct: song });
+  const rally = unit.conditions.find((c) => c.kind === "rallied");
+  if (rally) out.push({ name: "Rallied", pct: rally.amount ?? RALLY.pct, atLeast: RALLY.atLeast });
+  return out;
+}
+
+/** `n` raised by each of `shares`, as addShares raises a roll: for a range shown before it is rolled, and a blow on a crate. */
+export const withShares = (n: number, shares: Share[]): number => n + shares.reduce((t, s) => t + Math.max(s.atLeast ?? 0, Math.floor((n * s.pct) / 100 + 1e-9)), 0);
+
+/** A share more of what a roll came to: `pct` percent of it, rounded down, never less than `atLeast` (0 unless said). */
+export interface Share {
+  name: string;
+  pct: number;
+  atLeast?: number;
+}
+
+/** `rolled` raised by each share of what it came to, shown with its other parts of the moment. */
+function addShares(rolled: Rolled, shares: Share[]): void {
+  const base = rolled.total;
+  for (const { name, pct, atLeast = 0 } of shares) {
+    const n = Math.max(atLeast, Math.floor((base * pct) / 100 + 1e-9));
+    if (n <= 0) continue;
+    rolled.plus += n;
+    rolled.total += n;
+    rolled.mods = [...(rolled.mods ?? []), { name, n }];
+  }
+}

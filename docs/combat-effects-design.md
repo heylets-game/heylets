@@ -150,23 +150,32 @@ GOLDEN=1 npx vitest run src/zone/golden.test.ts      # after each change: any di
 The first recording was made on f553c3fe. **Whenever newer work from `progression-and-item-reworks` is merged in,
 record again on the merge before going on**: that branch still changes combat, and its changes are not ours to explain.
 
-### Phase 1: shared pieces under both engines (no change)
+### Phase 1: shared pieces under both engines (done)
 
-Pull out what both engines already do the same way, with the differences above kept as they are for now (each side
-passes its own setting):
+R1 and R3 came first, as their own commit, so the shared blow has one order and no setting for it. Neither moved a
+recorded fight: no ability today has both kinds of leaving, and only a blow on a slime reads differently in the log.
+Then, with no change:
 
-1. `Numbers`, with a hero and an enemy implementation, in a new `zone/numbers.ts`.
-2. `leaveOn(ctx, user, target, leaves, how, order)`, replacing `afflict` and enemyAttack's `leave`.
-3. `landBlow(ctx, user, target, blow)`: one target, landing by a roll to hit, a save or sure. Then damage, drain,
-   splash, thorns and conditions. `strike` and the single-target tail of `enemyAttack` both call it.
-4. `landArea(ctx, user, victims, blow)`: `useArea`, `useSweep`, a saved chain and every area branch of
-   `enemyAttack` (spread, burst, dash, a `saves` blow, a harmless one) call it.
-5. `useAbility`'s after-effects (spur, Unseen, Rallied) in one place, each side passing its rule.
+1. `Numbers` (zone/numbers.ts): `heroNumbers` and `enemyNumbers`, how big a use of an ability is and how it is told.
+   `rollDamage` is there too, and both sides roll with it (R7).
+2. `leaveOn` (combat.ts): what an ability leaves, `byHit` then the save. It replaced `afflict` and enemyAttack's `leave`.
+   R2 is Numbers `asksOutOfFight`.
+3. `landBlow`: a blow at one target, by a roll to hit or a save: damage, drain, a retort, then leaveOn. What one side
+   adds is passed in (`BlowWay`: a hero's moment parts and Bulwark, an enemy's splash and tether). `strike` and
+   `enemyAttack`'s single blow use it.
+4. `landArea`: a blast (saveAgainst, then leaveOn on each). `useArea`, `useSweep`, a saved chain, and every area of
+   `enemyAttack` (burst, spread, dash) use it, and so does an enemy's `saves` blow, which rolls its damage before the
+   save as a blast does. (A hero's `saved` blow, Vile Splash, rolls it after, through landBlow. Making them one is a
+   change of dice order, left for phase 3.)
+
+The after-effects of a use (a spur, the Unseen, Rallied) moved to phase 2: they belong in `useAbility`.
 
 ### Phase 2: specs built from today's data (no change)
 
 Add `AbilitySpec`, `Effect` and `useAbility`. **The data stays as it is.** Two adapters build specs from it when a
-fight loads: `specOfTactic(id)` and `specOfStrike(strike)`, both cached. Then move one kind of ability at a time:
+fight loads: `specOfTactic(id)` and `specOfStrike(strike)`, both cached. `useAbility` does what every use does,
+whatever the ability: says what was used, and after it spends a spur, gives away the Unseen and spends Rallied, each
+side's rule passed in until phase 3 settles R4. Then move one kind of ability at a time:
 
 1. Enemy attacks: single, saved, then the areas (spread, burst, dash, quake).
 2. Enemy non-attacks: heal, rally, field, summon, then hull and dive as `special`.
@@ -183,13 +192,14 @@ After this phase `resolveAbility` and `enemyAct` are thin wrappers over `useAbil
 One commit for each decision that changes a fight. The golden diff is read before it is re-recorded, and each change
 players can notice gets its `Release-note:` line.
 
-1. R1 and R3: a hero's blow leaves `byHit` before the save, and thorns strike before either. (Heroes; the order of
-   events and dice moves, so most hero recordings change.)
+1. ~~R1 and R3~~: done in phase 1.
 2. R4: each SPURS gift says what kind of ability it is for, and attackContext and attackMade ask it. (Enemies: a
    Frenzied shove or Spin Web neither gets the advantage nor spends a charge.)
 3. R5: an enemy's ability breaks crates. A crate it breaks leaves a loot spot on its hex (the crate's pay as loot
    items), and the enemy AI does not aim at crates. (Enemies.)
-4. C1–C5, once confirmed, each with the client and the metrics in the same commit where they read it.
+4. A saved blow at one target rolls its damage at one point for both sides (Vile Splash after the save, Ghastly
+   Fetter before it today).
+5. C1–C5, once confirmed, each with the client and the metrics in the same commit where they read it.
 
 R2, R6, R7 and R8 change no fight: they are built as settings and hooks in phases 1 and 2.
 
