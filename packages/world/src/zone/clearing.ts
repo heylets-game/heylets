@@ -52,5 +52,5 @@ export function noteClearing(prev: ZoneState, state: ZoneState, events: readonly
   // Not away: on the map (a hero whose player has gone is parked off it) and not marked away.
   const here = (id: string) => state.units.some((u) => u.id === id && !u.away);
   const heroes = r.won.filter((id) => here(id) && !r.fell.includes(id) && r.earned.includes(id));
-  return heroes.length > 0 ? { heroes, tier: Math.max(1, Math.floor(state.options.tier)) } : null;
+  return heroes.length > 0 ? { heroes, tier: Math.max(0, Math.floor(state.options.tier)) } : null;
 }

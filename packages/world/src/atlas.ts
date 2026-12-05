@@ -10,7 +10,8 @@
 // seed always charts the same sea.
 //
 //   ring       how many cells out from the Harbor a node lies. It sets the
-//              enemy's tier, and how many modifiers a node may carry.
+//              enemy's tier (the ring beside the Harbor is tier 0, and each
+//              ring out a tier up), and how many modifiers a node may carry.
 //   routes     every node has one route to a neighbour a ring nearer the
 //              Harbor, so any node can be reached; and a share of the other
 //              pairs of neighbours are joined too, for ways round.
@@ -486,8 +487,8 @@ const KIND_LAST: Partial<Record<AtlasNodeKind, string[]>> = {
   lair: ["Den", "Lair", "Warren", "Roost", "Hold", "Maw"],
 };
 
-/** How dangerous a ring is: the tier of what stands there. A ring out is a tier up, with no top; none is below 1 (tier 0 is for weaker still, which the atlas does not put out). */
-export const atlasTier = (ring: number): number => Math.max(1, Math.round(ring));
+/** How dangerous a ring is: the tier of what stands there. The ring beside the Harbor is tier 0, and each ring out a tier up, with no top. */
+export const atlasTier = (ring: number): number => Math.max(0, Math.round(ring) - 1);
 /** How many modifiers a node in this ring may carry: none beside the Harbor, more the further out. */
 export function atlasModCount(ring: number): [number, number] {
   return ring <= 1 ? [0, 0] : ring <= 3 ? [0, 1] : ring <= 6 ? [1, 2] : [1, 3];
@@ -526,7 +527,7 @@ export function atlasNode(seed: string, cell: AtlasCell): AtlasNode {
   const hex = atlasHex(seed, cell);
   const links = around(cell).filter((n) => joined(seed, cell, n)).map(idOf);
   // Home: a green by the water, whatever the lie of the land was before the town was built on it.
-  if (ring === 0) return { id, cell, hex, name: "The Harbor", kind: "harbor", land: "grass", clime: "greenwood", biome: "meadow", ring: 0, tier: 1, mods: [], links };
+  if (ring === 0) return { id, cell, hex, name: "The Harbor", kind: "harbor", land: "grass", clime: "greenwood", biome: "meadow", ring: 0, tier: atlasTier(0), mods: [], links };
   const rng = rngFor(seed, "node", id);
   // One throw decides what it is (`kindOf`).
   const kind = kindOf(ring, rng.next());

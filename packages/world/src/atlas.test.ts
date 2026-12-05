@@ -97,8 +97,9 @@ describe("the chart", () => {
   });
 
   it("is more dangerous the further out: a tier a ring, and more modifiers", () => {
-    expect([1, 2, 5, 12].map(atlasTier)).toEqual([1, 2, 5, 12]);
-    expect(atlasTier(900)).toBe(900);
+    // The ring beside the Harbor is tier 0.
+    expect([0, 1, 2, 5, 12].map(atlasTier)).toEqual([0, 0, 1, 4, 11]);
+    expect(atlasTier(900)).toBe(899);
     for (const seed of SEEDS) {
       for (const n of nodes(seed, 9)) {
         if (n.ring === 0) continue;
@@ -196,7 +197,7 @@ describe("a node's map", () => {
   it("is small and gentle beside the Harbor, and carries its level, tier and modifiers further out", () => {
     for (const seed of SEEDS) {
       for (const n of some(seed, (n) => n.ring === 1)) {
-        expect(nodeOptions(seed, n, 2)).toMatchObject({ size: "small", tier: 1, rings: 1, party: 2, biome: n.biome });
+        expect(nodeOptions(seed, n, 2)).toMatchObject({ size: "small", tier: 0, rings: 1, party: 2, biome: n.biome });
         expect(nodeOptions(seed, n, 2).mods).toBeUndefined();
       }
       for (const n of some(seed, (n) => n.ring >= 4 && n.kind === "landfall").slice(0, 12)) {

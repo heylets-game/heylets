@@ -39,7 +39,7 @@ export async function raiseIslandTier(db: D1Database, heroIds: readonly string[]
   if (heroIds.length === 0) return;
   await db
     .prepare(`UPDATE characters SET island_tier = MAX(island_tier, ?1) WHERE player_id IN (${heroIds.map((_, i) => `?${i + 2}`).join(", ")})`)
-    .bind(Math.max(1, Math.floor(tier)), ...heroIds)
+    .bind(Math.max(0, Math.floor(tier)), ...heroIds)
     .run();
 }
 
@@ -64,8 +64,8 @@ export async function renameCharacter(db: D1Database, playerId: string, name: st
 export async function saveDraft(db: D1Database, playerId: string, name: string, classId: string, stats: Stats): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO characters (player_id, name, class_id, status, str, int_stat, vit, agi, dex, wis, created_at)
-       VALUES (?1, ?2, ?3, 'draft', ?4, ?5, ?6, ?7, ?8, ?10, ?9)
+      `INSERT INTO characters (player_id, name, class_id, status, str, int_stat, vit, agi, dex, wis, created_at, island_tier)
+       VALUES (?1, ?2, ?3, 'draft', ?4, ?5, ?6, ?7, ?8, ?10, ?9, 0)
        ON CONFLICT(player_id) DO UPDATE SET name = ?2, class_id = ?3, str = ?4, int_stat = ?5, vit = ?6, agi = ?7, dex = ?8, wis = ?10
        WHERE characters.status = 'draft'`,
     )

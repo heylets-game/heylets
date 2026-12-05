@@ -890,9 +890,11 @@ export const SHOP_TOP_RARITY: Rarity = "epic";
  * everything). `minRarity` lifts anything rolled below it, and `maxRarity` lowers anything rolled above it. Which
  * weapon or base it is: pickFavoured, among those made in its rarity; a weapon is always one the class can use, a
  * ship's gun included unless `guns` is false (the shop sells only class weapons). What it carries: spent from its gear
- * rating on what its profile allows (spendRating).
+ * rating on what its profile allows (spendRating). Gear has no tier below 1 (tierOf): asked for less (a hero whose island
+ * tier is 0, a tier-0 island's spoils), it is tier 1.
  */
 export function rollItem(rng: Rng, classId: string, quality: number, tier: number, slot?: Slot, { minRarity, maxRarity, guns = true }: RollLimits = {}): ItemDef {
+  tier = tierOf(tier);
   if (!slot) {
     const total = SLOT_WEIGHT.reduce((a, [, w]) => a + w, 0);
     let r = rng.next() * total;
