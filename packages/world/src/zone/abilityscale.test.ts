@@ -258,7 +258,7 @@ describe("how an ability grows", () => {
     expect(abilityStats("summon_sea_turtle")).toEqual(["wis", "vit"]);
     expect(abilityStats("summon_sunken_sailors")).toEqual(["int_stat", "dex"]);
     expect(abilityStats("contraband")).toEqual(expect.arrayContaining(["dex", "agi"]));
-    expect(abilityStats("recover")).toEqual(["wis", "vit"]);
+    expect(abilityStats("recover")).toEqual(["vit", "wis"]);
     expect(abilityStats("sneak")).toEqual([]);
   });
 

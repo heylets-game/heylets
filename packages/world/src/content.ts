@@ -202,13 +202,13 @@ export const ABILITIES: Record<string, AbilityDef> = {
   // Bare hands: what a hero has with no weapon. Weak on purpose, and never on a weapon.
   // Paladin weapons. Mace: Bash and Recover. Greatsword: Cleave and Block. Flail: Strike and Armor Crush.
   bash: { id: "bash", name: "Bash", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "prone", turns: 1 }, blurb: "A heavy blow with the mace. On a hit, the target must save or be knocked Prone." },
-  recover: { id: "recover", name: "Recover", stat: "wis", target: "self", heal: 6, blurb: "Catch your breath and heal yourself a fair amount." },
+  recover: { id: "recover", name: "Recover", stat: "vit", target: "self", heal: 6, blurb: "Catch your breath and heal yourself a fair amount." },
   block: { id: "block", name: "Block", stat: "vit", target: "self", blurb: "Set the flat of the blade before you, for a shield of 6, 3.75% bigger for each point of Vitality and 1.25% for each point of Wisdom, that takes the damage of blows before HP does, until it is spent or the fight ends." },
   flail_strike: { id: "flail_strike", name: "Strike", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "slowed", turns: 2 }, blurb: "A swing of the flail. On a hit, the target must save or be Slowed." },
   armor_crush: { id: "armor_crush", name: "Armor Crush", stat: "str", target: "enemy", damage: 3, saveOr: { effect: "sundered", turns: 2 }, blurb: "A quick blow at the joints of its armor. On a hit, the target must save or be Sundered, with 2 less Defence for 2 turns." },
   // Mage weapons. Staff: Shock and Mend. Logbook: Slicing Wind and Wind's Blessing. Rod: Waterbolt and Lightning Strike.
   shock: { id: "shock", name: "Shock", stat: "int_stat", target: "enemy", damage: 5, blurb: "A bolt of lightning. Does 20% more to anything Wet." },
-  mend: { id: "mend", name: "Mend", stat: "int_stat", target: "ally", heal: 9, blurb: "Heal an ally (or yourself) a good amount." },
+  mend: { id: "mend", name: "Mend", stat: "int_stat", target: "ally", heal: 6, blurb: "Heal an ally (or yourself) a good amount." },
   slicing_wind: { id: "slicing_wind", name: "Slicing Wind", stat: "int_stat", target: "enemy", damage: 5, blurb: "A blade of wind at an enemy, and the gust carries you: 1 more movement for each AP for the rest of this turn." },
   winds_blessing: { id: "winds_blessing", name: "Wind's Blessing", stat: "int_stat", target: "ally", heal: 3, blurb: "Heal an ally (or yourself) a little, and put the wind at their back: 1 more movement for each AP, this turn if they are taking it, else their next." },
   waterbolt: { id: "waterbolt", name: "Waterbolt", stat: "int_stat", target: "enemy", damage: 5, blurb: "A bolt of seawater. On a hit, it leaves water under the target, soaking it Wet." },
@@ -240,7 +240,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   bellows_blast: { id: "bellows_blast", name: "Bellows Blast", stat: "int_stat", target: "all_enemies", damage: 4, blurb: "Squeeze the bellows shut on a great blare of a chord. Every enemy beside you takes a little damage (a fifth if they brace), and those that fail to brace are pushed 1 hex back." },
   hornpipe: { id: "hornpipe", name: "Hornpipe", target: "self", blurb: "A rousing jig: you and every ally within 2 hexes are Rallied, 20% more damage on your next attack." },
   peal: { id: "peal", name: "Peal", stat: "int_stat", target: "enemy", damage: 5, blurb: "A ringing blow of sound at an enemy up to 4 hexes off. On a hit, the target must save or be pushed 1 hex back." },
-  clarion_call: { id: "clarion_call", name: "Clarion Call", stat: "int_stat", target: "ally", heal: 9, blurb: "A call that carries: heal an ally (or yourself) a good amount, and every ally beside them heals a fair amount too." },
+  clarion_call: { id: "clarion_call", name: "Clarion Call", stat: "int_stat", target: "ally", heal: 6.5, blurb: "A call that carries: heal an ally (or yourself) a good amount, and every ally beside them heals a fair amount too." },
   // Sage weapons. Orb: Starbeam and St. Elmo's Fire. Scepter: Water Burst and Rust Armor. Astrolabe: Moonlight and Focus Light.
   starbeam: { id: "starbeam", name: "Starbeam", stat: "wis", target: "enemy", damage: 7, blurb: "A beam of raw starlight. On a hit, the target must save or be lit with Guiding Light for 3 turns: every attack on it has advantage." },
   st_elmos_fire: { id: "st_elmos_fire", name: "St. Elmo's Fire", stat: "wis", target: "ally", blurb: "Fire dances over an ally (or yourself) up to 4 hexes off for 3 turns. Every blow they land sets its target Burning, hotter the more Wisdom and Intelligence you have, and one stack more if it would have anyway." },
