@@ -2859,6 +2859,15 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (!z || !mover || !moverBudget || !moverTurn || picking || !hoverBeyond) return null;
     return zoneReach(z, mover, moveLeft(moverBudget) + 18, undefined, courseFor(z, mover, moverBudget));
   }, [z, mover, moverBudget, moverTurn, picking, hoverBeyond, reach]);
+  /**
+   * The card by the pointer (what a step there costs, what to pick) goes where the pointer is over the map itself, and
+   * only there: a finger's hex stays shown after it lifts, and the card with it, by that hex, not wherever the next
+   * press lands (a slot on the bar). A finger has no move before it, so its press places the card.
+   */
+  const placeCursor = (e: { clientX: number; clientY: number; target: EventTarget }) => {
+    if (!cursor.current || !mount.current?.contains(e.target as Node) || (e.target as Element).tagName !== "CANVAS") return;
+    cursor.current.style.transform = `translate(${e.clientX + 18}px, ${e.clientY + 14}px)`;
+  };
   const moveTip = useMemo(() => {
     if (!state || !enc || !mover || !moverBudget || !moverTurn || picking || !hover) return null;
     const near = reach.get(posKey(hover));
@@ -3726,8 +3735,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         e.preventDefault();
         if (!mount.current?.contains(e.target as Node)) setPick(null);
       }}
-      onPointerMove={(e) => { if (cursor.current) cursor.current.style.transform = `translate(${e.clientX + 18}px, ${e.clientY + 14}px)`; }}
+      onPointerMove={(e) => placeCursor(e)}
       onPointerDownCapture={(e) => {
+        placeCursor(e);
         pointerAt.current = { x: e.clientX, y: e.clientY };
         // A press anywhere but on the which-one menu lets it go (a click on the map then aims afresh).
         if (whichOne && !(e.target as Element).closest?.(".zone-which")) setWhichOne(null);
