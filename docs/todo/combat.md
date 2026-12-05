@@ -10,13 +10,12 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   Coral Field, the two-stat heals) and high ones more (Soothing Rain, Falling Star).
 - Tune what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`): a share of the ability's base damage a point, set to
   match the old flat rates at tier 1. An Earthquake's aftershock counts as the Earthquake's base (`engine.ts` blowBase).
-- Merge the hero and enemy ability engines into one engine (docs/combat-effects-design.md: the plan, its phases, and
-  the decisions R1–R8 and C1–C5, settled 2026-12-04). Phases 1 to 4 and step 1 of phase 5 (enemy abilities written as
-  specs) are done on the progression-and-item-reworks branch. Left: phase 5 steps 2 and 3 (the heroes' TACTICS
-  written as specs, and the client's targeting and previews moved off Tactic's flags: check every shape in the
-  browser), then phase 6 (docs).
+- Check the fight screen in the browser after the engine merge (docs/combat-effects-design.md, built 2026-12-04 with
+  typechecks and tests only): enemy moves and the fight log since events name abilities by id, and aiming every shape,
+  a blink (Smuggler's Route carrying an ally, Tactical Retreat), a summon, Chart a Course, North Star, the Constellation,
+  Fortify's wall and Soothing Rain, with their reach labels and previews, and a second player.
 - The golden combat recordings (`packages/world/src/zone/golden.test.ts`) are off and not kept in git. Do not record
   or rely on them for balance work until the progression and item reworks are finalized (not only the
   progression-and-item-reworks branch merging: more of that work may follow). The one exception, agreed on
-  2026-12-04, is the engine merge above: it records them locally as a before-and-after check, recording again after
-  each merge from progression-and-item-reworks.
+  2026-12-04, was the engine merge (now built): it recorded them locally as a before-and-after check. A later
+  refactor that must not change a fight may do the same, locally, if the owner agrees.

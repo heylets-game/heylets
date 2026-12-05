@@ -1,9 +1,10 @@
 # One ability engine for heroes and enemies: the plan
 
-Status (2026-12-04): **a plan, agreed; nothing built yet.** The owner wants the whole merge done, and the differences
-between the two sides converged on one rule each, apart from R2, which stays a setting. Every rule of play is decided
-(see [Decisions](#decisions)). The code-only choices (C1–C5) are recommendations, to be confirmed in their phase. It is
-built on the `progression-and-item-reworks` branch.
+Status (2026-12-04): **built.** Phases 1 to 6 are done on the `progression-and-item-reworks` branch: one engine
+(combat.ts `useAbility`) carries out every ability, either side's, and the differences between the sides converged on
+one rule each, apart from R2, which stays a setting (see [Decisions](#decisions)). To add something an ability can do,
+see [How to add an effect](#how-to-add-an-effect). The sections below are kept as the record of what was planned and why;
+the "Why" describes the code as it was before the merge.
 
 ## Why
 
@@ -188,7 +189,7 @@ side's rule passed in until phase 3 settles R4. Then move one kind of ability at
    sides' blows (`blowAt`, a blow at a crate too), and `adjacent`, `arc` and `chain` are reaches of their own. Before every use, resolveAbility and enemyAct both go through `useAbility`, which does what every use
    does after it (what the user is left, a stride, giving away the Unseen, Rallied, a spur).
 4. ~~Hero areas (`useArea`, `useSweep`)~~, then weather, red sky and unholy waters. Areas done: a hero's blast,
-   burst, line, cone and wave are the `spread` reach an enemy's are, its shape from the tactic (`tacticSpread`, which
+   burst, line, cone and wave are the `spread` reach an enemy's are, its shape from the tactic (spec.ts `aimSpread`, which
    `abilityArea` shows too). A chorus and a wave's sweep are effects. Every area catches foes only (R6); `catches: "all"`
    is there for an ability that says it catches allies too. Weather (Fortify's wall too), Red Sky, Unholy Waters and
    Revitalizing Splash are done as well: a `hexes` reach, landing on nobody, with each as an effect on its hexes.
@@ -199,8 +200,8 @@ Done. `resolveAbility` and `enemyAct` are thin wrappers over `useAbility`, and `
 other `use*` are gone. What a hero's tactic does is all effects: the one-offs are effects of their own (`starStrike`,
 `newMoon`, `callAlly`, `chart`, `blink`, `overwhelm`, `bind`) rather than one `special`, and a blow at a crate is the
 single reach's. An ability for one (its user, or an ally: the `self` and `ally` reaches) does its effects in one fixed
-order (combat.ts `SELF_STEPS`), either side's. `ABILITY_KINDS` stays only to say which reach a hero's tactic has, until
-phase 5 writes the reach into the data.
+order (combat.ts `SELF_STEPS`), either side's. (`ABILITY_KINDS`, which said which reach a hero's tactic has, went in
+phase 5: spec.ts `reachOfTactic`.)
 
 ### Phase 3: converge (changes fights, one decision a commit)
 
@@ -244,18 +245,52 @@ FRIENDLY_FIRE): none does today, but the weighing is there when one comes.
    number (a mending's `hp`, a hull strike's, an aftershock's `damage`) is written at tier 1, and the enemy's
    `Numbers` hand over the grown one (`heals`, `hull`, `aftershock`). The strike carries its spec (`EnemyStrike.spec`).
    Every strike, behaviour, reach and bestiary line came out the same, bar a Dive's range (0, now 1: nothing reads it).
-2. Write `TACTICS` the same way: `AbilityDef` keeps the hero's numbers and growth, the spec says what it does. Drop
-   `specOfTactic` and `Tactic`'s flags.
-3. Move the readers: the client's targeting and previews (`t.shape`, `t.length` and the like: about 200 reads in
-   apps/game/src, most of them in targeting), abilityFx.ts, signatureMoves.ts, herostats.ts `abilityChecks` (worked
-   out from `lands` and `effects`), bestiary.ts and smithy.ts.
+2. Write `TACTICS` the same way. **Done**, with one change from the plan: a hero's tactic keeps its *aim* (`reach`
+   melee/ranged/spell, `shape`, `range`, `radius`, `length`, `jumps`, `cluster`, `sight`: what the fight screen lights
+   up and lets the player pick), and says how it lands (`lands: "save" | "sure"`) and what it does (`effects`, the
+   same Effect union enemies use) in place of its 80-odd flags. Aim and reach are not the same thing (a summon, a
+   chart and New Moon are aimed at a hex but done by their user; weather is aimed at a hex and lands on nobody), so
+   the reach is worked out from the aim and the effects by spec.ts `reachOfTactic`, and `ABILITY_KINDS` is gone.
+   `specOfTactic` stays: a hero's numbers grow with their stats, so their spec is built for each use from the grown
+   tactic (abilityscale.ts `tacticFor`), with the AbilityDef's own `drain`, `selfEffect` and `stat`. A growth path
+   reaches into an effect by its kind: `"brace.shield"`, `"kindle.tick"`, `"shieldAllies.shield"`.
+3. Move the readers. **Done**: the rules and the fight screen read what an ability does with `effectOf(tactic, kind)`;
+   herostats.ts `abilityChecks` is worked out from the reach, `lands` and the effects. The client's targeting reads
+   the aim, which stayed, so it did not move. abilityFx.ts, signatureMoves.ts and bestiary.ts read specs (5.1).
 
-Each step changes no fight (golden), and the client is checked in the browser: aiming every shape, the previews, a
-second player.
+Each step changed no fight (golden), and every ability's checks, grown numbers and spec came out as they were. The
+fight screen's reads of the old flags (reach labels, aiming a blink, a summon, a chart, North Star) moved to effects
+and still need a check in the browser: aiming every shape, the previews, a second player.
 
-### Phase 6: tidy up
+### Phase 6: tidy up (done)
 
-Update apps/game/README.md (where combat lives), this file (built, and how to add an effect), and docs/todo/combat.md.
+apps/game/README.md says where combat lives, this file says it is built and how to add an effect, and
+docs/todo/combat.md has what is left.
+
+## How to add an effect
+
+Something new an ability can do, for either side, is one effect:
+
+1. **Say what it is**: a new member of the `Effect` union in `packages/world/src/zone/spec.ts`, with a comment saying
+   what it does, and its kind in `EFFECT_ORDER` (where it comes among an ability's effects). Its numbers are fields
+   of it, written at tier 1 for an enemy and as the hero's base for a hero.
+2. **Carry it out once**, in `combat.ts`, where in a use it happens:
+   - on the one an ability is for (its user, or an ally: the `self` and `ally` reaches), as a step of `SELF_STEPS`
+     and a case of `forOneStep`;
+   - with a blow at one target (`blowAt`), or where `reachAndLand` lands it on whoever its reach covers (an area's
+     hexes, a chain, a pickpocket's or a shove's one target): read it there with `effectOf(spec, kind)`.
+   Find foes by the user's side, never the ability's (R8), and catch the user's own side only where the effect says so.
+3. **Grow its numbers** if they grow: an enemy's from its `Numbers` (numbers.ts, by tier), a hero's by a growth path to
+   it (`"kind.field"` in the ability's `scales`: abilityscale.ts `tacticFor` grows it before the spec is built).
+4. **Let the AI weigh it** if an enemy is to use it well: behaviours.ts `behaviourOf` picks a behaviour from the spec's
+   effects and reach.
+5. **Give it to abilities**: an enemy ability lists it in its `effects` (enemyabilities.ts); a hero ability in its
+   tactic's `effects` (kit.ts TACTICS). If it changes who or where a hero's ability reaches (it is laid on the hexes
+   aimed at, or done by its user wherever it is aimed), add its kind to `LAID_ON_HEXES` or `DONE_BY_USER` in spec.ts.
+6. **Show it**: the fight log and the picture read events, which name the ability by id (`what`); a new kind of event
+   needs the client (ZoneView.tsx) and the metrics (metrics.ts) in the same change.
+7. **Test it** for both sides if both can have it, and replay the golden recordings locally (`GOLDEN=1`) to show
+   nothing else moved.
 
 ## Risks
 
