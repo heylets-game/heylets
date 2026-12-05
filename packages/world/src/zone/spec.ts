@@ -3,8 +3,9 @@
 // it finds foes by the user's side, never the ability's. How big its numbers are is the user's side's own (numbers.ts).
 //
 // An enemy's ability is written as a spec (enemyabilities.ts, kept on its strike: kit.ts EnemyStrike `spec`). A hero's
-// is still its AbilityDef and Tactic, and specOfTactic builds a spec from them. When a new thing an ability can do is wanted, it is an Effect here, carried out
-// once in useAbility, for both sides.
+// is its AbilityDef (its numbers and how they grow) and its Tactic (how it is aimed, how it lands and its effects), and
+// specOfTactic builds a spec from them for each use, the hero's numbers grown. When a new thing an ability can do is
+// wanted, it is an Effect here, carried out once in useAbility, for both sides.
 
 import type { AbilityDef, Inflict } from "../content";
 import type { Spread } from "./geometry";
@@ -255,12 +256,76 @@ const ORDER_AT = new Map(EFFECT_ORDER.map((k, i) => [k, i]));
 /** The effects that move someone: with the stat of the ability that does it, which a contest of it, or its knock, grows with. */
 const MOVED_BY_STAT: ReadonlySet<Effect["kind"]> = new Set(["overwhelm", "sweep", "push", "pull"]);
 
+/** The shape a hero's ability lands on, as it is aimed (Tactic `shape`, `radius`, `length`, `cluster`), if it is one of those every side's can take (Spread). */
+export function aimSpread(tactic: Tactic): Spread | undefined {
+  if (tactic.cluster) return { shape: "cluster", size: tactic.cluster };
+  switch (tactic.shape) {
+    case "blast":
+      return { shape: "blast", radius: tactic.radius ?? 1 };
+    // Round the user, their own hex left out: it is thrown at the enemy, and no enemy ever stands there.
+    case "burst":
+      return { shape: "burst", radius: tactic.radius ?? 1 };
+    case "line":
+      return { shape: "line", length: tactic.length ?? 3 };
+    case "adjacent":
+      return { shape: "adjacent" };
+    case "arc":
+      return { shape: "arc" };
+    case "cone":
+      return { shape: "cone", rows: tactic.length ?? 3 };
+  }
+  return undefined;
+}
+
+/** What is laid over the hexes a hero aims at, landing on nobody: its reach is those hexes (a `hexes` reach). */
+const LAID_ON_HEXES: readonly Effect["kind"][] = ["mendSplash", "mark", "unholy"];
+/** What its user does where they aim, landing on nobody: its reach is its user (a `self` reach), whatever its aim. */
+const DONE_BY_USER: readonly Effect["kind"][] = ["callAlly", "chart", "newMoon"];
+
+/**
+ * Who or where a hero's ability reaches, from how it is aimed (its Tactic `shape` and the rest) and what it does. A
+ * hero aims at a hex for some that reach nobody there: weather, a splash, Red Sky and Unholy Waters lay something on
+ * the hexes, the Constellation on the stars it links, and a summon, a chart and New Moon are done by their user. Every
+ * area catches foes only (decision R6).
+ *
+ * How a hero aims (Tactic `shape`, `range` and the rest: what the fight screen lights up and lets them pick) is not
+ * the same as what it reaches: a summon is aimed at a hex but done by its user. So a hero's tactic keeps its aim, and
+ * its reach is worked out from it here.
+ */
+export function reachOfTactic(t: Tactic): Reach {
+  const weather = effectOf(t, "weather")?.weather;
+  if (weather) return { kind: "hexes", spread: weather === "rain" ? "rain" : weather === "wall" ? "wall" : aimSpread(t) };
+  if (effectOf(t, "starStrike")) return { kind: "hexes", spread: "stars" };
+  if (LAID_ON_HEXES.some((k) => effectOf(t, k))) return { kind: "hexes", spread: aimSpread(t) };
+  if (DONE_BY_USER.some((k) => effectOf(t, k))) return { kind: "self" };
+  const melee = t.reach === "melee";
+  if (t.shape === "single") return { kind: "single", range: t.range, melee };
+  if (effectOf(t, "sweep")) return { kind: "spread", spread: aimSpread(t), catches: "foes" };
+  switch (t.shape) {
+    case "adjacent":
+      return { kind: "adjacent", melee };
+    case "arc":
+      return { kind: "arc", melee };
+    case "chain":
+      return { kind: "chain", range: t.range, jumps: t.jumps ?? 0, melee };
+    case "burst":
+      return { kind: "around", range: t.radius ?? 1, ...(t.sight ? { sight: true } : {}) };
+    case "blast":
+    case "line":
+    case "cone":
+      return { kind: "spread", spread: aimSpread(t), catches: "foes" };
+    case "ally":
+      return { kind: "ally", range: t.range };
+  }
+  return { kind: "self" };
+}
+
 /**
  * A hero's ability, as a spec: built for each use, from the hero's own tactic (grown: abilityscale.ts tacticFor), and
- * reaching as `reach` says. Its effects are its tactic's, with its AbilityDef's own (a `drain`, a `selfEffect`, the
+ * reaching as `reach` says (reachOfTactic, unless it is aimed at a crate). Its effects are its tactic's, with its AbilityDef's own (a `drain`, a `selfEffect`, the
  * `stat` what it moves someone with goes by), in EFFECT_ORDER.
  */
-export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): AbilitySpec {
+export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach = reachOfTactic(tactic)): AbilitySpec {
   const own: Effect[] = [];
   if (def.drain) own.push({ kind: "drain", drain: def.drain });
   if (def.selfEffect) own.push({ kind: "self", inflict: def.selfEffect });

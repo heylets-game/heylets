@@ -18,7 +18,7 @@ import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
-import { effectOf, leapsAt, specOfTactic, spreadOf, type AbilitySpec, type Effect, type Reach } from "./spec";
+import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type Reach } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
@@ -698,7 +698,7 @@ export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: 
   }
   if (effectOf(tactic, "weather")?.weather === "rain") return at ? rainHexes(state, unit.pos, at, lean) : [];
   if (effectOf(tactic, "weather")?.weather === "wall") return at && !sameHex(at, unit.pos) ? wallHexes(state, unit.pos, at) : [];
-  return spreadOn(state, tacticSpread(tactic), unit.pos, at, lean) ?? [];
+  return spreadOn(state, aimSpread(tactic), unit.pos, at, lean) ?? [];
 }
 
 /** Adds `more` to each AP of a unit's movement for the rest of its turn, if it is in the middle of one in a fight. Says whether it was. */
@@ -793,27 +793,6 @@ function spreadOn(state: ZoneState, shape: Spread | undefined, from: HexPos, at:
   // Aimed at its own hex, a swing, a cone or a line has nowhere to point.
   if ((shape.shape === "sweep" || shape.shape === "cone" || shape.shape === "line" || shape.shape === "arc") && sameHex(from, at)) return [];
   return spreadOver(state, shape.shape === "cluster" && lean ? { ...shape, lean } : shape, from, at);
-}
-
-/** The shape a hero's ability lands on, as its tactic says, if it is one of those every side's can take (Spread). */
-function tacticSpread(tactic: Tactic): Spread | undefined {
-  if (tactic.cluster) return { shape: "cluster", size: tactic.cluster };
-  switch (tactic.shape) {
-    case "blast":
-      return { shape: "blast", radius: tactic.radius ?? 1 };
-    // Round the user, their own hex left out: it is thrown at the enemy, and no enemy ever stands there.
-    case "burst":
-      return { shape: "burst", radius: tactic.radius ?? 1 };
-    case "line":
-      return { shape: "line", length: tactic.length ?? 3 };
-    case "adjacent":
-      return { shape: "adjacent" };
-    case "arc":
-      return { shape: "arc" };
-    case "cone":
-      return { shape: "cone", rows: tactic.length ?? 3 };
-  }
-  return undefined;
 }
 
 /** Whether an ability lands on several hexes at once (spreadHexes), and so is aimed at a hex, not at anyone. */
@@ -1246,63 +1225,26 @@ function carry(unit: Unit, kind: Condition, numbers: Record<string, number | und
 }
 
 /**
- * The kinds of hero ability, tried in this order: the first that matches is used, so the order is part of the rules.
- * A new kind of ability is a new entry here (and its own function), not a new branch in the middle of one.
- */
-interface AbilityKind {
-  id: string;
-  is(tactic: Tactic): boolean;
-  /** Who or where it reaches: useAbility does the rest, by the effects its tactic gives it (spec.ts specOfTactic). */
-  reach(tactic: Tactic): Reach;
-}
-
-const onHexes = (tactic: Tactic): Reach => ({ kind: "hexes", spread: tacticSpread(tactic) });
-const onSelf = (): Reach => ({ kind: "self" });
-
-const ABILITY_KINDS: readonly AbilityKind[] = [
-  { id: "weather", is: (t) => !!effectOf(t, "weather"), reach: (t) => ({ kind: "hexes", spread: effectOf(t, "weather")?.weather === "rain" ? "rain" : effectOf(t, "weather")?.weather === "wall" ? "wall" : tacticSpread(t) }) },
-  { id: "splash", is: (t) => !!effectOf(t, "mendSplash"), reach: onHexes },
-  { id: "summon", is: (t) => !!effectOf(t, "callAlly"), reach: onSelf },
-  { id: "chart", is: (t) => !!effectOf(t, "chart"), reach: onSelf },
-  { id: "constellation", is: (t) => !!effectOf(t, "starStrike"), reach: () => ({ kind: "hexes", spread: "stars" }) },
-  { id: "newMoon", is: (t) => !!effectOf(t, "newMoon"), reach: onSelf },
-  { id: "redSky", is: (t) => !!effectOf(t, "mark"), reach: onHexes },
-  { id: "unholy", is: (t) => !!effectOf(t, "unholy"), reach: onHexes },
-  { id: "single", is: (t) => t.shape === "single", reach: (t) => ({ kind: "single", range: t.range, melee: t.reach === "melee" }) },
-  // Foes only (decision R6): an ability catches its user's own side only where it says it does.
-  { id: "sweep", is: (t) => !!effectOf(t, "sweep"), reach: (t) => ({ kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
-  { id: "adjacent", is: (t) => t.shape === "adjacent", reach: (t) => ({ kind: "adjacent", melee: t.reach === "melee" }) },
-  { id: "arc", is: (t) => t.shape === "arc", reach: (t) => ({ kind: "arc", melee: t.reach === "melee" }) },
-  { id: "chain", is: (t) => t.shape === "chain", reach: (t) => ({ kind: "chain", range: t.range, jumps: t.jumps ?? 0, melee: t.reach === "melee" }) },
-  { id: "area", is: (t) => t.shape === "blast" || t.shape === "burst" || t.shape === "line" || t.shape === "cone", reach: (t) => (t.shape === "burst" ? { kind: "around", range: t.radius ?? 1, ...(t.sight ? { sight: true } : {}) } : { kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
-  { id: "blink", is: (t) => !!effectOf(t, "blink"), reach: onSelf },
-  { id: "support", is: () => true, reach: (t) => (t.shape === "ally" ? { kind: "ally", range: t.range } : { kind: "self" }) },
-];
-
-/**
- * Whether a hero ability rolls to hit and whether it asks a save of what it reaches, as its kind (ABILITY_KINDS) and
- * its tactic make it: for a sheet of the hero's numbers (herostats.ts), so it shows a to hit or a save DC only where a
- * fight rolls one. The kinds with their own way of working (weather, a summon, a chart and the like) roll neither here
- * unless the ability leaves a condition on a failed save (`saveOr`).
+ * Whether a hero ability rolls to hit and whether it asks a save of what it reaches, as its reach (spec.ts
+ * reachOfTactic), how it lands and its effects make it: for a sheet of the hero's numbers (herostats.ts), so it shows a
+ * to hit or a save DC only where a fight rolls one. One that reaches hexes or its user (weather, a summon, a chart and
+ * the like) rolls neither here unless the ability leaves a condition on a failed save (`saveOr`).
  */
 export function abilityChecks(ability: string): { toHit: boolean; save: boolean } {
   const def = ABILITIES[ability];
   const t = tacticOf(ability);
-  const kind = ABILITY_KINDS.find((k) => k.is(t))?.id;
+  const reach = reachOfTactic(t).kind;
   const has = (k: Effect["kind"]) => !!effectOf(t, k);
-  const toHit = (kind === "single" && !has("bind") && !t.lands && !has("steal")) || kind === "adjacent" || kind === "arc" || (kind === "chain" && t.lands !== "save");
-  const save = !!savesAgainst(def?.saveOr, def?.bySave) || t.lands === "save" || kind === "area" || kind === "sweep" || !!(has("bind") || effectOf(t, "push")?.save || effectOf(t, "guide")?.save || has("drown") || has("goad"));
+  const toHit = (reach === "single" && !has("bind") && !t.lands && !has("steal")) || reach === "adjacent" || reach === "arc" || (reach === "chain" && t.lands !== "save");
+  const save = !!savesAgainst(def?.saveOr, def?.bySave) || t.lands === "save" || reach === "spread" || reach === "around" || !!(has("bind") || effectOf(t, "push")?.save || effectOf(t, "guide")?.save || has("drown") || has("goad"));
   return { toHit, save };
 }
 
 /** A hero's ability, as `unit` would use it now (spec.ts specOfTactic): aimed at a crate, it reaches as a blow at one. */
 export function heroSpec(unit: Unit, ability: string, crate = false): AbilitySpec {
   const tactic = tacticFor(unit, ability);
-  const reach: Reach =
-    crate && (tactic.shape === "single" || tactic.shape === "chain")
-      ? { kind: "single", range: tactic.range, melee: tactic.reach === "melee" }
-      : ABILITY_KINDS.find((k) => k.is(tactic))!.reach(tactic);
-  return specOfTactic(ABILITIES[ability], tactic, reach);
+  const atCrate = crate && (tactic.shape === "single" || tactic.shape === "chain");
+  return specOfTactic(ABILITIES[ability], tactic, atCrate ? { kind: "single", range: tactic.range, melee: tactic.reach === "melee" } : reachOfTactic(tactic));
 }
 
 /** Use an ability that has passed its check. Says what was used, then rolls and applies it. */
