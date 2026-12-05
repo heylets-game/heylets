@@ -177,8 +177,12 @@ fight loads: `specOfTactic(id)` and `specOfStrike(strike)`, both cached. `useAbi
 whatever the ability: says what was used, and after it spends a spur, gives away the Unseen and spends Rallied, each
 side's rule passed in until phase 3 settles R4. Then move one kind of ability at a time:
 
-1. Enemy attacks: single, saved, then the areas (spread, burst, dash, quake).
-2. Enemy non-attacks: heal, rally, field, summon, then hull and dive as `special`.
+1. ~~Enemy attacks: single, saved, then the areas (spread, burst, dash, quake).~~
+2. ~~Enemy non-attacks: heal, rally, field, summon, then hull and dive as `special`.~~ Done: zone/spec.ts holds
+   `AbilitySpec`, `Reach`, `Landing`, `Effect` and `specOfStrike`, and `enemyAct` is `useAbility` on it. The one-offs
+   are effects of their own (`field`, `summon`, `hull`, `dive`, `quake`) on a `self` reach rather than one `special`.
+   What a use leaves stays Numbers' (`hitLeaves`, `saveLeaves`), not an effect. How a use is told is Numbers `used`
+   until C1, so each side keeps its event's shape.
 3. Hero single blows (`useSingle`, with every flag on it as an effect), then adjacent, arc and chain.
 4. Hero areas (`useArea`, `useSweep`), then weather, red sky and unholy waters.
 5. `useSupport`, split into its effects (heal, ripple, soothe, shield, rally, hide, cleanse, tailwind, shanty, aura, …).

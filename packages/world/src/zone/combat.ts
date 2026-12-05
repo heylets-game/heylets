@@ -17,7 +17,9 @@ import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
 import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, SPLASH_SHARE, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, grown, leavesOn, savesAgainst, scalesOf, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { modsOf } from "./mods";
-import { damageShares, enemyNumbers, heroNumbers, rollDamage, withShares, type Numbers } from "./numbers";
+import { damageShares, enemyNumbers, heroNumbers, rollDamage, withShares, type Numbers, type UseAim } from "./numbers";
+import { effectOf, specOfStrike, type AbilitySpec, type Effect } from "./spec";
+import type { KinCall } from "./enemyabilities";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
 import { GROUND, HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
@@ -781,8 +783,10 @@ export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexP
  * used from `from` and aimed at `at`: everyone of the other side on them saves for a weak hit, with no roll to hit. Null for
  * one of any other shape.
  */
-export function spreadHexes(state: ZoneState, kit: EnemyAttackKit, from: HexPos, at: HexPos): HexPos[] | null {
-  const shape = kit.spread;
+export const spreadHexes = (state: ZoneState, kit: EnemyAttackKit, from: HexPos, at: HexPos): HexPos[] | null => spreadOn(state, kit.spread, from, at);
+
+/** The hexes `shape` covers, used from `from` and aimed at `at` (spreadHexes). Null for no shape. */
+function spreadOn(state: ZoneState, shape: Spread | undefined, from: HexPos, at: HexPos): HexPos[] | null {
   if (!shape) return null;
   // Aimed at its own hex, a swing, a cone or a line has nowhere to point.
   if ((shape.shape === "sweep" || shape.shape === "cone" || shape.shape === "line") && sameHex(from, at)) return [];
@@ -1698,9 +1702,12 @@ export const leaps = (attack: EnemyStrike): boolean => !!attack.def.leap;
  * reaches them from, with a clear line to it, not too high to leap up to, and out of fire and poison if there is one.
  * The target must be within the attack's range and in sight. Null: there is no leaping at them from there.
  */
-export function lungeLanding(state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, target: Unit): HexPos | null {
+export const lungeLanding = (state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, target: Unit): HexPos | null => leapLanding(state, enemy, from, attack.range, target);
+
+/** Where a leap of `enemy`'s from `from`, reaching `range` at most, lands to strike `target` (lungeLanding). */
+function leapLanding(state: ZoneState, enemy: Unit, from: HexPos, range: number, target: Unit): HexPos | null {
   if (strikes(state.map, from, target.pos)) return from;
-  if (hexDistance(from, target.pos) > attack.range || !seesFor(state, enemy.side, from, target.pos)) return null;
+  if (hexDistance(from, target.pos) > range || !seesFor(state, enemy.side, from, target.pos)) return null;
   const rise = elevOf(state.map, from) + JUMP_UP;
   const spots = hexNeighbors(target.pos, state.map.grid).filter(
     (p) => !sameHex(p, from) && !fetterBars(enemy, from, p) && standable(state, p, enemy) && elevOf(state.map, p) <= rise && strikes(state.map, p, target.pos) && sees(state.map, from, p),
@@ -1714,8 +1721,8 @@ export function lungeLanding(state: ZoneState, enemy: Unit, from: HexPos, attack
  * from whoever it leaps out of reach of, as a Jump does, and meeting the ground where it lands. False if it does not
  * get there on its feet to strike.
  */
-function lungeAt(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit): boolean {
-  const to = lungeLanding(ctx.state, enemy, enemy.pos, attack, target);
+function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit): boolean {
+  const to = leapLanding(ctx.state, enemy, enemy.pos, range, target);
   if (!to) return false;
   if (sameHex(to, enemy.pos)) return true;
   const from = enemy.pos;
@@ -1735,41 +1742,29 @@ function lungeAt(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit): bool
  * bleeds); a call to its own side, or for more of it, or a mending of its own, is no attack, and spends none.
  */
 export function enemyAct(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | null, at?: HexPos): void {
-  if (attack.kit.rally) return howl(ctx, enemy, attack);
-  if (attack.kit.field) return raiseField(ctx, enemy, attack);
-  if (attack.kit.summon) return callForKin(ctx, enemy, attack);
-  if (attack.kit.heal) return mendAllies(ctx, enemy, attack, at ?? target?.pos ?? enemy.pos);
-  if (attack.kit.hull) return strikeHull(ctx, enemy, attack);
-  if (attack.kit.dive) return diveAcross(ctx, enemy);
-  enemyAttack(ctx, enemy, attack, target, at);
-  attackMade(ctx, enemy);
+  useAbility(ctx, enemy, specOfStrike(attack), enemyNumbers(enemy, attack), { target: target ?? undefined, at });
 }
 
 /**
  * Who an ability for its own side (a Pack Leader's Howl) reaches, used from `pos`: every ally of its user in the
  * fight, standing, bar itself, within its `range`. It is heard round corners: no line is needed.
  */
-export const alliesReached = (state: ZoneState, enemy: Unit, pos: HexPos, attack: EnemyStrike): Unit[] =>
-  state.units.filter((u) => u.side === enemy.side && u.id !== enemy.id && !u.down && inFight(state, u.id) && gap(enemy, u, pos) <= attack.range);
+export const alliesReached = (state: ZoneState, enemy: Unit, pos: HexPos, attack: EnemyStrike): Unit[] => alliesWithin(state, enemy, pos, attack.range);
+
+/** Every ally of `unit`'s standing in the fight, bar itself, within `range` of it standing at `pos` (Reach `allies`). */
+const alliesWithin = (state: ZoneState, unit: Unit, pos: HexPos, range: number): Unit[] =>
+  state.units.filter((u) => u.side === unit.side && u.id !== unit.id && !u.down && inFight(state, u.id) && gap(unit, u, pos) <= range);
 
 /**
  * Who a mending for its own side (EnemyAbilityDef `heal`, a Hedge Witch's Witches' Brew) thrown from `from` at `at` lands
  * on: every one of its user's side in the fight, standing (itself too), on any hex of it (spreadHexes; `at` alone for
  * one with no spread).
  */
-export function mendedBy(state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, at: HexPos): Unit[] {
-  const hexes = spreadHexes(state, attack.kit, from, at) ?? [at];
-  return state.units.filter((u) => u.side === enemy.side && !u.down && inFight(state, u.id) && hexes.some((p) => covers(u, p)));
-}
+export const mendedBy = (state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, at: HexPos): Unit[] => ownOn(state, enemy, spreadOn(state, attack.kit.spread, from, at) ?? [at]);
 
-/** A mending for its own side (EnemyAbilityDef `heal`): its dice, rolled once for each it lands on (mendedBy). No attack: no Frenzy is spent. */
-function mendAllies(ctx: Ctx, enemy: Unit, attack: EnemyStrike, at: HexPos): void {
-  ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id, at });
-  for (const ally of mendedBy(ctx.state, enemy, enemy.pos, attack, at)) {
-    const rolled = rollShown(ctx.rng, attack.kit.heal!);
-    heal(ctx, ally, rolled.total, { actor: enemy.id, what: attack.name, ability: attack.id, dice: rolled });
-  }
-}
+/** Everyone of `unit`'s side standing in the fight, itself too, on any of `hexes` (Reach `spread` that catches its `own`). */
+const ownOn = (state: ZoneState, unit: Unit, hexes: readonly HexPos[]): Unit[] =>
+  state.units.filter((u) => u.side === unit.side && !u.down && inFight(state, u.id) && hexes.some((p) => covers(u, p)));
 
 /**
  * A strike at the ship it is beside (EnemyAbilityDef `hull`, a Kraken's Crushing Hold): its damage off her hull, never below
@@ -1802,35 +1797,27 @@ function haulAboard(ctx: Ctx, gripper: Unit): void {
   }
 }
 
-function strikeHull(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
+function strikeHull(ctx: Ctx, enemy: Unit, name: string, hull: Extract<Effect, { kind: "hull" }>): void {
   const voyage = ctx.state.voyage;
-  ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id });
   if (!voyage || voyage.outcome) return;
-  const rolled = rollShown(ctx.rng, attack.kit.hull!);
+  const rolled = rollShown(ctx.rng, hull.dice);
   const took = Math.min(voyage.hull, rolled.total);
   voyage.hull -= took;
   // Taking hold of her nearest mast as it does (Mast Grip): there for so many rounds, in reach of whoever is beside it.
   const v = ctx.state.options.voyage;
-  const grip = attack.kit.grip;
+  const grip = hull.grip;
   if (grip && v && ctx.state.encounter) {
     const mast = mastsOn(v).sort((a, b) => hexDistance(a, enemy.pos) - hexDistance(b, enemy.pos))[0];
     const aboard = holdsShip(ctx.state, enemy);
-    if (mast) enemy.grip = { at: mast, until: ctx.state.encounter.round + grip.rounds };
+    if (mast) enemy.grip = { at: mast, until: ctx.state.encounter.round + grip };
     if (mast && !aboard) haulAboard(ctx, enemy);
   }
-  ctx.events.push({ t: "hull_crushed", id: enemy.id, hull: took, name: attack.name });
-}
-
-/** A call to its own side (a Pack Leader's Howl): every ally it reaches (alliesReached) is Frenzied for so many attacks. */
-function howl(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
-  ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id });
-  for (const ally of alliesReached(ctx.state, enemy, enemy.pos, attack)) addCondition(ctx, ally, "frenzied", UNTIMED_KEEPS, attack.kit.rally!.attacks);
+  ctx.events.push({ t: "hull_crushed", id: enemy.id, hull: took, name });
 }
 
 /** A call for more of its side (a Broodmother's Brood Swarm): so many of a kind come to stand beside it (summon.ts callKin). */
-function callForKin(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
-  ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id });
-  for (const called of callKin(ctx, enemy, attack.kit.summon!)) if (!called.down) ctx.onStep?.(called, () => {});
+function callForKin(ctx: Ctx, enemy: Unit, call: KinCall): void {
+  for (const called of callKin(ctx, enemy, call)) if (!called.down) ctx.onStep?.(called, () => {});
 }
 
 /**
@@ -1838,12 +1825,10 @@ function callForKin(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
  * so many of its turns, and catches those of the other side in it as their turns start or they step in (fieldsCatch).
  * Raising it catches nobody at once. No attack: no Frenzy is spent.
  */
-function raiseField(ctx: Ctx, enemy: Unit, attack: EnemyStrike): void {
-  const field = attack.kit.field!;
-  ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id });
-  addCondition(ctx, enemy, field.kind, field.rounds, field.radius);
+function raiseField(ctx: Ctx, enemy: Unit, field: Extract<Effect, { kind: "field" }>): void {
+  addCondition(ctx, enemy, field.field, field.rounds, field.radius);
   // However long it was up for before, it reaches as far as this one does.
-  const held = enemy.conditions.find((c) => c.kind === field.kind);
+  const held = enemy.conditions.find((c) => c.kind === field.field);
   if (held) held.amount = field.radius;
 }
 
@@ -1936,89 +1921,131 @@ function fetter(ctx: Ctx, unit: Unit, tether: { reach: number; turns: number; lo
   }
 }
 
-function enemyAttack(ctx: Ctx, enemy: Unit, attack: EnemyStrike, target: Unit | null, at?: HexPos): void {
+// ---------- using an ability, either side ----------
+
+/**
+ * `user` uses an ability (`spec`, with its numbers `n` as its side works them out: numbers.ts) at `aim`. It says what
+ * was used, lands it on whoever its reach covers by how it lands, and does what it does; an attack then spends a use of
+ * each spur its user carries. Any spec, any user (decision R8): foes are the user's foes.
+ */
+export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, aim: UseAim): void {
+  const told = n.used(spec, aim);
+  if (told) ctx.events.push(told);
+  reachAndLand(ctx, user, spec, n, aim);
+  if (spec.attack) attackMade(ctx, user);
+}
+
+/** What `user` uses does to whoever and wherever it reaches (useAbility). */
+function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, at }: UseAim): void {
   const { state } = ctx;
-  const n = enemyNumbers(enemy, attack);
-  const aim = at ?? target?.pos;
-  ctx.events.push({ t: "used", id: enemy.id, what: "attack", name: attack.name, ability: attack.id, target: target?.id, ...((spreads(attack.kit) || attack.kit.dash) && aim ? { at: aim } : {}) });
+  const { reach } = spec;
   // Fettered by it, on a failed save against what it leaves (`tether`).
-  const tether = attack.kit.tether;
-  const then = tether ? (victim: Unit, how: Landed) => { if (gotThrough(how)) fetter(ctx, victim, tether, enemy); } : undefined;
+  const tether = effectOf(spec, "tether");
+  const then = tether ? (victim: Unit, how: Landed) => { if (gotThrough(how)) fetter(ctx, victim, tether, user); } : undefined;
   // Everyone it catches saves against it, and is left what it leaves by how they did. One that does no harm (Memento
   // Mori, Spin Web) is only what it leaves: each saves against that.
   const blast = (victims: readonly Unit[]) => {
-    if (attack.harmless) for (const victim of victims) leaveOn(ctx, enemy, n, victim, {}, then);
-    else landArea(ctx, enemy, n, victims, { dice: rollDamage(ctx, enemy, n.dice), then });
+    if (!n.harms) for (const victim of victims) leaveOn(ctx, user, n, victim, {}, then);
+    else landArea(ctx, user, n, victims, { dice: rollDamage(ctx, user, n.dice), then });
   };
-  // An Earthquake: the ground round it shakes now, and is left cracked to heave again as its next turn begins.
-  if (attack.kit.aftershock) {
-    makeQuake(ctx, enemy, quakeHexes(state, span(enemy), ENEMY_BURST), attack.name, attack.dice, n.dc, attack.kit.aftershock, attack.id);
-    return;
-  }
-  if (attack.burst) {
-    // Whoever of the other side is within its reach and in its sight: hidden or out of the fight, they are there all the same.
-    blast(struckBy(state, enemy.side, (u) => gap(enemy, u) <= attack.range && seesFor(state, enemy.side, ...meet(enemy, u))));
-    return;
-  }
-  // One that lands on several hexes at once (spreadHexes): thrown onto a clump round its aim or every hex within its
-  // blast, swept through rows of hexes, reached out over a cone, or flung down a line. Everyone there (in the fight)
-  // saves for a weak hit, as from a burst, and whatever it leaves on the ground is left on all of it.
-  // (Aimed at a hex, it needs nobody on it: the combat sandbox aims these by hand. Anything else needs its target.)
-  const spread = aim && spreadHexes(state, attack.kit, enemy.pos, aim);
-  if (spread) {
-    blast(struckBy(state, enemy.side, (u) => spread.some((p) => covers(u, p))));
-    if (attack.kit.surface) placeSurface(ctx, spread, attack.kit.surface.kind, attack.kit.surface.rounds, enemy.id);
-    return;
-  }
-  // A dash: straight through everyone in the way, to the far end of the line. Everyone it passes (in the fight) saves
-  // for a weak hit, as from a sweep; it comes to rest beyond, meeting the ground there as a leap does. Nobody strikes at it on the way.
-  if (attack.kit.dash && aim) {
-    const way = dashWay(state, enemy, enemy.pos, aim, attack.range);
-    if (!way) return;
-    // Too quick to be struck at as it goes: it draws no blows from whoever it leaves the reach of.
-    const from = enemy.pos;
-    enemy.pos = way.land;
-    ctx.events.push({ t: "jumped", id: enemy.id, from, to: way.land, dash: { name: attack.name, through: way.through } });
-    blast(struckBy(state, enemy.side, (u) => way.through.some((p) => covers(u, p))));
-    tumble(ctx, enemy, from, null, JUMP_DOWN);
-    arrive(ctx, enemy, from);
-    return;
+  const ground = effectOf(spec, "ground");
+  switch (reach.kind) {
+    case "self":
+      for (const e of spec.effects) {
+        if (e.kind === "field") raiseField(ctx, user, e);
+        else if (e.kind === "summon") callForKin(ctx, user, e.call);
+        else if (e.kind === "hull") strikeHull(ctx, user, n.label, e);
+        else if (e.kind === "dive") diveAcross(ctx, user);
+        // An Earthquake: the ground round it shakes now, and is left cracked to heave again as its next turn begins.
+        else if (e.kind === "quake") makeQuake(ctx, user, quakeHexes(state, span(user), ENEMY_BURST), n.label, n.dice, n.dc, e.aftershock, spec.id);
+      }
+      return;
+    case "allies": {
+      // A call to its own side (a Pack Leader's Howl): every ally it reaches is Frenzied for so many attacks.
+      const frenzy = effectOf(spec, "frenzy");
+      if (frenzy) for (const ally of alliesWithin(state, user, user.pos, reach.range)) addCondition(ctx, ally, "frenzied", UNTIMED_KEEPS, frenzy.attacks);
+      return;
+    }
+    case "around":
+      // Whoever of the other side is within its reach and in its sight: hidden or out of the fight, they are there all the same.
+      blast(struckBy(state, user.side, (u) => gap(user, u) <= reach.range && seesFor(state, user.side, ...meet(user, u))));
+      return;
+    case "spread": {
+      // A mending for its own side (a Hedge Witch's Witches' Brew): its dice, rolled once for each it lands on.
+      if (reach.catches === "own") {
+        const to = at ?? target?.pos ?? user.pos;
+        const mend = effectOf(spec, "heal");
+        for (const ally of ownOn(state, user, spreadOn(state, reach.spread, user.pos, to) ?? [to])) {
+          if (!mend) continue;
+          const rolled = rollShown(ctx.rng, mend.dice);
+          heal(ctx, ally, rolled.total, { ...n.blow, dice: rolled });
+        }
+        return;
+      }
+      // One that lands on several hexes at once: thrown onto a clump round its aim or every hex within its blast, swept
+      // through rows of hexes, reached out over a cone, or flung down a line. Everyone there saves for a weak hit, as
+      // from a burst, and whatever it leaves on the ground is left on all of it. (Aimed at a hex, it needs nobody on it:
+      // the combat sandbox aims these by hand.)
+      const to = at ?? target?.pos;
+      const hexes = to && spreadOn(state, reach.spread, user.pos, to);
+      if (!hexes) return;
+      blast(struckBy(state, user.side, (u) => hexes.some((p) => covers(u, p))));
+      if (ground) placeSurface(ctx, hexes, ground.surface, ground.rounds, user.id);
+      return;
+    }
+    case "dash": {
+      // A dash: straight through everyone in the way, to the far end of the line. Everyone it passes saves for a weak
+      // hit, as from a sweep; it comes to rest beyond, meeting the ground there as a leap does.
+      const to = at ?? target?.pos;
+      const way = to && dashWay(state, user, user.pos, to, reach.range);
+      if (!way) return;
+      // Too quick to be struck at as it goes: it draws no blows from whoever it leaves the reach of.
+      const from = user.pos;
+      user.pos = way.land;
+      ctx.events.push({ t: "jumped", id: user.id, from, to: way.land, dash: { name: n.label, through: way.through } });
+      blast(struckBy(state, user.side, (u) => way.through.some((p) => covers(u, p))));
+      tumble(ctx, user, from, null, JUMP_DOWN);
+      arrive(ctx, user, from);
+      return;
+    }
+    case "single":
+      break;
   }
   if (!target) return;
   // A leap: through the air to beside them first, then a blow by hand.
-  const leap = leaps(attack);
-  if (leap && !lungeAt(ctx, enemy, attack, target)) return;
-  const melee = attack.range === 1 || leap;
-  // One that is only saved against (`saves`): no roll to hit. They save against what it leaves (Agility, if it leaves
-  // nothing), a success taking a weak hit; on a failure, all of it and what it leaves. Its damage is rolled before the
-  // save, as a blast's is.
-  if (attack.kit.saves) {
-    if (attack.harmless) leaveOn(ctx, enemy, n, target, { saved: landing(saveRoll(ctx, target, n.dc, n.label, { against: n.against, by: enemy.id })) }, then);
-    else landArea(ctx, enemy, n, [target], { dice: rollDamage(ctx, enemy, n.dice), against: true, then });
+  if (reach.leap && !lungeAt(ctx, user, reach.range, target)) return;
+  // One that is only saved against: no roll to hit. They save against what it leaves (Agility, if it leaves nothing), a
+  // success taking a weak hit; on a failure, all of it and what it leaves. Its damage is rolled before the save, as a
+  // blast's is.
+  if (spec.lands.kind === "save") {
+    if (!n.harms) leaveOn(ctx, user, n, target, { saved: landing(saveRoll(ctx, target, n.dc, n.label, { against: n.against, by: user.id })) }, then);
+    else landArea(ctx, user, n, [target], { dice: rollDamage(ctx, user, n.dice), against: true, then });
     return;
   }
-  const landed = landBlow(ctx, enemy, n, target, {
+  const splash = effectOf(spec, "splash");
+  const landed = landBlow(ctx, user, n, target, {
     by: "hit",
-    melee,
+    melee: reach.melee,
     // A drain: its user grows back a share of what it tore off (a troll's, unless it is on fire).
-    drain: attack.kit.drain,
-    // A splash: the shock of the blow pulses out, and every other hero in the fight beside the target is battered by
-    // a share of it (of a critical too), or weakly if they get clear (a save).
-    shock: attack.kit.splash
+    drain: effectOf(spec, "drain")?.drain,
+    // A splash: the shock of the blow pulses out, and every other foe in the fight beside the target is battered by a
+    // share of it (of a critical too), or weakly if they get clear (a save).
+    shock: splash
       ? (rolled, how) => {
           if (!gotThrough(how)) return;
-          const shock = fixedRoll(Math.floor(rolled.total * SPLASH_SHARE * (how === "crit" ? critMultiplier(enemy) : 1)));
-          splashAround(ctx, enemy.side, target, { roll: () => shock, save: { dc: n.dc, label: n.label }, blow: { ...n.blow, splash: true }, minGap: 1 });
+          const shock = fixedRoll(Math.floor(rolled.total * splash.share * (how === "crit" ? critMultiplier(user) : 1)));
+          splashAround(ctx, user.side, target, { roll: () => shock, save: { dc: n.dc, label: n.label }, blow: { ...n.blow, splash: true }, minGap: splash.minGap });
         }
       : undefined,
     then,
   });
   // A weak hit hurts, and leaves only what it says one does.
   if (!gotThrough(landed)) return;
-  const struck = nearOf(target, enemy.pos);
-  if (attack.kit.surface) placeSurface(ctx, [struck], attack.kit.surface.kind, attack.kit.surface.rounds, enemy.id);
-  if (attack.kit.chills) chill(ctx, struck, enemy.id);
-  knockBack(ctx, enemy, target, attack.kit.push === true ? 1 : attack.kit.push || 0);
+  const struck = nearOf(target, user.pos);
+  if (ground) placeSurface(ctx, [struck], ground.surface, ground.rounds, user.id);
+  if (effectOf(spec, "chill")) chill(ctx, struck, user.id);
+  const push = effectOf(spec, "push");
+  if (push) knockBack(ctx, user, target, push.hexes);
 }
 
 // ---------- common actions ----------

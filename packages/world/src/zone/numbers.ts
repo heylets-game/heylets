@@ -10,7 +10,10 @@ import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
 import { CONDITION_INFO, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
 import { HERO_ROLLS, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { songDamagePct } from "./song";
-import type { Condition, Landed, RollMod, Rolled, Unit, ZoneState } from "./types";
+import type { Condition, Landed, RollMod, Rolled, Unit, ZoneEvent, ZoneState } from "./types";
+import type { HexPos } from "@gantt-quest/core";
+import type { AbilitySpec } from "./spec";
+import type { Lean } from "./geometry";
 
 /** An ability as its user uses it now: its numbers, and what it leaves, worked out the way the user's side does. */
 export interface Numbers {
@@ -37,6 +40,19 @@ export interface Numbers {
    * hero's ability asks, though nothing takes hold out of a fight (engine.ts takesHold); an enemy's does not.
    */
   asksOutOfFight: boolean;
+  /**
+   * How its use is told (the `used` event), aimed at `target` or `at`; none, told by what it does alone (a dive). Each
+   * side's own shape until decision C1 makes them one.
+   */
+  used(spec: AbilitySpec, aim: UseAim): Extract<ZoneEvent, { t: "used" }> | null;
+}
+
+/** Who or where an ability is aimed at, as useAbility is given it. */
+export interface UseAim {
+  target?: Unit;
+  at?: HexPos;
+  /** Where in `at` it is aimed, for a shape that turns with the pointer (combat.ts Aim `lean`). */
+  lean?: Lean;
 }
 
 /** A hero's ability, as `unit` uses it now: grown with their stats, level and weapon (abilityscale.ts). `tactic` is theirs, grown (tacticFor). */
@@ -51,6 +67,7 @@ export const heroNumbers = (unit: Unit, def: AbilityDef, tactic: Tactic): Number
   hitLeaves: (landed) => hitLeaves(unit, def, landed),
   saveLeaves: (landed) => saveLeaves(unit, def, landed),
   asksOutOfFight: true,
+  used: (_spec, { target, at, lean }) => ({ t: "used", id: unit.id, what: def.id, name: def.name, target: target?.id, at, ...(lean ? { lean } : {}) }),
 });
 
 /** An enemy's ability, as `enemy` uses it: its numbers grown with tier and edge when it was built (kit.ts abilityStrikes). */
@@ -65,6 +82,16 @@ export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
   hitLeaves: (landed) => leavesOn(undefined, strike.kit.byHit, landed),
   saveLeaves: (landed) => leavesOn(strike.saveOr, strike.kit.bySave, landed),
   asksOutOfFight: false,
+  used: (spec, { target, at }) => {
+    const told = { t: "used" as const, id: enemy.id, what: "attack", name: strike.name, ability: strike.id };
+    // A dive is told by the diving alone; what is for its own side, or the ship, by its name alone (a mending, by where it is thrown).
+    if (spec.effects.some((e) => e.kind === "dive")) return null;
+    if (spec.reach.kind === "spread" && spec.reach.catches === "own") return { ...told, at: at ?? target?.pos ?? enemy.pos };
+    if (!spec.attack) return told;
+    // An attack, at whoever it is aimed at; one thrown at hexes or dashing, at where it is aimed too.
+    const aim = at ?? target?.pos;
+    return { ...told, target: target?.id, ...((strike.kit.spread || strike.kit.dash) && aim ? { at: aim } : {}) };
+  },
 });
 
 /**
