@@ -131,7 +131,7 @@ export { CRATE_HP, CRATE_PAY, crateAt, crateById, crateHp, isCrateId } from "./c
 export { ENEMY_ABILITIES, type AbilityScales, type EnemyAbilityDef } from "./enemyabilities";
 export { TURN_STEPS, type Turn, type TurnStep } from "./ai";
 export { checkStrike, strikeAim, strikeHexes, type StrikeAim } from "./strikes";
-export { BEHAVIOURS, behaviourOf, type Behaviour, type BehaviourId, type Look, type Use } from "./behaviours";
+export { BEHAVIOURS, behaviourOf, type Behaviour, type Look, type Use } from "./behaviours";
 export { BELL_AP, BELL_CHANCE, BELL_RUSH, liveBell } from "./bell";
 export { DELVE_GRID, DELVE_CRATES, generateDelve } from "./delve";
 export { ZONE_MODS, ZONE_MOD_IDS, PERIL_IDS, BOON_IDS, MAX_MODS, MAX_BOONS, cleanMods, modsOf, modOf, modToken, modEffect, modName, modSide, modRanks, rollMod, type ZoneMod, type ZoneModId, type ZoneModDef, type ModSum } from "./mods";

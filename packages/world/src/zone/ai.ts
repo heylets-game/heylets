@@ -34,7 +34,7 @@
 //
 // How it is put together: a turn is a list of steps (TURN_STEPS: the bell,
 // the fight), each sharing one Turn. What it can use is its own
-// abilities (enemyabilities.ts), each weighed up by the behaviour it names
+// abilities (enemyabilities.ts), each weighed up by the behaviour what it does calls for
 // (behaviours.ts); how it likes to fight is its kind's Mind (kit.ts).
 
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
@@ -105,7 +105,7 @@ function bestAttack(state: ZoneState, enemy: Unit, pos: HexPos, blows: EnemyStri
     const use = behaviourOf(attack).value(look, pos, attack, aimed);
     if (!use) continue;
     // A shove is worth something only with a drop or a pit behind someone: then it is taken on that alone, favourite or not.
-    const favour = attack.behaviour === "shove" ? 1 : attack.weight / heaviest;
+    const favour = behaviourOf(attack).flat ? 1 : attack.weight / heaviest;
     const scored = use.worth * (ACTION_AP / attack.cost) * favour;
     if (!best || scored > best.worth) best = { attack, target: use.target, ...(use.at ? { at: use.at } : {}), worth: scored };
   }

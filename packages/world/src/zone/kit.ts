@@ -7,7 +7,6 @@
 import type { StatKey, Stats } from "@gantt-quest/core";
 import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
-import type { BehaviourId } from "./behaviours";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./enemyabilities";
 import { BLINK_AP } from "../gearstats";
 import { passiveDefs } from "../gear";
@@ -1007,7 +1006,7 @@ export function commonCostFor(unit: Pick<Unit, "kind" | "traits" | "passives">, 
 // ---------- enemies ----------
 
 /** What an enemy's ability does besides its damage, when it lands. */
-export type EnemyAttackKit = Omit<EnemyAbilityDef, "id" | "name" | "damage" | "potency" | "weight" | "cost" | "cooldown" | "behaviour" | "heal" | "aftershock" | "scales" | "shape" | "range" | "hull"> & {
+export type EnemyAttackKit = Omit<EnemyAbilityDef, "id" | "name" | "damage" | "potency" | "weight" | "cost" | "cooldown" | "heal" | "aftershock" | "scales" | "shape" | "range" | "hull"> & {
   /** What it heals each of its side it lands on (EnemyAbilityDef `heal`), grown with tier. */
   heal?: RollRange;
   /** What it takes off the hull of the ship it is beside (EnemyAbilityDef `hull`), grown with tier. */
@@ -1116,8 +1115,6 @@ export interface EnemyStrike {
   potency: number;
   saveOr?: EnemyAbilityDef["saveOr"];
   weight: number;
-  /** Which behaviour weighs it up (behaviours.ts BEHAVIOURS). */
-  behaviour: BehaviourId;
   /** Action Points it takes, and the turns it is not ready for after. */
   cost: number;
   cooldown: number;
@@ -1213,7 +1210,7 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
   if (!a || a.aura) return undefined;
   const burst = a.shape === "burst";
   // What the ability says besides its numbers goes into its kit as written; the numbers that grow with tier are worked out here.
-  const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, behaviour: _behaviour, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, hull: _hull, ...rest } = a;
+  const { id: _id, name: _name, damage: _damage, potency: _potency, weight: _weight, cost: _cost, cooldown: _cooldown, heal: _heal, aftershock: _aftershock, scales: _scales, shape: _shape, range: _range, hull: _hull, ...rest } = a;
   const heal = a.heal ? Object.freeze(rangeFor(scaled(a.heal, a.scales?.heal ?? DEFAULT_SCALE, tier))) : undefined;
   const hull = a.hull ? Object.freeze(rangeFor(scaled(a.hull, a.scales?.damage ?? DEFAULT_SCALE, tier))) : undefined;
   const left = (what: Inflict | undefined) => grownLeft(what, a.scales?.tick, tier);
@@ -1230,7 +1227,6 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
     potency: a.potency + edge,
     saveOr,
     weight: a.weight,
-    behaviour: (a.behaviour ?? (a.summon ? "summon" : burst ? "burst" : "strike")) as BehaviourId,
     cost: a.cost ?? ACTION_AP,
     cooldown: a.cooldown ?? 0,
     def: a,

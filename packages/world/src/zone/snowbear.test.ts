@@ -3,7 +3,7 @@ import { at, has, must, standEnemy as enemy, standHero, flatBoard, unit } from "
 import type { HexPos } from "@gantt-quest/core";
 import { makeRng } from "../rng";
 import { enemyAct, fieldsCatch } from "./combat";
-import { BEHAVIOURS } from "./behaviours";
+import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
 import { enemyStrikes } from "./kit";
 import type { Ctx } from "./engine";
@@ -43,7 +43,8 @@ describe("a Snow Bear's kit", () => {
 
 describe("a Snow Bear's Blizzard Aura", () => {
   it("lasts 3 of its turns, a hex deep, waits 4 turns, and leaves Reeling 1 for a turn on a failed save", () => {
-    expect(blizzard).toMatchObject({ cooldown: 4, harmless: false, behaviour: "field", saveOr: { effect: "reeling", turns: 1, amount: 1 } });
+    expect(behaviourOf(blizzard)).toBe(BEHAVIOURS.field);
+    expect(blizzard).toMatchObject({ cooldown: 4, harmless: false, saveOr: { effect: "reeling", turns: 1, amount: 1 } });
     expect(blizzard.kit.field).toEqual({ rounds: 3, radius: 1, kind: "blizzard_aura" });
   });
 

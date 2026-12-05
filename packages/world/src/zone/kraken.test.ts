@@ -6,7 +6,7 @@ import { troublePlan, SEA_TROUBLE } from "../voyage/trouble";
 import { newVoyage } from "../voyage/voyage";
 import { groupKinds } from "./gen";
 import { checkAbility, enemyAct } from "./combat";
-import { behaviourOf, hullReach } from "./behaviours";
+import { behaviourOf, hullReach, BEHAVIOURS } from "./behaviours";
 import { unitStrike, unitStrikes } from "./kit";
 import { atRail, mayAim, reachedByHand } from "./geometry";
 import { DECK_MARGIN, boardingHexes, mastsOn, mastSteps, shipPlan } from "../voyage/voyage";
@@ -73,7 +73,7 @@ describe("a kraken", () => {
     const ctx = ctxOf(state);
     const kraken = unit(ctx.state, id);
     const hold = unitStrike(ctx.state, kraken, "crushing_hold")!;
-    expect(hold.behaviour).toBe("hull");
+    expect(behaviourOf(hold)).toBe(BEHAVIOURS.hull);
     const before = ctx.state.voyage!.hull;
     const annHp = unit(ctx.state, "ann").hp;
     enemyAct(ctx, kraken, hold, null);
@@ -213,7 +213,7 @@ describe("a kraken", () => {
       const ctx = ctxOf(state, seed);
       const kraken = unit(ctx.state, id);
       const toss = unitStrike(ctx.state, kraken, "squid_toss")!;
-      expect(toss.behaviour).toBe("summon");
+      expect(behaviourOf(toss)).toBe(BEHAVIOURS.summon);
       for (let i = 0; i < 3; i++) enemyAct(ctx, kraken, toss, null);
       const landed = ctx.state.units.filter((u) => u.kind === "squid" && u.summon?.by === id);
       expect(landed).toHaveLength(2);
@@ -244,7 +244,7 @@ describe("a kraken", () => {
     const ctx = ctxOf(state);
     const kraken = ctx.state.units.find((u) => u.kind === "kraken")!;
     const dive = unitStrike(ctx.state, kraken, "deep_dive")!;
-    expect(dive.behaviour).toBe("dive");
+    expect(behaviourOf(dive)).toBe(BEHAVIOURS.dive);
     const deck = ctx.state.map.tiles.filter((t) => t.biome !== "water");
     const offHer = (p: { q: number; r: number }) => Math.min(...deck.map((t) => hexDistance(t, p)));
     const middle = DECK_MARGIN + (SHIP.deck.cols - 1) / 2;

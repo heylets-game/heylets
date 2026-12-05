@@ -1,6 +1,6 @@
-// How an enemy weighs up using one of its abilities: a behaviour. Each ability in the pool (enemyabilities.ts) names
-// the behaviour that judges it (`behaviour`; by its shape when it names none), so what an enemy does follows from
-// what it carries: give it another ability and it weighs that one up too, with no change to the turn (ai.ts).
+// How an enemy weighs up using one of its abilities: a behaviour. Which behaviour judges an ability follows from what it
+// does (its spec, spec.ts: its reach and its effects; behaviourOf), so what an enemy does follows from what it carries:
+// give it another ability and it weighs that one up too, with no change to the turn (ai.ts).
 //
 // A behaviour answers two questions about an ability, used from a hex the enemy could stand on:
 // - `reaches`: could it be used on any of these from there at all? Cheap, and asked of a great many hexes while
@@ -12,7 +12,7 @@
 // user's tier and a hero's HP never come into it, so an enemy fights the same way at every tier: to have one ability
 // used more than another, change its weight.
 //
-// What the ability then does when used is the rules' business (combat.ts enemyAct), not the behaviour's.
+// What the ability then does when used is the rules' business (combat.ts useAbility), not the behaviour's.
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
 import { tileAt } from "../map";
@@ -22,6 +22,7 @@ import { HIGH_REACH, blast, covers, gap, inFight, meet, nearOf, reachFrom, reach
 import { SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
+import { specOfStrike } from "./spec";
 import { diveSpot } from "../voyage/voyage";
 import type { Unit, ZoneState } from "./types";
 
@@ -52,7 +53,17 @@ export interface Behaviour {
    * but not out of anyone's reach for it. None: worth any risk the rest of the turn is.
    */
   riskFree?: boolean;
+  /**
+   * The furthest from the enemy a hero could stand and still be of any worth to this ability, from wherever it uses it
+   * (maxReach). None: that does not depend on how near the heroes are (a call to its own side, a field, a mending).
+   */
+  furthest?(attack: EnemyStrike): number;
+  /** Taken on what it is worth alone, whatever its user's liking for it (`weight`): a shove, worth something only with a drop behind someone. */
+  flat?: boolean;
 }
+
+/** How much more than the truth `furthest` says, so it is never too short. */
+const SLACK = 1;
 
 /** Whether an attack of an enemy's reaches from `pos` to a hero: a blow by hand, by the rules of reach (strikes); a leap, by where it could land; a shot, by its range (further from above) and a clear line. */
 export function strikeReaches(state: ZoneState, enemy: Unit, pos: HexPos, attack: EnemyStrike, hero: Unit): boolean {
@@ -137,16 +148,23 @@ interface Aim {
 }
 
 /**
- * What an ally caught under ground that hurts (an Immolate's fire, `surface` in HARMFUL) costs an aim, in heroes caught:
+ * What an ally caught under ground that hurts (an Immolate's fire, `surface` in HARMFUL), or by one that catches either
+ * side, costs an aim, in heroes caught:
  * more than one, so it is laid on its own side only for a clear gain (three heroes and one ally, not two and one).
  */
 export const FRIENDLY_FIRE = 1.75;
 
-/** Those of its own side (itself too) that what it leaves on the ground would hurt, aimed as `aim` is. */
+/**
+ * Those of its own side (itself too) it would hurt, aimed as `aim` is: those what it leaves on the ground would hurt,
+ * and, for one that catches either side (a spec reaching `catches: "all"`, decision R6), every one it lands on, if it
+ * does harm.
+ */
 function burnsOwn(look: Look, attack: EnemyStrike, aim: Aim): number {
   const ground = attack.kit.surface?.kind;
-  if (!ground) return 0;
-  return look.state.units.filter((u) => u.side === look.enemy.side && !u.down && harms(u, ground) && aim.hexes.some((p) => covers(u, p))).length;
+  const { reach } = specOfStrike(attack);
+  const catchesOwn = reach.kind === "spread" && reach.catches === "all" && !attack.harmless;
+  if (!ground && !catchesOwn) return 0;
+  return look.state.units.filter((u) => u.side === look.enemy.side && !u.down && (catchesOwn || harms(u, ground)) && aim.hexes.some((p) => covers(u, p))).length;
 }
 
 /**
@@ -226,6 +244,24 @@ export const PIT_WORTH = 30;
  * taunt. A leap is worth less for what it risks on the way (leapRisk).
  */
 const strike: Behaviour = {
+  furthest(attack) {
+    const { spread, dash } = attack.kit;
+    if (dash) return Math.max(attack.range, 1) + SLACK;
+    if (leaps(attack)) return attack.range + 1 + SLACK;
+    if (!spread) return attack.range + HIGH_REACH + SLACK;
+    switch (spread.shape) {
+      case "cluster":
+        return attack.range + 1 + HIGH_REACH + SLACK;
+      case "blast":
+        return attack.range + spread.radius + HIGH_REACH + SLACK;
+      case "sweep":
+        return spread.rows + 1 + SLACK;
+      case "cone":
+        return spread.rows + SLACK;
+      case "line":
+        return spread.length + SLACK;
+    }
+  },
   reaches: (look, from, attack, targets) => {
     if (targets.some((h) => strikeReaches(look.state, look.enemy, from, attack, h))) return true;
     // One that lands on several hexes may reach a hero from a hex beside them, though not their own.
@@ -273,6 +309,7 @@ const strike: Behaviour = {
  * not have what it leaves already.
  */
 const burst: Behaviour = {
+  furthest: (attack) => attack.range + SLACK,
   reaches: (look, from, attack, targets) => caughtBy(look, from, attack, targets).length > 0,
   value(look, from, attack, targets) {
     const effect = attack.harmless ? attack.saveOr?.effect : undefined;
@@ -288,6 +325,8 @@ const burst: Behaviour = {
  * not come into it.
  */
 const shove: Behaviour = {
+  furthest: () => 1 + HIGH_REACH + SLACK,
+  flat: true,
   reaches: (look, from, _attack, targets) => targets.some((h) => reaches(look.state.map, look.enemy, h, from)),
   value(look, from, attack, targets) {
     return bestOf(look, attack, function* (): Generator<Candidate> {
@@ -409,33 +448,7 @@ const mend: Behaviour = {
  * never be too short. (A big enemy's reach is measured from its nearest hex to the hero: geometry.ts `gap`.)
  */
 export function maxReach(attack: EnemyStrike): number | null {
-  const SLACK = 1;
-  switch (attack.behaviour) {
-    case "burst":
-      return attack.range + SLACK;
-    case "shove":
-      return 1 + HIGH_REACH + SLACK;
-    case "strike": {
-      const { spread, dash } = attack.kit;
-      if (dash) return Math.max(attack.range, 1) + SLACK;
-      if (leaps(attack)) return attack.range + 1 + SLACK;
-      if (!spread) return attack.range + HIGH_REACH + SLACK;
-      switch (spread.shape) {
-        case "cluster":
-          return attack.range + 1 + HIGH_REACH + SLACK;
-        case "blast":
-          return attack.range + spread.radius + HIGH_REACH + SLACK;
-        case "sweep":
-          return spread.rows + 1 + SLACK;
-        case "cone":
-          return spread.rows + SLACK;
-        case "line":
-          return spread.length + SLACK;
-      }
-    }
-    default:
-      return null;
-  }
+  return behaviourOf(attack).furthest?.(attack) ?? null;
 }
 
 /** What a strike at the ship herself is worth (behaviour `hull`), however much it takes off her: a little under a blow. */
@@ -479,7 +492,22 @@ const dive: Behaviour = {
 
 export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hull, dive } satisfies Record<string, Behaviour>;
 
-export type BehaviourId = keyof typeof BEHAVIOURS;
-
-/** The behaviour that judges an ability: the one it names, else by its shape. */
-export const behaviourOf = (attack: EnemyStrike): Behaviour => BEHAVIOURS[attack.behaviour];
+/**
+ * The behaviour that judges an ability, from what it does (its spec): what it does for its own side (a call to Frenzy,
+ * a field, a call for more, a mending), to the ship or to where it is (a strike at her hull, a dive) is worth what that
+ * is; one round its user (a burst, a quake) is worth whoever it catches; one that does no harm and only pushes someone
+ * (a shove) is worth the drop behind them; and anything else is a strike, worth whoever it lands on.
+ */
+export function behaviourOf(attack: EnemyStrike): Behaviour {
+  const spec = specOfStrike(attack);
+  const does = (kind: string) => spec.effects.some((e) => e.kind === kind);
+  if (does("frenzy")) return rally;
+  if (does("field")) return field;
+  if (does("summon")) return summon;
+  if (does("heal")) return mend;
+  if (does("hull")) return hull;
+  if (does("dive")) return dive;
+  if (spec.reach.kind === "around" || does("quake")) return burst;
+  if (!spec.attack && does("push") && spec.reach.kind === "single") return shove;
+  return strike;
+}

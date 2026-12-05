@@ -113,7 +113,7 @@ export interface EnemyAbilityDef {
    * A mending for its own side, not an attack (a Hedge Witch's Witches' Brew): HP at tier 1 (grown by `scales.heal`,
    * then turned into a range), healed to every one of its side in the fight, itself as well, standing on the hexes it
    * lands on. Thrown at a hex up to `range` off, it lands on the hexes its `area` or `blast` covers round it (neither:
-   * that hex alone). It needs a clear line, as a shot does, and does no harm (`damage` 0). Weighed up by behaviour `mend`.
+   * that hex alone). It needs a clear line, as a shot does, and does no harm (`damage` 0). Weighed up as a mending (behaviours.ts `mend`).
    */
   heal?: number;
   /** Left under the target when it lands. */
@@ -169,11 +169,6 @@ export interface EnemyAbilityDef {
   /** When it lands, its user heals a share of the damage it dealt (a troll's Chomp), unless something stops it (unless.ts). */
   drain?: Drain;
   /**
-   * How an enemy weighs up using it (behaviours.ts): `strike` for one target, `burst` for everyone round, `shove` for
-   * one beside it with a drop or a pit at their back, `rally` for a call to its own side, `summon` for calling more of it, `mend` for healing its own side. When not said, it follows the shape.
-   */
-  behaviour?: string;
-  /**
    * Strikes the ship it is beside, not anyone aboard (a Kraken's Crushing Hold): on a voyage, from within `range`
    * hexes of her deck, it takes this much off her hull (at tier 1, grown by `scales.damage`, then turned into a range).
    * It is aimed at nobody, needs no roll, and is no use anywhere but at sea. A hull it holes through sinks her.
@@ -211,7 +206,7 @@ export interface EnemyAbilityDef {
 export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // An attack that does no harm: on a hit, the hero beside it goes a hex back, over a drop or into a pit if that is
   // what is behind them (they roll to catch the edge). It is only worth it to an enemy where there is an edge. Once a turn.
-  shove: { id: "shove", name: "Shove", damage: 0, potency: 3, push: true, cost: 1, cooldown: 1, behaviour: "shove", weight: 1 },
+  shove: { id: "shove", name: "Shove", damage: 0, potency: 3, push: true, cost: 1, cooldown: 1, weight: 1 },
   wobble: { id: "wobble", name: "Wobble", damage: 1, potency: 0, weight: 0.3 },
   slash: { id: "slash", name: "Slash", damage: 8, potency: 3, weight: 1.05 },
   cheap_shot: { id: "cheap_shot", name: "Cheap Shot", damage: 8, potency: 3, saveOr: { effect: "bleeding" }, cooldown: 3, weight: 2.15 },
@@ -225,7 +220,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   bear_maul: { id: "bear_maul", name: "Maul", damage: 15, potency: 4, saveOr: { effect: "reeling", turns: 1, amount: 2 }, cost: 3, cooldown: 3, weight: 3.75 },
   // A Snow Bear's blizzard: for three of its turns a storm of snow whirls round it, a hex deep. Whoever starts a turn in
   // it, or first steps into it in a turn, is cut by the ice in it, and must save or be left reeling (an AP short).
-  blizzard_aura: { id: "blizzard_aura", name: "Blizzard Aura", damage: 3, potency: 3, field: { rounds: 3, radius: 1, kind: "blizzard_aura" }, saveOr: { effect: "reeling", turns: 1, amount: 1 }, cooldown: 4, behaviour: "field", weight: 2 },
+  blizzard_aura: { id: "blizzard_aura", name: "Blizzard Aura", damage: 3, potency: 3, field: { rounds: 3, radius: 1, kind: "blizzard_aura" }, saveOr: { effect: "reeling", turns: 1, amount: 1 }, cooldown: 4, weight: 2 },
   // An ogre's everyday blow: the club comes down on one hero so hard that whoever stands beside them is battered too.
   club_smash: { id: "club_smash", name: "Club Smash", damage: 16, potency: 3, splash: true, weight: 2 },
   // An ogre's favourite: it stamps the ground and the whole crew round it is thrown about and left slow on their feet.
@@ -251,12 +246,12 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // A cloud of ink blown across the deck: everyone under it saves or fumbles their next blows.
   ink_cloud: { id: "ink_cloud", name: "Ink Cloud", damage: 5, potency: 4, range: 6, spread: { shape: "cluster", size: 7 }, saveOr: { effect: "fumbling" }, cooldown: 3, weight: 1.05 },
   // Its arms tighten round her: her timbers groan and give. Nobody aboard is struck, but the ship is.
-  crushing_hold: { id: "crushing_hold", name: "Crushing Hold", damage: 0, potency: 0, range: 4, hull: 6, cooldown: 2, behaviour: "hull", weight: 2.25 },
+  crushing_hold: { id: "crushing_hold", name: "Crushing Hold", damage: 0, potency: 0, range: 4, hull: 6, cooldown: 2, weight: 2.25 },
   // An arm across the deck at whoever is within its reach.
   arm_lash: { id: "arm_lash", name: "Lash", damage: 9, potency: 4, range: 4, weight: 1.15 },
   // An arm lands across her deck and wraps round her mast, her timbers groaning: and there it is, in reach of anyone
   // beside the mast, until it lets go.
-  mast_grip: { id: "mast_grip", name: "Mast Grip", damage: 0, potency: 0, range: 4, hull: 2, grip: { rounds: 2 }, cooldown: 4, behaviour: "hull", weight: 1.3 },
+  mast_grip: { id: "mast_grip", name: "Mast Grip", damage: 0, potency: 0, range: 4, hull: 2, grip: { rounds: 2 }, cooldown: 4, weight: 1.3 },
   // An arm wraps round a hero and holds them where they stand.
   constrict: { id: "constrict", name: "Constrict", damage: 6, potency: 4, range: 3, saveOr: { effect: "slowed", turns: 1 }, tether: { reach: 0, turns: 2, look: "coil" }, cooldown: 2, weight: 1.65 },
   volley: { id: "volley", name: "Volley", damage: 8, potency: 4, range: 6, weight: 1.05 },
@@ -270,7 +265,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   great_lunge: { id: "great_lunge", name: "Great Lunge", damage: 10, potency: 4, range: 3, leap: true, saveOr: { effect: "stunned", turns: 1 }, cooldown: 2, weight: 2.5 },
   // A Pack Leader's favourite, quick to give: it howls its pack on. Every ally within 3 hexes is Frenzied for two attacks
   // (advantage, and each that draws blood leaves Bleeding). It does no harm itself, and has to get its wind back after.
-  howl: { id: "howl", name: "Howl", damage: 0, potency: 0, range: 3, cost: 1, cooldown: 3, rally: { attacks: 2 }, behaviour: "rally", weight: 3 },
+  howl: { id: "howl", name: "Howl", damage: 0, potency: 0, range: 3, cost: 1, cooldown: 3, rally: { attacks: 2 }, weight: 3 },
   // A Great Bear's everyday blow: one great rake of a forepaw across the three hexes in front of it. Nobody is singled
   // out, so there is no roll to hit: everyone in its path makes a save, taking a weak hit and no wound on a success.
   rending_cleave: { id: "rending_cleave", name: "Rending Cleave", damage: 13, potency: 5, spread: { shape: "sweep", rows: 1 }, saveOr: { effect: "bleeding" }, weight: 2.45 },
@@ -285,7 +280,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   earthquake: { id: "earthquake", name: "Earthquake", damage: 9, potency: 3, shape: "burst", cost: 4, cooldown: 4, aftershock: { damage: 19, saveOr: { effect: "prone", turns: 1 } }, weight: 3.45 },
   // A guardian's hum: the air round it thickens, and whoever comes near wades through it, too slow to get away from
   // what it does next. It moves with it.
-  slowing_field: { id: "slowing_field", name: "Slowing Field", damage: 0, potency: 0, cost: 2, cooldown: 4, field: { rounds: 3, radius: 2, kind: "slowing_field", slows: true }, behaviour: "field", weight: 2 },
+  slowing_field: { id: "slowing_field", name: "Slowing Field", damage: 0, potency: 0, cost: 2, cooldown: 4, field: { rounds: 3, radius: 2, kind: "slowing_field", slows: true }, weight: 2 },
   chill_touch: { id: "chill_touch", element: "ice", name: "Chill Touch", damage: 6, potency: 3, saveOr: { effect: "slowed", turns: 2 }, chills: true, weight: 1.65 },
   // A scream all round it: anyone it gets through to fumbles their next attack.
   wail: { id: "wail", name: "Wail", damage: 4, potency: 3, shape: "burst", saveOr: { effect: "fumbling", stacks: 1 }, cooldown: 3, weight: 1.25 },
@@ -320,7 +315,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   spin_web: { id: "spin_web", name: "Spin Web", damage: 0, potency: 4, range: 3, spread: { shape: "blast", radius: 2 }, surface: { kind: "web", rounds: 4 }, cooldown: 4, weight: 2 },
   // Its young, called out of the nest to its side.
   // It goes under, and comes up on her other side: away from whoever had squared up to it, and at whoever had not.
-  deep_dive: { id: "deep_dive", name: "Dive", damage: 0, potency: 0, range: 0, dive: { to: "across" }, cooldown: 4, behaviour: "dive", weight: 2 },
+  deep_dive: { id: "deep_dive", name: "Dive", damage: 0, potency: 0, range: 0, dive: { to: "across" }, cooldown: 4, weight: 2 },
   // It flings one of the squid that cling to it up onto her deck, among the crew: one more to deal with, spitting ink.
   squid_toss: { id: "squid_toss", name: "Squid Toss", damage: 0, potency: 0, cost: 1, cooldown: 3, summon: { kind: "squid", count: 1, most: 2, onto: { reach: 7 } }, weight: 2 },
   brood_swarm: { id: "brood_swarm", name: "Brood Swarm", damage: 0, potency: 0, cost: 1, cooldown: 2, summon: { kind: "spiderling", count: 2, most: 14, share: 1 }, weight: 2 },
@@ -344,5 +339,5 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   weakening_hex: { id: "weakening_hex", name: "Weakening Hex", damage: 8, potency: 4, range: 5, saveOr: { effect: "weakened", turns: 1, amount: 2 }, weight: 2.15 },
   // A Hedge Witch's brew, flung over its own up to 5 hexes off: it splashes over a clump of 3 hexes there, and every
   // one of its side on them (itself too) is mended. It has to brew another before it can throw again.
-  witches_brew: { id: "witches_brew", name: "Witches' Brew", damage: 0, potency: 0, range: 5, spread: { shape: "cluster", size: 3 }, heal: 6, cooldown: 3, behaviour: "mend", weight: 2 },
+  witches_brew: { id: "witches_brew", name: "Witches' Brew", damage: 0, potency: 0, range: 5, spread: { shape: "cluster", size: 3 }, heal: 6, cooldown: 3, weight: 2 },
 };

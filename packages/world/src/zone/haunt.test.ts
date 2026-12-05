@@ -4,7 +4,7 @@ import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
 import { makeRng } from "../rng";
 import { checkCommon, coneHexes, enemyAct } from "./combat";
 import { lineFrom, noWayThere, zoneReach } from "./geometry";
-import { BEHAVIOURS } from "./behaviours";
+import { behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
 import { DEFAULT_MIND, enemyStrikes } from "./kit";
 import { dreadOver, saveRoll, type Ctx } from "./engine";
@@ -83,7 +83,7 @@ describe("a Haunt's Grave Grasp", () => {
     const { state, haunt } = setUp(at(5, 6), [at(6, 6), at(7, 6), at(5, 9)]);
     const look = { state, enemy: unit(state, haunt), mind: DEFAULT_MIND };
     const heroes = ["ann", "bo", "cy"].map((id) => unit(state, id));
-    const use = BEHAVIOURS[graveGrasp.behaviour].value(look, unit(state, haunt).pos, graveGrasp, heroes);
+    const use = behaviourOf(graveGrasp).value(look, unit(state, haunt).pos, graveGrasp, heroes);
     expect(use?.at).toBeDefined();
     const caught = coneHexes(state, unit(state, haunt).pos, use!.at!, 3).map(posKey);
     expect(caught).toContain(posKey(at(6, 6)));

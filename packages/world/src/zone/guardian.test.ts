@@ -6,7 +6,7 @@ import { makeRng } from "../rng";
 import { checkAbility, enemyAct, push, shift } from "./combat";
 import { covers, gapTo, roomFor, span, unitAt, zoneReach } from "./geometry";
 import { loadZone } from "./zone";
-import { BEHAVIOURS } from "./behaviours";
+import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
 import { enemyStrikes } from "./kit";
 import { quakeAtTurn, tickWeather } from "./weather";
@@ -248,7 +248,8 @@ describe("a Guardian's Slowing Field", () => {
   const slowingField = strike("Slowing Field");
 
   it("costs 2 AP, waits 4 turns, does no harm, and is weighed as a field", () => {
-    expect(slowingField).toMatchObject({ cost: 2, cooldown: 4, harmless: true, behaviour: "field" });
+    expect(slowingField).toMatchObject({ cost: 2, cooldown: 4, harmless: true });
+    expect(behaviourOf(slowingField)).toBe(BEHAVIOURS.field);
     expect(slowingField.kit.field).toEqual({ rounds: 3, radius: 2, kind: "slowing_field", slows: true });
     expect(slowingField.weight).toBeGreaterThanOrEqual(2);
   });

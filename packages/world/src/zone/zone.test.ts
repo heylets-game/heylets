@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GRID, at, fails, flatBoard, has, inAFight, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
-import { BEHAVIOURS } from "./behaviours";
+import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, SUNDERED_DEFENCE, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { CLIMES, type Tile } from "../map";
@@ -209,8 +209,8 @@ describe("the kit", () => {
         continue;
       }
       expect(abilityStrikes([id], 1)).toHaveLength(1);
-      // Judged by a behaviour there is.
-      expect(BEHAVIOURS[abilityStrikes([id], 1)[0].behaviour], id).toBeDefined();
+      // Judged by one of the behaviours.
+      expect(Object.values(BEHAVIOURS), id).toContain(behaviourOf(abilityStrikes([id], 1)[0]));
     }
   });
 

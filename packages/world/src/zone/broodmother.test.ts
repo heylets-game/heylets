@@ -1,3 +1,4 @@
+import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { describe, expect, it } from "vitest";
 import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
@@ -35,7 +36,8 @@ describe("a Broodmother", () => {
     expect(ENEMIES.broodmother.abilities).toEqual(["impaling_fang", "spin_web", "brood_swarm"]);
     expect(ENEMY_ABILITIES.impaling_fang.saveOr).toEqual({ effect: "sundered", turns: 2 });
     expect(strike("Spin Web")).toMatchObject({ range: 3, cooldown: 4, harmless: true, kit: { spread: { shape: "blast", radius: 2 }, surface: { kind: "web" } } });
-    expect(strike("Brood Swarm")).toMatchObject({ cost: 1, cooldown: 2, behaviour: "summon", kit: { summon: { kind: "spiderling", count: 2, most: 14, share: 1 } } });
+    expect(behaviourOf(strike("Brood Swarm"))).toBe(BEHAVIOURS.summon);
+    expect(strike("Brood Swarm")).toMatchObject({ cost: 1, cooldown: 2, kit: { summon: { kind: "spiderling", count: 2, most: 14, share: 1 } } });
   });
 
   it("spins web over every hex within two of where it aims, hurting nobody, and slowing whoever is caught", () => {

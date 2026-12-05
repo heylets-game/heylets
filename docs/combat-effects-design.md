@@ -223,7 +223,12 @@ players can notice gets its `Release-note:` line.
 
 R2, R6, R7 and R8 change no fight: they are built as settings and hooks in phases 1 and 2.
 
-### Phase 4: the AI weighs specs
+### Phase 4: the AI weighs specs (done)
+
+Built: `behaviourOf` (behaviours.ts) picks the behaviour from the spec's effects and reach, each behaviour says how
+far it can be worth anything (`furthest`) and whether its user's liking counts (`flat`), and `burnsOwn` counts the
+user's own side caught by an area that catches either side. The behaviours still read the enemy's numbers (`EnemyStrike`)
+for the rest until phase 5. Golden C replays unchanged.
 
 behaviours.ts reads `reach` and `effects` instead of `behaviour`. Strike, burst and shove are where a spec can be used
 from and what its damage and push are worth; rally, field, summon, mend, hull and dive are worth what their effect is.
