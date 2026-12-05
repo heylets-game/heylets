@@ -29,7 +29,7 @@ import {
   type DealerKind,
   type Resources,
 } from "@gantt-quest/world";
-import { carryState, crewFor, getCharacter, payStatements } from "./db";
+import { carryState, crewFor, getCharacter, payStatements, sellFromPartyStatements } from "./db";
 import { partyGold, purseOf } from "./purse";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 
@@ -48,6 +48,7 @@ export interface HeldContractView {
 export interface DealerView {
   board: DealerBoard;
   traded: Record<DealerKind, { bought: number; sold: number }>;
+  /** What the party carries between them of each (purse.ts). */
   have: Counts;
   gold: number;
   offers: (ContractOffer & { taken: boolean })[];
@@ -81,6 +82,15 @@ async function boardFor(db: D1Database, playerId: string, at: number): Promise<D
   return dealerBoard(crew?.id ?? playerId, at);
 }
 
+/** What the hero's party carries between them of what he deals in (purse.ts): what can be sold to him or handed in. */
+async function partyHaveOf(db: D1Database, playerId: string): Promise<Counts> {
+  const purse = await purseOf(db, playerId);
+  const out: Counts = {};
+  for (const [k, n] of Object.entries(purse.resources)) if (isDealerKind(k) && n > 0) out[k] = n;
+  return out;
+}
+
+/** What the hero's own pack holds of what he deals in: what is bought from him stacks onto it. */
 async function haveOf(db: D1Database, playerId: string): Promise<Counts> {
   const rows = await db.prepare("SELECT kind, qty FROM resources WHERE player_id = ?").bind(playerId).all<{ kind: string; qty: number }>();
   const out: Counts = {};
@@ -125,7 +135,7 @@ export async function dealerView(db: D1Database, playerId: string): Promise<Deal
   const settled = await settleLapsed(db, playerId, now);
   const [board, have, c, tradedRows, taken, row] = await Promise.all([
     boardFor(db, playerId, now),
-    haveOf(db, playerId),
+    partyHaveOf(db, playerId),
     getCharacter(db, playerId),
     db.prepare("SELECT kind, bought, sold FROM dealer_trades WHERE player_id = ? AND day = ?").bind(playerId, day).all<{ kind: string; bought: number; sold: number }>(),
     db.prepare("SELECT offer_id FROM dealer_contracts WHERE player_id = ? AND day = ?").bind(playerId, day).all<{ offer_id: string }>(),
@@ -174,10 +184,19 @@ export async function sellToDealer(db: D1Database, playerId: string, kindIn: unk
   if (problem) return problem;
   const price = board.buys[kind];
   const gold = price * qty;
+  // Taken out of the party's packs (purse.ts) only while today's limit still has room for it, then counted and paid
+  // for. `kind` is one he deals in, `day` the server's and `qty` a whole number (tradeProblem), so all three can be
+  // written into the guard.
+  const sell = await sellFromPartyStatements(
+    db,
+    playerId,
+    { [kind]: qty },
+    gold,
+    `COALESCE((SELECT bought FROM dealer_trades WHERE player_id = ?1 AND day = '${day}' AND kind = '${kind}'), 0) + ${qty} <= ${DEALER_BUY_DAILY}`,
+  );
   const results = await db.batch([
-    countTrade(db, playerId, day, kind, "bought", qty, DEALER_BUY_DAILY, `EXISTS (SELECT 1 FROM resources WHERE player_id = ?1 AND kind = ?3 AND qty >= ?6)`),
-    db.prepare("UPDATE resources SET qty = qty - ?3 WHERE player_id = ?1 AND kind = ?2 AND qty >= ?3 AND changes() > 0").bind(playerId, kind, qty),
-    db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND changes() > 0").bind(playerId, gold),
+    ...sell,
+    countTrade(db, playerId, day, kind, "bought", qty, DEALER_BUY_DAILY, "changes() > 0"),
     db.prepare("DELETE FROM dealer_trades WHERE player_id = ?1 AND day < ?2").bind(playerId, day),
   ]);
   if (results[0].meta.changes === 0) return "You do not have that many, or he has taken all he will of it today.";
@@ -264,10 +283,8 @@ export async function deliverContract(db: D1Database, playerId: string): Promise
   const lapsed = await settleLapsed(db, playerId, now);
   if (lapsed) return `That contract ran out of time. He paid ${lapsed.paid} gold for what you had brought.`;
   // What the party carries between them (purse.ts) goes toward it.
-  const [row, purse] = await Promise.all([openContract(db, playerId), purseOf(db, playerId)]);
+  const [row, have] = await Promise.all([openContract(db, playerId), partyHaveOf(db, playerId)]);
   if (!row) return "You hold no contract.";
-  const have: Counts = {};
-  for (const [k, n] of Object.entries(purse.resources)) if (isDealerKind(k) && n > 0) have[k] = n;
   const offer = parse<ContractOffer>(row.offer_json, null as unknown as ContractOffer);
   const delivered = parse<Counts>(row.delivered_json, {});
   const gave = deliverable({ offer, delivered }, have);

@@ -115,6 +115,25 @@ export async function payGold(db: D1Database, playerId: string, gold: number): P
   return first.meta.changes > 0 ? null : `That costs ${gold} gold, and you have ${await partyGold(db, playerId)}.`;
 }
 
+/**
+ * Statements that sell `goods` (materials, and consumables by kind) out of `playerId`'s party's packs for `gold`, which
+ * goes to the hero selling: the goods are taken as a price is (payStatements, the hero selling first, then the rest of
+ * the party), and the gold given only if they were. Run them as one batch; its first result has changes only if the
+ * sale went through. `alsoIf` and the amounts are inlined, as payStatements says: from the catalogue, never a request.
+ */
+export async function sellFromPartyStatements(db: D1Database, playerId: string, goods: Resources, gold: number, alsoIf = "1", items?: Cost["items"]): Promise<D1PreparedStatement[]> {
+  return [
+    ...(await payStatements(db, playerId, { resources: goods, items }, alsoIf)),
+    db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active' AND changes() > 0").bind(playerId, gold),
+  ];
+}
+
+/** Sell `goods` out of the party's packs for `gold` now (sellFromPartyStatements). True when it went through. */
+export async function sellFromParty(db: D1Database, playerId: string, goods: Resources, gold: number): Promise<boolean> {
+  const [first] = await db.batch(await sellFromPartyStatements(db, playerId, goods, gold));
+  return first.meta.changes > 0;
+}
+
 /** What the owner has to build with at home: the pack's materials and everything in the hut's containers. */
 export function atHome(hut: Pick<HutSummary, "resources" | "stash">): Resources {
   const all: Resources = { ...hut.resources };

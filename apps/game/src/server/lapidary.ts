@@ -3,22 +3,19 @@
 // lodestones.ts; here she buys gems.
 
 import { GEM_PRICE, sellGemsProblem } from "@gantt-quest/world";
-import { getCharacter, getHut } from "./db";
+import { getCharacter, sellFromParty } from "./db";
+import { purseOf } from "./purse";
 
 /**
- * Sell gems from the pack to the lapidary. Returns the gold paid, or why not. The price is the catalogue's;
- * the gems and the gold move in one batch, and the gold only if the gems were there to take.
+ * Sell gems to the lapidary, out of the packs of the seller's whole party (sellFromParty). Returns the gold paid, or
+ * why not. The price is the catalogue's.
  */
 export async function sellGems(db: D1Database, playerId: string, qty: unknown): Promise<number | string> {
-  const [c, hut] = await Promise.all([getCharacter(db, playerId), getHut(db, playerId)]);
+  const [c, purse] = await Promise.all([getCharacter(db, playerId), purseOf(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = sellGemsProblem(qty, hut.resources);
+  const problem = sellGemsProblem(qty, purse.resources);
   if (problem) return problem;
   const n = qty as number;
   const gold = GEM_PRICE * n;
-  const [taken] = await db.batch([
-    db.prepare("UPDATE resources SET qty = qty - ?2 WHERE player_id = ?1 AND kind = 'gem' AND qty >= ?2").bind(playerId, n),
-    db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active' AND changes() > 0").bind(playerId, gold),
-  ]);
-  return taken.meta.changes > 0 ? gold : "You no longer have that many.";
+  return (await sellFromParty(db, playerId, { gem: n }, gold)) ? gold : "You no longer have that many.";
 }

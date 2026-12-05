@@ -4,43 +4,45 @@
 
 import { STALL_BUYS, carryProblem, itemCells, sellMaterialProblem, sellPrice, shopStock, type ResourceKind, type ShopEntry } from "@gantt-quest/world";
 import { getCharacter } from "./characters";
-import { getHut } from "./huts";
 import { carryState, keptAtHome, packHasRoomSql } from "./inventory";
-import { getItem, now, paidItemStatement, rowToItem } from "./rows";
-import { partyGold } from "../purse";
-import { payStatements } from "./spending";
+import { now, paidItemStatement, rowToItem, type InventoryRow } from "./rows";
+import { partyGold, purseHeroes, purseOf } from "../purse";
+import { inAFight } from "../zones";
+import { payStatements, sellFromParty } from "./spending";
 
-/** Sell an unequipped item to the market stall. Returns the gold paid, or an error message. */
+/**
+ * Sell an unequipped item to the market stall, out of the pack of any hero of the seller's party (purse.ts): the party
+ * sells together as it buys together. The gold goes to the hero selling. Returns the gold paid, or an error message.
+ */
 export async function sellItem(db: D1Database, playerId: string, itemId: number): Promise<number | string> {
-  const row = await getItem(db, playerId, itemId);
+  const heroes = await purseHeroes(db, playerId);
+  const marks = heroes.map((_, i) => `?${i + 2}`).join(", ");
+  const row = await db.prepare(`SELECT *, player_id AS owner FROM inventory WHERE id = ?1 AND player_id IN (${marks}) AND stored_in IS NULL`).bind(itemId, ...heroes).first<InventoryRow & { owner: string }>();
   if (!row) return (await keptAtHome(db, playerId, itemId)) ?? "No such item.";
   if (row.equipped) return "Unequip it first.";
+  // What a hero in a fight carries is what the fight draws on (as with moving it between packs, partybags.ts).
+  if (row.owner !== playerId && (await inAFight(db, row.owner))) return "Not while they are in the middle of a fight.";
   const gold = sellPrice(rowToItem(row));
   const res = await db.batch([
-    db.prepare("DELETE FROM inventory WHERE id = ? AND player_id = ? AND equipped = 0 AND stored_in IS NULL").bind(itemId, playerId),
+    db.prepare("DELETE FROM inventory WHERE id = ? AND player_id = ? AND equipped = 0 AND stored_in IS NULL").bind(itemId, row.owner),
     db.prepare("UPDATE characters SET gold = gold + ? WHERE player_id = ? AND changes() > 0").bind(gold, playerId),
   ]);
   return res[0].meta.changes > 0 ? gold : "No such item.";
 }
 
 /**
- * Sell foraged materials to the market stall. Returns the gold paid, or an
- * error. The price is the catalogue's; the materials and the gold move in one
- * batch, and the gold only if the materials were there to take.
+ * Sell foraged materials to the market stall, out of the packs of the seller's whole party (sellFromParty). Returns
+ * the gold paid, or an error. The price is the catalogue's.
  */
 export async function sellMaterial(db: D1Database, playerId: string, kind: unknown, qty: unknown): Promise<number | string> {
-  const [c, hut] = await Promise.all([getCharacter(db, playerId), getHut(db, playerId)]);
+  const [c, purse] = await Promise.all([getCharacter(db, playerId), purseOf(db, playerId)]);
   if (c?.status !== "active") return "Create a character first.";
-  const problem = sellMaterialProblem(kind, qty, hut.resources);
+  const problem = sellMaterialProblem(kind, qty, purse.resources);
   if (problem) return problem;
   const k = kind as ResourceKind;
   const n = qty as number;
   const gold = STALL_BUYS[k]! * n;
-  const [taken] = await db.batch([
-    db.prepare("UPDATE resources SET qty = qty - ?3 WHERE player_id = ?1 AND kind = ?2 AND qty >= ?3").bind(playerId, k, n),
-    db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active' AND changes() > 0").bind(playerId, gold),
-  ]);
-  return taken.meta.changes > 0 ? gold : "You no longer have that many.";
+  return (await sellFromParty(db, playerId, { [k]: n }, gold)) ? gold : "You no longer have that many.";
 }
 
 // ---------- the market stall ----------

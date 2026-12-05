@@ -47,7 +47,8 @@ export function LapidaryKeeperPanel({ me, refresh, onSay, onDone }: {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
   const gold = me.character?.gold ?? 0;
-  const held = me.materials ?? {};
+  /** What the party carries between them (server/purse.ts): gems are sold, and work paid for, out of every pack. */
+  const held = me.purse?.materials ?? me.materials ?? {};
   const gems = held.gem ?? 0;
 
   const made = (stone: Lodestone, how: keyof typeof SAYS) => {

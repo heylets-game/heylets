@@ -71,6 +71,12 @@ export async function letGoZone(db: D1Database, code: string): Promise<boolean> 
 /** Presence older than this is taken for a room that went away without saying so. */
 export const PRESENCE_STALE_MS = 12 * 60 * 60_000;
 
+/** Whether a hero is in a fight on a map now: what is in their pack then is what the fight draws on. */
+export async function inAFight(db: D1Database, id: string): Promise<boolean> {
+  const row = await db.prepare("SELECT fighting FROM zone_presence WHERE player_id = ? AND seen_at > ?").bind(id, Date.now() - PRESENCE_STALE_MS).first<{ fighting: number }>();
+  return !!row?.fighting;
+}
+
 // Presence is a courtesy to the roster, never a reason for a zone or the Harbor to fail: if it cannot be
 // written or read (a database that has not had migration 0035 yet), that is logged and everything carries on.
 const unwritten = (what: string) => (err: unknown) => console.warn(`zones:presence-${what}-failed`, { err: err instanceof Error ? err.message : String(err) });

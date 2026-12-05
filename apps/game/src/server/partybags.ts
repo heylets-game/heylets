@@ -14,7 +14,7 @@ import { consumablesOf } from "./consumables";
 import { carryState, carriedSql, getCharacter, getInventory, rowToItem, type InventoryRow } from "./db";
 import { lodestonesOf, type HeldStone } from "./lodestones";
 import { partyOf } from "./party";
-import { PRESENCE_STALE_MS } from "./zones";
+import { inAFight } from "./zones";
 
 /** Another hero's pack, as the party window shows it: what `/api/me` says of the hero's own. */
 export interface PartyPack {
@@ -72,12 +72,6 @@ function tableOf(kind: string): "resources" | "consumables" | null {
   return null;
 }
 
-/** Whether a hero is in a fight on a map now. */
-async function fighting(db: D1Database, id: string): Promise<boolean> {
-  const row = await db.prepare("SELECT fighting FROM zone_presence WHERE player_id = ? AND seen_at > ?").bind(id, Date.now() - PRESENCE_STALE_MS).first<{ fighting: number }>();
-  return !!row?.fighting;
-}
-
 /**
  * Move one thing between two heroes of `playerId`'s party (the hero acted as among them). Returns null when it is
  * done, or a sentence saying why it was not.
@@ -89,7 +83,7 @@ export async function movePartyThing(db: D1Database, playerId: string, ask: Part
   if (!party.has(from) || !party.has(to)) return "Both of them have to be in your party.";
   const [giver, taker, room] = await Promise.all([getCharacter(db, from), getCharacter(db, to), carryState(db, to)]);
   if (giver?.status !== "active" || taker?.status !== "active" || !room) return "Both of them have to be in your party.";
-  if ((await Promise.all([fighting(db, from), fighting(db, to)])).some(Boolean)) return "Not in the middle of a fight.";
+  if ((await Promise.all([inAFight(db, from), inAFight(db, to)])).some(Boolean)) return "Not in the middle of a fight.";
   const full = `${taker.name}'s pack has no room for it.`;
 
   if (ask.item !== undefined) {
