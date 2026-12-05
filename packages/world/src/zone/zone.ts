@@ -57,6 +57,7 @@ import { curseDc, drown, drowningAtStart, drowningOwed, holdBreath } from "./dro
 import { shantyOf, songMove, windward } from "./song";
 import { courseMarks } from "./stars";
 import { modsOf } from "./mods";
+import { effectOf } from "./spec";
 import type { Budget, Condition, DevOp, Encounter, JoinCause, LootSpot, Throwable, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneHero, ZoneOptions, ZoneState, ZoneStep, ZoneView } from "./types";
 
 /** Rounds a surface painted from the dev toolbox lasts. */
@@ -811,7 +812,7 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // A Healing Aura mends the bearer and everyone of theirs standing beside them.
   const mending = unit.conditions.find((c) => c.kind === "mending");
   if (mending) {
-    // Its heal, as the healer grew it as they raised it (Tactic `aura.heal`), carried on the aura.
+    // Its heal, as the healer grew it as they raised it (its `aura` effect's `heal`), carried on the aura.
     const dice = rangeFor(mending.amount ?? AURAS.heal);
     for (const u of ctx.state.units) {
       if (u.side === unit.side && !u.down && u.hp < u.maxHp && hexDistance(u.pos, unit.pos) <= AURAS.range) heal(ctx, u, rollRange(ctx.rng, dice), { actor: unit.id, what: "healing_aura" });
@@ -1547,7 +1548,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     const wrong = checkAbility(state, unit, action.ability, aim);
     if (wrong) return wrong;
     // Something that takes a shape can catch a group that had not noticed anyone: it has now. A mark on the map touches nobody.
-    const area = new Set(tactic.chart ? [] : abilityArea(state, unit, action.ability, action.at, action.target, action.lean).map(posKey));
+    const area = new Set(effectOf(tactic, "chart") ? [] : abilityArea(state, unit, action.ability, action.at, action.target, action.lean).map(posKey));
     const touched = state.units.filter((u) => u.id === action.target || caught(u, area));
     const back = reachBack(state, unit, touched);
     if (back) return back;
@@ -1559,7 +1560,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     const price = goldPrice(unit, action.ability);
     if (spec.cooldown) unit.cooldowns[action.ability] = spec.cooldown;
     // A heal splashed among enemies is a kindness, as a healing potion thrown is: it starts nothing.
-    const struck = tactic.splash ? [] : touched.filter((u) => u.side === "enemy" && !u.down).map((u) => u.group!);
+    const struck = effectOf(tactic, "mendSplash") ? [] : touched.filter((u) => u.side === "enemy" && !u.down).map((u) => u.group!);
     ctx.opening = opens(state, struck, touched);
     resolveAbility(ctx, unit, action.ability, aim);
     ctx.opening = false;

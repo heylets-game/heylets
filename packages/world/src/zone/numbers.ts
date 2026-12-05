@@ -57,7 +57,7 @@ export interface Numbers {
   ground(kind: SurfaceKind): GroundPower | undefined;
   /**
    * A share of its damage, as its user grows it (`growth`: how much of its growth the share keeps), for what it does to
-   * those beside its target (Tactic `spray`). None: its side has no such numbers yet (decision R8: they are decided with
+   * those beside its target (a `spray` effect). None: its side has no such numbers yet (decision R8: they are decided with
    * the content that first wants them).
    */
   part?(share: number, growth?: number): RollRange;

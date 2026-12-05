@@ -13,7 +13,7 @@ import { tileAt } from "../map";
 import { summonHp } from "./abilityscale";
 import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
-import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type Tactic } from "./kit";
+import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type SummonCalls, type Tactic } from "./kit";
 import { statOf } from "./rules";
 import type { KinCall } from "./enemyabilities";
 import { modsOf } from "./mods";
@@ -100,7 +100,7 @@ export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at
  * called before is sent away first. They go into the order just after the caller, on their initiative, in the order called,
  * and if the caller's turn is underway each has one too, starting now.
  */
-export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos, calls: Tactic["calls"] = {}): Unit[] {
+export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos, calls: SummonCalls = {}): Unit[] {
   const { state } = ctx;
   const spots = summonSpots(state, caller, call, at) ?? [];
   for (const old of summonsOf(state, caller.id)) dismiss(ctx, old);
@@ -109,7 +109,7 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
     const pos = spots[i];
     if (!pos) return;
     const def = SUMMONS[kind];
-    // What the spell gives it (Tactic `calls`): the caller's stats it takes in place of its own, and its HP
+    // What the spell gives it (a `callAlly` effect's `calls`): the caller's stats it takes in place of its own, and its HP
     // grown with them, not with their level. Its attacks grow with the stats it now has.
     const given = calls[kind];
     const hp = Math.max(1, Math.floor(def.hp + summonHp(caller, given?.grows, def.hp) + 1e-9));

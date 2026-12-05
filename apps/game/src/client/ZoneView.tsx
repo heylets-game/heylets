@@ -48,6 +48,9 @@ import {
   ENEMY_ABILITIES,
   effectOf,
   spreadOf,
+  CONSTELLATION,
+  FORTIFY,
+  type Effect,
   clusterHexes,
   retortDamage,
   unitTier,
@@ -243,19 +246,22 @@ function cooldownText(turns: number): string {
 
 /** Where an ability reaches, in a few words, for the cost line of its tooltip: "range 4", "melee", "cone 3". */
 function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
-  if (tactic.constellation) return `range ${tactic.range}, then allies chained ${tactic.constellation.link}`;
-  if (tactic.newMoon) return "lit enemies";
-  if (tactic.taunt) return `enemies, radius ${tactic.taunt.range}`;
-  if (tactic.northStar) return `ally, range ${tactic.range}`;
-  if (tactic.chart || tactic.summon) return `range ${tactic.range}`;
-  if (tactic.blink) return tactic.shape === "self" ? `range ${tactic.blink.range}` : `melee, then range ${tactic.blink.range}`;
-  if (tactic.soothe) return `allies, radius ${tactic.soothe.range}`;
-  if (tactic.rally) return `allies, radius ${tactic.rally.range}`;
+  const is = (kind: Effect["kind"]) => !!effectOf(tactic, kind);
+  const taunt = effectOf(tactic, "taunt"), blink = effectOf(tactic, "blink"), soothe = effectOf(tactic, "soothe"), rally = effectOf(tactic, "rally");
+  const weather = effectOf(tactic, "weather")?.weather;
+  if (is("starStrike")) return `range ${tactic.range}, then allies chained ${CONSTELLATION.link}`;
+  if (is("newMoon")) return "lit enemies";
+  if (taunt) return `enemies, radius ${taunt.range}`;
+  if (is("northStar")) return `ally, range ${tactic.range}`;
+  if (is("chart") || is("callAlly")) return `range ${tactic.range}`;
+  if (blink) return tactic.shape === "self" ? `range ${blink.range}` : `melee, then range ${blink.range}`;
+  if (soothe) return `allies, radius ${soothe.range}`;
+  if (rally) return `allies, radius ${rally.range}`;
   if (tactic.shape === "self") return "self";
   if (tactic.shape === "burst") return `radius ${tactic.radius}`;
   if (tactic.reach === "melee") return tactic.shape === "adjacent" ? "melee, all round" : tactic.shape === "arc" ? "melee, arc" : tactic.range > 1 ? `melee, reach ${tactic.range}` : "melee";
   const base = tactic.shape === "line" ? `line ${tactic.length}` : tactic.shape === "cone" ? `cone ${tactic.length}` : `range ${tactic.range}`;
-  const extra = tactic.weather === "rain" ? ", 3 hexes" : tactic.splash ? `, ${tactic.splash.hexes} hexes` : tactic.fortify ? `, wall ${tactic.fortify.hexes}` : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? `, blast ${tactic.radius}` : "";
+  const extra = weather === "rain" ? ", 3 hexes" : weather === "wall" ? `, wall ${FORTIFY.hexes}` : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? `, blast ${tactic.radius}` : "";
   return base + extra;
 }
 
@@ -1198,7 +1204,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const aimed = ev.at ? [...covered, ev.at] : covered;
         arrive(draft.units.filter((u) => u.hp > 0 && aimed.some((p) => p.q === u.pos.q && p.r === u.pos.r)).map((u) => u.id));
         // Constellation: the lines of starlight, from the star it was cast at through each ally in turn, as they stood when it was cast.
-        const links = user && ev.at && tacticOf(ev.what)?.constellation ? constellationLinks(asState({ ...next, units: draft.units }), user, ev.at).map((l) => [point(l.from, 0.9), point(l.to.pos, 0.9)] as const) : [];
+        const links = user && ev.at && effectOf(tacticOf(ev.what), "starStrike") ? constellationLinks(asState({ ...next, units: draft.units }), user, ev.at).map((l) => [point(l.from, 0.9), point(l.to.pos, 0.9)] as const) : [];
         const said = named === ev.id;
         if (said) named = null;
         // A thunderclap that does no harm has no blow to ride on (Roar of Thunder Stuns and throws): it is played
@@ -2654,10 +2660,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const found = there.find((u) => !u.down && suits(u)) ?? there.find(suits);
     return found ?? (want === "any" ? unitOn(pos) : undefined);
   };
-  /** An ally an ability that carries someone along (Tactic `blink.carry`) could take: beside you, or on your own hex. */
+  /** An ally an ability that carries someone along (a `blink` effect's `carry`) could take: beside you, or on your own hex. */
   const carriable = (u: Unit) => !!act && u.side === act.side && u.id !== act.id && !u.lost && hexDistance(u.pos, act.pos) <= 1;
   /** Whether an ability is aimed at a friend (to help them, or to take them along) or at an enemy. */
-  const aimsAt = (tactic: Tactic): "friend" | "foe" => (tactic.shape === "ally" || tactic.blink?.carry ? "friend" : "foe");
+  const aimsAt = (tactic: Tactic): "friend" | "foe" => (tactic.shape === "ally" || effectOf(tactic, "blink")?.carry ? "friend" : "foe");
   /** The hexes of whoever a click at `pos` would aim at (unitFor): all of one that stands on more than one, else just `pos`. */
   const bodyOn = (pos: HexPos, want: "foe" | "friend" | "any"): HexPos[] => {
     const u = unitFor(pos, want);
@@ -2740,7 +2746,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const hovered = hover ? unitFor(hover, "any") : undefined;
     if (!pick && hovered && !hovered.down && span(hovered).length > 1) out.push({ hexes: span(hovered), color: hovered.side === act.side ? "#7dff9a" : "#ff6b6b", line: 0.9 });
     if (!pick) return out;
-    if (pick.kind === "ability" && tacticNow(pick.id).blink) {
+    if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "blink")) {
       // A blink: first who (an ally to take along, or the enemy to strike), then where to.
       const tactic = tacticNow(pick.id);
       const self = tactic.shape === "self";
@@ -2751,7 +2757,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         return out;
       }
       const aim = (at: HexPos) => ({ at, ...(first ? { target: first.id } : {}) });
-      out.push({ hexes: within(tactic.blink!.range, false).filter((t) => !checkAbility(z, act, pick.id, aim(t))), color: "#a78bfa", fill: 0.14, line: 0.8 });
+      out.push({ hexes: within(effectOf(tactic, "blink")!.range, false).filter((t) => !checkAbility(z, act, pick.id, aim(t))), color: "#a78bfa", fill: 0.14, line: 0.8 });
       if (self && !first) out.push({ hexes: state.units.filter(carriable).map((u) => u.pos), color: "#7dff9a", fill: 0.22, line: 0.9 });
       if (first) out.push({ hexes: span(first), color: self ? "#7dff9a" : "#ff6b6b", fill: 0.35, line: 0.9 });
       // A click on an ally who could come along picks them, and is not where to go.
@@ -2761,7 +2767,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const spot = self && first ? carrySpot(z, act, first, hover) : null;
         if (spot) out.push({ hexes: [spot], color: "#7dff9a", fill: 0.3, line: 0.9 });
       }
-    } else if (pick.kind === "ability" && tacticNow(pick.id).summon) {
+    } else if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "callAlly")) {
       // A creature called: any open hex in reach and in sight.
       out.push({ hexes: within(tacticNow(pick.id).range, true).filter((t) => !checkAbility(z, act, pick.id, { at: t })), color: "#4fb286", fill: 0.14, line: 0.8 });
       if (hover && !checkAbility(z, act, pick.id, { at: hover })) out.push({ hexes: [hover], color: "#4fb286", fill: 0.4, line: 0.9 });
@@ -2770,9 +2776,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const melee = tactic.reach === "melee";
       // A course is charted by the stars: any hex in range, seen or not.
       // A blow by hand reaches whoever is in arm's length (no cliff between); a shot or a spell, further from above.
-      if (tactic.shape !== "line" && tactic.shape !== "cone") out.push({ hexes: melee ? inArm(tactic.range) : within(tactic.range, !tactic.chart, !tactic.chart), color: "#ffd23f", fill: 0.1, line: 0.8 });
+      if (tactic.shape !== "line" && tactic.shape !== "cone") out.push({ hexes: melee ? inArm(tactic.range) : within(tactic.range, !effectOf(tactic, "chart"), !effectOf(tactic, "chart")), color: "#ffd23f", fill: 0.1, line: 0.8 });
       // Round an ally (North Star): the ally under the pointer, or yourself.
-      const ally = tactic.northStar && hover ? unitFor(hover, "friend")?.id : undefined;
+      const ally = effectOf(tactic, "northStar") && hover ? unitFor(hover, "friend")?.id : undefined;
       const area = abilityArea(z, act, pick.id, hover ?? undefined, ally, leanIn(hover ?? undefined));
       if (area.length > 0) out.push({ hexes: area, color: "#ff6b6b", fill: 0.3, line: 0.9 });
       // The hex under the pointer lights only when a click there would aim at someone (or a crate) it can be used on,
@@ -2883,7 +2889,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   useEffect(() => layer.current?.setPath(moveTip && !moveTip.none ? moveTip.steps : []), [moveTip]);
   /** What to click next, for an ability aimed in two clicks (a blink). */
   const aimHint = (() => {
-    if (pick?.kind !== "ability" || !tacticNow(pick.id).blink) return null;
+    if (pick?.kind !== "ability" || !effectOf(tacticNow(pick.id), "blink")) return null;
     const first = pick.first ? state?.units.find((u) => u.id === pick.first)?.name : undefined;
     if (tacticNow(pick.id).shape === "self") return first ? `Taking ${first} (click yourself to go alone): pick where to go` : "Pick where to go alone, or an ally beside you to take along first";
     return first ? "Pick where to go after the blow, or yourself to stay" : "Pick an enemy beside you";
@@ -2929,7 +2935,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     })();
     layer.current?.setArc(aimed);
     // Charting a course: a compass rose glowing over the hex the mark would go on.
-    const charting = !!z && !!act && pick?.kind === "ability" && !!tacticNow(pick.id).chart && !!hover;
+    const charting = !!z && !!act && pick?.kind === "ability" && !!effectOf(tacticNow(pick.id), "chart") && !!hover;
     layer.current?.setCompass(charting ? { from: act!.pos, at: hover!, wrong: !!checkAbility(z!, act!, pick!.id, { at: hover! }) } : null);
   }, [z, act, pick, hover]);
 
@@ -3071,7 +3077,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const choose = (ability: string) => {
     const shape = tacticNow(ability).shape;
     // Something with nothing to aim goes off at once. A blink is aimed, at where to go; a creature called, at where it stands.
-    if ((shape === "self" && !tacticNow(ability).blink && !tacticNow(ability).summon) || shape === "adjacent" || shape === "burst") return use(ability);
+    if ((shape === "self" && !effectOf(tacticNow(ability), "blink") && !effectOf(tacticNow(ability), "callAlly")) || shape === "adjacent" || shape === "burst") return use(ability);
     setPick((p) => (p?.kind === "ability" && p.id === ability ? null : { kind: "ability", id: ability }));
   };
 
@@ -3124,11 +3130,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (!chosen && z && !dev.tool) {
       const tactic = pick?.kind === "ability" ? tacticNow(pick.id) : null;
       const atUnit = pick?.kind === "ability"
-        ? tactic!.blink ? !!tactic!.blink.carry || !pick.first : !tactic!.summon && (tactic!.shape === "single" || tactic!.shape === "chain" || tactic!.shape === "ally")
+        ? effectOf(tactic, "blink") ? !!effectOf(tactic, "blink")!.carry || !pick.first : !effectOf(tactic, "callAlly") && (tactic!.shape === "single" || tactic!.shape === "chain" || tactic!.shape === "ally")
         : pick?.kind === "common" && pick.what !== "jump";
       if (atUnit) {
         // (A blink that carries someone along takes an ally it could carry, or yourself to go alone; one that strikes takes an enemy.)
-        const suits = (u: Unit) => (tactic?.blink?.carry ? u.id === act.id || carriable(u) : want === "friend" ? u.side === act.side : u.side !== act.side && !u.down);
+        const suits = (u: Unit) => (effectOf(tactic, "blink")?.carry ? u.id === act.id || carriable(u) : want === "friend" ? u.side === act.side : u.side !== act.side && !u.down);
         const ids = unitsAt(z, pos).filter((u) => !u.lost && !state.dark?.includes(u.id) && suits(u)).map((u) => u.id);
         if (ids.length > 1) {
           // The menu hangs over their heads, so both of them stay in sight; by the pointer if they are not on screen.
@@ -3211,7 +3217,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       }
       return walkTo(pos);
     }
-    if (pick.kind === "ability" && tacticNow(pick.id).blink) {
+    if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "blink")) {
       const self = tacticNow(pick.id).shape === "self";
       const onSelf = pos.q === act.pos.q && pos.r === act.pos.r;
       if (self) {
@@ -3229,7 +3235,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     }
     if (pick.kind === "ability") {
       const shape = tacticNow(pick.id).shape;
-      if (tacticNow(pick.id).summon) return use(pick.id, { at: pos });
+      if (effectOf(tacticNow(pick.id), "callAlly")) return use(pick.id, { at: pos });
       if (shape === "blast" || shape === "line" || shape === "arc" || shape === "cone") return use(pick.id, { at: pos });
       // An ally ability goes only on an ally clicked (yourself among them, on your own hex): open ground is no one,
       // and the pick stays up to be aimed again.

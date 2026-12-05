@@ -14,7 +14,7 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
@@ -639,7 +639,7 @@ function blinkTo(ctx: Ctx, unit: Unit, to: HexPos, phase = false): void {
 }
 
 /**
- * Pickpocket: `take` gold (Tactic `steal.gold`, as the user grows it), at least 1, from an enemy whose pockets are not picked
+ * Pickpocket: `take` gold (its `steal` effect's `gold`, as the user grows it), at least 1, from an enemy whose pockets are not picked
  * yet. A stand-in shows it but banks none.
  */
 function pocket(ctx: Ctx, unit: Unit, target: Unit, take = 1): void {
@@ -690,14 +690,14 @@ function shapeHexes(state: ZoneState, spread: Spread, from: HexPos, at: HexPos):
  */
 export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: HexPos, target?: string, lean?: Lean): HexPos[] {
   const tactic = tacticFor(unit, ability);
-  if (tactic.constellation) return at ? constellationHexes(state, unit, at) : [];
-  if (tactic.newMoon) return litFoes(state, unit).map((u) => u.pos);
-  if (tactic.northStar) {
+  if (effectOf(tactic, "starStrike")) return at ? constellationHexes(state, unit, at) : [];
+  if (effectOf(tactic, "newMoon")) return litFoes(state, unit).map((u) => u.pos);
+  if (effectOf(tactic, "northStar")) {
     const ally = target ? unitById(state, target) : unit;
     return ally ? [ally.pos, ...hexNeighbors(ally.pos, state.map.grid)] : [];
   }
-  if (tactic.weather === "rain") return at ? rainHexes(state, unit.pos, at, lean) : [];
-  if (tactic.fortify) return at && !sameHex(at, unit.pos) ? wallHexes(state, unit.pos, at) : [];
+  if (effectOf(tactic, "weather")?.weather === "rain") return at ? rainHexes(state, unit.pos, at, lean) : [];
+  if (effectOf(tactic, "weather")?.weather === "wall") return at && !sameHex(at, unit.pos) ? wallHexes(state, unit.pos, at) : [];
   return spreadOn(state, tacticSpread(tactic), unit.pos, at, lean) ?? [];
 }
 
@@ -797,7 +797,6 @@ function spreadOn(state: ZoneState, shape: Spread | undefined, from: HexPos, at:
 
 /** The shape a hero's ability lands on, as its tactic says, if it is one of those every side's can take (Spread). */
 function tacticSpread(tactic: Tactic): Spread | undefined {
-  if (tactic.splash) return { shape: "cluster", size: tactic.splash.hexes };
   if (tactic.cluster) return { shape: "cluster", size: tactic.cluster };
   switch (tactic.shape) {
     case "blast":
@@ -859,7 +858,7 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     if (!target || target.down || target.side === unit.side) return "Pick an enemy.";
     if (unit.side === "hero" && !seenByHeroes(state, target)) return "It is too dark to make it out: bring a light, or get beside it.";
     // A blow and then away: where to is checked now, and nothing about the blow can take the hex.
-    return reachUnit(target) ?? (tactic.blink && aim.at ? blinkWrong(state, unit, aim.at, tactic.blink.range) : null);
+    return reachUnit(target) ?? (effectOf(tactic, "blink") && aim.at ? blinkWrong(state, unit, aim.at, effectOf(tactic, "blink")!.range) : null);
   }
   if (tactic.shape === "arc") {
     if (!aim.at || sameHex(aim.at, unit.pos)) return "Pick which way to swing.";
@@ -872,19 +871,19 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     return unit.side === "hero" && def.damage && cratesBeside(state, unit).length > 0 ? null : "No enemy is next to you.";
   }
   // A course is charted by the stars, not by sight: any hex in range will do, seen or not.
-  if (tactic.chart) {
+  if (effectOf(tactic, "chart")) {
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex to mark.";
     return hexDistance(unit.pos, aim.at) > tactic.range ? "Out of range." : null;
   }
   // The star goes on any hex in range and in sight; the chain runs from it.
-  if (tactic.constellation) {
+  if (effectOf(tactic, "starStrike")) {
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex for the star.";
-    return inReach(aim.at) ?? (constellationLinks(state, unit, aim.at).length > 0 ? null : `No ally of yours is within ${tactic.constellation.link} hexes of the star, in clear sight, to link to.`);
+    return inReach(aim.at) ?? (constellationLinks(state, unit, aim.at).length > 0 ? null : `No ally of yours is within ${CONSTELLATION.link} hexes of the star, in clear sight, to link to.`);
   }
   if (tactic.shape === "blast") {
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex.";
     // A wall goes up on open ground: the hex aimed at has to be one somebody could stand on.
-    if (tactic.fortify && (sameHex(aim.at, unit.pos) || !standable(state, aim.at) || state.units.some((u) => covers(u, aim.at!)))) return "There is no room to raise a wall there.";
+    if (effectOf(tactic, "weather")?.weather === "wall" && (sameHex(aim.at, unit.pos) || !standable(state, aim.at) || state.units.some((u) => covers(u, aim.at!)))) return "There is no room to raise a wall there.";
     return inReach(aim.at);
   }
   if (tactic.shape === "line" || tactic.shape === "cone") return aim.at && !sameHex(aim.at, unit.pos) ? null : "Pick a direction.";
@@ -893,19 +892,22 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     if (!target || target.side !== unit.side) return "Pick an ally.";
     return target.id === unit.id ? null : reachUnit(target);
   }
-  if (tactic.newMoon) return litFoes(state, unit).length > 0 ? null : "No enemy is lit by Guiding Light.";
-  if (tactic.taunt) return foesWithin(state, unit, tactic.taunt.range).length > 0 ? null : tactic.taunt.range === 1 ? "No enemy in the fight is beside you." : `No enemy in the fight is within ${tactic.taunt.range} hexes of you.`;
-  if (tactic.summon) {
+  if (effectOf(tactic, "newMoon")) return litFoes(state, unit).length > 0 ? null : "No enemy is lit by Guiding Light.";
+  const taunt = effectOf(tactic, "taunt");
+  if (taunt) return foesWithin(state, unit, taunt.range).length > 0 ? null : taunt.range === 1 ? "No enemy in the fight is beside you." : `No enemy in the fight is within ${taunt.range} hexes of you.`;
+  const summon = effectOf(tactic, "callAlly")?.call;
+  if (summon) {
     if (!state.encounter || !inFight(state, unit.id)) return "That is for a fight.";
     if (!aim.at || sameHex(aim.at, unit.pos) || !tileAt(state.map, aim.at)) return "Pick a hex to call it to.";
-    const many = SUMMON_CALLS[tactic.summon].length > 1;
-    return inReach(aim.at) ?? (summonSpots(state, unit, tactic.summon, aim.at) ? null : many ? "There is no room for them all there." : "There is nowhere for it to stand there.");
+    const many = SUMMON_CALLS[summon].length > 1;
+    return inReach(aim.at) ?? (summonSpots(state, unit, summon, aim.at) ? null : many ? "There is no room for them all there." : "There is nowhere for it to stand there.");
   }
-  if (tactic.blink) {
-    const wrong = blinkWrong(state, unit, aim.at, tactic.blink.range);
+  const blink = effectOf(tactic, "blink");
+  if (blink) {
+    const wrong = blinkWrong(state, unit, aim.at, blink.range);
     if (wrong || !aim.target || aim.target === unit.id) return wrong;
     const ally = unitById(state, aim.target);
-    if (!tactic.blink.carry || !ally || ally.side !== unit.side) return "Pick an ally beside you to take along.";
+    if (!blink.carry || !ally || ally.side !== unit.side) return "Pick an ally beside you to take along.";
     if (!close(ally.pos, unit.pos)) return `${ally.name} has to be beside you to come along.`;
     return carrySpot(state, unit, ally, aim.at!) ? null : `There is no room there for ${ally.name} to arrive.`;
   }
@@ -935,11 +937,10 @@ const rollHeal = (ctx: Ctx, unit: Unit, dice: RollRange, also: RollMod[] = []): 
   rollShown(ctx.rng, dice, extraOf(unit, "healing") + also.reduce((n, m) => n + m.n, 0), false, also);
 
 /**
- * What a blow of `tactic`'s adds against `victim` for a condition it has (Tactic `against`): its percentage of `base`,
+ * What a blow of `tactic`'s adds against `victim` for a condition it has (an `against` effect): its percentage of `base`,
  * rounded down, shown under the condition's name. Nothing when it has no such condition.
  */
-function againstMods(tactic: Pick<Tactic, "against">, victim: Unit, base: number): RollMod[] {
-  const a = tactic.against;
+function againstMods(a: Extract<Effect, { kind: "against" }> | undefined, victim: Unit, base: number): RollMod[] {
   if (!a || !has(victim, a.condition)) return [];
   const n = Math.floor((base * a.pct) / 100 + 1e-9);
   return n > 0 ? [{ name: CONDITION_INFO[a.condition].name, n }] : [];
@@ -947,12 +948,12 @@ function againstMods(tactic: Pick<Tactic, "against">, victim: Unit, base: number
 
 /**
  * `rolled` raised by what its blow adds against `victim` (againstMods), and by its share more for being made with
- * advantage (`edged`: Tactic `edgePct`), each a share of what it came to, shown with its other parts of the moment.
+ * advantage (`edged`: an `edge` effect's `pct`), each a share of what it came to, shown with its other parts of the moment.
  */
-function addAgainst(rolled: Rolled, against: Tactic["against"], edgePct: number | undefined, victim: Unit, edged = false): void {
+function addAgainst(rolled: Rolled, against: Extract<Effect, { kind: "against" }> | undefined, edgePct: number | undefined, victim: Unit, edged = false): void {
   const base = rolled.total;
   const edge = edged && edgePct ? Math.floor((base * edgePct) / 100 + 1e-9) : 0;
-  for (const m of [...againstMods({ against }, victim, base), ...(edge > 0 ? [{ name: "Advantage", n: edge }] : [])]) {
+  for (const m of [...againstMods(against, victim, base), ...(edge > 0 ? [{ name: "Advantage", n: edge }] : [])]) {
     rolled.plus += m.n;
     rolled.total += m.n;
     rolled.mods = [...(rolled.mods ?? []), m];
@@ -1203,7 +1204,7 @@ export function crateBlow(state: ZoneState, unit: Unit, crateId: string): string
 export function previewAttack(state: ZoneState, unit: Unit, ability: string, target: Unit): { chance: number; bonus: number; vs: number; adv: -1 | 0 | 1; notes: string[] } | null {
   const def = ABILITIES[ability];
   const tactic = tacticFor(unit, ability);
-  if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || tactic.overwhelm || tactic.sure || tactic.bind || tactic.chainSave || tactic.saved) return null;
+  if (!def || !["single", "chain", "adjacent", "arc"].includes(tactic.shape) || effectOf(tactic, "overwhelm") || tactic.lands || effectOf(tactic, "bind")) return null;
   const c = attackContext(state, unit, target, { melee: tactic.reach === "melee", harmless: !def.damage });
   const bonus = HERO_ROLLS.toHit + (tactic.toHit ?? 0) + c.mods;
   const vs = defenceOf(target, state);
@@ -1259,22 +1260,22 @@ const onHexes = (tactic: Tactic): Reach => ({ kind: "hexes", spread: tacticSprea
 const onSelf = (): Reach => ({ kind: "self" });
 
 const ABILITY_KINDS: readonly AbilityKind[] = [
-  { id: "weather", is: (t) => !!t.weather, reach: (t) => ({ kind: "hexes", spread: t.weather === "rain" ? "rain" : t.fortify ? "wall" : tacticSpread(t) }) },
-  { id: "splash", is: (t) => !!t.splash, reach: onHexes },
-  { id: "summon", is: (t) => !!t.summon, reach: onSelf },
-  { id: "chart", is: (t) => !!t.chart, reach: onSelf },
-  { id: "constellation", is: (t) => !!t.constellation, reach: () => ({ kind: "hexes", spread: "stars" }) },
-  { id: "newMoon", is: (t) => !!t.newMoon, reach: onSelf },
-  { id: "redSky", is: (t) => !!t.redSky, reach: onHexes },
-  { id: "unholy", is: (t) => !!t.unholy, reach: onHexes },
+  { id: "weather", is: (t) => !!effectOf(t, "weather"), reach: (t) => ({ kind: "hexes", spread: effectOf(t, "weather")?.weather === "rain" ? "rain" : effectOf(t, "weather")?.weather === "wall" ? "wall" : tacticSpread(t) }) },
+  { id: "splash", is: (t) => !!effectOf(t, "mendSplash"), reach: onHexes },
+  { id: "summon", is: (t) => !!effectOf(t, "callAlly"), reach: onSelf },
+  { id: "chart", is: (t) => !!effectOf(t, "chart"), reach: onSelf },
+  { id: "constellation", is: (t) => !!effectOf(t, "starStrike"), reach: () => ({ kind: "hexes", spread: "stars" }) },
+  { id: "newMoon", is: (t) => !!effectOf(t, "newMoon"), reach: onSelf },
+  { id: "redSky", is: (t) => !!effectOf(t, "mark"), reach: onHexes },
+  { id: "unholy", is: (t) => !!effectOf(t, "unholy"), reach: onHexes },
   { id: "single", is: (t) => t.shape === "single", reach: (t) => ({ kind: "single", range: t.range, melee: t.reach === "melee" }) },
   // Foes only (decision R6): an ability catches its user's own side only where it says it does.
-  { id: "sweep", is: (t) => !!t.sweep, reach: (t) => ({ kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
+  { id: "sweep", is: (t) => !!effectOf(t, "sweep"), reach: (t) => ({ kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
   { id: "adjacent", is: (t) => t.shape === "adjacent", reach: (t) => ({ kind: "adjacent", melee: t.reach === "melee" }) },
   { id: "arc", is: (t) => t.shape === "arc", reach: (t) => ({ kind: "arc", melee: t.reach === "melee" }) },
   { id: "chain", is: (t) => t.shape === "chain", reach: (t) => ({ kind: "chain", range: t.range, jumps: t.jumps ?? 0, melee: t.reach === "melee" }) },
   { id: "area", is: (t) => t.shape === "blast" || t.shape === "burst" || t.shape === "line" || t.shape === "cone", reach: (t) => (t.shape === "burst" ? { kind: "around", range: t.radius ?? 1, ...(t.sight ? { sight: true } : {}) } : { kind: "spread", spread: tacticSpread(t), catches: "foes" }) },
-  { id: "blink", is: (t) => !!t.blink, reach: onSelf },
+  { id: "blink", is: (t) => !!effectOf(t, "blink"), reach: onSelf },
   { id: "support", is: () => true, reach: (t) => (t.shape === "ally" ? { kind: "ally", range: t.range } : { kind: "self" }) },
 ];
 
@@ -1288,8 +1289,9 @@ export function abilityChecks(ability: string): { toHit: boolean; save: boolean 
   const def = ABILITIES[ability];
   const t = tacticOf(ability);
   const kind = ABILITY_KINDS.find((k) => k.is(t))?.id;
-  const toHit = (kind === "single" && !t.bind && !t.sure && !t.steal && !t.saved) || kind === "adjacent" || kind === "arc" || (kind === "chain" && !t.chainSave);
-  const save = !!savesAgainst(def?.saveOr, def?.bySave) || !!t.saved || kind === "area" || kind === "sweep" || (kind === "chain" && !!t.chainSave) || !!(t.bind || t.knockSave || t.guideSave || t.drowns || t.goad);
+  const has = (k: Effect["kind"]) => !!effectOf(t, k);
+  const toHit = (kind === "single" && !has("bind") && !t.lands && !has("steal")) || kind === "adjacent" || kind === "arc" || (kind === "chain" && t.lands !== "save");
+  const save = !!savesAgainst(def?.saveOr, def?.bySave) || t.lands === "save" || kind === "area" || kind === "sweep" || !!(has("bind") || effectOf(t, "push")?.save || effectOf(t, "guide")?.save || has("drown") || has("goad"));
   return { toHit, save };
 }
 
@@ -1844,7 +1846,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         const push = effectOf(spec, "push");
         landArea(ctx, user, n, victims, {
           dice,
-          more: (victim) => [...(vsWet && has(victim, "wet") ? [{ name: "Wet", n: vsWet.n }] : []), ...againstMods({ against }, victim, dice.total)],
+          more: (victim) => [...(vsWet && has(victim, "wet") ? [{ name: "Wet", n: vsWet.n }] : []), ...againstMods(against, victim, dice.total)],
           after: (victim, how) => {
             if (!gotThrough(how)) return;
             // Moonlight: whoever fails to brace is lit.
@@ -1949,7 +1951,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         const dice = rollDamage(ctx, user, n.dice);
         const reached = chain.filter((u) => !u.down);
         const against = effectOf(spec, "against");
-        landArea(ctx, user, n, reached, { dice, more: (victim) => againstMods({ against }, victim, dice.total) });
+        landArea(ctx, user, n, reached, { dice, more: (victim) => againstMods(against, victim, dice.total) });
         return reached.length > 0;
       }
       // A weak hit or a miss breaks the chain: it goes no further than the foe that dodged it.

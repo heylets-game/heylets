@@ -13,6 +13,7 @@ import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, ty
 import { SMUGGLED, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
 import { SCALE_RATES, STAT_GROWTH, rangeFor, statOf, type RollRange, type ScaleRate } from "./rules";
 import type { GroundPower, Landed, Unit } from "./types";
+import { effectOf, type Effect } from "./spec";
 import { GROUND } from "./surfaces";
 
 /** What an ability's number can grow with: one of the user's stats, or their level. */
@@ -26,13 +27,16 @@ export type ScaleBy = ScaleSource | Partial<Record<ScaleSource, number>>;
 
 /** A tactic's own numbers, by name. */
 type NumberKeys<T> = { [K in keyof T & string]-?: NonNullable<T[K]> extends number ? K : never }[keyof T & string];
-/** The numbers inside a tactic's parts, as "part.number" ("ward.shield", "rally.rounds"). Lists (`scales`) are left out. */
+/** The numbers inside a tactic's parts, as "part.number" ("ground.dc"). Lists (`scales`) are left out. */
 type PartNumbers<T> = {
   [K in keyof T & string]-?: NonNullable<T[K]> extends number | readonly unknown[] ? never : NonNullable<T[K]> extends object ? `${K}.${NumberKeys<NonNullable<T[K]>>}` : never;
 }[keyof T & string];
 
-/** A number in an ability's tactic that can grow: "range", "radius", "cooldown", "ward.shield", "hide.rounds"… */
-export type TacticNumber = NumberKeys<Tactic> | PartNumbers<Tactic>;
+/** The numbers of what an ability does, as "kind.number" ("brace.shield", "hide.rounds"): its effects' (spec.ts Effect). */
+type EffectNumbers<E> = E extends { kind: infer K extends string } ? `${K}.${NumberKeys<E>}` : never;
+
+/** A number in an ability's tactic that can grow: "range", "radius", "cooldown", "ground.dc", or one of its effects' ("brace.shield", "hide.rounds")… */
+export type TacticNumber = NumberKeys<Tactic> | PartNumbers<Tactic> | EffectNumbers<Effect>;
 
 /**
  * Which of an ability's numbers grows: its damage (its AbilityDef `damage`, and with it what
@@ -108,8 +112,8 @@ export function defaultScales(def: Pick<AbilityDef, "stat" | "damage" | "heal">,
   if (!by) return [];
   const share = (what: ScaledNumber): AbilityScale => ({ what, by, share: STAT_GROWTH });
   const out: AbilityScale[] = [];
-  if (def.damage || tactic.spray) out.push(share("damage"));
-  if (def.heal || tactic.ripple) out.push(share("heal"));
+  if (def.damage || effectOf(tactic, "spray")) out.push(share("damage"));
+  if (def.heal || effectOf(tactic, "ripple")) out.push(share("heal"));
   return out;
 }
 
@@ -176,10 +180,20 @@ export function scalesOf(ability: string): readonly AbilityScale[] {
   return out;
 }
 
-/** A tactic's number at `path` ("range", "ward.shield"), or undefined if it has none there. */
+/**
+ * Where a path's part is: the tactic's own part of that name (its `ground`), else its effect of that kind (spec.ts
+ * Effect), else undefined.
+ */
+function partAt(tactic: Tactic, part: string): unknown {
+  const own = (tactic as unknown as Record<string, unknown>)[part];
+  if (own !== undefined && part !== "effects") return own;
+  return tactic.effects?.find((e) => e.kind === part);
+}
+
+/** A tactic's number at `path` ("range", "ground.dc", "brace.shield"), or undefined if it has none there. */
 function numberAt(tactic: Tactic, path: TacticNumber): number | undefined {
   const [part, key] = path.split(".");
-  const at = (tactic as unknown as Record<string, unknown>)[part];
+  const at = partAt(tactic, part);
   // A part the tactic has counts a number it leaves out as 0 (a `ground` with only its damage set grows its `dc` too).
   const n = key === undefined ? at : at && typeof at === "object" ? ((at as Record<string, unknown>)[key] ?? 0) : undefined;
   return typeof n === "number" ? n : undefined;
@@ -188,6 +202,8 @@ function numberAt(tactic: Tactic, path: TacticNumber): number | undefined {
 /** `tactic` with the number at `path` set to `n`: a copy, the shared tactic and its parts left as they are. */
 function withNumber(tactic: Tactic, path: TacticNumber, n: number): Tactic {
   const [part, key] = path.split(".");
+  if (key !== undefined && (tactic as unknown as Record<string, unknown>)[part] === undefined && tactic.effects?.some((e) => e.kind === part))
+    return { ...tactic, effects: tactic.effects.map((e) => (e.kind === part ? ({ ...e, [key]: n } as Effect) : e)) };
   const out = { ...tactic } as unknown as Record<string, unknown>;
   out[part] = key === undefined ? n : { ...(out[part] as Record<string, unknown>), [key]: n };
   return out as unknown as Tactic;
@@ -248,13 +264,13 @@ function grownBase(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, what: "
 /**
  * The range `unit` hurts with, with `def`, from `base` (the ability's own base damage when not given; a Water Burst's
  * spray, say, when it is): grown as the ability grows its damage, by `share` of that growth (all of it unless said: a
- * spray gets what Tactic `besideGrowth` says), and only then made into a range.
+ * spray gets what its `spray` or `ripple` effect's `growth` says), and only then made into a range.
  */
 export const damageRange = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, base = def.damage ?? 0, share = 1): RollRange => rangeFor(grownBase(unit, def, "damage", base, share));
 
 /**
  * The number a heal's range is made from, `heal` (the ability's own base when not given) grown as the ability grows its
- * heals, by `share` of that growth (all of it unless said: a Clarion Call's ripple gets half, Tactic `besideGrowth`).
+ * heals, by `share` of that growth (all of it unless said: a Clarion Call's ripple gets half, its `spray` or `ripple` effect's `growth`).
  */
 export const healAmount = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, heal = def.heal ?? 0, share = 1): number => grownBase(unit, def, "heal", heal, share);
 
@@ -342,7 +358,7 @@ export function throwableFor(unit: Pick<Unit, "stats" | "level">, def: Throwable
   };
 }
 
-/** The HP `caller` adds to a creature they call (Tactic `calls` `grows`), rounded down. */
+/** The HP `caller` adds to a creature they call (a `callAlly` effect's `calls` `grows`), rounded down. */
 export const summonHp = (caller: Pick<Unit, "stats" | "level">, grows: readonly AbilityScale[] | undefined, base = 0): number => Math.max(0, Math.floor(grown(grows ?? [], "hp", caller, base) - base + 1e-9));
 
 /** The stats a list of scales reads, in order, level left out. */
@@ -351,7 +367,7 @@ const statsIn = (scales: readonly AbilityScale[] | undefined): StatKey[] =>
 
 /**
  * Every stat an ability grows with, its own stat first: what its scales read (scalesOf), the stats a summon passes
- * to what it calls and grows it by (Tactic `calls`), and what a smuggled fire bomb grows with (Tactic `smuggle`:
+ * to what it calls and grows it by (a `callAlly` effect's `calls`), and what a smuggled fire bomb grows with (a `smuggle` effect:
  * THROWABLES[SMUGGLED] `scales`). What its line shows a player. None for one that grows with nothing.
  */
 export function abilityStats(ability: string): StatKey[] {
@@ -359,8 +375,8 @@ export function abilityStats(ability: string): StatKey[] {
   const all = [
     ...(ABILITIES[ability]?.stat ? [ABILITIES[ability].stat!] : []),
     ...statsIn(scalesOf(ability)),
-    ...Object.values(tactic.calls ?? {}).flatMap((c) => [...(c?.passes ?? []), ...statsIn(c?.grows)]),
-    ...(tactic.smuggle ? statsIn(THROWABLES[SMUGGLED].scales) : []),
+    ...Object.values(effectOf(tactic, "callAlly")?.calls ?? {}).flatMap((c) => [...(c?.passes ?? []), ...statsIn(c?.grows)]),
+    ...(effectOf(tactic, "smuggle") ? statsIn(THROWABLES[SMUGGLED].scales) : []),
   ];
   return [...new Set(all)];
 }

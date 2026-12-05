@@ -1,3 +1,4 @@
+import { effectOf } from "./spec";
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { ABILITIES } from "../content";
@@ -8,14 +9,14 @@ import { TACTICS, tacticOf } from "./kit";
 import { tacticFor } from "./abilityscale";
 import type { ZoneEvent } from "./types";
 
-// A wave or blast that does more to one who is Wet (Tactic `vsWet`) shows it with that one's dice, as a part of the
+// A wave or blast that does more to one who is Wet (a `vsWet` effect) shows it with that one's dice, as a part of the
 // moment, and the dice add up to what they took.
 
 describe("a wave that does more to the Wet", () => {
   it("shows a Wet victim's extra as a part of their dice, and does the same damage as before", () => {
     // No ability in the book sweeps with `vsWet` just now, so this one is made up for the test.
     ABILITIES.test_wave = { ...ABILITIES.tidal_wave, id: "test_wave" };
-    TACTICS.test_wave = { ...TACTICS.tidal_wave, vsWet: 3 };
+    TACTICS.test_wave = { ...TACTICS.tidal_wave, effects: [...(TACTICS.tidal_wave.effects ?? []), { kind: "vsWet", n: 3 }] };
     try {
       let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
       state.aiOff = true;
@@ -47,8 +48,8 @@ describe("a wave that does more to the Wet", () => {
 
 describe("Shock does a share more to the Wet", () => {
   it("a flat 20% more, whatever the Dexterity, shown as Wet with its dice", () => {
-    expect(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 20, wis: 5 }, level: 3 }, "shock").against).toEqual({ condition: "wet", pct: 20 });
-    expect(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 0, wis: 5 }, level: 3 }, "shock").against?.pct).toBe(tacticOf("shock").against?.pct);
+    expect(effectOf(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 20, wis: 5 }, level: 3 }, "shock"), "against")).toEqual({ kind: "against", condition: "wet", pct: 20 });
+    expect(effectOf(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 0, wis: 5 }, level: 3 }, "shock"), "against")?.pct).toBe(effectOf(tacticOf("shock"), "against")?.pct);
     let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
     state.aiOff = true;
     const ann = standHero(state, "ann", at(4, 6), { classId: "devops_mage", level: 3, abilities: ["shock"], items: {} });

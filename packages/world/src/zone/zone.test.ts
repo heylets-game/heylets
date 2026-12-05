@@ -1,3 +1,4 @@
+import { effectOf } from "./spec";
 import { describe, expect, it } from "vitest";
 import { GRID, at, fails, flatBoard, has, inAFight, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
@@ -3308,7 +3309,7 @@ describe("the Paladin's class abilities", () => {
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "bolster" }, events);
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - ACTION_AP });
     // 10, and 1 more for every 4 of her Vitality and Wisdom together.
-    const size = tacticFor(unit(state, "ann"), "bolster").shield!.shield;
+    const size = effectOf(tacticFor(unit(state, "ann"), "bolster"), "shieldAllies")!.shield;
     expect(size).toBe(BOLSTER.shield + Math.floor((statOf(unit(state, "ann"), "vit") + statOf(unit(state, "ann"), "wis")) / 4));
     // The event says how big the shield is, for the bars to show it as the fight is played out.
     expect(events.filter((e) => e.t === "condition" && e.kind === "bolstered").map((e) => e.t === "condition" && [e.target, e.amount])).toEqual([["ann", size], ["bo", size]]);
@@ -3793,7 +3794,7 @@ describe("the Rogue's class abilities", () => {
       const hit = first.events.some((e) => e.t === "hit" && e.target === dummy && !e.dice?.weak);
       const gold = first.effects.filter((e) => e.type === "grant").map((e) => e.gold);
       // About an enemy's gold, grown by her Dexterity and Agility.
-      expect(gold).toEqual(hit ? [tacticFor(unit(state, "ann"), "pickpocket").steal!.gold] : []);
+      expect(gold).toEqual(hit ? [effectOf(tacticFor(unit(state, "ann"), "pickpocket"), "steal")!.gold] : []);
       if (!hit) {
         missed += 1;
         continue;
@@ -3819,7 +3820,7 @@ describe("the Rogue's class abilities", () => {
     const s = step(state, use("pickpocket", { target: dummy }));
     expect(s.events.some((e) => e.t === "roll")).toBe(false);
     expect(unit(s.state, dummy).hp).toBe(hp);
-    expect(s.effects).toEqual([{ type: "grant", heroId: "ann", xp: 0, resources: {}, gold: tacticFor(unit(state, "ann"), "pickpocket").steal!.gold }]);
+    expect(s.effects).toEqual([{ type: "grant", heroId: "ann", xp: 0, resources: {}, gold: effectOf(tacticFor(unit(state, "ann"), "pickpocket"), "steal")!.gold }]);
     expect(has(s.state, "ann", "invisible")).toBe(true);
   });
 
@@ -4174,7 +4175,7 @@ describe("the Druid's class abilities", () => {
     const wet = stepCost(paint(structuredClone(state), "water", [ahead]), turtle, from, ahead).cost;
     expect(turtle.waterStep).toBe(SEA_TURTLE.move / (SEA_TURTLE.move + SEA_TURTLE.swim!));
     expect(wet).toBe(dry / 2);
-    expect(TACTICS.turtle_bite.wading).toBeUndefined();
+    expect(effectOf(TACTICS.turtle_bite, "wading")).toBeUndefined();
   });
 
   it("Summon Sea Turtle: only in a fight, in reach, on open ground; a second sends the first away", () => {
@@ -4271,7 +4272,7 @@ describe("the Bard's shanties", () => {
     let { state, dummy } = party();
     const before = { ann: hitMods(state, "ann", dummy), bo: hitMods(state, "bo", dummy), cy: hitMods(state, "cy", dummy) };
     // Its +2, and what the Bard grows it by (carried on the song).
-    const lift = SHANTY.lively.hit + (tacticFor(unit(state, "ann"), "lively_shanty").song?.hit ?? 0);
+    const lift = SHANTY.lively.hit + (effectOf(tacticFor(unit(state, "ann"), "lively_shanty"), "shanty")?.song?.hit ?? 0);
     state = must(state, sing("lively_shanty"));
     expect(hitMods(state, "ann", dummy)).toBe(before.ann + lift);
     expect(hitMods(state, "bo", dummy)).toBe(before.bo + lift);
@@ -4334,7 +4335,7 @@ describe("the Bard's shanties", () => {
     let { state } = party();
     const before = { ann: defenceOf(unit(state, "ann"), state), bo: defenceOf(unit(state, "bo"), state), cy: defenceOf(unit(state, "cy"), state) };
     // Its +2, and what the Bard grows it by (carried on the song).
-    const lift = SHANTY.dour.defence + (tacticFor(unit(state, "ann"), "dour_shanty").song?.defence ?? 0);
+    const lift = SHANTY.dour.defence + (effectOf(tacticFor(unit(state, "ann"), "dour_shanty"), "shanty")?.song?.defence ?? 0);
     state = must(state, sing("dour_shanty"));
     expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + lift);
     expect(defenceOf(unit(state, "cy"), state)).toBe(before.cy);
@@ -4427,7 +4428,7 @@ describe("the Bard's shanties", () => {
     const alone = strike(false, seed);
     const sung = strike(true, seed);
     // What one voice adds: CHORUS_PCT of its base, grown by the Bard's Agility.
-    const voice = tacticFor(unit(party().state, "ann"), "chorus").chorus!;
+    const voice = effectOf(tacticFor(unit(party().state, "ann"), "chorus"), "chorus")!.n;
     expect(Math.abs(sung.amount - alone.amount - voice)).toBeLessThan(1);
     expect(sung.events.some((e) => e.t === "hit" && e.target === "bo")).toBe(false);
     expect(sung.state.units.find((u) => u.id === sung.foe)!.conditions.some((c) => c.kind === "slowed")).toBe(true);
@@ -4734,7 +4735,7 @@ describe("the Warden's wall", () => {
     expect(ABILITIES.against_the_waves.name).toBe("Endure");
     // 5, and 1 more for every 4 of her Vitality.
     const own = ENDURE.shield + Math.floor(unit(state, "ann").stats!.vit / 4);
-    expect(tacticFor(unit(state, "ann"), "against_the_waves").shield?.shield).toBe(own);
+    expect(effectOf(tacticFor(unit(state, "ann"), "against_the_waves"), "shieldAllies")?.shield).toBe(own);
     state = must(state, use("against_the_waves"));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
     expect(unit(state, "ann").cooldowns.against_the_waves).toBe(3);
@@ -4859,7 +4860,7 @@ describe("the Warden's wall", () => {
 
   it("Bulwark Strike: an Action, 2 turns to wait; shields first, on top of what is there, then hits harder for the shield, up to its highest roll", () => {
     // The shield it gives first: 5% more for each point of her Vitality.
-    const own = tacticFor(unit(party().state, "ann"), "bulwark_strike").bulwark!.shield;
+    const own = effectOf(tacticFor(unit(party().state, "ann"), "bulwark_strike"), "brace")!.shield;
     expect(own).toBe(Math.floor(BULWARK.shield * (1 + STAT_GROWTH * unit(party().state, "ann").stats!.vit) + 1e-9));
     const blow = (shield: number) => {
       for (let seed = 1; seed < 60; seed++) {
@@ -5235,9 +5236,9 @@ describe("Mage weapons", () => {
     for (const id of ["shock", "mend", "slicing_wind", "winds_blessing", "waterbolt"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(tacticOf("lightning_strike").cooldown).toBe(2);
     // Lightning hits harder on the Wet, and a Waterbolt leaves them Wet.
-    expect(tacticOf("shock").against).toEqual({ condition: "wet", pct: 20 });
-    expect(tacticOf("lightning_strike").against).toEqual({ condition: "wet", pct: 20 });
-    expect(tacticOf("waterbolt").surface?.kind).toBe("water");
+    expect(effectOf(tacticOf("shock"), "against")).toEqual({ kind: "against", condition: "wet", pct: 20 });
+    expect(effectOf(tacticOf("lightning_strike"), "against")).toEqual({ kind: "against", condition: "wet", pct: 20 });
+    expect(effectOf(tacticOf("waterbolt"), "ground")?.surface).toBe("water");
     expect(ABILITIES.lightning_strike.saveOr).toEqual({ effect: "stunned", turns: 1 });
     expect(tacticOf("mend").cost).toBe(ACTION_AP);
     expect(tacticOf("winds_blessing").cost).toBe(BONUS_AP);
@@ -5296,7 +5297,7 @@ describe("Rogue weapons", () => {
     for (const id of ["stab", "bow_shot", "take_aim", "tear", "snag"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(tacticOf("eviscerate").cooldown).toBe(3);
     expect(tacticOf("take_aim").cost).toBe(BONUS_AP);
-    expect(tacticOf("stab").edgePct).toBe(20);
+    expect(effectOf(tacticOf("stab"), "edge")?.pct).toBe(20);
     expect(ABILITIES.tear.saveOr).toEqual({ effect: "bleeding" });
     expect(ABILITIES.snag.saveOr).toEqual({ effect: "slowed", turns: 2 });
   });
@@ -5645,7 +5646,7 @@ describe("Bard weapons", () => {
     const own = damageRange(unit(after.state, "ann"), ABILITIES.dissonance);
     expect(blow.dice).toMatchObject(own);
     const rally = blow.dice.mods?.find((m) => m.name === "Rallied")?.n ?? 0;
-    const pct = tacticFor(unit(after.state, "ann"), "hornpipe").rally!.pct;
+    const pct = effectOf(tacticFor(unit(after.state, "ann"), "hornpipe"), "rally")!.pct;
     expect(rally).toBe(Math.max(RALLY.atLeast, Math.floor(((blow.dice.total - rally) * pct) / 100 + 1e-9)));
     expect(blow.dice.plus).toBe(rally + (blow.dice.crit ?? 0));
   });
@@ -5826,7 +5827,7 @@ describe("Warden weapons", () => {
     const wet = paint(structuredClone(state), "water", [unit(state, "ann").pos]);
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
     expect(unit(state, "ann").conditions.some((c) => c.kind === "guarded")).toBe(false);
-    const grownGuard = tacticFor(unit(state, "ann"), "raise_guard").shield!;
+    const grownGuard = effectOf(tacticFor(unit(state, "ann"), "raise_guard"), "shieldAllies")!;
     expect(grownGuard.shield).toBe(Math.floor(AGAINST_WAVES.shield * (1 + STAT_GROWTH * unit(state, "ann").stats!.vit) + 1e-9));
     expect(shieldOf(unit(state, "ann"))).toBe(grownGuard.shield);
     const soaked = must(wet, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
@@ -6020,7 +6021,8 @@ describe("Ship's guns", () => {
 
   it("reach as they say: the pistol 6 hexes, the harpoon 6, the barbed line 3, the whip and butt only beside you", () => {
     expect(TACTICS.pistol_shot).toMatchObject({ reach: "ranged", range: 6 });
-    expect(TACTICS.harpoon_shot).toMatchObject({ reach: "ranged", range: 6, pull: 2, cooldown: 3 });
+    expect(TACTICS.harpoon_shot).toMatchObject({ reach: "ranged", range: 6, cooldown: 3 });
+    expect(effectOf(TACTICS.harpoon_shot, "pull")?.hexes).toBe(2);
     expect(TACTICS.barbed_line).toMatchObject({ reach: "ranged", range: 3 });
     expect(TACTICS.pistol_whip).toMatchObject({ reach: "melee", cost: BONUS_AP });
     expect(TACTICS.butt_stroke).toMatchObject({ reach: "melee" });

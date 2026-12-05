@@ -10,7 +10,7 @@ import type { AbilityDef, Inflict } from "../content";
 import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
-import type { SummonCall, Tactic } from "./kit";
+import type { ShantySong, SummonCall, SummonCalls, Tactic } from "./kit";
 import type { Condition, FieldKind, ShantyKind, SurfaceKind, WeatherKind } from "./types";
 import type { StatKey } from "@gantt-quest/core";
 
@@ -90,7 +90,7 @@ export type Landing =
 export type Effect =
   /** Left on its user once it has landed (AbilityDef `selfEffect`). */
   | { kind: "self"; inflict: Inflict }
-  /** Its user may move `hexes` more this turn once it is done (Tactic `stride`). */
+  /** Its user may move `hexes` more this turn once it is done (a `stride` effect). */
   | { kind: "stride"; hexes: number }
   /** A shield its user sets before the blow, which counts toward it (a Bulwark Strike's, a Sturdy Blow's). */
   | { kind: "brace"; shield: number }
@@ -172,7 +172,7 @@ export type Effect =
   /** Every lit foe struck by one roll of its damage, the lights put out first (New Moon: stars.ts litFoes). */
   | { kind: "newMoon" }
   /** Help called to the hex aimed at (summon.ts summonCall). */
-  | { kind: "callAlly"; call: SummonCall; calls?: Tactic["calls"] }
+  | { kind: "callAlly"; call: SummonCall; calls?: SummonCalls }
   /** A course charted to the hex aimed at, for `rounds`: the mark, and movement toward it for its user's side. */
   | { kind: "chart"; rounds: number }
   /** Healed by its user's heal (Numbers `healAmount`), `wet` more standing in water; `echo`: the same heal again as their next `echo` turns start. */
@@ -194,7 +194,7 @@ export type Effect =
   /** Coral Armor on the one it is for. */
   | { kind: "coralArmor"; rounds: number; defence: number; thorns: number }
   /** A shanty struck up by its user (song.ts), what it does for those who join it as `song`. */
-  | { kind: "shanty"; shanty: ShantyKind; song?: Tactic["song"] }
+  | { kind: "shanty"; shanty: ShantyKind; song?: ShantySong }
   /** A condition round its user (`heal`: what it heals by). */
   | { kind: "aura"; condition: Condition; rounds: number; heal?: number }
   /** Inspired, for `uses` rolls. */
@@ -233,88 +233,49 @@ export const dashes = (spec: { readonly reach: Reach }): boolean => spec.reach.k
 export const leapsAt = (spec: { readonly reach: Reach }): boolean => spec.reach.kind === "single" && !!spec.reach.leap;
 
 /** The effect of `kind` an ability has (its spec, or an enemy's as written), if it has one. */
-export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: readonly Effect[] } | undefined, kind: K): Extract<Effect, { kind: K }> | undefined =>
+export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: readonly Effect[] } | null | undefined, kind: K): Extract<Effect, { kind: K }> | undefined =>
   spec?.effects?.find((e): e is Extract<Effect, { kind: K }> => e.kind === kind);
 
 /**
+ * The order an ability's effects are kept in, whatever order its data writes them in: what comes before the blow and in
+ * place of one, what the moment adds to it, what a blow that gets through does, what it does once it has landed, the
+ * one-offs, what it does for its own side, and last what it does to its user. Two effects of a kind keep their order.
+ */
+export const EFFECT_ORDER: readonly Effect["kind"][] = [
+  "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
+  "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
+  "push", "pull", "steal", "inspire", "curse", "blink",
+  "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
+  "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind",
+  "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+  "self", "stride",
+];
+const ORDER_AT = new Map(EFFECT_ORDER.map((k, i) => [k, i]));
+
+/** The effects that move someone: with the stat of the ability that does it, which a contest of it, or its knock, grows with. */
+const MOVED_BY_STAT: ReadonlySet<Effect["kind"]> = new Set(["overwhelm", "sweep", "push", "pull"]);
+
+/**
  * A hero's ability, as a spec: built for each use, from the hero's own tactic (grown: abilityscale.ts tacticFor), and
- * reaching as `reach` says.
+ * reaching as `reach` says. Its effects are its tactic's, with its AbilityDef's own (a `drain`, a `selfEffect`, the
+ * `stat` what it moves someone with goes by), in EFFECT_ORDER.
  */
 export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): AbilitySpec {
-  const t = tactic;
-  const effects: Effect[] = [];
-  // Before the blow, and in place of one.
-  if (t.bulwark) effects.push({ kind: "brace", shield: t.bulwark.shield });
-  if (t.ward) effects.push({ kind: "brace", shield: t.ward.shield });
-  if (t.overwhelm) effects.push({ kind: "overwhelm", hexes: t.overwhelm.hexes, stun: t.overwhelm.stun, ...(def.stat ? { stat: def.stat } : {}) });
-  if (t.bind) effects.push({ kind: "bind", slowed: t.bind.slowed, stunned: t.bind.stunned });
-  // What the moment adds to the blow.
-  if (t.vsWet) effects.push({ kind: "vsWet", n: t.vsWet });
-  if (t.edge || t.edgePct) effects.push({ kind: "edge", ...(t.edge ? { n: t.edge } : {}), ...(t.edgePct ? { pct: t.edgePct } : {}) });
-  if (t.wading) effects.push({ kind: "wading", n: t.wading });
-  if (t.against) effects.push({ kind: "against", condition: t.against.condition, pct: t.against.pct });
-  if (t.bulwark) effects.push({ kind: "bulwark", perShield: t.bulwark.perShield, upTo: t.bulwark.upTo });
-  if (def.drain) effects.push({ kind: "drain", drain: def.drain });
-  // On a blow that gets through.
-  if (t.guide) effects.push({ kind: "guide", turns: t.guide, ...(t.guideSave ? { save: true } : {}) });
-  if (t.drowns) effects.push({ kind: "drown", n: t.drowns });
-  if (t.goad) effects.push({ kind: "goad", rounds: t.goad });
-  if (t.kindleLit) effects.push({ kind: "kindle", tick: t.kindleLit });
-  if (t.spray) effects.push({ kind: "spray", share: t.spray, ...(t.besideGrowth !== undefined ? { growth: t.besideGrowth } : {}) });
-  if (t.ignites) effects.push({ kind: "ignite" });
-  if (t.weather) effects.push({ kind: "weather", weather: t.weather });
-  if (t.redSky) effects.push({ kind: "mark", condition: "red_sky", rounds: t.redSky.rounds });
-  if (t.unholy) effects.push({ kind: "unholy", water: t.unholy.water, fire: t.unholy.fire });
-  if (t.splash) effects.push({ kind: "mendSplash", water: t.splash.water });
-  if (t.chorus) effects.push({ kind: "chorus", n: t.chorus });
-  if (t.sweep) effects.push({ kind: "sweep", ...(def.stat ? { stat: def.stat } : {}) });
-  if (t.surface) effects.push({ kind: "ground", surface: t.surface.kind, rounds: t.surface.rounds, ...(t.surface.self ? { underUser: true } : {}) });
-  // Once it has landed.
-  if (t.knockback) effects.push({ kind: "push", hexes: t.knockback, ...(t.knockSave ? { save: true } : {}), ...(def.stat ? { stat: def.stat } : {}) });
-  if (t.pull) effects.push({ kind: "pull", hexes: t.pull, ...(def.stat ? { stat: def.stat } : {}) });
-  if (t.steal) effects.push({ kind: "steal", gold: t.steal.gold });
-  if (t.inspire) effects.push({ kind: "inspire" });
-  if (t.curse) effects.push({ kind: "curse", condition: "drowning_curse", rounds: t.curse.rounds });
-  if (t.blackSpot) effects.push({ kind: "curse", condition: "black_spot", rounds: t.blackSpot.rounds });
-  if (t.blink) effects.push({ kind: "blink", range: t.blink.range, ...(t.blink.carry ? { carry: true } : {}) });
-  // The one-offs.
-  if (t.constellation) effects.push({ kind: "starStrike", guide: t.guide ?? 0 });
-  if (t.newMoon) effects.push({ kind: "newMoon" });
-  if (t.summon) effects.push({ kind: "callAlly", call: t.summon, ...(t.calls ? { calls: t.calls } : {}) });
-  if (t.chart) effects.push({ kind: "chart", rounds: t.chart.rounds });
-  // For one of its own side, in this order.
-  if (def.heal && !t.soothe) effects.push({ kind: "mend", ...(t.regen ? { wet: t.regen.water } : {}), ...(t.echo ? { echo: t.echo } : {}) });
-  if (t.ripple) effects.push({ kind: "ripple", base: t.ripple, ...(t.besideGrowth !== undefined ? { growth: t.besideGrowth } : {}) });
-  if (t.soothe) effects.push({ kind: "soothe", range: t.soothe.range });
-  if (t.northStar) effects.push({ kind: "northStar", rounds: t.northStar.rounds, guide: t.guide ?? 0, ...(t.starlitTick !== undefined ? { tick: t.starlitTick } : {}) });
-  if (t.regen) effects.push({ kind: "regen", rounds: t.regen.rounds });
-  if (t.starlit) effects.push({ kind: "starlit", rounds: t.starlit, ...(t.starlitTick !== undefined ? { tick: t.starlitTick } : {}) });
-  if (t.sicken) effects.push({ kind: "sicken", rounds: t.sicken });
-  if (t.standStrong) effects.push({ kind: "standStrong", shield: t.standStrong.shield, perFoePct: t.standStrong.perFoePct });
-  if (t.armor) effects.push({ kind: "coralArmor", rounds: t.armor.rounds, defence: t.armor.defence, thorns: t.armor.thorns });
-  if (t.shanty) effects.push({ kind: "shanty", shanty: t.shanty, ...(t.song ? { song: t.song } : {}) });
-  if (t.aura) effects.push({ kind: "aura", condition: t.aura.kind, rounds: t.aura.rounds, ...(t.aura.heal ? { heal: t.aura.heal } : {}) });
-  if (t.steady) effects.push({ kind: "steady", uses: t.steady });
-  if (t.tailwind) effects.push({ kind: "tailwind", n: t.tailwind });
-  if (t.shield) effects.push({ kind: "shieldAllies", range: t.shield.range, shield: t.shield.shield, ...(t.shield.water !== undefined ? { water: t.shield.water } : {}), ...(t.shield.waterPct !== undefined ? { waterPct: t.shield.waterPct } : {}) });
-  if (t.cleanse) effects.push({ kind: "cleanse" });
-  if (t.clearWay) effects.push({ kind: "clearWay" });
-  if (t.taunt) effects.push({ kind: "taunt", range: t.taunt.range, rounds: t.taunt.rounds });
-  if (t.rally) effects.push({ kind: "rally", range: t.rally.range, rounds: t.rally.rounds, pct: t.rally.pct });
-  if (t.hide) effects.push({ kind: "hide", range: t.hide.range, rounds: t.hide.rounds });
-  if (t.smuggle) effects.push({ kind: "smuggle", rounds: t.smuggle.rounds, bombs: t.smuggle.bombs });
-  // Its user, once it is done.
-  if (def.selfEffect) effects.push({ kind: "self", inflict: def.selfEffect });
-  if (t.stride) effects.push({ kind: "stride", hexes: t.stride });
+  const own: Effect[] = [];
+  if (def.drain) own.push({ kind: "drain", drain: def.drain });
+  if (def.selfEffect) own.push({ kind: "self", inflict: def.selfEffect });
+  const effects = [...(tactic.effects ?? []), ...own]
+    .map((e): Effect => (def.stat && MOVED_BY_STAT.has(e.kind) ? ({ ...e, stat: def.stat } as Effect) : e))
+    .sort((x, y) => (ORDER_AT.get(x.kind) ?? 0) - (ORDER_AT.get(y.kind) ?? 0));
   return {
     id: def.id,
     name: def.name,
-    cost: t.cost,
-    cooldown: t.cooldown ?? 0,
+    cost: tactic.cost,
+    cooldown: tactic.cooldown ?? 0,
     reach,
-    lands: t.saved || t.chainSave ? { kind: "save" } : t.sure ? { kind: "sure" } : { kind: "hit" },
+    lands: { kind: tactic.lands ?? "hit" },
     effects,
     attack: !!def.damage,
-    ...(t.hide || t.steal ? { keepsUnseen: true } : {}),
+    ...(effects.some((e) => e.kind === "hide" || e.kind === "steal") ? { keepsUnseen: true } : {}),
   };
 }
