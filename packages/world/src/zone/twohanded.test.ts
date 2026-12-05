@@ -155,8 +155,8 @@ describe("two-handed passives", () => {
     const far = hero(state, "far", 2, 6);
     const bandit = foe(state, 6, 6);
     const ctx = ctxOf(state);
-    damage(ctx, bandit, 5, { actor: "bard", what: "blasting_tone", ability: "blasting_tone" });
-    damage(ctx, bandit, 5, { actor: "bard", what: "blasting_tone", ability: "blasting_tone" });
+    damage(ctx, bandit, 5, { actor: "bard", what: "blasting_tone" });
+    damage(ctx, bandit, 5, { actor: "bard", what: "blasting_tone" });
     expect([stacksOf(near, "inspired"), stacksOf(far, "inspired"), stacksOf(bard, "inspired")]).toEqual([1, 0, 0]);
   });
 
@@ -176,9 +176,9 @@ describe("two-handed passives", () => {
     hero(state, "ally", 4, 6);
     const bandit = foe(state, 5, 6);
     const ctx = ctxOf(state);
-    expect(damage(ctx, bandit, 100, { actor: "ally", what: "bash", ability: "bash" })).toBe(100);
+    expect(damage(ctx, bandit, 100, { actor: "ally", what: "bash" })).toBe(100);
     bandit.conditions.push({ kind: "guiding_light", rounds: 2 });
-    expect(damage(ctx, bandit, 100, { actor: "ally", what: "bash", ability: "bash" })).toBe(100 + PASSIVE_TUNING.starlitPct);
+    expect(damage(ctx, bandit, 100, { actor: "ally", what: "bash" })).toBe(100 + PASSIVE_TUNING.starlitPct);
   });
 
   it("Undertow: more for every stack of Drowning on the other side, all told", () => {
@@ -188,7 +188,7 @@ describe("two-handed passives", () => {
     const b = foe(state, 8, 6);
     a.conditions.push({ kind: "drowning", rounds: 2, amount: 2 });
     b.conditions.push({ kind: "drowning", rounds: 2, amount: 1 });
-    expect(damage(ctxOf(state), b, 100, { actor: "warlock", what: "sink", ability: "sink" })).toBe(100 + 3 * PASSIVE_TUNING.undertowPct);
+    expect(damage(ctxOf(state), b, 100, { actor: "warlock", what: "sink" })).toBe(100 + 3 * PASSIVE_TUNING.undertowPct);
   });
 
   it("Point Blank: an ability that reaches past arm's length does more to an enemy beside the holder", () => {
@@ -197,9 +197,9 @@ describe("two-handed passives", () => {
     const beside = foe(state, 5, 6);
     const away = foe(state, 8, 6);
     const ctx = ctxOf(state);
-    expect(damage(ctx, beside, 100, { actor: "gunner", what: "scattershot", ability: "scattershot" })).toBe(100 + PASSIVE_TUNING.pointBlankPct);
-    expect(damage(ctx, away, 100, { actor: "gunner", what: "scattershot", ability: "scattershot" })).toBe(100);
-    expect(damage(ctx, beside, 100, { actor: "gunner", what: "butt_stroke", ability: "butt_stroke" })).toBe(100);
+    expect(damage(ctx, beside, 100, { actor: "gunner", what: "scattershot" })).toBe(100 + PASSIVE_TUNING.pointBlankPct);
+    expect(damage(ctx, away, 100, { actor: "gunner", what: "scattershot" })).toBe(100);
+    expect(damage(ctx, beside, 100, { actor: "gunner", what: "butt_stroke" })).toBe(100);
   });
 
   it("Off Balance: an enemy moved by force is left Fumbling", () => {

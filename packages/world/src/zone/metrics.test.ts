@@ -33,11 +33,11 @@ describe("a fight's tally", () => {
       { t: "condition", target: foe, kind: "stunned", rounds: 1 },
       { t: "used", id: "ann", what: "block", name: "Block" },
       { t: "condition", target: "ann", kind: "bolstered", rounds: 99, amount: 6 },
-      { t: "used", id: foe, what: "attack", name: "Slash", ability: "bandit_slash", target: "ann" },
+      { t: "used", id: foe, what: "bandit_slash", name: "Slash", target: "ann" },
       { t: "roll", roll: roll({ kind: "attack", id: foe, target: "ann", label: "Slash", ok: false, kept: 1, total: 5 }) },
-      { t: "miss", actor: foe, target: "ann", what: "Slash", ability: "bandit_slash" },
+      { t: "miss", actor: foe, target: "ann", what: "bandit_slash" },
       { t: "roll", roll: roll({ kind: "attack", id: foe, target: "ann", label: "Slash" }) },
-      { t: "hit", actor: foe, target: "ann", amount: 2, what: "Slash", ability: "bandit_slash", crit: false, blocked: 4 },
+      { t: "hit", actor: foe, target: "ann", amount: 2, what: "bandit_slash", crit: false, blocked: 4 },
       { t: "used", id: "ann", what: "bash", name: "Bash", target: foe },
       { t: "roll", roll: roll({ kind: "attack", id: "ann", target: foe }) },
       { t: "hit", actor: "ann", target: foe, amount: 3, what: "bash", crit: false },
@@ -141,9 +141,9 @@ describe("a fight's tally", () => {
     const next = structuredClone(prev);
     tallyStep(prev, next, [
       { t: "fight_start", units: ["ann", "bo", foe] },
-      { t: "used", id: "ann", what: "rend", name: "Rend", ability: "rend" },
+      { t: "used", id: "ann", what: "rend", name: "Rend" },
       { t: "condition", target: foe, kind: "bleeding", rounds: 3, amount: 5, added: 5, laid: [1, 2, 3, 4, 5] },
-      { t: "used", id: "bo", what: "nick", name: "Nick", ability: "nick" },
+      { t: "used", id: "bo", what: "nick", name: "Nick" },
       { t: "condition", target: foe, kind: "bleeding", rounds: 3, amount: 6, added: 1, laid: [6] },
     ]);
     const later = structuredClone(next);
@@ -167,9 +167,9 @@ describe("a fight's tally", () => {
     const next = inAFight(structuredClone(prev), "ann", foe);
     tallyStep(prev, next, [
       { t: "fight_start", units: ["ann", foe] },
-      { t: "used", id: "ann", what: "black_spot", name: "Black Spot", ability: "black_spot" },
+      { t: "used", id: "ann", what: "black_spot", name: "Black Spot" },
       { t: "condition", target: foe, kind: "black_spot", rounds: 4 },
-      { t: "used", id: "ann", what: "firewall", name: "Firewall", ability: "firewall" },
+      { t: "used", id: "ann", what: "firewall", name: "Firewall" },
       { t: "surface", kind: "fire", hexes: [at(6, 6)] },
     ]);
     const later = structuredClone(next);

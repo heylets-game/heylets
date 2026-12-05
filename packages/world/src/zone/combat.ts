@@ -429,9 +429,9 @@ export function shoveDest(from: HexPos, at: HexPos): HexPos {
 const struckBy = (state: ZoneState, side: Side, on: (u: Unit) => boolean): Unit[] => state.units.filter((u) => u.side !== side && !u.down && !u.away && on(u));
 
 /** A drain (a Soul Drain, a troll's Chomp): its user heals its share of what the blow dealt, rounded to nearest and at least 1, unless something stops it. */
-function drainInto(ctx: Ctx, user: Unit, dealt: number, drain: Drain | undefined, what: string, ability?: string): void {
+function drainInto(ctx: Ctx, user: Unit, dealt: number, drain: Drain | undefined, what: string): void {
   if (!drain || dealt <= 0 || user.down || stopped(ctx.state, user, drain.unless)) return;
-  heal(ctx, user, Math.max(1, Math.round(dealt * drain.share)), { actor: user.id, what, ability });
+  heal(ctx, user, Math.max(1, Math.round(dealt * drain.share)), { actor: user.id, what });
 }
 
 /** What a blow's shock does to those beside its target (a Water Burst's spray, an Ogre's Club Smash). */
@@ -521,7 +521,7 @@ function overwhelm(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, opts: { hexes
   const { state } = ctx;
   const roll = attackRoll(ctx, unit, target, { label: n.label, bonus: HERO_ROLLS.toHit, melee: true });
   if (!roll.ok) {
-    ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: n.blow.what, ...(n.blow.ability ? { ability: n.blow.ability } : {}) });
+    ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: n.blow.what });
     return false;
   }
   const dir = directionToward(unit.pos, target.pos);
@@ -1028,15 +1028,15 @@ function landBlow(ctx: Ctx, user: Unit, n: Numbers, target: Unit, way: BlowWay):
   // Advantage on the roll to hit is the user's; on a save it is the target's, and adds nothing to the blow.
   const adv = saving ? 0 : roll.adv;
   if (landed === "none") {
-    const { actor, what, ability } = n.blow;
-    ctx.events.push({ t: "miss", actor, target: target.id, what, ...(ability ? { ability } : {}), ...(saving ? { saved: true } : {}) });
+    const { actor, what } = n.blow;
+    ctx.events.push({ t: "miss", actor, target: target.id, what, ...(saving ? { saved: true } : {}) });
     return landed;
   }
   if (n.harms) {
     const rolled = rollDamage(ctx, user, n.dice, way.also?.(adv) ?? []);
     way.raise?.(rolled, adv);
     const dealt = land(ctx, target, rolled, landed, way.by, n.blow);
-    drainInto(ctx, user, dealt, way.drain, n.blow.what, n.blow.ability);
+    drainInto(ctx, user, dealt, way.drain, n.blow.what);
     // A retort bites back before the blow leaves anything (decision R3).
     if (way.melee && gotThrough(landed)) thorns(ctx, user, target);
     way.shock?.(rolled, landed);

@@ -1442,7 +1442,7 @@ describe("the enemy's turn", () => {
     for (const told of turns) expect(stepsOf(told)).toBeLessThanOrEqual(4);
     const last = turns[turns.length - 1];
     expect(stepsOf(last)).toBeGreaterThan(0);
-    expect(last.filter((e) => e.t === "used" && e.id === bear.id && e.what === "attack").length).toBeGreaterThanOrEqual(1);
+    expect(last.filter((e) => e.t === "used" && e.id === bear.id && !!ENEMY_ABILITIES[e.what]).length).toBeGreaterThanOrEqual(1);
     expect(adjacent(unit(state, bear.id).pos, unit(state, "ann").pos)).toBe(true);
   });
 
@@ -1764,7 +1764,7 @@ describe("the end of a fight", () => {
           steps += e.path.length;
           expect(steps, `seed ${seed}: ${kinds.get(e.id)} ${e.id}`).toBeLessThanOrEqual(ENEMY_MOVE_AP * enemyMove(kinds.get(e.id)!));
         }
-        if (e.t === "used" && e.what === "attack" && !["ann", "bo"].includes(e.id)) struck += 1;
+        if (e.t === "used" && !!ENEMY_ABILITIES[e.what] && !["ann", "bo"].includes(e.id)) struck += 1;
       }
     }
     // And for all that they do not go far, they still get their blows in.

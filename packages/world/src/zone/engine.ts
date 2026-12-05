@@ -19,11 +19,11 @@ import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeF
 
 /**
  * The base damage of the ability a blow is from, what the stats on how it lands are a share of (rules.ts STAT_EDGES):
- * a hero's ability by its id (Blow `what`), an enemy's by its (Blow `ability`: its tier-1 damage; an Earthquake's
- * aftershock counts as the Earthquake). 0 for a blow from no ability.
+ * the ability by its id (Blow `what`): a hero's, or an enemy's tier-1 damage (an Earthquake's aftershock counts as the
+ * Earthquake). 0 for a blow from no ability.
  */
 const blowBase = (blow: Blow): number =>
-  (blow.ability ? ENEMY_ABILITIES[blow.ability]?.damage : undefined) ??
+  ENEMY_ABILITIES[blow.what]?.damage ??
   // Something thrown (`throw:<item>`): its own base damage (kit.ts ThrowableDef `damage`), as an ability's.
   (blow.what.startsWith("throw:") ? THROWABLES[blow.what.slice(6) as Throwable]?.damage : undefined) ??
   ABILITIES[blow.what]?.damage ??
@@ -556,7 +556,7 @@ export function inspireNearest(ctx: Ctx, unit: Unit, target: Unit): void {
  * hit (its `weak`: it landed weakly, so what its dealer's blows leave on whoever they hurt is not left).
  * `splash`: the shock of a blow on someone beside the target, not a blow at it (see the hit event).
  */
-export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; ability?: string; crit?: boolean; dice?: Rolled; splash?: boolean; element?: Element }): number {
+export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; crit?: boolean; dice?: Rolled; splash?: boolean; element?: Element }): number {
   if (target.down) return 0;
   const weakly = !!opts.dice?.weak;
   // What it is made of, and whether the target is weak to that (a squid and fire): more of it.
@@ -564,7 +564,7 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const weak = weakness(target, element);
   const by = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor) : undefined;
   // What the gear of the one who dealt it (or of their side) makes it: a share more each (passiveShares).
-  const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.ability) : [];
+  const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.what) : [];
   const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
   amount += more.reduce((n, m) => n + m.n, 0);
   // What took a share off before HP did, each told on the hit with what it took (its `cut`).
@@ -579,11 +579,11 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const blocked = soak(target, dealt);
   dealt = wound(ctx, target, dealt - blocked);
   const dice = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;
-  ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(cut.length > 0 ? { cut } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
+  ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(cut.length > 0 ? { cut } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
   // Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once.
   if (by && holds(by, "pipers_call") && by.side !== target.side && dealt > 0) {
-    const key = `${by.id}:${opts.ability ?? opts.what}`;
+    const key = `${by.id}:${opts.what}`;
     ctx.piped ??= new Set();
     if (!ctx.piped.has(key)) {
       ctx.piped.add(key);
@@ -599,7 +599,8 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
 }
 
 /** Who and what a blow is told as (damage). */
-export type Blow = { actor: string; what: string; ability?: string; splash?: boolean };
+/** Who struck, and with what: an ability's id, either side's (decision C2), or what else it was. */
+export type Blow = { actor: string; what: string; splash?: boolean };
 
 /**
  * A blow or a blast lands on `target` as `landed` says (rules.ts landing), by a roll to hit or by the target's save.
@@ -609,7 +610,7 @@ export type Blow = { actor: string; what: string; ability?: string; splash?: boo
 export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: LandedBy, blow: Blow, from?: Pick<Unit, "stats" | "extras">): number {
   if (target.down) return 0;
   if (landed === "none") {
-    ctx.events.push({ t: "miss", actor: blow.actor, target: target.id, what: blow.what, ...(blow.ability ? { ability: blow.ability } : {}), ...(by === "save" ? { saved: true } : {}) });
+    ctx.events.push({ t: "miss", actor: blow.actor, target: target.id, what: blow.what, ...(by === "save" ? { saved: true } : {}) });
     return 0;
   }
   const actor = ctx.state.units.find((u) => u.id === blow.actor);
@@ -686,8 +687,7 @@ export function tick(ctx: Ctx, target: Unit, kind: Condition | "poison" | "fire"
 const TICK_ELEMENT: Partial<Record<string, Element>> = { burning: "fire", fire: "fire", ice: "ice" };
 
 /** What a hit is made of, from what dealt it: a hero's ability, an enemy's, or something thrown (`throw:<item>`). */
-export function elementOfHit(opts: { what: string; ability?: string }): Element | undefined {
-  if (opts.ability) return ABILITIES[opts.ability]?.element ?? ENEMY_ABILITIES[opts.ability]?.element;
+export function elementOfHit(opts: { what: string }): Element | undefined {
   if (opts.what.startsWith("throw:")) return THROWABLES[opts.what.slice(6) as Throwable]?.element;
   return ABILITIES[opts.what]?.element ?? ENEMY_ABILITIES[opts.what]?.element;
 }
@@ -717,7 +717,7 @@ export function regenOf(state: ZoneState, unit: Unit): { amount: number; name: s
 }
 
 /** Heal a unit. Someone down is back on their feet. Any healing closes one stack of Bleeding. Returns what was healed. */
-export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; ability?: string; dice?: Rolled }): number {
+export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; dice?: Rolled }): number {
   // A healer of the same side: what their gear makes of the heal (healedBy).
   const healer = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor && u.side === target.side) : undefined;
   let dice = opts.dice;
@@ -752,7 +752,7 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
   }
   const healed = Math.max(0, Math.min(target.maxHp - target.hp, Math.round(amount)));
   target.hp += healed;
-  ctx.events.push({ t: "heal", actor: opts.actor, target: target.id, amount: healed, what: opts.what, ...(opts.ability ? { ability: opts.ability } : {}), ...(dice ? { dice } : {}) });
+  ctx.events.push({ t: "heal", actor: opts.actor, target: target.id, amount: healed, what: opts.what, ...(dice ? { dice } : {}) });
   if (healer && amount > 0) healedBy(ctx, healer, target);
   // It stacks: added to whatever shield they have already.
   if (shieldOn > 0) addShield(ctx, target, shieldOn, [{ name: GEAR_PASSIVES.hard_shell.name, n: shieldOn }]);

@@ -177,7 +177,7 @@ export interface Weather {
    * made it (its name, for the log) rolls it, the DC of the save against it, and where its maker stood (its
    * anchor) as it cracked the ground: the middle of it, where the heave is drawn from.
    */
-  shock?: { name: string; ability?: string; dice: RollRange; dc: number; saveOr?: Inflict; from: HexPos };
+  shock?: { name: string; ability: string; dice: RollRange; dc: number; saveOr?: Inflict; from: HexPos };
 }
 
 export type SurfaceKind = "poison" | "fire" | "oil" | "water" | "ice" | "slime" | "web";
@@ -768,16 +768,16 @@ export type ZoneEvent =
    * `again`: the second part of something used on an earlier turn (an Earthquake's heave), not a new use of it; `at`
    * then is where its user stood (its anchor) when it was first used, where it goes off from.
    */
-  | { t: "used"; id: string; what: string; name: string; /** An enemy ability's id (enemyabilities.ts): its animation is found by it, not by its name. */ ability?: string; target?: string; at?: HexPos; lean?: Lean; again?: true; /** A Help given from out of arm's reach: a buoy thrown to them (kit.ts helpOf). */ tossed?: true }
+  | { t: "used"; id: string; /** The ability's id, either side's (decision C1: no two abilities share one), or the action (a throw, a drink; an enemy's Shove has the Shove action's id). */ what: string; name: string; target?: string; at?: HexPos; lean?: Lean; again?: true; /** A Help given from out of arm's reach: a buoy thrown to them (kit.ts helpOf). */ tossed?: true }
   | { t: "reaction"; id: string; target: string }
   /**
    * `dice`: what was rolled for it, where anything was. `splash`: not struck itself, but caught by the shock of the same
    * blow landing on someone beside it (EnemyAbilityDef `splash`).
    */
-  | { t: "hit"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; crit: boolean; blocked?: number; /** What took a share off it before it was blocked or hurt (a shield held, Guarded), by name: what each took. */ cut?: RollMod[]; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
+  | { t: "hit"; actor: string | null; target: string; amount: number; /** The ability's id, as the `used` event's, or what else did it (a fall, a retort, a hex of fire). */ what: string; crit: boolean; blocked?: number; /** What took a share off it before it was blocked or hurt (a shield held, Guarded), by name: what each took. */ cut?: RollMod[]; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
   /** Nothing of it lands. `saved`: not a miss, but the target's natural 20 on its save. */
-  | { t: "miss"; actor: string; target: string; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; saved?: true }
-  | { t: "heal"; actor: string | null; target: string; amount: number; what: string; /** An enemy ability's id, as the `used` event's. */ ability?: string; dice?: Rolled }
+  | { t: "miss"; actor: string; target: string; /** The ability's id, as the `used` event's. */ what: string; saved?: true }
+  | { t: "heal"; actor: string | null; target: string; amount: number; /** The ability's id, as the `used` event's, or what else did it. */ what: string; dice?: Rolled }
   /** Someone drops off a height (shoved off it, or leaping from too high): how many levels. The harm follows as a `hit` by "fall". */
   | { t: "fell"; id: string; levels: number }
   /** Someone knocked toward a drop or a pit (`at`) catches the edge, and stays where they are. */

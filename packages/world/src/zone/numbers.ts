@@ -96,7 +96,7 @@ export const heroNumbers = (unit: Unit, def: AbilityDef, tactic: Tactic): Number
 
 /** An enemy's ability, as `enemy` uses it: its numbers grown with tier and edge when it was built (kit.ts abilityStrikes). */
 export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
-  blow: { actor: enemy.id, what: strike.name, ability: strike.id },
+  blow: { actor: enemy.id, what: strike.id },
   label: strike.name,
   harms: !strike.harmless,
   dice: strike.dice,
@@ -108,7 +108,7 @@ export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
   asksOutOfFight: false,
   ground: () => undefined,
   used: (spec, { target, at }) => {
-    const told = { t: "used" as const, id: enemy.id, what: "attack", name: strike.name, ability: strike.id };
+    const told = { t: "used" as const, id: enemy.id, what: strike.id, name: strike.name };
     // A dive is told by the diving alone; what is for its own side, or the ship, by its name alone (a mending, by where it is thrown).
     if (spec.effects.some((e) => e.kind === "dive")) return null;
     if (spec.reach.kind === "spread" && spec.reach.catches === "own") return { ...told, at: at ?? target?.pos ?? enemy.pos };

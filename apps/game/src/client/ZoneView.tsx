@@ -572,7 +572,7 @@ type Wave = { from: THREE.Vector3; at: number; rolled: Promise<number> };
 /** A lifebuoy's red, as it is thrown. */
 const BUOY_COLOR = "#e0443a";
 
-const blowName = (what: string) => ABILITIES[what]?.name ?? (Object.hasOwn(GEAR_PASSIVES, what) ? GEAR_PASSIVES[what as GearPassive].name : what);
+const blowName = (what: string) => ABILITIES[what]?.name ?? ENEMY_ABILITIES[what]?.name ?? (Object.hasOwn(GEAR_PASSIVES, what) ? GEAR_PASSIVES[what as GearPassive].name : what);
 
 /** One thing taken out of something searched, in a few words: "12 gold", "2 bone", "a fine charter". */
 function lootLine(item: LootSpot["loot"][string][number]): string {
@@ -1182,12 +1182,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const user = find(ev.id);
         const from = user ? point(user.pos, 0.9) : null;
         const thrown = ev.what.startsWith("throw:") ? (ev.what.slice(6) as Throwable) : null;
-        const look = fxFor(ev.what === "attack" ? ev.name : ev.what, ev.what === "attack" && !ev.target);
+        // An enemy's ability (by its id, as a hero's is): it may have a move of its own (zone/ownMoves.ts).
+        const foeMove = !!ENEMY_ABILITIES[ev.what];
+        const look = fxFor(ev.what, foeMove && !ev.target);
         // Where each target of this use stood, so lightning can run from one to the next.
         // A wave strikes each one as it reaches them: when it set off is known once the gesture has let it go.
         let rolled: (t: number) => void = () => {};
         const wave = look.kind === "wave" && from ? { from, at, rolled: new Promise<number>((done) => (rolled = done)) } : undefined;
-        use = { id: ev.id, what: ev.what === "attack" ? ev.name : ev.what, look, last: from, wave };
+        use = { id: ev.id, what: ev.what, look, last: from, wave };
         // What it covers, for the things that come up out of the ground or roll across it.
         const covered = user && ABILITIES[ev.what] ? abilityArea(asState({ ...next, units: draft.units }), user, ev.what, ev.at, ev.target, ev.lean) : [];
         // Whoever stands where it lands has got there before it is shown (see arrive).
@@ -1282,7 +1284,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           const aim = ev.at ? point(ev.at, 0.05) : struck ? point(struck, 0.05) : null;
           // An enemy ability with a move of its own is played as that, whatever its usual look (zone/ownMoves.ts): round
           // its user, or at the spot it is thrown at, now; one at a single target, as the blow is told (see hit).
-          const own = ev.what === "attack" && view?.ownsMove(ev.id, ev.name, ev.ability) ? ownRoute(ev.name, user?.kind, ev.ability) : null;
+          const own = foeMove && view?.ownsMove(ev.id, ev.name, ev.what) ? ownRoute(ev.name, user?.kind, ev.what) : null;
           // Its second part (an Earthquake's heave) goes off from the middle of where its user stood when it was first
           // used: from the ground it cracked, not from wherever it is now.
           const centre = ev.again && ev.at && user ? span(user, ev.at).map((p) => point(p)).reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(span(user, ev.at).length) : undefined;
@@ -1292,7 +1294,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           if (own === "burst" && view) return void view.burst(ev.id, ev.name, false, thenOn(() => {}), !!ev.again, centre, calls);
           // One thrown onto a clump of hexes (`area`: an Acid Splash, an Immolate) lands in the middle of the clump, not
           // on the hex it was aimed at, which is at one edge of it.
-          const spread = enemyAbilityNamed(ev.name, user?.kind, ev.ability)?.spread;
+          const spread = enemyAbilityNamed(ev.name, user?.kind, ev.what)?.spread;
           const area = spread?.shape === "cluster" ? spread.size : undefined;
           const clump = own === "at" && area && ev.at && user ? clusterHexes({ map: next.map }, user.pos, ev.at, area) : [];
           const middle = clump.length > 0 ? clump.map((p) => point(p, 0.05)).reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(clump.length) : aim;
@@ -1528,7 +1530,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             if (under.length > 0) cast(ev.id, ev.name, point(under[0]).x, point(under[0]).z, () => fxs.erupt(under.map((p) => point(p)), look.color, look.style, bind));
           } else if (look.kind === "ring") {
             // Struck all round (a song, played): the ring goes out as the blow lands.
-            const ring = () => fxs.ring(point(user.pos, 0.05), ev.what === "attack" ? 3.6 : covered.length > 6 ? 3.6 : 1.9, look.color);
+            const ring = () => fxs.ring(point(user.pos, 0.05), foeMove ? 3.6 : covered.length > 6 ? 3.6 : 1.9, look.color);
             if (view) view.burst(ev.id, ev.name, ["int_stat", "wis"].includes(ABILITIES[ev.what]?.stat ?? ""), thenOn(ring));
             else ring();
           } else if (look.kind === "bless") {
@@ -1614,15 +1616,18 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // An enemy's move of its own (zone/ownMoves.ts): one at a single target is played as this blow, struck by hand
         // whatever its usual look (WorldRenderer.attack plays it); one round its user or at a spot was played as it was
         // used, and whoever it catches just flinches.
-        const own = ev.actor && !(hit && ev.splash) && actor?.side === "enemy" && view?.ownsMove(ev.actor, ev.what, ev.ability) ? ownRoute(ev.what, actor?.kind, ev.ability) : null;
+        const own = ev.actor && !(hit && ev.splash) && actor?.side === "enemy" && view?.ownsMove(ev.actor, what, ev.what) ? ownRoute(what, actor?.kind, ev.what) : null;
         // A retort (a slime's Acid Armor) from one that cannot play it (it has just been killed): the victim just flinches.
         // A field round an enemy biting whoever is in it (a Blizzard Aura) is the field's doing: nobody swings.
-        const fielded = actor?.side === "enemy" && !!enemyAbilityNamed(ev.what, actor.kind, ev.ability)?.field;
+        const fielded = actor?.side === "enemy" && !!enemyAbilityNamed(what, actor.kind, ev.what)?.field;
         const passive = (!mine && (ev.what === "coral_field" || ev.what === "coral_armor")) || fielded || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
         // Barbs out of armor (Barnacle Mail's Thorns) bite back at whoever struck its wearer: they burst out of the
         // wearer into the striker, and the wearer does not swing.
         const barbed = hit && !mine && ev.actor && ev.actor !== ev.target ? BARBS[ev.what] : undefined;
-        const kind = barbed ? "barbs" : passive ? "ground" : own === "blow" ? "melee" : !ev.actor || ev.actor === ev.target || ev.what.startsWith("throw:") || ev.what === "shove" || ev.what === "fall" ? "none" : (mine?.look.kind ?? "melee");
+        // A knock into a wall (`shove`, whoever pushed) and a hero's Shove gone wide are not swung; an enemy's Shove gone
+        // wide is (its id is the hero action's: an enemy only misses with "shove" when it is its own Shove).
+        const knocked = ev.what === "shove" && (hit || actor?.side !== "enemy");
+        const kind = barbed ? "barbs" : passive ? "ground" : own === "blow" ? "melee" : !ev.actor || ev.actor === ev.target || ev.what.startsWith("throw:") || knocked || ev.what === "fall" ? "none" : (mine?.look.kind ?? "melee");
         // The log's line for it: the roll that decided it (if it has a card), then what it did.
         const logged = () => {
           if (card) logAdd({ k: "roll", who: name(card.id), side: sideOf(card.id), roll: card, ...(card.target ? { target: name(card.target) } : {}) });
@@ -2182,7 +2187,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // An enemy's move of its own that brings something only seen once it lands (SignatureMove `holds`) is waited out.
       if (ev.t === "used") {
         const by = draft.units.find((u) => u.id === ev.id);
-        const move = by ? ownMove(ev.name, by, ev.ability) : undefined;
+        const move = by ? ownMove(ev.name, by, ev.what) : undefined;
         if (move?.holds) wait = Math.max(wait, move.holds * 1000);
       }
       // A Lunge's leap is waited on as part of its blow, not by itself.

@@ -37,7 +37,7 @@ describe("a troll's Chomp", () => {
         continue;
       }
       landed++;
-      expect(healed, `seed ${seed}`).toMatchObject({ actor: troll, what: "Chomp", amount: Math.max(1, Math.round(hit.amount / 2)) });
+      expect(healed, `seed ${seed}`).toMatchObject({ actor: troll, what: "chomp", amount: Math.max(1, Math.round(hit.amount / 2)) });
       expect(unit(after, troll).hp).toBe(5 + Math.max(1, Math.round(hit.amount / 2)));
     }
     expect(landed).toBeGreaterThan(0);

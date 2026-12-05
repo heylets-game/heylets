@@ -390,7 +390,7 @@ describe("a hex is one side's or the other's", () => {
       let n = 1;
       for (const e of events) {
         if (e.t === "round") n = e.n;
-        else if (e.t === "used" && band.includes(e.id) && e.what === "attack") blows[n] = (blows[n] ?? 0) + 1;
+        else if (e.t === "used" && band.includes(e.id) && !!ENEMY_ABILITIES[e.what]) blows[n] = (blows[n] ?? 0) + 1;
       }
       for (let round = 4; round <= 9; round++) expect(blows[round] ?? 0, `${biome}, round ${round}`).toBeGreaterThanOrEqual(1);
       expect(unit(state, "ann").hp, biome).toBeLessThan(5000);
@@ -1184,7 +1184,7 @@ describe("a fight is heard", () => {
     for (let i = 0; i < 12 && state.encounter && state.encounter.round < 4; i++) state = must(state, { type: "timeout" }, events);
     for (const id of made.near) {
       expect(got(events, "moved").some((e) => e.id === id)).toBe(true);
-      expect(events.some((e) => e.t === "used" && e.id === id && e.what === "attack" && e.target === "ann")).toBe(true);
+      expect(events.some((e) => e.t === "used" && e.id === id && !!ENEMY_ABILITIES[e.what] && e.target === "ann")).toBe(true);
     }
   });
 });
@@ -1286,7 +1286,9 @@ describe("the enemy uses the ground", () => {
   }
   /** What the enemy did, in order: its common actions and attacks by name. */
   // Its Shove is an attack, known by its name.
-  const did = (events: ZoneEvent[], id: string) => got(events, "used").filter((e) => e.id === id).map((e) => (e.name === "Shove" ? "shove" : e.what));
+  // A Shove, or any other ability of its own an attack ("attack"), or what else it did (a jump).
+  const doing = (e: { what: string; name: string }) => (e.name === "Shove" ? "shove" : ENEMY_ABILITIES[e.what] ? "attack" : e.what);
+  const did = (events: ZoneEvent[], id: string) => got(events, "used").filter((e) => e.id === id).map(doing);
 
   /** A Mage with a drop of `levels` behind her, and one enemy beside her on the high ground. AI on. */
   function backToTheDrop(kind: string, levels: number, pit = false) {
@@ -1335,7 +1337,7 @@ describe("the enemy uses the ground", () => {
       const out: string[][] = [[]];
       for (const e of events) {
         if (e.t === "turn") out.push([]);
-        else if (e.t === "used" && e.id === foe) out[out.length - 1].push(e.name === "Shove" ? "shove" : e.what);
+        else if (e.t === "used" && e.id === foe) out[out.length - 1].push(doing(e));
       }
       return out.filter((did) => did.length > 0);
     };

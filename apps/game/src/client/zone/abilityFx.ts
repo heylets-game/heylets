@@ -251,18 +251,18 @@ export const BARBS: Record<string, BarbLook> = {
 /** Calls for help: water breaks where the help comes up. */
 export const SUMMONS = new Set(["summon_sea_turtle", "summon_sunken_sailors"]);
 
-/** What enemies shoot and cast, by the attack's own name. Anything not here is a blow up close, or (an attack on every hero) a ring. */
+/** What enemies shoot and cast, by the ability's id. Anything not here is a blow up close, or (an attack on every hero) a ring. */
 const ENEMY_FX: Record<string, Fx> = {
-  Volley: fx("arrow", "#e8dcc0"),
-  "Rain of Arrows": fx("arrow", "#e8dcc0"),
-  "Dark Bolt": fx("bolt", "#a78bfa"),
-  Immolate: fx("lob", "#ff7a2a"),
-  "Acid Splash": fx("bolt", "#f0e44a"),
-  "Frost Mote": fx("bolt", "#bfeaff"),
-  "Icy Bomb": fx("lob", "#bfeaff"),
+  volley: fx("arrow", "#e8dcc0"),
+  rain_of_arrows: fx("arrow", "#e8dcc0"),
+  dark_bolt: fx("bolt", "#a78bfa"),
+  immolate: fx("lob", "#ff7a2a"),
+  acid_splash: fx("bolt", "#f0e44a"),
+  frost_mote: fx("bolt", "#bfeaff"),
+  icy_bomb: fx("lob", "#bfeaff"),
 };
 
-/** How a hero's ability (by id) or an enemy's attack (by name) looks. `burst` says an enemy attack was on every hero at once. */
+/** How a hero's or an enemy's ability (by its id) looks. `burst` says an enemy attack was on every hero at once. */
 export function fxFor(what: string, burst = false): Fx {
   if (ABILITIES[what]) return ABILITY_FX[what] ?? fx(tacticOf(what).reach === "melee" ? "melee" : "bolt", "#dfe9ff");
   return ENEMY_FX[what] ?? fx(burst ? "ring" : "melee", "#ff6b6b");

@@ -403,7 +403,7 @@ export function tallyStep(prev: ZoneState, next: ZoneState, events: ZoneEvent[],
     if (roll.crit) a.crits += 1;
     if (roll.kept === 1) a.fumbles += 1;
   };
-  const keyOf = (e: { what: string; ability?: string }) => e.ability ?? e.what;
+  const keyOf = (e: { what: string }) => e.what;
   /** Who laid the ground on a hex, with what: as a `surface` event told it, or (laid before the tally began) its `by`. */
   const groundAt = (at: HexPos): Doer | undefined => {
     const k = posKey(at);

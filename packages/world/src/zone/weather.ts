@@ -183,13 +183,13 @@ export function quakeHexes(state: Pick<ZoneState, "map">, from: readonly HexPos[
  * The ground shakes under every one of `by`'s foes on `hexes` who is not flying: `dice` (a range) of damage,
  * or a weak hit on a save against `dc`, and `saveOr` on a failure.
  */
-function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: RollRange, dc: number, saveOr?: Inflict, ability?: string): void {
+function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: RollRange, dc: number, saveOr: Inflict | undefined, ability: string): void {
   const state = ctx.state;
   const rolled = rollShown(ctx.rng, dice);
   // Whoever stands on it, in the fight or not, as any area attack hits (bar a hero whose player is away).
   const caught = state.units.filter((u) => u.side !== by.side && !u.down && !u.away && !flies(u) && hexes.some((p) => covers(u, p)));
   saveAgainst(ctx, caught, {
-    dc, label: name, against: saveOr?.effect, dice: rolled, blow: { actor: by.id, what: name, ...(ability ? { ability } : {}) },
+    dc, label: name, against: saveOr?.effect, dice: rolled, blow: { actor: by.id, what: ability },
     after: (victim, landed) => inflictAll(ctx, victim, leavesOn(saveOr, undefined, landed)),
   });
 }
@@ -198,10 +198,10 @@ function shake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, dice: RollRang
  * An Earthquake, begun: the ground round `by` shakes now (`first` damage), and is left cracked over `hexes` until
  * `by`'s next turn, when it heaves (`shock`).
  */
-export function makeQuake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, first: RollRange, dc: number, shock: { dice: RollRange; saveOr?: Inflict }, ability?: string): void {
+export function makeQuake(ctx: Ctx, by: Unit, hexes: HexPos[], name: string, first: RollRange, dc: number, shock: { dice: RollRange; saveOr?: Inflict }, ability: string): void {
   const state = ctx.state;
   // One quake at a time from each maker: a new one takes the place of the old.
-  state.weather = [...(state.weather ?? []).filter((w) => !(w.kind === "quake" && w.by === by.id)), { kind: "quake", hexes, rounds: WEATHER.quake.rounds, fresh: true, by: by.id, side: by.side, touched: {}, shock: { name, ...(ability ? { ability } : {}), dice: shock.dice, dc, saveOr: shock.saveOr, from: { ...by.pos } } }];
+  state.weather = [...(state.weather ?? []).filter((w) => !(w.kind === "quake" && w.by === by.id)), { kind: "quake", hexes, rounds: WEATHER.quake.rounds, fresh: true, by: by.id, side: by.side, touched: {}, shock: { name, ability, dice: shock.dice, dc, saveOr: shock.saveOr, from: { ...by.pos } } }];
   ctx.events.push({ t: "weather", kind: "quake", hexes, by: by.id });
   shake(ctx, by, hexes, name, first, dc, undefined, ability);
 }
@@ -216,7 +216,7 @@ export function quakeAtTurn(ctx: Ctx, unit: Unit): void {
   ctx.state.weather = ctx.state.weather!.filter((w) => !mine.includes(w));
   for (const w of mine) {
     if (w.shock) {
-      ctx.events.push({ t: "used", id: unit.id, what: "attack", name: w.shock.name, ...(w.shock.ability ? { ability: w.shock.ability } : {}), again: true, at: w.shock.from });
+      ctx.events.push({ t: "used", id: unit.id, what: w.shock.ability, name: w.shock.name, again: true, at: w.shock.from });
       shake(ctx, unit, w.hexes, w.shock.name, w.shock.dice, w.shock.dc, w.shock.saveOr, w.shock.ability);
     }
   }

@@ -40,19 +40,19 @@ describe("a Spitting Squid", () => {
   });
 
   it("knows a hit's element from the hero's ability, the enemy's, or the thing thrown", () => {
-    expect(elementOfHit({ what: "Branding Strike", ability: "branding_strike" })).toBe("fire");
-    expect(elementOfHit({ what: "Frost Mote", ability: "frost_mote" })).toBe("ice");
+    expect(elementOfHit({ what: "branding_strike" })).toBe("fire");
+    expect(elementOfHit({ what: "frost_mote" })).toBe("ice");
     expect(elementOfHit({ what: "throw:fire" })).toBe("fire");
     expect(elementOfHit({ what: "throw:acid" })).toBeUndefined();
-    expect(elementOfHit({ what: "bash", ability: "bash" })).toBeUndefined();
+    expect(elementOfHit({ what: "bash" })).toBeUndefined();
   });
 
   it("takes half again from a fire or an ice hit, and the hit says so", () => {
     const { state, id } = board();
     for (const [opts, expected, weak] of [
-      [{ what: "bash", ability: "bash" }, 10, undefined],
+      [{ what: "bash" }, 10, undefined],
       [{ what: "throw:fire" }, 15, "fire"],
-      [{ what: "Frost Mote", ability: "frost_mote" }, 15, "ice"],
+      [{ what: "frost_mote" }, 15, "ice"],
     ] as const) {
       const ctx = ctxOf(state);
       const squid = unit(ctx.state, id);
