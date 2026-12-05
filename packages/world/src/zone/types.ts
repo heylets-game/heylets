@@ -573,6 +573,8 @@ export type DevOp =
   | { op: "undying"; on: boolean }
   /** Calm seas on a voyage: none of the sea's trouble comes while it is on (ZoneState calmSea). */
   | { op: "calm_sea"; on: boolean }
+  /** On a voyage: she is through her stretch now, as if sailed to its end (the hold shared out, the passage beaten). */
+  | { op: "through" }
   /** On a voyage: a trouble the sea sends (voyage/trouble.ts SEA_TROUBLE, by who leads it) meets her hull now, off her starboard side. */
   | { op: "trouble"; lead: string }
   /** On a voyage: spring a leak in her hull, as if something had struck her (to try the hold out). */

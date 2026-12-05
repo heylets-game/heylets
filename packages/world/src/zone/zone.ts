@@ -541,9 +541,15 @@ function sail(ctx: Ctx, now: number): void {
   // (Counted as come all the same with the dev switch on: turned off again, the sea does not send them all at once.)
   if (!state.calmSea) for (const event of passed.events) board(ctx, event);
   if (state.encounter || state.units.some((u) => u.side === "enemy" && !u.down) || !stretchRun(voyage)) return;
-  // Through: the hold is shared out among the heroes aboard, and each is the better for the passage.
-  voyage.outcome = "through";
-  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.tier + HAUL_XP * voyage.hold.length);
+  comeThrough(ctx);
+}
+
+/** Through: the hold is shared out among the heroes aboard, and each is the better for the passage. */
+function comeThrough(ctx: Ctx): void {
+  const { state } = ctx;
+  if (!state.voyage) return;
+  state.voyage.outcome = "through";
+  payHold(ctx, VOYAGE_XP[0] + VOYAGE_XP[1] * state.options.tier + HAUL_XP * state.voyage.hold.length);
   ctx.events.push({ t: "voyage_over", outcome: "through" });
 }
 
@@ -1382,6 +1388,11 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     if (!trouble) return "The sea sends nothing like that.";
     state.voyage.boarded++;
     board(ctx, { what: trouble.what, lead: trouble.lead, x: 2, y: 0 });
+  } else if (op.op === "through") {
+    if (!state.voyage || !state.options.voyage) return "There is no ship here.";
+    if (state.voyage.outcome) return "This voyage is over already.";
+    if (state.encounter) return "Not in the middle of a fight.";
+    comeThrough(ctx);
   } else if (op.op === "calm_sea") {
     if (op.on) state.calmSea = true;
     else delete state.calmSea;

@@ -113,6 +113,7 @@ function actionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
     if (d.op === "undying") return { type: "dev", by, dev: { op: "undying", on: !!d.on } };
     if (d.op === "adrift" && text(d.kind) && Number.isFinite(d.x) && Number.isFinite(d.y)) return { type: "dev", by, dev: { op: "adrift", kind: d.kind as SeaThingId, x: Math.max(-12, Math.min(12, Number(d.x))), y: Math.max(-12, Math.min(16, Number(d.y))) } };
     if (d.op === "leak") return { type: "dev", by, dev: { op: "leak" } };
+    if (d.op === "through") return { type: "dev", by, dev: { op: "through" } };
     if (d.op === "stock") return { type: "dev", by, dev: { op: "stock", wood: Number(d.wood) || 9 } };
     if (d.op === "calm_sea") return { type: "dev", by, dev: { op: "calm_sea", on: !!d.on } };
     if (d.op === "trouble") return text(d.lead) ? { type: "dev", by, dev: { op: "trouble", lead: d.lead } } : null;

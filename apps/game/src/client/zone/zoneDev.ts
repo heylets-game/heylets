@@ -32,6 +32,11 @@ export interface ZoneDevState {
    * seeing a ship in heavy seas. Null: the sea the weather makes. This viewer's alone (WorldRenderer.pushSea).
    */
   sea: "fair" | "overcast" | "rain" | "storm" | null;
+  /**
+   * Every voyage is over as soon as it is open: she is through her stretch at once (DevOp `through`), and where she was
+   * bound for, landfall is made there straight away (Voyage.tsx). This viewer's, remembered on this device (setSkipVoyages).
+   */
+  skipVoyages: boolean;
 }
 
 
@@ -58,15 +63,25 @@ export interface KitHero {
 }
 
 const STILL_KEY = "gq.dev.cameraStill";
-const recallStill = (): boolean => {
+const SKIP_KEY = "gq.dev.skipVoyages";
+/** A switch of this viewer's, remembered on this device. */
+const recall = (key: string): boolean => {
   try {
-    return localStorage.getItem(STILL_KEY) === "1";
+    return localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
 };
+const remember = (key: string, on: boolean) => {
+  try {
+    if (on) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
+  } catch {
+    // Blocked storage: it lasts until the page is closed.
+  }
+};
 
-let state: ZoneDevState = { open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null, anywhere: false, cameraStill: recallStill(), sea: null };
+let state: ZoneDevState = { open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null, anywhere: false, cameraStill: recall(STILL_KEY), sea: null, skipVoyages: recall(SKIP_KEY) };
 const listeners = new Set<() => void>();
 
 export function setZoneDev(next: Partial<ZoneDevState>): void {
@@ -91,13 +106,14 @@ if (typeof window !== "undefined") {
 
 /** Turn the camera that never moves of itself on or off, and remember it on this device. */
 export function setCameraStill(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(STILL_KEY, "1");
-    else localStorage.removeItem(STILL_KEY);
-  } catch {
-    // Blocked storage: it lasts until the page is closed.
-  }
+  remember(STILL_KEY, on);
   setZoneDev({ cameraStill: on });
+}
+
+/** Turn skipping voyages on or off (ZoneDevState.skipVoyages), and remember it on this device. */
+export function setSkipVoyages(on: boolean): void {
+  remember(SKIP_KEY, on);
+  setZoneDev({ skipVoyages: on });
 }
 
 export function useZoneDev(): ZoneDevState {

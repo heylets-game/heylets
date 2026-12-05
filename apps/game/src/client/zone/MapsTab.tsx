@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import { SEA_TROUBLE, ABILITIES, ENEMY_DEV_MAX_TIER, KIT_MAX_LEVEL, MIN_ENEMY_TIER, MAX_MAP_TIER, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@gantt-quest/world";
 import { api, PROFILE } from "../api";
 import { DevSection } from "../DevSection";
-import { setCameraStill, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
+import { setCameraStill, setSkipVoyages, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
 import { setWaterSmooth, waterSmooth } from "../render/water";
 
 const SIZES: ZoneSize[] = ["small", "medium", "large"];
@@ -191,27 +191,8 @@ export function MapsTab() {
             <label><input type="checkbox" checked={dev.flags.aiOff} onChange={(e) => send({ op: "ai", off: e.target.checked })} /> Enemy takes no turns</label>
             <label title="Every hero turn ends by itself after 1s."><input type="checkbox" checked={dev.flags.heroesIdle} onChange={(e) => send({ op: "heroes_idle", on: e.target.checked })} /> Heroes skip turns</label>
             <label><input type="checkbox" checked={dev.flags.undying} onChange={(e) => send({ op: "undying", on: e.target.checked })} /> Heroes cannot die</label>
-            <label title="On a voyage: no squid surface and no boarders come over the rail, so the ship can be tried out. Rocks and salvage still drift by."><input type="checkbox" checked={dev.flags.calmSea} onChange={(e) => send({ op: "calm_sea", on: e.target.checked })} /> Calm seas (no squid or boarders)</label>
-            <button className="small" title="On a voyage: spring a leak in her hull, as a rock would, to try the hold." onClick={() => send({ op: "leak" })}>Spring a leak</button>
-            {SEA_TROUBLE.map((t) => (
-              <button key={t.lead} className="small" title={`On a voyage: ${t.what === "board" ? "a raft of" : "what leads it"} (${t.lead}) meets her starboard side now, as the sea would send it.`} onClick={() => send({ op: "trouble", lead: t.lead })}>Send {ENEMIES[t.lead]?.name ?? t.lead}</button>
-            ))}
-            <button className="small" title="On a voyage: put 9 wood into her hold, to patch leaks with." onClick={() => send({ op: "stock", wood: 9 })}>Wood to the hold</button>
-            <button className="small" title="On a voyage: a powder keg adrift dead ahead of her, in her lane: steer round it, or fire on it." onClick={() => send({ op: "adrift", kind: "powder", x: 0, y: 12 })}>Powder keg ahead</button>
-            <button className="small" title="On a voyage: a powder keg off her starboard bow, beside a crate and a wreck, to fire on with the cannon." onClick={() => { for (const [kind, x, y] of [["powder", 5, 9], ["crate", 5.9, 9.3], ["wreckage", 4.3, 9.8]] as const) send({ op: "adrift", kind, x, y }); }}>Keg among salvage</button>
             <label><input type="checkbox" checked={dev.flags.timerOff} onChange={(e) => send({ op: "timer", off: e.target.checked })} /> No turn timer</label>
             <label title="Nobody is followed and no shot is framed: the camera goes only where you pan it. Yours alone, remembered on this device."><input type="checkbox" checked={dev.cameraStill} onChange={(e) => setCameraStill(e.target.checked)} /> No camera follow</label>
-            <label title="The open sea (on a voyage) as one kind of weather makes it, whatever the sky is doing. Yours alone.">
-              Sea{" "}
-              <select value={dev.sea ?? ""} onChange={(e) => setZoneDev({ sea: (e.target.value || null) as typeof dev.sea })}>
-                <option value="">as the weather has it</option>
-                <option value="fair">fair</option>
-                <option value="overcast">overcast</option>
-                <option value="rain">rain</option>
-                <option value="storm">heavy seas (storm)</option>
-              </select>
-            </label>
-            <label title="The open sea shaded smooth, pixel by pixel, as it is; off, in flat triangles, as it was. Yours alone, for comparing (needs Fancy graphics)."><input type="checkbox" checked={smooth} onChange={(e) => { setSmooth(e.target.checked); setWaterSmooth(e.target.checked); }} /> Smooth water</label>
           </div>
           </DevSection>
           <DevSection id="maps.place" title="Enemies & ground" open>
@@ -266,6 +247,41 @@ export function MapsTab() {
           </DevSection>
         </>
       )}
+      <DevSection id="maps.voyage" title="Voyages and the ship">
+        <div className="dev-row">
+          <label title="Every voyage is over as soon as it opens: she is through at once, and lands you straight on the island she was bound for. Yours alone, remembered on this device."><input type="checkbox" checked={dev.skipVoyages} onChange={(e) => setSkipVoyages(e.target.checked)} /> Skip voyages (straight to the island)</label>
+        </div>
+        {dev.open && send ? (
+          <>
+            <div className="dev-row">
+              <button className="small" title="On a voyage: she is through her stretch now, as if sailed to its end." onClick={() => send({ op: "through" })}>Through now</button>
+              <label title="On a voyage: no squid surface and no boarders come over the rail, so the ship can be tried out. Rocks and salvage still drift by."><input type="checkbox" checked={dev.flags.calmSea} onChange={(e) => send({ op: "calm_sea", on: e.target.checked })} /> Calm seas (no squid or boarders)</label>
+              <button className="small" title="On a voyage: spring a leak in her hull, as a rock would, to try the hold." onClick={() => send({ op: "leak" })}>Spring a leak</button>
+              {SEA_TROUBLE.map((t) => (
+                <button key={t.lead} className="small" title={`On a voyage: ${t.what === "board" ? "a raft of" : "what leads it"} (${t.lead}) meets her starboard side now, as the sea would send it.`} onClick={() => send({ op: "trouble", lead: t.lead })}>Send {ENEMIES[t.lead]?.name ?? t.lead}</button>
+              ))}
+              <button className="small" title="On a voyage: put 9 wood into her hold, to patch leaks with." onClick={() => send({ op: "stock", wood: 9 })}>Wood to the hold</button>
+              <button className="small" title="On a voyage: a powder keg adrift dead ahead of her, in her lane: steer round it, or fire on it." onClick={() => send({ op: "adrift", kind: "powder", x: 0, y: 12 })}>Powder keg ahead</button>
+              <button className="small" title="On a voyage: a powder keg off her starboard bow, beside a crate and a wreck, to fire on with the cannon." onClick={() => { for (const [kind, x, y] of [["powder", 5, 9], ["crate", 5.9, 9.3], ["wreckage", 4.3, 9.8]] as const) send({ op: "adrift", kind, x, y }); }}>Keg among salvage</button>
+            </div>
+            <div className="dev-row">
+              <label title="The open sea (on a voyage) as one kind of weather makes it, whatever the sky is doing. Yours alone.">
+                Sea{" "}
+                <select value={dev.sea ?? ""} onChange={(e) => setZoneDev({ sea: (e.target.value || null) as typeof dev.sea })}>
+                  <option value="">as the weather has it</option>
+                  <option value="fair">fair</option>
+                  <option value="overcast">overcast</option>
+                  <option value="rain">rain</option>
+                  <option value="storm">heavy seas (storm)</option>
+                </select>
+              </label>
+              <label title="The open sea shaded smooth, pixel by pixel, as it is; off, in flat triangles, as it was. Yours alone, for comparing (needs Fancy graphics)."><input type="checkbox" checked={smooth} onChange={(e) => { setSmooth(e.target.checked); setWaterSmooth(e.target.checked); }} /> Smooth water</label>
+            </div>
+          </>
+        ) : (
+          <p className="muted">The rest is for a voyage on screen.</p>
+        )}
+      </DevSection>
       <p className={`dev-said ${said?.bad ? "bad" : "muted"}`} role="status">{said?.text}</p>
     </fieldset>
   );
