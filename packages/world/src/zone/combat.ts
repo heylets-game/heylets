@@ -18,7 +18,7 @@ import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_ED
 import { damageRange, grown, leavesOn, savesAgainst, scalesOf, throwableFor, healAmount, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, withShares, type Numbers, type UseAim } from "./numbers";
-import { effectOf, specOfStrike, type AbilitySpec, type Effect } from "./spec";
+import { effectOf, specOfStrike, specOfTactic, type AbilitySpec, type Effect, type Reach } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { DEFAULT_SCALE, HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
@@ -1643,19 +1643,11 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const def = ABILITIES[ability];
   const tactic = tacticFor(unit, ability);
   const { state } = ctx;
-  ctx.events.push({ t: "used", id: unit.id, what: ability, name: def.name, target: aim.target, at: aim.at, ...(aim.lean ? { lean: aim.lean } : {}) });
-  // Unseen, any ability gives the user away once it is done (bar going Unseen again, or a pocket picked unseen).
-  const wasUnseen = unseen(unit);
-  // Rallied (Hornpipe): the next ability that does harm gets the bonus, on everything it strikes, and uses it up.
-  const rallied = has(unit, "rallied") && !!def.damage;
   const kind = ABILITY_KINDS.find((k) => k.is(tactic, aim, state))!;
-  const landed = kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen });
-  if (landed && def.selfEffect && !unit.down) inflict(ctx, unit, def.selfEffect, unit);
-  if (tactic.stride && !unit.down) moveMore(state, unit, tactic.stride);
-  if (wasUnseen && !tactic.hide && !tactic.steal) giveAway(ctx, unit);
-  if (rallied) removeCondition(unit, "rallied");
-  // An ability that does harm is an attack: it spends a use of any spur (SPURS).
-  if (def.damage) attackMade(ctx, unit);
+  const reach: Reach = { kind: "heroKind", run: (wasUnseen) => kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen }) };
+  const target = aim.target ? unitById(state, aim.target) : undefined;
+  const crate = aim.target && !target ? crateById(state, aim.target) : undefined;
+  useAbility(ctx, unit, specOfTactic(def, tactic, reach), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean });
 }
 
 /**
@@ -1931,12 +1923,22 @@ function fetter(ctx: Ctx, unit: Unit, tether: { reach: number; turns: number; lo
 export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, aim: UseAim): void {
   const told = n.used(spec, aim);
   if (told) ctx.events.push(told);
-  reachAndLand(ctx, user, spec, n, aim);
+  // Unseen, any ability gives its user away once it is done, bar one that says it does not (going Unseen again).
+  const wasUnseen = unseen(user);
+  // Rallied (Hornpipe): the next ability that does harm gets the bonus, on everything it strikes, and uses it up.
+  const rallied = has(user, "rallied") && n.harms;
+  const landed = reachAndLand(ctx, user, spec, n, aim, wasUnseen);
+  const self = effectOf(spec, "self");
+  if (landed && self && !user.down) inflict(ctx, user, self.inflict, user);
+  const stride = effectOf(spec, "stride");
+  if (stride && !user.down) moveMore(ctx.state, user, stride.hexes);
+  if (wasUnseen && !spec.keepsUnseen) giveAway(ctx, user);
+  if (rallied) removeCondition(user, "rallied");
   if (spec.attack) attackMade(ctx, user);
 }
 
-/** What `user` uses does to whoever and wherever it reaches (useAbility). */
-function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, at }: UseAim): void {
+/** What `user` uses does to whoever and wherever it reaches (useAbility). True if it landed: what its user is left once it has (`self`) waits on that. */
+function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, at }: UseAim, wasUnseen: boolean): boolean {
   const { state } = ctx;
   const { reach } = spec;
   // Fettered by it, on a failed save against what it leaves (`tether`).
@@ -1959,17 +1961,19 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         // An Earthquake: the ground round it shakes now, and is left cracked to heave again as its next turn begins.
         else if (e.kind === "quake") makeQuake(ctx, user, quakeHexes(state, span(user), ENEMY_BURST), n.label, n.dice, n.dc, e.aftershock, spec.id);
       }
-      return;
+      return true;
+    case "heroKind":
+      return reach.run(wasUnseen);
     case "allies": {
       // A call to its own side (a Pack Leader's Howl): every ally it reaches is Frenzied for so many attacks.
       const frenzy = effectOf(spec, "frenzy");
       if (frenzy) for (const ally of alliesWithin(state, user, user.pos, reach.range)) addCondition(ctx, ally, "frenzied", UNTIMED_KEEPS, frenzy.attacks);
-      return;
+      return true;
     }
     case "around":
       // Whoever of the other side is within its reach and in its sight: hidden or out of the fight, they are there all the same.
       blast(struckBy(state, user.side, (u) => gap(user, u) <= reach.range && seesFor(state, user.side, ...meet(user, u))));
-      return;
+      return true;
     case "spread": {
       // A mending for its own side (a Hedge Witch's Witches' Brew): its dice, rolled once for each it lands on.
       if (reach.catches === "own") {
@@ -1980,7 +1984,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
           const rolled = rollShown(ctx.rng, mend.dice);
           heal(ctx, ally, rolled.total, { ...n.blow, dice: rolled });
         }
-        return;
+        return true;
       }
       // One that lands on several hexes at once: thrown onto a clump round its aim or every hex within its blast, swept
       // through rows of hexes, reached out over a cone, or flung down a line. Everyone there saves for a weak hit, as
@@ -1988,17 +1992,17 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // the combat sandbox aims these by hand.)
       const to = at ?? target?.pos;
       const hexes = to && spreadOn(state, reach.spread, user.pos, to);
-      if (!hexes) return;
+      if (!hexes) return false;
       blast(struckBy(state, user.side, (u) => hexes.some((p) => covers(u, p))));
       if (ground) placeSurface(ctx, hexes, ground.surface, ground.rounds, user.id);
-      return;
+      return true;
     }
     case "dash": {
       // A dash: straight through everyone in the way, to the far end of the line. Everyone it passes saves for a weak
       // hit, as from a sweep; it comes to rest beyond, meeting the ground there as a leap does.
       const to = at ?? target?.pos;
       const way = to && dashWay(state, user, user.pos, to, reach.range);
-      if (!way) return;
+      if (!way) return false;
       // Too quick to be struck at as it goes: it draws no blows from whoever it leaves the reach of.
       const from = user.pos;
       user.pos = way.land;
@@ -2006,21 +2010,21 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       blast(struckBy(state, user.side, (u) => way.through.some((p) => covers(u, p))));
       tumble(ctx, user, from, null, JUMP_DOWN);
       arrive(ctx, user, from);
-      return;
+      return true;
     }
     case "single":
       break;
   }
-  if (!target) return;
+  if (!target) return false;
   // A leap: through the air to beside them first, then a blow by hand.
-  if (reach.leap && !lungeAt(ctx, user, reach.range, target)) return;
+  if (reach.leap && !lungeAt(ctx, user, reach.range, target)) return false;
   // One that is only saved against: no roll to hit. They save against what it leaves (Agility, if it leaves nothing), a
   // success taking a weak hit; on a failure, all of it and what it leaves. Its damage is rolled before the save, as a
   // blast's is.
   if (spec.lands.kind === "save") {
     if (!n.harms) leaveOn(ctx, user, n, target, { saved: landing(saveRoll(ctx, target, n.dc, n.label, { against: n.against, by: user.id })) }, then);
     else landArea(ctx, user, n, [target], { dice: rollDamage(ctx, user, n.dice), against: true, then });
-    return;
+    return true;
   }
   const splash = effectOf(spec, "splash");
   const landed = landBlow(ctx, user, n, target, {
@@ -2040,12 +2044,13 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
     then,
   });
   // A weak hit hurts, and leaves only what it says one does.
-  if (!gotThrough(landed)) return;
+  if (!gotThrough(landed)) return false;
   const struck = nearOf(target, user.pos);
   if (ground) placeSurface(ctx, [struck], ground.surface, ground.rounds, user.id);
   if (effectOf(spec, "chill")) chill(ctx, struck, user.id);
   const push = effectOf(spec, "push");
   if (push) knockBack(ctx, user, target, push.hexes);
+  return true;
 }
 
 // ---------- common actions ----------

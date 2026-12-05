@@ -14,6 +14,7 @@ import type { Condition, Landed, RollMod, Rolled, Unit, ZoneEvent, ZoneState } f
 import type { HexPos } from "@gantt-quest/core";
 import type { AbilitySpec } from "./spec";
 import type { Lean } from "./geometry";
+import type { Poi } from "../map";
 
 /** An ability as its user uses it now: its numbers, and what it leaves, worked out the way the user's side does. */
 export interface Numbers {
@@ -50,6 +51,8 @@ export interface Numbers {
 /** Who or where an ability is aimed at, as useAbility is given it. */
 export interface UseAim {
   target?: Unit;
+  /** A crate it is aimed at, rather than anyone. */
+  crate?: Poi;
   at?: HexPos;
   /** Where in `at` it is aimed, for a shape that turns with the pointer (combat.ts Aim `lean`). */
   lean?: Lean;
@@ -67,7 +70,7 @@ export const heroNumbers = (unit: Unit, def: AbilityDef, tactic: Tactic): Number
   hitLeaves: (landed) => hitLeaves(unit, def, landed),
   saveLeaves: (landed) => saveLeaves(unit, def, landed),
   asksOutOfFight: true,
-  used: (_spec, { target, at, lean }) => ({ t: "used", id: unit.id, what: def.id, name: def.name, target: target?.id, at, ...(lean ? { lean } : {}) }),
+  used: (_spec, { target, crate, at, lean }) => ({ t: "used", id: unit.id, what: def.id, name: def.name, target: target?.id ?? crate?.id, at, ...(lean ? { lean } : {}) }),
 });
 
 /** An enemy's ability, as `enemy` uses it: its numbers grown with tier and edge when it was built (kit.ts abilityStrikes). */

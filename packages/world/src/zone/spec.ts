@@ -6,11 +6,12 @@
 // adapters here build a spec from it. When a new thing an ability can do is wanted, it is an Effect here, carried out
 // once in useAbility, for both sides.
 
+import type { AbilityDef, Inflict } from "../content";
 import type { RollRange } from "./rules";
 import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
-import { SPLASH_SHARE, type EnemyStrike } from "./kit";
+import { SPLASH_SHARE, type EnemyStrike, type Tactic } from "./kit";
 import type { FieldKind, SurfaceKind } from "./types";
 
 /** An ability, as useAbility carries it out. */
@@ -28,6 +29,8 @@ export interface AbilitySpec {
    * now: a hero's ability that does harm, an enemy's every attack (decision R4 settles one rule, in phase 3).
    */
   attack: boolean;
+  /** Its user stays Unseen for it (going Unseen again, a pocket picked unseen): any other ability gives them away once it is done. */
+  keepsUnseen?: boolean;
 }
 
 /**
@@ -49,7 +52,12 @@ export type Reach =
    */
   | { kind: "spread"; spread?: Spread; catches: "foes" | "own" }
   /** A dash `range` hexes long through everyone in the way, its user coming to rest beyond (dashWay). */
-  | { kind: "dash"; range: number };
+  | { kind: "dash"; range: number }
+  /**
+   * For now, a hero's ability not yet moved onto these shapes: its kind's own code (combat.ts ABILITY_KINDS), true if it
+   * landed. It goes once every kind is moved (docs/combat-effects-design.md phase 2).
+   */
+  | { kind: "heroKind"; run(wasUnseen: boolean): boolean };
 
 /** How an ability lands on each it reaches. */
 export type Landing =
@@ -62,6 +70,10 @@ export type Landing =
 
 /** Something an ability does, besides its damage and what it leaves (both Numbers'). */
 export type Effect =
+  /** Left on its user once it has landed (AbilityDef `selfEffect`). */
+  | { kind: "self"; inflict: Inflict }
+  /** Its user may move `hexes` more this turn once it is done (Tactic `stride`). */
+  | { kind: "stride"; hexes: number }
   /** Its user grows back a share of what its blow tore off (unless.ts Drain). */
   | { kind: "drain"; drain: Drain }
   /** The shock of a blow that gets through pulses out onto every other foe beside its target, `share` of it (a critical's too); a save makes it weak. */
@@ -129,4 +141,23 @@ function buildStrikeSpec(strike: EnemyStrike): AbilitySpec {
   if (kit.dash) return { ...attack, reach: { kind: "dash", range: strike.range }, lands: { kind: "save" } };
   const leap = !!strike.def.leap;
   return { ...attack, reach: { kind: "single", range: strike.range, melee: strike.range === 1 || leap, ...(leap ? { leap } : {}) }, lands: { kind: kit.saves ? "save" : "hit" } };
+}
+
+/**
+ * A hero's ability, as a spec: built for each use, from the hero's own tactic (grown: abilityscale.ts tacticFor), and
+ * reaching as `reach` says.
+ */
+export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): AbilitySpec {
+  const effects: Effect[] = [];
+  if (def.selfEffect) effects.push({ kind: "self", inflict: def.selfEffect });
+  if (tactic.stride) effects.push({ kind: "stride", hexes: tactic.stride });
+  return {
+    id: def.id,
+    name: def.name,
+    reach,
+    lands: { kind: "sure" },
+    effects,
+    attack: !!def.damage,
+    ...(tactic.hide || tactic.steal ? { keepsUnseen: true } : {}),
+  };
 }
