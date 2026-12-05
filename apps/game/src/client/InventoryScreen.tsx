@@ -181,6 +181,8 @@ const MIN_U = 20;
 const FINGER_LIFT = 30;
 /** How far a press has to travel before it is a drag and not a tap: a fingertip wobbles more than a mouse. */
 const DRAG_START = { mouse: 6, touch: 10 };
+/** A finger has no hover: a thing's card shows only once it has been pressed this long (ms), and until the finger lifts. */
+const HOLD_TO_READ = 300;
 
 /** The square of a grid (a PackGrid's element) under a point on the screen, or null off it. */
 function gridCell(grid: HTMLElement, x: number, y: number): Spot | null {
@@ -372,11 +374,8 @@ function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, he
       onPointerDown={(e) => e.pointerType === "touch" && grid.current && onCell(gridCell(grid.current, e.clientX, e.clientY))}
       onPointerLeave={(e) => {
         // A finger leaves as it lifts, before the tap's click: the square it tapped has to outlast that.
-        // Its card stays up too, until the next tap somewhere else.
-        if (e.pointerType !== "touch") {
-          onCell(null);
-          onHover(null);
-        }
+        if (e.pointerType !== "touch") onCell(null);
+        onHover(null);
       }}
       onClick={(e) => held && onSetDown(e)}
     >
@@ -516,10 +515,16 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   /** What is in hand: lifted out of the pack or the chest, or off the figure. */
   const [held, setHeld] = useState<Held | null>(null);
   const [hover, setHover] = useState<{ zone: Zone | "worn" | "theirs"; key: string } | null>(null);
-  /** Whether the press now under way is a finger's. A finger has no hover: a tap keeps the card it opened up after it lifts. */
-  const touching = useRef(false);
-  /** The thing in hand was picked up by a tap of a finger (not dragged): its card stays up while it is held. */
-  const [tapLifted, setTapLifted] = useState(false);
+  /** Whether the pointer now on the screen is a finger, whose card waits for a press and hold. */
+  const finger = useRef(false);
+  /** A finger has held a thing long enough: its card is up until the finger lifts. */
+  const [holdOpen, setHoldOpenState] = useState(false);
+  const holdOpenNow = useRef(false);
+  const setHoldOpen = (open: boolean) => {
+    holdOpenNow.current = open;
+    setHoldOpenState(open);
+  };
+  const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The square under the pointer, and which grid it is in. */
   const [cell, setCell] = useState<(Spot & { zone: Zone }) | null>(null);
   /** A stack of material being split across to the other grid. */
@@ -767,14 +772,52 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     setChestEdits({ id: sideId, saved: Object.fromEntries(chestLayout.spots) });
   }, [sideId, boxId, chestShapes, chestSaved, chestLayout, me.player.id]);
 
-  // A finger's tap leaves its thing's card up (it has no hover to end). The next tap that is not on a thing puts it away.
+  // A finger reads a thing's card by pressing and holding it; lifting puts the card away, and the thing stays where it
+  // lies (the lift is not a tap). A quick tap picks it up, as a click does, with no card.
   useEffect(() => {
-    const down = (e: PointerEvent) => {
-      touching.current = e.pointerType === "touch";
-      if (touching.current && !(e.target as Element | null)?.closest?.(".pack-item, .doll-slot, .town-place")) setHover(null);
+    // Heard before any element's own handlers: a finger's hover, set as it lands, is not shown until it has held.
+    const over = (e: PointerEvent) => {
+      finger.current = e.pointerType === "touch";
     };
+    const down = (e: PointerEvent) => {
+      over(e);
+      clearTimeout(holdTimer.current);
+      if (finger.current) holdTimer.current = setTimeout(() => !press.current?.dragging && setHoldOpen(true), HOLD_TO_READ);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      clearTimeout(holdTimer.current);
+      if (!holdOpenNow.current) return;
+      setHoldOpen(false);
+      setHover(null);
+      press.current = null;
+      // The lift would otherwise count as a tap on the thing, and pick it up.
+      const swallow = (ev: MouseEvent) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => removeEventListener("click", swallow, { capture: true }), 0);
+    };
+    // A long press is a right click to some phones: on a thing it is only the press that reads its card.
+    const menu = (e: MouseEvent) => {
+      if (!finger.current || !(e.target as Element | null)?.closest?.(".pack-item, .doll-slot, .town-place")) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    addEventListener("pointerover", over, { capture: true });
     addEventListener("pointerdown", down, { capture: true });
-    return () => removeEventListener("pointerdown", down, { capture: true });
+    addEventListener("pointerup", up, { capture: true });
+    addEventListener("pointercancel", up, { capture: true });
+    addEventListener("contextmenu", menu, { capture: true });
+    return () => {
+      clearTimeout(holdTimer.current);
+      removeEventListener("pointerover", over, { capture: true });
+      removeEventListener("pointerdown", down, { capture: true });
+      removeEventListener("pointerup", up, { capture: true });
+      removeEventListener("pointercancel", up, { capture: true });
+      removeEventListener("contextmenu", menu, { capture: true });
+    };
   }, []);
 
   // What is in hand follows the pointer. Escape puts it back, or closes the chest, or the bag.
@@ -794,7 +837,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       // A press that has travelled a little is a drag: the thing comes up off the grid.
       if (p && !p.dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_START[e.pointerType === "touch" ? "touch" : "mouse"]) {
         p.dragging = true;
-        lift(p.stack, p.from, aimAt(e, p.stack), false);
+        lift(p.stack, p.from, aimAt(e, p.stack));
       }
       const carried = p?.dragging ? p.stack : held?.stack;
       if (!carried) return;
@@ -911,10 +954,11 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (lookAhead.current) ownLook.settle();
   }, []);
   const setHidden = (id: number, hidden: boolean) => act(() => api.hideGear(id, hidden));
-  const lift = (stack: Stack, from: Held["from"], e: Point, tap = true) => {
+  const lift = (stack: Stack, from: Held["from"], e: Point) => {
     setHeld({ stack, from });
     setHover(null);
-    setTapLifted(tap && touching.current);
+    clearTimeout(holdTimer.current);
+    setHoldOpen(false);
     // Put the picture under the pointer at once, before it next moves.
     requestAnimationFrame(() => {
       if (!float.current) return;
@@ -1000,7 +1044,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         className={`town-place ${s ? "" : "none"} ${s && held?.from === "chest" && held.stack.key === key ? "lifted" : ""}`}
         aria-label={`${name}, ${total}`}
         onPointerEnter={() => !held && s && setHover({ zone: "chest", key })}
-        onPointerLeave={(e) => e.pointerType !== "touch" && setHover(null)}
+        onPointerLeave={() => setHover(null)}
         onPointerDown={(e) => {
           if (!held && s && e.button === 0 && !e.shiftKey) press.current = { stack: s, from: "chest", x: e.clientX, y: e.clientY, dragging: false };
         }}
@@ -1060,7 +1104,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         style={style}
         title={item ? undefined : both ? `${SLOT_LABEL[slot]}: your ${both.name} is held in both hands` : `${SLOT_LABEL[slot]}: empty`}
         onPointerEnter={() => !held && setHover(item ? { zone: "worn", key: `gear:${item.id}` } : null)}
-        onPointerLeave={(e) => e.pointerType !== "touch" && setHover(null)}
+        onPointerLeave={() => setHover(null)}
         data-slot={slot}
         onPointerDown={(e) => {
           if (!held && item && !gearLocked && e.button === 0 && !e.shiftKey) press.current = { stack: { t: "gear", key: `gear:${item.id}`, item }, from: "worn", x: e.clientX, y: e.clientY, dragging: false };
@@ -1120,9 +1164,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const loadout = loadoutOf([...worn.values()]);
   const bonus = loadout.bonus;
   const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
-  /** Whose card is up: what the pointer is on, or what a finger tapped (still up while what it picked up is held). */
-  const look = held ? (tapLifted ? { zone: held.from, key: held.stack.key } : null) : hover;
-  const shown = look ? (look.zone === "worn" ? wornStacks : look.zone === "theirs" ? theirStacks : stacksOf(look.zone)).find((s) => s.key === look.key) ?? null : null;
+  const shown = hover ? (hover.zone === "worn" ? wornStacks : hover.zone === "theirs" ? theirStacks : stacksOf(hover.zone)).find((s) => s.key === hover.key) ?? null : null;
   const holding = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
   /** A potion or a flask in hand, and why it cannot be used from here just now (if this is a map at all). */
   const holdingUse = held?.stack.t === "use" ? held.stack : null;
@@ -1511,15 +1553,15 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         </div>
 
         {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at). */}
-        {shown && !split && look && (
-          <aside className={`bag-card panel ${sideOpen && look.zone !== "worn" ? "over-doll" : ""}`}>
+        {shown && !held && !split && hover && (!finger.current || holdOpen) && (
+          <aside className={`bag-card panel ${sideOpen && hover.zone !== "worn" ? "over-doll" : ""}`}>
             {shown.t === "gear"
               ? <ItemDetail item={shown.item} current={worn.get(shown.item.slot) ?? null} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
               : shown.t === "stone"
-              ? <LodestoneDetail stone={shown.stone} total={shown.total} inChest={look.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (look.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
+              ? <LodestoneDetail stone={shown.stone} total={shown.total} inChest={hover.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (hover.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
               : shown.t === "use"
               ? <ConsumableDetail kind={shown.kind} total={shown.total} how={usable ? (usable.blocked(shown.kind) ?? "Shift-click to take it in hand, then click where it goes.") : "Used on a map: thrown, or drunk."} />
-              : <MaterialDetail kind={shown.kind} total={shown.total} where={look.zone === "theirs" ? "theirs" : look.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />}
+              : <MaterialDetail kind={shown.kind} total={shown.total} where={hover.zone === "theirs" ? "theirs" : hover.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />}
           </aside>
         )}
       </div>
