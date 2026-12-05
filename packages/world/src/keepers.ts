@@ -479,15 +479,15 @@ export const forgeKey = (index: number) => `gear:${index}`;
 
 /**
  * What the smith has made for one customer on one day: a weapon for their class, a piece for the off hand, and
- * two pieces of armour, at their level. Deterministic in the seed, like the market stall's stock, so the server
+ * two pieces of armour, at their island tier (as the market stall's are). Deterministic in the seed, like the market stall's stock, so the server
  * re-derives it to check a purchase instead of storing it. Not the same pieces as the stall has that day.
  */
-export function forgeStock(seed: string, classId: string, level: number): ForgeEntry[] {
+export function forgeStock(seed: string, classId: string, tier: number): ForgeEntry[] {
   const rng = makeRng(seedFromString(`forge|${seed}`));
   const first = Math.floor(rng.next() * FORGE_ARMOUR.length);
   const slots: Slot[] = ["main_hand", "off_hand", FORGE_ARMOUR[first], FORGE_ARMOUR[(first + 1 + Math.floor(rng.next() * (FORGE_ARMOUR.length - 1))) % FORGE_ARMOUR.length]];
   return slots.map((slot, index) => {
-    const item = rollItem(rng, classId, 0.3, level, slot);
+    const item = rollItem(rng, classId, 0.3, tier, slot);
     return { index, item, price: itemPrice(item) };
   });
 }

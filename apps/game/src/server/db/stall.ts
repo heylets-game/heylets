@@ -63,7 +63,7 @@ export async function getShop(db: D1Database, playerId: string): Promise<ShopVie
   const taken = new Set(bought.results.map((r) => r.idx));
   return {
     refreshAt: (day + 1) * DAY_MS,
-    entries: shopStock(`${playerId}|${day}`, c.class_id, c.level).map((e) => ({ ...e, bought: taken.has(e.index) })),
+    entries: shopStock(`${playerId}|${day}`, c.class_id, c.island_tier).map((e) => ({ ...e, bought: taken.has(e.index) })),
   };
 }
 

@@ -23,3 +23,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   are a plain block of their cloth (`blockyTop`), other pieces fall back to an older base's box look or none. The
   low-poly figure draws each of them.
 - The new bases have no trait pools, like most others (see the trait pools line above).
+- The shops roll gear at a hero's island tier (`characters.island_tier`, world `zone/clearing.ts`), which no screen
+  shows yet and the dev tools cannot set: a dev testing the shops sees tier 1 gear until they clear a landfall.

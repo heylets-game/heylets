@@ -43,7 +43,7 @@ import { DurableObject } from "cloudflare:workers";
 import { bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
-import { applyZoneGrant, crewFor, heroInitFor, payGold, refreshHarbor, wearShip, type Env } from "./db";
+import { applyZoneGrant, crewFor, heroInitFor, payGold, raiseIslandTier, refreshHarbor, wearShip, type Env } from "./db";
 import { isDev } from "./dev";
 import { clearNode, wearForLetGo } from "./atlas";
 import { bestiaryStatements, onePerAccount } from "./bestiary";
@@ -479,6 +479,12 @@ export class ZoneRoom extends DurableObject<Env> {
         news.add(effect.heroId);
       }
       await saveZoneStatement(db, next).run();
+    }
+    // A landfall cleared: each hero active in clearing it (world zone/clearing.ts) has the island's tier as their own,
+    // if it is higher. Not a sea passage: that is no island.
+    if (res.cleared && this.landfall && !next.options.voyage) {
+      await raiseIslandTier(db, res.cleared.heroes, res.cleared.tier);
+      for (const id of res.cleared.heroes) news.add(id);
     }
     // The bestiary: who has now faced what, and what went down in whose fight. A courtesy to the log book: nobody
     // waits on it to be told of the fight, and it is never a reason for one to fail. If it cannot be written (a

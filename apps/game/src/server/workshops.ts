@@ -195,7 +195,7 @@ export async function smithyView(db: D1Database, playerId: string): Promise<Smit
     dealsOf(db, playerId, "smithy", day),
   ]);
   // The rack is the customer's own for the day, like the stall's stock: derived again whenever it is needed.
-  const rack = c?.status === "active" ? forgeStock(`${playerId}|${day}`, c.class_id, c.level) : [];
+  const rack = c?.status === "active" ? forgeStock(`${playerId}|${day}`, c.class_id, c.island_tier) : [];
   const wares = rack.map((e): KeeperWare => {
     const key = forgeKey(e.index);
     const row = deals.get(key);

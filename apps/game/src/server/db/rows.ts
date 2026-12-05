@@ -66,6 +66,8 @@ export interface CharacterRow {
   /** The pub meal they last ate (PUB_MENU id), and the UTC day they ate it: its perks last that day (pub.ts fedBy). */
   meal?: string | null;
   meal_day?: string | null;
+  /** The highest tier of island they have helped clear (world zone/clearing.ts): 1 until they clear one. It never goes down. */
+  island_tier: number;
 }
 
 export interface InventoryRow {

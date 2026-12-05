@@ -39,6 +39,7 @@ import { troublePlan } from "../voyage/trouble";
 import { SEA_TROUBLE } from "../voyage/trouble";
 import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
+import { noteClearing, noteWin } from "./clearing";
 import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
 import { PARTY_SIZES, siteOpen, spaced } from "./sites";
 import { FREE_WALK, big, blast, blockerAt, caught, covers, gap, inFight, isDead, meet, noWayThere, pathIn, traitOf, extraOf, roomAt, sameHex, sees, solid, span, unitAt, unitById, zoneReach } from "./geometry";
@@ -280,7 +281,7 @@ export function createZone(code: string, seed: string, options: ZoneOptions): Zo
  * once and hands it in each time.
  */
 export function zoneView(state: ZoneState, you: string, hidden: readonly string[] = hiddenEnemies(state), party: readonly string[] = []): ZoneView {
-  const { rng: _rng, seed: _seed, loot: _loot, strolls: _strolls, tally: _tally, parked: _parked, ...all } = state;
+  const { rng: _rng, seed: _seed, loot: _loot, strolls: _strolls, tally: _tally, parked: _parked, clearing: _clearing, ...all } = state;
   // What a hero brought (their gear piece by piece) is for the combat metrics only.
   const rest = { ...all, units: all.units.map(({ sheet: _sheet, ...u }) => u) };
   // Of what there is to loot: what is everyone's (a body, a chest) as it stands, and of the spoils only the shares of
@@ -945,6 +946,7 @@ function settle(ctx: Ctx): boolean {
     const worth = (f: Unit) => (ENEMIES[f.kind]?.xp ?? 0) * (state.options.rings ? enemyXpShare(unitTier(f)) : 1);
     // What an enemy called into the fight (a Broodmother's brood) is worth nothing of its own.
     const xp = Math.round(foes.filter((f) => !f.summon).reduce((sum, f) => sum + worth(f), 0));
+    noteWin(state, heroes.map((h) => h.id));
     for (const h of heroes) {
       if (h.controller) continue;
       ctx.effects.push({ type: "grant", heroId: h.id, xp, resources: {} });
@@ -1855,5 +1857,7 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   state.rng = ctx.rng.state();
   // The combat metrics: the step folded into the fight's tally, and each fight it ended handed to the server.
   const fights = tallyStep(prev, state, ctx.events, ctx.begun, ctx.spent);
-  return { ok: true, state, events: ctx.events, effects: ctx.effects, ...(ctx.owed ? { owed: ctx.owed } : {}), fights };
+  // Who has gone down and who has earned on the map, and who cleared it, if this step did.
+  const cleared = noteClearing(prev, state, ctx.events, ctx.effects);
+  return { ok: true, state, events: ctx.events, effects: ctx.effects, ...(ctx.owed ? { owed: ctx.owed } : {}), fights, ...(cleared ? { cleared } : {}) };
 }

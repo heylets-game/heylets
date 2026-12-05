@@ -18,6 +18,7 @@ export {
   ensureLook,
   fillAbilitySlots,
   getCharacter,
+  raiseIslandTier,
   renameCharacter,
   saveAppearance,
   saveDraft,

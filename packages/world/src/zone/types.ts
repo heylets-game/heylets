@@ -503,6 +503,11 @@ export interface ZoneState {
   shareTurns?: boolean;
   /** The fight on now, tallied for the combat metrics (metrics.ts). Kept only by the server. */
   tally?: FightTally;
+  /**
+   * Toward who clears the map (zone/clearing.ts): the heroes who have gone down on it, those who have earned XP on it,
+   * and those in the last fight won on it. Kept only by the server.
+   */
+  clearing?: { fell: string[]; earned: string[]; won: string[] };
 }
 
 /** A hero walking in: the parts of their sheet a fight needs. */
@@ -921,11 +926,20 @@ export type ZoneEffect = {
   stone?: ZoneMod[];
 };
 
-/** `owed`: gold to take before the step counts. `fights`: each fight the step ended, all that was done in it, for the server to keep for the combat metrics (metrics.ts). */
-export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effects: ZoneEffect[]; owed?: ZoneOwed; fights: FightRecord[] } | { ok: false; error: string };
+/** A map cleared by a step: the heroes who were active in clearing it (zone/clearing.ts), and its tier. */
+export interface ZoneCleared {
+  heroes: string[];
+  tier: number;
+}
+
+/**
+ * `owed`: gold to take before the step counts. `fights`: each fight the step ended, all that was done in it, for the server to keep for the combat metrics (metrics.ts).
+ * `cleared`: the map, if the step cleared it, and who was active in clearing it.
+ */
+export type ZoneStep = { ok: true; state: ZoneState; events: ZoneEvent[]; effects: ZoneEffect[]; owed?: ZoneOwed; fights: FightRecord[]; cleared?: ZoneCleared } | { ok: false; error: string };
 
 /** What a client is sent: the zone, less its dice. */
 /** `dark`: enemies in the fight that stand where the party cannot see them (those out of a fight are not sent at all). */
 /** `loot`: of what there is to loot, each thing holds only what is in it for you (and for your party). */
 /** `party`: the other heroes the player being told plays as well (their account's party), each a hero of their own. */
-export type ZoneView = Omit<ZoneState, "rng" | "seed" | "strolls" | "tally" | "parked"> & { you: string; party?: string[]; dark?: string[] };
+export type ZoneView = Omit<ZoneState, "rng" | "seed" | "strolls" | "tally" | "parked" | "clearing"> & { you: string; party?: string[]; dark?: string[] };

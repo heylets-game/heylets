@@ -1098,14 +1098,14 @@ export interface ShopEntry {
 }
 
 /**
- * The market stall's stock for one player on one day: one item per slot,
- * the last two a tier above the buyer's level. Deterministic in the seed, so the
- * server can re-derive it to check a purchase instead of storing it.
+ * The market stall's stock for one player on one day: one item per slot, at the buyer's island tier (the highest tier
+ * of island they have helped clear: world zone/clearing.ts). Deterministic in the seed, so the server can re-derive it
+ * to check a purchase instead of storing it.
  */
-export function shopStock(seed: string, classId: string, level: number): ShopEntry[] {
+export function shopStock(seed: string, classId: string, tier: number): ShopEntry[] {
   const rng = makeRng(seedFromString(`shop|${seed}`));
   return SLOTS.map((slot, index) => {
-    const item = rollItem(rng, classId, 0.3, index >= SLOTS.length - 2 ? level + 1 : level, slot, undefined, false);
+    const item = rollItem(rng, classId, 0.3, tier, slot, undefined, false);
     return { index, item, price: itemPrice(item) };
   });
 }
