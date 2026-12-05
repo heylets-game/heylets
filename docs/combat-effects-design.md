@@ -187,7 +187,10 @@ side's rule passed in until phase 3 settles R4. Then move one kind of ability at
    `specOfTactic` turns each of the hero's flags into an effect, one single path in `useAbility` carries out both
    sides' blows (`blowAt`, a blow at a crate too), and `adjacent`, `arc` and `chain` are reaches of their own. Before every use, resolveAbility and enemyAct both go through `useAbility`, which does what every use
    does after it (what the user is left, a stride, giving away the Unseen, Rallied, a spur).
-4. Hero areas (`useArea`, `useSweep`), then weather, red sky and unholy waters.
+4. ~~Hero areas (`useArea`, `useSweep`)~~, then weather, red sky and unholy waters. Areas done: a hero's blast,
+   burst, line, cone and wave are the `spread` reach an enemy's are, its shape from the tactic (`tacticSpread`, which
+   `abilityArea` shows too). A chorus and a wave's sweep are effects. Every area catches foes only (R6); `catches: "all"`
+   is there for an ability that says it catches allies too.
 5. `useSupport`, split into its effects (heal, ripple, soothe, shield, rally, hide, cleanse, tailwind, shanty, aura, …).
 6. The one-offs as `special`: constellation, new moon, chart, blink, summon, overwhelm, bind and crate.
 

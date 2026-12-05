@@ -699,15 +699,7 @@ export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: 
   if (tactic.weather === "rain") return at ? rainHexes(state, unit.pos, at, lean) : [];
   if (tactic.fortify) return at && !sameHex(at, unit.pos) ? wallHexes(state, unit.pos, at) : [];
   if (tactic.splash) return at ? spreadOver(state, { shape: "cluster", size: tactic.splash.hexes, lean }, unit.pos, at) : [];
-  if (tactic.cluster) return at ? spreadOver(state, { shape: "cluster", size: tactic.cluster, lean }, unit.pos, at) : [];
-  if (tactic.shape === "blast") return at ? spreadOver(state, { shape: "blast", radius: tactic.radius ?? 1 }, unit.pos, at) : [];
-  // Round the user, their own hex left out: it is thrown at the enemy, and no enemy ever stands there.
-  if (tactic.shape === "burst") return spreadOver(state, { shape: "burst", radius: tactic.radius ?? 1 }, unit.pos, unit.pos);
-  if (tactic.shape === "line") return at ? spreadOver(state, { shape: "line", length: tactic.length ?? 3 }, unit.pos, at) : [];
-  if (tactic.shape === "adjacent") return spreadOver(state, { shape: "adjacent" }, unit.pos, unit.pos);
-  if (tactic.shape === "arc") return at && !sameHex(at, unit.pos) ? spreadOver(state, { shape: "arc" }, unit.pos, at) : [];
-  if (tactic.shape === "cone") return at && !sameHex(at, unit.pos) ? spreadOver(state, { shape: "cone", rows: tactic.length ?? 3 }, unit.pos, at) : [];
-  return [];
+  return spreadOn(state, tacticSpread(tactic), unit.pos, at, lean) ?? [];
 }
 
 /** Adds `more` to each AP of a unit's movement for the rest of its turn, if it is in the middle of one in a fight. Says whether it was. */
@@ -785,12 +777,38 @@ export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexP
  */
 export const spreadHexes = (state: ZoneState, kit: EnemyAttackKit, from: HexPos, at: HexPos): HexPos[] | null => spreadOn(state, kit.spread, from, at);
 
-/** The hexes `shape` covers, used from `from` and aimed at `at` (spreadHexes). Null for no shape. */
-function spreadOn(state: ZoneState, shape: Spread | undefined, from: HexPos, at: HexPos): HexPos[] | null {
+/**
+ * The hexes `shape` covers, used from `from` and aimed at `at` (`lean`: where in it, for a clump). One round its user
+ * needs no aim. Null for no shape, or none aimed where one is needed.
+ */
+function spreadOn(state: ZoneState, shape: Spread | undefined, from: HexPos, at: HexPos | undefined, lean?: Lean): HexPos[] | null {
   if (!shape) return null;
+  if (shape.shape === "burst" || shape.shape === "adjacent") return spreadOver(state, shape, from, from);
+  if (!at) return null;
   // Aimed at its own hex, a swing, a cone or a line has nowhere to point.
-  if ((shape.shape === "sweep" || shape.shape === "cone" || shape.shape === "line") && sameHex(from, at)) return [];
-  return spreadOver(state, shape, from, at);
+  if ((shape.shape === "sweep" || shape.shape === "cone" || shape.shape === "line" || shape.shape === "arc") && sameHex(from, at)) return [];
+  return spreadOver(state, shape.shape === "cluster" && lean ? { ...shape, lean } : shape, from, at);
+}
+
+/** The shape a hero's ability lands on, as its tactic says, if it is one of those every side's can take (Spread). */
+function tacticSpread(tactic: Tactic): Spread | undefined {
+  if (tactic.cluster) return { shape: "cluster", size: tactic.cluster };
+  switch (tactic.shape) {
+    case "blast":
+      return { shape: "blast", radius: tactic.radius ?? 1 };
+    // Round the user, their own hex left out: it is thrown at the enemy, and no enemy ever stands there.
+    case "burst":
+      return { shape: "burst", radius: tactic.radius ?? 1 };
+    case "line":
+      return { shape: "line", length: tactic.length ?? 3 };
+    case "adjacent":
+      return { shape: "adjacent" };
+    case "arc":
+      return { shape: "arc" };
+    case "cone":
+      return { shape: "cone", rows: tactic.length ?? 3 };
+  }
+  return undefined;
 }
 
 /** Whether an enemy ability lands on several hexes at once (spreadHexes), and so is aimed at a hex, not at anyone. */
@@ -1312,63 +1330,6 @@ function useUnholy({ ctx, unit, tactic, aim, ability }: AbilityUse): boolean {
   return true;
 }
 
-/** A wave (Tidal Wave): everyone on its line saves for a weak hit, and those who fail are swept along it. */
-function useSweep({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean {
-  const { state } = ctx;
-  // A wave: the far ones are swept first, so the near ones have somewhere to go.
-  const line = abilityArea(state, unit, ability, aim.at, undefined, aim.lean);
-  const along = (u: Unit) => line.findIndex((p) => covers(u, p));
-  const swept = foesOf(state, unit).filter((u) => along(u) >= 0).sort((a, b) => along(b) - along(a));
-  const n = heroNumbers(unit, def, tactic);
-  const dice = rollDamage(ctx, unit, n.dice);
-  const rolled = dice.total;
-  landArea(ctx, unit, n, swept, {
-    dice,
-    more: (victim) => [...(tactic.vsWet && has(victim, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []), ...againstMods(tactic, victim, rolled)],
-    after: (victim, how) => {
-      if (gotThrough(how) && !victim.down) sweepAlong(ctx, victim, line, unit.id, def.stat);
-    },
-  });
-  if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, line)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
-  // It leaves the line awash: whoever ends up on it is soaked.
-  if (tactic.surface) placeSurface(ctx, line, tactic.surface.kind, tactic.surface.rounds, unit.id, abilityGround(unit, def.id, tactic, tactic.surface.kind));
-  return true;
-}
-
-/** A blast, a burst, a line or a cone: everyone caught saves for a weak hit. */
-function useArea({ ctx, unit, def, tactic, aim, ability }: AbilityUse): boolean {
-  const { state } = ctx;
-  let landed = false;
-  const area = abilityArea(state, unit, ability, aim.at, undefined, aim.lean);
-  const keys = new Set(area.map(posKey));
-  // A burst is thrown at the enemy, and so is a chorus; a blast or a line catches whoever is standing in it.
-  const inIt = state.units.filter((u) => !u.down && caught(u, keys) && ((tactic.shape !== "burst" && tactic.shape !== "cone" && !tactic.chorus && !tactic.foesOnly) || u.side !== unit.side));
-  // A chorus swells with every voice of the user's side caught up in it (the user's own aside).
-  const voices = tactic.chorus ? state.units.filter((u) => u.side === unit.side && u.id !== unit.id && !u.down && caught(u, keys)).length : 0;
-  const n = heroNumbers(unit, def, tactic);
-  const dice = rollDamage(ctx, unit, n.dice, [{ name: "Chorus", n: (tactic.chorus ?? 0) * voices }]);
-  const rolled = dice.total;
-  landArea(ctx, unit, n, inIt, {
-    dice,
-    more: (victim) => [...(tactic.vsWet && has(victim, "wet") ? [{ name: "Wet", n: tactic.vsWet }] : []), ...againstMods(tactic, victim, rolled)],
-    after: (victim, how) => {
-      if (!gotThrough(how)) return;
-      // Moonlight: whoever fails to brace is lit.
-      if (tactic.guide && !victim.down) addCondition(ctx, victim, "guiding_light", tactic.guide);
-      // Pull of the Deep: whoever fails to brace is dragged under.
-      if (tactic.drowns) drown(ctx, victim, tactic.drowns, saveDc(unit));
-      // Bellows Blast: whoever fails to brace is blown back, away from the user.
-      knockBack(ctx, unit, victim, tactic.knockback ?? 0, def.stat);
-    },
-  });
-  // A crate in it takes the lot: it cannot get out of the way.
-  if (unit.side === "hero" && def.damage) for (const box of cratesOn(state, area)) hurtCrate(ctx, box, rolled, { actor: unit.id, what: def.id });
-  landed = true;
-  if (tactic.ignites) for (const pos of area) ignite(ctx, pos, unit.id, abilityGround(unit, def.id, tactic, "fire"));
-  if (tactic.surface) placeSurface(ctx, area, tactic.surface.kind, tactic.surface.rounds, unit.id, abilityGround(unit, def.id, tactic, tactic.surface.kind));
-  return landed;
-}
-
 /** A blink (Smuggler's Route): the user, and an ally beside them if one is named, there at once. */
 function useBlink({ ctx, unit, aim }: AbilityUse): boolean {
   const { state } = ctx;
@@ -1506,12 +1467,13 @@ const ABILITY_KINDS: readonly AbilityKind[] = [
   { id: "unholy", is: (tactic) => !!tactic.unholy, run: useUnholy },
   // Carried out by useAbility's `single` reach (resolveAbility): here only so the kinds after it are not picked for it.
   { id: "single", is: (tactic) => tactic.shape === "single", run: () => true },
-  { id: "sweep", is: (tactic) => !!tactic.sweep, run: useSweep },
+  // Carried out by useAbility's `spread` reach (resolveAbility).
+  { id: "sweep", is: (tactic) => !!tactic.sweep, run: () => true },
   // Carried out by useAbility's `adjacent`, `arc` and `chain` reaches (resolveAbility).
   { id: "adjacent", is: (tactic) => tactic.shape === "adjacent", run: () => true },
   { id: "arc", is: (tactic) => tactic.shape === "arc", run: () => true },
   { id: "chain", is: (tactic) => tactic.shape === "chain", run: () => true },
-  { id: "area", is: (tactic) => tactic.shape === "blast" || tactic.shape === "burst" || tactic.shape === "line" || tactic.shape === "cone", run: useArea },
+  { id: "area", is: (tactic) => tactic.shape === "blast" || tactic.shape === "burst" || tactic.shape === "line" || tactic.shape === "cone", run: () => true },
   { id: "blink", is: (tactic) => !!tactic.blink, run: useBlink },
   { id: "support", is: () => true, run: useSupport },
 ];
@@ -1548,7 +1510,10 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
         ? { kind: "chain", range: tactic.range, jumps: tactic.jumps ?? 0, melee }
         : kind.id === "adjacent" || kind.id === "arc"
           ? { kind: kind.id, melee }
-          : { kind: "heroKind", run: (wasUnseen) => kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen }) };
+          : kind.id === "area" || kind.id === "sweep"
+            ? // Foes only (decision R6): an ability catches its user's own side only where it says it does.
+              { kind: "spread", spread: tacticSpread(tactic), catches: "foes" }
+            : { kind: "heroKind", run: (wasUnseen) => kind.run({ ctx, unit, def, tactic, aim, ability, wasUnseen }) };
   useAbility(ctx, unit, specOfTactic(def, tactic, reach), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean });
 }
 
@@ -1840,7 +1805,7 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
 }
 
 /** What `user` uses does to whoever and wherever it reaches (useAbility). True if it landed: what its user is left once it has (`self`) waits on that. */
-function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at }: UseAim, wasUnseen: boolean): boolean {
+function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at, lean }: UseAim, wasUnseen: boolean): boolean {
   const { state } = ctx;
   const { reach } = spec;
   // Fettered by it, on a failed save against what it leaves (`tether`).
@@ -1888,15 +1853,49 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         }
         return true;
       }
-      // One that lands on several hexes at once: thrown onto a clump round its aim or every hex within its blast, swept
-      // through rows of hexes, reached out over a cone, or flung down a line. Everyone there saves for a weak hit, as
-      // from a burst, and whatever it leaves on the ground is left on all of it. (Aimed at a hex, it needs nobody on it:
-      // the combat sandbox aims these by hand.)
-      const to = at ?? target?.pos;
-      const hexes = to && spreadOn(state, reach.spread, user.pos, to);
+      // One that lands on several hexes at once: thrown onto a clump round its aim or every hex within its blast, round
+      // its user, swept through rows of hexes, reached out over a cone, or flung down a line. Everyone there saves for a
+      // weak hit, and whatever it leaves on the ground is left on all of it. (Aimed at a hex, it needs nobody on it: the
+      // combat sandbox aims these by hand.)
+      const hexes = spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
       if (!hexes) return false;
-      blast(struckBy(state, user.side, (u) => hexes.some((p) => covers(u, p))));
-      if (ground) placeSurface(ctx, hexes, ground.surface, ground.rounds, user.id);
+      const on = (u: Unit) => hexes.some((p) => covers(u, p));
+      let victims = reach.catches === "all" ? state.units.filter((u) => !u.down && !u.away && on(u)) : struckBy(state, user.side, on);
+      // A wave: the far ones are swept first, so the near ones have somewhere to go.
+      const sweep = effectOf(spec, "sweep");
+      const along = (u: Unit) => hexes.findIndex((p) => covers(u, p));
+      if (sweep) victims = victims.sort((a, b) => along(b) - along(a));
+      if (!n.harms) blast(victims);
+      else {
+        // A chorus swells with every voice of the user's side caught up in it (the user's own aside).
+        const chorus = effectOf(spec, "chorus");
+        const voices = chorus ? state.units.filter((u) => u.side === user.side && u.id !== user.id && !u.down && on(u)).length : 0;
+        const dice = rollDamage(ctx, user, n.dice, chorus ? [{ name: "Chorus", n: chorus.n * voices }] : []);
+        const vsWet = effectOf(spec, "vsWet");
+        const against = effectOf(spec, "against");
+        const guide = effectOf(spec, "guide");
+        const drowns = effectOf(spec, "drown");
+        const push = effectOf(spec, "push");
+        landArea(ctx, user, n, victims, {
+          dice,
+          more: (victim) => [...(vsWet && has(victim, "wet") ? [{ name: "Wet", n: vsWet.n }] : []), ...againstMods({ against }, victim, dice.total)],
+          after: (victim, how) => {
+            if (!gotThrough(how)) return;
+            // Moonlight: whoever fails to brace is lit.
+            if (guide && !victim.down) addCondition(ctx, victim, "guiding_light", guide.turns);
+            // Pull of the Deep: whoever fails to brace is dragged under.
+            if (drowns) drown(ctx, victim, drowns.n, n.dc);
+            // Bellows Blast: whoever fails to brace is blown back, away from the user.
+            if (push) knockBack(ctx, user, victim, push.hexes, push.stat);
+            if (sweep && !victim.down) sweepAlong(ctx, victim, hexes, user.id, sweep.stat);
+          },
+          then,
+        });
+        // A crate in it takes the lot: it cannot get out of the way.
+        if (user.side === "hero") for (const box of cratesOn(state, hexes)) hurtCrate(ctx, box, dice.total, n.blow);
+      }
+      if (effectOf(spec, "ignite")) for (const pos of hexes) ignite(ctx, pos, user.id, n.ground("fire"));
+      if (ground) placeSurface(ctx, hexes, ground.surface, ground.rounds, user.id, n.ground(ground.surface));
       return true;
     }
     case "dash": {

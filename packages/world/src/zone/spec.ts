@@ -57,10 +57,11 @@ export type Reach =
   /** Every foe within `range` of its user and in its sight, hidden or out of the fight (decision C4: an enemy's "burst"). */
   | { kind: "around"; range: number }
   /**
-   * Everyone on the hexes of `spread`, aimed at a hex (spreadHexes): foes, or (`own`) its user's own side in the fight,
-   * itself too. With no `spread`, the hex aimed at alone.
+   * Everyone on the hexes of `spread`, aimed at a hex (combat.ts spreadOn): foes; or (`own`) its user's own side in the
+   * fight, itself too; or (`all`) both, which an ability must say it does (decision R6: none does yet). With no
+   * `spread`, the hex aimed at alone.
    */
-  | { kind: "spread"; spread?: Spread; catches: "foes" | "own" }
+  | { kind: "spread"; spread?: Spread; catches: "foes" | "own" | "all" }
   /** A dash `range` hexes long through everyone in the way, its user coming to rest beyond (dashWay). */
   | { kind: "dash"; range: number }
   /**
@@ -115,8 +116,12 @@ export type Effect =
   | { kind: "kindle"; tick: number }
   /** A blow that gets through drenches whoever stands beside its target too: `share` of its damage (Numbers `part`), no roll to hit. */
   | { kind: "spray"; share: number; growth?: number }
-  /** Fire is set where a blow that gets through struck, and where it lands on a crate. */
+  /** Fire is set where a blow that gets through struck, on every hex of a spread, and where it lands on a crate. */
   | { kind: "ignite" }
+  /** `n` more damage for each of its user's side caught in it, itself aside (a Chorus). */
+  | { kind: "chorus"; n: number }
+  /** Whoever it gets through to is swept along its hexes, the far ones first, so the near ones have somewhere to go (a Tidal Wave). */
+  | { kind: "sweep"; stat?: StatKey }
   /** The shock of a blow that gets through pulses out onto every other foe beside its target, `share` of it (a critical's too); a save makes it weak. */
   | { kind: "splash"; share: number; minGap: 0 | 1 }
   /** Fettered where they stand, on a save against it that fails (combat.ts fetter). */
@@ -220,6 +225,8 @@ export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): Abi
   if (t.kindleLit) effects.push({ kind: "kindle", tick: t.kindleLit });
   if (t.spray) effects.push({ kind: "spray", share: t.spray, ...(t.besideGrowth !== undefined ? { growth: t.besideGrowth } : {}) });
   if (t.ignites) effects.push({ kind: "ignite" });
+  if (t.chorus) effects.push({ kind: "chorus", n: t.chorus });
+  if (t.sweep) effects.push({ kind: "sweep", ...(def.stat ? { stat: def.stat } : {}) });
   if (t.surface) effects.push({ kind: "ground", surface: t.surface.kind, rounds: t.surface.rounds, ...(t.surface.self ? { underUser: true } : {}) });
   // Once it has landed.
   if (t.knockback) effects.push({ kind: "push", hexes: t.knockback, ...(t.knockSave ? { save: true } : {}), ...(def.stat ? { stat: def.stat } : {}) });
