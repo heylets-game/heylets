@@ -3099,10 +3099,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const t = setTimeout(endTurn, IDLE_TURN_MS);
     return () => clearTimeout(t);
   }, [idleTurn, act?.id, enc?.turnNo]);
+  /** Whether it has nothing to aim, and goes off as soon as it is chosen. A blink is aimed, at where to go; a creature
+   *  called, at where it stands. */
+  const atOnce = (ability: string) => {
+    const tactic = tacticNow(ability);
+    return (tactic.shape === "self" && !effectOf(tactic, "blink") && !effectOf(tactic, "callAlly")) || tactic.shape === "adjacent" || tactic.shape === "burst";
+  };
   const choose = (ability: string) => {
-    const shape = tacticNow(ability).shape;
-    // Something with nothing to aim goes off at once. A blink is aimed, at where to go; a creature called, at where it stands.
-    if ((shape === "self" && !effectOf(tacticNow(ability), "blink") && !effectOf(tacticNow(ability), "callAlly")) || shape === "adjacent" || shape === "burst") return use(ability);
+    if (atOnce(ability)) return use(ability);
     setPick((p) => (p?.kind === "ability" && p.id === ability ? null : { kind: "ability", id: ability }));
   };
 
@@ -3474,6 +3478,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       picked: (pick?.kind === "ability" && pick.id === id) || taken.has(`ab:${id}`),
       // One for fights alone (onlyInFights) is shown spent out of one, while no fight is on for it to reach a friend in.
       spent: !canPay(tactic.cost) || poor || (fighting && wait > 0) || (!fighting && onlyInFights(def) && !state.encounter),
+      // Hold to confirm, in a fight: what goes off at once is held to use, as a hex is held to act on.
+      hold: holdOn && fighting && atOnce(id),
       run: () => choose(id),
     };
   }
@@ -3488,6 +3494,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       more: what === "flee" && myTurn && fleeBlock ? `${COMMON_ACTIONS[what].blurb} ${fleeBlock}` : what === "disengage" && disengaged ? `${COMMON_ACTIONS[what].blurb} You have already disengaged this fight.` : COMMON_ACTIONS[what].blurb,
       picked: (pick?.kind === "common" && pick.what === what) || taken.has(`do:${what}`),
       spent: !canPay(cost) || (needsFight && !fighting) || (what === "flee" && !!fleeBlock) || (what === "disengage" && disengaged),
+      hold: holdOn && fighting && needsFight,
       run: () => (needsFight ? common(what) : setPick((p) => (p?.kind === "common" && p.what === what ? null : { kind: "common", what }))),
     };
   }
