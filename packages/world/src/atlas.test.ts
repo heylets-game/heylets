@@ -206,7 +206,7 @@ describe("a node's map", () => {
         expect(o.mods ?? []).toEqual(n.mods);
         expect(o.delve).toBeUndefined();
       }
-      for (const n of some(seed, (n) => n.kind === "seacave").slice(0, 6)) expect(nodeOptions(seed, n, 2)).toMatchObject({ biome: "caves", delve: true, tier: n.ring });
+      for (const n of some(seed, (n) => n.kind === "seacave").slice(0, 6)) expect(nodeOptions(seed, n, 2)).toMatchObject({ biome: "caves", delve: true, tier: n.tier });
     }
   });
 
