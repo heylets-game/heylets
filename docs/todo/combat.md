@@ -11,7 +11,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Tune what each stat does on how blows land (`STAT_EDGES`, `zone/rules.ts`): a share of the ability's base damage a point, set to
   match the old flat rates at tier 1. An Earthquake's aftershock counts as the Earthquake's base (`engine.ts` blowBase).
 - Merge the hero and enemy ability engines into one engine (docs/combat-effects-design.md: the plan, its phases, and
-  the decisions R1–R8 and C1–C5 the owner settles before phase 3). Under way on the progression-and-item-reworks branch.
+  the decisions R1–R8, settled 2026-12-04, and C1–C5 to confirm). Under way on the progression-and-item-reworks branch.
 - The golden combat recordings (`packages/world/src/zone/golden.test.ts`) are off and not kept in git. Do not record
   or rely on them for balance work until the progression and item reworks are finalized (not only the
   progression-and-item-reworks branch merging: more of that work may follow). The one exception, agreed on

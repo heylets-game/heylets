@@ -1,9 +1,9 @@
 # One ability engine for heroes and enemies: the plan
 
-Status (2026-12-04): **a plan, agreed in outline; nothing built yet.** The owner wants the whole merge done, and the
-differences between the two sides converged on one rule each (not kept as settings). Each difference is listed in
-[Decisions](#decisions-the-owner-makes) for the owner to settle before the phase that needs it. It is built on the
-`progression-and-item-reworks` branch.
+Status (2026-12-04): **a plan, agreed; nothing built yet.** The owner wants the whole merge done, and the differences
+between the two sides converged on one rule each, apart from R2, which stays a setting. Every rule of play is decided
+(see [Decisions](#decisions)). The code-only choices (C1–C5) are recommendations, to be confirmed in their phase. It is
+built on the `progression-and-item-reworks` branch.
 
 ## Why
 
@@ -100,24 +100,25 @@ Every `Tactic` flag and `EnemyAbilityDef` field becomes one of these effects. Mo
 real one-offs, such as Constellation, New Moon, Chart a Course, Red Sky, Unholy Waters, Overwhelm, Binding Kelp and the
 Kraken's hull, dive and grip. Those keep a named handler each, under `special`, and are not forced into a general shape.
 
-## Decisions the owner makes
+## Decisions
 
-The owner chose to converge the two sides. These are the places they differ today. Each needs one rule before the phase
-that touches it (phase 3). Each change is its own commit: the golden recordings show exactly what moved, and a change
-players can notice gets a release note. I give a recommendation only where the choice is about code, not play.
+The places the two sides differ today, and the rule the owner set for each (2026-12-04). Each change that moves a fight
+is its own commit in phase 3: the golden recordings show exactly what moved, and a change players can notice gets a
+release note.
 
-### Rules of play (owner's call)
+### Rules of play (decided by the owner)
 
-| # | Where | Heroes now | Enemies now |
-| --- | --- | --- | --- |
-| R1 | Order of what a blow leaves | save against `saveOr` first, then `byHit` | `byHit` first, then the save against `saveOr` (and a tether) |
-| R2 | Out of the fight | asked to save against what a blow leaves, though it cannot take hold | asked no save |
-| R3 | Thorns (a retort, Coral Armor) | after the conditions, a pull or a push | before the conditions |
-| R4 | Spending a spur (a Frenzy's charge, Heartwood) | only an ability that does harm spends one | every attack spends one, a harmless one too (a shove, Spin Web) |
-| R5 | Crates | an ability that does harm breaks the crates it reaches | never touches crates |
-| R6 | Who an area catches | a blast or a line catches both sides (`foesOnly`, `burst`, `cone` and a chorus only the other); away heroes too | only the other side, never anyone `away` |
-| R7 | The parts of the moment (Rallied, a Lively Shanty, spurs that add damage) | added to the damage | none (no enemy has those conditions today, so no fight changes until one does) |
-| R8 | Heroes using enemy abilities | never | never. Should a charmed foe or a hero's summon ever use one? The one engine makes it possible; no content would use it yet |
+| # | Where | Heroes now | Enemies now | Decided |
+| --- | --- | --- | --- | --- |
+| R1 | Order of what a blow leaves | save against `saveOr` first, then `byHit` | `byHit` first, then the save against `saveOr` (and a tether) | **`byHit` first**, then the save, for both. Heroes change |
+| R2 | Out of the fight | asked to save against what a blow leaves, though it cannot take hold | asked no save | **Kept as it is**: one function, with the difference as a setting each side passes. No change |
+| R3 | Thorns (a retort, Coral Armor) | after the conditions, a pull or a push | before the conditions | **Before the conditions**, for both. Heroes change |
+| R4 | Spurs (a Frenzy, Heartwood) | only an ability that does harm spends one | every attack spends one, a harmless one too (a shove, Spin Web); and a Frenzy's advantage helps every roll to hit, a shove's included (engine.ts attackContext) | **A spur helps, and is spent by, only an ability it does something for.** Each gift of SPURS says what it is for: advantage, Bleeding left and more damage are all for an ability that does harm. So a shove neither gets a Frenzy's advantage nor spends its charge. Enemies change |
+| R5 | Crates | an ability that does harm breaks the crates it reaches, and what was in it is paid to the breaker | never touches crates | **Both sides break them.** A hero who breaks one is paid as now. What a crate an enemy breaks held is left on its hex as a loot spot, searched like a body (loot.ts), first come first served. Enemies change |
+| R6 | Who an area catches | foes only, as it happens: every area that does harm is `foesOnly`, a chorus, a burst, a cone or a sweep. Weather and ground catch everyone | only the other side | **Foes only, unless the ability says it catches allies too** (one setting, either side, none set today). Ground an ability leaves still hurts whoever stands on it, as ground always does. No change |
+| R6a | `away` heroes | caught by a hero's area (in principle: no harmful hero area catches heroes today) | never caught | **Never caught by anyone's area.** No change |
+| R7 | The parts of the moment (Rallied, a Lively Shanty, Heartwood's damage) | added to the damage | none | **Added to either side's damage.** Nothing gives them to an enemy today (a shanty reaches only its bard's side, Rallied comes only from a hero's Hornpipe, Heartwood only from a hero's heal), so no change |
+| R8 | Heroes using enemy abilities | never | never | **Possible**: the engine takes any spec from any user, and finds its foes by the user's side, not the ability's. No content uses it yet. When some does (a charmed foe, a summon), its numbers come from whatever the user grows by. That is decided with the content |
 
 ### Code only (my recommendation in brackets)
 
@@ -179,14 +180,26 @@ After this phase `resolveAbility` and `enemyAct` are thin wrappers over `useAbil
 
 ### Phase 3: converge (changes fights, one decision a commit)
 
-One commit for each decision R1–R8 and C1–C5 that changes something, in the order the owner settles them. The golden diff is read before it is
-re-recorded, and each change players can notice gets its `Release-note:` line.
+One commit for each decision that changes a fight. The golden diff is read before it is re-recorded, and each change
+players can notice gets its `Release-note:` line.
+
+1. R1 and R3: a hero's blow leaves `byHit` before the save, and thorns strike before either. (Heroes; the order of
+   events and dice moves, so most hero recordings change.)
+2. R4: each SPURS gift says what kind of ability it is for, and attackContext and attackMade ask it. (Enemies: a
+   Frenzied shove or Spin Web neither gets the advantage nor spends a charge.)
+3. R5: an enemy's ability breaks crates. A crate it breaks leaves a loot spot on its hex (the crate's pay as loot
+   items), and the enemy AI does not aim at crates. (Enemies.)
+4. C1–C5, once confirmed, each with the client and the metrics in the same commit where they read it.
+
+R2, R6, R7 and R8 change no fight: they are built as settings and hooks in phases 1 and 2.
 
 ### Phase 4: the AI weighs specs
 
 behaviours.ts reads `reach` and `effects` instead of `behaviour`. Strike, burst and shove are where a spec can be used
 from and what its damage and push are worth; rally, field, summon, mend, hull and dive are worth what their effect is.
 `EnemyAbilityDef.behaviour` and `BehaviourId` go. The recorded enemy turns ("golden C") must replay unchanged.
+An area that catches allies too (R6) costs its aim what it does to them, as harmful ground does now (behaviours.ts
+FRIENDLY_FIRE): none does today, but the weighing is there when one comes.
 
 ### Phase 5: the data is written as specs
 
