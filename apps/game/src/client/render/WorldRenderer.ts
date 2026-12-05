@@ -4271,7 +4271,7 @@ export class WorldRenderer {
   }
 
   /**
-   * A dev switch (the Maps tab): the camera never moves of itself. Nobody is followed, your hero or whoever's turn it is, no
+   * The setting "Camera follows the action", off (cameraFollow.ts cameraStill): the camera never moves of itself. Nobody is followed, your hero or whoever's turn it is, no
    * shot is framed and nothing is looked at for you (lookAt `auto`); it goes only where you pan it, or send it.
    */
   setStill(on: boolean) {

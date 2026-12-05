@@ -2,6 +2,8 @@
 // for every view (the Harbor, huts, the pub, maps), remembered on this
 // device. On unless the player has turned it off.
 
+import { deviceSwitch } from "../deviceSwitch";
+
 const KEY = "gq.camera.follow";
 
 export function readFollow(): boolean {
@@ -20,6 +22,13 @@ export function writeFollow(on: boolean) {
     // Private windows and blocked storage: the setting lasts until the page closes.
   }
 }
+
+/**
+ * "Camera follows the action" turned off: on a map the camera never moves of itself. Nobody is followed, no shot in a
+ * fight is framed and nothing is looked at for you; it goes only where you pan it (WorldRenderer.setStill). Off unless
+ * the player turns it on, remembered on this device. It was once a dev switch, kept under the older key.
+ */
+export const cameraStill = deviceSwitch("gq.camera.still", false, "gq.dev.cameraStill");
 
 /**
  * A pinch drifts a little as the fingers spread. Following stays on until the

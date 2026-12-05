@@ -17,7 +17,7 @@ import { useEffect, useState } from "react";
 import { SEA_TROUBLE, ABILITIES, ENEMY_DEV_MAX_TIER, KIT_MAX_LEVEL, MIN_ENEMY_TIER, MAX_MAP_TIER, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@gantt-quest/world";
 import { api, PROFILE } from "../api";
 import { DevSection } from "../DevSection";
-import { setCameraStill, setSkipVoyages, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
+import { setSkipVoyages, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
 import { setWaterSmooth, waterSmooth } from "../render/water";
 
 const SIZES: ZoneSize[] = ["small", "medium", "large"];
@@ -192,7 +192,6 @@ export function MapsTab() {
             <label title="Every hero turn ends by itself after 1s."><input type="checkbox" checked={dev.flags.heroesIdle} onChange={(e) => send({ op: "heroes_idle", on: e.target.checked })} /> Heroes skip turns</label>
             <label><input type="checkbox" checked={dev.flags.undying} onChange={(e) => send({ op: "undying", on: e.target.checked })} /> Heroes cannot die</label>
             <label><input type="checkbox" checked={dev.flags.timerOff} onChange={(e) => send({ op: "timer", off: e.target.checked })} /> No turn timer</label>
-            <label title="Nobody is followed and no shot is framed: the camera goes only where you pan it. Yours alone, remembered on this device."><input type="checkbox" checked={dev.cameraStill} onChange={(e) => setCameraStill(e.target.checked)} /> No camera follow</label>
           </div>
           </DevSection>
           <DevSection id="maps.place" title="Enemies & ground" open>

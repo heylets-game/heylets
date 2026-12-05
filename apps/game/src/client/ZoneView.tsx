@@ -189,6 +189,7 @@ import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signature
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
 import { spriteDataUrl } from "./render/sprites";
+import { cameraStill } from "./render/cameraFollow";
 import { DIVE, SINK, WorldRenderer, hexToWorld, tileTop, type RenderState } from "./render/WorldRenderer";
 import { HudBar, type HudSlot } from "./ui/Hud";
 import { PixelIcon } from "./PixelIcon";
@@ -2416,8 +2417,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       view.dispose();
     };
   }, []);
-  // The dev switch for a camera that never moves of itself (the Maps tab).
-  useEffect(() => renderer.current?.setStill(dev.cameraStill), [dev.cameraStill]);
+  // The setting for a camera that never moves of itself (Settings, Interface).
+  const cameraHeld = useSyncExternalStore(cameraStill.subscribe, cameraStill.get);
+  useEffect(() => renderer.current?.setStill(cameraHeld), [cameraHeld]);
   // The dev toolbox's sea: pushed all the way to one kind of weather's, or left to the sky.
   useEffect(() => renderer.current?.pushSea(dev.sea ? SEA_STATES[dev.sea] : null), [dev.sea]);
 

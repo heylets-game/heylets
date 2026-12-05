@@ -13,6 +13,7 @@ import { FADERS, FADER_LABELS } from "./audio/mixer";
 import { resetPanels } from "./DragPanel";
 import { PixelIcon } from "./PixelIcon";
 import { holdTap, touchScreen } from "./holdTap";
+import { FOLLOW_ICON, cameraStill } from "./render/cameraFollow";
 import { fancy, fancyGrass, outlines } from "./render/fancy";
 import { units } from "./units";
 import { GRASS, HEADPHONES, HOLD, KEYBOARD, OUTLINED, RULER, SCALE, SPARKLE, SPEAKER_OFF, SPEAKER_ON, WINDOWS } from "./ui/menuIcons";
@@ -157,6 +158,7 @@ function GraphicsPage() {
 function InterfacePage() {
   const measures = useSyncExternalStore(units.subscribe, units.get);
   const holdOn = useSyncExternalStore(holdTap.subscribe, holdTap.get);
+  const still = useSyncExternalStore(cameraStill.subscribe, cameraStill.get);
   const [scale, setScale] = useState(getUiScale);
   const [zoom, setZoom] = useState(uiZoom);
   useEffect(
@@ -189,6 +191,14 @@ function InterfacePage() {
           onChange={(v) => units.set(v)}
         />
       </Row>
+      <Toggle
+        icon={FOLLOW_ICON}
+        label="Camera follows the action"
+        note="Off, the camera goes only where you move it"
+        title="On a map the camera keeps up with the fight: whoever's turn it is, and the shots they take. Off, nobody is followed and nothing is framed for you; the camera stays where you pan it."
+        on={!still}
+        onChange={(on) => cameraStill.set(!on)}
+      />
       {touchScreen() && (
         <Toggle
           icon={HOLD}
