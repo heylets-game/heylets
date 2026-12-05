@@ -1967,13 +1967,6 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   if (!target) return false;
   // A leap: through the air to beside them first, then a blow by hand.
   if (reach.leap && !lungeAt(ctx, user, reach.range, target)) return false;
-  // One that rolls its damage before their save (an enemy's): no roll to hit. They save against what it leaves
-  // (Agility, if it leaves nothing), a success taking a weak hit; on a failure, all of it and what it leaves.
-  if (spec.lands.kind === "save" && spec.lands.damageFirst) {
-    if (!n.harms) leaveOn(ctx, user, n, target, { saved: landing(saveRoll(ctx, target, n.dc, n.label, { against: n.against, by: user.id })) }, then);
-    else landArea(ctx, user, n, [target], { dice: rollDamage(ctx, user, n.dice), against: true, then });
-    return true;
-  }
   // The shield is set before the swing, and counts toward it.
   raiseShields(ctx, user, spec);
   const steal = effectOf(spec, "steal");

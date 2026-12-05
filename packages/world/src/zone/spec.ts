@@ -78,11 +78,8 @@ export type Reach =
 export type Landing =
   /** A roll to hit against their defence. */
   | { kind: "hit" }
-  /**
-   * Their save against it, a success taking a weak hit. `damageFirst`: its damage is rolled before the save, as a
-   * blast's is (an enemy's blow today; a hero's rolls it after: one rule for both is phase 3's).
-   */
-  | { kind: "save"; damageFirst?: boolean }
+  /** Their save against it (against what it leaves, if it leaves anything), a success taking a weak hit. A blow at one rolls its damage after the save; a blast, once for all, before. */
+  | { kind: "save" }
   /** It lands, with no roll. */
   | { kind: "sure" };
 
@@ -257,7 +254,7 @@ function buildStrikeSpec(strike: EnemyStrike): AbilitySpec {
   if (kit.spread) return { ...attack, reach: { kind: "spread", spread: kit.spread, catches: "foes" }, lands: { kind: "save" } };
   if (kit.dash) return { ...attack, reach: { kind: "dash", range: strike.range }, lands: { kind: "save" } };
   const leap = !!strike.def.leap;
-  return { ...attack, reach: { kind: "single", range: strike.range, melee: strike.range === 1 || leap, ...(leap ? { leap } : {}) }, lands: kit.saves ? { kind: "save", damageFirst: true } : { kind: "hit" } };
+  return { ...attack, reach: { kind: "single", range: strike.range, melee: strike.range === 1 || leap, ...(leap ? { leap } : {}) }, lands: { kind: kit.saves ? "save" : "hit" } };
 }
 
 /**
