@@ -41,6 +41,7 @@ import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
 import { behaviourOf, maxReach, type Look } from "./behaviours";
 import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
 import { apForMove, checkCommon, doCommon, enemyAct, leavesReach, walk, walkAp } from "./combat";
+import { specOfStrike } from "./spec";
 import { has, unseen, type Ctx } from "./engine";
 import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
 import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
@@ -535,9 +536,10 @@ const fightStep: TurnStep = {
       const heaviest = Math.max(...t.blows.map((b) => b.weight));
       const option = t.goaded ? bestAttack(state, enemy, enemy.pos, affordable, [t.goaded], heaviest, t.whim) : still.length > 0 ? bestAttack(state, enemy, enemy.pos, affordable, still, heaviest, t.whim) : null;
       if (!option) return "end";
-      budget.ap -= option.attack.cost;
-      if (option.attack.cooldown > 0) {
-        enemy.cooldowns[option.attack.id] = option.attack.cooldown;
+      const spec = specOfStrike(option.attack);
+      budget.ap -= spec.cost;
+      if (spec.cooldown > 0) {
+        enemy.cooldowns[spec.id] = spec.cooldown;
         t.ready();
       }
       enemyAct(ctx, enemy, option.attack, option.target, option.at);

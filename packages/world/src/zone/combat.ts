@@ -14,8 +14,8 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, strikeDc, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
-import { damageRange, leavesOn, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
+import { ACTION_AP, CHART, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyAttackKit, type EnemyStrike, type Tactic } from "./kit";
+import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
 import { effectOf, specOfStrike, specOfTactic, type AbilitySpec, type Effect, type Reach } from "./spec";
@@ -1293,6 +1293,16 @@ export function abilityChecks(ability: string): { toHit: boolean; save: boolean 
   return { toHit, save };
 }
 
+/** A hero's ability, as `unit` would use it now (spec.ts specOfTactic): aimed at a crate, it reaches as a blow at one. */
+export function heroSpec(unit: Unit, ability: string, crate = false): AbilitySpec {
+  const tactic = tacticFor(unit, ability);
+  const reach: Reach =
+    crate && (tactic.shape === "single" || tactic.shape === "chain")
+      ? { kind: "single", range: tactic.range, melee: tactic.reach === "melee" }
+      : ABILITY_KINDS.find((k) => k.is(tactic))!.reach(tactic);
+  return specOfTactic(ABILITIES[ability], tactic, reach);
+}
+
 /** Use an ability that has passed its check. Says what was used, then rolls and applies it. */
 export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim): void {
   const def = ABILITIES[ability];
@@ -1300,12 +1310,8 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const { state } = ctx;
   const target = aim.target ? unitById(state, aim.target) : undefined;
   const crate = aim.target && !target ? crateById(state, aim.target) : undefined;
-  // A blow at one, or one aimed at a crate (a chain goes no further from a crate: there is nothing in one to jump from).
-  const reach: Reach =
-    crate && (tactic.shape === "single" || tactic.shape === "chain")
-      ? { kind: "single", range: tactic.range, melee: tactic.reach === "melee" }
-      : ABILITY_KINDS.find((k) => k.is(tactic))!.reach(tactic);
-  useAbility(ctx, unit, specOfTactic(def, tactic, reach), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean });
+  // Aimed at a crate, a chain goes no further: there is nothing in one to jump from.
+  useAbility(ctx, unit, heroSpec(unit, ability, !!crate), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean });
 }
 
 /**

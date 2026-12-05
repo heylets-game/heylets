@@ -216,8 +216,10 @@ players can notice gets its `Release-note:` line.
    searched like a body. The enemy AI does not aim at crates. A crate broken by nobody (ground) still pays nobody.
 4. ~~A saved blow at one target rolls its damage at one point for both sides~~: done, after the save, as Vile Splash
    always has. Ghastly Fetter goes through the same blow (`blowAt`) now; its rolls come in a different order, nothing else.
-5. ~~C4~~: done (the `around` reach, with `sight`). C1–C3 and C5, each with the client and the metrics in the same
-   commit where they read it.
+5. ~~C4~~: done (the `around` reach, with `sight`). ~~C3~~: done (the only save an ability asked with no asker was a
+   field's catch). ~~C5~~: done (`cost` and `cooldown` on the spec; a hero's use and an enemy's turn pay from it;
+   the AI's choosing and the client still read each side's own fields until phase 5). C1–C2, each with the client
+   and the metrics in the same commit where they read it.
 
 R2, R6, R7 and R8 change no fight: they are built as settings and hooks in phases 1 and 2.
 

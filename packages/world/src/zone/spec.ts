@@ -19,6 +19,10 @@ import type { StatKey } from "@gantt-quest/core";
 export interface AbilitySpec {
   id: string;
   name: string;
+  /** The AP it takes (decision C5: one field, either side's; ACTION_AP when its data does not say). */
+  cost: number;
+  /** Its user's turns it is not ready for after (0: whenever the AP allow). */
+  cooldown: number;
   /** Who or where it reaches, and so who it lands on. */
   reach: Reach;
   /** How it lands on each it reaches. */
@@ -229,7 +233,7 @@ export function specOfStrike(strike: EnemyStrike): AbilitySpec {
 
 function buildStrikeSpec(strike: EnemyStrike): AbilitySpec {
   const { kit } = strike;
-  const base = { id: strike.id, name: strike.name };
+  const base = { id: strike.id, name: strike.name, cost: strike.cost, cooldown: strike.cooldown };
   const none = { ...base, lands: { kind: "sure" } as Landing };
   // Its own side's, and the ship's: no attack, so no spur is spent.
   if (kit.rally) return { ...none, reach: { kind: "allies", range: strike.range }, effects: [{ kind: "frenzy", attacks: kit.rally.attacks }], attack: false };
@@ -330,6 +334,8 @@ export function specOfTactic(def: AbilityDef, tactic: Tactic, reach: Reach): Abi
   return {
     id: def.id,
     name: def.name,
+    cost: t.cost,
+    cooldown: t.cooldown ?? 0,
     reach,
     lands: t.saved || t.chainSave ? { kind: "save" } : t.sure ? { kind: "sure" } : { kind: "hit" },
     effects,

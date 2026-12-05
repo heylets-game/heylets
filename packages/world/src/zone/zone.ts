@@ -28,7 +28,7 @@ import { addStats, maxHpFor } from "../progression";
 import { makeRng, seedFromString } from "../rng";
 import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
-import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
+import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
@@ -1553,10 +1553,11 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
     if (back) return back;
     // Out of a fight too: there its cooldown runs down a round at a time on the clock (clock.ts).
     if ((unit.cooldowns[action.ability] ?? 0) > 0) return `${def.name} is not ready yet.`;
-    const cost = spend(budget, tactic.cost);
+    const spec = heroSpec(unit, action.ability);
+    const cost = spend(budget, spec.cost);
     if (cost) return cost;
     const price = goldPrice(unit, action.ability);
-    if (tactic.cooldown) unit.cooldowns[action.ability] = tactic.cooldown;
+    if (spec.cooldown) unit.cooldowns[action.ability] = spec.cooldown;
     // A heal splashed among enemies is a kindness, as a healing potion thrown is: it starts nothing.
     const struck = tactic.splash ? [] : touched.filter((u) => u.side === "enemy" && !u.down).map((u) => u.group!);
     ctx.opening = opens(state, struck, touched);
