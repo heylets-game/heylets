@@ -75,7 +75,7 @@
 .book-tier-name { font-family: var(--font-title); font-size: 28px; color: #2a1810; }
 /* The tier in a medallion, as the skills' numbers are, larger. */
 .book-tier-n { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; font-family: var(--font-title); font-size: 28px; color: #fbeab4; background: radial-gradient(circle at 40% 30%, #4f8bc8, #1c4576); border: 2px solid #c29a4c; box-shadow: 0 1px 3px rgba(60, 38, 10, 0.6); }
-.book-tier-note { text-align: center; font-style: italic; margin-top: 0; }
+.book-tier-note { text-align: center; font-style: italic; font-size: 16px; line-height: 1.4; margin-top: 12px; }
 .book-error { color: #9c2a1c; }
 .book-foot { display: flex; gap: 18px; justify-content: center; margin-top: 10px; }
 /* The left page is a column, its foot (the class, Retire hero, Leave crew) kept to the bottom of it, under a rule. */
