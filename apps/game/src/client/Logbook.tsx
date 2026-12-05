@@ -6,7 +6,7 @@
 // abilities slotted on top, and the Bestiary, every enemy they have met
 // (Bestiary.tsx). A last ribbon opens the Catch Book.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   abilityStats,
   ABILITIES,
@@ -33,6 +33,7 @@ import { api, type Me, type StatKey } from "./api";
 import { BestiaryPage, bestiaryNews } from "./Bestiary";
 import { CatchBookPanel } from "./CatchBook";
 import { useAct } from "./useAct";
+import { PHONE_QUERY } from "./useMedia";
 import { retireWarning } from "./MainMenu";
 import { MAIN_MENU_HASH } from "./OptionsMenu";
 import { toOwned } from "./items";
@@ -81,6 +82,8 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
   const c = me.character!;
   const { busy, error, act } = useAct(refresh);
   const [page, setPage] = useState<Page>("stats");
+  /** The right-hand page: on a phone, scrolled up to when a tab is picked. */
+  const right = useRef<HTMLElement>(null);
   const [catches, setCatches] = useState(false);
   // The bestiary is fetched as the book opens, so its ribbon can say there is something new on it.
   const [beasts, setBeasts] = useState<BestiaryRecord[] | null>(null);
@@ -160,7 +163,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
           </footer>
         </section>
 
-        <section className="book-page right">
+        <section className="book-page right" ref={right}>
           {page === "stats" && (
             <>
               <h3>Stats {c.unspent_points > 0 && <span className="book-new">{c.unspent_points} point{c.unspent_points > 1 ? "s" : ""} to spend</span>}</h3>
@@ -235,7 +238,11 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
 
         <nav className="book-ribbons" aria-label="Pages">
           {([["stats", "Stats", c.unspent_points > 0], ["skills", "Skills", slotOpen], ["bestiary", "Bestiary", beastNews]] as const).map(([id, name, news]) => (
-            <button key={id} className={`ribbon ${id} ${page === id ? "on" : ""}`} aria-pressed={page === id} onClick={() => setPage(id)}>
+            <button key={id} className={`ribbon ${id} ${page === id ? "on" : ""}`} aria-pressed={page === id} onClick={() => {
+              setPage(id);
+              // On a phone the pages are one sheet, the tabs' page under the first: brought up to them.
+              if (matchMedia(PHONE_QUERY).matches) requestAnimationFrame(() => right.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+            }}>
               {name}{news && <i aria-label="something waiting" />}
             </button>
           ))}

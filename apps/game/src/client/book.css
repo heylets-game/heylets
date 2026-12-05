@@ -127,6 +127,39 @@
   .book-ribbons { padding-right: 32px; }
 }
 
+/* A phone: one long sheet of paper, not a book. The cover is only a thin blue edge, the pages run on as one column
+   (a rule where the right page began), and the bookmarks are a row of flat tabs held at the top as it scrolls. */
+@media (max-width: 760px), (max-height: 520px) {
+  .book {
+    display: flex; flex-direction: column; padding: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 8px;
+    max-height: calc(100dvh / var(--ui-z, 1) - 24px);
+    background: linear-gradient(180deg, rgba(255, 250, 232, 0.22), rgba(150, 110, 50, 0.08)), var(--tex-paper, none) 0 0 / 512px 512px, var(--paper);
+    box-shadow: inset 0 0 0 3px #24476b, inset 0 0 0 4px rgba(227, 183, 87, 0.85), 0 10px 24px 2px rgba(0, 0, 0, 0.6);
+  }
+  .book-page, .book-page.left, .book-page.right { flex: none; min-height: 0; max-height: none; overflow: visible; background: none; box-shadow: none; border-radius: 0; padding: 14px 16px 16px; }
+  .book-page.right { border-top: 2px solid #9a7a3a; margin: 0 12px; padding-inline: 4px; scroll-margin-top: 44px; }
+  .book-page-foot { border-top-style: solid; border-top-width: 1px; }
+  .book h2 { font-size: 30px; }
+  .book h3 { font-size: 24px; border-bottom: 1px solid #9a7a3a; }
+  .book-portrait { width: 120px; height: 120px; }
+  .book-portrait img { width: 84px; height: 102px; }
+
+  .book-ribbons {
+    order: -1; position: sticky; top: 0; z-index: 4; flex-direction: row; flex-wrap: nowrap; gap: 0; margin: 0; padding: 4px 48px 0 4px;
+    background: #1c3a59; box-shadow: inset 0 -1px 0 rgba(227, 183, 87, 0.7), 0 2px 4px rgba(0, 0, 0, 0.35);
+  }
+  .book .ribbon, .book .ribbon.catch {
+    flex: 1 1 0; min-width: 0; margin: 0; padding: 10px 4px 9px; clip-path: none; filter: none; text-align: center; font-size: 13px;
+    overflow: hidden; text-overflow: ellipsis; color: #c9d6e6; background: none; box-shadow: none;
+  }
+  .book .ribbon:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); box-shadow: none; }
+  .book .ribbon.on, .book .ribbon.on:hover:not(:disabled) { padding-left: 4px; color: #fbeab4; background: none; box-shadow: inset 0 -3px 0 #e3b757; }
+  .ribbon i { margin-left: 4px; width: 6px; height: 6px; }
+  /* Held at the top with the tabs, at their right end. */
+  .book-close { order: -2; position: sticky; top: 5px; align-self: flex-end; flex: none; margin: 5px 6px -35px 0; }
+  .book-marker, .book-corner { display: none; }
+}
+
 /* Class ability slots (Skills page): three slots, and the class's pool to fill the one being changed. */
 .book-slots { display: grid; gap: 6px; margin: 6px 0; }
 .ability-slot, .book-pool-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 8px; text-align: left; color: inherit; background: rgba(255, 244, 214, 0.45); border: 1px solid #8a744a; border-radius: 4px; cursor: pointer; }
