@@ -56,6 +56,7 @@ import { joinOk } from "../joinWarning";
 import { TopBar, type TopBarItem } from "../ui/TopBar";
 import { ANCHOR, LEAVE, SACK, WRENCH } from "../ui/menuIcons";
 import "./atlas.css";
+import { PHONE_QUERY } from "../useMedia";
 
 type Known = Extract<ChartNode, { state: "harbor" | "cleared" | "open" | "beyond" }>;
 const known = (n: ChartNode | undefined): n is Known => !!n && n.state !== "fogged";
@@ -622,6 +623,8 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   ) : null;
   /** The ferry is offered while her hull is holed through, to a place within its reach: the crew's own ship being unable to sail. */
   const ferryTo = (n: { ring: number; name: string }) => !!chart?.ship && ferryOffered(shipDef, chart.ship.hull) && !ferryProblem(shipDef, chart.ship.hull, n.ring, n.name);
+  /** Asked first on a phone, where the bar's buttons are only icons (see the dev buttons below); anywhere else, yes. */
+  const onPhoneAsk = (question: string) => !matchMedia(PHONE_QUERY).matches || confirm(question);
   const findHarbor = () => {
     const home = byId.get(ATLAS_HOME);
     if (home) show(home);
@@ -631,8 +634,9 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     { key: "bag", label: "Sea bag", icon: SACK, title: "Your sea bag (I): drag a charter from it into a place's slot", active: bag, run: () => setBag((open) => !open) },
     ...(me.devTools && chart
       ? [
-          { key: "dev-stone", label: "Dev: charter", icon: WRENCH, title: "Dev: find a charter", disabled: busy, run: () => void dev("stone") },
-          { key: "dev-reset", label: "Dev: wipe", icon: WRENCH, title: "Dev: wipe the atlas", disabled: busy, run: () => void dev("reset") },
+          // On a phone the bar shows them as a wrench each, with no name: each asks first, saying what it does.
+          { key: "dev-stone", label: "Dev: charter", icon: WRENCH, title: "Dev: find a charter", disabled: busy, run: () => onPhoneAsk("Dev: find a charter? A random charter goes into your pack.") && void dev("stone") },
+          { key: "dev-reset", label: "Dev: wipe", icon: WRENCH, title: "Dev: wipe the atlas", disabled: busy, run: () => onPhoneAsk("Dev: wipe the atlas? Everything the crew has cleared or opened on it goes back to fog.") && void dev("reset") },
         ]
       : []),
     ...(hullNeeds > 0
