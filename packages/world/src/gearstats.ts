@@ -333,6 +333,53 @@ export function traitsFrom(from: TraitRarity, pool: readonly GearTrait[]): Parti
   return Object.fromEntries(all.filter((r) => RARITY_RANK[r] >= RARITY_RANK[from]).map((r) => [r, pool]));
 }
 
+/**
+ * Trait pools by what a piece is for, given as one list for every rarity (traitsFrom "uncommon"): a trait comes only
+ * at the rarities it can (comesAt), so each rarity draws from the ones in it that fit. Each has at least one trait
+ * that comes at uncommon (Healer, Wary, Resolute, Group Therapy), so every piece above common has one.
+ *
+ * The traits a base is named for (Spring heels, Lamp, Thorns and the rest, `trait` on a base) are kept off these, so
+ * the named pieces stay the place to find them.
+ */
+export const TRAIT_ROLES = {
+  /** Front-liners who take the blows: Paladin, Warden. */
+  guard: ["wary", "resolute", "riposte", "constitution", "regret", "martyr"],
+  /** Healers who stand in the fight: Paladin, Druid. */
+  mender: ["healer", "group_therapy", "resolute", "joyful_altruist", "constitution", "martyr"],
+  /** Healers and spellcasters at once: Sage. */
+  seer: ["healer", "group_therapy", "resolute", "joyful_altruist", "far_range", "spellcraft"],
+  /** Casters who hurt: Mage, Warlock. */
+  storm: ["resolute", "wary", "far_range", "arc_lightning", "spellcraft", "strike_fear"],
+  /** Those who lift the party and needle the enemy: Bard. */
+  minstrel: ["group_therapy", "wary", "mocking_words", "confidence", "schadenfreude", "spellcraft"],
+  /** Quick, precise fighters: Rogue. */
+  skirmisher: ["wary", "evasive", "schadenfreude", "strike_fear", "first_strike", "constitution"],
+} as const satisfies Record<string, readonly GearTrait[]>;
+export type TraitRole = keyof typeof TRAIT_ROLES;
+
+/** The trait pool a base of each shape draws from (TRAIT_ROLES), for the classes the shape is made for. */
+export const SHAPE_TRAIT_ROLE: Record<GearShape, TraitRole> = {
+  str_vit: "guard",
+  vit_str: "guard",
+  str_vit_even: "guard",
+  wis_vit: "mender",
+  vit_wis: "mender",
+  wis_agi: "mender",
+  wis_int: "seer",
+  int_wis: "seer",
+  int_dex: "storm",
+  dex_int: "storm",
+  int_vit: "storm",
+  int_agi: "minstrel",
+  agi_int: "minstrel",
+  dex_agi: "skirmisher",
+  agi_dex: "skirmisher",
+};
+
+/** A trait pool for every rarity made of these lists together, each trait once (traitsFrom "uncommon"). */
+export const traitPool = (...lists: readonly (readonly GearTrait[])[]): Partial<Record<TraitRarity, readonly GearTrait[]>> =>
+  traitsFrom("uncommon", [...new Set(lists.flat())]);
+
 // ---------- profiles ----------
 
 /** What a piece of gear can be made with. Set per weapon (gear.ts WEAPON_GEAR) and per base (gear.ts BASES). */

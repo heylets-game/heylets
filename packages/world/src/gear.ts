@@ -18,7 +18,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, TRAITS, extraText, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_TRAITS, SHAPE_TRAIT_ROLE, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -540,8 +540,28 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
   ],
 };
 
-/** BASE_DEFS with each base's shape worked out into its stats and the classes it favours (gearstats.ts shaped). */
-const BASES = Object.fromEntries(Object.entries(BASE_DEFS).map(([slot, bases]) => [slot, bases.map(shaped)])) as Record<Exclude<Slot, "main_hand">, Base[]>;
+/**
+ * What a base in each slot can have on top of its shape's trait pool (gearstats.ts SHAPE_TRAIT_ROLE): Resurrection on
+ * the body and the neck, Martyr on the neck, Resolute on the head, Evasive on the feet, Throwing Arm in the hands.
+ */
+const SLOT_TRAITS: Record<Exclude<Slot, "main_hand">, readonly GearTrait[]> = {
+  off_hand: ["throwing_arm"],
+  body: ["resurrection"],
+  helmet: ["resolute"],
+  legs: [],
+  boots: ["evasive"],
+  ring: ["throwing_arm"],
+  amulet: ["resurrection", "martyr"],
+};
+
+/** A base's trait pool: its own `traits` if it names them, else its shape's pool and its slot's (SLOT_TRAITS). None for a base with no shape. */
+function baseTraits(slot: Exclude<Slot, "main_hand">, base: Base): Base {
+  if (base.traits || !base.shape) return base;
+  return { ...base, traits: traitPool(TRAIT_ROLES[SHAPE_TRAIT_ROLE[base.shape]], SLOT_TRAITS[slot]) };
+}
+
+/** BASE_DEFS with each base's shape worked out into its stats, the classes it favours (gearstats.ts shaped) and its trait pool (baseTraits). */
+const BASES = Object.fromEntries(Object.entries(BASE_DEFS).map(([slot, bases]) => [slot, bases.map((b) => shaped(baseTraits(slot as Exclude<Slot, "main_hand">, b)))])) as Record<Exclude<Slot, "main_hand">, Base[]>;
 
 /** Every armor and trinket base, for the content catalogue. Read-only: the rules use BASES. */
 export const GEAR_BASES: readonly Base[] = Object.values(BASES).flat();
@@ -708,6 +728,8 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     twoHanded: true,
     twoHandedPassive: "long_shot",
     typeBonus: TO_HIT,
+    // The Rogue's pool, with Far range for its one bow in place of No Escape, which is for blows up close.
+    traits: traitPool(["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "far_range"]),
     stats: { dex: "very_high", agi: "high", int_stat: "low" },
   },
   gaff_hook: {
@@ -818,10 +840,27 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
   },
 };
 
-/** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class, or the universal group for one with none. */
+/**
+ * The trait pool of every weapon of each class, by class id, and of the ship's guns (no class) under "": one list for
+ * every rarity (traitPool), each with a trait that comes at uncommon. A weapon with `traits` of its own in WEAPON_GEAR
+ * has those instead.
+ */
+const WEAPON_TRAITS: Record<string, readonly GearTrait[]> = {
+  qa_paladin: ["healer", "group_therapy", "first_strike", "confidence", "strike_fear", "riposte", "no_escape"],
+  devops_mage: ["healer", "resolute", "spellcraft", "arc_lightning", "far_range", "confidence", "strike_fear"],
+  refactor_rogue: ["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "no_escape"],
+  backend_druid: ["healer", "group_therapy", "joyful_altruist", "spellcraft", "far_range", "martyr"],
+  frontend_bard: ["group_therapy", "healer", "mocking_words", "confidence", "schadenfreude", "spellcraft", "far_range"],
+  staff_sage: ["resolute", "wary", "spellcraft", "arc_lightning", "far_range", "first_strike", "confidence", "strike_fear"],
+  sre_warden: ["wary", "resolute", "riposte", "regret", "no_escape", "strike_fear", "first_strike"],
+  data_warlock: ["resolute", "spellcraft", "arc_lightning", "strike_fear", "mocking_words", "regret", "far_range"],
+  "": ["wary", "first_strike", "confidence", "strike_fear", "far_range"],
+};
+
+/** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class (or the universal group for one with none) and its class's trait pool (WEAPON_TRAITS). */
 export function weaponProfile(weaponId: string): WeaponGear & { id: string } {
   const cls = WEAPONS[weaponId]?.classId;
-  return { ...(cls ? { favours: [cls] } : { group: "universal" as const }), ...WEAPON_GEAR[weaponId], id: weaponId };
+  return { ...(cls ? { favours: [cls] } : { group: "universal" as const }), traits: traitPool(WEAPON_TRAITS[cls ?? ""] ?? []), ...WEAPON_GEAR[weaponId], id: weaponId };
 }
 
 /** What a piece with this ref is made from: its weapon's profile, its base, or (starting clothes) GARB_PROFILES. Undefined for anything else. */

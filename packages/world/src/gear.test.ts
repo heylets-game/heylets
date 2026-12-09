@@ -5,7 +5,7 @@ import { abilityChecks } from "./zone/combat";
 import { tacticOf } from "./zone/kit";
 import { fillBare, isBare, rerollItem } from "./reroll";
 import { smithied } from "./smithy";
-import { GEAR_SHAPES, GEAR_TUNING, TRAITS, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
+import { GEAR_SHAPES, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
   ABILITIES,
@@ -250,17 +250,17 @@ describe("gear with traits", () => {
 
   it("is never made below its base's rarity floor, and every base turns up", () => {
     const seen = new Set<string>();
-    for (const it of rolls(20000)) {
+    for (const it of rolls(40000)) {
       seen.add(it.ref);
       const base = GEAR_BASES.find((b) => b.ref === it.ref);
       if (base?.min) expect(rarityIndex(it.rarity)).toBeGreaterThanOrEqual(rarityIndex(base.min));
     }
-    for (const b of GEAR_BASES) expect(seen.has(b.ref)).toBe(true);
+    for (const b of GEAR_BASES) expect(seen.has(b.ref), b.ref).toBe(true);
   });
 
-  it("has one trait at most, its base's own or from its pool for its rarity, at the strength the rarity gives it", () => {
+  it("has one trait at most, its base's own or from its weapon's or base's pool for its rarity, at the strength the rarity gives it", () => {
     for (const it of rolls(20000)) {
-      const base = GEAR_BASES.find((b) => b.ref === it.ref);
+      const base = profileOfRef(it.ref);
       const traits = Object.entries(it.traits ?? {}) as [GearTrait, number][];
       expect(traits.length).toBeLessThanOrEqual(1);
       if (it.rarity === "common") expect(traits).toEqual([]);
@@ -272,6 +272,15 @@ describe("gear with traits", () => {
       // A base with a trait of its own, or a pool for its rarity, always has one.
       const pool = it.rarity === "common" ? undefined : base?.traits?.[it.rarity];
       if (it.rarity !== "common" && (base?.trait || (pool && pool.length > 0))) expect(traits.length).toBe(1);
+    }
+  });
+
+  it("gives every weapon and base a trait it can have at every rarity above common", () => {
+    const refs = [...Object.keys(WEAPON_GEAR), ...GEAR_BASES.map((b) => b.ref)];
+    for (const ref of refs) {
+      const p = profileOfRef(ref)!;
+      if (p.trait) continue;
+      for (const r of ["uncommon", "rare", "epic", "legendary"] as const) expect((p.traits?.[r] ?? []).filter((t) => comesAt(t, r)).length, `${ref} ${r}`).toBeGreaterThan(0);
     }
   });
 

@@ -6,11 +6,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   the build that first runs it.
 - Set the starting clothes' profiles (`GARB_PROFILES` in `gear.ts`): each is empty, so its tier 1 stat points spread
   evenly over all six stats, with no type bonus.
-- Set the trait pools for every weapon and base, per rarity (`traits` on each profile in `gear.ts`; every piece above
-  common has one trait, drawn from the pool for its rarity). No piece has a pool yet, so only the 14 bases named for
-  their trait (`trait` on the base: Springheel Boots, Stoker's Apron and the like, which always have it) roll one.
-  Each trait comes only from its least rarity (`from` in `TRAITS`) to its rarest (`upTo`); a pool that names it
-  outside those passes it over.
+- The trait pools are a first pass, untried in play: the role pools by shape (`TRAIT_ROLES`, `SHAPE_TRAIT_ROLE` in
+  `gearstats.ts`), what each slot adds (`SLOT_TRAITS` in `gear.ts`) and each class's weapon pool (`WEAPON_TRAITS`). At
+  uncommon only Healer, Wary, Resolute and Group Therapy can come, so uncommon pieces draw from two or three.
 - The traits that react in a fight (Riposte, Arc of Lightning, Group Therapy, Martyr and the rest: `reactions` in
   `TRAITS`, `zone/traitreactions.ts`) show in the fight log only as the hit, heal or stack they give, named for the
   trait, with no line saying why; Arc of Lightning has no look of its own (whoever it reaches just flinches). Nobody
