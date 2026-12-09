@@ -7,7 +7,7 @@
 // tune, Rallied) is left to combat.ts.
 
 import { PASSIVE_TUNING, passiveDefs } from "../gear";
-import { GEAR_TRAITS, TRAITS } from "../gearstats";
+import { traitAdds } from "../gearstats";
 import type { StatKey } from "@gantt-quest/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
 import { SMUGGLED, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
@@ -247,7 +247,7 @@ function reachHeld(unit: Partial<Pick<Unit, "passives" | "traits">>, tactic: Tac
   if (tactic.reach !== "melee" && tactic.range > 0) {
     const aimed = AIMED_OFF.has(tactic.shape);
     // Every trait of the user's gear that adds to range (gearstats.ts TraitDef `adds`: Far range), and what they hold.
-    const traits = aimed ? GEAR_TRAITS.reduce((n, t) => n + (TRAITS[t].adds === "range" ? (unit.traits?.[t] ?? 0) : 0), 0) : 0;
+    const traits = aimed ? traitAdds(unit, "range") : 0;
     const held = passiveDefs(passives).reduce((n, d) => n + (d.range && (aimed || !d.range.aimed) ? d.range.add : 0), 0);
     const further = traits + held;
     return further > 0 ? { ...tactic, range: tactic.range + further } : tactic;

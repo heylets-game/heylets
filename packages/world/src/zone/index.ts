@@ -69,6 +69,7 @@ export {
   cleanItems,
   THROW_RANGE,
   throwRange,
+  throwReach,
   JUMP_RANGE,
   JUMP_UP,
   JUMP_DOWN,

@@ -114,7 +114,7 @@ import {
   sees,
   tacticFor,
   tacticOf,
-  throwRange,
+  throwReach,
   tileAt,
   FORCE_DC,
   BELL_AP,
@@ -169,6 +169,8 @@ import {
   FIELD_KINDS,
   GUARDED_CUT_PCT,
   GEAR_PASSIVES,
+  TRAITS,
+  type GearTrait,
   helpOf,
   type GearPassive,
 } from "@gantt-quest/world";
@@ -586,7 +588,8 @@ type Wave = { from: THREE.Vector3; at: number; rolled: Promise<number> };
 /** A lifebuoy's red, as it is thrown. */
 const BUOY_COLOR = "#e0443a";
 
-const blowName = (what: string) => ABILITIES[what]?.name ?? ENEMY_ABILITIES[what]?.name ?? (Object.hasOwn(GEAR_PASSIVES, what) ? GEAR_PASSIVES[what as GearPassive].name : what);
+const blowName = (what: string) =>
+  ABILITIES[what]?.name ?? ENEMY_ABILITIES[what]?.name ?? (Object.hasOwn(GEAR_PASSIVES, what) ? GEAR_PASSIVES[what as GearPassive].name : Object.hasOwn(TRAITS, what) ? TRAITS[what as GearTrait].name : what);
 
 /** One thing taken out of something searched, in a few words: "12 gold", "2 bone", "a fine charter". */
 function lootLine(item: LootSpot["loot"][string][number]): string {
@@ -1640,7 +1643,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // A retort (a slime's Acid Armor) from one that cannot play it (it has just been killed): the victim just flinches.
         // A field round an enemy biting whoever is in it (a Blizzard Aura) is the field's doing: nobody swings.
         const fielded = actor?.side === "enemy" && !!effectOf(enemyAbilityNamed(what, actor.kind, ev.what), "field");
-        const passive = (!mine && (ev.what === "coral_field" || ev.what === "coral_armor")) || fielded || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
+        // What a trait of the striker's gear does of itself (Riposte, Arc of Lightning: TraitDef `reactions`) is not swung
+        // at: whoever it reaches just flinches. Thorns has barbs of its own (BARBS).
+        const traitHit = Object.hasOwn(TRAITS, ev.what) && !BARBS[ev.what];
+        const passive = (!mine && (ev.what === "coral_field" || ev.what === "coral_armor")) || fielded || traitHit || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
         // Barbs out of armor (Barnacle Mail's Thorns) bite back at whoever struck its wearer: they burst out of the
         // wearer into the striker, and the wearer does not swing.
         const barbed = hit && !mine && ev.actor && ev.actor !== ev.target ? BARBS[ev.what] : undefined;
@@ -2805,7 +2811,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     } else if (pick.kind === "item") {
       const def = THROWABLES[pick.item];
       const tint = def.surface ? SURFACE_INFO[def.surface.kind].color : "#7dff9a";
-      out.push({ hexes: within(throwRange(act.extras?.throw_range ?? 0), true), color: "#ffd23f", fill: 0.1, line: 0.8 });
+      out.push({ hexes: within(throwReach(act), true), color: "#ffd23f", fill: 0.1, line: 0.8 });
       // Your own hex: a potion clicked there is drunk, and a torch lit to hold, not thrown.
       const self = def.drink || (def.light && !act.torch);
       if (self) out.push({ hexes: [act.pos], color: def.light ? "#ffb070" : "#7dff9a", fill: 0.3, line: 0.9 });

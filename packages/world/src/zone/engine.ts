@@ -9,7 +9,8 @@ import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } fro
 import { ABILITIES, ENEMIES, EFFECT_TICK, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { GEAR_TRAITS, TRAITS, type FirstRoll, type GearTrait } from "../gearstats";
+import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
+import { react } from "./traitreactions";
 import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, passiveDefs, type GearPassive, type PassiveGrows } from "../gear";
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
@@ -61,6 +62,8 @@ export interface Ctx {
   spent?: ApSpent[];
   /** Piper's Call: the abilities (`<unit id>:<ability>`) that have already given someone a stack of Inspired this action. */
   piped?: Set<string>;
+  /** The id of whoever is striking a blow of opportunity now (combat.ts provoke): what their gear makes of it (TraitDef `opportunity`). */
+  reaction?: string;
 }
 
 export const has = (unit: Unit, kind: Condition): boolean => unit.conditions.some((c) => c.kind === kind);
@@ -315,13 +318,13 @@ export function regrow(ctx: Ctx, unit: Unit): void {
     const water = inWater(ctx.state, unit) ? AQUEOUS.water : 0;
     // The heal it was laid on with, as the Druid grew it then (combat.ts useSupport): its range made from it, rolled afresh.
     const rolled = rollShown(ctx.rng, rangeFor(regen.amount ?? 0), water, false, water ? [{ name: "In water", n: water }] : []);
-    heal(ctx, unit, rolled.total, { actor: null, what: "aqueous_regeneration", dice: rolled });
+    heal(ctx, unit, rolled.total, { actor: null, what: "aqueous_regeneration", dice: rolled, ...(regen.by ? { over: regen.by } : {}) });
   }
   const again = unit.conditions.find((c) => c.kind === "rejuvenating");
   if (again && unit.hp < unit.maxHp) {
     // The heal as it was made, grown by the healer then (combat.ts useSupport): its range made from it now.
     const rolled = rollShown(ctx.rng, rangeFor(again.amount ?? 0));
-    heal(ctx, unit, rolled.total, { actor: null, what: "rejuvenate", dice: rolled });
+    heal(ctx, unit, rolled.total, { actor: null, what: "rejuvenate", dice: rolled, ...(again.by ? { over: again.by } : {}) });
   }
 }
 
@@ -433,6 +436,11 @@ function hurtBy(ctx: Ctx, unit: Unit): void {
 
 function fall(ctx: Ctx, unit: Unit): void {
   if (undying(ctx, unit)) return;
+  // What their gear does as they go (TraitTrigger `downed`: Martyr, Resurrection): healed above 0 by it, they stay up.
+  // At 0 first, whatever put them down (a pit takes them whole).
+  unit.hp = 0;
+  react(ctx, unit, "downed");
+  if (unit.hp > 0) return;
   const spot = unit.conditions.find((c) => c.kind === "black_spot");
   unit.hp = 0;
   unit.down = true;
@@ -581,6 +589,11 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const dice = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;
   ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(cut.length > 0 ? { cut } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
+  if (by && by.side !== target.side && dealt > 0) {
+    react(ctx, target, "hurt_by", by);
+    // An ability aimed at this one alone, not the shock of it on someone beside them (Arc of Lightning).
+    if (!opts.splash && ABILITIES[opts.what] && tacticOf(opts.what).shape === "single") react(ctx, by, "struck_one", target);
+  }
   // Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once.
   if (by && holds(by, "pipers_call") && by.side !== target.side && dealt > 0) {
     const key = `${by.id}:${opts.what}`;
@@ -675,12 +688,24 @@ export function tick(ctx: Ctx, target: Unit, kind: Condition | "poison" | "fire"
   if (target.down || amount <= 0) return;
   const element = TICK_ELEMENT[kind];
   const weak = weakness(target, element);
-  const whole = Math.round(amount * weak);
+  const raw = Math.round(amount * weak);
+  // What the wearer's traits take off harm from a condition, not from the ground (TraitDef `adds`: Constitution).
+  const lessPct = GROUND_TICKS.has(kind) ? 0 : Math.min(100, traitAdds(target, "over_time_cut_pct"));
+  const whole = lessPct > 0 ? Math.max(1, Math.round((raw * (100 - lessPct)) / 100)) : raw;
   const held = heldCut(target, whole);
   const dealt = wound(ctx, target, held);
-  const cut: RollMod[] = held < whole ? [{ name: GEAR_PASSIVES.shield.name, n: whole - held }] : [];
+  const cut: RollMod[] = [...(whole < raw ? overTimeCuts(target, raw - whole) : []), ...(held < whole ? [{ name: GEAR_PASSIVES.shield.name, n: whole - held }] : [])];
   ctx.events.push({ t: "tick", target: target.id, kind, amount: dealt, ...(weak > 1 && element ? { weak: element } : {}), ...(cut.length > 0 ? { cut } : {}), ...of });
   if (target.hp <= 0) fall(ctx, target);
+}
+
+/** What `tick` is told of that is the ground, not a condition on its bearer: no trait against harm over time cuts it. */
+const GROUND_TICKS: ReadonlySet<string> = new Set(["poison", "fire", "oil", "water", "ice"]);
+
+/** What took `less` off a tick, by name: the trait that did it (TraitDef `adds`: Constitution), or the first, if more than one did. */
+function overTimeCuts(unit: Unit, less: number): RollMod[] {
+  const t = GEAR_TRAITS.find((t) => TRAITS[t].adds === "over_time_cut_pct" && traitOf(unit, t) > 0);
+  return t ? [{ name: TRAITS[t].name, n: less }] : [];
 }
 
 /** What the harm a condition or the ground does is made of (content.ts Element): Burning and burning ground are fire, ice is ice. */
@@ -717,7 +742,7 @@ export function regenOf(state: ZoneState, unit: Unit): { amount: number; name: s
 }
 
 /** Heal a unit. Someone down is back on their feet. Any healing closes one stack of Bleeding. Returns what was healed. */
-export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; dice?: Rolled }): number {
+export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: string | null; what: string; dice?: Rolled; over?: string }): number {
   // A healer of the same side: what their gear makes of the heal (healedBy).
   const healer = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor && u.side === target.side) : undefined;
   let dice = opts.dice;
@@ -754,6 +779,13 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
   target.hp += healed;
   ctx.events.push({ t: "heal", actor: opts.actor, target: target.id, amount: healed, what: opts.what, ...(dice ? { dice } : {}) });
   if (healer && amount > 0) healedBy(ctx, healer, target);
+  // What the healer's gear does for healing an ally (TraitTrigger `mended_ally`, `healed_ally`). `over`: whose heal over
+  // time it is, when it is one (regrow).
+  const mender = healer ?? (opts.over ? ctx.state.units.find((u) => u.id === opts.over && u.side === target.side) : undefined);
+  if (mender && mender.id !== target.id && healed > 0) {
+    react(ctx, mender, "mended_ally", target);
+    if (healer && ABILITIES[opts.what]) react(ctx, healer, "healed_ally", target);
+  }
   // It stacks: added to whatever shield they have already.
   if (shieldOn > 0) addShield(ctx, target, shieldOn, [{ name: GEAR_PASSIVES.hard_shell.name, n: shieldOn }]);
   return healed;
@@ -835,7 +867,7 @@ export interface AttackContext {
  * higher ground, -2 from lower, and -2 at a target standing among trees. A blow by hand down a ladder gets
  * +2, and one struck up it -2.
  */
-export function attackContext(state: ZoneState, attacker: Unit, target: Unit, opts: { melee: boolean; harmless?: boolean }): AttackContext {
+export function attackContext(state: ZoneState, attacker: Unit, target: Unit, opts: { melee: boolean; harmless?: boolean; opportunity?: boolean }): AttackContext {
   const notes: string[] = [];
   // Each with its short name (for the roll) and why in a few words (for the tooltip).
   const ups: string[] = [];
@@ -855,6 +887,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (attacker.side === "enemy" && ENEMY_KIT[attacker.kind]?.pack && state.units.some((u) => u.id !== attacker.id && u.side === "enemy" && !u.down && gap(u, target) <= 1)) adv("Pack", "the pack is on the target");
   for (const t of firstRollTraits(state, attacker, "attack")) adv(TRAITS[t].name, `your first attack this turn (${TRAITS[t].name})`);
   for (const t of firstRollTraits(state, target, "attacked")) dis(TRAITS[t].name, `the first attack against the target this round (${TRAITS[t].name})`);
+  if (opts.opportunity) for (const t of opportunityTraits(attacker)) adv(TRAITS[t].name, `a blow of opportunity (${TRAITS[t].name})`);
   if (has(attacker, "poisoned")) dis("Poisoned", "Poisoned");
   if (has(attacker, "fumbling")) dis("Fumbling", "Fumbling");
   if (has(attacker, "black_spot")) dis("Black Spot", "the Black Spot is on you");
@@ -912,7 +945,7 @@ export const momentOf = (o: { mods?: RollMod[]; vsMods?: RollMod[]; advWhy?: str
 
 /** Roll an attack and say so. `harms`: it does damage, so short of a natural 1 it lands a weak hit at the least (rules.ts landing). A stack each of Fumbling, Inspired and Lucky is spent on it (spendUse). */
 export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label: string; bonus: number; melee: boolean; harms?: boolean }): Roll {
-  const c = attackContext(ctx.state, attacker, target, { melee: opts.melee, harmless: !opts.harms });
+  const c = attackContext(ctx.state, attacker, target, { melee: opts.melee, harmless: !opts.harms, opportunity: ctx.reaction === attacker.id });
   useFirsts(ctx.state, attacker, "attack");
   useFirsts(ctx.state, target, "attacked");
   const roll = d20(ctx.rng, {
@@ -934,8 +967,16 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
   spendUse(ctx, attacker, "inspired");
   spendLuck(ctx, attacker);
   ctx.events.push({ t: "roll", roll });
+  // What either side's gear does for a critical hit, or a natural 1 (TraitTrigger `my_crit`, `their_fumble`).
+  if (attacker.side !== target.side) {
+    if (roll.crit) react(ctx, attacker, "my_crit", target);
+    if (roll.kept === 1) react(ctx, target, "their_fumble", attacker);
+  }
   return roll;
 }
+
+/** The traits of `unit`'s gear that better their blows of opportunity (TraitDef `opportunity`: No Escape). */
+const opportunityTraits = (unit: Unit): GearTrait[] => GEAR_TRAITS.filter((t) => TRAITS[t].opportunity && traitOf(unit, t) > 0);
 
 /**
  * What an untimed condition has left to spend (its stacks): the rolls Lucky has, the attacks a Frenzy has. One kept
@@ -1005,10 +1046,21 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
   const better = [...(opts.advantage ?? [])];
   if (against) better.push(...GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name));
   better.push(...firstSave(ctx.state, unit));
+  // What the gear of whoever asked for it makes of it: the first save each round against their abilities (Spellcraft),
+  // and one against their blow of opportunity (No Escape).
+  const asker = opts.by ? ctx.state.units.find((u) => u.id === opts.by && u.side !== unit.side) : undefined;
+  if (asker) {
+    worse.push(...firstRollTraits(ctx.state, asker, "forced").map((t) => TRAITS[t].name));
+    useFirsts(ctx.state, asker, "forced");
+    if (ctx.reaction === asker.id) worse.push(...opportunityTraits(asker).map((t) => TRAITS[t].name));
+  }
   const { adv, advWhy, cancelled } = advantageOf(better, worse);
   const roll = d20(ctx.rng, { kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state), vs, adv, ...momentOf({ mods: saveMods(unit, ctx.state), advWhy, cancelled }) });
   ctx.events.push({ t: "roll", roll });
   // A critical failure (a natural 1) on a save someone asked for: what they hold may have its say (PassiveDef `critFailed`).
   if (!roll.ok && roll.kept === 1 && opts.by) critFailedAgainst(ctx, opts.by, unit);
+  // What either side's gear does for it (TraitTrigger `my_crit`, `their_fumble`).
+  if (asker && !roll.ok && roll.kept === 1) react(ctx, asker, "my_crit", unit);
+  if (asker && roll.kept === 20) react(ctx, unit, "their_fumble", asker);
   return roll;
 }
