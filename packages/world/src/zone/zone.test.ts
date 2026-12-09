@@ -5039,7 +5039,7 @@ describe("the Warlock's drowning", () => {
     // 5% of its max HP for each of its 3 stacks, rounded down, and never less than 1 a stack.
     expect(events.find((e) => e.t === "tick" && e.kind === "drowning")).toMatchObject({ target: foes[0], amount: Math.max(3, Math.floor((unit(state, foes[0]).maxHp * DROWNING.tickPct * 3) / 100)) });
     const breath = events.find((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === foes[0]);
-    expect(breath?.t === "roll" && breath.roll.vs).toBe(2 + 2 * 3);
+    expect(breath?.t === "roll" && breath.roll.vs).toBe(HERO_ROLLS.saveDc - DROWNING.under + DROWNING.perStack * 3);
     // No new stack: it runs down, and is gone after its third turn.
     expect(cond(state, foes[0], "drowning")).toMatchObject({ rounds: 2, amount: 3 });
     state = nextTurn(nextTurn(state));

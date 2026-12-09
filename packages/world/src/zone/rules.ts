@@ -27,7 +27,7 @@ export const statOf = (unit: Pick<Unit, "stats">, stat: StatKey): number => unit
  * set to 0 (2026-12-04) so that a hero's roll to hit lands in full about as often as an enemy fails its save against
  * them: d20 against an enemy's Defence, as d20 against 11 + its save (ENEMIES `defence` was raised by 4 with it).
  */
-export const HERO_ROLLS = { toHit: 0, saveDc: 11, defence: 12, initiative: 2 } as const;
+export const HERO_ROLLS = { toHit: 0, saveDc: 13, defence: 12, initiative: 2 } as const;
 
 /** What a critical hit multiplies its damage by, before gear. */
 export const CRIT_BASE = 1.75;
