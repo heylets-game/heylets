@@ -943,8 +943,12 @@ export const momentOf = (o: { mods?: RollMod[]; vsMods?: RollMod[]; advWhy?: str
   ...(o.cancelled ? { cancelled: o.cancelled } : {}),
 });
 
-/** Roll an attack and say so. `harms`: it does damage, so short of a natural 1 it lands a weak hit at the least (rules.ts landing). A stack each of Fumbling, Inspired and Lucky is spent on it (spendUse). */
-export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label: string; bonus: number; melee: boolean; harms?: boolean }): Roll {
+/**
+ * Roll an attack and say so. `harms`: it does damage, so short of a natural 1 it lands a weak hit at the least (rules.ts
+ * landing); `glances` gives a harmless one the same weak hit (Overwhelm's short drive). A stack each of Fumbling, Inspired
+ * and Lucky is spent on it (spendUse).
+ */
+export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label: string; bonus: number; melee: boolean; harms?: boolean; glances?: boolean }): Roll {
   const c = attackContext(ctx.state, attacker, target, { melee: opts.melee, harmless: !opts.harms, opportunity: ctx.reaction === attacker.id });
   useFirsts(ctx.state, attacker, "attack");
   useFirsts(ctx.state, target, "attacked");
@@ -952,7 +956,7 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
     kind: "attack", id: attacker.id, target: target.id, label: opts.label, bonus: opts.bonus + c.mods, vs: defenceOf(target, ctx.state), adv: c.adv,
     ...momentOf({ mods: c.parts, vsMods: defenceMods(target, ctx.state), advWhy: c.advWhy, cancelled: c.cancelled }),
   });
-  if (opts.harms && !roll.ok && roll.kept !== 1) roll.weak = true;
+  if ((opts.harms || opts.glances) && !roll.ok && roll.kept !== 1) roll.weak = true;
   // A Ghostsail Cloak: the first attacks against its wearer each fight pass through them, whatever was rolled.
   const enc = ctx.state.encounter;
   const ghostly = traitOf(target, "ghostly");

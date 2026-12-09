@@ -540,19 +540,21 @@ export function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?
  * Overwhelm: an attack with Strength that does no harm (as a Shove). On a hit, it is driven straight back from the user, a hex at a time,
  * up to `hexes`. Driven into what nobody can pass (rock, a wall, a chest, a cliff face) it is Stunned; into somebody (a hex its
  * enemies hold, or one full of its own side), it just stops; over an edge, it falls (unless it catches the edge), and that ends the
- * drive. Returns whether it hit.
+ * drive. How far it goes is by how the roll lands (`byLanding`: a critical, a weak hit). Returns whether it hit, weakly too.
  */
-function overwhelm(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, opts: { hexes: number; stun: number; stat?: StatKey }): boolean {
+function overwhelm(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, opts: Extract<Effect, { kind: "overwhelm" }>): boolean {
   const { state } = ctx;
-  const roll = attackRoll(ctx, unit, target, { label: n.label, bonus: HERO_ROLLS.toHit, melee: true });
-  if (!roll.ok) {
+  const roll = attackRoll(ctx, unit, target, { label: n.label, bonus: HERO_ROLLS.toHit, melee: true, glances: opts.byLanding?.weak !== undefined });
+  const landed = landing(roll);
+  const hexes = landed === "none" ? 0 : landed === "full" ? opts.hexes : (opts.byLanding?.[landed] ?? opts.hexes);
+  if (hexes <= 0) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: n.blow.what });
     return false;
   }
   const dir = directionToward(unit.pos, target.pos);
   // The whole drive is one forced movement (Force).
   const f = force(ctx, target, unit.id, { stat: opts.stat });
-  for (let i = 0; i < opts.hexes && !target.down; i++) {
+  for (let i = 0; i < hexes && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     const full = !pitAt(state.map, dest) && !solid(tileAt(state.map, dest)) && !blockerAt(state, dest) && elevOf(state.map, dest) - elevOf(state.map, target.pos) < 2 && !roomAt(state, dest, target);
     const was = target.pos;

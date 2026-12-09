@@ -95,8 +95,12 @@ export type Effect =
   | { kind: "stride"; hexes: number }
   /** A shield its user sets before the blow, which counts toward it (a Bulwark Strike's, a Sturdy Blow's). */
   | { kind: "brace"; shield: number }
-  /** In place of a blow: a shove with Strength that drives them straight back up to `hexes`, Stunned against what nobody can pass (combat.ts overwhelm). */
-  | { kind: "overwhelm"; hexes: number; stun: number; stat?: StatKey }
+  /**
+   * In place of a blow: a shove with Strength that drives them straight back up to `hexes`, Stunned against what nobody can
+   * pass (combat.ts overwhelm). `byLanding` sets the hexes for a critical (`crit`) or a weak hit (`weak`: a miss short of a
+   * natural 1, which without it is just a miss); one it leaves out is `hexes`, or for a weak hit nothing.
+   */
+  | { kind: "overwhelm"; hexes: number; stun: number; stat?: StatKey; byLanding?: { crit?: number; weak?: number } }
   /** In place of a blow: they save or are held, Slowed, or Stunned standing in water (Binding Kelp). */
   | { kind: "bind"; slowed: number; stunned: number }
   /** `n` more damage on one who is Wet. */

@@ -18,7 +18,7 @@ import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
 import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
-import { critMultiplier, d20, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, STAT_GROWTH, statOf } from "./rules";
+import { critMultiplier, d20, landing, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, STAT_GROWTH, statOf } from "./rules";
 import { damageRange, healAmount, healRangeFor, tacticFor } from "./abilityscale";
 import { createZone, ensureMouth, loadZone, spentOut, standInHero, stepZone, zoneView } from "./zone";
 import { DELVE_CRATES, DELVE_GLOWCAPS as GLOWCAP_COUNT, generateDelve } from "./delve";
@@ -4757,18 +4757,27 @@ describe("the Warden's wall", () => {
     expect(shieldOf(unit(state, "ann"))).toBe(own);
   });
 
-  /** Overwhelm tried over seeds until it hits, or misses. */
-  function overwhelmed(won: boolean, foes: HexPos[], opts: Parameters<typeof party>[1] = {}) {
-    for (let seed = 1; seed < 80; seed++) {
+  /** Overwhelm tried over seeds until its roll lands as `how` (true: a hit in full; false: nothing at all). */
+  function overwhelmed(how: boolean | "weak" | "crit", foes: HexPos[], opts: Parameters<typeof party>[1] = {}) {
+    const want = how === true ? "full" : how === false ? "none" : how;
+    for (let seed = 1; seed < 400; seed++) {
       let { state, foes: ids } = party(foes, opts);
       state.rng = seed;
       const events: ZoneEvent[] = [];
       state = must(state, use("overwhelm", { target: ids[0] }), events);
-      const lost = events.some((e) => e.t === "miss" && e.what === "overwhelm");
-      if (lost !== won) return { state, ids, events };
+      const roll = events.flatMap((e) => (e.t === "roll" && e.roll.label === "Overwhelm" ? [e.roll] : []))[0];
+      if (roll && landing(roll) === want) return { state, ids, events };
     }
     throw new Error("it never went that way");
   }
+
+  it("Overwhelm: a weak hit drives it 1 hex back, a critical 3", () => {
+    const weak = overwhelmed("weak", [at(6, 6)]);
+    expect(weak.events.some((e) => e.t === "miss" && e.what === "overwhelm")).toBe(false);
+    expect(unit(weak.state, weak.ids[0]).pos).toEqual(at(7, 6));
+    const crit = overwhelmed("crit", [at(6, 6)]);
+    expect(unit(crit.state, crit.ids[0]).pos).toEqual(at(9, 6));
+  });
 
   it("Overwhelm: a Bonus action, 2 turns to wait; won, the enemy beside you is driven 2 hexes straight back", () => {
     const { state, ids, events } = overwhelmed(true, [at(6, 6)]);
