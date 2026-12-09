@@ -1,9 +1,8 @@
-// Who cleared a map (clearing.ts): the heroes in the fight that cleared it, who never went down on it, were not away
-// when it was cleared, and earned some XP on it. The server raises each one's island tier to the map's tier.
+// Who cleared a map (clearing.ts): the heroes in the fight that cleared it who were not away when it was cleared.
+// Going down on it, or earning no XP on it, does not matter. The server raises each one's island tier to the map's tier.
 
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy, standHero } from "../test/zoneBoard";
-import { noteClearing } from "./clearing";
 import { stepZone } from "./zone";
 import type { ZoneAction, ZoneState } from "./types";
 
@@ -52,11 +51,18 @@ describe("who cleared a map", () => {
     expect(cleared(state, winFight).cleared).toEqual({ heroes: ["ann"], tier: 4 });
   });
 
-  it("leaves out a hero who went down on the map, even in an earlier fight", () => {
+  it("counts a hero who went down on the map", () => {
     const state = oneBand();
-    const prev = structuredClone(state);
-    noteClearing(prev, state, [{ t: "down", id: "bo" }], []);
-    expect(cleared(state, winFight).cleared?.heroes).toEqual(["ann", "cy"]);
+    const bo = state.units.find((u) => u.id === "bo")!;
+    bo.hp = 0;
+    bo.down = true;
+    expect(cleared(state, winFight).cleared?.heroes).toEqual(["ann", "bo", "cy"]);
+  });
+
+  it("counts a hero on a map saved while going down and earning XP still mattered", () => {
+    const state = oneBand();
+    state.clearing = { fell: ["bo"], earned: ["ann"], won: [] };
+    expect(cleared(state, winFight).cleared?.heroes).toEqual(["ann", "bo", "cy"]);
   });
 
   it("leaves out a hero who is away when it is cleared", () => {
@@ -64,12 +70,12 @@ describe("who cleared a map", () => {
     expect(cleared(state, winFight).cleared?.heroes).toEqual(["ann", "bo"]);
   });
 
-  it("leaves out a hero who earned no XP on it", () => {
+  it("counts a hero who earned no XP on it", () => {
     const state = board();
     hero(state, "ann", 4);
     // A training dummy is worth no XP: beating it pays nobody.
     standEnemy(state, "dummy", at(6, 6), "g1", { tier: 4 });
-    expect(cleared(must(state, startFight), winFight).cleared).toBeUndefined();
+    expect(cleared(must(state, startFight), winFight).cleared?.heroes).toEqual(["ann"]);
   });
 
   it("leaves out a stand-in a player plays", () => {

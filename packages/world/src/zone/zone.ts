@@ -1868,7 +1868,7 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   state.rng = ctx.rng.state();
   // The combat metrics: the step folded into the fight's tally, and each fight it ended handed to the server.
   const fights = tallyStep(prev, state, ctx.events, ctx.begun, ctx.spent);
-  // Who has gone down and who has earned on the map, and who cleared it, if this step did.
-  const cleared = noteClearing(prev, state, ctx.events, ctx.effects);
+  // Who cleared the map, if this step did.
+  const cleared = noteClearing(prev, state);
   return { ok: true, state, events: ctx.events, effects: ctx.effects, ...(ctx.owed ? { owed: ctx.owed } : {}), fights, ...(cleared ? { cleared } : {}) };
 }

@@ -144,7 +144,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
             <span className="book-tier-n">{c.island_tier ?? 1}</span>
           </div>
           <p className="book-note book-tier-note">
-            Clear islands of a higher tier to raise your Hero Tier. To count, be in the fight that clears the island, earn XP there and never go down there. The shops stock gear of your Hero Tier.
+            Clear islands of a higher tier to raise your Hero Tier. To count, be in the fight that clears the island. The shops stock gear of your Hero Tier.
           </p>
           {error && <p className="book-error">{error}</p>}
           {/* At the foot of the page, apart from the hero's figures: their class, and what they can do about the hero itself. */}

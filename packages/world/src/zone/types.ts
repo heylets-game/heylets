@@ -504,10 +504,11 @@ export interface ZoneState {
   /** The fight on now, tallied for the combat metrics (metrics.ts). Kept only by the server. */
   tally?: FightTally;
   /**
-   * Toward who clears the map (zone/clearing.ts): the heroes who have gone down on it, those who have earned XP on it,
-   * and those in the last fight won on it. Kept only by the server.
+   * Toward who clears the map (zone/clearing.ts): the heroes in the last fight won on it. Kept only by the server.
+   * `fell` and `earned` are no longer kept or read: they linger only on maps saved while going down and earning XP
+   * still mattered.
    */
-  clearing?: { fell: string[]; earned: string[]; won: string[] };
+  clearing?: { won: string[]; fell?: string[]; earned?: string[] };
 }
 
 /** A hero walking in: the parts of their sheet a fight needs. */
