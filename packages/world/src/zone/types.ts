@@ -294,7 +294,7 @@ export interface Encounter {
    * When each unit last used each trait of its gear that betters its first roll of a round or a turn (TraitDef
    * `firstRoll`): the round, or for one by the turn the turn's number (`turnNo`). Missing: never yet.
    */
-  firsts?: Record<string, Partial<Record<GearTrait | GearPassive, number>>>;
+  firsts?: Record<string, Partial<Record<GearTrait | GearPassive | string, number>>>;
   /** The alarm bell (bell.ts): which enemy is going to ring it, and the last round the enemy side rolled for one to. */
   bell?: { goer: string | null; rolled: number };
   /**

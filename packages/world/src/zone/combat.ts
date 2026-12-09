@@ -10,11 +10,12 @@ import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKe
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
-import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwRange, helpOf, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
@@ -91,6 +92,8 @@ function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flus
     flush();
     enc.reacted.push(foe.id);
     ctx.events.push({ t: "reaction", id: foe.id, target: unit.id });
+    // Whose blow of opportunity it is, while it is struck: what their gear makes of it (engine.ts, TraitDef `opportunity`).
+    ctx.reaction = foe.id;
     if (blow) enemyAct(ctx, foe, blow, unit);
     else {
       const ability = reactionStrike(foe.abilities);
@@ -100,6 +103,7 @@ function provoke(ctx: Ctx, unit: Unit, next: HexPos, budget: Budget | null, flus
       removeCondition(foe, "rallied");
       attackMade(ctx, foe);
     }
+    delete ctx.reaction;
   }
 }
 
@@ -526,7 +530,7 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: St
  * a big one): it stops at the first that does not simply move it. Against a wall it is one knock, not one for every hex
  * still to go; over an edge it falls and that is the end of it. However far it goes, it is one forced movement (Force).
  */
-function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey): void {
+export function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey): void {
   const f = force(ctx, target, by.id, { stat });
   for (let k = 0; k < hexes && !target.down; k++) if (push(ctx, nearOf(by, target.pos), target, by.id, stat, f) !== "moved") break;
   f.end();
@@ -1028,9 +1032,12 @@ function landBlow(ctx: Ctx, user: Unit, n: Numbers, target: Unit, way: BlowWay):
   const landed = landing(roll);
   // Advantage on the roll to hit is the user's; on a save it is the target's, and adds nothing to the blow.
   const adv = saving ? 0 : roll.adv;
+  // A blow up close that does harm, missed or only grazing: what the target's gear does to whoever struck (Riposte).
+  const answered = !saving && way.melee && !!n.harms && (landed === "none" || landed === "weak") && user.side !== target.side;
   if (landed === "none") {
     const { actor, what } = n.blow;
     ctx.events.push({ t: "miss", actor, target: target.id, what, ...(saving ? { saved: true } : {}) });
+    if (answered) react(ctx, target, "missed_me", user);
     return landed;
   }
   if (n.harms) {
@@ -1040,6 +1047,7 @@ function landBlow(ctx: Ctx, user: Unit, n: Numbers, target: Unit, way: BlowWay):
     drainInto(ctx, user, dealt, way.drain, n.blow.what);
     // A retort bites back before the blow leaves anything (decision R3).
     if (way.melee && gotThrough(landed)) thorns(ctx, user, target);
+    if (answered) react(ctx, target, "missed_me", user);
     way.shock?.(rolled, landed);
   }
   leaveOn(ctx, user, n, target, saving ? { saved: landed } : { hit: landed }, way.then);
@@ -1222,6 +1230,12 @@ function tauntBy(ctx: Ctx, target: Unit, rounds: number, by: string): void {
   addCondition(ctx, target, "taunted", rounds);
   const c = target.conditions.find((x) => x.kind === "taunted");
   if (c) c.by = by;
+}
+
+/** Note who laid a heal over time on `who` (UnitCondition `by`), for what their gear does as it heals (engine.ts regrow, heal `over`). */
+function laidBy(who: Unit, kind: "regenerating" | "rejuvenating", user: Unit): void {
+  const held = who.conditions.find((c) => c.kind === kind);
+  if (held) held.by = user.id;
 }
 
 /** Away from a fight for the rest of the turn, drawing no blows: this fight's Disengage, which a unit has only once (noted so it is never added twice). */
@@ -1645,7 +1659,10 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       const mended = rollHeal(ctx, user, rangeFor(amount), soaked ? [{ name: "In water", n: soaked }] : []);
       heal(ctx, who, mended.total, { ...n.blow, dice: mended });
       // The same heal again as their next turn starts (Rejuvenate): what its range is made from kept on the condition, rolled then.
-      if (e.echo) addCondition(ctx, who, "rejuvenating", e.echo, amount);
+      if (e.echo) {
+        addCondition(ctx, who, "rejuvenating", e.echo, amount);
+        laidBy(who, "rejuvenating", user);
+      }
       return;
     }
     // A heal that spreads: to every ally beside the one it is aimed at (Clarion Call), or round the user (Soothing Tone).
@@ -1669,6 +1686,7 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
     // Its heals to come (Aqueous Regeneration): the same heal as this one, as its user grew it now, carried on the condition and rolled afresh each time.
     case "regen":
       addCondition(ctx, who, "regenerating", e.rounds, n.healAmount ?? 0);
+      laidBy(who, "regenerating", user);
       return;
     case "starlit":
       addCondition(ctx, who, "north_star", e.rounds);
@@ -2118,7 +2136,7 @@ export function checkThrow(state: ZoneState, unit: Unit, item: Throwable, at: He
   // A torch already lit in the hand can be thrown with none left in the pack.
   if (carried(unit, item) + smuggled(unit, item) <= 0 && !(THROWABLES[item].light && (unit.torch ?? 0) > 0)) return `You have no ${THROWABLES[item].name.toLowerCase()} left.`;
   if (!tileAt(state.map, at)) return "Pick a hex.";
-  if (hexDistance(unit.pos, at) > throwRange(extraOf(unit, "throw_range"))) return "Too far to throw.";
+  if (hexDistance(unit.pos, at) > throwReach(unit)) return "Too far to throw.";
   return sees(state.map, unit.pos, at) ? null : "There is no clear line to it.";
 }
 

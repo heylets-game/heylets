@@ -17,6 +17,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import type { EffectKind } from "./content";
 import type { Rarity } from "./gear";
 import type { Rng } from "./rng";
+import type { CommonAction } from "./zone/types";
 
 // ---------- ranks ----------
 
@@ -89,7 +90,10 @@ export type GearTrait =
   | "lamp" | "clear_head"
   | "fireproof" | "thorns" | "ghostly"
   | "steady" | "trailblazer" | "fleet"
-  | "healer" | "far_range" | "wary" | "first_strike" | "resolute";
+  | "healer" | "far_range" | "wary" | "first_strike" | "resolute"
+  | "spellcraft" | "throwing_arm" | "riposte" | "confidence" | "schadenfreude" | "strike_fear" | "mocking_words"
+  | "arc_lightning" | "group_therapy" | "constitution" | "joyful_altruist" | "regret" | "evasive" | "no_escape"
+  | "martyr" | "resurrection";
 /** The traits a piece (or all a hero wears) has, each with its strength (1 for a trait with no number). */
 export type Traits = Partial<Record<GearTrait, number>>;
 
@@ -112,12 +116,26 @@ export interface TraitDef {
    */
   firstRoll?: { roll: FirstRoll; per: "round" | "turn" };
   /**
-   * What its strength adds to: `range`, hexes onto every ability aimed at a target or a hex some way off, as Long Shot
-   * does (zone/abilityscale.ts reachHeld); `healing_pct`, a percentage onto every heal its wearer gives (zone/engine.ts heal).
+   * What its strength adds to (traitAdds): `range`, hexes onto every ability aimed at a target or a hex some way off, as
+   * Long Shot does (zone/abilityscale.ts reachHeld); `healing_pct`, a percentage onto every heal its wearer gives
+   * (zone/engine.ts heal); `throw_range`, hexes onto how far its wearer throws (zone/kit.ts throwReach);
+   * `over_time_cut_pct`, a percentage off the damage its wearer takes from conditions that hurt them turn by turn,
+   * Bleeding, Burning, Drowning and the rest, not the ground (zone/engine.ts tick).
    */
-  adds?: "range" | "healing_pct";
+  adds?: TraitAdds;
   /** The least rare piece it can come on. Absent: any above common. A pool that names it for a rarer piece is passed over (rollTrait). */
   from?: TraitRarity;
+  /** The rarest piece it can come on. Absent: any from `from` up. A pool that names it for a rarer piece is passed over (rollTrait). */
+  upTo?: TraitRarity;
+  /** A common action its wearer pays this many AP for, in place of its usual cost (zone/kit.ts commonCostFor): Evasive's Disengage. */
+  costs?: { action: CommonAction; ap: number };
+  /**
+   * Its wearer's blows of opportunity are better (zone/engine.ts attackContext, saveRoll): an attack is made with
+   * advantage, and a save the blow asks for is made with disadvantage.
+   */
+  opportunity?: true;
+  /** What it does when something happens to its wearer in a fight (zone/traitreactions.ts react). */
+  reactions?: readonly TraitReaction[];
   /**
    * Its strength is its tier-1 amount, and grows with the tier of the piece it is on, as heroes' abilities do
    * (TRAIT_TIER_GROWTH, traitAt): for a trait whose number is damage, so it keeps up with what it is set against.
@@ -125,8 +143,54 @@ export interface TraitDef {
   growsWithTier?: boolean;
 }
 
-/** The rolls a trait can make the first of better (TraitDef `firstRoll`). */
-export type FirstRoll = "attack" | "attacked" | "save";
+/**
+ * The rolls a trait can make the first of better (TraitDef `firstRoll`): `forced` is a save someone of the other side
+ * makes against its wearer's abilities, made with disadvantage.
+ */
+export type FirstRoll = "attack" | "attacked" | "save" | "forced";
+
+/** What a trait's strength can add to (TraitDef `adds`). */
+export type TraitAdds = "range" | "healing_pct" | "throw_range" | "over_time_cut_pct";
+
+/**
+ * What sets off a trait's reaction (TraitReaction `on`), and who "them" is for it. Every one is in a fight, and only
+ * between the two sides.
+ * - `my_crit`: its wearer critically hits someone, or someone critically fails (a natural 1) a save its wearer asked of them. Them: that one.
+ * - `their_fumble`: someone critically fails (a natural 1) an attack at its wearer, or its wearer critically succeeds (a natural 20) at a save they asked of them. Them: that one.
+ * - `missed_me`: someone's blow at its wearer up close, one that does harm, misses or lands weakly. Them: who struck.
+ * - `hurt_by`: someone damages its wearer. Them: that one.
+ * - `struck_one`: its wearer damages someone with an ability aimed at one target alone (not the shock of it beside them). Them: that one.
+ * - `healed_ally`: its wearer heals an ally, not themselves, with an ability, there and then (not a heal over time). Them: that ally.
+ * - `mended_ally`: its wearer heals an ally, not themselves, in any way, heals over time they laid too. Them: that ally.
+ * - `downed`: its wearer is about to go down. What it does happens first: healed above 0, they stay up.
+ */
+export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "healed_ally" | "mended_ally" | "downed";
+
+/**
+ * One thing a reaction does (zone/traitreactions.ts). `n` in a blurb is the trait's strength on its wearer (grown with
+ * the piece's tier, for one that grows: traitAt).
+ * - `uses`: a stack of Inspired or Fumbling, to its wearer (`self`), to them, or to every ally of the wearer's in the fight (`allies`).
+ * - `damage`: about `n` damage, to them, or (`next_foe`) to the nearest other of their side `within` hexes of them.
+ * - `heal`: about `n` healing, to its wearer, or (`next_ally`) to the nearest other ally of the wearer's `within` hexes of them.
+ * - `heal_share`: `pct` of the healed one's max HP, to its wearer or to every ally in the fight.
+ * - `push`: every one of the other side beside its wearer is knocked back `hexes`.
+ */
+export type TraitDeed =
+  | { kind: "uses"; to: "self" | "them" | "allies"; condition: "inspired" | "fumbling" }
+  | { kind: "damage"; to: "them" | "next_foe"; within?: number }
+  | { kind: "heal"; to: "self" | "next_ally"; within?: number }
+  | { kind: "heal_share"; to: "self" | "allies"; pct: number }
+  | { kind: "push"; to: "foes_beside"; hexes: number };
+
+/**
+ * Something a trait does when `on` happens (TraitTrigger). `once`: how often at most: once a round, once a round for
+ * each of them (`round_each`), or once a fight. Absent: every time.
+ */
+export interface TraitReaction {
+  on: TraitTrigger;
+  once?: "round" | "round_each" | "fight";
+  does: readonly TraitDeed[];
+}
 
 export const TRAITS: Record<GearTrait, TraitDef> = {
   hover: { name: "Hover", min: 1, max: 1, blurb: () => "Floats above the ground: nothing on it touches you but fire, and oil and slime don't slow you" },
@@ -148,7 +212,71 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   wary: { name: "Wary", min: 1, max: 1, from: "uncommon", firstRoll: { roll: "attacked", per: "round" }, blurb: () => "The first attack against you each round has disadvantage" },
   first_strike: { name: "First strike", min: 1, max: 1, from: "epic", firstRoll: { roll: "attack", per: "turn" }, blurb: () => "Your first attack on each of your turns has advantage" },
   resolute: { name: "Resolute", min: 1, max: 1, from: "uncommon", firstRoll: { roll: "save", per: "round" }, blurb: () => "Your first save each round has advantage" },
+  spellcraft: { name: "Spellcraft", min: 1, max: 1, from: "epic", upTo: "epic", firstRoll: { roll: "forced", per: "round" }, blurb: () => "The first save an enemy makes against your abilities each round has disadvantage" },
+  throwing_arm: { name: "Throwing Arm", min: 1, max: 2, from: "rare", upTo: "epic", adds: "throw_range", blurb: (n) => `You throw ${n} ${n === 1 ? "hex" : "hexes"} farther` },
+  riposte: {
+    name: "Riposte", min: 2, max: 4, from: "rare", growsWithTier: true,
+    reactions: [{ on: "missed_me", does: [{ kind: "damage", to: "them" }] }],
+    blurb: (n) => `An enemy that misses you up close, or only grazes you, takes about ${Math.round(n * 10) / 10} damage`,
+  },
+  confidence: {
+    name: "Confidence", min: 1, max: 1, from: "rare", upTo: "rare",
+    reactions: [{ on: "my_crit", once: "round", does: [{ kind: "uses", to: "self", condition: "inspired" }] }],
+    blurb: () => "The first time each round you critically hit an enemy, or one critically fails a save against you, you are Inspired",
+  },
+  schadenfreude: {
+    name: "Schadenfreude", min: 1, max: 1, from: "rare", upTo: "rare",
+    reactions: [{ on: "their_fumble", once: "round", does: [{ kind: "uses", to: "self", condition: "inspired" }] }],
+    blurb: () => "The first time each round an enemy critically fails an attack on you, or you critically succeed at a save against one, you are Inspired",
+  },
+  strike_fear: {
+    name: "Strike Fear", min: 1, max: 1, from: "rare", upTo: "rare",
+    reactions: [{ on: "my_crit", once: "round", does: [{ kind: "uses", to: "them", condition: "fumbling" }] }],
+    blurb: () => "The first time each round you critically hit an enemy, or one critically fails a save against you, it is Fumbling",
+  },
+  mocking_words: {
+    name: "Mocking Words", min: 1, max: 1, from: "rare", upTo: "rare",
+    reactions: [{ on: "their_fumble", once: "round", does: [{ kind: "uses", to: "them", condition: "fumbling" }] }],
+    blurb: () => "The first time each round an enemy critically fails an attack on you, or you critically succeed at a save against one, it is Fumbling",
+  },
+  arc_lightning: {
+    name: "Arc of Lightning", min: 1, max: 3, from: "rare", growsWithTier: true,
+    reactions: [{ on: "struck_one", does: [{ kind: "damage", to: "next_foe", within: 2 }] }],
+    blurb: (n) => `When an ability aimed at one enemy hurts it, the nearest other enemy within 2 hexes of it takes about ${Math.round(n * 10) / 10} damage`,
+  },
+  group_therapy: {
+    name: "Group Therapy", min: 1, max: 4, from: "uncommon", growsWithTier: true,
+    reactions: [{ on: "healed_ally", does: [{ kind: "heal", to: "next_ally", within: 2 }] }],
+    blurb: (n) => `When an ability of yours heals an ally, the nearest other ally within 2 hexes of them is healed about ${Math.round(n * 10) / 10}`,
+  },
+  constitution: { name: "Constitution", min: 20, max: 40, from: "rare", adds: "over_time_cut_pct", blurb: (n) => `You take ${n}% less damage from Bleeding, Burning and everything else that hurts you turn by turn` },
+  joyful_altruist: {
+    name: "Joyful Altruist", min: 1, max: 3, from: "rare", growsWithTier: true,
+    reactions: [{ on: "mended_ally", does: [{ kind: "heal", to: "self" }] }],
+    blurb: (n) => `Whenever you heal an ally, heals over time too, you are healed about ${Math.round(n * 10) / 10}`,
+  },
+  regret: {
+    name: "Regret", min: 1, max: 1, from: "epic", upTo: "epic",
+    reactions: [{ on: "hurt_by", once: "round_each", does: [{ kind: "uses", to: "them", condition: "fumbling" }] }],
+    blurb: () => "The first time each enemy damages you each round, it is Fumbling",
+  },
+  evasive: { name: "Evasive", min: 1, max: 1, from: "rare", upTo: "rare", costs: { action: "disengage", ap: 1 }, blurb: () => "Disengage costs 1 AP" },
+  no_escape: { name: "No Escape", min: 1, max: 1, from: "epic", upTo: "epic", opportunity: true, blurb: () => "Your blows of opportunity have advantage, and a save one asks for is made with disadvantage" },
+  martyr: {
+    name: "Martyr", min: 1, max: 1, from: "epic", upTo: "epic",
+    reactions: [{ on: "downed", once: "fight", does: [{ kind: "heal_share", to: "allies", pct: 15 }, { kind: "uses", to: "allies", condition: "inspired" }] }],
+    blurb: () => "The first time you go down in a fight, every ally is healed 15% of their max HP and Inspired",
+  },
+  resurrection: {
+    name: "Resurrection", min: 1, max: 1, from: "legendary", upTo: "legendary",
+    reactions: [{ on: "downed", once: "fight", does: [{ kind: "heal_share", to: "self", pct: 10 }, { kind: "push", to: "foes_beside", hexes: 2 }] }],
+    blurb: () => "The first time you would go down in a fight, you are healed to 10% of your max HP instead, and every enemy beside you is knocked back 2 hexes",
+  },
 };
+
+/** What the traits of `unit`'s gear add to `what` together (TraitDef `adds`), or 0. */
+export const traitAdds = (unit: { traits?: Traits }, what: TraitAdds): number =>
+  GEAR_TRAITS.reduce((n, t) => n + (TRAITS[t].adds === what ? (unit.traits?.[t] ?? 0) : 0), 0);
 
 export const GEAR_TRAITS = Object.keys(TRAITS) as GearTrait[];
 
@@ -163,6 +291,12 @@ export const TRAIT_STRENGTH: Partial<Record<GearTrait, Partial<Record<Rarity, nu
   ghostly: { legendary: 2 },
   healer: { rare: 20, epic: 25, legendary: 30 },
   far_range: { epic: 2, legendary: 3 },
+  throwing_arm: { epic: 2 },
+  riposte: { epic: 3, legendary: 4 },
+  arc_lightning: { epic: 2, legendary: 3 },
+  group_therapy: { rare: 2, epic: 3, legendary: 4 },
+  constitution: { epic: 30, legendary: 40 },
+  joyful_altruist: { epic: 2, legendary: 3 },
 };
 
 /**
@@ -185,6 +319,10 @@ export function traitStrength(trait: GearTrait, rarity: Rarity): number {
   for (const [r, v] of Object.entries(TRAIT_STRENGTH[trait] ?? {}) as [Rarity, number][]) if (RARITY_RANK[r] <= RARITY_RANK[rarity]) n = Math.max(n, v);
   return Math.min(n, def.max);
 }
+
+/** Whether `trait` can come on a piece of `rarity`: from its least rarity (`from`) to its rarest (`upTo`). */
+export const comesAt = (trait: GearTrait, rarity: Rarity): boolean =>
+  rarity !== "common" && RARITY_RANK[TRAITS[trait].from ?? "uncommon"] <= RARITY_RANK[rarity] && RARITY_RANK[rarity] <= RARITY_RANK[TRAITS[trait].upTo ?? "legendary"];
 
 /** The rarities that can have a trait: all but common, which never has one. */
 export type TraitRarity = Exclude<Rarity, "common">;
@@ -370,7 +508,7 @@ const EPS = 1e-9;
  */
 export function rollTrait(rng: Rng, profile: GearProfile, rarity: Rarity, kept?: GearTrait): Traits {
   if (rarity === "common") return {};
-  const pool = (profile.traits?.[rarity] ?? []).filter((t) => RARITY_RANK[TRAITS[t].from ?? "uncommon"] <= RARITY_RANK[rarity]);
+  const pool = (profile.traits?.[rarity] ?? []).filter((t) => comesAt(t, rarity));
   const trait = profile.trait ?? kept ?? (pool.length > 0 ? rng.pick(pool) : undefined);
   return trait ? { [trait]: traitStrength(trait, rarity) } : {};
 }

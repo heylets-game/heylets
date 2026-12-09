@@ -9,7 +9,7 @@ import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_P
 import type { AbilityScale } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
 import type { AbilitySpec, Effect } from "./spec";
-import { BLINK_AP } from "../gearstats";
+import { BLINK_AP, GEAR_TRAITS, TRAITS, traitAdds } from "../gearstats";
 import { passiveDefs } from "../gear";
 import { modsOf } from "./mods";
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, scaled, type RollRange } from "./rules";
@@ -858,6 +858,8 @@ export function cleanItems(raw: Partial<Record<string, number>> | undefined): Pa
 /** How far any hero can throw, in hexes, before what their gear adds (the throw_range extra). */
 export const THROW_RANGE = 6;
 export const throwRange = (extra = 0): number => THROW_RANGE + extra;
+/** How far this unit can throw: THROW_RANGE, what their gear adds (the throw_range extra) and their traits (TraitDef `adds`: Throwing Arm). */
+export const throwReach = (unit: Pick<Unit, "extras" | "traits">): number => throwRange((unit.extras?.throw_range ?? 0) + traitAdds(unit, "throw_range"));
 /** How far anyone can jump, in hexes, whatever their Strength (further in Springheel Boots: jumpRange). */
 export const JUMP_RANGE = 2;
 /** How far this unit can jump: Springheel Boots add their reach. */
@@ -879,6 +881,9 @@ export function helpOf(unit: Pick<Unit, "passives">): { ap: number; range: numbe
 }
 
 export function commonCostFor(unit: Pick<Unit, "kind" | "traits" | "passives">, what: CommonAction, blink = false): number {
+  // A trait that sets what it costs (TraitDef `costs`: Evasive's Disengage): the cheapest of them, if cheaper.
+  const set = GEAR_TRAITS.flatMap((t) => (TRAITS[t].costs?.action === what && (unit.traits?.[t] ?? 0) > 0 ? [TRAITS[t].costs!.ap] : []));
+  if (set.length > 0 && what !== "jump") return Math.min(commonCost(what), ...set);
   if (what === "help") return Math.max(1, commonCost(what) - helpOf(unit).ap);
   if (what !== "jump") return commonCost(what);
   if (blink) return BLINK_AP;
