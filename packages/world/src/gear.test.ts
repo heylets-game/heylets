@@ -316,7 +316,7 @@ describe("spending a gear rating", () => {
   it("spends all its rating on its stats, and nothing on anything else", () => {
     for (const m of many({ stats: { str: "medium", wis: "high" }, traits: traitsFrom("uncommon", ["thorns"]) }, 7, 50)) {
       expect(ratingSpent(m)).toBe(7);
-      expect(m.traits).toEqual({ thorns: TRAITS.thorns.min });
+      expect(m.traits).toEqual({ thorns: traitStrength("thorns", "legendary") });
     }
     expect(spendRating(makeRng(1), { stats: {} }, 10, "rare")).toEqual({ statBonus: {}, traits: {} });
   });
