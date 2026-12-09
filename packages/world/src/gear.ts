@@ -484,7 +484,7 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "kilt", name: "Kilt", icon: "kilt", shape: "agi_int", ...PANTS },
     { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches", shape: "dex_agi", ...PANTS },
     { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps", shape: "agi_dex", ...PANTS },
-    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", shape: "vit_wis", ...PANTS, trait: "trailblazer" },
+    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "uncommon", shape: "vit_wis", ...PANTS, trait: "trailblazer" },
     { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", shape: "agi_dex", ...PANTS, trait: "fleet" },
   ],
   boots: [

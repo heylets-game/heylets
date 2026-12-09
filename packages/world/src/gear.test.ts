@@ -351,8 +351,8 @@ describe("a piece's trait", () => {
   });
 
   it("comes at the strength its rarity gives it", () => {
-    expect(traitStrength("swift", "uncommon")).toBe(1);
-    expect(traitStrength("swift", "rare")).toBe(2);
+    expect(traitStrength("swift", "rare")).toBe(1);
+    expect(traitStrength("swift", "epic")).toBe(2);
     expect(traitStrength("swift", "legendary")).toBe(3);
     expect(traitStrength("ghostly", "epic")).toBe(1);
     expect(traitStrength("ghostly", "legendary")).toBe(2);

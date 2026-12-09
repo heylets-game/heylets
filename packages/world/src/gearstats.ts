@@ -133,7 +133,7 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   sure_footed: { name: "Sure-footed", min: 1, max: 1, blurb: () => "Never slip on ice, and oil and slime don't slow you" },
   long_jump: { name: "Spring heels", min: 1, max: 4, blurb: (n) => `Jump reaches ${n} ${n === 1 ? "hex" : "hexes"} farther and costs 1 AP less` },
   blink: { name: "Blink", min: 5, max: 5, from: "legendary", blurb: (n) => `Jump can teleport you up to ${n} hexes for ${BLINK_AP} AP, past anything in the way` },
-  swift: { name: "Swift", min: 1, max: 3, blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
+  swift: { name: "Swift", min: 1, max: 3, from: "rare", blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
   light_step: { name: "Light step", min: 1, max: 1, blurb: () => "Walking away from an enemy draws no free attack" },
   lamp: { name: "Lamp", min: 1, max: 1, blurb: () => "Lights the dark around you, like a lantern that never burns down" },
   clear_head: { name: "Clear head", min: 1, max: 1, advantageAgainst: ["stunned", "reeling"], blurb: () => "Advantage on saves against being Stunned or Reeling" },
@@ -158,7 +158,7 @@ export const GEAR_TRAITS = Object.keys(TRAITS) as GearTrait[];
  */
 export const TRAIT_STRENGTH: Partial<Record<GearTrait, Partial<Record<Rarity, number>>>> = {
   long_jump: { rare: 2, epic: 3, legendary: 4 },
-  swift: { rare: 2, epic: 3 },
+  swift: { epic: 2, legendary: 3 },
   thorns: { epic: 3, legendary: 4 },
   ghostly: { legendary: 2 },
   healer: { rare: 20, epic: 25, legendary: 30 },
