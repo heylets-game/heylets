@@ -8144,6 +8144,22 @@ function lowLegArmor(thigh: Part, shin: Part | null, ref: string, trim: string, 
     strut(shin, trim, outside(bell, -1.95, 0.03), outside(bell, 0.4, 0.03), 0.09);
     return;
   }
+  if (ref === "kelp_greaves") {
+    // Kelpwoven Greaves: thick sea-grass woven tight over the leg, darker bands of the weave round it, a pale shell
+    // knee cop, and a strap of the trim binding the shin over the boot.
+    const [kelp, weave, shell] = ["#3f6b3a", "#2c4f2a", "#e6dcc4"];
+    const legs = grown(THIGH, 0.1);
+    thigh.loft(kelp, legs, 6);
+    for (const y of [-2.2, -1.4, -0.6]) thigh.loft(weave, [around(legs, y - 0.12, 0.04), around(legs, y + 0.12, 0.04)], 6);
+    if (!shin) return;
+    const lower = grown(SHIN, 0.1);
+    shin.loft(kelp, lower, 6);
+    for (const y of [-1.9, -1.3]) shin.loft(weave, [around(lower, y - 0.12, 0.04), around(lower, y + 0.12, 0.04)], 6);
+    shin.ball(shell, 0.9, 0, 0.1, 0.9, 1, [1.15, 1, 0.75]);
+    shin.ball("#fff6e4", 0.2, 0, 0.35, 1.62);
+    shin.loft(trim, [[-0.98, 1.56, 1.6], [-0.74, 1.56, 1.6]], 8);
+    return;
+  }
   if (ref === "pathfinders") {
     // Pathfinder's Breeches: green-brown breeches with a big pocket on the outside of each thigh, its flap buttoned
     // with the trim, buckled below the knee; and below that, puttees wound round the shin to the ankle.
@@ -8552,6 +8568,18 @@ function lowBoots(foot: Part, leg: Part, ref: string, trim: string, skin = "#f1c
     const shaft = bootShaft(shin, rub, 0.25, 0.04);
     shin.loft(tone(rub, 0.12), [[-0.2, 1.52, 1.56, -0.05], [0.45, 1.62, 1.66, -0.05]], 6);
     shin.loft(trim, [around(shaft, -0.55, 0.05), around(shaft, -0.32, 0.05)], 6);
+    return;
+  }
+  if (ref === "dock_boots") {
+    // Dockhand's Boots: broad dark work boots to the ankle on a thick sole, an iron cap over the toe, a strap of the
+    // trim across the instep, and a rolled cuff at the top.
+    const hide = "#4a3a2c";
+    lowShoe(foot, hide);
+    foot.shape("#211b17", sym([[1.45, -0.05, -1.5], [1.5, -0.05, 1.5], [1.05, -0.05, 2.75], [0, -0.05, 3], [1.45, 0.45, -1.5], [1.5, 0.45, 1.5], [1.05, 0.45, 2.75], [0, 0.45, 3]]));
+    foot.shape(GEAR.iron, sym([[1.3, 0.35, 1.6], [1.0, 0.35, 2.6], [0, 0.35, 2.9], [1.1, 1.05, 1.6], [0.8, 0.85, 2.3], [0, 0.95, 2.55]]));
+    overFoot(foot, trim, 0.9, 0.09, 1.3);
+    const shaft = bootShaft(shin, hide, -0.9);
+    shin.loft("#6a5440", [around(shaft, -1.25, 0.08), around(shaft, -0.95, 0.1)], 6);
     return;
   }
   if (ref === "hobnails") {

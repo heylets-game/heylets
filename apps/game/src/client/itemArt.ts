@@ -754,6 +754,27 @@ const ART: Record<string, Art> = {
     p.r(4, 15, 3, 1, C.hide);
     p.r(9, 15, 3, 1, C.hide);
   },
+  "kelpwoven-greaves": (p) => {
+    // Kelpwoven Greaves: thick sea-grass woven tight over the legs in green bands, pale shell knee cops, bound on at
+    // the shin with a strap of the accent, and a waistband of it.
+    const [kelp, weave, shell] = ["#3f6b3a", "#2c4f2a", "#e6dcc4"];
+    p.r(4, 1, 8, 2, p.accent);
+    p.r(4, 3, 8, 3, kelp);
+    p.r(4, 6, 3, 9, kelp);
+    p.r(9, 6, 3, 9, kelp);
+    for (const y of [4, 7, 10, 13]) {
+      p.r(4, y, 3, 1, weave);
+      p.r(9, y, 3, 1, weave);
+    }
+    p.r(4, 8, 3, 2, shell);
+    p.r(9, 8, 3, 2, shell);
+    p.r(5, 8, 1, 1, "#fff6e4");
+    p.r(10, 8, 1, 1, "#fff6e4");
+    p.r(4, 12, 3, 1, p.accent);
+    p.r(9, 12, 3, 1, p.accent);
+    p.r(4, 15, 3, 1, C.hide);
+    p.r(9, 15, 3, 1, C.hide);
+  },
   "sailcloth-trousers": (p) => {
     // Sailcloth Trousers: loose pale canvas with a seam down each leg and a patch on one knee, a rope tied at the
     // waist, and each leg gathered at the shin by a cord of the accent.
@@ -1313,6 +1334,19 @@ const ART: Record<string, Art> = {
     p.r(5, 10, 9, 3, rub);
     p.r(11, 10, 2, 1, lit);
     p.r(4, 13, 11, 1, sole);
+  },
+  "dockhands-boots": (p) => {
+    // Dockhand's Boots: broad dark work boots to the ankle, a rolled cuff, an iron cap over the toe, a strap of the
+    // accent buckled across the instep, on a thick sole.
+    const [hide, cuff, sole] = ["#4a3a2c", "#6a5440", "#211b17"];
+    p.r(5, 4, 6, 7, hide);
+    p.r(4, 3, 8, 2, cuff);
+    p.r(5, 10, 9, 3, hide);
+    p.r(12, 10, 2, 2, C.iron);
+    p.r(12, 10, 1, 1, C.steel);
+    p.r(5, 8, 6, 1, p.accent);
+    p.r(9, 8, 1, 1, C.gold);
+    p.r(4, 13, 11, 2, sole);
   },
   "hobnail-boots": (p) => {
     // Hobnail Boots: stout brown boots laced in the accent, iron nail heads all along the thick sole.

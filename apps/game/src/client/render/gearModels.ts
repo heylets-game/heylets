@@ -1659,6 +1659,24 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
       }
     },
   },
+  "kelpwoven-greaves": {
+    // Kelpwoven Greaves: thick sea-grass woven tight over the legs in green bands, pale shell knee cops, a strap of the
+    // accent binding each shin, and a waistband of it.
+    spin: 0.45,
+    tip: 0.15,
+    build: (k) => {
+      const [kelp, weave, shell] = ["#3f6b3a", "#2c4f2a", "#e6dcc4"];
+      k.box(8.6, 2, 4.2, k.a, { at: [0, 6, 0] }, 0.4);
+      k.box(8.2, 3, 4, kelp, { at: [0, 3.8, 0] }, 0.5);
+      for (const sx of [-1, 1]) {
+        k.cyl(2, 1.75, 10, 6, kelp, { at: [sx * 2.3, -2.6, 0], rot: [0, 0, sx * 0.05] });
+        for (const y of [2.6, 0.4, -3.4, -5.8]) k.cyl(2.08 - (2.6 - y) * 0.025, 2.08 - (2.6 - y) * 0.025, 0.45, 6, weave, { at: [sx * 2.3 + sx * (2.6 - y) * 0.005, y, 0] });
+        k.dome(1.6, 8, shell, { at: [sx * 2.4, -1.4, 1.2], rot: [Math.PI / 2, 0, 0], scale: [1, 0.7, 1] });
+        k.cyl(2.05, 2.05, 0.6, 6, k.a, { at: [sx * 2.4, -4.6, 0] });
+        k.cyl(1.95, 1.95, 1.2, 6, C.hide, { at: [sx * 2.6, -7.6, 0] });
+      }
+    },
+  },
   "sailcloth-trousers": {
     // Sailcloth Trousers: loose pale canvas tied at the waist with a rope, sewn in panels with a seam down each leg
     // and a patch on one knee, each leg gathered at the shin by a cord of the accent and bloused out below it.
@@ -2429,6 +2447,24 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
         k.cyl(2.3, 2.3, 0.7, 6, k.a, { at: [0, 6.7, 0] });
         k.box(3.9, 2.8, 7.2, rub, { at: [0, -1.5, 1.6] }, 0.9);
         k.box(4.2, 1, 7.8, sole, { at: [0, -3.3, 1.8] }, 0.25);
+      });
+    },
+  },
+  "dockhands-boots": {
+    // Dockhand's Boots: broad dark work boots to the ankle with a rolled cuff, an iron cap over the toe, a strap of
+    // the accent buckled across the instep, on a thick sole.
+    spin: 0,
+    tip: 0.3,
+    build: (k) => {
+      const [hide, cuff, sole] = ["#4a3a2c", "#6a5440", "#211b17"];
+      bootPair(k, () => {
+        k.cyl(2, 2.15, 4.4, 6, hide, { at: [0, 1.2, 0] });
+        k.cyl(2.45, 2.3, 1.2, 6, cuff, { at: [0, 3.8, 0] });
+        k.box(3.9, 2.8, 7.1, hide, { at: [0, -1.5, 1.6] }, 0.9);
+        k.box(3.7, 1.8, 2, C.iron, { at: [0, -1.9, 4.4] }, 0.6);
+        k.box(4.05, 0.6, 1.1, k.a, { at: [0, -0.5, 1.8], rot: [0.2, 0, 0] }, 0.12);
+        k.box(0.7, 0.7, 0.3, C.gold, { at: [1.6, -0.5, 2.3] }, 0.08);
+        k.box(4.3, 1.1, 7.9, sole, { at: [0, -3.35, 1.8] }, 0.25);
       });
     },
   },
