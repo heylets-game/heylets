@@ -381,29 +381,29 @@ export function traitsOf(worn: ItemDef[]): Traits {
 }
 
 /**
- * Body armor: +3 Defence, a point more from epic up. Armor and clothing differ only in their type bonus: which classes
+ * Body armor: +2 Defence, a point more from epic up. Armor and clothing differ only in their type bonus: which classes
  * a piece favours comes from its shape (gearstats.ts shaped), and the shapes worn by the Paladin and the Warden are
  * made as armor in the body, head and legs.
  */
-const ARMOR: GearProfile = { typeBonus: { defence: [3, 3, 3, 4, 4] } };
+const ARMOR: GearProfile = { typeBonus: { defence: [2, 2, 2, 3, 3] } };
 /** Body clothing: +1 Defence, a point more from epic up, and +1 to saves. */
 const CLOTHING: GearProfile = { typeBonus: { defence: [1, 1, 1, 2, 2], saves: 1 } };
-/** A helmet (armor on the head): +1 Defence and +1 to saves, a point more to saves from epic up. */
-const HELMET: GearProfile = { typeBonus: { defence: 1, saves: [1, 1, 1, 2, 2] } };
-/** A hat (clothing on the head): +2 to saves, a point more from epic up. */
-const HAT: GearProfile = { typeBonus: { saves: [2, 2, 2, 3, 3] } };
-/** Greaves (armor on the legs): +2 Defence, a point more from epic up. */
-const GREAVES: GearProfile = { typeBonus: { defence: [2, 2, 2, 3, 3] } };
+/** A helmet (armor on the head): +1 Defence, and +1 to saves from epic up. */
+const HELMET: GearProfile = { typeBonus: { defence: 1, saves: [0, 0, 0, 1, 1] } };
+/** A hat (clothing on the head): +1 to saves, a point more from epic up. */
+const HAT: GearProfile = { typeBonus: { saves: [1, 1, 1, 2, 2] } };
+/** Greaves (armor on the legs): +1 Defence, a point more from epic up. */
+const GREAVES: GearProfile = { typeBonus: { defence: [1, 1, 1, 2, 2] } };
 /** Pants (clothing on the legs): +1 to saves and +1 Initiative, a point more Initiative from epic up. */
 const PANTS: GearProfile = { typeBonus: { saves: 1, initiative: [1, 1, 1, 2, 2] } };
 /** Heavy boots: +1 to saves and +1 Initiative, a point more Initiative from epic up. */
 const HEAVY_BOOTS: GearProfile = { typeBonus: { saves: 1, initiative: [1, 1, 1, 2, 2] } };
 /** Shoes: +2 Initiative, a point more from epic up. */
 const SHOES: GearProfile = { typeBonus: { initiative: [2, 2, 2, 3, 3] } };
-/** A trinket (a ring or an amulet): +2 to saves, a point more from epic up. */
-const TRINKET: GearProfile = { typeBonus: { saves: [2, 2, 2, 3, 3] } };
-/** A crown: +3 to saves, favoured by every class. */
-const CROWN: GearProfile = { typeBonus: { saves: 3 }, favours: HERO_CLASSES.map((c) => c.id) };
+/** A trinket (a ring or an amulet): +1 to saves from epic up, nothing below. */
+const TRINKET: GearProfile = { typeBonus: { saves: [0, 0, 0, 1, 1] } };
+/** A crown: +2 to saves, favoured by every class. */
+const CROWN: GearProfile = { typeBonus: { saves: 2 }, favours: HERO_CLASSES.map((c) => c.id) };
 /** A shield: +2 Defence, and its passive (GEAR_PASSIVES shield). */
 const SHIELD: Partial<Base> = { typeBonus: { defence: 2 }, offhandPassive: "shield" };
 

@@ -153,8 +153,8 @@ describe("what gear does", () => {
     expect(loadout).toEqual({ weapon: "mace", bonus: { str: 2, vit: 3, dex: 2 }, extras: { to_hit: 3 }, passives: [] });
     // A type bonus comes from the piece's kind and rarity: a rare Lookout's Cap adds 2 Initiative.
     const cap = item({ ref: "lookout_cap", slot: "helmet", rarity: "rare" });
-    expect(loadoutOf([cap]).extras).toEqual({ saves: 2, initiative: 2 });
-    expect(gearSheet("qa_paladin", [cap]).extras).toEqual({ saves: 2, initiative: 2 });
+    expect(loadoutOf([cap]).extras).toEqual({ saves: 1, initiative: 2 });
+    expect(gearSheet("qa_paladin", [cap]).extras).toEqual({ saves: 1, initiative: 2 });
     expect(gearSheet("qa_paladin", [])).not.toHaveProperty("extras");
     expect(loadoutOf([]).weapon).toBeNull();
   });
@@ -388,9 +388,9 @@ describe("a type bonus", () => {
   });
 
   it("is read from a piece's kind, never kept on it", () => {
-    expect(typeBonusOf({ ref: "lookout_cap", rarity: "uncommon" })).toEqual({ saves: 2, initiative: 1 });
-    expect(typeBonusOf({ ref: "ring", rarity: "legendary" })).toEqual({ saves: 3 });
-    expect(typeBonusSummary({ ref: "lookout_cap", rarity: "rare" })).toBe("+2 to saves, +2 Initiative");
+    expect(typeBonusOf({ ref: "lookout_cap", rarity: "uncommon" })).toEqual({ saves: 1, initiative: 1 });
+    expect(typeBonusOf({ ref: "ring", rarity: "legendary" })).toEqual({ saves: 1 });
+    expect(typeBonusSummary({ ref: "lookout_cap", rarity: "rare" })).toBe("+1 to saves, +2 Initiative");
   });
 
   it("is to hit on every weapon, or the save DC on one whose basic attack is saved against, +1 a rarity from uncommon", () => {
@@ -403,10 +403,10 @@ describe("a type bonus", () => {
     }
   });
 
-  it("is +3 Defence on body armor and +1 Defence and +1 to saves on body clothing, a point more Defence from epic up", () => {
+  it("is +2 Defence on body armor and +1 Defence and +1 to saves on body clothing, a point more Defence from epic up", () => {
     for (const ref of ["hauberk", "diving_plate", "gambeson", "barnacle_mail"]) {
-      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 3 });
-      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 4 });
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 2 });
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 3 });
     }
     for (const ref of ["greatcoat", "jersey", "jerkin", "stoker_apron", "ghostsail"]) {
       expect(typeBonusOf({ ref, rarity: "common" }), ref).toEqual({ defence: 1, saves: 1 });
@@ -423,26 +423,26 @@ describe("a type bonus", () => {
 
   it("is a helmet's, a hat's or a crown's on the head", () => {
     for (const ref of ["hardhat", "miners_lamp"]) {
-      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 1, saves: 1 });
-      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 1, saves: 2 });
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 1 });
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 1, saves: 1 });
       expect([...(profileOfRef(ref)?.favours ?? [])].sort(), ref).toEqual(["qa_paladin", "sre_warden"]);
     }
     for (const ref of ["hood", "visor", "tricorn", "sun_hat", "bandana"]) {
-      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 2 });
-      expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ saves: 3 });
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 1 });
+      expect(typeBonusOf({ ref, rarity: "legendary" }), ref).toEqual({ saves: 2 });
     }
     expect(profileOfRef("sun_hat")?.favours).toEqual(["backend_druid"]);
     expect(profileOfRef("lookout_cap")?.favours).toEqual(["refactor_rogue"]);
-    expect(typeBonusOf({ ref: "lookout_cap", rarity: "epic" })).toEqual({ saves: 3, initiative: 3 });
-    expect(typeBonusOf({ ref: "lookout_cap", rarity: "legendary" })).toEqual({ saves: 3, initiative: 4 });
-    expect(typeBonusOf({ ref: "storm_crown", rarity: "legendary" })).toEqual({ saves: 3 });
+    expect(typeBonusOf({ ref: "lookout_cap", rarity: "epic" })).toEqual({ saves: 2, initiative: 3 });
+    expect(typeBonusOf({ ref: "lookout_cap", rarity: "legendary" })).toEqual({ saves: 2, initiative: 4 });
+    expect(typeBonusOf({ ref: "storm_crown", rarity: "legendary" })).toEqual({ saves: 2 });
     expect(profileOfRef("storm_crown")?.favours?.length).toBe(8);
   });
 
   it("is greaves' or pants' on the legs", () => {
     for (const ref of ["greaves", "sea_legs"]) {
-      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 2 });
-      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 3 });
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ defence: 1 });
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ defence: 2 });
     }
     expect([...(profileOfRef("greaves")?.favours ?? [])].sort()).toEqual(["qa_paladin", "sre_warden"]);
     expect([...(profileOfRef("sea_legs")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin"]);
@@ -466,10 +466,10 @@ describe("a type bonus", () => {
     expect(profileOfRef("cloudsteps")?.favours?.length).toBe(8);
   });
 
-  it("is a trinket's on a ring or an amulet", () => {
+  it("is a trinket's on a ring or an amulet: nothing below epic", () => {
     for (const ref of ["ring", "bands", "lanyard", "keystone", "badge"]) {
-      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({ saves: 2 });
-      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ saves: 3 });
+      expect(typeBonusOf({ ref, rarity: "rare" }), ref).toEqual({});
+      expect(typeBonusOf({ ref, rarity: "epic" }), ref).toEqual({ saves: 1 });
     }
     expect([...(profileOfRef("ring")?.favours ?? [])].sort()).toEqual(["backend_druid", "qa_paladin", "staff_sage"]);
     expect([...(profileOfRef("badge")?.favours ?? [])].sort()).toEqual(["qa_paladin", "sre_warden"]);
