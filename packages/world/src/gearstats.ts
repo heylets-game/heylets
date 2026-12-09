@@ -207,6 +207,11 @@ export interface GearProfile {
   typeBonus?: TypeBonus;
   /** The traits a piece of each rarity can have, one drawn evenly. A rarity not named, or an empty pool, has none. */
   traits?: Partial<Record<TraitRarity, readonly GearTrait[]>>;
+  /**
+   * Its own trait, the one it is named for (the Springheel Boots' Spring heels): every piece of it above common has
+   * it, in place of a draw from `traits`. Its least rarity (`min` on the base) is never below the trait's `from`.
+   */
+  trait?: GearTrait;
   /** The classes it favours: a drop for a hero of one is that much likelier to be it (GEAR_TUNING.favoured). */
   favours?: readonly string[];
   /**
@@ -358,14 +363,15 @@ export interface GearRoll {
 const EPS = 1e-9;
 
 /**
- * The trait a piece of `rarity` made from `profile` has: one drawn evenly from its pool for that rarity, at the
- * strength the rarity gives it (traitStrength). None for common, or for a rarity with no pool. `kept`: a trait the
- * piece has already, which it keeps in place of drawing one (reroll.ts), at the strength its rarity gives it now.
+ * The trait a piece of `rarity` made from `profile` has, at the strength the rarity gives it (traitStrength): the
+ * profile's own trait (GearProfile `trait`) if it has one, else one drawn evenly from its pool for that rarity. None for
+ * common, or for a rarity with no pool. `kept`: a trait the piece has already, which it keeps in place of drawing one
+ * (reroll.ts), at the strength its rarity gives it now; a profile's own trait still comes first.
  */
 export function rollTrait(rng: Rng, profile: GearProfile, rarity: Rarity, kept?: GearTrait): Traits {
   if (rarity === "common") return {};
   const pool = (profile.traits?.[rarity] ?? []).filter((t) => RARITY_RANK[TRAITS[t].from ?? "uncommon"] <= RARITY_RANK[rarity]);
-  const trait = kept ?? (pool.length > 0 ? rng.pick(pool) : undefined);
+  const trait = profile.trait ?? kept ?? (pool.length > 0 ? rng.pick(pool) : undefined);
   return trait ? { [trait]: traitStrength(trait, rarity) } : {};
 }
 

@@ -7,10 +7,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Set the starting clothes' profiles (`GARB_PROFILES` in `gear.ts`): each is empty, so its tier 1 stat points spread
   evenly over all six stats, with no type bonus.
 - Set the trait pools for every weapon and base, per rarity (`traits` on each profile in `gear.ts`; every piece above
-  common has one trait, drawn from the pool for its rarity). Only the bases named for their trait have a pool (the
-  Stoker's Apron, Springheel Boots and the like, each from the rarity its trait came at before); every other piece has
-  none, so it rolls no trait at all until it has one. Healer, Far range, Wary, First strike and Resolute are in no pool
-  yet; each has the least rarity it comes at (`from` in `TRAITS`), so a pool can name it from uncommon up.
+  common has one trait, drawn from the pool for its rarity). No piece has a pool yet, so only the 14 bases named for
+  their trait (`trait` on the base: Springheel Boots, Stoker's Apron and the like, which always have it) roll one.
+  Each trait's least rarity is `from` in `TRAITS`; a pool that names it below that passes it over.
 - The two-handed passives (`GEAR_PASSIVES` in `gear.ts`) have only the item card's plain line: the fight log shows
   their share of damage and heals in the roll, but Flanking's advantage, Hooked's Slowed and the rest show only as
   their effect. Tune their numbers (`PASSIVE_TUNING`) once played.
@@ -20,6 +19,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - The box figure (the dev-only blocky look) has no look of its own for the 59 bases added with the gear shapes: tops
   are a plain block of their cloth (`blockyTop`), other pieces fall back to an older base's box look or none. The
   low-poly figure draws each of them.
-- The new bases have no trait pools, like most others (see the trait pools line above).
 - The shops roll gear at a hero's island tier (`characters.island_tier`, world `zone/clearing.ts`), which no screen
   shows yet and the dev tools cannot set: a dev testing the shops sees tier 1 gear until they clear a landfall.

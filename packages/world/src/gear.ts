@@ -18,7 +18,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, TRAITS, extraText, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, traitsFrom, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_TRAITS, TRAITS, extraText, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -444,9 +444,9 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "doublet", name: "Minstrel's Doublet", icon: "doublet", shape: "int_agi", ...CLOTHING },
     { ref: "jersey", name: "Striped Jersey", icon: "striped-jersey", shape: "agi_int", ...CLOTHING },
     { ref: "jerkin", name: "Leather Jerkin", icon: "leather-jerkin", shape: "dex_agi", ...CLOTHING },
-    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", shape: "vit_wis", ...CLOTHING, min: "rare", traits: traitsFrom("rare", ["fireproof"]) },
-    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", shape: "vit_str", ...ARMOR, min: "epic", traits: traitsFrom("epic", ["thorns"]) },
-    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", shape: "agi_dex", ...CLOTHING, min: "legendary", traits: traitsFrom("legendary", ["ghostly"]) },
+    { ref: "stoker_apron", name: "Stoker's Apron", icon: "stoker-apron", shape: "vit_wis", ...CLOTHING, min: "rare", trait: "fireproof" },
+    { ref: "barnacle_mail", name: "Barnacle Mail", icon: "barnacle-mail", shape: "vit_str", ...ARMOR, min: "epic", trait: "thorns" },
+    { ref: "ghostsail", name: "Ghostsail Cloak", icon: "ghostsail-cloak", shape: "agi_dex", ...CLOTHING, min: "legendary", trait: "ghostly" },
   ],
   helmet: [
     { ref: "boarding_helm", name: "Boarding Helm", icon: "boarding-helm", shape: "str_vit", ...HELMET },
@@ -465,15 +465,15 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "bandana", name: "Bandana", icon: "bandana", shape: "dex_agi", ...HAT },
     // A hat, and Initiative on top: +1 at uncommon, a point more each rarity up.
     { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", shape: "agi_dex", ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] } },
-    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", shape: "str_vit", ...HELMET, traits: traitsFrom("rare", ["lamp"]) },
-    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, traits: traitsFrom("legendary", ["clear_head"]) },
+    { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", shape: "str_vit", ...HELMET, trait: "lamp" },
+    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, trait: "clear_head" },
   ],
   legs: [
     { ref: "tassets", name: "Plated Tassets", icon: "plated-tassets", shape: "str_vit", ...GREAVES },
     { ref: "greaves", name: "Deckhand Greaves", icon: "armored-pants", shape: "vit_str", ...GREAVES },
     { ref: "chausses", name: "Mail Chausses", icon: "mail-chausses", shape: "str_vit_even", ...GREAVES },
     { ref: "oilskin_trousers", name: "Oilskin Trousers", icon: "oilskin-trousers", shape: "wis_vit", ...PANTS },
-    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", shape: "vit_wis", ...GREAVES, traits: traitsFrom("rare", ["steady"]) },
+    { ref: "sea_legs", name: "Sea-Legs Slops", icon: "sea-legs", min: "uncommon", shape: "vit_wis", ...GREAVES, trait: "steady" },
     { ref: "waders", name: "Tidepool Waders", icon: "tidepool-waders", shape: "wis_agi", ...PANTS },
     { ref: "star_hose", name: "Astronomer's Hose", icon: "star-hose", shape: "int_wis", ...PANTS },
     { ref: "storm_trousers", name: "Stormcloth Trousers", icon: "stormcloth-trousers", shape: "int_dex", ...PANTS },
@@ -483,13 +483,13 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "kilt", name: "Kilt", icon: "kilt", shape: "agi_int", ...PANTS },
     { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches", shape: "dex_agi", ...PANTS },
     { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps", shape: "agi_dex", ...PANTS },
-    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", shape: "vit_wis", ...PANTS, traits: traitsFrom("rare", ["trailblazer"]) },
-    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", shape: "agi_dex", ...PANTS, traits: traitsFrom("legendary", ["fleet"]) },
+    { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "rare", shape: "vit_wis", ...PANTS, trait: "trailblazer" },
+    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", shape: "agi_dex", ...PANTS, trait: "fleet" },
   ],
   boots: [
     { ref: "boots", name: "Sea Boots", icon: "boots", shape: "str_vit", ...HEAVY_BOOTS },
     { ref: "lead_boots", name: "Lead Boots", icon: "lead-boots", shape: "vit_str", ...HEAVY_BOOTS },
-    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", traits: traitsFrom("epic", ["sure_footed"]), shape: "str_vit_even", ...HEAVY_BOOTS },
+    { ref: "cleats", name: "Ice Cleats", icon: "ice-cleats", min: "uncommon", trait: "sure_footed", shape: "str_vit_even", ...HEAVY_BOOTS },
     { ref: "wading_boots", name: "Wading Boots", icon: "wading-boots", shape: "wis_vit", ...HEAVY_BOOTS },
     { ref: "hobnails", name: "Hobnail Boots", icon: "hobnail-boots", shape: "vit_wis", ...HEAVY_BOOTS },
     { ref: "reef_walkers", name: "Reef Walkers", icon: "reef-walkers", shape: "wis_agi", ...SHOES },
@@ -500,11 +500,11 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "dancing_shoes", name: "Dancing Shoes", icon: "dancing-shoes", shape: "int_agi", ...SHOES },
     { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs", shape: "agi_int", ...SHOES },
     { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes", shape: "dex_agi", ...SHOES },
-    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", traits: traitsFrom("rare", ["long_jump"]), shape: "agi_int", ...SHOES },
-    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", traits: traitsFrom("rare", ["swift"]), shape: "agi_dex", ...SHOES },
-    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", traits: traitsFrom("legendary", ["light_step"]), shape: "dex_agi", ...SHOES },
-    { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", traits: traitsFrom("legendary", ["hover"]), stats: { agi: "medium", vit: "medium", wis: "medium" }, ...SHOES, favours: HERO_CLASSES.map((c) => c.id) },
-    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", traits: traitsFrom("legendary", ["blink"]), shape: "agi_dex", ...SHOES },
+    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", trait: "long_jump", shape: "agi_int", ...SHOES },
+    { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", trait: "swift", shape: "agi_dex", ...SHOES },
+    { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "epic", trait: "light_step", shape: "dex_agi", ...SHOES },
+    { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", trait: "hover", stats: { agi: "medium", vit: "medium", wis: "medium" }, ...SHOES, favours: HERO_CLASSES.map((c) => c.id) },
+    { ref: "phase_treads", name: "Phase Treads", icon: "phase-treads", min: "legendary", trait: "blink", shape: "agi_dex", ...SHOES },
   ],
   ring: [
     { ref: "chain_ring", name: "Anchor-Chain Ring", icon: "chain-ring", shape: "str_vit", ...TRINKET },

@@ -18,8 +18,8 @@ import { smithied } from "./smithy";
 
 /**
  * `item` made again from its profile with its gear rating, seeded by `seed` (its row id, so the same piece always
- * comes out the same): its trait kept (the first, if an old piece had more), at the strength its rarity gives it now,
- * or drawn afresh if it had none; its stats spent as for a new piece, then each step of the smithy's work
+ * comes out the same): its base's own trait if it has one (GearProfile `trait`), else its trait kept (the first, if an
+ * old piece had more), or drawn afresh if it had none, at the strength its rarity gives it now; its stats spent as for a new piece, then each step of the smithy's work
  * (`upgrades`) put back on its best stat. A piece with no profile stays as it is.
  */
 export function rerollItem(item: ItemDef, seed: number): ItemDef {

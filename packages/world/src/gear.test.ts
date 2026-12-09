@@ -258,19 +258,20 @@ describe("gear with traits", () => {
     for (const b of GEAR_BASES) expect(seen.has(b.ref)).toBe(true);
   });
 
-  it("has one trait at most, from its base's pool for its rarity, at the strength the rarity gives it", () => {
+  it("has one trait at most, its base's own or from its pool for its rarity, at the strength the rarity gives it", () => {
     for (const it of rolls(20000)) {
       const base = GEAR_BASES.find((b) => b.ref === it.ref);
       const traits = Object.entries(it.traits ?? {}) as [GearTrait, number][];
       expect(traits.length).toBeLessThanOrEqual(1);
       if (it.rarity === "common") expect(traits).toEqual([]);
       for (const [t, n] of traits) {
-        expect(base?.traits?.[it.rarity as Exclude<typeof it.rarity, "common">], `${it.ref} ${t}`).toContain(t);
+        if (base?.trait) expect(t, it.ref).toBe(base.trait);
+        else expect(base?.traits?.[it.rarity as Exclude<typeof it.rarity, "common">], `${it.ref} ${t}`).toContain(t);
         expect(n).toBe(traitStrength(t, it.rarity));
       }
-      // A base with a pool for its rarity always has one.
+      // A base with a trait of its own, or a pool for its rarity, always has one.
       const pool = it.rarity === "common" ? undefined : base?.traits?.[it.rarity];
-      if (pool && pool.length > 0) expect(traits.length).toBe(1);
+      if (it.rarity !== "common" && (base?.trait || (pool && pool.length > 0))) expect(traits.length).toBe(1);
     }
   });
 
@@ -360,6 +361,21 @@ describe("a piece's trait", () => {
 
   it("is the one kept, when a piece keeps one", () => {
     expect(rollTrait(makeRng(1), profile, "rare", "lamp")).toEqual({ lamp: 1 });
+  });
+
+  it("is always the base's own trait, when it has one, even over a kept or pooled one", () => {
+    const own: GearProfile = { trait: "steady", traits: { rare: ["swift"] } };
+    const rng = makeRng(4);
+    for (let i = 0; i < 50; i++) expect(rollTrait(rng, own, "rare")).toEqual({ steady: 1 });
+    expect(rollTrait(rng, own, "rare", "lamp")).toEqual({ steady: 1 });
+    expect(rollTrait(rng, own, "common")).toEqual({});
+  });
+
+  it("never comes on a base below the trait's least rarity", () => {
+    const rank = ["common", "uncommon", "rare", "epic", "legendary"];
+    for (const b of GEAR_BASES.filter((b) => b.trait)) {
+      expect(rank.indexOf(b.min ?? "common"), b.ref).toBeGreaterThanOrEqual(rank.indexOf(TRAITS[b.trait!].from ?? "uncommon"));
+    }
   });
 });
 
