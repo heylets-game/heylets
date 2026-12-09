@@ -131,8 +131,8 @@ export type FirstRoll = "attack" | "attacked" | "save";
 export const TRAITS: Record<GearTrait, TraitDef> = {
   hover: { name: "Hover", min: 1, max: 1, blurb: () => "Floats above the ground: nothing on it touches you but fire, and oil and slime don't slow you" },
   sure_footed: { name: "Sure-footed", min: 1, max: 1, blurb: () => "Never slip on ice, and oil and slime don't slow you" },
-  long_jump: { name: "Spring heels", min: 1, max: 3, blurb: (n) => `Jump reaches ${n} ${n === 1 ? "hex" : "hexes"} farther and costs 1 AP less` },
-  blink: { name: "Blink", min: 5, max: 7, blurb: (n) => `Jump can teleport you up to ${n} hexes for ${BLINK_AP} AP, past anything in the way` },
+  long_jump: { name: "Spring heels", min: 1, max: 4, blurb: (n) => `Jump reaches ${n} ${n === 1 ? "hex" : "hexes"} farther and costs 1 AP less` },
+  blink: { name: "Blink", min: 5, max: 5, blurb: (n) => `Jump can teleport you up to ${n} hexes for ${BLINK_AP} AP, past anything in the way` },
   swift: { name: "Swift", min: 1, max: 3, blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
   light_step: { name: "Light step", min: 1, max: 1, blurb: () => "Walking away from an enemy draws no free attack" },
   lamp: { name: "Lamp", min: 1, max: 1, blurb: () => "Lights the dark around you, like a lantern that never burns down" },
@@ -142,7 +142,7 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   ghostly: { name: "Ghostly", min: 1, max: 2, blurb: (n) => (n === 1 ? "The first attack against you each fight misses" : `The first ${n} attacks against you each fight miss`) },
   steady: { name: "Steady", min: 1, max: 1, blurb: () => "Can't be knocked Prone" },
   trailblazer: { name: "Trailblazer", min: 1, max: 1, blurb: () => "Thick undergrowth costs no extra walking" },
-  fleet: { name: "Freedom of Movement", min: 1, max: 2, blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
+  fleet: { name: "Freedom of Movement", min: 1, max: 1, blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
   healer: { name: "Healer", min: 15, max: 30, from: "uncommon", adds: "healing_pct", blurb: (n) => `Your heals do ${n}% more` },
   far_range: { name: "Far range", min: 1, max: 3, from: "rare", adds: "range", blurb: (n) => `What you aim at a target or a hex some way off reaches ${n} ${n === 1 ? "hex" : "hexes"} further` },
   wary: { name: "Wary", min: 1, max: 1, from: "uncommon", firstRoll: { roll: "attacked", per: "round" }, blurb: () => "The first attack against you each round has disadvantage" },
@@ -157,7 +157,9 @@ export const GEAR_TRAITS = Object.keys(TRAITS) as GearTrait[];
  * strength of the one below it. Never past its `max`.
  */
 export const TRAIT_STRENGTH: Partial<Record<GearTrait, Partial<Record<Rarity, number>>>> = {
+  long_jump: { rare: 2, epic: 3, legendary: 4 },
   swift: { rare: 2, epic: 3 },
+  thorns: { legendary: 4 },
   ghostly: { legendary: 2 },
   healer: { rare: 20, epic: 25, legendary: 30 },
   far_range: { epic: 2, legendary: 3 },
