@@ -59,8 +59,8 @@ export type FxKind =
   | "way"
   /** A gaff hook thrown on a line at each target, and yanked back (Snag). */
   | "hook"
-  /** A fire bomb tossed to the ally aimed at, and one popped into the user's own hand (Contraband). */
-  | "bomb"
+  /** What Contraband smuggles, tossed to the ally aimed at, and one popped into the user's own hand (its `smuggle` effect's item). */
+  | "smuggle"
   /** A ring closing in round the user like a sight narrowing (Take Aim). */
   | "aim"
   /** A harpoon fired from a gun on a line at each target: hauling them in (Harpoon Shot) or reeled back (Barbed Line). */
@@ -205,7 +205,9 @@ const ABILITY_FX: Record<string, Fx> = {
   sneak: fx("bless", "#b8c4d6"),
   pickpocket: fx("melee", "#ffd23f"),
   tactical_retreat: fx("melee", "#ff6b6b"),
-  contraband: fx("bomb", "#ff8a3a"),
+  contraband: fx("smuggle", "#ff8a3a"),
+  contraband_poison: fx("smuggle", "#84cc16"),
+  contraband_healing: fx("smuggle", "#e0453a"),
   stab: fx("melee", "#dfe9ff"),
   eviscerate: fx("melee", "#ff8a8a"),
   tear: fx("melee", "#c9b48a"),

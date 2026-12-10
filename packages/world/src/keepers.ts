@@ -442,7 +442,7 @@ export const SHELF_DAILY = 3;
 /**
  * What the apothecary asks a customer in tier 1 gear for one made up and ready, in gold (shelfPrice: more for one in
  * better). Dearer than making it yourself from what you gathered (herbs and mushrooms fetch 3 gold apiece at the
- * stall), which is the point of gathering. The fire bomb is about 30% cheaper than a Rogue's Contraband at every tier
+ * stall), which is the point of gathering. The fire bomb, poison flask and healing potion are each about 30% cheaper than a Rogue's Contraband of it at every tier
  * (zone/kit.ts CONTRABAND_PRICE): he sells only so many a day, and only in the Harbor.
  */
 export const SHELF_PRICES: Record<Throwable, number> = {

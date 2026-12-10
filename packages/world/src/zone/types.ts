@@ -25,7 +25,7 @@ export type Side = "hero" | "enemy";
 
 /**
  * What can be on a unit: the old fights' effects, three the tiles bring, the auras a hero can carry (kit.ts AURAS),
- * what the Rogue's tricks leave: Unseen (Sneak), and a fire bomb smuggled into the pack for a few turns (Contraband);
+ * what the Rogue's tricks leave: Unseen (Sneak), and something smuggled into the pack for a few turns (Contraband: Smuggled);
  * the Druid's: a heal that comes again each turn (Aqueous Regeneration), and a shell of coral (Coral Armor);
  * the Bard's: a shanty sung (song.ts), and Inspired (from joining one, or Lead by Example: the next roll to hit has advantage);
  * and the Sage's (stars.ts): Guiding Light on an enemy (whoever attacks it has advantage), North Star on an ally (their blows
@@ -37,7 +37,10 @@ export type Side = "hero" | "enemy";
 export const FIELD_KINDS = ["slowing_field", "blizzard_aura"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute";
+/** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
+export type Smuggled = `smuggled_${Throwable}`;
+
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute";
 
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
 export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty";

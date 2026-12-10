@@ -865,7 +865,11 @@ const GLYPHS: Record<string, string[]> = {
   blinded: ["#..#..#", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "#..#..#"],
   bolstered: ["#######", "#.....#", "#.###.#", "#.###.#", ".#.#.#.", "..#.#..", "...#..."],
   unseen: ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.....#", "#.#.#.#", ".#.#.#."],
-  contraband: ["...##..", "..#....", ".#####.", "#######", "#######", "#######", ".#####."],
+  // What Contraband smuggles: a bomb, a flask with a skull's eyes, a flask with a cross; `smuggled` for anything else.
+  smuggled_fire: ["...##..", "..#....", ".#####.", "#######", "#######", "#######", ".#####."],
+  smuggled_poison: ["..###..", "...#...", "..###..", ".#####.", "##.#.##", "#######", ".#####."],
+  smuggled_healing: ["..###..", "...#...", ".#####.", "###.###", "#.....#", "###.###", ".#####."],
+  smuggled: ["..###..", "...#...", "..###..", ".#####.", "#######", "#######", ".#####."],
   regenerating: ["...#...", "..###..", ".#####.", ".##.##.", "##...##", ".#...#.", "..###.."],
   rallied: ["..#.#..", ".#####.", "#######", ".#####.", "..###..", "...#...", "...#..."],
   rejuvenating: ["..#.#..", ".#####.", ".#####.", "..###..", "...#...", "..###..", ".#...#."],
@@ -986,7 +990,7 @@ export function badgeTexture(badges: readonly Badge[]): { texture: THREE.CanvasT
     ctx.strokeStyle = b.color;
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, 1, SIZE - 2, SIZE - 2);
-    const glyph = GLYPHS[b.kind] ?? GLYPHS.exposed;
+    const glyph = GLYPHS[b.kind] ?? (b.kind.startsWith("smuggled_") ? GLYPHS.smuggled : GLYPHS.exposed);
     ctx.fillStyle = b.color;
     glyph.forEach((row, y) => [...row].forEach((c, gx) => c === "#" && ctx.fillRect(x + 3 + gx * 2, 3 + y * 2, 2, 2)));
     ctx.font = "bold 9px ui-monospace, Menlo, monospace";

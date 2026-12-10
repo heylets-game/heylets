@@ -12,7 +12,7 @@ import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
 import type { ShantySong, SummonCall, SummonCalls, Tactic } from "./kit";
-import type { Condition, FieldKind, ShantyKind, SurfaceKind, WeatherKind } from "./types";
+import type { Condition, FieldKind, ShantyKind, SurfaceKind, Throwable, WeatherKind } from "./types";
 import type { StatKey } from "@heylets/core";
 
 /** An ability, as useAbility carries it out. */
@@ -229,8 +229,8 @@ export type Effect =
   | { kind: "rally"; range: number; rounds: number; pct: number }
   /** Every ally within `range` of its user Unseen for `rounds`. */
   | { kind: "hide"; range: number; rounds: number }
-  /** Bombs put in the pack of the one it is for, thrown with its user's numbers (Contraband). */
-  | { kind: "smuggle"; rounds: number; bombs: number }
+  /** `count` of `item` put in the pack of the one it is for, for `rounds` of their turns: used before their own, and thrown with its user's numbers (Contraband). */
+  | { kind: "smuggle"; item: Throwable; rounds: number; count: number }
   /** It goes under and comes up across the ship (voyage.ts diveSpot). */
   | { kind: "dive" }
   /**

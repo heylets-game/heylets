@@ -11,7 +11,7 @@ import { passiveDefs } from "../classpassives";
 import { traitAdds } from "../gearstats";
 import type { StatKey } from "@heylets/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
-import { SMUGGLED, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
+import { THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
 import { STAT_GROWTH, rangeFor, reachBlinded, statOf, type RollRange } from "./rules";
 import type { GroundPower, Landed, Unit } from "./types";
 import { effectOf, type Effect } from "./spec";
@@ -398,8 +398,8 @@ const statsIn = (scales: readonly AbilityScale[] | undefined): StatKey[] =>
 
 /**
  * Every stat an ability grows with, its own stat first: what its scales read (scalesOf), the stats a summon passes
- * to what it calls and grows it by (a `callAlly` effect's `calls`), and what a smuggled fire bomb grows with (a `smuggle` effect:
- * THROWABLES[SMUGGLED] `scales`). What its line shows a player. None for one that grows with nothing.
+ * to what it calls and grows it by (a `callAlly` effect's `calls`), and what a smuggled thing grows with (a `smuggle` effect:
+ * its item's `scales`). What its line shows a player. None for one that grows with nothing.
  */
 export function abilityStats(ability: string): StatKey[] {
   const tactic = tacticOf(ability);
@@ -407,7 +407,7 @@ export function abilityStats(ability: string): StatKey[] {
     ...(ABILITIES[ability]?.stat ? [ABILITIES[ability].stat!] : []),
     ...statsIn(scalesOf(ability)),
     ...Object.values(effectOf(tactic, "callAlly")?.calls ?? {}).flatMap((c) => [...(c?.passes ?? []), ...statsIn(c?.grows)]),
-    ...(effectOf(tactic, "smuggle") ? statsIn(THROWABLES[SMUGGLED].scales) : []),
+    ...(effectOf(tactic, "smuggle") ? statsIn(THROWABLES[effectOf(tactic, "smuggle")!.item].scales) : []),
   ];
   return [...new Set(all)];
 }

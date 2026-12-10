@@ -150,7 +150,7 @@ describe("a party on a map", () => {
     const ann = () => ws.state.units.find((u) => u.id === "ann")!;
     const price = goldPrice(ann(), "contraband");
     expect(price).toBeGreaterThan(5);
-    const smuggled = () => ann().conditions.some((c) => c.kind === "contraband");
+    const smuggled = () => ann().conditions.some((c) => c.kind === "smuggled_fire");
 
     purse("ann", 5);
     purse("ann2", price - 6);

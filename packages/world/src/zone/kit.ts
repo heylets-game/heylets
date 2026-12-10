@@ -13,7 +13,7 @@ import { BLINK_AP, GEAR_TRAITS, TRAITS, traitAdds } from "../gearstats";
 import { passiveDefs } from "../classpassives";
 import { modsOf } from "./mods";
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, reachBlinded, scaled, type RollRange } from "./rules";
-import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
+import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, Smuggled, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
 
 /**
  * - `single`: one enemy, an attack roll.
@@ -286,18 +286,29 @@ export const ROUTE_RANGE = 3;
 export const RETREAT_RANGE = 4;
 /** Sneak: everyone beside the Rogue goes Unseen with them, for this many of their turns. */
 export const SNEAK = { range: 1, rounds: 3 };
-/** Contraband: how many fire bombs it slips into one pack (the user's or an ally's), and for how many of its holder's turns they are good. */
-export const CONTRABAND = { rounds: 3, bombs: 1 };
+/** Contraband (each of them): how many of its thing it slips into one pack (the user's or an ally's), and for how many of its holder's turns they are good. */
+export const CONTRABAND = { rounds: 3, count: 1 };
 /**
- * What Contraband costs in gold with no stats, and what that grows by a point of Dexterity and Agility (0.7 and 0.3), as a
- * share of it. Set on 2026-12-03 to grow as fast as what a map pays a hero alone, its coin and half its gear sold: for a
- * Rogue in common gear of the map's tier, about 15% of that at every tier from 1 to 60 (15 gold at tier 1, 122 at tier
- * 20, 330 at tier 60). The apothecary's own fire bomb is about 30% cheaper (keepers.ts SHELF_PRICES): change them together.
+ * What each Contraband costs in gold with no stats, by the thing it smuggles, and what that grows by a point of Dexterity
+ * and Agility (0.7 and 0.3), as a share of it. The fire bomb's was set on 2026-12-03 to grow as fast as what a map pays a
+ * hero alone, its coin and half its gear sold: for a Rogue in common gear of the map's tier, about 15% of that at every
+ * tier from 1 to 60 (15 gold at tier 1, 122 at tier 20, 330 at tier 60). The others are the fire bomb's, in the measure
+ * the apothecary's own are to his fire bomb (keepers.ts SHELF_PRICES: poison 9 and healing 10 to fire's 11), so each of
+ * his is about 30% cheaper than its Contraband: change them together.
  */
-export const CONTRABAND_PRICE = 6.5;
+export const CONTRABAND_PRICE: Partial<Record<Throwable, number>> = { fire: 6.5, poison: 5.3, healing: 5.9 };
 export const CONTRABAND_GROWTH = 0.07;
-/** The item Contraband slips into a pack. */
-export const SMUGGLED: Throwable = "fire";
+/** The condition that holds what Contraband has smuggled of `item` into a pack, its `amount` how many. */
+export const smuggledKind = (item: Throwable): Smuggled => `smuggled_${item}`;
+/** A Contraband that smuggles `item`: priced CONTRABAND_PRICE[item], grown as all of them are. */
+const contraband = (item: Throwable): Tactic =>
+  mend(5, {
+    cost: 1,
+    cooldown: 4,
+    price: { gold: CONTRABAND_PRICE[item]! },
+    scales: [{ what: "price.gold", by: { dex: 0.7, agi: 0.3 }, share: CONTRABAND_GROWTH }],
+    effects: [{ kind: "smuggle", item, rounds: CONTRABAND.rounds, count: CONTRABAND.count }],
+  });
 
 /**
  * The Sage's stars (stars.ts). Guiding Light lasts `rounds` of the enemy's turns. Constellation puts a star on a hex
@@ -468,15 +479,9 @@ export const TACTICS: Record<string, Tactic> = {
     ],
   }),
   tactical_retreat: melee({ cooldown: 3, scales: [growsWith("damage", "dex")], effects: [{ kind: "blink", range: RETREAT_RANGE }] }),
-  contraband: mend(5, {
-    cost: 1,
-    cooldown: 4,
-    price: { gold: CONTRABAND_PRICE },
-    scales: [{ what: "price.gold", by: { dex: 0.7, agi: 0.3 }, share: CONTRABAND_GROWTH }],
-    effects: [
-      { kind: "smuggle", rounds: CONTRABAND.rounds, bombs: CONTRABAND.bombs },
-    ],
-  }),
+  contraband: contraband("fire"),
+  contraband_poison: contraband("poison"),
+  contraband_healing: contraband("healing"),
   // Druid
   thornlash: spell(5, { scales: [growsWith("damage", "wis")] }),
   rejuvenate: mend(5, { cooldown: 1, scales: [growsWith("heal", "wis", "vit")], effects: [{ kind: "mend", echo: 1 }] }),
@@ -637,8 +642,8 @@ export function reactionStrike(abilities: string[]): string {
 
 const info = (kind: EffectKind, blurb: string) => ({ name: EFFECT_INFO[kind].name, color: EFFECT_INFO[kind].color, blurb });
 
-/** Every condition as it works on the tiles. Names and colours are the old ones where there was one. */
-export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; color: string }> = {
+/** Every condition but what is smuggled, as it works on the tiles (CONDITION_INFO, which adds those once THROWABLES is made). */
+const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: string; color: string }> = {
   bleeding: info("bleeding", `Loses HP for each stack at the start of each of its turns: ${EFFECT_TICK.bleeding}, or more from a stronger source. Lasts ${STACK_TURNS.bleeding} turns; a new stack starts them all over. Any healing closes its worst stack.`),
   burning: info("burning", `Loses HP for each stack at the start of each of its turns: ${EFFECT_TICK.burning}, or more from a stronger source. Each stack burns out ${STACK_TURNS.burning} turns after it caught. Water puts it all out.`),
   stunned: info("stunned", "Loses its next turn, and cannot strike at anyone passing it until then. Attacks against it have advantage."),
@@ -665,7 +670,6 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   mighty: { name: "Mighty", blurb: "Roused by a Might Aura: 20% more Strength and Intelligence while it stays near.", color: "#ffb35c" },
   bolstered: { name: "Bolstered", blurb: "A shield takes the damage of blows before its HP does, until it is spent or the fight ends.", color: "#9ec9ff" },
   unseen: { name: "Unseen", blurb: "Enemies cannot see it to attack it. Its next roll to hit has advantage, and using any ability (or throwing, or shoving) gives it away.", color: "#b8c4d6" },
-  contraband: { name: "Contraband", blurb: "Smuggled fire bombs in the pack, to throw before they are found out.", color: "#ff8a3a" },
   regenerating: { name: "Regenerating", blurb: "Heals at the start of each of its turns, more when it stands in water.", color: "#5eead4" },
   rejuvenating: { name: "Rejuvenating", blurb: "Heals again at the start of its next turn.", color: "#8be38f" },
   rallied: { name: "Rallied", blurb: `${RALLY.pct}% more damage on its next attack.`, color: "#facc15" },
@@ -752,7 +756,6 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   blizzard_aura: (c) => `A blizzard whirls round it: every foe within ${plural(c.amount ?? 1, "hex", "hexes")} of it is cut by the ice as their turn starts there or the first time in a turn they step in, and must save or be Reeling.`,
   rallied: (c) => `${c.amount ?? RALLY.pct}% more damage on its next attack.`,
   coral_armor: (c) => `+${c.carried?.defence ?? CORAL_ARMOR.defence} Defence, and whoever lands a blow on it up close is cut for ${rangeText(rangeFor(c.carried?.thorns ?? CORAL_ARMOR.thorns))}.`,
-  contraband: (c) => `${plural(c.amount ?? 1, "smuggled fire bomb")} in the pack, to throw before they are found out.`,
   taunted: (_c, by) => `Goaded${by ? ` by ${by}` : ""}: it attacks no one but ${by ?? "the one who taunted it"}, and comes at them if it cannot reach them yet.`,
   black_spot: (_c, by) => `${CONDITION_INFO.black_spot.blurb}${by ? ` Laid by ${by}.` : ""}`,
   drowning_curse: (_c, by) => `${CONDITION_INFO.drowning_curse.blurb}${by ? ` Laid by ${by}.` : ""}`,
@@ -762,8 +765,28 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
 };
 
 /** What a condition on a unit does, in full, with its own numbers (CONDITION_DETAIL), or what CONDITION_INFO says of its kind. */
-export const conditionText = (c: UnitCondition, nameOf?: (id: string) => string | undefined): string =>
-  CONDITION_DETAIL[c.kind]?.(c, c.by ? nameOf?.(c.by) : undefined) ?? CONDITION_INFO[c.kind].blurb;
+export const conditionText = (c: UnitCondition, nameOf?: (id: string) => string | undefined): string => {
+  const item = smuggledItem(c.kind);
+  if (item) return `${smuggledText(item, c.amount ?? 1)}, for ${plural(c.rounds, "more turn")}.`;
+  return CONDITION_DETAIL[c.kind]?.(c, c.by ? nameOf?.(c.by) : undefined) ?? CONDITION_INFO[c.kind].blurb;
+};
+
+/** The thing a Smuggled condition holds (smuggledKind turned back), or undefined for any other condition. */
+export const smuggledItem = (kind: Condition): Throwable | undefined =>
+  kind.startsWith("smuggled_") && kind.slice("smuggled_".length) in THROWABLES ? (kind.slice("smuggled_".length) as Throwable) : undefined;
+
+/** "2 smuggled fire bombs in the pack, to throw before they are found out": what `n` of `item` smuggled in are. */
+function smuggledText(item: Throwable, n: number): string {
+  const one = THROWABLES[item].name.toLowerCase();
+  const many = manyOf(item).toLowerCase();
+  return `${plural(n, `smuggled ${one}`, `smuggled ${many}`)} in the pack, to ${useOf(item)} before ${n === 1 ? "it is" : "they are"} found out`;
+}
+
+/** A thing's name, for more than one: "Fire bombs", "Torches". */
+const manyOf = (item: Throwable): string => THROWABLES[item].name.replace(/(ch|sh|s|x)$/, "$1e") + "s";
+
+/** What is done with one of these: thrown, or drunk too. */
+const useOf = (item: Throwable): string => (THROWABLES[item].drink ? "drink or throw" : "throw");
 
 // ---------- common actions ----------
 
@@ -797,6 +820,8 @@ export const POTION_DRINK_PCT = 33;
 
 export interface ThrowableDef {
   name: string;
+  /** The colour it is shown in where the fight tells of it (its Smuggled condition). */
+  color: string;
   /** What its hits are made of, if more than a blow (content.ts Element). */
   element?: Element;
   blurb: string;
@@ -831,9 +856,10 @@ export interface ThrowableDef {
 }
 
 export const THROWABLES: Record<Throwable, ThrowableDef> = {
-  healing: { name: "Healing potion", blurb: `Drink it to heal ${POTION_DRINK_PCT}% of your max HP, or throw it to heal everyone on the hexes it splashes ${POTION_PCT}% of their own.`, radius: 1, healPct: POTION_PCT, drinkPct: POTION_DRINK_PCT, drink: true },
+  healing: { name: "Healing potion", color: "#e0453a", blurb: `Drink it to heal ${POTION_DRINK_PCT}% of your max HP, or throw it to heal everyone on the hexes it splashes ${POTION_PCT}% of their own.`, radius: 1, healPct: POTION_PCT, drinkPct: POTION_DRINK_PCT, drink: true },
   poison: {
     name: "Poison flask",
+    color: "#84cc16",
     blurb: "Toadstool venom: leaves a pool of poison for 4 rounds that hurts and Poisons whoever stands in it, more with your Dexterity. Fire sets it off.",
     radius: 1,
     surface: { kind: "poison", rounds: 4 },
@@ -842,6 +868,7 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
   },
   fire: {
     name: "Fire bomb",
+    color: "#ff8a3a",
     element: "fire",
     blurb: "Bursts into flame: damage to everyone near, and fire left burning for 2 rounds.",
     radius: 1,
@@ -850,11 +877,22 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
     // Its blast, its fire's hex and that fire's Burning: each grown by Dexterity and Agility, as any two-stat number is.
     scales: [growsWith("damage", "dex", "agi"), growsWith("ground.damage", "dex", "agi"), growsWith("ground.tick", "dex", "agi")],
   },
-  oil: { name: "Oil flask", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
-  water: { name: "Water skin", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: 3 } },
-  acid: { name: "Acid flask", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. It hurts more with your Agility. No pool is left behind.", radius: 1, damage: 3.5, condition: { kind: "exposed", rounds: 2 }, scales: [{ what: "damage", by: "agi", share: STAT_GROWTH }] },
-  slime: { name: "Slime flask", blurb: "Leaves a sticky slick for 3 rounds: it costs a step more to cross and slows whoever walks into it.", radius: 1, surface: { kind: "slime", rounds: 3 } },
-  torch: { name: "Torch", blurb: "Light it to hold in your off hand (1 AP) and see in the dark, with your shield set aside. Thrown, it lies burning where it lands, and sets oil alight.", radius: 0, light: true },
+  oil: { name: "Oil flask", color: "#57534e", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
+  water: { name: "Water skin", color: "#38bdf8", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: 3 } },
+  acid: { name: "Acid flask", color: "#e8dc2c", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. It hurts more with your Agility. No pool is left behind.", radius: 1, damage: 3.5, condition: { kind: "exposed", rounds: 2 }, scales: [{ what: "damage", by: "agi", share: STAT_GROWTH }] },
+  slime: { name: "Slime flask", color: "#4d7c0f", blurb: "Leaves a sticky slick for 3 rounds: it costs a step more to cross and slows whoever walks into it.", radius: 1, surface: { kind: "slime", rounds: 3 } },
+  torch: { name: "Torch", color: "#ffb070", blurb: "Light it to hold in your off hand (1 AP) and see in the dark, with your shield set aside. Thrown, it lies burning where it lands, and sets oil alight.", radius: 0, light: true },
+};
+
+/** Every condition as it works on the tiles: CONDITIONS, and a Smuggled one for each thing a pack holds. Names and colours are the old ones where there was one. */
+export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; color: string }> = {
+  ...CONDITIONS,
+  ...(Object.fromEntries(
+    (Object.keys(THROWABLES) as Throwable[]).map((item) => [
+      smuggledKind(item),
+      { name: `Smuggled ${THROWABLES[item].name}`, blurb: `${manyOf(item)} smuggled into the pack, to ${useOf(item)} before they are found out.`, color: THROWABLES[item].color },
+    ]),
+  ) as Record<Smuggled, { name: string; blurb: string; color: string }>),
 };
 
 /** How far a torch lights, held or lying burning, and how far a burning hex does. */

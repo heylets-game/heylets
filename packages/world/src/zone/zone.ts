@@ -174,7 +174,7 @@ export function ensureEnemyAbilities(state: ZoneState): ZoneState {
 }
 
 /** Conditions saved under a name they no longer go by, and the one they go by now. */
-const RENAMED: Record<string, Condition> = { glitched: "fumbling" };
+const RENAMED: Record<string, Condition> = { glitched: "fumbling", contraband: "smuggled_fire" };
 
 /**
  * A zone saved with conditions under an old name (RENAMED) has them under the new one; and one saved from before
