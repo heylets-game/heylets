@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { migrationSql } from "../scripts/rename-ids.ts";
+import { SQL_DEPTH_LIMIT, migrationSql } from "../scripts/rename-ids.ts";
 
 const dir = new URL("../migrations/", import.meta.url);
 const FILE = "0080_renamed_ids.sql";
@@ -23,6 +23,21 @@ const all = (q: string) => sql.prepare(q).all() as Record<string, unknown>[];
 describe("migration 0080, old ids renamed", () => {
   it("is what the rename script makes of the table today", () => {
     expect(read(FILE)).toBe(migrationSql());
+  });
+
+  it("nests no statement deeper than D1 allows (local SQLite would let it by)", () => {
+    // How deep a statement nests, by its brackets, and its OR chain: each is a level of the expression tree.
+    const depth = (statement: string) => {
+      let at = 0;
+      let most = 0;
+      for (const ch of statement.replace(/'(?:[^']|'')*'/g, "''")) {
+        if (ch === "(") most = Math.max(most, ++at);
+        if (ch === ")") at--;
+      }
+      return most + (statement.match(/ OR /g)?.length ?? 0);
+    };
+    const statements = read(FILE).split("\n").filter((l) => l.startsWith("UPDATE") || l.startsWith("ALTER"));
+    expect(Math.max(...statements.map(depth))).toBeLessThan(SQL_DEPTH_LIMIT - 10);
   });
 
   it("renames a hero's class, their Intelligence column, and the ids in their loadout", () => {

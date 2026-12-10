@@ -126,8 +126,13 @@ const sq = (s: string) => `'${s.replace(/'/g, "''")}'`;
  */
 const marker = (i: number) => `'⟨${i}⟩'`;
 const nested = (expr: string, pairs: [string, string][]) => pairs.reduce((out, [from, to]) => `REPLACE(${out}, ${from}, ${to})`, expr);
-/** A few old ids at a time, so no one statement grows too long or too deep for D1. */
-const BATCH = 12;
+/**
+ * A few old ids at a time, so no one statement grows too deep for D1, which refuses an expression more than 100 deep
+ * (local SQLite allows 1000, so the tests measure it: renamedIds.test.ts). Six ids in eight forms, and a ranked id's
+ * few more, nest some 60 REPLACEs.
+ */
+export const SQL_DEPTH_LIMIT = 100;
+const BATCH = 6;
 const batches = <T>(list: T[]) => Array.from({ length: Math.ceil(list.length / BATCH) }, (_, i) => list.slice(i * BATCH, (i + 1) * BATCH));
 const numbered = entries.map(([o, n], i) => ({ o, n, i }));
 
