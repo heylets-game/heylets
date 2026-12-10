@@ -15,7 +15,7 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, pathIn, sameHex, seesFor, solid, stepCost, tolledReach, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, landing, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, STAT_GROWTH, statOf } from "./rules";
@@ -3776,7 +3776,7 @@ describe("the Mage's class abilities", () => {
         expect(sameHex(u.pos, was.get(id)!), `seed ${seed}`).toBe(false);
         expect(hexDistance(u.pos, centre)).toBeLessThanOrEqual(3);
         expect(events.some((e) => e.t === "shoved" && e.target === id && e.flung)).toBe(true);
-        expect(events.some((e) => e.t === "fell" && e.id === id && e.levels === 3)).toBe(true);
+        expect(events.some((e) => e.t === "fell" && e.id === id && e.levels === WHIRLWIND.levels)).toBe(true);
         expect(events.some((e) => e.t === "hit" && e.target === id && e.what === "fall")).toBe(true);
         if (!u.down) expect(has(state, id, "prone"), `seed ${seed}`).toBe(true);
       }
@@ -3808,7 +3808,7 @@ describe("the Mage's class abilities", () => {
     expect(by(20, 0) - by(0, 0)).toBeCloseTo(by(0, 20 * (7 / 3)) - by(0, 0), 0);
     const { state } = party();
     Object.assign(unit(state, "ann").stats!, { int: 40, dex: 20 });
-    // A fall of 3 levels: 2 of them hurt, FALL_DAMAGE each.
+    // The fall: every level past the first hurts, FALL_DAMAGE each.
     expect(forceDamage(state, FALL_DAMAGE * 2, "ann", { int: 0.7, dex: 0.3 })).toBeCloseTo(FALL_DAMAGE * 2 * (1 + STAT_GROWTH * (0.7 * 40 + 0.3 * 20)));
   });
 });

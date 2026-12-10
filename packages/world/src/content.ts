@@ -294,7 +294,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
     name: "Whirlwind",
     stat: "int",
     target: "all_enemies",
-    damage: 3,
+    damage: 2,
     blurb: "A whirlwind over 7 hexes up to 5 off: every enemy in it takes damage (a fifth if they brace). Those that fail are thrown up into the air and come down on a random spot within 3 hexes of its middle, taking a fall's damage and landing Prone.",
   },
   tidal_wave: { id: "tidal_wave", name: "Tidal Wave", stat: "int", target: "all_enemies", damage: 7, blurb: "A wave rolls out 5 hexes in a line, striking every enemy in it. Those that fail to brace are swept to the end of it, and the line is left under water." },
