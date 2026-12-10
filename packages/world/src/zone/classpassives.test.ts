@@ -479,3 +479,85 @@ describe("Sturdy", () => {
     expect(ann.pos).not.toEqual(at(5, 6));
   });
 });
+
+const drowning = (u: Unit, stacks = 1) => u.conditions.push({ kind: "drowning", rounds: 3, amount: stacks });
+const stacksOf = (u: Unit) => u.conditions.find((c) => c.kind === "drowning")?.amount ?? 0;
+
+describe("Hit Them While They Drown", () => {
+  function party() {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    ann.passives = ["hit_them_while_they_drown"];
+    const bo = hero(state, "bo", at(5, 8));
+    const turtle = hero(state, "turtle", at(6, 6));
+    turtle.summon = { by: ann.id };
+    const b1 = foe(state, "b1", at(9, 6));
+    const b2 = foe(state, "b2", at(9, 8));
+    drowning(b1);
+    return { state, ann, bo, turtle, b1, b2 };
+  }
+  const hits = (state: ZoneState, attacker: Unit, target: Unit) => attackContext(state, attacker, target, { melee: true }).advWhy.includes("Hit Them While They Drown");
+
+  it("the holder and the creatures they call have advantage on attacks against anyone Drowning", () => {
+    const { state, ann, bo, turtle, b1, b2 } = party();
+    expect(hits(state, ann, b1)).toBe(true);
+    expect(attackContext(state, ann, b1, { melee: true }).adv).toBe(1);
+    expect(hits(state, turtle, b1)).toBe(true);
+    expect(hits(state, ann, b2)).toBe(false);
+    expect(hits(state, bo, b1)).toBe(false);
+  });
+
+  it("anyone Drowning makes the saves the holder or their creatures ask for with disadvantage", () => {
+    const { state, b1, b2 } = party();
+    const ctx = fighting(state);
+    expect(saveRoll(ctx, b1, 10, "test", { by: "ann" }).advWhy).toContain("Hit Them While They Drown");
+    expect(saveRoll(ctx, b1, 10, "test", { by: "turtle" }).adv).toBe(-1);
+    expect(saveRoll(ctx, b1, 10, "test", { by: "bo" }).adv).toBe(0);
+    expect(saveRoll(ctx, b1, 10, "test").adv).toBe(0);
+    expect(saveRoll(ctx, b2, 10, "test", { by: "ann" }).adv).toBe(0);
+  });
+});
+
+describe("Pulled Down Together", () => {
+  function party() {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    ann.passives = ["pulled_down_together"];
+    const b1 = foe(state, "b1", at(9, 6));
+    const b2 = foe(state, "b2", at(10, 6));
+    const b3 = foe(state, "b3", at(11, 6));
+    return { state, ann, b1, b2, b3 };
+  }
+  const kill = (ctx: Ctx, u: Unit) => damage(ctx, u, 1000, { actor: "ann", what: "attack" });
+
+  it("an enemy that dies Drowning gives the nearest other enemy within 2 hexes a stack, the holder up or down", () => {
+    const { state, ann, b1, b2, b3 } = party();
+    drowning(b1, 3);
+    drowning(b2);
+    ann.down = true;
+    const ctx = fighting(state);
+    kill(ctx, b1);
+    expect(b1.down).toBe(true);
+    expect(stacksOf(b2)).toBe(1 + CLASS_PASSIVE_TUNING.pulledDownTogether.stacks);
+    expect(stacksOf(b3)).toBe(0);
+  });
+
+  it("passes nothing on from one not Drowning, nor to one too far, nor twice for two holders", () => {
+    const { state, b1, b2, b3 } = party();
+    hero(state, "bo", at(5, 8)).passives = ["pulled_down_together"];
+    b2.pos = at(14, 6);
+    b3.pos = at(9, 7);
+    const ctx = fighting(state);
+    kill(ctx, b2);
+    drowning(b1);
+    b3.pos = at(15, 6);
+    kill(ctx, b1);
+    expect(stacksOf(b3)).toBe(0);
+    b3.pos = at(9, 7);
+    const c = foe(state, "c", at(9, 5));
+    drowning(c);
+    inAFight(state, c.id);
+    kill(ctx, c);
+    expect(stacksOf(b3)).toBe(1);
+  });
+});

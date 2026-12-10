@@ -288,6 +288,18 @@ export interface PassiveDef {
    */
   foesWith?: { condition: Condition; light?: number; attacks?: "disadvantage" };
   /**
+   * Against anyone of the other side with `condition`: the holder's attacks have advantage (`advantage`), and their saves
+   * against what the holder asks of them are made with disadvantage (`saves`); with `summons`, the same for the
+   * creatures the holder calls (zone/engine.ts attackContext, saveRoll).
+   */
+  vsCondition?: { condition: Condition; advantage?: true; saves?: "disadvantage"; summons?: true };
+  /**
+   * An enemy of the holder's falls with `condition` on it, the holder up or down: the nearest other of its side within
+   * `within` hexes of it gets `stacks` stacks of it (zone/engine.ts fall). Only Drowning so far, laid at the holder's
+   * save DC; another condition needs its own line there.
+   */
+  passesOn?: { condition: "drowning"; within: number; stacks: number };
+  /**
    * As the holder comes into a fight, they do this effect of the first of their abilities that has one, free and with
    * no cooldown: `shanty`, a shanty struck up as that ability grows it (zone/zone.ts enter). Only `shanty` so far; another
    * effect kind needs its own line there.

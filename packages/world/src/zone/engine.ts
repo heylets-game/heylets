@@ -480,11 +480,37 @@ function fall(ctx: Ctx, unit: Unit): void {
   react(ctx, unit, "downed");
   if (unit.hp > 0) return;
   const spot = unit.conditions.find((c) => c.kind === "black_spot");
+  const carried = unit.conditions;
   unit.hp = 0;
   unit.down = true;
   unit.conditions = [];
   ctx.events.push({ t: "down", id: unit.id });
   if (spot) passSpot(ctx, unit, spot);
+  passOn(ctx, unit, carried);
+}
+
+/**
+ * `from` has fallen with `carried` on it: what the other side holds passes some of it on to the nearest other of its
+ * side (PassiveDef `passesOn`: Pulled Down Together), each holder up or down. Once a passive, however many hold it, at
+ * the hardest save DC among them.
+ */
+function passOn(ctx: Ctx, from: Unit, carried: readonly UnitCondition[]): void {
+  const { state } = ctx;
+  const passes = new Map<string, { within: number; stacks: number; dc: number }>();
+  for (const holder of state.units) {
+    if (holder.side === from.side || (state.encounter && !inFight(state, holder.id))) continue;
+    for (const d of passiveDefs(holder.passives)) {
+      const p = d.passesOn;
+      if (!p || !carried.some((c) => c.kind === p.condition)) continue;
+      passes.set(d.name, { within: p.within, stacks: p.stacks, dc: Math.max(passes.get(d.name)?.dc ?? 0, saveDcOf(holder)) });
+    }
+  }
+  for (const p of passes.values()) {
+    const next = state.units
+      .filter((u) => u.side === from.side && u.id !== from.id && !u.down && (!state.encounter || inFight(state, u.id)) && gap(u, from) <= p.within)
+      .sort((a, b) => gap(a, from) - gap(b, from) || a.id.localeCompare(b.id))[0];
+    if (next) drown(ctx, next, p.stacks, p.dc);
+  }
 }
 
 /**
@@ -939,6 +965,20 @@ const summonerDefs = (state: ZoneState, unit: Unit) => {
 };
 
 /**
+ * What `unit` holds, or its caller holds for the creatures they call, that bears on it against `target` for a condition
+ * `target` has (PassiveDef `vsCondition`: Hit Them While They Drown): `advantage` on its attacks, or `saves` it asks
+ * for made with disadvantage. Each once by name, with the condition.
+ */
+function vsConditionOf(state: ZoneState, unit: Unit, target: Unit, what: "advantage" | "saves"): { name: string; condition: Condition }[] {
+  if (unit.side === target.side) return [];
+  const out = new Map<string, Condition>();
+  for (const d of [...passiveDefs(unit.passives), ...summonerDefs(state, unit).filter((d) => d.vsCondition?.summons)]) {
+    if (d.vsCondition?.[what] && has(target, d.vsCondition.condition)) out.set(d.name, d.vsCondition.condition);
+  }
+  return [...out].map(([name, condition]) => ({ name, condition }));
+}
+
+/**
  * What bears on an attack besides the attacker's skill.
  *
  * Advantage: the target is Exposed or Stunned, or Prone and struck in melee; a pack
@@ -963,6 +1003,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   // A spur is for an attack that does harm (decision R4): a shove gets nothing from a Frenzy.
   if (!opts.harmless) for (const [kind, spur] of spursOn(attacker)) if (spur.advantage) adv(CONDITION_INFO[kind].name, `you are ${CONDITION_INFO[kind].name}`);
   if (has(target, "guiding_light") && target.side !== attacker.side) adv("Guiding Light", "the target is lit by Guiding Light");
+  for (const m of vsConditionOf(state, attacker, target, "advantage")) adv(m.name, `the target is ${CONDITION_INFO[m.condition].name}`);
   if (holds(attacker, "flanking") && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, target) <= 1)) adv("Flanking", "an ally of yours is beside the target");
   // An ally beside the attacker, for what it holds, or its caller holds for the creatures they call (PassiveDef `allyBeside`: Schooling).
   const schooled = [...passiveDefs(attacker.passives), ...summonerDefs(state, attacker).filter((d) => d.allyBeside?.summons)].filter((d) => d.allyBeside);
@@ -1154,6 +1195,8 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
     worse.push(...firstRollTraits(ctx.state, asker, "forced").map((t) => TRAITS[t].name));
     useFirsts(ctx.state, asker, "forced");
     if (ctx.reaction === asker.id) worse.push(...opportunityTraits(asker).map((t) => TRAITS[t].name));
+    // Against one who holds something for a condition on them, or whose caller does (PassiveDef `vsCondition`).
+    worse.push(...vsConditionOf(ctx.state, asker, unit, "saves").map((m) => m.name));
   }
   const { adv, advWhy, cancelled } = advantageOf(better, worse);
   // A save against a blow of opportunity, by one who holds something against it (PassiveDef `vsOpportunity`).

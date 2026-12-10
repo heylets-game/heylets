@@ -44,6 +44,8 @@ export const CLASS_PASSIVE_TUNING = {
   lightOfRebuke: 3,
   /** Bright Beacons: the hexes of light every enemy lit by Guiding Light gives off in the dark. */
   brightBeacons: 1,
+  /** Pulled Down Together: how near the one who falls Drowning the enemy that gets its stacks must be, and how many. */
+  pulledDownTogether: { within: 2, stacks: 1 },
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
@@ -128,6 +130,17 @@ export const CLASS_PASSIVES = {
     blurb: "Nothing can move you by force: no shove, pull or sweep",
     unmoved: true,
   },
+  // Warlock, level 5.
+  hit_them_while_they_drown: {
+    name: "Hit Them While They Drown",
+    blurb: "You and the creatures you summon have advantage on attacks against anyone Drowning, and they make their saves against your abilities, and your creatures', with disadvantage",
+    vsCondition: { condition: "drowning", advantage: true, saves: "disadvantage", summons: true },
+  },
+  pulled_down_together: {
+    name: "Pulled Down Together",
+    blurb: `When an enemy dies Drowning, the nearest other enemy within ${hexes(CLASS_PASSIVE_TUNING.pulledDownTogether.within)} of it gets ${CLASS_PASSIVE_TUNING.pulledDownTogether.stacks === 1 ? "a stack" : `${CLASS_PASSIVE_TUNING.pulledDownTogether.stacks} stacks`} of Drowning`,
+    passesOn: { condition: "drowning", ...CLASS_PASSIVE_TUNING.pulledDownTogether },
+  },
 } satisfies Record<string, PassiveDef>;
 
 /** A passive only a class gives (CLASS_PASSIVES). */
@@ -187,6 +200,10 @@ export const PASSIVE_POOLS: PassivePools = {
   warden: [
     { id: "thick_shields", level: 5 },
     { id: "sturdy", level: 5 },
+  ],
+  warlock: [
+    { id: "hit_them_while_they_drown", level: 5 },
+    { id: "pulled_down_together", level: 5 },
   ],
 };
 
