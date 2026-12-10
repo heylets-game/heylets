@@ -7,7 +7,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, SUNDERED_DEFENCE, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { CLIMES, type Tile } from "../map";
 import { makeRng } from "../rng";
-import { FIGHTS_ONLY, abilityArea, abilityChecks, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
+import { FALL_DAMAGE, FIGHTS_ONLY, abilityArea, forceDamage, abilityChecks, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
 import { addCondition, addShield, addStacks, attackContext, burnOf, damage, defenceOf, saveBonus, shieldOf, shieldUnit, type Ctx } from "./engine";
 import { shantyOf, shantyRadius, songsOn } from "./song";
 import { chartOf, constellationLinks } from "./stars";
@@ -3577,7 +3577,7 @@ describe("the Mage's class abilities", () => {
    * A Mage (ann) and a crewmate (bo) two hexes off along the row, in a fight with a dummy far down it. Ann's turn.
    * Everyone stands on row 6, so hexes along it are in a straight line.
    */
-  function party(abilities = ["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave"]) {
+  function party(abilities = ["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave", "whirlwind"]) {
     let state = board();
     state.aiOff = true;
     const ann = hero(state, "ann", "mage", at(5, 6));
@@ -3598,7 +3598,7 @@ describe("the Mage's class abilities", () => {
   const healsOf = (events: ZoneEvent[], id: string) => events.filter((e) => e.t === "heal" && e.what === "soothing_rain" && e.target === id).length;
 
   it("are all in the Mage's pool", () => {
-    expect(poolFor("mage").map((e) => e.id)).toEqual(["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave"]);
+    expect(poolFor("mage").map((e) => e.id)).toEqual(["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave", "whirlwind"]);
   });
 
   it("Soothing Rain: a 3-hex cloud that lays water, and heals the caster's side under it as it comes, not the enemy", () => {
@@ -3749,6 +3749,67 @@ describe("the Mage's class abilities", () => {
       for (const id of [near, far]) expect(unit(state, id).conditions.some((c) => c.kind === "wet")).toBe(true);
     }
     expect(swept).toBeGreaterThan(0);
+  });
+
+  it("Whirlwind: those in the blast who fail to brace are thrown up, and come down Prone within 3 hexes of its middle, never where they were", () => {
+    const seen = { thrown: 0, braced: 0 };
+    const centre = at(9, 6);
+    for (let seed = 1; seed <= 30; seed++) {
+      let { state } = party();
+      state.rng = seed;
+      const foes = [centre, ...hexNeighbors(centre, state.map.grid).slice(0, 2)].map((p) => addDummy(state, p));
+      const was = new Map(foes.map((id) => [id, unit(state, id).pos]));
+      const events: ZoneEvent[] = [];
+      state = must(state, { type: "use", by: "ann", unit: "ann", ability: "whirlwind", at: centre }, events);
+      expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - 2);
+      for (const id of foes) {
+        const struck = events.find((e) => (e.t === "hit" || e.t === "miss") && e.target === id && e.what === "whirlwind");
+        expect(struck, `seed ${seed} ${id}`).toBeDefined();
+        const braced = struck!.t === "miss" || (struck!.t === "hit" && !!struck!.dice?.weak);
+        const u = unit(state, id);
+        if (braced) {
+          seen.braced++;
+          expect(u.pos, `seed ${seed}`).toEqual(was.get(id));
+          continue;
+        }
+        seen.thrown++;
+        expect(sameHex(u.pos, was.get(id)!), `seed ${seed}`).toBe(false);
+        expect(hexDistance(u.pos, centre)).toBeLessThanOrEqual(3);
+        expect(events.some((e) => e.t === "shoved" && e.target === id && e.flung)).toBe(true);
+        expect(events.some((e) => e.t === "fell" && e.id === id && e.levels === 3)).toBe(true);
+        expect(events.some((e) => e.t === "hit" && e.target === id && e.what === "fall")).toBe(true);
+        if (!u.down) expect(has(state, id, "prone"), `seed ${seed}`).toBe(true);
+      }
+      // Nobody comes down on anyone else.
+      const spots = state.units.filter((u) => !u.down).map((u) => posKey(u.pos));
+      expect(new Set(spots).size).toBe(spots.length);
+      expect(fails(nextTurn(state), { type: "use", by: "ann", unit: "ann", ability: "whirlwind", at: centre })).toMatch(/not ready/);
+    }
+    expect(seen.thrown).toBeGreaterThan(0);
+    expect(seen.braced).toBeGreaterThan(0);
+  });
+
+  it("Whirlwind: one too big to move takes the blow, but stays put", () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      let { state } = party();
+      state.rng = seed;
+      const big = addDummy(state, at(9, 6));
+      unit(state, big).kind = "guardian";
+      const was = unit(state, big).pos;
+      const events: ZoneEvent[] = [];
+      state = must(state, { type: "use", by: "ann", unit: "ann", ability: "whirlwind", at: at(9, 6) }, events);
+      expect(unit(state, big).pos).toEqual(was);
+      expect(events.some((e) => e.t === "fell" && e.id === big)).toBe(false);
+    }
+  });
+
+  it("Whirlwind: its blow and its fall grow seven parts with Intelligence to three with Dexterity", () => {
+    const by = (int: number, dex: number) => rangeAverage(damageRange({ stats: { ...STARTING_STATS.mage, int, dex }, level: 1 } as Unit, ABILITIES.whirlwind));
+    expect(by(20, 0) - by(0, 0)).toBeCloseTo(by(0, 20 * (7 / 3)) - by(0, 0), 0);
+    const { state } = party();
+    Object.assign(unit(state, "ann").stats!, { int: 40, dex: 20 });
+    // A fall of 3 levels: 2 of them hurt, FALL_DAMAGE each.
+    expect(forceDamage(state, FALL_DAMAGE * 2, "ann", { int: 0.7, dex: 0.3 })).toBeCloseTo(FALL_DAMAGE * 2 * (1 + STAT_GROWTH * (0.7 * 40 + 0.3 * 20)));
   });
 });
 

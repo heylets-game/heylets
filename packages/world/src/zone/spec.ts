@@ -88,6 +88,9 @@ export type Landing =
   | { kind: "sure" };
 
 /** Something an ability does, besides its damage and what it leaves (both Numbers'). */
+/** What moving someone by force grows with: one stat, or several, each point of one counting for its weight (combat.ts forceDamage). */
+export type MovedBy = StatKey | Partial<Record<StatKey, number>>;
+
 export type Effect =
   /** Left on its user once it has landed (AbilityDef `selfEffect`). */
   | { kind: "self"; inflict: Inflict }
@@ -141,6 +144,12 @@ export type Effect =
   | { kind: "chill" }
   /** Pushed `hexes` straight away from its user once it has landed (`save`: unless they save). */
   | { kind: "push"; hexes: number; save?: boolean; stat?: StatKey }
+  /**
+   * Thrown up into the air once it has landed (combat.ts launchUp), to come down on a hex within `range` of the middle of
+   * the area, picked at random from those it could stand on, never the one it left: a fall of `levels` levels as it lands,
+   * grown by its user's stats by `by` (each point of one worth its weight: forceDamage). One too heavy to move stays put.
+   */
+  | { kind: "launch"; range: number; levels: number; by?: MovedBy }
   /** Dragged up to `hexes` straight toward its user once it has landed (combat.ts pull). */
   | { kind: "pull"; hexes: number; stat?: StatKey }
   /** Their pocket picked, once it has landed, for `gold`; used Unseen, there is no blow at all. */
@@ -249,7 +258,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
-  "push", "pull", "steal", "inspire", "curse", "blink",
+  "push", "launch", "pull", "steal", "inspire", "curse", "blink",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind",
   "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",

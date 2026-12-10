@@ -823,7 +823,7 @@ export type ZoneEvent =
    * (combat.ts Force): `path`, the hexes it went over in turn (`to` last), when there was more than one. `pulled`:
    * hauled toward `id` on a line, not struck back (Throw Pike, Harpoon).
    */
-  | { t: "shoved"; id: string; target: string; from: HexPos; to: HexPos | null; path?: HexPos[]; pulled?: true }
+  | { t: "shoved"; id: string; target: string; from: HexPos; to: HexPos | null; path?: HexPos[]; pulled?: true; /** Thrown up into the air (Whirlwind), not driven along the ground. */ flung?: true }
   /**
    * `lunge`: not a Jump but the leap of a leaping attack (a Dire Wolf's Lunge) at this target, drawn as part of the blow.
    * `dash`: not a Jump but a dash (a Cave Bat's Fell Swoop, its `name`) in a straight line through these hexes on the way.

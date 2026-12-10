@@ -2221,6 +2221,22 @@ export class WorldRenderer {
   }
 
   /**
+   * A unit thrown up into the air (Whirlwind): up high over where it was, across, and down on `to`, flat on its back
+   * for a moment once it lands.
+   */
+  fling(id: string, to: HexPos) {
+    const unit = this.units.get(id);
+    if (!unit) return;
+    const from = unit.root.position.clone();
+    const dest = this.standAt(to);
+    const top = Math.max(from.y, dest.y) + 2.6;
+    unit.path = [new THREE.Vector3(from.x, top, from.z), new THREE.Vector3(dest.x, top, dest.z), dest];
+    unit.rush = 2.6;
+    unit.bob = 0.22;
+    this.knockDown(unit, dest.clone().sub(from).setY(0), FLOORED_S + 0.6);
+  }
+
+  /**
    * A unit goes into a pit (deep water, lava, off the edge of the land): flung out over it and down out of sight.
    * `gone`: it is not seen again (an enemy lost to it); else it is hauled back to where it stood, flat on the ground.
    * `splash` runs as it goes under, with where.

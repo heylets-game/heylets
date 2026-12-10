@@ -139,6 +139,9 @@ const spell = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2
 const guard = (): Tactic => ({ cost: 1, reach: "spell", range: 0, shape: "self" });
 const mend = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "spell", range, shape: "ally", ...extra });
 
+/** Whirlwind: those it throws up come down within `range` hexes of its middle, from a fall of `levels` levels. */
+export const WHIRLWIND = { range: 3, levels: 3 };
+
 /** Bolster: a shield of `shield` points (grown by the Paladin's Vitality and Wisdom) on them and every ally within `range`. */
 export const BOLSTER = { range: 2, shield: 10 };
 
@@ -431,6 +434,14 @@ export const TACTICS: Record<string, Tactic> = {
   chain_lightning: spell(5, { cost: 3, shape: "chain", jumps: Infinity, cooldown: 3, scales: [growsWith("damage", "int")], lands: "save", effects: [VS_WET] }),
   roar_of_thunder: spell(5, { cooldown: 2, lands: "sure", effects: [{ kind: "push", hexes: 1 }] }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, effects: [{ kind: "weather", weather: "wind" }] }),
+  // A blast whose damage and fall grow seven parts with Intelligence to three with Dexterity; the fall is one of 3 levels (combat.ts launchUp).
+  whirlwind: spell(5, {
+    shape: "blast",
+    radius: 1,
+    cooldown: 3,
+    scales: [{ what: "damage", by: { int: 0.7, dex: 0.3 }, share: STAT_GROWTH }],
+    effects: [{ kind: "launch", range: WHIRLWIND.range, levels: WHIRLWIND.levels, by: { int: 0.7, dex: 0.3 } }],
+  }),
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "sweep" }, { kind: "ground", surface: "water", rounds: 2 }] }),
   // Rogue
   // Rogue class abilities

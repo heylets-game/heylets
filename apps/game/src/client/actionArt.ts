@@ -507,6 +507,20 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(9, 7, 11, 9, p.shade);
     p.r(0, 13, 16, 1, p.shade);
   },
+  /** Whirlwind: a funnel of wind, wide at the top, with a body tossed up out of it. */
+  "act-whirlwind": (p) => {
+    p.r(2, 3, 11, 1, p.accent);
+    p.r(4, 5, 9, 1, C.shine);
+    p.r(4, 7, 7, 1, p.accent);
+    p.r(6, 9, 5, 1, C.shine);
+    p.r(6, 11, 3, 1, p.accent);
+    p.r(7, 13, 2, 1, p.shade);
+    p.r(8, 14, 1, 1, p.shade);
+    p.r(13, 4, 1, 1, p.shade);
+    p.r(11, 8, 1, 1, p.shade);
+    p.r(13, 0, 2, 2, p.shade);
+    p.r(12, 1, 1, 1, p.shade);
+  },
   /** Smuggler's Route: off a crate and away along a hidden way, to a spot marked below. */
   "act-route": (p) => {
     p.r(1, 10, 4, 4, C.wood);

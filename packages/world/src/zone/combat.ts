@@ -20,7 +20,7 @@ import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
-import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type Reach } from "./spec";
+import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type MovedBy, type Reach } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
@@ -244,8 +244,12 @@ export function courseFor(state: ZoneState, unit: Unit, budget: Budget | null | 
  * past that, grown by forceDamage: `by`, and the `stat` they moved it with), and it lands flat on the ground. Shoved
  * off a height it was not ready for any of it (`safe` 1); leaping down, the first `JUMP_DOWN` levels are its own doing.
  */
-export function tumble(ctx: Ctx, unit: Unit, from: HexPos, by: string | null, safe = 1, stat?: StatKey): void {
-  const drop = elevOf(ctx.state.map, from) - elevOf(ctx.state.map, unit.pos);
+export function tumble(ctx: Ctx, unit: Unit, from: HexPos, by: string | null, safe = 1, stat?: MovedBy): void {
+  dropDown(ctx, unit, elevOf(ctx.state.map, from) - elevOf(ctx.state.map, unit.pos), by, safe, stat);
+}
+
+/** A unit comes down `drop` levels where it stands, as tumble says: what is past `safe` hurts, and it lands Prone. One that flies does not fall. */
+export function dropDown(ctx: Ctx, unit: Unit, drop: number, by: string | null, safe = 1, stat?: MovedBy): void {
   if (drop <= safe || unit.down || flies(unit)) return;
   ctx.events.push({ t: "fell", id: unit.id, levels: drop });
   const rolled = rollShown(ctx.rng, rangeFor(forceDamage(ctx.state, FALL_DAMAGE * (drop - safe), by, stat)));
@@ -263,9 +267,13 @@ export const KNOCK_DAMAGE = 2.5;
  * grows; an enemy with its tier, as its blows do (rules.ts scaled); nobody (a jump, ground giving way)
  * with the map's tier, the same way.
  */
-export function forceDamage(state: ZoneState, base: number, by: string | null, stat?: StatKey): number {
+export function forceDamage(state: ZoneState, base: number, by: string | null, stat?: MovedBy): number {
   const who = by ? unitById(state, by) : undefined;
-  if (who?.side === "hero" && who.stats) return base * (1 + STAT_GROWTH * Math.max(0, statOf(who, stat ?? "str")));
+  if (who?.side === "hero" && who.stats) {
+    // Several stats: each point of one counts for its weight (Whirlwind's seven parts Intelligence to three of Dexterity).
+    const points = typeof stat === "object" ? (Object.entries(stat) as [StatKey, number][]).reduce((n, [k, w]) => n + w * statOf(who, k), 0) : statOf(who, stat ?? "str");
+    return base * (1 + STAT_GROWTH * Math.max(0, points));
+  }
   return scaled(base, who?.side === "enemy" ? unitTier(who) : state.options.tier);
 }
 
@@ -324,7 +332,7 @@ export interface Force {
   readonly target: Unit;
   readonly by: string;
   /** What they moved it with, for the harm of a knock or a fall (forceDamage). */
-  readonly stat?: StatKey;
+  readonly stat?: MovedBy;
   /** `target` has been put on `to`, the next hex of the way. */
   step(to: HexPos): void;
   /** Tell the hexes gone so far, as one event. */
@@ -336,14 +344,14 @@ export interface Force {
 }
 
 /** Start a forced movement (Force). `pulled`: hauled toward `by` on a line, not struck back (told so, and drawn on its feet). */
-export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boolean; stat?: StatKey } = {}): Force {
+export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boolean; flung?: boolean; stat?: MovedBy } = {}): Force {
   let from = target.pos;
   let way: HexPos[] = [];
   let moved = false;
   const flush = () => {
     if (way.length === 0) return;
     const to = way[way.length - 1];
-    ctx.events.push({ t: "shoved", id: by, target: target.id, from, to, ...(way.length > 1 ? { path: way } : {}), ...(opts.pulled ? { pulled: true as const } : {}) });
+    ctx.events.push({ t: "shoved", id: by, target: target.id, from, to, ...(way.length > 1 ? { path: way } : {}), ...(opts.pulled ? { pulled: true as const } : {}), ...(opts.flung ? { flung: true as const } : {}) });
     from = to;
     way = [];
   };
@@ -634,6 +642,29 @@ function sweepIn(ctx: Ctx, f: Force, line: HexPos[]): void {
   if (!into || into.how === "open") return;
   const was = target.pos;
   if (shiftIn(ctx, f, over) === "fell" && !target.down) f.tell(() => arrive(ctx, target, was));
+}
+
+/**
+ * Whirlwind (a `launch` effect): `target` is thrown up and comes down on a hex within `e.range` of `centre`, picked at
+ * random from the empty ones it could stand on (not a pit), never the one it left, and falls `e.levels` levels as it lands
+ * (dropDown). One too heavy to move stays put; with nowhere to come down, it stays where it is.
+ */
+function launchUp(ctx: Ctx, by: Unit, target: Unit, centre: HexPos, e: Extract<Effect, { kind: "launch" }>): void {
+  if (target.down || tooHeavy(ctx, target)) return;
+  const { state } = ctx;
+  // An empty hex (standable with nobody named): it does not come down on anyone, even where two could share.
+  const spots = blast(state.map, centre, e.range).filter((p) => !sameHex(p, target.pos) && standable(state, p) && !pitAt(state.map, p));
+  if (spots.length === 0) return;
+  const to = spots[ctx.rng.int(0, spots.length - 1)];
+  const was = target.pos;
+  const f = force(ctx, target, by.id, { flung: true, stat: e.by });
+  target.pos = to;
+  f.step(to);
+  f.tell(() => {
+    dropDown(ctx, target, e.levels, by.id, 1, e.by);
+    arrive(ctx, target, was);
+  });
+  f.end();
 }
 
 /** Open ground `who` could be put down on: a floor, nothing built on it, and room for them to stand (roomAt: with nobody named, nobody there at all). */
@@ -1847,6 +1878,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         const guide = effectOf(spec, "guide");
         const drowns = effectOf(spec, "drown");
         const push = effectOf(spec, "push");
+        const launch = effectOf(spec, "launch");
+        // Where a blast comes down: what a launch throws them up from.
+        const centre = at ?? target?.pos ?? user.pos;
         landArea(ctx, user, n, victims, {
           dice,
           more: (victim) => [...(vsWet && has(victim, "wet") ? [{ name: "Wet", n: vsWet.n }] : []), ...againstMods(against, victim, dice.total, user, spec.id)],
@@ -1858,6 +1892,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
             if (drowns) drown(ctx, victim, drowns.n, n.dc);
             // Bellows Blast: whoever fails to brace is blown back, away from the user.
             if (push) knockBack(ctx, user, victim, push.hexes, push.stat);
+            // Whirlwind: whoever fails to brace is thrown up, and comes down somewhere near.
+            if (launch) launchUp(ctx, user, victim, centre, launch);
             if (sweep && !victim.down) sweepAlong(ctx, victim, hexes, user.id, sweep.stat);
           },
           then,

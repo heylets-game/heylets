@@ -447,7 +447,7 @@ function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carrie
     case "up": case "fight_join": case "round": case "alert": return 240;
     case "burst": case "reaction": return 300;
     // A drive over several hexes is one slide: a little longer for each hex past the first.
-    case "shoved": return 400 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1);
+    case "shoved": return ev.flung ? 900 : 400 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1);
     // Gone in: an enemy is gone as it goes under; a hero goes in, comes up and is hauled out, waited out whole.
     case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;
     // The crouch, the leap and the landing: what follows waits for the feet to come down.
@@ -1193,12 +1193,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         later(() => {
           // Flung back and off their feet; with nowhere to go, flattened where they stand. Hauled in on a line, they stay on their feet.
           sounds.zone("shove", view?.whereIs(ev.target));
-          if (to) view?.knock(ev.target, ev.path ?? to, !ev.pulled);
+          if (to && ev.flung) view?.fling(ev.target, to);
+          else if (to) view?.knock(ev.target, ev.path ?? to, !ev.pulled);
           else view?.floor(ev.target, undefined, ev.id);
-          if (!ev.pulled) timers.current.push(setTimeout(() => sounds.zone("fall", view?.whereIs(ev.target)), 260 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1)));
+          if (!ev.pulled) timers.current.push(setTimeout(() => sounds.zone("fall", view?.whereIs(ev.target)), ev.flung ? 800 : 260 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1)));
         });
         // One forced movement is one event, however far it goes (combat.ts Force): said once.
-        say(!to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : wave ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);
+        say(ev.flung && to ? `${name(ev.target)} is thrown up into the air.` : !to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : wave ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);
       } else if (ev.t === "used") {
         // Getting away has a line of its own (fled).
         if (ev.again) say(`The ground heaves: ${name(ev.id)}'s ${ev.name}.`);

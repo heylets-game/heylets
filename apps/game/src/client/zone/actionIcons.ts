@@ -31,6 +31,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   roar_of_thunder: icon("thunder", "#facc15"),
   trade_winds: icon("winds", "#d9f2e6"),
   tidal_wave: icon("tidal", "#38bdf8"),
+  whirlwind: icon("whirlwind", "#d9f2e6"),
   show_the_way: icon("signpost", "#fff4c2"),
   might_aura: icon("might-aura", "#ffb35c"),
   blinding_light: icon("blinding-light", "#fff2a8"),

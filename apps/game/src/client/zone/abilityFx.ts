@@ -196,6 +196,7 @@ const ABILITY_FX: Record<string, Fx> = {
   roar_of_thunder: fx("thunder", "#facc15"),
   trade_winds: fx("gust", "#d9f2e6"),
   tidal_wave: fx("wave", "#38bdf8"),
+  whirlwind: fx("whirl", "#d9f2e6"),
   show_the_way: fx("way", "#fff4c2"),
   smugglers_route: fx("bless", "#a78bfa"),
   sneak: fx("bless", "#b8c4d6"),
