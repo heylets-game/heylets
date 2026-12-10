@@ -6,7 +6,10 @@
 import { passiveDef } from "../classpassives";
 import { GEAR_TRAITS, LOW_ALLY_SHARE, TRAITS, type TraitDeed, type TraitReaction, type TraitTrigger } from "../gearstats";
 import { knockBack } from "./combat";
-import { addCondition, addUses, damage, grownBy, heal, saveDcOf, saveRoll, type Ctx } from "./engine";
+import { EFFECT_TICK } from "../content";
+import { grown } from "./abilityscale";
+import { addCondition, addStacks, addUses, damage, grownBy, heal, saveDcOf, saveRoll, type Ctx } from "./engine";
+import { dotScales } from "./kit";
 import { gap, inFight, traitOf } from "./geometry";
 import { rangeFor, rollShown } from "./rules";
 import type { Unit } from "./types";
@@ -20,16 +23,17 @@ interface Source {
 
 /**
  * `on` has happened to `unit` (with `them`, whoever it was with: TraitTrigger says who; `what`, the ability it came of,
- * if any): each of its traits and passives that answers it does what it does, at its strength on it, as often as it
- * may (`once`). Only in a fight, and only for one standing with HP left (bar `downed`, which is about to put them down).
+ * if any; `harms`, whether the roll it came of decides damage, for TraitReaction `harming`):
+ * each of its traits and passives that answers it does what it does, at its strength on it, as often as it may (`once`).
+ * Only in a fight, and only for one standing with HP left (bar `downed`, which is about to put them down).
  */
-export function react(ctx: Ctx, unit: Unit, on: TraitTrigger, them?: Unit, what?: string): void {
+export function react(ctx: Ctx, unit: Unit, on: TraitTrigger, them?: Unit, what?: string, harms = false): void {
   const enc = ctx.state.encounter;
   if (!enc || (!unit.traits && !unit.passives) || unit.down || !inFight(ctx.state, unit.id)) return;
   if (on !== "downed" && unit.hp <= 0) return;
   const answer = (src: Source, reactions: readonly TraitReaction[] | undefined) => {
     for (const r of reactions ?? []) {
-      if (r.on !== on || (r.within !== undefined && (!them || gap(unit, them) > r.within)) || !spend(ctx, unit, src.id, r, them, what)) continue;
+      if (r.on !== on || (r.harming && !harms) || (r.within !== undefined && (!them || gap(unit, them) > r.within)) || !spend(ctx, unit, src.id, r, them, what)) continue;
       for (const deed of r.does) act(ctx, unit, src, deed, them);
     }
   };
@@ -121,6 +125,13 @@ function act(ctx: Ctx, unit: Unit, src: Source, deed: TraitDeed, them?: Unit): v
       if (!them || them.down) return;
       const roll = saveRoll(ctx, them, saveDcOf(unit), src.name, { against: deed.effect, by: unit.id });
       if (!roll.ok) addCondition(ctx, them, deed.effect, deed.turns, n > 0 ? n : undefined);
+      return;
+    }
+    case "stacks": {
+      if (!them || them.down) return;
+      const what = "target_effect.tick";
+      const tick = grown(dotScales(what, deed.effect, ...(deed.grows ?? [])), what, unit, EFFECT_TICK[deed.effect]);
+      addStacks(ctx, them, deed.effect, deed.stacks, { tick });
       return;
     }
     case "push":

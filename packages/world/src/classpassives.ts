@@ -46,6 +46,10 @@ export const CLASS_PASSIVE_TUNING = {
   brightBeacons: 1,
   /** Pulled Down Together: how near the one who falls Drowning the enemy that gets its stacks must be, and how many. */
   pulledDownTogether: { within: 2, stacks: 1 },
+  /** Protective Aura: how far from the holder allies (and the holder) get it, and what they get to saves. */
+  protectiveAura: { within: 2, saves: 1 },
+  /** Burning Fury: the stacks of Burning a critical lays (each as hot as a Paladin's own, grown with Wisdom). */
+  burningFury: 1,
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
@@ -63,6 +67,17 @@ export const CLASS_PASSIVES = {
     blurb: `Each time an ability of yours hurts an enemy (once a use, however many it hits), the ally within ${hexes(CLASS_PASSIVE_TUNING.holyStrikes.within)} of you with the least HP heals ${CLASS_PASSIVE_TUNING.holyStrikes.heal.base}, more with Vitality and a little with Wisdom. One at ${Math.round(LOW_ALLY_SHARE * 100)}% of their max HP or more is passed over while there is anyone else`,
     strength: CLASS_PASSIVE_TUNING.holyStrikes.heal,
     reactions: [{ on: "ability_hurt", once: "ability", does: [{ kind: "heal", to: "low_ally", within: CLASS_PASSIVE_TUNING.holyStrikes.within }] }],
+  },
+  // Paladin, level 10.
+  protective_aura: {
+    name: "Protective Aura",
+    blurb: `You and every ally within ${hexes(CLASS_PASSIVE_TUNING.protectiveAura.within)} of you get +${CLASS_PASSIVE_TUNING.protectiveAura.saves} to saves`,
+    aura: { range: CLASS_PASSIVE_TUNING.protectiveAura.within, saves: CLASS_PASSIVE_TUNING.protectiveAura.saves, self: true },
+  },
+  burning_fury: {
+    name: "Burning Fury",
+    blurb: `Each time you critically hit an enemy, or one critically fails a save against you, on a roll that decides damage (not a save against what a blow leaves, as Prone), it gets ${CLASS_PASSIVE_TUNING.burningFury === 1 ? "a stack" : `${CLASS_PASSIVE_TUNING.burningFury} stacks`} of Burning, hotter the more Wisdom you have`,
+    reactions: [{ on: "my_crit", harming: true, does: [{ kind: "stacks", to: "them", effect: "burning", stacks: CLASS_PASSIVE_TUNING.burningFury, grows: ["wis"] }] }],
   },
   // Mage, level 5.
   misty_armor: {
@@ -176,6 +191,8 @@ export const PASSIVE_POOLS: PassivePools = {
   paladin: [
     { id: "greater_auras", level: 5 },
     { id: "holy_strikes", level: 5 },
+    { id: "protective_aura", level: 10 },
+    { id: "burning_fury", level: 10 },
   ],
   mage: [
     { id: "misty_armor", level: 5 },

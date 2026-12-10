@@ -237,8 +237,8 @@ export interface PassiveDef {
   extras?: Extras;
   /** Hexes of light it gives round its holder in the dark (light.ts lightSources). */
   light?: number;
-  /** What every ally within `range` of its holder (not the holder) gets while it is held: to saves (engine.ts saveMods). */
-  aura?: { range: number; saves: number };
+  /** What every ally within `range` of its holder (not the holder, unless `self`) gets while it is held: to saves (engine.ts saveMods). */
+  aura?: { range: number; saves: number; self?: true };
   /** Hexes more each AP of walking takes its holder (zone.ts, a turn's stride). */
   stride?: number;
   /** Hexes further the holder's abilities that reach past arm's length go: every one, or only those aimed at a target or a hex (`aimed`). */

@@ -1039,7 +1039,7 @@ interface BlowWay {
 function landBlow(ctx: Ctx, user: Unit, n: Numbers, target: Unit, way: BlowWay): Landed {
   const saving = way.by === "save";
   const roll = saving
-    ? saveRoll(ctx, target, n.dc, n.label, { against: n.against, by: user.id })
+    ? saveRoll(ctx, target, n.dc, n.label, { against: n.against, by: user.id, harms: n.harms })
     : attackRoll(ctx, user, target, { label: n.label, bonus: n.toHit, melee: way.melee, harms: n.harms });
   const landed = landing(roll);
   // Advantage on the roll to hit is the user's; on a save it is the target's, and adds nothing to the blow.

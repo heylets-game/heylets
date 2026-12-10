@@ -385,16 +385,18 @@ export const saveMods = (unit: Unit, state?: ZoneState): RollMod[] => {
 };
 
 /**
- * What allies near a unit in a fight give its saves by what they hold (PassiveDef `aura`: Lamplight, Keep the Beat): each
- * passive once, however many hold it, named for it.
+ * What allies near a unit in a fight give its saves by what they hold (PassiveDef `aura`: Lamplight, Keep the Beat), and
+ * what it gives itself by one that reaches its holder too (`self`: Protective Aura): each passive once, however many
+ * hold it, named for it.
  */
 export function auraSaves(state: ZoneState, unit: Unit): RollMod[] {
   if (!state.encounter || !inFight(state, unit.id)) return [];
   const got = new Map<PassiveId, number>();
   for (const ally of state.units) {
-    if (ally.id === unit.id || ally.side !== unit.side || ally.down || !inFight(state, ally.id)) continue;
+    if (ally.side !== unit.side || ally.down || !inFight(state, ally.id)) continue;
     for (const p of ally.passives ?? []) {
       const aura = passiveDef(p)?.aura;
+      if (ally.id === unit.id && !aura?.self) continue;
       if (aura?.saves && gap(ally, unit) <= aura.range + auraReachOf(ally)) got.set(p, Math.max(got.get(p) ?? 0, aura.saves));
     }
   }
@@ -744,7 +746,7 @@ export interface Blast {
  */
 export function saveAgainst(ctx: Ctx, victims: readonly Unit[], o: Blast): void {
   for (const victim of victims) {
-    const landed = landing(saveRoll(ctx, victim, o.dc, o.label, { against: o.against, by: o.blow.actor }));
+    const landed = landing(saveRoll(ctx, victim, o.dc, o.label, { against: o.against, by: o.blow.actor, harms: o.dice.total > 0 }));
     const extra = (o.more?.(victim) ?? []).filter((m) => m.n !== 0);
     const added = extra.reduce((n, m) => n + m.n, 0);
     const full = extra.length > 0 ? { ...o.dice, plus: o.dice.plus + added, total: o.dice.total + added, mods: [...(o.dice.mods ?? []), ...extra] } : o.dice;
@@ -1105,7 +1107,7 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
   ctx.events.push({ t: "roll", roll });
   // What either side's gear does for a critical hit, or a natural 1 (TraitTrigger `my_crit`, `their_fumble`).
   if (attacker.side !== target.side) {
-    if (roll.crit) react(ctx, attacker, "my_crit", target);
+    if (roll.crit) react(ctx, attacker, "my_crit", target, undefined, !!opts.harms);
     if (roll.kept === 1) react(ctx, target, "their_fumble", attacker);
   }
   return roll;
@@ -1179,9 +1181,10 @@ export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "fren
  * name) or these. `advantage`: it is made with advantage for these, on top of what always gives it. `against`: the
  * condition it keeps off, so that a trait of the unit's gear that is good against it gives advantage (gearstats.ts
  * TraitDef advantageAgainst). `by`: the id of whoever asked for it, for what they hold to answer a critical failure
- * (critFailedAgainst).
+ * (critFailedAgainst). `harms`: it is a save against damage itself (a blast, a blow landed by the target's save), not
+ * against what a blow leaves, for what answers only such a roll (TraitReaction `harming`).
  */
-export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string | readonly string[]; advantage?: readonly string[]; against?: Condition; by?: string } = {}): Roll {
+export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string | readonly string[]; advantage?: readonly string[]; against?: Condition; by?: string; harms?: boolean } = {}): Roll {
   // Within a Terror Aura of the other side's, every save is made with disadvantage.
   const worse = [...(typeof opts.disadvantage === "string" ? [opts.disadvantage] : (opts.disadvantage ?? [])), dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
   const against = opts.against;
@@ -1209,7 +1212,7 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
   // A critical failure (a natural 1) on a save someone asked for: what they hold may have its say (PassiveDef `critFailed`).
   if (!roll.ok && roll.kept === 1 && opts.by) critFailedAgainst(ctx, opts.by, unit);
   // What either side's gear does for it (TraitTrigger `my_crit`, `their_fumble`).
-  if (asker && !roll.ok && roll.kept === 1) react(ctx, asker, "my_crit", unit);
+  if (asker && !roll.ok && roll.kept === 1) react(ctx, asker, "my_crit", unit, undefined, !!opts.harms);
   if (asker && roll.kept === 20) react(ctx, unit, "their_fumble", asker);
   return roll;
 }

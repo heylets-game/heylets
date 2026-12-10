@@ -14,7 +14,7 @@
 // The numbers it is all made with are in one table, GEAR_TUNING.
 
 import type { StatKey, Stats } from "@heylets/core";
-import type { EffectKind } from "./content";
+import type { EffectKind, StackingEffect } from "./content";
 import type { Rarity } from "./gear";
 import type { Rng } from "./rng";
 import type { CommonAction } from "./zone/types";
@@ -212,6 +212,8 @@ export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" 
  * - `heal_spare_ap`: `n` healing to its wearer for each AP they have left past `over` (grown with tier, not rolled).
  * - `save_or`: them saves against its wearer's save DC, or has `effect` for `turns` turns, at `n` (Reeling: `n` AP less;
  *   Guiding Light takes no strength).
+ * - `stacks`: `stacks` stacks of `effect` on them, no save, each taking what an ability's does a turn, grown with the
+ *   wearer's `grows` stats as an ability's are (zone/kit.ts dotScales).
  */
 export type TraitDeed =
   | { kind: "uses"; to: "self" | "them" | "allies"; condition: "inspired" | "fumbling" }
@@ -220,7 +222,8 @@ export type TraitDeed =
   | { kind: "heal_share"; to: "self" | "allies"; pct: number }
   | { kind: "push"; to: "foes_beside"; hexes: number }
   | { kind: "heal_spare_ap"; over: number }
-  | { kind: "save_or"; effect: "reeling" | "guiding_light"; turns: number };
+  | { kind: "save_or"; effect: "reeling" | "guiding_light"; turns: number }
+  | { kind: "stacks"; to: "them"; effect: StackingEffect; stacks: number; grows?: readonly StatKey[] };
 
 /** A heal to the `low_ally` (TraitDeed) passes over an ally with this share of their max HP or more, while there is anyone else. */
 export const LOW_ALLY_SHARE = 0.9;
@@ -228,11 +231,13 @@ export const LOW_ALLY_SHARE = 0.9;
 /**
  * Something a trait does when `on` happens (TraitTrigger). `once`: how often at most: once a round, once a round for
  * each of them (`round_each`), once each use of an ability (`ability`), or once a fight. Absent: every time. `within`: only when them is that many hexes of its
- * wearer or nearer (1: beside them).
+ * wearer or nearer (1: beside them). `harming`: only for a roll that decides damage: the roll to hit with a blow that
+ * does damage, or a save against a blast or a blow (not one against what a blow leaves, as Bash's Prone, nor a Shove).
  */
 export interface TraitReaction {
   on: TraitTrigger;
   within?: number;
+  harming?: true;
   once?: "round" | "round_each" | "ability" | "fight";
   does: readonly TraitDeed[];
 }
