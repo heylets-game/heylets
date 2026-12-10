@@ -634,6 +634,24 @@ export const ACTION_ART: Record<string, Art> = {
     spans(p, K.light, [[7, 4, 4], [8, 3, 4], [9, 2, 4], [10, 1, 4], [11, 1, 4], [12, 2, 4], [13, 3, 4], [14, 4, 4]]);
     p.r(5, 12, 8, 1, p.shade);
   },
+  /** Throwing Knife: a knife in flight, point first, with the rush of air behind it and a drop of blood off the tip. */
+  "act-throwing-knife": (p) => {
+    // The blade, from the hilt (bottom left) to the point (top right).
+    for (let i = 0; i < 6; i++) p.r(7 + i, 8 - i, 2, 1, C.steel);
+    p.r(13, 2, 1, 1, C.shine);
+    for (let i = 0; i < 5; i++) p.r(8 + i, 8 - i, 1, 1, C.shine);
+    // The guard and the grip.
+    p.l(5, 7, 8, 10, C.iron);
+    p.l(4, 11, 6, 9, C.leather);
+    p.r(3, 12, 1, 1, C.iron);
+    // The air behind it.
+    p.r(1, 6, 3, 1, p.shade);
+    p.r(0, 9, 2, 1, p.shade);
+    p.r(5, 14, 3, 1, p.shade);
+    // Blood off the point.
+    p.r(14, 4, 1, 2, p.accent);
+    p.r(15, 6, 1, 1, p.accent);
+  },
   /** Contraband: Fire Bomb: a crate with a bomb in it, its fuse already lit. */
   "act-contraband": (p) => {
     spans(p, C.iron, [[3, 6, 10], [4, 5, 11], [5, 5, 11], [6, 5, 11]]);

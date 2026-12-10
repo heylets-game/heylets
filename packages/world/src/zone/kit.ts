@@ -59,6 +59,11 @@ export interface Tactic {
   reach: "melee" | "ranged" | "spell";
   range: number;
   shape: Shape;
+  /**
+   * `throw`: it reaches as far as its user can throw (throwReach, with all their gear and traits add to that), in place
+   * of `range`, which then only stands for an ungeared hero's (Throwing Knife). Blinded still brings it in.
+   */
+  rangeIs?: "throw";
   /** Blast and burst: how far out from the middle. */
   radius?: number;
   /** A burst that catches only those its user can see. Left out, a burst reaches round corners, as every one does today. */
@@ -283,6 +288,8 @@ export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_tu
  */
 export const PICKPOCKET_GOLD = 3.1;
 export const PICKPOCKET_GROWTH = 0.016;
+/** How far any hero can throw, in hexes, before what their gear adds (the throw_range extra). */
+export const THROW_RANGE = 6;
 export const ROUTE_RANGE = 3;
 export const RETREAT_RANGE = 4;
 /** Bait and Switch: how far off the ally or enemy may be. */
@@ -484,6 +491,8 @@ export const TACTICS: Record<string, Tactic> = {
   tactical_retreat: melee({ cooldown: 3, scales: [growsWith("damage", "dex")], effects: [{ kind: "blink", range: RETREAT_RANGE }] }),
   // An ally: the two trade places. An enemy: its user is beside them, on the open hex nearest where it stood.
   bait_and_switch: { cost: 2, reach: "spell", range: SWITCH_RANGE, shape: "unit", cooldown: 3, effects: [{ kind: "swap", side: "own" }, { kind: "beside", side: "foe" }] },
+  // As far as its user throws (`rangeIs`); a stack of Bleeding at the base tick, on a failed save.
+  throwing_knife: shot(THROW_RANGE, { rangeIs: "throw", cooldown: 1, scales: [growsWith("damage", "dex")] }),
   contraband: contraband("fire"),
   contraband_poison: contraband("poison"),
   contraband_healing: contraband("healing"),
@@ -937,8 +946,6 @@ export function cleanItems(raw: Partial<Record<string, number>> | undefined): Pa
   return out;
 }
 
-/** How far any hero can throw, in hexes, before what their gear adds (the throw_range extra). */
-export const THROW_RANGE = 6;
 export const throwRange = (extra = 0): number => THROW_RANGE + extra;
 /** How far this unit can throw: THROW_RANGE, what their gear adds (the throw_range extra) and their traits (TraitDef `adds`: Throwing Arm). */
 export const throwReach = (unit: Pick<Unit, "extras" | "traits">): number => throwRange((unit.extras?.throw_range ?? 0) + traitAdds(unit, "throw_range"));

@@ -16,6 +16,10 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Check the Rogue's Bait and Switch in the browser (built 2026-12-10 with typechecks and its own tests only): aiming at
   an ally or an enemy (green or red, with the hex you would end up on in violet), the swap's two puffs, its icon,
   and a click on a hex an ally and an enemy share.
+- Two of the Mage's tests fail on their own commit (eea0826b), seen 2026-12-10: "Snowstorm: bites once as an enemy's
+  turn starts in it…" and "Sleet: 3 hexes up to 5 off, saved against…" in `packages/world/src/zone/zone.test.ts`.
+- Check the Rogue's Throwing Knife in the browser: its icon, the knife's flight (it borrows the arrow's for now), and
+  its range in the tooltip growing with throw range.
 - A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
   passive loadout, so a class passive's `extras` don't show there.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.

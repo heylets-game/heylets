@@ -19,7 +19,7 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, pathIn, sameHex, seesFor, solid, stepCost, tolledReach, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, ICE_ARMOR, WEATHER, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
+import { THROW_RANGE, ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, ICE_ARMOR, WEATHER, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, landing, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, STAT_GROWTH, statOf } from "./rules";
@@ -3943,7 +3943,7 @@ describe("a second save before an effect takes hold (Inflict resist)", () => {
 });
 
 describe("the Rogue's class abilities", () => {
-  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband", "contraband_poison", "contraband_healing", "bait_and_switch"];
+  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband", "contraband_poison", "contraband_healing", "bait_and_switch", "throwing_knife"];
   /**
    * A Rogue (ann) with a crewmate (bo) beside her and another (cy) further off, in a fight with a dummy far down
    * row 6. Ann's turn. `edit` changes the board first.
@@ -3975,6 +3975,27 @@ describe("the Rogue's class abilities", () => {
 
   it("are all in the Rogue's pool", () => {
     expect(poolFor("rogue").map((e) => e.id)).toEqual(ALL);
+  });
+
+  it("Throwing Knife: reaches exactly as far as you throw, for 2 AP and a cooldown of 1", () => {
+    let { state } = party();
+    const ann = unit(state, "ann");
+    expect(tacticFor(ann, "throwing_knife").range).toBe(THROW_RANGE);
+    // Far range adds to other shots, not to this: only what adds to a throw does.
+    ann.traits = { ...ann.traits, far_range: 1 };
+    expect(tacticFor(ann, "throwing_knife").range).toBe(THROW_RANGE);
+    const far = addFoe(state, at(5 + THROW_RANGE + 1, 6));
+    expect(fails(state, use("throwing_knife", { target: far }))).toMatch(/range/i);
+    ann.extras = { ...ann.extras, throw_range: 1 };
+    expect(tacticFor(ann, "throwing_knife").range).toBe(THROW_RANGE + 1);
+    state = must(state, use("throwing_knife", { target: far }));
+    expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 2);
+    expect(unit(state, "ann").cooldowns.throwing_knife).toBe(1);
+  });
+
+  it("Throwing Knife: a hit leaves the target to save against one stack of Bleeding", () => {
+    expect(ABILITIES.throwing_knife).toMatchObject({ damage: 6, stat: "dex", saveOr: { effect: "bleeding" } });
+    expect(ABILITIES.throwing_knife.saveOr).not.toHaveProperty("stacks");
   });
 
   it("Bait and Switch: on an ally, the two of you trade places, for 2 AP and a cooldown of 3", () => {

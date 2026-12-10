@@ -52,6 +52,7 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "contraband_poison", level: 1 },
     { id: "contraband_healing", level: 1 },
     { id: "bait_and_switch", level: 1 },
+    { id: "throwing_knife", level: 1 },
   ],
   druid: [
     { id: "coral_field", level: 1 },
