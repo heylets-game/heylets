@@ -3171,7 +3171,7 @@ describe("the Paladin's class abilities", () => {
     const dummyAt = at(6, 6);
     const [spare] = hexNeighbors(annAt, state.map.grid).filter((p) => !sameHexes(p, dummyAt));
     const ann = hero(state, "ann", "paladin", annAt);
-    ann.abilities = ["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way", "might_aura", "blind"];
+    ann.abilities = ["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way", "might_aura", "blinding_light"];
     hero(state, "bo", "rogue", at(3, 6));
     hero(state, "cy", "mage", at(2, 6));
     const dummy = enemy(state, "dummy", dummyAt);
@@ -3187,7 +3187,7 @@ describe("the Paladin's class abilities", () => {
   const lasts = (state: ZoneState, kind: string) => unit(state, "ann").conditions.find((c) => c.kind === kind)?.rounds;
 
   it("are all in the Paladin's pool", () => {
-    expect(poolFor("paladin").map((e) => e.id)).toEqual(["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way", "might_aura", "blind"]);
+    expect(poolFor("paladin").map((e) => e.id)).toEqual(["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way", "might_aura", "blinding_light"]);
   });
 
   it("Beacon Aura: a Bonus action that gives the Paladin and allies within 2 hexes +2 to hit, not anyone further off", () => {
@@ -3500,13 +3500,13 @@ describe("the Paladin's class abilities", () => {
     expect(["bo", "cy"].filter((id) => has(state, id, "mighty"))).toEqual([]);
   });
 
-  it("Blind: a 3-hex cone that Blinds those who fail for 2 turns (Blinded 2 on a critical fail), a fifth to those who brace", () => {
+  it("Blinding Light: a 3-hex cone that Blinds those who fail for 2 turns (Blinded 2 on a critical fail), a fifth to those who brace", () => {
     const seen = { weak: 0, full: 0, crit: 0 };
     for (let seed = 1; seed <= 60; seed++) {
       let { state, dummy } = party();
       state.rng = seed;
       const annPos = unit(state, "ann").pos;
-      const area = abilityArea(state, unit(state, "ann"), "blind", unit(state, dummy).pos);
+      const area = abilityArea(state, unit(state, "ann"), "blinding_light", unit(state, dummy).pos);
       // 1 hex, then 2, then 3.
       expect(area.map((p) => hexDistance(annPos, p)).sort()).toEqual([1, 2, 2, 3, 3, 3]);
       const second = enemy(state, "dummy", area.find((p) => hexDistance(annPos, p) === 2)!).id;
@@ -3515,10 +3515,10 @@ describe("the Paladin's class abilities", () => {
       expect(hexDistance(annPos, unit(state, far).pos)).toBe(4);
       inAFight(state, second, third, far);
       const events: ZoneEvent[] = [];
-      state = must(state, { type: "use", by: "ann", unit: "ann", ability: "blind", at: unit(state, dummy).pos }, events);
+      state = must(state, { type: "use", by: "ann", unit: "ann", ability: "blinding_light", at: unit(state, dummy).pos }, events);
       expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - 2);
       for (const id of [dummy, second, third]) {
-        const hit = events.find((e) => (e.t === "hit" || e.t === "miss") && e.target === id && e.what === "blind");
+        const hit = events.find((e) => (e.t === "hit" || e.t === "miss") && e.target === id && e.what === "blinding_light");
         expect(hit, `seed ${seed} ${id}`).toBeDefined();
         // Saved: a fifth of it, or (a natural 20) none.
         const how = hit!.t === "miss" ? "weak" : hit!.t === "hit" && hit!.crit ? "crit" : hit!.t === "hit" && hit!.dice?.weak ? "weak" : "full";
@@ -3528,15 +3528,15 @@ describe("the Paladin's class abilities", () => {
         else expect(blinded, `seed ${seed}`).toMatchObject({ rounds: 2, amount: how === "crit" ? 2 : 1 });
       }
       expect(events.some((e) => e.t === "hit" && e.target === far)).toBe(false);
-      expect(fails(nextTurn(state), { type: "use", by: "ann", unit: "ann", ability: "blind", at: unit(state, dummy).pos })).toMatch(/not ready/);
+      expect(fails(nextTurn(state), { type: "use", by: "ann", unit: "ann", ability: "blinding_light", at: unit(state, dummy).pos })).toMatch(/not ready/);
     }
     expect(seen.weak).toBeGreaterThan(0);
     expect(seen.full).toBeGreaterThan(0);
     expect(seen.crit).toBeGreaterThan(0);
   });
 
-  it("Blind: grows seven parts with Strength to three with Wisdom", () => {
-    const by = (str: number, wis: number) => rangeAverage(damageRange({ stats: { ...STARTING_STATS.paladin, str, wis }, level: 1 } as Unit, ABILITIES.blind));
+  it("Blinding Light: grows seven parts with Strength to three with Wisdom", () => {
+    const by = (str: number, wis: number) => rangeAverage(damageRange({ stats: { ...STARTING_STATS.paladin, str, wis }, level: 1 } as Unit, ABILITIES.blinding_light));
     expect(by(20, 0) - by(0, 0)).toBeCloseTo(by(0, 20 * (7 / 3)) - by(0, 0), 0);
     expect(by(10, 0)).toBeGreaterThan(by(0, 10));
   });

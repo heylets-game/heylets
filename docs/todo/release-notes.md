@@ -21,3 +21,5 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   5b24d05f's line says Bright Beacons makes lit enemies save with disadvantage; it is attacks now (Sage, level 5):
   "Sage: at level 5, choose Light of Rebuke (enemies that hurt you must save or be lit with Guiding Light) or Bright
   Beacons (enemies lit by Guiding Light glow in the dark and attack with disadvantage)".
+  d5c2b092's second line names the Paladin's new cone "Blind"; it is Blinding Light now: "Paladin: Blinding Light, a
+  cone of light that leaves enemies Blinded: worse attacks and shorter reach".

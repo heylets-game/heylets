@@ -428,8 +428,8 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(1, 4, 2, 5, p.accent);
     p.l(14, 4, 13, 5, p.accent);
   },
-  /** Blind: a blaze of light fanning out from a bright point. */
-  "act-blind": (p) => {
+  /** Blinding Light: a blaze of light fanning out from a bright point. */
+  "act-blinding-light": (p) => {
     p.l(3, 8, 14, 2, p.accent);
     p.l(3, 8, 15, 6, p.accent);
     p.l(3, 8, 15, 10, p.accent);

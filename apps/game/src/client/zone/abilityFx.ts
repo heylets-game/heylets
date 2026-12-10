@@ -187,7 +187,7 @@ const ABILITY_FX: Record<string, Fx> = {
   beacon_aura: fx("beacon", "#ffe9a8"),
   healing_aura: fx("aura", "#5dffa0"),
   might_aura: fx("aura", "#ffb35c"),
-  blind: fx("erupt", "#fff2a8", "shine"),
+  blinding_light: fx("erupt", "#fff2a8", "shine"),
   branding_strike: fx("melee", "#ff7a2a"),
   stoke_the_fire: fx("nova", "#ff7a2a"),
   bolster: fx("bolster", "#9ec9ff"),

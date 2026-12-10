@@ -355,7 +355,7 @@ export const TACTICS: Record<string, Tactic> = {
   healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, scales: [growsWith("aura.heal", "vit", "wis")], effects: [{ kind: "aura", condition: "healing_aura", rounds: 4, heal: AURAS.heal }] },
   might_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, effects: [{ kind: "aura", condition: "might", rounds: 4 }] },
   // A cone of light from the Paladin, its damage seven parts Strength to three of Wisdom: Blinded on a failed save (content.ts bySave).
-  blind: spell(3, { shape: "cone", length: 3, cooldown: 3, scales: [{ what: "damage", by: { str: 0.7, wis: 0.3 }, share: STAT_GROWTH }] }),
+  blinding_light: spell(3, { shape: "cone", length: 3, cooldown: 3, scales: [{ what: "damage", by: { str: 0.7, wis: 0.3 }, share: STAT_GROWTH }] }),
   branding_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), ...dotScales("target_effect.tick", "burning", "wis")] }),
   // A burst round the user that everyone in it saves against for a weak hit, Burning only on a failed save.
   stoke_the_fire: spell(0, {
