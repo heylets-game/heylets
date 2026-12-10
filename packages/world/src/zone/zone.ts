@@ -29,7 +29,7 @@ import { addStats, maxHpFor } from "../progression";
 import { makeRng, seedFromString } from "../rng";
 import { enemyTurn } from "./ai";
 import { pickBellGoer, placeBell } from "./bell";
-import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
+import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { UNTIMED_KEEPS, addCondition, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
@@ -426,9 +426,27 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
       const start = TRAITS[t].startsFightWith;
       if (start && traitOf(unit, t) > 0) addCondition(ctx, unit, start.condition, start.rounds);
     }
+    opening(ctx, unit);
   }
   // One who fled it and is back is simply in it again.
   if (enc.fled?.includes(unit.id)) enc.fled = enc.fled.filter((id) => id !== unit.id);
+}
+
+/**
+ * What the passives `unit` holds have it do as it comes into a fight (PassiveDef `opensWith`: Quick with a Tune): the
+ * effect of that kind of the first of its abilities with one, free, its cooldown untouched, told as that ability used.
+ */
+function opening(ctx: Ctx, unit: Unit): void {
+  if (unit.down) return;
+  for (const kind of new Set(passiveDefs(unit.passives).flatMap((d) => d.opensWith ?? []))) {
+    for (const ability of unit.abilities) {
+      const e = effectOf(tacticFor(unit, ability), kind);
+      if (!e) continue;
+      ctx.events.push({ t: "used", id: unit.id, what: ability, name: ABILITIES[ability]?.name ?? ability });
+      strikeUp(ctx, unit, e);
+      break;
+    }
+  }
 }
 
 /**

@@ -34,6 +34,8 @@ export const CLASS_PASSIVE_TUNING = {
   evasiveManeuvers: { defence: 2, saves: 2 },
   /** Symbiosis: the share of a heal the holder's healing abilities give someone else that heals the holder, in percent. */
   symbiosis: 50,
+  /** Strengthening Presence: how far from the holder (if their shanty reaches less) allies do more damage, and how much more, in percent. */
+  strengtheningPresence: { within: 2, pct: 10 },
   /** Holy Strikes: how far from the holder the ally it heals may be, and the heal, grown with Vitality and (less) Wisdom. */
   holyStrikes: { within: 3, heal: { base: 1, by: ["vit", "wis"], weighted: true } },
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
@@ -87,6 +89,17 @@ export const CLASS_PASSIVES = {
     blurb: "You and the creatures you summon have advantage on attacks while an ally stands beside the one attacking",
     allyBeside: { summons: true },
   },
+  // Bard, level 5.
+  quick_with_a_tune: {
+    name: "Quick with a Tune",
+    blurb: "You start every fight singing the first shanty among your chosen abilities, free and with no cooldown",
+    opensWith: "shanty",
+  },
+  strengthening_presence: {
+    name: "Strengthening Presence",
+    blurb: `You and every ally within ${hexes(CLASS_PASSIVE_TUNING.strengtheningPresence.within)} of you, or within your shanty, do ${CLASS_PASSIVE_TUNING.strengtheningPresence.pct}% more damage`,
+    presence: CLASS_PASSIVE_TUNING.strengtheningPresence,
+  },
 } satisfies Record<string, PassiveDef>;
 
 /** A passive only a class gives (CLASS_PASSIVES). */
@@ -134,6 +147,10 @@ export const PASSIVE_POOLS: PassivePools = {
   druid: [
     { id: "symbiosis", level: 5 },
     { id: "schooling", level: 5 },
+  ],
+  bard: [
+    { id: "quick_with_a_tune", level: 5 },
+    { id: "strengthening_presence", level: 5 },
   ],
 };
 

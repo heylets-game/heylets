@@ -11,9 +11,10 @@ import { GROUND } from "./surfaces";
 import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
 import { CONDITION_INFO, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
-import { songDamagePct } from "./song";
+import { shantyOf, shantyRadius, songDamagePct } from "./song";
+import { passiveDefs } from "../classpassives";
 import type { Condition, GroundPower, Landed, RollMod, Rolled, SurfaceKind, Unit, ZoneEvent, ZoneState } from "./types";
-import type { HexPos } from "@heylets/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { dashes, spreadOf, type AbilitySpec } from "./spec";
 import type { Lean } from "./geometry";
 import type { Poi } from "../map";
@@ -180,7 +181,7 @@ export const rollDamage = (ctx: Ctx, unit: Unit, dice: RollRange, also: RollMod[
 
 /**
  * What the moment adds to a unit's damage as a share of what it comes to (a percentage each, a short name each, shown
- * with the roll): a Lively Shanty (song.ts songDamagePct), and Rallied (Hornpipe), by its percentage, never less than
+ * with the roll): a Lively Shanty (song.ts songDamagePct), a Strengthening Presence (presenceOn), and Rallied (Hornpipe), by its percentage, never less than
  * RALLY.atLeast. Only those there are. What is the user's own (a hero's stat and weapon) is in the range already.
  * Either side's (decision R7), though nothing gives an enemy any of them today.
  */
@@ -188,9 +189,29 @@ export function damageShares(state: ZoneState, unit: Unit): Share[] {
   const out: Share[] = [];
   const song = songDamagePct(state, unit);
   if (song) out.push({ name: "Lively Shanty", pct: song });
+  const presence = presenceOn(state, unit);
+  if (presence) out.push(presence);
   const rally = unit.conditions.find((c) => c.kind === "rallied");
   if (rally) out.push({ name: "Rallied", pct: rally.amount ?? RALLY.pct, atLeast: RALLY.atLeast });
   return out;
+}
+
+/**
+ * The most a holder of a presence (PassiveDef `presence`: Strengthening Presence) gives `unit` to its damage: a holder
+ * of its side standing, `unit` itself too, within `within` hexes of it or within the shanty it sings. Not added up.
+ */
+function presenceOn(state: Pick<ZoneState, "units">, unit: Unit): Share | undefined {
+  let best: Share | undefined;
+  for (const holder of state.units) {
+    if (holder.side !== unit.side || holder.down) continue;
+    const song = shantyOf(holder);
+    const gap = hexDistance(holder.pos, unit.pos);
+    for (const d of passiveDefs(holder.passives)) {
+      const p = d.presence;
+      if (p && gap <= Math.max(p.within, song ? shantyRadius(song) : 0) && p.pct > (best?.pct ?? 0)) best = { name: d.name, pct: p.pct };
+    }
+  }
+  return best;
 }
 
 /** `n` raised by each of `shares`, as addShares raises a roll: for a range shown before it is rolled, and a blow on a crate. */

@@ -282,6 +282,17 @@ export interface PassiveDef {
    */
   allyBeside?: { summons: boolean };
   /**
+   * As the holder comes into a fight, they do this effect of the first of their abilities that has one, free and with
+   * no cooldown: `shanty`, a shanty struck up as that ability grows it (zone/zone.ts enter). Only `shanty` so far; another
+   * effect kind needs its own line there.
+   */
+  opensWith?: "shanty";
+  /**
+   * The holder and every ally standing within `within` hexes of them, or within the shanty they sing, do `pct`% more
+   * damage, of what they roll: the most any holder in reach gives, not added up (zone/numbers.ts damageShares).
+   */
+  presence?: { pct: number; within: number };
+  /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.
    */

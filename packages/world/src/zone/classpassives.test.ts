@@ -7,6 +7,7 @@ import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import { makeRng } from "../rng";
 import { attackContext, attackRoll, auraSaves, damage, defenceOf, grownBy, regrow, saveRoll, type Ctx } from "./engine";
 import { tacticFor } from "./abilityscale";
+import { damageShares } from "./numbers";
 import { effectOf } from "./spec";
 import { abilityArea, resolveAbility } from "./combat";
 import type { Unit, ZoneEvent, ZoneState } from "./types";
@@ -305,5 +306,62 @@ describe("Schooling", () => {
     // Nothing for a creature the holder did not call, or once the caller lets it go.
     ann.passives = [];
     expect(schooled(state, turtle, b2)).toBe(false);
+  });
+});
+
+describe("Quick with a Tune", () => {
+  /** Ann, a Bard, with these abilities; a wolf to fight. */
+  function start(abilities: string[], passives: Unit["passives"]) {
+    let state = board();
+    const ann = standHero(state, "ann", at(3, 6), { classId: "bard", level: 5, abilities, items: {} });
+    ann.passives = passives;
+    standEnemy(state, "wolf", at(9, 6));
+    const events: ZoneEvent[] = [];
+    state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } }, events);
+    return { ann: got(state.units.find((u) => u.id === "ann")), events };
+  }
+  const songs = (u: Unit) => u.conditions.filter((c) => c.kind.endsWith("_shanty")).map((c) => c.kind);
+
+  it("starts the fight singing the first shanty of the holder's abilities, free and with no cooldown", () => {
+    const { ann, events } = start(["dissonance", "dour_shanty", "lively_shanty"], ["quick_with_a_tune"]);
+    expect(songs(ann)).toEqual(["dour_shanty"]);
+    expect(ann.cooldowns.dour_shanty ?? 0).toBe(0);
+    expect(events.some((e) => e.t === "used" && e.id === "ann" && e.what === "dour_shanty")).toBe(true);
+    expect(songs(start(["lively_shanty"], ["quick_with_a_tune"]).ann)).toEqual(["lively_shanty"]);
+  });
+
+  it("nothing without a shanty, or without it", () => {
+    expect(songs(start(["dissonance"], ["quick_with_a_tune"]).ann)).toEqual([]);
+    expect(songs(start(["dour_shanty"], []).ann)).toEqual([]);
+  });
+});
+
+describe("Strengthening Presence", () => {
+  function party() {
+    const state = board();
+    const bard = (id: string, pos: HexPos) => standHero(state, id, pos, { classId: "bard", level: 5, abilities: ["dissonance"], items: {} });
+    const ann = bard("ann", at(5, 6));
+    ann.passives = ["strengthening_presence"];
+    return { state, ann, bo: bard("bo", at(7, 6)), cy: bard("cy", at(9, 6)), b1: foe(state, "b1", at(6, 7)) };
+  }
+  const presence = (state: ZoneState, u: Unit) => damageShares(state, u).filter((s) => s.name === "Strengthening Presence").map((s) => s.pct);
+
+  it("the holder and every ally within 2 hexes do 10% more damage, not foes", () => {
+    const { state, ann, bo, cy, b1 } = party();
+    expect([ann, bo, cy, b1].map((u) => presence(state, u))).toEqual([[10], [10], [], []]);
+    // Not added up, however many hold it.
+    bo.passives = ["strengthening_presence"];
+    expect(presence(state, bo)).toEqual([10]);
+    // Nothing from a holder who is down.
+    bo.passives = [];
+    ann.down = true;
+    expect(presence(state, bo)).toEqual([]);
+  });
+
+  it("reaches as far as the holder's shanty does", () => {
+    const { state, ann, cy } = party();
+    expect(presence(state, cy)).toEqual([]);
+    ann.conditions.push({ kind: "dour_shanty", rounds: 4, joined: ["x", "y"] });
+    expect(presence(state, cy)).toEqual([10]);
   });
 });

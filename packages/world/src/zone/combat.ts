@@ -1316,6 +1316,15 @@ export function chartCourse(ctx: Ctx, unit: Unit): void {
   }
 }
 
+/** `user` strikes up a shanty (a `shanty` effect, as their ability grew it). One at a time: the new one starts afresh, nobody joined yet. */
+export function strikeUp(ctx: Ctx, user: Unit, e: Extract<Effect, { kind: "shanty" }>): void {
+  for (const kind of SHANTIES) removeCondition(user, kind);
+  addCondition(ctx, user, e.shanty, SHANTY.rounds);
+  Object.assign(shantyOf(user)!, { joined: [], joinedOwn: [], surge: 0 });
+  if (e.song) carry(user, e.shanty, e.song);
+  retune(ctx);
+}
+
 /**
  * After a shanty is struck up or widened: whoever it now reaches is no longer Slowed under a Wind-god's Shanty, and
  * whoever is mid-turn gets whatever movement for each AP it now owes them (Budget.song is what it has given this turn).
@@ -1721,12 +1730,7 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       carry(who, "coral_armor", { defence: e.defence, thorns: e.thorns });
       return;
     case "shanty":
-      // One shanty at a time: the new one starts afresh, nobody joined yet.
-      for (const kind of SHANTIES) removeCondition(user, kind);
-      addCondition(ctx, user, e.shanty, SHANTY.rounds);
-      Object.assign(shantyOf(user)!, { joined: [], joinedOwn: [], surge: 0 });
-      if (e.song) carry(user, e.shanty, e.song);
-      retune(ctx);
+      strikeUp(ctx, user, e);
       return;
     case "aura":
       addCondition(ctx, user, e.condition, e.rounds, e.heal);
