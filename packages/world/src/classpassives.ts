@@ -32,6 +32,8 @@ export const CLASS_PASSIVE_TUNING = {
   mobile: 1,
   /** Evasive Maneuvers: what the holder gets to Defence and to saves against a blow of opportunity. */
   evasiveManeuvers: { defence: 2, saves: 2 },
+  /** Symbiosis: the share of a heal the holder's healing abilities give someone else that heals the holder, in percent. */
+  symbiosis: 50,
   /** Holy Strikes: how far from the holder the ally it heals may be, and the heal, grown with Vitality and (less) Wisdom. */
   holyStrikes: { within: 3, heal: { base: 1, by: ["vit", "wis"], weighted: true } },
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
@@ -73,6 +75,17 @@ export const CLASS_PASSIVES = {
     name: "Evasive Maneuvers",
     blurb: `+${CLASS_PASSIVE_TUNING.evasiveManeuvers.defence} Defence and +${CLASS_PASSIVE_TUNING.evasiveManeuvers.saves} to saves against blows of opportunity`,
     vsOpportunity: CLASS_PASSIVE_TUNING.evasiveManeuvers,
+  },
+  // Druid, level 5.
+  symbiosis: {
+    name: "Symbiosis",
+    blurb: `Your healing abilities heal you too, for ${CLASS_PASSIVE_TUNING.symbiosis === 50 ? "half" : `${CLASS_PASSIVE_TUNING.symbiosis}%`} of the largest heal they give someone else, when they don't heal you. Their heals that come again each turn do the same`,
+    healsBack: { pct: CLASS_PASSIVE_TUNING.symbiosis },
+  },
+  schooling: {
+    name: "Schooling",
+    blurb: "You and the creatures you summon have advantage on attacks while an ally stands beside the one attacking",
+    allyBeside: { summons: true },
   },
 } satisfies Record<string, PassiveDef>;
 
@@ -117,6 +130,10 @@ export const PASSIVE_POOLS: PassivePools = {
   rogue: [
     { id: "mobile", level: 5 },
     { id: "evasive_maneuvers", level: 5 },
+  ],
+  druid: [
+    { id: "symbiosis", level: 5 },
+    { id: "schooling", level: 5 },
   ],
 };
 

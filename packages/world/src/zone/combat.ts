@@ -9,7 +9,7 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
@@ -1580,7 +1580,13 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
   const wasUnseen = unseen(user);
   // Rallied (Hornpipe): the next ability that does harm gets the bonus, on everything it strikes, and uses it up.
   const rallied = has(user, "rallied") && n.harms;
+  // The heals it gives, noted as they go for what its user holds that heals them back (PassiveDef `healsBack`).
+  const outer = ctx.mending;
+  ctx.mending = { by: user.id, most: 0, self: false };
   const landed = reachAndLand(ctx, user, spec, n, aim, wasUnseen);
+  const mended = ctx.mending;
+  ctx.mending = outer;
+  if (!mended.self) healBack(ctx, user, mended.most);
   const self = effectOf(spec, "self");
   if (landed && self && !user.down) inflict(ctx, user, self.inflict, user);
   const stride = effectOf(spec, "stride");

@@ -5,10 +5,10 @@ import type { HexPos } from "@heylets/core";
 import { at, flatBoard, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import { makeRng } from "../rng";
-import { attackRoll, auraSaves, damage, defenceOf, grownBy, saveRoll, type Ctx } from "./engine";
+import { attackContext, attackRoll, auraSaves, damage, defenceOf, grownBy, regrow, saveRoll, type Ctx } from "./engine";
 import { tacticFor } from "./abilityscale";
 import { effectOf } from "./spec";
-import { resolveAbility } from "./combat";
+import { abilityArea, resolveAbility } from "./combat";
 import type { Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
@@ -195,5 +195,115 @@ describe("Evasive Maneuvers", () => {
     const save = saveRoll(ctx, ann, 15, "Resist", { by: b1.id });
     expect(save.bonus).toBe(plain.bonus + 2);
     expect(save.mods).toContainEqual({ name: "Evasive Maneuvers", n: 2 });
+  });
+});
+
+/** `x`, which the test needs there. */
+const got = <T>(x: T | undefined): T => {
+  expect(x).toBeDefined();
+  return x!;
+};
+
+describe("Symbiosis", () => {
+  /** Ann, a Druid, holds it; bo and cy are hurt, beside her. */
+  function party() {
+    const state = board();
+    const druid = (id: string, pos: HexPos) => standHero(state, id, pos, { classId: "druid", level: 5, abilities: ["restore", "revitalizing_splash"], items: {} });
+    const ann = druid("ann", at(5, 6));
+    ann.passives = ["symbiosis"];
+    const bo = druid("bo", at(6, 6));
+    const cy = druid("cy", at(7, 6));
+    for (const u of [ann, bo, cy]) Object.assign(u, { hp: 1, maxHp: 200 });
+    return { state, ann, bo, cy };
+  }
+  const heals = (ctx: Ctx) => ctx.events.filter((e): e is Extract<ZoneEvent, { t: "heal" }> => e.t === "heal");
+  const backs = (ctx: Ctx) => heals(ctx).filter((e) => e.what === "symbiosis");
+
+  it("heals the holder half of what their healing ability rolled for someone else", () => {
+    const { state, ann, bo } = party();
+    const ctx = fighting(state);
+    resolveAbility(ctx, ann, "restore", { target: bo.id });
+    const given = got(heals(ctx).find((e) => e.target === "bo" && e.what === "restore"));
+    expect(backs(ctx).map((e) => [e.target, e.amount])).toEqual([["ann", Math.max(1, Math.round(given.dice!.total / 2))]]);
+  });
+
+  it("gives nothing for a heal of the holder's own, nor without it", () => {
+    const { state, ann, bo } = party();
+    const ctx = fighting(state);
+    resolveAbility(ctx, ann, "restore", { target: ann.id });
+    expect(backs(ctx)).toEqual([]);
+    ann.passives = [];
+    resolveAbility(ctx, ann, "restore", { target: bo.id });
+    expect(backs(ctx)).toEqual([]);
+  });
+
+  it("once a use, of the largest heal, and nothing for a use that heals the holder too", () => {
+    const { state, ann, bo, cy } = party();
+    const area = abilityArea(state, ann, "revitalizing_splash", bo.pos);
+    expect(area.length).toBeGreaterThan(1);
+    // Bo and cy in the splash, ann outside it.
+    ann.pos = at(1, 2);
+    cy.pos = got(area.find((p) => p.q !== bo.pos.q || p.r !== bo.pos.r));
+    let ctx = fighting(state);
+    resolveAbility(ctx, ann, "revitalizing_splash", { at: bo.pos });
+    const given = heals(ctx).filter((e) => e.what === "revitalizing_splash");
+    expect(given.map((e) => e.target).sort()).toEqual(["bo", "cy"]);
+    const most = Math.max(...given.map((e) => e.dice!.total));
+    expect(backs(ctx).map((e) => e.amount)).toEqual([Math.max(1, Math.round(most / 2))]);
+    // Ann in it too: nothing back.
+    ann.pos = cy.pos;
+    cy.pos = at(12, 2);
+    ann.cooldowns = {};
+    ctx = fighting(state);
+    resolveAbility(ctx, ann, "revitalizing_splash", { at: bo.pos });
+    expect(heals(ctx).some((e) => e.target === "ann" && e.what === "revitalizing_splash")).toBe(true);
+    expect(backs(ctx)).toEqual([]);
+  });
+
+  it("each heal that comes again on someone else heals the holder half of it", () => {
+    const { state, ann, bo } = party();
+    bo.conditions.push({ kind: "rejuvenating", rounds: 1, amount: 10, by: ann.id });
+    ann.conditions.push({ kind: "rejuvenating", rounds: 1, amount: 10, by: ann.id });
+    const ctx = fighting(state);
+    regrow(ctx, bo);
+    const tick = got(heals(ctx).find((e) => e.target === "bo" && e.what === "rejuvenate"));
+    expect(backs(ctx).map((e) => [e.target, e.amount])).toEqual([["ann", Math.max(1, Math.round(tick.dice!.total / 2))]]);
+    // Her own comes back to her with nothing more.
+    regrow(ctx, ann);
+    expect(backs(ctx)).toHaveLength(1);
+  });
+});
+
+describe("Schooling", () => {
+  function party() {
+    const state = board();
+    const ann = standHero(state, "ann", at(5, 6), { classId: "druid", level: 5, abilities: ["thornlash"], items: {} });
+    ann.passives = ["schooling"];
+    const turtle = standHero(state, "turtle", at(9, 6), { classId: "druid", level: 5, abilities: ["turtle_bite"], items: {} });
+    turtle.summon = { by: ann.id };
+    const b1 = foe(state, "b1", at(5, 7));
+    const b2 = foe(state, "b2", at(9, 7));
+    return { state, ann, turtle, b1, b2 };
+  }
+  const schooled = (state: ZoneState, attacker: Unit, target: Unit) => attackContext(state, attacker, target, { melee: true }).advWhy.includes("Schooling");
+
+  it("advantage for the holder while an ally stands beside them", () => {
+    const { state, ann, turtle, b1 } = party();
+    expect(schooled(state, ann, b1)).toBe(false);
+    turtle.pos = at(4, 6);
+    expect(schooled(state, ann, b1)).toBe(true);
+    // An ally down is no help.
+    turtle.down = true;
+    expect(schooled(state, ann, b1)).toBe(false);
+  });
+
+  it("advantage for what the holder calls while an ally stands beside it, not beside the holder", () => {
+    const { state, ann, turtle, b2 } = party();
+    expect(schooled(state, turtle, b2)).toBe(false);
+    ann.pos = at(10, 6);
+    expect(schooled(state, turtle, b2)).toBe(true);
+    // Nothing for a creature the holder did not call, or once the caller lets it go.
+    ann.passives = [];
+    expect(schooled(state, turtle, b2)).toBe(false);
   });
 });

@@ -271,6 +271,17 @@ export interface PassiveDef {
   /** What the holder gets against a blow of opportunity: to their Defence and to their saves (zone/engine.ts attackRoll, saveRoll). */
   vsOpportunity?: { defence: number; saves: number };
   /**
+   * The holder heals `pct`% of what their healing abilities give others (zone/engine.ts heal, combat.ts useAbility): of
+   * the largest heal rolled for anyone else each use, and nothing for a use that heals the holder too; of each heal one
+   * of them brings back later (Aqueous Regeneration's, Rejuvenate's second) on anyone else, as it comes.
+   */
+  healsBack?: { pct: number };
+  /**
+   * Advantage on the holder's attacks while an ally of theirs stands beside them; with `summons`, on the attacks of the
+   * creatures they call too, each while an ally stands beside it (zone/engine.ts attackContext).
+   */
+  allyBeside?: { summons: boolean };
+  /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.
    */

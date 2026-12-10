@@ -67,6 +67,11 @@ export interface Ctx {
   reacted?: Set<string>;
   /** The id of whoever is striking a blow of opportunity now (combat.ts provoke): what their gear makes of it (TraitDef `opportunity`). */
   reaction?: string;
+  /**
+   * Set while a unit uses an ability (combat.ts useAbility): the largest heal it has given anyone else with it so far,
+   * and whether it has healed its user, for what the user holds that heals them back after (PassiveDef `healsBack`).
+   */
+  mending?: { by: string; most: number; self: boolean };
 }
 
 export const has = (unit: Unit, kind: Condition): boolean => unit.conditions.some((c) => c.kind === kind);
@@ -820,9 +825,29 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
     react(ctx, mender, "mended_ally", target);
     if (healer && ABILITIES[opts.what]) react(ctx, healer, "healed_ally", target);
   }
+  // A heal of an ability's, for what its healer holds that heals them back (PassiveDef `healsBack`: Symbiosis): in a use
+  // of it, noted for the end of the use (healBack); any other (one that comes again each turn), paid back now.
+  if (mender && ABILITIES[opts.what] && amount > 0) {
+    const using = ctx.mending?.by === mender.id ? ctx.mending : undefined;
+    if (using && mender.id === target.id) using.self = true;
+    else if (using) using.most = Math.max(using.most, amount);
+    else if (mender.id !== target.id) healBack(ctx, mender, amount);
+  }
   // It stacks: added to whatever shield they have already.
   if (shieldOn > 0) addShield(ctx, target, shieldOn, [{ name: GEAR_PASSIVES.hard_shell.name, n: shieldOn }]);
   return healed;
+}
+
+/**
+ * `healer` heals themselves the share they hold of `amount`, a heal of an ability of theirs given to someone else
+ * (PassiveDef `healsBack`: Symbiosis), named for what gives it. Nothing for one who holds none, or is down.
+ */
+export function healBack(ctx: Ctx, healer: Unit, amount: number): void {
+  if (healer.down || amount <= 0) return;
+  for (const [id, d] of (healer.passives ?? []).map((p) => [p, passiveDef(p)] as const)) {
+    // As a heal of no one's, so nothing the healer holds adds to it, or heals them back again.
+    if (d?.healsBack) heal(ctx, healer, Math.max(1, Math.round((amount * d.healsBack.pct) / 100)), { actor: null, what: id });
+  }
 }
 
 /** What the gear of a healer leaves on anyone of theirs they have just healed, themselves too: Heartwood, Coral Ward, Rousing Air. */
@@ -892,11 +917,17 @@ export interface AttackContext {
   notes: string[];
 }
 
+/** What the one who called `unit` into the fight holds (PassiveDef), if it was called (Unit `summon`) and they are still on the board. */
+const summonerDefs = (state: ZoneState, unit: Unit) => {
+  const by = unit.summon?.by;
+  return by ? passiveDefs(state.units.find((u) => u.id === by)?.passives) : [];
+};
+
 /**
  * What bears on an attack besides the attacker's skill.
  *
  * Advantage: the target is Exposed or Stunned, or Prone and struck in melee; a pack
- * animal has one of its own beside the target; the attacker is Unseen. Disadvantage: the attacker is Poisoned or Fumbling, carries the Black Spot or a Red Sky, is
+ * animal has one of its own beside the target; the attacker is Unseen; an ally is beside one who holds Schooling (or whose caller does). Disadvantage: the attacker is Poisoned or Fumbling, carries the Black Spot or a Red Sky, is
  * shooting with an enemy beside them (or on their own hex), or is shooting at something Prone. Shots also get +2 from
  * higher ground, -2 from lower, and -2 at a target standing among trees. A blow by hand down a ladder gets
  * +2, and one struck up it -2.
@@ -918,6 +949,11 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (!opts.harmless) for (const [kind, spur] of spursOn(attacker)) if (spur.advantage) adv(CONDITION_INFO[kind].name, `you are ${CONDITION_INFO[kind].name}`);
   if (has(target, "guiding_light") && target.side !== attacker.side) adv("Guiding Light", "the target is lit by Guiding Light");
   if (holds(attacker, "flanking") && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, target) <= 1)) adv("Flanking", "an ally of yours is beside the target");
+  // An ally beside the attacker, for what it holds, or its caller holds for the creatures they call (PassiveDef `allyBeside`: Schooling).
+  const schooled = [...passiveDefs(attacker.passives), ...summonerDefs(state, attacker).filter((d) => d.allyBeside?.summons)].filter((d) => d.allyBeside);
+  if (schooled.length > 0 && state.units.some((u) => u.side === attacker.side && u.id !== attacker.id && !u.down && gap(u, attacker) <= 1)) {
+    for (const name of new Set(schooled.map((d) => d.name))) adv(name, "an ally is beside you");
+  }
   if (attacker.side === "enemy" && ENEMY_KIT[attacker.kind]?.pack && state.units.some((u) => u.id !== attacker.id && u.side === "enemy" && !u.down && gap(u, target) <= 1)) adv("Pack", "the pack is on the target");
   for (const t of firstRollTraits(state, attacker, "attack")) adv(TRAITS[t].name, `your first attack this turn (${TRAITS[t].name})`);
   for (const t of firstRollTraits(state, target, "attacked")) dis(TRAITS[t].name, `the first attack against the target this round (${TRAITS[t].name})`);

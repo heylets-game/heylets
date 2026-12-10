@@ -5,7 +5,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 ## Combat
 
 - Fill the class passive pools (`PASSIVE_POOLS`, `CLASS_PASSIVES` in `packages/world/src/classpassives.ts`): two
-  options per class at levels 5, 10, 15 and 20, written as `PassiveDef`s. Done: Paladin, Mage and Rogue level 5. Check the Logbook's
+  options per class at levels 5, 10, 15 and 20, written as `PassiveDef`s. Done: Paladin, Mage, Rogue and Druid level 5. Check the Logbook's
   "Class passives" section in the browser (it was built with tests only).
 - A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
   passive loadout, so a class passive's `extras` don't show there.
