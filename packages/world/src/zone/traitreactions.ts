@@ -120,7 +120,7 @@ function act(ctx: Ctx, unit: Unit, src: Source, deed: TraitDeed, them?: Unit): v
     case "save_or": {
       if (!them || them.down) return;
       const roll = saveRoll(ctx, them, saveDcOf(unit), src.name, { against: deed.effect, by: unit.id });
-      if (!roll.ok) addCondition(ctx, them, deed.effect, deed.turns, n);
+      if (!roll.ok) addCondition(ctx, them, deed.effect, deed.turns, n > 0 ? n : undefined);
       return;
     }
     case "push":

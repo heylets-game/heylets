@@ -9,6 +9,8 @@ import { attackContext, attackRoll, auraSaves, damage, defenceOf, grownBy, regro
 import { tacticFor } from "./abilityscale";
 import { damageShares } from "./numbers";
 import { effectOf } from "./spec";
+import { GUIDING_LIGHT } from "./kit";
+import { lightSources } from "./light";
 import { abilityArea, resolveAbility } from "./combat";
 import type { Unit, ZoneEvent, ZoneState } from "./types";
 
@@ -363,5 +365,81 @@ describe("Strengthening Presence", () => {
     expect(presence(state, cy)).toEqual([]);
     ann.conditions.push({ kind: "dour_shanty", rounds: 4, joined: ["x", "y"] });
     expect(presence(state, cy)).toEqual([10]);
+  });
+});
+
+describe("Light of Rebuke", () => {
+  const lit = (u: Unit) => u.conditions.some((c) => c.kind === "guiding_light");
+  const rebukes = (ctx: Ctx) => ctx.events.flatMap((e) => (e.t === "roll" && e.roll.kind === "save" && e.roll.label === "Light of Rebuke" ? [e.roll] : []));
+
+  it("lasts as long as Guiding Light always does", () => {
+    expect(CLASS_PASSIVE_TUNING.lightOfRebuke).toBe(GUIDING_LIGHT.rounds);
+  });
+
+  it("an enemy that damages the holder saves or is lit with Guiding Light", () => {
+    let failed = 0;
+    let saved = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const state = board();
+      const ann = hero(state, "ann", at(5, 6));
+      ann.passives = ["light_of_rebuke"];
+      const b1 = foe(state, "b1", at(9, 6));
+      const ctx = fighting(state, seed);
+      damage(ctx, ann, 1, { actor: "b1", what: "attack" });
+      const [roll, more] = rebukes(ctx);
+      expect(more).toBeUndefined();
+      expect(roll?.id).toBe("b1");
+      expect(lit(b1)).toBe(!roll?.ok);
+      if (lit(b1)) failed++;
+      else saved++;
+    }
+    expect(failed).toBeGreaterThan(0);
+    expect(saved).toBeGreaterThan(0);
+  });
+
+  it("asks nothing of an ally that hurts the holder, nor of anyone when someone else is hurt", () => {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    ann.passives = ["light_of_rebuke"];
+    const bo = hero(state, "bo", at(6, 6));
+    foe(state, "b1", at(9, 6));
+    const ctx = fighting(state);
+    damage(ctx, ann, 1, { actor: "bo", what: "attack" });
+    damage(ctx, bo, 1, { actor: "b1", what: "attack" });
+    expect(rebukes(ctx)).toEqual([]);
+  });
+});
+
+describe("Bright Beacons", () => {
+  function party() {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    ann.passives = ["bright_beacons"];
+    const b1 = foe(state, "b1", at(9, 6));
+    const b2 = foe(state, "b2", at(9, 8));
+    b1.conditions.push({ kind: "guiding_light", rounds: 3 });
+    return { state, ann, b1, b2 };
+  }
+  const save = (ctx: Ctx, u: Unit) => saveRoll(ctx, u, 10, "test", { by: "ann" });
+
+  it("an enemy lit by Guiding Light makes every save with disadvantage while the holder stands", () => {
+    const { state, ann, b1, b2 } = party();
+    const ctx = fighting(state);
+    const roll = save(ctx, b1);
+    expect(roll.adv).toBe(-1);
+    expect(roll.advWhy).toContain("Bright Beacons");
+    expect(save(ctx, b2).adv).toBe(0);
+    ann.down = true;
+    expect(save(ctx, b1).adv).toBe(0);
+  });
+
+  it("an enemy lit by Guiding Light glows a hex round it in the dark", () => {
+    const { state, ann, b1, b2 } = party();
+    state.options.biome = "caves";
+    const glows = (u: Unit) => lightSources(state).some((s) => s.at.q === u.pos.q && s.at.r === u.pos.r && s.radius === CLASS_PASSIVE_TUNING.brightBeacons);
+    expect(glows(b1)).toBe(true);
+    expect(glows(b2)).toBe(false);
+    ann.passives = [];
+    expect(glows(b1)).toBe(false);
   });
 });

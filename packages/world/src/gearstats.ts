@@ -210,7 +210,8 @@ export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" 
  * - `heal_share`: `pct` of the healed one's max HP, to its wearer or to every ally in the fight.
  * - `push`: every one of the other side beside its wearer is knocked back `hexes`.
  * - `heal_spare_ap`: `n` healing to its wearer for each AP they have left past `over` (grown with tier, not rolled).
- * - `save_or`: them saves against its wearer's save DC, or has `effect` for `turns` turns, at `n` (Reeling: `n` AP less).
+ * - `save_or`: them saves against its wearer's save DC, or has `effect` for `turns` turns, at `n` (Reeling: `n` AP less;
+ *   Guiding Light takes no strength).
  */
 export type TraitDeed =
   | { kind: "uses"; to: "self" | "them" | "allies"; condition: "inspired" | "fumbling" }
@@ -219,7 +220,7 @@ export type TraitDeed =
   | { kind: "heal_share"; to: "self" | "allies"; pct: number }
   | { kind: "push"; to: "foes_beside"; hexes: number }
   | { kind: "heal_spare_ap"; over: number }
-  | { kind: "save_or"; effect: "reeling"; turns: number };
+  | { kind: "save_or"; effect: "reeling" | "guiding_light"; turns: number };
 
 /** A heal to the `low_ally` (TraitDeed) passes over an ally with this share of their max HP or more, while there is anyone else. */
 export const LOW_ALLY_SHARE = 0.9;

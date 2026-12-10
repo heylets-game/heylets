@@ -281,6 +281,19 @@ export function dreadOver(state: ZoneState, unit: Unit): string | null {
   return null;
 }
 
+/**
+ * The passives of `unit`'s foes standing in the fight that give it disadvantage on saves for a condition it has
+ * (PassiveDef `foesWith` `saves`: Bright Beacons), by name, each once.
+ */
+export function markedBy(state: ZoneState, unit: Unit): string[] {
+  const names = new Set<string>();
+  for (const u of state.units) {
+    if (u.side === unit.side || u.down || !inFight(state, u.id)) continue;
+    for (const d of passiveDefs(u.passives)) if (d.foesWith?.saves === "disadvantage" && has(unit, d.foesWith.condition)) names.add(d.name);
+  }
+  return [...names];
+}
+
 /** The conditions that count as wounds, for abilities that grow with them. */
 export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened"];
 
@@ -1126,7 +1139,7 @@ export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "fren
  */
 export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string | readonly string[]; advantage?: readonly string[]; against?: Condition; by?: string } = {}): Roll {
   // Within a Terror Aura of the other side's, every save is made with disadvantage.
-  const worse = [...(typeof opts.disadvantage === "string" ? [opts.disadvantage] : (opts.disadvantage ?? [])), dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
+  const worse = [...(typeof opts.disadvantage === "string" ? [opts.disadvantage] : (opts.disadvantage ?? [])), dreadOver(ctx.state, unit), ...markedBy(ctx.state, unit)].filter((w): w is string => !!w);
   const against = opts.against;
   const better = [...(opts.advantage ?? [])];
   if (against) better.push(...GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name));

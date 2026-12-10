@@ -38,6 +38,10 @@ export const CLASS_PASSIVE_TUNING = {
   strengtheningPresence: { within: 2, pct: 10 },
   /** Holy Strikes: how far from the holder the ally it heals may be, and the heal, grown with Vitality and (less) Wisdom. */
   holyStrikes: { within: 3, heal: { base: 1, by: ["vit", "wis"], weighted: true } },
+  /** Light of Rebuke: the turns of Guiding Light an enemy that damages the holder is lit with if it fails its save (as long as it always lasts: zone/kit.ts GUIDING_LIGHT). */
+  lightOfRebuke: 3,
+  /** Bright Beacons: the hexes of light every enemy lit by Guiding Light gives off in the dark. */
+  brightBeacons: 1,
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
@@ -100,6 +104,17 @@ export const CLASS_PASSIVES = {
     blurb: `You and every ally within ${hexes(CLASS_PASSIVE_TUNING.strengtheningPresence.within)} of you, or within your shanty, do ${CLASS_PASSIVE_TUNING.strengtheningPresence.pct}% more damage`,
     presence: CLASS_PASSIVE_TUNING.strengtheningPresence,
   },
+  // Sage, level 5.
+  light_of_rebuke: {
+    name: "Light of Rebuke",
+    blurb: `An enemy that damages you must save against your save DC or be lit with Guiding Light for ${CLASS_PASSIVE_TUNING.lightOfRebuke} turns: every attack on it has advantage`,
+    reactions: [{ on: "hurt_by", does: [{ kind: "save_or", effect: "guiding_light", turns: CLASS_PASSIVE_TUNING.lightOfRebuke }] }],
+  },
+  bright_beacons: {
+    name: "Bright Beacons",
+    blurb: `Enemies lit by Guiding Light glow, lighting ${hexes(CLASS_PASSIVE_TUNING.brightBeacons)} round them in the dark, and make every save with disadvantage`,
+    foesWith: { condition: "guiding_light", light: CLASS_PASSIVE_TUNING.brightBeacons, saves: "disadvantage" },
+  },
 } satisfies Record<string, PassiveDef>;
 
 /** A passive only a class gives (CLASS_PASSIVES). */
@@ -151,6 +166,10 @@ export const PASSIVE_POOLS: PassivePools = {
   bard: [
     { id: "quick_with_a_tune", level: 5 },
     { id: "strengthening_presence", level: 5 },
+  ],
+  sage: [
+    { id: "light_of_rebuke", level: 5 },
+    { id: "bright_beacons", level: 5 },
   ],
 };
 
