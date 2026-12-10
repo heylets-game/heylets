@@ -27,7 +27,8 @@ import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, Smuggl
  * - `ally`: one friend (or yourself). No roll.
  * - `self`: yourself.
  */
-export type Shape = "single" | "adjacent" | "arc" | "cone" | "chain" | "blast" | "burst" | "line" | "ally" | "self";
+/** `unit`: anyone but its user, ally or enemy, in range and in sight; what it does is for them, with no roll (Bait and Switch). */
+export type Shape = "single" | "adjacent" | "arc" | "cone" | "chain" | "blast" | "burst" | "line" | "ally" | "unit" | "self";
 
 /**
  * Action Points (AP): every unit gets AP_TURN at the start of its turn, on top of what it saved (AP_MAX at most), and spends
@@ -284,6 +285,8 @@ export const PICKPOCKET_GOLD = 3.1;
 export const PICKPOCKET_GROWTH = 0.016;
 export const ROUTE_RANGE = 3;
 export const RETREAT_RANGE = 4;
+/** Bait and Switch: how far off the ally or enemy may be. */
+export const SWITCH_RANGE = 6;
 /** Sneak: everyone beside the Rogue goes Unseen with them, for this many of their turns. */
 export const SNEAK = { range: 1, rounds: 3 };
 /** Contraband (each of them): how many of its thing it slips into one pack (the user's or an ally's), and for how many of its holder's turns they are good. */
@@ -479,6 +482,8 @@ export const TACTICS: Record<string, Tactic> = {
     ],
   }),
   tactical_retreat: melee({ cooldown: 3, scales: [growsWith("damage", "dex")], effects: [{ kind: "blink", range: RETREAT_RANGE }] }),
+  // An ally: the two trade places. An enemy: its user is beside them, on the open hex nearest where it stood.
+  bait_and_switch: { cost: 2, reach: "spell", range: SWITCH_RANGE, shape: "unit", cooldown: 3, effects: [{ kind: "swap", side: "own" }, { kind: "beside", side: "foe" }] },
   contraband: contraband("fire"),
   contraband_poison: contraband("poison"),
   contraband_healing: contraband("healing"),

@@ -44,6 +44,8 @@ export type Reach =
   | { kind: "self" }
   /** One of its user's side (`range` away at most), or its user if none is named: what it does is for them. */
   | { kind: "ally"; range: number }
+  /** Anyone but its user, of either side (`range` away at most): what it does is for them, with no roll. */
+  | { kind: "one"; range: number }
   /** Every ally of its user standing in the fight within `range`, itself left out: heard round corners, needing no line (alliesReached). */
   | { kind: "allies"; range: number }
   /** One target, `range` away at most: by hand if `melee`, after a leap to beside them first if `leap`. */
@@ -90,6 +92,9 @@ export type Landing =
 /** Something an ability does, besides its damage and what it leaves (both Numbers'). */
 /** What moving someone by force grows with: one stat, or several, each point of one counting for its weight (combat.ts forceDamage). */
 export type MovedBy = StatKey | Partial<Record<StatKey, number>>;
+
+/** Whose side one an effect is for is on, from its user's: their `own`, or a `foe`. */
+export type SideOf = "own" | "foe";
 
 export type Effect =
   /** Left on its user once it has landed (AbilityDef `selfEffect`). */
@@ -160,6 +165,10 @@ export type Effect =
   | { kind: "curse"; condition: "drowning_curse" | "black_spot"; rounds: number }
   /** Its user blinks to the hex aimed at once it is done, landed or not, if they can stand there. */
   | { kind: "blink"; range: number; carry?: boolean }
+  /** Its user and the one it is for trade places, drawing no blows (combat.ts swapPlaces); only one of `side`, if it says. */
+  | { kind: "swap"; side?: SideOf }
+  /** Its user blinks to the open hex beside the one it is for nearest where it stood (combat.ts besideSpot); only one of `side`, if it says. */
+  | { kind: "beside"; side?: SideOf }
   /** Healed by `hp` at tier 1 (grown: Numbers `heals`), rolled for each. */
   | { kind: "heal"; hp: number }
   /** Frenzied for `attacks` attacks. */
@@ -260,7 +269,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
-  "push", "launch", "pull", "steal", "inspire", "curse", "blink",
+  "push", "launch", "pull", "steal", "inspire", "curse", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind",
   "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
@@ -331,6 +340,8 @@ export function reachOfTactic(t: Tactic): Reach {
       return { kind: "spread", spread: aimSpread(t), catches: "foes" };
     case "ally":
       return { kind: "ally", range: t.range };
+    case "unit":
+      return { kind: "one", range: t.range };
   }
   return { kind: "self" };
 }

@@ -162,13 +162,14 @@ export function heroClass(id: string): HeroClass | undefined {
 
 // ---------- abilities ----------
 
-export type AbilityTarget = "enemy" | "all_enemies" | "ally" | "self";
+/** `unit`: one other, of either side (Bait and Switch). */
+export type AbilityTarget = "enemy" | "all_enemies" | "ally" | "unit" | "self";
 
 /**
- * Whether an ability can be used only in a fight: one aimed at the user or an ally. Out of one, a hero's abilities are
+ * Whether an ability can be used only in a fight: one aimed at the user, an ally, or either side. Out of one, a hero's abilities are
  * the ones aimed at enemies, and using one starts the fight.
  */
-export const onlyInFights = (def: Pick<AbilityDef, "target">): boolean => def.target === "self" || def.target === "ally";
+export const onlyInFights = (def: Pick<AbilityDef, "target">): boolean => def.target === "self" || def.target === "ally" || def.target === "unit";
 
 /**
  * What a hit is made of, where it is more than a blow: fire (a torch, a fire bomb, Burning, burning ground) or ice
@@ -345,6 +346,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   sneak: { id: "sneak", name: "Sneak", target: "self", blurb: "You and every ally beside you go Unseen for 3 turns: enemies cannot attack you. Using an ability gives you away, but the roll to hit with it has advantage." },
   pickpocket: { id: "pickpocket", name: "Pickpocket", stat: "dex", target: "enemy", damage: 3.5, blurb: "A cut and a quick hand: about as much gold as an enemy carries, more with Dexterity and Agility, once an enemy. Used Unseen it is no cut, just the gold, and you stay Unseen." },
   tactical_retreat: { id: "tactical_retreat", name: "Tactical Retreat", stat: "dex", target: "enemy", damage: 7, blurb: "A heavy blow, and then you are gone if you like: to a hex up to 4 off, over anything between, drawing no blows." },
+  bait_and_switch: { id: "bait_and_switch", name: "Bait and Switch", target: "unit", blurb: "Pick an ally or an enemy up to 6 off, in sight. An ally: you trade places with them. An enemy: you are on the open hex beside them nearest you. Nobody draws a blow on the way." },
   contraband: { id: "contraband", name: "Contraband: Fire Bomb", stat: "dex", target: "ally", blurb: "Buy a fire bomb, off the books, and slip it to an ally or to yourself. Throw it within 3 turns, or it is gone. It costs gold, more with your Dexterity and Agility." },
   contraband_poison: { id: "contraband_poison", name: "Contraband: Poison Flask", stat: "dex", target: "ally", blurb: "Buy a poison flask, off the books, and slip it to an ally or to yourself. Throw it within 3 turns, or it is gone. It costs gold, more with your Dexterity and Agility." },
   contraband_healing: { id: "contraband_healing", name: "Contraband: Healing Potion", stat: "dex", target: "ally", blurb: "Buy a healing potion, off the books, and slip it to an ally or to yourself. Drink or throw it within 3 turns, or it is gone. It costs gold, more with your Dexterity and Agility." },

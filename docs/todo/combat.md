@@ -13,6 +13,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Check the Mage's ice abilities in the browser (built 2026-12-10 with typechecks only, tests written but not run):
   the Snowstorm's falling snow and its blows played as the weather's, the three new icons, Sleet's lob and ice, Ice
   Armor's ward, and the Resolute condition's badge and text.
+- Check the Rogue's Bait and Switch in the browser (built 2026-12-10 with typechecks and its own tests only): aiming at
+  an ally or an enemy (green or red, with the hex you would end up on in violet), the swap's two puffs, its icon,
+  and a click on a hex an ally and an enemy share.
 - A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
   passive loadout, so a class passive's `extras` don't show there.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.

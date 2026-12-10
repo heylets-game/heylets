@@ -624,6 +624,16 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(1, 1, 3, 3, C.steel);
     p.r(1, 4, 1, 1, C.gold);
   },
+  /** Bait and Switch: two arrows chasing round each other, one place for the other. */
+  "act-switch": (p) => {
+    p.r(3, 4, 9, 2, p.accent);
+    p.r(2, 5, 1, 3, p.accent);
+    spans(p, p.accent, [[1, 11, 11], [2, 11, 12], [3, 11, 13], [4, 11, 14], [5, 11, 14], [6, 11, 13], [7, 11, 12], [8, 11, 11]]);
+    p.r(4, 10, 9, 2, K.light);
+    p.r(13, 8, 1, 3, K.light);
+    spans(p, K.light, [[7, 4, 4], [8, 3, 4], [9, 2, 4], [10, 1, 4], [11, 1, 4], [12, 2, 4], [13, 3, 4], [14, 4, 4]]);
+    p.r(5, 12, 8, 1, p.shade);
+  },
   /** Contraband: Fire Bomb: a crate with a bomb in it, its fuse already lit. */
   "act-contraband": (p) => {
     spans(p, C.iron, [[3, 6, 10], [4, 5, 11], [5, 5, 11], [6, 5, 11]]);

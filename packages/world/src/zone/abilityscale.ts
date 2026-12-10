@@ -246,7 +246,7 @@ function movesHeld(unit: Partial<Pick<Unit, "passives">>, tactic: Tactic): Tacti
 }
 
 /** The shapes aimed at a target or a hex some way off: what Long Shot reaches further with. One from the user (a line, a cone, a burst) is not. */
-const AIMED_OFF: ReadonlySet<Tactic["shape"]> = new Set(["single", "chain", "blast", "ally"]);
+const AIMED_OFF: ReadonlySet<Tactic["shape"]> = new Set(["single", "chain", "blast", "ally", "unit"]);
 
 /**
  * How far an ability reaches for what the user holds (gear.ts GEAR_PASSIVES) and wears, past arm's length: what a

@@ -64,6 +64,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   tactical_retreat: icon("retreat", "#ff6b6b"),
   contraband: icon("contraband", "#ff8a3a"),
   contraband_poison: icon("contraband-poison", "#84cc16"),
+  bait_and_switch: icon("switch", "#a78bfa"),
   contraband_healing: icon("contraband-healing", "#e0453a"),
   // Druid
   thornlash: icon("thorn", "#ff8fb1"),

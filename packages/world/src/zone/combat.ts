@@ -20,7 +20,7 @@ import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
-import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type MovedBy, type Reach } from "./spec";
+import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type MovedBy, type Reach, type SideOf } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
@@ -691,6 +691,53 @@ export function carrySpot(state: ZoneState, unit: Unit, ally: Unit, dest: HexPos
   return open.sort((a, b) => hexDistance(a, want) - hexDistance(b, want) || a.q - b.q || a.r - b.r)[0] ?? null;
 }
 
+/** Whether an effect for one side (a `swap`'s, a `beside`'s `side`) is for `who`, as `user` sees them. One that says no side is for either. */
+const forSide = (e: { side?: SideOf } | undefined, user: Unit, who: Unit): boolean =>
+  !!e && (!e.side || (e.side === "own") === (who.side === user.side));
+
+/**
+ * Where `unit` arrives to stand beside `target` (a `beside` effect: Bait and Switch): the open hex beside any of its
+ * hexes nearest where `unit` stands, the chain it is held by allowing, and always out of harmful ground if any such
+ * hex is, however much further. Its own hex, if it is beside them already (and not on harmful ground with a safe hex
+ * free). Null if there is no room beside them.
+ */
+export function besideSpot(state: ZoneState, unit: Unit, target: Unit): HexPos | null {
+  const body = span(target);
+  const near = body.flatMap((p) => hexNeighbors(p, state.map.grid)).filter((p, i, all) => !covers(target, p) && all.findIndex((q) => sameHex(q, p)) === i);
+  const spots = near.filter((p) => sameHex(p, unit.pos) || (standable(state, p, unit) && !fetterBars(unit, unit.pos, p)));
+  const harmful = (p: HexPos) => (harms(unit, state.surfaces[posKey(p)]?.kind) ? 1 : 0);
+  return spots.sort((a, b) => harmful(a) - harmful(b) || hexDistance(unit.pos, a) - hexDistance(unit.pos, b) || a.q - b.q || a.r - b.r)[0] ?? null;
+}
+
+/**
+ * Why what `tactic` does to move its user by `target` (a `swap`, a `beside`) cannot be done, or null if it can. One
+ * with neither for `target`'s side cannot be used on them at all.
+ */
+function shiftWrong(state: ZoneState, unit: Unit, tactic: Tactic, target: Unit): string | null {
+  const swap = effectOf(tactic, "swap"), beside = effectOf(tactic, "beside");
+  if (forSide(swap, unit, target)) {
+    if (big(target)) return `${target.name} is too big to trade places with.`;
+    return fetterBars(unit, unit.pos, target.pos) || fetterBars(target, target.pos, unit.pos) ? "The chain will not reach." : null;
+  }
+  if (forSide(beside, unit, target)) {
+    const spot = besideSpot(state, unit, target);
+    if (!spot) return `There is nowhere to stand beside ${target.name}.`;
+    return sameHex(spot, unit.pos) ? `You are beside ${target.name} already.` : null;
+  }
+  if (!swap && !beside) return null;
+  return target.side === unit.side ? "Pick an enemy." : "Pick an ally.";
+}
+
+/** Two units trade places at once (a `swap` effect), crossing nothing: no blows drawn, only the ground each comes to. */
+function swapPlaces(ctx: Ctx, a: Unit, b: Unit): void {
+  const pa = a.pos, pb = b.pos;
+  a.pos = pb;
+  b.pos = pa;
+  ctx.events.push({ t: "blinked", id: a.id, from: pa, to: pb }, { t: "blinked", id: b.id, from: pb, to: pa });
+  arrive(ctx, a, pa);
+  arrive(ctx, b, pb);
+}
+
 /** Put a unit on another hex at once, crossing nothing: no blows drawn on the way, only the ground where it lands. */
 function blinkTo(ctx: Ctx, unit: Unit, to: HexPos, phase = false): void {
   if (sameHex(unit.pos, to)) return;
@@ -928,6 +975,13 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     return inReach(aim.at);
   }
   if (tactic.shape === "line" || tactic.shape === "cone") return aim.at && !sameHex(aim.at, unit.pos) ? null : "Pick a direction.";
+  // Anyone but its user, of either side (Bait and Switch): in reach and in sight, and what it does to them possible.
+  if (tactic.shape === "unit") {
+    const target = aim.target ? unitById(state, aim.target) : undefined;
+    if (!target || target.down || target.away || target.id === unit.id) return "Pick an ally or an enemy.";
+    if (unit.side === "hero" && target.side !== unit.side && !seenByHeroes(state, target)) return "It is too dark to make it out: bring a light, or get beside it.";
+    return reachUnit(target) ?? shiftWrong(state, unit, tactic, target);
+  }
   if (tactic.shape === "ally") {
     const target = aim.target ? unitById(state, aim.target) : unit;
     if (!target || target.side !== unit.side) return "Pick an ally.";
@@ -1656,7 +1710,7 @@ function forOne(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, 
 
 /** The order forOne does an ability's effects in: "leave" is what it leaves on the one it is for (Numbers `hitLeaves`). */
 const SELF_STEPS = [
-  "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink",
+  "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink", "swap", "beside",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "leave",
   "aura", "steady", "tailwind", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
 ] as const satisfies readonly (Effect["kind"] | "leave")[];
@@ -1710,6 +1764,15 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       const spot = ally ? carrySpot(state, user, ally, at!) : null;
       blinkTo(ctx, user, at!);
       if (ally && spot) blinkTo(ctx, ally, spot);
+      return;
+    }
+    // Bait and Switch: with one of the side it is for, its user trades places, or arrives beside them.
+    case "swap":
+      if (who.id !== user.id && forSide(e, user, who) && !big(who)) swapPlaces(ctx, user, who);
+      return;
+    case "beside": {
+      const spot = who.id !== user.id && forSide(e, user, who) ? besideSpot(state, user, who) : null;
+      if (spot) blinkTo(ctx, user, spot);
       return;
     }
     case "mend": {
@@ -1835,6 +1898,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       return forOne(ctx, user, spec, n, user, target, at);
     case "ally":
       return forOne(ctx, user, spec, n, target ?? user, target, at);
+    case "one":
+      return !!target && forOne(ctx, user, spec, n, target, target, at);
     case "allies": {
       // A call to its own side (a Pack Leader's Howl): every ally it reaches is Frenzied for so many attacks.
       const frenzy = effectOf(spec, "frenzy");

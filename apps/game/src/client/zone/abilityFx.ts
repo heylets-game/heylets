@@ -207,6 +207,7 @@ const ABILITY_FX: Record<string, Fx> = {
   tactical_retreat: fx("melee", "#ff6b6b"),
   contraband: fx("smuggle", "#ff8a3a"),
   contraband_poison: fx("smuggle", "#84cc16"),
+  bait_and_switch: fx("bless", "#a78bfa"),
   contraband_healing: fx("smuggle", "#e0453a"),
   stab: fx("melee", "#dfe9ff"),
   eviscerate: fx("melee", "#ff8a8a"),

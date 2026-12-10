@@ -3943,7 +3943,7 @@ describe("a second save before an effect takes hold (Inflict resist)", () => {
 });
 
 describe("the Rogue's class abilities", () => {
-  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband", "contraband_poison", "contraband_healing"];
+  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband", "contraband_poison", "contraband_healing", "bait_and_switch"];
   /**
    * A Rogue (ann) with a crewmate (bo) beside her and another (cy) further off, in a fight with a dummy far down
    * row 6. Ann's turn. `edit` changes the board first.
@@ -3975,6 +3975,61 @@ describe("the Rogue's class abilities", () => {
 
   it("are all in the Rogue's pool", () => {
     expect(poolFor("rogue").map((e) => e.id)).toEqual(ALL);
+  });
+
+  it("Bait and Switch: on an ally, the two of you trade places, for 2 AP and a cooldown of 3", () => {
+    let { state } = party();
+    const events: ZoneEvent[] = [];
+    state = must(state, use("bait_and_switch", { target: "cy" }), events);
+    expect(unit(state, "ann").pos).toEqual(at(2, 8));
+    expect(unit(state, "cy").pos).toEqual(at(5, 6));
+    expect(events.filter((e) => e.t === "blinked").map((e) => (e as { id: string }).id).sort()).toEqual(["ann", "cy"]);
+    expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 2);
+    expect(unit(state, "ann").cooldowns.bait_and_switch).toBe(3);
+  });
+
+  it("Bait and Switch: on an enemy, you arrive on the open hex beside them nearest you, drawing no blow", () => {
+    let { state } = party();
+    addFoe(state, at(6, 6), "bandit");
+    const foe = addFoe(state, at(10, 6));
+    const far = hexDistance(at(5, 6), at(10, 6));
+    const events: ZoneEvent[] = [];
+    state = must(state, use("bait_and_switch", { target: foe }), events);
+    const ann = unit(state, "ann");
+    expect(hexDistance(ann.pos, at(10, 6))).toBe(1);
+    expect(hexDistance(ann.pos, at(5, 6))).toBe(far - 1);
+    expect(unit(state, foe).pos).toEqual(at(10, 6));
+    expect(events.some((e) => e.t === "hit" || e.t === "miss")).toBe(false);
+  });
+
+  it("Bait and Switch: on an enemy, you always arrive out of harmful ground if a hex beside them is, however far round", () => {
+    let { state } = party();
+    const foe = addFoe(state, at(10, 6));
+    const round = hexNeighbors(at(10, 6), GRID).sort((a, b) => hexDistance(at(5, 6), b) - hexDistance(at(5, 6), a));
+    const safe = round[0];
+    for (const p of round.slice(1)) state.surfaces[posKey(p)] = { kind: "fire", rounds: 5, by: null };
+    state = must(state, use("bait_and_switch", { target: foe }));
+    expect(unit(state, "ann").pos).toEqual(safe);
+    // With every hex beside them burning, the nearest it is.
+    let lit = party().state;
+    const foe2 = addFoe(lit, at(10, 6));
+    for (const p of round) lit.surfaces[posKey(p)] = { kind: "fire", rounds: 5, by: null };
+    lit = must(lit, use("bait_and_switch", { target: foe2 }));
+    expect(hexDistance(unit(lit, "ann").pos, at(5, 6))).toBe(hexDistance(at(5, 6), at(10, 6)) - 1);
+  });
+
+  it("Bait and Switch: 6 hexes at most, never yourself, and only where there is room", () => {
+    const { state, dummy } = party();
+    expect(fails(state, use("bait_and_switch", { target: dummy }))).toMatch(/range/i);
+    expect(fails(state, use("bait_and_switch", { target: "ann" }))).toMatch(/ally or an enemy/);
+    const beside = party().state;
+    const near = addFoe(beside, at(6, 6));
+    expect(fails(beside, use("bait_and_switch", { target: near }))).toMatch(/beside .* already/);
+    // Ringed by its own: no room beside it.
+    const boxed = party().state;
+    const shut = addFoe(boxed, at(9, 6));
+    for (const p of hexNeighbors(at(9, 6), GRID)) addFoe(boxed, p);
+    expect(fails(boxed, use("bait_and_switch", { target: shut }))).toMatch(/nowhere to stand/);
   });
 
   it("Smuggler's Route: a Bonus action to a hex up to 3 off, through a wall, spending no movement", () => {
