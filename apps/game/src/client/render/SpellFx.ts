@@ -2949,10 +2949,12 @@ export class SpellFx {
   }
 
   /**
-   * A fire bomb slipped to someone (Contraband): a round black bomb with a sputtering fuse, tossed from `from` to `to`
-   * on a high arc (or just popped into hand when they are the same), landing with a pop of sparks.
+   * Something slipped to someone (Contraband), tossed from `from` to `to` on a high arc (or just popped into hand when
+   * they are the same). A fire bomb is a round black bomb with a sputtering fuse, landing with a pop of sparks; given
+   * `flask`, it is a flask of that colour instead, landing with a flash of it.
    */
-  bomb(from: THREE.Vector3, to: THREE.Vector3) {
+  smuggle(from: THREE.Vector3, to: THREE.Vector3, flask?: string) {
+    if (flask) return this.tossFlask(from, to, flask);
     const g = this.add(new THREE.Group());
     const ink = inkLine(new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide, transparent: true }));
     const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), new THREE.MeshLambertMaterial({ color: "#2a2730" }));
@@ -2983,6 +2985,21 @@ export class SpellFx {
       if (t < 1) return true;
       this.flash(to, AMBER, 0.8);
       this.fling(to, YELLOW, 6, { out: 1.2, up: 1.4, life: 0.4, size: 0.36 });
+      return false;
+    });
+  }
+
+  /** A flask of `color` tossed on smuggle's arc, tumbling, and a flash of its colour where it is caught. */
+  private tossFlask(from: THREE.Vector3, to: THREE.Vector3, color: string) {
+    const g = this.flask(color);
+    const time = from.distanceTo(to) < 0.3 ? 0.25 : Math.max(0.35, Math.min(0.7, from.distanceTo(to) / 7));
+    const height = 0.6 + from.distanceTo(to) * 0.2;
+    this.run([g], (age) => {
+      const t = Math.min(1, age / time);
+      g.position.copy(SpellFx.arcPoint(from, to, height, t));
+      g.rotation.z = Math.sin(t * Math.PI * 2) * 0.5;
+      if (t < 1) return true;
+      this.flash(to, color, 0.6);
       return false;
     });
   }

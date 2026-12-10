@@ -16,7 +16,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
-import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
@@ -26,7 +26,7 @@ import { HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough,
 import { seenByHeroes } from "./light";
 import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
-import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type Throwable, type Unit, type ZoneState } from "./types";
+import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type Throwable, type Unit, type UnitCondition, type ZoneState } from "./types";
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
 import { layCurse, drown } from "./drowning";
@@ -1805,9 +1805,9 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       return;
     // Into the pack of whoever it is used on: the user's own, or an ally's.
     case "smuggle":
-      addCondition(ctx, who, "contraband", e.rounds, e.bombs);
-      // The bombs are the user's, whoever throws them: their stats, their save DC and their crits.
-      carry(who, "contraband", { ...user.stats, dc: n.dc, crit: user.extras?.crit ?? 0 });
+      addCondition(ctx, who, smuggledKind(e.item), e.rounds, e.count);
+      // What is smuggled is the user's, whoever throws it: their stats, their save DC and their crits.
+      carry(who, smuggledKind(e.item), { ...user.stats, dc: n.dc, crit: user.extras?.crit ?? 0 });
       return;
   }
 }
@@ -2191,14 +2191,31 @@ function joinSong(ctx: Ctx, unit: Unit, aim: Aim, budget: Budget | null): void {
 // ---------- throwing ----------
 
 const carried = (unit: Unit, item: Throwable): number => unit.items[item] ?? 0;
-/** Fire bombs slipped into the pack by Contraband (the condition's `amount`): not the hero's own, thrown before any of theirs, and never written home. */
-const smuggled = (unit: Unit, item: Throwable): number => (item === SMUGGLED ? (unit.conditions.find((c) => c.kind === "contraband")?.amount ?? 0) : 0);
+/** What Contraband slipped into the pack of this (its Smuggled condition's `amount`): not the hero's own, used before any of theirs, and never written home. */
+const smuggled = (unit: Unit, item: Throwable): number => unit.conditions.find((c) => c.kind === smuggledKind(item))?.amount ?? 0;
+/** How many of `item` a unit has to throw or drink: its pack's own and what is smuggled in. */
+export const itemsHeld = (unit: Pick<Unit, "items" | "conditions">, item: Throwable): number => carried(unit as Unit, item) + smuggled(unit as Unit, item);
+
+/**
+ * Take one of `item` to throw or drink: a smuggled one first, else one of the pack's own. The Smuggled condition it came
+ * from, if it was one (whose `carried` numbers it is used with), else undefined.
+ */
+function takeOne(unit: Unit, item: Throwable): UnitCondition | undefined {
+  const held = unit.conditions.find((c) => c.kind === smuggledKind(item));
+  if (held && (held.amount ?? 0) > 0) {
+    held.amount! -= 1;
+    if (held.amount! <= 0) removeCondition(unit, held.kind);
+    return held;
+  }
+  unit.items[item] = carried(unit, item) - 1;
+  return undefined;
+}
 
 /** Why `unit` cannot throw this there, in words, or null if it can. */
 export function checkThrow(state: ZoneState, unit: Unit, item: Throwable, at: HexPos): string | null {
   if (!THROWABLES[item]) return "No such thing to throw.";
   // A torch already lit in the hand can be thrown with none left in the pack.
-  if (carried(unit, item) + smuggled(unit, item) <= 0 && !(THROWABLES[item].light && (unit.torch ?? 0) > 0)) return `You have no ${THROWABLES[item].name.toLowerCase()} left.`;
+  if (itemsHeld(unit, item) <= 0 && !(THROWABLES[item].light && (unit.torch ?? 0) > 0)) return `You have no ${THROWABLES[item].name.toLowerCase()} left.`;
   if (!tileAt(state.map, at)) return "Pick a hex.";
   if (hexDistance(unit.pos, at) > throwReach(unit)) return "Too far to throw.";
   return sees(state.map, unit.pos, at) ? null : "There is no clear line to it.";
@@ -2215,13 +2232,14 @@ export function checkDrink(unit: Unit, item: Throwable): string | null {
   const def = THROWABLES[item];
   if (!def) return "No such thing to drink.";
   if (!def.drink) return `A ${def.name.toLowerCase()} is not for drinking.`;
-  return carried(unit, item) > 0 ? null : `You have no ${def.name.toLowerCase()} left.`;
+  return itemsHeld(unit, item) > 0 ? null : `You have no ${def.name.toLowerCase()} left.`;
 }
 
 /** Drink something that has passed its check: all of its healing, for the drinker. */
 export function drinkItem(ctx: Ctx, unit: Unit, item: Throwable): void {
   const def = THROWABLES[item];
-  unit.items[item] = carried(unit, item) - 1;
+  // What a drink heals is the drinker's own (a share of their max HP, or its dice), so a smuggled one's numbers are not read.
+  takeOne(unit, item);
   ctx.events.push({ t: "used", id: unit.id, what: `drink:${item}`, name: def.name });
   const pct = def.drinkPct ?? def.healPct;
   if (pct) heal(ctx, unit, shareOfMax(unit, pct), { actor: unit.id, what: `drink:${item}` });
@@ -2243,23 +2261,18 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
     // The torch in the hand if one is lit, burning on for what it has left; else one from the pack, lit as it goes.
     const held = unit.torch ?? 0;
     if (held > 0) delete unit.torch;
-    else unit.items[item] = carried(unit, item) - 1;
+    else takeOne(unit, item);
     ctx.events.push({ t: "used", id: unit.id, what: `throw:${item}`, name: def.name, at });
     dropTorch(ctx, at, held > 0 ? held : TORCH_GROUND_ROUNDS, unit.id, torchGround(unit));
     return;
   }
-  const contraband = item === SMUGGLED ? unit.conditions.find((c) => c.kind === "contraband") : undefined;
-  if (contraband && (contraband.amount ?? 0) > 0) {
-    contraband.amount! -= 1;
-    if (contraband.amount! <= 0) removeCondition(unit, "contraband");
-  }
-  else unit.items[item] = carried(unit, item) - 1;
+  const contraband = takeOne(unit, item);
   ctx.events.push({ t: "used", id: unit.id, what: `throw:${item}`, name: def.name, at });
   const area = blast(ctx.state.map, at, def.radius);
   const keys = new Set(area.map(posKey));
   const inIt = ctx.state.units.filter((u) => caught(u, keys));
   // As the thrower throws it: its blast, its heal, the save against it, its crits and what stats make of how it lands
-  // (STAT_EDGES), and the ground it leaves, grown with them. A smuggled bomb is all its smuggler's, as Contraband carries them.
+  // (STAT_EDGES), and the ground it leaves, grown with them. A smuggled one is all its smuggler's, as Contraband carries them.
   const { dc: smuggledDc, crit: smuggledCrit, ...smuggledStats } = contraband?.carried ?? {};
   const smuggledBy = contraband?.carried ? { stats: { ...(unit.stats ?? {}), ...smuggledStats } as Stats, level: unit.level, extras: { ...unit.extras, crit: smuggledCrit ?? 0 } } : unit;
   const thrown = throwableFor(smuggledBy, def);

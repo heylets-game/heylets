@@ -24,6 +24,23 @@ const K = {
   paperDark: "#b8a77f",
 };
 
+/** Every Contraband's crate, over the bottom of what it smuggles: the accent is the mark stencilled on its side. */
+const crate: Art = (p) => {
+  p.r(2, 7, 12, 8, C.wood);
+  for (const y of [7, 10, 14]) p.r(2, y, 12, 1, C.bark);
+  p.r(2, 7, 1, 8, C.bark);
+  p.r(13, 7, 1, 8, C.bark);
+  p.r(6, 12, 4, 1, p.accent);
+};
+
+/** A flask standing in a Contraband's crate, full of the accent: corked, its neck and shoulders showing over the rim. */
+const crateFlask: Art = (p) => {
+  p.r(7, 1, 2, 1, C.bark);
+  p.r(7, 2, 2, 2, K.glass);
+  spans(p, K.glass, [[4, 5, 10], [5, 4, 11], [6, 4, 11]]);
+  spans(p, p.accent, [[5, 5, 10], [6, 5, 10]]);
+};
+
 export const ACTION_ART: Record<string, Art> = {
   // ---- blows ----
   "act-slash": (p) => {
@@ -568,7 +585,7 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(1, 1, 3, 3, C.steel);
     p.r(1, 4, 1, 1, C.gold);
   },
-  /** Contraband: a crate with a bomb in it, its fuse already lit. */
+  /** Contraband: Fire Bomb: a crate with a bomb in it, its fuse already lit. */
   "act-contraband": (p) => {
     spans(p, C.iron, [[3, 6, 10], [4, 5, 11], [5, 5, 11], [6, 5, 11]]);
     p.r(6, 4, 1, 1, C.steel);
@@ -576,11 +593,20 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(11, 1, 1, 1, C.bark);
     p.r(12, 0, 1, 1, p.accent);
     p.r(13, 1, 1, 1, K.flame);
-    p.r(2, 7, 12, 8, C.wood);
-    for (const y of [7, 10, 14]) p.r(2, y, 12, 1, C.bark);
-    p.r(2, 7, 1, 8, C.bark);
-    p.r(13, 7, 1, 8, C.bark);
-    p.r(6, 12, 4, 1, p.accent);
+    crate(p);
+  },
+  /** Contraband: Poison Flask: a crate with a flask of venom in it, fumes curling off the cork. */
+  "act-contraband-poison": (p) => {
+    crateFlask(p);
+    p.r(10, 1, 1, 1, p.accent);
+    p.r(11, 0, 1, 1, p.accent);
+    crate(p);
+  },
+  /** Contraband: Healing Potion: a crate with a red potion in it, catching the light. */
+  "act-contraband-healing": (p) => {
+    crateFlask(p);
+    p.r(5, 5, 1, 1, C.shine);
+    crate(p);
   },
   /** Coral Field: coral branching up off the rock. */
   "act-coral": (p) => {

@@ -8,14 +8,16 @@ describe("the apothecary's prices", () => {
     expect(ownedTier([{ slot: "ring", tier: 2 }, { slot: "ring", tier: 10 }, { slot: "boots", tier: 4 }])).toBe(7);
   });
 
-  it("start at the list and rise with tier, the fire bomb well under a Rogue's Contraband", () => {
+  it("start at the list and rise with tier, each well under a Rogue's Contraband of it", () => {
     expect(shelfPrice("healing", 1)).toBe(SHELF_PRICES.healing);
     // About what a Rogue in common gear of each tier has, measured on 2026-12-03.
-    for (const [tier, dex, agi] of [[1, 21, 17], [5, 71, 61], [10, 137, 112], [20, 270, 218], [40, 511, 425], [60, 749, 624]]) {
-      const contraband = tacticFor({ stats: { str: 0, int: 0, vit: 0, wis: 0, dex, agi }, level: 1 }, "contraband").price!.gold;
-      const share = shelfPrice("fire", tier) / contraband;
-      expect(share, `tier ${tier}`).toBeGreaterThan(0.6);
-      expect(share, `tier ${tier}`).toBeLessThan(0.8);
+    for (const [id, item] of [["contraband", "fire"], ["contraband_poison", "poison"], ["contraband_healing", "healing"]] as const) {
+      for (const [tier, dex, agi] of [[1, 21, 17], [5, 71, 61], [10, 137, 112], [20, 270, 218], [40, 511, 425], [60, 749, 624]]) {
+        const contraband = tacticFor({ stats: { str: 0, int: 0, vit: 0, wis: 0, dex, agi }, level: 1 }, id).price!.gold;
+        const share = shelfPrice(item, tier) / contraband;
+        expect(share, `${item} at tier ${tier}`).toBeGreaterThan(0.6);
+        expect(share, `${item} at tier ${tier}`).toBeLessThan(0.8);
+      }
     }
   });
 });

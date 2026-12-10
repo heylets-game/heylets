@@ -111,8 +111,10 @@ describe("how an ability grows", () => {
   });
 
   it("Contraband's price grows a share for each point of Dexterity and Agility, together", () => {
-    expect(tacticFor(hero({ dex: 0, agi: 0 }), "contraband").price).toEqual({ gold: Math.floor(CONTRABAND_PRICE) });
-    expect(tacticFor(hero({ dex: 50, agi: 50 }), "contraband").price).toEqual({ gold: Math.floor(CONTRABAND_PRICE * (1 + CONTRABAND_GROWTH * 50)) });
+    for (const [id, item] of [["contraband", "fire"], ["contraband_poison", "poison"], ["contraband_healing", "healing"]] as const) {
+      expect(tacticFor(hero({ dex: 0, agi: 0 }), id).price).toEqual({ gold: Math.floor(CONTRABAND_PRICE[item]!) });
+      expect(tacticFor(hero({ dex: 50, agi: 50 }), id).price).toEqual({ gold: Math.floor(CONTRABAND_PRICE[item]! * (1 + CONTRABAND_GROWTH * 50)) });
+    }
   });
 
   it("grows a number its own scales say nothing of as every ability's does", () => {

@@ -71,7 +71,7 @@ import {
   groundBonusText,
   WEATHER_INFO,
   THROWABLES,
-  SMUGGLED,
+  itemsHeld,
   abilityArea,
   damageRoll,
   healRoll,
@@ -1448,15 +1448,18 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             timers.current.push(
               setTimeout(() => fxs.starfire({ key: `star:${holder}`, follow: () => renderer.current?.unitHead(holder) ?? null, holding }, look.color, ev.what === "north_star"), 260),
             );
-          } else if (look.kind === "bomb") {
-            // A bomb tossed to the ally, and one popped into the user's own hand (both, if they keep both).
+          } else if (look.kind === "smuggle") {
+            // What it smuggles tossed to the ally, and one popped into the user's own hand (both, if they keep both): a
+            // fire bomb drawn as a bomb, anything else as a flask of its colour.
+            const item = effectOf(tacticOf(ev.what), "smuggle")?.item ?? "fire";
+            const flask = item === "fire" ? undefined : THROWABLES[item].color;
             const ally = ev.target && ev.target !== ev.id ? find(ev.target) : null;
             view?.bless(ev.id, ally ? point(ally.pos) : null);
             timers.current.push(
               setTimeout(() => {
                 const hand = point(user.pos, 0.9);
-                fxs.bomb(hand, hand);
-                if (ally) fxs.bomb(hand, point(ally.pos, 0.9));
+                fxs.smuggle(hand, hand, flask);
+                if (ally) fxs.smuggle(hand, point(ally.pos, 0.9), flask);
               }, 260),
             );
           } else if (look.kind === "aim") {
@@ -3288,7 +3291,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // Clicked on yourself, something drinkable is drunk and a torch is lit to hold; anywhere else it is thrown there.
       const onSelf = pos.q === act.pos.q && pos.r === act.pos.r;
       const def = THROWABLES[pick.item];
-      if (def.drink && onSelf) declare({ type: "drink", unit: act.id, item: pick.item }, (act.items[pick.item] ?? 0) > 0, { cost: ITEM_AP.drink, slot: `it:${pick.item}`, name: def.name });
+      if (def.drink && onSelf) declare({ type: "drink", unit: act.id, item: pick.item }, itemsHeld(act, pick.item) > 0, { cost: ITEM_AP.drink, slot: `it:${pick.item}`, name: def.name });
       else if (def.light && onSelf && !act.torch) declare({ type: "light", unit: act.id }, (act.items.torch ?? 0) > 0, { cost: ITEM_AP.light, slot: `it:${pick.item}` });
       else declare({ type: "throw", unit: act.id, item: pick.item, at: pos }, !checkThrow(asState(state), act, pick.item, pos), { cost: ITEM_AP.throw, slot: `it:${pick.item}`, name: def.name, toward: pos });
       setPick(null);
@@ -3511,8 +3514,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   }
   for (const item of Object.keys(ITEM_ICON) as Throwable[]) {
     const def = THROWABLES[item];
-    // A fire bomb smuggled in (Contraband) is thrown before the pack's own.
-    const have = (act.items[item] ?? 0) + (item === SMUGGLED ? (act.conditions.find((c) => c.kind === "contraband")?.amount ?? 0) : 0);
+    // What Contraband smuggled in is used before the pack's own.
+    const have = itemsHeld(act, item);
     // A torch lit in the hand can be thrown with none left in the pack.
     const held = !!def.light && (act.torch ?? 0) > 0;
     entries[`it:${item}`] = {
@@ -4087,7 +4090,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             // The bag is your own hero's: a stand-in you are playing carries its own.
             blocked: (item) =>
               act.id !== selfId ? `This is ${self?.name ?? "your hero"}'s pack. Play them to use what is in it.`
-              : (act.items[item] ?? 0) <= 0 ? "You have none left."
+              : itemsHeld(act, item) <= 0 ? "You have none left."
               : !entries[`it:${item}`]?.spent ? undefined
               : fighting && !myTurn ? "It is not your turn."
               : `You have too few AP left for it this turn (${budget?.ap ?? 0}).`,

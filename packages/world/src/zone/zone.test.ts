@@ -3814,7 +3814,7 @@ describe("the Mage's class abilities", () => {
 });
 
 describe("the Rogue's class abilities", () => {
-  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband"];
+  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband", "contraband_poison", "contraband_healing"];
   /**
    * A Rogue (ann) with a crewmate (bo) beside her and another (cy) further off, in a fight with a dummy far down
    * row 6. Ann's turn. `edit` changes the board first.
@@ -4046,24 +4046,24 @@ describe("the Rogue's class abilities", () => {
     unit(state, "ann").items.fire = 0;
     state = must(state, use("contraband", { target: "bo" }));
     expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - BONUS_AP);
-    expect(has(state, "ann", "contraband")).toBe(false);
-    expect(unit(state, "bo").conditions.find((c) => c.kind === "contraband")?.amount).toBe(CONTRABAND.bombs);
+    expect(has(state, "ann", "smuggled_fire")).toBe(false);
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "smuggled_fire")?.amount).toBe(CONTRABAND.count);
     // Bo's bomb is Ann's: it carries her stats, her save DC and her crits, to be thrown with them, whatever his are.
-    expect(unit(state, "bo").conditions.find((c) => c.kind === "contraband")?.carried).toEqual({ ...unit(state, "ann").stats, dc: HERO_ROLLS.saveDc + (unit(state, "ann").extras?.save_dc ?? 0), crit: unit(state, "ann").extras?.crit ?? 0 });
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "smuggled_fire")?.carried).toEqual({ ...unit(state, "ann").stats, dc: HERO_ROLLS.saveDc + (unit(state, "ann").extras?.save_dc ?? 0), crit: unit(state, "ann").extras?.crit ?? 0 });
     // Ann has none of her own, and none smuggled.
     state.encounter!.budgets.ann.ap = AP_MAX;
     expect(fails(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) })).toMatch(/no fire bomb/i);
     // Bo's own bomb is still in his pack after throwing the smuggled one.
     state = must(state, { type: "throw", by: "bo", unit: "bo", item: "fire", at: at(9, 7) });
     expect(unit(state, "bo").items.fire).toBe(1);
-    expect(has(state, "bo", "contraband")).toBe(false);
+    expect(has(state, "bo", "smuggled_fire")).toBe(false);
     // Not thrown, it is gone after the 3 turns that follow.
     let later = party().state;
     later = must(later, use("contraband", { target: "ann" }));
     for (let turn = 1; turn <= 3; turn++) later = nextTurn(later);
-    expect(has(later, "ann", "contraband")).toBe(true);
+    expect(has(later, "ann", "smuggled_fire")).toBe(true);
     later = nextTurn(later);
-    expect(has(later, "ann", "contraband")).toBe(false);
+    expect(has(later, "ann", "smuggled_fire")).toBe(false);
   });
 
   it("Contraband: whoever uses it owes its price, not who it goes to; a stand-in owes nothing", () => {
@@ -4080,13 +4080,47 @@ describe("the Rogue's class abilities", () => {
     let { state } = party();
     unit(state, "ann").items.fire = 0;
     state = must(state, use("contraband"));
-    expect(has(state, "bo", "contraband")).toBe(false);
+    expect(has(state, "bo", "smuggled_fire")).toBe(false);
     // Contraband takes 1 AP: plenty left to throw it.
     state.encounter!.budgets.ann.ap = AP_MAX;
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) });
-    expect(has(state, "ann", "contraband")).toBe(false);
+    expect(has(state, "ann", "smuggled_fire")).toBe(false);
     state.encounter!.budgets.ann.ap = AP_MAX;
     expect(fails(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) })).toMatch(/no fire bomb/i);
+  });
+
+  it("Contraband: Poison Flask: an ally gets a poison flask, thrown before their own, poison left with the Rogue's numbers", () => {
+    let { state } = party();
+    state = must(state, use("contraband_poison", { target: "bo" }));
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "smuggled_poison")?.amount).toBe(CONTRABAND.count);
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "smuggled_poison")?.carried).toMatchObject(unit(state, "ann").stats!);
+    const own = unit(state, "bo").items.poison ?? 0;
+    state = must(state, { type: "throw", by: "bo", unit: "bo", item: "poison", at: at(9, 7) });
+    expect(unit(state, "bo").items.poison ?? 0).toBe(own);
+    expect(has(state, "bo", "smuggled_poison")).toBe(false);
+    expect(state.surfaces[posKey(at(9, 7))]?.kind).toBe("poison");
+  });
+
+  it("Contraband: Healing Potion: one smuggled in can be drunk with none of your own, and is gone once it is", () => {
+    let { state } = party();
+    unit(state, "ann").items.healing = 0;
+    state = must(state, use("contraband_healing"));
+    expect(has(state, "ann", "smuggled_healing")).toBe(true);
+    unit(state, "ann").hp = 1;
+    state.encounter!.budgets.ann.ap = AP_MAX;
+    state = must(state, { type: "drink", by: "ann", unit: "ann", item: "healing" });
+    expect(unit(state, "ann").hp).toBeGreaterThan(1);
+    expect(has(state, "ann", "smuggled_healing")).toBe(false);
+    expect(unit(state, "ann").items.healing).toBe(0);
+    state.encounter!.budgets.ann.ap = AP_MAX;
+    expect(fails(state, { type: "drink", by: "ann", unit: "ann", item: "healing" })).toMatch(/no healing potion/i);
+  });
+
+  it("Contraband: each is priced as the apothecary prices its thing, against the fire bomb", () => {
+    const rogue = party().state;
+    const price = (id: string) => tacticFor(unit(rogue, "ann"), id).price!.gold;
+    expect(price("contraband_poison")).toBeLessThan(price("contraband_healing"));
+    expect(price("contraband_healing")).toBeLessThan(price("contraband"));
   });
 
   it("throwing gives the Unseen away too", () => {
