@@ -215,6 +215,8 @@ export type Effect =
   | { kind: "steady"; uses: number }
   /** `n` more movement for each AP, now for one mid-turn, else on their next. */
   | { kind: "tailwind"; n: number }
+  /** A shield on the one it is for, and Resolute (advantage) for `saves` of their saves (Ice Armor). */
+  | { kind: "ward"; shield: number; saves?: number }
   /** A shield on every ally within `range` of its user (itself too), more standing in water. */
   | { kind: "shieldAllies"; range: number; shield: number; water?: number; waterPct?: number }
   /** Every debuff lifted off the one it is for (engine.ts DEBUFFS). */
@@ -261,7 +263,7 @@ export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "push", "launch", "pull", "steal", "inspire", "curse", "blink",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind",
-  "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+  "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
   "self", "stride",
 ];
 const ORDER_AT = new Map(EFFECT_ORDER.map((k, i) => [k, i]));

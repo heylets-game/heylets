@@ -197,6 +197,9 @@ const ABILITY_FX: Record<string, Fx> = {
   trade_winds: fx("gust", "#d9f2e6"),
   tidal_wave: fx("wave", "#38bdf8"),
   whirlwind: fx("whirl", "#d9f2e6"),
+  snowstorm: fx("gust", "#eef7ff"),
+  sleet: fx("lob", "#bfeaff"),
+  ice_armor: fx("bless", "#bfe6ff"),
   show_the_way: fx("way", "#fff4c2"),
   smugglers_route: fx("bless", "#a78bfa"),
   sneak: fx("bless", "#b8c4d6"),
@@ -243,7 +246,7 @@ const ABILITY_FX: Record<string, Fx> = {
 };
 
 /** Guards: shown as a wall of light round whoever puts one up. */
-export const GUARDS = new Set(["block", "against_the_waves", "stand_strong", "endure", "coral_armor"]);
+export const GUARDS = new Set(["block", "against_the_waves", "stand_strong", "endure", "coral_armor", "ice_armor"]);
 /**
  * What bites back out of someone's armor at whoever lands a blow on them up close, by the name its hit is told by
  * (combat.ts thorns): shown as barbs bursting out of the one struck and into the striker (SpellFx.barbs), not swung.

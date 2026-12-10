@@ -103,6 +103,9 @@ export const AUDIO: AudioManifest = {
     "impact.shock": { files: "sfx/combat/zap_#", fallback: built("zap"), pitch: [-2, 2], reverb: -6 },
     "impact.chain_lightning": { files: "sfx/combat/zap_#", fallback: built("zap"), pitch: [-2, 2], reverb: -6 },
     "impact.lightning_strike": { files: "sfx/combat/zap_#", fallback: built("zap"), pitch: [-3, -1], reverb: -4 },
+    // The Mage's ice landing: a Snowstorm's bite as a long cold breath, Sleet as ice forming (the Rime Wraith's sounds).
+    "impact.snowstorm": { files: "sfx/combat/frost_breath_#", fallback: built("chill"), pitch: [-1, 1], reverb: -6 },
+    "impact.sleet": { files: "sfx/combat/icy_bomb_#", fallback: built("ice"), pitch: [-1, 1], reverb: -6 },
     // A critical hit, laid over the blow: a hero's flares bright and sparkles; an enemy's is a heavy sword blow, the
     // blade's shwink and a hard, dark impact, so a crit against you is felt rather than cheered.
     "impact.crit.hero": { files: "sfx/combat/crit_#", fallback: built("crit"), gainDb: -2 },

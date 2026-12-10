@@ -456,6 +456,45 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(2, 7, 11, 1, C.iron);
     for (const [x, y] of [[3, 9], [6, 10], [9, 9], [12, 10], [4, 13], [10, 13], [7, 14]] as const) p.r(x, y, 1, 2, p.accent);
   },
+  /** Snowstorm: a heavy cloud, the wind streaking under it and snowflakes blown along. */
+  "act-snowstorm": (p) => {
+    spans(p, C.iron, [[1, 5, 9], [2, 3, 11], [3, 1, 13], [4, 1, 14], [5, 2, 13]]);
+    p.r(5, 1, 4, 1, C.steel);
+    p.r(3, 2, 3, 1, C.steel);
+    p.l(1, 8, 6, 7, p.shade);
+    p.l(8, 9, 14, 8, p.shade);
+    // A flake: a plus with its middle lit.
+    const flake = (x: number, y: number) => {
+      p.r(x - 1, y, 3, 1, p.accent);
+      p.r(x, y - 1, 1, 3, p.accent);
+      p.r(x, y, 1, 1, C.shine);
+    };
+    flake(3, 11);
+    flake(8, 12);
+    flake(12, 10);
+    flake(6, 14);
+    for (const [x, y] of [[10, 14], [14, 13], [1, 14]] as const) p.r(x, y, 1, 1, p.accent);
+  },
+  /** Sleet: ice slanting down hard onto ground frozen over. */
+  "act-sleet": (p) => {
+    for (const [x, y] of [[3, 1], [8, 0], [13, 1], [5, 5], [10, 4], [1, 6], [14, 6]] as const) {
+      p.l(x, y, x - 2, y + 4, p.accent);
+      p.r(x - 2, y + 4, 1, 1, C.shine);
+    }
+    spans(p, p.accent, [[12, 2, 13], [13, 1, 14], [14, 1, 14]]);
+    p.r(3, 12, 4, 1, C.shine);
+    p.r(9, 13, 3, 1, C.shine);
+    p.r(1, 15, 14, 1, p.shade);
+  },
+  /** Ice Armor: a shield of ice, cut in facets, frost spiking off its rim. */
+  "act-ice-armor": (p) => {
+    spans(p, p.accent, [[2, 3, 12], [3, 2, 13], [4, 2, 13], [5, 2, 13], [6, 2, 13], [7, 2, 13], [8, 3, 12], [9, 3, 12], [10, 4, 11], [11, 5, 10], [12, 6, 9], [13, 7, 8]]);
+    spans(p, p.shade, [[8, 8, 12], [9, 8, 12], [10, 8, 11], [11, 8, 10], [12, 8, 9]]);
+    p.l(7, 2, 7, 13, C.shine);
+    p.l(3, 4, 7, 8, C.shine);
+    p.r(4, 3, 2, 1, C.shine);
+    for (const [x, y] of [[1, 1], [14, 1], [0, 6], [15, 6], [7, 0], [8, 15]] as const) p.r(x, y, 1, 1, p.accent);
+  },
   /** Chain Lightning: one bolt leaping from orb to orb. */
   "act-chain-lightning": (p) => {
     for (const dx of [0, 1]) {

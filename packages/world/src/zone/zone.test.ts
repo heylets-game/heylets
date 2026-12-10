@@ -8,14 +8,18 @@ import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, SUNDERED_DEFENCE, REELIN
 import { CLIMES, type Tile } from "../map";
 import { makeRng } from "../rng";
 import { FALL_DAMAGE, FIGHTS_ONLY, abilityArea, forceDamage, abilityChecks, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
-import { addCondition, addShield, addStacks, attackContext, burnOf, damage, defenceOf, saveBonus, shieldOf, shieldUnit, type Ctx } from "./engine";
+import { addCondition, addShield, addStacks, attackContext, burnOf, damage, defenceOf, inflict, saveBonus, saveRoll, shieldOf, shieldUnit, type Ctx } from "./engine";
+import { heroNumbers } from "./numbers";
+import { CLASS_PASSIVE_TUNING } from "../classpassives";
+import type { Rng } from "../rng";
+import type { Inflict } from "../content";
 import { shantyOf, shantyRadius, songsOn } from "./song";
 import { chartOf, constellationLinks } from "./stars";
 import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./gen";
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, pathIn, sameHex, seesFor, solid, stepCost, tolledReach, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
+import { ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, ICE_ARMOR, WEATHER, DROWNING, POTION_PCT, SEA_TURTLE, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, landing, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, STAT_GROWTH, statOf } from "./rules";
@@ -3598,7 +3602,7 @@ describe("the Mage's class abilities", () => {
   const healsOf = (events: ZoneEvent[], id: string) => events.filter((e) => e.t === "heal" && e.what === "soothing_rain" && e.target === id).length;
 
   it("are all in the Mage's pool", () => {
-    expect(poolFor("mage").map((e) => e.id)).toEqual(["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave", "whirlwind"]);
+    expect(poolFor("mage").map((e) => e.id)).toEqual(["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave", "whirlwind", "snowstorm", "sleet", "ice_armor"]);
   });
 
   it("Soothing Rain: a 3-hex cloud that lays water, and heals the caster's side under it as it comes, not the enemy", () => {
@@ -3810,6 +3814,131 @@ describe("the Mage's class abilities", () => {
     Object.assign(unit(state, "ann").stats!, { int: 40, dex: 20 });
     // The fall: every level past the first hurts, FALL_DAMAGE each.
     expect(forceDamage(state, FALL_DAMAGE * 2, "ann", { int: 0.7, dex: 0.3 })).toBeCloseTo(FALL_DAMAGE * 2 * (1 + STAT_GROWTH * (0.7 * 40 + 0.3 * 20)));
+  });
+
+  const savesBy = (events: ZoneEvent[], label: string, id?: string) =>
+    events.flatMap((e) => (e.t === "roll" && e.roll.kind === "save" && e.roll.label === label && (!id || e.roll.id === id) ? [e.roll] : []));
+
+  it("Snowstorm: 7 hexes of snow for 3 turns, 3 AP, that every enemy in it saves against as it is cast, and the caster's side never", () => {
+    let { state } = party(["snowstorm"]);
+    // Round (4, 6): Ann and Bo both stand in it, and so does the enemy.
+    const foe = addDummy(state, at(4, 7));
+    const events: ZoneEvent[] = [];
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "snowstorm", at: at(4, 6) }, events);
+    expect(state.weather).toHaveLength(1);
+    expect(state.weather![0]).toMatchObject({ kind: "snow", rounds: WEATHER.snow.rounds });
+    expect(state.weather![0].hexes).toHaveLength(7);
+    expect(state.weather![0].dc).toBe(HERO_ROLLS.saveDc);
+    expect(savesBy(events, "Snowstorm").map((r) => r.id)).toEqual([foe]);
+    expect(events.some((e) => e.t === "hit" && e.what === "snowstorm" && e.target !== foe)).toBe(false);
+    expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 3);
+    expect(tacticOf("snowstorm")).toMatchObject({ cost: 3, range: 5, radius: 1, cooldown: 4 });
+    expect(ABILITIES.snowstorm.element).toBe("ice");
+  });
+
+  it("Snowstorm: bites once as an enemy's turn starts in it, and once a turn for walking in, and clears after 3 rounds", () => {
+    let { state } = party(["snowstorm"]);
+    const foe = addDummy(state, at(8, 6));
+    unit(state, foe).hp = unit(state, foe).maxHp = 999;
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "snowstorm", at: at(8, 6) });
+    const turn: ZoneEvent[] = [];
+    state = nextTurn(state, turn);
+    expect(savesBy(turn, "Snowstorm", foe)).toHaveLength(1);
+    for (let round = 1; round < WEATHER.snow.rounds; round++) {
+      expect(state.weather, `round ${round}`).toHaveLength(1);
+      state = nextTurn(state);
+    }
+    expect(state.weather).toHaveLength(0);
+  });
+
+  it("Sleet: 3 hexes up to 5 off, saved against, and the ground frozen over", () => {
+    let { state } = party(["sleet"]);
+    const foes = [at(8, 6), at(9, 6)].map((p) => addDummy(state, p));
+    const events: ZoneEvent[] = [];
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "sleet", at: at(8, 6) }, events);
+    const area = abilityArea(state, unit(state, "ann"), "sleet", at(8, 6));
+    expect(area).toHaveLength(3);
+    for (const p of area) expect(state.surfaces[posKey(p)]?.kind).toBe("ice");
+    expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
+    for (const id of foes) expect(savesBy(events, "Sleet", id)).toHaveLength(1);
+    expect(tacticOf("sleet")).toMatchObject({ cost: 2, range: 5, cooldown: 3 });
+    expect(ABILITIES.sleet.damage).toBe(6);
+  });
+
+  it("Sleet and Snowstorm: a failed save asks a second, against DC 1 (2 on a critical fail), and only failing that Freezes", () => {
+    let seconds = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      let { state } = party(["sleet"]);
+      state.rng = seed;
+      const foes = [at(8, 6), at(9, 6), at(8, 7)].map((p) => addDummy(state, p));
+      for (const id of foes) unit(state, id).hp = unit(state, id).maxHp = 999;
+      const events: ZoneEvent[] = [];
+      state = must(state, { type: "use", by: "ann", unit: "ann", ability: "sleet", at: at(8, 6) }, events);
+      for (const id of foes) {
+        const [first] = savesBy(events, "Sleet", id);
+        const second = savesBy(events, "Resist Frozen", id);
+        if (!first || first.ok) {
+          expect(second).toHaveLength(0);
+          expect(has(state, id, "frozen")).toBe(false);
+          continue;
+        }
+        seconds++;
+        expect(second).toHaveLength(1);
+        expect(second[0].vs).toBe(first.kept === 1 ? 2 : 1);
+        expect(has(state, id, "frozen")).toBe(!second[0].ok);
+      }
+    }
+    expect(seconds).toBeGreaterThan(0);
+  });
+
+  it("Ice Armor: a shield of 5 or more on an ally up to 6 off, and advantage on their next save, spent on it", () => {
+    let { state } = party(["ice_armor"]);
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "ice_armor", target: "bo" });
+    const bo = unit(state, "bo");
+    expect(shieldOf(bo)).toBeGreaterThanOrEqual(ICE_ARMOR.shield);
+    expect(has(state, "bo", "resolute")).toBe(true);
+    const ctx: Ctx = { state, rng: makeRng(1), events: [], effects: [] };
+    const roll = saveRoll(ctx, bo, 10, "Test");
+    expect(roll.adv).toBe(1);
+    expect(roll.advWhy).toContain("Resolute");
+    expect(has(state, "bo", "resolute")).toBe(false);
+    expect(saveRoll(ctx, bo, 10, "Test").adv).toBe(0);
+    expect(tacticOf("ice_armor")).toMatchObject({ cost: 2, range: 6, cooldown: 3 });
+  });
+});
+
+describe("a second save before an effect takes hold (Inflict resist)", () => {
+  /** Dice that always come up `n`. */
+  const always = (n: number): Rng => ({ next: () => (n - 1) / 20, int: () => n, pick: (items) => items[0], chance: () => false, state: () => 0 });
+  function setUp(passives: string[] = []) {
+    const state = flatBoard({ rng: 1, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
+    const ann = standHero(state, "ann", at(5, 6), { classId: "mage", level: 5, abilities: ["sleet"], items: {} });
+    ann.passives = passives as Unit["passives"];
+    const foe = enemy(state, "bandit", at(5, 7));
+    inAFight(state, ann.id, foe.id);
+    return { state, ann, foe };
+  }
+
+  it("takes hold only if that save fails, asked by whoever left it, so Sheer Cold makes it harder", () => {
+    const crit = ABILITIES.sleet.bySave!.crit as Inflict;
+    for (const [passives, vs] of [[[], 2], [["sheer_cold"], 2 + CLASS_PASSIVE_TUNING.sheerCold]] as const) {
+      const { state, ann, foe } = setUp([...passives]);
+      const ctx: Ctx = { state, rng: always(1), events: [], effects: [] };
+      inflict(ctx, foe, crit, ann);
+      const roll = ctx.events.find((e) => e.t === "roll");
+      expect(roll?.t === "roll" && roll.roll.vs).toBe(vs);
+      expect(foe.conditions.some((c) => c.kind === "frozen")).toBe(true);
+    }
+    const { state, ann, foe } = setUp();
+    inflict({ state, rng: always(20), events: [], effects: [] }, foe, crit, ann);
+    expect(foe.conditions.some((c) => c.kind === "frozen")).toBe(false);
+  });
+
+  it("leaves Sheer Cold off the first save, which is against the harm, not the Frozen", () => {
+    const { state, ann } = setUp(["sheer_cold"]);
+    const n = heroNumbers(ann, ABILITIES.sleet, tacticOf("sleet"));
+    expect(n.against).toBe("frozen");
+    expect(n.asks).toBeUndefined();
   });
 });
 

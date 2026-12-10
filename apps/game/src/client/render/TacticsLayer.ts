@@ -223,7 +223,7 @@ export class TacticsLayer {
   /** Weather over the ground (zone/weather.ts): its drops or gusts, each with where it started and its kind. */
   private sky = new THREE.Group();
   private skySig = "";
-  private drift: { points: THREE.Points; base: Float32Array; floor: Float32Array }[] = [];
+  private drift: { points: THREE.Points; base: Float32Array; floor: Float32Array; snow?: boolean }[] = [];
   /** Streaks of wind over the hexes Trade Winds blows across (see streaks). */
   private winds: THREE.InstancedMesh[] = [];
   /** Cracked ground (an Earthquake's), trembling until it heaves (see cracked). */
@@ -638,7 +638,7 @@ export class TacticsLayer {
 
   /**
    * Draw the weather: a pale wash and an outline over its hexes, and rain falling on them or wind
-   * streaming across them, or (a Coral Field) branches of coral standing up out of them, or (Fortify) a wall of stone on them.
+   * streaming across them (snow blown along it, for a Snowstorm), or (a Coral Field) branches of coral standing up out of them, or (Fortify) a wall of stone on them.
    */
   setWeather(list: { kind: WeatherKind; hexes: HexPos[] }[]) {
     const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}`).join("|");
@@ -648,7 +648,7 @@ export class TacticsLayer {
     // Each wind called up blows hard over its own hexes: the grass and trees there lash about (wind.ts).
     setSqualls(
       list
-        .filter((w) => w.kind === "wind" && w.hexes.length > 0)
+        .filter((w) => (w.kind === "wind" || w.kind === "snow") && w.hexes.length > 0)
         .map((w) => {
           const pts = w.hexes.map((p) => hexToWorld(p));
           const x = pts.reduce((a, p) => a + p.x, 0) / pts.length;
@@ -688,9 +688,11 @@ export class TacticsLayer {
         this.rain(w.hexes);
         continue;
       }
-      // Streaks of air running along the wind over each hex, and motes tumbling in them.
+      // Streaks of air running along the wind over each hex, and motes tumbling in them (a Snowstorm: thick snow
+      // falling and blown along).
+      const snow = w.kind === "snow";
       this.sky.add(this.streaks(w.hexes, color));
-      const per = 8;
+      const per = snow ? 18 : 8;
       const base = new Float32Array(w.hexes.length * per * 3);
       const floor = new Float32Array(w.hexes.length * per);
       let k = 0;
@@ -709,9 +711,9 @@ export class TacticsLayer {
       }
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(base.slice(), 3));
-      const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color, size: 0.1, transparent: true, opacity: 0.8, depthWrite: false }));
+      const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: snow ? "#ffffff" : color, size: snow ? 0.13 : 0.1, transparent: true, opacity: snow ? 0.95 : 0.8, depthWrite: false }));
       this.sky.add(points);
-      this.drift.push({ points, base, floor });
+      this.drift.push({ points, base, floor, ...(snow ? { snow } : {}) });
     }
   }
 
@@ -997,12 +999,18 @@ export class TacticsLayer {
       }
       mesh.instanceMatrix.needsUpdate = true;
     }
-    for (const { points, base, floor } of this.drift) {
+    for (const { points, base, floor, snow } of this.drift) {
       const pos = points.geometry.getAttribute("position") as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
         const bx = base[i * 3];
         const phase = base[i * 3 + 1];
         const bz = base[i * 3 + 2];
+        if (snow) {
+          // Falling from well over the ground to it, blown along the wind as it comes, and starting again.
+          const fall = (clock * 0.35 + phase) % 1;
+          pos.setXYZ(i, bx + (fall - 0.5) * 0.7 + Math.sin(clock * 1.5 + i) * 0.06, floor[i] + 0.05 + (1 - fall) * 1.8, bz + Math.cos(clock * 1.3 + i) * 0.06);
+          continue;
+        }
         // Low over the ground, running along and round again.
         const run = ((clock * 0.5 + phase) % 1) - 0.5;
         pos.setXYZ(i, bx + run * 0.9, floor[i] + 0.2 + phase * 0.7 + Math.sin(clock * 2 + i) * 0.05, bz + Math.sin(clock + i) * 0.08);

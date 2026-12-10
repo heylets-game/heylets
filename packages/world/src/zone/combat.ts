@@ -1038,7 +1038,7 @@ function leaveOn(ctx: Ctx, user: Unit, n: Numbers, target: Unit, how: { hit?: La
   if (target.down) return;
   inflictAll(ctx, target, n.hitLeaves(how.hit ?? how.saved ?? "full"), user);
   if (!n.against || how.hit === "weak" || target.down || (!n.asksOutOfFight && !inPlay(ctx, target))) return;
-  const saved = how.saved ?? landing(saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { against: n.against, by: user.id }));
+  const saved = how.saved ?? landing(saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { against: n.asks, by: user.id }));
   inflictAll(ctx, target, n.saveLeaves(saved), user);
   then?.(target, saved);
 }
@@ -1071,7 +1071,7 @@ interface BlowWay {
 function landBlow(ctx: Ctx, user: Unit, n: Numbers, target: Unit, way: BlowWay): Landed {
   const saving = way.by === "save";
   const roll = saving
-    ? saveRoll(ctx, target, n.dc, n.label, { against: n.against, by: user.id, harms: n.harms })
+    ? saveRoll(ctx, target, n.dc, n.label, { against: n.asks, by: user.id, harms: n.harms })
     : attackRoll(ctx, user, target, { label: n.label, bonus: n.toHit, melee: way.melee, harms: n.harms });
   const landed = landing(roll);
   // Advantage on the roll to hit is the user's; on a save it is the target's, and adds nothing to the blow.
@@ -1106,7 +1106,7 @@ function landBlow(ctx: Ctx, user: Unit, n: Numbers, target: Unit, way: BlowWay):
  */
 function landArea(ctx: Ctx, user: Unit, n: Numbers, victims: readonly Unit[], o: { dice: Rolled; against?: boolean; more?: (victim: Unit) => RollMod[]; after?: (victim: Unit, how: Landed) => void; then?: AfterSave }): void {
   saveAgainst(ctx, victims, {
-    dc: n.dc, label: n.label, ...(o.against ? { against: n.against } : {}), dice: o.dice, blow: n.blow, more: o.more,
+    dc: n.dc, label: n.label, ...(o.against ? { against: n.asks } : {}), dice: o.dice, blow: n.blow, more: o.more,
     after: (victim, how) => {
       leaveOn(ctx, user, n, victim, { saved: how }, o.then);
       o.after?.(victim, how);
@@ -1580,10 +1580,10 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
     }
     if (unit.down || !n.against) continue;
     // Asked by the field's holder (decision C3), as every save an ability asks is.
-    const saved = landing(saveRoll(ctx, unit, n.dc, `Resist ${n.label}`, { against: n.against, by: holder.id }));
+    const saved = landing(saveRoll(ctx, unit, n.dc, `Resist ${n.label}`, { against: n.asks, by: holder.id }));
     for (const leave of n.saveLeaves(saved)) {
       const had = has(unit, leave.effect);
-      inflictAll(ctx, unit, [leave]);
+      inflictAll(ctx, unit, [leave], holder);
       const c = start && !had ? unit.conditions.find((x) => x.kind === leave.effect) : undefined;
       if (c) {
         delete c.fresh;
@@ -1658,7 +1658,7 @@ function forOne(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, 
 const SELF_STEPS = [
   "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "leave",
-  "aura", "steady", "tailwind", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+  "aura", "steady", "tailwind", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
 ] as const satisfies readonly (Effect["kind"] | "leave")[];
 
 /** One of forOne's steps. */
@@ -1780,6 +1780,10 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
         const blessing = who.conditions.find((c) => c.kind === "tailwind");
         if (blessing && state.encounter?.acting.includes(who.id)) blessing.fresh = true;
       }
+      return;
+    case "ward":
+      shieldUnit(ctx, who, e.shield);
+      if (e.saves) addUses(ctx, who, "resolute", e.saves, user);
       return;
     case "shieldAllies":
       for (const u of own(e.range)) {

@@ -6,7 +6,7 @@
 
 import { EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../content";
 import type { StatKey } from "@heylets/core";
-import { damageRange, healAmount, healRangeFor, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
+import { damageRange, firstSaveAgainst, healAmount, healRangeFor, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
 import { GROUND } from "./surfaces";
 import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
 import { CONDITION_INFO, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
@@ -35,6 +35,8 @@ export interface Numbers {
   dc: number;
   /** What a save against what it leaves keeps off, and so the stat it is made with. None: nothing it leaves is saved against. */
   against?: Condition;
+  /** What that save is made as against, for what passives and gear make of it: `against`, unless what it leaves asks a second save of its own (Inflict `resist`). */
+  asks?: Condition;
   /** What it leaves with no save, by how it landed (`targetEffect`, `byHit`). */
   hitLeaves(landed: Landed): Inflict[];
   /** What it leaves by how a save against it came out (`saveOr`, `bySave`). */
@@ -88,6 +90,7 @@ export const heroNumbers = (unit: Unit, def: AbilityDef, tactic: Tactic): Number
   toHit: HERO_ROLLS.toHit + (tactic.toHit ?? 0),
   dc: saveDcOf(unit),
   against: savesAgainst(def.saveOr, def.bySave),
+  asks: firstSaveAgainst(def.saveOr, def.bySave),
   hitLeaves: (landed) => hitLeaves(unit, def, landed),
   saveLeaves: (landed) => saveLeaves(unit, def, landed),
   asksOutOfFight: true,
@@ -108,6 +111,7 @@ export const enemyNumbers = (enemy: Unit, strike: EnemyStrike): Numbers => ({
   toHit: strike.potency,
   dc: strikeDc(strike),
   against: savesAgainst(strike.saveOr, strike.bySave),
+  asks: firstSaveAgainst(strike.saveOr, strike.bySave),
   hitLeaves: (landed) => leavesOn(undefined, strike.byHit, landed),
   saveLeaves: (landed) => leavesOn(strike.saveOr, strike.bySave, landed),
   asksOutOfFight: false,

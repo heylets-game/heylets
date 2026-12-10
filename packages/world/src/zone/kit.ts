@@ -139,6 +139,9 @@ const spell = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2
 const guard = (): Tactic => ({ cost: 1, reach: "spell", range: 0, shape: "self" });
 const mend = (range: number, extra: Partial<Tactic> = {}): Tactic => ({ cost: 2, reach: "spell", range, shape: "ally", ...extra });
 
+/** Ice Armor: a shield of `shield` (grown by the Mage's Intelligence) on the one it is for, and Resolute for `saves` of their saves. */
+export const ICE_ARMOR = { shield: 5, saves: 1 };
+
 /** Whirlwind: those it throws up come down within `range` hexes of its middle, from a fall of `levels` levels. */
 export const WHIRLWIND = { range: 3, levels: 2 };
 
@@ -176,6 +179,9 @@ export const WEATHER = {
   wind: { rounds: 3 },
   // Coral Field: cuts and Slows the other side, once a turn, as one starts a turn in it or walks into it on its turn.
   coral: { rounds: 4, damage: 1 },
+  // Snowstorm: ice damage to the other side, once a turn, as one starts a turn in it or walks into it on its turn,
+  // saved against (`save`) for a weak hit; a failed save leaves what the ability's `bySave` says (a chance of Frozen).
+  snow: { rounds: 3, damage: 2, save: true },
   // Fortify: a wall, standing where it was raised.
   wall: { rounds: FORTIFY.rounds },
   // An Earthquake's cracked ground: it heaves as its maker's next turn begins, and is gone (weather.ts quakeAtTurn).
@@ -443,6 +449,10 @@ export const TACTICS: Record<string, Tactic> = {
     effects: [{ kind: "launch", range: WHIRLWIND.range, levels: WHIRLWIND.levels, by: { int: 0.7, dex: 0.3 } }],
   }),
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "sweep" }, { kind: "ground", surface: "water", rounds: 2 }] }),
+  // Its harm is the weather's (WEATHER.snow), grown with Intelligence as a blow of its would be (weather.ts makeWeather).
+  snowstorm: spell(5, { cost: 3, shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("damage", "int")], effects: [{ kind: "weather", weather: "snow" }] }),
+  sleet: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "ground", surface: "ice", rounds: 3 }] }),
+  ice_armor: mend(6, { cooldown: 3, scales: [growsWith("ward.shield", "int")], effects: [{ kind: "ward", shield: ICE_ARMOR.shield, saves: ICE_ARMOR.saves }] }),
   // Rogue
   // Rogue class abilities
   smugglers_route: { cost: 1, reach: "spell", range: ROUTE_RANGE, shape: "self", cooldown: 4, effects: [{ kind: "blink", range: ROUTE_RANGE, carry: true }] },
@@ -683,6 +693,8 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   // Its stack is the attack it is kept for: it does not run down with the turns, only with the attack (engine.ts SPURS).
   heartwood: { name: "Heartwood", blurb: "Its next attack does more damage. Kept until it attacks or the fight ends.", color: "#c99a5b" },
   coral_ward: { name: "Coral Ward", blurb: "+1 Defence and +1 to saves, until the turn of the one who healed it comes round.", color: "#ff9e8a" },
+  // Its stacks are the saves left: they do not run down with the turns, only with the saves.
+  resolute: { name: "Resolute", blurb: "Each of its next saves, one for each stack, has advantage. Gone when the fight ends.", color: "#bfe6ff" },
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -727,6 +739,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   fettered: (c) => `Chained to a spot: it cannot go more than ${plural(c.amount ?? 1, "hex", "hexes")} from it by its own doing, for ${plural(c.rounds, "more turn")}.`,
   fumbling: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit is", "rolls to hit is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   inspired: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
+  resolute: (c) => `${nextOf(c.amount ?? c.rounds, "save has", "saves has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   lucky: (c) => `A coin in the town well: ${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit, one for each coin, has")} advantage.`,
   healing_aura: (c) => `At the start of each of its turns, it and every ally within ${plural(AURAS.range, "hex", "hexes")} heal ${rangeText(rangeFor(c.amount ?? AURAS.heal))}.`,
   frenzied: (c) => `Driven on by a howl: ${nextOf(c.amount ?? c.rounds, "attack has", "attacks has")} advantage, and every one that draws blood leaves a stack of Bleeding.`,

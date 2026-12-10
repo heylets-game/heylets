@@ -340,6 +340,16 @@ export function leavesOn(usual: Inflict | undefined, by: ByLanding | undefined, 
 export const savesAgainst = (usual: Inflict | undefined, by: ByLanding | undefined): Inflict["effect"] | undefined =>
   (usual ?? (["full", "crit", "weak"] as const).flatMap((l) => [by?.[l] ?? []].flat())[0])?.effect;
 
+/**
+ * What the first save against this is made as against, for what the saver's gear and the asker's passives make of a
+ * save against a condition: what savesAgainst says, unless that has a second save of its own (Inflict `resist`), which is
+ * the one made against it. Undefined: against nothing in particular.
+ */
+export function firstSaveAgainst(usual: Inflict | undefined, by: ByLanding | undefined): Inflict["effect"] | undefined {
+  const first = usual ?? (["full", "crit", "weak"] as const).flatMap((l) => [by?.[l] ?? []].flat())[0];
+  return first && "resist" in first && first.resist !== undefined ? undefined : first?.effect;
+}
+
 /** What `unit`'s ability leaves on a target whose save came out as `landed`, grown (`saveOr`, `bySave`). */
 export const saveLeaves = (unit: Pick<Unit, "stats" | "level">, def: AbilityDef, landed: Landed): Inflict[] =>
   leavesOn(def.saveOr, def.bySave, landed).map((on) => grownInflict(unit, def.id, on, "save_or"));

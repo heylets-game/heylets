@@ -234,13 +234,17 @@ export function countDown(unit: Unit): void {
 
 /**
  * Leave an ability's effect on a unit: stacks of a stacking one or a spent one (SPENT), or any other for the turns it
- * says. `by`: who leaves it, for what their gear makes of it (addUses).
+ * says. `by`: who leaves it, for what their gear makes of it (addUses), and who asks for its second save (Inflict
+ * `resist`): one made keeps it off.
  */
 export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
   const stacks = "stacks" in what ? (what.stacks ?? 1) : 1;
   if (isStacking(what.effect)) addStacks(ctx, unit, what.effect, stacks, { tick: "tick" in what ? what.tick : undefined });
   else if (isSpent(what.effect)) addUses(ctx, unit, what.effect, stacks, by);
-  else if ("turns" in what) addCondition(ctx, unit, what.effect, what.turns, what.amount);
+  else if ("turns" in what) {
+    if (what.resist !== undefined && !unit.down && takesHold(ctx, unit, what.effect) && saveRoll(ctx, unit, what.resist, `Resist ${CONDITION_INFO[what.effect].name}`, { against: what.effect, by: by?.id }).ok) return;
+    addCondition(ctx, unit, what.effect, what.turns, what.amount);
+  }
 }
 
 /**
@@ -1212,7 +1216,7 @@ export function spendLuck(ctx: Ctx, unit: Unit): void {
  * spent by blows. What each has left is its `amount`, shown as stacks, never as turns (usesLeft). All but Lucky go when
  * the fight does, as every condition does (leaveFight: zone.ts settle, and flee for one who gets away).
  */
-export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood", "mighty"]);
+export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood", "mighty", "resolute"]);
 
 /**
  * Roll a save against a difficulty and say so. `disadvantage`: it is made with disadvantage, for this reason (a short
@@ -1233,6 +1237,11 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
   const better = [...(opts.advantage ?? [])];
   if (against) better.push(...GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name));
   better.push(...firstSave(ctx.state, unit));
+  // Resolute (Ice Armor): this save has advantage, and a stack of it is spent on it.
+  if (has(unit, "resolute")) {
+    better.push(CONDITION_INFO.resolute.name);
+    spendUse(ctx, unit, "resolute");
+  }
   // What the gear of whoever asked for it makes of it: the first save each round against their abilities (Spellcraft),
   // and one against their blow of opportunity (No Escape).
   const asker = opts.by ? ctx.state.units.find((u) => u.id === opts.by && u.side !== unit.side) : undefined;

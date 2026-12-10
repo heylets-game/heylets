@@ -1635,7 +1635,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const what = blowName(ev.what);
         // How this blow gets there: thrown or struck all at once (the picture is already playing), flown, or dealt by hand.
         const mine = use && use.id === ev.actor ? use : null;
-        // Coral cutting whoever is in it or strikes it is the coral's doing, not a blow by whoever grew it: the victim
+        // Weather (a Coral Field, a Snowstorm) hurting whoever is in it, or coral armor cutting whoever strikes it, is the
+        // weather's or the coral's doing, not a blow by whoever made it: the victim
         // flinches, and nobody swings (when the field is first grown, the cast's own look plays as usual).
         // And the shock of a blow on someone beside them (a Club Smash's pulse) is that one blow's doing: they are
         // jolted as it reaches them, and it is not swung again for each.
@@ -1649,7 +1650,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // What a trait of the striker's gear does of itself (Riposte, Arc of Lightning: TraitDef `reactions`) is not swung
         // at: whoever it reaches just flinches. Thorns has barbs of its own (BARBS).
         const traitHit = Object.hasOwn(TRAITS, ev.what) && !BARBS[ev.what];
-        const passive = (!mine && (ev.what === "coral_field" || ev.what === "coral_armor")) || fielded || traitHit || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
+        const passive = (!mine && (!!effectOf(tacticOf(ev.what), "weather") || ev.what === "coral_armor")) || fielded || traitHit || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
         // Barbs out of armor (Barnacle Mail's Thorns) bite back at whoever struck its wearer: they burst out of the
         // wearer into the striker, and the wearer does not swing.
         const barbed = hit && !mine && ev.actor && ev.actor !== ev.target ? BARBS[ev.what] : undefined;

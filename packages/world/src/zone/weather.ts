@@ -2,19 +2,20 @@
 // fight, acting on whoever is in it. Soothing Rain heals the caster's side
 // and keeps its hexes under water; Trade Winds speed the caster's side and
 // slow the other; a Coral Field cuts and slows the other side, and lets the
-// caster's walk through untouched; a wall (Fortify) stands on its hexes, and
+// caster's walk through untouched; a Snowstorm hurts the other side, saved
+// against, and may leave it Frozen; a wall (Fortify) stands on its hexes, and
 // nobody passes it (geometry.ts blockerAt). What is laid on the ground (surfaces.ts) is the ground's
 // business; weather hangs over it, and puts water down where it rains.
 //
 // It acts on a unit as the weather is made, as the unit's turn starts in it,
 // and as the unit steps (or is pushed) into it on its own turn. Rain heals a
-// unit, and coral cuts one, at most once a turn, however often it goes in and out.
+// unit, and coral and snow hurt one, at most once a turn, however often it goes in and out.
 //
 // A quake (a Guardian's Earthquake) is ground left cracked and shaking: it does nothing to whoever walks on it,
 // but as its maker's next turn begins it heaves once, hard, under everyone on it, and is gone (quakeAtTurn).
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
-import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, type Ctx } from "./engine";
+import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, saveDcOf, type Ctx } from "./engine";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
 import { FORTIFY, WEATHER } from "./kit";
 import { grownRange, leavesOn } from "./abilityscale";
@@ -22,13 +23,14 @@ import { tileAt } from "../map";
 import { rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { placeSurface } from "./surfaces";
 import type { Unit, Weather, WeatherKind, ZoneState } from "./types";
-import type { Inflict } from "../content";
+import { ABILITIES, type Inflict } from "../content";
 
 /** Each weather as the player sees it. */
 export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; color: string }> = {
   rain: { name: "Soothing Rain", blurb: "Lays water, and heals the caster's side as each starts a turn in it or first walks in on a turn.", color: "#8fd3ff" },
   wind: { name: "Trade Winds", blurb: "The caster's side is Hasted in it, the other side Slowed.", color: "#d9f2e6" },
   coral: { name: "Coral Field", blurb: "Harmless to the caster's side. The other side is cut and Slowed, once a turn, as each starts a turn in it or walks into it.", color: "#ff7f6e" },
+  snow: { name: "Snowstorm", blurb: "Harmless to the caster's side. The other side saves against ice damage, once a turn, as each starts a turn in it or walks into it, and one that fails may be Frozen.", color: "#eef7ff" },
   wall: { name: "Fortification", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${FORTIFY.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
@@ -103,6 +105,19 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number): void {
     addCondition(ctx, unit, "slowed", 1);
     return;
   }
+  if (w.kind === "snow") {
+    // Snow and wind reach what flies as well as what walks.
+    if (friend || w.touched[unit.id] === turn) return;
+    w.touched[unit.id] = turn;
+    const what = w.ability ?? "snowstorm";
+    const def = ABILITIES[what];
+    const maker = ctx.state.units.find((u) => u.id === w.by);
+    saveAgainst(ctx, [unit], {
+      dc: w.dc ?? 10, label: def?.name ?? WEATHER_INFO.snow.name, dice: rollShown(ctx.rng, w.damage ?? rangeFor(WEATHER.snow.damage)), blow: { actor: w.by, what },
+      after: (victim, landed) => inflictAll(ctx, victim, leavesOn(def?.saveOr, def?.bySave, landed), maker),
+    });
+    return;
+  }
   // The winds last as long as the turn they are felt in: out of them, a unit is back to its own pace.
   const kind = friend ? "hasted" : "slowed";
   const had = unit.conditions.some((c) => c.kind === kind);
@@ -121,9 +136,11 @@ const turnOf = (state: ZoneState, unit: Unit) => (state.encounter && inFight(sta
 export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string): void {
   const state = ctx.state;
   const w: Weather = { kind, hexes, rounds: WEATHER[kind].rounds, fresh: true, by: by.id, side: by.side, touched: {} };
-  const made = WEATHER[kind] as { heal?: number; damage?: number };
+  const made = WEATHER[kind] as { heal?: number; damage?: number; save?: boolean };
   if (made.heal && ability) w.heal = grownRange(by, ability, "heal", made.heal);
   if (made.damage && ability) w.damage = grownRange(by, ability, "damage", made.damage);
+  if (ability) w.ability = ability;
+  if (made.save) w.dc = saveDcOf(by);
   state.weather = [...(state.weather ?? []), w];
   ctx.events.push({ t: "weather", kind, hexes, by: by.id });
   if (kind === "rain") wetGround(ctx, w);
@@ -151,7 +168,7 @@ export function enterWeather(ctx: Ctx, unit: Unit, flush?: () => void): void {
   for (const w of ctx.state.weather ?? []) {
     if (!inside(w, unit)) continue;
     // The winds do nothing out of a fight: there is no pace to change. Nor does coral: it is for a fight.
-    if ((w.kind === "wind" || w.kind === "coral") && !fighting) continue;
+    if ((w.kind === "wind" || w.kind === "coral" || w.kind === "snow") && !fighting) continue;
     weatherOn(ctx, w, unit, turnOf(ctx.state, unit));
   }
   if (flush && ctx.events.length > mark) {

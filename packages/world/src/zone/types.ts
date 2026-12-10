@@ -37,7 +37,7 @@ export type Side = "hero" | "enemy";
 export const FIELD_KINDS = ["slowing_field", "blizzard_aura"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward";
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute";
 
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
 export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty";
@@ -155,7 +155,7 @@ export interface Unit {
 }
 
 /** What a spell can leave hanging over (or standing on) some hexes (weather.ts). A wall (Fortify) is one too: nobody passes it. */
-export type WeatherKind = "rain" | "wind" | "coral" | "wall" | "quake";
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "wall" | "quake";
 
 export interface Weather {
   kind: WeatherKind;
@@ -167,12 +167,16 @@ export interface Weather {
   /** Who made it, and their side: the side it helps. */
   by: string;
   side: Side;
-  /** Rain and coral: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
+  /** Rain, coral and snow: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
   touched: Record<string, number>;
   /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownRange). Its WEATHER heal when not set. */
   heal?: RollRange;
   /** A weather that hurts (coral): what it hurts with, as its maker grew it. Its WEATHER damage when not set. */
   damage?: RollRange;
+  /** The ability that made it: what its harm is told as, and (a weather saved against) what a failed save leaves (its `saveOr`, `bySave`). */
+  ability?: string;
+  /** A weather saved against (WEATHER `save`: a Snowstorm): the DC of the save, its maker's as they made it. A save made takes a weak hit. */
+  dc?: number;
   /**
    * A quake: the shaking still to come as its maker's next turn begins (weather.ts quakeAtTurn), as the ability that
    * made it (its name, for the log) rolls it, the DC of the save against it, and where its maker stood (its

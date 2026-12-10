@@ -79,7 +79,18 @@ export const isSpent = (kind: string): kind is SpentEffect => (SPENT as readonly
  */
 export type Inflict =
   | { effect: StackingEffect | SpentEffect; /** How many stacks: 1 when not said. */ stacks?: number; /** Bleeding, Burning: what each stack takes a turn, as its maker grew it (EFFECT_TICK when not said). */ tick?: number }
-  | { effect: Exclude<EffectKind, StackingEffect | SpentEffect>; turns: number; /** Reeling: the AP it takes off each turn (REELING_AP when not said). Weakened: what it takes off every save (WEAKENED_SAVES). */ amount?: number };
+  | {
+      effect: Exclude<EffectKind, StackingEffect | SpentEffect>;
+      turns: number;
+      /** Reeling: the AP it takes off each turn (REELING_AP when not said). Weakened: what it takes off every save (WEAKENED_SAVES). */
+      amount?: number;
+      /**
+       * A second save, against this DC, before it takes hold, made only once the first has failed (zone/engine.ts inflict). Asked by
+       * whoever left it, so what they hold against the condition counts (PassiveDef `dcAgainst`: Sheer Cold). The Mage's
+       * ice: DC 1, so it takes hold on a natural 1 alone for most; a critical failure of the first save leaves DC 2.
+       */
+      resist?: number;
+    };
 
 // ---------- classes ----------
 
@@ -291,6 +302,33 @@ export const ABILITIES: Record<string, AbilityDef> = {
   soothing_rain: { id: "soothing_rain", name: "Soothing Rain", stat: "int", target: "ally", blurb: "A rain cloud over 3 hexes for 3 turns. It lays water under itself, and heals your side a little as it comes (more with Intelligence), as each of you starts a turn in it, and the first time on a turn each of you walks into it." },
   chain_lightning: { id: "chain_lightning", element: "lightning", name: "Chain Lightning", stat: "int", target: "enemy", damage: 4.5, blurb: "Lightning strikes an enemy, then leaps to the nearest enemy within 2 hexes it has not struck yet, and on, to every one it can reach. Each braces for half. 20% more to anything Wet." },
   roar_of_thunder: { id: "roar_of_thunder", name: "Roar of Thunder", stat: "int", target: "enemy", saveOr: { effect: "stunned", turns: 1 }, blurb: "A thunderclap that never misses: the enemy is thrown a hex back from you, and must save or be Stunned." },
+  snowstorm: {
+    id: "snowstorm",
+    element: "ice",
+    name: "Snowstorm",
+    stat: "int",
+    target: "all_enemies",
+    bySave: { full: { effect: "frozen", turns: 1, resist: 1 }, crit: { effect: "frozen", turns: 1, resist: 2 } },
+    blurb: "Heavy snow and wind over 7 hexes for 3 turns. Every enemy in it as you cast it, as it starts a turn in it, or the first time on a turn it walks in, saves against a little ice damage (more with Intelligence; a fifth if it braces). One that fails must save again or be Frozen, against DC 1 (2 on a critical fail).",
+  },
+  sleet: {
+    id: "sleet",
+    element: "ice",
+    name: "Sleet",
+    stat: "int",
+    target: "all_enemies",
+    damage: 6,
+    bySave: { full: { effect: "frozen", turns: 1, resist: 1 }, crit: { effect: "frozen", turns: 1, resist: 2 } },
+    blurb: "Sleet over 3 hexes up to 5 off. Every enemy there takes ice damage (a fifth if it braces), and the ground freezes over. One that fails to brace must save again or be Frozen, against DC 1 (2 on a critical fail).",
+  },
+  ice_armor: {
+    id: "ice_armor",
+    element: "ice",
+    name: "Ice Armor",
+    stat: "int",
+    target: "ally",
+    blurb: "Ice closes over you or an ally up to 6 hexes off: a shield of 5, more with Intelligence, that takes the damage of blows before HP does, and advantage on their next save.",
+  },
   trade_winds: { id: "trade_winds", name: "Trade Winds", target: "ally", blurb: "Winds over 19 hexes for 3 turns: your side moves twice as far in them, and the enemy is Slowed." },
   whirlwind: {
     id: "whirlwind",
