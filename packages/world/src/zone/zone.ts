@@ -32,7 +32,7 @@ import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
-import { UNTIMED_KEEPS, addCondition, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { UNTIMED_KEEPS, addCondition, countDown, syncAuras, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
@@ -810,6 +810,8 @@ export function watchedHexes(state: ZoneState, unit: Unit): Set<string> {
 
 /** After each step: has this unit walked into a fight, or brought one to somebody? True stops it where it is. */
 function onStep(ctx: Ctx, unit: Unit, flush: () => void): boolean {
+  // An aura's lift (Might Aura's Mighty) follows whoever walks into or out of its reach, hex by hex.
+  syncAuras(ctx.state);
   // Into a field of the other side's: a Slowing Field makes the rest of the way slower; a Blizzard Aura bites.
   fieldsCatch(ctx, unit);
   if (unit.down) return true;
@@ -1872,6 +1874,8 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   ctx.onStep = (unit, flush) => onStep(ctx, unit, flush);
   const was = "unit" in action ? unitById(state, action.unit)?.pos : undefined;
   topUp(ctx);
+  // What auras give (Might Aura's Mighty) is as the units stand before anything is done, and again after (below).
+  syncAuras(state);
   const error = "unit" in action ? spending(ctx, action.unit, state.encounter?.budgets[action.unit], () => act(ctx, action)) : act(ctx, action);
   if (error) return { ok: false, error };
   pullIn(ctx);
@@ -1898,6 +1902,7 @@ export function stepZone(prev: ZoneState, action: ZoneAction): ZoneStep {
   topUp(ctx);
   // A band beaten that carried a key: it goes on the ring.
   dropKeys(ctx);
+  syncAuras(state);
   sweep(state);
   park(state);
   keepStroll(state, action, ctx.events, was);

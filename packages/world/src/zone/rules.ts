@@ -5,8 +5,9 @@
 // number in one is as likely as the next. Everything here is plain arithmetic on a seeded Rng.
 
 import type { StatKey, Stats } from "@heylets/core";
+import { BLINDED_REACH } from "../content";
 import type { Rng } from "../rng";
-import type { Landed, LandedBy, Roll, RollMod, Rolled, Unit } from "./types";
+import type { Condition, Landed, LandedBy, Roll, RollMod, Rolled, Unit } from "./types";
 
 /** What damage or healing is rolled from: any whole number from `min` to `max`, each as likely. */
 export interface RollRange {
@@ -14,7 +15,35 @@ export interface RollRange {
   max: number;
 }
 
-export const statOf = (unit: Pick<Unit, "stats">, stat: StatKey): number => unit.stats?.[stat] ?? 5;
+/**
+ * Conditions that raise (or lower) their bearer's stats while they last: this percentage more of each stat named,
+ * rounded down (statOf). Several add their percentages together. Mighty (Might Aura): 20% more Strength and Intelligence.
+ */
+export const CONDITION_STATS: Partial<Record<Condition, Partial<Record<StatKey, number>>>> = { mighty: { str: 20, int: 20 } };
+
+/** How many hexes Blinded takes off the reach of `unit`'s abilities: its `amount` (BLINDED_REACH unless said), or 0 if it is not Blinded. */
+export const blindedBy = (unit: Partial<Pick<Unit, "conditions">>): number => {
+  const c = unit.conditions?.find((x) => x.kind === "blinded");
+  return c ? (c.amount ?? BLINDED_REACH) : 0;
+};
+
+/** A reach of `range` hexes as `unit` has it just now: Blinded takes hexes off one past arm's length, never under 1 (blindedBy). */
+export const reachBlinded = (unit: Partial<Pick<Unit, "conditions">>, range: number): number => {
+  const less = blindedBy(unit);
+  return less > 0 && range > 1 ? Math.max(1, range - less) : range;
+};
+
+/**
+ * What `unit` has of `stat` just now: its own, with what the conditions on it add (CONDITION_STATS). 5 for one with
+ * no stats (an enemy), whatever is on it.
+ */
+export const statOf = (unit: Pick<Unit, "stats"> & { conditions?: readonly { kind: Condition }[] }, stat: StatKey): number => {
+  const own = unit.stats?.[stat];
+  if (own === undefined) return 5;
+  let pct = 0;
+  for (const c of unit.conditions ?? []) pct += CONDITION_STATS[c.kind]?.[stat] ?? 0;
+  return pct === 0 ? own : Math.floor((own * (100 + pct)) / 100 + 1e-9);
+};
 
 /**
  * What every hero has in a fight before their gear, whatever their stats, level or tier: no stat and no tier moves a
@@ -65,8 +94,8 @@ export const STAT_EDGES = {
 export type StatEdge = keyof typeof STAT_EDGES;
 
 /** The percentage of a blow's base damage `unit`'s stat gives it of this (STAT_EDGES), not rounded: 0 for one with no stats. */
-export const statEdgePct = (unit: Pick<Unit, "stats"> | undefined, edge: StatEdge): number =>
-  unit?.stats ? Math.max(0, unit.stats[STAT_EDGES[edge].stat]) * STAT_EDGES[edge].pct : 0;
+export const statEdgePct = (unit: (Pick<Unit, "stats"> & { conditions?: readonly { kind: Condition }[] }) | undefined, edge: StatEdge): number =>
+  unit?.stats ? Math.max(0, statOf(unit, STAT_EDGES[edge].stat)) * STAT_EDGES[edge].pct : 0;
 
 /** What `unit`'s stat gives it of this (STAT_EDGES) on a blow of `base` damage (its ability's, before growth), rounded down. */
 export const statEdge = (unit: Pick<Unit, "stats"> | undefined, edge: StatEdge, base: number): number =>

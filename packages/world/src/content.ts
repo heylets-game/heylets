@@ -12,7 +12,7 @@ export const CHORUS_PCT = 40;
 /** What Guarded takes off every hit its bearer takes, as a percentage (zone/engine.ts damage). */
 export const GUARDED_CUT_PCT = 30;
 
-export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened";
+export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "blinded";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
   bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
@@ -29,6 +29,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   memento_mori: { name: "Memento Mori", blurb: "Each time it takes damage it starts Fumbling, unless it is Fumbling already.", color: "#c4b5fd" },
   reeling: { name: "Reeling", blurb: "Shaken by a heavy blow: as much less AP on its next turn as its number says.", color: "#c084fc" },
   weakened: { name: "Weakened", blurb: "Hexed: as much less on every save as its number says.", color: "#9bbf3a" },
+  blinded: { name: "Blinded", blurb: "Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (never under 1).", color: "#fde68a" },
 };
 
 /** Sundered targets have this much less Defence. */
@@ -39,6 +40,9 @@ export const REELING_AP = 2;
 
 /** What a Weakened unit takes off every save it makes, when what Weakened it does not say (its `amount`). */
 export const WEAKENED_SAVES = 2;
+
+/** How many hexes less Blinded takes off the reach of its bearer's abilities, unless its number says otherwise. */
+export const BLINDED_REACH = 1;
 
 /** The effects that stack, each stack hurting for its tick at the start of the bearer's turn. */
 export type StackingEffect = "bleeding" | "burning";
@@ -270,6 +274,16 @@ export const ABILITIES: Record<string, AbilityDef> = {
   // Paladin. The two auras are conditions on the Paladin in a fight (zone/kit.ts AURAS).
   beacon_aura: { id: "beacon_aura", name: "Beacon Aura", target: "self", blurb: "For 4 turns you shine: you light the dark around you, and you and allies within 2 hexes get +2 to hit." },
   healing_aura: { id: "healing_aura", name: "Healing Aura", stat: "vit", target: "self", blurb: "For 4 turns, at the start of each of your turns, you and every ally within 2 hexes heal a little, 1 more for every 8 of your Vitality and Wisdom together." },
+  might_aura: { id: "might_aura", name: "Might Aura", target: "self", blurb: "For 4 turns you rouse your side: you and allies within 2 hexes have 20% more Strength and Intelligence." },
+  blind: {
+    id: "blind",
+    name: "Blind",
+    stat: "str",
+    target: "all_enemies",
+    damage: 8,
+    bySave: { full: { effect: "blinded", turns: 2, amount: 1 }, crit: { effect: "blinded", turns: 2, amount: 2 } },
+    blurb: "A blaze of light in a cone 3 hexes long: every enemy in it takes damage (a fifth if they brace). Those that fail are Blinded 1 for 2 turns, Blinded 2 on a critical fail: their attacks have disadvantage, and their abilities reach that many hexes less.",
+  },
   branding_strike: { id: "branding_strike", element: "fire", name: "Branding Strike", stat: "str", target: "enemy", damage: 7, targetEffect: { effect: "burning" }, blurb: "A searing blow that hits harder than most, and sets the target Burning, hotter the more Wisdom you have." },
   soothing_rain: { id: "soothing_rain", name: "Soothing Rain", stat: "int", target: "ally", blurb: "A rain cloud over 3 hexes for 3 turns. It lays water under itself, and heals your side a little as it comes (more with Intelligence), as each of you starts a turn in it, and the first time on a turn each of you walks into it." },
   chain_lightning: { id: "chain_lightning", element: "lightning", name: "Chain Lightning", stat: "int", target: "enemy", damage: 4.5, blurb: "Lightning strikes an enemy, then leaps to the nearest enemy within 2 hexes it has not struck yet, and on, to every one it can reach. Each braces for half. 20% more to anything Wet." },

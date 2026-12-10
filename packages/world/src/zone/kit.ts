@@ -5,14 +5,14 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@heylets/core";
-import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
+import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
 import type { AbilitySpec, Effect } from "./spec";
 import { BLINK_AP, GEAR_TRAITS, TRAITS, traitAdds } from "../gearstats";
 import { passiveDefs } from "../classpassives";
 import { modsOf } from "./mods";
-import { HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, scaled, type RollRange } from "./rules";
+import { HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, reachBlinded, scaled, type RollRange } from "./rules";
 import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
 
 /**
@@ -330,6 +330,13 @@ export const AURAS = {
   heal: 3.5,
 };
 
+/**
+ * Auras that lift those near their bearer by a condition: while the bearer stands with the aura on, every one of its
+ * side within AURAS.range (and what reaches it further: classpassives.ts auraReachOf) has the condition, and loses it
+ * the moment they are out of reach or the aura is gone (engine.ts syncAuras). Might Aura: Mighty.
+ */
+export const AURA_GIVES: Partial<Record<Condition, Condition>> = { might: "mighty" };
+
 export const TACTICS: Record<string, Tactic> = {
   punch: melee({ scales: [growsWith("damage", "str")] }),
   // Paladin
@@ -346,6 +353,9 @@ export const TACTICS: Record<string, Tactic> = {
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, effects: [{ kind: "aura", condition: "beacon", rounds: 4 }] },
   // Its heal each turn: AURAS.heal, grown by Vitality and Wisdom as any heal is, carried on the aura.
   healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, scales: [growsWith("aura.heal", "vit", "wis")], effects: [{ kind: "aura", condition: "healing_aura", rounds: 4, heal: AURAS.heal }] },
+  might_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, effects: [{ kind: "aura", condition: "might", rounds: 4 }] },
+  // A cone of light from the Paladin, its damage seven parts Strength to three of Wisdom: Blinded on a failed save (content.ts bySave).
+  blind: spell(3, { shape: "cone", length: 3, cooldown: 3, scales: [{ what: "damage", by: { str: 0.7, wis: 0.3 }, share: STAT_GROWTH }] }),
   branding_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), ...dotScales("target_effect.tick", "burning", "wis")] }),
   // A burst round the user that everyone in it saves against for a weak hit, Burning only on a failed save.
   stoke_the_fire: spell(0, {
@@ -624,10 +634,13 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   memento_mori: info("memento_mori", "Each time it takes damage it starts Fumbling, unless it is Fumbling already."),
   reeling: info("reeling", `Shaken by a heavy blow: as much less AP on each of its turns while it lasts as its number says (${REELING_AP} unless said).`),
   weakened: info("weakened", `Hexed: as much less on every save while it lasts as its number says (${WEAKENED_SAVES} unless said).`),
+  blinded: info("blinded", `Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (${BLINDED_REACH} unless said), never under 1.`),
   fettered: { name: "Fettered", blurb: "Chained to a spot: it cannot go more than a hex from it by its own doing.", color: "#8fa8c8" },
   wet: { name: "Wet", blurb: "Soaked through: lightning hits it harder, and it cannot catch fire.", color: "#7dd3fc" },
   beacon: { name: "Beacon", blurb: `Gives light, and it and allies within 2 hexes get +${AURAS.beaconHit} to hit.`, color: "#fff7d6" },
   healing_aura: { name: "Healing Aura", blurb: "At the start of each of its turns, it and every ally within 2 hexes heal a little.", color: "#5dffa0" },
+  might: { name: "Might Aura", blurb: `It and allies within ${AURAS.range} hexes are Mighty.`, color: "#ffb35c" },
+  mighty: { name: "Mighty", blurb: "Roused by a Might Aura: 20% more Strength and Intelligence while it stays near.", color: "#ffb35c" },
   bolstered: { name: "Bolstered", blurb: "A shield takes the damage of blows before its HP does, until it is spent or the fight ends.", color: "#9ec9ff" },
   unseen: { name: "Unseen", blurb: "Enemies cannot see it to attack it. Its next roll to hit has advantage, and using any ability (or throwing, or shoving) gives it away.", color: "#b8c4d6" },
   contraband: { name: "Contraband", blurb: "Smuggled fire bombs in the pack, to throw before they are found out.", color: "#ff8a3a" },
@@ -698,6 +711,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   },
   reeling: (c) => `Shaken by a heavy blow: ${c.amount ?? REELING_AP} AP less to spend on ${c.rounds > 1 ? `each of its next ${c.rounds} turns` : "its next turn"}.`,
   weakened: (c) => `Hexed: ${c.amount ?? WEAKENED_SAVES} less on every save, for ${plural(c.rounds, "more turn")}.`,
+  blinded: (c) => `Dazzled: its attacks have disadvantage, and its abilities reach ${plural(c.amount ?? BLINDED_REACH, "hex", "hexes")} less (never under 1), for ${plural(c.rounds, "more turn")}.`,
   fettered: (c) => `Chained to a spot: it cannot go more than ${plural(c.amount ?? 1, "hex", "hexes")} from it by its own doing, for ${plural(c.rounds, "more turn")}.`,
   fumbling: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit is", "rolls to hit is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   inspired: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
@@ -1168,7 +1182,10 @@ export const unitStrikes = (state: Pick<ZoneState, "options" | "units" | "encoun
     .filter((s) => !(unit.cooldowns[s.id] > 0) && !(ENEMY_ABILITIES[s.id]?.whileGripping === "never" && held))
     .map((s) => {
       const gripping = ENEMY_ABILITIES[s.id]?.whileGripping;
-      return held && typeof gripping === "object" ? { ...s, range: gripping.range } : s;
+      const got = held && typeof gripping === "object" ? { ...s, range: gripping.range } : s;
+      // Blinded: one aimed at a target or a hex reaches less (rules.ts reachBlinded); a burst round it does not.
+      const range = got.burst || got.spec.reach.kind === "around" ? got.range : reachBlinded(unit, got.range);
+      return range === got.range ? got : { ...got, range };
     });
 };
 

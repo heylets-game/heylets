@@ -414,6 +414,32 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(7, 5, 2, 3, C.gold);
     p.r(3, 4, 1, 2, C.shine);
   },
+  /** Might Aura: a gauntleted fist raised in a ring of light. */
+  "act-might-aura": (p) => {
+    p.r(5, 4, 6, 4, C.steel);
+    p.r(5, 4, 6, 1, C.shine);
+    p.r(7, 4, 1, 3, C.iron);
+    p.r(9, 4, 1, 3, C.iron);
+    p.r(3, 6, 2, 3, C.steel);
+    p.r(5, 8, 6, 2, C.steel);
+    p.r(6, 10, 4, 4, C.iron);
+    p.r(6, 10, 4, 1, p.shade);
+    for (const [x, y] of [[7, 0], [8, 0], [0, 7], [0, 8], [15, 7], [15, 8], [2, 2], [13, 2], [2, 13], [13, 13]] as const) p.r(x, y, 1, 1, p.accent);
+    p.l(1, 4, 2, 5, p.accent);
+    p.l(14, 4, 13, 5, p.accent);
+  },
+  /** Blind: a blaze of light fanning out from a bright point. */
+  "act-blind": (p) => {
+    p.l(3, 8, 14, 2, p.accent);
+    p.l(3, 8, 15, 6, p.accent);
+    p.l(3, 8, 15, 10, p.accent);
+    p.l(3, 8, 14, 14, p.accent);
+    p.l(3, 8, 12, 4, p.shade);
+    p.l(3, 8, 12, 12, p.shade);
+    p.r(1, 6, 4, 5, p.accent);
+    p.r(2, 7, 2, 3, C.shine);
+    p.r(0, 8, 1, 1, p.accent);
+  },
   /** Show the Way: a signpost pointing on, the path marked beyond it. */
   "act-signpost": (p) => {
     p.r(4, 2, 2, 13, C.wood);

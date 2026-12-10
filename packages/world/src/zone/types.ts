@@ -37,7 +37,7 @@ export type Side = "hero" | "enemy";
 export const FIELD_KINDS = ["slowing_field", "blizzard_aura"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "bolstered" | "unseen" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward";
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward";
 
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
 export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty";

@@ -3171,7 +3171,7 @@ describe("the Paladin's class abilities", () => {
     const dummyAt = at(6, 6);
     const [spare] = hexNeighbors(annAt, state.map.grid).filter((p) => !sameHexes(p, dummyAt));
     const ann = hero(state, "ann", "paladin", annAt);
-    ann.abilities = ["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way"];
+    ann.abilities = ["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way", "might_aura", "blind"];
     hero(state, "bo", "rogue", at(3, 6));
     hero(state, "cy", "mage", at(2, 6));
     const dummy = enemy(state, "dummy", dummyAt);
@@ -3187,7 +3187,7 @@ describe("the Paladin's class abilities", () => {
   const lasts = (state: ZoneState, kind: string) => unit(state, "ann").conditions.find((c) => c.kind === kind)?.rounds;
 
   it("are all in the Paladin's pool", () => {
-    expect(poolFor("paladin").map((e) => e.id)).toEqual(["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way"]);
+    expect(poolFor("paladin").map((e) => e.id)).toEqual(["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way", "might_aura", "blind"]);
   });
 
   it("Beacon Aura: a Bonus action that gives the Paladin and allies within 2 hexes +2 to hit, not anyone further off", () => {
@@ -3454,6 +3454,121 @@ describe("the Paladin's class abilities", () => {
     const { state } = party();
     for (const p of [at(4, 6), ...hexNeighbors(at(4, 6), state.map.grid)]) state.surfaces[posKey(p)] = { kind: "slime", rounds: 5, by: null };
     expect(wayBetween(state, unit(state, "ann"), unit(state, "bo").pos)).toHaveLength(3);
+  });
+
+  it("Might Aura: a Bonus action that gives the Paladin and allies within 2 hexes 20% more Strength and Intelligence, not anyone further off", () => {
+    let { state } = party();
+    for (const id of ["ann", "bo", "cy"]) unit(state, id).stats = { ...unit(state, id).stats!, str: 21, int: 30 };
+    const boShock = damageRange(unit(state, "bo"), ABILITIES.shock);
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "might_aura" });
+    expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
+    for (const id of ["ann", "bo"]) {
+      expect(has(state, id, "mighty"), id).toBe(true);
+      // 20% more, rounded down: 21 is 25, 30 is 36.
+      expect([statOf(unit(state, id), "str"), statOf(unit(state, id), "int")], id).toEqual([25, 36]);
+    }
+    expect(has(state, "cy", "mighty")).toBe(false);
+    expect(statOf(unit(state, "cy"), "str")).toBe(21);
+    // What grows with Intelligence hits harder for it.
+    expect(rangeAverage(damageRange(unit(state, "bo"), ABILITIES.shock))).toBeGreaterThan(rangeAverage(boShock));
+  });
+
+  it("Might Aura: follows the Paladin's reach as allies come and go, and ends with the aura", () => {
+    let { state } = party();
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "might_aura" });
+    // bo out of reach, cy into it: each as it stands after the next step.
+    [unit(state, "bo").pos, unit(state, "cy").pos] = [at(1, 1), at(4, 6)];
+    state = must(state, { type: "timeout" });
+    expect(has(state, "bo", "mighty")).toBe(false);
+    expect(has(state, "cy", "mighty")).toBe(true);
+    for (let turn = 1; turn <= 4; turn++) {
+      state = nextTurn(state);
+      expect(lasts(state, "might"), `turn ${turn}`).toBeGreaterThan(0);
+    }
+    state = endShared(state);
+    expect(lasts(state, "might")).toBeUndefined();
+    expect(["ann", "cy"].filter((id) => has(state, id, "mighty"))).toEqual([]);
+  });
+
+  it("Might Aura: Greater Auras reaches a hex further with it, and a fallen Paladin's gives nothing", () => {
+    let { state } = party();
+    unit(state, "ann").passives = ["greater_auras"];
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "might_aura" });
+    expect(has(state, "cy", "mighty")).toBe(true);
+    Object.assign(unit(state, "ann"), { hp: 0, down: true });
+    state = must(state, { type: "timeout" });
+    expect(["bo", "cy"].filter((id) => has(state, id, "mighty"))).toEqual([]);
+  });
+
+  it("Blind: a 3-hex cone that Blinds those who fail for 2 turns (Blinded 2 on a critical fail), a fifth to those who brace", () => {
+    const seen = { weak: 0, full: 0, crit: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      let { state, dummy } = party();
+      state.rng = seed;
+      const annPos = unit(state, "ann").pos;
+      const area = abilityArea(state, unit(state, "ann"), "blind", unit(state, dummy).pos);
+      // 1 hex, then 2, then 3.
+      expect(area.map((p) => hexDistance(annPos, p)).sort()).toEqual([1, 2, 2, 3, 3, 3]);
+      const second = enemy(state, "dummy", area.find((p) => hexDistance(annPos, p) === 2)!).id;
+      const third = enemy(state, "dummy", area.find((p) => hexDistance(annPos, p) === 3)!).id;
+      const far = enemy(state, "dummy", at(9, 6)).id;
+      expect(hexDistance(annPos, unit(state, far).pos)).toBe(4);
+      inAFight(state, second, third, far);
+      const events: ZoneEvent[] = [];
+      state = must(state, { type: "use", by: "ann", unit: "ann", ability: "blind", at: unit(state, dummy).pos }, events);
+      expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - 2);
+      for (const id of [dummy, second, third]) {
+        const hit = events.find((e) => (e.t === "hit" || e.t === "miss") && e.target === id && e.what === "blind");
+        expect(hit, `seed ${seed} ${id}`).toBeDefined();
+        // Saved: a fifth of it, or (a natural 20) none.
+        const how = hit!.t === "miss" ? "weak" : hit!.t === "hit" && hit!.crit ? "crit" : hit!.t === "hit" && hit!.dice?.weak ? "weak" : "full";
+        seen[how]++;
+        const blinded = unit(state, id).conditions.find((c) => c.kind === "blinded");
+        if (how === "weak") expect(blinded, `seed ${seed}`).toBeUndefined();
+        else expect(blinded, `seed ${seed}`).toMatchObject({ rounds: 2, amount: how === "crit" ? 2 : 1 });
+      }
+      expect(events.some((e) => e.t === "hit" && e.target === far)).toBe(false);
+      expect(fails(nextTurn(state), { type: "use", by: "ann", unit: "ann", ability: "blind", at: unit(state, dummy).pos })).toMatch(/not ready/);
+    }
+    expect(seen.weak).toBeGreaterThan(0);
+    expect(seen.full).toBeGreaterThan(0);
+    expect(seen.crit).toBeGreaterThan(0);
+  });
+
+  it("Blind: grows seven parts with Strength to three with Wisdom", () => {
+    const by = (str: number, wis: number) => rangeAverage(damageRange({ stats: { ...STARTING_STATS.paladin, str, wis }, level: 1 } as Unit, ABILITIES.blind));
+    expect(by(20, 0) - by(0, 0)).toBeCloseTo(by(0, 20 * (7 / 3)) - by(0, 0), 0);
+    expect(by(10, 0)).toBeGreaterThan(by(0, 10));
+  });
+
+  it("Blinded: attacks with disadvantage, and its abilities past arm's length reach as many hexes less as its number, never under 1", () => {
+    let { state } = party();
+    const witch = enemy(state, "witch", at(8, 6));
+    inAFight(state, witch.id);
+    const reach = () => unitStrikes(state, unit(state, witch.id)).find((s) => s.id === "weakening_hex")!.range;
+    const full = reach();
+    expect(full).toBe(5);
+    unit(state, witch.id).conditions.push({ kind: "blinded", rounds: 2, amount: 2 });
+    expect(reach()).toBe(3);
+    const roll = attackContext(state, unit(state, witch.id), unit(state, "ann"), { melee: false });
+    expect(roll.adv).toBe(-1);
+    expect(roll.notes.join()).toMatch(/Blinded/);
+    unit(state, witch.id).conditions = [{ kind: "blinded", rounds: 2, amount: 9 }];
+    expect(reach()).toBe(1);
+    // A hero's: a spell reaches less, a blow by hand as it always does.
+    const cy = unit(state, "cy");
+    cy.conditions.push({ kind: "blinded", rounds: 2 });
+    expect(tacticFor(cy, "shock").range).toBe(tacticOf("shock").range - 1);
+    expect(tacticFor(cy, "bash").range).toBe(1);
+  });
+
+  it("Blinded again: the turns start over, and the stronger number stays", () => {
+    const { state } = party();
+    const ctx: Ctx = { state, rng: makeRng(1), events: [], effects: [] };
+    const bo = unit(state, "bo");
+    addCondition(ctx, bo, "blinded", 1, 2);
+    addCondition(ctx, bo, "blinded", 2, 1);
+    expect(bo.conditions.find((c) => c.kind === "blinded")).toMatchObject({ rounds: 2, amount: 2 });
   });
 });
 

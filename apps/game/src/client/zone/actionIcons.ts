@@ -32,6 +32,8 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   trade_winds: icon("winds", "#d9f2e6"),
   tidal_wave: icon("tidal", "#38bdf8"),
   show_the_way: icon("signpost", "#fff4c2"),
+  might_aura: icon("might-aura", "#ffb35c"),
+  blind: icon("blind", "#fff2a8"),
   // Mage
   shock: icon("spark", "#c4b5fd"),
   mend: icon("heal", "#7dff9a"),

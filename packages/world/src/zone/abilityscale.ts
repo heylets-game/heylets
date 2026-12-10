@@ -12,7 +12,7 @@ import { traitAdds } from "../gearstats";
 import type { StatKey } from "@heylets/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
 import { SMUGGLED, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
-import { STAT_GROWTH, rangeFor, statOf, type RollRange } from "./rules";
+import { STAT_GROWTH, rangeFor, reachBlinded, statOf, type RollRange } from "./rules";
 import type { GroundPower, Landed, Unit } from "./types";
 import { effectOf, type Effect } from "./spec";
 import { GROUND } from "./surfaces";
@@ -216,7 +216,7 @@ function withNumber(tactic: Tactic, path: TacticNumber, n: number): Tactic {
  * Damage and heals are not in it: they are worked out with the range (damageRange, healRangeFor). The shared tactic
  * itself when nothing of it grows.
  */
-export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Unit, "passives" | "traits">>, ability: string): Tactic {
+export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Unit, "passives" | "traits" | "conditions">>, ability: string): Tactic {
   const tactic = tacticOf(ability);
   const scales = scalesOf(ability);
   let out = tactic;
@@ -254,7 +254,16 @@ const AIMED_OFF: ReadonlySet<Tactic["shape"]> = new Set(["single", "chain", "bla
  * every one), and a trait that adds range (Far range) for one aimed at a target or a hex. The area it covers there is
  * as it was. Long Reach: a hex further for a blow by hand at one target.
  */
-function reachHeld(unit: Partial<Pick<Unit, "passives" | "traits">>, tactic: Tactic): Tactic {
+function reachHeld(unit: Partial<Pick<Unit, "passives" | "traits" | "conditions">>, tactic: Tactic): Tactic {
+  const held = reachOwn(unit, tactic);
+  // Blinded: a reach past arm's length aimed at a target or a hex comes in, never under 1 (rules.ts reachBlinded).
+  if (!AIMED_OFF.has(held.shape)) return held;
+  const range = reachBlinded(unit, held.range);
+  return range === held.range ? held : { ...held, range };
+}
+
+/** reachHeld before Blinded: what the user holds and wears. */
+function reachOwn(unit: Partial<Pick<Unit, "passives" | "traits">>, tactic: Tactic): Tactic {
   const passives = unit.passives ?? [];
   if (tactic.reach !== "melee" && tactic.range > 0) {
     const aimed = AIMED_OFF.has(tactic.shape);

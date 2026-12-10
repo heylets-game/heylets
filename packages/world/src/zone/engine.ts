@@ -15,7 +15,7 @@ import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, type GearPassive, type Passi
 import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpassives";
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
-import { AQUEOUS, AURAS, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, netAdvantage, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
@@ -295,7 +295,7 @@ export function markedBy(state: ZoneState, unit: Unit): { name: string; conditio
 }
 
 /** The conditions that count as wounds, for abilities that grow with them. */
-export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened"];
+export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "blinded"];
 
 /** Fortify: one of the side that raised a wall, standing beside it, is the steadier for it. */
 export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): number =>
@@ -425,6 +425,31 @@ function critFailedAgainst(ctx: Ctx, askerId: string, saver: Unit): void {
       const dice = rollGrows(ctx, asker, on.heal, "heal");
       heal(ctx, asker, dice.total, { actor: asker.id, what: p, dice });
     }
+  }
+}
+
+/**
+ * Keep every aura's condition on those it reaches (kit.ts AURA_GIVES: Might Aura's Mighty): each unit standing, of the
+ * bearer's side, within AURAS.range of a bearer standing (and what reaches further: auraReachOf), has it, and nobody
+ * else does. Told by no event: it is read off the units as they stand, after every step and every hex walked.
+ */
+export function syncAuras(state: ZoneState): void {
+  const given = new Set(Object.values(AURA_GIVES));
+  if (given.size === 0) return;
+  const want = new Map<string, Set<Condition>>();
+  for (const bearer of state.units) {
+    if (bearer.down) continue;
+    for (const c of bearer.conditions) {
+      const gives = AURA_GIVES[c.kind];
+      if (!gives) continue;
+      for (const u of state.units)
+        if (u.side === bearer.side && !u.down && gap(u, bearer) <= AURAS.range + auraReachOf(bearer)) (want.get(u.id) ?? want.set(u.id, new Set()).get(u.id)!).add(gives);
+    }
+  }
+  for (const u of state.units) {
+    const wanted = want.get(u.id);
+    u.conditions = u.conditions.filter((c) => !given.has(c.kind) || !!wanted?.has(c.kind));
+    for (const kind of wanted ?? []) if (!u.conditions.some((c) => c.kind === kind)) u.conditions.push({ kind, rounds: UNTIMED_KEEPS });
   }
 }
 
@@ -1020,6 +1045,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (has(attacker, "black_spot")) dis("Black Spot", "the Black Spot is on you");
   for (const m of markedBy(state, attacker)) dis(m.name, `${CONDITION_INFO[m.condition].name} is on you`);
   if (has(attacker, "red_sky")) dis("Red Sky", "Red Sky at Morning");
+  if (has(attacker, "blinded")) dis("Blinded", "you are Blinded");
   // The party strikes blind at what the light does not reach. The things of the caves see in the dark.
   if (attacker.side === "hero" && span(target).every((p) => inDark(state, p))) dis("Dark", "the target is in the dark");
   if (!opts.melee) {
@@ -1172,7 +1198,7 @@ export function spendLuck(ctx: Ctx, unit: Unit): void {
  * spent by blows. What each has left is its `amount`, shown as stacks, never as turns (usesLeft). All but Lucky go when
  * the fight does, as every condition does (leaveFight: zone.ts settle, and flee for one who gets away).
  */
-export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood"]);
+export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood", "mighty"]);
 
 /**
  * Roll a save against a difficulty and say so. `disadvantage`: it is made with disadvantage, for this reason (a short
