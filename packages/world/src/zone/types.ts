@@ -166,7 +166,7 @@ export interface Unit {
 }
 
 /** What a spell can leave hanging over (or standing on) some hexes (weather.ts). A wall (Fortify) is one too: nobody passes it. */
-export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "wall" | "quake" | "anemone";
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "wall" | "quake" | "anemone" | "mine";
 
 export interface Weather {
   kind: WeatherKind;
@@ -796,6 +796,8 @@ export type ZoneEvent =
    */
   | { t: "used"; id: string; /** The ability's id, either side's (decision C1: no two abilities share one), or the action (a throw, a drink; an enemy's Shove has the Shove action's id). */ what: string; name: string; target?: string; at?: HexPos; lean?: Lean; again?: true; /** A Help given from out of arm's reach: a buoy thrown to them (kit.ts helpOf). */ tossed?: true }
   | { t: "reaction"; id: string; target: string }
+  /** A weather goes off (WeatherRule `bursts`: a Depth Charge's mine), `by` its maker, as `what` (the ability that made it). */
+  | { t: "detonated"; by: string; what: string; kind: WeatherKind; hexes: HexPos[] }
   /**
    * `dice`: what was rolled for it, where anything was. `splash`: not struck itself, but caught by the shock of the same
    * blow landing on someone beside it (a `splash` effect).

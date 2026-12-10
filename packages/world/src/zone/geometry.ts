@@ -6,7 +6,7 @@
 import { hexDistance, hexNeighbors, inBounds, posKey, type HexPos } from "@heylets/core";
 import { MOVE_COST, tileAt, tilesByKey, type Tile, type WorldMap } from "../map";
 import { crateAt } from "./crates";
-import { ENEMY_KIT, gripping, holdsShip } from "./kit";
+import { ENEMY_KIT, gripping, holdsShip, weatherRule } from "./kit";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ENEMIES } from "../content";
 import { propOf } from "./props";
@@ -277,16 +277,35 @@ function seeAlong(map: WorldMap, blocked: Set<string>, hilly: boolean, from: Hex
 }
 
 /**
- * `sees`, for one of `side`: a wall (Fortify) raised by the other side blocks the view as rock does, and one raised by
- * their own side they see over.
+ * `sees`, for one of `side`: a weather that blinds (WeatherRule `blinds`) blocks the view as rock does: a wall (Fortify)
+ * raised by the other side, which their own side sees over, or a mine (Depth Charge), which nobody sees through.
  */
 export function seesFor(state: Pick<ZoneState, "map" | "weather">, side: Side, from: HexPos, to: HexPos): boolean {
   if (!sees(state.map, from, to)) return false;
   if (!state.weather?.length) return true;
-  const walls = (state.weather ?? []).filter((w) => w.kind === "wall" && w.side !== side);
+  const walls = state.weather.filter((w) => { const b = weatherRule(w.kind).blinds; return b === "all" || (b === "foes" && w.side !== side); });
   if (walls.length === 0) return true;
   const blocked = new Set(walls.flatMap((w) => w.hexes.map(posKey)));
   return hexesBetween(from, to).every((p) => !blocked.has(posKey(p)));
+}
+
+/**
+ * Whether a leap from `from` to `to` would pass over a weather nobody passes (WeatherRule `blocks`: a wall, a mine).
+ * Both ways a line along an edge between two hexes can fall are taken, so no leap slips through the corner where two
+ * hexes of a wall meet.
+ */
+export function leapCrosses(state: { weather?: Weather[] }, from: HexPos, to: HexPos): boolean {
+  const blocked = (state.weather ?? []).filter((w) => weatherRule(w.kind).blocks);
+  if (blocked.length === 0) return false;
+  const keys = new Set(blocked.flatMap((w) => w.hexes.map(posKey)));
+  const dist = hexDistance(from, to);
+  for (let i = 1; i < dist; i++) {
+    const t = i / dist;
+    const q = from.q + (to.q - from.q) * t;
+    const r = from.r + (to.r - from.r) * t;
+    if (keys.has(posKey(hexRound(q + 1e-6, r + 1e-6))) || keys.has(posKey(hexRound(q - 1e-6, r - 1e-6)))) return true;
+  }
+  return false;
 }
 
 /**
@@ -399,11 +418,11 @@ export const courseShare = (course: Course | undefined, from: HexPos, to: HexPos
 /** A chest, strongbox or hoard stands on this hex (it is opened from beside it). */
 export const chestAt = (state: Pick<ZoneState, "map">, pos: HexPos): boolean => state.map.pois.some((p) => p.kind === "cache" && p.pos.q === pos.q && p.pos.r === pos.r);
 
-/** The wall (Fortify) standing on this hex, if one is. */
+/** The weather nobody passes (WeatherRule `blocks`: a wall raised by Fortify, a Depth Charge's mine) standing on this hex, if one is. */
 export const wallAt = (state: { weather?: Weather[] }, pos: HexPos): Weather | undefined =>
-  state.weather?.find((w) => w.kind === "wall" && w.hexes.some((p) => p.q === pos.q && p.r === pos.r));
+  state.weather?.find((w) => weatherRule(w.kind).blocks && w.hexes.some((p) => p.q === pos.q && p.r === pos.r));
 
-/** Something stands on this hex that nobody walks, lands or is shoved onto: a chest of any kind, a crate not yet broken, or a wall. */
+/** Something stands on this hex that nobody walks, lands or is shoved onto: a chest of any kind, a crate not yet broken, a wall or a mine. */
 export const blockerAt = (state: Pick<ZoneState, "map"> & { weather?: Weather[] }, pos: HexPos): boolean => chestAt(state, pos) || !!crateAt(state, pos) || !!wallAt(state, pos);
 
 /**
@@ -437,7 +456,7 @@ function footingFor(state: ZoneState, unit: Unit): Footing {
   }
   const blocked = new Set<string>();
   for (const p of state.map.pois) if (p.kind === "cache" || (p.kind === "crate" && !p.cleared)) blocked.add(posKey(p.pos));
-  for (const w of state.weather ?? []) if (w.kind === "wall") for (const p of w.hexes) blocked.add(posKey(p));
+  for (const w of state.weather ?? []) if (weatherRule(w.kind).blocks) for (const p of w.hexes) blocked.add(posKey(p));
   return { held, blocked, tiles: tilesByKey(state.map), air: flies(unit) };
 }
 

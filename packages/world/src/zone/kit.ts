@@ -191,12 +191,41 @@ export const WEATHER = {
   // A Sea Anemone, on one hex: heals (`heal`) its maker's side standing on it as each starts a turn there, and gives them
   // `saves` more on saves; every one of the other side that ends a turn on it or beside it saves against its sting (`damage`).
   anemone: { rounds: 3, heal: 3, damage: 2, save: true, saves: 2, stings: 1 },
-  // Fortify: a wall, standing where it was raised.
-  wall: { rounds: FORTIFY.rounds },
+  // Fortify: a wall, standing where it was raised. Its own side sees over it.
+  wall: { rounds: FORTIFY.rounds, blocks: true, blinds: "foes" },
+  // Depth Charge: a mine on one hex, in everyone's way and sight, until the fight is over (`lasts`), `most` of them a
+  // maker. Whoever is moved into it by force sets it off: every foe of its maker's beside it saves against `damage`.
+  mine: { rounds: 1, blocks: true, blinds: "all", lasts: "fight", most: 2, damage: 6, save: true, bursts: 1 },
   // An Earthquake's cracked ground: it heaves as its maker's next turn begins, and is gone (weather.ts quakeAtTurn).
   // Should that turn not come in the next round, it settles at the round's end.
   quake: { rounds: 1 },
-};
+} satisfies Record<WeatherKind, WeatherRule>;
+
+/**
+ * What any weather may be, besides how long it lasts: what it heals or hurts with, and how it stands in the way.
+ * `blocks`: nobody walks, lands, is moved or leaps onto or over its hexes (geometry.ts blockerAt, leapCrosses).
+ * `blinds`: who cannot see through it, the other side of its maker's or everyone. `lasts: "fight"`: it does not wear
+ * away with the rounds but stays until the fight is over (and goes out of one at the next round). `most`: how many of
+ * it one maker can have out at once; a new one past that takes the place of their oldest. `bursts`: it goes off when
+ * someone is moved into it by force, every foe of its maker's within that many hexes saving against its `damage`.
+ */
+export interface WeatherRule {
+  rounds: number;
+  heal?: number;
+  damage?: number;
+  water?: number;
+  save?: boolean;
+  saves?: number;
+  stings?: number;
+  blocks?: boolean;
+  blinds?: "foes" | "all";
+  lasts?: "fight";
+  most?: number;
+  bursts?: number;
+}
+
+/** The rule for one kind of weather (WEATHER, read as a WeatherRule). */
+export const weatherRule = (kind: WeatherKind): WeatherRule => WEATHER[kind];
 
 /**
  * Aqueous Regeneration: the same heal again at the start of each of the ally's turns for `rounds` (its amount as the
@@ -652,6 +681,7 @@ export const TACTICS: Record<string, Tactic> = {
   endure: { ...guard(), cooldown: 3, scales: [growsWith("shieldAllies.shield", "vit")], effects: [{ kind: "shieldAllies", range: ENDURE.range, shield: ENDURE.shield }] },
   overwhelm: melee({ cost: 1, cooldown: 3, effects: [{ kind: "overwhelm", hexes: OVERWHELM.hexes, stun: OVERWHELM.stun, byLanding: { weak: OVERWHELM.weak, crit: OVERWHELM.crit } }] }),
   fortify: spell(5, { shape: "blast", radius: 0, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
+  depth_charge: spell(5, { shape: "blast", radius: 0, cooldown: 2, scales: [growsWith("damage", "str")], effects: [{ kind: "weather", weather: "mine" }] }),
   bulwark_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), growsWith("brace.shield", "vit")], effects: [{ kind: "brace", shield: BULWARK.shield }, { kind: "bulwark", perShield: BULWARK.perShield, upTo: BULWARK.upTo }] }),
   taunt: { ...guard(), cost: 2, cooldown: 4, effects: [{ kind: "taunt", range: TAUNT.range, rounds: TAUNT.rounds }] },
   // Warlock

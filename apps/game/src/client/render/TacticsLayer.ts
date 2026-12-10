@@ -638,7 +638,7 @@ export class TacticsLayer {
 
   /**
    * Draw the weather: a pale wash and an outline over its hexes, and rain falling on them or wind
-   * streaming across them (snow blown along it, for a Snowstorm), or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Fortify) a wall of stone on them.
+   * streaming across them (snow blown along it, for a Snowstorm), or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Fortify) a wall of stone on them, or (a Depth Charge) a mine on its hex.
    */
   setWeather(list: { kind: WeatherKind; hexes: HexPos[] }[]) {
     const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}`).join("|");
@@ -674,6 +674,10 @@ export class TacticsLayer {
       }
       if (w.kind === "wall") {
         this.sky.add(this.stones(w.hexes, color));
+        continue;
+      }
+      if (w.kind === "mine") {
+        this.sky.add(this.mine(w.hexes, color));
         continue;
       }
       if (w.kind === "anemone") {
@@ -957,37 +961,145 @@ export class TacticsLayer {
     return group;
   }
 
-  /** A wall (Fortify): courses of rough stone blocks stacked up off each hex, each a little off true, in shades of the colour. */
+  /**
+   * A wall (Fortify): one wall of rough stone run from hex to hex through the middles of `hexes`, along every pair of
+   * them that touch, and on a little past each end, in courses whose joints break against the course under them; a
+   * squared pier where two runs meet, a coping along the top and merlons on it, in shades of the colour. Each run climbs
+   * or drops with the ground between the two hexes it joins.
+   */
   private stones(hexes: HexPos[], color: string): THREE.InstancedMesh {
-    const courses = 3;
-    const per = 2;
-    const geometry = new THREE.BoxGeometry(0.62, 0.3, 0.62);
-    geometry.translate(0, 0.15, 0);
-    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ flatShading: true }), hexes.length * courses * per);
+    const SIX = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
+    const COURSES = 3;
+    const COURSE = 0.28;
+    const BRICK = 0.42;
+    const THICK = 0.44;
+    const high = COURSES * COURSE;
+    type End = { x: number; y: number; z: number };
+    const at = (p: HexPos): End => ({ ...hexToWorld(p), y: this.top(p) });
+    const runs: [End, End][] = [];
+    const keys = new Set(hexes.map(posKey));
+    const turns = new Map<string, number[]>();
+    const lean = (p: HexPos, to: End) => {
+      const a = at(p);
+      const list = turns.get(posKey(p)) ?? [];
+      list.push(Math.atan2(-(to.z - a.z), to.x - a.x));
+      turns.set(posKey(p), list);
+    };
+    for (const p of hexes) {
+      const near = SIX.map((d) => ({ q: p.q + d.q, r: p.r + d.r })).filter((n) => keys.has(posKey(n)));
+      for (const n of near) {
+        lean(p, at(n));
+        if (posKey(p) < posKey(n)) runs.push([at(p), at(n)]);
+      }
+      // An end: on a little past its middle, away from the hex it joins (or both ways, for a wall of one hex).
+      const a = at(p);
+      const away = near.length === 1 ? [{ x: a.x - (at(near[0]).x - a.x), z: a.z - (at(near[0]).z - a.z) }] : near.length === 0 ? [{ x: a.x + 1, z: a.z }, { x: a.x - 1, z: a.z }] : [];
+      for (const o of away) {
+        const len = Math.hypot(o.x - a.x, o.z - a.z);
+        runs.push([a, { x: a.x + ((o.x - a.x) / len) * 0.62, y: a.y, z: a.z + ((o.z - a.z) / len) * 0.62 }]);
+      }
+    }
+    // Every block of it, before it is made: where its foot's middle is, which way it runs, and its size.
+    const blocks: { x: number; y: number; z: number; yaw: number; sx: number; sy: number; sz: number; tone: number }[] = [];
+    for (const [a, b] of runs) {
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      const yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+      const along = (t: number) => ({ x: a.x + ((b.x - a.x) * t) / len, y: a.y + ((b.y - a.y) * t) / len, z: a.z + ((b.z - a.z) * t) / len });
+      for (let c = 0; c < COURSES; c++) {
+        // Every other course starts half a block on, so the joints do not line up.
+        let t = c % 2 === 1 ? -BRICK / 2 : 0;
+        while (t < len) {
+          const from = Math.max(0, t);
+          const to = Math.min(len, t + BRICK);
+          if (to - from > 0.06) {
+            const mid = along((from + to) / 2);
+            blocks.push({ ...mid, y: mid.y + c * COURSE, yaw: yaw + (Math.random() - 0.5) * 0.06, sx: to - from - 0.03, sy: COURSE * (0.9 + Math.random() * 0.1), sz: THICK * (0.94 + Math.random() * 0.08), tone: (Math.random() - 0.5) * 0.18 });
+          }
+          t += BRICK;
+        }
+      }
+      // The coping along the top, a little proud of the face, and merlons standing on it.
+      const mid = along(len / 2);
+      blocks.push({ ...mid, y: mid.y + high, yaw, sx: len, sy: 0.07, sz: THICK + 0.08, tone: 0.08 });
+      for (let t = 0.2; t < len - 0.1; t += 0.5) {
+        const m = along(t);
+        blocks.push({ ...m, y: m.y + high + 0.07, yaw, sx: 0.24, sy: 0.2, sz: THICK * 0.8, tone: (Math.random() - 0.5) * 0.12 });
+      }
+    }
+    // A pier on each hex's middle, squared to the runs through it, to close the joint where they meet.
+    for (const p of hexes) {
+      const a = at(p);
+      const yaws = turns.get(posKey(p)) ?? [0];
+      const yaw = Math.atan2(yaws.reduce((n, y) => n + Math.sin(y), 0), yaws.reduce((n, y) => n + Math.cos(y), 0));
+      blocks.push({ ...a, yaw, sx: 0.58, sy: high + 0.12, sz: 0.58, tone: -0.04 });
+      blocks.push({ ...a, y: a.y + high + 0.12, yaw, sx: 0.66, sy: 0.08, sz: 0.66, tone: 0.1 });
+    }
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    geometry.translate(0, 0.5, 0);
+    const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ flatShading: true }), blocks.length);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
     const tint = new THREE.Color();
     const base = new THREE.Color(color);
-    let i = 0;
-    for (const p of hexes) {
-      const { x, z } = hexToWorld(p);
-      const y = this.top(p);
-      for (let c = 0; c < courses; c++) {
-        // Each course turned a little against the one under it, so the joints do not line up.
-        const turn = c * 0.7 + Math.random() * 0.2;
-        for (let k = 0; k < per; k++) {
-          const a = turn + k * Math.PI;
-          q.setFromEuler(e.set((Math.random() - 0.5) * 0.08, turn, (Math.random() - 0.5) * 0.08));
-          m.compose(new THREE.Vector3(x + Math.cos(a) * 0.2, y + c * 0.3, z + Math.sin(a) * 0.2), q, new THREE.Vector3(1, 0.9 + Math.random() * 0.2, 1));
-          mesh.setMatrixAt(i, m);
-          mesh.setColorAt(i, tint.copy(base).offsetHSL(0, -0.1, (Math.random() - 0.5) * 0.18));
-          i++;
-        }
-      }
-    }
+    blocks.forEach((b, i) => {
+      q.setFromEuler(e.set(0, b.yaw, 0));
+      m.compose(new THREE.Vector3(b.x, b.y, b.z), q, new THREE.Vector3(b.sx, b.sy, b.sz));
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, tint.copy(base).offsetHSL(0, -0.1, b.tone));
+    });
     mesh.renderOrder = 2;
     return mesh;
+  }
+
+  /**
+   * A mine (a Depth Charge) on each of `hexes`: a round iron body studded with horns, banded about its middle, riding
+   * a little off the ground, a red light glowing on its crown.
+   */
+  private mine(hexes: HexPos[], color: string): THREE.Group {
+    const group = new THREE.Group();
+    const iron = new THREE.MeshLambertMaterial({ color: new THREE.Color(color).offsetHSL(0, 0, -0.18), flatShading: true });
+    const band = new THREE.MeshLambertMaterial({ color: new THREE.Color(color).offsetHSL(0, 0, -0.3), flatShading: true });
+    const horn = new THREE.MeshLambertMaterial({ color: new THREE.Color(color).offsetHSL(0, 0, 0.08), flatShading: true });
+    const light = new THREE.MeshBasicMaterial({ color: "#ff5a3c" });
+    const ink = inkLine(new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide }));
+    const body = new THREE.IcosahedronGeometry(0.34, 1);
+    const hornGeo = new THREE.ConeGeometry(0.06, 0.16, 5);
+    hornGeo.translate(0, 0.08, 0);
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const p of hexes) {
+      const { x, z } = hexToWorld(p);
+      const y = this.top(p) + 0.42;
+      const shell = new THREE.Mesh(body, iron);
+      shell.position.set(x, y, z);
+      const edge = new THREE.Mesh(body, ink);
+      edge.scale.setScalar(1.06);
+      shell.add(edge);
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.355, 0.355, 0.07, 14), band);
+      shell.add(belt);
+      // Horns all over it: a ring about its upper half, one more a little lower, and one on its crown.
+      const dirs: THREE.Vector3[] = [];
+      for (let k = 0; k < 6; k++) dirs.push(new THREE.Vector3(Math.cos((k / 6) * Math.PI * 2), 0.55, Math.sin((k / 6) * Math.PI * 2)));
+      for (let k = 0; k < 6; k++) dirs.push(new THREE.Vector3(Math.cos(((k + 0.5) / 6) * Math.PI * 2), -0.45, Math.sin(((k + 0.5) / 6) * Math.PI * 2)));
+      for (const d of dirs) {
+        d.normalize();
+        const h = new THREE.Mesh(hornGeo, horn);
+        h.position.copy(d).multiplyScalar(0.31);
+        h.quaternion.setFromUnitVectors(up, d);
+        shell.add(h);
+      }
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), light);
+      crown.position.set(0, 0.35, 0);
+      shell.add(crown);
+      group.add(shell);
+      // Its shadow on the ground under it.
+      const shade = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.25, depthWrite: false }));
+      shade.rotation.x = -Math.PI / 2;
+      shade.position.set(x, y - 0.4, z);
+      group.add(shade);
+    }
+    group.renderOrder = 2;
+    return group;
   }
 
   /** Rain clouds grow in and bob, and their rain falls and starts again at the top; wind blows its motes along and round again. */

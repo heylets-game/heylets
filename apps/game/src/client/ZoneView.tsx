@@ -51,6 +51,7 @@ import {
   spreadOf,
   CONSTELLATION,
   FORTIFY,
+  weatherRule,
   type Effect,
   clusterHexes,
   retortDamage,
@@ -275,7 +276,7 @@ function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
   if (tactic.shape === "burst") return `radius ${tactic.radius}`;
   if (tactic.reach === "melee") return tactic.shape === "adjacent" ? "melee, all round" : tactic.shape === "arc" ? "melee, arc" : tactic.range > 1 ? `melee, reach ${tactic.range}` : "melee";
   const base = tactic.shape === "line" ? `line ${tactic.length}` : tactic.shape === "cone" ? `cone ${tactic.length}` : `range ${tactic.range}`;
-  const extra = weather === "rain" ? ", 3 hexes" : weather === "wall" ? `, wall ${FORTIFY.hexes}` : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? `, blast ${tactic.radius}` : "";
+  const extra = weather === "rain" ? ", 3 hexes" : weather === "wall" ? `, wall ${FORTIFY.hexes}` : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? (tactic.radius ? `, blast ${tactic.radius}` : ", 1 hex") : "";
   return base + extra;
 }
 
@@ -1976,13 +1977,26 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         later(() => view?.floatOver(ev.id, "No breath", CONDITION_INFO.drowning.color));
         say(`${name(ev.id)} chokes on seawater and loses its Action.`);
       } else if (ev.t === "weather") {
-        say(ev.kind === "wall" ? "A wall goes up." : ev.kind === "quake" ? `The ground round ${name(ev.by)} cracks, and keeps shaking.` : ev.kind ? `${WEATHER_INFO[ev.kind].name} gathers.` : "The weather clears.");
+        say(ev.kind === "wall" ? "A wall goes up." : ev.kind === "mine" ? `${name(ev.by)} sets a mine.` : ev.kind === "quake" ? `The ground round ${name(ev.by)} cracks, and keeps shaking.` : ev.kind ? `${WEATHER_INFO[ev.kind].name} gathers.` : "The weather clears.");
       } else if (ev.t === "surface") {
         for (const p of ev.hexes) {
           if (ev.kind) draft.surfaces[posKey(p)] = { kind: ev.kind, rounds: 1, by: null };
           else delete draft.surfaces[posKey(p)];
         }
         if (ev.kind && ev.hexes[0]) later(() => sounds.surface(ev.kind!, hexToWorld(ev.hexes[0])));
+      } else if (ev.t === "detonated") {
+        // A mine set off (a Depth Charge): a flash, debris and a ring of water thrown out over the hexes beside it.
+        const at = ev.hexes[0] ? point(ev.hexes[0], 0.3) : null;
+        later(() => {
+          const fxs = spells.current;
+          sounds.zone("burst", ev.hexes[0] && hexToWorld(ev.hexes[0]));
+          if (!fxs || !at) return;
+          fxs.flash(at, "#ffb347", 2.2);
+          fxs.burst(at, "#ff7a2a", 14);
+          fxs.splat(at, "#8fd3ff", 1.6);
+          fxs.ring(at, 2.6, "#cfe8ff", 0.6);
+        });
+        say(`${name(ev.by)}'s ${blowName(ev.what)} goes off!`);
       } else if (ev.t === "burst") {
         later(() => sounds.zone("burst", ev.hexes[0] && hexToWorld(ev.hexes[0])));
         say("The poison goes up in flame.");
@@ -3711,7 +3725,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const weather = hover ? (state.weather ?? []).filter((w) => w.hexes.some((p) => p.q === hover.q && p.r === hover.r)) : [];
   // Weather and a surface on the hovered hex, in one shape for the hover card (rounds left, unless it lasts).
   const hexEffects: { key: string; name: string; color: string; rounds?: number; blurb: string }[] = [
-    ...weather.map((w, i) => ({ key: `w${i}`, name: WEATHER_INFO[w.kind].name, color: WEATHER_INFO[w.kind].color, rounds: w.rounds, blurb: WEATHER_INFO[w.kind].blurb })),
+    ...weather.map((w, i) => ({ key: `w${i}`, name: WEATHER_INFO[w.kind].name, color: WEATHER_INFO[w.kind].color, rounds: weatherRule(w.kind).lasts ? undefined : w.rounds, blurb: WEATHER_INFO[w.kind].blurb })),
     // A surface's own line, and what whoever laid it grew it by (shown with it while Alt is held).
     ...(surface ? [{ key: "s", name: SURFACE_INFO[surface.kind].name, color: SURFACE_INFO[surface.kind].color, rounds: surface.lasting ? undefined : surface.rounds, blurb: [SURFACE_INFO[surface.kind].blurb, groundBonusText(surface)].filter(Boolean).join(" ") }] : []),
   ];

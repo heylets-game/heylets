@@ -124,6 +124,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   endure: icon("endure", "#fbbf24"),
   overwhelm: icon("overwhelm", "#ff9a4a"),
   fortify: icon("fortify", "#c9b48a"),
+  depth_charge: icon("depth-charge", "#ff6b4a"),
   bulwark_strike: icon("bulwark", "#93c5fd"),
   taunt: icon("taunt", "#ff5a3c"),
   // Warlock

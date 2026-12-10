@@ -51,7 +51,7 @@ import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { HERO_ROLLS, d20, heroMove, rangeFor, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
-import { quakeAtTurn, tickWeather, weatherAtTurn, weatherAtTurnEnd } from "./weather";
+import { clearFightWeather, quakeAtTurn, tickWeather, weatherAtTurn, weatherAtTurnEnd } from "./weather";
 import { isForm } from "./forms";
 import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces, tierGround } from "./surfaces";
 import { exploreRound, passTime } from "./clock";
@@ -980,6 +980,8 @@ function settle(ctx: Ctx): boolean {
   ctx.events.push({ t: "fight_end", outcome: won ? "victory" : lost ? "defeat" : "fled" });
   // What was called into it goes with it.
   for (const u of state.units.filter((x) => x.summon)) dismiss(ctx, u);
+  // And what was set down to last it (a Depth Charge's mines).
+  clearFightWeather(ctx);
   state.encounter = null;
   // Nothing it left on anyone outlasts it (bar luck): it goes from everyone who was in it, those who fled it too.
   for (const u of state.units) if (fighters.includes(u) || enc.fled?.includes(u.id)) leaveFight(u);

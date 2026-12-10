@@ -5310,7 +5310,7 @@ describe("the Sage's stars", () => {
 });
 
 describe("the Warden's wall", () => {
-  const ALL = ["endure", "overwhelm", "fortify", "bulwark_strike", "taunt"];
+  const ALL = ["endure", "overwhelm", "fortify", "bulwark_strike", "taunt", "depth_charge"];
   /**
    * A Warden (ann) with a crewmate (bo, a Mage) in a fight with `foes` (dummies with HP to spare, unless `kind` says
    * otherwise). The two heroes share one turn, and it is theirs. `edit` changes the board first.
@@ -5474,6 +5474,91 @@ describe("the Warden's wall", () => {
     };
     expect(shotAtAnn(false)).toBe(true);
     expect(shotAtAnn(true)).toBe(false);
+  });
+
+  it("nobody leaps over the wall, from either side, nor through where two of its hexes meet", () => {
+    let { state } = party([at(12, 6)]);
+    state = must(state, use("fortify", { at: at(8, 6) }));
+    const wall = state.weather!.find((w) => w.kind === "wall")!;
+    unit(state, "ann").pos = at(7, 6);
+    expect(fails(state, { type: "common", by: "ann", unit: "ann", what: "jump", at: at(9, 6) })).toMatch(/in the way/);
+    // Across every hex of it, and across each joint, from a hex two off on either side.
+    const foe = unit(state, "bo");
+    for (const p of wall.hexes) {
+      for (const d of [{ q: 1, r: 0 }, { q: 0, r: 1 }, { q: 1, r: -1 }]) {
+        const near = { q: p.q - d.q, r: p.r - d.r };
+        const far = { q: p.q + d.q, r: p.r + d.r };
+        if (wall.hexes.some((h) => sameHex(h, near) || sameHex(h, far))) continue;
+        foe.pos = near;
+        expect(checkCommon(state, foe, "jump", { at: far }, null), `${near.q},${near.r} to ${far.q},${far.r}`).toMatch(/in the way/);
+      }
+    }
+    // With the wall down, the same leap is made.
+    state.weather = [];
+    expect(checkCommon(state, unit(state, "ann"), "jump", { at: at(9, 6) }, state.encounter!.budgets.ann)).toBeNull();
+  });
+
+  it("Depth Charge: an Action, 5 hexes, 1 turn to wait; a mine on an empty hex that nobody walks onto, leaps over or sees through", () => {
+    let { state, foes } = party([at(12, 6)]);
+    state = must(state, use("depth_charge", { at: at(8, 6) }));
+    expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - ACTION_AP });
+    expect(unit(state, "ann").cooldowns.depth_charge).toBe(2);
+    const mine = state.weather!.find((w) => w.kind === "mine")!;
+    expect(mine.hexes).toEqual([at(8, 6)]);
+    for (const u of [unit(state, "ann"), unit(state, foes[0])]) expect(stepCost(state, u, at(7, 6), at(8, 6)).cost).toBe(Infinity);
+    expect(seesFor(state, "hero", at(5, 6), at(11, 6))).toBe(false);
+    expect(seesFor(state, "enemy", at(11, 6), at(5, 6))).toBe(false);
+    unit(state, "ann").pos = at(7, 6);
+    expect(fails(state, { type: "common", by: "ann", unit: "ann", what: "jump", at: at(9, 6) })).toMatch(/in the way/);
+    // Out of reach, and not on anyone.
+    ({ state } = party([at(8, 6)]));
+    expect(fails(state, use("depth_charge", { at: at(11, 6) }))).toMatch(/Out of range/);
+    expect(fails(state, use("depth_charge", { at: at(8, 6) }))).toMatch(/room/);
+  });
+
+  it("Depth Charge: two out at once, a third in place of the oldest; they outlast their rounds, and go when the fight does", () => {
+    let { state } = party([at(12, 6)]);
+    const lay = (p: HexPos) => {
+      unit(state, "ann").cooldowns = {};
+      state = must(state, use("depth_charge", { at: p }));
+      state = nextTurn(state);
+    };
+    lay(at(8, 6));
+    lay(at(8, 4));
+    lay(at(8, 8));
+    const mines = () => state.weather!.filter((w) => w.kind === "mine").map((w) => w.hexes[0]);
+    expect(mines()).toEqual([at(8, 4), at(8, 8)]);
+    for (let i = 0; i < 6; i++) state = nextTurn(state);
+    expect(mines()).toHaveLength(2);
+    // The fight is won: they are gone with it.
+    for (const u of state.units) if (u.side === "enemy") u.hp = 1;
+    const ctx: Ctx = { state, rng: makeRng(1), events: [], effects: [] };
+    for (const u of state.units.filter((x) => x.side === "enemy")) damage(ctx, u, 5, { actor: "ann", what: "bash" });
+    state = must(state, { type: "end_turn", by: "ann", unit: "ann" });
+    expect(state.encounter).toBeNull();
+    expect(mines()).toEqual([]);
+  });
+
+  it("Depth Charge: driven into it, an enemy sets it off, and every enemy beside it saves against it; heroes beside it are spared", () => {
+    for (let seed = 1; seed < 400; seed++) {
+      let { state, foes } = party([at(6, 6), at(8, 5)], { bo: at(8, 7) });
+      state = must(state, use("depth_charge", { at: at(8, 6) }));
+      state.rng = seed;
+      const events: ZoneEvent[] = [];
+      const bo = unit(state, "bo").hp;
+      state = must(state, use("overwhelm", { target: foes[0] }), events);
+      const roll = events.flatMap((e) => (e.t === "roll" && e.roll.label === "Overwhelm" ? [e.roll] : []))[0];
+      if (!roll || landing(roll) !== "full") continue;
+      expect(events.some((e) => e.t === "detonated" && e.what === "depth_charge")).toBe(true);
+      expect(state.weather!.some((w) => w.kind === "mine")).toBe(false);
+      // Stopped beside it, and stunned against it as against any wall.
+      expect(unit(state, foes[0]).pos).toEqual(at(7, 6));
+      const saved = events.flatMap((e) => (e.t === "roll" && e.roll.label === "Depth Charge" ? [e.roll.id] : []));
+      expect(saved.sort()).toEqual([...foes].sort());
+      expect(unit(state, "bo").hp).toBe(bo);
+      return;
+    }
+    throw new Error("Overwhelm never landed");
   });
 
   it("Bulwark Strike: an Action, 2 turns to wait; shields first, on top of what is there, then hits harder for the shield, up to its highest roll", () => {

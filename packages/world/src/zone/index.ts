@@ -67,6 +67,8 @@ export {
   ENDURE,
   OVERWHELM,
   FORTIFY,
+  weatherRule,
+  type WeatherRule,
   BULWARK,
   TAUNT,
   cleanItems,

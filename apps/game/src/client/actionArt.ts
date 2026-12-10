@@ -874,6 +874,18 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(2, 7, 2, 1, p.accent);
     p.r(12, 10, 2, 1, p.accent);
   },
+  /** Depth Charge: a round iron mine, studded with horns, a fuse glowing on top, over its shadow. */
+  "act-depth-charge": (p) => {
+    spans(p, C.iron, [[4, 6, 9], [5, 4, 11], [6, 3, 12], [7, 3, 12], [8, 3, 12], [9, 3, 12], [10, 4, 11], [11, 6, 9]]);
+    spans(p, C.dark, [[10, 5, 10], [11, 6, 9]]);
+    p.r(5, 5, 2, 2, C.steel);
+    p.r(5, 5, 1, 1, C.shine);
+    for (const [x, y] of [[7, 2], [2, 7], [13, 7], [4, 3], [11, 3]] as const) p.r(x, y, 2, 2, C.iron);
+    for (const [x, y] of [[7, 2], [2, 7], [13, 7], [4, 3], [11, 3]] as const) p.r(x, y, 1, 1, C.steel);
+    p.r(7, 1, 2, 1, p.accent);
+    p.r(1, 13, 14, 1, p.shade);
+    p.r(3, 14, 10, 1, p.shade);
+  },
   /** Bulwark Strike: a hammer swung from behind a shield, its blow glowing with the shield's light. */
   "act-bulwark": (p) => {
     spans(p, C.steel, [[6, 1, 7], [7, 1, 7], [8, 1, 7], [9, 1, 7], [10, 2, 6], [11, 2, 6], [12, 3, 5], [13, 4, 4]]);

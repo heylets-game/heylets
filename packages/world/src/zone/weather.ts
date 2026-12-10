@@ -17,7 +17,7 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, saveDcOf, type Ctx } from "./engine";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, gapTo, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
-import { FORTIFY, WEATHER } from "./kit";
+import { FORTIFY, WEATHER, weatherRule } from "./kit";
 import { grownRange, leavesOn } from "./abilityscale";
 import { tileAt } from "../map";
 import { rangeFor, rollRange, rollShown, type RollRange } from "./rules";
@@ -33,6 +33,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   snow: { name: "Snowstorm", blurb: "Harmless to the caster's side. The other side saves against ice damage, once a turn, as each starts a turn in it or walks into it, and one that fails may be Frozen.", color: "#eef7ff" },
   wall: { name: "Fortification", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${FORTIFY.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
   anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
+  mine: { name: "Depth Charge", blurb: "A mine. Nobody walks onto it, leaps over it or sees through it. Anyone moved into it by force sets it off, and every one of the other side beside it saves against the blast. It lasts until the fight is over.", color: "#7d8a96" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
 
@@ -91,9 +92,9 @@ function wetGround(ctx: Ctx, w: Weather): void {
  * once-a-turn cut. `moment`: as the weather is made, as the unit's turn starts in it, or as the unit comes into it.
  */
 function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number, moment: "made" | "turn" | "enter"): void {
-  // A wall acts on nobody: nobody is ever in it. Cracked ground only acts as it heaves (quakeAtTurn).
+  // What nobody passes (a wall, a mine) acts on nobody: nobody is ever in it. Cracked ground only acts as it heaves (quakeAtTurn).
   // Out of a fight it does nobody any harm, or good (inPlay).
-  if (unit.down || w.kind === "wall" || w.kind === "quake" || !inPlay(ctx, unit)) return;
+  if (unit.down || weatherRule(w.kind).blocks || w.kind === "quake" || !inPlay(ctx, unit)) return;
   const friend = unit.side === w.side;
   if (w.kind === "rain") {
     if (!friend || w.touched[unit.id] === turn) return;
@@ -152,6 +153,14 @@ export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Un
   if (made.damage && ability) w.damage = grownRange(by, ability, "damage", made.damage);
   if (ability) w.ability = ability;
   if (made.save) w.dc = saveDcOf(by);
+  // Only so many of a kind from one maker (WeatherRule `most`): the oldest go to make room, quietly cleared.
+  const most = weatherRule(kind).most;
+  if (most !== undefined) {
+    const theirs = (state.weather ?? []).filter((o) => o.kind === kind && o.by === by.id);
+    const old = theirs.slice(0, Math.max(0, theirs.length - most + 1));
+    // (Its going is not told: the picture follows the state.)
+    if (old.length > 0) state.weather = (state.weather ?? []).filter((o) => !old.includes(o));
+  }
   state.weather = [...(state.weather ?? []), w];
   ctx.events.push({ t: "weather", kind, hexes, by: by.id });
   if (kind === "rain") wetGround(ctx, w);
@@ -266,18 +275,49 @@ export function quakeAtTurn(ctx: Ctx, unit: Unit): void {
   }
 }
 
-/** A round has passed: every weather has one less to go (bar one made this round), and the spent ones clear. */
+/**
+ * A weather that goes off (WeatherRule `bursts`: a Depth Charge's mine), as someone is moved into it by force: it is
+ * gone, and every one of its maker's foes within that many hexes of it saves against its `damage`, for a weak hit.
+ */
+export function burst(ctx: Ctx, w: Weather): void {
+  const reach = weatherRule(w.kind).bursts;
+  if (reach === undefined || !(ctx.state.weather ?? []).includes(w)) return;
+  ctx.state.weather = ctx.state.weather!.filter((o) => o !== w);
+  const what = w.ability ?? w.kind;
+  ctx.events.push({ t: "detonated", by: w.by, what, kind: w.kind, hexes: w.hexes });
+  // Whoever stands beside it, in the fight or not, as any area attack hits (bar a hero whose player is away).
+  const caught = ctx.state.units.filter((u) => u.side !== w.side && !u.down && !u.away && w.hexes.some((p) => gapTo(u, p) <= reach));
+  const def = ABILITIES[what];
+  saveAgainst(ctx, caught, {
+    dc: w.dc ?? 10, label: def?.name ?? WEATHER_INFO[w.kind].name, dice: rollShown(ctx.rng, w.damage ?? rangeFor(weatherRule(w.kind).damage ?? 0)), blow: { actor: w.by, what },
+  });
+}
+
+/** A fight is over: whatever weather lasts only as long as one (WeatherRule `lasts`: a Depth Charge's mines) is gone with it. */
+export function clearFightWeather(ctx: Ctx): void {
+  const list = ctx.state.weather ?? [];
+  const gone = list.filter((w) => weatherRule(w.kind).lasts === "fight");
+  if (gone.length === 0) return;
+  // Quietly: the picture follows the state.
+  ctx.state.weather = list.filter((w) => !gone.includes(w));
+}
+
+/**
+ * A round has passed: every weather has one less to go (bar one made this round, and one that lasts the fight: it
+ * goes as the fight ends, clearFightWeather, or at the first round out of one), and the spent ones clear.
+ */
 export function tickWeather(ctx: Ctx): void {
   const list = ctx.state.weather;
   if (!list || list.length === 0) return;
   for (const w of list) {
     if (w.fresh) delete w.fresh;
+    else if (weatherRule(w.kind).lasts === "fight") w.rounds = ctx.state.encounter ? w.rounds : 0;
     else w.rounds -= 1;
   }
   // Cracked ground whose maker has fallen settles: it will not heave now.
   const over = (w: Weather) => w.rounds <= 0 || (w.kind === "quake" && !!ctx.state.units.find((u) => u.id === w.by)?.down);
   const gone = list.filter(over);
   ctx.state.weather = list.filter((w) => !over(w));
-  // Cracked ground settles quietly: the weather clearing is not news of it.
-  for (const w of gone) if (w.kind !== "quake") ctx.events.push({ t: "weather", kind: null, hexes: w.hexes, by: w.by });
+  // Cracked ground settles quietly, and a mine left out of a fight is cleared away: the weather clearing is not news of it.
+  for (const w of gone) if (w.kind !== "quake" && weatherRule(w.kind).lasts !== "fight") ctx.events.push({ t: "weather", kind: null, hexes: w.hexes, by: w.by });
 }

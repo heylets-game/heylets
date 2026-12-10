@@ -24,6 +24,11 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   typechecks and their own tests only): the snake's figure and slither, the anemone on its hex (it should show round
   whoever stands on it), the water elemental drawn in place of a hero in the form and back again when it ends, the form's
   HP shown as a shield, the seven new icons, and Whirlpool's and Water Whip's effects.
+- Check the Warden's Fortify wall and Depth Charge in the browser (built 2026-12-10 with typechecks and their own
+  tests only): the wall drawn as one run of stone from hex to hex with piers and merlons (on flat ground and over a
+  slope), the mine's figure, its icon and its lob, its blast when an enemy is shoved into it, and the mines going when
+  the fight ends.
+- A blink (Phase Treads, Smuggler's Route) still goes past a wall or a mine: only a leap is stopped by them.
 - A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
   passive loadout, so a class passive's `extras` don't show there.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.

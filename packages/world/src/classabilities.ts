@@ -84,6 +84,7 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "fortify", level: 1 },
     { id: "bulwark_strike", level: 1 },
     { id: "taunt", level: 1 },
+    { id: "depth_charge", level: 1 },
   ],
   warlock: [
     { id: "curse_of_drowning", level: 1 },

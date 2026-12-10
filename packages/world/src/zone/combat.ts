@@ -13,10 +13,10 @@ import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds,
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
-import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
@@ -27,7 +27,7 @@ import { seenByHeroes } from "./light";
 import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
 import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type Throwable, type Unit, type UnitCondition, type ZoneState } from "./types";
-import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
+import { burst, clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
 import { endForm, formOf } from "./forms";
 import { layCurse, drown } from "./drowning";
@@ -402,7 +402,12 @@ function shiftIn(ctx: Ctx, f: Force, dest: HexPos, dc?: number): Shift {
   const { target, by } = f;
   if (f.tell(() => tooHeavy(ctx, target))) return "heavy";
   const into = shiftInto(state, target.pos, dest, target);
-  if (!into) return "blocked";
+  if (!into) {
+    // Into a mine (WeatherRule `bursts`): it goes off, before whatever the knock does.
+    const mine = wallAt(state, dest);
+    if (mine && weatherRule(mine.kind).bursts !== undefined) f.tell(() => burst(ctx, mine));
+    return "blocked";
+  }
   const was = target.pos;
   // Over a ship's side there is no edge to catch: the sea is a sheer drop from her rail, and whoever goes over it is
   // lost to it at once (a voyage's water: voyage/voyage.ts). Anywhere else they roll to catch the edge.
@@ -971,8 +976,9 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
   }
   if (tactic.shape === "blast") {
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex.";
-    // A wall goes up on open ground: the hex aimed at has to be one somebody could stand on.
-    if (effectOf(tactic, "weather")?.weather === "wall" && (sameHex(aim.at, unit.pos) || !standable(state, aim.at) || state.units.some((u) => covers(u, aim.at!)))) return "There is no room to raise a wall there.";
+    // What nobody passes (a wall, a mine: WeatherRule `blocks`) goes on open ground: the hex aimed at has to be one somebody could stand on, and nobody is on.
+    const raised = effectOf(tactic, "weather")?.weather;
+    if (raised && weatherRule(raised).blocks && (sameHex(aim.at, unit.pos) || !standable(state, aim.at) || state.units.some((u) => covers(u, aim.at!)))) return raised === "wall" ? "There is no room to raise a wall there." : "There is no room for that there.";
     return inReach(aim.at);
   }
   if (tactic.shape === "line" || tactic.shape === "cone") return aim.at && !sameHex(aim.at, unit.pos) ? null : "Pick a direction.";
@@ -1470,7 +1476,7 @@ function leapLanding(state: ZoneState, enemy: Unit, from: HexPos, range: number,
   if (hexDistance(from, target.pos) > range || !seesFor(state, enemy.side, from, target.pos)) return null;
   const rise = elevOf(state.map, from) + JUMP_UP;
   const spots = hexNeighbors(target.pos, state.map.grid).filter(
-    (p) => !sameHex(p, from) && !fetterBars(enemy, from, p) && standable(state, p, enemy) && elevOf(state.map, p) <= rise && strikes(state.map, p, target.pos) && sees(state.map, from, p),
+    (p) => !sameHex(p, from) && !fetterBars(enemy, from, p) && standable(state, p, enemy) && elevOf(state.map, p) <= rise && strikes(state.map, p, target.pos) && sees(state.map, from, p) && !leapCrosses(state, from, p),
   );
   const harmful = (p: HexPos) => (harms(enemy, state.surfaces[posKey(p)]?.kind) ? 1 : 0);
   return spots.sort((a, b) => harmful(a) - harmful(b) || hexDistance(from, a) - hexDistance(from, b) || a.q - b.q || a.r - b.r)[0] ?? null;
@@ -2204,7 +2210,7 @@ function leapWrong(state: ZoneState, unit: Unit, at: HexPos): string | null {
   if (fetterBars(unit, unit.pos, at)) return "The chain will not reach.";
   if (solid(tileAt(state.map, at)) || blockerAt(state, at) || !roomAt(state, at, unit)) return "There is nowhere to land.";
   if (elevOf(state.map, at) - elevOf(state.map, unit.pos) > JUMP_UP) return "Too high to jump up to.";
-  if (!sees(state.map, unit.pos, at)) return "Something is in the way.";
+  if (!sees(state.map, unit.pos, at) || leapCrosses(state, unit.pos, at)) return "Something is in the way.";
   return null;
 }
 
