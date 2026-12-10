@@ -5,7 +5,9 @@ import type { HexPos } from "@heylets/core";
 import { at, flatBoard, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import { makeRng } from "../rng";
-import { auraSaves, damage, defenceOf, grownBy, type Ctx } from "./engine";
+import { attackRoll, auraSaves, damage, defenceOf, grownBy, saveRoll, type Ctx } from "./engine";
+import { tacticFor } from "./abilityscale";
+import { effectOf } from "./spec";
 import { resolveAbility } from "./combat";
 import type { Unit, ZoneEvent, ZoneState } from "./types";
 
@@ -156,5 +158,42 @@ describe("Hydroconductivity", () => {
   it("nothing more without it, nor for what is not lightning", () => {
     for (const { mods } of shares("shock", [])) expect(mods.Hydroconductivity).toBeUndefined();
     for (const { mods } of shares("waterbolt", ["hydroconductivity"])) expect(mods.Hydroconductivity).toBeUndefined();
+  });
+});
+
+describe("Mobile", () => {
+  const rogue = (passives: Unit["passives"]) => ({ stats: { str: 5, int: 5, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 5, passives });
+  it("abilities that move their user go a hex further", () => {
+    for (const [ability, more] of [["smugglers_route", 1], ["tactical_retreat", 1]] as const) {
+      const was = tacticFor(rogue([]), ability);
+      const now = tacticFor(rogue(["mobile"]), ability);
+      expect(effectOf(now, "blink")!.range, ability).toBe(effectOf(was, "blink")!.range + more);
+    }
+    // Smuggler's Route is nothing but its blink: its reach goes with it. Tactical Retreat's blow reaches as it did.
+    expect(tacticFor(rogue(["mobile"]), "smugglers_route").range).toBe(tacticFor(rogue([]), "smugglers_route").range + 1);
+    expect(tacticFor(rogue(["mobile"]), "tactical_retreat").range).toBe(tacticFor(rogue([]), "tactical_retreat").range);
+    expect(effectOf(tacticFor(rogue(["mobile"]), "slicing_wind"), "stride")!.hexes).toBe(effectOf(tacticFor(rogue([]), "slicing_wind"), "stride")!.hexes + 1);
+    // Nothing else changes.
+    expect(tacticFor(rogue(["mobile"]), "stab")).toEqual(tacticFor(rogue([]), "stab"));
+  });
+});
+
+describe("Evasive Maneuvers", () => {
+  it("+2 Defence and +2 to saves against a blow of opportunity, and nothing against any other", () => {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    ann.passives = ["evasive_maneuvers"];
+    const b1 = foe(state, "b1", at(5, 7));
+    const ctx = fighting(state);
+    const vs = defenceOf(ann, state);
+    expect(attackRoll(ctx, b1, ann, { label: "Swipe", bonus: 0, melee: true }).vs).toBe(vs);
+    const plain = saveRoll(ctx, ann, 15, "Resist", { by: b1.id });
+    ctx.reaction = b1.id;
+    const blow = attackRoll(ctx, b1, ann, { label: "Swipe", bonus: 0, melee: true });
+    expect(blow.vs).toBe(vs + 2);
+    expect(blow.vsMods).toContainEqual({ name: "Evasive Maneuvers", n: 2 });
+    const save = saveRoll(ctx, ann, 15, "Resist", { by: b1.id });
+    expect(save.bonus).toBe(plain.bonus + 2);
+    expect(save.mods).toContainEqual({ name: "Evasive Maneuvers", n: 2 });
   });
 });

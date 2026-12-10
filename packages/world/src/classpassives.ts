@@ -28,6 +28,10 @@ export const CLASS_PASSIVE_TUNING = {
   mistyArmor: 1,
   /** Hydroconductivity: how much more the holder's lightning does to the Wet, in percent, on top of lightning's own. */
   hydroconductivity: 20,
+  /** Mobile: hexes further the holder's abilities that move them go. */
+  mobile: 1,
+  /** Evasive Maneuvers: what the holder gets to Defence and to saves against a blow of opportunity. */
+  evasiveManeuvers: { defence: 2, saves: 2 },
   /** Holy Strikes: how far from the holder the ally it heals may be, and the heal, grown with Vitality and (less) Wisdom. */
   holyStrikes: { within: 3, heal: { base: 1, by: ["vit", "wis"], weighted: true } },
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
@@ -58,6 +62,17 @@ export const CLASS_PASSIVES = {
     name: "Hydroconductivity",
     blurb: `Your lightning abilities do ${CLASS_PASSIVE_TUNING.hydroconductivity}% more damage to anything Wet, on top of what lightning already does to it`,
     against: { element: "lightning", condition: "wet", pct: CLASS_PASSIVE_TUNING.hydroconductivity },
+  },
+  // Rogue, level 5.
+  mobile: {
+    name: "Mobile",
+    blurb: `Your abilities that move you or put you somewhere else reach ${hexes(CLASS_PASSIVE_TUNING.mobile)} further`,
+    moveReach: CLASS_PASSIVE_TUNING.mobile,
+  },
+  evasive_maneuvers: {
+    name: "Evasive Maneuvers",
+    blurb: `+${CLASS_PASSIVE_TUNING.evasiveManeuvers.defence} Defence and +${CLASS_PASSIVE_TUNING.evasiveManeuvers.saves} to saves against blows of opportunity`,
+    vsOpportunity: CLASS_PASSIVE_TUNING.evasiveManeuvers,
   },
 } satisfies Record<string, PassiveDef>;
 
@@ -98,6 +113,10 @@ export const PASSIVE_POOLS: PassivePools = {
   mage: [
     { id: "misty_armor", level: 5 },
     { id: "hydroconductivity", level: 5 },
+  ],
+  rogue: [
+    { id: "mobile", level: 5 },
+    { id: "evasive_maneuvers", level: 5 },
   ],
 };
 

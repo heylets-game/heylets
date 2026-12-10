@@ -231,7 +231,18 @@ export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Uni
     const n = grown(scales, what, unit, base);
     out = withNumber(out, what as TacticNumber, Math.max(0, fine ? Math.floor(n * 100 + 1e-9) / 100 : Math.floor(n + 1e-9)));
   }
-  return reachHeld(unit, out);
+  return movesHeld(unit, reachHeld(unit, out));
+}
+
+/**
+ * How far an ability that moves its user goes, for what they hold (PassiveDef `moveReach`: Mobile): a `blink` (and an
+ * ability that is nothing but one, its reach with it) and a `stride`.
+ */
+function movesHeld(unit: Partial<Pick<Unit, "passives">>, tactic: Tactic): Tactic {
+  const more = passiveDefs(unit.passives).reduce((n, d) => n + (d.moveReach ?? 0), 0);
+  if (more <= 0 || !tactic.effects?.some((e) => e.kind === "blink" || e.kind === "stride")) return tactic;
+  const effects = tactic.effects.map((e) => (e.kind === "blink" ? { ...e, range: e.range + more } : e.kind === "stride" ? { ...e, hexes: e.hexes + more } : e));
+  return { ...tactic, effects, ...(tactic.shape === "self" && effectOf(tactic, "blink") ? { range: tactic.range + more } : {}) };
 }
 
 /** The shapes aimed at a target or a hex some way off: what Long Shot reaches further with. One from the user (a line, a cone, a burst) is not. */

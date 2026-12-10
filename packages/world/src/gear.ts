@@ -264,6 +264,13 @@ export interface PassiveDef {
    */
   sideDefence?: { condition: Condition; defence: number };
   /**
+   * Hexes further every ability of the holder's that moves them goes: a `blink` (Smuggler's Route, Tactical Retreat)
+   * and a `stride` (Slicing Wind) (zone/abilityscale.ts tacticFor).
+   */
+  moveReach?: number;
+  /** What the holder gets against a blow of opportunity: to their Defence and to their saves (zone/engine.ts attackRoll, saveRoll). */
+  vsOpportunity?: { defence: number; saves: number };
+  /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.
    */

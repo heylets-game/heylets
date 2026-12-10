@@ -283,6 +283,10 @@ export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", 
 export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): number =>
   (state.weather ?? []).some((w) => w.kind === "wall" && w.side === unit.side && w.hexes.some((p) => gapTo(unit, p) === 1)) ? FORTIFY.defence : 0;
 
+/** What `unit` holds against a blow of opportunity (PassiveDef `vsOpportunity`), to its Defence or its saves, by name. */
+const vsOpportunity = (unit: Unit, to: "defence" | "saves"): RollMod[] =>
+  passiveDefs(unit.passives).flatMap((d) => (d.vsOpportunity?.[to] ? [{ name: d.name, n: d.vsOpportunity[to] }] : []));
+
 /** A unit's Defence. With the board (`state`), a Dour Shanty it stands in, and a wall of its side's it stands beside, count too. */
 export const defenceOf = (unit: Unit, state?: Pick<ZoneState, "units" | "weather">): number =>
   (unit.side === "hero" && unit.stats ? heroDefence(unit.armor) : enemyDefence(unit.kind)) + extraOf(unit, "defence") + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
@@ -985,9 +989,11 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
   useFirsts(ctx.state, target, "attacked");
   // Revenge at strength 1 is for the next attack alone: spent until someone damages them again.
   if (revengeTraits(ctx.state, attacker, target).some((t) => traitOf(attacker, t) < 2)) delete ctx.state.encounter!.lastHurtBy![attacker.id];
+  // A blow of opportunity at one who holds something against it (PassiveDef `vsOpportunity`: Evasive Maneuvers).
+  const dodging = ctx.reaction === attacker.id ? vsOpportunity(target, "defence") : [];
   const roll = d20(ctx.rng, {
-    kind: "attack", id: attacker.id, target: target.id, label: opts.label, bonus: opts.bonus + c.mods, vs: defenceOf(target, ctx.state), adv: c.adv,
-    ...momentOf({ mods: c.parts, vsMods: defenceMods(target, ctx.state), advWhy: c.advWhy, cancelled: c.cancelled }),
+    kind: "attack", id: attacker.id, target: target.id, label: opts.label, bonus: opts.bonus + c.mods, vs: defenceOf(target, ctx.state) + dodging.reduce((n, m) => n + m.n, 0), adv: c.adv,
+    ...momentOf({ mods: c.parts, vsMods: [...defenceMods(target, ctx.state), ...dodging], advWhy: c.advWhy, cancelled: c.cancelled }),
   });
   if ((opts.harms || opts.glances) && !roll.ok && roll.kept !== 1) roll.weak = true;
   // A Ghostsail Cloak: the first attacks against its wearer each fight pass through them, whatever was rolled.
@@ -1098,7 +1104,12 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
     if (ctx.reaction === asker.id) worse.push(...opportunityTraits(asker).map((t) => TRAITS[t].name));
   }
   const { adv, advWhy, cancelled } = advantageOf(better, worse);
-  const roll = d20(ctx.rng, { kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state), vs, adv, ...momentOf({ mods: saveMods(unit, ctx.state), advWhy, cancelled }) });
+  // A save against a blow of opportunity, by one who holds something against it (PassiveDef `vsOpportunity`).
+  const dodging = asker && ctx.reaction === asker.id ? vsOpportunity(unit, "saves") : [];
+  const roll = d20(ctx.rng, {
+    kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state) + dodging.reduce((n, m) => n + m.n, 0), vs, adv,
+    ...momentOf({ mods: [...saveMods(unit, ctx.state), ...dodging], advWhy, cancelled }),
+  });
   ctx.events.push({ t: "roll", roll });
   // A critical failure (a natural 1) on a save someone asked for: what they hold may have its say (PassiveDef `critFailed`).
   if (!roll.ok && roll.kept === 1 && opts.by) critFailedAgainst(ctx, opts.by, unit);
