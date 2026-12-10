@@ -173,6 +173,7 @@ import {
   TRAITS,
   type GearTrait,
   helpOf,
+  shoveOf,
 } from "@heylets/world";
 import { api, type Me } from "./api";
 import { actAs, actingHero } from "./party";
@@ -2834,8 +2835,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (blinks.length > 0) out.push({ hexes: blinks, color: PHASE_COLOR, fill: 0.2, line: 0.9 });
       if (hover) out.push({ hexes: [hover], color: blinks.some((t) => t.q === hover.q && t.r === hover.r) ? PHASE_COLOR : "#8fd3ff", fill: 0.35, line: 0.9 });
     } else {
-      // A hand up reaches further with a buoy to throw (helpOf: the Lifebuoy).
-      const arm = inArm(pick.what === "help" ? helpOf(act).range : 1);
+      // A hand up reaches further with a buoy to throw (helpOf: the Lifebuoy), a shove with a Gale (shoveOf).
+      const arm = inArm(pick.what === "help" ? helpOf(act).range : pick.what === "shove" ? shoveOf(act).range : 1);
       out.push({ hexes: arm, color: pick.what === "help" ? "#7dff9a" : "#ffd23f", fill: 0.12, line: 0.8 });
       // Whoever a shove (or a hand up) would go to, under the pointer and in reach: all of them.
       const to = hover ? unitFor(hover, pick.what === "help" ? "friend" : "foe") : undefined;
@@ -3629,7 +3630,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   );
   const ground = hover ? tileAt(state.map, hover) : undefined;
   // What a shove would do to whoever is under the pointer, while Shove is picked and they are in arm's length.
-  const shoving = pick?.kind === "common" && pick.what === "shove" && under && under.side !== act.side && !under.down && strikes(state.map, act.pos, under.pos);
+  const shoving = pick?.kind === "common" && pick.what === "shove" && under && under.side !== act.side && !under.down && (strikes(state.map, act.pos, under.pos) || inArmsReach(state.map, act.pos, under.pos, shoveOf(act).range));
   const shoveInto = shoving ? shiftInto(asState(state), under.pos, shoveDest(act.pos, under.pos), under) : null;
   const shoveBlocked = shoving && !shoveInto;
   // What stands on the hex, whether it is a pit, and what there is to search on it.

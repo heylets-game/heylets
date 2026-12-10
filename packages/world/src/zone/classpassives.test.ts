@@ -4,15 +4,16 @@ import { describe, expect, it } from "vitest";
 import type { HexPos } from "@heylets/core";
 import { at, flatBoard, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
+import { shoveOf } from "./kit";
 import { makeRng } from "../rng";
-import { addStacks, attackContext, attackRoll, auraSaves, damage, defenceOf, grownBy, regrow, saveRoll, type Ctx } from "./engine";
+import { addStacks, attackContext, attackRoll, auraSaves, damage, defenceOf, grownBy, regrow, saveRoll, turnLost, type Ctx } from "./engine";
 import { grown, tacticFor } from "./abilityscale";
-import { EFFECT_TICK } from "../content";
+import { EFFECT_TICK, FROZEN_MORE_PCT } from "../content";
 import { damageShares } from "./numbers";
 import { effectOf } from "./spec";
 import { GUIDING_LIGHT, dotScales, dotStacks } from "./kit";
 import { lightSources } from "./light";
-import { abilityArea, push, resolveAbility } from "./combat";
+import { abilityArea, checkCommon, doCommon, forceDamage, push, resolveAbility } from "./combat";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
@@ -624,5 +625,66 @@ describe("Burning Fury", () => {
     expect(burning(hit.b1)).toEqual([]);
     const save = until((r) => r.kept === 1, (ctx, ann, b1) => saveRoll(ctx, b1, 15, "Resist Bash", { by: ann.id, against: "prone" }));
     expect(burning(save.b1)).toEqual([]);
+  });
+});
+
+describe("Gale", () => {
+  it("a Shove reaches enemies within 5 hexes in sight, a ranged attack, and knocks back from there", () => {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    const b1 = foe(state, "b1", at(5, 9));
+    fighting(state);
+    expect(checkCommon(state, ann, "shove", { target: b1.id }, null)).toBe("You have to be next to it.");
+    ann.passives = ["gale"];
+    expect(shoveOf(ann)).toEqual({ range: CLASS_PASSIVE_TUNING.gale, stat: "int" });
+    expect(checkCommon(state, ann, "shove", { target: b1.id }, null)).toBeNull();
+    const far = foe(state, "far", at(5, 12));
+    expect(checkCommon(state, ann, "shove", { target: far.id }, null)).toMatch(/within 5 hexes/);
+    for (let seed = 1; seed < 200; seed++) {
+      const s = board();
+      const a = hero(s, "ann", at(5, 6));
+      a.passives = ["gale"];
+      const b = foe(s, "b1", at(5, 9));
+      const ctx = fighting(s, seed);
+      doCommon(ctx, a, "shove", { target: b.id }, null);
+      const roll = ctx.events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.label === "Shove")?.roll;
+      if (!roll?.ok) continue;
+      expect(b.pos).toEqual(at(5, 10));
+      return;
+    }
+    throw new Error("no shove landed");
+  });
+
+  it("what a Gale's shove knocks into a wall is hurt more with Intelligence, not Strength", () => {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    ann.stats = { ...ann.stats!, str: 0, int: 10 };
+    fighting(state);
+    expect(forceDamage(state, 10, ann.id, shoveOf(ann).stat)).toBe(10);
+    ann.passives = ["gale"];
+    expect(forceDamage(state, 10, ann.id, shoveOf(ann).stat)).toBeGreaterThan(10);
+  });
+});
+
+describe("Sheer Cold and Frozen", () => {
+  it("saves against being Frozen by the holder are made against +2, and nothing else is", () => {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    ann.passives = ["sheer_cold"];
+    const b1 = foe(state, "b1", at(5, 7));
+    const ctx = fighting(state);
+    expect(saveRoll(ctx, b1, 13, "Resist", { by: ann.id, against: "frozen" }).vs).toBe(13 + CLASS_PASSIVE_TUNING.sheerCold);
+    expect(saveRoll(ctx, b1, 13, "Resist", { by: ann.id, against: "stunned" }).vs).toBe(13);
+  });
+
+  it("a Frozen enemy takes 20% more damage, and attacks on it have advantage", () => {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    const b1 = foe(state, "b1", at(5, 7));
+    const ctx = fighting(state);
+    b1.conditions.push({ kind: "frozen", rounds: 1 });
+    expect(damage(ctx, b1, 10, { actor: ann.id, what: "bash" })).toBe(10 + Math.floor((10 * FROZEN_MORE_PCT) / 100));
+    expect(attackContext(state, ann, b1, { melee: true }).adv).toBeGreaterThan(0);
+    expect(turnLost(b1)).toBe("frozen");
   });
 });

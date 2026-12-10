@@ -315,6 +315,13 @@ export interface PassiveDef {
   /** Nothing moves the holder by force: a shove, a pull, a sweep (zone/combat.ts tooHeavy), as nothing moves a big one. */
   unmoved?: true;
   /**
+   * The holder's Shove: it reaches `range` hexes, in sight (a ranged attack past arm's length), and what it knocks into
+   * a wall or over a drop is hurt more with `stat` in place of Strength (zone/combat.ts shoveOf).
+   */
+  shove?: { range: number; stat: StatKey };
+  /** Saves against the holder laying `condition` are made against `dc` more (zone/engine.ts saveRoll). */
+  dcAgainst?: { condition: Condition; dc: number };
+  /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.
    */

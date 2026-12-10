@@ -15,7 +15,7 @@
 // In a fight, rounds are the fight's own, and the clock only keeps up.
 
 import { ENEMIES } from "../content";
-import { UNTIMED, countDown, has, heal, regenOf, regrow, removeCondition, tickStacks, type Ctx } from "./engine";
+import { LOSES_TURN, UNTIMED, countDown, has, heal, regenOf, regrow, removeCondition, tickStacks, type Ctx } from "./engine";
 import { EXPLORE_ROUND_MS, TORCH_ROUND_MS } from "./kit";
 import { tickWeather } from "./weather";
 import { standInSurface, tickLights, tickSurfaces } from "./surfaces";
@@ -34,7 +34,7 @@ export function exploreRound(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
   removeCondition(unit, "guarded");
   removeCondition(unit, "taunting");
-  removeCondition(unit, "stunned");
+  for (const c of LOSES_TURN) removeCondition(unit, c);
   tickStacks(ctx, unit);
   if (unit.down) return;
   regrow(ctx, unit);

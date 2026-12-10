@@ -32,7 +32,7 @@ import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
-import { UNTIMED_KEEPS, addCondition, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
@@ -867,9 +867,10 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // Drowning takes its toll (the Curse of Drowning first, for a turn started in water).
   drowningAtStart(ctx, unit);
   if (unit.down) return false;
-  if (has(unit, "stunned")) {
-    removeCondition(unit, "stunned");
-    ctx.events.push({ t: "skip", id: unit.id, kind: "stunned" });
+  const lost = turnLost(unit);
+  if (lost) {
+    for (const c of LOSES_TURN) removeCondition(unit, c);
+    ctx.events.push({ t: "skip", id: unit.id, kind: lost });
     return false;
   }
   // Its turn starting in fields of the other side's: Slowed for it, or bitten.

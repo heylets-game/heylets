@@ -9,14 +9,14 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
-import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
@@ -74,7 +74,7 @@ const enemyBlowOfOpportunity = (state: Pick<ZoneState, "options" | "units" | "en
 export function strikesAsLeaving(state: ZoneState, foe: Unit, walker: Unit, from: HexPos, next: HexPos): boolean {
   const enc = state.encounter;
   if (!enc || foe.side === walker.side || foe.down || !inFight(state, foe.id) || !inFight(state, walker.id)) return false;
-  if (enc.reacted.includes(foe.id) || has(foe, "stunned") || has(foe, "prone")) return false;
+  if (enc.reacted.includes(foe.id) || turnLost(foe) || has(foe, "prone")) return false;
   if (foe.side === "enemy" && !enemyBlowOfOpportunity(state, foe)) return false;
   return leavesReach(state, foe, walker, from, next);
 }
@@ -405,7 +405,8 @@ function shiftIn(ctx: Ctx, f: Force, dest: HexPos, dc?: number): Shift {
     const held = f.tell(() => {
       const boss = target.side === "enemy" && !!ENEMIES[target.kind]?.boss;
       const vs = dc ?? edgeDc(unitById(state, by));
-      const down = [has(target, "prone") && "Prone", has(target, "stunned") && "Stunned"].filter((w): w is string => !!w);
+      const lost = turnLost(target);
+      const down = [has(target, "prone") && "Prone", lost && CONDITION_INFO[lost].name].filter((w): w is string => !!w);
       // Through saveRoll, as every save is: a critical failure counts for what whoever shoved it holds (Davy Jones' Due).
       const roll = saveRoll(ctx, target, vs, "Catch the edge", { advantage: boss ? ["Boss"] : [], disadvantage: down, by });
       if (roll.ok) ctx.events.push({ t: "held", id: target.id, at: dest });
@@ -2050,7 +2051,10 @@ export function checkCommon(state: ZoneState, unit: Unit, what: CommonAction, ai
   if (what === "shove") {
     const target = aim.target ? unitById(state, aim.target) : undefined;
     if (!target || target.side === unit.side || target.down) return "Pick an enemy.";
-    return reaches(state.map, unit, target) ? null : "You have to be next to it.";
+    // Further for one who holds it (shoveOf: Gale): as far as it reaches, in sight.
+    const range = shoveOf(unit).range;
+    if (reaches(state.map, unit, target) || (range > 1 && inArmsReach(state.map, unit.pos, target.pos, range))) return null;
+    return range > 1 ? `It has to be within ${range} hexes, in sight.` : "You have to be next to it.";
   }
   // Jump: a leap, or in Phase Treads a blink where no leap would get there. Nothing that cannot move leaps (a squid
   // has no legs to come aboard on: EnemyDef move 0).
@@ -2108,11 +2112,13 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
     heal(ctx, target, 1, { actor: unit.id, what: "help" });
   } else if (what === "shove") {
     const target = unitById(ctx.state, aim.target!)!;
-    const roll = attackRoll(ctx, unit, target, { label: "Shove", bonus: shoveBonus(ctx.state, unit), melee: true });
+    // From further off than arm's length (shoveOf: Gale) it is a ranged attack.
+    const shove = shoveOf(unit);
+    const roll = attackRoll(ctx, unit, target, { label: "Shove", bonus: shoveBonus(ctx.state, unit), melee: reaches(ctx.state.map, unit, target) });
     giveAway(ctx, unit);
     // A hex, and a hex more for each their gear adds (the "shove" extra). Into a wall, it knocks harder for a hero's
-    // Strength (forceDamage).
-    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), "str");
+    // Strength, or the stat their Shove goes by (forceDamage).
+    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), shove.stat);
     else ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: "shove" });
   } else if (what === "jump" && isBlink(ctx.state, unit, aim.at)) {
     // Phase Treads: there at once, crossing nothing, drawing no blow on the way.

@@ -11,8 +11,10 @@ export const CHORUS_PCT = 40;
 
 /** What Guarded takes off every hit its bearer takes, as a percentage (zone/engine.ts damage). */
 export const GUARDED_CUT_PCT = 30;
+/** Frozen targets take this much more damage, in percent, of every hit, until their turn is lost. */
+export const FROZEN_MORE_PCT = 20;
 
-export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened";
+export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
   bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
@@ -29,6 +31,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   memento_mori: { name: "Memento Mori", blurb: "Each time it takes damage it starts Fumbling, unless it is Fumbling already.", color: "#c4b5fd" },
   reeling: { name: "Reeling", blurb: "Shaken by a heavy blow: as much less AP on its next turn as its number says.", color: "#c084fc" },
   weakened: { name: "Weakened", blurb: "Hexed: as much less on every save as its number says.", color: "#9bbf3a" },
+  frozen: { name: "Frozen", blurb: `Skips the next turn, and takes ${FROZEN_MORE_PCT}% more damage until then.`, color: "#7dd3fc" },
 };
 
 /** Sundered targets have this much less Defence. */

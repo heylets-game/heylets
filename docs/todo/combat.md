@@ -5,8 +5,12 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 ## Combat
 
 - Fill the class passive pools (`PASSIVE_POOLS`, `CLASS_PASSIVES` in `packages/world/src/classpassives.ts`): two
-  options per class at levels 5, 10, 15 and 20, written as `PassiveDef`s. Done: level 5 for every class; level 10 for the Paladin. Check the Logbook's
+  options per class at levels 5, 10, 15 and 20, written as `PassiveDef`s. Done: level 5 for every class; level 10 for the Paladin and the Mage. Check the Logbook's
   "Class passives" section in the browser (it was built with tests only).
+- Frozen (loses its next turn, takes 20% more damage) and Sheer Cold (+2 to the DC against it) are built, but no ability
+  freezes yet: the Mage's ice abilities are to come, as `saveOr: { effect: "frozen", turns: 1 }`. An ability's DC as
+  the client shows it before use leaves Sheer Cold's +2 out (it is added in `engine.ts` saveRoll); Frozen has no
+  sound of its own (it falls back to Stunned's).
 - A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
   passive loadout, so a class passive's `extras` don't show there.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.

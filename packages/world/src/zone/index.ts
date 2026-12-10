@@ -27,6 +27,7 @@ export {
   commonCost,
   commonCostFor,
   helpOf,
+  shoveOf,
   jumpRange,
   blinkRange,
   FLEE_RANGE,

@@ -12,6 +12,7 @@
 // can name a gear passive as well as one of CLASS_PASSIVES.
 
 import { GEAR_PASSIVES, type GearPassive, type PassiveDef, type PassiveGrows } from "./gear";
+import { FROZEN_MORE_PCT } from "./content";
 import { LOW_ALLY_SHARE, sumExtras, type Extras } from "./gearstats";
 
 /** The hero levels a class passive opens at: one slot each, in this order. */
@@ -50,6 +51,10 @@ export const CLASS_PASSIVE_TUNING = {
   protectiveAura: { within: 2, saves: 1 },
   /** Burning Fury: the stacks of Burning a critical lays (each as hot as a Paladin's own, grown with Wisdom). */
   burningFury: 1,
+  /** Gale: how far the holder's Shove reaches, in sight. */
+  gale: 5,
+  /** Sheer Cold: what it adds to the DC of saves against being Frozen by the holder. */
+  sheerCold: 2,
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
@@ -89,6 +94,17 @@ export const CLASS_PASSIVES = {
     name: "Hydroconductivity",
     blurb: `Your lightning abilities do ${CLASS_PASSIVE_TUNING.hydroconductivity}% more damage to anything Wet, on top of what lightning already does to it`,
     against: { element: "lightning", condition: "wet", pct: CLASS_PASSIVE_TUNING.hydroconductivity },
+  },
+  // Mage, level 10.
+  gale: {
+    name: "Gale",
+    blurb: `Your Shove reaches any enemy within ${hexes(CLASS_PASSIVE_TUNING.gale)} you can see, and what it knocks into a wall or over a drop is hurt more with your Intelligence, not your Strength`,
+    shove: { range: CLASS_PASSIVE_TUNING.gale, stat: "int" },
+  },
+  sheer_cold: {
+    name: "Sheer Cold",
+    blurb: `Saves against being Frozen by you are made against your save DC +${CLASS_PASSIVE_TUNING.sheerCold}. Frozen: it loses its next turn and takes ${FROZEN_MORE_PCT}% more damage until then`,
+    dcAgainst: { condition: "frozen", dc: CLASS_PASSIVE_TUNING.sheerCold },
   },
   // Rogue, level 5.
   mobile: {
@@ -197,6 +213,8 @@ export const PASSIVE_POOLS: PassivePools = {
   mage: [
     { id: "misty_armor", level: 5 },
     { id: "hydroconductivity", level: 5 },
+    { id: "gale", level: 10 },
+    { id: "sheer_cold", level: 10 },
   ],
   rogue: [
     { id: "mobile", level: 5 },
