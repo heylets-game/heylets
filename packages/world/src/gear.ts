@@ -541,15 +541,16 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
 };
 
 /**
- * What a base in each slot can have on top of its shape's trait pool (gearstats.ts SHAPE_TRAIT_ROLE): Resurrection on
- * the body and the neck, Martyr on the neck, Resolute on the head, Evasive on the feet, Throwing Arm in the hands.
+ * What a base in each slot can have on top of its shape's trait pool (gearstats.ts SHAPE_TRAIT_ROLE): the traits the
+ * named pieces of that slot are named for (any boots may have Spring heels, any hat Lamp), and Resurrection on the
+ * body and the neck, Martyr on the neck, Resolute on the head, Evasive on the feet, Throwing Arm in the hands.
  */
 const SLOT_TRAITS: Record<Exclude<Slot, "main_hand">, readonly GearTrait[]> = {
   off_hand: ["throwing_arm"],
-  body: ["resurrection"],
-  helmet: ["resolute"],
-  legs: [],
-  boots: ["evasive"],
+  body: ["fireproof", "thorns", "ghostly", "resurrection"],
+  helmet: ["lamp", "clear_head", "resolute"],
+  legs: ["steady", "trailblazer", "fleet"],
+  boots: ["long_jump", "swift", "light_step", "sure_footed", "hover", "blink", "evasive"],
   ring: ["throwing_arm"],
   amulet: ["resurrection", "martyr"],
 };

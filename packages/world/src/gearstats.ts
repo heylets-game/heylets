@@ -338,8 +338,8 @@ export function traitsFrom(from: TraitRarity, pool: readonly GearTrait[]): Parti
  * at the rarities it can (comesAt), so each rarity draws from the ones in it that fit. Each has at least one trait
  * that comes at uncommon (Healer, Wary, Resolute, Group Therapy), so every piece above common has one.
  *
- * The traits a base is named for (Spring heels, Lamp, Thorns and the rest, `trait` on a base) are kept off these, so
- * the named pieces stay the place to find them.
+ * The traits a base is named for (Spring heels, Lamp, Thorns and the rest) come with the slot instead (gear.ts
+ * SLOT_TRAITS), so any piece in that slot may have them.
  */
 export const TRAIT_ROLES = {
   /** Front-liners who take the blows: Paladin, Warden. */
