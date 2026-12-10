@@ -112,11 +112,8 @@ export function heroMove(_stats: Stats): number {
   return HERO_STRIDE;
 }
 
-/**
- * A hero's Defence before their gear: HERO_ROLLS.defence, plus half their armor (6 at most). Armor is natural armor:
- * only a creature a hero calls has any (kit.ts SUMMONS); gear adds to Defence by its type bonuses, so a hero's is 0.
- */
-export const heroDefence = (armor = 0): number => HERO_ROLLS.defence + Math.min(6, Math.floor(armor / 2));
+/** A hero's Defence before their gear: HERO_ROLLS.defence. (A creature a hero calls has its own: kit.ts SUMMONS.) */
+export const heroDefence = (): number => HERO_ROLLS.defence;
 
 /** How far a range reaches either side of its average, as a share of it, unless one is given (rangeFor). */
 export const RANGE_SPREAD = 0.25;

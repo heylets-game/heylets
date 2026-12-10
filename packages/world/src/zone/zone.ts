@@ -51,7 +51,8 @@ import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { HERO_ROLLS, d20, heroMove, rangeFor, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
-import { quakeAtTurn, tickWeather, weatherAtTurn } from "./weather";
+import { quakeAtTurn, tickWeather, weatherAtTurn, weatherAtTurnEnd } from "./weather";
+import { isForm } from "./forms";
 import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces, tierGround } from "./surfaces";
 import { exploreRound, passTime } from "./clock";
 import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors";
@@ -254,8 +255,21 @@ export function rangeWeather(state: ZoneState): ZoneState {
   return state;
 }
 
-/** A saved zone, brought up to date as it is loaded: weather that rolls ranges (rangeWeather), enemies by tier (tierEnemies), ground, conditions and props under their new names (renameGround, renameConditions, renameProps), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), torches in the off hand (offhandTorches), and room for the big ones (makeRoom). */
-export const loadZone = (state: ZoneState): ZoneState => makeRoom(offhandTorches(ensureEnemyAbilities(ensureMouth(renameProps(renameConditions(renameGround(tierEnemies(rangeWeather(state)))))))));
+/**
+ * A unit saved with natural armor (a creature a hero called, before each had a Defence of its own): its Defence as that
+ * armor made it then, 12 and half the armor (6 at most). Everyone else's armor was 0, and is dropped. Returns the same
+ * state, changed in place.
+ */
+export function armorToDefence(state: ZoneState): ZoneState {
+  for (const u of [...state.units, ...(state.parked ?? [])] as (Unit & { armor?: number })[]) {
+    if (u.armor) u.defence ??= HERO_ROLLS.defence + Math.min(6, Math.floor(u.armor / 2));
+    delete u.armor;
+  }
+  return state;
+}
+
+/** A saved zone, brought up to date as it is loaded: weather that rolls ranges (rangeWeather), enemies by tier (tierEnemies), ground, conditions and props under their new names (renameGround, renameConditions, renameProps), a way out of a cave (ensureMouth), enemies' abilities (ensureEnemyAbilities), torches in the off hand (offhandTorches), a summon's armor as its Defence (armorToDefence), and room for the big ones (makeRoom). */
+export const loadZone = (state: ZoneState): ZoneState => makeRoom(armorToDefence(offhandTorches(ensureEnemyAbilities(ensureMouth(renameProps(renameConditions(renameGround(tierEnemies(rangeWeather(state))))))))));
 
 export function createZone(code: string, seed: string, options: ZoneOptions): ZoneState {
   const plan = options.voyage ? { ...deckPlan(options.voyage), groups: [] } : options.delve ? generateDelve(seed, options) : generateZone(seed, options);
@@ -321,7 +335,6 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
     hp: hero.maxHp,
     maxHp: hero.maxHp,
     stats: hero.stats,
-    armor: 0,
     abilities: heroAbilities(hero),
     outfit: hero.outfit,
     ...(hero.lantern ? { lantern: true } : {}),
@@ -930,6 +943,8 @@ function endTurn(ctx: Ctx, unit: Unit): void {
   // What gear does as a turn ends (TraitTrigger `turn_ended`, `foe_turn_ended`), while its AP left is still known: Rest, Immolate.
   react(ctx, unit, "turn_ended");
   for (const other of ctx.state.units.filter((u) => u.side !== unit.side)) react(ctx, other, "foe_turn_ended", unit);
+  // A Sea Anemone stings an enemy that ends its turn on it or beside it.
+  weatherAtTurnEnd(ctx, unit);
   for (const key of Object.keys(unit.cooldowns)) {
     unit.cooldowns[key] -= 1;
     if (unit.cooldowns[key] <= 0) delete unit.cooldowns[key];
@@ -1318,6 +1333,9 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     const abilities = withClassAbilities(weapon.abilities, op.abilities.filter((a) => pool.has(a)));
     const item = weaponItem(weapon.id);
     Object.assign(u, { kind: op.classId, level, stats: sheet.stats, maxHp: sheet.maxHp, hp: sheet.maxHp, cooldowns: {}, devKit: true });
+    // Out of any form it was in: the kit's abilities are its own now.
+    u.conditions = u.conditions.filter((c) => !isForm(c.kind));
+    delete u.formerAbilities;
     // Fought in a dev kit, not in what they brought: the metrics are not to read their gear as what made the numbers.
     delete u.sheet;
     u.outfit = { ...u.outfit, main_hand: { icon: item.icon, ref: item.ref, rarity: item.rarity } };

@@ -3,9 +3,10 @@
 // Swarm, callKin). Each goes on its caller's initiative: it stands right after
 // them in the order, and takes its own turn as soon as theirs is over. A hero's
 // is on their side, played by their player. It is gone when it falls, when the
-// fight is over, and (a hero's) when its caller calls again (everything they
-// called before goes); it never walks the map out of a fight, and an enemy's
-// is worth nothing when it falls: no XP, nothing to search.
+// fight is over, and (a hero's) when its caller makes the same call again
+// (what they called by it before goes: a Druid's snake and turtle can stand
+// together); it never walks the map out of a fight, and an enemy's is worth
+// nothing when it falls: no XP, nothing to search.
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
@@ -13,7 +14,7 @@ import { tileAt } from "../map";
 import { summonHp } from "./abilityscale";
 import { traitAdds } from "../gearstats";
 import type { Ctx } from "./engine";
-import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
+import { HEX_ROOM, blockerAt, extraOf, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
 import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type SummonCalls, type Tactic } from "./kit";
 import { statOf } from "./rules";
 import type { KinCall } from "./enemyabilities";
@@ -39,7 +40,6 @@ export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: st
     pos,
     hp,
     maxHp: hp,
-    armor: 0,
     // Its own copy of what its kind starts with: one enemy can be given more, or fewer, than the rest.
     abilities: [...(ENEMIES[kind].abilities ?? [])],
     conditions: [],
@@ -53,6 +53,9 @@ export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: st
 
 /** The creatures `by` has called that are still about. */
 export const summonsOf = (state: ZoneState, by: string): Unit[] => state.units.filter((u) => u.summon?.by === by);
+
+/** What `call` sends away as it is made: whatever its caller called before by the same call (a new snake, the old snake; not the turtle). */
+const replacedBy = (state: ZoneState, caller: Unit, call: SummonCall): Unit[] => summonsOf(state, caller.id).filter((u) => SUMMON_CALLS[call].includes(u.kind));
 
 /** Take a called creature off the map, and out of the fight's order and turn. */
 export function dismiss(ctx: Ctx, unit: Unit): void {
@@ -72,11 +75,11 @@ export function dismiss(ctx: Ctx, unit: Unit): void {
 
 /**
  * Where each creature of a call would stand, aimed at `at` by `caller`: the first on `at`, each one after on the open hex
- * beside it nearest the caller. What the caller called before is about to go, so the hexes it holds count as open.
+ * beside it nearest the caller. What the caller called before by the same call is about to go (replacedBy), so the hexes it holds count as open.
  * Null if any of them has nowhere to stand.
  */
 export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at: HexPos): HexPos[] | null {
-  const leaving = new Set(summonsOf(state, caller.id).map((u) => u.id));
+  const leaving = new Set(replacedBy(state, caller, call).map((u) => u.id));
   const open = (p: HexPos) => {
     const tile = tileAt(state.map, p);
     const there = unitAt(state, p);
@@ -99,12 +102,13 @@ export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at
 /**
  * The creatures of a call, for `caller`, aimed at `at` (checked already: summonSpots has room for them all). Whatever the caller
  * called before is sent away first. They go into the order just after the caller, on their initiative, in the order called,
- * and if the caller's turn is underway each has one too, starting now.
+ * and if the caller's turn is underway each has one too, starting now. What it asks a save of is at its caller's DC: the
+ * caller's gear's `save_dc` goes with it.
  */
 export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos, calls: SummonCalls = {}): Unit[] {
   const { state } = ctx;
   const spots = summonSpots(state, caller, call, at) ?? [];
-  for (const old of summonsOf(state, caller.id)) dismiss(ctx, old);
+  for (const old of replacedBy(state, caller, call)) dismiss(ctx, old);
   const called: Unit[] = [];
   SUMMON_CALLS[call].forEach((kind, i) => {
     const pos = spots[i];
@@ -127,12 +131,13 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
       hp,
       maxHp: hp,
       stats,
-      armor: def.armor,
+      defence: def.defence,
       abilities: [...def.abilities],
       conditions: [],
       down: false,
       cooldowns: {},
       items: {},
+      ...(extraOf(caller, "save_dc") ? { extras: { save_dc: extraOf(caller, "save_dc") } } : {}),
       controller: caller.controller ?? caller.id,
       summon: { by: caller.id },
       // A swimmer: each AP takes it `swim` hexes further over water, so a step there costs that share of one.

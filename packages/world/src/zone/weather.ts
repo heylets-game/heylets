@@ -16,7 +16,7 @@
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, saveDcOf, type Ctx } from "./engine";
-import { HEX_DIRS, blockerAt, covers, directionToward, flies, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
+import { HEX_DIRS, blockerAt, covers, directionToward, flies, gapTo, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
 import { FORTIFY, WEATHER } from "./kit";
 import { grownRange, leavesOn } from "./abilityscale";
 import { tileAt } from "../map";
@@ -32,6 +32,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   coral: { name: "Coral Field", blurb: "Harmless to the caster's side. The other side is cut and Slowed, once a turn, as each starts a turn in it or walks into it.", color: "#ff7f6e" },
   snow: { name: "Snowstorm", blurb: "Harmless to the caster's side. The other side saves against ice damage, once a turn, as each starts a turn in it or walks into it, and one that fails may be Frozen.", color: "#eef7ff" },
   wall: { name: "Fortification", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${FORTIFY.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
+  anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
 
@@ -85,8 +86,11 @@ function wetGround(ctx: Ctx, w: Weather): void {
   if (dry.length > 0) placeSurface(ctx, dry, "water", WEATHER.rain.water, w.by);
 }
 
-/** What a weather does to one unit in it. `turn`: the turn it counts against, for rain's once-a-turn heal and coral's once-a-turn cut. */
-function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number): void {
+/**
+ * What a weather does to one unit in it. `turn`: the turn it counts against, for rain's once-a-turn heal and coral's
+ * once-a-turn cut. `moment`: as the weather is made, as the unit's turn starts in it, or as the unit comes into it.
+ */
+function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number, moment: "made" | "turn" | "enter"): void {
   // A wall acts on nobody: nobody is ever in it. Cracked ground only acts as it heaves (quakeAtTurn).
   // Out of a fight it does nobody any harm, or good (inPlay).
   if (unit.down || w.kind === "wall" || w.kind === "quake" || !inPlay(ctx, unit)) return;
@@ -95,6 +99,13 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number): void {
     if (!friend || w.touched[unit.id] === turn) return;
     w.touched[unit.id] = turn;
     if (unit.hp < unit.maxHp) heal(ctx, unit, rollRange(ctx.rng, w.heal ?? rangeFor(WEATHER.rain.heal)), { actor: w.by, what: "soothing_rain" });
+    return;
+  }
+  // A Sea Anemone heals its side as each starts a turn on it, and only then. Its sting is for the end of a turn (weatherAtTurnEnd).
+  if (w.kind === "anemone") {
+    if (!friend || moment !== "turn" || w.touched[unit.id] === turn) return;
+    w.touched[unit.id] = turn;
+    if (unit.hp < unit.maxHp) heal(ctx, unit, rollRange(ctx.rng, w.heal ?? rangeFor(WEATHER.anemone.heal)), { actor: w.by, what: w.ability ?? "sea_anemone" });
     return;
   }
   if (w.kind === "coral") {
@@ -144,14 +155,30 @@ export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Un
   state.weather = [...(state.weather ?? []), w];
   ctx.events.push({ t: "weather", kind, hexes, by: by.id });
   if (kind === "rain") wetGround(ctx, w);
-  for (const unit of state.units) if (inside(w, unit)) weatherOn(ctx, w, unit, turnOf(state, unit));
+  for (const unit of state.units) if (inside(w, unit)) weatherOn(ctx, w, unit, turnOf(state, unit), "made");
 }
 
 /** A unit's turn starts: the rain comes down again, and whatever weather it stands in acts on it. */
 export function weatherAtTurn(ctx: Ctx, unit: Unit): void {
   for (const w of ctx.state.weather ?? []) {
     if (w.kind === "rain") wetGround(ctx, w);
-    if (inside(w, unit)) weatherOn(ctx, w, unit, turnOf(ctx.state, unit));
+    if (inside(w, unit)) weatherOn(ctx, w, unit, turnOf(ctx.state, unit), "turn");
+  }
+}
+
+/**
+ * A unit's turn ends: a weather that stings (WEATHER `stings`: a Sea Anemone) stings it if it is of the other side and
+ * ends its turn within that many hexes of the weather's hexes (on it, or beside it), saved against for a weak hit.
+ */
+export function weatherAtTurnEnd(ctx: Ctx, unit: Unit): void {
+  if (unit.down || !inPlay(ctx, unit)) return;
+  for (const w of ctx.state.weather ?? []) {
+    const reach = (WEATHER[w.kind] as { stings?: number }).stings;
+    if (reach === undefined || unit.side === w.side || unit.down || !w.hexes.some((p) => gapTo(unit, p) <= reach)) continue;
+    const def = w.ability ? ABILITIES[w.ability] : undefined;
+    saveAgainst(ctx, [unit], {
+      dc: w.dc ?? 10, label: def?.name ?? WEATHER_INFO[w.kind].name, dice: rollShown(ctx.rng, w.damage ?? rangeFor((WEATHER[w.kind] as { damage?: number }).damage ?? 0)), blow: { actor: w.by, what: w.ability ?? w.kind },
+    });
   }
 }
 
@@ -169,7 +196,7 @@ export function enterWeather(ctx: Ctx, unit: Unit, flush?: () => void): void {
     if (!inside(w, unit)) continue;
     // The winds do nothing out of a fight: there is no pace to change. Nor does coral: it is for a fight.
     if ((w.kind === "wind" || w.kind === "coral" || w.kind === "snow") && !fighting) continue;
-    weatherOn(ctx, w, unit, turnOf(ctx.state, unit));
+    weatherOn(ctx, w, unit, turnOf(ctx.state, unit), "enter");
   }
   if (flush && ctx.events.length > mark) {
     const said = ctx.events.splice(mark);

@@ -638,7 +638,7 @@ export class TacticsLayer {
 
   /**
    * Draw the weather: a pale wash and an outline over its hexes, and rain falling on them or wind
-   * streaming across them (snow blown along it, for a Snowstorm), or (a Coral Field) branches of coral standing up out of them, or (Fortify) a wall of stone on them.
+   * streaming across them (snow blown along it, for a Snowstorm), or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Fortify) a wall of stone on them.
    */
   setWeather(list: { kind: WeatherKind; hexes: HexPos[] }[]) {
     const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}`).join("|");
@@ -674,6 +674,10 @@ export class TacticsLayer {
       }
       if (w.kind === "wall") {
         this.sky.add(this.stones(w.hexes, color));
+        continue;
+      }
+      if (w.kind === "anemone") {
+        this.sky.add(this.anemone(w.hexes, color));
         continue;
       }
       if (w.kind === "quake") {
@@ -887,6 +891,45 @@ export class TacticsLayer {
     }
     mesh.renderOrder = 2;
     return mesh;
+  }
+
+  /**
+   * A Sea Anemone on each of its hexes: a squat body in the middle, and a ring of fronds round it leaning out, their tips
+   * pale, wide enough to show round whoever stands on it.
+   */
+  private anemone(hexes: HexPos[], color: string): THREE.Group {
+    const group = new THREE.Group();
+    const base = new THREE.Color(color);
+    const body = new THREE.MeshLambertMaterial({ color: base.clone().offsetHSL(0, 0, -0.12), flatShading: true });
+    const fronds = 16;
+    const frond = new THREE.ConeGeometry(0.045, 1, 5);
+    frond.translate(0, 0.5, 0);
+    const ring = new THREE.InstancedMesh(frond, new THREE.MeshLambertMaterial({ flatShading: true }), hexes.length * fronds);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const tint = new THREE.Color();
+    let i = 0;
+    for (const p of hexes) {
+      const { x, z } = hexToWorld(p);
+      const y = this.top(p);
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.18, 9), body);
+      stalk.position.set(x, y + 0.09, z);
+      group.add(stalk);
+      for (let k = 0; k < fronds; k++) {
+        const a = (k / fronds) * Math.PI * 2 + Math.random() * 0.2;
+        const d = 0.3 + Math.random() * 0.12;
+        // Leaning out from the middle, a little more or less each.
+        q.setFromEuler(e.set(Math.sin(a) * (0.6 + Math.random() * 0.3), 0, -Math.cos(a) * (0.6 + Math.random() * 0.3)));
+        m.compose(new THREE.Vector3(x + Math.cos(a) * d, y + 0.12, z + Math.sin(a) * d), q, new THREE.Vector3(1, 0.32 + Math.random() * 0.16, 1));
+        ring.setMatrixAt(i, m);
+        ring.setColorAt(i, tint.copy(base).offsetHSL((Math.random() - 0.5) * 0.05, 0, 0.05 + Math.random() * 0.12));
+        i++;
+      }
+    }
+    ring.renderOrder = 2;
+    group.add(ring);
+    return group;
   }
 
   /**

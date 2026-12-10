@@ -16,7 +16,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
-import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, type EnemyStrike, type Tactic } from "./kit";
+import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
@@ -29,6 +29,7 @@ import { stopped, type Drain } from "./unless";
 import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type Throwable, type Unit, type UnitCondition, type ZoneState } from "./types";
 import { clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
+import { endForm, formOf } from "./forms";
 import { layCurse, drown } from "./drowning";
 import { SHANTIES, joinable, shantyOf, songMove, windward } from "./song";
 import { constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
@@ -1347,6 +1348,23 @@ function markDisengaged(ctx: Ctx, unit: Unit, budget: Budget): void {
 const foesOf = (state: ZoneState, unit: Unit): Unit[] => state.units.filter((u) => u.side !== unit.side && !u.down);
 
 /**
+ * `who` is changed into a form by `user` (a `form` effect: Water Elemental Form): the form's condition for its turns,
+ * with its HP (`amount`), its Defence and saves, and the stats of `user`'s it lends (kit.ts FORMS `lends`), as `user`
+ * has them now; and the form's abilities in place of `who`'s own, put away till it ends (forms.ts endForm). One already
+ * in a form has this one in its place, and its own abilities still put away.
+ */
+function takeForm(ctx: Ctx, user: Unit, who: Unit, e: Extract<Effect, { kind: "form" }>): void {
+  const was = formOf(who);
+  if (was) who.conditions = who.conditions.filter((c) => c !== was);
+  addCondition(ctx, who, e.form, e.rounds, e.hp);
+  if (!who.conditions.some((c) => c.kind === e.form)) return endForm(who);
+  const def = FORMS[e.form];
+  carry(who, e.form, { defence: e.defence, saves: e.saves, ...Object.fromEntries(def.lends.map((k) => [k, statOf(user, k)])) });
+  who.formerAbilities ??= [...who.abilities];
+  who.abilities = [...def.abilities];
+}
+
+/**
  * Put the numbers an ability grew onto the condition of `kind` it left on `unit` (UnitCondition `carried`), for what
  * the condition does to read in place of its kind's own. Numbers of 0 or none are left off; nothing is kept for none.
  */
@@ -1712,7 +1730,7 @@ function forOne(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, 
 const SELF_STEPS = [
   "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink", "swap", "beside",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "leave",
-  "aura", "steady", "tailwind", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+  "aura", "steady", "tailwind", "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
 ] as const satisfies readonly (Effect["kind"] | "leave")[];
 
 /** One of forOne's steps. */
@@ -1844,6 +1862,10 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
         if (blessing && state.encounter?.acting.includes(who.id)) blessing.fresh = true;
       }
       return;
+    // Water Elemental Form: the one it is for changed, its abilities the form's, growing with what its user lends it.
+    case "form":
+      takeForm(ctx, user, who, e);
+      return;
     case "ward":
       shieldUnit(ctx, who, e.shield);
       if (e.saves) addUses(ctx, who, "resolute", e.saves, user);
@@ -1961,7 +1983,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
             // Pull of the Deep: whoever fails to brace is dragged under.
             if (drowns) drown(ctx, victim, drowns.n, n.dc);
             // Bellows Blast: whoever fails to brace is blown back, away from the user.
-            if (push) knockBack(ctx, user, victim, push.hexes, push.stat);
+            if (push) knockBack(ctx, user, victim, how === "crit" ? (push.critFail ?? push.hexes) : push.hexes, push.stat);
             // Whirlwind: whoever fails to brace is thrown up, and comes down somewhere near.
             if (launch) launchUp(ctx, user, victim, centre, launch);
             if (sweep && !victim.down) sweepAlong(ctx, victim, hexes, user.id, sweep.stat);
@@ -2108,8 +2130,14 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   // Knocked back (unless it saves: Peal), dragged in, robbed, cursed.
   const push = effectOf(spec, "push");
   let shoved = landed && !!push && !target.down;
-  if (shoved && push!.save) shoved = !saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { by: user.id }).ok;
-  if (shoved) knockBack(ctx, user, target, push!.hexes, push!.stat);
+  // How far: a save failed with a natural 1 drives them `critFail` (Gush).
+  let shove = push?.hexes ?? 0;
+  if (shoved && push!.save) {
+    const kept = saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { by: user.id });
+    shoved = !kept.ok;
+    if (landing(kept) === "crit") shove = push!.critFail ?? shove;
+  }
+  if (shoved) knockBack(ctx, user, target, shove, push!.stat);
   const drag = effectOf(spec, "pull");
   if (landed && drag && !target.down) pull(ctx, user, target, drag.hexes, drag.stat);
   if (steal && landed) pocket(ctx, user, target, steal.gold);

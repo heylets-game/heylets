@@ -99,7 +99,8 @@ export interface UnitTally {
   /** An enemy's tier (version 2 on). */
   tier?: number;
   maxHp: number;
-  armor: number;
+  /** Natural armor, in records from before a creature a hero calls had a Defence of its own. No longer kept. */
+  armor?: number;
   /** A hero's stats as they fought with them: with gear and today's meal. */
   stats?: Unit["stats"];
   /** A hero's stats without gear or meal, and the pub meal they ate today (PUB_MENU id). */
@@ -283,7 +284,6 @@ function newUnit(u: Unit | undefined, id: string, round: number): UnitTally {
     level: u?.level ?? 0,
     ...(u?.tier !== undefined ? { tier: u.tier } : {}),
     maxHp: u?.maxHp ?? 0,
-    armor: u?.armor ?? 0,
     ...(u?.stats ? { stats: { ...u.stats } } : {}),
     ...(u?.sheet ? { baseStats: { ...u.sheet.base }, ...(u.sheet.fed ? { fed: u.sheet.fed } : {}) } : {}),
     ...(gear && Object.keys(gear).length > 0 ? { gear } : {}),

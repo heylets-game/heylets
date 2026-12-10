@@ -122,6 +122,7 @@ export { chartOf, constellationHexes, constellationLinks, courseMarks, litFoes }
 export { GROUND, SURFACE_INFO, HARMFUL as HARMFUL_SURFACES, groundBonusText, groundQuiet } from "./surfaces";
 export { WEATHER_INFO, clusterHexes, wallHexes } from "./weather";
 export { summonsOf, summonSpots } from "./summon";
+export { formOf, isForm } from "./forms";
 export { drowningStacks } from "./drowning";
 export { SHANTIES, isShanty, joinable, shantyOf, shantyRadius, songsOn, type Song } from "./song";
 export { carriesLantern, isDark, litHexes, inDark, seenByHeroes, lightSources, hiddenEnemies } from "./light";

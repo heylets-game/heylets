@@ -740,6 +740,77 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(10, 10, 2, 2, skin);
     p.r(1, 8, 1, 1, skin);
   },
+  /** Summon Sea Snake: a sea snake in an S, its head raised, tongue out. */
+  "act-snake": (p) => {
+    spans(p, p.accent, [[12, 2, 9], [13, 1, 9], [10, 9, 11], [11, 9, 11], [8, 4, 10], [9, 4, 10], [6, 3, 5], [7, 3, 5], [4, 4, 10], [5, 4, 10], [2, 10, 13], [3, 10, 14], [4, 11, 14]]);
+    p.r(2, 13, 8, 1, p.shade);
+    p.r(5, 9, 5, 1, p.shade);
+    p.r(5, 5, 5, 1, p.shade);
+    p.r(4, 4, 5, 1, C.shine);
+    p.r(12, 2, 1, 1, C.dark);
+    p.r(15, 3, 1, 1, "#ff4d4d");
+    p.r(15, 4, 1, 1, "#ff4d4d");
+  },
+  /** Sea Anemone: a squat anemone, its fronds waving up. */
+  "act-anemone": (p) => {
+    for (const [x0, x1, top] of [[3, 2, 5], [5, 4, 2], [7, 7, 1], [9, 10, 2], [11, 12, 4], [13, 14, 6]] as const) {
+      p.l(x0, 10, x1, top, p.accent);
+      p.r(x1, top, 1, 1, C.shine);
+    }
+    spans(p, p.accent, [[10, 3, 12], [11, 3, 12], [12, 3, 12], [13, 4, 11], [14, 4, 11]]);
+    p.r(4, 14, 8, 1, p.shade);
+    p.r(11, 11, 1, 3, p.shade);
+    p.r(7, 10, 2, 1, C.dark);
+    p.r(5, 12, 2, 1, C.shine);
+  },
+  /** Water Elemental Form: a figure of living water, arms out, its feet a swirl. */
+  "act-water-form": (p) => {
+    spans(p, p.accent, [[1, 6, 9], [2, 5, 10], [3, 5, 10], [4, 6, 9], [5, 4, 11], [6, 2, 13], [7, 1, 14], [8, 4, 11], [9, 4, 11], [10, 5, 10], [11, 5, 10], [12, 4, 11], [13, 3, 12], [14, 2, 13]]);
+    p.r(6, 2, 1, 1, C.shine);
+    p.r(9, 2, 1, 1, C.shine);
+    p.r(10, 8, 1, 6, p.shade);
+    p.r(3, 14, 10, 1, p.shade);
+    p.r(6, 6, 1, 4, C.shine);
+    p.r(1, 7, 1, 1, C.shine);
+  },
+  /** Water Slam: a fist of water coming down, the water splashing up where it lands. */
+  "act-water-slam": (p) => {
+    spans(p, p.accent, [[1, 5, 10], [2, 4, 11], [3, 4, 11], [4, 4, 11], [5, 4, 11], [6, 5, 10], [7, 6, 9]]);
+    for (const x of [6, 8]) p.r(x, 2, 1, 3, p.shade);
+    p.r(5, 2, 1, 1, C.shine);
+    for (const x of [2, 5, 10, 13]) p.r(x, 9, 1, 2, p.accent);
+    spans(p, p.accent, [[11, 3, 12], [12, 1, 14]]);
+    p.r(1, 13, 14, 1, p.shade);
+    p.r(6, 11, 4, 1, C.shine);
+  },
+  /** Gush: a jet of water, its head breaking into drops. */
+  "act-gush": (p) => {
+    spans(p, p.accent, [[6, 1, 11], [7, 1, 13], [8, 1, 14], [9, 1, 13], [10, 1, 11]]);
+    p.r(2, 7, 8, 1, C.shine);
+    p.r(1, 10, 10, 1, p.shade);
+    for (const [x, y] of [[13, 4], [15, 6], [14, 11], [12, 12], [15, 9]] as const) p.r(x, y, 1, 1, p.accent);
+  },
+  /** Whirlpool: water wound into a spiral. */
+  "act-whirlpool": (p) => {
+    for (const [x, y, w, h] of [[2, 1, 12, 1], [13, 1, 1, 12], [2, 12, 12, 1], [2, 3, 1, 9], [2, 3, 9, 1], [10, 3, 1, 8], [4, 10, 7, 1], [4, 5, 1, 6], [4, 5, 5, 1], [8, 5, 1, 3]] as const) p.r(x, y, w, h, p.accent);
+    p.r(3, 1, 4, 1, C.shine);
+    p.r(3, 12, 10, 1, p.shade);
+    p.r(6, 7, 2, 1, C.shine);
+    p.r(1, 14, 14, 1, p.shade);
+  },
+  /** Water Whip: a lash of water cracking out and up, spray fanning off its tip. */
+  "act-water-whip": (p) => {
+    p.l(1, 14, 4, 11, p.accent);
+    p.l(2, 14, 5, 11, p.accent);
+    p.l(4, 11, 9, 9, p.accent);
+    p.l(5, 11, 10, 9, p.accent);
+    p.l(9, 9, 12, 5, p.accent);
+    p.l(10, 9, 13, 5, p.accent);
+    p.l(12, 5, 11, 2, p.accent);
+    p.l(5, 12, 9, 10, p.shade);
+    p.l(3, 12, 4, 11, C.shine);
+    for (const [x, y] of [[14, 3], [15, 6], [14, 8], [13, 1], [9, 1]] as const) p.r(x, y, 1, 1, p.accent);
+  },
   /** Lead by Example: a banner raised high, a star on it. */
   "act-banner": (p) => {
     p.r(3, 1, 1, 14, C.wood);

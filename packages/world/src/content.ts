@@ -14,7 +14,7 @@ export const GUARDED_CUT_PCT = 30;
 /** Frozen targets take this much more damage, in percent, of every hit, until their turn is lost. */
 export const FROZEN_MORE_PCT = 20;
 
-export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded";
+export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
   bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
@@ -33,6 +33,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   weakened: { name: "Weakened", blurb: "Hexed: as much less on every save as its number says.", color: "#9bbf3a" },
   frozen: { name: "Frozen", blurb: `Skips the next turn, and takes ${FROZEN_MORE_PCT}% more damage until then.`, color: "#7dd3fc" },
   blinded: { name: "Blinded", blurb: "Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (never under 1).", color: "#fde68a" },
+  poisoned: { name: "Poisoned", blurb: "Its attacks are rolled with disadvantage.", color: "#a3e635" },
 };
 
 /** Sundered targets have this much less Defence. */
@@ -357,6 +358,14 @@ export const ABILITIES: Record<string, AbilityDef> = {
   revitalizing_splash: { id: "revitalizing_splash", name: "Revitalizing Splash", stat: "wis", target: "ally", heal: 6, blurb: "A wave of healing over 4 hexes: a fair heal for everyone of your side in it, even the fallen, and the ground left under water." },
   summon_sea_turtle: { id: "summon_sea_turtle", name: "Summon Sea Turtle", stat: "wis", target: "self", blurb: "Call a sea turtle onto a hex up to 3 off. It is yours to play, on your turn: slow, but hard to hurt, and twice as quick over water, with a fair bite. It grows with your Vitality and Wisdom. It stays till the fight is over; calling another sends the first away." },
   turtle_bite: { id: "turtle_bite", name: "Bite", stat: "wis", target: "enemy", damage: 7, blurb: "A sea turtle's beak, hard to shake." },
+  summon_sea_snake: { id: "summon_sea_snake", name: "Summon Sea Snake", stat: "wis", target: "self", blurb: "Call a sea snake onto a hex up to 3 off. It is yours to play, on your turn: quick, and quicker over water, but easy to hit, with a bite that may leave an enemy Poisoned. It grows with your Vitality and Wisdom. It stays till the fight is over; calling another snake sends the first away, but a sea turtle can stay out beside it." },
+  snake_bite: { id: "snake_bite", name: "Bite", stat: "wis", target: "enemy", damage: 5, saveOr: { effect: "poisoned", turns: 2 }, blurb: "A sea snake's fangs. On a hit, the target must save against the Druid's DC or be Poisoned." },
+  sea_anemone: { id: "sea_anemone", name: "Sea Anemone", stat: "wis", target: "ally", blurb: "Set a sea anemone on a hex up to 5 off for 3 turns. Your side standing on it gets +2 to saves and heals a little at the start of each turn (more with Wisdom and Vitality). Every enemy that ends its turn on it or beside it saves against its sting (more with Wisdom; a fifth if it braces)." },
+  water_elemental_form: { id: "water_elemental_form", name: "Water Elemental Form", stat: "wis", target: "ally", blurb: "Turn yourself or an ally up to 3 off into a water elemental for 3 turns: 20 HP of its own that blows take first (more with your Vitality; the form ends when it is gone), Defence 15 and +3 to saves. In the form they use the elemental's abilities in place of their own, each growing with your Wisdom, and still have all their items." },
+  water_slam: { id: "water_slam", name: "Water Slam", stat: "wis", target: "enemy", damage: 8, blurb: "A crushing blow of water at an enemy beside you, harder with the Druid's Wisdom." },
+  gush: { id: "gush", name: "Gush", stat: "wis", target: "enemy", damage: 5, blurb: "A jet of water at an enemy up to 5 off, harder with the Druid's Wisdom. On a hit, it must save or be pushed a hex away (2 on a critical fail)." },
+  whirlpool: { id: "whirlpool", name: "Whirlpool", stat: "wis", target: "all_enemies", damage: 8, saveOr: { effect: "prone", turns: 1 }, blurb: "A whirlpool round you, 2 hexes out: every enemy in it takes damage, harder with the Druid's Wisdom (a fifth if they brace), and those that fail are knocked Prone." },
+  water_whip: { id: "water_whip", name: "Water Whip", stat: "wis", target: "all_enemies", damage: 2, blurb: "A lash of water in a cone 3 hexes long: every enemy in it takes a little damage, more with the Druid's Wisdom (a fifth if they brace), and those that fail are pushed a hex away (2 on a critical fail)." },
   lively_shanty: { id: "lively_shanty", name: "Lively Shanty", stat: "int", target: "self", blurb: "Strike up a lively shanty for 4 turns: you and every ally within 2 hexes get +2 to hit and 10% more damage. An ally in it can join the song (1 AP, once): it reaches a hex further, they get advantage on their next attack, and everyone in it gets +1 more to hit until your next turn. One shanty at a time." },
   dour_shanty: { id: "dour_shanty", name: "Dour Shanty", target: "self", blurb: "Strike up a dour shanty for 4 turns: you and every ally within 2 hexes get +2 Defence. An ally in it can join the song (1 AP, once): it reaches a hex further, they are Guarded, and everyone in it gets +1 more Defence until your next turn. One shanty at a time." },
   windgod_shanty: { id: "windgod_shanty", name: "Wind-god's Shanty", target: "self", blurb: "Strike up a shanty to the wind-god for 4 turns: you and every ally within 2 hexes move 1 further for each AP of movement and cannot be Slowed. An ally in it can join the song (1 AP, once): it reaches a hex further, they Disengage (no blows drawn moving away this turn), and everyone in it moves 1 further for each AP until your next turn. One shanty at a time." },

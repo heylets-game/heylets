@@ -20,6 +20,10 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   turn starts in it…" and "Sleet: 3 hexes up to 5 off, saved against…" in `packages/world/src/zone/zone.test.ts`.
 - Check the Rogue's Throwing Knife in the browser: its icon, the knife's flight (it borrows the arrow's for now), and
   its range in the tooltip growing with throw range.
+- Check the Druid's Summon Sea Snake, Sea Anemone and Water Elemental Form in the browser (built 2026-12-10 with
+  typechecks and their own tests only): the snake's figure and slither, the anemone on its hex (it should show round
+  whoever stands on it), the water elemental drawn in place of a hero in the form and back again when it ends, the form's
+  HP shown as a shield, the seven new icons, and Whirlpool's and Water Whip's effects.
 - A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
   passive loadout, so a class passive's `extras` don't show there.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.

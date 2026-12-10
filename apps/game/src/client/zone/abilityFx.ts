@@ -229,6 +229,13 @@ const ABILITY_FX: Record<string, Fx> = {
   coral_armor: fx("bless", "#ff8f7a"),
   revitalizing_splash: fx("splash", "#5eead4"),
   summon_sea_turtle: fx("bless", "#4fb286"),
+  summon_sea_snake: fx("bless", "#3fb8a0"),
+  sea_anemone: fx("erupt", "#ff7ab8", "water"),
+  water_elemental_form: fx("bless", "#4fc3f7"),
+  water_slam: fx("melee", "#4fc3f7"),
+  gush: fx("bolt", "#4fc3f7"),
+  whirlpool: fx("whirl", "#2f9fd8"),
+  water_whip: fx("erupt", "#7dd3fc", "water"),
   curse_of_drowning: fx("drown", "#2fa4c9"),
   summon_sunken_sailors: fx("bless", "#5fe0c0"),
   red_sky_at_morning: fx("omen", "#e2483d"),
@@ -237,6 +244,7 @@ const ABILITY_FX: Record<string, Fx> = {
   sailor_pistol: fx("bolt", "#ffd23f"),
   sailor_scimitar: fx("melee", "#9fb59a"),
   turtle_bite: fx("melee", "#4fb286"),
+  snake_bite: fx("melee", "#3fb8a0"),
   rejuvenate: fx("bless", "#a3e635"),
   encore: sung("#7dff9a"),
   blasting_tone: fx("blast", "#ff6b6b"),
@@ -259,7 +267,7 @@ export const BARBS: Record<string, BarbLook> = {
   thorns: { color: "#c9bea2", tip: "#f6f0e0", chips: "#8a8170" },
 };
 /** Calls for help: water breaks where the help comes up. */
-export const SUMMONS = new Set(["summon_sea_turtle", "summon_sunken_sailors"]);
+export const SUMMONS = new Set(["summon_sea_turtle", "summon_sea_snake", "summon_sunken_sailors"]);
 
 /** What enemies shoot and cast, by the ability's id. Anything not here is a blow up close, or (an attack on every hero) a ring. */
 const ENEMY_FX: Record<string, Fx> = {

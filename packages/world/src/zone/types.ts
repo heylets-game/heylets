@@ -40,7 +40,10 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 /** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
 export type Smuggled = `smuggled_${Throwable}`;
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute";
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | FormKind;
+
+/** A form a unit can be changed into for a while (kit.ts FORMS): a condition on it, by the form's name. */
+export type FormKind = "water_elemental";
 
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
 export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty";
@@ -100,10 +103,15 @@ export interface Unit {
   maxHp: number;
   /** With gear, for heroes. Enemies have none: their numbers are derived from their kind (kit.ts). */
   stats?: Stats;
-  /** Natural armor: what a creature a hero calls has of its own (kit.ts SUMMONS), toward its Defence. 0 for everyone else: gear gives stats, not armor. */
-  armor: number;
-  /** A hero's ability ids. Enemies attack with what their kind has. */
+  /**
+   * A Defence of its own, in place of its side's (a hero's base and gear, an enemy's kind): a creature a hero calls has
+   * one (kit.ts SUMMONS). Left out for everyone else.
+   */
+  defence?: number;
+  /** A hero's ability ids. Enemies attack with what their kind has. In a form (Water Elemental Form), the form's. */
   abilities: string[];
+  /** In a form (kit.ts FORMS): its own abilities, put away until the form ends (forms.ts endForm). */
+  formerAbilities?: string[];
   outfit?: Outfit;
   /** A hero's lantern helm, shown or hidden (HeroSheet.lantern): it lights the dark round them. */
   lantern?: boolean;
@@ -158,7 +166,7 @@ export interface Unit {
 }
 
 /** What a spell can leave hanging over (or standing on) some hexes (weather.ts). A wall (Fortify) is one too: nobody passes it. */
-export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "wall" | "quake";
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "wall" | "quake" | "anemone";
 
 export interface Weather {
   kind: WeatherKind;
@@ -178,7 +186,7 @@ export interface Weather {
   damage?: RollRange;
   /** The ability that made it: what its harm is told as, and (a weather saved against) what a failed save leaves (its `saveOr`, `bySave`). */
   ability?: string;
-  /** A weather saved against (WEATHER `save`: a Snowstorm): the DC of the save, its maker's as they made it. A save made takes a weak hit. */
+  /** A weather saved against (WEATHER `save`: a Snowstorm, a Sea Anemone's sting): the DC of the save, its maker's as they made it. A save made takes a weak hit. */
   dc?: number;
   /**
    * A quake: the shaking still to come as its maker's next turn begins (weather.ts quakeAtTurn), as the ability that

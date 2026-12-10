@@ -13,7 +13,7 @@ import { BLINK_AP, GEAR_TRAITS, TRAITS, traitAdds } from "../gearstats";
 import { passiveDefs } from "../classpassives";
 import { modsOf } from "./mods";
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, reachBlinded, scaled, type RollRange } from "./rules";
-import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, Smuggled, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
+import type { CommonAction, Condition, DotStack, FormKind, GroundPower, ShantyKind, Smuggled, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";
 
 /**
  * - `single`: one enemy, an attack roll.
@@ -188,6 +188,9 @@ export const WEATHER = {
   // Snowstorm: ice damage to the other side, once a turn, as one starts a turn in it or walks into it on its turn,
   // saved against (`save`) for a weak hit; a failed save leaves what the ability's `bySave` says (a chance of Frozen).
   snow: { rounds: 3, damage: 2, save: true },
+  // A Sea Anemone, on one hex: heals (`heal`) its maker's side standing on it as each starts a turn there, and gives them
+  // `saves` more on saves; every one of the other side that ends a turn on it or beside it saves against its sting (`damage`).
+  anemone: { rounds: 3, heal: 3, damage: 2, save: true, saves: 2, stings: 1 },
   // Fortify: a wall, standing where it was raised.
   wall: { rounds: FORTIFY.rounds },
   // An Earthquake's cracked ground: it heaves as its maker's next turn begins, and is gone (weather.ts quakeAtTurn).
@@ -225,7 +228,7 @@ export const RALLY = { range: 2, rounds: 1, pct: 20, atLeast: 1 };
 /** Revitalizing Splash: how many hexes it covers, and the rounds of water it leaves on them. */
 export const SPLASH = { hexes: 4, water: 3 };
 
-/** A creature a hero can call into a fight (summon.ts): played by the hero's player, on the hero's initiative. Defence is a hero's before gear, and half its natural armor (rules.ts heroDefence). */
+/** A creature a hero can call into a fight (summon.ts): played by the hero's player, on the hero's initiative. */
 export interface SummonDef {
   name: string;
   /** Its HP before the spell that calls it grows it (a `callAlly` effect's `calls`): any number, the HP it is called with rounded down. */
@@ -233,7 +236,8 @@ export interface SummonDef {
   /** Hexes more it covers for each AP of movement over water (a sea turtle's 1), on top of its `move` (Unit `waterStep`). */
   swim?: number;
   move: number;
-  armor: number;
+  /** Its Defence: its own, whatever its caller's is. */
+  defence: number;
   stats: Stats;
   abilities: string[];
 }
@@ -247,9 +251,23 @@ export const SEA_TURTLE: SummonDef = {
   hp: 17,
   swim: 1,
   move: 1,
-  armor: 12,
+  defence: 18,
   stats: { str: 7, int: 3, vit: 10, agi: 5, dex: 3, wis: 5 },
   abilities: ["turtle_bite"],
+};
+
+/**
+ * The Druid's sea snake: three quarters of a sea turtle's HP, far easier to hit, quicker on land and in the water, with
+ * a bite that may leave its target Poisoned. It lasts until it falls, another snake is called, or the fight is over.
+ */
+export const SEA_SNAKE: SummonDef = {
+  name: "Sea Snake",
+  hp: SEA_TURTLE.hp * 0.75,
+  swim: 1,
+  move: 2,
+  defence: 10,
+  stats: { str: 5, int: 3, vit: 7, agi: 8, dex: 5, wis: 5 },
+  abilities: ["snake_bite"],
 };
 
 /**
@@ -260,7 +278,7 @@ export const DROWNED_GUNNER: SummonDef = {
   name: "Drowned Gunner",
   hp: 1.6,
   move: 2,
-  armor: 10,
+  defence: 13,
   stats: { str: 4, int: 3, vit: 5, agi: 6, dex: 9, wis: 5 },
   abilities: ["sailor_pistol"],
 };
@@ -268,17 +286,40 @@ export const DROWNED_CUTLASS: SummonDef = {
   name: "Drowned Cutlass",
   hp: 2.4,
   move: 2,
-  armor: 12,
+  defence: 15,
   stats: { str: 8, int: 3, vit: 8, agi: 5, dex: 4, wis: 5 },
   abilities: ["sailor_scimitar"],
 };
 
 /** Every creature that can be called, by its kind (the unit's `kind`). */
-export const SUMMONS: Record<string, SummonDef> = { sea_turtle: SEA_TURTLE, drowned_cutlass: DROWNED_CUTLASS, drowned_gunner: DROWNED_GUNNER };
+export const SUMMONS: Record<string, SummonDef> = { sea_turtle: SEA_TURTLE, sea_snake: SEA_SNAKE, drowned_cutlass: DROWNED_CUTLASS, drowned_gunner: DROWNED_GUNNER };
 
-/** What a summoning ability calls: the creatures' kinds, the first on the hex aimed at and the rest beside it. */
-export type SummonCall = "sea_turtle" | "sunken_sailors";
-export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_turtle"], sunken_sailors: ["drowned_cutlass", "drowned_gunner"] };
+/**
+ * What a summoning ability calls: the creatures' kinds, the first on the hex aimed at and the rest beside it. A call
+ * sends away only what its caller called before by the same call: a Druid's snake and turtle can be out together.
+ */
+export type SummonCall = "sea_turtle" | "sea_snake" | "sunken_sailors";
+export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_turtle"], sea_snake: ["sea_snake"], sunken_sailors: ["drowned_cutlass", "drowned_gunner"] };
+
+/**
+ * A form a unit is changed into for a while (a `form` effect): a condition by the form's name. Its `abilities` are all
+ * it can use while it lasts, in place of its own (its items and the common actions are still its own). It has an HP of
+ * its own that blows take from first, a Defence in place of its own and more on its saves, as the effect that changes it
+ * says. `lends`: its maker's stats that its abilities grow with, whoever wears it (abilityscale.ts grower).
+ */
+export interface FormDef {
+  name: string;
+  abilities: readonly string[];
+  lends: readonly StatKey[];
+}
+export const FORMS: Record<FormKind, FormDef> = {
+  water_elemental: { name: "Water Elemental", abilities: ["water_slam", "gush", "whirlpool", "water_whip"], lends: ["wis"] },
+};
+
+/** Water Elemental Form: for `rounds` of the wearer's turns, `hp` of its own (grown by the Druid's Vitality), Defence `defence` and `saves` more on saves. */
+export const WATER_FORM = { rounds: 3, hp: 20, defence: 15, saves: 3 };
+/** Gush and Water Whip: a failed save pushes `hexes`, a critical fail `critFail`. */
+export const WATER_PUSH = { hexes: 1, critFail: 2 };
 
 /** How far Smuggler's Route takes the Rogue (and whoever comes along), and how far Tactical Retreat does. */
 /**
@@ -530,6 +571,29 @@ export const TACTICS: Record<string, Tactic> = {
   },
   // The sea turtle's own
   turtle_bite: melee({ scales: [growsWith("damage", "wis")] }),
+  // As the turtle is called, three quarters of its HP: grown at the same rate, so three quarters at every Vitality.
+  summon_sea_snake: {
+    cost: 3,
+    reach: "spell",
+    range: 3,
+    shape: "self",
+    cooldown: 4,
+    effects: [{ kind: "callAlly", call: "sea_snake", calls: { sea_snake: { passes: ["vit", "wis"], grows: [{ what: "hp", by: "vit", share: 0.13 }] } } }],
+  },
+  // The sea snake's own: its Wisdom is the Druid's (summon_sea_snake), and its save DC too (summon.ts).
+  snake_bite: melee({ scales: [growsWith("damage", "wis")] }),
+  sea_anemone: spell(5, { shape: "blast", radius: 0, cooldown: 3, scales: [growsWith("heal", "wis", "vit"), growsWith("damage", "wis")], effects: [{ kind: "weather", weather: "anemone" }] }),
+  water_elemental_form: mend(3, {
+    cost: 3,
+    cooldown: 4,
+    scales: [growsWith("form.hp", "vit")],
+    effects: [{ kind: "form", form: "water_elemental", rounds: WATER_FORM.rounds, hp: WATER_FORM.hp, defence: WATER_FORM.defence, saves: WATER_FORM.saves }],
+  }),
+  // Water Elemental Form's own: each grows with the Druid's Wisdom (FORMS `lends`), whoever is in the form.
+  water_slam: melee({ scales: [growsWith("damage", "wis")] }),
+  gush: spell(5, { cooldown: 1, scales: [growsWith("damage", "wis")], effects: [{ kind: "push", hexes: WATER_PUSH.hexes, critFail: WATER_PUSH.critFail, save: true }] }),
+  whirlpool: { cost: 3, reach: "spell", range: 0, shape: "burst", radius: 2, cooldown: 4, scales: [growsWith("damage", "wis")] },
+  water_whip: spell(3, { cost: 1, shape: "cone", length: 3, cooldown: 2, scales: [growsWith("damage", "wis")], effects: [{ kind: "push", hexes: WATER_PUSH.hexes, critFail: WATER_PUSH.critFail }] }),
   // Bard
   dissonance: spell(5, { scales: [growsWith("damage", "int")] }),
   encore: mend(5, { cost: 1, cooldown: 1, scales: [growsWith("heal", "agi", "int")], effects: [{ kind: "mend" }, { kind: "steady", uses: 1 }] }),
@@ -669,7 +733,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   // Its stacks are the rolls to hit left to fumble: they do not run down with the turns, only with the rolls.
   fumbling: info("fumbling", "Each of its next rolls to hit, one for each stack, is made with disadvantage. Gone when the fight ends."),
   exposed: info("exposed", "Attacks against it have advantage."),
-  poisoned: { name: "Poisoned", blurb: "Its attacks are rolled with disadvantage.", color: "#a3e635" },
+  poisoned: info("poisoned", EFFECT_INFO.poisoned.blurb),
   prone: info("prone", "Flat on the ground: getting up takes 1 AP of its next turn, and it cannot strike at anyone passing it until then. Melee attacks against it have advantage, ranged attacks disadvantage."),
   sundered: info("sundered", `Its armor is dented: ${SUNDERED_DEFENCE} less Defence.`),
   memento_mori: info("memento_mori", "Each time it takes damage it starts Fumbling, unless it is Fumbling already."),
@@ -713,6 +777,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   coral_ward: { name: "Coral Ward", blurb: "+1 Defence and +1 to saves, until the turn of the one who healed it comes round.", color: "#ff9e8a" },
   // Its stacks are the saves left: they do not run down with the turns, only with the saves.
   resolute: { name: "Resolute", blurb: "Each of its next saves, one for each stack, has advantage. Gone when the fight ends.", color: "#bfe6ff" },
+  water_elemental: { name: "Water Elemental", blurb: `A body of living water: HP of its own that blows take first, Defence ${WATER_FORM.defence} and +${WATER_FORM.saves} to saves, and the elemental's abilities in place of its own. Its items are still its own.`, color: "#4fc3f7" },
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -757,6 +822,8 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   fettered: (c) => `Chained to a spot: it cannot go more than ${plural(c.amount ?? 1, "hex", "hexes")} from it by its own doing, for ${plural(c.rounds, "more turn")}.`,
   fumbling: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit is", "rolls to hit is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   inspired: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
+  water_elemental: (c) =>
+    `A body of living water, for ${plural(c.rounds, "more turn")}: ${c.amount ?? 0} HP of its own that blows take first (it ends when that is gone), Defence ${c.carried?.defence ?? WATER_FORM.defence} and +${c.carried?.saves ?? WATER_FORM.saves} to saves, and the elemental's abilities in place of its own. Its items are still its own.`,
   resolute: (c) => `${nextOf(c.amount ?? c.rounds, "save has", "saves has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   lucky: (c) => `A coin in the town well: ${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit, one for each coin, has")} advantage.`,
   healing_aura: (c) => `At the start of each of its turns, it and every ally within ${plural(AURAS.range, "hex", "hexes")} heal ${rangeText(rangeFor(c.amount ?? AURAS.heal))}.`,

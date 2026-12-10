@@ -5,7 +5,7 @@
 import { hexDistance, posKey, type HexPos, type StatKey } from "@heylets/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
-import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
+import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
 import { ABILITIES, ENEMIES, EFFECT_TICK, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
@@ -15,7 +15,8 @@ import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, type GearPassive, type Passi
 import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpassives";
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
-import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
+import { endForm, formOf, soakForm } from "./forms";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, netAdvantage, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
@@ -230,6 +231,8 @@ export function countDown(unit: Unit): void {
     else c.rounds -= 1;
   }
   unit.conditions = unit.conditions.filter((c) => c.rounds > 0);
+  // A form whose turns are up gives the unit its own abilities back.
+  endForm(unit);
 }
 
 /**
@@ -318,9 +321,16 @@ export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): numb
 const vsOpportunity = (unit: Unit, to: "defence" | "saves"): RollMod[] =>
   passiveDefs(unit.passives).flatMap((d) => (d.vsOpportunity?.[to] ? [{ name: d.name, n: d.vsOpportunity[to] }] : []));
 
-/** A unit's Defence. With the board (`state`), a Dour Shanty it stands in, and a wall of its side's it stands beside, count too. */
-export const defenceOf = (unit: Unit, state?: Pick<ZoneState, "units" | "weather">): number =>
-  (unit.side === "hero" && unit.stats ? heroDefence(unit.armor) : enemyDefence(unit.kind)) + extraOf(unit, "defence") + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
+/**
+ * A unit's Defence: a form's in place of its own, if it is in one (Water Elemental Form, its gear's left out); else its own,
+ * if it has one (a creature a hero calls), or its side's (a hero's base, an enemy's kind's), with what its gear adds. With
+ * the board (`state`), a Dour Shanty it stands in, and a wall of its side's it stands beside, count too.
+ */
+export const defenceOf = (unit: Unit, state?: Pick<ZoneState, "units" | "weather">): number => {
+  const form = formOf(unit);
+  const own = form ? (form.carried?.defence ?? 0) : (unit.defence ?? (unit.side === "hero" && unit.stats ? heroDefence() : enemyDefence(unit.kind))) + extraOf(unit, "defence");
+  return own + defenceMods(unit, state).reduce((n, m) => n + m.n, 0);
+};
 
 /**
  * What of a unit's Defence comes from the moment rather than its armour, its stats and its gear, a short name each
@@ -391,11 +401,28 @@ export const saveBonus = (unit: Unit, state?: ZoneState): number =>
 export const saveMods = (unit: Unit, state?: ZoneState): RollMod[] => {
   const out: RollMod[] = [];
   if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralSaves });
-  if (state) out.push(...auraSaves(state, unit));
+  const form = formOf(unit);
+  if (form?.carried?.saves) out.push({ name: CONDITION_INFO[form.kind].name, n: form.carried.saves });
+  if (state) out.push(...auraSaves(state, unit), ...weatherSaves(state, unit));
   const weak = weakenedBy(unit);
   if (weak) out.push({ name: "Weakened", n: -weak });
   return out;
 };
+
+/**
+ * What a weather of its own side gives a unit standing in it on its saves (WEATHER `saves`: a Sea Anemone), named for
+ * the ability that made it: the most of each, however many it stands in.
+ */
+export function weatherSaves(state: Pick<ZoneState, "weather">, unit: Unit): RollMod[] {
+  const got = new Map<string, number>();
+  for (const w of state.weather ?? []) {
+    const n = (WEATHER[w.kind] as { saves?: number }).saves;
+    if (!n || w.side !== unit.side || !w.hexes.some((p) => covers(unit, p))) continue;
+    const name = (w.ability && ABILITIES[w.ability]?.name) || w.kind;
+    got.set(name, Math.max(got.get(name) ?? 0, n));
+  }
+  return [...got].map(([name, n]) => ({ name, n }));
+}
 
 /**
  * What allies near a unit in a fight give its saves by what they hold (PassiveDef `aura`: Lamplight, Keep the Beat), and
@@ -611,6 +638,7 @@ const takesHold = (ctx: Ctx, unit: Unit, kind: Condition): boolean => inPlay(ctx
 /** The fight is over for this unit (it ended, or they got away from it): every condition on it goes, bar OUTLASTS_FIGHT. */
 export function leaveFight(unit: Unit): void {
   unit.conditions = unit.conditions.filter((c) => OUTLASTS_FIGHT.has(c.kind));
+  endForm(unit);
 }
 
 /** The points of shield a unit has left (Bolstered), 0 for none. */
@@ -699,7 +727,9 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const whole = Math.max(weakly ? 0 : 1, Math.round(amount * weak));
   let dealt = cutBy(GEAR_PASSIVES.shield.name, whole, heldCut(target, whole));
   if (has(target, "guarded")) dealt = cutBy(CONDITION_INFO.guarded.name, dealt, Math.ceil((dealt * (100 - GUARDED_CUT_PCT)) / 100 - 1e-9));
-  const blocked = soak(target, dealt);
+  // A shield first, then a form's own HP (Water Elemental Form): what is left of the blow is the unit's own to take.
+  const shielded = soak(target, dealt);
+  const blocked = shielded + soakForm(target, dealt - shielded);
   dealt = wound(ctx, target, dealt - blocked);
   const dice = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;
   ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(cut.length > 0 ? { cut } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });

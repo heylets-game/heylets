@@ -12,7 +12,7 @@ import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
 import type { ShantySong, SummonCall, SummonCalls, Tactic } from "./kit";
-import type { Condition, FieldKind, ShantyKind, SurfaceKind, Throwable, WeatherKind } from "./types";
+import type { Condition, FieldKind, FormKind, ShantyKind, SurfaceKind, Throwable, WeatherKind } from "./types";
 import type { StatKey } from "@heylets/core";
 
 /** An ability, as useAbility carries it out. */
@@ -147,8 +147,8 @@ export type Effect =
   | { kind: "ground"; surface: SurfaceKind; rounds: number; underUser?: boolean }
   /** Water where a blow that gets through struck freezes (surfaces.ts chill). */
   | { kind: "chill" }
-  /** Pushed `hexes` straight away from its user once it has landed (`save`: unless they save). */
-  | { kind: "push"; hexes: number; save?: boolean; stat?: StatKey }
+  /** Pushed `hexes` straight away from its user once it has landed (`save`: unless they save), `critFail` on a save failed with a natural 1 (`hexes` unless said). */
+  | { kind: "push"; hexes: number; save?: boolean; critFail?: number; stat?: StatKey }
   /**
    * Thrown up into the air once it has landed (combat.ts launchUp), to come down on a hex within `range` of the middle of
    * the area, picked at random from those it could stand on, never the one it left: a fall of `levels` levels as it lands,
@@ -224,6 +224,12 @@ export type Effect =
   | { kind: "steady"; uses: number }
   /** `n` more movement for each AP, now for one mid-turn, else on their next. */
   | { kind: "tailwind"; n: number }
+  /**
+   * The one it is for is changed into `form` (kit.ts FORMS) for `rounds` of their turns: `hp` of its own that blows take
+   * first, Defence `defence` in place of their own and `saves` more on saves, and the form's abilities in place of their
+   * own (forms.ts takeForm).
+   */
+  | { kind: "form"; form: FormKind; rounds: number; hp: number; defence: number; saves: number }
   /** A shield on the one it is for, and Resolute (advantage) for `saves` of their saves (Ice Armor). */
   | { kind: "ward"; shield: number; saves?: number }
   /** A shield on every ally within `range` of its user (itself too), more standing in water. */
@@ -272,7 +278,7 @@ export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "push", "launch", "pull", "steal", "inspire", "curse", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind",
-  "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+  "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
   "self", "stride",
 ];
 const ORDER_AT = new Map(EFFECT_ORDER.map((k, i) => [k, i]));

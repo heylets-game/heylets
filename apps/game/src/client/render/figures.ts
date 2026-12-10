@@ -11182,6 +11182,105 @@ function seaTurtle(top: THREE.Group): Rig {
   return { parts, animate };
 }
 
+/**
+ * A Druid's sea snake, head toward +z: a long body banded pale, lying in curves along the ground from a thin tail to a
+ * thick middle, its neck reared and its flat, wedged head held over the ground. It slithers as it moves, and its head
+ * darts forward to strike.
+ */
+function seaSnake(top: THREE.Group): Rig {
+  const skin = "#2f8f8a";
+  const band = "#f2e6a0";
+  const parts: Part[] = [];
+  const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
+  /** How many pieces its body is, tail to neck: each sways a beat behind the one ahead of it. */
+  const N = 12;
+  const segs: { p: Part; z: number; y: number; r: number }[] = [];
+  for (let i = 0; i < N; i++) {
+    const k = i / (N - 1);
+    const z = -9 + k * 12;
+    // Thin at the tail, thickest past its middle; the last few rise into the neck.
+    const r = 0.45 + Math.sin(k * Math.PI * 0.85) * 0.75;
+    const y = r + (k > 0.8 ? ((k - 0.8) / 0.2) * 2.6 : 0);
+    const p = part(top, 0, y, z);
+    p.ball(i % 3 === 1 ? band : skin, r, 0, 0, 0, 1, [1, 0.85, 1.35]);
+    segs.push({ p, z, y, r });
+  }
+  const HEAD = { y: 3.9, z: 4.4 };
+  const head = part(top, 0, HEAD.y, HEAD.z);
+  lengthwise(head, skin, [[-0.9, 0.8, 0.6], [0.2, 1.05, 0.62, 0.05], [1.2, 0.9, 0.5, 0.05], [1.9, 0.45, 0.3, 0]]);
+  spot(head, band, 0.5, 0.35, 0.2, 0, 0.62, 0.1, [-HALF_PI, 0, 0]);
+  for (const side of [-1, 1]) head.ball(OUTLINE, 0.2, side * 0.62, 0.32, 0.9);
+  strut(head, "#ff4d4d", [0, -0.15, 1.8], [0, -0.15, 2.7], 0.06, 0.03);
+  const animate = (a: Anim) => {
+    if (a.lying) {
+      // Stretched out still on the ground, its head on its side.
+      segs.forEach((s) => s.p.joint.position.set(0, s.r * 0.85, s.z));
+      head.joint.position.set(0, 0.7, HEAD.z - 0.6);
+      head.joint.rotation.set(0, 0, HALF_PI);
+      return;
+    }
+    // A slither: a wave down its length, wider as it goes.
+    const amp = 0.45 + Math.abs(a.swing) * 0.9;
+    segs.forEach((s, i) => {
+      const k = i / (N - 1);
+      s.p.joint.position.set(Math.sin(a.t * 3 - i * 0.7) * amp * (1 - k * 0.7), s.y + a.breath * 0.05, s.z);
+    });
+    head.joint.position.set(Math.sin(a.t * 3 - N * 0.7) * amp * 0.3, HEAD.y + a.breath * 0.1 - a.strike * 1.2, HEAD.z + a.strike * 2.4);
+    head.joint.rotation.set(a.strike * 0.4, Math.sin(a.t * 1.3) * 0.15, 0);
+  };
+  return { parts, animate };
+}
+
+/**
+ * A water elemental (Water Elemental Form: drawn in place of whoever is in it), facing +z: a column of water rising
+ * out of a swirl on the ground into broad shoulders and a heavy head with two pale lights for eyes, its arms great
+ * swells of water. It churns as it stands, its arms heave as it moves, and both swing forward to strike.
+ */
+function waterElemental(top: THREE.Group): Rig {
+  const deep = "#1f6fae";
+  const water = "#3aa6e0";
+  const foam = "#d8f3ff";
+  const parts: Part[] = [];
+  const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
+  const base = part(top, 0, 0, 0);
+  // The swirl it rises out of, and the foam on it.
+  base.loft(deep, [[0, 4.2, 4.2], [0.8, 3.6, 3.6], [1.6, 2.4, 2.4]], 12);
+  base.ring(foam, 3.4, 0.25, 0, 0.6, 0, [HALF_PI, 0, 0]);
+  const body = part(top, 0, 1.4, 0);
+  body.loft(water, [[0, 2.2, 2], [3, 2.6, 2.2], [6, 3.6, 2.6], [7.6, 3.4, 2.4], [8.4, 2, 1.6]], 10);
+  spot(body, foam, 0.5, 2.2, 0.2, 1.2, 4, 2.1, [0, 0, 0.3]);
+  const head = part(body.joint, 0, 9.4, 0.3);
+  head.ball(water, 1.9, 0, 0, 0, 1, [1, 1.1, 0.95]);
+  head.ball(foam, 0.9, 0, 1.6, -0.3, 0, [1.6, 0.6, 1.2]);
+  for (const side of [-1, 1]) head.ball("#eaffff", 0.32, side * 0.75, 0.2, 1.7);
+  const arm = (side: number) => {
+    const a = part(body.joint, side * 3.6, 7, 0);
+    a.ball(water, 1.4, side * 0.4, -0.6, 0, 1);
+    a.ball(water, 1.2, side * 0.9, -2.6, 0.4, 1);
+    a.ball(deep, 1.5, side * 1, -4.4, 0.8, 1, [1, 0.9, 1]);
+    a.ball(foam, 0.5, side * 0.6, -4, 2, 0);
+    return a;
+  };
+  const arms = [arm(1), arm(-1)];
+  const animate = (a: Anim) => {
+    if (a.lying) {
+      // Fallen: a puddle with a shape in it.
+      top.scale.set(1.3, 0.2, 1.3);
+      return;
+    }
+    top.scale.set(1, 1, 1);
+    base.joint.rotation.y = a.t * 1.8;
+    body.joint.position.y = 1.4 + a.breath * 0.25;
+    body.joint.rotation.set(-a.strike * 0.2, Math.sin(a.t * 0.9) * 0.08, 0);
+    arms.forEach((arm, i) => {
+      const side = i === 0 ? 1 : -1;
+      arm.joint.rotation.set(-a.strike * 1.3 + side * a.swing * 0.4, 0, side * (0.15 + Math.sin(a.t * 1.7 + i) * 0.06));
+    });
+    head.joint.rotation.set(a.breath * 0.05, Math.sin(a.t * 0.7) * 0.1, 0);
+  };
+  return { parts, animate };
+}
+
 /** A point on a lengthwise loft: `z` along it, `a` radians round it from straight up (toward +x), `by` outside it. */
 function onHide(spans: readonly Span[], z: number, a: number, by = 0): Pt {
   const r = ringAt(spans as readonly Ring[], z);
@@ -11872,6 +11971,10 @@ function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | und
       return golem(top);
     case "sea_turtle":
       return seaTurtle(top);
+    case "sea_snake":
+      return seaSnake(top);
+    case "water_elemental":
+      return waterElemental(top);
     case "spider":
       return spider(top);
     case "broodmother":

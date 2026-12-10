@@ -106,6 +106,7 @@ import {
   crateHp,
   defenceOf,
   shieldOf,
+  formOf,
   rangeText,
   isCrateId,
   jumpRange,
@@ -1626,9 +1627,15 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (hit && target) target.hp = Math.max(0, target.hp - ev.amount);
         const blocked = hit && ev.blocked ? ev.blocked : 0;
         if (blocked && target) {
-          const shield = target.conditions.find((c) => c.kind === "bolstered");
-          if (shield) shield.amount = Math.max(0, (shield.amount ?? 0) - blocked);
-          if (shield && !shield.amount) target.conditions = target.conditions.filter((c) => c !== shield);
+          // The shield takes what it can, then a form's own HP the rest (as the rules do: engine.ts damage).
+          let left = blocked;
+          for (const held of [target.conditions.find((c) => c.kind === "bolstered"), formOf(target)]) {
+            if (!held || left <= 0) continue;
+            const took = Math.min(held.amount ?? 0, left);
+            held.amount = (held.amount ?? 0) - took;
+            left -= took;
+            if (!held.amount) target.conditions = target.conditions.filter((c) => c !== held);
+          }
         }
         const card = cards.get(i);
         const how = outcomes.get(i);
@@ -2501,7 +2508,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // What lies round the land: the sea, or a void it floats over.
       backdrop: (state.scene?.backdrop as BackdropKind | undefined) ?? "sea",
       // A lit torch is held in the off hand, where a shield would be.
-      heroes: picture.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: u.kind, pos: shownAt.get(u.id) ?? u.pos, name: u.name, outfit: u.torch ? { ...u.outfit, off_hand: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u), down: u.down, ...(u.summon ? { fleeting: true } : {}), prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "unseen"), active: turn(u.id) })),
+      // One in a form (Water Elemental Form) is drawn as the form, and what is left of its HP shows as a shield.
+      heroes: picture.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: formOf(u)?.kind ?? u.kind, pos: shownAt.get(u.id) ?? u.pos, name: u.name, outfit: u.torch ? { ...u.outfit, off_hand: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u) + (formOf(u)?.amount ?? 0), down: u.down, ...(u.summon ? { fleeting: true } : {}), prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "unseen"), active: turn(u.id) })),
       // What the dark hides is not drawn: out of a fight the server does not even send it.
       // The fallen lie where they fell, to be searched (the picture's own, while it still has them, are drawn over these).
       // One lost to a pit is not drawn at all.

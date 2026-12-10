@@ -16,6 +16,16 @@ import { STAT_GROWTH, rangeFor, reachBlinded, statOf, type RollRange } from "./r
 import type { GroundPower, Landed, Unit } from "./types";
 import { effectOf, type Effect } from "./spec";
 import { GROUND } from "./surfaces";
+import { lentStats } from "./forms";
+
+/**
+ * Who `ability`'s numbers grow for: `unit` itself, or, for one of the abilities of a form it is in, `unit` with the
+ * stats the form's maker lent it (forms.ts lentStats: Water Elemental Form's Wisdom, the Druid's).
+ */
+export function grower<U extends Pick<Unit, "stats" | "level">>(unit: U, ability: string): U {
+  const lent = lentStats(unit as Partial<Unit>, ability);
+  return lent && unit.stats ? { ...unit, stats: { ...unit.stats, ...lent } } : unit;
+}
 
 /** What an ability's number can grow with: one of the user's stats, or their level. */
 export type ScaleSource = StatKey | "level";
@@ -228,7 +238,7 @@ export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Uni
     const base = numberAt(tactic, what as TacticNumber);
     if (base === undefined) continue;
     const fine = scales.some((s) => s.what === what && s.add !== undefined && !Number.isInteger(s.add));
-    const n = grown(scales, what, unit, base);
+    const n = grown(scales, what, grower(unit, ability), base);
     out = withNumber(out, what as TacticNumber, Math.max(0, fine ? Math.floor(n * 100 + 1e-9) / 100 : Math.floor(n + 1e-9)));
   }
   return movesHeld(unit, reachHeld(unit, out));
@@ -280,7 +290,7 @@ function reachOwn(unit: Partial<Pick<Unit, "passives" | "traits">>, tactic: Tact
 
 /** `base` grown as `def` grows its `what`, by `share` of that growth: what its range is made from, not rounded. */
 function grownBase(unit: Pick<Unit, "stats" | "level">, def: AbilityDef, what: "damage" | "heal", base: number, share: number): number {
-  return base + (grown(scalesOf(def.id), what, unit, base) - base) * share;
+  return base + (grown(scalesOf(def.id), what, grower(unit, def.id), base) - base) * share;
 }
 
 /**
@@ -303,14 +313,15 @@ export const healRangeFor = (unit: Pick<Unit, "stats" | "level">, def: AbilityDe
  * The range an ability leaves to something else to roll later (a weather's heal, a field's cuts), from `base` (what it
  * does on average when nothing grows it), grown by the ability's scales of `what` for `unit`.
  */
-export const grownRange = (unit: Pick<Unit, "stats" | "level">, ability: string, what: ScaledNumber, base: number): RollRange => rangeFor(grown(scalesOf(ability), what, unit, base));
+export const grownRange = (unit: Pick<Unit, "stats" | "level">, ability: string, what: ScaledNumber, base: number): RollRange => rangeFor(grown(scalesOf(ability), what, grower(unit, ability), base));
 
 /**
  * `on` with its turns grown by the scales of `prefix` (`save_or`, `target_effect`), rounded down and never below 1, or
  * what each of its stacks takes a turn (Bleeding, Burning), to the nearest whole one. A spent one is as it is.
  */
-function grownInflict(unit: Pick<Unit, "stats" | "level">, ability: string, on: Inflict, prefix: "save_or" | "target_effect"): Inflict {
+function grownInflict(own: Pick<Unit, "stats" | "level">, ability: string, on: Inflict, prefix: "save_or" | "target_effect"): Inflict {
   const scales = scalesOf(ability);
+  const unit = grower(own, ability);
   if ("turns" in on) return { ...on, turns: Math.max(1, Math.floor(grown(scales, `${prefix}.turns`, unit, on.turns))) };
   if (!isStacking(on.effect)) return on;
   const base = on.tick ?? EFFECT_TICK[on.effect];

@@ -60,6 +60,9 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "coral_armor", level: 1 },
     { id: "revitalizing_splash", level: 1 },
     { id: "summon_sea_turtle", level: 1 },
+    { id: "summon_sea_snake", level: 1 },
+    { id: "sea_anemone", level: 1 },
+    { id: "water_elemental_form", level: 1 },
   ],
   bard: [
     { id: "lively_shanty", level: 1 },
