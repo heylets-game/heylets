@@ -13,7 +13,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // each time they are hurt, for 4 turns, unless they are Fumbling already.
 
 const strike = (name: string) => enemyStrikes("skeleton", 1).find((s) => s.name === name)!;
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 const fumbles = (state: ZoneState, id: string) => unit(state, id).conditions.find((c) => c.kind === "fumbling")?.amount ?? 0;
 const marked = (state: ZoneState, id: string) => unit(state, id).conditions.find((c) => c.kind === "memento_mori");
 

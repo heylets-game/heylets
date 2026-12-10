@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, it } from "vitest";
-import { gearRating, rarityIndex, ratingSpent, savedGear, traitStrength } from "@gantt-quest/world";
+import { gearRating, rarityIndex, ratingSpent, savedGear, traitStrength } from "@heylets/world";
 import { rerollOldGear } from "../src/server/db";
 import { addHero, openDb } from "./d1";
 

@@ -11,15 +11,15 @@ import {
   xpForLevel,
   type StatKey,
   type Stats,
-} from "@gantt-quest/core";
+} from "@heylets/core";
 import { STAT_EDGES, type StatEdge } from "./zone/rules";
 import type { Extras } from "./gearstats";
 
-export const STAT_KEYS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
+export const STAT_KEYS: StatKey[] = ["str", "int", "vit", "agi", "dex", "wis"];
 
 export const STAT_LABEL: Record<StatKey, string> = {
   str: "Strength",
-  int_stat: "Intelligence",
+  int: "Intelligence",
   vit: "Vitality",
   agi: "Agility",
   dex: "Dexterity",
@@ -43,7 +43,7 @@ const per = (edge: StatEdge): string => `${STAT_EDGES[edge].pct}% of the ability
  */
 export const STAT_BLURB: Record<StatKey, string> = {
   str: `Your attacks' weak hits do ${per("weakHit")} more, up to the attack's lowest full roll. Also felling trees, reeling in a hooked fish, and how much your creel holds.`,
-  int_stat: `Enemies that save against your damage take ${per("weakSave")} more.`,
+  int: `Enemies that save against your damage take ${per("weakSave")} more.`,
   vit: `+${HP_PER_VIT} max HP per point. Breaking rock at the quarry.`,
   agi: `Weak hits against you do ${per("dodge")} less (the enemy's), down to none.`,
   dex: `Your critical hits, and what enemies critically fail to save against, do ${per("crit")} more. Also hooking a fish when it bites.`,

@@ -5,7 +5,7 @@
 // costs more than the last. The upgrade lives on the item, so it goes with
 // it through trades and shows in its name ("Anchor Mace +2").
 
-import type { StatKey, Stats } from "@gantt-quest/core";
+import type { StatKey, Stats } from "@heylets/core";
 import { ABILITIES, abilitiesFor } from "./content";
 import type { ItemDef } from "./gear";
 import { STAT_KEYS } from "./progression";

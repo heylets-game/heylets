@@ -24,7 +24,7 @@
 //
 // Nothing is shown of a place until it is clicked: then a small panel
 // stands beside it, and goes with it as the map is moved. It holds the
-// place's one slot, for a charter (a lodestone, in the code: packages/world/src/lodestone.ts): a
+// place's one slot, for a charter (a charter, in the code: packages/world/src/charter.ts): a
 // stone out of the hero's own pack is put into it before setting out, and is
 // spent as the map is made, with what it carries added to the place's own.
 // Anywhere but beside the Harbor there must be one. What a stone carries is
@@ -32,16 +32,16 @@
 // at Charter & Trade, before coming up here.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
-import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, atlasGround, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, seaWay, shipById, shipForRing, shipReaches, smoothWay, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_STONES, modEffect, modName, modSide, atlasNodeById, atlasRings, atlasWorld, bountyPay, modsOf, needsStone, nodePlace, nodeSite, stoneKey, stoneName, stoneOn, type AtlasNode, type Lodestone, type SiteDef, type SiteGround, type SiteId } from "@gantt-quest/world";
-import { HARBOR_SHIP, musterOpen } from "@gantt-quest/world";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
+import { ATLAS_HOME, ATLAS_SPACING, ATLAS_VIEW, FERRY, HULL_PER_WOOD, PASSAGES, STARTING_SHIP, atlasGround, cleanHull, ferryOffered, ferryProblem, mendCost, sailProblem, seaWay, shipById, shipForRing, shipReaches, smoothWay, LAIR_RINGS, LAND_GROUND, SITES, SPOIL_CHARTERS, modEffect, modName, modSide, atlasNodeById, atlasRings, atlasWorld, bountyPay, modsOf, needsCharter, nodePlace, nodeSite, charterKey, charterName, charterOn, type AtlasNode, type Charter, type SiteDef, type SiteGround, type SiteId } from "@heylets/world";
+import { HARBOR_SHIP, musterOpen } from "@heylets/world";
 import { MusterPanel, useMuster } from "./Muster";
 import { api, type Chart, type ChartNode, type Me } from "../api";
 import { VOYAGE_GLYPHS } from "../ui/VoyageBar";
 import { useAudioScene } from "../audio/useAudioScene";
 import { InventoryScreen } from "../InventoryScreen";
 import { Icon } from "../items";
-import { STONE_ICON } from "../zone/actionIcons";
+import { CHARTER_ICON } from "../zone/actionIcons";
 import { worldToHex } from "../render/footsteps";
 import { WorldRenderer, type RenderState } from "../render/WorldRenderer";
 import { uiZoom } from "../uiScale";
@@ -320,8 +320,8 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
       hex: n.hex,
       look: known(n) && n.kind !== "harbor" && (n.state === "open" || n.state === "beyond") && !shipReaches(ship, n.ring) ? "far" : n.state,
       ...(known(n) && (n.kind === "lookout" || n.kind === "lair") ? { crown: n.kind } : {}),
-      // A mote for everything odd about it, what a lodestone has added among them.
-      ...(known(n) && (n.state === "open" || n.state === "beyond") ? { motes: stoneOn(n, n.stone ?? []).mods.map((id) => modEffect(id).kind), busy: !!n.zone, danger: Math.min(1.2, (n.tier - 1) * 0.12) } : {}),
+      // A mote for everything odd about it, what a charter has added among them.
+      ...(known(n) && (n.state === "open" || n.state === "beyond") ? { motes: charterOn(n, n.stone ?? []).mods.map((id) => modEffect(id).kind), busy: !!n.zone, danger: Math.min(1.2, (n.tier - 1) * 0.12) } : {}),
     }));
     // A passage is a buoy on the water (AtlasSea), placed on the layer too so it can wear the bands of being picked.
     for (const p of passages) marks.push({ id: p.id, hex: p.hex, look: p.state === "cleared" ? "cleared" : "open", bare: true });
@@ -419,10 +419,10 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
   const level = me.character?.level ?? 1;
   const cleared = nodes.filter((n) => n.state === "cleared").length;
   const furthest = Math.max(0, ...nodes.filter((n) => n.state === "cleared").map((n) => n.ring));
-  /** The lodestone put into the slot of the place picked, out of the pack: not spent until someone sets out. */
-  const [slotted, setSlotted] = useState<Lodestone | null>(null);
+  /** The charter put into the slot of the place picked, out of the pack: not spent until someone sets out. */
+  const [slotted, setSlotted] = useState<Charter | null>(null);
   useEffect(() => setSlotted(null), [picked]);
-  /** The sea bag is open beside the atlas: a lodestone is dragged (or shift-clicked) from it into the slot of the place picked. */
+  /** The sea bag is open beside the atlas: a charter is dragged (or shift-clicked) from it into the slot of the place picked. */
   const [bag, setBag] = useState(false);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -432,31 +432,31 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }, []);
-  /** The lodestone pointed at, in the slot or the pack: what it carries is told while it is. */
-  const [over, setOver] = useState<Lodestone | null>(null);
+  /** The charter pointed at, in the slot or the pack: what it carries is told while it is. */
+  const [over, setOver] = useState<Charter | null>(null);
   useEffect(() => {
     setOver(null);
     setError(null);
   }, [picked]);
   // Any charter the party holds between them can go in the slot (server/purse.ts).
-  const held = me.purse?.lodestones ?? me.lodestones ?? [];
+  const held = me.purse?.charters ?? me.charters ?? [];
   /** The stone in the slot is still one the hero holds (it may have been spent elsewhere meanwhile). */
-  const inSlot = slotted && held.some((h) => stoneKey(h.stone) === stoneKey(slotted)) ? slotted : null;
+  const inSlot = slotted && held.some((h) => charterKey(h.stone) === charterKey(slotted)) ? slotted : null;
   /** Whether the place picked has a map being fought through already: its slot is filled, or was never needed, and is shut. */
   const begun = !!shown?.zone;
-  /** A lodestone dragged from the pack beside the slot is put into it. */
-  const stoneDrop = useDropTarget(
-    (thing) => thing.kind === "lodestone" && !begun,
+  /** A charter dragged from the pack beside the slot is put into it. */
+  const charterDrop = useDropTarget(
+    (thing) => thing.kind === "charter" && !begun,
     (thing) => {
-      const found = thing.kind === "lodestone" && held.find((h) => stoneKey(h.stone) === thing.key);
+      const found = thing.kind === "charter" && held.find((h) => charterKey(h.stone) === thing.key);
       if (found && !begun) setSlotted(found.stone);
     },
   );
   /** The kind of place it is (a sea cave is a delve, not one; nor is the Harbor). */
   const shownSite: SiteDef | null = chart && shown && shown.kind !== "harbor" && shown.kind !== "seacave" ? SITES[nodeSite(chart.seed, shown) as SiteId] : null;
-  /** What the place carries: its own, and what the lodestone in its slot adds (the one its map was made with, or the one put in now). */
-  const carried = shown ? stoneOn(shown, (begun ? shown.stone : inSlot) ?? []) : { mods: [], added: [] };
-  const needs = !!shown && (shown.state === "open" || shown.state === "beyond") && needsStone(shown);
+  /** What the place carries: its own, and what the charter in its slot adds (the one its map was made with, or the one put in now). */
+  const carried = shown ? charterOn(shown, (begun ? shown.stone : inSlot) ?? []) : { mods: [], added: [] };
+  const needs = !!shown && (shown.state === "open" || shown.state === "beyond") && needsCharter(shown);
   const shownBarred = shown && shown.kind !== "harbor" && (shown.state === "open" || shown.state === "beyond") ? cannotSail(shown.ring, shown.name) : null;
   // The harder the map, the better it pays; and its boons are a share more of that.
   const sum = modsOf({ mods: carried.mods });
@@ -536,7 +536,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     try {
       // A map already begun there is walked onto. A fresh one asks the crew first: whoever in town says they are
       // ready comes too, and the map is made (and the stone spent) when the muster starts. Alone in town, it starts at once.
-      const went = await api.callMuster(n.id, n.zone || !inSlot ? undefined : stoneKey(inSlot), ferry);
+      const went = await api.callMuster(n.id, n.zone || !inSlot ? undefined : charterKey(inSlot), ferry);
       remember(n.id);
       if (went.code) {
         // A map others are on: walking on makes its enemies more, so the player is asked first.
@@ -580,7 +580,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
     try {
       take(await api.devAtlas(op, id));
       if (op === "reset") setPicked(null);
-      // A lodestone found goes into the pack.
+      // A charter found goes into the pack.
       if (op === "stone") await refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -698,7 +698,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                   {n.kind === "lair" && <span className="atlas-what lair">Lair</span>}
                   {n.kind === "lookout" && <span className="atlas-what lookout">Lookout</span>}
                   {!shipReaches(shipDef, n.ring) && <span className="atlas-what far">Needs the {shipForRing(n.ring).name}</span>}
-                  {stoneOn(n, n.stone ?? []).mods.map((id) => <i key={id} className={modEffect(id).kind} />)}
+                  {charterOn(n, n.stone ?? []).mods.map((id) => <i key={id} className={modEffect(id).kind} />)}
                   {n.zone && <span className="atlas-there">{n.here?.length ? `${n.here.length} there` : "begun"}</span>}
                 </span>
               )}
@@ -721,7 +721,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
         </div>
       )}
 
-      {/* The sea bag, beside the atlas: a lodestone goes from it into the slot of the place picked. */}
+      {/* The sea bag, beside the atlas: a charter goes from it into the slot of the place picked. */}
       {bag && me.character && (
         <InventoryScreen
           me={me}
@@ -775,31 +775,31 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                         data-stone-slot
                         className={`atlas-slot ${inSlot || (begun && shown.stone) ? "filled" : ""} ${needs && !inSlot && !begun ? "wanting" : ""}`}
                         aria-disabled={begun || !inSlot}
-                        aria-label={begun ? "The slot is shut: the map is made" : inSlot ? `${stoneName(inSlot)}: take it out again` : "An empty slot for a charter"}
+                        aria-label={begun ? "The slot is shut: the map is made" : inSlot ? `${charterName(inSlot)}: take it out again` : "An empty slot for a charter"}
                         onClick={() => !begun && setSlotted(null)}
                         onMouseEnter={() => setOver(begun ? (shown.stone ?? null) : inSlot)}
                         onMouseLeave={() => setOver(null)}
-                        {...stoneDrop}
+                        {...charterDrop}
                       >
                         {begun
-                          ? shown.stone && <Icon name={STONE_ICON(shown.stone.length).name} color={STONE_ICON(shown.stone.length).color} size={40} />
-                          : inSlot && <Icon name={STONE_ICON(inSlot.length).name} color={STONE_ICON(inSlot.length).color} size={40} />}
+                          ? shown.stone && <Icon name={CHARTER_ICON(shown.stone.length).name} color={CHARTER_ICON(shown.stone.length).color} size={40} />
+                          : inSlot && <Icon name={CHARTER_ICON(inSlot.length).name} color={CHARTER_ICON(inSlot.length).color} size={40} />}
                       </button>
                       {begun ? (
                         <span className="muted">{shown.here?.length ? `${shown.here.join(", ")} ${shown.here.length === 1 ? "is" : "are"} there.` : "The crew has set out."}</span>
                       ) : (
                         <div className="atlas-pack">
                           {held.map(({ stone, qty }) => {
-                            const key = stoneKey(stone);
-                            const icon = STONE_ICON(stone.length);
+                            const key = charterKey(stone);
+                            const icon = CHARTER_ICON(stone.length);
                             return (
                               <button
                                 key={key}
                                 type="button"
-                                className={`atlas-pack-stone ${inSlot && stoneKey(inSlot) === key ? "chosen" : ""}`}
-                                aria-label={`${stoneName(stone)}, ${qty} in your pack: put it into the slot`}
-                                {...dragSource({ kind: "lodestone", key }, { onLift: () => setOver(null) })}
-                                onClick={() => setSlotted(inSlot && stoneKey(inSlot) === key ? null : stone)}
+                                className={`atlas-pack-stone ${inSlot && charterKey(inSlot) === key ? "chosen" : ""}`}
+                                aria-label={`${charterName(stone)}, ${qty} in your pack: put it into the slot`}
+                                {...dragSource({ kind: "charter", key }, { onLift: () => setOver(null) })}
+                                onClick={() => setSlotted(inSlot && charterKey(inSlot) === key ? null : stone)}
                                 onMouseEnter={() => setOver(stone)}
                                 onMouseLeave={() => setOver(null)}
                               >
@@ -828,7 +828,7 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                       </p>
                     )}
                     {pay && (
-                      <p className="atlas-line atlas-bounty" title={`${pay.gear >= 1 ? "With a piece of gear" : `And a ${Math.round(pay.gear * 100)}% chance of a piece of gear`}. Its spoils always hold a charter as good as the one that opened it (one in four times, a little better), and ${1 + (inSlot?.length ?? 0)} more ${inSlot?.length ? "chances" : "chance"} of another (about ${Math.round(Math.min(0.95, SPOIL_STONES.chance + SPOIL_STONES.perThing * (inSlot?.length ?? 0) + sum.stones) * 100)}% each). The more a charter says, the more charters its place gives back.`}>
+                      <p className="atlas-line atlas-bounty" title={`${pay.gear >= 1 ? "With a piece of gear" : `And a ${Math.round(pay.gear * 100)}% chance of a piece of gear`}. Its spoils always hold a charter as good as the one that opened it (one in four times, a little better), and ${1 + (inSlot?.length ?? 0)} more ${inSlot?.length ? "chances" : "chance"} of another (about ${Math.round(Math.min(0.95, SPOIL_CHARTERS.chance + SPOIL_CHARTERS.perThing * (inSlot?.length ?? 0) + sum.stones) * 100)}% each). The more a charter says, the more charters its place gives back.`}>
                         Spoils <strong>{pay.xp} XP</strong> · <strong>{pay.gold[0]}–{pay.gold[1]} gold</strong> · <strong>1 to {2 + (inSlot?.length ?? 0)} charters</strong>
                       </p>
                     )}
@@ -842,16 +842,16 @@ export function AtlasView({ me, refresh, onLeave }: { me: Me; refresh(): Promise
                 )}
               </>
             )}
-            {/* What the lodestone pointed at carries: beside the panel, while it is pointed at. */}
+            {/* What the charter pointed at carries: beside the panel, while it is pointed at. */}
             {over && shown.kind !== "harbor" && (
               <aside className="atlas-stone-card panel">
-                <strong>{stoneName(over)}</strong>
+                <strong>{charterName(over)}</strong>
                 {over.length === 0 ? (
                   <p className="muted">Says nothing: it opens the place, and changes nothing about it.</p>
                 ) : (
                   <ul>
                     {over.map((id) => {
-                      const takes = begun || stoneOn(shown, over).added.includes(id);
+                      const takes = begun || charterOn(shown, over).added.includes(id);
                       return (
                         <li key={id} className={`${modEffect(id).kind} ${takes ? "" : "spent"}`}>
                           <strong>{modName(id)}</strong> <span className="muted">· {modSide(id)}{takes ? "" : " · will not take here"}</span>

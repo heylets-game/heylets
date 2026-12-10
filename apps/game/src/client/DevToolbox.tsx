@@ -36,7 +36,7 @@
 
 import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { GEAR_BASES, HERO_CLASSES, MAX_LEVEL, RARITIES, RESOURCE_KINDS, SLOTS, SLOT_LABEL, WEAPONS, slotOfRef, type Rarity, type ResourceKind, type Slot } from "@gantt-quest/world";
+import { GEAR_BASES, HERO_CLASSES, MAX_LEVEL, RARITIES, RESOURCE_KINDS, SLOTS, SLOT_LABEL, WEAPONS, slotOfRef, type Rarity, type ResourceKind, type Slot } from "@heylets/world";
 import { api, type Me } from "./api";
 import { SkyControls, SoundReadout } from "./audio/SoundButton";
 import { itemName, label } from "./labels";

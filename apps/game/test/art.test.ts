@@ -42,7 +42,7 @@ describe("markerColour", () => {
 
 describe("every piece of gear has a picture of its own", () => {
   it("a pixel icon and a little model for each base: none falls back to another's", async () => {
-    const { GEAR_BASES } = await import("@gantt-quest/world");
+    const { GEAR_BASES } = await import("@heylets/world");
     const { ITEM_ART_NAMES } = await import("../src/client/itemArt");
     const { LOW_POLY } = await import("../src/client/render/gearModels");
     const art = new Set(ITEM_ART_NAMES);

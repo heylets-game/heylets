@@ -1,7 +1,7 @@
 // How a band (or a hero) coming into a fight is told: a line in the log saying why it came, and a word over each of its heads.
 // One row per cause the rules give (world zone/types.ts JoinCause), so a new cause is a new row here.
 
-import type { HeroJoinCause, JoinCause } from "@gantt-quest/world";
+import type { HeroJoinCause, JoinCause } from "@heylets/world";
 
 /** The words for one band joining: `band` is who came ("Bandit", "Bandit and 2 more"), `many` whether that is more than one. */
 interface JoinWords {

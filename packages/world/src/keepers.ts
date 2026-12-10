@@ -1,9 +1,9 @@
 // Inside the smithy, the apothecary and the galley: a small room each, with
 // the keeper who runs it. The smith and the apothecary sell from their own
 // stock for gold, and haggle; the galley's cook has nothing to sell. And
-// inside the Lapidary, which is the same kind of room with its own keeper,
+// inside the Chartmaker, which is the same kind of room with its own keeper,
 // but was never a crew project: it stands from the start, since nobody goes
-// out on the atlas without a lodestone (lapidary.ts). Charter & Trade is also
+// out on the atlas without a charter (chartmaker.ts). Charter & Trade is also
 // where Hollis Crane, the trader, keeps his board and his contracts (dealer.ts):
 // a second figure in the room, with his own spot (`partners`).
 //
@@ -17,7 +17,7 @@
 // ask, the less likely the keeper is to agree. A price that was talked down
 // holds until the day turns; one that was not holds too, and that is that.
 
-import type { HexGrid, HexPos } from "@gantt-quest/core";
+import type { HexGrid, HexPos } from "@heylets/core";
 import { SHOP_TOP_RARITY, itemPrice, rollItem, type ItemDef, type Slot } from "./gear";
 import { harborPoi } from "./harbor";
 import { HEX_DIRS, buildRoom, hutPath, wallFaces } from "./hutroom";
@@ -32,9 +32,9 @@ export const isKeeperShop = (shop: unknown): shop is KeeperShop => KEEPER_SHOPS.
 
 /**
  * Every building with a keeper inside: the two shops above and the galley, which the crew builds, and the
- * Lapidary, which nobody had to build.
+ * Chartmaker, which nobody had to build.
  */
-export const KEEPER_HOUSES = [...KEEPER_SHOPS, "galley", "lapidary"] as const;
+export const KEEPER_HOUSES = [...KEEPER_SHOPS, "galley", "chartmaker"] as const;
 export type KeeperHouse = (typeof KEEPER_HOUSES)[number];
 export const isKeeperHouse = (house: unknown): house is KeeperHouse => KEEPER_HOUSES.includes(house as KeeperHouse);
 
@@ -292,10 +292,10 @@ export const KEEPER_PLACES: Record<KeeperHouse, KeeperPlace> = {
       fit(10, "barrel_lit", 6, 5),
     ],
   },
-  lapidary: {
-    shop: "lapidary",
+  chartmaker: {
+    shop: "chartmaker",
     title: "Charter & Trade",
-    keeper: { id: "keeper:lapidary", name: "Tilda Meridian", short: "Tilda", trade: "the chartmaker", look: "keeper_lapidary", hello: "Lay it flat under the lamp. Let's see what you have.", line: "Every chart has an error. I charge for finding it." },
+    keeper: { id: "keeper:chartmaker", name: "Tilda Meridian", short: "Tilda", trade: "the chartmaker", look: "keeper_chartmaker", hello: "Lay it flat under the lamp. Let's see what you have.", line: "Every chart has an error. I charge for finding it." },
     // Laid out as a shop: an aisle up the middle from the door, Tilda's charters on the left and Hollis's
     // materials on the right, each behind a long counter with their stock on the wall at their back.
     keeperPos: at(2, 2),
@@ -377,7 +377,7 @@ export interface Deal {
 }
 
 /** What a class adds to the chance, in percentage points: the Bard talks best, the Rogue and the Sage well enough. */
-const HAGGLE_BONUS: Record<string, number> = { frontend_bard: 10, refactor_rogue: 5, staff_sage: 5 };
+const HAGGLE_BONUS: Record<string, number> = { bard: 10, rogue: 5, sage: 5 };
 export const haggleBonus = (classId: string): number => HAGGLE_BONUS[classId] ?? 0;
 
 /** The chance, in percent, that a keeper agrees to this ask from a hero of this class. Never certain either way. */

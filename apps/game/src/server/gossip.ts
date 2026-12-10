@@ -3,7 +3,7 @@
 // remark, the crew's newest record catches, and the newest lines on the notice board. Only heroes of the crew are
 // named, and only to the crew.
 
-import { FISH, atlasNodeById, formatWeight, type Gossip } from "@gantt-quest/world";
+import { FISH, atlasNodeById, formatWeight, type Gossip } from "@heylets/world";
 import { RELEASES } from "../releases";
 
 /** How far back a trip or a catch is still talked about. */

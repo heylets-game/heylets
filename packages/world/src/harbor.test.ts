@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMOTES, emoteTyped, validEmote, HARBOR_APOTHECARY, HARBOR_LAPIDARY, HARBOR_BOATS, HARBOR_BRIDGE, HARBOR_BUILDINGS, HARBOR_CAVE, HARBOR_CAVE_STEPS, HARBOR_CHEST, HARBOR_COURT, HARBOR_DECOR, HARBOR_FIXTURES, HARBOR_FORECOURT, HARBOR_GALLEY, HARBOR_MAX_PATH, HARBOR_GATE, HARBOR_GATHER, HARBOR_HEART_AT, HARBOR_HOME_ROADS, HARBOR_LIGHTHOUSE, HARBOR_MOLE, HARBOR_PUB, HARBOR_FOUNTAIN, HARBOR_SHIP, HARBOR_SLIPWAY, HARBOR_BERTHS, HARBOR_WRECK, HARBOR_SMITHY, HARBOR_GRID, HARBOR_SEA_REACH, HARBOR_BOARD, HARBOR_PIERS, HARBOR_PLOTS, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_SQUARE, HARBOR_WORKS, HARBOR_OAK, HARBOR_ROADS, HARBOR_SIDES, findPath, footing, frontOf, generateHarbor, roadHexes, harborDoor, harborPath, tileAt } from "./index";
+import { EMOTES, emoteTyped, validEmote, HARBOR_APOTHECARY, HARBOR_CHARTMAKER, HARBOR_BOATS, HARBOR_BRIDGE, HARBOR_BUILDINGS, HARBOR_CAVE, HARBOR_CAVE_STEPS, HARBOR_CHEST, HARBOR_COURT, HARBOR_DECOR, HARBOR_FIXTURES, HARBOR_FORECOURT, HARBOR_GALLEY, HARBOR_MAX_PATH, HARBOR_GATE, HARBOR_GATHER, HARBOR_HEART_AT, HARBOR_HOME_ROADS, HARBOR_LIGHTHOUSE, HARBOR_MOLE, HARBOR_PUB, HARBOR_FOUNTAIN, HARBOR_SHIP, HARBOR_SLIPWAY, HARBOR_BERTHS, HARBOR_WRECK, HARBOR_SMITHY, HARBOR_GRID, HARBOR_SEA_REACH, HARBOR_BOARD, HARBOR_PIERS, HARBOR_PLOTS, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_SQUARE, HARBOR_WORKS, HARBOR_OAK, HARBOR_ROADS, HARBOR_SIDES, findPath, footing, frontOf, generateHarbor, roadHexes, harborDoor, harborPath, tileAt } from "./index";
 
 type Hex = { q: number; r: number };
 const key = (p: Hex) => `${p.q},${p.r}`;
@@ -9,7 +9,7 @@ const around = (p: Hex) => [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]].
 describe("harbor map", () => {
   const map = generateHarbor();
   /** Every hex a hero stands on to use a place. */
-  const doors = [...HARBOR_PLOTS, HARBOR_BOARD, HARBOR_SHOP, HARBOR_RING, HARBOR_PUB, HARBOR_WORKS, HARBOR_APOTHECARY, HARBOR_SMITHY, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_CAVE, HARBOR_CHEST, HARBOR_LAPIDARY, HARBOR_FOUNTAIN, ...Object.values(HARBOR_GATHER)];
+  const doors = [...HARBOR_PLOTS, HARBOR_BOARD, HARBOR_SHOP, HARBOR_RING, HARBOR_PUB, HARBOR_WORKS, HARBOR_APOTHECARY, HARBOR_SMITHY, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_CAVE, HARBOR_CHEST, HARBOR_CHARTMAKER, HARBOR_FOUNTAIN, ...Object.values(HARBOR_GATHER)];
   /** The ground nobody walks through: under every building, and under the big pieces of the town's dressing. */
   const built = [...HARBOR_BUILDINGS.flatMap((b) => footing(b.door, b.shape, b.facing)), ...HARBOR_FIXTURES];
 
@@ -118,7 +118,7 @@ describe("harbor map", () => {
     for (const b of ["cobble", "mud", "rampart", "water", "dock"]) expect(biomes.has(b as never), b).toBe(true);
     // The plaza is cobbled all round where everyone arrives, and so are the town's places and the ground they stand on.
     for (const pos of [HARBOR_SPAWN, ...around(HARBOR_SPAWN), HARBOR_BOARD, HARBOR_RING]) expect(tileAt(map, pos)?.biome).toBe("cobble");
-    for (const id of ["pub", "works", "shop", "apothecary", "smithy", "galley", "lapidary"]) {
+    for (const id of ["pub", "works", "shop", "apothecary", "smithy", "galley", "chartmaker"]) {
       const b = HARBOR_BUILDINGS.find((x) => x.id === id)!;
       for (const pos of [b.door, ...footing(b.door, b.shape, b.facing)]) expect(tileAt(map, pos)?.biome, id).toBe("cobble");
     }
@@ -155,7 +155,7 @@ describe("harbor map", () => {
     const quay = street(7);
     const edge = (p: Hex) => ["water", "dock", "rampart"].includes(tileAt(map, p)?.biome ?? "water") || quay.has(key(p));
     const places = HARBOR_BUILDINGS.filter((b) => !b.id.startsWith("plot") && !["fountain", "lighthouse", "fishing"].includes(b.id));
-    expect(places.map((b) => b.id).sort()).toEqual(["apothecary", "board", "finishes", "galley", "lapidary", "pub", "shop", "smithy", "townchest", "works"]);
+    expect(places.map((b) => b.id).sort()).toEqual(["apothecary", "board", "chartmaker", "finishes", "galley", "pub", "shop", "smithy", "townchest", "works"]);
     for (const b of places) {
       const ground = footing(b.door, b.shape, b.facing);
       // On the shoreline: its ground touches the water's edge. (The board, which is the pub's, stands beside the pub
@@ -204,7 +204,7 @@ describe("harbor map", () => {
     expect(fronts(HARBOR_PUB, street(8))).toBe(true);
     expect(fronts(HARBOR_BOARD, street(8))).toBe(true);
     expect(fronts(HARBOR_APOTHECARY, street(9))).toBe(true);
-    expect(fronts(HARBOR_LAPIDARY, street(2))).toBe(true);
+    expect(fronts(HARBOR_CHARTMAKER, street(2))).toBe(true);
     expect(fronts(HARBOR_GALLEY, street(10))).toBe(true);
     expect(fronts(HARBOR_CHEST, street(12))).toBe(true);
     // The High Street runs shore to shore: the sparring ring on the strand at its west end, the bridge at its east.
@@ -213,10 +213,10 @@ describe("harbor map", () => {
     // Round the shore: the board beside the pub; Charter & Trade on the docks, a short walk from the ship's pier;
     // the chest the next round from the ring.
     expect(dist(HARBOR_BOARD, HARBOR_PUB)).toBeLessThanOrEqual(2);
-    const lapidary = HARBOR_BUILDINGS.find((b) => b.id === "lapidary")!;
-    expect(lapidary.shape).toBe("pair");
-    expect(dist(HARBOR_LAPIDARY, HARBOR_SHIP)).toBeLessThanOrEqual(6);
-    expect(map.pois.find((p) => p.id === "lapidary")).toMatchObject({ kind: "lapidary", pos: HARBOR_LAPIDARY });
+    const chartmaker = HARBOR_BUILDINGS.find((b) => b.id === "chartmaker")!;
+    expect(chartmaker.shape).toBe("pair");
+    expect(dist(HARBOR_CHARTMAKER, HARBOR_SHIP)).toBeLessThanOrEqual(6);
+    expect(map.pois.find((p) => p.id === "chartmaker")).toMatchObject({ kind: "chartmaker", pos: HARBOR_CHARTMAKER });
     expect(dist(HARBOR_CHEST, HARBOR_RING)).toBeLessThanOrEqual(3);
     // Gaps between neighbours all the way round: no two places' ground touches.
     const all = HARBOR_BUILDINGS.filter((b) => !b.id.startsWith("plot") && b.id !== "fountain");

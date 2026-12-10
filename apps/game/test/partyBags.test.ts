@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CARRY_BASE, STACK_MAX } from "@gantt-quest/world";
+import { CARRY_BASE, STACK_MAX } from "@heylets/world";
 import { movePartyThing, partyPacks } from "../src/server/partybags";
 import { addHero, openDb } from "./d1";
 
@@ -56,13 +56,13 @@ describe("the party's bags", () => {
   it("moves materials, potions and charters, all or so many of them", async () => {
     give("resources", "ann", "wood", 10);
     give("consumables", "ann", "healing", 3);
-    give("consumables", "ann", "lodestone:abc", 1);
+    give("consumables", "ann", "charter:abc", 1);
     expect(await movePartyThing(db, "ann", { from: "ann", to: "bo", kind: "wood", qty: 4 })).toBeNull();
     expect([qty("resources", "ann", "wood"), qty("resources", "bo", "wood")]).toEqual([6, 4]);
     expect(await movePartyThing(db, "ann", { from: "ann", to: "bo", kind: "healing" })).toBeNull();
     expect([qty("consumables", "ann", "healing"), qty("consumables", "bo", "healing")]).toEqual([0, 3]);
-    expect(await movePartyThing(db, "ann", { from: "ann", to: "bo", kind: "lodestone:abc" })).toBeNull();
-    expect(qty("consumables", "bo", "lodestone:abc")).toBe(1);
+    expect(await movePartyThing(db, "ann", { from: "ann", to: "bo", kind: "charter:abc" })).toBeNull();
+    expect(qty("consumables", "bo", "charter:abc")).toBe(1);
     expect(await movePartyThing(db, "ann", { from: "ann", to: "bo", kind: "wood", qty: 99 })).toMatch(/that many/);
     expect(await movePartyThing(db, "ann", { from: "ann", to: "bo", kind: "gold", qty: 1 })).toMatch(/cannot be moved/);
     expect(qty("resources", "ann", "wood")).toBe(6);

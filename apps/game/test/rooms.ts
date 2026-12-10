@@ -5,7 +5,7 @@
 // Importing this is enough for a room to be made: its constructor sets a
 // ping/pong auto-response, which needs WebSocketRequestResponsePair to exist.
 
-import type { HarborPlayer, HarborServerMessage } from "@gantt-quest/world";
+import type { HarborPlayer, HarborServerMessage } from "@heylets/world";
 
 const globals = globalThis as Record<string, unknown>;
 

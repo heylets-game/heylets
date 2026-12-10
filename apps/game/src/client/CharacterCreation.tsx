@@ -3,8 +3,8 @@
 // the whole way, so every choice shows on them at once.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CREATION_FREE_POINTS, STARTING_STATS } from "@gantt-quest/core";
-import { DEFAULT_APPEARANCE, HERO_CLASSES, RARITY_COLOR, STAT_BLURB, STAT_KEYS, STAT_LABEL, WEAPON_ICON, statPct, type Appearance } from "@gantt-quest/world";
+import { CREATION_FREE_POINTS, STARTING_STATS } from "@heylets/core";
+import { DEFAULT_APPEARANCE, HERO_CLASSES, RARITY_COLOR, STAT_BLURB, STAT_KEYS, STAT_LABEL, WEAPON_ICON, statPct, type Appearance } from "@heylets/world";
 import { api, type Character, type StatKey } from "./api";
 import { Icon } from "./items";
 import { blurb, label } from "./labels";
@@ -18,16 +18,16 @@ const STEPS = ["Class", "Look", "Name & stats"] as const;
 
 /** What each class is for in a party, shown as tags. Flavour only: the rules never read it. */
 const ROLES: Record<string, string[]> = {
-  qa_paladin: ["Tank", "Melee"],
-  devops_mage: ["Caster", "Healer"],
-  refactor_rogue: ["Striker", "Fast"],
-  backend_druid: ["Healer", "Control"],
-  frontend_bard: ["Buffer", "Support"],
-  staff_sage: ["Caster", "Burst"],
-  sre_warden: ["Tank", "Guard"],
-  data_warlock: ["Caster", "Curses"],
+  paladin: ["Tank", "Melee"],
+  mage: ["Caster", "Healer"],
+  rogue: ["Striker", "Fast"],
+  druid: ["Healer", "Control"],
+  bard: ["Buffer", "Support"],
+  sage: ["Caster", "Burst"],
+  warden: ["Tank", "Guard"],
+  warlock: ["Caster", "Curses"],
 };
-const STAT_SHORT: Record<StatKey, string> = { str: "STR", int_stat: "INT", vit: "VIT", agi: "AGI", dex: "DEX", wis: "WIS" };
+const STAT_SHORT: Record<StatKey, string> = { str: "STR", int: "INT", vit: "VIT", agi: "AGI", dex: "DEX", wis: "WIS" };
 /** Cells in a stat bar. Starting stats run 2 to 11. */
 const BAR_CELLS = 12;
 

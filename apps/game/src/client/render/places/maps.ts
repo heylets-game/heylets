@@ -3,7 +3,7 @@
 // has too, grander). Most are models kept elsewhere (caveProps.ts, caveDressing.ts), stood here.
 
 import * as THREE from "three";
-import { HEX_DIRS, tileAt } from "@gantt-quest/world";
+import { HEX_DIRS, tileAt } from "@heylets/world";
 import type { BuildingGlow } from "../ambience";
 import { MOUTH_FACE, SHAFT_HEIGHT, caveMouth, caveRope, glowcapCluster, mouthRope, mouthTorch } from "../caveDressing";
 import { chestModel, crateModel } from "../caveProps";

@@ -3,7 +3,7 @@
 // follows the browser's region: pounds and inches in the US, Liberia and
 // Myanmar, kilograms and centimetres everywhere else.
 
-import type { Units } from "@gantt-quest/world";
+import type { Units } from "@heylets/world";
 
 const KEY = "gq.units";
 

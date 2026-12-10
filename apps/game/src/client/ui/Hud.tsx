@@ -47,7 +47,7 @@
 
 import { Children, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { dragSource, useDropTarget } from "../dragDrop";
-import { ITEM_AP, RARITY_COLOR, isTwoHanded, loadoutOf, maxHpFor, mealBonus, statsFrom, sumBonuses, atMaxLevel, xpToNext } from "@gantt-quest/world";
+import { ITEM_AP, RARITY_COLOR, isTwoHanded, loadoutOf, maxHpFor, mealBonus, statsFrom, sumBonuses, atMaxLevel, xpToNext } from "@heylets/world";
 import { api, type Me } from "../api";
 import { Icon, ItemDetail, toOwned } from "../items";
 import { PixelIcon } from "../PixelIcon";

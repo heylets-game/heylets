@@ -1,8 +1,8 @@
 // HTTP helpers for the Harbor screens.
 
-import type { StatKey } from "@gantt-quest/core";
-import type { CrewShip, FinishKind, Gossip, HutFinish, Muster, MusterAnswer, SowWith } from "@gantt-quest/world";
-import type { Appearance, BaitId, BestiaryRecord, BoatId, RodId, CarryState, FishSpot, GatherChoice, HarborXpStatus, GatherSpot, HarborWorks, HutSummary, ItemDef, Lodestone, ProjectAmounts, PublicHero, Resources, SalesEntry, SalesmanId, SalesmanVisit, ShopEntry, Throwable, TradeSide } from "@gantt-quest/world";
+import type { StatKey } from "@heylets/core";
+import type { CrewShip, FinishKind, Gossip, HutFinish, Muster, MusterAnswer, SowWith } from "@heylets/world";
+import type { Appearance, BaitId, BestiaryRecord, BoatId, RodId, CarryState, FishSpot, GatherChoice, HarborXpStatus, GatherSpot, HarborWorks, HutSummary, ItemDef, Charter, ProjectAmounts, PublicHero, Resources, SalesEntry, SalesmanId, SalesmanVisit, ShopEntry, Throwable, TradeSide } from "@heylets/world";
 import { devTools } from "./devTools";
 import { actAs, actingHero } from "./party";
 import type { JoinNews } from "./joinWarning";
@@ -20,14 +20,14 @@ import type { PubGame, PubLeaderboard, PubScore } from "../server/pub-scores";
 import type { XpResult } from "../server/harbor-xp";
 import type { TradeList } from "../server/trade";
 import type { Chart, ChartNode } from "../server/atlas";
-import type { HeldStone } from "../server/lodestones";
+import type { HeldCharter } from "../server/charters";
 import type { ChestView } from "../server/townchest";
 import type { ApothecaryView, GalleyView, HaggleResult, KeeperWare, SmithyView } from "../server/workshops";
 import type { ErrandPaid, RegularsView } from "../server/errands";
 import type { GardenView } from "../server/garden";
 import type { WellView } from "../server/well";
 
-export type { Chart, ChartNode, ChestView, HeldStone };
+export type { Chart, ChartNode, ChestView, HeldCharter };
 export type { ApothecaryView, SmithyView, GalleyView, ErrandPaid, RegularsView, HaggleResult, KeeperWare };
 
 export type { DealerView, HeldContractView };
@@ -59,7 +59,7 @@ export interface Character {
   level: number;
   xp: number;
   str: number;
-  int_stat: number;
+  int: number;
   vit: number;
   agi: number;
   dex: number;
@@ -126,13 +126,13 @@ export interface Me {
   materials?: Resources;
   /** The potions, flasks and bombs in the pack, by kind: used up on a map, and kept between maps. Absent from an older server. */
   consumables?: Partial<Record<Throwable, number>>;
-  /** The lodestones in the pack: each kind held, and how many. */
-  lodestones?: HeldStone[];
+  /** The charters in the pack: each kind held, and how many. */
+  charters?: HeldCharter[];
   /**
    * What the hero's party holds between them, which is what anything they buy is paid from (server/purse.ts): the
    * gold (also `character.gold`), the materials and the charters. Absent from an older server.
    */
-  purse?: { gold: number; materials: Resources; lodestones: HeldStone[] };
+  purse?: { gold: number; materials: Resources; charters: HeldCharter[] };
   /** How full the pack is, its size, what is in storage and whether there is a home for it. Null without a character. */
   carry: CarryState | null;
   /** The crew whose Harbor this player shares, if any. The id doubles as the invite code. */
@@ -362,7 +362,7 @@ export const api = {
   atlas: () => request<Chart>("/api/atlas"),
   /** Make landfall where a voyage was bound, once she is through: the map there to go to. */
   landfall: (code: string) => request<{ code: string; fresh: boolean }>("/api/atlas/landfall", { code }),
-  /** Set out for a place (the map the crew is fighting through there, or a fresh one), with the lodestone put into its slot (what it carries, joined with "+"; "" for a plain one). It comes out of your pack. */
+  /** Set out for a place (the map the crew is fighting through there, or a fresh one), with the charter put into its slot (what it carries, joined with "+"; "" for a plain one). It comes out of your pack. */
   openNode: (node: string, stone?: string, ferry?: boolean) => request<{ code: string; fresh: boolean } & JoinNews>("/api/atlas/open", { node, stone, ...(ferry ? { ferry } : {}) }),
   /**
    * Set out for a place, asking the crew first. Gives the map's `code` where nobody needs asking (a map already
@@ -396,7 +396,7 @@ export const api = {
   /** Put a piece of gear from your pack into a tab of the chest, or take one (by its id in the chest) out into your pack. */
   chestStow: (tab: number, item: number) => request<ChestView>("/api/chest/stow", { tab, item }),
   chestUnstow: (item: number) => request<ChestView>("/api/chest/unstow", { item }),
-  /** Put `qty` of a kind of stack (a material, a lodestone) from your pack into a tab of the chest, or take it out. */
+  /** Put `qty` of a kind of stack (a material, a charter) from your pack into a tab of the chest, or take it out. */
   chestPut: (tab: number, kind: string, qty: number) => request<ChestView>("/api/chest/put", { tab, kind, qty }),
   chestTake: (tab: number, kind: string, qty: number) => request<ChestView>("/api/chest/take", { tab, kind, qty }),
   /** Buy the chest another tab with your gold, for the whole crew; or give a tab another name, a colour (null for none), or another place among the tabs (from 0). */
@@ -404,15 +404,15 @@ export const api = {
   chestRenameTab: (tab: number, name: string) => request<ChestView>("/api/chest/rename", { tab, name }),
   chestColorTab: (tab: number, color: string | null) => request<ChestView>("/api/chest/color", { tab, color }),
   chestMoveTab: (tab: number, to: number) => request<ChestView>("/api/chest/move", { tab, to }),
-  /** Sell gems out of your pack to the lapidary. */
-  sellGems: (qty: number) => request<{ gold: number }>("/api/lapidary/gems/sell", { qty }),
-  /** Work lodestones at the lapidary's bench, out of your pack: fuse three (each as it is sent) into one, attune one to a modifier, or reroll one. */
-  benchFuse: (stones: string[]) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "fuse", stones }),
-  benchAttune: (stone: string, mod: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "attune", stone, mod }),
-  benchTemper: (stone: string, mod: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "temper", stone, mod }),
-  benchReroll: (stone: string) => request<{ made: Lodestone; lodestones: HeldStone[] }>("/api/atlas/bench", { op: "reroll", stone }),
-  /** Draw up a blank charter (a plain lodestone) from fur and wood, into your pack. */
-  cutStone: () => request<{ lodestones: HeldStone[] }>("/api/atlas/cut", {}),
+  /** Sell gems out of your pack to the chartmaker. */
+  sellGems: (qty: number) => request<{ gold: number }>("/api/chartmaker/gems/sell", { qty }),
+  /** Work charters at the chartmaker's bench, out of your pack: fuse three (each as it is sent) into one, attune one to a modifier, or reroll one. */
+  benchFuse: (stones: string[]) => request<{ made: Charter; charters: HeldCharter[] }>("/api/atlas/bench", { op: "fuse", stones }),
+  benchAttune: (stone: string, mod: string) => request<{ made: Charter; charters: HeldCharter[] }>("/api/atlas/bench", { op: "attune", stone, mod }),
+  benchTemper: (stone: string, mod: string) => request<{ made: Charter; charters: HeldCharter[] }>("/api/atlas/bench", { op: "temper", stone, mod }),
+  benchReroll: (stone: string) => request<{ made: Charter; charters: HeldCharter[] }>("/api/atlas/bench", { op: "reroll", stone }),
+  /** Draw up a blank charter (a plain charter) from fur and wood, into your pack. */
+  cutCharter: () => request<{ charters: HeldCharter[] }>("/api/atlas/cut", {}),
   devAtlas: (op: "clear" | "reset" | "stone", node?: string) => request<Chart>("/api/dev/atlas", { op, node }),
   /** Down into the caves: the crew's cave still being fought through, or a fresh one. */
   caves: () => request<{ code: string; fresh: boolean } & JoinNews>("/api/caves", {}),

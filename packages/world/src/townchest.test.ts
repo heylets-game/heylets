@@ -5,19 +5,19 @@ import { TOWN_STACK_MAX, TOWN_TAB_CELLS, TOWN_TAB_NAME, cleanTabColor, cleanTabN
 describe("the town chest's tabs", () => {
   it("each take their own: a general tab anything, the others only their sort, and gear only the general", () => {
     expect(stackSort("wood")).toBe("material");
-    expect(stackSort("lodestone")).toBe("lodestone");
-    expect(stackSort("lodestone:hardy2+gilded")).toBe("lodestone");
+    expect(stackSort("charter")).toBe("charter");
+    expect(stackSort("charter:hardy2+gilded")).toBe("charter");
     expect(stackSort("healing")).toBeNull();
     expect(stackSort(7)).toBeNull();
-    for (const kind of ["wood", "lodestone", "lodestone:swift"]) expect(tabTakesStack("general", kind), kind).toBe(true);
+    for (const kind of ["wood", "charter", "charter:swift"]) expect(tabTakesStack("general", kind), kind).toBe(true);
     expect(tabTakesStack("general", "healing")).toBe(false);
     expect(tabTakesStack("materials", "wood")).toBe(true);
-    expect(tabTakesStack("materials", "lodestone")).toBe(false);
-    expect(tabTakesStack("lodestones", "lodestone:swift")).toBe(true);
-    expect(tabTakesStack("lodestones", "wood")).toBe(false);
+    expect(tabTakesStack("materials", "charter")).toBe(false);
+    expect(tabTakesStack("charters", "charter:swift")).toBe(true);
+    expect(tabTakesStack("charters", "wood")).toBe(false);
     expect(tabTakesGear("general")).toBe(true);
     expect(tabTakesGear("materials")).toBe(false);
-    expect(tabTakesGear("lodestones")).toBe(false);
+    expect(tabTakesGear("charters")).toBe(false);
   });
 
   it("a general tab holds what fits its squares: gear by its footprint, a square a stack", () => {
@@ -37,11 +37,11 @@ describe("the town chest's tabs", () => {
     for (const n of [0, -2, 1.5, NaN, 1e9, "3"]) expect(stackPutProblem("general", 0, {}, "wood", n), String(n)).toMatch(/not an amount/);
   });
 
-  it("a materials or lodestones tab has no squares to run out of, only so many of each thing", () => {
+  it("a materials or charters tab has no squares to run out of, only so many of each thing", () => {
     expect(stackPutProblem("materials", 0, { wood: 4000 }, "wood", 5000)).toBeNull();
     expect(stackPutProblem("materials", 0, { wood: TOWN_STACK_MAX - 1 }, "wood", 2)).toMatch(/holds no more/);
-    expect(stackPutProblem("lodestones", 0, {}, "lodestone:hardy", 12)).toBeNull();
-    expect(stackPutProblem("lodestones", 0, {}, "wood", 1)).toMatch(/does not belong/);
+    expect(stackPutProblem("charters", 0, {}, "charter:hardy", 12)).toBeNull();
+    expect(stackPutProblem("charters", 0, {}, "wood", 1)).toMatch(/does not belong/);
   });
 
   it("cost more gold each, and are named as typed, tidied", () => {

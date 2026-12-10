@@ -5,7 +5,7 @@
 // server, one report at a time, whenever one breaks a rock.
 
 import { useEffect, useRef, useState } from "react";
-import { HARBOR_GATHER, RESOURCE_KINDS, type Blow, type GatherChoice, type GatherView, type Resources } from "@gantt-quest/world";
+import { HARBOR_GATHER, RESOURCE_KINDS, type Blow, type GatherChoice, type GatherView, type Resources } from "@heylets/world";
 import { api, type GatherStatus, type XpResult } from "./api";
 import { ResourceChips } from "./hutDrops";
 import { MineStage, type MineCallbacks } from "./render/MineStage";

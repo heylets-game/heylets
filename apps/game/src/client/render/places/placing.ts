@@ -4,8 +4,8 @@
 // they are kept here, where both can reach them, and not in the renderer.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
-import type { Poi } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import type { Poi } from "@heylets/world";
 
 export const SQRT3 = Math.sqrt(3);
 
@@ -46,7 +46,7 @@ export const PLACE: Partial<Record<Poi["kind"], { scale: number; back: number; t
   cave: { scale: 2.2, back: 1.3 },
   board: { scale: 1.35, back: SQRT3, turn: 0.5 },
   // (A small shop: no bigger than the market stall, on the two hexes behind its door.)
-  lapidary: { scale: 2, back: 1.6 },
+  chartmaker: { scale: 2, back: 1.6 },
   townchest: { scale: 1.6, back: SQRT3, turn: 0.5 },
   // Nell's stall stands on the hex beside where she is talked to, as the town chest does, at the size of a hero's room to stand in it.
   finishes: { scale: 1.5, back: SQRT3, turn: 0.5 },

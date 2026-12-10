@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { STARTING_STATS } from "@gantt-quest/core";
-import { MAX_LEVEL, STAT_KEYS, heroAtLevel, startingStats } from "@gantt-quest/world";
+import { STARTING_STATS } from "@heylets/core";
+import { MAX_LEVEL, STAT_KEYS, formerIds, heroAtLevel, startingStats } from "@heylets/world";
 
 // The migration that rebuilds every hero's stats (0070_stats_reset.sql) is written out by hand from the class tables.
 // Here it is run on heroes of every class at every level, with stats and points all over the place, and must leave
@@ -34,7 +34,8 @@ describe("the stats reset", () => {
         `INSERT INTO characters (player_id, name, class_id, status, level, str, int_stat, vit, agi, dex, wis, unspent_points, created_at)
          VALUES (?, ?, ?, 'active', ?, 17, 3, 11, 9, 2, 14, 7, 0)`,
       );
-      for (const h of heroes) add.run(h.id, h.id, h.classId, h.level);
+      // Saved as they were then: the column and the class under their old names (0080 renames them, oldids.ts).
+      for (const h of heroes) add.run(h.id, h.id, formerIds(h.classId)[0] ?? h.classId, h.level);
     });
     for (const h of heroes) {
       const row = sql.prepare("SELECT * FROM characters WHERE player_id = ?").get(h.id) as Record<string, number>;
@@ -52,7 +53,7 @@ describe("the stats reset", () => {
       ).run();
     });
     const row = sql.prepare("SELECT * FROM characters WHERE player_id = 'd'").get() as Record<string, number>;
-    expect(Object.fromEntries(STAT_KEYS.map((k) => [k, row[k]]))).toEqual(startingStats("qa_paladin"));
+    expect(Object.fromEntries(STAT_KEYS.map((k) => [k, row[k]]))).toEqual(startingStats("paladin"));
     expect(row.unspent_points).toBe(0);
   });
 });

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import type { ItemDef } from "@gantt-quest/world";
+import type { ItemDef } from "@heylets/world";
 
 // The migration that gives gear a tier (0072_gear_tiers.sql) has to work out what level each piece made before it was
 // made at, from what the piece kept. Here gear is made as it was before 0071 (power and armor still its own, the

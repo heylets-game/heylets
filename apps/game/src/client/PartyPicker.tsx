@@ -6,7 +6,7 @@
 // Out on a map the party is as it set out (the server refuses a change there).
 
 import { useEffect, useState } from "react";
-import { PARTY_MOST } from "@gantt-quest/world";
+import { PARTY_MOST } from "@heylets/world";
 import { api, type HeroSlot } from "./api";
 import { label } from "./labels";
 import { NEW_HERO_HASH } from "./OptionsMenu";

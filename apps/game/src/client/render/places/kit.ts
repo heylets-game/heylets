@@ -17,8 +17,8 @@
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { HexPos } from "@gantt-quest/core";
-import type { Poi, PoiKind, WorldMap } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import type { Poi, PoiKind, WorldMap } from "@heylets/world";
 import type { RenderState } from "../WorldRenderer";
 
 /** What a model is told of the scene it is built for: the renderer says these afresh for every model. */

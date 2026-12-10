@@ -6,7 +6,7 @@
 // it away. Web is burnt or washed away the same, and nothing else lies over it. Fire burns a crate standing in it, too: when it takes hold under
 // it, and again every round it is still burning, in a fight or out of one.
 
-import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
 import { addCondition, addStacks, has, inPlay, saveRoll, tick, type Ctx } from "./engine";

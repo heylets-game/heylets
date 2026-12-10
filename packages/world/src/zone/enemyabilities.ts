@@ -156,7 +156,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // A dire wolf's opener: it throws its whole weight at one hero, jaws first, to bring them down. It springs again
   // once it has its breath back, and bites in between. It springs from up to 3 hexes off, landing beside its target.
   wolf_lunge: { id: "wolf_lunge", name: "Lunge", reach: leapAt(3), lands: HIT, damage: 6, potency: 3, saveOr: { effect: "prone", turns: 1 }, cooldown: 2, weight: 1.65 },
-  mauling_swipe: { id: "mauling_swipe", name: "Rending Swipe", reach: BY_HAND, lands: HIT, damage: 15, potency: 4, saveOr: { effect: "bleeding" }, weight: 1.9 },
+  rending_swipe: { id: "rending_swipe", name: "Rending Swipe", reach: BY_HAND, lands: HIT, damage: 15, potency: 4, saveOr: { effect: "bleeding" }, weight: 1.9 },
   // A cave bear's favourite: it rears and comes down with its whole weight. Slow to wind up (most of its turn), but
   // whoever it lands on is left reeling, with less to do on their next turn.
   bear_maul: { id: "bear_maul", name: "Maul", reach: BY_HAND, lands: HIT, damage: 15, potency: 4, saveOr: { effect: "reeling", turns: 1, amount: 2 }, cost: 3, cooldown: 3, weight: 3.75 },

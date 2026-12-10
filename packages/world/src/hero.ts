@@ -1,7 +1,7 @@
 // A hero as a fighter: what a fight on the tiles needs to know about them
 // (zone/zone.ts builds its heroes from a HeroSheet).
 
-import type { Stats } from "@gantt-quest/core";
+import type { Stats } from "@heylets/core";
 import { isLanternHelm, loadoutOf, outfitOf, traitsOf, wornOf, type GearPassive, type ItemDef, type Outfit, type WornPiece } from "./gear";
 import type { Extras, Traits } from "./gearstats";
 

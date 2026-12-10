@@ -32,7 +32,7 @@
 // camera with nothing seeming to move. The cloud, the nodes and the routes
 // between them are the view's to draw (the client's atlas/ folder).
 
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ATLAS_SPACING, atlasLie, type AtlasNodeView } from "./atlas";
 import { HARBOR_SIDES } from "./harbor";
 import { BASE_HEIGHT, type Biome, type Blocker, type Clime, type Poi, type Tile, type WorldMap } from "./map";

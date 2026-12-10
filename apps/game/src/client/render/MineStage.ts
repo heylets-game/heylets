@@ -19,7 +19,7 @@
 // lands, takes what was in it to the floor.
 
 import * as THREE from "three";
-import { MINE_COLS, MINE_ROWS, MINE_RARITY, landBlows, powerFor, type BlowPower, type MineState, type MineView, type ResourceKind, type Resources, type RockKind } from "@gantt-quest/world";
+import { MINE_COLS, MINE_ROWS, MINE_RARITY, landBlows, powerFor, type BlowPower, type MineState, type MineView, type ResourceKind, type Resources, type RockKind } from "@heylets/world";
 import { audio } from "../audio/engine";
 import { soundName } from "../audio/names";
 import { OVERLAY_LAYER } from "./post";

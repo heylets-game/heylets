@@ -12,7 +12,7 @@ import type { Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (seed = 1): ZoneState => flatBoard({ rng: seed, start: at(1, 1), options: { party: 2 }, flags: { aiOff: true } });
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state, rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
-const hero = (state: ZoneState, id: string, col: number, row: number, passive?: GearPassive, classId = "qa_paladin", abilities = ["bash"]): Unit => {
+const hero = (state: ZoneState, id: string, col: number, row: number, passive?: GearPassive, classId = "paladin", abilities = ["bash"]): Unit => {
   const u = standHero(state, id, at(col, row), { classId, level: 1, abilities, items: {} });
   u.hp = 1;
   u.maxHp = 1000;
@@ -70,7 +70,7 @@ describe("two-handed passives", () => {
 
   it("Long Reach: a blow by hand at one target reaches two hexes", () => {
     const state = board();
-    const warden = hero(state, "warden", 4, 6, undefined, "sre_warden", ["goading_strike"]);
+    const warden = hero(state, "warden", 4, 6, undefined, "warden", ["goading_strike"]);
     const bandit = foe(state, 6, 6);
     expect(checkAbility(state, warden, "goading_strike", { target: bandit.id })).toMatch(/Too far/);
     warden.passives = ["long_reach"];
@@ -82,7 +82,7 @@ describe("two-handed passives", () => {
   it("Hooked: a blow of opportunity that lands leaves the enemy Slowed", () => {
     for (let seed = 1; seed <= 40; seed++) {
       const state = board(seed);
-      const rogue = hero(state, "rogue", 4, 6, "hooked", "refactor_rogue", ["tear"]);
+      const rogue = hero(state, "rogue", 4, 6, "hooked", "rogue", ["tear"]);
       rogue.hp = 1000;
       const bandit = foe(state, 5, 6);
       const ctx = ctxOf(state, seed);
@@ -97,7 +97,7 @@ describe("two-handed passives", () => {
 
   it("Heartwood: anyone healed, the healer too, keeps a spur of the healer's Wisdom for their next attack, until the fight ends", () => {
     const state = board();
-    const druid = hero(state, "druid", 4, 6, "heartwood", "backend_druid");
+    const druid = hero(state, "druid", 4, 6, "heartwood", "druid");
     const ally = hero(state, "ally", 5, 6);
     const ctx = ctxOf(state);
     heal(ctx, druid, 5, { actor: "druid", what: "mend" });
@@ -115,7 +115,7 @@ describe("two-handed passives", () => {
 
   it("Coral Ward: anyone healed, the healer too, gets Defence and saves until the healer's next turn", () => {
     const state = board();
-    const druid = hero(state, "druid", 4, 6, "coral_ward", "backend_druid");
+    const druid = hero(state, "druid", 4, 6, "coral_ward", "druid");
     const ally = hero(state, "ally", 5, 6);
     const ctx = ctxOf(state);
     heal(ctx, druid, 5, { actor: "druid", what: "mend" });
@@ -134,7 +134,7 @@ describe("two-handed passives", () => {
 
   it("Close Harmony: Fumbling or Inspired given within two hexes, to someone with none, is two stacks", () => {
     const state = board();
-    const bard = hero(state, "bard", 4, 6, "close_harmony", "frontend_bard");
+    const bard = hero(state, "bard", 4, 6, "close_harmony", "bard");
     const near = foe(state, 6, 6);
     const far = foe(state, 7, 6);
     const ctx = ctxOf(state);
@@ -150,7 +150,7 @@ describe("two-handed passives", () => {
 
   it("Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once", () => {
     const state = board();
-    const bard = hero(state, "bard", 4, 6, "pipers_call", "frontend_bard");
+    const bard = hero(state, "bard", 4, 6, "pipers_call", "bard");
     const near = hero(state, "near", 7, 6);
     const far = hero(state, "far", 2, 6);
     const bandit = foe(state, 6, 6);
@@ -162,7 +162,7 @@ describe("two-handed passives", () => {
 
   it("Rousing Air: anyone healed, the healer too, gets a stack of Inspired", () => {
     const state = board();
-    const bard = hero(state, "bard", 4, 6, "rousing_air", "frontend_bard");
+    const bard = hero(state, "bard", 4, 6, "rousing_air", "bard");
     const ally = hero(state, "ally", 5, 6);
     const ctx = ctxOf(state);
     heal(ctx, ally, 5, { actor: "bard", what: "hornpipe" });
@@ -172,7 +172,7 @@ describe("two-handed passives", () => {
 
   it("Starlit: the holder's whole side does more to what is lit by Guiding Light", () => {
     const state = board();
-    hero(state, "sage", 2, 6, "starlit", "staff_sage");
+    hero(state, "sage", 2, 6, "starlit", "sage");
     hero(state, "ally", 4, 6);
     const bandit = foe(state, 5, 6);
     const ctx = ctxOf(state);
@@ -183,7 +183,7 @@ describe("two-handed passives", () => {
 
   it("Undertow: more for every stack of Drowning on the other side, all told", () => {
     const state = board();
-    hero(state, "warlock", 4, 6, "undertow", "data_warlock");
+    hero(state, "warlock", 4, 6, "undertow", "warlock");
     const a = foe(state, 5, 6);
     const b = foe(state, 8, 6);
     a.conditions.push({ kind: "drowning", rounds: 2, amount: 2 });
@@ -199,7 +199,7 @@ describe("two-handed passives", () => {
     const ctx = ctxOf(state);
     expect(damage(ctx, beside, 100, { actor: "gunner", what: "scattershot" })).toBe(100 + PASSIVE_TUNING.pointBlankPct);
     expect(damage(ctx, away, 100, { actor: "gunner", what: "scattershot" })).toBe(100);
-    expect(damage(ctx, beside, 100, { actor: "gunner", what: "butt_stroke" })).toBe(100);
+    expect(damage(ctx, beside, 100, { actor: "gunner", what: "bludgeon" })).toBe(100);
   });
 
   it("Off Balance: an enemy moved by force is left Fumbling", () => {

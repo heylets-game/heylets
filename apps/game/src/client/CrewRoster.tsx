@@ -16,7 +16,7 @@
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { PartyPicker } from "./PartyPicker";
-import type { Outfit } from "@gantt-quest/world";
+import type { Outfit } from "@heylets/world";
 import { label } from "./labels";
 import { spriteDataUrl, spriteKey } from "./render/sprites";
 import { uiZoom } from "./uiScale";

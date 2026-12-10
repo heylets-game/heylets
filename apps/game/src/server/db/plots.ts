@@ -1,7 +1,7 @@
 // A plot in a crew's Harbor in D1: the ground a hut stands on, bought for
 // gold, and the resource bin on it that is filled to raise the shack.
 
-import { PLOT_PRICE, RESOURCE_KINDS, RESOURCE_LABEL, SHACK_COST, binDeposit, binNeeds, type Resources } from "@gantt-quest/world";
+import { PLOT_PRICE, RESOURCE_KINDS, RESOURCE_LABEL, SHACK_COST, binDeposit, binNeeds, type Resources } from "@heylets/world";
 import { purseOf } from "../purse";
 import { homeWorld } from "./huts";
 import { homeCrewSql } from "./rows";

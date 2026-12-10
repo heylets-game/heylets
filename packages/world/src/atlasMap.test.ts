@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ATLAS_HOME, ATLAS_LANDS, ATLAS_SPACING, atlasHex, atlasLie, atlasNode, atlasNodeById, atlasView, type AtlasCell, type AtlasNodeView } from "./atlas";
 import { ATLAS_FARSIGHT, ATLAS_GLIMPSE, ATLAS_RIM, ATLAS_SIGHT, ATLAS_VIEW, atlasGround, atlasWorld, type AtlasWorld } from "./atlasMap";
 import { HARBOR_SIDES } from "./harbor";

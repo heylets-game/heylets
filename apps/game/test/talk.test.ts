@@ -4,7 +4,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TALK_PER_DAY, TOWNSFOLK, regularAbout, regularsAt, salesmanVisitAt, type Townsperson } from "@gantt-quest/world";
+import { TALK_PER_DAY, TOWNSFOLK, regularAbout, regularsAt, salesmanVisitAt, type Townsperson } from "@heylets/world";
 import { cleanSay, townsfolkReply, type TalkInput } from "../src/server/ai";
 import type { Env, Player } from "../src/server/db";
 import { pubRoutes } from "../src/server/routes/pub";

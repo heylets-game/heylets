@@ -11,7 +11,7 @@
 // A chest in the hut is the same kind of grid, as many rows deep as it is
 // big (hut.ts), and is laid out and remembered the same way, per chest.
 
-import { PACK_COLS, PACK_ROWS } from "@gantt-quest/world";
+import { PACK_COLS, PACK_ROWS } from "@heylets/world";
 
 export interface Shape {
   key: string;

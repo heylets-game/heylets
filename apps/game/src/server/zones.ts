@@ -1,7 +1,7 @@
 // Zones in D1: the row a ZoneRoom loads its map from and saves it back to.
 // D1 is the system of record: the room's copy is a cache.
 
-import { zoneCleared, type ZoneOptions, type ZoneState } from "@gantt-quest/world";
+import { zoneCleared, type ZoneOptions, type ZoneState } from "@heylets/world";
 import { currentCrewSql } from "./db/rows";
 
 export interface ZoneRow {

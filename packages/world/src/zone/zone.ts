@@ -18,7 +18,7 @@
 // fell, chests stand open, and a cleared place's spoils are heaped on the
 // ground, each to be walked up to and taken from (loot.ts).
 
-import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { classAbilitiesOf, poolFor, withClassAbilities } from "../classabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { passiveDefs, weaponItem } from "../gear";
@@ -829,7 +829,7 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // The ground it cracked on its last turn heaves (an Earthquake), whether or not it is fit to do anything else.
   quakeAtTurn(ctx, unit);
   // A Healing Aura mends the bearer and everyone of theirs standing beside them.
-  const mending = unit.conditions.find((c) => c.kind === "mending");
+  const mending = unit.conditions.find((c) => c.kind === "healing_aura");
   if (mending) {
     // Its heal, as the healer grew it as they raised it (its `aura` effect's `heal`), carried on the aura.
     const dice = rangeFor(mending.amount ?? AURAS.heal);
@@ -886,7 +886,7 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   }
   ap = Math.max(0, ap);
   // Windrunner Leggings: a few steps free at the start of every turn (none for one knocked flat).
-  enc.budgets[unit.id] = { ap, move: stride > 0 ? traitOf(unit, "fleet") : 0, stride, disengaged: false, ...(sung > 0 ? { song: sung } : {}) };
+  enc.budgets[unit.id] = { ap, move: stride > 0 ? traitOf(unit, "freedom_of_movement") : 0, stride, disengaged: false, ...(sung > 0 ? { song: sung } : {}) };
   // An enemy puts only so much of a turn into getting about.
   if (unit.side === "enemy") enc.budgets[unit.id].walk = ENEMY_MOVE_AP;
   // A course charted by one of its side: further, on the steps that bring it nearer the mark.

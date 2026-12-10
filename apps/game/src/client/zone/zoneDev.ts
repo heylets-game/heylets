@@ -5,7 +5,7 @@
 // a group, paint a surface).
 
 import { useSyncExternalStore } from "react";
-import type { DevOp, SurfaceKind } from "@gantt-quest/world";
+import type { DevOp, SurfaceKind } from "@heylets/world";
 
 /**
  * A tool that takes clicks on the map until it is put down. `place`: each click puts the one being played straight on that hex (the enemy

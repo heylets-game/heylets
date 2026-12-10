@@ -2,7 +2,7 @@
 // need to know to draw and fight one (heroInitFor), and the sheet a crewmate
 // opens on a click (publicHero).
 
-import { fedBy, gearSheet, mealBonus, parseAbilityLoadout, parseAppearance, sumBonuses, type HeroInit, type PublicHero } from "@gantt-quest/world";
+import { fedBy, gearSheet, mealBonus, parseAbilityLoadout, parseAppearance, sumBonuses, type HeroInit, type PublicHero } from "@heylets/world";
 import { getCharacter } from "./characters";
 import { getInventory } from "./inventory";
 import { rowToItem, statsOf } from "./rows";

@@ -8,7 +8,7 @@
 // `payStatements` does both: it is what anything that spends gold, materials or charters should build on, and
 // `purseOf` what it should check a price against first, and show as what there is to spend.
 
-import { RESOURCE_KINDS, type ResourceKind, type Resources } from "@gantt-quest/world";
+import { RESOURCE_KINDS, type ResourceKind, type Resources } from "@heylets/world";
 import { partyOf } from "./party";
 
 /** What something costs: gold, materials, and stacks from the consumables table (charters, to drink or to throw) by kind. */

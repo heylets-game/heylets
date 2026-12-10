@@ -7,7 +7,7 @@
 // called before goes); it never walks the map out of a fight, and an enemy's
 // is worth nothing when it falls: no XP, nothing to search.
 
-import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import { tileAt } from "../map";
 import { summonHp } from "./abilityscale";

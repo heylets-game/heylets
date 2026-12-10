@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allHexesInGrid, posKey, type HexGrid } from "@gantt-quest/core";
+import { allHexesInGrid, posKey, type HexGrid } from "@heylets/core";
 import { BASE_HEIGHT, findPath, reachable, tileAt, type Biome, type WorldMap } from "./index";
 
 /**

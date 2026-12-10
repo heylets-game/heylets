@@ -1,9 +1,9 @@
 // Admin content overrides: who may change them, what a valid override looks
 // like, and how they are stored in D1 and handed to every client as one
 // versioned bundle. Display only: names, palettes and pixel art. The rules
-// in @gantt-quest/world keep using ids and never see any of this.
+// in @heylets/world keep using ids and never see any of this.
 
-import { CATALOGUE, isCatalogueKind } from "@gantt-quest/world";
+import { CATALOGUE, isCatalogueKind } from "@heylets/world";
 import { ITEM_ART_NAMES } from "../client/itemArt";
 import { HATS, LOOKS, LOOK_COLORS, LOOK_WEAPONS, type Hat, type LookPalette, type Weapon } from "../client/render/looks";
 import type { Env, Player } from "./db";
@@ -41,7 +41,7 @@ export const PNG_MAX_BYTES = 4096;
 export const ICON_SIZE = { w: 16, h: 16 };
 export const SPRITE_SIZE = { w: 18, h: 22 };
 /** Kinds drawn by their own functions rather than from LOOKS; a whole-sprite override may still replace them. */
-const SPRITE_ONLY_KINDS = ["wolf", "alpha", "bear", "great_bear", "dummy", "squid", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "broodmother", "spiderling", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"];
+const SPRITE_ONLY_KINDS = ["wolf", "pack_leader", "bear", "great_bear", "dummy", "squid", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "broodmother", "spiderling", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"];
 
 // ---------- who is an admin ----------
 

@@ -11,7 +11,7 @@
 // Opened from the bag's Party button; it takes the place a chest takes beside the bag.
 
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { RARITY_COLOR, stoneItem } from "@gantt-quest/world";
+import { RARITY_COLOR, charterItem } from "@heylets/world";
 import { api, type InventoryItem } from "./api";
 import { dragSource, useDropTarget, type Dragged } from "./dragDrop";
 import { Icon, toOwned } from "./items";
@@ -28,7 +28,7 @@ export type PartyThing = { item: number } | { kind: string; qty: number };
 
 export function thingOf(s: Stack): PartyThing {
   if (s.t === "gear") return { item: s.item.id };
-  return { kind: s.t === "stone" ? stoneItem(s.stone) : s.kind, qty: s.qty };
+  return { kind: s.t === "stone" ? charterItem(s.stone) : s.kind, qty: s.qty };
 }
 
 /** Read every other hero's pack. */
@@ -50,7 +50,7 @@ const CARD_ROOM = 330;
 const CELL = 44;
 
 function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; onMove(from: string, to: string, thing: PartyThing): void; onHover(hover: { pack: PartyPack; stack: Stack } | null, at?: HTMLElement): void }) {
-  const stacks = toStacks((pack.inventory as unknown as InventoryItem[]).map(toOwned), pack.materials, pack.consumables, pack.lodestones);
+  const stacks = toStacks((pack.inventory as unknown as InventoryItem[]).map(toOwned), pack.materials, pack.consumables, pack.charters);
   // A thing dragged out of another hero's box, let go here: it is this hero's now.
   const drop = useDropTarget(
     (thing) => thing.kind === "party" && thing.from !== pack.id,

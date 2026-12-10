@@ -3,7 +3,7 @@
 // did anything. With nothing running out there is no alarm.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EXPLORE_ROUND_MS, zoneOptions, type ZoneView } from "@gantt-quest/world";
+import { EXPLORE_ROUND_MS, zoneOptions, type ZoneView } from "@heylets/world";
 import { createZoneRow } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeRoomState, fakeUpgrades } from "./rooms";
@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.setSystemTime(T0);
   const opened = openDb();
   db = opened.db;
-  addHero(opened.sql, { id: "ann", name: "Ann", str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4, crew: "CREWCL", at: T0 });
+  addHero(opened.sql, { id: "ann", name: "Ann", str: 9, int: 4, vit: 9, agi: 4, dex: 4, crew: "CREWCL", at: T0 });
   const state = fakeRoomState<FakeSocket>();
   alarm = null;
   Object.assign(state.ctx, { waitUntil: () => {} });

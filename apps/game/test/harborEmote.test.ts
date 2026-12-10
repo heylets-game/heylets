@@ -3,7 +3,7 @@
 // emoting too, and rate-limited. Only a sit is kept, until they walk off.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMOTE_MIN_MS, HARBOR_SPAWN, type HarborPlayer } from "@gantt-quest/world";
+import { EMOTE_MIN_MS, HARBOR_SPAWN, type HarborPlayer } from "@heylets/world";
 import { HarborSocket } from "./rooms";
 
 const { HarborRoom } = await import("../src/server/harbor-room");

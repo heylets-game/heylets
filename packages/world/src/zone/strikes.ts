@@ -2,7 +2,7 @@
 // does once aimed is the same as when the enemy's own turn uses it (combat.ts useAbility); this is only what it is
 // aimed at, whether it reaches, and what it would land on, for the map to show before it is used.
 
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { aimReaches, strikeReaches } from "./behaviours";
 import { alliesReached, burstHexes, dashWay, spreadHexes } from "./combat";
 import { dashes, effectOf, spreadOf } from "./spec";

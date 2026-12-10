@@ -1356,10 +1356,10 @@ export const ACTION_ART: Record<string, Art> = {
     spans(p, p.accent, [[1, 11, 11], [2, 10, 12], [3, 9, 13], [4, 9, 13]]);
     spans(p, K.flame, [[0, 11, 11], [2, 11, 11], [3, 10, 12]]);
   },
-  // A charter (the id keeps the item's first name, lodestone): a sheet of parchment on its two rollers, a few
+  // A charter (the id keeps the item's first name, charter): a sheet of parchment on its two rollers, a few
   // lines of ink on it, and a wax seal with its ribbon at the foot (the accent: plain tallow on a blank one, then
   // brown wax, red wax and gold as the charter says more).
-  "item-lodestone": (p) => {
+  "item-charter": (p) => {
     p.r(3, 3, 10, 10, C.paper);
     p.r(3, 3, 10, 1, K.paperDark);
     p.r(3, 12, 10, 1, K.paperDark);

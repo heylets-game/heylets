@@ -15,7 +15,7 @@ import {
   type ItemDef,
   type Part,
   type StatEdge,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import type { Me } from "./api";
 import { WoodWindow } from "./ui/WoodWindow";
 import "./detailedStats.css";
@@ -54,7 +54,7 @@ export function DetailedStats({ me, worn, onClose }: { me: Me; worn: ItemDef[]; 
   const weapon = worn.find((i) => i.slot === "main_hand");
   const classAbilities = classAbilitiesOf(c.class_id, c.level, parseAbilityLoadout(c.ability_loadout));
   const f = heroFigures({
-    base: { str: c.str, int_stat: c.int_stat, vit: c.vit, agi: c.agi, dex: c.dex, wis: c.wis },
+    base: { str: c.str, int: c.int, vit: c.vit, agi: c.agi, dex: c.dex, wis: c.wis },
     gear: loadout.bonus,
     meal: mealBonus(c, Date.now()),
     level: c.level,

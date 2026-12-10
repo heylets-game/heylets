@@ -7,7 +7,7 @@ import { hiddenEnemies } from "./zone/light";
 import { at, flatBoard, must, standEnemy, standHero } from "./test/zoneBoard";
 import type { ZoneEvent, ZoneState } from "./zone/types";
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
 
 /** Ann and Bo (and `more`) beside two wolves and a tier 4 bandit, not yet fighting. */
 function board(more: (state: ZoneState) => void = () => {}) {

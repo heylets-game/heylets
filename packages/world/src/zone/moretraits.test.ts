@@ -2,7 +2,7 @@
 // Immolate, Secret entrance, Lifesteal, Stony Skin and Summoner.
 
 import { describe, expect, it } from "vitest";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { at, flatBoard, inAFight, must, standEnemy, standHero } from "../test/zoneBoard";
 import { comesAt, traitStrength, type GearTrait, type Traits } from "../gearstats";
 import { makeRng } from "../rng";
@@ -12,7 +12,7 @@ import { summonCall } from "./summon";
 import type { Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
-const hero = (state: ZoneState, id: string, pos: HexPos, traits: Traits = {}, classId = "qa_paladin"): Unit => {
+const hero = (state: ZoneState, id: string, pos: HexPos, traits: Traits = {}, classId = "paladin"): Unit => {
   const u = standHero(state, id, pos, { classId, level: 1, abilities: ["bash"], items: {} });
   if (Object.keys(traits).length > 0) u.traits = traits;
   return u;
@@ -61,8 +61,8 @@ describe("Alert and Secret entrance: coming into a fight", () => {
     expect(annInit.roll.advWhy).toEqual(["Alert"]);
     expect((init("bo") as Extract<ZoneEvent, { t: "roll" }>).roll.adv).toBe(0);
     const ann = state.units.find((u) => u.id === "ann")!;
-    expect(ann.conditions.some((c) => c.kind === "invisible")).toBe(true);
-    expect(state.units.find((u) => u.id === "bo")!.conditions.some((c) => c.kind === "invisible")).toBe(false);
+    expect(ann.conditions.some((c) => c.kind === "unseen")).toBe(true);
+    expect(state.units.find((u) => u.id === "bo")!.conditions.some((c) => c.kind === "unseen")).toBe(false);
   });
 });
 
@@ -122,10 +122,10 @@ describe("Last stand and Summoner: a share more damage", () => {
 
   it("Summoner: the creatures its wearer calls have its percent more HP, and their blows deal it more", () => {
     const plain = board();
-    const ann = hero(plain, "ann", at(5, 6), {}, "backend_druid");
+    const ann = hero(plain, "ann", at(5, 6), {}, "druid");
     const turtle = summonCall({ state: plain, rng: makeRng(1), events: [], effects: [] }, ann, "sea_turtle", at(5, 8))[0];
     const strong = board();
-    const bo = hero(strong, "bo", at(5, 6), { summoner: 20 }, "backend_druid");
+    const bo = hero(strong, "bo", at(5, 6), { summoner: 20 }, "druid");
     const big = summonCall({ state: strong, rng: makeRng(1), events: [], effects: [] }, bo, "sea_turtle", at(5, 8))[0];
     expect(big.maxHp).toBe(Math.floor(turtle.maxHp * 1.2 + 1e-9));
     const wolf = foe(strong, "wolf", at(6, 8));

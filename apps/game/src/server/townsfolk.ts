@@ -40,7 +40,7 @@ import {
   type RegularId,
   type SalesmanId,
   type Townsperson,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { RELEASES } from "../releases";
 import type { Persona, TalkInput } from "./ai";
 
@@ -249,7 +249,7 @@ const KEEPER_MANNER: Record<KeeperHouse, { manner: string; trade: string; knows:
     knows: ["You cook the meals Old Tam sells over the bar at the pub. The pub pays for the pot, not the customer."],
     shrug: "Out of my kitchen with questions like that.",
   },
-  lapidary: {
+  chartmaker: {
     manner: "You are careful and exact, and a little vain about your eye for a chart.",
     trade: "your work is bought and done at your bench, at the prices it shows",
     knows: ["You draw up charters on vellum, from fur and wood, and work them at your bench with ink and wax: bound, annotated, sealed and redrawn. Nobody goes out on the atlas without a charter. You buy gems from whoever brings them, for gold, and grind them into your inks and seals for sealing and annotating. Nothing here is haggled over."],
@@ -328,7 +328,7 @@ export const TOWNSFOLK_MINDS: Record<Townsperson, Townsfolk> = {
   "keeper:smithy": keeperFolk("smithy"),
   "keeper:apothecary": keeperFolk("apothecary"),
   "keeper:galley": keeperFolk("galley"),
-  "keeper:lapidary": keeperFolk("lapidary"),
+  "keeper:chartmaker": keeperFolk("chartmaker"),
   "keeper:fishmonger": FISHMONGER_FOLK,
   "keeper:decor": DECORATOR_FOLK,
 };

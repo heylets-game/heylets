@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { DAWN, DUSK, GAME_DAY_MS, nightAt, timeOfDay } from "./gameclock";
 import { generateHarbor, harborPath, HARBOR_PUB } from "./harbor";
 import { tileAt } from "./map";

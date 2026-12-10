@@ -4,7 +4,7 @@
 // server begins it and is told every chop when it ends.
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { FELL_ROUND_MS, GATHER_MAX_UNITS, HARBOR_GATHER, HARBOR_SPAWN, RESOURCE_KINDS, TREES, TREE_SLOTS, type GatherChoice, type GatherView, type Resources } from "@gantt-quest/world";
+import { FELL_ROUND_MS, GATHER_MAX_UNITS, HARBOR_GATHER, HARBOR_SPAWN, RESOURCE_KINDS, TREES, TREE_SLOTS, type GatherChoice, type GatherView, type Resources } from "@heylets/world";
 import * as THREE from "three";
 import type { XpResult } from "./api";
 import { label } from "./labels";

@@ -5,7 +5,7 @@
 // the table scene (render/TableStage.ts) makes a texture of and the panel
 // shows as an image at a whole multiple with `image-rendering: pixelated`.
 
-import { tideCard, type Tide } from "@gantt-quest/world";
+import { tideCard, type Tide } from "@heylets/world";
 import { paintCrewFace } from "./crewArt";
 import { drawPixelText, drawSmallDigits, pixelTextWidth } from "./render/pixelFont";
 

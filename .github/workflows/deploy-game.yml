@@ -114,7 +114,7 @@ jobs:
           if grep -q "REPLACE_WITH_" wrangler.jsonc; then echo "::error::wrangler.jsonc still has a REPLACE_WITH_ placeholder"; exit 1; fi
 
       - name: Unit tests
-        run: pnpm --filter @gantt-quest/world --filter @gantt-quest/game test
+        run: pnpm --filter @heylets/world --filter @heylets/game test
         working-directory: .
 
       # A Time Travel bookmark from just before the migration, so the job log

@@ -10,7 +10,7 @@
 //
 // Only queries here: what changes a unit is in engine.ts and combat.ts.
 
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { SHANTY } from "./kit";
 import type { ShantyKind, Unit, UnitCondition, ZoneState } from "./types";
 

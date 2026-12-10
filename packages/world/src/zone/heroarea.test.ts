@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { posKey } from "@gantt-quest/core";
+import { posKey } from "@heylets/core";
 import { at, flatBoard, standHero } from "../test/zoneBoard";
 import { abilityArea, spreadOver } from "./combat";
 import type { Spread } from "./geometry";
@@ -8,7 +8,7 @@ import type { Spread } from "./geometry";
 
 const gone = at(5, 6);
 const board = () => flatBoard({ rng: 1, start: at(2, 6), gone: [gone] });
-const hero = (abilities: string[]) => ({ classId: "qa_paladin", level: 1, abilities, items: {} });
+const hero = (abilities: string[]) => ({ classId: "paladin", level: 1, abilities, items: {} });
 
 describe("an area and the hexes with no ground", () => {
   it("a hero's burst, splash, swing and the hexes beside skip them", () => {

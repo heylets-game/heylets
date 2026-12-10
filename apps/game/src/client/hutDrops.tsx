@@ -1,7 +1,7 @@
 // Hut materials and costs as the panels show them: a line of wording and
 // rows of icon-and-count chips.
 
-import { RESOURCE_KINDS, type Resources } from "@gantt-quest/world";
+import { RESOURCE_KINDS, type Resources } from "@heylets/world";
 import { GOLD_ICON, ThingIcon, resourceIcon } from "./thingIcons";
 import "./hutDrops.css";
 import { label } from "./labels";

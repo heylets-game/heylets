@@ -5,7 +5,7 @@
 // is that emote, not a line to say.
 
 import { useState } from "react";
-import { emoteTyped, type Emote } from "@gantt-quest/world";
+import { emoteTyped, type Emote } from "@heylets/world";
 import { EmoteWheel } from "./EmoteWheel";
 
 export function ChatInput({ placeholder, onSay, onEmote }: { placeholder: string; onSay(text: string): void; onEmote?(emote: Emote): void }) {

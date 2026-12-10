@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { poolFor } from "@gantt-quest/world";
+import { poolFor } from "@heylets/world";
 import { confirmCharacter, fillAbilitySlots, setAbilitySlot } from "../src/server/db";
 import { addHero, openDb } from "./d1";
 
@@ -12,7 +12,7 @@ let sql: DatabaseSync;
 let db: D1Database;
 const loadoutOf = (id: string) => JSON.parse((sql.prepare("SELECT ability_loadout FROM characters WHERE player_id = ?").get(id) as { ability_loadout: string }).ability_loadout);
 const setLoadout = (id: string, loadout: (string | null)[]) => sql.prepare("UPDATE characters SET ability_loadout = ? WHERE player_id = ?").run(JSON.stringify(loadout), id);
-const [a, b, c, d] = poolFor("qa_paladin").map((e) => e.id);
+const [a, b, c, d] = poolFor("paladin").map((e) => e.id);
 
 beforeEach(() => {
   ({ sql, db } = openDb());

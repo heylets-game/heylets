@@ -3,10 +3,10 @@
 // that module.
 
 import type { Hono } from "hono";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { crewFor, homeCrewOf, hutHeaders, hutRoomOf, type Env, type Player } from "../db";
 import type { Standing } from "../gather";
-import { MAX_PARTY, ashoreProblem } from "@gantt-quest/world";
+import { MAX_PARTY, ashoreProblem } from "@heylets/world";
 import { shipOf } from "../db/ships";
 import { partyOf } from "../party";
 import { crewPlaces, getZoneRow } from "../zones";

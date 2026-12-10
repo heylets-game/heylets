@@ -40,7 +40,7 @@
 // written on the socket itself, which outlives the room's hibernation.
 
 import { DurableObject } from "cloudflare:workers";
-import { bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@gantt-quest/world";
+import { renameOldIds, bestiaryMarks, boardingProblem, callVote, castVote, shipById, voteResult, EMOTE_MIN_MS, HARBOR_MAX_SAY, THROWABLE_KINDS, ZONE_CLIENT_ACTIONS, createZone, hiddenEnemies, loadZone, nextTick, stepZone, zoneAwaiting, zoneHero, zoneOptions, zoneUntimed, zoneView, validEmote, type FightRecord, type SeaThingId, type Vote, type ZoneAction, type ZoneEvent, type ZoneState } from "@heylets/world";
 import { consumablesOf, gainConsumables, kitStatements, spendConsumables, type Consumables } from "./consumables";
 import { returnLuck, takeLuck } from "./well";
 import { applyZoneGrant, crewFor, heroInitFor, payGold, raiseIslandTier, refreshHarbor, wearShip, type Env } from "./db";
@@ -212,8 +212,11 @@ export class ZoneRoom extends DurableObject<Env> {
     if (!zoneCode) throw new Error("zone room has no code");
     const row = await getZoneRow(this.env.DB, zoneCode);
     if (!row) throw new Error(`zone ${zoneCode} not found`);
-    // A saved zone is brought up to date: a cave gets a mouth, an enemy its abilities (loadZone).
-    this.zone = row.state_json ? loadZone(JSON.parse(row.state_json) as ZoneState) : createZone(row.code, row.seed, zoneOptions(JSON.parse(row.options_json)));
+    // A saved zone is brought up to date: a cave gets a mouth, an enemy its abilities (loadZone), and an id it was
+    // saved with that has since been renamed its new one (oldids.ts: one written by the build before, mid-release).
+    this.zone = row.state_json
+      ? loadZone(renameOldIds(JSON.parse(row.state_json) as ZoneState))
+      : createZone(row.code, row.seed, zoneOptions(renameOldIds(JSON.parse(row.options_json))));
     this.crewId = row.crew_id;
     this.landfall = row.kind === "atlas" && row.crew_id && row.node ? { crewId: row.crew_id, node: row.node, told: row.status === "cleared", worn: row.status === "cleared" || row.status === "lost" } : null;
     if (code) await this.ctx.storage.put("code", code);
@@ -325,6 +328,8 @@ export class ZoneRoom extends DurableObject<Env> {
     } catch {
       return;
     }
+    // From a tab still on the build before ids were renamed (oldids.ts).
+    msg.action = renameOldIds(msg.action);
     const seat = ws.deserializeAttachment() as Attachment;
     // Which hero of the party this is from: one of this connection's, else the player's own.
     const playerId = typeof msg.as === "string" && seat.party?.includes(msg.as) ? msg.as : seat.playerId;

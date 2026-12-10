@@ -3,7 +3,7 @@
 // the boats cost, is in packages/world/src/fishing.ts; the rods are in packages/world/src/fishfight.ts.
 
 import { useEffect, useState } from "react";
-import { BAITS, BAIT_IDS, BAIT_SALE, BOAT_IDS, BOAT_SALE, FISHMONGER, FURNISHINGS, HOLE_NAMES, RODS, ROD_IDS, baitBuyProblem, boatBuyProblem, bestRod, rodBuyProblem, type BaitCounts, type BaitId, type BoatId, type RodId, type Vessel } from "@gantt-quest/world";
+import { BAITS, BAIT_IDS, BAIT_SALE, BOAT_IDS, BOAT_SALE, FISHMONGER, FURNISHINGS, HOLE_NAMES, RODS, ROD_IDS, baitBuyProblem, boatBuyProblem, bestRod, rodBuyProblem, type BaitCounts, type BaitId, type BoatId, type RodId, type Vessel } from "@heylets/world";
 import { api } from "./api";
 import { regularFace } from "./RegularPanel";
 import { ShopShelf, type Said, type ShelfWare } from "./ShopShelf";

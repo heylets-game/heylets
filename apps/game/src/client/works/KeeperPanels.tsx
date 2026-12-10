@@ -11,7 +11,7 @@
 // checks every purchase, flask, step and haggle again.
 
 import { useMemo, useState } from "react";
-import { FLASK_RECIPES, HAGGLE_ASKS, KEEPER_PLACES, RARITY_COLOR, SHELF_DAILY, SLOT_LABEL, SMITHY_MAX_STEPS, STAT_LABEL, THROWABLES, THROWABLE_KINDS, flaskProblem, haggledPrice, smithyProblem, smithyWork, upgradedName, workKey, type Deal, type HaggleAsk, type ItemDef, type KeeperShop, type Resources, type Throwable } from "@gantt-quest/world";
+import { FLASK_RECIPES, HAGGLE_ASKS, KEEPER_PLACES, RARITY_COLOR, SHELF_DAILY, SLOT_LABEL, SMITHY_MAX_STEPS, STAT_LABEL, THROWABLES, THROWABLE_KINDS, flaskProblem, haggledPrice, smithyProblem, smithyWork, upgradedName, workKey, type Deal, type HaggleAsk, type ItemDef, type KeeperShop, type Resources, type Throwable } from "@heylets/world";
 import { api, type ApothecaryView, type HaggleResult, type KeeperWare, type Me, type SmithyView } from "../api";
 import { CostChips, RewardChips } from "../hutDrops";
 import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, toOwned, traitBrief } from "../items";

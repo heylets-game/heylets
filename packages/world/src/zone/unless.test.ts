@@ -7,7 +7,7 @@ import { stopped } from "./unless";
 function setUp() {
   let state = flatBoard({ rng: 1, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
   state.aiOff = true;
-  standHero(state, "ann", at(5, 6), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+  standHero(state, "ann", at(5, 6), { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
   const far = enemy(state, "bandit", at(9, 6)).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   return { state, far };

@@ -3,7 +3,7 @@
 // with nothing to be seen on it.
 
 import { describe, expect, it } from "vitest";
-import { PROP_KINDS, SITES, SITE_IDS } from "@gantt-quest/world";
+import { PROP_KINDS, SITES, SITE_IDS } from "@heylets/world";
 import { SCENERY_KINDS } from "../src/client/render/zoneScenery";
 
 describe("a map's scenery", () => {

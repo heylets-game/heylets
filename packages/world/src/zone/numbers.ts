@@ -5,7 +5,7 @@
 // for both.
 
 import { EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../content";
-import type { StatKey } from "@gantt-quest/core";
+import type { StatKey } from "@heylets/core";
 import { damageRange, healAmount, healRangeFor, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
 import { GROUND } from "./surfaces";
 import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
@@ -13,7 +13,7 @@ import { CONDITION_INFO, RALLY, strikeDc, type EnemyStrike, type Tactic } from "
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { songDamagePct } from "./song";
 import type { Condition, GroundPower, Landed, RollMod, Rolled, SurfaceKind, Unit, ZoneEvent, ZoneState } from "./types";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { dashes, spreadOf, type AbilitySpec } from "./spec";
 import type { Lean } from "./geometry";
 import type { Poi } from "../map";

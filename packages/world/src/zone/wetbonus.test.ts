@@ -20,7 +20,7 @@ describe("a wave that does more to the Wet", () => {
     try {
       let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
       state.aiOff = true;
-      Object.assign(standHero(state, "ann", at(4, 6), { classId: "qa_paladin", level: 3, abilities: ["test_wave"], items: {} }), { hp: 900, maxHp: 900 });
+      Object.assign(standHero(state, "ann", at(4, 6), { classId: "paladin", level: 3, abilities: ["test_wave"], items: {} }), { hp: 900, maxHp: 900 });
       const dry = enemy(state, "bandit", at(5, 6), "g1", { hp: 900, maxHp: 900 }).id;
       const wet = enemy(state, "bandit", at(6, 6), "g1", { hp: 900, maxHp: 900 }).id;
       unit(state, wet).conditions.push({ kind: "wet", rounds: 3 });
@@ -48,12 +48,12 @@ describe("a wave that does more to the Wet", () => {
 
 describe("Shock does a share more to the Wet", () => {
   it("a flat 20% more, whatever the Dexterity, shown as Wet with its dice", () => {
-    expect(effectOf(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 20, wis: 5 }, level: 3 }, "shock"), "against")).toEqual({ kind: "against", condition: "wet", pct: 20 });
-    expect(effectOf(tacticFor({ stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 0, wis: 5 }, level: 3 }, "shock"), "against")?.pct).toBe(effectOf(tacticOf("shock"), "against")?.pct);
+    expect(effectOf(tacticFor({ stats: { str: 5, int: 5, vit: 5, agi: 5, dex: 20, wis: 5 }, level: 3 }, "shock"), "against")).toEqual({ kind: "against", condition: "wet", pct: 20 });
+    expect(effectOf(tacticFor({ stats: { str: 5, int: 5, vit: 5, agi: 5, dex: 0, wis: 5 }, level: 3 }, "shock"), "against")?.pct).toBe(effectOf(tacticOf("shock"), "against")?.pct);
     let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
     state.aiOff = true;
-    const ann = standHero(state, "ann", at(4, 6), { classId: "devops_mage", level: 3, abilities: ["shock"], items: {} });
-    ann.stats = { ...ann.stats!, dex: 40, int_stat: 30 };
+    const ann = standHero(state, "ann", at(4, 6), { classId: "mage", level: 3, abilities: ["shock"], items: {} });
+    ann.stats = { ...ann.stats!, dex: 40, int: 30 };
     const wet = enemy(state, "bandit", at(6, 6), "g1", { hp: 900, maxHp: 900 }).id;
     unit(state, wet).conditions.push({ kind: "wet", rounds: 9 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });

@@ -28,7 +28,7 @@ import {
   type DealerBoard,
   type DealerKind,
   type Resources,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { carryState, crewFor, getCharacter, payStatements, sellFromPartyStatements } from "./db";
 import { partyGold, purseOf } from "./purse";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";

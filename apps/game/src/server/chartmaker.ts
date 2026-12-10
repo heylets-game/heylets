@@ -1,13 +1,13 @@
-// The Lapidary in D1 (packages/world/src/lapidary.ts): what its keeper does
-// that is not work on a lodestone. Cutting and working lodestones is in
-// lodestones.ts; here she buys gems.
+// The Chartmaker in D1 (packages/world/src/chartmaker.ts): what its keeper does
+// that is not work on a charter. Cutting and working charters is in
+// charters.ts; here she buys gems.
 
-import { GEM_PRICE, sellGemsProblem } from "@gantt-quest/world";
+import { GEM_PRICE, sellGemsProblem } from "@heylets/world";
 import { getCharacter, sellFromParty } from "./db";
 import { purseOf } from "./purse";
 
 /**
- * Sell gems to the lapidary, out of the packs of the seller's whole party (sellFromParty). Returns the gold paid, or
+ * Sell gems to the chartmaker, out of the packs of the seller's whole party (sellFromParty). Returns the gold paid, or
  * why not. The price is the catalogue's.
  */
 export async function sellGems(db: D1Database, playerId: string, qty: unknown): Promise<number | string> {

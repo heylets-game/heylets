@@ -15,7 +15,7 @@
 // - "blow": at one target, by hand or from afar. Played as each blow is told (WorldRenderer.blow, attack). An enemy's
 //   retort (a slime's Acid Armor, biting back at whoever struck it) is one too, at whoever struck it.
 
-import { ENEMIES, ENEMY_ABILITIES, effectOf } from "@gantt-quest/world";
+import { ENEMIES, ENEMY_ABILITIES, effectOf } from "@heylets/world";
 import { SIGNATURE_MOVES, type SignatureMove } from "../render/signatureMoves";
 
 export type OwnRoute = "burst" | "at" | "dash" | "blow";

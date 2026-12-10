@@ -1,5 +1,5 @@
 // Dragging a thing from one part of the screen onto another (loot onto the sea bag, an ability slot onto another,
-// a lodestone into a place's slot on the atlas), the same way with a mouse and with a finger.
+// a charter into a place's slot on the atlas), the same way with a mouse and with a finger.
 //
 // The browser's own drag and drop is not used: a touch screen does not start it. Instead a press on a source is
 // watched with pointer events. A mouse picks the thing up once it has moved a few pixels. A finger has to rest on it
@@ -17,7 +17,7 @@ import { uiZoom } from "./uiScale";
 export type Dragged =
   | { kind: "loot"; index: number; uid?: number }
   | { kind: "slot"; index: number }
-  | { kind: "lodestone"; key: string }
+  | { kind: "charter"; key: string }
   /** A thing in a party member's pack (PartyBags.tsx): whose, and what of it moves. */
   | { kind: "party"; from: string; thing: { item: number } | { kind: string; qty: number } };
 

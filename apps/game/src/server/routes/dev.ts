@@ -4,12 +4,12 @@
 // The check at the top refuses every one of them outside a development
 // deployment.
 
-import { makeRng, rollStone, zoneOptions } from "@gantt-quest/world";
+import { makeRng, rollCharter, zoneOptions } from "@heylets/world";
 import { chartFor, devClearNode, devResetChart } from "../atlas";
 import { crewFor, getCharacter, refreshHarbor } from "../db";
 import { isDev, seedGear, seedGold, seedLevel, seedMaterial } from "../dev";
 import { partyOf } from "../party";
-import { gainStone } from "../lodestones";
+import { gainCharter } from "../charters";
 import { BUILD_COMMIT } from "virtual:build-commit";
 import { listFights, metricsCommits } from "../metrics";
 import { createZoneRow } from "../zones";
@@ -89,8 +89,8 @@ export function devRoutes(app: GameApp): void {
     if (!crew) return c.json({ error: "You are not in a crew." }, 403);
     const body = await c.req.json<{ op?: unknown; node?: unknown }>().catch(() => ({}) as { op?: unknown; node?: unknown });
     if (body.op === "reset") await devResetChart(c.env.DB, crew.id);
-    // A lodestone as one is found a good way out, into the asker's own pack.
-    else if (body.op === "stone") await gainStone(c.env.DB, c.get("player").id, rollStone(makeRng(Math.floor(Math.random() * 2 ** 31)), 4 + Math.floor(Math.random() * 8))).run();
+    // A charter as one is found a good way out, into the asker's own pack.
+    else if (body.op === "stone") await gainCharter(c.env.DB, c.get("player").id, rollCharter(makeRng(Math.floor(Math.random() * 2 ** 31)), 4 + Math.floor(Math.random() * 8))).run();
     else if (body.op === "clear") {
       const problem = await devClearNode(c.env.DB, crew.id, body.node);
       if (problem) return c.json({ error: problem }, 409);

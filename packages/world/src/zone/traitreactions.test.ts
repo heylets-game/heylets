@@ -2,7 +2,7 @@
 // them: Spellcraft, Throwing Arm, Constitution, Evasive and No Escape (gearstats.ts TRAITS).
 
 import { describe, expect, it } from "vitest";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { at, flatBoard, inAFight, standEnemy, standHero } from "../test/zoneBoard";
 import { comesAt, rollTrait, traitStrength, type GearTrait, type Traits } from "../gearstats";
 import { makeRng } from "../rng";
@@ -14,7 +14,7 @@ import type { Unit, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
 const hero = (state: ZoneState, id: string, pos: HexPos, traits: Traits = {}): Unit => {
-  const u = standHero(state, id, pos, { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+  const u = standHero(state, id, pos, { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
   if (Object.keys(traits).length > 0) u.traits = traits;
   return u;
 };

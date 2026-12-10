@@ -2,7 +2,7 @@
 // crew and the clock (packages/world/src/flotsam.ts); only who took what is kept here. A piece is taken from where
 // the hero really stands (the Harbor's room knows), never where their client says, and the first to take it has it.
 
-import { FLOTSAM_TIDE_MS, FURNISHINGS, RESOURCE_KINDS, flotsamAt, flotsamFind, flotsamName, flotsamReachProblem, type FlotsamFind } from "@gantt-quest/world";
+import { FLOTSAM_TIDE_MS, FURNISHINGS, RESOURCE_KINDS, flotsamAt, flotsamFind, flotsamName, flotsamReachProblem, type FlotsamFind } from "@heylets/world";
 import { crewFor } from "./db";
 import { newFurnishingCrewSql } from "./db/rows";
 import type { Standing } from "./gather";

@@ -4,7 +4,7 @@
 // sell to Old Tam, who only takes what he can cook).
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { FISH, FISHMONGER, FISH_WANTED_BONUS, TAM_STEW_BONUS, formatLength, formatLoad, formatWeight, type FishBuyer } from "@gantt-quest/world";
+import { FISH, FISHMONGER, FISH_WANTED_BONUS, TAM_STEW_BONUS, formatLength, formatLoad, formatWeight, type FishBuyer } from "@heylets/world";
 import { api, type FishStock } from "./api";
 import { DragPanel } from "./DragPanel";
 import { catchIcon } from "./render/catchArt";

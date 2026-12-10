@@ -32,7 +32,7 @@ describe("the bear", () => {
     const big = ENEMIES.great_bear;
     expect(big.boss).toBe(true);
     expect(big.hp).toBeGreaterThan(ENEMIES.bear.hp);
-    expect(big.move).toBeLessThan(ENEMIES.alpha.move);
+    expect(big.move).toBeLessThan(ENEMIES.pack_leader.move);
     expect(attacksOf(big).some((a) => a.reach.kind === "around" && a.saveOr?.effect === "reeling")).toBe(true);
   });
 

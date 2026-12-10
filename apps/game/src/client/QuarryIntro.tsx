@@ -2,7 +2,7 @@
 // the rules as four pictures with a few words each, what the face can give,
 // and the way in. The run itself is played in the Harbor (Quarry.tsx).
 
-import { GEM_PRICE, MINE_MS, MINE_RARITY, type GatherView, type Resources } from "@gantt-quest/world";
+import { GEM_PRICE, MINE_MS, MINE_RARITY, type GatherView, type Resources } from "@heylets/world";
 import type { GatherStatus, XpResult } from "./api";
 import { ResourceChips } from "./hutDrops";
 import { StaminaBolts } from "./StaminaBolts";

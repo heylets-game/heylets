@@ -15,7 +15,7 @@
 // change later still. `lookToDraw` says what to draw for your own hero meanwhile: what the bag
 // shows, until the room says the same or has had long enough to.
 
-import { handsClash, outfitKey, type Outfit, type Slot } from "@gantt-quest/world";
+import { handsClash, outfitKey, type Outfit, type Slot } from "@heylets/world";
 
 /** One change of gear on its way to the server: this piece put on, or taken off. */
 export interface WearChange {

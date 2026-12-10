@@ -17,7 +17,7 @@ import {
   type Vessel,
   bestVessel,
   BOOK_TITLE,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { crewFor } from "./db";
 import { partyGold } from "./purse";
 import { partyOf } from "./party";

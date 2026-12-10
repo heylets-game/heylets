@@ -5,12 +5,12 @@
 // them. This file holds the fixed map and the message shapes both sides use.
 
 import type { Appearance } from "./appearance";
-import { allHexesInGrid, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { allHexesInGrid, type HexGrid, type HexPos } from "@heylets/core";
 import type { Outfit } from "./gear";
 import type { FishSpot, Vessel } from "./fishing";
 import type { Resources } from "./hut";
 import type { ItemDef } from "./gear";
-import type { Stats } from "@gantt-quest/core";
+import type { Stats } from "@heylets/core";
 import type { HarborWorks } from "./projects";
 import type { Muster } from "./muster";
 import type { CrewShip } from "./voyage/ships";
@@ -218,13 +218,13 @@ export const HARBOR_WORKS: HexPos = at(20, 9);
  */
 export const HARBOR_LIGHTHOUSE: HexPos = at(21, 24);
 /**
- * Charter & Trade's door: the shop where charters are drawn and worked (stonecraft.ts) before a crew sets out on
- * the atlas with them, where gems are bought (lapidary.ts), and where Hollis Crane, the trader, keeps his
+ * Charter & Trade's door: the shop where charters are drawn and worked (chartcraft.ts) before a crew sets out on
+ * the atlas with them, where gems are bought (chartmaker.ts), and where Hollis Crane, the trader, keeps his
  * contracts. It stands at the head of the docks, by the west road down to the quay, a few steps from the
  * middle pier where the crew's ship lies: charts and trade by the water they are for. It was never a building
  * site: it is open from a crew's first day.
  */
-export const HARBOR_LAPIDARY: HexPos = at(10, 22);
+export const HARBOR_CHARTMAKER: HexPos = at(10, 22);
 /**
  * The town chest, the crew's shared store (townchest.ts): where a hero stands to open it, on the west shore a
  * few steps south of where the High Street runs out onto the strand. The chest itself stands west of this hex on
@@ -276,7 +276,7 @@ export const HARBOR_BUILDINGS: { id: string; door: HexPos; shape: Footing; groun
   { id: "fishing", door: HARBOR_GATHER.fishing, shape: "pair", ground: "mud" },
   { id: "townchest", door: HARBOR_CHEST, shape: "single", ground: "cobble", facing: 4 },
   { id: "board", door: HARBOR_BOARD, shape: "single", ground: "cobble", facing: 1 },
-  { id: "lapidary", door: HARBOR_LAPIDARY, shape: "pair", ground: "cobble", facing: 4 },
+  { id: "chartmaker", door: HARBOR_CHARTMAKER, shape: "pair", ground: "cobble", facing: 4 },
   { id: "fountain", door: HARBOR_FOUNTAIN, shape: "single", ground: "cobble" },
   ...HARBOR_PLOTS.map((door, i) => ({ id: `plot:${i}`, door, shape: "pair" as const, ground: "plains" as const, facing: HARBOR_PLOT_FACING[i] })),
 ];
@@ -578,7 +578,7 @@ export function generateHarbor(): WorldMap {
     harborPoi("apothecary", "apothecary", HARBOR_APOTHECARY), harborPoi("smithy", "smithy", HARBOR_SMITHY),
     harborPoi("galley", "galley", HARBOR_GALLEY),
     harborPoi("lighthouse", "lighthouse", HARBOR_LIGHTHOUSE),
-    harborPoi("lapidary", "lapidary", HARBOR_LAPIDARY),
+    harborPoi("chartmaker", "chartmaker", HARBOR_CHARTMAKER),
     harborPoi("townchest", "townchest", HARBOR_CHEST),
     harborPoi("fountain", "fountain", HARBOR_FOUNTAIN),
     harborPoi("ship", "ship", HARBOR_SHIP),
@@ -778,7 +778,7 @@ export interface HarborPlayer {
   sat?: boolean;
   /**
    * In the Harbor: they are inside one of its buildings, not walking about. "pub", a keeper's house ("smithy",
-   * "apothecary", "galley", "lapidary") or "hut:<owner id>". They are not drawn in the street; their portrait bobs
+   * "apothecary", "galley", "chartmaker") or "hut:<owner id>". They are not drawn in the street; their portrait bobs
    * over that building's roof instead, and `pos` is its door, where they come back out.
    */
   inside?: string;

@@ -8,7 +8,7 @@
 
 import type { VoyageOptions, VoyageState } from "../voyage/voyage";
 import type { Salvage, SeaThingId } from "../voyage/seathings";
-import type { HexPos, Stats } from "@gantt-quest/core";
+import type { HexPos, Stats } from "@heylets/core";
 import type { EffectKind, Element, Inflict } from "../content";
 import type { RollRange } from "./rules";
 import type { GearPassive, ItemDef, Outfit, WornPiece } from "../gear";
@@ -36,7 +36,7 @@ export type Side = "hero" | "enemy";
 export const FIELD_KINDS = ["slowing_field", "blizzard_aura"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "mending" | "bolstered" | "invisible" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward";
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "bolstered" | "unseen" | "contraband" | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward";
 
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
 export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty";
@@ -346,8 +346,8 @@ export interface ZoneOptions {
   /** What kind of place it is: how its ground is laid out and what stands on it (zone/sites.ts). Left out: one that suits its ground and climate. */
   site?: string;
   /**
-   * On a map the atlas made with a lodestone in its slot: how much that stone carried (0 for a plain one, up to 3).
-   * The stones found in the place's spoils are reckoned from it (lodestone.ts `spoilStones`).
+   * On a map the atlas made with a charter in its slot: how much that stone carried (0 for a plain one, up to 3).
+   * The stones found in the place's spoils are reckoned from it (charter.ts `spoilCharters`).
    */
   stone?: number;
   /** The climate it lies in, on a map the atlas made (left out for the greenwood): its ground is painted to suit. */
@@ -375,7 +375,7 @@ export type LootItem = (
   /** Something to drink or throw. */
   | { t: "use"; kind: Throwable; n: number }
   | { t: "gear"; item: ItemDef }
-  /** A lodestone: what it carries. */
+  /** A charter: what it carries. */
   | { t: "stone"; stone: ZoneMod[] }
   | { t: "blueprint"; id: string }
   | { t: "furnishing"; grant: FurnishingGrant }
@@ -853,7 +853,7 @@ export type ZoneEvent =
   /** A hero puts out the torch in their hand and stows it in the pack. */
   | { t: "torch_stowed"; id: string }
   /** What a hero took, from a won fight or a chest: the XP, and whatever else came with it. */
-  | { t: "spoils"; id: string; xp: number; resources: Resources; gold?: number; item?: string; blueprint?: string; furnishing?: string; potions?: number; torches?: number; /** A lodestone, in a bounty: what it carries. It goes to the crew's case. */ stone?: ZoneMod[] }
+  | { t: "spoils"; id: string; xp: number; resources: Resources; gold?: number; item?: string; blueprint?: string; furnishing?: string; potions?: number; torches?: number; /** A charter, in a bounty: what it carries. It goes to the crew's case. */ stone?: ZoneMod[] }
   /** A hero pays gold for an ability (kit.ts Tactic `price`). */
   | { t: "paid"; id: string; gold: number }
   /** A piece of gear found had no room in the pack: it went home to storage, or into the pack over its limit. Told by the server. */
@@ -927,7 +927,7 @@ export type ZoneEffect = {
   furnishing?: FurnishingGrant;
   /** Put in the pack to drink or throw. */
   items?: Partial<Record<Throwable, number>>;
-  /** A lodestone found in a bounty (lodestone.ts): it goes into the crew's case, not the hero's pack. */
+  /** A charter found in a bounty (charter.ts): it goes into the crew's case, not the hero's pack. */
   stone?: ZoneMod[];
 };
 

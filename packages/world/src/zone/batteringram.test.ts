@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
@@ -15,7 +15,7 @@ const ram = enemyStrikes("brute", 1).find((s) => s.name === "Battering Ram")!;
 function charge(seed: number) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
   state.aiOff = true;
-  Object.assign(standHero(state, "ann", at(5, 6), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 });
+  Object.assign(standHero(state, "ann", at(5, 6), { classId: "paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 });
   const brute = enemy(state, "brute", at(6, 6)).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   const events: ZoneEvent[] = [];

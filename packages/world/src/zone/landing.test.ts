@@ -56,7 +56,7 @@ describe("how a blow lands", () => {
   });
 
   it("each stat gives a share of the blow's base damage a point, rounded down, and an enemy, with none, nothing", () => {
-    const stats = { str: 29, int_stat: 0, vit: 0, agi: 0, dex: 0, wis: 0 };
+    const stats = { str: 29, int: 0, vit: 0, agi: 0, dex: 0, wis: 0 };
     expect(statEdge({ stats }, "weakHit", 6)).toBe(Math.floor((6 * 29 * STAT_EDGES.weakHit.pct) / 100));
     expect(statEdge({}, "weakHit", 6)).toBe(0);
   });

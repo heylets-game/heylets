@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { BANTER_GAP_MS, BANTER_LINES, BANTER_SLOT_MS, BANTER_NO_REPEAT, banterAt, banterPair, gossipLines, smallTalkToday, type Gossip } from "./banter";
 import { GAME_DAY_MS } from "./gameclock";
 import { REGULARS } from "./regulars";

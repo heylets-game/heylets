@@ -26,8 +26,8 @@
 // Nothing here can make the server do anything: a prediction only changes
 // what is drawn while the answer is on its way.
 
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
-import { ALERT_RANGE, FLEE_RANGE, FREE_WALK, courseFor, moveLeft, pathIn, payMove, groundQuiet, sameHex, sees, slipsAway, strikesAsLeaving, watchedHexes, zoneReach, type Budget, type Unit, type ZoneEvent, type ZoneState, type ZoneView } from "@gantt-quest/world";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
+import { ALERT_RANGE, FLEE_RANGE, FREE_WALK, courseFor, moveLeft, pathIn, payMove, groundQuiet, sameHex, sees, slipsAway, strikesAsLeaving, watchedHexes, zoneReach, type Budget, type Unit, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 
 /** A walk shown before the server has made it. */
 export interface WalkAhead {

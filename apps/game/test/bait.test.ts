@@ -4,8 +4,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BAIT_SALE, BOAT_SALE, HARBOR_FISH_SPOTS, RODS, type GatherChoice } from "@gantt-quest/world";
-import type { HexPos } from "@gantt-quest/core";
+import { BAIT_SALE, BOAT_SALE, HARBOR_FISH_SPOTS, RODS, type GatherChoice } from "@heylets/world";
+import type { HexPos } from "@heylets/core";
 import { baitCounter, baitOf, buyBait, buyBoat, buyRod, ownedRod, rodsOf } from "../src/server/bait";
 import { ownedVessel } from "../src/server/fishmarket";
 import { startOuting, stepOuting, type Standing } from "../src/server/gather";

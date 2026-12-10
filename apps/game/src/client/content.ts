@@ -8,6 +8,7 @@
 
 import type { ContentBundle } from "../server/content";
 import { PROFILE } from "./api";
+import { renameOldIds } from "@heylets/world";
 import { applyArt } from "./art";
 
 export type { ContentBundle };
@@ -30,7 +31,8 @@ export function setContent(next: ContentBundle): void {
 function stored(): ContentBundle | null {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    return raw ? (JSON.parse(raw) as ContentBundle) : null;
+    // Saved by an older build: its targets may still go by old ids (oldids.ts).
+    return raw ? renameOldIds(JSON.parse(raw) as ContentBundle) : null;
   } catch {
     return null;
   }

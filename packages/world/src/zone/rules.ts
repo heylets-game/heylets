@@ -4,7 +4,7 @@
 // with some gear: critMultiplier). Damage and healing are ranges (RollRange): any whole
 // number in one is as likely as the next. Everything here is plain arithmetic on a seeded Rng.
 
-import type { StatKey, Stats } from "@gantt-quest/core";
+import type { StatKey, Stats } from "@heylets/core";
 import type { Rng } from "../rng";
 import type { Landed, LandedBy, Roll, RollMod, Rolled, Unit } from "./types";
 
@@ -57,7 +57,7 @@ export const WEAK_SHARE = 0.2;
  */
 export const STAT_EDGES = {
   weakHit: { stat: "str", pct: 2 },
-  weakSave: { stat: "int_stat", pct: 2 },
+  weakSave: { stat: "int", pct: 2 },
   dodge: { stat: "agi", pct: 0.4 },
   brace: { stat: "wis", pct: 0.4 },
   crit: { stat: "dex", pct: 5 },

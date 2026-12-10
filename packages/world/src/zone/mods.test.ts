@@ -2,7 +2,7 @@
 // off. The bounty a modified map pays is in looting.test.ts.
 
 import { describe, expect, it } from "vitest";
-import { hexDistance, posKey } from "@gantt-quest/core";
+import { hexDistance, posKey } from "@heylets/core";
 import { MAX_CATCHUP_ROUNDS } from "./clock";
 import { DEFAULT_ZONE_OPTIONS, zoneOptions } from "./gen";
 import { solid } from "./geometry";
@@ -112,7 +112,7 @@ describe("a map's modifiers", () => {
     expect(Object.keys(count).sort()).toEqual([...ZONE_MOD_IDS].sort());
     // The commonest turn up several times as often as the rarest.
     expect(count.tangled).toBeGreaterThan(count.numerous * 2);
-    expect(count.slick).toBeGreaterThan(count.lodebearing * 3);
+    expect(count.slick).toBeGreaterThan(count.well_charted * 3);
     expect(count.hardy).toBeGreaterThan(count.numerous);
     expect([...ranks.near]).toEqual([1]);
     expect([...ranks.far].sort()).toEqual([1, 2, 3]);
@@ -221,7 +221,7 @@ describe("a map's modifiers", () => {
   });
 
   // Not yet so: indoors.ts never reads `options.elevation`, so a Craggy map under a roof or under ground is, hex for hex
-  // and band for band, the map it would have been without it (createZone with site "citadel", "crypt", "cavern" or
+  // and band for band, the map it would have been without it (createZone with site "stronghold", "crypt", "cavern" or
   // "hollow", mods ["craggy"] against mods []: the same `map` and the same `units`), though the modifier still pays.
   // The same goes for a lookout's `elevation: 3` (atlas.ts) when the lookout is a citadel.
   it.todo("Craggy, under a roof or under ground: more galleries and shelves (or it is not rolled for such a place)");

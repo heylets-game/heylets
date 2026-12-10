@@ -10,13 +10,13 @@ import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
 import { buildCaveDressing } from "./caveDressing";
 import { reportEnv } from "../ui/env";
 import { makeRenderer } from "./graphics";
-import { apothecaryWallTexture, galleyWallTexture, lapidaryWallTexture, panelTexture, smithyWallTexture, wallpaperTexture } from "./groundArt";
+import { apothecaryWallTexture, galleyWallTexture, chartmakerWallTexture, panelTexture, smithyWallTexture, wallpaperTexture } from "./groundArt";
 import { Ambience, type RoomLight, TILE_FILLET, TILE_RADIUS, TORCH_LIFT, dryPatch, hexTop, meadowAt, tallGrass, type BuildingGlow } from "./ambience";
 import "./camera.css";
 import { MORE_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
-import type { HexPos } from "@gantt-quest/core";
-import { hexDistance } from "@gantt-quest/core";
-import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { hexDistance } from "@heylets/core";
+import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@heylets/world";
 import { fancy, fancyGrass, inkLine } from "./fancy";
 import { NightLife } from "./nightlife";
 import { Storm } from "./storm";
@@ -107,7 +107,7 @@ const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 const isBig = (kind: string) => kind === "brute" || kind === "bear" || kind === "snow_bear" || kind === "ogre" || kind === "troll";
 /** How tall an enemy is drawn. The Pack Leader is half as big again as the wolves it leads, and a Great Bear half again a Cave Bear. */
 /** How big an enemy of a kind is drawn (a figure's size, setSize). */
-export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "alpha" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
+export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "pack_leader" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
 
 /** Seconds between one pickup told over a hero's head and the next. */
 const PICKUP_GAP = 0.55;
@@ -153,7 +153,7 @@ export interface RenderState {
   lampOff?: boolean;
   /** With `lampOff`: a room kept dim for the mood of it, each small light a pool with dark between (the apothecary's shop). */
   gloom?: boolean;
-  /** How a room's walls are dressed inside: the pub's oak and plaster, the smithy's stone and sooted timber, the apothecary's green wainscot and paper, the galley's oxblood boards, tiles and limewash, the Lapidary's slate-blue boards and stencilled plaster. The pub's is the default for the pub; other rooms have bare walls without it. */
+  /** How a room's walls are dressed inside: the pub's oak and plaster, the smithy's stone and sooted timber, the apothecary's green wainscot and paper, the galley's oxblood boards, tiles and limewash, the Chartmaker's slate-blue boards and stencilled plaster. The pub's is the default for the pub; other rooms have bare walls without it. */
   walls?: WallDressing | FinishWalls;
   /** What a room's floor is laid with: boards (the default), flagstones (the smithy), or a hut's own finish from Nell's stall. Changing it relays the floor. */
   floor?: FloorDressing;
@@ -192,8 +192,8 @@ export interface RenderState {
 }
 
 /** The ways a room's walls can be dressed inside (see RenderState.walls). */
-export type WallDressing = "pub" | "smithy" | "apothecary" | "galley" | "lapidary";
-const WALL_DRESSINGS: Record<WallDressing, () => THREE.CanvasTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, lapidary: lapidaryWallTexture };
+export type WallDressing = "pub" | "smithy" | "apothecary" | "galley" | "chartmaker";
+const WALL_DRESSINGS: Record<WallDressing, () => THREE.CanvasTexture> = { pub: panelTexture, smithy: smithyWallTexture, apothecary: apothecaryWallTexture, galley: galleyWallTexture, chartmaker: chartmakerWallTexture };
 /** A hut's walls papered with one of Nell's finishes (packages/world/src/finishes.ts): its id, and how it is painted. */
 export interface FinishWalls {
   id: string;
@@ -494,7 +494,7 @@ const DRAB = new THREE.Color("#5d6a5c");
 const PARCHED = new THREE.Color("#a59a5a");
 const DUSTY = new THREE.Color("#9a835a");
 /** The places that are buildings: inked round with a dark line, like the people, so a hero and the house behind them are drawn alike. */
-const BUILDINGS = new Set<Poi["kind"]>(["plot", "pub", "shop", "works", "lighthouse", "apothecary", "smithy", "galley", "lapidary", "fishing"]);
+const BUILDINGS = new Set<Poi["kind"]>(["plot", "pub", "shop", "works", "lighthouse", "apothecary", "smithy", "galley", "chartmaker", "fishing"]);
 /**
  * How thick a building's outline is, in world units: a hero's (a 0.12 edge on their 22-unit frame, drawn 1.5
  * tall), made heavier so a building's big plain walls and roofs read as inked from across the plaza.

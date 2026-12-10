@@ -4,7 +4,7 @@
 // names and their numbers, are still content.ts: this is the layer that
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
-import type { StatKey, Stats } from "@gantt-quest/core";
+import type { StatKey, Stats } from "@heylets/core";
 import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
@@ -233,7 +233,7 @@ export const SEA_TURTLE: SummonDef = {
   swim: 1,
   move: 1,
   armor: 12,
-  stats: { str: 7, int_stat: 3, vit: 10, agi: 5, dex: 3, wis: 5 },
+  stats: { str: 7, int: 3, vit: 10, agi: 5, dex: 3, wis: 5 },
   abilities: ["turtle_bite"],
 };
 
@@ -246,7 +246,7 @@ export const DROWNED_GUNNER: SummonDef = {
   hp: 1.6,
   move: 2,
   armor: 10,
-  stats: { str: 4, int_stat: 3, vit: 5, agi: 6, dex: 9, wis: 5 },
+  stats: { str: 4, int: 3, vit: 5, agi: 6, dex: 9, wis: 5 },
   abilities: ["sailor_pistol"],
 };
 export const DROWNED_CUTLASS: SummonDef = {
@@ -254,7 +254,7 @@ export const DROWNED_CUTLASS: SummonDef = {
   hp: 2.4,
   move: 2,
   armor: 12,
-  stats: { str: 8, int_stat: 3, vit: 8, agi: 5, dex: 4, wis: 5 },
+  stats: { str: 8, int: 3, vit: 8, agi: 5, dex: 4, wis: 5 },
   abilities: ["sailor_scimitar"],
 };
 
@@ -345,7 +345,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Paladin class abilities
   beacon_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, effects: [{ kind: "aura", condition: "beacon", rounds: 4 }] },
   // Its heal each turn: AURAS.heal, grown by Vitality and Wisdom as any heal is, carried on the aura.
-  healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, scales: [growsWith("aura.heal", "vit", "wis")], effects: [{ kind: "aura", condition: "mending", rounds: 4, heal: AURAS.heal }] },
+  healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, scales: [growsWith("aura.heal", "vit", "wis")], effects: [{ kind: "aura", condition: "healing_aura", rounds: 4, heal: AURAS.heal }] },
   branding_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), ...dotScales("target_effect.tick", "burning", "wis")] }),
   // A burst round the user that everyone in it saves against for a weak hit, Burning only on a failed save.
   stoke_the_fire: spell(0, {
@@ -371,12 +371,12 @@ export const TACTICS: Record<string, Tactic> = {
   show_the_way: mend(5, { cost: 1, cooldown: 3, scales: [growsWith("heal", "vit", "wis", true)], effects: [{ kind: "mend" }, { kind: "clearWay" }] }),
   // Mage
   shock: spell(6, {
-    scales: [growsWith("damage", "int_stat")],
+    scales: [growsWith("damage", "int")],
     effects: [
       VS_WET,
     ],
   }),
-  mend: mend(5, { cooldown: 1, scales: [growsWith("heal", "int_stat")], effects: [{ kind: "mend" }] }),
+  mend: mend(5, { cooldown: 1, scales: [growsWith("heal", "int")], effects: [{ kind: "mend" }] }),
   stab: melee({ scales: [growsWith("damage", "dex")], effects: [{ kind: "edge", pct: 20 }] }),
   eviscerate: melee({
     cooldown: 3,
@@ -390,7 +390,7 @@ export const TACTICS: Record<string, Tactic> = {
   tear: melee({
     scales: [
       growsWith("damage", "dex"),
-      ...dotScales("save_or.tick", "bleeding", "int_stat", "agi"),
+      ...dotScales("save_or.tick", "bleeding", "int", "agi"),
     ],
   }),
   snag: shot(3, {
@@ -401,27 +401,27 @@ export const TACTICS: Record<string, Tactic> = {
   pistol_shot: shot(6, { scales: [growsWith("damage", "dex")] }),
   pistol_whip: melee({ cost: 1, cooldown: 1, scales: [growsWith("damage", "dex", "str")] }),
   scattershot: shot(3, { shape: "cone", length: 3, cooldown: 2, scales: [growsWith("damage", "dex", "str", true)] }),
-  butt_stroke: melee({ scales: [growsWith("damage", "str")] }),
+  bludgeon: melee({ scales: [growsWith("damage", "str")] }),
   harpoon_shot: shot(6, { cooldown: 3, scales: [growsWith("damage", "str", "dex", true)], effects: [{ kind: "pull", hexes: 2 }] }),
   barbed_line: shot(3, {
     scales: [growsWith("damage", "str", "dex", true)],
   }),
-  slicing_wind: spell(6, { scales: [growsWith("damage", "int_stat")], effects: [{ kind: "stride", hexes: 1 }] }),
-  winds_blessing: mend(5, { cost: 1, cooldown: 1, scales: [growsWith("heal", "int_stat", "dex")], effects: [{ kind: "mend" }, { kind: "tailwind", n: 1 }] }),
-  waterbolt: spell(6, { scales: [growsWith("damage", "int_stat")], effects: [{ kind: "ground", surface: "water", rounds: 3 }] }),
+  slicing_wind: spell(6, { scales: [growsWith("damage", "int")], effects: [{ kind: "stride", hexes: 1 }] }),
+  winds_blessing: mend(5, { cost: 1, cooldown: 1, scales: [growsWith("heal", "int", "dex")], effects: [{ kind: "mend" }, { kind: "tailwind", n: 1 }] }),
+  waterbolt: spell(6, { scales: [growsWith("damage", "int")], effects: [{ kind: "ground", surface: "water", rounds: 3 }] }),
   lightning_strike: spell(5, {
     cooldown: 2,
-    scales: [growsWith("damage", "int_stat")],
+    scales: [growsWith("damage", "int")],
     effects: [
       VS_WET,
     ],
   }),
   // Mage class abilities
-  soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("heal", "int_stat")], effects: [{ kind: "weather", weather: "rain" }] }),
-  chain_lightning: spell(5, { cost: 3, shape: "chain", jumps: Infinity, cooldown: 3, scales: [growsWith("damage", "int_stat")], lands: "save", effects: [VS_WET] }),
+  soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("heal", "int")], effects: [{ kind: "weather", weather: "rain" }] }),
+  chain_lightning: spell(5, { cost: 3, shape: "chain", jumps: Infinity, cooldown: 3, scales: [growsWith("damage", "int")], lands: "save", effects: [VS_WET] }),
   roar_of_thunder: spell(5, { cooldown: 2, lands: "sure", effects: [{ kind: "push", hexes: 1 }] }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, effects: [{ kind: "weather", weather: "wind" }] }),
-  tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, scales: [growsWith("damage", "int_stat")], effects: [{ kind: "sweep" }, { kind: "ground", surface: "water", rounds: 2 }] }),
+  tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "sweep" }, { kind: "ground", surface: "water", rounds: 2 }] }),
   // Rogue
   // Rogue class abilities
   smugglers_route: { cost: 1, reach: "spell", range: ROUTE_RANGE, shape: "self", cooldown: 4, effects: [{ kind: "blink", range: ROUTE_RANGE, carry: true }] },
@@ -481,13 +481,13 @@ export const TACTICS: Record<string, Tactic> = {
   // The sea turtle's own
   turtle_bite: melee({ scales: [growsWith("damage", "wis")] }),
   // Bard
-  dissonance: spell(5, { scales: [growsWith("damage", "int_stat")] }),
-  encore: mend(5, { cost: 1, cooldown: 1, scales: [growsWith("heal", "agi", "int_stat")], effects: [{ kind: "mend" }, { kind: "steady", uses: 1 }] }),
-  blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true, scales: [growsWith("damage", "int_stat")] }),
-  soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, scales: [growsWith("heal", "agi", "int_stat")], effects: [{ kind: "soothe", range: 2 }] },
-  peal: spell(4, { scales: [growsWith("damage", "int_stat")], effects: [{ kind: "push", hexes: 1, save: true }] }),
-  clarion_call: mend(5, { cooldown: 2, scales: [growsWith("heal", "int_stat", "agi")], effects: [{ kind: "mend" }, { kind: "ripple", base: 5, growth: 0.5 }] }),
-  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 1, scales: [growsWith("damage", "int_stat")], effects: [{ kind: "push", hexes: 1 }] }),
+  dissonance: spell(5, { scales: [growsWith("damage", "int")] }),
+  encore: mend(5, { cost: 1, cooldown: 1, scales: [growsWith("heal", "agi", "int")], effects: [{ kind: "mend" }, { kind: "steady", uses: 1 }] }),
+  blasting_tone: spell(4, { shape: "line", length: 4, foesOnly: true, scales: [growsWith("damage", "int")] }),
+  soothing_tone: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, scales: [growsWith("heal", "agi", "int")], effects: [{ kind: "soothe", range: 2 }] },
+  peal: spell(4, { scales: [growsWith("damage", "int")], effects: [{ kind: "push", hexes: 1, save: true }] }),
+  clarion_call: mend(5, { cooldown: 2, scales: [growsWith("heal", "int", "agi")], effects: [{ kind: "mend" }, { kind: "ripple", base: 5, growth: 0.5 }] }),
+  bellows_blast: spell(0, { shape: "burst", radius: 1, cooldown: 1, scales: [growsWith("damage", "int")], effects: [{ kind: "push", hexes: 1 }] }),
   hornpipe: { cost: 2, reach: "spell", range: 0, shape: "self", cooldown: 2, effects: [{ kind: "rally", range: RALLY.range, rounds: RALLY.rounds, pct: RALLY.pct }] },
   // Bard class abilities
   // Its to-hit is a buff and stays as it is: only the damage grows.
@@ -495,8 +495,8 @@ export const TACTICS: Record<string, Tactic> = {
   dour_shanty: { ...guard(), cooldown: 5, effects: [{ kind: "shanty", shanty: "dour_shanty" }] },
   windgod_shanty: { ...guard(), cooldown: 5, effects: [{ kind: "shanty", shanty: "windgod_shanty" }] },
   // What each ally singing along adds: CHORUS_PCT of its base damage, grown by Agility as damage is.
-  chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("damage", "int_stat"), growsWith("chorus.n", "agi")], effects: [{ kind: "chorus", n: ((ABILITIES.chorus.damage ?? 0) * CHORUS_PCT) / 100 }] }),
-  lead_by_example: spell(5, { cooldown: 3, scales: [growsWith("damage", "int_stat")], effects: [{ kind: "inspire" }] }),
+  chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("damage", "int"), growsWith("chorus.n", "agi")], effects: [{ kind: "chorus", n: ((ABILITIES.chorus.damage ?? 0) * CHORUS_PCT) / 100 }] }),
+  lead_by_example: spell(5, { cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "inspire" }] }),
   // Sage
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, scales: [growsWith("damage", "wis")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
   focus_light: spell(5, {
@@ -504,28 +504,28 @@ export const TACTICS: Record<string, Tactic> = {
     cooldown: 1,
     scales: [
       growsWith("damage", "wis"),
-      ...dotScales("kindle.tick", "burning", "wis", "int_stat"),
+      ...dotScales("kindle.tick", "burning", "wis", "int"),
     ],
     effects: [
       { kind: "kindle", tick: EFFECT_TICK.burning },
     ],
   }),
   starbeam: spell(6, { scales: [growsWith("damage", "wis")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds, save: true }] }),
-  st_elmos_fire: mend(4, { cost: 1, cooldown: 3, scales: [...dotScales("starlit.tick", "burning", "wis", "int_stat")], effects: [{ kind: "starlit", rounds: NORTH_STAR.rounds, tick: EFFECT_TICK.burning }] }),
+  st_elmos_fire: mend(4, { cost: 1, cooldown: 3, scales: [...dotScales("starlit.tick", "burning", "wis", "int")], effects: [{ kind: "starlit", rounds: NORTH_STAR.rounds, tick: EFFECT_TICK.burning }] }),
   water_burst: spell(5, { scales: [growsWith("damage", "wis")], effects: [{ kind: "spray", share: 2, growth: 0.5 }] }),
   rust_armor: spell(5, { shape: "blast", cluster: 3, cooldown: 2, foesOnly: true, scales: [growsWith("damage", "wis")] }),
   // Sage class abilities
-  falling_star: spell(7, { cooldown: 4, scales: [growsWith("damage", "wis"), ...dotScales("target_effect.tick", "burning", "wis", "int_stat")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "ignite" }] }),
+  falling_star: spell(7, { cooldown: 4, scales: [growsWith("damage", "wis"), ...dotScales("target_effect.tick", "burning", "wis", "int")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "ignite" }] }),
   constellation: { cost: 2, reach: "spell", range: 5, shape: "blast", radius: 0, cooldown: 3, scales: [growsWith("damage", "wis")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "starStrike", guide: GUIDING_LIGHT.rounds }] },
-  new_moon: { cost: 3, reach: "spell", range: 0, shape: "self", cooldown: 5, scales: [growsWith("damage", "wis", "int_stat")], effects: [{ kind: "newMoon" }] },
+  new_moon: { cost: 3, reach: "spell", range: 0, shape: "self", cooldown: 5, scales: [growsWith("damage", "wis", "int")], effects: [{ kind: "newMoon" }] },
   chart_a_course: { cost: 1, reach: "spell", range: CHART.range, shape: "blast", radius: 0, cooldown: 3, effects: [{ kind: "chart", rounds: CHART.rounds }] },
-  north_star: mend(6, { cooldown: 4, scales: [growsWith("damage", "wis"), ...dotScales("northStar.tick", "burning", "wis", "int_stat")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "northStar", rounds: NORTH_STAR.rounds, guide: GUIDING_LIGHT.rounds, tick: EFFECT_TICK.burning }] }),
+  north_star: mend(6, { cooldown: 4, scales: [growsWith("damage", "wis"), ...dotScales("northStar.tick", "burning", "wis", "int")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "northStar", rounds: NORTH_STAR.rounds, guide: GUIDING_LIGHT.rounds, tick: EFFECT_TICK.burning }] }),
   // Warden
   // Warden class abilities
   sturdy_blow: melee({ scales: [growsWith("damage", "str"), growsWith("brace.shield", "vit")], effects: [{ kind: "brace", shield: STURDY.shield }] }),
   stand_strong: { ...guard(), cooldown: 1, scales: [growsWith("standStrong.shield", "vit")], effects: [{ kind: "standStrong", shield: STAND_STRONG.shield, perFoePct: STAND_STRONG.perFoePct }] },
   disarming_chop: melee({ scales: [growsWith("damage", "str")] }),
-  raise_guard: {
+  against_the_waves: {
     ...guard(),
     cooldown: 2,
     scales: [growsWith("shieldAllies.shield", "vit")],
@@ -535,20 +535,20 @@ export const TACTICS: Record<string, Tactic> = {
   },
   goading_strike: melee({ scales: [growsWith("damage", "str")], effects: [{ kind: "goad", rounds: TAUNT.rounds }] }),
   throw_pike: shot(4, { cooldown: 3, scales: [growsWith("damage", "str")], effects: [{ kind: "pull", hexes: 2 }] }),
-  against_the_waves: { ...guard(), cooldown: 3, scales: [growsWith("shieldAllies.shield", "vit")], effects: [{ kind: "shieldAllies", range: ENDURE.range, shield: ENDURE.shield }] },
+  endure: { ...guard(), cooldown: 3, scales: [growsWith("shieldAllies.shield", "vit")], effects: [{ kind: "shieldAllies", range: ENDURE.range, shield: ENDURE.shield }] },
   overwhelm: melee({ cost: 1, cooldown: 3, effects: [{ kind: "overwhelm", hexes: OVERWHELM.hexes, stun: OVERWHELM.stun, byLanding: { weak: OVERWHELM.weak, crit: OVERWHELM.crit } }] }),
   fortify: spell(5, { shape: "blast", radius: 0, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
   bulwark_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), growsWith("brace.shield", "vit")], effects: [{ kind: "brace", shield: BULWARK.shield }, { kind: "bulwark", perShield: BULWARK.perShield, upTo: BULWARK.upTo }] }),
   taunt: { ...guard(), cost: 2, cooldown: 4, effects: [{ kind: "taunt", range: TAUNT.range, rounds: TAUNT.rounds }] },
   // Warlock
-  hex: spell(6, { scales: [growsWith("damage", "int_stat")] }),
-  soul_drain: spell(5, { cooldown: 3, scales: [growsWith("damage", "int_stat")] }),
-  sink: spell(6, { scales: [growsWith("damage", "int_stat")], effects: [{ kind: "drown", n: 1 }] }),
-  vile_splash: spell(5, { scales: [growsWith("damage", "int_stat")], lands: "save", effects: [{ kind: "ground", surface: "poison", rounds: 3 }] }),
-  drink_deeply: { ...guard(), cooldown: 3, scales: [growsWith("heal", "dex", "int_stat")], effects: [{ kind: "mend" }, { kind: "sicken", rounds: 2 }] },
-  pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, scales: [growsWith("damage", "int_stat")], effects: [{ kind: "drown", n: 1 }] }),
+  hex: spell(6, { scales: [growsWith("damage", "int")] }),
+  soul_drain: spell(5, { cooldown: 3, scales: [growsWith("damage", "int")] }),
+  sink: spell(6, { scales: [growsWith("damage", "int")], effects: [{ kind: "drown", n: 1 }] }),
+  vile_splash: spell(5, { scales: [growsWith("damage", "int")], lands: "save", effects: [{ kind: "ground", surface: "poison", rounds: 3 }] }),
+  drink_deeply: { ...guard(), cooldown: 3, scales: [growsWith("heal", "dex", "int")], effects: [{ kind: "mend" }, { kind: "sicken", rounds: 2 }] },
+  pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "drown", n: 1 }] }),
   // Warlock class abilities
-  curse_of_drowning: spell(5, { cost: 1, cooldown: 4, scales: [growsWith("damage", "int_stat")], lands: "sure", effects: [{ kind: "curse", condition: "drowning_curse", rounds: DROWNING_CURSE.rounds }] }),
+  curse_of_drowning: spell(5, { cost: 1, cooldown: 4, scales: [growsWith("damage", "int")], lands: "sure", effects: [{ kind: "curse", condition: "drowning_curse", rounds: DROWNING_CURSE.rounds }] }),
   summon_sunken_sailors: {
     cost: 3,
     reach: "spell",
@@ -563,8 +563,8 @@ export const TACTICS: Record<string, Tactic> = {
         calls: {
           // Their HP grows 74% a point of Intelligence: the cutlass about three quarters of the Warlock's own HP, the
           // gunner about half, at every tier, as a Warlock in gear of it has.
-          drowned_cutlass: { passes: ["int_stat"], grows: [{ what: "hp", by: "int_stat", share: 0.74 }] },
-          drowned_gunner: { passes: ["int_stat", "dex"], grows: [{ what: "hp", by: "int_stat", share: 0.74 }] },
+          drowned_cutlass: { passes: ["int"], grows: [{ what: "hp", by: "int", share: 0.74 }] },
+          drowned_gunner: { passes: ["int", "dex"], grows: [{ what: "hp", by: "int", share: 0.74 }] },
         },
       },
     ],
@@ -576,15 +576,15 @@ export const TACTICS: Record<string, Tactic> = {
     cooldown: 3,
     // It does no harm itself: its fire does, grown as a blow of its would (combat.ts abilityGround), by Intelligence and
     // Dexterity: its hex's damage and its Burning, a share of each a point. The water it lays is as water always is.
-    scales: [growsWith("damage", "int_stat", "dex")],
+    scales: [growsWith("damage", "int", "dex")],
     effects: [
       { kind: "unholy", water: UNHOLY_WATERS.water, fire: UNHOLY_WATERS.fire },
     ],
   }),
   the_black_spot: spell(5, { cooldown: 5, lands: "sure", effects: [{ kind: "curse", condition: "black_spot", rounds: BLACK_SPOT.rounds }] }),
   // The sunken sailors' own
-  sailor_pistol: shot(4, { scales: [growsWith("damage", "int_stat", "dex", true)] }),
-  sailor_scimitar: melee({ scales: [growsWith("damage", "int_stat")] }),
+  sailor_pistol: shot(4, { scales: [growsWith("damage", "int", "dex", true)] }),
+  sailor_scimitar: melee({ scales: [growsWith("damage", "int")] }),
 };
 
 export const tacticOf = (ability: string): Tactic => TACTICS[ability] ?? TACTICS.punch;
@@ -627,9 +627,9 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   fettered: { name: "Fettered", blurb: "Chained to a spot: it cannot go more than a hex from it by its own doing.", color: "#8fa8c8" },
   wet: { name: "Wet", blurb: "Soaked through: lightning hits it harder, and it cannot catch fire.", color: "#7dd3fc" },
   beacon: { name: "Beacon", blurb: `Gives light, and it and allies within 2 hexes get +${AURAS.beaconHit} to hit.`, color: "#fff7d6" },
-  mending: { name: "Healing Aura", blurb: "At the start of each of its turns, it and every ally within 2 hexes heal a little.", color: "#5dffa0" },
+  healing_aura: { name: "Healing Aura", blurb: "At the start of each of its turns, it and every ally within 2 hexes heal a little.", color: "#5dffa0" },
   bolstered: { name: "Bolstered", blurb: "A shield takes the damage of blows before its HP does, until it is spent or the fight ends.", color: "#9ec9ff" },
-  invisible: { name: "Unseen", blurb: "Enemies cannot see it to attack it. Its next roll to hit has advantage, and using any ability (or throwing, or shoving) gives it away.", color: "#b8c4d6" },
+  unseen: { name: "Unseen", blurb: "Enemies cannot see it to attack it. Its next roll to hit has advantage, and using any ability (or throwing, or shoving) gives it away.", color: "#b8c4d6" },
   contraband: { name: "Contraband", blurb: "Smuggled fire bombs in the pack, to throw before they are found out.", color: "#ff8a3a" },
   regenerating: { name: "Regenerating", blurb: "Heals at the start of each of its turns, more when it stands in water.", color: "#5eead4" },
   rejuvenating: { name: "Rejuvenating", blurb: "Heals again at the start of its next turn.", color: "#8be38f" },
@@ -702,7 +702,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   fumbling: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit is", "rolls to hit is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   inspired: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   lucky: (c) => `A coin in the town well: ${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit, one for each coin, has")} advantage.`,
-  mending: (c) => `At the start of each of its turns, it and every ally within ${plural(AURAS.range, "hex", "hexes")} heal ${rangeText(rangeFor(c.amount ?? AURAS.heal))}.`,
+  healing_aura: (c) => `At the start of each of its turns, it and every ally within ${plural(AURAS.range, "hex", "hexes")} heal ${rangeText(rangeFor(c.amount ?? AURAS.heal))}.`,
   frenzied: (c) => `Driven on by a howl: ${nextOf(c.amount ?? c.rounds, "attack has", "attacks has")} advantage, and every one that draws blood leaves a stack of Bleeding.`,
   drowning: (c) => {
     const n = c.amount ?? 1;
@@ -863,7 +863,7 @@ export const throwReach = (unit: Pick<Unit, "extras" | "traits">): number => thr
 /** How far anyone can jump, in hexes, whatever their Strength (further in Springheel Boots: jumpRange). */
 export const JUMP_RANGE = 2;
 /** How far this unit can jump: Springheel Boots add their reach. */
-export const jumpRange = (unit: Pick<Unit, "traits">): number => JUMP_RANGE + (unit.traits?.long_jump ?? 0);
+export const jumpRange = (unit: Pick<Unit, "traits">): number => JUMP_RANGE + (unit.traits?.spring_heels ?? 0);
 /** How far this unit can blink in place of a jump (Phase Treads), or 0. */
 export const blinkRange = (unit: Pick<Unit, "traits">): number => unit.traits?.blink ?? 0;
 
@@ -887,7 +887,7 @@ export function commonCostFor(unit: Pick<Unit, "kind" | "traits" | "passives">, 
   if (what === "help") return Math.max(1, commonCost(what) - helpOf(unit).ap);
   if (what !== "jump") return commonCost(what);
   if (blink) return BLINK_AP;
-  return COMMON_ACTIONS.jump.cost - (unit.traits?.long_jump ? 1 : 0);
+  return COMMON_ACTIONS.jump.cost - (unit.traits?.spring_heels ? 1 : 0);
 }
 
 // ---------- enemies ----------
@@ -942,7 +942,7 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   cultist: { mind: SHOOTER },
   brute: {},
   archer: { mind: SHOOTER },
-  alpha: { pack: true },
+  pack_leader: { pack: true },
   great_bear: {},
   guardian: {},
   shade: {},

@@ -14,7 +14,7 @@
 // but the counting.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, musterGoing, musterMost, musterHeroes, musterOpen, musterReadyHeroes, type Muster, type MusterAnswer } from "@gantt-quest/world";
+import { MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, musterGoing, musterMost, musterHeroes, musterOpen, musterReadyHeroes, type Muster, type MusterAnswer } from "@heylets/world";
 import { api } from "../api";
 import { useCountdown } from "../ui/useCountdown";
 import "./muster.css";

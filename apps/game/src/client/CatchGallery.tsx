@@ -4,7 +4,7 @@
 // Admins only, and anyone on the dev server.
 
 import { useMemo } from "react";
-import { BOOK_PAGES, bookPage, formatLength, formatWeight, type BookPage } from "@gantt-quest/world";
+import { BOOK_PAGES, bookPage, formatLength, formatWeight, type BookPage } from "@heylets/world";
 import { catchIcon, catchPicture } from "./render/catchArt";
 import "./fishing.css";
 

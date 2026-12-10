@@ -4,7 +4,7 @@
 // and fight on to the server and shows what came of it.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import * as THREE from "three";
 import {
   BAITS,
@@ -35,7 +35,7 @@ import {
   type GatherChoice,
   type GatherView,
   type Resources,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { api, type GatherStatus, type SittingPaid, type XpResult } from "./api";
 import { ResourceChips } from "./hutDrops";
 import { CatchBookPanel } from "./CatchBook";

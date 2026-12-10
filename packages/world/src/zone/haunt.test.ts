@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { spreadOf } from "./spec";
 import { at, flatBoard, has, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { checkCommon, coneHexes, enemyAct } from "./combat";
 import { lineFrom, noWayThere, zoneReach } from "./geometry";
@@ -24,7 +24,7 @@ function setUp(hauntAt: HexPos, heroes: HexPos[]) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: heroes.length }, flags: { shareTurns: true } });
   state.aiOff = true;
   const ids = ["ann", "bo", "cy"].slice(0, heroes.length);
-  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
+  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
   const haunt = enemy(state, "haunt", hauntAt).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   // Everyone in it, however far off they stand (a fight starts with only those near).

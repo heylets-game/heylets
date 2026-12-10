@@ -5,7 +5,7 @@
 // code, at every rarity and as the empty-slot silhouette.
 
 import { useEffect, useRef, useState } from "react";
-import { RARITIES, RARITY_COLOR } from "@gantt-quest/world";
+import { RARITIES, RARITY_COLOR } from "@heylets/world";
 import type { ImageValue } from "../../server/content";
 import { decodeIcon, encodeIcon } from "../art";
 import { ART_PIXELS, ICON_SIZE, MARKER_ACCENT, MARKER_SHADE, codeIconPixels, previewIconUrl, type IconPixels } from "../itemArt";

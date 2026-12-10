@@ -223,7 +223,7 @@ export function releaseNotes(opts: { unreleased?: boolean } = {}): Plugin {
   const resolved = "\0" + VIRTUAL;
   let json: string | null = null;
   return {
-    name: "gantt-quest:release-notes",
+    name: "heylets:release-notes",
     resolveId: (id) => (id === VIRTUAL ? resolved : undefined),
     load(id) {
       if (id !== resolved) return undefined;

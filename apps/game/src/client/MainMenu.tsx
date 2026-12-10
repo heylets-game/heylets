@@ -15,7 +15,7 @@
 // into last. Joining another keeps their place in the others.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DEFAULT_APPEARANCE, parseAppearance } from "@gantt-quest/world";
+import { DEFAULT_APPEARANCE, parseAppearance } from "@heylets/world";
 import { EmailSignIn } from "./Account";
 import { api, type AccountWorld, type HeroSlot, type Me } from "./api";
 import { label } from "./labels";

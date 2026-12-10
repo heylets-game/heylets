@@ -2,7 +2,7 @@
 // rules (prices, how much is carried, what is used when) are in packages/world/src/fishing.ts, and the rods' in
 // packages/world/src/fishfight.ts.
 
-import { BAIT_SALE, BOAT_SALE, RODS, baitBuyProblem, boatBuyProblem, bestRod, isBaitId, isBoatId, isRodId, rodBuyProblem, type BaitCounts, type BaitId, type RodId, type Vessel } from "@gantt-quest/world";
+import { BAIT_SALE, BOAT_SALE, RODS, baitBuyProblem, boatBuyProblem, bestRod, isBaitId, isBoatId, isRodId, rodBuyProblem, type BaitCounts, type BaitId, type RodId, type Vessel } from "@heylets/world";
 import { getCharacter, paidFurnishingStatement, payStatements } from "./db";
 import { ownedVessel } from "./fishmarket";
 import { partyGold } from "./purse";

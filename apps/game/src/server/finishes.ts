@@ -2,7 +2,7 @@
 // Nell, theirs for good, and which of them their hut is dressed in. Buying is one batch whose first statement takes
 // the gold only if the finish is not owned yet and the gold is there, so a double click cannot pay twice.
 
-import { BARE_FINISH, DECORATOR_SHUT, cleanFinish, decoratorOpen, finishBuyProblem, finishById, finishDay, finishSetProblem, finishStock, nextFinishDay, type FinishKind, type HutFinish } from "@gantt-quest/world";
+import { BARE_FINISH, DECORATOR_SHUT, cleanFinish, decoratorOpen, finishBuyProblem, finishById, finishDay, finishSetProblem, finishStock, nextFinishDay, type FinishKind, type HutFinish } from "@heylets/world";
 import { getCharacter, payStatements } from "./db";
 import { homeCrewSql } from "./db/rows";
 import { partyGold } from "./purse";

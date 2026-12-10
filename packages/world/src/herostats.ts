@@ -3,7 +3,7 @@
 // far they throw) and in each of their abilities (to hit, the save it asks for, its damage). For a window that shows a
 // hero's full sheet; every number is worked out by the same functions the fights use, so it says what a fight does.
 
-import type { StatKey, Stats } from "@gantt-quest/core";
+import type { StatKey, Stats } from "@heylets/core";
 import { ABILITIES } from "./content";
 import type { Extras } from "./gearstats";
 import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, STAT_LABEL, maxHpFor } from "./progression";

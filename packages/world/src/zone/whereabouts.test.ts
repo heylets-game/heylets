@@ -7,7 +7,7 @@
 // and the band goes back to its posts; fled, the band goes back to its posts. That is told by `fight_end`.
 
 import { describe, expect, it } from "vitest";
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { moveLeft } from "./combat";
 import { zoneOptions } from "./gen";
 import { zoneReach } from "./geometry";
@@ -78,7 +78,7 @@ describe("where everyone is", () => {
     for (const site of ["keep", "wilds", "camp"] as const) {
       for (let seed = 0; seed < 4; seed++) {
         let state = createZone("SEEN", `seen-${site}-${seed}`, zoneOptions({ size: "medium", biome: "meadow", site, groups: 5, party: 1 }));
-        const joined = stepZone(state, { type: "join", hero: standInHero("qa_paladin", "ann", 3)! });
+        const joined = stepZone(state, { type: "join", hero: standInHero("paladin", "ann", 3)! });
         if (!joined.ok) throw new Error(joined.error);
         state = joined.state;
         // Hard to kill, so the fight goes on for rounds and every band has the time to walk in.
@@ -124,7 +124,7 @@ describe("where everyone is", () => {
 
   it("is given up only at the end of a fight nobody won, which says so", () => {
     let state = createZone("LOST", "lost-keep", zoneOptions({ size: "medium", biome: "meadow", site: "keep", groups: 5, party: 1 }));
-    const joined = stepZone(state, { type: "join", hero: standInHero("qa_paladin", "ann", 1)! });
+    const joined = stepZone(state, { type: "join", hero: standInHero("paladin", "ann", 1)! });
     if (!joined.ok) throw new Error(joined.error);
     state = joined.state;
     const events: ZoneEvent[] = [];

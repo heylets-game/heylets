@@ -11,7 +11,7 @@ import {
   posKey,
   type HexGrid,
   type HexPos,
-} from "@gantt-quest/core";
+} from "@heylets/core";
 import { makeRng, seedFromString } from "./rng";
 import type { ResourceKind } from "./hut";
 import type { BedLook } from "./garden";
@@ -110,7 +110,7 @@ export function tileCost(t: Tile): number {
  * deal with whoever keeps a shop, or with the pub's dealer. `door` is the way out of a hut's room. `fountain` is
  * the fountain in the Harbor's square, and `ship` the crew's ship at the pier (its `tier` says which: an index into SHIPS).
  */
-export type PoiKind = "fountain" | "ship" | "cave" | "landing" | "lair" | "shrine" | "cache" | "camp" | "plot" | "board" | "shop" | "ring" | "dice" | "door" | "works" | "pub" | "counter" | "shoals" | "crew" | "tide" | "trader" | "rocks" | "wreck" | "lot" | "site" | "pickup" | "fishing" | "felling" | "quarry" | "apothecary" | "smithy" | "galley" | "lighthouse" | "gate" | "dealer" | "crate" | "glowcap" | "lapidary" | "townchest" | "garden" | "well" | "finishes" | "bell";
+export type PoiKind = "fountain" | "ship" | "cave" | "landing" | "lair" | "shrine" | "cache" | "camp" | "plot" | "board" | "shop" | "ring" | "dice" | "door" | "works" | "pub" | "counter" | "shoals" | "crew" | "tide" | "trader" | "rocks" | "wreck" | "lot" | "site" | "pickup" | "fishing" | "felling" | "quarry" | "apothecary" | "smithy" | "galley" | "lighthouse" | "gate" | "dealer" | "crate" | "glowcap" | "chartmaker" | "townchest" | "garden" | "well" | "finishes" | "bell";
 
 export interface Poi {
   id: string;

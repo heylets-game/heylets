@@ -2,7 +2,7 @@
 // bigger, what its containers hold, the socket into its room, and the plot it
 // stands on with the bin that raises the shack.
 
-import { HARBOR_PLOTS } from "@gantt-quest/world";
+import { HARBOR_PLOTS } from "@heylets/world";
 import { buyPlot, craftFurnishing, crewFor, fillBin, getCharacter, getHut, refreshHarbor, refreshHut, stashMaterial, stowGear, unstowGear, upgradeHut } from "../db";
 import { announceXp } from "../harbor-xp";
 import { buyFinish, finishesView, setFinish } from "../finishes";

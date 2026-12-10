@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
@@ -12,7 +12,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // hidden hero or one outside the fight too. What an enemy weighs when it picks an attack does not count such heroes:
 // to it they are not there.
 
-const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 3, abilities: ["bash"], items: {} };
 const sturdy = <T extends { hp: number; maxHp: number }>(u: T): T => Object.assign(u, { hp: 900, maxHp: 900 });
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 const hurt = (events: ZoneEvent[], id: string) => events.filter((e) => e.t === "hit" && e.target === id);
@@ -22,7 +22,7 @@ describe("who an enemy's area attack hits", () => {
     let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
     state.aiOff = true;
     sturdy(standHero(state, "ann", at(5, 6), hero));
-    sturdy(standHero(state, "bob", at(6, 6), hero)).conditions.push({ kind: "invisible", rounds: 3 });
+    sturdy(standHero(state, "bob", at(6, 6), hero)).conditions.push({ kind: "unseen", rounds: 3 });
     const archer = enemy(state, "archer", at(9, 6)).id;
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
     const ctx = ctxOf(state);
@@ -95,7 +95,7 @@ describe("what an enemy weighs when it picks an attack", () => {
     for (let seed = 1; seed <= 6; seed++) {
       let state = flatBoard({ rng: seed, start: at(2, 6), options: { party: 2 }, flags: { shareTurns: true } });
       sturdy(standHero(state, "ann", at(3, 6), hero));
-      sturdy(standHero(state, "bob", at(9, 6), hero)).conditions.push({ kind: "invisible", rounds: 9 });
+      sturdy(standHero(state, "bob", at(9, 6), hero)).conditions.push({ kind: "unseen", rounds: 9 });
       const archer = enemy(state, "archer", at(11, 6), "g1", { hp: 900, maxHp: 900 }).id;
       state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
       const events: ZoneEvent[] = [];

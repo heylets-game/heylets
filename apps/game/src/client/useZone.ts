@@ -20,7 +20,7 @@
 // first update only, and they are carried over into every one after.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Emote, EmoteMessage, Vote, ZoneAction, ZoneEvent, ZoneView } from "@gantt-quest/world";
+import type { Emote, EmoteMessage, Vote, ZoneAction, ZoneEvent, ZoneView } from "@heylets/world";
 import { PROFILE } from "./api";
 import { actingHero } from "./party";
 import { emotes } from "./emotes";

@@ -58,7 +58,7 @@ export interface Shelf {
   wares: ShelfWare[];
   /** Said on the shelf when there is nothing on it. */
   empty?: string;
-  /** Something of the keeper's own in place of a row of wares (the Lapidary's bench). */
+  /** Something of the keeper's own in place of a row of wares (the Chartmaker's bench). */
   body?: ReactNode;
 }
 

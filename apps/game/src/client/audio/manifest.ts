@@ -11,7 +11,7 @@
 // A pool of takes is named with `#`, a take number: "sfx/combat/heal_#" is heal_01, heal_02 and so on, and
 // never catches "sfx/combat/heal_fail_01", which belongs to another sound. `*` matches anything but a slash.
 
-import { ABILITIES, ENEMIES, ENEMY_ABILITIES, type EffectKind } from "@gantt-quest/world";
+import { ABILITIES, ENEMIES, ENEMY_ABILITIES, type EffectKind } from "@heylets/world";
 import { slug } from "./select";
 import type { AudioManifest, Follow, MusicByHour, SoundEvent } from "./types";
 

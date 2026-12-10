@@ -9,8 +9,8 @@
 // each thing done.
 
 import { useEffect, useRef, useState } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import { BONEMEAL_PER_BONE, CAN_CAPACITY, CROP_GROW_MS, SEED_PRICE, bedProgress, bedStage, growText, harvestText, type BedStage, type Crop, type GardenBed } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { BONEMEAL_PER_BONE, CAN_CAPACITY, CROP_GROW_MS, SEED_PRICE, bedProgress, bedStage, growText, harvestText, type BedStage, type Crop, type GardenBed } from "@heylets/world";
 import { api } from "./api";
 import { GardenStage, type GardenEffect } from "./render/GardenStage";
 import type { WorldRenderer } from "./render/WorldRenderer";

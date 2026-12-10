@@ -15,7 +15,7 @@
 // The town chest, in the Harbor's square, is the same again: the crew's own
 // store in the chest's place, with its tabs across the top (chest/TownChest.tsx
 // reads it and draws them). A general tab is a grid like any chest's. The
-// materials tab and the lodestones tab are laid out their own way, a place for
+// materials tab and the charters tab are laid out their own way, a place for
 // each thing, and take what is dropped anywhere on them.
 //
 // A trade with a crewmate is a third window of the same screen, in the chest's
@@ -103,20 +103,20 @@ import {
   modEffect,
   modName,
   modSide,
-  stoneName,
-  type Lodestone,
+  charterName,
+  type Charter,
   RESOURCE_KINDS,
   TOWN_STACK_MAX,
   TOWN_TAB_CELLS,
   gearPutProblem,
   stackPutProblem,
   stackSort,
-  stoneItem,
-  stoneKey,
-  stoneOfItem,
+  charterItem,
+  charterKey,
+  charterOfItem,
   statsFrom,
   isTwoHanded,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { api, type ChestView, type Hut, type InventoryItem, type Me } from "./api";
 import { useAct } from "./useAct";
 import { Icon, ItemDetail, ItemTile, TraitBadge, toOwned, type OwnedItem } from "./items";
@@ -125,7 +125,7 @@ import { ThingIcon, furnishingIcon, resourceIcon } from "./thingIcons";
 import { layoutPack, loadSaved, saveSaved, under, type Saved, type Shape, type Spot } from "./ui/packLayout";
 import { DollChart, type ChartSlot } from "./ui/DollChart";
 import { SplitPrompt, StackIcon, stackName, toStacks, type Stack } from "./ui/Slots";
-import { ITEM_ICON, STONE_ICON } from "./zone/actionIcons";
+import { ITEM_ICON, CHARTER_ICON } from "./zone/actionIcons";
 import { uiZoom } from "./uiScale";
 import { useMovable } from "./DragPanel";
 import { BrassCorners } from "./ui/BrassCorners";
@@ -204,17 +204,17 @@ type Held = { stack: Stack; from: Zone | "worn" };
 type Verdict = "ok" | "swap" | "bad";
 /** Said when a potion or a flask is sent toward a chest or the trade table. */
 const STAYS_IN_PACK = "Potions, flasks and bombs stay in your pack: they cannot be stowed or traded yet.";
-const STONES_STAY = "Charters are not stowed at home or traded hand to hand: the town chest, in the square, takes them, and the whole crew shares it.";
-/** A stack that can be split, and so moved in part: a material's, or (at the town chest) lodestones'. */
+const CHARTERS_STAY = "Charters are not stowed at home or traded hand to hand: the town chest, in the square, takes them, and the whole crew shares it.";
+/** A stack that can be split, and so moved in part: a material's, or (at the town chest) charters'. */
 type Splittable = Extract<Stack, { t: "mat" | "stone" }>;
-/** What a stack is counted under on either side: a material's kind, or a lodestone's kind as an item. Gear is not counted. */
-const countKey = (s: Stack): string => (s.t === "mat" ? s.kind : s.t === "stone" ? stoneItem(s.stone) : s.t === "use" ? s.kind : "");
+/** What a stack is counted under on either side: a material's kind, or a charter's kind as an item. Gear is not counted. */
+const countKey = (s: Stack): string => (s.t === "mat" ? s.kind : s.t === "stone" ? charterItem(s.stone) : s.t === "use" ? s.kind : "");
 /** The first stack of a kind of thing, which is where it lies when it first arrives. */
-const firstKey = (s: Splittable): string => (s.t === "mat" ? `mat:${s.kind}:0` : `stone:${stoneKey(s.stone)}:0`);
+const firstKey = (s: Splittable): string => (s.t === "mat" ? `mat:${s.kind}:0` : `stone:${charterKey(s.stone)}:0`);
 /** Where a tab of the town chest keeps how its things lie, beside the chests of the hut (which are numbered from 1). */
 const TOWN_SIDE = 1_000_000;
-/** The lodestones tab's shelves: what a stone that carries so many is called. */
-const STONE_SHELVES = ["Blank", "Faded", "Fine", "Sealed"];
+/** The charters tab's shelves: what a stone that carries so many is called. */
+const CHARTER_SHELVES = ["Blank", "Faded", "Fine", "Sealed"];
 /** A decoration kept in a chest lies on its grid too, a square each. */
 const decorKey = (id: number) => `decor:${id}`;
 
@@ -243,7 +243,7 @@ export interface OpenTown {
   /** A piece of gear from the pack into this tab, or out of the chest into the pack. */
   stow(itemId: number): Promise<unknown>;
   unstow(itemId: number): Promise<unknown>;
-  /** So many of a kind of stack (a material, a lodestone as an item) from the pack into this tab, or out of it. */
+  /** So many of a kind of stack (a material, a charter as an item) from the pack into this tab, or out of it. */
   put(kind: string, qty: number): Promise<unknown>;
   take(kind: string, qty: number): Promise<unknown>;
   onClose(): void;
@@ -279,14 +279,14 @@ export interface Usable {
 }
 
 /**
- * On the atlas: the one slot of the place picked, which a lodestone from the bag is put into. The slot itself
+ * On the atlas: the one slot of the place picked, which a charter from the bag is put into. The slot itself
  * is the atlas's (any element marked `data-stone-slot`): a stone dragged out of the bag and let go over it, or
  * picked up and clicked onto it, goes in. Nothing is spent until the crew sets out.
  */
-export interface StoneSlot {
-  put(stone: Lodestone): void;
+export interface CharterSlot {
+  put(stone: Charter): void;
   /** Why a stone cannot go in just now (no place picked, its map already made), if it cannot. */
-  blocked(stone: Lodestone): string | undefined;
+  blocked(stone: Charter): string | undefined;
 }
 
 interface Props {
@@ -295,8 +295,8 @@ interface Props {
   onClose(): void;
   /** Open the logbook, from a button under the hero's name. No button without it. */
   onLogbook?(): void;
-  /** On the atlas: a lodestone can be put from here into the slot of the place picked. */
-  stones?: StoneSlot;
+  /** On the atlas: a charter can be put from here into the slot of the place picked. */
+  stones?: CharterSlot;
   /** Opened on a map: gear can be changed, but the catch stays at home. */
   onIsland?: boolean;
   /** A chest of the hut, open beside the bag. `refresh` must re-read the hut as well. */
@@ -327,7 +327,7 @@ interface Props {
  * One grid of squares with things lying on it at their own size: the pack, or a chest.
  * It reports the square under the pointer and what is done to each thing; the screen decides what that means.
  */
-function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, held, target, lockedOf, onCell, onSetDown, onHover, onPress, onPick, onQuick, onSplit, splitStones = false, onDecor, pickedDecor }: {
+function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, held, target, lockedOf, onCell, onSetDown, onHover, onPress, onPick, onQuick, onSplit, splitCharters = false, onDecor, pickedDecor }: {
   /** "theirs" is the other player's side of a trade: there to be looked at, not handled. */
   zone: Zone | "theirs";
   name: string;
@@ -350,8 +350,8 @@ function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, he
   onPick(s: Stack, e: Point): void;
   onQuick(s: Stack): void;
   onSplit?(s: Splittable, at: { x: number; y: number }): void;
-  /** Whether lodestones can be split here too (at the town chest), and not only materials. */
-  splitStones?: boolean;
+  /** Whether charters can be split here too (at the town chest), and not only materials. */
+  splitCharters?: boolean;
   onDecor?(id: number): void;
   pickedDecor?: number | null;
 }) {
@@ -401,7 +401,7 @@ function PackGrid({ zone, name, u, rows, baseRows, stacks, decor = [], spots, he
               else onPick(s, e);
             }}
             onContextMenu={(e: ReactMouseEvent) => {
-              if (held || !onSplit || !(s.t === "mat" || (s.t === "stone" && splitStones))) return;
+              if (held || !onSplit || !(s.t === "mat" || (s.t === "stone" && splitCharters))) return;
               e.preventDefault();
               e.stopPropagation();
               onSplit(s, { x: e.clientX, y: e.clientY });
@@ -491,19 +491,19 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const partyGive = useRef<(to: string, s: Stack) => void>(() => {});
   partyGive.current = (to, s) => void partyMove(me.player.id, to, thingOf(s));
   /** The atlas's slot as it is now, for the handlers that outlive a render. */
-  const stoneSlot = useRef(stones);
-  stoneSlot.current = stones;
-  /** Put a lodestone into the atlas's slot, or say why it will not go. True if it went. */
-  const putStone = (stone: Lodestone): boolean => {
-    const slot = stoneSlot.current;
+  const charterSlot = useRef(stones);
+  charterSlot.current = stones;
+  /** Put a charter into the atlas's slot, or say why it will not go. True if it went. */
+  const putCharter = (stone: Charter): boolean => {
+    const slot = charterSlot.current;
     if (!slot) return false;
     const why = slot.blocked(stone);
     if (why) setRefused(why);
     else slot.put(stone);
     return !why;
   };
-  const stonePut = useRef(putStone);
-  stonePut.current = putStone;
+  const charterPut = useRef(putCharter);
+  charterPut.current = putCharter;
   const c = me.character!;
   const { busy, error, act } = useAct(refresh);
   const [catchOpen, setCatchOpen] = useState(false);
@@ -537,7 +537,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const [addPiece, setAddPiece] = useState("");
   /** Moves between the bag and a chest that are still on their way to the server: where each thing is shown meanwhile. */
   const [gearAt, setGearAt] = useState<Map<number, { item: OwnedItem; to: Zone; box: number; op: number }>>(() => new Map());
-  /** The same for stacks (materials, and lodestones at the town chest), by what they are counted under: how many of a kind are shown on each side while a move of them is under way. */
+  /** The same for stacks (materials, and charters at the town chest), by what they are counted under: how many of a kind are shown on each side while a move of them is under way. */
   const [matAt, setMatAt] = useState<Map<string, { pack: number; chest: number; box: number; op: number }>>(() => new Map());
   /** Gear put on or taken off whose answer is still to come: each is shown as made meanwhile (wearAhead.ts). */
   const [wearing, setWearing] = useState<WearChange[]>([]);
@@ -581,25 +581,25 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     for (const [k, n] of Object.entries(trade?.mine.resources ?? {}) as [ResourceKind, number][]) out[k] = Math.max(0, (out[k] ?? 0) - n);
     return out;
   }, [me.materials, matAt, trade?.mine.resources]);
-  /** The lodestones in the pack as they are shown: the server's list, with the moves to and from the town chest already made. */
-  const packStones = useMemo(() => {
-    const listed = me.lodestones ?? [];
-    const moving = [...matAt].filter(([k]) => stackSort(k) === "lodestone");
+  /** The charters in the pack as they are shown: the server's list, with the moves to and from the town chest already made. */
+  const packCharters = useMemo(() => {
+    const listed = me.charters ?? [];
+    const moving = [...matAt].filter(([k]) => stackSort(k) === "charter");
     if (moving.length === 0) return listed;
-    const out = listed.map((h) => ({ ...h, qty: matAt.get(stoneItem(h.stone))?.pack ?? h.qty }));
-    for (const [k, m] of moving) if (!listed.some((h) => stoneItem(h.stone) === k)) out.push({ stone: stoneOfItem(k)!, qty: m.pack });
+    const out = listed.map((h) => ({ ...h, qty: matAt.get(charterItem(h.stone))?.pack ?? h.qty }));
+    for (const [k, m] of moving) if (!listed.some((h) => charterItem(h.stone) === k)) out.push({ stone: charterOfItem(k)!, qty: m.pack });
     return out.filter((h) => h.qty > 0);
-  }, [me.lodestones, matAt]);
+  }, [me.charters, matAt]);
   /** How many of each stack the pack holds, by what it is counted under. */
-  const packHeld = useMemo(() => ({ ...(packMats as Record<string, number>), ...Object.fromEntries(packStones.map((h) => [stoneItem(h.stone), h.qty])) }), [packMats, packStones]);
-  const stacks = useMemo(() => toStacks(packGear, packMats, me.consumables, packStones), [packGear, packMats, me.consumables, packStones]);
+  const packHeld = useMemo(() => ({ ...(packMats as Record<string, number>), ...Object.fromEntries(packCharters.map((h) => [charterItem(h.stone), h.qty])) }), [packMats, packCharters]);
+  const stacks = useMemo(() => toStacks(packGear, packMats, me.consumables, packCharters), [packGear, packMats, me.consumables, packCharters]);
   const shapes = useMemo(() => stacks.map(shapeOf), [stacks]);
   const layout = useMemo(() => layoutPack(shapes, saved), [shapes, saved]);
   const wornStacks = [...worn.values()].map((item): Stack => ({ t: "gear", key: `gear:${item.id}`, item }));
 
   // ---- the grid beside the pack: a chest's, when one is open, or your side of a trade ----
   const box = chest?.box ?? null;
-  /** The tab of the town chest that is open, and whether it is a grid of squares (the materials and lodestones tabs are laid out their own way). */
+  /** The tab of the town chest that is open, and whether it is a grid of squares (the materials and charters tabs are laid out their own way). */
   const tab = town?.tab ?? null;
   const gridded = !tab || tab.kind === "general";
   const boxId = box?.id ?? (tab ? TOWN_SIDE + tab.id : null);
@@ -607,7 +607,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   /** Which grid is open beside the pack, for remembering where things lie in it: a chest's id, or -1 for the trade table. */
   const sideId = boxId ?? (trade ? -1 : null);
   const sideOpen = sideId !== null;
-  /** The stacks in this chest, by what they are counted under: its materials, and in the town chest its lodestones. */
+  /** The stacks in this chest, by what they are counted under: its materials, and in the town chest its charters. */
   const kept = useMemo(() => {
     const out: Record<string, number> = {};
     if (trade) return { ...trade.mine.resources } as Record<string, number>;
@@ -625,11 +625,11 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       : (own?.stowed ?? []).filter((g) => g.containerId === boxId).map((g) => toOwned({ ...g, id: g.itemId, equipped: 0 } as unknown as InventoryItem));
     const gear = listed.filter((i) => gearAt.get(i.id)?.to !== "pack");
     for (const g of gearAt.values()) if (g.to === "chest" && g.box === boxId && !listed.some((i) => i.id === g.item.id)) gear.push(g.item);
-    const keptStones = Object.entries(kept).flatMap(([k, qty]) => {
-      const stone = qty > 0 ? stoneOfItem(k) : null;
+    const keptCharters = Object.entries(kept).flatMap(([k, qty]) => {
+      const stone = qty > 0 ? charterOfItem(k) : null;
       return stone ? [{ stone, qty }] : [];
     });
-    return toStacks(gear, kept as Resources, {}, keptStones);
+    return toStacks(gear, kept as Resources, {}, keptCharters);
   }, [own, tab, boxId, kept, gearAt, trade?.mine.items, items]);
   const inside = useMemo(() => (boxId === null ? [] : (chest?.furnishings ?? []).filter((f) => f.inId === boxId)), [chest?.furnishings, boxId]);
   const looseDecor = boxId === null ? [] : (chest?.furnishings ?? []).filter((f) => f.q === null && f.inId === null && f.id !== boxId && !FURNISHINGS[f.defId]?.storage);
@@ -657,13 +657,13 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     if (theirShapes.some((s) => !theirSaved[s.key])) setTheirSaved(Object.fromEntries(theirLayout.spots));
   }, [theirShapes, theirSaved, theirLayout]);
 
-  /** What stays in the pack it is in: what there is to drink or throw, always; lodestones, anywhere but at the town chest. */
+  /** What stays in the pack it is in: what there is to drink or throw, always; charters, anywhere but at the town chest. */
   const fixed = (s: Stack) => s.t === "use" || (s.t === "stone" && !tab);
   /** Whether a thing (or `n` of a stack) fits in the chest by the count of its squares. */
   const fitsIn = (s: Stack, n = s.t === "gear" ? 1 : s.qty) => !fixed(s) && (s.t === "gear" ? itemCells(s.item) : addedSlots(kept[countKey(s)] ?? 0, n)) <= chestFree;
   /** Why a thing (or `n` of a stack) cannot go into what is open beside the pack, or null. The town chest's tabs each take their own. */
   const inProblem = (s: Stack, n = s.t === "gear" ? 1 : s.qty): string | null =>
-    fixed(s) ? (s.t === "stone" ? STONES_STAY : STAYS_IN_PACK)
+    fixed(s) ? (s.t === "stone" ? CHARTERS_STAY : STAYS_IN_PACK)
     : tab ? (s.t === "gear" ? gearPutProblem(tab.kind, chestUsed, itemCells(s.item)) : stackPutProblem(tab.kind, chestUsed, kept, countKey(s), n))
     : fitsIn(s, n) ? null
     : trade ? "That is more than fits on the table."
@@ -689,7 +689,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   };
   /** Across between the pack and the open chest: `to` is the side it goes to. */
   const moveTo = (to: Zone, s: Stack, n = s.t === "gear" ? 1 : s.qty) => {
-    if (fixed(s)) return setRefused(s.t === "stone" ? STONES_STAY : STAYS_IN_PACK);
+    if (fixed(s)) return setRefused(s.t === "stone" ? CHARTERS_STAY : STAYS_IN_PACK);
     if (trade) {
       // Onto your side of the table, or back off it: nothing leaves the pack for real until the trade is settled.
       if (to === "chest" && !fitsIn(s, n)) return setRefused("That is more than fits on the table.");
@@ -868,8 +868,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         partyGive.current(under.closest<HTMLElement>("[data-party-drop]")!.dataset.partyDrop!, p.stack);
         setHeld(null);
       } else {
-        // A lodestone let go over the slot of a place on the atlas goes into it.
-        if (p.stack.t === "stone" && under?.closest("[data-stone-slot]")) stonePut.current(p.stack.stone);
+        // A charter let go over the slot of a place on the atlas goes into it.
+        if (p.stack.t === "stone" && under?.closest("[data-stone-slot]")) charterPut.current(p.stack.stone);
         setHeld(null);
       }
       // The release would otherwise count as a click on whatever is under it.
@@ -890,7 +890,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       else if (chest) chest.onClose();
       else onClose();
     };
-    // A lodestone picked up (not dragged) and then clicked onto the atlas's slot goes into it, too.
+    // A charter picked up (not dragged) and then clicked onto the atlas's slot goes into it, too.
     const click = (e: MouseEvent) => {
       // Something picked up out of the pack and clicked onto a party member's box goes to them.
       const box = held?.from === "pack" && e.target instanceof Element ? e.target.closest<HTMLElement>("[data-party-drop]") : null;
@@ -904,7 +904,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
       if (held?.stack.t !== "stone" || !(e.target instanceof Element) || !e.target.closest("[data-stone-slot]")) return;
       e.stopPropagation();
       e.preventDefault();
-      stonePut.current(held.stack.stone);
+      charterPut.current(held.stack.stone);
       setHeld(null);
     };
     addEventListener("pointermove", move);
@@ -1184,8 +1184,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const holding = held?.stack.t === "gear" && held.from === "pack" ? held.stack.item : null;
   /** A potion or a flask in hand, and why it cannot be used from here just now (if this is a map at all). */
   const holdingUse = held?.stack.t === "use" ? held.stack : null;
-  const holdingStone = held?.stack.t === "stone" ? held.stack : null;
-  const stoneBlocked = holdingStone && stones ? stones.blocked(holdingStone.stone) : undefined;
+  const holdingCharter = held?.stack.t === "stone" ? held.stack : null;
+  const charterBlocked = holdingCharter && stones ? stones.blocked(holdingCharter.stone) : undefined;
   const useBlocked = holdingUse && usable ? usable.blocked(holdingUse.kind) : undefined;
   const picked = inside.find((f) => f.id === pickedDecor) ?? null;
 
@@ -1194,7 +1194,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
     partyHover.stack.t === "gear"
       ? <ItemDetail item={partyHover.stack.item} current={null} equipped={false} classId={partyHover.pack.classId} level={partyHover.pack.level} />
       : partyHover.stack.t === "stone"
-      ? <LodestoneDetail stone={partyHover.stack.stone} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
+      ? <CharterDetail stone={partyHover.stack.stone} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
       : partyHover.stack.t === "use"
       ? <ConsumableDetail kind={partyHover.stack.kind} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
       : <MaterialDetail kind={partyHover.stack.kind} total={partyHover.stack.total} where="party" who={partyHover.pack.name} />
@@ -1372,7 +1372,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 // Shift-click: straight out into the pack.
                 onQuick={(s) => moveOut(s)}
                 onSplit={(s, at) => setSplit({ stack: s, into: false, at })}
-                splitStones
+                splitCharters
               />
             </div>
           ) : (
@@ -1383,18 +1383,18 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                   {RESOURCE_KINDS.map((k) => townPlace(`mat:${k}:0`, label("resource", k), <ThingIcon icon={resourceIcon(k)} size={Math.round(CU * 0.9)} />, kept[k] ?? 0))}
                 </div>
               ) : (
-                STONE_SHELVES.map((shelf, n) => {
+                CHARTER_SHELVES.map((shelf, n) => {
                   const here = Object.entries(kept).flatMap(([k, qty]) => {
-                    const stone = qty > 0 ? stoneOfItem(k) : null;
+                    const stone = qty > 0 ? charterOfItem(k) : null;
                     return stone && stone.length === n ? [{ stone, qty }] : [];
-                  }).sort((a, b) => stoneKey(a.stone).localeCompare(stoneKey(b.stone)));
+                  }).sort((a, b) => charterKey(a.stone).localeCompare(charterKey(b.stone)));
                   return (
                     <section key={shelf} className="town-shelf">
                       <h3>{shelf} <span className="muted">· {n === 0 ? "says nothing" : n === 1 ? "says one thing" : `says ${n} things`}</span></h3>
                       <div className="town-places">
                         {here.length === 0
                           ? <span className="muted town-none">None kept.</span>
-                          : here.map((h) => townPlace(`stone:${stoneKey(h.stone)}:0`, h.stone.length ? h.stone.map((id) => modName(id)).join(", ") : "Blank", <Icon name={STONE_ICON(n).name} color={STONE_ICON(n).color} size={Math.round(CU * 0.9)} />, h.qty))}
+                          : here.map((h) => townPlace(`stone:${charterKey(h.stone)}:0`, h.stone.length ? h.stone.map((id) => modName(id)).join(", ") : "Blank", <Icon name={CHARTER_ICON(n).name} color={CHARTER_ICON(n).color} size={Math.round(CU * 0.9)} />, h.qty))}
                       </div>
                     </section>
                   );
@@ -1499,13 +1499,13 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 ? <button className="small primary" disabled={!!useBlocked} title={useBlocked ?? "Take it in hand: the bag closes, and you click where it goes"} onClick={() => { setHeld(null); usable.use(holdingUse.kind); }}>Use</button>
                 : <span className="muted">Used on a map</span>}
             </>
-          ) : holdingStone ? (
+          ) : holdingCharter ? (
             <>
-              <strong className="bag-who">{stoneName(holdingStone.stone)}</strong>
-              <span className="muted">× {holdingStone.total}</span>
+              <strong className="bag-who">{charterName(holdingCharter.stone)}</strong>
+              <span className="muted">× {holdingCharter.total}</span>
               <span className="spacer" />
               {stones
-                ? <button className="small primary" disabled={!!stoneBlocked} title={stoneBlocked ?? "Into the slot of the place picked. Or drop it there yourself."} onClick={() => { setHeld(null); putStone(holdingStone.stone); }}>Put in the slot</button>
+                ? <button className="small primary" disabled={!!charterBlocked} title={charterBlocked ?? "Into the slot of the place picked. Or drop it there yourself."} onClick={() => { setHeld(null); putCharter(holdingCharter.stone); }}>Put in the slot</button>
                 : <span className="muted">For a place's slot, on the atlas</span>}
             </>
           ) : (
@@ -1543,12 +1543,12 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 if (usable && !usable.blocked(s.kind)) usable.use(s.kind);
               } else if (s.t === "stone" && stones) {
                 // On the atlas, straight into the slot of the place picked.
-                putStone(s.stone);
+                putCharter(s.stone);
               } else if (sideOpen) moveIn(s);
               else if (s.t === "gear" && !equipProblem(s.item, c.class_id, c.level)) void equip(s.item.id);
             }}
             onSplit={sideOpen ? (s, at) => setSplit({ stack: s, into: true, at }) : undefined}
-            splitStones={!!tab}
+            splitCharters={!!tab}
           />
         </div>
 
@@ -1576,7 +1576,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
             {shown.t === "gear"
               ? <ItemDetail item={shown.item} current={worn.get(shown.item.slot) ?? null} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
               : shown.t === "stone"
-              ? <LodestoneDetail stone={shown.stone} total={shown.total} inChest={look.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (look.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
+              ? <CharterDetail stone={shown.stone} total={shown.total} inChest={look.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (look.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
               : shown.t === "use"
               ? <ConsumableDetail kind={shown.kind} total={shown.total} how={usable ? (usable.blocked(shown.kind) ?? "Shift-click to take it in hand, then click where it goes.") : "Used on a map: thrown, or drunk."} />
               : <MaterialDetail kind={shown.kind} total={shown.total} where={look.zone === "theirs" ? "theirs" : look.zone === "chest" ? (trade ? "offer" : tab ? "town" : "chest") : tab ? "at-town" : "pack"} />}
@@ -1630,15 +1630,15 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   );
 }
 
-/** What a lodestone carries, how many there are, and what it is for. */
-function LodestoneDetail({ stone, total, how, inChest = false, who }: { stone: Lodestone; total: number; how?: string; inChest?: boolean; /** Another hero of the party who carries it (PartyBags.tsx). */ who?: string }) {
-  const icon = STONE_ICON(stone.length);
+/** What a charter carries, how many there are, and what it is for. */
+function CharterDetail({ stone, total, how, inChest = false, who }: { stone: Charter; total: number; how?: string; inChest?: boolean; /** Another hero of the party who carries it (PartyBags.tsx). */ who?: string }) {
+  const icon = CHARTER_ICON(stone.length);
   return (
     <div className="mat-detail">
       <div className="detail-head">
         <span className="detail-icon" style={{ borderColor: "var(--line)" }}><Icon name={icon.name} color={icon.color} size={54} /></span>
         <div>
-          <strong>{stoneName(stone)}</strong>
+          <strong>{charterName(stone)}</strong>
           <div><span className="tag" style={{ marginLeft: 0 }}>for the atlas</span></div>
         </div>
       </div>

@@ -17,7 +17,7 @@
 import { HUT_TIERS, type ResourceKind, type Resources } from "./hut";
 import { makeRng, seedFromString } from "./rng";
 import { HARBOR_GARDEN_SPOTS, HARBOR_PLOTS, HARBOR_PLOT_FACING } from "./harbor";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 
 /** How many beds a garden has, by the tier of the hut it belongs to: a Shack's two, a Cottage's three, a Lodge's four. */
 export const GARDEN_BEDS: Record<number, number> = { 1: 2, 2: 3, 3: 4 };

@@ -73,9 +73,9 @@ The summary is the release's voice on the Harbor's notice board, so it reads lik
 ## Before you commit a game change
 
 - Try it in the browser in local dev first (reload, a second player with `?p=2`, a phone-sized window), and list what you checked in the PR.
-- Run `pnpm --filter @gantt-quest/game typecheck` (and the same for `@gantt-quest/world` if you touched the rules).
+- Run `pnpm --filter @heylets/game typecheck` (and the same for `@heylets/world` if you touched the rules).
 - **Run the tests only when you are about to open a PR, push to a PR that is open, or deploy**: then
-  `pnpm --filter @gantt-quest/game test`, and the same for `@gantt-quest/world` if you touched the rules. Not after each
+  `pnpm --filter @heylets/game test`, and the same for `@heylets/world` if you touched the rules. Not after each
   change or before each commit: the suites are slow, and several sessions often run on the same machine at once.
 - `apps/game/wrangler.jsonc` is local and gitignored. CI writes it from the `WRANGLER_GAME_CONFIG` secret, so a new binding, variable or Durable Object also needs that secret updated by the repo owner before it deploys.
 - Pushing a `game-v*` tag deploys to production with no approval step. Do not push one unless you were asked to release.

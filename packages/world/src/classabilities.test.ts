@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { STARTING_STATS } from "@gantt-quest/core";
+import { STARTING_STATS } from "@heylets/core";
 import { ABILITY_POOLS, ABILITY_SLOTS, abilitySlotError, classAbilitiesOf, filledLoadout, parseAbilityLoadout, withAbilityInSlot, withClassAbilities, type AbilityPools } from "./classabilities";
 import { ABILITIES, HERO_CLASSES } from "./content";
 import { TACTICS } from "./zone/kit";
@@ -8,7 +8,7 @@ import { zoneHero } from "./zone/zone";
 
 // The rules are tried on a made-up pool, so the real ones can change without these tests changing.
 const pools: AbilityPools = {
-  qa_paladin: [
+  paladin: [
     { id: "bash", level: 1 },
     { id: "cleave", level: 1 },
     { id: "flail_strike", level: 1 },
@@ -33,14 +33,14 @@ describe("class ability pools", () => {
 
 describe("filledLoadout", () => {
   it("fills an empty loadout with the first opened abilities in the pool", () => {
-    expect(filledLoadout("qa_paladin", 1, [], pools)).toEqual(["bash", "cleave", "flail_strike"]);
+    expect(filledLoadout("paladin", 1, [], pools)).toEqual(["bash", "cleave", "flail_strike"]);
   });
   it("keeps what is slotted where it is and does not slot anything twice", () => {
-    expect(filledLoadout("qa_paladin", 1, [null, "bash", null], pools)).toEqual(["cleave", "bash", "flail_strike"]);
-    expect(filledLoadout("qa_paladin", 1, ["flail_strike", "bash", "cleave"], pools)).toEqual(["flail_strike", "bash", "cleave"]);
+    expect(filledLoadout("paladin", 1, [null, "bash", null], pools)).toEqual(["cleave", "bash", "flail_strike"]);
+    expect(filledLoadout("paladin", 1, ["flail_strike", "bash", "cleave"], pools)).toEqual(["flail_strike", "bash", "cleave"]);
   });
   it("only fills from what the hero's level has opened, leaving the rest empty", () => {
-    expect(filledLoadout("qa_paladin", 1, ["bash", "cleave", null], { qa_paladin: pools.qa_paladin.filter((e) => e.id !== "flail_strike") })).toEqual(["bash", "cleave", null]);
+    expect(filledLoadout("paladin", 1, ["bash", "cleave", null], { paladin: pools.paladin.filter((e) => e.id !== "flail_strike") })).toEqual(["bash", "cleave", null]);
     expect(filledLoadout("nobody", 1, [])).toEqual([null, null, null]);
   });
   it("fills every slot for every class's new hero", () => {
@@ -64,15 +64,15 @@ describe("parseAbilityLoadout", () => {
 
 describe("abilitySlotError", () => {
   it("allows a pool ability the hero's level reaches, and emptying a slot", () => {
-    expect(abilitySlotError("qa_paladin", 1, 0, "bash", pools)).toBeNull();
-    expect(abilitySlotError("qa_paladin", 1, 2, null, pools)).toBeNull();
+    expect(abilitySlotError("paladin", 1, 0, "bash", pools)).toBeNull();
+    expect(abilitySlotError("paladin", 1, 2, null, pools)).toBeNull();
   });
   it("refuses another class's ability, a bad slot, and one not yet opened", () => {
-    expect(abilitySlotError("devops_mage", 9, 0, "bash", pools)).toMatch(/class's abilities/);
-    expect(abilitySlotError("qa_paladin", 1, 3, "bash", pools)).toMatch(/no such slot/);
-    expect(abilitySlotError("qa_paladin", 1, -1, "bash", pools)).toMatch(/no such slot/);
-    expect(abilitySlotError("qa_paladin", 1, 0, "block", pools)).toMatch(/level 5/);
-    expect(abilitySlotError("qa_paladin", 5, 0, "block", pools)).toBeNull();
+    expect(abilitySlotError("mage", 9, 0, "bash", pools)).toMatch(/class's abilities/);
+    expect(abilitySlotError("paladin", 1, 3, "bash", pools)).toMatch(/no such slot/);
+    expect(abilitySlotError("paladin", 1, -1, "bash", pools)).toMatch(/no such slot/);
+    expect(abilitySlotError("paladin", 1, 0, "block", pools)).toMatch(/level 5/);
+    expect(abilitySlotError("paladin", 5, 0, "block", pools)).toBeNull();
   });
 });
 
@@ -94,14 +94,14 @@ describe("withAbilityInSlot", () => {
 
 describe("classAbilitiesOf", () => {
   it("gives the slotted abilities the hero's level has opened, in slot order", () => {
-    expect(classAbilitiesOf("qa_paladin", 1, ["cleave", null, "bash"], pools)).toEqual(["cleave", "bash"]);
-    expect(classAbilitiesOf("qa_paladin", 1, ["bash", "block", null], pools)).toEqual(["bash"]);
-    expect(classAbilitiesOf("qa_paladin", 5, ["bash", "block", null], pools)).toEqual(["bash", "block"]);
+    expect(classAbilitiesOf("paladin", 1, ["cleave", null, "bash"], pools)).toEqual(["cleave", "bash"]);
+    expect(classAbilitiesOf("paladin", 1, ["bash", "block", null], pools)).toEqual(["bash"]);
+    expect(classAbilitiesOf("paladin", 5, ["bash", "block", null], pools)).toEqual(["bash", "block"]);
   });
   it("ignores another class's picks, repeats and nothing at all", () => {
-    expect(classAbilitiesOf("devops_mage", 9, ["bash", null, null], pools)).toEqual([]);
-    expect(classAbilitiesOf("qa_paladin", 1, ["bash", "bash", "bash"], pools)).toEqual(["bash"]);
-    expect(classAbilitiesOf("qa_paladin", 1, undefined, pools)).toEqual([]);
+    expect(classAbilitiesOf("mage", 9, ["bash", null, null], pools)).toEqual([]);
+    expect(classAbilitiesOf("paladin", 1, ["bash", "bash", "bash"], pools)).toEqual(["bash"]);
+    expect(classAbilitiesOf("paladin", 1, undefined, pools)).toEqual([]);
   });
 });
 
@@ -114,17 +114,17 @@ describe("withClassAbilities", () => {
 
 describe("a hero's loadout, as they go into a fight", () => {
   // The real Paladin pool, lent an entry for these tests and given back after.
-  let saved: typeof ABILITY_POOLS.qa_paladin;
+  let saved: typeof ABILITY_POOLS.paladin;
   beforeEach(() => {
-    saved = ABILITY_POOLS.qa_paladin;
-    ABILITY_POOLS.qa_paladin = [{ id: "cleave", level: 1 }, { id: "flail_strike", level: 4 }];
+    saved = ABILITY_POOLS.paladin;
+    ABILITY_POOLS.paladin = [{ id: "cleave", level: 1 }, { id: "flail_strike", level: 4 }];
   });
   afterEach(() => {
-    ABILITY_POOLS.qa_paladin = saved;
+    ABILITY_POOLS.paladin = saved;
   });
 
   const sheet = (level: number, abilityLoadout: (string | null)[]): HeroSheet => ({
-    id: "ann", name: "Ann", classId: "qa_paladin", level, base: STARTING_STATS.qa_paladin, bonus: {}, weapon: "mace", abilityLoadout,
+    id: "ann", name: "Ann", classId: "paladin", level, base: STARTING_STATS.paladin, bonus: {}, weapon: "mace", abilityLoadout,
   });
 
   it("takes what the level has opened into a zone, in slot order", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GRID, at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
-import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
 import { leapRisk, strikeReaches } from "./behaviours";
@@ -18,7 +18,7 @@ function setUp(wolfAt: HexPos, annAt = at(5, 6)) {
   let state = board();
   state.aiOff = true;
   Object.assign(
-    standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, abilities: ["bash", "block"], items: {} }),
+    standHero(state, "ann", annAt, { classId: "paladin", level: 1, abilities: ["bash", "block"], items: {} }),
     { hp: 900, maxHp: 900 },
   );
   const wolf = enemy(state, "wolf", wolfAt);

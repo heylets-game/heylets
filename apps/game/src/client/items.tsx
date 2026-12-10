@@ -3,7 +3,7 @@
 // the market stall.
 
 import type { DragEvent, ReactNode } from "react";
-import type { StatKey } from "@gantt-quest/core";
+import type { StatKey } from "@heylets/core";
 import {
   abilityStats,
   ABILITIES,
@@ -25,7 +25,7 @@ import {
   type ItemDef,
   gearVerdict,
   type GearVerdict,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import type { InventoryItem } from "./api";
 import { itemArtUrl } from "./itemArt";
 import { voxelIconUrl } from "./ui/voxel";

@@ -16,7 +16,7 @@
 //   healing potion or a torch. No XP. A stand-in's blow pays the player who
 //   plays it; a crate burnt by a fire no player's hero started pays nobody.
 
-import { posKey, type HexPos } from "@gantt-quest/core";
+import { posKey, type HexPos } from "@heylets/core";
 import type { ResourceKind, Resources } from "../hut";
 import type { Poi } from "../map";
 import type { Ctx } from "./engine";

@@ -17,7 +17,7 @@
 // A party is at most PARTY_MOST heroes, the one being played among them. A party
 // already bigger than that (from before the limit) brings only its oldest along.
 
-import { MAX_CREW, PARTY_MOST } from "@gantt-quest/world";
+import { MAX_CREW, PARTY_MOST } from "@heylets/world";
 import { crewFor, joinCrew, refreshHarbor, type Env } from "./db";
 import { currentCrewSql } from "./db/rows";
 import { onAZone } from "./zones";

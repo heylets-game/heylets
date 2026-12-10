@@ -3,7 +3,7 @@
 // and the logs a felled tree gives (felling.ts) resolve through rollCheck. A
 // fight on the tiles rolls its own dice (zone/rules.ts).
 
-import type { StatKey } from "@gantt-quest/core";
+import type { StatKey } from "@heylets/core";
 import type { Rng } from "./rng";
 
 export interface CheckResult {

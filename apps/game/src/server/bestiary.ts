@@ -5,7 +5,7 @@
 // (players.user_id; a hero with no account is a book of their own), so every hero of an account reads the same book,
 // and it goes with the heroes when a guest's are moved into an account (auth.ts onLinkAccount).
 
-import { ENEMIES, type BestiaryMark, type BestiaryRecord } from "@gantt-quest/world";
+import { ENEMIES, type BestiaryMark, type BestiaryRecord } from "@heylets/world";
 
 /** The statements that write a step's marks down: one a mark, under the hero it names. A hero the players table does not have writes nothing. */
 export function bestiaryStatements(db: D1Database, marks: readonly BestiaryMark[], now = Date.now()): D1PreparedStatement[] {

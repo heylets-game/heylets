@@ -8,7 +8,7 @@ import type { ZoneEvent } from "./types";
 // Out of a fight, no condition takes hold but Lucky, and the abilities for the user or an ally (onlyInFights) wait
 // for one. A blow that starts a fight is part of it: what it leaves takes hold.
 
-const kit = (abilities: string[]) => ({ classId: "qa_paladin", level: 1, abilities, items: {} });
+const kit = (abilities: string[]) => ({ classId: "paladin", level: 1, abilities, items: {} });
 
 function calm(abilities: string[]) {
   const state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 2 } });

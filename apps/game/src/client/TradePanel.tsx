@@ -17,7 +17,7 @@
 // itself, but the server decides.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { itemCells, sideIsEmpty, sideProblem, tradeRoomProblem, type TradeSide } from "@gantt-quest/world";
+import { itemCells, sideIsEmpty, sideProblem, tradeRoomProblem, type TradeSide } from "@heylets/world";
 import type { TradeList, TradeOutcome, TradeView } from "../server/trade";
 import { api, type Me } from "./api";
 import { InventoryScreen } from "./InventoryScreen";

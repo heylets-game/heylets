@@ -274,7 +274,7 @@ describe("built-in sounds", () => {
     }
     expect(covered(soundName.heal("Mend"))).toBe(true);
     expect(covered(soundName.down({ side: "enemy", kind: "bandit" }))).toBe(true);
-    expect(covered(soundName.down({ side: "hero", kind: "qa_paladin" }))).toBe(true);
+    expect(covered(soundName.down({ side: "hero", kind: "paladin" }))).toBe(true);
     expect(covered(soundName.boss())).toBe(true);
     expect(covered(["stinger.victory"])).toBe(true);
     expect(covered(soundName.yourTurn())).toBe(true);

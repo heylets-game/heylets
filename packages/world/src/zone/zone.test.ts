@@ -1,7 +1,7 @@
 import { effectOf } from "./spec";
 import { describe, expect, it } from "vitest";
 import { GRID, at, fails, flatBoard, has, inAFight, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
-import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, SUNDERED_DEFENCE, REELING_AP, WEAPONS, abilitiesFor } from "../content";
@@ -35,7 +35,7 @@ import type { SurfaceKind, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneState } 
 // ---------- helpers ----------
 
 /** A Diving Helm on the head: a Paladin in it has no lantern helm to light the dark. */
-const IN_A_DIVING_HELM: Outfit = { helmet: { icon: "heavy-helm", ref: "hardhat", rarity: "common" } };
+const IN_A_DIVING_HELM: Outfit = { helmet: { icon: "heavy-helm", ref: "diving_helm", rarity: "common" } };
 /** The Lighthouse Paladin's starter hat on the head: the lantern helm. */
 const IN_THE_LANTERN_HELM: Outfit = { helmet: { icon: LANTERN_HELM_ICON, ref: GARB_HAT, rarity: "common" } };
 /** Any other class's starter hat: a plain knitted cap. */
@@ -48,7 +48,7 @@ const tileEdit = (pos: HexPos, change: Partial<Tile>) => (t: Tile) => { if (t.q 
 const hero = (state: ZoneState, id: string, classId: string, pos: HexPos): Unit =>
   standHero(state, id, pos, {
     classId, level: 1,
-    abilities: classId === "refactor_rogue" ? ["bow_shot", "stab"] : classId === "devops_mage" ? ["shock", "mend"] : ["bash", "block"],
+    abilities: classId === "rogue" ? ["bow_shot", "stab"] : classId === "mage" ? ["shock", "mend"] : ["bash", "block"],
     items: { healing: 2, poison: 2, fire: 1, oil: 1, water: 1 },
   });
 const zoneBlastCount = (state: ZoneState, pos: HexPos) => blast(state.map, pos, 1).length;
@@ -56,7 +56,7 @@ const paint = (state: ZoneState, kind: SurfaceKind | null, hexes: HexPos[]) => m
 /** Set the nearest group on a hero where they stand, without anyone having to walk up to anyone. */
 const provoke = (state: ZoneState, by = "ann", sink: ZoneEvent[] = []) => must(state, { type: "dev", by, dev: { op: "start_fight" } }, sink);
 /** Put a hero in a fight with one enemy, with the enemy AI off, and it is the hero's turn. */
-function duel(kind = "bandit", classId = "qa_paladin", heroAt = at(5, 6), enemyAt = at(8, 6)) {
+function duel(kind = "bandit", classId = "paladin", heroAt = at(5, 6), enemyAt = at(8, 6)) {
   let state = board();
   state.aiOff = true;
   hero(state, "ann", classId, heroAt);
@@ -121,10 +121,10 @@ describe("dice", () => {
   });
 
   it("gives every hero 2 steps for each AP, whatever their Agility", () => {
-    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 1 })).toBe(2);
-    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 5 })).toBe(2);
-    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 11 })).toBe(2);
-    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 30 })).toBe(2);
+    expect(heroMove({ ...STARTING_STATS.paladin, agi: 1 })).toBe(2);
+    expect(heroMove({ ...STARTING_STATS.paladin, agi: 5 })).toBe(2);
+    expect(heroMove({ ...STARTING_STATS.paladin, agi: 11 })).toBe(2);
+    expect(heroMove({ ...STARTING_STATS.paladin, agi: 30 })).toBe(2);
   });
 
   it("gives every hero the same to every save, to hit and to Defence, whatever their stats", () => {
@@ -305,7 +305,7 @@ describe("zone generation", () => {
             expect(SITE_IDS, where).toContain(state.scene!.site);
           }
           // A hero alone on the map can walk from the start to every post, by the rules of the walk: no cliff climbed without a ladder.
-          const walker = hero(state, "ann", "qa_paladin", state.start);
+          const walker = hero(state, "ann", "paladin", state.start);
           const reach = zoneReach({ ...state, units: [walker] }, walker, 5000);
           for (const f of foes) expect(reach.has(posKey(f.pos)), `${where}: ${f.kind} cut off`).toBe(true);
           // And to a hex beside every chest. Nothing stands where a chest or a post is.
@@ -327,7 +327,7 @@ describe("zone generation", () => {
   it("makes options safe", () => {
     expect(zoneOptions({ size: "huge", groups: 99, kinds: ["wolf", "dragon"], clear: -3 })).toEqual({ ...DEFAULT_ZONE_OPTIONS, groups: 8, kinds: ["wolf"], clear: 2 });
     expect(zoneOptions(null)).toEqual(DEFAULT_ZONE_OPTIONS);
-    // The kind of place: one there is, or none. How much the lodestone that opened it carried: 0 to 3.
+    // The kind of place: one there is, or none. How much the charter that opened it carried: 0 to 3.
     expect(zoneOptions({ site: "keep", stone: 7 })).toEqual({ ...DEFAULT_ZONE_OPTIONS, site: "keep", stone: 3 });
     expect(zoneOptions({ site: "nowhere", stone: "two" })).toEqual(DEFAULT_ZONE_OPTIONS);
     expect(zoneOptions({ stone: -2 }).stone).toBe(0);
@@ -342,7 +342,7 @@ describe("a walk called off part of the way", () => {
 
   it("sets off again from where the hero had got to, and says where that was", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(2, 6));
+    hero(state, "ann", "paladin", at(2, 6));
     state = must(state, go(at(8, 6)));
     const events: ZoneEvent[] = [];
     state = must(state, go(at(4, 9), { from: at(4, 6), now: 1_500 }), events);
@@ -355,7 +355,7 @@ describe("a walk called off part of the way", () => {
 
   it("stops there and goes no further when that is the hex clicked", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(2, 6));
+    hero(state, "ann", "paladin", at(2, 6));
     state = must(state, go(at(8, 6)));
     const events: ZoneEvent[] = [];
     state = must(state, go(at(5, 6), { from: at(5, 6) }), events);
@@ -365,7 +365,7 @@ describe("a walk called off part of the way", () => {
 
   it("is not called off at a hex off the way, nor once the walk would have finished playing", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(2, 6));
+    hero(state, "ann", "paladin", at(2, 6));
     state = must(state, go(at(8, 6)));
     const off = must(state, go(at(4, 9), { from: at(4, 8), now: 1_500 }));
     const late = must(state, go(at(4, 9), { from: at(4, 6), now: 60_000 }));
@@ -377,7 +377,7 @@ describe("a walk called off part of the way", () => {
 
   it("is not called off once the hero has done something else", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(2, 6));
+    hero(state, "ann", "paladin", at(2, 6));
     state = must(state, go(at(8, 6)));
     const lit = must(state, { type: "drink", by: "ann", unit: "ann", item: "healing" });
     const events: ZoneEvent[] = [];
@@ -390,7 +390,7 @@ describe("a walk called off part of the way", () => {
   it("is not called off when the walk brought something about", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(2, 6));
+    hero(state, "ann", "paladin", at(2, 6));
     enemy(state, "bandit", at(12, 6));
     // Walking up to the band: it takes notice, and a fight is on.
     state = must(state, go(at(10, 6)));
@@ -401,7 +401,7 @@ describe("a walk called off part of the way", () => {
 describe("free walking", () => {
   it("lets a hero walk anywhere with no fight on, and takes no turns", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(2, 6));
+    hero(state, "ann", "paladin", at(2, 6));
     const events: ZoneEvent[] = [];
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(12, 3) }, events);
     expect(unit(state, "ann").pos).toEqual(at(12, 3));
@@ -411,10 +411,10 @@ describe("free walking", () => {
 
   it("refuses rock, water, cliffs, a hex with no room left on it, and somebody else's hero", () => {
     let state = board((t) => { tileEdit(at(4, 6), { biome: "rock" })(t); tileEdit(at(4, 8), { biome: "water" })(t); tileEdit(at(2, 3), { elev: 2 })(t); });
-    hero(state, "ann", "qa_paladin", at(2, 6));
-    hero(state, "bo", "qa_paladin", at(2, 7));
-    hero(state, "cy", "qa_paladin", at(2, 7));
-    hero(state, "di", "qa_paladin", at(3, 7));
+    hero(state, "ann", "paladin", at(2, 6));
+    hero(state, "bo", "paladin", at(2, 7));
+    hero(state, "cy", "paladin", at(2, 7));
+    hero(state, "di", "paladin", at(3, 7));
     expect(fails(state, { type: "move", by: "ann", unit: "ann", to: at(4, 6) })).toMatch(/cannot get there/);
     expect(fails(state, { type: "move", by: "ann", unit: "ann", to: at(4, 8) })).toMatch(/cannot get there/);
     // A lone hex two levels up is a cliff on every side.
@@ -433,7 +433,7 @@ describe("starting a fight", () => {
   it("starts when a hero comes within an enemy's sight, and not before", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(1, 6));
+    hero(state, "ann", "paladin", at(1, 6));
     const wolf = enemy(state, "wolf", at(10, 6));
     const mate = enemy(state, "wolf", at(11, 6));
     // One hex further off than it sees, in plain sight: nothing.
@@ -459,7 +459,7 @@ describe("starting a fight", () => {
   it("stops a hero who walks past an enemy on the first hex it can see", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6));
+    hero(state, "ann", "paladin", at(3, 6));
     const wolf = enemy(state, "wolf", at(7, 5));
     // The straight way to the far side runs right under its nose.
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(12, 6) });
@@ -471,8 +471,8 @@ describe("starting a fight", () => {
   it("leaves a hero far away free to walk, and pulls them in when they come near", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(5, 2));
-    hero(state, "bo", "qa_paladin", at(1, 10));
+    hero(state, "ann", "paladin", at(5, 2));
+    hero(state, "bo", "paladin", at(1, 10));
     enemy(state, "wolf", at(7, 2));
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 2) });
     expect(state.encounter!.order).not.toContain("bo");
@@ -490,7 +490,7 @@ describe("starting a fight", () => {
   it("pulls a second group in when a fighter comes within its sight", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "refactor_rogue", at(4, 2));
+    hero(state, "ann", "rogue", at(4, 2));
     enemy(state, "wolf", at(6, 2), "g1");
     const far = enemy(state, "bandit", at(4, 3 + ALERT_RANGE), "g2");
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(5, 2) });
@@ -511,8 +511,8 @@ describe("turns", () => {
     state.aiOff = true;
     // Whether heroes side by side in the order take a turn together is the tests' own switch: in play nobody does.
     state.shareTurns = share;
-    hero(state, "ann", "qa_paladin", at(5, 6));
-    hero(state, "bo", "qa_paladin", at(5, 7));
+    hero(state, "ann", "paladin", at(5, 6));
+    hero(state, "bo", "paladin", at(5, 7));
     const dummy = enemy(state, "dummy", at(7 + ALERT_RANGE, 6));
     state = provoke(must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 6) }));
     Object.assign(state.encounter!, { order: ["ann", "bo", dummy.id], init: { ...init, [dummy.id]: 1 }, acting: [dummy.id], done: [dummy.id], budgets: {} });
@@ -532,7 +532,7 @@ describe("turns", () => {
   });
 
   it("spends AP on anything, in any order, and refuses what it cannot pay for", () => {
-    let { state, foe } = duel("dummy", "qa_paladin", at(5, 6), at(8, 6));
+    let { state, foe } = duel("dummy", "paladin", at(5, 6), at(8, 6));
     const budget = () => state.encounter!.budgets.ann;
     expect(budget()).toMatchObject({ ap: AP_TURN, move: 0 });
     const stride = budget().stride;
@@ -553,7 +553,7 @@ describe("turns", () => {
   });
 
   it("carries AP left at the end of a turn into the next, to 6 at most", () => {
-    let { state } = duel("dummy", "qa_paladin", at(5, 6), at(8, 6));
+    let { state } = duel("dummy", "paladin", at(5, 6), at(8, 6));
     const ann = () => state.encounter!.budgets.ann;
     const nextTurn = (s: ZoneState) => {
       s = must(s, { type: "end_turn", by: "ann", unit: "ann" });
@@ -574,7 +574,7 @@ describe("turns", () => {
   });
 
   it("ends a turn on its own once the last AP is spent, after what spent it has played out", () => {
-    let { state, foe } = duel("dummy", "qa_paladin", at(5, 6), at(7, 6));
+    let { state, foe } = duel("dummy", "paladin", at(5, 6), at(7, 6));
     const turn = state.encounter!.turnNo;
     Object.assign(state.encounter!.budgets.ann, { ap: ACTION_AP + BONUS_AP, move: 0 });
     expect(spentOut(state.encounter!.budgets.ann)).toBe(false);
@@ -600,7 +600,7 @@ describe("turns", () => {
   });
 
   it("keeps a spent-out turn going while movement bought with the last AP is left to walk", () => {
-    let { state } = duel("dummy", "qa_paladin", at(5, 6), at(8, 6));
+    let { state } = duel("dummy", "paladin", at(5, 6), at(8, 6));
     const turn = state.encounter!.turnNo;
     Object.assign(state.encounter!.budgets.ann, { ap: 1, move: 0, stride: 3 });
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(5, 6) });
@@ -613,8 +613,8 @@ describe("turns", () => {
   it("ends only the spent-out hero's part of a turn two are taking together (the tests' switch for shared turns)", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6));
-    hero(state, "bo", "qa_paladin", at(3, 8));
+    hero(state, "ann", "paladin", at(3, 6));
+    hero(state, "bo", "paladin", at(3, 8));
     enemy(state, "wolf", at(9, 6));
     state = provoke(state);
     const fresh = () => ({ ap: AP_TURN, move: 0, stride: 2, disengaged: false });
@@ -630,7 +630,7 @@ describe("turns", () => {
   it("charges 2 for thick undergrowth and 1 more to climb, buying a stride at a time", () => {
     let state = board((t) => { tileEdit(at(7, 6), { biome: "undergrowth" })(t); tileEdit(at(6, 5), { elev: 1 })(t); });
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(5, 6));
+    hero(state, "ann", "paladin", at(5, 6));
     enemy(state, "dummy", at(7 + ALERT_RANGE, 6));
     state = provoke(must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 6) }));
     const budget = () => state.encounter!.budgets.ann;
@@ -659,7 +659,7 @@ describe("attacks", () => {
   it("needs a melee target adjacent, and a ranged one in range with a clear line", () => {
     let state = board((t) => tileEdit(at(7, 6), { biome: "rock" })(t));
     state.aiOff = true;
-    hero(state, "ann", "refactor_rogue", at(4, 6));
+    hero(state, "ann", "rogue", at(4, 6));
     const foe = enemy(state, "dummy", at(9, 6));
     state = provoke(must(state, { type: "move", by: "ann", unit: "ann", to: at(5, 6) }));
     expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "stab", target: foe.id })).toMatch(/next to it/);
@@ -674,7 +674,7 @@ describe("attacks", () => {
 
   it("gives advantage and disadvantage for the reasons it says, and they cancel", () => {
     const state = board((t) => { tileEdit(at(5, 5), { elev: 1 })(t); tileEdit(at(9, 5), { biome: "undergrowth" })(t); });
-    const ann = hero(state, "ann", "refactor_rogue", at(5, 6));
+    const ann = hero(state, "ann", "rogue", at(5, 6));
     const foe = enemy(state, "bandit", at(9, 6));
     const far = { melee: false };
     expect(attackContext(state, ann, foe, far)).toMatchObject({ adv: 0, mods: 0 });
@@ -696,14 +696,14 @@ describe("attacks", () => {
   });
 
   it("makes shooting with an enemy beside you harder", () => {
-    const { state, foe } = duel("dummy", "refactor_rogue", at(5, 6), at(8, 6));
+    const { state, foe } = duel("dummy", "rogue", at(5, 6), at(8, 6));
     const ann = unit(state, "ann");
     expect(attackContext(state, ann, unit(state, foe), { melee: false }).adv).toBe(0);
     expect(attackContext(state, { ...ann, pos: at(7, 6) }, unit(state, foe), { melee: false }).adv).toBe(-1);
   });
 
   it("puts an ability with a cooldown out of use for that many turns, the one it was used in counted as it ends", () => {
-    let { state, foe } = duel("dummy", "qa_paladin", at(6, 6), at(8, 6));
+    let { state, foe } = duel("dummy", "paladin", at(6, 6), at(8, 6));
     unit(state, "ann").abilities = ["stoke_the_fire"];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "stoke_the_fire" });
     const wait = tacticOf("stoke_the_fire").cooldown!;
@@ -718,7 +718,7 @@ describe("attacks", () => {
   });
 
   it("gives a cooldown of 1 (once a turn) or more to everything but a weapon's basic attack", () => {
-    let { state, foe } = duel("dummy", "qa_paladin", at(5, 6), at(7, 6));
+    let { state, foe } = duel("dummy", "paladin", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["bash", "armor_crush"];
     // Once a turn: not again this turn, ready again the next.
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "armor_crush", target: foe });
@@ -739,7 +739,7 @@ describe("attacks", () => {
 
 describe("opportunity attacks", () => {
   it("strikes a hero who walks out of an enemy's reach, once a round, and not one who disengaged", () => {
-    let { state, foe } = duel("bandit", "qa_paladin", at(6, 6), at(8, 6));
+    let { state, foe } = duel("bandit", "paladin", at(6, 6), at(8, 6));
     const events: ZoneEvent[] = [];
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(5, 6) }, events);
     expect(events.some((e) => e.t === "reaction" && e.id === foe && e.target === "ann")).toBe(true);
@@ -753,7 +753,7 @@ describe("opportunity attacks", () => {
   });
 
   it("lets a hero who disengaged walk away untouched, and does not strike for moving around within reach", () => {
-    let { state } = duel("bandit", "qa_paladin", at(6, 6), at(8, 6));
+    let { state } = duel("bandit", "paladin", at(6, 6), at(8, 6));
     const round: ZoneEvent[] = [];
     // From one hex beside it to another beside it.
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(7, 5) }, round);
@@ -765,7 +765,7 @@ describe("opportunity attacks", () => {
   });
 
   it("lets a hero disengage only once a fight", () => {
-    let { state } = duel("bandit", "qa_paladin", at(6, 6), at(8, 6));
+    let { state } = duel("bandit", "paladin", at(6, 6), at(8, 6));
     state = must(state, { type: "common", by: "ann", unit: "ann", what: "disengage" });
     expect(state.encounter!.disengaged).toEqual(["ann"]);
     expect(fails(state, { type: "common", by: "ann", unit: "ann", what: "disengage" })).toMatch(/already disengaged/);
@@ -775,7 +775,7 @@ describe("opportunity attacks", () => {
   });
 
   it("lets a hero strike an enemy that walks away from them", () => {
-    const { state, foe } = duel("bandit", "qa_paladin", at(6, 6), at(8, 6));
+    const { state, foe } = duel("bandit", "paladin", at(6, 6), at(8, 6));
     const bandit = unit(state, foe);
     const events: ZoneEvent[] = [];
     const ctx: Ctx = { state, rng: makeRng(7), events, effects: [] };
@@ -790,7 +790,7 @@ describe("opportunity attacks", () => {
 
 describe("surfaces", () => {
   it("hurts and poisons whoever walks into poison, and wears off after its rounds", () => {
-    let { state } = duel("dummy", "qa_paladin", at(4, 6), at(8, 6));
+    let { state } = duel("dummy", "paladin", at(4, 6), at(8, 6));
     state = paint(state, "poison", [at(6, 6)]);
     const hp = unit(state, "ann").hp;
     const events: ZoneEvent[] = [];
@@ -814,7 +814,7 @@ describe("surfaces", () => {
 
   it("sets poison off as a burst that hurts whoever stands in it", () => {
     let state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(6, 6));
+    const ann = hero(state, "ann", "paladin", at(6, 6));
     // In a fight: out of one the ground does no harm (engine.ts inPlay).
     inAFight(state, "ann", enemy(state, "dummy", at(12, 2)).id);
     state = paint(state, "poison", [at(6, 6), at(7, 6)]);
@@ -840,7 +840,7 @@ describe("surfaces", () => {
   });
 
   it("makes oil cost a step more, and soaks whoever crosses water so they cannot burn", () => {
-    let { state } = duel("dummy", "qa_paladin", at(4, 6), at(9, 6));
+    let { state } = duel("dummy", "paladin", at(4, 6), at(9, 6));
     state = paint(state, "oil", [at(6, 6)]);
     state = paint(state, "water", [at(7, 6)]);
     state = paint(state, "fire", [at(8, 5)]);
@@ -854,7 +854,7 @@ describe("surfaces", () => {
   });
 
   it("makes slime cost a step more and slow whoever walks in; fire burns it off and water washes it away", () => {
-    let { state } = duel("dummy", "qa_paladin", at(4, 6), at(9, 6));
+    let { state } = duel("dummy", "paladin", at(4, 6), at(9, 6));
     state = paint(state, "slime", [at(6, 6)]);
     state.encounter!.budgets.ann.move = 10;
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 6) });
@@ -878,7 +878,7 @@ describe("surfaces", () => {
   it("leaves those an acid flask splashes Exposed unless they dodge, and lays a slick where a slime flask lands", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6)).items = { acid: 1, slime: 1 };
+    hero(state, "ann", "paladin", at(3, 6)).items = { acid: 1, slime: 1 };
     const foes = [enemy(state, "dummy", at(8, 6)), enemy(state, "dummy", at(9, 6)), enemy(state, "dummy", at(8, 7))];
     const events: ZoneEvent[] = [];
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "acid", at: foes[0].pos }, events);
@@ -897,7 +897,7 @@ describe("surfaces", () => {
   it("lays poison where a flask lands, and starts the fight if it lands on a group", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6));
+    hero(state, "ann", "paladin", at(3, 6));
     const wolf = enemy(state, "wolf", at(8, 6));
     const events: ZoneEvent[] = [];
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "poison", at: wolf.pos }, events);
@@ -908,7 +908,7 @@ describe("surfaces", () => {
     expect(state.encounter).not.toBeNull();
     // Laid on open ground with nobody near, it starts nothing.
     let quiet = board();
-    hero(quiet, "ann", "qa_paladin", at(3, 6));
+    hero(quiet, "ann", "paladin", at(3, 6));
     enemy(quiet, "wolf", at(14, 6));
     quiet = must(quiet, { type: "throw", by: "ann", unit: "ann", item: "poison", at: at(6, 6) });
     expect(quiet.encounter).toBeNull();
@@ -938,7 +938,7 @@ describe("light and the dark", () => {
 
   it("hides an enemy in the dark from the party, and shows it once a torch or a hero is near", () => {
     let state = cave();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.outfit = IN_A_DIVING_HELM;
     ann.items.torch = 1;
     const wolf = enemy(state, "wolf", at(9, 6));
@@ -950,7 +950,7 @@ describe("light and the dark", () => {
     expect(zoneView(state, "ann").units.map((u) => u.id)).toContain(wolf.id);
     // Out of the caves nothing is hidden.
     const open = board();
-    hero(open, "ann", "qa_paladin", at(3, 6));
+    hero(open, "ann", "paladin", at(3, 6));
     enemy(open, "wolf", at(14, 6));
     expect(zoneView(open, "ann").units).toHaveLength(2);
   });
@@ -958,7 +958,7 @@ describe("light and the dark", () => {
   it("lights the dark around a Paladin in the lantern helm (their starter hat) as far as a torch does, and it never burns down", () => {
     let state = cave();
     state.aiOff = true;
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.outfit = { ...IN_THE_LANTERN_HELM, appearance: DEFAULT_APPEARANCE };
     const wolf = enemy(state, "wolf", at(3 + LIGHT_RADIUS, 6));
     let lit = litHexes(state)!;
@@ -975,7 +975,7 @@ describe("light and the dark", () => {
 
   it("gives no light from any other helmet, a bare head, or another class's starter hat, but does from the lantern helm on anyone", () => {
     const state = cave();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     const near = at(4, 6);
     ann.outfit = IN_A_DIVING_HELM;
     expect(litHexes(state)!.has(posKey(near))).toBe(false);
@@ -983,7 +983,7 @@ describe("light and the dark", () => {
     ann.outfit = { appearance: DEFAULT_APPEARANCE };
     expect(litHexes(state)!.has(posKey(near))).toBe(false);
     // Another class's starter hat is a plain knitted cap.
-    ann.kind = "refactor_rogue";
+    ann.kind = "rogue";
     ann.outfit = IN_A_KNIT_CAP;
     expect(litHexes(state)!.has(posKey(near))).toBe(false);
     // But the Paladin's, passed on through the crew's chest, lights the dark for whoever wears it.
@@ -993,7 +993,7 @@ describe("light and the dark", () => {
 
   it("lights the dark from a lantern helm worn hidden, though the head is drawn bare", () => {
     const state = cave();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.outfit = { appearance: DEFAULT_APPEARANCE };
     expect(litHexes(state)!.has(posKey(at(4, 6)))).toBe(false);
     ann.lantern = true;
@@ -1003,7 +1003,7 @@ describe("light and the dark", () => {
   it("will not pick out an enemy in the dark, and strikes blind at one beside you that is unlit", () => {
     let state = cave();
     state.aiOff = true;
-    const ann = hero(state, "ann", "refactor_rogue", at(3, 6));
+    const ann = hero(state, "ann", "rogue", at(3, 6));
     const far = enemy(state, "dummy", at(6, 6));
     expect(checkAbility(state, ann, "bow_shot", { target: far.id })).toMatch(/too dark/);
     const near = enemy(state, "dummy", at(4, 6), "g2");
@@ -1018,7 +1018,7 @@ describe("light and the dark", () => {
   });
 
   it("throws a torch down to burn where it lands, setting oil alight, and it burns out round by round", () => {
-    let { state } = duel("dummy", "qa_paladin", at(4, 6), at(12, 2));
+    let { state } = duel("dummy", "paladin", at(4, 6), at(12, 2));
     state.options = { ...state.options, biome: "caves" };
     unit(state, "ann").items.torch = 1;
     state = paint(state, "oil", [at(7, 6), at(8, 6)]);
@@ -1035,7 +1035,7 @@ describe("light and the dark", () => {
 
   it("throws the lit torch from the hand with none left in the pack, and goes out in water", () => {
     let state = cave();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.items = {};
     ann.torch = 4;
     state = paint(state, "water", [at(6, 2)]);
@@ -1074,7 +1074,7 @@ describe("time out of a fight", () => {
 
   it("starts counting from the first time it is told, without anything passing", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(3, 6)).torch = 3;
+    hero(state, "ann", "paladin", at(3, 6)).torch = 3;
     state = paint(state, "poison", [at(8, 6)]);
     const rounds = state.surfaces[posKey(at(8, 6))].rounds;
     state = tell(state, T0);
@@ -1085,7 +1085,7 @@ describe("time out of a fight", () => {
 
   it("runs cooldowns down a round at a time, and says when the next round is due while anything is running out", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(3, 6));
+    hero(state, "ann", "paladin", at(3, 6));
     state = tell(state, T0);
     // Nothing running out: no round to wait for.
     expect(nextTick(state)).toBeNull();
@@ -1103,7 +1103,7 @@ describe("time out of a fight", () => {
 
   it("counts every three seconds out of a fight as a round: the ground wears, burning burns, conditions run down", () => {
     let state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.conditions = [{ kind: "burning", rounds: 2 }, { kind: "slowed", rounds: 5 }];
     state = paint(state, "oil", [at(8, 6)]);
     const oil = state.surfaces[posKey(at(8, 6))].rounds;
@@ -1121,7 +1121,7 @@ describe("time out of a fight", () => {
 
   it("counts a long absence as a few rounds at most, and catches the clock up", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(3, 6)).conditions = [{ kind: "bleeding", rounds: 30 }];
+    hero(state, "ann", "paladin", at(3, 6)).conditions = [{ kind: "bleeding", rounds: 30 }];
     state = tell(state, T0);
     const events: ZoneEvent[] = [];
     state = tell(state, T0 + 3_600_000, events);
@@ -1131,7 +1131,7 @@ describe("time out of a fight", () => {
 
   it("burns torches on a far kinder clock out of a fight, held or lying on the ground", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(3, 6)).torch = 2;
+    hero(state, "ann", "paladin", at(3, 6)).torch = 2;
     state.lights = { [posKey(at(6, 6))]: { rounds: 1, by: "ann" } };
     state = tell(state, T0);
     // A minute and a half less a moment: nothing yet, though the ground has had its rounds.
@@ -1161,7 +1161,7 @@ describe("time out of a fight", () => {
 describe("picking up a torch", () => {
   it("takes a torch burning on the ground into a free hand, with what it has left to burn", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(3, 6)).items = {};
+    hero(state, "ann", "paladin", at(3, 6)).items = {};
     state.lights = { [posKey(at(4, 6))]: { rounds: 5, by: "bo" } };
     const events: ZoneEvent[] = [];
     state = must(state, { type: "pickup", by: "ann", unit: "ann", at: at(4, 6) }, events);
@@ -1173,7 +1173,7 @@ describe("picking up a torch", () => {
 
   it("puts it out and stows it in the pack with a torch already in hand, and wants you beside it", () => {
     let state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.items = { torch: 1 };
     ann.torch = 7;
     state.lights = { [posKey(at(4, 6))]: { rounds: 2, by: null }, [posKey(at(9, 6))]: { rounds: 2, by: null } };
@@ -1195,7 +1195,7 @@ describe("picking up a torch", () => {
 describe("putting a held torch away", () => {
   it("puts out the torch and stows it in the pack, the weapon in hand all along", () => {
     let state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.items = { torch: 1 };
     const weapon = [...ann.abilities];
     state = must(state, { type: "light", by: "ann", unit: "ann" });
@@ -1214,7 +1214,7 @@ describe("putting a held torch away", () => {
 
   it("a hero saved swinging one in the main hand has it in the off hand, and their weapon back", () => {
     const state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     const weapon = [...ann.abilities];
     Object.assign(ann, { torch: 4, torchHand: "main", stowed: weapon, abilities: ["torch_swing"] });
     const after = unit(loadZone(state), "ann");
@@ -1225,7 +1225,7 @@ describe("putting a held torch away", () => {
 
   it("takes the shield up again from the off hand", () => {
     let state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.items = { torch: 1 };
     ann.outfit = { off_hand: { icon: "round-shield", ref: "buckler", rarity: "common" } };
     ann.passives = ["shield"];
@@ -1250,7 +1250,7 @@ describe("putting a held torch away", () => {
     const stowed = must(fresh, { type: "stow", by: "ann", unit: "ann" });
     expect(stowed.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - BONUS_AP);
     const down = board();
-    const bo = hero(down, "bo", "qa_paladin", at(3, 6));
+    const bo = hero(down, "bo", "paladin", at(3, 6));
     bo.torch = 4;
     bo.down = true;
     expect(fails(down, { type: "stow", by: "bo", unit: "bo" })).toMatch(/down/);
@@ -1272,10 +1272,10 @@ describe("items", () => {
 
   it("heals everyone a thrown potion splashes a quarter of their own max HP, wherever in it they stand", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(3, 6));
-    const centre = hero(state, "bo", "qa_paladin", at(6, 6));
-    const edge = hero(state, "cy", "qa_paladin", at(7, 6));
-    const outside = hero(state, "di", "qa_paladin", at(8, 6));
+    hero(state, "ann", "paladin", at(3, 6));
+    const centre = hero(state, "bo", "paladin", at(6, 6));
+    const edge = hero(state, "cy", "paladin", at(7, 6));
+    const outside = hero(state, "di", "paladin", at(8, 6));
     for (const h of [centre, edge, outside]) h.hp = 1;
     const events: ZoneEvent[] = [];
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "healing", at: at(6, 6) }, events);
@@ -1363,11 +1363,11 @@ describe("the enemy's turn", () => {
       dummy: 0, squid: 0, kraken: 0, kraken_arm: 0,
       bandit: 2, skeleton: 2, cultist: 2, brute: 2, bear: 2, ogre: 2, troll: 2, slime: 2, snow_bear: 2, wraith: 2, witch: 2, archer: 2,
       wolf: 3, frost_wolf: 3, ember_hound: 3, spider: 3, spiderling: 3, shade: 3, bat: 3,
-      alpha: 3, great_bear: 2, guardian: 2, haunt: 2, broodmother: 2,
+      pack_leader: 3, great_bear: 2, guardian: 2, haunt: 2, broodmother: 2,
     };
     expect(Object.keys(strides).sort()).toEqual(Object.keys(ENEMIES).sort());
     for (const kind of Object.keys(ENEMIES)) expect(enemyMove(kind), kind).toBe(strides[kind]);
-    expect(heroMove({ ...STARTING_STATS.qa_paladin, agi: 5 })).toBe(2);
+    expect(heroMove({ ...STARTING_STATS.paladin, agi: 5 })).toBe(2);
     expect(Math.max(...Object.keys(ENEMIES).map((kind) => enemyMove(kind)))).toBe(3);
     // What a map's modifiers add comes on top.
     expect(enemyMove("bandit", 1)).toBe(3);
@@ -1376,7 +1376,7 @@ describe("the enemy's turn", () => {
   });
 
   it("gets up off the ground before it walks or strikes, and says so", () => {
-    const { state: start, foe } = duel("bandit", "qa_paladin", at(5, 6), at(9, 6));
+    const { state: start, foe } = duel("bandit", "paladin", at(5, 6), at(9, 6));
     let state = start;
     Object.assign(unit(state, "ann"), { hp: 900, maxHp: 900 });
     state.aiOff = false;
@@ -1392,7 +1392,7 @@ describe("the enemy's turn", () => {
 
   it("starts a Reeling unit's next turn with 2 less AP, says so, and it runs down with the turn", () => {
     const apNext = (reeling: boolean) => {
-      let { state } = duel("dummy", "qa_paladin", at(5, 6), at(9, 6));
+      let { state } = duel("dummy", "paladin", at(5, 6), at(9, 6));
       // Two turns of it, this one (ending now) and the next.
       if (reeling) unit(state, "ann").conditions.push({ kind: "reeling", rounds: 2 });
       const events: ZoneEvent[] = [];
@@ -1407,7 +1407,7 @@ describe("the enemy's turn", () => {
 
   it("takes as much AP as its number says, when what left it Reeling says", () => {
     const apNext = (amount?: number) => {
-      let { state } = duel("dummy", "qa_paladin", at(5, 6), at(9, 6));
+      let { state } = duel("dummy", "paladin", at(5, 6), at(9, 6));
       if (amount !== undefined) unit(state, "ann").conditions.push({ kind: "reeling", rounds: 2, amount });
       const events: ZoneEvent[] = [];
       state = nextTurn(state, events);
@@ -1420,7 +1420,7 @@ describe("the enemy's turn", () => {
 
   it("runs when nothing is in reach, but puts no more than two of its AP into the ground in a turn, and keeps the rest", () => {
     let state = board();
-    Object.assign(hero(state, "ann", "qa_paladin", at(1, 6)), { hp: 900, maxHp: 900 });
+    Object.assign(hero(state, "ann", "paladin", at(1, 6)), { hp: 900, maxHp: 900 });
     const bear = enemy(state, "bear", at(13, 6));
     const events: ZoneEvent[] = [];
     state = provoke(state, "ann", events);
@@ -1450,7 +1450,7 @@ describe("the enemy's turn", () => {
   it("is held to two AP of movement, which a hero is not; what lengthens its stride (Hasted) still does", () => {
     const run = (hasted: boolean) => {
       let state = board();
-      Object.assign(hero(state, "ann", "qa_paladin", at(1, 6)), { hp: 900, maxHp: 900 });
+      Object.assign(hero(state, "ann", "paladin", at(1, 6)), { hp: 900, maxHp: 900 });
       // Bite only: a Lunge would spring the last of the way, and stop its walk short.
       const wolf = enemy(state, "wolf", at(15, 6), "g1", { abilities: ["wolf_bite"] });
       if (hasted) wolf.conditions.push({ kind: "hasted", rounds: 9 });
@@ -1479,7 +1479,7 @@ describe("the enemy's turn", () => {
 
   it("closes on a hero and attacks", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(4, 6));
+    hero(state, "ann", "paladin", at(4, 6));
     const wolf = enemy(state, "wolf", at(9, 6));
     const events: ZoneEvent[] = [];
     state = provoke(must(state, { type: "move", by: "ann", unit: "ann", to: at(5, 6) }), "ann", events);
@@ -1491,7 +1491,7 @@ describe("the enemy's turn", () => {
   it("walks round fire or poison when there is a clean way", () => {
     for (const kind of ["fire", "poison"] as const) {
       let state = board();
-      hero(state, "ann", "qa_paladin", at(4, 6));
+      hero(state, "ann", "paladin", at(4, 6));
       const wolf = enemy(state, "wolf", at(9, 6));
       // A puddle right on the straight line between them, with open ground either side.
       state = paint(state, kind, [at(7, 6), at(6, 6)]);
@@ -1508,7 +1508,7 @@ describe("the enemy's turn", () => {
   /** Fire right across the board between Ann and a wolf, three deep but for one row well off the straight line, where it is one deep. */
   const wallOfFire = (wolfAt: number, from: number) => {
     let state = board();
-    Object.assign(hero(state, "ann", "qa_paladin", at(4, 6)), { hp: 900, maxHp: 900 });
+    Object.assign(hero(state, "ann", "paladin", at(4, 6)), { hp: 900, maxHp: 900 });
     // Bite only: a Lunge would spring the last of the way.
     const wolf = enemy(state, "wolf", at(wolfAt, 6), "g1", { abilities: ["wolf_bite"] });
     Object.assign(wolf, { hp: 900, maxHp: 900 });
@@ -1550,7 +1550,7 @@ describe("the enemy's turn", () => {
 
   it("keeps an archer at a distance when it can shoot from where it is", () => {
     let state = board();
-    hero(state, "ann", "qa_paladin", at(4, 6));
+    hero(state, "ann", "paladin", at(4, 6));
     const archer = enemy(state, "archer", at(9, 6));
     const events: ZoneEvent[] = [];
     state = provoke(must(state, { type: "move", by: "ann", unit: "ann", to: at(5, 6) }), "ann", events);
@@ -1566,8 +1566,8 @@ describe("the end of a fight", () => {
   it("is won when every enemy in it is down: the dead are cleared and the fallen get up", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(6, 6));
-    const bo = hero(state, "bo", "qa_paladin", at(6, 7));
+    hero(state, "ann", "paladin", at(6, 6));
+    const bo = hero(state, "bo", "paladin", at(6, 7));
     const foe = enemy(state, "bat", at(7, 6));
     state = must(state, { type: "common", by: "ann", unit: "ann", what: "shove", target: foe.id });
     expect(state.encounter).not.toBeNull();
@@ -1598,7 +1598,7 @@ describe("the end of a fight", () => {
 
   it("is lost when every hero in it is down: they wake at the start and the enemy go home healed", () => {
     let state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(3, 6));
+    const ann = hero(state, "ann", "paladin", at(3, 6));
     ann.hp = 1;
     const bear = enemy(state, "bear", at(9, 6));
     bear.hp = 3;
@@ -1615,7 +1615,7 @@ describe("the end of a fight", () => {
 
   it("sends every hero out of a won fight whole, the wounded and the fallen alike", () => {
     let { state } = duel("skeleton");
-    const bo = hero(state, "bo", "devops_mage", at(3, 9));
+    const bo = hero(state, "bo", "mage", at(3, 9));
     state.encounter!.order.push("bo");
     unit(state, "ann").hp = 2;
     Object.assign(bo, { hp: 0, down: true });
@@ -1628,7 +1628,7 @@ describe("the end of a fight", () => {
   it("pays a won fight's XP to each player's hero, never a stand-in's, leaves the fallen lying to be searched, and says when the map is cleared", () => {
     let { state, foe } = duel("skeleton");
     const fell = unit(state, foe).pos;
-    const helper = hero(state, "bo", "devops_mage", at(3, 9));
+    const helper = hero(state, "bo", "mage", at(3, 9));
     helper.controller = "ann";
     state.encounter!.order.push("bo");
     unit(state, foe).hp = 1;
@@ -1659,7 +1659,7 @@ describe("the end of a fight", () => {
   it("a dev spawn puts its first enemy on the hex clicked, beside an enemy if the rules allow, and spreads the rest", () => {
     let state = board();
     enemy(state, "wolf", at(7, 6));
-    hero(state, "ann", "qa_paladin", at(4, 6));
+    hero(state, "ann", "paladin", at(4, 6));
     // Put down in sight of ann they start a fight: kept still, so where they were put is what is looked at.
     state.aiOff = true;
     const spawn = (kinds: string[], pos: HexPos) => (state = must(state, { type: "dev", by: "ann", dev: { op: "spawn", kinds, at: pos } }));
@@ -1690,8 +1690,8 @@ describe("the end of a fight", () => {
     let struck = 0;
     for (let seed = 0; seed < 9; seed++) {
       let state = createZone("PLAY", `play-${seed}`, zoneOptions({ size: "small", biome: (["meadow", "woods", "caves", "shore"] as const)[seed % 4], groups: 2, party: 2, clear: 3, obstacles: 2, elevation: 2 }));
-      state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
-      state = must(state, { type: "join", hero: standInHero("devops_mage", "bo", 3)! });
+      state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
+      state = must(state, { type: "join", hero: standInHero("mage", "bo", 3)! });
       const kinds = new Map(state.units.map((u) => [u.id, u.kind]));
       const events: ZoneEvent[] = [];
       const check = () => {
@@ -1780,7 +1780,7 @@ describe("a dead enemy's hex", () => {
   function overTheBody() {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(4, 6));
+    hero(state, "ann", "paladin", at(4, 6));
     const dead = enemy(state, "bandit", at(5, 6));
     const other = enemy(state, "bandit", at(12, 2));
     state = provoke(state);
@@ -1814,7 +1814,7 @@ describe("a dead enemy's hex", () => {
     // A dummy between her and a body: shoved, it lands on the body's hex instead of being knocked down where it stands.
     const shoved = board();
     shoved.aiOff = true;
-    hero(shoved, "ann", "qa_paladin", at(4, 6));
+    hero(shoved, "ann", "paladin", at(4, 6));
     const foe = enemy(shoved, "dummy", at(5, 6));
     Object.assign(enemy(shoved, "bandit", at(6, 6)), { hp: 0, down: true });
     let pushed: ZoneState | null = null;
@@ -1830,10 +1830,10 @@ describe("a dead enemy's hex", () => {
   it("is the only one that takes up no room: an enemy on its feet bars the way, and a fallen hero keeps their place on their hex", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(4, 6));
-    hero(state, "bo", "qa_paladin", at(4, 8));
-    hero(state, "cy", "qa_paladin", at(4, 8));
-    hero(state, "di", "qa_paladin", at(6, 8));
+    hero(state, "ann", "paladin", at(4, 6));
+    hero(state, "bo", "paladin", at(4, 8));
+    hero(state, "cy", "paladin", at(4, 8));
+    hero(state, "di", "paladin", at(6, 8));
     const foe = enemy(state, "bandit", at(5, 6));
     state = provoke(state);
     while (!state.encounter!.acting.includes("ann")) state = must(state, { type: "timeout" });
@@ -1860,7 +1860,7 @@ describe("a dead enemy's hex", () => {
   it("is given back to it if the fight is lost, unless someone not in the fight stands there: then it takes the nearest free hex", () => {
     let { state, dead, other } = overTheBody();
     // Bo, who is in no fight, has walked onto the body's hex (its post); Ann falls to the other bandit.
-    hero(state, "bo", "qa_paladin", at(5, 6));
+    hero(state, "bo", "paladin", at(5, 6));
     unit(state, other).pos = at(13, 3);
     Object.assign(unit(state, "ann"), { hp: 0, down: true });
     const events: ZoneEvent[] = [];
@@ -1878,11 +1878,11 @@ describe("a dead enemy's hex", () => {
 describe("fleeing", () => {
   const flee = (id = "ann"): ZoneAction => ({ type: "common", by: id, unit: id, what: "flee" });
   /** Ann and Bo in a fight with a wolf, AI off, and it is Ann's turn. */
-  function pair(annClass = "qa_paladin") {
+  function pair(annClass = "paladin") {
     let state = board();
     state.aiOff = true;
     hero(state, "ann", annClass, at(3, 6));
-    hero(state, "bo", "qa_paladin", at(3, 8));
+    hero(state, "bo", "paladin", at(3, 8));
     const wolf = enemy(state, "wolf", at(9, 6));
     state = provoke(state);
     expect(new Set(state.encounter!.order)).toEqual(new Set(["ann", "bo", wolf.id]));
@@ -1892,25 +1892,25 @@ describe("fleeing", () => {
 
   it("is for a fight, on your turn, once no enemy in it is within 2 hexes, and costs the Action (a Rogue's Bonus action)", () => {
     const alone = board();
-    hero(alone, "ann", "qa_paladin", at(3, 6));
+    hero(alone, "ann", "paladin", at(3, 6));
     expect(fails(alone, flee())).toMatch(/for a fight/);
     // Two hexes off: too close.
-    const { state: near } = duel("bandit", "qa_paladin", at(5, 6), at(8, 6));
+    const { state: near } = duel("bandit", "paladin", at(5, 6), at(8, 6));
     expect(hexDistance(unit(near, "ann").pos, near.units.find((u) => u.side === "enemy")!.pos)).toBe(FLEE_RANGE);
     expect(fails(near, flee())).toMatch(/too close to get away/);
     // Clear of it, but the Action is gone.
-    const { state: clear } = duel("bandit", "qa_paladin", at(3, 6), at(9, 6));
+    const { state: clear } = duel("bandit", "paladin", at(3, 6), at(9, 6));
     clear.encounter!.budgets.ann.ap = 1;
     expect(fails(clear, flee())).toMatch(/takes 2 AP/);
     // The same for every class: a Rogue has no cheaper way out.
     expect(commonCost("flee")).toBe(COMMON_ACTIONS.flee.cost);
-    const { state: rogue } = duel("bandit", "refactor_rogue", at(3, 6), at(9, 6));
+    const { state: rogue } = duel("bandit", "rogue", at(3, 6), at(9, 6));
     rogue.encounter!.budgets.ann.ap = 1;
     expect(fails(rogue, flee())).toMatch(/takes 2 AP/);
   });
 
   it("ends the fight with nobody winning when the last hero gets away: nothing paid, nobody moved, the enemy home and whole again", () => {
-    let { state, foe } = duel("bandit", "qa_paladin", at(3, 6), at(9, 6));
+    let { state, foe } = duel("bandit", "paladin", at(3, 6), at(9, 6));
     const bandit = unit(state, foe);
     bandit.hp -= 4;
     bandit.conditions.push({ kind: "bleeding", rounds: 3 });
@@ -1971,7 +1971,7 @@ describe("fleeing", () => {
   });
 
   it("keeps a hero who fled from reaching back into the fight from outside it, or using what is for fights alone", () => {
-    const { state: start, wolf } = pair("devops_mage");
+    const { state: start, wolf } = pair("mage");
     const out = must(start, flee());
     // Sturdy enough to outlast a shock, so the fight is still on to be in.
     Object.assign(unit(out, wolf), { hp: 200, maxHp: 200 });
@@ -1985,8 +1985,8 @@ describe("fleeing", () => {
     // A hero who never was in it, shooting in from further off than ALERT_RANGE, is in it too.
     let far = board();
     far.aiOff = true;
-    hero(far, "ann", "qa_paladin", at(3, 2));
-    const archer = hero(far, "cy", "refactor_rogue", at(12, 2));
+    hero(far, "ann", "paladin", at(3, 2));
+    const archer = hero(far, "cy", "rogue", at(12, 2));
     const foe = enemy(far, "bandit", at(5, 2));
     Object.assign(foe, { hp: 200, maxHp: 200 });
     far = provoke(far);
@@ -2005,8 +2005,8 @@ describe("fleeing", () => {
   function shared() {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6));
-    hero(state, "bo", "qa_paladin", at(3, 9));
+    hero(state, "ann", "paladin", at(3, 6));
+    hero(state, "bo", "paladin", at(3, 9));
     const wolf = enemy(state, "wolf", at(9, 6)).id;
     state = provoke(state);
     const fresh = { ap: AP_TURN, move: 5, stride: 2, disengaged: false };
@@ -2046,8 +2046,8 @@ describe("fleeing", () => {
   it("hands the turn on to whoever came after a hero who fled on a turn of their own", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6));
-    hero(state, "bo", "qa_paladin", at(3, 9));
+    hero(state, "ann", "paladin", at(3, 6));
+    hero(state, "bo", "paladin", at(3, 9));
     const a = enemy(state, "wolf", at(9, 6));
     const b = enemy(state, "wolf", at(9, 9));
     state = provoke(state);
@@ -2092,7 +2092,7 @@ describe("fleeing", () => {
   it("leaves the enemy who fell fallen, heals the rest, and finds a post taken by a hero the nearest free hex", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6));
+    hero(state, "ann", "paladin", at(3, 6));
     const fallen = enemy(state, "bandit", at(9, 6));
     const other = enemy(state, "bandit", at(9, 4));
     state = provoke(state);
@@ -2115,9 +2115,9 @@ describe("fleeing", () => {
   it("draws nobody whose player has left into a fight, nor lets its blows land on them, until they come back", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6));
-    hero(state, "bo", "qa_paladin", at(3, 8));
-    const mate = hero(state, "s1", "devops_mage", at(2, 9));
+    hero(state, "ann", "paladin", at(3, 6));
+    hero(state, "bo", "paladin", at(3, 8));
+    const mate = hero(state, "s1", "mage", at(2, 9));
     mate.controller = "bo";
     const ogre = enemy(state, "ogre", at(4, 7));
     expect([hexDistance(ogre.pos, at(3, 6)), hexDistance(ogre.pos, at(3, 8))]).toEqual([ENEMY_BURST, ENEMY_BURST]);
@@ -2140,7 +2140,7 @@ describe("fleeing", () => {
     expect(events.some((e) => (e.t === "hit" && e.target === "bo") || (e.t === "roll" && e.roll.id === "bo"))).toBe(false);
     // He comes back: he is here again, and near the fight he is in it.
     const back: ZoneEvent[] = [];
-    state = must(state, { type: "join", hero: standInHero("qa_paladin", "bo", 1)! }, back);
+    state = must(state, { type: "join", hero: standInHero("paladin", "bo", 1)! }, back);
     expect(unit(state, "bo").away).toBeUndefined();
     expect(unit(state, "s1").away).toBeUndefined();
     expect([unit(state, "bo").pos, unit(state, "s1").pos]).toEqual([at(3, 8), at(2, 9)]);
@@ -2152,8 +2152,8 @@ describe("fleeing", () => {
   it("takes a hero whose player has left off the map, unseen and in nobody's way, and puts them back where they stood", () => {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "qa_paladin", at(3, 6));
-    hero(state, "bo", "qa_paladin", at(3, 8));
+    hero(state, "ann", "paladin", at(3, 6));
+    hero(state, "bo", "paladin", at(3, 8));
     state = must(state, { type: "away", player: "bo", away: true });
     // Nobody else is shown him, and his hex is free.
     expect(zoneView(state, "ann").units.map((u) => u.id)).toEqual(["ann"]);
@@ -2161,7 +2161,7 @@ describe("fleeing", () => {
     expect(unitAt(state, at(3, 8))).toBeUndefined();
     // No room left on his hex while he was gone (a chest stands there now): he comes back beside it.
     state.map.pois.push({ id: "chest-bo", kind: "cache", pos: at(3, 8), hidden: false, cleared: false, usedBy: [], enemies: [], loot: "chest" });
-    state = must(state, { type: "join", hero: standInHero("qa_paladin", "bo", 1)! });
+    state = must(state, { type: "join", hero: standInHero("paladin", "bo", 1)! });
     expect(hexDistance(unit(state, "bo").pos, at(3, 8))).toBe(1);
     expect(state.units.filter((u) => u.id === "bo")).toHaveLength(1);
   });
@@ -2183,7 +2183,7 @@ describe("fleeing", () => {
     const ann = at(5, 6);
     const [ogreAt, boAt] = hexNeighbors(ann, GRID);
     const cyAt = hexNeighbors(boAt, GRID).find((p) => hexDistance(p, ann) === 2 && hexDistance(p, ogreAt) > 1)!;
-    for (const [id, pos] of [["ann", ann], ["bo", boAt], ["cy", cyAt]] as const) Object.assign(hero(state, id, "qa_paladin", pos), { hp: 900, maxHp: 900 });
+    for (const [id, pos] of [["ann", ann], ["bo", boAt], ["cy", cyAt]] as const) Object.assign(hero(state, id, "paladin", pos), { hp: 900, maxHp: 900 });
     const ogre = enemy(state, "ogre", ogreAt);
     state = provoke(state);
     const smash = enemyStrikes("ogre", 1).find((s) => s.name === "Club Smash")!;
@@ -2227,7 +2227,7 @@ describe("fleeing", () => {
     // Cy stands well off it.
     const cyAt = at(5, 10);
     expect(hexes.every((p) => hexDistance(p, cyAt) > 1)).toBe(true);
-    for (const [id, pos] of [["ann", ann], ["bo", boAt], ["cy", cyAt]] as const) Object.assign(hero(state, id, "qa_paladin", pos), { hp: 900, maxHp: 900 });
+    for (const [id, pos] of [["ann", ann], ["bo", boAt], ["cy", cyAt]] as const) Object.assign(hero(state, id, "paladin", pos), { hp: 900, maxHp: 900 });
     const caught = ["ann", "bo"].filter((id) => hexes.some((p) => hexDistance(p, unit(state, id).pos) === 0));
     expect(caught).toContain("ann");
     const cult = enemy(state, "cultist", cultAt);
@@ -2256,7 +2256,7 @@ describe("fleeing", () => {
     const wraithAt = at(5, 2);
     const hexes = clusterHexes(state, wraithAt, ann, 3);
     expect(hexes).toHaveLength(3);
-    Object.assign(hero(state, "ann", "qa_paladin", ann), { hp: 900, maxHp: 900 });
+    Object.assign(hero(state, "ann", "paladin", ann), { hp: 900, maxHp: 900 });
     const wraith = enemy(state, "wraith", wraithAt);
     state = provoke(state);
     const bomb = enemyStrikes("wraith", 1).find((s) => s.name === "Icy Bomb")!;
@@ -2278,7 +2278,7 @@ describe("fleeing", () => {
   });
 
   it("brings a hero's class abilities with them, after the weapon's, and refreshes them on a return", () => {
-    const sheet = standInHero("qa_paladin", "cy", 3)!;
+    const sheet = standInHero("paladin", "cy", 3)!;
     let state = must(board(), { type: "join", hero: { ...sheet, classAbilities: ["shock", "bash"] } });
     const weapon = abilitiesFor(sheet.weapon);
     expect(unit(state, "cy").abilities).toEqual([...new Set([...weapon, "shock", "bash"])]);
@@ -2296,8 +2296,8 @@ describe("fleeing", () => {
     let ran = 0;
     for (let seed = 0; seed < 8; seed++) {
       let state = createZone("RUN", `run-${seed}`, zoneOptions({ size: "small", biome: (["meadow", "caves"] as const)[seed % 2], groups: 2, party: 2, clear: 3, obstacles: 1, elevation: 1 }));
-      state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
-      state = must(state, { type: "join", hero: standInHero("qa_paladin", "bo", 3)! });
+      state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
+      state = must(state, { type: "join", hero: standInHero("paladin", "bo", 3)! });
       const dice = makeRng(seed + 1);
       const check = () => {
         const where = `seed ${seed}`;
@@ -2457,7 +2457,7 @@ describe("a delve", () => {
 
   it("unlocks a door quietly with a key off the ring, and uses the key up", () => {
     const { state, door, beside } = atDoor();
-    hero(state, "ann", "qa_paladin", beside);
+    hero(state, "ann", "paladin", beside);
     expect(fails(state, { type: "unlock", by: "ann", unit: "ann", poi: "gate99" })).toMatch(/no door/);
     state.keys = 1;
     const events: ZoneEvent[] = [];
@@ -2476,7 +2476,7 @@ describe("a delve", () => {
     for (let rng = 1; rng < 80 && !(held && forced); rng++) {
       const { state, door, beside } = atDoor();
       state.rng = rng;
-      hero(state, "ann", "qa_paladin", beside);
+      hero(state, "ann", "paladin", beside);
       const near = state.units.filter((u) => u.side === "enemy" && hexDistance(u.pos, door.pos) <= NOISE_RANGE);
       const events: ZoneEvent[] = [];
       const step = stepZone(state, { type: "unlock", by: "ann", unit: "ann", poi: door.id });
@@ -2508,7 +2508,7 @@ describe("a delve", () => {
       if (keyChest) {
         state.units = state.units.filter((u) => u.side === "hero" || (u.group !== keyChest.guard && hexDistance(u.pos, keyChest.pos) > 3));
         const beside = hexNeighbors(keyChest.pos, state.map.grid).find((n) => tileOf(state, n)?.biome === "cave")!;
-        hero(state, "ann", "qa_paladin", beside);
+        hero(state, "ann", "paladin", beside);
         const events: ZoneEvent[] = [];
         const next = must(state, { type: "open", by: "ann", unit: "ann", poi: keyChest.id }, events);
         expect(next.keys).toBe(1);
@@ -2517,7 +2517,7 @@ describe("a delve", () => {
       if (band) {
         const fresh = createZone("DLVE", `d${seed}`, delveOptions());
         const one = fresh.units.find((u) => u.group === band)!;
-        hero(fresh, "ann", "qa_paladin", hexNeighbors(one.pos, fresh.map.grid).find((n) => tileOf(fresh, n)?.biome === "cave" && !fresh.units.some((u) => posKey(u.pos) === posKey(n)))!);
+        hero(fresh, "ann", "paladin", hexNeighbors(one.pos, fresh.map.grid).find((n) => tileOf(fresh, n)?.biome === "cave" && !fresh.units.some((u) => posKey(u.pos) === posKey(n)))!);
         let s = must(fresh, { type: "dev", by: "ann", dev: { op: "start_fight" } });
         const events: ZoneEvent[] = [];
         s = must(s, { type: "dev", by: "ann", dev: { op: "end_fight" } }, events);
@@ -2617,7 +2617,7 @@ describe("a delve", () => {
     const cap = state.map.pois.find((p) => p.kind === "glowcap")!;
     state.units = state.units.filter((u) => u.side === "hero" || hexDistance(u.pos, cap.pos) > 4);
     // In a Diving Helm: the lantern helm would light the mushrooms too.
-    hero(state, "ann", "qa_paladin", state.start).outfit = IN_A_DIVING_HELM;
+    hero(state, "ann", "paladin", state.start).outfit = IN_A_DIVING_HELM;
     expect(fails(state, { type: "forage", by: "ann", unit: "ann", poi: cap.id })).toMatch(/Go up to them/);
     unit(state, "ann").pos = hexNeighbors(cap.pos, state.map.grid).find((n) => tileOf(state, n)?.biome === "cave" && !state.units.some((u) => posKey(u.pos) === posKey(n)))!;
     const step = stepZone(state, { type: "forage", by: "ann", unit: "ann", poi: cap.id });
@@ -2644,7 +2644,7 @@ describe("a delve", () => {
     let state = createZone("DLVE", "d1", delveOptions());
     const chest = state.map.pois.find((p) => p.kind === "cache" && p.loot === "chest")!;
     expect(chest).toBeDefined();
-    const ann = hero(state, "ann", "qa_paladin", state.start);
+    const ann = hero(state, "ann", "paladin", state.start);
     expect(fails(state, { type: "open", by: "ann", unit: "ann", poi: chest.id })).toMatch(/Go up to it/);
     ann.pos = hexNeighbors(chest.pos, state.map.grid).find((n) => !solid(tileOf(state, n)) && !state.units.some((u) => posKey(u.pos) === posKey(n)))!;
     if (chest.guard) {
@@ -2685,9 +2685,9 @@ describe("a delve", () => {
     expect(hoard).toBeDefined();
     state.units = state.units.filter((u) => u.side === "hero");
     const beside = hexNeighbors(hoard.pos, state.map.grid).filter((n) => !solid(tileOf(state, n)));
-    hero(state, "ann", "qa_paladin", beside[0]);
-    hero(state, "bo", "devops_mage", state.start);
-    const helper = hero(state, "cy", "refactor_rogue", beside[1]);
+    hero(state, "ann", "paladin", beside[0]);
+    hero(state, "bo", "mage", state.start);
+    const helper = hero(state, "cy", "rogue", beside[1]);
     helper.controller = "ann";
     expect(fails(state, { type: "open", by: "ann", unit: "cy", poi: hoard.id })).toMatch(/your own hero/);
     const step = stepZone(state, { type: "open", by: "ann", unit: "ann", poi: hoard.id });
@@ -2734,7 +2734,7 @@ describe("crates", () => {
   const poi = (state: ZoneState, id: string) => state.map.pois.find((p) => p.id === id)!;
   const hits = (events: ZoneEvent[], id: string) => events.filter((e): e is Extract<ZoneEvent, { t: "crate_hit" }> => e.t === "crate_hit" && e.poi === id);
   /** A hero beside a crate, out of any fight. */
-  function beside(classId = "qa_paladin", hp = CRATE_HP) {
+  function beside(classId = "paladin", hp = CRATE_HP) {
     const state = board();
     hero(state, "ann", classId, at(5, 6));
     crate(state, "crate1", at(6, 6), hp);
@@ -2796,7 +2796,7 @@ describe("crates", () => {
     // Shoved back into one, an enemy goes down where it stands.
     const shoved = board();
     shoved.aiOff = true;
-    hero(shoved, "ann", "qa_paladin", at(4, 6));
+    hero(shoved, "ann", "paladin", at(4, 6));
     const foe = enemy(shoved, "dummy", at(5, 6));
     crate(shoved, "crate1", at(6, 6));
     let pushed: ZoneState | null = null;
@@ -2813,7 +2813,7 @@ describe("crates", () => {
   });
 
   it("always takes a hero's blow: no roll, no fight, and the damage comes off", () => {
-    const state = beside("qa_paladin", 60);
+    const state = beside("paladin", 60);
     const events: ZoneEvent[] = [];
     const next = must(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: "crate1" }, events);
     const [hit] = hits(events, "crate1");
@@ -2826,7 +2826,7 @@ describe("crates", () => {
   });
 
   it("breaks at 0 and pays whoever broke it: wood, maybe gold and a find, and no XP", () => {
-    let state = beside("qa_paladin", 1);
+    let state = beside("paladin", 1);
     const step = stepZone(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: "crate1" });
     if (!step.ok) throw new Error(step.error);
     state = step.state;
@@ -2844,7 +2844,7 @@ describe("crates", () => {
     // Over many crates: always wood, often gold, now and then a potion or a torch, in the pack at once.
     const found = { gold: 0, potion: 0, torch: 0 };
     for (let seed = 1; seed <= 200; seed++) {
-      const fresh = beside("qa_paladin", 1);
+      const fresh = beside("paladin", 1);
       fresh.rng = seed;
       const one = stepZone(fresh, { type: "use", by: "ann", unit: "ann", ability: "bash", target: "crate1" });
       if (!one.ok) throw new Error(one.error);
@@ -2869,8 +2869,8 @@ describe("crates", () => {
 
   it("needs a melee blow from beside it, and a shot or a spell from in range with a clear line", () => {
     const state = board(tileEdit(at(7, 6), { biome: "rock" }));
-    hero(state, "ann", "qa_paladin", at(4, 6));
-    const rogue = hero(state, "bo", "refactor_rogue", at(10, 6));
+    hero(state, "ann", "paladin", at(4, 6));
+    const rogue = hero(state, "bo", "rogue", at(10, 6));
     crate(state, "crate1", at(6, 6));
     expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: "crate1" })).toMatch(/next to it/);
     expect(fails(state, { type: "use", by: "bo", unit: "bo", ability: "bow_shot", target: "crate1" })).toMatch(/no clear line/);
@@ -2886,7 +2886,7 @@ describe("crates", () => {
     // (Stoke the Fire is a burst), so this one is made up for the test.
     ABILITIES.test_sweep = { ...ABILITIES.cleave, id: "test_sweep", target: "all_enemies" };
     TACTICS.test_sweep = { cost: 2, reach: "melee", range: 1, shape: "adjacent" };
-    let state = beside("qa_paladin", 60);
+    let state = beside("paladin", 60);
     unit(state, "ann").abilities = ["test_sweep", "cleave"];
     let events: ZoneEvent[] = [];
     must(state, { type: "use", by: "ann", unit: "ann", ability: "test_sweep" }, events);
@@ -2902,7 +2902,7 @@ describe("crates", () => {
     delete TACTICS.test_sweep;
 
     state = board();
-    const mage = hero(state, "ann", "devops_mage", at(3, 6));
+    const mage = hero(state, "ann", "mage", at(3, 6));
     mage.abilities = ["chorus"];
     crate(state, "crate1", at(6, 6), 60);
     crate(state, "crate2", at(7, 6), 60);
@@ -2928,7 +2928,7 @@ describe("crates", () => {
   it("burns in fire: as it takes hold, and again each round it lasts, in a fight or out of one", () => {
     // A fire bomb: the blast, then the flames under it.
     let state = board();
-    hero(state, "ann", "devops_mage", at(3, 6));
+    hero(state, "ann", "mage", at(3, 6));
     crate(state, "crate1", at(6, 6), 60);
     let events: ZoneEvent[] = [];
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(6, 6) }, events);
@@ -2958,8 +2958,8 @@ describe("crates", () => {
 
   it("pays the player whose stand-in broke it, and nobody for a fire no hero started", () => {
     const state = board();
-    hero(state, "ann", "qa_paladin", at(2, 2));
-    const helper = hero(state, "s1", "qa_paladin", at(5, 6));
+    hero(state, "ann", "paladin", at(2, 2));
+    const helper = hero(state, "s1", "paladin", at(5, 6));
     helper.controller = "ann";
     crate(state, "crate1", at(6, 6), 1);
     const step = stepZone(state, { type: "use", by: "ann", unit: "s1", ability: "bash", target: "crate1" });
@@ -2968,7 +2968,7 @@ describe("crates", () => {
     expect(step.effects.map((e) => e.heroId)).toEqual(["ann"]);
 
     const burnt = board();
-    hero(burnt, "ann", "qa_paladin", at(2, 2));
+    hero(burnt, "ann", "paladin", at(2, 2));
     crate(burnt, "crate1", at(6, 6), 1);
     const fire = stepZone(burnt, { type: "dev", by: "ann", dev: { op: "paint", kind: "fire", hexes: [at(6, 6)] } });
     if (!fire.ok) throw new Error(fire.error);
@@ -2978,8 +2978,8 @@ describe("crates", () => {
 
   it("is broken with a hero's own blow when simply clicked: by hand from beside it, else a shot or a spell that reaches", () => {
     const state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(5, 6));
-    const bo = hero(state, "bo", "devops_mage", at(10, 6));
+    const ann = hero(state, "ann", "paladin", at(5, 6));
+    const bo = hero(state, "bo", "mage", at(10, 6));
     crate(state, "crate1", at(6, 6));
     expect(crateBlow(state, ann, "crate1")).toBe("bash");
     expect(crateBlow(state, bo, "crate1")).toBe("shock");
@@ -2994,9 +2994,9 @@ describe("crates", () => {
   it("can be struck, shot and bombed out of a fight: no fight starts, nothing is spent, and it pays at once", () => {
     // A band stands close by, not yet roused: only an attack that reaches one of them starts a fight.
     let state = board();
-    hero(state, "ann", "qa_paladin", at(5, 6));
-    hero(state, "bo", "refactor_rogue", at(4, 9));
-    const mage = hero(state, "cy", "devops_mage", at(3, 3));
+    hero(state, "ann", "paladin", at(5, 6));
+    hero(state, "bo", "rogue", at(4, 9));
+    const mage = hero(state, "cy", "mage", at(3, 3));
     mage.abilities = ["chorus"];
     mage.items = { ...mage.items, fire: 2 };
     const foe = enemy(state, "dummy", at(10, 6));
@@ -3064,7 +3064,7 @@ describe("crates", () => {
     const around = hexNeighbors(state.start, state.map.grid);
     around.slice(1).forEach((p, i) => crate(state, `crate${i + 1}`, p));
     crate(state, "crate0", state.start);
-    state = must(state, { type: "join", hero: standInHero("qa_paladin", "ann", 1)! });
+    state = must(state, { type: "join", hero: standInHero("paladin", "ann", 1)! });
     expect(unit(state, "ann").pos).toEqual(around[0]);
   });
 });
@@ -3073,11 +3073,11 @@ describe("crates", () => {
 
 describe("a hero's sheet", () => {
   it("is read again when they come back in different gear, but not in the middle of a fight", () => {
-    const plain = standInHero("qa_paladin", "ann", 1)!;
+    const plain = standInHero("paladin", "ann", 1)!;
     // Gear gives stats: a ring of Strength.
     const changed = { ...plain, stats: { ...plain.stats, str: plain.stats.str + 3 } };
     let state = board();
-    hero(state, "ann", "qa_paladin", at(5, 6));
+    hero(state, "ann", "paladin", at(5, 6));
     state = must(state, { type: "join", hero: changed });
     expect(unit(state, "ann").stats?.str).toBe(changed.stats.str);
 
@@ -3092,9 +3092,9 @@ describe("a hero's sheet", () => {
 describe("what a hero carries", () => {
   it("is what their pack holds when they walk in, and the starting kit for one with no pack", () => {
     let state = board();
-    state = must(state, { type: "join", hero: { ...standInHero("qa_paladin", "ann", 1)!, items: { healing: 5 } } });
+    state = must(state, { type: "join", hero: { ...standInHero("paladin", "ann", 1)!, items: { healing: 5 } } });
     expect(unit(state, "ann").items).toEqual({ healing: 5 });
-    state = must(state, { type: "join", hero: standInHero("devops_mage", "bo", 1)! });
+    state = must(state, { type: "join", hero: standInHero("mage", "bo", 1)! });
     expect(unit(state, "bo").items).toEqual({ healing: 2, poison: 2, fire: 1, oil: 1, water: 1, torch: 2 });
   });
 
@@ -3103,13 +3103,13 @@ describe("what a hero carries", () => {
     const next = must(state, { type: "stock", unit: "ann", items: { healing: 1, fire: 0, nonsense: 4 } as never });
     expect(unit(next, "ann").items).toEqual({ healing: 1 });
     // And coming back mid-fight takes the pack's count.
-    const back = must(state, { type: "join", hero: { ...standInHero("qa_paladin", "ann", 1)!, items: { poison: 3 } } });
+    const back = must(state, { type: "join", hero: { ...standInHero("paladin", "ann", 1)!, items: { poison: 3 } } });
     expect(unit(back, "ann").items).toEqual({ poison: 3 });
   });
 
   it("is topped up to the starting kit by the dev restock, and never cut down", () => {
     let state = board();
-    const ann = hero(state, "ann", "qa_paladin", at(5, 6));
+    const ann = hero(state, "ann", "paladin", at(5, 6));
     ann.items = { healing: 7, poison: 0 };
     state = must(state, { type: "dev", by: "ann", dev: { op: "heal" } });
     expect(unit(state, "ann").items).toEqual({ healing: 7, poison: 2, fire: 1, oil: 1, water: 1, torch: 2 });
@@ -3137,7 +3137,7 @@ describe("a cave slime", () => {
   it("Acid Armor: whoever lands a blow on it up close is burned, for about 3 at tier 1", () => {
     let burned = 0;
     for (let seed = 1; seed <= 12; seed++) {
-      let { state, foe } = duel("slime", "qa_paladin", at(5, 6), at(7, 6));
+      let { state, foe } = duel("slime", "paladin", at(5, 6), at(7, 6));
       unit(state, "ann").abilities = ["branding_strike"];
       state.rng = seed;
       const events: ZoneEvent[] = [];
@@ -3170,10 +3170,10 @@ describe("the Paladin's class abilities", () => {
     const annAt = at(5, 6);
     const dummyAt = at(6, 6);
     const [spare] = hexNeighbors(annAt, state.map.grid).filter((p) => !sameHexes(p, dummyAt));
-    const ann = hero(state, "ann", "qa_paladin", annAt);
+    const ann = hero(state, "ann", "paladin", annAt);
     ann.abilities = ["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way"];
-    hero(state, "bo", "refactor_rogue", at(3, 6));
-    hero(state, "cy", "devops_mage", at(2, 6));
+    hero(state, "bo", "rogue", at(3, 6));
+    hero(state, "cy", "mage", at(2, 6));
     const dummy = enemy(state, "dummy", dummyAt);
     state = provoke(state);
     while (!state.encounter!.acting.includes("ann")) state = must(state, { type: "timeout" });
@@ -3187,7 +3187,7 @@ describe("the Paladin's class abilities", () => {
   const lasts = (state: ZoneState, kind: string) => unit(state, "ann").conditions.find((c) => c.kind === kind)?.rounds;
 
   it("are all in the Paladin's pool", () => {
-    expect(poolFor("qa_paladin").map((e) => e.id)).toEqual(["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way"]);
+    expect(poolFor("paladin").map((e) => e.id)).toEqual(["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way"]);
   });
 
   it("Beacon Aura: a Bonus action that gives the Paladin and allies within 2 hexes +2 to hit, not anyone further off", () => {
@@ -3450,9 +3450,9 @@ describe("the Mage's class abilities", () => {
   function party(abilities = ["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave"]) {
     let state = board();
     state.aiOff = true;
-    const ann = hero(state, "ann", "devops_mage", at(5, 6));
+    const ann = hero(state, "ann", "mage", at(5, 6));
     ann.abilities = abilities;
-    hero(state, "bo", "qa_paladin", at(3, 6));
+    hero(state, "bo", "paladin", at(3, 6));
     const dummy = enemy(state, "dummy", at(13, 6));
     state = provoke(state);
     while (!state.encounter!.acting.includes("ann")) state = must(state, { type: "timeout" });
@@ -3468,7 +3468,7 @@ describe("the Mage's class abilities", () => {
   const healsOf = (events: ZoneEvent[], id: string) => events.filter((e) => e.t === "heal" && e.what === "soothing_rain" && e.target === id).length;
 
   it("are all in the Mage's pool", () => {
-    expect(poolFor("devops_mage").map((e) => e.id)).toEqual(["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave"]);
+    expect(poolFor("mage").map((e) => e.id)).toEqual(["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave"]);
   });
 
   it("Soothing Rain: a 3-hex cloud that lays water, and heals the caster's side under it as it comes, not the enemy", () => {
@@ -3631,10 +3631,10 @@ describe("the Rogue's class abilities", () => {
   function party(edit?: (tile: Tile) => void) {
     let state = board(edit);
     state.aiOff = true;
-    const ann = hero(state, "ann", "refactor_rogue", at(5, 6));
+    const ann = hero(state, "ann", "rogue", at(5, 6));
     ann.abilities = [...ann.abilities, ...ALL];
-    hero(state, "bo", "qa_paladin", at(4, 6));
-    hero(state, "cy", "devops_mage", at(2, 8));
+    hero(state, "bo", "paladin", at(4, 6));
+    hero(state, "cy", "mage", at(2, 8));
     const dummy = enemy(state, "dummy", at(13, 6));
     state = provoke(state);
     while (!state.encounter!.acting.includes("ann")) state = must(state, { type: "timeout" });
@@ -3654,7 +3654,7 @@ describe("the Rogue's class abilities", () => {
   const rock = (...hexes: HexPos[]) => (t: Tile) => { if (hexes.some((p) => p.q === t.q && p.r === t.r)) t.biome = "rock"; };
 
   it("are all in the Rogue's pool", () => {
-    expect(poolFor("refactor_rogue").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("rogue").map((e) => e.id)).toEqual(ALL);
   });
 
   it("Smuggler's Route: a Bonus action to a hex up to 3 off, through a wall, spending no movement", () => {
@@ -3725,16 +3725,16 @@ describe("the Rogue's class abilities", () => {
   it("Sneak: you and every ally beside you go Unseen for 3 turns; one further off does not", () => {
     let { state } = party();
     state = must(state, use("sneak"));
-    expect(has(state, "ann", "invisible")).toBe(true);
-    expect(has(state, "bo", "invisible")).toBe(true);
-    expect(has(state, "cy", "invisible")).toBe(false);
+    expect(has(state, "ann", "unseen")).toBe(true);
+    expect(has(state, "bo", "unseen")).toBe(true);
+    expect(has(state, "cy", "unseen")).toBe(false);
     expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - ACTION_AP);
     // Through the 3 turns after the one it is used on (and every enemy turn between), and no further.
     for (let turn = 1; turn <= 4; turn++) {
-      expect(has(state, "ann", "invisible"), `turn ${turn}`).toBe(true);
+      expect(has(state, "ann", "unseen"), `turn ${turn}`).toBe(true);
       state = nextTurn(state);
     }
-    expect(has(state, "ann", "invisible")).toBe(false);
+    expect(has(state, "ann", "unseen")).toBe(false);
   });
 
   it("Sneak: an enemy will not attack the Unseen, nor strike at them as they walk off", () => {
@@ -3763,16 +3763,16 @@ describe("the Rogue's class abilities", () => {
     state = must(state, use("stab", { target: dummy }), events);
     const roll = events.find((e) => e.t === "roll" && e.roll.kind === "attack");
     expect(roll?.t === "roll" && roll.roll.adv).toBe(1);
-    expect(has(state, "ann", "invisible")).toBe(false);
+    expect(has(state, "ann", "unseen")).toBe(false);
     expect(events.some((e) => e.t === "seen" && e.id === "ann")).toBe(true);
     // Bo, who did nothing, is still Unseen.
-    expect(has(state, "bo", "invisible")).toBe(true);
+    expect(has(state, "bo", "unseen")).toBe(true);
   });
 
   it("Sneak: nobody out of a fight notices the Unseen walking by", () => {
     let state = board();
-    const ann = hero(state, "ann", "refactor_rogue", at(2, 6));
-    ann.conditions.push({ kind: "invisible", rounds: 3 });
+    const ann = hero(state, "ann", "rogue", at(2, 6));
+    ann.conditions.push({ kind: "unseen", rounds: 3 });
     enemy(state, "bandit", at(8, 6));
     state = must(state, { type: "move", by: "ann", unit: "ann", to: at(6, 6) });
     expect(state.encounter).toBeNull();
@@ -3821,7 +3821,7 @@ describe("the Rogue's class abilities", () => {
     expect(s.events.some((e) => e.t === "roll")).toBe(false);
     expect(unit(s.state, dummy).hp).toBe(hp);
     expect(s.effects).toEqual([{ type: "grant", heroId: "ann", xp: 0, resources: {}, gold: effectOf(tacticFor(unit(state, "ann"), "pickpocket"), "steal")!.gold }]);
-    expect(has(s.state, "ann", "invisible")).toBe(true);
+    expect(has(s.state, "ann", "unseen")).toBe(true);
   });
 
   it("Tactical Retreat: a heavy blow, then away to a hex up to 4 off if one is picked, hit or miss", () => {
@@ -3903,7 +3903,7 @@ describe("the Rogue's class abilities", () => {
     state = must(state, use("sneak"));
     state = nextTurn(state);
     state = must(state, { type: "throw", by: "ann", unit: "ann", item: "fire", at: at(10, 6) });
-    expect(has(state, "ann", "invisible")).toBe(false);
+    expect(has(state, "ann", "unseen")).toBe(false);
   });
 });
 
@@ -3913,10 +3913,10 @@ describe("the Druid's class abilities", () => {
   function party() {
     let state = board();
     state.aiOff = true;
-    const ann = hero(state, "ann", "backend_druid", at(5, 6));
+    const ann = hero(state, "ann", "druid", at(5, 6));
     ann.abilities = [...ALL];
-    hero(state, "bo", "qa_paladin", at(4, 6));
-    hero(state, "cy", "devops_mage", at(2, 8));
+    hero(state, "bo", "paladin", at(4, 6));
+    hero(state, "cy", "mage", at(2, 8));
     const dummy = enemy(state, "dummy", at(13, 6));
     state = provoke(state);
     while (!state.encounter!.acting.includes("ann")) state = must(state, { type: "timeout" });
@@ -3932,7 +3932,7 @@ describe("the Druid's class abilities", () => {
   const turtleOf = (state: ZoneState) => state.units.filter((u) => u.summon?.by === "ann");
 
   it("are all in the Druid's pool", () => {
-    expect(poolFor("backend_druid").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("druid").map((e) => e.id)).toEqual(ALL);
   });
 
   it("Coral Field: 7 hexes for 4 rounds that cut and Slow the enemy under them, and leave your side alone", () => {
@@ -3991,7 +3991,7 @@ describe("the Druid's class abilities", () => {
 
   it("Coral Field: the enemy steers round it if it can", () => {
     let state = board();
-    hero(state, "ann", "backend_druid", at(5, 6)).abilities = [...ALL];
+    hero(state, "ann", "druid", at(5, 6)).abilities = [...ALL];
     const bandit = enemy(state, "bandit", at(10, 6));
     state = provoke(state);
     while (!state.encounter!.acting.includes("ann")) state = must(state, { type: "timeout" });
@@ -4193,7 +4193,7 @@ describe("the Druid's class abilities", () => {
     expect(events.some((e) => e.t === "dismissed" && e.id === first)).toBe(true);
     // Out of a fight there is nothing to call it to.
     let calm = board();
-    hero(calm, "ann", "backend_druid", at(5, 6)).abilities = [...ALL];
+    hero(calm, "ann", "druid", at(5, 6)).abilities = [...ALL];
     expect(fails(calm, use("summon_sea_turtle", { at: at(6, 6) }))).toMatch(/for a fight/);
   });
 
@@ -4231,9 +4231,9 @@ describe("the Bard's shanties", () => {
   function party() {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "frontend_bard", at(5, 6)).abilities = [...ALL];
-    hero(state, "bo", "qa_paladin", at(4, 6));
-    hero(state, "cy", "devops_mage", at(2, 8));
+    hero(state, "ann", "bard", at(5, 6)).abilities = [...ALL];
+    hero(state, "bo", "paladin", at(4, 6));
+    hero(state, "cy", "mage", at(2, 8));
     const dummy = enemy(state, "dummy", at(13, 6));
     state = provoke(state);
     const enc = state.encounter!;
@@ -4248,7 +4248,7 @@ describe("the Bard's shanties", () => {
   const hitMods = (state: ZoneState, id: string, dummy: string) => attackContext(state, unit(state, id), unit(state, dummy), { melee: false }).mods;
 
   it("are all in the Bard's pool", () => {
-    expect(poolFor("frontend_bard").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("bard").map((e) => e.id)).toEqual(ALL);
   });
 
   it("a shanty is a Bonus action, sung for 4 turns, 4 to wait; one at a time, the new one replacing the old", () => {
@@ -4354,7 +4354,7 @@ describe("the Bard's shanties", () => {
     state = must(state, sing("dour_shanty"));
     // cy is 4 off: out of reach, and so cannot join yet.
     expect(fails(state, join("cy"))).toMatch(/no shanty/);
-    hero(state, "di", "qa_paladin", at(6, 6));
+    hero(state, "di", "paladin", at(6, 6));
     state.encounter!.order.splice(3, 0, "di");
     state.encounter!.acting.push("di");
     state.encounter!.budgets.di = { ...state.encounter!.budgets.bo };
@@ -4458,8 +4458,8 @@ describe("the Bard's shanties", () => {
 
   it("Join the Song is for a fight", () => {
     const state = board();
-    hero(state, "ann", "frontend_bard", at(5, 6)).conditions.push({ kind: "lively_shanty", rounds: 4, joined: [] });
-    hero(state, "bo", "qa_paladin", at(4, 6));
+    hero(state, "ann", "bard", at(5, 6)).conditions.push({ kind: "lively_shanty", rounds: 4, joined: [] });
+    hero(state, "bo", "paladin", at(4, 6));
     expect(fails(state, join("bo"))).toMatch(/for a fight/);
   });
 });
@@ -4467,20 +4467,20 @@ describe("the Bard's shanties", () => {
 describe("a dev kit", () => {
   function onMap() {
     const state = board();
-    hero(state, "ann", "qa_paladin", at(5, 6));
-    hero(state, "bo", "devops_mage", at(3, 6));
+    hero(state, "ann", "paladin", at(5, 6));
+    hero(state, "bo", "mage", at(3, 6));
     return state;
   }
   const kit = (unit: string, over: Partial<{ classId: string; weapon: string; level: number; abilities: string[] }> = {}): ZoneAction => ({
-    type: "dev", by: "ann", dev: { op: "kit", unit, classId: "devops_mage", weapon: "tome", level: 7, abilities: ["chain_lightning", "tidal_wave", "soothing_rain", "trade_winds"], ...over },
+    type: "dev", by: "ann", dev: { op: "kit", unit, classId: "mage", weapon: "logbook", level: 7, abilities: ["chain_lightning", "tidal_wave", "soothing_rain", "trade_winds"], ...over },
   });
 
   it("makes your hero any class, level and weapon, with as many of the class's abilities as you like", () => {
     const state = must(onMap(), kit("ann"));
     const ann = unit(state, "ann");
-    expect(ann).toMatchObject({ kind: "devops_mage", level: 7, devKit: true });
-    expect(ann.abilities).toEqual([...WEAPONS.tome.abilities, "chain_lightning", "tidal_wave", "soothing_rain", "trade_winds"]);
-    expect(ann.outfit?.main_hand?.ref).toBe("tome");
+    expect(ann).toMatchObject({ kind: "mage", level: 7, devKit: true });
+    expect(ann.abilities).toEqual([...WEAPONS.logbook.abilities, "chain_lightning", "tidal_wave", "soothing_rain", "trade_winds"]);
+    expect(ann.outfit?.main_hand?.ref).toBe("logbook");
     expect(ann.hp).toBe(ann.maxHp);
   });
 
@@ -4492,8 +4492,8 @@ describe("a dev kit", () => {
 
   it("holds through coming back to the map", () => {
     let state = must(onMap(), kit("ann"));
-    state = must(state, { type: "join", hero: { ...standInHero("qa_paladin", "ann", 1)!, name: "ann" } });
-    expect(unit(state, "ann")).toMatchObject({ kind: "devops_mage", level: 7 });
+    state = must(state, { type: "join", hero: { ...standInHero("paladin", "ann", 1)!, name: "ann" } });
+    expect(unit(state, "ann")).toMatchObject({ kind: "mage", level: 7 });
   });
 });
 
@@ -4506,9 +4506,9 @@ describe("the Sage's stars", () => {
   function party(foes: HexPos[] = [at(14, 10)]) {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "staff_sage", at(5, 6)).abilities = [...ALL];
-    hero(state, "bo", "qa_paladin", at(8, 6));
-    hero(state, "cy", "devops_mage", at(11, 6));
+    hero(state, "ann", "sage", at(5, 6)).abilities = [...ALL];
+    hero(state, "bo", "paladin", at(8, 6));
+    hero(state, "cy", "mage", at(11, 6));
     const ids = foes.map((pos) => {
       const e = enemy(state, "dummy", pos);
       e.hp = e.maxHp = 500;
@@ -4525,7 +4525,7 @@ describe("the Sage's stars", () => {
   const hurt = (state: ZoneState, id: string) => unit(state, id).maxHp - unit(state, id).hp;
 
   it("are all in the Sage's pool", () => {
-    expect(poolFor("staff_sage").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("sage").map((e) => e.id)).toEqual(ALL);
   });
 
   it("Guiding Light: anyone attacking a lit enemy has advantage", () => {
@@ -4710,7 +4710,7 @@ describe("the Sage's stars", () => {
 });
 
 describe("the Warden's wall", () => {
-  const ALL = ["against_the_waves", "overwhelm", "fortify", "bulwark_strike", "taunt"];
+  const ALL = ["endure", "overwhelm", "fortify", "bulwark_strike", "taunt"];
   /**
    * A Warden (ann) with a crewmate (bo, a Mage) in a fight with `foes` (dummies with HP to spare, unless `kind` says
    * otherwise). The two heroes share one turn, and it is theirs. `edit` changes the board first.
@@ -4718,8 +4718,8 @@ describe("the Warden's wall", () => {
   function party(foes: HexPos[] = [at(6, 6)], opts: { bo?: HexPos; kind?: string; edit?: (t: Tile) => void } = {}) {
     let state = board(opts.edit);
     state.aiOff = true;
-    hero(state, "ann", "sre_warden", at(5, 6)).abilities = ["sturdy_blow", ...ALL];
-    hero(state, "bo", "devops_mage", opts.bo ?? at(3, 8));
+    hero(state, "ann", "warden", at(5, 6)).abilities = ["sturdy_blow", ...ALL];
+    hero(state, "bo", "mage", opts.bo ?? at(3, 8));
     const ids = foes.map((pos) => {
       const e = enemy(state, opts.kind ?? "dummy", pos);
       e.hp = e.maxHp = 500;
@@ -4735,25 +4735,25 @@ describe("the Warden's wall", () => {
   const rock = (...hexes: HexPos[]) => (t: Tile) => { if (hexes.some((p) => p.q === t.q && p.r === t.r)) t.biome = "rock"; };
 
   it("are all in the Warden's pool, and on none of its weapons", () => {
-    expect(poolFor("sre_warden").map((e) => e.id)).toEqual(ALL);
-    for (const w of ["pager_axe", "maul", "boarding_pike"]) expect(WEAPONS[w].abilities.some((a) => ALL.includes(a)), w).toBe(false);
+    expect(poolFor("warden").map((e) => e.id)).toEqual(ALL);
+    for (const w of ["foghorn_axe", "ships_anchor", "boarding_pike"]) expect(WEAPONS[w].abilities.some((a) => ALL.includes(a)), w).toBe(false);
   });
 
   it("Endure: a Bonus action, 2 turns to wait; a high shield on the Warden, and Guarded, the same in water or out", () => {
     let { state } = party();
-    expect(ABILITIES.against_the_waves.name).toBe("Endure");
+    expect(ABILITIES.endure.name).toBe("Endure");
     // 5, and 1 more for every 4 of her Vitality.
     const own = ENDURE.shield + Math.floor(unit(state, "ann").stats!.vit / 4);
-    expect(effectOf(tacticFor(unit(state, "ann"), "against_the_waves"), "shieldAllies")?.shield).toBe(own);
-    state = must(state, use("against_the_waves"));
+    expect(effectOf(tacticFor(unit(state, "ann"), "endure"), "shieldAllies")?.shield).toBe(own);
+    state = must(state, use("endure"));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
-    expect(unit(state, "ann").cooldowns.against_the_waves).toBe(3);
+    expect(unit(state, "ann").cooldowns.endure).toBe(3);
     expect(shieldOf(unit(state, "ann"))).toBe(own);
     expect(has(state, "ann", "guarded")).toBe(true);
     expect(shieldOf(unit(state, "bo"))).toBe(0);
     ({ state } = party());
     state = paint(state, "water", [at(5, 6)]);
-    state = must(state, use("against_the_waves"));
+    state = must(state, use("endure"));
     expect(shieldOf(unit(state, "ann"))).toBe(own);
   });
 
@@ -4950,7 +4950,7 @@ describe("the Warden's wall", () => {
         let { state, foes } = party([at(6, 6)], { kind: "bandit", bo: at(7, 6) });
         state.rng = seed;
         state = must(state, use("taunt"));
-        if (hide) unit(state, "ann").conditions.push({ kind: "invisible", rounds: 3 });
+        if (hide) unit(state, "ann").conditions.push({ kind: "unseen", rounds: 3 });
         state.aiOff = false;
         const events: ZoneEvent[] = [];
         nextTurn(state, events);
@@ -4973,8 +4973,8 @@ describe("the Warlock's drowning", () => {
   function party(foes: HexPos[] = [at(8, 6)], opts: { bo?: HexPos; kind?: string } = {}) {
     let state = board();
     state.aiOff = true;
-    hero(state, "ann", "data_warlock", at(5, 6)).abilities = ["hex", ...ALL];
-    hero(state, "bo", "devops_mage", opts.bo ?? at(3, 8));
+    hero(state, "ann", "warlock", at(5, 6)).abilities = ["hex", ...ALL];
+    hero(state, "bo", "mage", opts.bo ?? at(3, 8));
     const ids = foes.map((pos) => {
       const e = enemy(state, opts.kind ?? "dummy", pos);
       e.hp = e.maxHp = 500;
@@ -4992,7 +4992,7 @@ describe("the Warlock's drowning", () => {
   const sailors = (state: ZoneState) => state.units.filter((u) => u.summon?.by === "ann");
 
   it("are all in the Warlock's pool", () => {
-    expect(poolFor("data_warlock").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("warlock").map((e) => e.id)).toEqual(ALL);
     for (const id of ALL) expect(TACTICS[id], id).toBeDefined();
   });
 
@@ -5188,8 +5188,8 @@ const abilityDiceOf = (id: string) => rangeFor(ABILITIES[id].damage ?? 0);
 describe("Paladin weapons", () => {
   it("gives each weapon two abilities of its own, the second once a turn", () => {
     expect(WEAPONS.mace.abilities).toEqual(["bash", "recover"]);
-    expect(WEAPONS.greatsword.abilities).toEqual(["cleave", "block"]);
-    expect(WEAPONS.ballast_flail.abilities).toEqual(["flail_strike", "armor_crush"]);
+    expect(WEAPONS.cutlass.abilities).toEqual(["cleave", "block"]);
+    expect(WEAPONS.chainshot_flail.abilities).toEqual(["flail_strike", "armor_crush"]);
     for (const id of ["bash", "recover", "cleave", "block", "flail_strike", "armor_crush"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(ABILITIES.bash.saveOr).toEqual({ effect: "prone", turns: 1 });
     expect(ABILITIES.flail_strike.saveOr).toEqual({ effect: "slowed", turns: 2 });
@@ -5197,7 +5197,7 @@ describe("Paladin weapons", () => {
   });
 
   it("Cleave: swings through the three hexes beside you on the side aimed at, however far off the aim", () => {
-    const { state, foe } = duel("dummy", "qa_paladin", at(5, 6), at(7, 6));
+    const { state, foe } = duel("dummy", "paladin", at(5, 6), at(7, 6));
     const ann = unit(state, "ann");
     ann.abilities = ["cleave"];
     for (const aim of [unit(state, foe).pos, at(12, 6)]) {
@@ -5212,7 +5212,7 @@ describe("Paladin weapons", () => {
   });
 
   it("Bash with the Action and Armor Crush with the Bonus action, both in one turn", () => {
-    let { state, foe } = duel("dummy", "qa_paladin", at(5, 6), at(7, 6));
+    let { state, foe } = duel("dummy", "paladin", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["bash", "armor_crush"];
     expect(tacticOf("armor_crush").cost).toBe(BONUS_AP);
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: foe });
@@ -5221,7 +5221,7 @@ describe("Paladin weapons", () => {
   });
 
   it("Recover heals and Block shields, 1 AP each, both in one turn", () => {
-    let { state } = duel("dummy", "qa_paladin", at(5, 6), at(7, 6));
+    let { state } = duel("dummy", "paladin", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["recover", "block"];
     unit(state, "ann").hp = 5;
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "recover" });
@@ -5229,7 +5229,7 @@ describe("Paladin weapons", () => {
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "block" });
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - 2 * BONUS_AP });
-    state = duel("dummy", "qa_paladin", at(5, 6), at(7, 6)).state;
+    state = duel("dummy", "paladin", at(5, 6), at(7, 6)).state;
     unit(state, "ann").abilities = ["block"];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "block" });
     expect(shieldOf(unit(state, "ann"))).toBe(Math.floor(BLOCK.shield * (1 + 0.05 * (0.75 * unit(state, "ann").stats!.vit + 0.25 * unit(state, "ann").stats!.wis))));
@@ -5237,7 +5237,7 @@ describe("Paladin weapons", () => {
   });
 
   it("Sundered takes Defence off", () => {
-    const { state, foe } = duel("dummy", "qa_paladin", at(5, 6), at(7, 6));
+    const { state, foe } = duel("dummy", "paladin", at(5, 6), at(7, 6));
     const target = unit(state, foe);
     const before = defenceOf(target, state);
     const ctx: Ctx = { state, rng: makeRng(1), events: [], effects: [] };
@@ -5249,7 +5249,7 @@ describe("Paladin weapons", () => {
 describe("Mage weapons", () => {
   it("gives each weapon two abilities of its own, the second once a turn (Lightning Strike every other turn)", () => {
     expect(WEAPONS.staff.abilities).toEqual(["shock", "mend"]);
-    expect(WEAPONS.tome.abilities).toEqual(["slicing_wind", "winds_blessing"]);
+    expect(WEAPONS.logbook.abilities).toEqual(["slicing_wind", "winds_blessing"]);
     expect(WEAPONS.barometer_rod.abilities).toEqual(["waterbolt", "lightning_strike"]);
     for (const id of ["shock", "mend", "slicing_wind", "winds_blessing", "waterbolt"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(tacticOf("lightning_strike").cooldown).toBe(2);
@@ -5263,7 +5263,7 @@ describe("Mage weapons", () => {
   });
 
   it("Slicing Wind: the Mage gets a hex more for each AP of movement this turn, hit or miss", () => {
-    let { state, foe } = duel("dummy", "devops_mage", at(5, 6), at(8, 6));
+    let { state, foe } = duel("dummy", "mage", at(5, 6), at(8, 6));
     unit(state, "ann").abilities = ["slicing_wind"];
     const stride = state.encounter!.budgets.ann.stride;
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "slicing_wind", target: foe });
@@ -5271,7 +5271,7 @@ describe("Mage weapons", () => {
   });
 
   it("Wind's Blessing: one more movement for each AP now on yourself, else on the ally's next turn", () => {
-    let { state } = duel("dummy", "devops_mage", at(5, 6), at(8, 6));
+    let { state } = duel("dummy", "mage", at(5, 6), at(8, 6));
     unit(state, "ann").abilities = ["winds_blessing"];
     const stride = state.encounter!.budgets.ann.stride;
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "winds_blessing", target: "ann" });
@@ -5281,8 +5281,8 @@ describe("Mage weapons", () => {
     // An ally whose turn is over carries it to their next.
     state = board();
     state.aiOff = true;
-    hero(state, "ann", "devops_mage", at(5, 6)).abilities = ["winds_blessing"];
-    hero(state, "bo", "qa_paladin", at(4, 6));
+    hero(state, "ann", "mage", at(5, 6)).abilities = ["winds_blessing"];
+    hero(state, "bo", "paladin", at(4, 6));
     enemy(state, "dummy", at(9, 6));
     state = provoke(state);
     while (!state.encounter!.acting.includes("ann") || state.encounter!.done.includes("ann")) state = must(state, { type: "timeout" });
@@ -5296,7 +5296,7 @@ describe("Mage weapons", () => {
   });
 
   it("Waterbolt: a hit leaves water under the target, and soaks it", () => {
-    let { state, foe } = duel("dummy", "devops_mage", at(5, 6), at(8, 6));
+    let { state, foe } = duel("dummy", "mage", at(5, 6), at(8, 6));
     unit(state, "ann").abilities = ["waterbolt"];
     const events: ZoneEvent[] = [];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "waterbolt", target: foe }, events);
@@ -5309,7 +5309,7 @@ describe("Mage weapons", () => {
 
 describe("Rogue weapons", () => {
   it("gives each weapon two abilities of its own, the second once a turn, Eviscerate longer", () => {
-    expect(WEAPONS.daggers.abilities).toEqual(["stab", "eviscerate"]);
+    expect(WEAPONS.gutting_knives.abilities).toEqual(["stab", "eviscerate"]);
     expect(WEAPONS.shortbow.abilities).toEqual(["bow_shot", "take_aim"]);
     expect(WEAPONS.gaff_hook.abilities).toEqual(["tear", "snag"]);
     for (const id of ["stab", "bow_shot", "take_aim", "tear", "snag"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
@@ -5321,7 +5321,7 @@ describe("Rogue weapons", () => {
   });
 
   it("Take Aim: the next roll to hit has advantage, and is spent by it", () => {
-    let { state, foe } = duel("dummy", "refactor_rogue", at(5, 6), at(9, 6));
+    let { state, foe } = duel("dummy", "rogue", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["take_aim", "bow_shot"];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "take_aim" });
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
@@ -5334,7 +5334,7 @@ describe("Rogue weapons", () => {
   });
 
   it("Eviscerate: a hit leaves the target Bleeding unless it saves", () => {
-    const { state, foe } = duel("dummy", "refactor_rogue", at(5, 6), at(7, 6));
+    const { state, foe } = duel("dummy", "rogue", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["eviscerate"];
     const after = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "eviscerate", target: foe }, foe);
     const save = after.events.find((e) => e.t === "roll" && e.roll.kind === "save");
@@ -5343,7 +5343,7 @@ describe("Rogue weapons", () => {
   });
 
   it("Snag: reaches 3 hexes, leaves the target where it is, and Slows it unless it saves", () => {
-    const { state, foe } = duel("dummy", "refactor_rogue", at(4, 6), at(8, 6));
+    const { state, foe } = duel("dummy", "rogue", at(4, 6), at(8, 6));
     unit(state, "ann").abilities = ["snag"];
     expect(hexDistance(unit(state, "ann").pos, unit(state, foe).pos)).toBe(3);
     const where = unit(state, foe).pos;
@@ -5375,7 +5375,7 @@ describe("Druid weapons", () => {
   };
 
   it("gives each weapon two abilities, the second once a turn, Restore longer", () => {
-    expect(WEAPONS.root_staff.abilities).toEqual(["thornlash", "rejuvenate"]);
+    expect(WEAPONS.driftwood_staff.abilities).toEqual(["thornlash", "rejuvenate"]);
     expect(WEAPONS.sickle.abilities).toEqual(["sea_slash", "binding_kelp"]);
     expect(WEAPONS.coral_staff.abilities).toEqual(["coral_burst", "restore"]);
     for (const id of ["sea_slash", "binding_kelp", "coral_burst"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
@@ -5387,7 +5387,7 @@ describe("Druid weapons", () => {
 
   it("Coral Burst: a cone of 1 hex, then 2, then 3, whichever way it is aimed", () => {
     const state = board();
-    hero(state, "ann", "backend_druid", at(8, 6)).abilities = ["coral_burst"];
+    hero(state, "ann", "druid", at(8, 6)).abilities = ["coral_burst"];
     for (const to of [at(12, 6), at(4, 6), at(8, 2), at(8, 10), at(11, 3), at(10, 9), at(12, 7)]) expect(rows(state, at(8, 6), to), `${to.q},${to.r}`).toEqual([1, 2, 3]);
     // It starts beside you, in the direction aimed at, and stays one clump.
     const cone = abilityArea(state, unit(state, "ann"), "coral_burst", at(12, 6));
@@ -5400,7 +5400,7 @@ describe("Druid weapons", () => {
   it("Coral Burst and Blasting Tone point any way at all, not only the six straight ways, and are always the same size", () => {
     const state = board();
     const from = at(8, 6);
-    hero(state, "ann", "backend_druid", from).abilities = ["coral_burst", "blasting_tone"];
+    hero(state, "ann", "druid", from).abilities = ["coral_burst", "blasting_tone"];
     const aims: HexPos[] = [];
     for (let dq = -4; dq <= 4; dq++) for (let dr = -4; dr <= 4; dr++) {
       const p = { q: from.q + dq, r: from.r + dr };
@@ -5425,8 +5425,8 @@ describe("Druid weapons", () => {
   });
 
   it("Coral Burst: strikes only enemies in it, leaving an ally in the cone alone, and cuts those who fail to brace", () => {
-    let { state, foe } = duel("dummy", "backend_druid", at(5, 6), at(7, 6));
-    hero(state, "bo", "qa_paladin", at(6, 6));
+    let { state, foe } = duel("dummy", "druid", at(5, 6), at(7, 6));
+    hero(state, "bo", "paladin", at(6, 6));
     state.encounter!.acting = ["ann"];
     unit(state, "ann").abilities = ["coral_burst"];
     const bo = unit(state, "bo").hp;
@@ -5444,7 +5444,7 @@ describe("Druid weapons", () => {
   });
 
   it("Sea Slash: a hit leaves water under the target and under you", () => {
-    let { state, foe } = duel("dummy", "backend_druid", at(5, 6), at(7, 6));
+    let { state, foe } = duel("dummy", "druid", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["sea_slash"];
     const here = unit(state, "ann").pos;
     for (let seed = 1; seed < 80; seed++) {
@@ -5461,7 +5461,7 @@ describe("Druid weapons", () => {
   });
 
   it("Binding Kelp: a Bonus action at range 4, no roll to hit: Slowed on a failed save, Stunned instead if the target stands in water", () => {
-    const { state, foe } = duel("dummy", "backend_druid", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "druid", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["binding_kelp"];
     unit(state, foe).pos = at(9, 6);
     expect(checkAbility(state, unit(state, "ann"), "binding_kelp", { target: foe })).toBeNull();
@@ -5488,7 +5488,7 @@ describe("Druid weapons", () => {
   });
 
   it("Restore: heals a little and lifts every debuff, then waits a turn", () => {
-    let { state } = duel("dummy", "backend_druid", at(5, 6), at(9, 6));
+    let { state } = duel("dummy", "druid", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["restore"];
     unit(state, "ann").hp = 5;
     const ctx: Ctx = { state, rng: makeRng(1), events: [], effects: [] };
@@ -5505,7 +5505,7 @@ describe("Druid weapons", () => {
 describe("Bard weapons", () => {
   it("gives each weapon two abilities, the second once a turn, the Pipe's Soothing Tone and the Bell's Clarion Call longer", () => {
     expect(WEAPONS.lute.abilities).toEqual(["dissonance", "encore"]);
-    expect(WEAPONS.flute.abilities).toEqual(["blasting_tone", "soothing_tone"]);
+    expect(WEAPONS.bosuns_pipe.abilities).toEqual(["blasting_tone", "soothing_tone"]);
     expect(WEAPONS.ships_bell.abilities).toEqual(["peal", "clarion_call"]);
     for (const id of ["dissonance", "encore", "blasting_tone", "peal"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
     expect(tacticOf("soothing_tone").cooldown).toBe(2);
@@ -5515,7 +5515,7 @@ describe("Bard weapons", () => {
   });
 
   it("Dissonance: a hit makes the target save or be Fumbling, and then its next attack is rolled with disadvantage", () => {
-    const { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "bard", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["dissonance"];
     const after = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "dissonance", target: foe }, foe);
     const save = after.events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.kind === "save");
@@ -5527,8 +5527,8 @@ describe("Bard weapons", () => {
   });
 
   it("Second Wind: a Bonus action that heals a little and leaves the target's next roll to hit with advantage", () => {
-    let { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(9, 6));
-    hero(state, "bo", "qa_paladin", at(5, 7));
+    let { state, foe } = duel("dummy", "bard", at(5, 6), at(9, 6));
+    hero(state, "bo", "paladin", at(5, 7));
     unit(state, "ann").abilities = ["encore", "bow_shot"];
     unit(state, "ann").hp = 5;
     unit(state, "bo").hp = 5;
@@ -5542,8 +5542,8 @@ describe("Bard weapons", () => {
   });
 
   it("Second Wind on an ally: they are healed and Inspired, and it is still there on their own turn", () => {
-    let { state } = duel("dummy", "frontend_bard", at(5, 6), at(9, 6));
-    hero(state, "bo", "qa_paladin", at(5, 7));
+    let { state } = duel("dummy", "bard", at(5, 6), at(9, 6));
+    hero(state, "bo", "paladin", at(5, 7));
     inAFight(state, "bo");
     unit(state, "ann").abilities = ["encore"];
     unit(state, "bo").hp = 5;
@@ -5556,8 +5556,8 @@ describe("Bard weapons", () => {
   });
 
   it("Blasting Tone: a line of 4 hexes that strikes the enemies on it and spares an ally", () => {
-    const { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(8, 6));
-    hero(state, "bo", "qa_paladin", at(7, 6));
+    const { state, foe } = duel("dummy", "bard", at(5, 6), at(8, 6));
+    hero(state, "bo", "paladin", at(7, 6));
     unit(state, "ann").abilities = ["blasting_tone"];
     expect(abilityArea(state, unit(state, "ann"), "blasting_tone", at(12, 6))).toHaveLength(4);
     const bo = unit(state, "bo").hp;
@@ -5568,9 +5568,9 @@ describe("Bard weapons", () => {
   });
 
   it("Soothing Tone: heals you and every ally within 2 hexes, not one further off, then waits a turn", () => {
-    let { state } = duel("dummy", "frontend_bard", at(5, 6), at(11, 6));
-    hero(state, "bo", "qa_paladin", at(8, 6));
-    hero(state, "cy", "refactor_rogue", at(9, 6));
+    let { state } = duel("dummy", "bard", at(5, 6), at(11, 6));
+    hero(state, "bo", "paladin", at(8, 6));
+    hero(state, "cy", "rogue", at(9, 6));
     unit(state, "ann").abilities = ["soothing_tone"];
     for (const id of ["ann", "bo", "cy"]) unit(state, id).hp = 1;
     // ann is at (6, 6): bo is 2 off, cy is 3.
@@ -5586,7 +5586,7 @@ describe("Bard weapons", () => {
   });
 
   it("Peal: a hit pushes the target 1 hex back unless it saves", () => {
-    const { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "bard", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["peal"];
     const from = hexDistance(unit(state, "ann").pos, unit(state, foe).pos);
     let pushed = false;
@@ -5607,10 +5607,10 @@ describe("Bard weapons", () => {
   });
 
   it("Bellows Blast: strikes every enemy beside you, spares an ally, pushes back whoever fails to brace, and is ready again next turn", () => {
-    let { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(7, 6));
-    hero(state, "bo", "qa_paladin", at(6, 7));
+    let { state, foe } = duel("dummy", "bard", at(5, 6), at(7, 6));
+    hero(state, "bo", "paladin", at(6, 7));
     unit(state, "ann").abilities = ["bellows_blast"];
-    expect(WEAPONS.accordion.abilities).toEqual(["bellows_blast", "hornpipe"]);
+    expect(WEAPONS.squeeze_box.abilities).toEqual(["bellows_blast", "hornpipe"]);
     expect(hexDistance(unit(state, "ann").pos, unit(state, foe).pos)).toBe(1);
     const bo = unit(state, "bo").hp;
     let pushed = false;
@@ -5635,10 +5635,10 @@ describe("Bard weapons", () => {
   });
 
   it("Hornpipe: 2 AP that Rallies the Bard and every ally within 2 hexes, then waits two turns", () => {
-    let { state } = duel("dummy", "frontend_bard", at(5, 6), at(11, 6));
+    let { state } = duel("dummy", "bard", at(5, 6), at(11, 6));
     // The duel has stepped Ann up to (6, 6): Bo is 1 hex off, Cy 3.
-    hero(state, "bo", "qa_paladin", at(7, 6));
-    hero(state, "cy", "refactor_rogue", at(9, 6));
+    hero(state, "bo", "paladin", at(7, 6));
+    hero(state, "cy", "rogue", at(9, 6));
     inAFight(state, "bo", "cy");
     unit(state, "ann").abilities = ["hornpipe"];
     expect([hexDistance(unit(state, "ann").pos, unit(state, "bo").pos), hexDistance(unit(state, "ann").pos, unit(state, "cy").pos)]).toEqual([1, 3]);
@@ -5650,7 +5650,7 @@ describe("Bard weapons", () => {
   });
 
   it("Rallied: a share more damage on the next attack, then it is spent", () => {
-    let { state, foe } = duel("dummy", "frontend_bard", at(5, 6), at(7, 6));
+    let { state, foe } = duel("dummy", "bard", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["hornpipe", "dissonance"];
     unit(state, foe).hp = 999;
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "hornpipe" });
@@ -5670,10 +5670,10 @@ describe("Bard weapons", () => {
   });
 
   it("Clarion Call: a good heal on the target, and a lesser one on every ally beside it, but none further off", () => {
-    const { state } = duel("dummy", "frontend_bard", at(5, 6), at(11, 6));
-    hero(state, "bo", "qa_paladin", at(8, 6));
-    hero(state, "cy", "refactor_rogue", at(9, 6));
-    hero(state, "di", "devops_mage", at(7, 9));
+    const { state } = duel("dummy", "bard", at(5, 6), at(11, 6));
+    hero(state, "bo", "paladin", at(8, 6));
+    hero(state, "cy", "rogue", at(9, 6));
+    hero(state, "di", "mage", at(7, 9));
     unit(state, "ann").abilities = ["clarion_call"];
     for (const id of ["ann", "bo", "cy", "di"]) unit(state, id).hp = 1;
     const events: ZoneEvent[] = [];
@@ -5698,7 +5698,7 @@ describe("Sage weapons", () => {
   });
 
   it("Starbeam: a hit lights the target with Guiding Light only if it fails its save", () => {
-    const { state, foe } = duel("dummy", "staff_sage", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "sage", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["starbeam"];
     const lit = (s: ZoneState) => unit(s, foe).conditions.some((c) => c.kind === "guiding_light");
     const failed = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "starbeam", target: foe }, foe, failedSave);
@@ -5709,9 +5709,9 @@ describe("Sage weapons", () => {
   });
 
   it("St. Elmo's Fire: a Bonus action that gives an ally within 4 hexes North Star, none of it a blow", () => {
-    let { state } = duel("dummy", "staff_sage", at(5, 6), at(11, 6));
-    hero(state, "bo", "qa_paladin", at(9, 6));
-    hero(state, "cy", "refactor_rogue", at(12, 9));
+    let { state } = duel("dummy", "sage", at(5, 6), at(11, 6));
+    hero(state, "bo", "paladin", at(9, 6));
+    hero(state, "cy", "rogue", at(12, 9));
     inAFight(state, "bo", "cy");
     unit(state, "ann").abilities = ["st_elmos_fire"];
     expect(hexDistance(unit(state, "ann").pos, unit(state, "bo").pos)).toBe(3);
@@ -5725,7 +5725,7 @@ describe("Sage weapons", () => {
   });
 
   it("Water Burst: a hit drenches every other enemy beside the target, and none further off", () => {
-    const { state, foe } = duel("dummy", "devops_mage", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "mage", at(5, 6), at(9, 6));
     const next = enemy(state, "dummy", at(10, 6));
     const far = enemy(state, "dummy", at(9, 9));
     expect(adjacent(unit(state, foe).pos, next.pos)).toBe(true);
@@ -5738,8 +5738,8 @@ describe("Sage weapons", () => {
   });
 
   it("Rust Armor: 3 hexes, strikes only enemies, and Sunders those that fail to brace", () => {
-    const { state, foe } = duel("dummy", "staff_sage", at(5, 6), at(9, 6));
-    hero(state, "bo", "qa_paladin", at(10, 6));
+    const { state, foe } = duel("dummy", "sage", at(5, 6), at(9, 6));
+    hero(state, "bo", "paladin", at(10, 6));
     unit(state, "ann").abilities = ["rust_armor"];
     expect(abilityArea(state, unit(state, "ann"), "rust_armor", unit(state, foe).pos)).toHaveLength(3);
     const bo = unit(state, "bo").hp;
@@ -5760,8 +5760,8 @@ describe("Sage weapons", () => {
   });
 
   it("Moonlight: 3 hexes, strikes only enemies, and lights those that fail to brace", () => {
-    const { state, foe } = duel("dummy", "staff_sage", at(5, 6), at(9, 6));
-    hero(state, "bo", "qa_paladin", at(10, 6));
+    const { state, foe } = duel("dummy", "sage", at(5, 6), at(9, 6));
+    hero(state, "bo", "paladin", at(10, 6));
     unit(state, "ann").abilities = ["moonlight"];
     expect(abilityArea(state, unit(state, "ann"), "moonlight", unit(state, foe).pos)).toHaveLength(3);
     const bo = unit(state, "bo").hp;
@@ -5774,7 +5774,7 @@ describe("Sage weapons", () => {
   });
 
   it("Focus Light: a Bonus action that sets a target Burning only if it is lit by Guiding Light", () => {
-    const { state, foe } = duel("dummy", "staff_sage", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "sage", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["focus_light"];
     const burning = (s: ZoneState) => unit(s, foe).conditions.some((c) => c.kind === "burning");
     const plain = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "focus_light", target: foe }, foe);
@@ -5789,19 +5789,19 @@ describe("Sage weapons", () => {
 
 describe("Warden weapons", () => {
   it("starts the Warden with the maul, and gives each weapon two abilities, the second once a turn, Guard and Throw Pike longer", () => {
-    expect(HERO_CLASSES.find((c) => c.id === "sre_warden")!.weapons[0]).toBe("maul");
-    expect(WEAPONS.maul.abilities).toEqual(["sturdy_blow", "stand_strong"]);
-    expect(WEAPONS.pager_axe.abilities).toEqual(["disarming_chop", "raise_guard"]);
+    expect(HERO_CLASSES.find((c) => c.id === "warden")!.weapons[0]).toBe("ships_anchor");
+    expect(WEAPONS.ships_anchor.abilities).toEqual(["sturdy_blow", "stand_strong"]);
+    expect(WEAPONS.foghorn_axe.abilities).toEqual(["disarming_chop", "against_the_waves"]);
     expect(WEAPONS.boarding_pike.abilities).toEqual(["goading_strike", "throw_pike"]);
     for (const id of ["sturdy_blow", "stand_strong", "disarming_chop", "goading_strike"]) expect(tacticOf(id).cooldown, id).toBe(Object.values(WEAPONS).some((w) => w.abilities[0] === id) ? undefined : 1);
-    expect(tacticOf("raise_guard").cooldown).toBe(2);
+    expect(tacticOf("against_the_waves").cooldown).toBe(2);
     expect(tacticOf("throw_pike").cooldown).toBe(3);
-    for (const id of ["stand_strong", "raise_guard"]) expect(tacticOf(id).cost, id).toBe(BONUS_AP);
+    for (const id of ["stand_strong", "against_the_waves"]) expect(tacticOf(id).cost, id).toBe(BONUS_AP);
     expect(ABILITIES.disarming_chop.saveOr).toEqual({ effect: "fumbling", stacks: 1 });
   });
 
   it("Sturdy Blow: a shield, hit or miss, on top of any already there", () => {
-    const { state, foe } = duel("dummy", "sre_warden", at(5, 6), at(7, 6));
+    const { state, foe } = duel("dummy", "warden", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["sturdy_blow"];
     const shield = STURDY.shield + Math.floor(unit(state, "ann").stats!.vit / 8);
     let missed = false;
@@ -5817,7 +5817,7 @@ describe("Warden weapons", () => {
   });
 
   it("Stand Strong: a Bonus action shield, bigger for each enemy beside the Warden", () => {
-    let { state } = duel("dummy", "sre_warden", at(5, 6), at(7, 6));
+    let { state } = duel("dummy", "warden", at(5, 6), at(7, 6));
     enemy(state, "dummy", at(6, 7));
     enemy(state, "dummy", at(10, 9));
     unit(state, "ann").abilities = ["stand_strong"];
@@ -5831,7 +5831,7 @@ describe("Warden weapons", () => {
   });
 
   it("Disarming Chop: a hit leaves the target Fumbling unless it saves", () => {
-    const { state, foe } = duel("dummy", "sre_warden", at(5, 6), at(7, 6));
+    const { state, foe } = duel("dummy", "warden", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["disarming_chop"];
     const fumbling = (s: ZoneState) => unit(s, foe).conditions.some((c) => c.kind === "fumbling");
     expect(fumbling(untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "disarming_chop", target: foe }, foe, failedSave).state)).toBe(true);
@@ -5839,25 +5839,25 @@ describe("Warden weapons", () => {
   });
 
   it("Against the Waves (the axe): a Bonus action that shields the Warden, more in water, then waits a turn", () => {
-    let { state } = duel("dummy", "sre_warden", at(5, 6), at(9, 6));
-    expect(ABILITIES.raise_guard.name).toBe("Against the Waves");
-    unit(state, "ann").abilities = ["raise_guard"];
+    let { state } = duel("dummy", "warden", at(5, 6), at(9, 6));
+    expect(ABILITIES.against_the_waves.name).toBe("Against the Waves");
+    unit(state, "ann").abilities = ["against_the_waves"];
     const wet = paint(structuredClone(state), "water", [unit(state, "ann").pos]);
-    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "against_the_waves" });
     expect(unit(state, "ann").conditions.some((c) => c.kind === "guarded")).toBe(false);
-    const grownGuard = effectOf(tacticFor(unit(state, "ann"), "raise_guard"), "shieldAllies")!;
+    const grownGuard = effectOf(tacticFor(unit(state, "ann"), "against_the_waves"), "shieldAllies")!;
     expect(grownGuard.shield).toBe(Math.floor(AGAINST_WAVES.shield * (1 + STAT_GROWTH * unit(state, "ann").stats!.vit) + 1e-9));
     expect(shieldOf(unit(state, "ann"))).toBe(grownGuard.shield);
-    const soaked = must(wet, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" });
+    const soaked = must(wet, { type: "use", by: "ann", unit: "ann", ability: "against_the_waves" });
     expect(shieldOf(unit(soaked, "ann"))).toBe(grownGuard.shield + Math.floor((grownGuard.shield * grownGuard.waterPct!) / 100 + 1e-9));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
     state = must(state, { type: "end_turn", by: "ann", unit: "ann" });
     while (!state.encounter!.acting.includes("ann") || state.encounter!.done.includes("ann")) state = must(state, { type: "timeout" });
-    expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "raise_guard" })).toMatch(/not ready/);
+    expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "against_the_waves" })).toMatch(/not ready/);
   });
 
   it("Goading Strike: a hit leaves the target Taunted by the Warden unless it saves", () => {
-    const { state, foe } = duel("dummy", "sre_warden", at(5, 6), at(7, 6));
+    const { state, foe } = duel("dummy", "warden", at(5, 6), at(7, 6));
     unit(state, "ann").abilities = ["goading_strike"];
     const taunted = (s: ZoneState) => unit(s, foe).conditions.find((c) => c.kind === "taunted");
     const failed = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "goading_strike", target: foe }, foe, failedSave);
@@ -5866,7 +5866,7 @@ describe("Warden weapons", () => {
   });
 
   it("Throw Pike: reaches 4 hexes and drags what it hits straight in toward the Warden", () => {
-    const { state, foe } = duel("dummy", "sre_warden", at(4, 6), at(8, 6));
+    const { state, foe } = duel("dummy", "warden", at(4, 6), at(8, 6));
     unit(state, "ann").abilities = ["throw_pike"];
     expect(hexDistance(unit(state, "ann").pos, unit(state, foe).pos)).toBe(3);
     const after = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "throw_pike", target: foe }, foe);
@@ -5883,7 +5883,7 @@ describe("Warlock weapons", () => {
 
   it("keeps Hex and Soul Drain on the grimoire, Hex with no share of max HP and Soul Drain on a 2-turn wait", () => {
     expect(WEAPONS.grimoire.abilities).toEqual(["hex", "soul_drain"]);
-    expect(WEAPONS.void_staff.abilities).toEqual(["sink", "pull_of_the_deep"]);
+    expect(WEAPONS.undertow_staff.abilities).toEqual(["sink", "pull_of_the_deep"]);
     expect(ABILITIES.soul_drain.damage).toBe(9);
     expect(tacticOf("soul_drain").cooldown).toBe(3);
     expect(tacticOf("hex").cooldown).toBeUndefined();
@@ -5892,7 +5892,7 @@ describe("Warlock weapons", () => {
   });
 
   it("Sink: a hit leaves a stack of Drowning unless the target saves", () => {
-    const { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "warlock", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["sink"];
     let sunk = false;
     let held = false;
@@ -5912,9 +5912,9 @@ describe("Warlock weapons", () => {
   });
 
   it("Pull of the Deep: 3 hexes up to 5 off; strikes every enemy in them, not an ally or one outside, and drowns those that fail to brace", () => {
-    const { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "warlock", at(5, 6), at(9, 6));
     const far = enemy(state, "dummy", at(9, 11));
-    hero(state, "bo", "qa_paladin", at(9, 7));
+    hero(state, "bo", "paladin", at(9, 7));
     unit(state, "ann").abilities = ["pull_of_the_deep"];
     const at9 = unit(state, foe).pos;
     expect(abilityArea(state, unit(state, "ann"), "pull_of_the_deep", at9)).toHaveLength(3);
@@ -5937,7 +5937,7 @@ describe("Warlock weapons", () => {
   });
 
   it("Soul Drain: heals the Warlock a share of the damage it deals, growing with Dexterity and Intelligence", () => {
-    const { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "warlock", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["soul_drain"];
     unit(state, "ann").hp = 1;
     const after = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "soul_drain", target: foe }, foe);
@@ -5955,7 +5955,7 @@ describe("Warlock weapons", () => {
   });
 
   it("Vile Splash: the target braces, no roll to hit; failing, it is left in poison, which Poisons it", () => {
-    const { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "warlock", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["vile_splash"];
     expect(abilityChecks("vile_splash")).toEqual({ toHit: false, save: true });
     let braced = 0;
@@ -5984,7 +5984,7 @@ describe("Warlock weapons", () => {
   });
 
   it("Drink Deeply: a Bonus action that heals the Warlock a lot and Poisons them, then waits", () => {
-    let { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
+    let { state, foe } = duel("dummy", "warlock", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["drink_deeply"];
     unit(state, "ann").hp = 1;
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "drink_deeply" });
@@ -5999,7 +5999,7 @@ describe("Warlock weapons", () => {
   });
 
   it("a Warlock's critical hit adds nothing of its own: no Drowning, no Bleeding", () => {
-    const { state, foe } = duel("dummy", "data_warlock", at(5, 6), at(9, 6));
+    const { state, foe } = duel("dummy", "warlock", at(5, 6), at(9, 6));
     unit(state, "ann").abilities = ["vile_splash"];
     for (let seed = 1; seed < 400; seed++) {
       const tryState = structuredClone(state);
@@ -6019,20 +6019,20 @@ describe("Warlock weapons", () => {
 describe("Ship's guns", () => {
   /** A Paladin on one hex and a dummy `gap` hexes off along the row. */
   const gap = (n: number) => {
-    const d = duel("dummy", "qa_paladin", at(4, 6), at(4 + n, 6));
+    const d = duel("dummy", "paladin", at(4, 6), at(4 + n, 6));
     unit(d.state, "ann").pos = at(4, 6);
     unit(d.state, d.foe).pos = at(4 + n, 6);
     return d;
   };
   it("are weapons no class owns, with two abilities each, that a Paladin can carry into a fight", () => {
     expect(WEAPONS.pistol.abilities).toEqual(["pistol_shot", "pistol_whip"]);
-    expect(WEAPONS.blunderbuss.abilities).toEqual(["butt_stroke", "scattershot"]);
+    expect(WEAPONS.blunderbuss.abilities).toEqual(["bludgeon", "scattershot"]);
     expect(WEAPONS.harpoon_gun.abilities).toEqual(["barbed_line", "harpoon_shot"]);
     // The first of each is the plain attack, with no wait.
-    for (const id of ["butt_stroke", "barbed_line"]) expect(TACTICS[id].cooldown, id).toBeUndefined();
-    expect(ABILITIES.butt_stroke.name).toBe("Bludgeon");
+    for (const id of ["bludgeon", "barbed_line"]) expect(TACTICS[id].cooldown, id).toBeUndefined();
+    expect(ABILITIES.bludgeon.name).toBe("Bludgeon");
     for (const id of ["pistol", "blunderbuss", "harpoon_gun"]) expect(WEAPONS[id].classId, id).toBeUndefined();
-    const { state } = duel("dummy", "qa_paladin", at(4, 6), at(8, 6));
+    const { state } = duel("dummy", "paladin", at(4, 6), at(8, 6));
     unit(state, "ann").abilities = abilitiesFor("pistol");
     expect(unit(state, "ann").abilities).toContain("pistol_shot");
   });
@@ -6043,7 +6043,7 @@ describe("Ship's guns", () => {
     expect(effectOf(TACTICS.harpoon_shot, "pull")?.hexes).toBe(2);
     expect(TACTICS.barbed_line).toMatchObject({ reach: "ranged", range: 3 });
     expect(TACTICS.pistol_whip).toMatchObject({ reach: "melee", cost: BONUS_AP });
-    expect(TACTICS.butt_stroke).toMatchObject({ reach: "melee" });
+    expect(TACTICS.bludgeon).toMatchObject({ reach: "melee" });
     const { state, foe } = gap(6);
     unit(state, "ann").abilities = ["pistol_shot"];
     expect(hexDistance(unit(state, "ann").pos, unit(state, foe).pos)).toBe(6);
@@ -6068,8 +6068,8 @@ describe("Ship's guns", () => {
   });
 
   it("Scattershot: a cone 3 hexes long that strikes the enemies in it and leaves an ally in the cone alone", () => {
-    let { state, foe } = duel("dummy", "qa_paladin", at(5, 6), at(7, 6));
-    hero(state, "bo", "qa_paladin", at(6, 6));
+    let { state, foe } = duel("dummy", "paladin", at(5, 6), at(7, 6));
+    hero(state, "bo", "paladin", at(6, 6));
     state.encounter!.acting = ["ann"];
     unit(state, "ann").abilities = ["scattershot"];
     const bo = unit(state, "bo").hp;

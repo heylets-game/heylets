@@ -11,7 +11,7 @@ import type { ResourceKind, Resources } from "./hut";
 import { MATERIAL_WORTH } from "./regulars";
 import { makeRng, seedFromString } from "./rng";
 
-/** What he deals in: the materials gathered and found. Gems go to the Lapidary; seeds and bonemeal are the stall's. */
+/** What he deals in: the materials gathered and found. Gems go to the Chartmaker; seeds and bonemeal are the stall's. */
 export const DEALER_KINDS = ["wood", "stone", "iron", "copper", "fur", "bone", "herbs", "mushrooms", "slime"] as const satisfies readonly ResourceKind[];
 export type DealerKind = (typeof DEALER_KINDS)[number];
 export const isDealerKind = (k: unknown): k is DealerKind => (DEALER_KINDS as readonly unknown[]).includes(k);

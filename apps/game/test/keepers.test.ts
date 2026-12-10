@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { APOTHECARY_PROJECT, CARRY_BASE, GALLEY_PROJECT, SHELF_DAILY, SHELF_PRICES, SMITHY_PROJECT, gatherDay, shelfKey, shelfPrice, workKey } from "@gantt-quest/world";
+import { APOTHECARY_PROJECT, CARRY_BASE, GALLEY_PROJECT, SHELF_DAILY, SHELF_PRICES, SMITHY_PROJECT, gatherDay, shelfKey, shelfPrice, workKey } from "@heylets/world";
 import { consumablesOf } from "../src/server/consumables";
 import { carryState, heroInitFor, orderAtPub } from "../src/server/db";
 import { apothecaryView, brewFlask, buyFromKeeper, galleyView, haggle, smithItem, smithyView } from "../src/server/workshops";

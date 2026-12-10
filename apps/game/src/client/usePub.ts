@@ -8,8 +8,8 @@
 // messages in packages/world/src/pub.ts, and its entry in PubView's TABLES.
 
 import { useEffect, useState } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import type { HarborPlayer, PubClientMessage, PubServerMessage, XpMessage } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import type { HarborPlayer, PubClientMessage, PubServerMessage, XpMessage } from "@heylets/world";
 import { PROFILE } from "./api";
 import { useRoomPeople, useRoomSocket, type ChatLine } from "./useRoom";
 

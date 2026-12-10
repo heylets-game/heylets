@@ -7,8 +7,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode, type RefObject, useLayoutEffect } from "react";
 import { useAudioScene } from "./audio/useAudioScene";
-import { hexDistance, hexNeighbors, type HexPos } from "@gantt-quest/core";
-import { PUB_BARKEEP, PUB_BARKEEP_POS, PUB_COUNTER, PUB_FITTINGS, PUB_GRID, PUB_LEADERBOARD, PUB_SALESMAN_POS, PUB_SEATS, PUB_TRADER, dueIn, gatherDay, poiAt, pubMountSpots, pubPath, pubRoom, PUB_MOUNT_SLOTS, ROOM_WALL_HEIGHT, regularsOn, salesman, outfitOf, barkeepTalk, regularTalk, salesmanTalk, type PubClientMessage, type RegularId, type XpMessage } from "@gantt-quest/world";
+import { hexDistance, hexNeighbors, type HexPos } from "@heylets/core";
+import { PUB_BARKEEP, PUB_BARKEEP_POS, PUB_COUNTER, PUB_FITTINGS, PUB_GRID, PUB_LEADERBOARD, PUB_SALESMAN_POS, PUB_SEATS, PUB_TRADER, dueIn, gatherDay, poiAt, pubMountSpots, pubPath, pubRoom, PUB_MOUNT_SLOTS, ROOM_WALL_HEIGHT, regularsOn, salesman, outfitOf, barkeepTalk, regularTalk, salesmanTalk, type PubClientMessage, type RegularId, type XpMessage } from "@heylets/world";
 import { toOwned } from "./items";
 import { withLook } from "./render/sprites";
 import { CatchPanel } from "./CatchPanel";

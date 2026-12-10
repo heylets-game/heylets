@@ -6,7 +6,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { HARBOR_FISH_SPOTS, MINE_RECOVER_MS, SITTING_IDLE_MS, type GatherChoice, type Resources } from "@gantt-quest/world";
+import { HARBOR_FISH_SPOTS, MINE_RECOVER_MS, SITTING_IDLE_MS, type GatherChoice, type Resources } from "@heylets/world";
 import { outingPaid } from "../src/client/gatherPaid";
 import { gatherStatus, startOuting, stepOuting } from "../src/server/gather";
 import { addHero, openDb } from "./d1";

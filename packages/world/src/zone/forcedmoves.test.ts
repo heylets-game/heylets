@@ -9,7 +9,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // Whoever is moved by force (shoved, pulled, swept, blinked) arrives on the hex as one who walked there does: the
 // fields of the other side's there catch them at once (combat.ts arrive).
 
-const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 3, abilities: ["bash"], items: {} };
 
 /** A context whose arrivals are told as the reducer tells them (zone.ts onStep: a field catches whoever comes in), and counted. */
 function ctxOf(state: ZoneState, seed: number) {
@@ -103,7 +103,7 @@ describe("forced moves in a real fight (the reducer's own arrival: zone.ts onSte
   it("an Unseen hero under a Great Cleave saves against it and is hit", () => {
     let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 2 } });
     Object.assign(standHero(state, "ann", at(5, 6), hero), { hp: 900, maxHp: 900 });
-    Object.assign(standHero(state, "bob", at(5, 7), hero), { hp: 900, maxHp: 900 }).conditions.push({ kind: "invisible", rounds: 5 });
+    Object.assign(standHero(state, "bob", at(5, 7), hero), { hp: 900, maxHp: 900 }).conditions.push({ kind: "unseen", rounds: 5 });
     const brute = enemy(state, "brute", at(6, 6), "g1", { hp: 900, maxHp: 900 }).id;
     state = dev(dev(state, { op: "sandbox", on: true }), { op: "start_fight" });
     const events: ZoneEvent[] = [];

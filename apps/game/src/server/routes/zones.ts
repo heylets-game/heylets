@@ -1,7 +1,7 @@
 // Zones: going down into the caves, where the crew is and teleporting
 // to one of them, and the socket into a map's room.
 
-import { MAX_PARTY, zoneOptions } from "@gantt-quest/world";
+import { MAX_PARTY, zoneOptions } from "@heylets/world";
 import { enterProblem } from "../atlas";
 import { crewFor, getCharacter } from "../db";
 import { createZoneRow, crewPlaces, crewPlacesOf, getZoneRow, openCave, teleportTo } from "../zones";

@@ -5,7 +5,7 @@
 // map is held to, and where a guarantee is the open air's alone the test says so, and says what holds indoors instead.
 
 import { describe, expect, it } from "vitest";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import { CLIMES, MOVE_COST, type Clime } from "../map";
 import { makeRng } from "../rng";
@@ -317,7 +317,7 @@ describe("what stands on it", () => {
       den: ["ribs", "boulder"],
       // And under a roof or under ground: walls with torches on them, doorways and a high seat; the dead in their
       // boxes; rock grown up from the floor and cold light; what was eaten there.
-      citadel: ["wall", "wall_torch", "arch", "pillar", "throne"],
+      stronghold: ["wall", "wall_torch", "arch", "pillar", "throne"],
       crypt: ["wall", "wall_torch", "arch", "sarcophagus", "bones"],
       cavern: ["stalagmite", "crystal"],
       hollow: ["bones", "ribs", "stalagmite"],
@@ -624,7 +624,7 @@ describe("a kind of place", () => {
       for (const roll of [0.1, 0.5, 0.7, 0.9]) expect(siteFor("caves", clime, "landfall", roll)).toBe(siteFor("meadow", clime, "landfall", roll));
     }
     // What is under a place suits what is over it: halls under a keep, vaults under the sands, rock under the woods.
-    expect(siteFor("meadow", undefined, "landfall", 0.9)).toBe("citadel");
+    expect(siteFor("meadow", undefined, "landfall", 0.9)).toBe("stronghold");
     expect(siteFor("woods", undefined, "landfall", 0.9)).toBe("cavern");
     expect(siteFor("shore", "dunes", "landfall", 0.9)).toBe("crypt");
     expect(siteFor("meadow", "mire", "landfall", 0.9)).toBe("cavern");
@@ -647,7 +647,7 @@ describe("a kind of place", () => {
     expect(LOOKOUT_INSIDE).toBe(0.4);
     for (const clime of [undefined, ...CLIMES] as (Clime | undefined)[]) {
       for (const biome of ["meadow", "woods", "shore", "caves"] as const) {
-        for (const roll of [0, 0.2, LOOKOUT_INSIDE - 0.001]) expect(siteFor(biome, clime, "lookout", roll), `${clime} ${biome} ${roll}`).toBe("citadel");
+        for (const roll of [0, 0.2, LOOKOUT_INSIDE - 0.001]) expect(siteFor(biome, clime, "lookout", roll), `${clime} ${biome} ${roll}`).toBe("stronghold");
         for (const roll of [LOOKOUT_INSIDE, 0.7, 0.999]) expect(siteFor(biome, clime, "lookout", roll), `${clime} ${biome} ${roll}`).toBe("crag");
       }
     }
@@ -657,7 +657,7 @@ describe("a kind of place", () => {
     expect(LAIR_INSIDE).toBe(0.7);
     for (const clime of [undefined, ...CLIMES] as (Clime | undefined)[]) {
       for (const biome of ["meadow", "woods", "shore", "caves"] as const) {
-        for (const roll of [0, 0.3, LAIR_INSIDE - 0.001]) expect(siteFor(biome, clime, "lair", roll), `${clime} ${biome} ${roll}`).toBe(biome === "shore" ? "citadel" : "hollow");
+        for (const roll of [0, 0.3, LAIR_INSIDE - 0.001]) expect(siteFor(biome, clime, "lair", roll), `${clime} ${biome} ${roll}`).toBe(biome === "shore" ? "stronghold" : "hollow");
         for (const roll of [LAIR_INSIDE, 0.85, 0.999]) expect(siteFor(biome, clime, "lair", roll), `${clime} ${biome} ${roll}`).toBe("den");
       }
     }
@@ -733,7 +733,7 @@ describe("a kind of place", () => {
     expect(placeName("camp", "dunes", "shore")).toBe("Desert raiders' camp");
     expect(placeName("keep", "frost", "heights")).toBe("Frozen keep");
     expect(placeName("henge", "mire", "woods")).toBe("Marsh henge");
-    expect(placeName("citadel", "ash", "meadow")).toBe("Ashland stronghold");
+    expect(placeName("stronghold", "ash", "meadow")).toBe("Ashland stronghold");
     // In the greenwood it is the ground that is said.
     expect(placeName("keep", undefined, "meadow")).toBe("Meadow keep");
     expect(placeName("henge", "greenwood", "woods")).toBe("Woodland henge");
@@ -768,7 +768,7 @@ describe("a kind of place", () => {
     // The same goes under ground: a hollow in the frost is the frost's, and what lives in the deep lives there in any climate.
     expect(factionsOf("hollow", "frost")).toEqual(["frost", "spiders", "frost"]);
     expect(factionsOf("crypt", "frost")).toEqual(["frostdead", "cult", "frostdead", "frostdead"]);
-    expect(factionsOf("citadel", "mire")).toEqual(["fen", "giants", "cult", "fen"]);
+    expect(factionsOf("stronghold", "mire")).toEqual(["fen", "giants", "cult", "fen"]);
     for (const clime of CLIMES) expect(count(factionsOf("cavern", clime), (f) => f === "deep"), clime).toBe(2);
     // Everyone a faction fields is an enemy there is.
     for (const id of Object.keys(FACTIONS) as FactionId[]) for (const kind of ranks(id)) expect(ENEMIES[kind], `${id} ${kind}`).toBeDefined();

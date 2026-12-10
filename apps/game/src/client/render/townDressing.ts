@@ -10,8 +10,8 @@
 // dressing costs a handful of draw calls however much of it there is.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
-import { HARBOR_BOATS, HARBOR_BRIDGE, HARBOR_CAVE, HARBOR_CAVE_STEPS, HARBOR_COURT, HARBOR_DECOR, HARBOR_FORECOURT, HARBOR_GATE, HARBOR_PIERS, HARBOR_SIDES, tileAt, type DecorKind, type HarborDecor, type WorldMap } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { HARBOR_BOATS, HARBOR_BRIDGE, HARBOR_CAVE, HARBOR_CAVE_STEPS, HARBOR_COURT, HARBOR_DECOR, HARBOR_FORECOURT, HARBOR_GATE, HARBOR_PIERS, HARBOR_SIDES, tileAt, type DecorKind, type HarborDecor, type WorldMap } from "@heylets/world";
 import type { BuildingGlow } from "./ambience";
 import { moteField, type Mote, type MoteField } from "./motes";
 import { torchFlame } from "./torchFlame";

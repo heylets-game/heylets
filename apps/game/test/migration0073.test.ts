@@ -25,6 +25,7 @@ it("turns each piece's power into a trait it carries, at the strength it had", (
   const rows = sql.prepare("SELECT ref, extras_json, traits_json FROM inventory ORDER BY id").all() as { ref: string; extras_json: string | null; traits_json: string | null }[];
   expect(rows.map((r) => [r.ref, r.extras_json, r.traits_json && JSON.parse(r.traits_json)])).toEqual([
     ["phase_treads", null, { blink: 7 }],
+    // 0073 wrote the id this trait had then: 0080 renames it.
     ["springheels", null, { long_jump: 2 }],
     ["lookout_cap", null, { quick: 2 }],
     ["cloudsteps", null, { hover: 1 }],

@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { zoneOptions } from "@gantt-quest/world";
+import { zoneOptions } from "@heylets/world";
 import { createZoneRow, getZoneRow } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeRoomState, fakeUpgrades } from "./rooms";

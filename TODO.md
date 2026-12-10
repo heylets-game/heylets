@@ -11,5 +11,5 @@ Take a line off once it is done.
 | Gear | [gear.md](docs/todo/gear.md) | trait strengths to set before migration 0074 ships; trait pools to tune; the box figure for 59 new bases; passives' fight-log lines |
 | Enemies | [enemies.md](docs/todo/enemies.md) | level-named columns; heroes have no ice damage |
 | UI | [ui.md](docs/todo/ui.md) | every window still in the old pixel frame; the chat over the party picker |
-| Charters and old names | [names.md](docs/todo/names.md) | renaming old ids, lodestone leftovers |
+| Charters and old names | [names.md](docs/todo/names.md) | after the id rename: a production-data try, the old-id readers to take out; charter leftovers |
 | Release notes | [release-notes.md](docs/todo/release-notes.md) | stale notes on progression-and-item-reworks |

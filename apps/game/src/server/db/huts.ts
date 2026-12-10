@@ -3,7 +3,7 @@
 // holds is in containers.ts, what is built and bought in spending.ts, and
 // the ground the hut stands on in plots.ts.
 
-import { RESOURCE_KINDS, STARTER_BLUEPRINTS, cleanFinish, type FurnishingGrant, type HutSummary, type ResourceKind, type Resources } from "@gantt-quest/world";
+import { RESOURCE_KINDS, STARTER_BLUEPRINTS, cleanFinish, type FurnishingGrant, type HutSummary, type ResourceKind, type Resources } from "@heylets/world";
 import { homeCrewSql, homeFurnishingIdsSql, inHomeSql, newFurnishingCrewSql, now, type Env } from "./rows";
 
 // ---------- huts: materials, blueprints and furnishings ----------

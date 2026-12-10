@@ -3,7 +3,7 @@
 // carries the map's code so it survives a reload (#zone/BCDF), or a crew
 // invite (#crew/BCDFGH). #atlas is the crew's atlas; #hut/<player id> is the
 // inside of that crew member's hut; #pub, #smithy, #apothecary, #galley and
-// #lapidary are the insides of those buildings.
+// #chartmaker are the insides of those buildings.
 
 import { AskHost } from "./ui/Ask";
 import { Suspense, isValidElement, lazy, useCallback, useEffect, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { dismissBoot } from "./boot";
 import { leaveFor } from "./render/handover";
 import { compilesAhead } from "./render/graphics";
 import { placesStaging } from "./render/preload";
-import { KEEPER_HOUSES, isKeeperHouse, type KeeperHouse } from "@gantt-quest/world";
+import { KEEPER_HOUSES, isKeeperHouse, type KeeperHouse } from "@heylets/world";
 import { loadMe, type Me } from "./api";
 import { loadContent } from "./content";
 // The admin page is loaded on demand (below), but its stylesheet is still read here, where the page used to be
@@ -30,7 +30,7 @@ import { onActing } from "./party";
 
 const pubFromHash = () => location.hash === "#pub";
 const menuFromHash = () => location.hash === MAIN_MENU_HASH || location.hash === NEW_HERO_HASH;
-/** Inside the smithy, the apothecary, the galley or the Lapidary (KeeperView). */
+/** Inside the smithy, the apothecary, the galley or the Chartmaker (KeeperView). */
 const keeperFromHash = (): KeeperHouse | null => {
   const house = location.hash.slice(1);
   return isKeeperHouse(house) ? house : null;

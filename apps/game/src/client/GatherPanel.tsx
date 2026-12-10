@@ -3,8 +3,8 @@
 // posts the player's choice to push on or bank.
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import { GATHER_SPOTS, HARBOR_FISH_SPOTS, TIMING, STAT_LABEL, type ShoreSpot, type Vessel, type FishSpot, type FishingHole, type GatherChoice, type GatherSpot, type GatherView, type Resources } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { GATHER_SPOTS, HARBOR_FISH_SPOTS, TIMING, STAT_LABEL, type ShoreSpot, type Vessel, type FishSpot, type FishingHole, type GatherChoice, type GatherSpot, type GatherView, type Resources } from "@heylets/world";
 import { api, type GatherStatus, type XpResult } from "./api";
 import { DragPanel } from "./DragPanel";
 import { FellingGame } from "./FellingGame";

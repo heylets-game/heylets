@@ -92,7 +92,7 @@ export interface HeroSeed {
   level?: number;
   /** Each stat is 5 unless said. */
   str?: number;
-  int_stat?: number;
+  int?: number;
   vit?: number;
   agi?: number;
   dex?: number;
@@ -109,8 +109,8 @@ export function addHero(sql: DatabaseSync, hero: HeroSeed): void {
   const at = hero.at ?? Date.now();
   sql.prepare("INSERT INTO players (id, name, created_at) VALUES (?, ?, ?)").run(hero.id, hero.name, at);
   sql
-    .prepare("INSERT INTO characters (player_id, name, class_id, status, level, str, int_stat, vit, agi, dex, gold, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .run(hero.id, hero.name, hero.classId ?? "qa_paladin", hero.status ?? "active", hero.level ?? 1, hero.str ?? 5, hero.int_stat ?? 5, hero.vit ?? 5, hero.agi ?? 5, hero.dex ?? 5, hero.gold ?? 100, at);
+    .prepare("INSERT INTO characters (player_id, name, class_id, status, level, str, int, vit, agi, dex, gold, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(hero.id, hero.name, hero.classId ?? "paladin", hero.status ?? "active", hero.level ?? 1, hero.str ?? 5, hero.int ?? 5, hero.vit ?? 5, hero.agi ?? 5, hero.dex ?? 5, hero.gold ?? 100, at);
   if (hero.crew) {
     addCrew(sql, hero.crew, hero.id, at);
     sql.prepare("INSERT INTO crew_members (crew_id, player_id, joined_at) VALUES (?, ?, ?)").run(hero.crew, hero.id, at);

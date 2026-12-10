@@ -23,7 +23,7 @@
 // is in zone/zone.ts; this file is the sea's own arithmetic, and touches
 // nothing but the voyage's own state.
 
-import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { allHexesInGrid, hexDistance, type HexGrid, type HexPos } from "@heylets/core";
 import type { Tile, WorldMap } from "../map";
 import type { Unit, ZoneState } from "../zone/types";
 import { makeRng, seedFromString } from "../rng";
@@ -47,7 +47,7 @@ export interface VoyageOptions {
   ms?: number;
   /**
    * Where she is bound, past this water: the landfall the crew set out for (its node on the atlas and its name), and
-   * the charter laid in for it (its stone, as stoneKey writes it), spent when they set out. Coming through, they make
+   * the charter laid in for it (its stone, as charterKey writes it), spent when they set out. Coming through, they make
    * landfall there. Left out: a passage sailed for itself.
    */
   bound?: { node: string; name: string; stone?: string };

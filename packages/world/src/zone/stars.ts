@@ -9,7 +9,7 @@
 //
 // Only queries here: what changes a unit is in engine.ts and combat.ts.
 
-import { hexDistance, hexSegment, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexSegment, posKey, type HexPos } from "@heylets/core";
 import { sameHex, sees } from "./geometry";
 import { CONSTELLATION } from "./kit";
 import type { Unit, ZoneState } from "./types";

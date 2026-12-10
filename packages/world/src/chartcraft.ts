@@ -1,6 +1,6 @@
-// Working lodestones (charters, as players see them: drawn up, bound, annotated,
+// Working charters (charters, as players see them: drawn up, bound, annotated,
 // sealed and redrawn) at the chartmaker's bench, in her shop in town
-// (lodestone.ts says what a lodestone is; lapidary.ts, what else she does):
+// (charter.ts says what a charter is; chartmaker.ts, what else she does):
 // four ways to turn the stones a hero has into the ones they want.
 //
 //   fuse     three stones that carry the same number of things become one
@@ -24,7 +24,7 @@
 // Each uses up what goes in. Whatever comes out is rolled by the server.
 
 import type { Resources } from "./hut";
-import { STONE_MODS, type Lodestone } from "./lodestone";
+import { CHARTER_MODS, type Charter } from "./charter";
 import type { Rng } from "./rng";
 import { ZONE_MODS, ZONE_MOD_IDS, modOf, modRanks, modToken, rollMod, type ZoneMod, type ZoneModId } from "./zone/mods";
 
@@ -47,7 +47,7 @@ export const ATTUNE_MATERIALS: Record<ZoneModId, Resources> = {
   gilded: { copper: 8, gem: 1 },
   storied: { herbs: 8, gem: 1 },
   laden: { iron: 8, gem: 1 },
-  lodebearing: { stone: 10, iron: 6, gem: 2 },
+  well_charted: { stone: 10, iron: 6, gem: 2 },
   piloted: { fur: 6, gem: 1 },
 };
 const ATTUNE_GOLD = 20;
@@ -58,7 +58,7 @@ const rarity = (id: ZoneModId) => 10 / ZONE_MODS[id].weight;
 
 const idsOf = (stone: readonly ZoneMod[]): ZoneModId[] => stone.map((m) => modOf(m)!.id);
 /** A stone's modifiers in the modifiers' own order. */
-const ordered = (mods: readonly ZoneMod[]): Lodestone => ZONE_MOD_IDS.flatMap((id) => mods.filter((m) => modOf(m)!.id === id));
+const ordered = (mods: readonly ZoneMod[]): Charter => ZONE_MOD_IDS.flatMap((id) => mods.filter((m) => modOf(m)!.id === id));
 /** Whether a stone that carries `ids` could carry `id` as well: not twice, and one kind of ground at most. */
 const fits = (ids: readonly ZoneModId[], id: ZoneModId) => !ids.includes(id) && !(ZONE_MODS[id].hazard && ids.some((o) => ZONE_MODS[o].hazard));
 const times = (resources: Resources, n: number): Resources => Object.fromEntries(Object.entries(resources).map(([kind, qty]) => [kind, qty! * n]));
@@ -66,14 +66,14 @@ const times = (resources: Resources, n: number): Resources => Object.fromEntries
 // ---------- fuse ----------
 
 /** Why these stones cannot be fused, or null if they can: three of them, each carrying as much as the others, and less than a stone can. */
-export function fuseProblem(stones: readonly Lodestone[]): string | null {
+export function fuseProblem(stones: readonly Charter[]): string | null {
   if (stones.length !== FUSE_COUNT) return `It takes ${FUSE_COUNT} charters.`;
   if (stones.some((s) => s.length !== stones[0].length)) return "The three must say the same number of things.";
-  return stones[0].length >= STONE_MODS ? "A charter can say no more than these do." : null;
+  return stones[0].length >= CHARTER_MODS ? "A charter can say no more than these do." : null;
 }
 
 /** The stone three fused stones make: one more thing than each carried, drawn from what they carried so far as that goes. */
-export function fuse(rng: Rng, stones: readonly Lodestone[]): Lodestone {
+export function fuse(rng: Rng, stones: readonly Charter[]): Charter {
   const want = stones[0].length + 1;
   // What went in, each thing once at the highest rank it came at, in a shuffled order; then anything else.
   const best = new Map<ZoneModId, number>();
@@ -102,26 +102,26 @@ export function fuse(rng: Rng, stones: readonly Lodestone[]): Lodestone {
 // ---------- attune ----------
 
 /** Why a modifier cannot be added to a stone, or null if it can. */
-export function attuneProblem(stone: Lodestone, mod: unknown): string | null {
+export function attuneProblem(stone: Charter, mod: unknown): string | null {
   if (typeof mod !== "string" || !(mod in ZONE_MODS)) return "There is no such thing to write into it.";
   if (idsOf(stone).includes(mod as ZoneModId)) return "It says that already.";
-  if (stone.length >= STONE_MODS) return "It says all a charter can.";
+  if (stone.length >= CHARTER_MODS) return "It says all a charter can.";
   return fits(idsOf(stone), mod as ZoneModId) ? null : "It names one kind of ground already: a second would not take.";
 }
 
 /** What adding a modifier to a stone costs: the modifier's own material and gold (more for the rarer), times one more than the stone carries. */
-export function attuneCost(stone: Lodestone, mod: ZoneModId): { gold: number; resources: Resources } {
+export function attuneCost(stone: Charter, mod: ZoneModId): { gold: number; resources: Resources } {
   const n = stone.length + 1;
   return { gold: Math.round(ATTUNE_GOLD * n * rarity(mod)), resources: times(ATTUNE_MATERIALS[mod], n) };
 }
 
 /** A stone with a modifier added, at its first rank. */
-export const attuned = (stone: Lodestone, mod: ZoneModId): Lodestone => ordered([...stone, modToken(mod)]);
+export const attuned = (stone: Charter, mod: ZoneModId): Charter => ordered([...stone, modToken(mod)]);
 
 // ---------- temper ----------
 
 /** Why a thing a stone carries cannot be raised a rank, or null if it can. */
-export function temperProblem(stone: Lodestone, mod: unknown): string | null {
+export function temperProblem(stone: Charter, mod: unknown): string | null {
   const one = modOf(mod);
   if (!one || !stone.includes(mod as ZoneMod)) return "The charter does not say that.";
   return one.rank >= modRanks(one.id) ? "That is as much of it as there is." : null;
@@ -136,18 +136,18 @@ export function temperCost(mod: ZoneMod): { gold: number; resources: Resources }
 }
 
 /** A stone with one of the things it carries raised a rank. */
-export const tempered = (stone: Lodestone, mod: ZoneMod): Lodestone => stone.map((m) => (m === mod ? modToken(modOf(mod)!.id, modOf(mod)!.rank + 1) : m));
+export const tempered = (stone: Charter, mod: ZoneMod): Charter => stone.map((m) => (m === mod ? modToken(modOf(mod)!.id, modOf(mod)!.rank + 1) : m));
 
 // ---------- reroll ----------
 
 /** Why a stone cannot be rerolled, or null if it can. */
-export const rerollProblem = (stone: Lodestone): string | null => (stone.length === 0 ? "A blank charter says nothing to change." : null);
+export const rerollProblem = (stone: Charter): string | null => (stone.length === 0 ? "A blank charter says nothing to change." : null);
 
 /** What rerolling a stone costs, in gold: more the more it carries, and the higher the ranks it carries it at. */
-export const rerollCost = (stone: Lodestone): number => REROLL_GOLD * stone.reduce((n, m) => n + modOf(m)!.rank, 0);
+export const rerollCost = (stone: Charter): number => REROLL_GOLD * stone.reduce((n, m) => n + modOf(m)!.rank, 0);
 
 /** A stone that carries as many things as this one, at the ranks it had so far as the new things have them, and not the same things. */
-export function reroll(rng: Rng, stone: Lodestone): Lodestone {
+export function reroll(rng: Rng, stone: Charter): Charter {
   const ranks = stone.map((m) => modOf(m)!.rank);
   const build = (ids: ZoneModId[]) => ordered(ids.map((id, i) => modToken(id, ranks[i])));
   for (let attempt = 0; attempt < 12; attempt++) {

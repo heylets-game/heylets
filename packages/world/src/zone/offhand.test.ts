@@ -15,7 +15,7 @@ import type { Unit, ZoneEvent, ZoneState } from "./types";
 const board = (seed = 1): ZoneState => flatBoard({ rng: seed, start: at(1, 1), options: { party: 2 }, flags: { aiOff: true } });
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state, rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 const hero = (state: ZoneState, id: string, col: number, row: number, passive?: GearPassive): Unit => {
-  const u = standHero(state, id, at(col, row), { classId: "devops_mage", level: 1, abilities: ["shock"], items: {} });
+  const u = standHero(state, id, at(col, row), { classId: "mage", level: 1, abilities: ["shock"], items: {} });
   u.hp = 1;
   u.maxHp = 1000;
   if (passive) u.passives = [passive];
@@ -46,7 +46,7 @@ describe("off-hand passives", () => {
       const passive = passiveOf({ ref: b.ref, slot: "off_hand" });
       expect(passive, b.ref).toBeDefined();
       expect(GEAR_PASSIVES[passive!], b.ref).toBeDefined();
-      expect(loadoutOf([itemOfRef(makeRng(1), "devops_mage", b.ref, "rare", 3)!]).passives, b.ref).toEqual([passive]);
+      expect(loadoutOf([itemOfRef(makeRng(1), "mage", b.ref, "rare", 3)!]).passives, b.ref).toEqual([passive]);
     }
   });
 

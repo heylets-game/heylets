@@ -2,8 +2,8 @@
 // player, the character and inventory rows as D1 holds them, and the
 // statements that put a new item into a pack.
 
-import type { Stats } from "@gantt-quest/core";
-import { gearColumns, savedGear, statsFrom, type ItemDef, type ItemKind, type Rarity, type Slot } from "@gantt-quest/world";
+import type { Stats } from "@heylets/core";
+import { gearColumns, savedGear, statsFrom, type ItemDef, type ItemKind, type Rarity, type Slot } from "@heylets/world";
 import type { HarborRoom } from "../harbor-room";
 import type { HutRoom } from "../hut-room";
 import type { PubRoom } from "../pub-room";
@@ -50,7 +50,7 @@ export interface CharacterRow {
   level: number;
   xp: number;
   str: number;
-  int_stat: number;
+  int: number;
   vit: number;
   agi: number;
   dex: number;

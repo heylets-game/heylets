@@ -19,13 +19,13 @@
 // the mode lets go of it.
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { FISH, formatLength, formatWeight } from "@gantt-quest/world";
+import { FISH, formatLength, formatWeight } from "@heylets/world";
 import type { FishStock } from "./api";
 import { catchIcon } from "./render/catchArt";
 import { units } from "./units";
 import { useAudioScene } from "./audio/useAudioScene";
-import type { HexPos } from "@gantt-quest/core";
-import { DEFAULT_APPEARANCE, FURNISHINGS, type PublicHero, besideHexes, coveredHexes, hutPath, isBeside, useOf, useProblem, type FurnishingUse, craftProblem, footprintCentre, furnitureSellPrice, sellFurnitureProblem, floorLook, wallLook, footprintOf, hexCentre, hexSpan, hutDoor, hutRoom, hutTier, isFlat, isMounted, isSmall, nextHutTier, placeProblem, placedFurnishings, poiAt, smallPlaceProblem, turnOf, upgradeProblem, wallPlaceProblem, wrapAngle, type Furnishing } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { DEFAULT_APPEARANCE, FURNISHINGS, type PublicHero, besideHexes, coveredHexes, hutPath, isBeside, useOf, useProblem, type FurnishingUse, craftProblem, footprintCentre, furnitureSellPrice, sellFurnitureProblem, floorLook, wallLook, footprintOf, hexCentre, hexSpan, hutDoor, hutRoom, hutTier, isFlat, isMounted, isSmall, nextHutTier, placeProblem, placedFurnishings, poiAt, smallPlaceProblem, turnOf, upgradeProblem, wallPlaceProblem, wrapAngle, type Furnishing } from "@heylets/world";
 import { api, type Hut, type Me } from "./api";
 import { ChangeLook, LOOK_CHANGED } from "./ChangeLook";
 import { ChatInput } from "./ChatInput";

@@ -226,7 +226,7 @@
 .ss-burst i:nth-child(6) { --x: 52px; --y: 0; animation-delay: 0.1s; }
 @keyframes ss-spark { from { translate: 0 0; scale: 1.4; opacity: 1; } to { translate: var(--x) var(--y); scale: 0.2; opacity: 0; } }
 
-/* A shelf of the keeper's own (the Lapidary's bench): their work, on the back wall. */
+/* A shelf of the keeper's own (the Chartmaker's bench): their work, on the back wall. */
 .shelf-body { margin: 0 14px; padding: 10px 12px; color: #f0e2c4; background: rgba(12, 5, 4, 0.55); border: 2px solid var(--s-out); box-shadow: 0 0 0 1px rgba(201, 162, 74, 0.25), inset 0 0 14px rgba(0, 0, 0, 0.6); }
 .shelf-body .small-note { font-family: var(--font-book); font-size: 13.5px; }
 .shelf-body h5 { font-family: var(--font-head); font-size: 13px; letter-spacing: 0.08em; color: var(--s-brass-hi); }

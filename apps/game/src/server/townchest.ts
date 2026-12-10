@@ -8,7 +8,7 @@
 // first did something. So nothing is made or lost by two of the crew
 // reaching in at once.
 //
-// A stack (materials, lodestones) is a count that moves between the hero's
+// A stack (materials, charters) is a count that moves between the hero's
 // own tables and `town_stacks`. A piece of gear is a row that leaves the
 // hero's `inventory` for `town_gear`, and comes back as a row in the
 // `inventory` of whoever takes it out, under the id it always had.
@@ -32,7 +32,7 @@ import {
   type Slot,
   type TabColor,
   type TabKind,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { CELLS_SQL, carryState, packHasRoomSql, payStatements, type InventoryRow } from "./db";
 
 /** A piece of gear in the chest, as an `inventory` row would say it: `id` is the one it had in a pack, and has again in the pack of whoever takes it out. */
@@ -64,7 +64,7 @@ const GEAR_COLS = "kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, u
 const usedSql = (tab: number) =>
   `((SELECT COALESCE(SUM(${CELLS_SQL}), 0) FROM town_gear WHERE tab_id = ${tab}) + (SELECT COALESCE(SUM((qty + ${STACK_MAX - 1}) / ${STACK_MAX}), 0) FROM town_stacks WHERE tab_id = ${tab} AND qty > 0))`;
 /** The table a hero's own stacks of a sort are kept in. Both are (player_id, kind, qty). */
-const PACK_TABLE = { material: "resources", lodestone: "consumables" } as const;
+const PACK_TABLE = { material: "resources", charter: "consumables" } as const;
 const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n);
 
 /** A crew's tabs, in order: made, the first time they are asked for. */

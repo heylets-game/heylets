@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { pieceMaker } from "./test/furnishings";
-import { posKey, type HexPos } from "@gantt-quest/core";
+import { posKey, type HexPos } from "@heylets/core";
 import {
   FURNISHINGS,
   HEX_DIRS,

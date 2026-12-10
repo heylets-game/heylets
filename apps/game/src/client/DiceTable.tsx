@@ -4,8 +4,8 @@
 // game; this only shows the view it was sent and asks for moves.
 
 import { useEffect, useMemo, useState, type RefObject } from "react";
-import { DICE_MAX_PLAYERS, DICE_MIN_PLAYERS, DICE_START, type DiceBid, type DiceRequest, type DiceView } from "@gantt-quest/world";
-import { stakeLabel, stakeText } from "@gantt-quest/world";
+import { DICE_MAX_PLAYERS, DICE_MIN_PLAYERS, DICE_START, type DiceBid, type DiceRequest, type DiceView } from "@heylets/world";
+import { stakeLabel, stakeText } from "@heylets/world";
 import { StakePicker, anteNote } from "./StakePicker";
 import type { SeatInfo } from "./render/TableStage";
 import type { WorldRenderer } from "./render/WorldRenderer";

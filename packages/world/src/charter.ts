@@ -1,10 +1,10 @@
-// Charters (called lodestones in the code and in stored data, their first
+// Charters (called charters in the code and in stored data, their first
 // name): parchments that give a crew leave to sail for a place, and whose
 // terms pull the place off its course. Below, "stone" is a charter.
 //
-// A lodestone is an item, a hero's own, carried in the pack. To set out for
+// A charter is an item, a hero's own, carried in the pack. To set out for
 // a place on the atlas beyond the Harbor's own country, someone must put one
-// into the place's slot: it is spent as the map is made. A plain lodestone
+// into the place's slot: it is spent as the map is made. A plain charter
 // does no more than that. One that carries modifiers (zone/mods.ts; up to
 // three) adds what it carries to what the place already has. A peril makes
 // the map made there harder, and its bounty the bigger for it; a boon makes
@@ -13,36 +13,36 @@
 //
 // They are found in the spoils of a place cleared (zone/loot.ts), each hero
 // their own, and a place always gives at least one back: a stone as good
-// as the one that opened it, or now and then a little better (`spoilStones`).
+// as the one that opened it, or now and then a little better (`spoilCharters`).
 // The more the stone that opened a place carried, the more stones its
 // spoils hold, most of them a little poorer than it, some its equal, a few
 // finer. So a crew that keeps clearing places never runs out of stones, and
-// the best of them are worked up at the Lapidary in town (stonecraft.ts).
+// the best of them are worked up at the Chartmaker in town (chartcraft.ts).
 // Should anyone ever be left with none all the same, a plain one can always
-// be drawn up from fur and wood (`PLAIN_STONE_COST`).
+// be drawn up from fur and wood (`PLAIN_CHARTER_COST`).
 //
 // A stone is nothing but the list of what it carries, in the modifiers' own
 // order, so two that carry the same are the same stone and stack. On the
 // wire it is that list joined with "+" (a plain one is the empty string);
-// in a pack it is an item of kind "lodestone", or "lodestone:" and the list.
+// in a pack it is an item of kind "charter", or "charter:" and the list.
 
 import type { AtlasNode } from "./atlas";
 import type { Resources } from "./hut";
 import type { Rng } from "./rng";
 import { MAX_BOONS, MAX_MODS, ZONE_MODS, ZONE_MOD_IDS, modOf, modToken, rollMod, type ZoneMod, type ZoneModId } from "./zone/mods";
 
-/** What a lodestone carries: nothing (a plain one), or up to `STONE_MODS` modifiers, each at its rank. */
-export type Lodestone = ZoneMod[];
+/** What a charter carries: nothing (a plain one), or up to `CHARTER_MODS` modifiers, each at its rank. */
+export type Charter = ZoneMod[];
 
 /** The most a stone carries. */
-export const STONE_MODS = 3;
+export const CHARTER_MODS = 3;
 /** What a blank charter is drawn up from: vellum and a roller. */
-export const PLAIN_STONE_COST: Resources = { fur: 2, wood: 2 };
+export const PLAIN_CHARTER_COST: Resources = { fur: 2, wood: 2 };
 
 /** A stone as it came off the wire or out of the database (a list, or one joined with "+"), made safe; null if it is not one. */
-export function cleanStone(raw: unknown): Lodestone | null {
+export function cleanCharter(raw: unknown): Charter | null {
   const list = typeof raw === "string" ? (raw === "" ? [] : raw.split("+")) : Array.isArray(raw) ? raw : null;
-  if (!list || list.length > STONE_MODS) return null;
+  if (!list || list.length > CHARTER_MODS) return null;
   const mods = list.map(modOf);
   if (mods.some((m) => !m) || new Set(mods.map((m) => m!.id)).size !== mods.length) return null;
   // One kind of ground at most: a second would only be painted over the first.
@@ -51,36 +51,36 @@ export function cleanStone(raw: unknown): Lodestone | null {
 }
 
 /** A stone as it is sent. */
-export const stoneKey = (stone: Lodestone): string => stone.join("+");
+export const charterKey = (stone: Charter): string => stone.join("+");
 
-/** The kind of item a stone is in a pack, and the stone an item of that kind is (null if the kind is no lodestone's). */
+/** The kind of item a stone is in a pack, and the stone an item of that kind is (null if the kind is no charter's). */
 // Players see this item as a "charter". The stored kind keeps its first name, because it is in every crew's data.
-export const STONE_ITEM = "lodestone";
-export const stoneItem = (stone: Lodestone): string => (stone.length === 0 ? STONE_ITEM : `${STONE_ITEM}:${stoneKey(stone)}`);
-export function stoneOfItem(kind: unknown): Lodestone | null {
-  if (kind === STONE_ITEM) return [];
-  if (typeof kind !== "string" || !kind.startsWith(`${STONE_ITEM}:`)) return null;
-  const stone = cleanStone(kind.slice(STONE_ITEM.length + 1));
+export const CHARTER_ITEM = "charter";
+export const charterItem = (stone: Charter): string => (stone.length === 0 ? CHARTER_ITEM : `${CHARTER_ITEM}:${charterKey(stone)}`);
+export function charterOfItem(kind: unknown): Charter | null {
+  if (kind === CHARTER_ITEM) return [];
+  if (typeof kind !== "string" || !kind.startsWith(`${CHARTER_ITEM}:`)) return null;
+  const stone = cleanCharter(kind.slice(CHARTER_ITEM.length + 1));
   return stone && stone.length > 0 ? stone : null;
 }
 
 /** What a stone is called: for how much it carries. */
-export const stoneName = (stone: Lodestone): string => `${["Blank", "Faded", "Fine", "Sealed"][Math.min(STONE_MODS, stone.length)]} charter`;
+export const charterName = (stone: Charter): string => `${["Blank", "Faded", "Fine", "Sealed"][Math.min(CHARTER_MODS, stone.length)]} charter`;
 
-/** Whether a place needs a lodestone in its slot before anyone can set out for it: all but those beside the Harbor, which is their own country. */
-export const needsStone = (node: Pick<AtlasNode, "ring" | "kind">): boolean => node.kind !== "harbor" && node.ring > 1;
+/** Whether a place needs a charter in its slot before anyone can set out for it: all but those beside the Harbor, which is their own country. */
+export const needsCharter = (node: Pick<AtlasNode, "ring" | "kind">): boolean => node.kind !== "harbor" && node.ring > 1;
 
 /** How likely a hero is to find a stone in the bounty of a place this many rings out. */
-export const stoneChance = (tier: number): number => Math.min(0.9, 0.5 + 0.03 * tier);
+export const charterChance = (tier: number): number => Math.min(0.9, 0.5 + 0.03 * tier);
 
 /**
  * A stone as one is found: carrying `size` things (left out: one near the Harbor, up to three far out), each picked
  * by its weight from perils and boons alike (so the best are the rarest), at a rank that ring can show.
  */
-export function rollStone(rng: Rng, tier: number, size?: number): Lodestone {
-  const most = tier <= 3 ? 1 : tier <= 7 ? 2 : STONE_MODS;
+export function rollCharter(rng: Rng, tier: number, size?: number): Charter {
+  const most = tier <= 3 ? 1 : tier <= 7 ? 2 : CHARTER_MODS;
   // More often one fewer than the most it could carry: the best are rare.
-  const want = size !== undefined ? Math.max(0, Math.min(STONE_MODS, Math.round(size))) : Math.max(1, most - (rng.chance(0.6) ? 1 : 0));
+  const want = size !== undefined ? Math.max(0, Math.min(CHARTER_MODS, Math.round(size))) : Math.max(1, most - (rng.chance(0.6) ? 1 : 0));
   if (want === 0) return [];
   const ids: ZoneModId[] = [];
   const out: ZoneMod[] = [];
@@ -90,7 +90,7 @@ export function rollStone(rng: Rng, tier: number, size?: number): Lodestone {
     ids.push(modOf(mod)!.id);
     out.push(mod);
   }
-  return cleanStone(out)!;
+  return cleanCharter(out)!;
 }
 
 /**
@@ -104,21 +104,21 @@ export function rollStone(rng: Rng, tier: number, size?: number): Lodestone {
  * So a plain stone's place gives back one stone and now and then a second; a stone that carried three gives three
  * or more as often as not, and a fine one among them now and then.
  */
-export const SPOIL_STONES = { better: 0.25, chance: 0.3, perThing: 0.08, lesser: 0.55, equal: 0.33 };
+export const SPOIL_CHARTERS = { better: 0.25, chance: 0.3, perThing: 0.08, lesser: 0.55, equal: 0.33 };
 
 /**
- * The lodestones in one hero's share of a place's spoils. `carried`: how much the stone that opened the place
+ * The charters in one hero's share of a place's spoils. `carried`: how much the stone that opened the place
  * carried (a place beside the Harbor needs none: it is reckoned as a plain one). `lode`: what the place's boons
  * add to each further stone's chance (zone/mods.ts `stones`). Never fewer than one.
  */
-export function spoilStones(rng: Rng, tier: number, carried: number | undefined, lode = 0): Lodestone[] {
-  const q = Math.max(0, Math.min(STONE_MODS, Math.round(carried ?? 0)));
-  const s = SPOIL_STONES;
-  const out: Lodestone[] = [rollStone(rng, tier, Math.min(STONE_MODS, q + (rng.chance(s.better) ? 1 : 0)))];
+export function spoilCharters(rng: Rng, tier: number, carried: number | undefined, lode = 0): Charter[] {
+  const q = Math.max(0, Math.min(CHARTER_MODS, Math.round(carried ?? 0)));
+  const s = SPOIL_CHARTERS;
+  const out: Charter[] = [rollCharter(rng, tier, Math.min(CHARTER_MODS, q + (rng.chance(s.better) ? 1 : 0)))];
   for (let i = 0; i < 1 + q; i++) {
     if (!rng.chance(Math.min(0.95, s.chance + s.perThing * q + lode))) continue;
     const which = rng.next();
-    out.push(rollStone(rng, tier, which < s.lesser ? q - 1 : which < s.lesser + s.equal ? q : q + 1));
+    out.push(rollCharter(rng, tier, which < s.lesser ? q - 1 : which < s.lesser + s.equal ? q : q + 1));
   }
   return out;
 }
@@ -130,7 +130,7 @@ export function spoilStones(rng: Rng, tier: number, carried: number | undefined,
  * cave, nothing that changes the ground takes; and a place carries so many perils and so many boons, and no
  * more. A stone none of which takes still opens the place: it is only the poorer spent.
  */
-export function stoneOn(node: Pick<AtlasNode, "mods" | "kind">, stone: Lodestone): { mods: ZoneMod[]; added: ZoneMod[] } {
+export function charterOn(node: Pick<AtlasNode, "mods" | "kind">, stone: Charter): { mods: ZoneMod[]; added: ZoneMod[] } {
   const rank = new Map<ZoneModId, number>(node.mods.map((m) => [modOf(m)!.id, modOf(m)!.rank]));
   const side = (boon: boolean) => [...rank.keys()].filter((id) => (ZONE_MODS[id].kind === "boon") === boon).length;
   const added: ZoneMod[] = [];

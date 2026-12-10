@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ERRANDS_PER_DAY, HARBOR_XP_DAILY_CAP, RESOURCE_KINDS, TRADES_PER_DAY, errandFor, regularsOn, type Errand, type QuestGoal, type Resources } from "@gantt-quest/world";
+import { ERRANDS_PER_DAY, HARBOR_XP_DAILY_CAP, RESOURCE_KINDS, TRADES_PER_DAY, errandFor, regularsOn, type Errand, type QuestGoal, type Resources } from "@heylets/world";
 import { dropErrand, handInErrand, regularsView, takeErrand, tradeWithRegular, type ErrandPaid, type RegularsView } from "../src/server/errands";
 import { addHero, openDb, type Row } from "./d1";
 

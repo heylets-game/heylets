@@ -4,7 +4,7 @@
 // a rename on the admin side reaches the whole UI. Display only: the rules
 // and the server keep using ids and the code defaults.
 
-import { CATALOGUE, RARITY_PREFIX, upgradedName, type CatalogueKind, type ItemDef, type ProjectCostKind } from "@gantt-quest/world";
+import { CATALOGUE, RARITY_PREFIX, upgradedName, type CatalogueKind, type ItemDef, type ProjectCostKind } from "@heylets/world";
 import { content } from "./content";
 
 const override = (kind: CatalogueKind, id: string) => content().names[`${kind}:${id}`];

@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { MAX_LEVEL, heroAtLevel, CARRY_BASE, GEAR_BASES, STACK_MAX, WEAPONS, gearRating, itemCells, ratingSpent, itemOfRef, makeRng, slotOfRef } from "@gantt-quest/world";
+import { MAX_LEVEL, heroAtLevel, CARRY_BASE, GEAR_BASES, STACK_MAX, WEAPONS, gearRating, itemCells, ratingSpent, itemOfRef, makeRng, slotOfRef } from "@heylets/world";
 import { carryState } from "../src/server/db";
 import { SEED_MAX, isDev, seedGear, seedGold, seedLevel, seedMaterial } from "../src/server/dev";
 import { addHero, openDb, type Row } from "./d1";
@@ -60,14 +60,14 @@ describe("seeding gold", () => {
 
 describe("seeding gear", () => {
   it("puts the chosen weapon in the pack, unworn, at the hero's level unless told", async () => {
-    const got = await seedGear(db, "ann", { ref: "greatsword", rarity: "epic" });
+    const got = await seedGear(db, "ann", { ref: "cutlass", rarity: "epic" });
     if (typeof got === "string") throw new Error(got);
-    expect(got.item).toMatchObject({ kind: "weapon", ref: "greatsword", rarity: "epic", slot: "main_hand", name: `Masterwork ${WEAPONS.greatsword.name}` });
+    expect(got.item).toMatchObject({ kind: "weapon", ref: "cutlass", rarity: "epic", slot: "main_hand", name: `Masterwork ${WEAPONS.cutlass.name}` });
     // Made at the hero's level, 4, it is tier 4; made at level 9, tier 9.
     expect(got.item.tier).toBe(4);
     expect(pack()).toHaveLength(1);
-    expect(pack()[0]).toMatchObject({ ref: "greatsword", rarity: "epic", equipped: 0, tier: 4 });
-    const higher = await seedGear(db, "ann", { ref: "greatsword", rarity: "epic", level: 9 });
+    expect(pack()[0]).toMatchObject({ ref: "cutlass", rarity: "epic", equipped: 0, tier: 4 });
+    const higher = await seedGear(db, "ann", { ref: "cutlass", rarity: "epic", level: 9 });
     expect(typeof higher === "string" ? higher : higher.item.tier).toBe(9);
   });
 
@@ -129,13 +129,13 @@ describe("seeding materials", () => {
 describe("gear by its ref", () => {
   it("covers every weapon and every base, each in its own slot", () => {
     for (const ref of [...Object.keys(WEAPONS), ...GEAR_BASES.map((b) => b.ref)]) {
-      const item = itemOfRef(makeRng(7), "qa_paladin", ref, "rare", 5);
+      const item = itemOfRef(makeRng(7), "paladin", ref, "rare", 5);
       expect(item, ref).toBeDefined();
       expect(item!.ref).toBe(ref);
       expect(item!.slot).toBe(slotOfRef(ref));
       expect(itemCells(item!)).toBeGreaterThan(0);
     }
-    expect(itemOfRef(makeRng(7), "qa_paladin", "toString", "rare", 5)).toBeUndefined();
+    expect(itemOfRef(makeRng(7), "paladin", "toString", "rare", 5)).toBeUndefined();
   });
 });
 
@@ -153,13 +153,13 @@ describe("setting a hero's level", () => {
 
   it("gives what the levels give going up, and takes it back off coming down", async () => {
     // A paladin of level 4 as levelling made her, with two of her free points on Vitality.
-    const at4 = heroAtLevel("qa_paladin", 4);
+    const at4 = heroAtLevel("paladin", 4);
     const stats = { ...at4.stats, vit: at4.stats.vit + 2 };
     sql.prepare(`UPDATE characters SET ${Object.keys(stats).map((k) => `${k} = ?`).join(", ")}, unspent_points = ? WHERE player_id = 'ann'`).run(...Object.values(stats), at4.unspent - 2);
     const was = sheet("ann");
     await seedLevel(db, ["ann"], 10);
     const up = sheet("ann");
-    expect(up.unspent_points - was.unspent_points).toBe(heroAtLevel("qa_paladin", 10).unspent - heroAtLevel("qa_paladin", 4).unspent);
+    expect(up.unspent_points - was.unspent_points).toBe(heroAtLevel("paladin", 10).unspent - heroAtLevel("paladin", 4).unspent);
     await seedLevel(db, ["ann"], 4);
     expect(sheet("ann")).toEqual({ ...was, xp: 0 });
   });

@@ -9,8 +9,8 @@ describe("a step at the smithy", () => {
   });
 
   it("adds it, on a piece with no stats, to what its abilities use for a weapon, or to Vitality for armor", () => {
-    expect(smithyStat({ kind: "weapon", ref: "staff", statBonus: {} })).toBe("int_stat");
-    expect(smithyStat({ kind: "weapon", ref: "daggers", statBonus: {} })).toBe("dex");
+    expect(smithyStat({ kind: "weapon", ref: "staff", statBonus: {} })).toBe("int");
+    expect(smithyStat({ kind: "weapon", ref: "gutting_knives", statBonus: {} })).toBe("dex");
     expect(smithyStat({ kind: "weapon", ref: "mace", statBonus: {} })).toBe("str");
     expect(smithyStat({ kind: "armor", ref: "cap", statBonus: {} })).toBe("vit");
     expect(smithied({ kind: "armor", ref: "cap", statBonus: {} })).toEqual({ vit: 1 });

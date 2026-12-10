@@ -9,7 +9,7 @@
 // onto it), and a block the same size and place where they have none.
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ACTION_AP, AP_MAX, AP_TURN, BONUS_AP, FURNISHINGS, HERO_CLASSES, apForMove, landing, makeRng, moveLeft, rangeFor, rollLanded, rollShown, weaponItem, type Budget, type LootItem, type Roll, type RollMod, type Rolled } from "@gantt-quest/world";
+import { ACTION_AP, AP_MAX, AP_TURN, BONUS_AP, FURNISHINGS, HERO_CLASSES, apForMove, landing, makeRng, moveLeft, rangeFor, rollLanded, rollShown, weaponItem, type Budget, type LootItem, type Roll, type RollMod, type Rolled } from "@heylets/world";
 import type { Me } from "../api";
 import { InventoryScreen } from "../InventoryScreen";
 import { useDropTarget } from "../dragDrop";
@@ -103,8 +103,8 @@ const BANNERS: Record<TurnBannerKind, { title: string; sub?: string }> = {
 
 const LOOT: LootItem[] = [
   { t: "gold", n: 47 },
-  { t: "gear", item: weaponItem("greatsword", "rare", 4, { str: 2 }) },
-  { t: "gear", item: weaponItem("staff", "epic", 6, { int_stat: 3 }) },
+  { t: "gear", item: weaponItem("cutlass", "rare", 4, { str: 2 }) },
+  { t: "gear", item: weaponItem("staff", "epic", 6, { int: 3 }) },
   { t: "res", kind: "fur", n: 3 },
   { t: "res", kind: "iron", n: 12 },
   { t: "use", kind: "healing", n: 2 },

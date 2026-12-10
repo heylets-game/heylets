@@ -2,7 +2,7 @@
 // their walk is one walk, and it only keeps them Wet.
 
 import { describe, expect, it } from "vitest";
-import { posKey } from "@gantt-quest/core";
+import { posKey } from "@heylets/core";
 import { makeRng } from "../rng";
 import { at, flatBoard, inAFight, standHero } from "../test/zoneBoard";
 import { walk } from "./combat";
@@ -12,7 +12,7 @@ import type { ZoneEvent } from "./types";
 describe("water underfoot", () => {
   it("one already Wet walks through puddles as one walk, and nothing is said", () => {
     const state = flatBoard({ rng: 3, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
-    const ann = standHero(state, "ann", at(2, 6), { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} });
+    const ann = standHero(state, "ann", at(2, 6), { classId: "paladin", level: 3, abilities: ["bash"], items: {} });
     inAFight(state, "ann");
     for (const c of [3, 5]) state.surfaces[posKey(at(c, 6))] = { kind: "water", rounds: 5 } as never;
     ann.conditions.push({ kind: "wet", rounds: 1 });

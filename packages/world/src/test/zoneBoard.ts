@@ -1,7 +1,7 @@
 // Shared by the zone tests: a flat board, units to stand on it, and stepping it. Each test file keeps a `board`
 // and a `hero` of its own over these, because each wants different defaults.
 
-import { STARTING_STATS, allHexesInGrid, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { STARTING_STATS, allHexesInGrid, type HexGrid, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import type { Biome, Tile } from "../map";
 import { DEFAULT_ZONE_OPTIONS } from "../zone/gen";

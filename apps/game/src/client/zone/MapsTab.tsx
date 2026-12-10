@@ -14,7 +14,7 @@
 // server refuses outside a development deployment.
 
 import { useEffect, useState } from "react";
-import { SEA_TROUBLE, ABILITIES, ENEMY_DEV_MAX_TIER, KIT_MAX_LEVEL, MIN_ENEMY_TIER, MAX_MAP_TIER, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@gantt-quest/world";
+import { SEA_TROUBLE, ABILITIES, ENEMY_DEV_MAX_TIER, KIT_MAX_LEVEL, MIN_ENEMY_TIER, MAX_MAP_TIER, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@heylets/world";
 import { api, PROFILE } from "../api";
 import { DevSection } from "../DevSection";
 import { setSkipVoyages, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";

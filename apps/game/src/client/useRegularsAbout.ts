@@ -6,8 +6,8 @@
 // and picks up their day where it has got to once you are done.
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { WANDER_STEP_MS, regularsAbout, regular as regularById, type RegularAbout, type RegularId, type Regular } from "@gantt-quest/world";
+import { hexDistance, type HexPos } from "@heylets/core";
+import { WANDER_STEP_MS, regularsAbout, regular as regularById, type RegularAbout, type RegularId, type Regular } from "@heylets/world";
 import type { RenderHero, WorldRenderer } from "./render/WorldRenderer";
 
 /** How often where they are is looked at, in ms: well inside a step, so each is handed on as it starts. */

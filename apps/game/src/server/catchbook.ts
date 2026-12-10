@@ -2,7 +2,7 @@
 // pub (record fish only, by the one who caught them) and at home (any fish
 // from the trophy chest, on a Mounted Fish).
 
-import { FISH, PUB_MOUNT_SLOTS, TROPHY_SLOTS, type BookPage } from "@gantt-quest/world";
+import { FISH, PUB_MOUNT_SLOTS, TROPHY_SLOTS, type BookPage } from "@heylets/world";
 import { crewFor, refreshHut, type Env } from "./db";
 import { homeCrewSql, inHomeSql } from "./db/rows";
 

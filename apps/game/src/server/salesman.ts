@@ -3,7 +3,7 @@
 // nothing here schedules anything. A purchase re-derives the stock, so the
 // client names only an index, never an item or a price.
 
-import { FURNISHINGS, SALESMAN_SLOT_MS, carryProblem, itemCells, nextSalesmanVisit, salesProblem, salesman, salesmanStock, salesmanVisitAt, type SalesEntry, type SalesmanId, type SalesmanVisit } from "@gantt-quest/world";
+import { FURNISHINGS, SALESMAN_SLOT_MS, carryProblem, itemCells, nextSalesmanVisit, salesProblem, salesman, salesmanStock, salesmanVisitAt, type SalesEntry, type SalesmanId, type SalesmanVisit } from "@heylets/world";
 import { carryState, crewFor, getCharacter, getHut, packHasRoomSql, paidFurnishingStatement, paidItemStatement, payStatements } from "./db";
 import { purseOf } from "./purse";
 

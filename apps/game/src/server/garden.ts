@@ -27,7 +27,7 @@ import {
   type GardenBed,
   type Resources,
   type SowWith,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { getCharacter, getHut, homeCrewOf, homeOf, payStatements, resourceStatements } from "./db";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 import { purseOf } from "./purse";

@@ -9,7 +9,7 @@ import type { ZoneAction, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 4242, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
 const luckOf = (state: ZoneState, id = "ann") => unit(state, id).conditions.find((c) => c.kind === "lucky")?.amount ?? 0;
-const sheet = { id: "ann", name: "Ann", classId: "qa_paladin", level: 1, base: { str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4, wis: 5 }, bonus: {}, weapon: "mace", weaponPower: 1, armor: 2 };
+const sheet = { id: "ann", name: "Ann", classId: "paladin", level: 1, base: { str: 9, int: 4, vit: 9, agi: 4, dex: 4, wis: 5 }, bonus: {}, weapon: "mace", weaponPower: 1, armor: 2 };
 
 describe("Lucky", () => {
   it("comes onto the map with a hero who tossed coins in the well, and adds to what they still had on coming back", () => {
@@ -21,7 +21,7 @@ describe("Lucky", () => {
 
   it("gives every roll to hit advantage, spends one each, and does not wear off with the turns", () => {
     let state = board();
-    standHero(state, "ann", at(4, 4), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+    standHero(state, "ann", at(4, 4), { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
     const foe = standEnemy(state, "bandit", at(5, 4), "g1", { hp: 500, maxHp: 500 });
     unit(state, "ann").conditions.push({ kind: "lucky", rounds: 1, amount: 2 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });

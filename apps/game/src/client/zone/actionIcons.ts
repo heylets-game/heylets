@@ -3,7 +3,7 @@
 // weapon ability and every class ability has a picture of its own; what
 // shares one (a sunken sailor's pistol, a turtle's bite) is no hero's.
 
-import type { CommonAction, Throwable } from "@gantt-quest/world";
+import type { CommonAction, Throwable } from "@heylets/world";
 
 export interface ActionIcon {
   name: string;
@@ -41,7 +41,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   pistol_shot: icon("pistol", "#ffd23f"),
   pistol_whip: icon("pistol-whip", "#c9b48a"),
   scattershot: icon("scattershot", "#ffb347"),
-  butt_stroke: icon("bludgeon", "#e8dcc0"),
+  bludgeon: icon("bludgeon", "#e8dcc0"),
   harpoon_shot: icon("hook", "#c9d6e8"),
   barbed_line: icon("barbed-line", "#a78bfa"),
   take_aim: icon("take-aim", "#ffe08a"),
@@ -100,10 +100,10 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   sturdy_blow: icon("sturdy-blow", "#9ec9ff"),
   stand_strong: icon("stand-strong", "#9ec9ff"),
   disarming_chop: icon("disarming-chop", "#93c5fd"),
-  raise_guard: icon("breakwater", "#5fb8ff"),
+  against_the_waves: icon("breakwater", "#5fb8ff"),
   goading_strike: icon("goading-strike", "#ff6b6b"),
   throw_pike: icon("throw-pike", "#c9d6e8"),
-  against_the_waves: icon("endure", "#fbbf24"),
+  endure: icon("endure", "#fbbf24"),
   overwhelm: icon("overwhelm", "#ff9a4a"),
   fortify: icon("fortify", "#c9b48a"),
   bulwark_strike: icon("bulwark", "#93c5fd"),
@@ -136,8 +136,8 @@ export const COMMON_ICON: Record<CommonAction, ActionIcon> = {
   join: icon("note", "#ffe08a"),
 };
 
-/** A charter's picture (a lodestone's, in the code), by how much it says: a blank one's seal is plain tallow, then brown wax, red wax and gold with each thing more. */
-export const STONE_ICON = (carries: number): ActionIcon => ({ name: "item-lodestone", color: ["#b8a77f", "#a8623a", "#d1362b", "#e0b12e"][Math.min(3, Math.max(0, carries))] });
+/** A charter's picture (a charter's, in the code), by how much it says: a blank one's seal is plain tallow, then brown wax, red wax and gold with each thing more. */
+export const CHARTER_ICON = (carries: number): ActionIcon => ({ name: "item-charter", color: ["#b8a77f", "#a8623a", "#d1362b", "#e0b12e"][Math.min(3, Math.max(0, carries))] });
 
 export const ITEM_ICON: Record<Throwable, ActionIcon> = {
   healing: { name: "item-flask", color: "#e0453a" },

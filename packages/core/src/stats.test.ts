@@ -23,9 +23,9 @@ describe("freePointsAt", () => {
 
 describe("levelUpStat", () => {
   it("goes round the class's list, one stat a level from level 2", () => {
-    const grows = LEVELUP_AUTO_ALLOC.qa_paladin;
-    expect(levelUpStat("qa_paladin", 1)).toBeUndefined();
-    for (let level = 2; level <= 20; level++) expect(levelUpStat("qa_paladin", level)).toBe(grows[(level - 2) % grows.length]);
+    const grows = LEVELUP_AUTO_ALLOC.paladin;
+    expect(levelUpStat("paladin", 1)).toBeUndefined();
+    for (let level = 2; level <= 20; level++) expect(levelUpStat("paladin", level)).toBe(grows[(level - 2) % grows.length]);
   });
 
   it("takes a list of any length, and none for a class it does not know", () => {

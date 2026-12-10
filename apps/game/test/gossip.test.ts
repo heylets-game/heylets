@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { FISH, atlasNodeById, formatWeight, type Gossip } from "@gantt-quest/world";
+import { FISH, atlasNodeById, formatWeight, type Gossip } from "@heylets/world";
 import { GOSSIP_RECENT_MS, crewGossip, newsLine } from "../src/server/gossip";
 import { addHero, openDb } from "./d1";
 

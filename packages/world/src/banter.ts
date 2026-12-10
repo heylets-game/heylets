@@ -13,7 +13,7 @@
 // Within a day the topics that fit who is standing near whom come up in a shuffled order, each once before any comes
 // round again, so the same words are not heard twice in a few minutes.
 
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { harborSky } from "./gameclock";
 import { PUB_BARKEEP, PUB_BARKEEP_POS } from "./pub";
 import type { RegularId } from "./regulars";

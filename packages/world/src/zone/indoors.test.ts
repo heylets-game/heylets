@@ -4,7 +4,7 @@
 // hear it come; and the enemy can play a whole fight in rooms and tunnels without breaking the rules.
 
 import { describe, expect, it } from "vitest";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import { ALERT_RANGE, zoneOptions } from "./gen";
 import { HEX_DIRS, HEX_ROOM, blockerAt, flies, isDead, solid, zoneReach, type Reached } from "./geometry";
@@ -52,7 +52,7 @@ function walked(plan: Laid): Set<string> {
 
 describe("maps under a roof and under ground", () => {
   it("there are four such sites, and none of them is out in the open", () => {
-    expect([...INSIDE].sort()).toEqual(["cavern", "citadel", "crypt", "hollow"]);
+    expect([...INSIDE].sort()).toEqual(["cavern", "crypt", "hollow", "stronghold"]);
     for (const site of INSIDE) {
       expect(siteOpen(site)).toBe(false);
       expect(SITES[site].backdrop).toBe("dark");
@@ -116,7 +116,7 @@ describe("maps under a roof and under ground", () => {
   }, 30_000);
 
   it("halls are rooms walled in stone with doorways through, a great hall with a dais and a high seat, and torches on the walls", () => {
-    for (const site of ["citadel", "crypt"] as const) {
+    for (const site of ["stronghold", "crypt"] as const) {
       for (let seed = 0; seed < 8; seed++) {
         const plan = lay(site, "medium", seed);
         const props = plan.map.tiles.map((t) => t.prop);
@@ -204,7 +204,7 @@ describe("a fight under a roof or under ground", () => {
           expect(state.scene, where).toEqual({ site, backdrop: "dark" });
           expect(Object.keys(state.groups).length, where).toBeGreaterThanOrEqual(3);
           state.aiOff = true;
-          state = must(state, { type: "join", hero: standInHero("qa_paladin", "ann", 3)! });
+          state = must(state, { type: "join", hero: standInHero("paladin", "ann", 3)! });
           // The nearest band is set on her where she stands.
           const met = [...standing(state)].sort((a, b) => hexDistance(a.pos, state.start) - hexDistance(b.pos, state.start))[0].group!;
           const events: ZoneEvent[] = [];
@@ -228,7 +228,7 @@ describe("a fight under a roof or under ground", () => {
           let state = zone(site, size, seed);
           // Nobody moves (the enemy's AI is off, and Ann lets every turn of hers go by): who is within earshot of whom never changes.
           state.aiOff = true;
-          state = must(state, { type: "join", hero: standInHero("qa_paladin", "ann", 3)! });
+          state = must(state, { type: "join", hero: standInHero("paladin", "ann", 3)! });
           const events: ZoneEvent[] = [];
           state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } }, events);
           const first = alerted(state);
@@ -266,7 +266,7 @@ describe("a fight under a roof or under ground", () => {
       let state = createZone("IN", `out-${seed}`, zoneOptions({ size: "medium", biome: "meadow", groups: 4, elevation: 2, obstacles: 1, clear: 4, party: 2, site: "keep" }));
       expect(siteOpen(state.scene!.site)).toBe(true);
       state.aiOff = true;
-      state = must(state, { type: "join", hero: standInHero("qa_paladin", "ann", 3)! });
+      state = must(state, { type: "join", hero: standInHero("paladin", "ann", 3)! });
       const events: ZoneEvent[] = [];
       state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } }, events);
       expect(got(events, "roused"), `seed ${seed}`).toEqual([]);
@@ -277,13 +277,13 @@ describe("a fight under a roof or under ground", () => {
   it("is played through by the enemy on its own, in a citadel and in a cavern, without breaking the rules: room on every hex, nobody in a wall or off the floor, and it ends", () => {
     const STURDY_HP = 300;
     let [fights, rounds, walked] = [0, 0, 0];
-    for (const site of ["citadel", "cavern"] as const) {
+    for (const site of ["stronghold", "cavern"] as const) {
       for (let seed = 0; seed < 6; seed++) {
         const where = `${site} ${seed}`;
         let state = zone(site, SIZES[seed % 3], seed, { groups: 3 });
         expect(state.aiOff, where).toBeFalsy();
-        state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
-        state = must(state, { type: "join", hero: standInHero("qa_paladin", "bo", 3)! });
+        state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
+        state = must(state, { type: "join", hero: standInHero("paladin", "bo", 3)! });
         // Two who take a great deal of killing: the enemy has rounds enough to come through the doorways at them, to be
         // heard from the next room, and to do whatever it does with a ledge or a hole in the floor.
         for (const h of state.units.filter((u) => u.side === "hero")) h.hp = h.maxHp = STURDY_HP;

@@ -10,7 +10,7 @@ import type { Condition, ZoneState } from "./types";
 // Fumbling and Inspired are stacks spent a roll to hit at a time: they pile up, do not wear off with the turns, and go
 // when the fight does.
 
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function fight() {
   let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 1 } });

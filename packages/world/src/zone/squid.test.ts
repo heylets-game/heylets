@@ -11,7 +11,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // at the start of each of its turns while it is in water, open sea or a wet patch (EnemyDef regen `where`), unless it
 // is Burning.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 
 function board(opts: { water?: boolean } = {}) {

@@ -20,7 +20,7 @@
 // make do with a soft pool of glow laid on the ground round them.
 
 import * as THREE from "three";
-import type { Clime, Tile } from "@gantt-quest/world";
+import type { Clime, Tile } from "@heylets/world";
 import { flickerFlame, torchFlame } from "./torchFlame";
 import { HIDES } from "./silhouette";
 import { moteField, type Mote, type MoteField } from "./motes";

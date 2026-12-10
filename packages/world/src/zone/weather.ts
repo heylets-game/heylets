@@ -13,7 +13,7 @@
 // A quake (a Guardian's Earthquake) is ground left cracked and shaking: it does nothing to whoever walks on it,
 // but as its maker's next turn begins it heaves once, hard, under everyone on it, and is gone (quakeAtTurn).
 
-import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, type Ctx } from "./engine";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
 import { FORTIFY, WEATHER } from "./kit";

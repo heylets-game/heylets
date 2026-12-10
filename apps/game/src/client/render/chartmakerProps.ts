@@ -1,4 +1,4 @@
-// The fittings of Charter & Trade (the Lapidary, in the code: packages/world/src/keepers.ts), laid out as a shop
+// The fittings of Charter & Trade (the Chartmaker, in the code: packages/world/src/keepers.ts), laid out as a shop
 // with an aisle up the middle. On the left, Tilda Meridian's charters: racks of rolled charts, a plan chest with a
 // globe on it, a chart desk and a great table of the sea, a counter laid with charts, and scrolls everywhere. On
 // the right, Hollis Crane's materials: racks along the wall stacked with what he buys and sells, a shelf of each
@@ -253,7 +253,7 @@ function crate(b: Builder, s: number, x: number, y: number, z: number, turn = 0)
   for (const p of parts) p.rotation.y = turn;
 }
 
-export const LAPIDARY_MODELS: Record<string, (b: Builder) => void> = {
+export const CHARTMAKER_MODELS: Record<string, (b: Builder) => void> = {
   // ---------- Tilda's charters ----------
 
   /**

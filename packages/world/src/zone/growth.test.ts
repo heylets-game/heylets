@@ -6,7 +6,7 @@ import { SITE_IDS } from "./sites";
 import type { ZoneOptions, ZoneState } from "./types";
 
 const HEROES = ["ann", "bo", "cy", "di", "ed", "flo"];
-const join = (state: ZoneState, id: string) => must(state, { type: "join", hero: standInHero("qa_paladin", id, 1)! });
+const join = (state: ZoneState, id: string) => must(state, { type: "join", hero: standInHero("paladin", id, 1)! });
 const kindsIn = (state: ZoneState, group: string) => state.units.filter((u) => u.side === "enemy" && u.group === group).map((u) => u.kind);
 const sorted = (kinds: readonly string[]) => [...kinds].sort();
 
@@ -104,13 +104,13 @@ describe("more heroes on a map than it was made for", () => {
     expect(MAX_PARTY).toBe(6);
     let state = createZone("G", "keep-a", zoneOptions({ size: "medium", biome: "meadow", tier: 1, site: "keep", groups: 4, party: 1 }));
     for (const id of HEROES) state = join(state, id);
-    expect(fails(state, { type: "join", hero: standInHero("qa_paladin", "gus", 1)! })).toBe(MAP_FULL);
+    expect(fails(state, { type: "join", hero: standInHero("paladin", "gus", 1)! })).toBe(MAP_FULL);
     // Gear read again for one who is here is not arriving.
     state = join(state, "ann");
     // One of them goes: the seventh comes on, and the one who went cannot come back while the six are here.
     state = must(state, { type: "away", player: "bo", away: true });
     state = join(state, "gus");
-    expect(fails(state, { type: "join", hero: standInHero("qa_paladin", "bo", 1)! })).toBe(MAP_FULL);
+    expect(fails(state, { type: "join", hero: standInHero("paladin", "bo", 1)! })).toBe(MAP_FULL);
     state = must(state, { type: "away", player: "gus", away: true });
     state = join(state, "bo");
     expect(state.units.filter((u) => u.side === "hero" && !u.away)).toHaveLength(6);

@@ -19,13 +19,13 @@
 //   constructs  stone and metal, and the gem that drove them
 //
 // A boss carries more of everything its kind does, a piece of gear more
-// often than not, and on the atlas's maps sometimes a lodestone.
+// often than not, and on the atlas's maps sometimes a charter.
 
 import type { ResourceKind } from "../hut";
 import { ENEMIES } from "../content";
 import { cacheDrops } from "../drops";
 import { rollItem } from "../gear";
-import { rollStone, spoilStones } from "../lodestone";
+import { rollCharter, spoilCharters } from "../charter";
 import type { Rng } from "../rng";
 import { modsOf, type ModSum } from "./mods";
 import type { LootItem, Throwable, ZoneOptions } from "./types";
@@ -34,7 +34,7 @@ export type Family = "beast" | "bug" | "wild" | "raider" | "cult" | "dead" | "oo
 
 /** What each kind of enemy is, for what it carries. One not listed carries nothing (a training dummy). */
 export const ENEMY_FAMILY: Record<string, Family> = {
-  wolf: "beast", alpha: "beast", bear: "beast", great_bear: "beast", bat: "beast", frost_wolf: "beast", ember_hound: "beast", snow_bear: "beast",
+  wolf: "beast", pack_leader: "beast", bear: "beast", great_bear: "beast", bat: "beast", frost_wolf: "beast", ember_hound: "beast", snow_bear: "beast",
   spider: "bug", broodmother: "bug", spiderling: "bug",
   witch: "wild",
   bandit: "raider", archer: "raider", brute: "raider",
@@ -75,7 +75,7 @@ export const FAMILY_LOOT: Record<Family, Table> = {
   construct: { lines: [{ res: "stone", chance: 0.9, n: [2, 4] }, { res: "iron", chance: 0.5, n: [1, 2] }, { res: "copper", chance: 0.4 }, { res: "gem", chance: 0.2 }] },
 };
 
-/** What a boss has over the rank and file of its kind: everything likelier, more of it, coin for certain, gear more often than not, and (on the atlas) the chance of a lodestone. */
+/** What a boss has over the rank and file of its kind: everything likelier, more of it, coin for certain, gear more often than not, and (on the atlas) the chance of a charter. */
 export const BOSS_LOOT = { chance: 1.5, amount: 2, gold: [10, 20] as [number, number], gear: 0.6, quality: 0.55, stone: 0.3 };
 
 /** Things of a kind put together, so a list reads "3 bone" once and not three times (several rolls merged into one lot, as well). */
@@ -107,8 +107,8 @@ export function rollBody(rng: Rng, kind: string, tier: number, classId: string, 
   }
   const gear = boss ? BOSS_LOOT.gear : (table.gear ?? 0);
   if (gear > 0 && rng.chance(gear)) items.push({ t: "gear", item: rollItem(rng, classId, boss ? BOSS_LOOT.quality : 0.3, Math.max(1, tier)) });
-  // A boss on one of the atlas's maps may have a lodestone on it: one of the lesser sort for its ring.
-  if (boss && options.rings && rng.chance(BOSS_LOOT.stone + modsOf(options).stones)) items.push({ t: "stone", stone: rollStone(rng, options.rings) });
+  // A boss on one of the atlas's maps may have a charter on it: one of the lesser sort for its ring.
+  if (boss && options.rings && rng.chance(BOSS_LOOT.stone + modsOf(options).stones)) items.push({ t: "stone", stone: rollCharter(rng, options.rings) });
   return tidy(items);
 }
 
@@ -152,13 +152,13 @@ export function bountyPay(tier: number, share: number, boons: Partial<Pick<ModSu
 
 /**
  * One hero's share of the spoils of a place on the atlas, cleared: what a good chest would hold at that ring, and
- * its lodestones (lodestone.ts `spoilStones`): always one, as good as the stone that opened the place or a little
+ * its charters (charter.ts `spoilCharters`): always one, as good as the stone that opened the place or a little
  * better, and more of them the more that stone carried.
  */
 export function rollSpoils(rng: Rng, classId: string, options: Pick<ZoneOptions, "tier" | "rings" | "mods" | "stone">): LootItem[] {
   const rings = options.rings ?? 1;
   const sum = modsOf(options);
   const items = rollChest(rng, bountyPay(rings, sum.pay, sum), classId, options.tier);
-  for (const stone of spoilStones(rng, rings, options.stone, sum.stones)) items.push({ t: "stone", stone });
+  for (const stone of spoilCharters(rng, rings, options.stone, sum.stones)) items.push({ t: "stone", stone });
   return items;
 }

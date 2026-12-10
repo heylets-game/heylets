@@ -4,7 +4,7 @@
 // and in what colour. The pieces themselves are render/SpellFx.ts; ZoneView
 // plays them as the fight's events arrive.
 
-import { ABILITIES, tacticOf, type Throwable } from "@gantt-quest/world";
+import { ABILITIES, tacticOf, type Throwable } from "@heylets/world";
 import type { BarbLook, EruptStyle, SongMood, SoundKind } from "../render/SpellFx";
 
 export type FxKind =
@@ -149,7 +149,7 @@ const ABILITY_FX: Record<string, Fx> = {
   sturdy_blow: fx("melee", "#c9b48a"),
   stand_strong: fx("bless", "#9ec9ff"),
   disarming_chop: fx("melee", "#93c5fd"),
-  raise_guard: fx("bless", "#5fb8ff"),
+  against_the_waves: fx("bless", "#5fb8ff"),
   goading_strike: fx("melee", "#ff6b6b"),
   throw_pike: fx("pike", "#c9d6e8"),
   starbeam: fx("beam", "#fff3a8"),
@@ -162,7 +162,7 @@ const ABILITY_FX: Record<string, Fx> = {
   pistol_shot: fx("bolt", "#ffd23f"),
   pistol_whip: fx("melee", "#c9b48a"),
   scattershot: fx("erupt", "#ffb347"),
-  butt_stroke: fx("melee", "#c9b48a"),
+  bludgeon: fx("melee", "#c9b48a"),
   harpoon_shot: fx("harpoon", "#c9d6e8"),
   barbed_line: fx("harpoon", "#a78bfa"),
   snag: fx("hook", "#a78bfa"),
@@ -208,7 +208,7 @@ const ABILITY_FX: Record<string, Fx> = {
   windgod_shanty: fx("song", "#3fe0c5"),
   chorus: fx("chorus", "#ff6fa8"),
   lead_by_example: fx("sound", "#ffe08a"),
-  against_the_waves: fx("bless", "#fbbf24"),
+  endure: fx("bless", "#fbbf24"),
   overwhelm: fx("charge", "#ff9a4a"),
   fortify: fx("erupt", "#c9b48a", "stone"),
   bulwark_strike: fx("melee", "#93c5fd"),
@@ -240,7 +240,7 @@ const ABILITY_FX: Record<string, Fx> = {
 };
 
 /** Guards: shown as a wall of light round whoever puts one up. */
-export const GUARDS = new Set(["block", "raise_guard", "stand_strong", "against_the_waves", "coral_armor"]);
+export const GUARDS = new Set(["block", "against_the_waves", "stand_strong", "endure", "coral_armor"]);
 /**
  * What bites back out of someone's armor at whoever lands a blow on them up close, by the name its hit is told by
  * (combat.ts thorns): shown as barbs bursting out of the one struck and into the striker (SpellFx.barbs), not swung.

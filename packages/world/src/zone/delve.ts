@@ -21,7 +21,7 @@
 //   in the nooks off the tunnels, to be broken open (crates.ts). None is put
 //   where it would shut off any of the floor, or crowd a chest or the mouth.
 
-import { hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@heylets/core";
 import { CAVERN_LEADS, ENEMIES, cavernBand, type CavernLead } from "../content";
 import { generateCaverns } from "../caverns";
 import type { Poi, WorldMap } from "../map";

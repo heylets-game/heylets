@@ -2,7 +2,7 @@
 // abilities, and the flat rows exported for a spreadsheet.
 
 import { describe, expect, it } from "vitest";
-import type { AbilityTally, UnitTally } from "@gantt-quest/world";
+import type { AbilityTally, UnitTally } from "@heylets/world";
 import { ABILITY_COLUMNS, DEFAULT_FILTERS, GROUP_COLUMNS, abilitiesCsv, groupAbilities, groupUnits, keep, seenOf, toCsv, unitsCsv, type FightRow } from "../src/client/metrics/aggregate";
 
 const ability = (o: Partial<AbilityTally>): AbilityTally => ({
@@ -90,7 +90,7 @@ describe("the combat metrics page's sums", () => {
   });
 
   it("puts each unit's stats and each piece of its gear in columns, on its own rows and its abilities'", () => {
-    const stats = { str: 5, int_stat: 1, vit: 3, agi: 2, dex: 1, wis: 1 };
+    const stats = { str: 5, int: 1, vit: 3, agi: 2, dex: 1, wis: 1 };
     const ann = unit({
       id: "ann", side: "hero", kind: "paladin", level: 4, stats, baseStats: { ...stats, str: 3 }, fed: "stew",
       gear: { main_hand: { ref: "mace", rarity: "rare", name: "Fine Mace", tier: 4, stats: { str: 2 } } },

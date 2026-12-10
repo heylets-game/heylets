@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { RESOURCE_KINDS } from "./hut";
-import { STONE_MODS, cleanStone, type Lodestone } from "./lodestone";
+import { CHARTER_MODS, cleanCharter, type Charter } from "./charter";
 import { makeRng } from "./rng";
-import { ATTUNE_MATERIALS, FUSE_COUNT, attuneCost, attuneProblem, attuned, fuse, fuseProblem, reroll, rerollCost, rerollProblem, temperCost, temperProblem, tempered } from "./stonecraft";
+import { ATTUNE_MATERIALS, FUSE_COUNT, attuneCost, attuneProblem, attuned, fuse, fuseProblem, reroll, rerollCost, rerollProblem, temperCost, temperProblem, tempered } from "./chartcraft";
 import { ZONE_MODS, ZONE_MOD_IDS, modEffect } from "./zone/mods";
 
-describe("fusing lodestones", () => {
+describe("fusing charters", () => {
   it("takes three that carry the same number of things, and less than a stone can", () => {
     expect(FUSE_COUNT).toBe(3);
     expect(fuseProblem([[], [], []])).toBeNull();
@@ -13,7 +13,7 @@ describe("fusing lodestones", () => {
     expect(fuseProblem([[], []])).toMatch(/takes 3/);
     expect(fuseProblem([[], [], [], []])).toMatch(/takes 3/);
     expect(fuseProblem([[], ["hardy"], []])).toMatch(/same number/);
-    const full: Lodestone = ["tangled", "hardy", "swift"];
+    const full: Charter = ["tangled", "hardy", "swift"];
     expect(fuseProblem([full, full, full])).toMatch(/no more/);
   });
 
@@ -23,7 +23,7 @@ describe("fusing lodestones", () => {
       // Three plain ones: something, from nothing.
       const one = fuse(rng, [[], [], []]);
       expect(one.length).toBe(1);
-      expect(cleanStone(one)).toEqual(one);
+      expect(cleanCharter(one)).toEqual(one);
       // Three that carry one thing each, all different: two of the three.
       const two = fuse(rng, [["hardy"], ["swift"], ["tangled"]]);
       expect(two.length).toBe(2);
@@ -35,13 +35,13 @@ describe("fusing lodestones", () => {
       // Never two kinds of ground, though all three brought one.
       const ground = fuse(rng, [["fouled", "hardy"], ["frozen", "swift"], ["slick", "savage"]]);
       expect(ground.length).toBe(3);
-      expect(cleanStone(ground)).toEqual(ground);
+      expect(cleanCharter(ground)).toEqual(ground);
       expect(ground.filter((m) => modEffect(m).hazard).length).toBeLessThanOrEqual(1);
     }
   });
 });
 
-describe("attuning a lodestone", () => {
+describe("attuning a charter", () => {
   it("adds one chosen thing to a stone with room for it", () => {
     expect(attuneProblem([], "hardy")).toBeNull();
     expect(attuned([], "hardy")).toEqual(["hardy"]);
@@ -58,7 +58,7 @@ describe("attuning a lodestone", () => {
       const kinds = Object.keys(ATTUNE_MATERIALS[id]);
       expect(kinds.length, id).toBeGreaterThan(0);
       expect(kinds.every((k) => (RESOURCE_KINDS as readonly string[]).includes(k)), id).toBe(true);
-      const [first, second, third] = [attuneCost([], id), attuneCost(["tangled"].filter((m) => m !== id) as Lodestone, id), attuneCost(["tangled", "craggy"].filter((m) => m !== id) as Lodestone, id)];
+      const [first, second, third] = [attuneCost([], id), attuneCost(["tangled"].filter((m) => m !== id) as Charter, id), attuneCost(["tangled", "craggy"].filter((m) => m !== id) as Charter, id)];
       expect(first.gold).toBeGreaterThan(0);
       expect(second.gold).toBeGreaterThanOrEqual(first.gold);
       expect(third.gold).toBeGreaterThanOrEqual(second.gold);
@@ -68,17 +68,17 @@ describe("attuning a lodestone", () => {
   });
 });
 
-describe("rerolling a lodestone", () => {
+describe("rerolling a charter", () => {
   it("gives one that carries as much, and never just what it had; a plain one has nothing to change", () => {
     expect(rerollProblem([])).toMatch(/nothing to change/);
     expect(rerollProblem(["hardy"])).toBeNull();
     expect(rerollCost(["hardy", "swift"])).toBeGreaterThan(rerollCost(["hardy"]));
-    for (let size = 1; size <= STONE_MODS; size++) {
+    for (let size = 1; size <= CHARTER_MODS; size++) {
       const stone = ZONE_MOD_IDS.filter((id) => !ZONE_MODS[id].hazard).slice(0, size);
       for (let i = 0; i < 150; i++) {
         const made = reroll(makeRng(i * 17 + size), stone);
         expect(made.length).toBe(size);
-        expect(cleanStone(made)).toEqual(made);
+        expect(cleanCharter(made)).toEqual(made);
         expect(made.join("+")).not.toBe(stone.join("+"));
       }
     }
@@ -89,8 +89,8 @@ describe("ranks and rarity at the bench", () => {
   it("attuning is dearer for what is rarer, and a boon takes a gem", () => {
     expect(attuneCost([], "numerous").gold).toBeGreaterThan(attuneCost([], "hardy").gold);
     expect(attuneCost([], "hardy").gold).toBeGreaterThan(attuneCost([], "tangled").gold);
-    expect(attuneCost([], "lodebearing").gold).toBeGreaterThan(attuneCost([], "gilded").gold);
-    for (const id of ["gilded", "storied", "laden", "lodebearing"] as const) expect(ATTUNE_MATERIALS[id].gem, id).toBeGreaterThan(0);
+    expect(attuneCost([], "well_charted").gold).toBeGreaterThan(attuneCost([], "gilded").gold);
+    for (const id of ["gilded", "storied", "laden", "well_charted"] as const) expect(ATTUNE_MATERIALS[id].gem, id).toBeGreaterThan(0);
     // A thing is attuned at its first rank, whatever rank the rest are at.
     expect(attuned(["hardy2"], "gilded")).toEqual(["hardy2", "gilded"]);
     expect(attuneProblem(["hardy2"], "hardy")).toMatch(/already/);
@@ -121,7 +121,7 @@ describe("ranks and rarity at the bench", () => {
       expect(made).toContain("hardy3");
       const again = reroll(makeRng(i + 9), ["hardy3", "savage3"]);
       expect(again.length).toBe(2);
-      expect(cleanStone(again)).toEqual(again);
+      expect(cleanCharter(again)).toEqual(again);
       for (const mod of again) expect(modEffect(mod).rank).toBe(Math.min(3, 1 + (ZONE_MODS[modEffect(mod).id].more?.length ?? 0)));
     }
     expect(rerollCost(["hardy3"])).toBeGreaterThan(rerollCost(["hardy"]));

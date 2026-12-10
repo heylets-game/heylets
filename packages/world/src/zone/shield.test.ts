@@ -11,7 +11,7 @@ import type { Unit, ZoneEvent, ZoneState } from "./types";
 const board = (): ZoneState => flatBoard({ rng: 1, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
 const ctxOf = (state: ZoneState): Ctx => ({ state, rng: makeRng(1), events: [] as ZoneEvent[], effects: [] });
 const hero = (state: ZoneState, shield: boolean): Unit => {
-  const u = standHero(state, "ann", at(4, 6), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+  const u = standHero(state, "ann", at(4, 6), { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
   u.hp = u.maxHp = 200;
   if (shield) u.passives = ["shield"];
   return u;

@@ -4,9 +4,9 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { SEED_PRICE, stoneItem } from "@gantt-quest/world";
+import { SEED_PRICE, charterItem } from "@heylets/world";
 import { buySeeds, plantBed } from "../src/server/garden";
-import { spendStone } from "../src/server/lodestones";
+import { spendCharter } from "../src/server/charters";
 import { payStatements } from "../src/server/db";
 import { purseOf, splitCost, type Share } from "../src/server/purse";
 import { addHero, openDb } from "./d1";
@@ -78,11 +78,11 @@ describe("the party's purse", () => {
   });
 
   it("lays a charter from any pack of the party", async () => {
-    give("consumables", "bo", stoneItem([]), 1);
-    give("consumables", "cy", stoneItem([]), 5);
-    expect(await spendStone(db, "ann", [])).toBe(true);
-    expect(qty("consumables", "bo", stoneItem([]))).toBe(0);
-    expect(await spendStone(db, "ann", [])).toBe(false);
-    expect(qty("consumables", "cy", stoneItem([]))).toBe(5);
+    give("consumables", "bo", charterItem([]), 1);
+    give("consumables", "cy", charterItem([]), 5);
+    expect(await spendCharter(db, "ann", [])).toBe(true);
+    expect(qty("consumables", "bo", charterItem([]))).toBe(0);
+    expect(await spendCharter(db, "ann", [])).toBe(false);
+    expect(qty("consumables", "cy", charterItem([]))).toBe(5);
   });
 });

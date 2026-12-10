@@ -1,9 +1,9 @@
-// The chartmaker's bench (the lapidary's, in the code: players see lodestones
+// The chartmaker's bench (the chartmaker's, in the code: players see charters
 // as charters): where a hero has the stones in their party's packs worked into
-// the ones they want (packages/world/src/stonecraft.ts has the rules;
-// server/lodestones.ts does the work and rolls what comes of it). It is in
+// the ones they want (packages/world/src/chartcraft.ts has the rules;
+// server/charters.ts does the work and rolls what comes of it). It is in
 // Charter & Trade, the shop on the Harbor's docks, and this is the
-// lodestone part of what its keeper does for you (works/LapidaryPanel.tsx
+// charter part of what its keeper does for you (works/ChartmakerPanel.tsx
 // shows it, under her and what you hold): stones are made ready here before a
 // crew goes up to the atlas with them. A plain one, which carries nothing and
 // only opens a place, is drawn up here from fur and wood.
@@ -24,11 +24,11 @@
 // by pointing at it, as everywhere.
 
 import { useEffect, useState } from "react";
-import { FUSE_COUNT, PLAIN_STONE_COST, STONE_MODS, ZONE_MOD_IDS, attuneCost, attuneProblem, fuseProblem, modEffect, modName, modOf, modSide, modToken, rerollCost, rerollProblem, stoneKey, stoneName, temperCost, temperProblem, type Lodestone, type ResourceKind, type ZoneModId } from "@gantt-quest/world";
+import { FUSE_COUNT, PLAIN_CHARTER_COST, CHARTER_MODS, ZONE_MOD_IDS, attuneCost, attuneProblem, fuseProblem, modEffect, modName, modOf, modSide, modToken, rerollCost, rerollProblem, charterKey, charterName, temperCost, temperProblem, type Charter, type ResourceKind, type ZoneModId } from "@heylets/world";
 import { api, type Me } from "../api";
 import { Icon } from "../items";
 import { label } from "../labels";
-import { STONE_ICON } from "../zone/actionIcons";
+import { CHARTER_ICON } from "../zone/actionIcons";
 import "./bench.css";
 
 type Work = "fuse" | "attune" | "temper" | "reroll";
@@ -38,12 +38,12 @@ const WORKS: { id: Work; name: string; blurb: string }[] = [
   { id: "temper", name: "Seal", blurb: "Lay one charter on the bench and set a seal on one thing it says, which raises it by a rank: a peril more perilous and better paid, a boon richer. It is dear, and takes gems." },
   { id: "reroll", name: "Redraw", blurb: "Lay one charter on the bench. For gold it is redrawn to say as many other things: never just what it said." },
 ];
-const carries = (stone: Lodestone) => (stone.length === 0 ? "Says nothing: it only opens a place." : stone.map((id) => `${modName(id)}: ${modEffect(id).blurb}`).join("\n"));
+const carries = (stone: Charter) => (stone.length === 0 ? "Says nothing: it only opens a place." : stone.map((id) => `${modName(id)}: ${modEffect(id).blurb}`).join("\n"));
 
-function StoneTile({ stone, qty, dim, onClick, label: says }: { stone: Lodestone; qty?: number; dim?: boolean; onClick?(): void; label: string }) {
-  const icon = STONE_ICON(stone.length);
+function CharterTile({ stone, qty, dim, onClick, label: says }: { stone: Charter; qty?: number; dim?: boolean; onClick?(): void; label: string }) {
+  const icon = CHARTER_ICON(stone.length);
   return (
-    <button type="button" className={`bench-stone ${dim ? "dim" : ""}`} onClick={onClick} disabled={!onClick} aria-label={says} title={`${stoneName(stone)}\n${carries(stone)}`}>
+    <button type="button" className={`bench-stone ${dim ? "dim" : ""}`} onClick={onClick} disabled={!onClick} aria-label={says} title={`${charterName(stone)}\n${carries(stone)}`}>
       <Icon name={icon.name} color={icon.color} size={34} />
       {qty !== undefined && <span className="bench-qty">{qty}</span>}
       {stone.length > 0 && <span className="bench-pips">{stone.map((id) => <i key={id} className={modEffect(id).kind} />)}</span>}
@@ -52,26 +52,26 @@ function StoneTile({ stone, qty, dim, onClick, label: says }: { stone: Lodestone
 }
 
 /**
- * The bench itself, to stand inside the lapidary's panel. `onMade` is told what each piece of work made (a plain
+ * The bench itself, to stand inside the chartmaker's panel. `onMade` is told what each piece of work made (a plain
  * stone cut is `[]`), so the keeper can have a word to say about it.
  */
-export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise<unknown>; onMade?(stone: Lodestone, how: Work | "cut"): void }) {
+export function CharterBench({ me, refresh, onMade }: { me: Me; refresh(): Promise<unknown>; onMade?(stone: Charter, how: Work | "cut"): void }) {
   const [work, setWork] = useState<Work>("fuse");
   /** The stones laid on the bench, out of the pack: not used up until the work is done. */
-  const [laid, setLaid] = useState<Lodestone[]>([]);
+  const [laid, setLaid] = useState<Charter[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [made, setMade] = useState<Lodestone | null>(null);
+  const [made, setMade] = useState<Charter | null>(null);
   // The charters and materials of the whole party: the bench works with any of them (server/purse.ts).
-  const held = me.purse?.lodestones ?? me.lodestones ?? [];
+  const held = me.purse?.charters ?? me.charters ?? [];
   const room = work === "fuse" ? FUSE_COUNT : 1;
   useEffect(() => setLaid([]), [work]);
 
   /** How many of a kind of stone are in the pack and not on the bench. */
-  const left = (stone: Lodestone) => (held.find((h) => stoneKey(h.stone) === stoneKey(stone))?.qty ?? 0) - laid.filter((s) => stoneKey(s) === stoneKey(stone)).length;
+  const left = (stone: Charter) => (held.find((h) => charterKey(h.stone) === charterKey(stone))?.qty ?? 0) - laid.filter((s) => charterKey(s) === charterKey(stone)).length;
   // Whatever is on the bench is still in the pack: something else may have used it meanwhile.
-  const bench = laid.filter((s, i) => (held.find((h) => stoneKey(h.stone) === stoneKey(s))?.qty ?? 0) > laid.slice(0, i).filter((o) => stoneKey(o) === stoneKey(s)).length);
-  const lay = (stone: Lodestone) => {
+  const bench = laid.filter((s, i) => (held.find((h) => charterKey(h.stone) === charterKey(s))?.qty ?? 0) > laid.slice(0, i).filter((o) => charterKey(o) === charterKey(s)).length);
+  const lay = (stone: Charter) => {
     setMade(null);
     setError(null);
     setLaid((was) => (was.length >= room ? [...was.slice(1), stone] : [...was, stone]));
@@ -80,7 +80,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
   const gold = me.character?.gold ?? 0;
   const has = (kind: string, n: number) => ((me.purse?.materials ?? me.materials)?.[kind as ResourceKind] ?? 0) >= n;
 
-  const run = async (how: Work, go: () => Promise<{ made: Lodestone }>) => {
+  const run = async (how: Work, go: () => Promise<{ made: Charter }>) => {
     setBusy(true);
     setError(null);
     try {
@@ -95,13 +95,13 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
       setBusy(false);
     }
   };
-  const cutCost = Object.entries(PLAIN_STONE_COST) as [string, number][];
+  const cutCost = Object.entries(PLAIN_CHARTER_COST) as [string, number][];
   const canCut = cutCost.every(([kind, n]) => has(kind, n));
   const cut = async () => {
     setBusy(true);
     setError(null);
     try {
-      await api.cutStone();
+      await api.cutCharter();
       setMade(null);
       await refresh();
       onMade?.([], "cut");
@@ -135,7 +135,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
       ) : (
         <div className="bench-row">
           {held.map(({ stone, qty }) => (
-            <StoneTile key={stoneKey(stone)} stone={stone} qty={left(stone)} dim={left(stone) <= 0} onClick={left(stone) > 0 ? () => lay(stone) : undefined} label={`${stoneName(stone)}, ${qty} in your party's packs: lay it on the bench`} />
+            <CharterTile key={charterKey(stone)} stone={stone} qty={left(stone)} dim={left(stone) <= 0} onClick={left(stone) > 0 ? () => lay(stone) : undefined} label={`${charterName(stone)}, ${qty} in your party's packs: lay it on the bench`} />
           ))}
         </div>
       )}
@@ -144,7 +144,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
       <div className="bench-row bench-slots">
         {Array.from({ length: room }, (_, i) =>
           bench[i] ? (
-            <StoneTile key={i} stone={bench[i]} onClick={() => setLaid((was) => was.filter((_, at) => at !== i))} label={`${stoneName(bench[i])}: take it off the bench`} />
+            <CharterTile key={i} stone={bench[i]} onClick={() => setLaid((was) => was.filter((_, at) => at !== i))} label={`${charterName(bench[i])}: take it off the bench`} />
           ) : (
             <span key={i} className="bench-stone empty" aria-hidden />
           ),
@@ -152,8 +152,8 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
         {made && (
           <span className="bench-made">
             <span className="bench-arrow" aria-hidden>→</span>
-            <StoneTile stone={made} label={stoneName(made)} />
-            <span><strong>{stoneName(made)}</strong><br /><span className="muted small-note">{made.map((id) => modName(id)).join(", ")}</span></span>
+            <CharterTile stone={made} label={charterName(made)} />
+            <span><strong>{charterName(made)}</strong><br /><span className="muted small-note">{made.map((id) => modName(id)).join(", ")}</span></span>
           </span>
         )}
       </div>
@@ -162,14 +162,14 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
 
       {work === "fuse" && (
         <p className="bench-do">
-          <button className="primary" disabled={busy || !!fuseWhy} onClick={() => void run("fuse", () => api.benchFuse(bench.map(stoneKey)))}>Bind them</button>
+          <button className="primary" disabled={busy || !!fuseWhy} onClick={() => void run("fuse", () => api.benchFuse(bench.map(charterKey)))}>Bind them</button>
           {fuseWhy && <span className="muted">{fuseWhy}</span>}
         </p>
       )}
 
       {work === "attune" && (
         one ? (
-          one.length >= STONE_MODS ? (
+          one.length >= CHARTER_MODS ? (
             <p className="muted">It says all a charter can.</p>
           ) : (
             <ul className="bench-mods">
@@ -184,7 +184,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
                       <br />
                       <span className="small-note">{modEffect(id).blurb}</span>
                     </span>
-                    <button className="small" disabled={busy || !can} title={can ? "It is spent from your party's packs" : "Your party's packs have not the gold and materials for it between them"} onClick={() => void run("attune", () => api.benchAttune(stoneKey(one), id))}>
+                    <button className="small" disabled={busy || !can} title={can ? "It is spent from your party's packs" : "Your party's packs have not the gold and materials for it between them"} onClick={() => void run("attune", () => api.benchAttune(charterKey(one), id))}>
                       {cost.gold} gold, {needs.map(([kind, n]) => `${n} ${label("resource", kind).toLowerCase()}`).join(", ")}
                     </button>
                   </li>
@@ -213,7 +213,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
                       <br />
                       <span className="small-note">{modEffect(next).blurb}</span>
                     </span>
-                    <button className="small" disabled={busy || !can} title={can ? "It is spent from your party's packs" : "Your party's packs have not the gold and materials for it between them"} onClick={() => void run("temper", () => api.benchTemper(stoneKey(one), id))}>
+                    <button className="small" disabled={busy || !can} title={can ? "It is spent from your party's packs" : "Your party's packs have not the gold and materials for it between them"} onClick={() => void run("temper", () => api.benchTemper(charterKey(one), id))}>
                       {cost.gold} gold, {needs.map(([kind, n]) => `${n} ${label("resource", kind).toLowerCase()}`).join(", ")}
                     </button>
                   </li>
@@ -230,7 +230,7 @@ export function StoneBench({ me, refresh, onMade }: { me: Me; refresh(): Promise
 
       {work === "reroll" && (
         <p className="bench-do">
-          <button className="primary" disabled={busy || !one || !!rerollProblem(one) || gold < rerollCost(one)} onClick={() => one && void run("reroll", () => api.benchReroll(stoneKey(one)))}>
+          <button className="primary" disabled={busy || !one || !!rerollProblem(one) || gold < rerollCost(one)} onClick={() => one && void run("reroll", () => api.benchReroll(charterKey(one)))}>
             Redraw it{one && !rerollProblem(one) ? ` · ${rerollCost(one)} gold` : ""}
           </button>
           <span className="muted">{!one ? "Lay a charter on the bench." : rerollProblem(one) ?? (gold < rerollCost(one) ? "You have not the gold." : "")}</span>

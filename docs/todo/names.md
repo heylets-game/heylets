@@ -2,26 +2,29 @@
 
 See [TODO.md](../../TODO.md) for how these lists are kept.
 
+## Old ids (renamed December 2026)
+
+The old ids are renamed: one table (`packages/world/src/oldids.ts`), the code rewritten from it
+(`apps/game/scripts/rename-ids.ts`), and every stored id by migration 0080. Left to do:
+
+- Run migration 0080 against a copy of production data before it ships, and look over what it changed.
+- A few releases after it ships, take out what still reads old ids: `renameOldIds` in `worker.ts` (request bodies),
+  `zone-room.ts` (saved zones and socket actions), `atlas.ts` and `harbor-room.ts` (the kept muster); the old
+  `/api/lapidary/gems/sell` path in `routes/chartmaker.ts`; the old-key fallback in `client/zone/hotbar.ts`.
+- A row the build before wrote while the release went out (a hero made, gear dropped) can still hold an old id:
+  ship 0080 again under a new number in the release after, which changes nothing where nothing is old.
+- `encore` (Second Wind) and `close_shot` (Point blank) keep their ids, because Message in a Bottle's passive is
+  `second_wind` and the Blunderbuss's is `point_blank`. Two things share each of those names for players too:
+  one of each pair wants a new name.
+- The `stone` fields of what is sent and saved for a charter (a held charter's `stone`, a zone's `options.stone`, the
+  muster's, a pack stack's `t: "stone"`) still say stone: in saved JSON `"stone"` is also the material, so they
+  were left. Rename them in code with a type-aware rename, and their stored copies with care.
+- The Workers and D1 databases are still called `gantt-quest-game` (and `-staging`): renaming them means new ones.
+
 ## Charters
 
-- Lodestones are shown to players as charters, but the internal names and stored kinds still say lodestone
-  (`consumables.kind`, `town_tabs.kind`, `atlas_nodes.stone`, the `lodebearing` mod id, file and export names). They
-  could be renamed, with a data migration.
-
-## Old names
-
-- Rename every old id to what players see, in one go, once no other branch is open (it touches nearly every file):
-  the class ids (`qa_paladin`, `devops_mage`, `sre_warden`…), `int_stat`, `lodestone` (above), weapon, base and
-  ability ids that don't match their names (`pager_axe`, `greatsword`, `tome`, `daggers`, `flute`, `accordion`,
-  `maul`, `firewall`, `hardhat`, `butt_stroke`, `encore`, and `raise_guard`/`against_the_waves`, which are swapped),
-  and the `@gantt-quest/*` package names. Plan: one old → new table approved first; a script rewrites the code; one
-  migration rewrites every stored id (characters, inventory, town chest, huts, ability picks, `zones.state_json`,
-  runs, content overrides, starting-clothes icons, stat JSON keys, the `int_stat` column); the server and fight loader
-  translate old ids for a few releases; tried against a copy of production data before it ships.
-- The chartmaker's walls (`lapidaryWallTexture` in `render/groundArt.ts`, stencilled with cut stones),
-  `render/lapidary.ts` and the atlas's node markers (`client/atlas/AtlasLayer.ts`) are still modelled as stones. They
-  want parchment, ink and seals, as the room's fittings now have (`render/lapidaryProps.ts`).
-- A crew's town-chest tab made before the rename is still named "Lodestones" (`town_tabs.name` is stored when the
-  tabs are first made). Rename the ones nobody renamed themselves, with a data migration.
-- Writing a boon into a charter still costs what it did as a stone (the `lodebearing` row of `ATTUNE_MATERIALS` in
-  `packages/world/src/stonecraft.ts` is stone, iron and gems). Decide whether parchment wants other makings.
+- The chartmaker's walls (`chartmakerWallTexture` in `render/groundArt.ts`, stencilled with cut stones),
+  `render/chartmaker.ts` and the atlas's node markers (`client/atlas/AtlasLayer.ts`) are still modelled as stones. They
+  want parchment, ink and seals, as the room's fittings now have (`render/chartmakerProps.ts`).
+- Writing a boon into a charter still costs what it did as a stone (the `well_charted` row of `ATTUNE_MATERIALS` in
+  `packages/world/src/chartcraft.ts` is stone, iron and gems). Decide whether parchment wants other makings.

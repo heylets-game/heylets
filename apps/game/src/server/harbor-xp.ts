@@ -17,7 +17,7 @@
 // A `bonus` (a sitting's first catches and records) is given on top, whatever the
 // cap: it goes to the character but not into the day's record.
 
-import { HARBOR_XP_DAILY_CAP, gatherDay, harborXpAward, harborXpStatus, harborXpText, type HarborXpRecord, type HarborPlayer, type HarborXpStatus, type XpMessage } from "@gantt-quest/world";
+import { HARBOR_XP_DAILY_CAP, gatherDay, harborXpAward, harborXpStatus, harborXpText, type HarborXpRecord, type HarborPlayer, type HarborXpStatus, type XpMessage } from "@heylets/world";
 import { crewFor, getCharacter, hutHeaders, hutRoomOf, statsOf, type Env } from "./db";
 
 /** What the client is told about an award, and what the rooms broadcast. */
@@ -89,10 +89,10 @@ export async function prepareXp(db: D1Database, playerId: string, amount: number
           .bind(playerId, gatherDay(now), award.granted, HARBOR_XP_DAILY_CAP),
         db
           .prepare(
-            `UPDATE characters SET level = ?2, xp = ?3, str = ?4, int_stat = ?5, vit = ?6, agi = ?7, dex = ?8, wis = ?12, unspent_points = ?9
+            `UPDATE characters SET level = ?2, xp = ?3, str = ?4, int = ?5, vit = ?6, agi = ?7, dex = ?8, wis = ?12, unspent_points = ?9
              WHERE player_id = ?1 AND status = 'active' AND level = ?10 AND xp = ?11 AND changes() > 0`,
           )
-          .bind(playerId, n.level, n.xp, n.stats.str, n.stats.int_stat, n.stats.vit, n.stats.agi, n.stats.dex, n.unspent, c.level, c.xp, n.stats.wis),
+          .bind(playerId, n.level, n.xp, n.stats.str, n.stats.int, n.stats.vit, n.stats.agi, n.stats.dex, n.unspent, c.level, c.xp, n.stats.wis),
       ];
     },
     applied: (results) => (results[results.length - 1]?.meta.changes ?? 0) > 0,

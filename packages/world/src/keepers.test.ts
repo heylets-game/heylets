@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { DEALER, HAGGLE_ASKS, HEX_DIRS, fittingHexes, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, forgeStock, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, ownedTier, SHELF_PRICES, shelfPrice, smithyCost, tacticFor } from "./index";
 
 describe("the apothecary's prices", () => {
@@ -12,7 +12,7 @@ describe("the apothecary's prices", () => {
     expect(shelfPrice("healing", 1)).toBe(SHELF_PRICES.healing);
     // About what a Rogue in common gear of each tier has, measured on 2026-12-03.
     for (const [tier, dex, agi] of [[1, 21, 17], [5, 71, 61], [10, 137, 112], [20, 270, 218], [40, 511, 425], [60, 749, 624]]) {
-      const contraband = tacticFor({ stats: { str: 0, int_stat: 0, vit: 0, wis: 0, dex, agi }, level: 1 }, "contraband").price!.gold;
+      const contraband = tacticFor({ stats: { str: 0, int: 0, vit: 0, wis: 0, dex, agi }, level: 1 }, "contraband").price!.gold;
       const share = shelfPrice("fire", tier) / contraband;
       expect(share, `tier ${tier}`).toBeGreaterThan(0.6);
       expect(share, `tier ${tier}`).toBeLessThan(0.8);
@@ -37,15 +37,15 @@ describe("the keepers' rooms", () => {
   });
 });
 
-describe("the Lapidary", () => {
+describe("the Chartmaker", () => {
   it("is a keeper's room like the others, with a keeper of its own, and is not one of the crew's shops", () => {
-    expect(KEEPER_HOUSES).toEqual([...KEEPER_SHOPS, "galley", "lapidary"]);
-    expect(isKeeperHouse("lapidary")).toBe(true);
+    expect(KEEPER_HOUSES).toEqual([...KEEPER_SHOPS, "galley", "chartmaker"]);
+    expect(isKeeperHouse("chartmaker")).toBe(true);
     // Nothing is haggled over there, and nobody had to build it.
-    expect(isKeeperShop("lapidary")).toBe(false);
-    const place = KEEPER_PLACES.lapidary;
+    expect(isKeeperShop("chartmaker")).toBe(false);
+    const place = KEEPER_PLACES.chartmaker;
     expect(place.title).toBe("Charter & Trade");
-    expect(place.keeper.id).toBe("keeper:lapidary");
+    expect(place.keeper.id).toBe("keeper:chartmaker");
     // Nobody shares a name or a look with her.
     for (const shop of KEEPER_SHOPS) {
       expect(KEEPER_PLACES[shop].keeper.name).not.toBe(place.keeper.name);
@@ -59,8 +59,8 @@ describe("the Lapidary", () => {
   });
 
   it("has Hollis, the trader, at a spot of his own: walked up to, not through", () => {
-    const place = KEEPER_PLACES.lapidary;
-    const room = keeperRoom("lapidary");
+    const place = KEEPER_PLACES.chartmaker;
+    const room = keeperRoom("chartmaker");
     const door = room.pois.find((p) => p.kind === "door")!.pos;
     const [hollis] = place.partners!;
     expect(hollis.keeper).toBe(DEALER);
@@ -71,16 +71,16 @@ describe("the Lapidary", () => {
     expect(taken).not.toContain(k(hollis.stand));
     // Across his counter from his customer: two hexes, the counter between.
     expect(hexDistance(hollis.pos, hollis.stand)).toBe(2);
-    expect(keeperPath("lapidary", room, door, hollis.stand)!.at(-1)).toEqual(hollis.stand);
-    expect(keeperPath("lapidary", room, door, hollis.pos)).toBeNull();
+    expect(keeperPath("chartmaker", room, door, hollis.stand)!.at(-1)).toEqual(hollis.stand);
+    expect(keeperPath("chartmaker", room, door, hollis.pos)).toBeNull();
     expect(room.pois.find((p) => p.id === DEALER.id)).toMatchObject({ kind: "dealer", pos: hollis.stand });
     // Nobody else in town works with a partner, and he is in no other room.
-    for (const shop of KEEPER_HOUSES) if (shop !== "lapidary") expect(KEEPER_PLACES[shop].partners ?? []).toEqual([]);
+    for (const shop of KEEPER_HOUSES) if (shop !== "chartmaker") expect(KEEPER_PLACES[shop].partners ?? []).toEqual([]);
   });
 
   it("is a shop: an aisle up the middle, each of them behind a counter on their own side of it", () => {
-    const place = KEEPER_PLACES.lapidary;
-    const room = keeperRoom("lapidary");
+    const place = KEEPER_PLACES.chartmaker;
+    const room = keeperRoom("chartmaker");
     const door = room.pois.find((p) => p.kind === "door")!.pos;
     const [hollis] = place.partners!;
     const counter = (model: string) => place.fittings.find((f) => f.model === model)!;
@@ -93,17 +93,17 @@ describe("the Lapidary", () => {
       expect(c.covers?.length).toBe(1);
     }
     // The aisle: a straight walk from the door up the middle to between the two counters.
-    const walk = keeperPath("lapidary", room, door, { q: door.q + 1, r: 3 })!;
+    const walk = keeperPath("chartmaker", room, door, { q: door.q + 1, r: 3 })!;
     expect(walk).not.toBeNull();
     expect(walk.length).toBe(door.r - 3);
   });
 
   it("hangs its lights round the walls, clear of the racks", () => {
-    const room = keeperRoom("lapidary");
-    const pieces = keeperWallPieces("lapidary");
-    expect(pieces.map((p) => p.model)).toEqual(KEEPER_PLACES.lapidary.wall);
+    const room = keeperRoom("chartmaker");
+    const pieces = keeperWallPieces("chartmaker");
+    expect(pieces.map((p) => p.model)).toEqual(KEEPER_PLACES.chartmaker.wall);
     expect(new Set(pieces.map((p) => `${p.pos.q},${p.pos.r},${p.side}`)).size).toBe(pieces.length);
-    const tall = KEEPER_PLACES.lapidary.fittings.filter((f) => f.model.startsWith("scroll_rack") || f.model.startsWith("goods_rack")).map((f) => `${f.q},${f.r}`);
+    const tall = KEEPER_PLACES.chartmaker.fittings.filter((f) => f.model.startsWith("scroll_rack") || f.model.startsWith("goods_rack")).map((f) => `${f.q},${f.r}`);
     expect(tall).toHaveLength(5);
     for (const p of pieces) {
       const front = { q: p.pos.q + HEX_DIRS[p.side].q, r: p.pos.r + HEX_DIRS[p.side].r };
@@ -156,15 +156,15 @@ describe("the galley", () => {
 
 describe("haggling", () => {
   it("is less likely the more is asked, and better for a Bard, and never certain", () => {
-    const chances = HAGGLE_ASKS.map((a) => haggleChance(a.id, "qa_paladin"));
+    const chances = HAGGLE_ASKS.map((a) => haggleChance(a.id, "paladin"));
     expect([...chances].sort((a, b) => b - a)).toEqual(chances);
-    expect(haggleChance("push", "frontend_bard")).toBeGreaterThan(haggleChance("push", "qa_paladin"));
-    for (const a of HAGGLE_ASKS) for (const c of ["qa_paladin", "frontend_bard"]) expect(haggleChance(a.id, c)).toBeGreaterThan(0), expect(haggleChance(a.id, c)).toBeLessThan(100);
+    expect(haggleChance("push", "bard")).toBeGreaterThan(haggleChance("push", "paladin"));
+    for (const a of HAGGLE_ASKS) for (const c of ["paladin", "bard"]) expect(haggleChance(a.id, c)).toBeGreaterThan(0), expect(haggleChance(a.id, c)).toBeLessThan(100);
   });
 
   it("takes off what was asked when the roll is under the chance, and nothing otherwise", () => {
-    expect(haggleOutcome("nudge", "qa_paladin", 0)).toEqual({ ask: "nudge", pct: 10 });
-    expect(haggleOutcome("nudge", "qa_paladin", 99.9)).toEqual({ ask: "nudge", pct: 0 });
+    expect(haggleOutcome("nudge", "paladin", 0)).toEqual({ ask: "nudge", pct: 10 });
+    expect(haggleOutcome("nudge", "paladin", 99.9)).toEqual({ ask: "nudge", pct: 0 });
     expect(haggleLine("smithy", { ask: "lowball", pct: 35 }, 3)).toBeTruthy();
   });
 
@@ -179,8 +179,8 @@ describe("haggling", () => {
 
 describe("the smith's rack", () => {
   it("is the same for the same customer and day, a weapon first and no trinkets", () => {
-    const a = forgeStock("ann|2026-11-16", "qa_paladin", 4);
-    expect(forgeStock("ann|2026-11-16", "qa_paladin", 4)).toEqual(a);
+    const a = forgeStock("ann|2026-11-16", "paladin", 4);
+    expect(forgeStock("ann|2026-11-16", "paladin", 4)).toEqual(a);
     expect(a).toHaveLength(4);
     expect(a[0].item.kind).toBe("weapon");
     for (const e of a) expect(e.item.kind).not.toBe("trinket");

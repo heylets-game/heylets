@@ -7,7 +7,7 @@
 // Nobody keeps the stall, so it opens in the middle of the Harbor rather than beside someone, over a dimmed view.
 
 import { useEffect, useMemo, useState } from "react";
-import { BONEMEAL_PER_BONE, CAN_CAPACITY, CAN_PRICE, CARRY_FORMULA, GROW_MS, RARITY_COLOR, RESOURCE_KINDS, SEED_PRICE, SLOT_LABEL, STALL_BUYS, STALL_FURNITURE, carryProblem, equipProblem, sellPrice, type ItemDef, type Resources } from "@gantt-quest/world";
+import { BONEMEAL_PER_BONE, CAN_CAPACITY, CAN_PRICE, CARRY_FORMULA, GROW_MS, RARITY_COLOR, RESOURCE_KINDS, SEED_PRICE, SLOT_LABEL, STALL_BUYS, STALL_FURNITURE, carryProblem, equipProblem, sellPrice, type ItemDef, type Resources } from "@heylets/world";
 import { api, type InventoryItem, type Me, type Shop } from "./api";
 import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, toOwned, traitBrief } from "./items";
 import { blurb, itemName, label } from "./labels";

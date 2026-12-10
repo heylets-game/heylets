@@ -37,7 +37,7 @@
 // abilities (enemyabilities.ts), each weighed up by the behaviour what it does calls for
 // (behaviours.ts); how it likes to fight is its kind's Mind (kit.ts).
 
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { behaviourOf, maxReach, type Look } from "./behaviours";
 import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
 import { apForMove, checkCommon, doCommon, enemyAct, leavesReach, walk, walkAp } from "./combat";

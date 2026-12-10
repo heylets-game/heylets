@@ -5,7 +5,7 @@
 // (figures.ts) by portraits.ts.
 
 import * as THREE from "three";
-import { SLOTS, appearanceKey, parseAppearance, type Appearance, type Outfit } from "@gantt-quest/world";
+import { SLOTS, appearanceKey, parseAppearance, type Appearance, type Outfit } from "@heylets/world";
 import { outlines } from "./fancy";
 import { LOOKS, mergeLook, type Look, type LookPalette } from "./looks";
 import { PIXEL_LINE_ROWS, canDrawPixelText, drawPixelText, pixelTextWidth } from "./pixelFont";
@@ -856,9 +856,9 @@ const GLYPHS: Record<string, string[]> = {
   tailwind: ["##.....", "..#.##.", "##.#..#", "....##.", ".###...", "#...#..", ".###..."],
   wet: ["..#....", ".###...", ".###.#.", "..#.###", "....###", ".....#.", "......."],
   beacon: ["#..#..#", ".#.#.#.", "..###..", "###.###", "..###..", ".#.#.#.", "#..#..#"],
-  mending: ["..###..", "..#.#..", "###.###", "#.....#", "###.###", "..#.#..", "..###.."],
+  healing_aura: ["..###..", "..#.#..", "###.###", "#.....#", "###.###", "..#.#..", "..###.."],
   bolstered: ["#######", "#.....#", "#.###.#", "#.###.#", ".#.#.#.", "..#.#..", "...#..."],
-  invisible: ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.....#", "#.#.#.#", ".#.#.#."],
+  unseen: ["..###..", ".#...#.", "#.#.#.#", "#.....#", "#.....#", "#.#.#.#", ".#.#.#."],
   contraband: ["...##..", "..#....", ".#####.", "#######", "#######", "#######", ".#####."],
   regenerating: ["...#...", "..###..", ".#####.", ".##.##.", "##...##", ".#...#.", "..###.."],
   rallied: ["..#.#..", ".#####.", "#######", ".#####.", "..###..", "...#...", "...#..."],

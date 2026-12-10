@@ -10,7 +10,7 @@
 // in a chest or is carried by a band somewhere on the near side, or the door
 // can be forced.
 
-import { allHexesInGrid, hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { allHexesInGrid, hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@heylets/core";
 import { BASE_HEIGHT, findPath, reachable, scatterPickups, tileAt, type Biome, type Poi, type PoiKind, type Tile, type WorldMap } from "./map";
 import type { ResourceKind } from "./hut";
 import { makeRng, seedFromString, type Rng } from "./rng";

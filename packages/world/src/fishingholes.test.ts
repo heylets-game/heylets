@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { FISH } from "./fishcatalog";
 import { BAITS, BAIT_IDS, baitWeight, rollCatch, type BaitId } from "./fishing";
 import { FAR_HOLES, HOLE_SLOT_MS, NEAR_HOLES, bestHole, fishFrom, fishingHoles, holeAt, shoreAt, type FishingHole } from "./fishingholes";

@@ -8,7 +8,7 @@
 //
 // Everywhere else it is light enough to see: all of this is a no-op.
 
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { gap, inFight, sees, span } from "./geometry";
 import { propOf } from "./props";
 import { AURAS, FIRE_GLOW, LIGHT_RADIUS } from "./kit";

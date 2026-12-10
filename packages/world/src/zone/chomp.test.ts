@@ -13,7 +13,7 @@ const chomp = enemyStrikes("troll", 1).find((s) => s.name === "Chomp")!;
 function bite(seed: number, trollHp: number, burning = false) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
   state.aiOff = true;
-  Object.assign(standHero(state, "ann", at(5, 6), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 });
+  Object.assign(standHero(state, "ann", at(5, 6), { classId: "paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 });
   const troll = enemy(state, "troll", at(6, 6)).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   unit(state, troll).hp = trollHp;

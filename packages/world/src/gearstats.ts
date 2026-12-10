@@ -13,7 +13,7 @@
 //
 // The numbers it is all made with are in one table, GEAR_TUNING.
 
-import type { StatKey, Stats } from "@gantt-quest/core";
+import type { StatKey, Stats } from "@heylets/core";
 import type { EffectKind } from "./content";
 import type { Rarity } from "./gear";
 import type { Rng } from "./rng";
@@ -86,10 +86,10 @@ export function typeBonusAt(bonus: TypeBonus | undefined, rarity: Rarity): Extra
 
 /** A special bonus a piece of gear can have besides its numbers (Spring heels, Thorns). */
 export type GearTrait =
-  | "hover" | "sure_footed" | "long_jump" | "blink" | "swift" | "light_step"
+  | "hover" | "sure_footed" | "spring_heels" | "blink" | "swift" | "light_step"
   | "lamp" | "clear_head"
   | "fireproof" | "thorns" | "ghostly"
-  | "steady" | "trailblazer" | "fleet"
+  | "steady" | "trailblazer" | "freedom_of_movement"
   | "healer" | "far_range" | "wary" | "first_strike" | "resolute"
   | "spellcraft" | "throwing_arm" | "riposte" | "confidence" | "schadenfreude" | "strike_fear" | "mocking_words"
   | "arc_lightning" | "group_therapy" | "constitution" | "joyful_altruist" | "regret" | "evasive" | "no_escape"
@@ -152,7 +152,7 @@ export interface TraitDef {
   /** For a trait that `adds` damage_pct: only while its wearer is at or below this share (%) of their max HP. */
   whileHpAtMost?: number;
   /** What its wearer has on them from the moment they come into a fight (zone/zone.ts enter): Secret entrance's Unseen. */
-  startsFightWith?: { condition: "invisible"; rounds: number };
+  startsFightWith?: { condition: "unseen"; rounds: number };
   /** The least rare piece it can come on. Absent: any above common. A pool that names it for a rarer piece is passed over (rollTrait). */
   from?: TraitRarity;
   /** The rarest piece it can come on. Absent: any from `from` up. A pool that names it for a rarer piece is passed over (rollTrait). */
@@ -233,7 +233,7 @@ export interface TraitReaction {
 export const TRAITS: Record<GearTrait, TraitDef> = {
   hover: { name: "Hover", min: 1, max: 1, from: "legendary", upTo: "legendary", blurb: () => "Floats above the ground: nothing on it touches you but fire, and oil and slime don't slow you" },
   sure_footed: { name: "Sure-footed", min: 1, max: 1, from: "epic", upTo: "epic", blurb: () => "Never slip on ice, and oil and slime don't slow you" },
-  long_jump: { name: "Spring heels", min: 1, max: 4, from: "rare", blurb: (n) => `Jump reaches ${n} ${n === 1 ? "hex" : "hexes"} farther and costs 1 AP less` },
+  spring_heels: { name: "Spring heels", min: 1, max: 4, from: "rare", blurb: (n) => `Jump reaches ${n} ${n === 1 ? "hex" : "hexes"} farther and costs 1 AP less` },
   blink: { name: "Blink", min: 5, max: 5, from: "legendary", upTo: "legendary", blurb: (n) => `Jump can teleport you up to ${n} hexes for ${BLINK_AP} AP, past anything in the way` },
   swift: { name: "Swift", min: 1, max: 3, from: "rare", blurb: (n) => `Each AP of walking carries you ${n} ${n === 1 ? "hex" : "hexes"} farther` },
   light_step: { name: "Light step", min: 1, max: 1, from: "legendary", upTo: "legendary", blurb: () => "Walking away from an enemy draws no free attack" },
@@ -244,7 +244,7 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
   ghostly: { name: "Ghostly", min: 1, max: 2, from: "legendary", upTo: "legendary", blurb: (n) => (n === 1 ? "The first attack against you each fight misses" : `The first ${n} attacks against you each fight miss`) },
   steady: { name: "Steady", min: 1, max: 1, from: "rare", upTo: "rare", blurb: () => "Can't be knocked Prone" },
   trailblazer: { name: "Trailblazer", min: 1, max: 1, from: "uncommon", upTo: "uncommon", blurb: () => "Thick undergrowth costs no extra walking" },
-  fleet: { name: "Freedom of Movement", min: 1, max: 1, from: "legendary", upTo: "legendary", blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
+  freedom_of_movement: { name: "Freedom of Movement", min: 1, max: 1, from: "legendary", upTo: "legendary", blurb: (n) => `Can't be Slowed, and each turn starts with ${n} free ${n === 1 ? "hex" : "hexes"} of walking` },
   healer: { name: "Healer", min: 15, max: 30, from: "uncommon", adds: "healing_pct", blurb: (n) => `Your heals do ${n}% more` },
   far_range: { name: "Far range", min: 1, max: 3, from: "rare", adds: "range", blurb: (n) => `What you aim at a target or a hex some way off reaches ${n} ${n === 1 ? "hex" : "hexes"} further` },
   wary: { name: "Wary", min: 1, max: 1, from: "uncommon", upTo: "uncommon", firstRoll: { roll: "attacked", per: "round" }, blurb: () => "The first attack against you each round has disadvantage" },
@@ -328,7 +328,7 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
     blurb: (n) => `Enemies that end their turn beside you take about ${Math.round(n * 10) / 10} damage`,
   },
   // Unseen for as long as Sneak leaves it (kit.ts SNEAK.rounds), and given away the same way.
-  secret_entrance: { name: "Secret entrance", min: 1, max: 1, from: "legendary", upTo: "legendary", startsFightWith: { condition: "invisible", rounds: 3 }, blurb: () => "You start every fight Unseen" },
+  secret_entrance: { name: "Secret entrance", min: 1, max: 1, from: "legendary", upTo: "legendary", startsFightWith: { condition: "unseen", rounds: 3 }, blurb: () => "You start every fight Unseen" },
   lifesteal: { name: "Lifesteal", min: 10, max: 30, from: "rare", adds: "lifesteal_pct", blurb: (n) => `You heal for ${n}% of the damage you deal` },
   stony_skin: {
     name: "Stony Skin", min: 1, max: 2, from: "epic",
@@ -350,7 +350,7 @@ export const GEAR_TRAITS = Object.keys(TRAITS) as GearTrait[];
  * strength of the one below it. Never past its `max`.
  */
 export const TRAIT_STRENGTH: Partial<Record<GearTrait, Partial<Record<Rarity, number>>>> = {
-  long_jump: { rare: 2, epic: 3, legendary: 4 },
+  spring_heels: { rare: 2, epic: 3, legendary: 4 },
   swift: { epic: 2, legendary: 3 },
   thorns: { epic: 3, legendary: 4 },
   ghostly: { legendary: 2 },
@@ -503,23 +503,23 @@ export const GEAR_SHAPES = {
   /** Druid. */
   wis_agi: { wis: "very_high", agi: "high", vit: "low" },
   /** Sage. */
-  wis_int: { wis: "very_high", int_stat: "high", vit: "low" },
+  wis_int: { wis: "very_high", int: "high", vit: "low" },
   /** Sage. */
-  int_wis: { int_stat: "very_high", wis: "high", vit: "low" },
+  int_wis: { int: "very_high", wis: "high", vit: "low" },
   /** Mage, Warlock. */
-  int_dex: { int_stat: "very_high", dex: "high", vit: "low" },
+  int_dex: { int: "very_high", dex: "high", vit: "low" },
   /** Mage, Warlock, Rogue. */
-  dex_int: { dex: "very_high", int_stat: "high", agi: "low" },
+  dex_int: { dex: "very_high", int: "high", agi: "low" },
   /** Mage, Warlock, Bard, Sage. */
-  int_vit: { int_stat: "very_high", vit: "high", agi: "low" },
+  int_vit: { int: "very_high", vit: "high", agi: "low" },
   /** Bard. */
-  int_agi: { int_stat: "very_high", agi: "high", vit: "low" },
+  int_agi: { int: "very_high", agi: "high", vit: "low" },
   /** Bard, Rogue. */
-  agi_int: { agi: "very_high", int_stat: "high", dex: "low" },
+  agi_int: { agi: "very_high", int: "high", dex: "low" },
   /** Rogue. */
   dex_agi: { dex: "very_high", agi: "high", vit: "low" },
   /** Rogue. */
-  agi_dex: { agi: "very_high", dex: "high", int_stat: "low" },
+  agi_dex: { agi: "very_high", dex: "high", int: "low" },
 } as const satisfies Record<string, Partial<Record<StatKey, GearRank>>>;
 export type GearShape = keyof typeof GEAR_SHAPES;
 
@@ -529,14 +529,14 @@ export type GearShape = keyof typeof GEAR_SHAPES;
  * (BUILD_FIT.always).
  */
 export const CLASS_BUILDS: Record<string, { leads: readonly StatKey[]; uses: readonly StatKey[] }> = {
-  qa_paladin: { leads: ["str", "wis", "vit"], uses: ["str", "wis", "vit"] },
-  devops_mage: { leads: ["int_stat", "dex"], uses: ["int_stat", "dex"] },
-  refactor_rogue: { leads: ["dex", "agi"], uses: ["dex", "agi", "int_stat"] },
-  backend_druid: { leads: ["wis", "vit"], uses: ["wis", "vit", "agi"] },
-  frontend_bard: { leads: ["int_stat", "agi"], uses: ["int_stat", "agi"] },
-  staff_sage: { leads: ["wis", "int_stat"], uses: ["wis", "int_stat"] },
-  sre_warden: { leads: ["str", "vit"], uses: ["str", "vit"] },
-  data_warlock: { leads: ["int_stat", "dex"], uses: ["int_stat", "dex"] },
+  paladin: { leads: ["str", "wis", "vit"], uses: ["str", "wis", "vit"] },
+  mage: { leads: ["int", "dex"], uses: ["int", "dex"] },
+  rogue: { leads: ["dex", "agi"], uses: ["dex", "agi", "int"] },
+  druid: { leads: ["wis", "vit"], uses: ["wis", "vit", "agi"] },
+  bard: { leads: ["int", "agi"], uses: ["int", "agi"] },
+  sage: { leads: ["wis", "int"], uses: ["wis", "int"] },
+  warden: { leads: ["str", "vit"], uses: ["str", "vit"] },
+  warlock: { leads: ["int", "dex"], uses: ["int", "dex"] },
 };
 
 /** When a piece fits a class's build (fitsBuild): `share` of its points, all told, on what the class uses or on `always`. */
@@ -577,7 +577,7 @@ export function shaped<T extends GearProfile>(profile: T): T {
 export type GearGroup = "universal";
 
 /** The stats of a piece whose profile sets none: all six alike. Stands in until each item has its own. */
-export const DEFAULT_STATS: Readonly<Partial<Record<StatKey, GearRank>>> = { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" };
+export const DEFAULT_STATS: Readonly<Partial<Record<StatKey, GearRank>>> = { str: "medium", int: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" };
 
 // ---------- the numbers ----------
 
@@ -592,7 +592,7 @@ export const GEAR_TUNING = {
   /** How much each rank weighs in a draw. */
   weight: { none: 0, very_low: 2, low: 4, medium: 8, high: 16, very_high: 32, extreme: 64 } as Record<GearRank, number>,
   /** What a point of each stat costs. */
-  stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1, wis: 1 } as Record<StatKey, number>,
+  stats: { str: 1, int: 1, vit: 1, agi: 1, dex: 1, wis: 1 } as Record<StatKey, number>,
   /** Each group's share of the drops for a slot (GearProfile.group): the universal weapons, a fifth of the weapons found. */
   groups: { universal: 0.2 } as Record<GearGroup, number>,
   /** The chance a drop is one of the pieces that favour the hero it is for, when there are any (and any others). */

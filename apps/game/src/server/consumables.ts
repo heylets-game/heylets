@@ -3,7 +3,7 @@
 // the pack holds, see carriedSql in db/inventory.ts). A map's room reads them when the
 // hero walks in and before each one is used, and takes away what was used.
 
-import { STARTING_ITEMS, THROWABLE_KINDS, cleanItems, type Throwable } from "@gantt-quest/world";
+import { STARTING_ITEMS, THROWABLE_KINDS, cleanItems, type Throwable } from "@heylets/world";
 
 export type Consumables = Partial<Record<Throwable, number>>;
 

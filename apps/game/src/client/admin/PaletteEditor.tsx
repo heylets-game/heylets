@@ -3,7 +3,7 @@
 // the draft with the game's own sprite code.
 
 import { useState } from "react";
-import type { Outfit } from "@gantt-quest/world";
+import type { Outfit } from "@heylets/world";
 import type { PaletteValue } from "../../server/content";
 import { HATS, LOOKS, LOOK_WEAPONS, type LookPalette } from "../render/looks";
 import { previewSpriteUrl } from "../render/sprites";
@@ -22,7 +22,7 @@ const COLOURS = [
 const SAMPLE_OUTFIT: Outfit = {
   body: { icon: "chest-armor", ref: "hauberk", rarity: "rare" },
   helmet: { icon: "heavy-helm", ref: "helm", rarity: "rare" },
-  main_hand: { icon: "cutlass", ref: "greatsword", rarity: "rare" },
+  main_hand: { icon: "cutlass", ref: "cutlass", rarity: "rare" },
 };
 
 /** Keep only the fields that differ from the code default, so a later code change to the rest still shows. */

@@ -11,7 +11,7 @@ import type { Unit, ZoneEvent } from "./types";
 function board(level: number) {
   let state = flatBoard({ rng: 1, start: at(1, 6), options: { party: 2 } });
   state.aiOff = true;
-  const ann = Object.assign(standHero(state, "ann", at(5, 6), { classId: "qa_paladin", level, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 });
+  const ann = Object.assign(standHero(state, "ann", at(5, 6), { classId: "paladin", level, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 });
   const foe = Object.assign(enemy(state, "skeleton", at(6, 6)), { hp: 900, maxHp: 900 });
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   return { state, ann: ann.id, foe: foe.id };

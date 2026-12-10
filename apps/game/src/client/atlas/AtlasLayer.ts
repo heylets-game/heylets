@@ -28,7 +28,7 @@
 // handful of draws.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 
 /**

@@ -16,7 +16,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { ENEMIES, GEAR_BASES, HERO_CLASSES, RARITIES, SLOTS, SLOT_LABEL, WEAPONS, WEAPON_ICON, parseAppearance, slotOfRef, type Outfit, type Rarity, type Slot } from "@gantt-quest/world";
+import { ENEMIES, GEAR_BASES, HERO_CLASSES, RARITIES, SLOTS, SLOT_LABEL, WEAPONS, WEAPON_ICON, parseAppearance, slotOfRef, type Outfit, type Rarity, type Slot } from "@heylets/world";
 import type { Me } from "./api";
 import { label } from "./labels";
 import { makeFigure, type Figure } from "./render/figures";
@@ -26,7 +26,7 @@ import { fxTexture, lookFor } from "./render/sprites";
 import "./figureLab.css";
 
 /** The kinds drawn as creatures, with a body of their own: they wear no gear (dressed, a kind is drawn as a person). */
-const CREATURES = new Set(["wolf", "alpha", "bear", "great_bear", "dummy", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "broodmother", "spiderling", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"]);
+const CREATURES = new Set(["wolf", "pack_leader", "bear", "great_bear", "dummy", "shade", "haunt", "bat", "skeleton", "slime", "ogre", "troll", "spider", "broodmother", "spiderling", "frost_wolf", "ember_hound", "snow_bear", "wraith", "kraken", "kraken_arm"]);
 const HEROES = HERO_CLASSES.map((c) => c.id);
 const FOES = Object.keys(ENEMIES);
 const TOWNSFOLK = Object.keys(LOOKS).filter((k) => !HEROES.includes(k) && !FOES.includes(k));

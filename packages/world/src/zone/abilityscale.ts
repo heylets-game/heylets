@@ -8,7 +8,7 @@
 
 import { PASSIVE_TUNING, passiveDefs } from "../gear";
 import { traitAdds } from "../gearstats";
-import type { StatKey } from "@gantt-quest/core";
+import type { StatKey } from "@heylets/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
 import { SMUGGLED, THROWABLES, tacticOf, type Tactic, type ThrowableDef } from "./kit";
 import { STAT_GROWTH, rangeFor, statOf, type RollRange } from "./rules";

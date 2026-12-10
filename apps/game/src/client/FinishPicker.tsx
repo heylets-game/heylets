@@ -3,7 +3,7 @@
 // and a new roof is seen from the Harbor. Only the choices: the hut puts them in a drop of its top bar.
 
 import { useEffect, useState } from "react";
-import { finishById, type FinishKind, type HutFinish } from "@gantt-quest/world";
+import { finishById, type FinishKind, type HutFinish } from "@heylets/world";
 import { api } from "./api";
 import { FINISH_TABS } from "./FinishesPanel";
 import { FinishSwatch } from "./FinishSwatch";

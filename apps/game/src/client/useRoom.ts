@@ -11,8 +11,8 @@
 // stands, the chat, and the walks, XP and chat lines the renderer is told of.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import type { EmoteMessage, HarborPlayer, LookMessage, XpMessage } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import type { EmoteMessage, HarborPlayer, LookMessage, XpMessage } from "@heylets/world";
 import { emotes } from "./emotes";
 import { PROFILE } from "./api";
 import { gaze } from "./gaze";

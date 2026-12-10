@@ -5,7 +5,7 @@
 // water. It has no heroes, ships or crew huts in it yet, and it makes no sound.
 
 import * as THREE from "three";
-import { HARBOR_LIGHTHOUSE, HARBOR_PUB, generateHarbor } from "@gantt-quest/world";
+import { HARBOR_LIGHTHOUSE, HARBOR_PUB, generateHarbor } from "@heylets/world";
 import { WorldRenderer, hexToWorld, type RenderState } from "./WorldRenderer";
 
 /**

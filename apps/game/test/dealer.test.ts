@@ -3,7 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CONTRACTS_PER_DAY, CONTRACT_EARLY_MS, DEALER_BUY_DAILY, DEALER_SELL_DAILY, contractOffers, dealerBoard, gatherDay, lapsedPayout } from "@gantt-quest/world";
+import { CONTRACTS_PER_DAY, CONTRACT_EARLY_MS, DEALER_BUY_DAILY, DEALER_SELL_DAILY, contractOffers, dealerBoard, gatherDay, lapsedPayout } from "@heylets/world";
 import { buyFromDealer, dealerView, deliverContract, dropContract, sellToDealer, takeContract } from "../src/server/dealer";
 import { addHero, openDb, type Row } from "./d1";
 

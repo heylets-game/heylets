@@ -7,7 +7,7 @@
 // the bag and the view under it are different parts of it.
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { outfitKey, type Outfit } from "@gantt-quest/world";
+import { outfitKey, type Outfit } from "@heylets/world";
 import { LOOK_HOLD_MS, lookToDraw, type LookAhead } from "./wearAhead";
 
 let ahead: { shown: Outfit; settledAt: number | null } | null = null;

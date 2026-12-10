@@ -12,7 +12,7 @@ import type { ZoneEvent } from "./types";
 // fumbling their next attack.
 
 const strike = (name: string) => enemyStrikes("shade", 1).find((s) => s.name === name)!;
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function wail(seed: number) {
   let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 3 }, flags: { shareTurns: true } });

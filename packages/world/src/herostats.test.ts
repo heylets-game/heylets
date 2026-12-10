@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { STARTING_STATS } from "@gantt-quest/core";
+import { STARTING_STATS } from "@heylets/core";
 import { HERO_ROLLS, abilityChecks, heroDefence, heroFigures, maxHpFor } from "./index";
 
 const sum = (parts: { n: number }[]) => parts.reduce((n, p) => n + p.n, 0);
 
 describe("a hero's numbers, part by part", () => {
-  const base = { ...STARTING_STATS.qa_paladin };
+  const base = { ...STARTING_STATS.paladin };
   const f = heroFigures({ base, gear: { str: 2, agi: 1 }, meal: { vit: 1 }, level: 4, extras: { defence: 1, to_hit: 1, saves: 2, save_dc: 1, max_hp: 3 }, abilities: ["bash", "recover", "stoke_the_fire"] });
   const total = { ...base, str: base.str + 2, agi: base.agi + 1, vit: base.vit + 1 };
 

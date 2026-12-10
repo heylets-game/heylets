@@ -3,7 +3,7 @@
 // pay come from the server; the buttons only name the regular.
 
 import { useState } from "react";
-import { QUEST_TEXT, RESOURCE_KINDS, RESOURCE_LABEL, regular, type Errand, type ErrandReward, type Resources } from "@gantt-quest/world";
+import { QUEST_TEXT, RESOURCE_KINDS, RESOURCE_LABEL, regular, type Errand, type ErrandReward, type Resources } from "@heylets/world";
 import { api, type ErrandPaid, type RegularsView } from "./api";
 import { DragPanel } from "./DragPanel";
 import { spriteDataUrl } from "./render/sprites";

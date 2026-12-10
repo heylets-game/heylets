@@ -2,7 +2,7 @@
 // asked for (the walk it made, or that it made none), and the client holds each answer against what it showed.
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { HARBOR_SPAWN, generateHarbor, harborPath } from "@gantt-quest/world";
+import { HARBOR_SPAWN, generateHarbor, harborPath } from "@heylets/world";
 import { answeredWalk } from "../src/client/harborAhead";
 import { HarborSocket } from "./rooms";
 

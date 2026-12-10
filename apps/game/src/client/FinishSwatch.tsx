@@ -2,7 +2,7 @@
 // floor, cut from the very sheet the room is papered or laid with (render/groundArt.ts), or a little house under a
 // roof of the colour. "Plain" is the way huts come.
 
-import { finishById, type FinishKind } from "@gantt-quest/world";
+import { finishById, type FinishKind } from "@heylets/world";
 import { finishFloorTexture, floorTexture, wallpaperTexture } from "./render/groundArt";
 
 // toDataURL is not free: cut each swatch once.

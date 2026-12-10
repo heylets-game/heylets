@@ -27,7 +27,7 @@
 // Amounts and ownership always come from the stored table and from D1, never
 // from the request that accepts it.
 
-import { RESOURCE_KINDS, TRADE_TTL_MS, emptySide, itemCells, readTradeSide, sideIsEmpty, sideProblem, tradeRoomProblem, upgradedName, type Resources, type Slot, type TradeHoldings, type TradeLoad, type TradeSide } from "@gantt-quest/world";
+import { RESOURCE_KINDS, TRADE_TTL_MS, emptySide, itemCells, readTradeSide, sideIsEmpty, sideProblem, tradeRoomProblem, upgradedName, type Resources, type Slot, type TradeHoldings, type TradeLoad, type TradeSide } from "@heylets/world";
 import { CELLS_SQL, carriedSql, carryState, type Env, type InventoryRow } from "./db";
 import { purseOf, shareCost, wholeCost, type Share } from "./purse";
 import { currentCrewSql } from "./db/rows";

@@ -23,7 +23,7 @@
 // cannot take on more until they are back under it. Buying and trades are
 // refused instead, since the player can choose not to.
 
-import type { Stats } from "@gantt-quest/core";
+import type { Stats } from "@heylets/core";
 import type { Slot } from "./gear";
 import { RESOURCE_KINDS, type Resources } from "./hut";
 
@@ -61,12 +61,12 @@ const SQUARE: PackSize = { w: 2, h: 2 };
 /** Weapons that are not the usual two by three, by their id (content.ts WEAPONS). */
 export const WEAPON_SIZE: Record<string, PackSize> = {
   // Two-handed, and as long as the pack allows.
-  greatsword: LONG, staff: LONG, root_staff: LONG, coral_staff: LONG, barometer_rod: LONG, void_staff: LONG, pager_axe: LONG, maul: LONG, boarding_pike: LONG, shortbow: LONG,
+  cutlass: LONG, staff: LONG, driftwood_staff: LONG, coral_staff: LONG, barometer_rod: LONG, undertow_staff: LONG, foghorn_axe: LONG, ships_anchor: LONG, boarding_pike: LONG, shortbow: LONG,
   // Slim things that slide in beside the rest.
   blunderbuss: LONG, harpoon_gun: LONG, pistol: SLIM,
-  daggers: SLIM, gaff_hook: SLIM, flute: SLIM, sickle: SLIM, scepter: SLIM,
+  gutting_knives: SLIM, gaff_hook: SLIM, bosuns_pipe: SLIM, sickle: SLIM, scepter: SLIM,
   // Books, orbs, bells and the squeeze box.
-  tome: SQUARE, grimoire: SQUARE, orb: SQUARE, astrolabe: SQUARE, bilge_chalice: SQUARE, ships_bell: SQUARE, accordion: SQUARE,
+  logbook: SQUARE, grimoire: SQUARE, orb: SQUARE, astrolabe: SQUARE, bilge_chalice: SQUARE, ships_bell: SQUARE, squeeze_box: SQUARE,
 };
 
 /** The squares a piece of gear takes up in the pack. */

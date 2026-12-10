@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { HexPos } from "@gantt-quest/core";
-import { posKey } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
+import { posKey } from "@heylets/core";
 import { at, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { ABILITIES, ENEMIES } from "../content";
 import type { Tile } from "../map";
@@ -23,7 +23,7 @@ import type { Condition, Unit, ZoneEvent, ZoneState } from "./types";
 // until then the numbers are still moving, and a recording made now proves nothing.
 const golden = process.env.GOLDEN ? describe : describe.skip;
 
-const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 3, abilities: ["bash"], items: {} };
 
 /** What is left of a step, small and stable: every unit, and every surface. */
 function summary(state: ZoneState) {

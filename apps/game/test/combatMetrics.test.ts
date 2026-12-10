@@ -2,7 +2,7 @@
 // by commit and by time.
 
 import { describe, expect, it } from "vitest";
-import type { FightRecord } from "@gantt-quest/world";
+import type { FightRecord } from "@heylets/world";
 import { fightStatements, listFights, metricsCommits } from "../src/server/metrics";
 import { openDb } from "./d1";
 
@@ -13,7 +13,7 @@ const fight = (code: string, outcome: FightRecord["outcome"] = "victory"): Fight
   zone: { code, tier: 4, biome: "woods", size: "small", party: 2, sizedFor: 2, voyage: false, delve: false },
   flags: ["aiOff"],
   units: [
-    { id: "ann", side: "hero", name: "Ann", kind: "qa_paladin" },
+    { id: "ann", side: "hero", name: "Ann", kind: "paladin" },
     { id: "s1", side: "hero", name: "Turtle", kind: "sea_turtle", summonedBy: "ann" },
     { id: "e1", side: "enemy", name: "Bandit", kind: "bandit" },
     { id: "e2", side: "enemy", name: "Bandit", kind: "bandit" },

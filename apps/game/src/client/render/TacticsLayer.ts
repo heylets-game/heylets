@@ -6,8 +6,8 @@
 
 import * as THREE from "three";
 import { fireField, gooMaterial, poisonFumes, poisonMaterial, tickFumes, tickGround, waterMaterial, webField } from "./groundFx";
-import { posKey, type HexPos } from "@gantt-quest/core";
-import { SURFACE_INFO, WEATHER_INFO, tileAt, type Biome, type SurfaceKind, type WeatherKind, type WorldMap } from "@gantt-quest/world";
+import { posKey, type HexPos } from "@heylets/core";
+import { SURFACE_INFO, WEATHER_INFO, tileAt, type Biome, type SurfaceKind, type WeatherKind, type WorldMap } from "@heylets/world";
 import { OUTLINE } from "./figures";
 import { inkLine } from "./fancy";
 import { setSqualls } from "./wind";

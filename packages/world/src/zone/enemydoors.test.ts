@@ -1,4 +1,4 @@
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { describe, expect, it } from "vitest";
 import { GRID, at, flatBoard, inAFight, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
@@ -9,7 +9,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 
 // An enemy in a fight opens a shut door when there is no other way to anyone it could strike.
 
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 const DOOR = at(8, 6);
 
 /** A board cut in two by rock down column 8, with a shut door in it (and a gap at `gap`, if given): a hero to the east, a foe to the west. */

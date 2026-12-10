@@ -12,7 +12,7 @@ import { atRail, mayAim, reachedByHand } from "./geometry";
 import { DECK_MARGIN, boardingHexes, mastsOn, mastSteps, shipPlan } from "../voyage/voyage";
 import { createZone, standInHero, zoneOptions } from "../zone";
 import { SHIPS } from "../voyage/ships";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
@@ -20,7 +20,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // the ship with its arms round her (EnemyDef retinue), and its Crushing Hold strikes her hull itself (EnemyAbilityDef
 // `hull`), which a fight can hole through.
 
-const hero = { classId: "qa_paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, armor: 0, power: 1, abilities: ["bash"], items: {} };
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 const SHIP = { deck: { cols: 3, rows: 8 }, hull: 60, hold: 8 };
 
@@ -238,7 +238,7 @@ describe("a kraken", () => {
 
   it("dives under her and comes up on her other side, as far off her as it was", () => {
     let state = createZone("SEA1", "dive-seed", zoneOptions({ party: 2, tier: 4, voyage: { ...SHIP, ms: 60_000 } }));
-    state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
+    state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
     state = must(state, { type: "time", now: 1_000_000 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "trouble", lead: "kraken" } });
     const ctx = ctxOf(state);
@@ -275,7 +275,7 @@ describe("a kraken", () => {
 
   it("shoves whoever stands where it hauls itself up onto her rail, as its arm first takes her mast", () => {
     let state = createZone("SEA1", "aboard-seed", zoneOptions({ party: 2, tier: 4, voyage: { ...SHIP, ms: 60_000 } }));
-    state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
+    state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
     state = must(state, { type: "time", now: 1_000_000 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "trouble", lead: "kraken" } });
     const ctx = ctxOf(state);

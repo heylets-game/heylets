@@ -15,7 +15,7 @@
 //               player's hero on it is paid its XP, and the place's spoils
 //               are heaped beside whoever finished it. More the further out
 //               the node lies, more again for each of its perils, and its
-//               lodestones with them (lodestone.ts).
+//               charters with them (charter.ts).
 //
 // Whose it is depends on which it is:
 //
@@ -36,7 +36,7 @@
 // for or are told it has gone. Everything taken is an effect the server
 // carries out (ZoneRoom), and a `took` event the client tells.
 
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { ENEMIES } from "../content";
 import type { Resources } from "../hut";
 import type { Poi } from "../map";
@@ -230,7 +230,7 @@ function partyRollers(ctx: Ctx, hero: Unit, key: string): Unit[] {
 /**
  * Take from a spot: the thing with this `uid` (or, in a share of `hero`'s own, the `index`th), or with neither all
  * that is there. Out of a body or a chest it is gone for everyone, and whoever reaches for it next is told so. Gold,
- * materials and what there is to drink or throw go as one grant; each piece of gear, lodestone, blueprint or
+ * materials and what there is to drink or throw go as one grant; each piece of gear, charter, blueprint or
  * furnishing past the first is a grant of its own. All of them to `hero`, and each thing once.
  */
 export function take(ctx: Ctx, hero: Unit, spot: LootSpot, which: { index?: number; uid?: number } = {}): string | null {

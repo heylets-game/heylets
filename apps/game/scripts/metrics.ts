@@ -1,7 +1,7 @@
 // The combat metrics from the command line: the fights kept (src/server/metrics.ts), read straight out of D1 with
 // wrangler, with no game and no sign-in. The same sums as the dev tools' page (src/client/metrics/aggregate.ts).
 //
-//   pnpm --filter @gantt-quest/game metrics <what> [options]
+//   pnpm --filter @heylets/game metrics <what> [options]
 //
 // Run with no arguments (or --help) for what it can print. Reads the local dev database unless told --remote.
 
@@ -20,7 +20,7 @@ const GAME = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const HELP = `Combat metrics, read straight from D1.
 
-  pnpm --filter @gantt-quest/game metrics <what> [options]
+  pnpm --filter @heylets/game metrics <what> [options]
 
 What:
   commits            the commits fights were kept on (with their subjects, where git has them)

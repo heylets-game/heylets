@@ -5,7 +5,7 @@
 // server checks every call.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CATALOGUE, CATALOGUE_KINDS, GEAR_BASES, RARITY_COLOR, SLOT_ICON, SLOT_LABEL, WEAPON_ICON, type CatalogueKind, type Slot } from "@gantt-quest/world";
+import { CATALOGUE, CATALOGUE_KINDS, GEAR_BASES, RARITY_COLOR, SLOT_ICON, SLOT_LABEL, WEAPON_ICON, type CatalogueKind, type Slot } from "@heylets/world";
 import type { ImageValue, LogRow, NameValue, OverrideKind, OverrideRow, OverrideValue, PaletteValue } from "../../server/content";
 import type { Me } from "../api";
 import { loadContent } from "../content";
@@ -146,7 +146,7 @@ export function AdminView({ me, onLeave }: { me: Me; onLeave: () => void }) {
   async function doExport() {
     const bundle = await adminApi.exportAll();
     const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `gantt-quest-content-v${bundle.version}.json` });
+    const a = Object.assign(document.createElement("a"), { href: url, download: `heylets-content-v${bundle.version}.json` });
     a.click();
     URL.revokeObjectURL(url);
   }

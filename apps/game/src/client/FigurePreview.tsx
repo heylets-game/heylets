@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { appearanceKey, outfitKey, type Outfit } from "@gantt-quest/world";
+import { appearanceKey, outfitKey, type Outfit } from "@heylets/world";
 import { makeFigure, type Figure } from "./render/figures";
 import { lookFor } from "./render/sprites";
 

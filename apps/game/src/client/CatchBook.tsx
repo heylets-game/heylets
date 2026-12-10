@@ -8,7 +8,7 @@
 // holder can hang their fish on the pub's wall.
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { aFish, BOOK_PAGES, BOOK_SLOTS, BOOK_TITLE, COUNTED_PAGES, FISH, FURNISHINGS, PAGE_REWARD, PAGE_XP, biteHint, bookPage, bookProgress, formatLength, formatWeight, type BookPage } from "@gantt-quest/world";
+import { aFish, BOOK_PAGES, BOOK_SLOTS, BOOK_TITLE, COUNTED_PAGES, FISH, FURNISHINGS, PAGE_REWARD, PAGE_XP, biteHint, bookPage, bookProgress, formatLength, formatWeight, type BookPage } from "@heylets/world";
 import { api, type CatchBook as Book, type PubWall } from "./api";
 import { DragPanel } from "./DragPanel";
 import { catchIcon, catchPicture } from "./render/catchArt";

@@ -18,7 +18,7 @@ import { makeRng,
   weaponItem,
   type Appearance,
   type Outfit,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { FigurePreview } from "./FigurePreview";
 import { InkEditor } from "./InkEditor";
 import "./builder.css";

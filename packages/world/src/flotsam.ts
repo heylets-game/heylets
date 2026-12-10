@@ -11,7 +11,7 @@
 // works the same ones out again when one is taken. Only who took what is kept (the server's flotsam table), and the
 // first to take a piece has it.
 
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { FURNISHINGS, type Resources, type ResourceKind } from "./hut";
 import { GAME_DAY_MS } from "./gameclock";
 import { HARBOR_BERTHS, HARBOR_BOATS, HARBOR_ROCKS, HARBOR_SIDES, HARBOR_WRECK, generateHarbor } from "./harbor";

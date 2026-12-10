@@ -1,6 +1,6 @@
-// The Lapidary as it stands in the Harbor (packages/world/src/harbor.ts has
+// The Chartmaker as it stands in the Harbor (packages/world/src/harbor.ts has
 // where; its place model in places/harborTown.ts calls this): the
-// jeweller-and-stonecutter's shop where lodestones are cut and worked and
+// jeweller-and-stonecutter's shop where charters are cut and worked and
 // gems are bought. Built from the same kit as the crew's workshops (dark
 // timbers, plaster, dressed stone, glass that warms at dusk), but narrower
 // and taller than they are, gable end to the lane:
@@ -11,7 +11,7 @@
 //   - a painted sign hung from an iron bracket: a sealed charter and a stack
 //     of gold, for charters and trade;
 //   - a cutting wheel on a trestle by the wall, rough stone stacked by it;
-//   - and upstairs a window that shows blue after dark: the lodestones.
+//   - and upstairs a window that shows blue after dark: the charters.
 //
 // The model fits one hex, its front to +z, like every other place's; the
 // renderer scales and stands it (see PLACE in places/placing.ts).
@@ -49,10 +49,10 @@ function chartSign(): THREE.CanvasTexture {
 }
 
 /**
- * Build the Lapidary into `g`. Leaves on it what the renderer looks for on a building: its lit windows and
+ * Build the Chartmaker into `g`. Leaves on it what the renderer looks for on a building: its lit windows and
  * lanterns (`userData.glows`), the panes that warm at dusk (`userData.panes`) and its chimney top (`userData.smoke`).
  */
-export function buildLapidary(g: THREE.Group, warmPane: WarmPane): void {
+export function buildChartmaker(g: THREE.Group, warmPane: WarmPane): void {
   const lambert = (color: string) => new THREE.MeshLambertMaterial({ color, flatShading: true });
   const add = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rotY = 0) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -83,7 +83,7 @@ export function buildLapidary(g: THREE.Group, warmPane: WarmPane): void {
   const roofMat = lambert(roofHex);
   const roofDark = lambert("#" + new THREE.Color(roofHex).multiplyScalar(0.72).getHexString());
   const glows: BuildingGlow[] = [];
-  /** The shop's own glass, warm at dusk; and the upstairs window's, which shows the blue of the lodestones. */
+  /** The shop's own glass, warm at dusk; and the upstairs window's, which shows the blue of the charters. */
   const glass = warmPane("#b9a064", "#ffd896");
   const lodeGlass = warmPane("#7f93a6", "#8fd4ff");
   /** The bow window's panes are seen through, to the stones laid out behind them. */
@@ -174,7 +174,7 @@ export function buildLapidary(g: THREE.Group, warmPane: WarmPane): void {
   cap.rotation.x = 0.22;
   glows.push({ pos: new THREE.Vector3(bx, 0.4, bowZ + 0.22), size: 0.62 });
 
-  // Upstairs, a window in the gable: its glass shows the blue of the lodestones after dark. Shutters either side,
+  // Upstairs, a window in the gable: its glass shows the blue of the charters after dark. Shutters either side,
   // and under it a box with a few pale blooms.
   add(box(0.2, 0.18, 0.012), timber, 0, 0.68, 0.336);
   add(box(0.16, 0.14, 0.01), lodeGlass, 0, 0.68, 0.343).userData.glow = true;
@@ -220,7 +220,7 @@ export function buildLapidary(g: THREE.Group, warmPane: WarmPane): void {
   add(new THREE.CylinderGeometry(0.06, 0.05, 0.14, 7), wood, wx + 0.02, 0.07, wz + 0.3);
 
   // Rough stone by the west wall, as the cart left it: blocks stacked, one split to show a seam of colour, a crate
-  // with straw in it and a lodestone not yet cut, and chippings on the ground.
+  // with straw in it and a charter not yet cut, and chippings on the ground.
   add(box(0.2, 0.15, 0.18), lambert("#7b8088"), -0.56, 0.075, 0.06, 0.3);
   add(box(0.17, 0.13, 0.16), lambert("#6c7079"), -0.57, 0.215, 0.05, -0.2);
   add(box(0.16, 0.13, 0.15), lambert("#9a9ea6"), -0.55, 0.065, -0.16, 0.8);

@@ -16,7 +16,7 @@ import {
   upgradeProblem,
   type HutSummary,
   type Resources,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { prepareXp, xpOutcome, type XpResult } from "../harbor-xp";
 import { partyGold, purseOf, shareCost, type Cost, type Share } from "../purse";
 import { getCharacter } from "./characters";

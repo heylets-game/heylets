@@ -11,8 +11,8 @@ No Cloudflare resources are needed.
 ```bash
 pnpm install
 cp apps/game/wrangler.example.jsonc apps/game/wrangler.jsonc
-pnpm --filter @gantt-quest/game db:migrate:local
-pnpm --filter @gantt-quest/game dev
+pnpm --filter @heylets/game db:migrate:local
+pnpm --filter @heylets/game dev
 ```
 
 Open http://localhost:5180, create a character and found a crew. To play two players on one machine, open a second tab at http://localhost:5180/?p=2 — the `p` parameter gives that tab its own guest account — and join the crew with its invite code. Background tabs do not animate (browsers pause rendering), so bring a tab to the front to watch it.
@@ -37,9 +37,9 @@ A test copy runs as the `gantt-quest-game-staging` Worker with its own D1 databa
 CI deploys it on every merge to `main` that touches the game, and production from a `game-v*` tag, with no approval step; the root README has the steps. To deploy staging by hand instead (the fallback):
 
 ```bash
-pnpm --filter @gantt-quest/game exec wrangler d1 migrations apply DB --remote --env staging
-CLOUDFLARE_ENV=staging pnpm --filter @gantt-quest/game build
-pnpm --filter @gantt-quest/game exec wrangler deploy
+pnpm --filter @heylets/game exec wrangler d1 migrations apply DB --remote --env staging
+CLOUDFLARE_ENV=staging pnpm --filter @heylets/game build
+pnpm --filter @heylets/game exec wrangler deploy
 ```
 
 Apply the migrations first and confirm they are recorded (`SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1`) before deploying, so new code never runs against the old schema. A new Durable Object class (as `PubRoom` was) also needs its binding and a migration tag in your local `wrangler.jsonc`, for each environment.
@@ -76,10 +76,10 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | `…/zone/gen.ts`, `lay.ts`, `indoors.ts`, `sites.ts`, `props.ts`, `mods.ts` | Making a map from a seed and options: its site, its ground and what stands on it, the bands that hold it, and a charter's modifiers. `delve.ts` (with `…/caverns.ts`) lays the caverns under the Harbor |
 | `…/atlas.ts`, `atlasMap.ts`, `muster.ts` | The crew's chart of places, how it is drawn as a map of its own, and asking the crew who is coming |
 | `…/voyage/ships.ts` | The crew's ships as data (`SHIPS`): each one's deck, hull, hold, how many heroes she carries and how far out on the atlas she sails; which one a crew sails; mending a hull |
-| `…/lodestone.ts`, `stonecraft.ts`, `lapidary.ts`, `townchest.ts` | Charters (lodestones, in the code and in stored data), working them at Charter & Trade (the Lapidary, in the code), what its keeper pays for gems, and the crew's shared chest |
+| `…/charter.ts`, `chartcraft.ts`, `chartmaker.ts`, `townchest.ts` | Charters (charters, in the code and in stored data), working them at Charter & Trade (the Chartmaker, in the code), what its keeper pays for gems, and the crew's shared chest |
 | `…/map.ts` | Tiles, places (`Poi`) and weighted pathfinding, shared by every map |
 | `…/harbor.ts` | The Harbor map, path check and message types |
-| `…/zone/metrics.ts`, `apps/game/src/server/metrics.ts`, `src/client/metrics/` | The combat metrics: each fight tallied from its events as it goes (`tallyStep`, kept on the state as `tally`, never sent to a client), handed to the server when it ends (`ZoneStep.fights`), kept in D1 (`combat_fights`) with the commit the server was running (`scripts/build-commit.ts`, `virtual:build-commit`), and read on the dev toolbox's Metrics tab (`MetricsPage.tsx`, sums and exports in `aggregate.ts`), or from the command line with no game running: `pnpm --filter @gantt-quest/game metrics --help` (`scripts/metrics.ts`, through wrangler; `--remote` for a deployed database) |
+| `…/zone/metrics.ts`, `apps/game/src/server/metrics.ts`, `src/client/metrics/` | The combat metrics: each fight tallied from its events as it goes (`tallyStep`, kept on the state as `tally`, never sent to a client), handed to the server when it ends (`ZoneStep.fights`), kept in D1 (`combat_fights`) with the commit the server was running (`scripts/build-commit.ts`, `virtual:build-commit`), and read on the dev toolbox's Metrics tab (`MetricsPage.tsx`, sums and exports in `aggregate.ts`), or from the command line with no game running: `pnpm --filter @heylets/game metrics --help` (`scripts/metrics.ts`, through wrangler; `--remote` for a deployed database) |
 | `…/hero.ts`, `progression.ts`, `classabilities.ts`, `content.ts` | A hero as a fight sees one, levelling, class abilities, and the tables of weapons, abilities and enemies |
 | `…/gear.ts`, `carry.ts` | Slots, rarities, item generation, armor, gear powers (`PERK_INFO`, `perksOf`), prices and the stall's stock; the pack and what fits in it |
 | `…/hut.ts`, `…/hutroom.ts` | Hut materials, furnishings and tiers; the walk-in room, placement and its message types |
@@ -104,7 +104,7 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | `apps/game/src/server/hut-room.ts` | One Durable Object per hut (its owner in one world: each world is its own home): presence, walking, chat and furniture |
 | `apps/game/src/server/pub-room.ts` | One Durable Object per crew for the pub: presence, walking, chat and the game tables |
 | `apps/game/src/server/stake-table.ts` | A game table for any stake game: antes, prize, per-player views, forfeits |
-| `apps/game/src/server/gather.ts`, `fishing.ts`, `bait.ts`, `projects.ts`, `trade.ts`, `workshops.ts`, `lapidary.ts`, `townchest.ts`, `lodestones.ts` | D1 work for each of those |
+| `apps/game/src/server/gather.ts`, `fishing.ts`, `bait.ts`, `projects.ts`, `trade.ts`, `workshops.ts`, `chartmaker.ts`, `townchest.ts`, `charters.ts` | D1 work for each of those |
 | `apps/game/src/server/db/ships.ts` | The crew's ship in D1: which one it sails (the best it has built), her hull (`crew_ships`), and mending it |
 | `apps/game/src/server/ai.ts` | Prompts and the Workers AI calls (and the mock): the barkeep, and naming a hero |
 | `apps/game/src/server/db/`, `db.ts` | D1 access, a module to each domain: players and sign-in, characters, inventory, the market stall, crews, plots, huts and their containers, spending, rewards. `db.ts` only passes on what they export, so everything is still imported from `./db` |
@@ -126,10 +126,10 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 ## Tests
 
 ```bash
-pnpm --filter @gantt-quest/world test
-pnpm --filter @gantt-quest/world typecheck
-pnpm --filter @gantt-quest/game typecheck
-pnpm --filter @gantt-quest/game test
+pnpm --filter @heylets/world test
+pnpm --filter @heylets/world typecheck
+pnpm --filter @heylets/game typecheck
+pnpm --filter @heylets/game test
 ```
 
 The game's own tests (`apps/game/test/`) run the server code and the rooms against SQLite with the migrations applied, using Node's built-in `node:sqlite` as a stand-in for D1.

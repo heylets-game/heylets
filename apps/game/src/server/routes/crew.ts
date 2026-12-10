@@ -3,7 +3,7 @@
 // the world a hero is in. A hero can belong to several worlds and is in one
 // at a time (db/crews.ts).
 
-import { MAX_CREW } from "@gantt-quest/world";
+import { MAX_CREW } from "@heylets/world";
 import { createCrew, crewFor, getCharacter, joinCrew, leaveCrew, refreshHarbor, worldsOfAccount } from "../db";
 import type { GameApp } from "./shared";
 

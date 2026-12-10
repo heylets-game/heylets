@@ -8,7 +8,7 @@
 // hull where there is none. Nothing wears a hull yet (the sea encounters
 // will); this file reads it, and mends it with a hero's wood.
 
-import { checkMend, cleanHull, crewShip, projectById, shipById, type CrewShip, type ShipDef } from "@gantt-quest/world";
+import { checkMend, cleanHull, crewShip, projectById, shipById, type CrewShip, type ShipDef } from "@heylets/world";
 import { purseOf } from "../purse";
 import { payStatements } from "./spending";
 

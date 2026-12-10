@@ -3,12 +3,12 @@
 // in a fight is in zone/zone.test.ts.
 
 import { describe, expect, it } from "vitest";
-import { LEVELUP_AUTO_ALLOC, STARTING_STATS } from "@gantt-quest/core";
+import { LEVELUP_AUTO_ALLOC, STARTING_STATS } from "@heylets/core";
 import { ABILITIES, HERO_CLASSES, SHIPS_GUNS, WEAPONS, WEAPON_ICON, equipProblem, makeRng, rollItem, weaponItem } from "./index";
 
 describe("hero classes", () => {
   it("offers all eight, each with stats, levelling, weapons of its own and abilities that exist", () => {
-    expect(HERO_CLASSES.map((c) => c.id)).toEqual(["qa_paladin", "devops_mage", "refactor_rogue", "backend_druid", "frontend_bard", "staff_sage", "sre_warden", "data_warlock"]);
+    expect(HERO_CLASSES.map((c) => c.id)).toEqual(["paladin", "mage", "rogue", "druid", "bard", "sage", "warden", "warlock"]);
     for (const cls of HERO_CLASSES) {
       expect(STARTING_STATS[cls.id], cls.id).toBeDefined();
       expect(LEVELUP_AUTO_ALLOC[cls.id]?.length, cls.id).toBeGreaterThan(0);
@@ -45,8 +45,8 @@ describe("hero classes", () => {
 
   it("gives every new class a starting weapon that can both hurt and, for the healers, heal", () => {
     const start = (id: string) => WEAPONS[HERO_CLASSES.find((c) => c.id === id)!.weapons[0]].abilities.map((a) => ABILITIES[a]);
-    for (const id of ["backend_druid", "frontend_bard", "staff_sage", "sre_warden", "data_warlock"]) expect(start(id).some((a) => a.damage)).toBe(true);
-    for (const id of ["backend_druid", "frontend_bard"]) expect(start(id).some((a) => a.heal && a.target === "ally")).toBe(true);
+    for (const id of ["druid", "bard", "sage", "warden", "warlock"]) expect(start(id).some((a) => a.damage)).toBe(true);
+    for (const id of ["druid", "bard"]) expect(start(id).some((a) => a.heal && a.target === "ally")).toBe(true);
   });
 });
 
@@ -55,10 +55,10 @@ describe("weapon drops", () => {
     for (const quality of [0, 0.9]) {
       const count: Record<string, number> = {};
       for (let seed = 0; seed < 3000; seed++) {
-        const ref = rollItem(makeRng(seed), "qa_paladin", quality, 3, "main_hand", { guns: false }).ref;
+        const ref = rollItem(makeRng(seed), "paladin", quality, 3, "main_hand", { guns: false }).ref;
         count[ref] = (count[ref] ?? 0) + 1;
       }
-      const weapons = HERO_CLASSES.find((c) => c.id === "qa_paladin")!.weapons;
+      const weapons = HERO_CLASSES.find((c) => c.id === "paladin")!.weapons;
       expect(Object.keys(count).sort()).toEqual([...weapons].sort());
       for (const w of weapons) expect(count[w], `${w} at ${quality}`).toBeGreaterThan(3000 / weapons.length * 0.85);
     }

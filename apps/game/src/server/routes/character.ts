@@ -2,7 +2,7 @@
 // dressing them, spending what a level gives, and what they wear. Also the
 // read-only sheet of anyone else's hero.
 
-import { HERO_CLASSES, creationPicks, parseAppearance, startingStats } from "@gantt-quest/world";
+import { HERO_CLASSES, creationPicks, parseAppearance, startingStats } from "@heylets/world";
 import { heroName } from "../ai";
 import { heroAsked } from "../auth";
 import {

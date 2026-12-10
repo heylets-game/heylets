@@ -19,7 +19,7 @@
 // called once a frame; all of it lies dimmer at night.
 
 import * as THREE from "three";
-import { type HexPos } from "@gantt-quest/core";
+import { type HexPos } from "@heylets/core";
 import { flickerFlame, torchFlame } from "./torchFlame";
 
 const GOO_VERTEX = /* glsl */ `

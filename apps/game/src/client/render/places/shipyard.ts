@@ -10,7 +10,7 @@
 // knows one ship from another.
 
 import * as THREE from "three";
-import { HARBOR_BERTHS, HARBOR_SLIPWAY, SHIPS } from "@gantt-quest/world";
+import { HARBOR_BERTHS, HARBOR_SLIPWAY, SHIPS } from "@heylets/world";
 import type { BuildingGlow } from "../ambience";
 import { beam } from "../rowboat";
 import { shipModel, shipSize } from "../ship";

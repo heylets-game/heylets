@@ -22,7 +22,7 @@
 // Harbor (see `open`).
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { FAR_MIST, hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 
 /** How high the cloud floats, in world units: over the trees and the lower hills. */

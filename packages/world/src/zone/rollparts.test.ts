@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, inAFight, standEnemy, standHero } from "../test/zoneBoard";
-import { posKey } from "@gantt-quest/core";
+import { posKey } from "@heylets/core";
 import { makeRng } from "../rng";
 import { addShield, attackRoll, defenceMods, defenceOf, regrow, saveRoll, shieldUnit, type Ctx } from "./engine";
 import { AQUEOUS } from "./kit";
@@ -22,7 +22,7 @@ function setUp(o: { wolfIn?: "undergrowth" } = {}) {
       if (o.wolfIn && posKey(t) === posKey(wolfAt)) t.biome = o.wolfIn;
     },
   });
-  const ann = standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+  const ann = standHero(state, "ann", annAt, { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
   const wolf = standEnemy(state, "wolf", wolfAt);
   inAFight(state, ann.id, wolf.id);
   return { state, ann, wolf };

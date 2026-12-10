@@ -19,7 +19,7 @@ import {
   storeProblem,
   type CarryState,
   type Slot,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { getCharacter } from "./characters";
 import { getItem, homeCrewSql, homeFurnishingIdsSql, rowToItem, statsOf, type CharacterRow, type InventoryRow } from "./rows";
 

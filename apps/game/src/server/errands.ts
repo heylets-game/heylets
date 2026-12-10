@@ -29,7 +29,7 @@ import {
   type QuestFacts,
   type RegularId,
   type Resources,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { crewFor, getCharacter, sharesHeldSql, takeSharesStatements } from "./db";
 import { purseOf, shareCost, type Share } from "./purse";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";

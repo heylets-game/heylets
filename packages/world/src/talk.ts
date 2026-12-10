@@ -96,7 +96,7 @@ export const TOWNSFOLK = [
   "keeper:smithy",
   "keeper:apothecary",
   "keeper:galley",
-  "keeper:lapidary",
+  "keeper:chartmaker",
   FISHMONGER.id,
   DECORATOR.id,
 ] as const;
@@ -119,7 +119,7 @@ export const TALK_VOICES: Record<Townsperson, number> = {
   "keeper:smithy": -3,
   "keeper:apothecary": 2,
   "keeper:galley": -7,
-  "keeper:lapidary": 6,
+  "keeper:chartmaker": 6,
   [FISHMONGER.id]: -5,
   [DECORATOR.id]: 4,
 };
@@ -212,7 +212,7 @@ export function salesmanTalk(s: Pick<Salesman, "id" | "name" | "greeting">, unit
 const KEEPER_ASKS: Record<KeeperHouse, TalkChoice> = {
   smithy: { id: "shop", label: "Show me your iron", opens: "shop" },
   apothecary: { id: "shop", label: "What have you brewing?", opens: "shop" },
-  lapidary: { id: "shop", label: "Let's talk charters", opens: "shop" },
+  chartmaker: { id: "shop", label: "Let's talk charters", opens: "shop" },
   galley: { id: "cook", label: "What's in the pot?", says: "Nothing for you. The pot's for the pub, and the pub pays. Eat at the bar like everyone else." },
 };
 

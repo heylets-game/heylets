@@ -17,7 +17,7 @@ import {
   type ProjectCostKind,
   type ProjectGift,
   HARBOR_XP,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 import { purseOf, shareCost } from "./purse";
 

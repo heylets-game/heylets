@@ -31,7 +31,7 @@
 // further and lands better, a blow by hand does not reach up a cliff at
 // all, and anyone standing at an edge can be shoved off it.
 
-import { hexDistance, posKey, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexGrid, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import type { Biome, Clime, Poi, Tile } from "../map";
 import { makeRng, seedFromString, type Rng } from "../rng";

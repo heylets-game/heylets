@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { effectOf } from "./spec";
 import { at, has, must, standEnemy as enemy, standHero, flatBoard, unit } from "../test/zoneBoard";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { enemyAct, fieldsCatch } from "./combat";
 import { BEHAVIOURS, behaviourOf } from "./behaviours";
@@ -21,7 +21,7 @@ function setUp(bearAt: HexPos, heroes: HexPos[]) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: heroes.length }, flags: { shareTurns: true } });
   state.aiOff = true;
   const ids = ["ann", "bo", "cy"].slice(0, heroes.length);
-  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
+  ids.forEach((id, i) => Object.assign(standHero(state, id, heroes[i], { classId: "paladin", level: 1, abilities: ["bash"], items: {} }), { hp: 900, maxHp: 900 }));
   const bear = enemy(state, "snow_bear", bearAt).id;
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   return { state, bear, ids };
@@ -38,7 +38,7 @@ function annsTurn(state: ZoneState): ZoneState {
 
 describe("a Snow Bear's kit", () => {
   it("is the Cave Bear's Rending Swipe, a Blizzard Aura and a Shove", () => {
-    expect(ENEMIES.snow_bear.abilities).toEqual(["mauling_swipe", "blizzard_aura", "shove"]);
+    expect(ENEMIES.snow_bear.abilities).toEqual(["rending_swipe", "blizzard_aura", "shove"]);
   });
 });
 

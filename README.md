@@ -7,7 +7,7 @@ A live co-op game. Your crew shares a harbour town. From the crew's ship at the 
 
 It runs entirely on Cloudflare: Workers, Durable Objects, D1, Workers AI and Email Sending, with a React and Three.js client drawing low-poly figures on hex terrain.
 
-> The packages are called `@gantt-quest/*` for historical reasons: the Harbor grew out of an earlier game, **Gantt Quest**, whose code was removed from this repo in November 2026 (it is in the git history before then). The repo itself was `3CordGuy/slack-quest` until it moved to `heylets-game/heylets`; the old URL redirects.
+> The Harbor grew out of an earlier game, **Gantt Quest**, whose code was removed from this repo in November 2026 (it is in the git history before then). The repo itself was `3CordGuy/slack-quest` until it moved to `heylets-game/heylets`; the old URL redirects. The Workers and databases still carry its name (`gantt-quest-game`), because renaming them means new ones; the packages, class ids and the rest were renamed in December 2026 (`packages/world/src/oldids.ts`).
 
 ---
 
@@ -52,14 +52,14 @@ You don't need any Cloudflare resources to run it locally.
 ```bash
 pnpm install
 cp apps/game/wrangler.example.jsonc apps/game/wrangler.jsonc
-pnpm --filter @gantt-quest/game db:migrate:local
+pnpm --filter @heylets/game db:migrate:local
 pnpm dev:game
 ```
 
 1. Open http://localhost:5180, create a character and found a crew.
 2. For a second player on the same machine, open another tab with a different profile, e.g. http://localhost:5180/?p=2, and join with the crew's invite code.
 
-Port 5180 is fixed (`strictPort`). To run a second checkout or git worktree at the same time, give it another port: `pnpm --filter @gantt-quest/game exec vite --port 5181`. Each checkout has its own local database, so run `db:migrate:local` there too.
+Port 5180 is fixed (`strictPort`). To run a second checkout or git worktree at the same time, give it another port: `pnpm --filter @heylets/game exec vite --port 5181`. Each checkout has its own local database, so run `db:migrate:local` there too.
 
 Some local defaults:
 - **Sign-in codes** are printed in the dev server's output instead of emailed.
@@ -75,10 +75,10 @@ Dev builds expose a few console handles:
 ## Tests
 
 ```bash
-pnpm --filter @gantt-quest/world test        # the rules
-pnpm --filter @gantt-quest/world typecheck
-pnpm --filter @gantt-quest/game typecheck
-pnpm --filter @gantt-quest/game test         # server code against SQLite with the migrations applied
+pnpm --filter @heylets/world test        # the rules
+pnpm --filter @heylets/world typecheck
+pnpm --filter @heylets/game typecheck
+pnpm --filter @heylets/game test         # server code against SQLite with the migrations applied
 ```
 
 CI (`.github/workflows/ci.yml`) runs the tests and typechecks on pull requests.

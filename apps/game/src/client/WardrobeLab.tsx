@@ -9,7 +9,7 @@
 // Nothing here touches the server or a game being played.
 
 import { useMemo, useState } from "react";
-import { makeRng, GEAR_BASES, HERO_CLASSES, RARITY_COLOR, SLOTS, SLOT_LABEL, slotOfRef, starterGarb, type Outfit, type Rarity, type Slot } from "@gantt-quest/world";
+import { makeRng, GEAR_BASES, HERO_CLASSES, RARITY_COLOR, SLOTS, SLOT_LABEL, slotOfRef, starterGarb, type Outfit, type Rarity, type Slot } from "@heylets/world";
 import { FigurePreview } from "./FigurePreview";
 import { itemArtUrl } from "./itemArt";
 import { voxelIconUrl } from "./ui/voxel";

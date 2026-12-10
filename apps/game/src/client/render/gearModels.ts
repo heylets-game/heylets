@@ -14,7 +14,7 @@ import * as THREE from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { C } from "../artKit";
-import { parseGarbIcon, type GarbPiece } from "@gantt-quest/world";
+import { parseGarbIcon, type GarbPiece } from "@heylets/world";
 import { LOOKS, type Look } from "./looks";
 
 type V3 = [number, number, number];
@@ -534,7 +534,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
       k.box(0.8, 2.6, 0.2, C.gold, { at: [2, -7.4, 0] });
     },
   },
-  daggers: {
+  gutting_knives: {
     spin: 0.3,
     inHand: dagger,
     build: (k) => {
@@ -556,7 +556,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
       for (const r of [0, Math.PI / 2]) k.box(2.4, 1.3, 0.12, k.a, { at: [-0.4, 0, 0.9], rot: [r, 0, 0] });
     },
   },
-  "root-staff": {
+  "driftwood-staff": {
     // A crooked staff, roots curled round a stone at the head, a leaf budding.
     lean: DIAG,
     build: (k) => {
@@ -599,7 +599,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
       for (const x of [-0.5, -0.17, 0.17, 0.5]) k.box(0.12, 15.6, 0.12, C.paper, { at: [x, 2.2, 1.08] });
     },
   },
-  flute: {
+  bosuns_pipe: {
     lean: DIAG,
     spin: 0,
     build: (k) => {
@@ -611,7 +611,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
       for (const y of [1.6, -0.2, -2, -3.8, -5.6]) k.cyl(0.36, 0.36, 0.3, 6, C.dark, { at: [0, y, 0.78], rot: [Math.PI / 2, 0, 0] });
     },
   },
-  accordion: {
+  squeeze_box: {
     // A squeeze box, built along its length (y), the top edge toward -x: a lacquered end board at each end, the
     // treble one keyed on its face and the bass one studded with buttons, pleated bellows between and a strap
     // along the top in the rarity colour. Laid on its side in the picture; held by an end board in each hand.
@@ -673,7 +673,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
       k.ball(1.45, "#7f9c96", { at: [0, 8.6, 0], scale: [1, 1.2, 1] });
     },
   },
-  "pager-axe": {
+  "foghorn-axe": {
     // A long haft and a broad bearded blade.
     lean: DIAG,
     spin: 0.4,
@@ -686,7 +686,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
       k.cone(0.6, 2.6, 4, C.iron, { at: [-1.9, 5.6, 0], rot: [0, 0, Math.PI / 2] });
     },
   },
-  maul: {
+  ships_anchor: {
     // A ship's anchor swung upside down, rusted and hung with weed: gripped low on a broad flat shank, the eye
     // and a length of chain under the fist, and up top a pointed crown whose arms spread in a wide, shallow arc
     // to big barbed flukes. Rope wound round the grip, banded in the accent.
@@ -877,7 +877,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
       k.box(0.4, 5, 0.4, C.steel, { at: [0, -4.4, -1.2], rot: [0.2, 0, 0] });
     },
   },
-  "void-staff": {
+  "undertow-staff": {
     // The Undertow Staff: a snapped length of drowned mast, black and waterlogged, barnacled and hung with weed,
     // a rusted iron band and a frayed stub of rigging round it, and over the broken top a whirlpool of dark water
     // funnelling down into the wood, turning on its own in the hand.
@@ -956,7 +956,7 @@ export const LOW_POLY: Record<string, LowPolyDef> = {
   },
 
   // ---- each class's third weapon, drawn like another of its own ----
-  "ballast-flail": {
+  "chainshot-flail": {
     // The Chainshot Flail: a short haft, and on three chains from its cap three small iron cannon balls.
     lean: -0.35,
     spin: 0.4,
@@ -3524,7 +3524,7 @@ function garbShoes(k: Kit, look: Look) {
 const GARB_BUILD: Record<GarbPiece, (k: Kit, look: Look) => void> = { hat: garbHat, tunic: garbTunic, trousers: garbTrousers, shoes: garbShoes };
 const GARB_VIEW: Record<GarbPiece, Omit<LowPolyDef, "build">> = { hat: { spin: 0.4, tip: 0.25 }, tunic: { spin: 0.45, tip: 0.2 }, trousers: { spin: 0.45, tip: 0.15 }, shoes: { spin: 0, tip: 0.3 } };
 
-/** The model for a class's own piece of starting clothes ("garb-tunic:staff_sage"), or null for any other icon. */
+/** The model for a class's own piece of starting clothes ("garb-tunic:sage"), or null for any other icon. */
 function garbModel(icon: string): LowPolyDef | null {
   const g = parseGarbIcon(icon);
   const look = g && LOOKS[g.classId];

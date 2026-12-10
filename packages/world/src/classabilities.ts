@@ -22,7 +22,7 @@ export type AbilityPools = Record<string, PoolEntry[]>;
 
 /** What each class can choose from, by class id. Classes with no entries have no class abilities yet. */
 export const ABILITY_POOLS: AbilityPools = {
-  qa_paladin: [
+  paladin: [
     { id: "beacon_aura", level: 1 },
     { id: "healing_aura", level: 1 },
     { id: "branding_strike", level: 1 },
@@ -30,49 +30,49 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "bolster", level: 1 },
     { id: "show_the_way", level: 1 },
   ],
-  devops_mage: [
+  mage: [
     { id: "soothing_rain", level: 1 },
     { id: "chain_lightning", level: 1 },
     { id: "roar_of_thunder", level: 1 },
     { id: "trade_winds", level: 1 },
     { id: "tidal_wave", level: 1 },
   ],
-  refactor_rogue: [
+  rogue: [
     { id: "smugglers_route", level: 1 },
     { id: "sneak", level: 1 },
     { id: "pickpocket", level: 1 },
     { id: "tactical_retreat", level: 1 },
     { id: "contraband", level: 1 },
   ],
-  backend_druid: [
+  druid: [
     { id: "coral_field", level: 1 },
     { id: "aqueous_regeneration", level: 1 },
     { id: "coral_armor", level: 1 },
     { id: "revitalizing_splash", level: 1 },
     { id: "summon_sea_turtle", level: 1 },
   ],
-  frontend_bard: [
+  bard: [
     { id: "lively_shanty", level: 1 },
     { id: "dour_shanty", level: 1 },
     { id: "windgod_shanty", level: 1 },
     { id: "chorus", level: 1 },
     { id: "lead_by_example", level: 1 },
   ],
-  staff_sage: [
+  sage: [
     { id: "falling_star", level: 1 },
     { id: "constellation", level: 1 },
     { id: "new_moon", level: 1 },
     { id: "chart_a_course", level: 1 },
     { id: "north_star", level: 1 },
   ],
-  sre_warden: [
-    { id: "against_the_waves", level: 1 },
+  warden: [
+    { id: "endure", level: 1 },
     { id: "overwhelm", level: 1 },
     { id: "fortify", level: 1 },
     { id: "bulwark_strike", level: 1 },
     { id: "taunt", level: 1 },
   ],
-  data_warlock: [
+  warlock: [
     { id: "curse_of_drowning", level: 1 },
     { id: "summon_sunken_sailors", level: 1 },
     { id: "red_sky_at_morning", level: 1 },

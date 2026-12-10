@@ -13,7 +13,7 @@ import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
 import type { ShantySong, SummonCall, SummonCalls, Tactic } from "./kit";
 import type { Condition, FieldKind, ShantyKind, SurfaceKind, WeatherKind } from "./types";
-import type { StatKey } from "@gantt-quest/core";
+import type { StatKey } from "@heylets/core";
 
 /** An ability, as useAbility carries it out. */
 export interface AbilitySpec {

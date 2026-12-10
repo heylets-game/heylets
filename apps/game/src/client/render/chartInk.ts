@@ -2,7 +2,7 @@
 // the town (seaChart.ts: the ones on Tilda Meridian's counter and tables), so both are drawn the same way: brown
 // iron-gall ink with a ragged edge, wave ticks, and a compass rose in engraved greys.
 
-import type { Rng } from "@gantt-quest/world";
+import type { Rng } from "@heylets/world";
 
 /** The ink (iron gall, gone brown), the bare paper a chartmaker leaves for a highlight. */
 export const INK = "#3a2614";

@@ -17,8 +17,8 @@
 // Nothing here touches the server or a game being played.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { HexPos } from "@gantt-quest/core";
-import { BASE_HEIGHT, CLIMES, HERO_CLASSES, type Biome, type Clime, type Tile, type WorldMap } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { BASE_HEIGHT, CLIMES, HERO_CLASSES, type Biome, type Clime, type Tile, type WorldMap } from "@heylets/world";
 import { devTools } from "./devTools";
 import type { BackdropKind } from "./render/backdrop";
 import { fancy } from "./render/fancy";

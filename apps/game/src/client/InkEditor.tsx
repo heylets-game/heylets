@@ -20,7 +20,7 @@ import {
   type InkRegion,
   type InkSide,
   type InkView,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { inkAcross, inkGuides, inkOver, inkSurface } from "./render/figures";
 import { STAMPS, type Stamp } from "./inkStamps";
 

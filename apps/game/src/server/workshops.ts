@@ -9,7 +9,7 @@
 // together or not at all. The checks are made again inside the batch, so two
 // requests at once cannot both pay for the same thing.
 
-import type { StatKey, Stats } from "@gantt-quest/core";
+import type { StatKey, Stats } from "@heylets/core";
 import {
   APOTHECARY_PROJECT,
   FLASK_RECIPES,
@@ -55,7 +55,7 @@ import {
   type CarryState,
   type Throwable,
   HARBOR_XP,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { consumablesOf, type Consumables } from "./consumables";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
 import { carryState, crewFor, getCharacter, packHasRoomSql, paidItemStatement, payStatements } from "./db";

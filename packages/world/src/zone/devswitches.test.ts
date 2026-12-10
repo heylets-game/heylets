@@ -8,7 +8,7 @@ import { damage, type Ctx } from "./engine";
 function board() {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 } });
   state.aiOff = true;
-  standHero(state, "ann", at(5, 6), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+  standHero(state, "ann", at(5, 6), { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
   enemy(state, "wolf", at(6, 6));
   enemy(state, "bandit", at(12, 6));
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });

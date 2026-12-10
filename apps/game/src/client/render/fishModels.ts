@@ -10,7 +10,7 @@
 // hang from the line (catchArt.ts).
 
 import * as THREE from "three";
-import type { FishDef } from "@gantt-quest/world";
+import type { FishDef } from "@heylets/world";
 import { DARK, ball, box, cone, cyl, part, plate, type Paint } from "./meshKit";
 
 type Tail = "fork" | "moon" | "round" | "fan" | "shark" | "none";

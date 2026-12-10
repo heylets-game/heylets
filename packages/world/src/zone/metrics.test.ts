@@ -12,7 +12,7 @@ const board = (): ZoneState => flatBoard({ rng: 12345, start: at(2, 6), options:
 /** Ann, a paladin, and a bandit, in a fight already on. */
 function setUp() {
   const state = board();
-  standHero(state, "ann", at(5, 6), { classId: "qa_paladin", level: 1, abilities: ["bash", "block"], items: {} });
+  standHero(state, "ann", at(5, 6), { classId: "paladin", level: 1, abilities: ["bash", "block"], items: {} });
   const foe = standEnemy(state, "bandit", at(6, 6)).id;
   return { state, foe };
 }
@@ -51,7 +51,7 @@ describe("a fight's tally", () => {
     const ann = fight.units.find((u) => u.id === "ann")!;
     const bandit = fight.units.find((u) => u.id === foe)!;
 
-    expect(ann).toMatchObject({ side: "hero", kind: "qa_paladin", actions: 3, dealt: 12, critDealt: 9, kills: 1, taken: 2, absorbed: 4, shieldingDone: 6, shieldingTaken: 6 });
+    expect(ann).toMatchObject({ side: "hero", kind: "paladin", actions: 3, dealt: 12, critDealt: 9, kills: 1, taken: 2, absorbed: 4, shieldingDone: 6, shieldingTaken: 6 });
     expect(ann.attack).toMatchObject({ made: 2, hit: 2, missed: 0, crit: 1, bonusSum: 8, vsSum: 24 });
     expect(ann.defence).toMatchObject({ against: 2, hitBy: 1, missedBy: 1 });
     expect(ann.saves).toMatchObject({ forced: 1, forcedPassed: 0 });
@@ -136,7 +136,7 @@ describe("a fight's tally", () => {
 
   it("credits each stack of a condition to whoever laid it, though a later stack lengthens it", () => {
     const { state, foe } = setUp();
-    standHero(state, "bo", at(5, 7), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+    standHero(state, "bo", at(5, 7), { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
     const prev = inAFight(state, "ann", foe);
     const next = structuredClone(prev);
     tallyStep(prev, next, [
@@ -169,7 +169,7 @@ describe("a fight's tally", () => {
       { t: "fight_start", units: ["ann", foe] },
       { t: "used", id: "ann", what: "black_spot", name: "Black Spot" },
       { t: "condition", target: foe, kind: "black_spot", rounds: 4 },
-      { t: "used", id: "ann", what: "firewall", name: "Firewall" },
+      { t: "used", id: "ann", what: "seawall_shield", name: "Firewall" },
       { t: "surface", kind: "fire", hexes: [at(6, 6)] },
     ]);
     const later = structuredClone(next);
@@ -182,7 +182,7 @@ describe("a fight's tally", () => {
       { t: "fight_end", outcome: "victory" },
     ], [{ at: 0, ids: [foe] }]);
     const ann = fight.units.find((u) => u.id === "ann")!;
-    expect(ann.abilities.firewall).toMatchObject({ damage: 3, conditions: { burning: 1 } });
+    expect(ann.abilities.seawall_shield).toMatchObject({ damage: 3, conditions: { burning: 1 } });
     expect(ann.abilities.black_spot).toMatchObject({ damage: 2, conditions: { black_spot: 1, drowning: 1 } });
   });
 
@@ -190,7 +190,7 @@ describe("a fight's tally", () => {
     let { state, foe } = setUp();
     unit(state, foe).hp = unit(state, foe).maxHp = 30;
     const sheet = {
-      base: { str: 3, int_stat: 1, vit: 2, agi: 1, dex: 1, wis: 1 },
+      base: { str: 3, int: 1, vit: 2, agi: 1, dex: 1, wis: 1 },
       worn: [{ slot: "main_hand" as const, ref: "mace", name: "Fine Mace", rarity: "rare" as const, tier: 4, stats: { str: 2 }, upgrades: 1, hidden: true }],
       fed: "stew",
     };
@@ -233,7 +233,7 @@ describe("a fight's tally", () => {
     expect(ann.apSpent).toBe(ann.abilities.block.uses * tacticFor(me, "block").cost + ann.abilities.bash.uses * tacticFor(me, "bash").cost);
     expect(ann.apSpent).toBeGreaterThan(0);
     expect(ann.initiative).not.toBeNull();
-    expect(fight.crew).toEqual([{ id: "ann", name: unit(state, "ann").name, kind: "qa_paladin", level: 1, inFight: true }]);
+    expect(fight.crew).toEqual([{ id: "ann", name: unit(state, "ann").name, kind: "paladin", level: 1, inFight: true }]);
     // What she brought, piece by piece (a hidden one too), and her stats without it.
     expect(ann).toMatchObject({ level: 1, baseStats: sheet.base, fed: "stew", gear: { main_hand: { ref: "mace", rarity: "rare", tier: 4, stats: { str: 2 }, upgrades: 1, hidden: true } } });
   });

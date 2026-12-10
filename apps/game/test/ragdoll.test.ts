@@ -6,7 +6,7 @@ import { LOOKS } from "../src/client/render/looks";
 // Whatever stands on its feet falls down dead: onto its back or front, or (a beast) onto its side. Its body's pieces
 // are boxes, and a box rests on any flat face, so a bear once stood on its four legs with only its head drooping,
 // and an ogre sat up on the bottom of its body.
-const STANDING = ["bear", "great_bear", "wolf", "alpha", "ogre", "troll", "skeleton", "dummy", "bandit", "brute"];
+const STANDING = ["bear", "great_bear", "wolf", "pack_leader", "ogre", "troll", "skeleton", "dummy", "bandit", "brute"];
 const BLOWS: [string, THREE.Vector3][] = [
   ["from the front", new THREE.Vector3(0, 0, -1)],
   ["from behind", new THREE.Vector3(0, 0, 1)],

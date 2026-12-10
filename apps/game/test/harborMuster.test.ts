@@ -6,9 +6,9 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ATLAS_HOME, HARBOR_SPAWN, MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, MUSTER_PARTY, atlasNodeById, atlasPassage, needsStone, stoneItem, type Muster, type MusterAnswer, type MusterMember, type ZoneMod, type ZoneOptions } from "@gantt-quest/world";
+import { ATLAS_HOME, HARBOR_SPAWN, MUSTER_CHOOSE_MS, MUSTER_LINGER_MS, MUSTER_MS, MUSTER_PARTY, atlasNodeById, atlasPassage, needsCharter, charterItem, type Muster, type MusterAnswer, type MusterMember, type ZoneMod, type ZoneOptions } from "@heylets/world";
 import { atlasSeed, chartFor, clearNode, openNode, scoutNode } from "../src/server/atlas";
-import { lodestonesOf } from "../src/server/lodestones";
+import { chartersOf } from "../src/server/charters";
 import { CAVE_IDLE_MS, getZoneRow } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 import { HarborSocket, fakeUpgrades } from "./rooms";
@@ -86,7 +86,7 @@ function room() {
 
 /** Someone already walking the Harbor: a socket the room finds when it wakes. */
 function inTown(who: MusterMember): FakeSocket {
-  const ws = new FakeSocket({ id: who.id, name: who.name, classId: "qa_paladin", level: 1, pos: HARBOR_SPAWN });
+  const ws = new FakeSocket({ id: who.id, name: who.name, classId: "paladin", level: 1, pos: HARBOR_SPAWN });
   ws.tags = [who.id];
   sockets.push(ws);
   return ws;
@@ -131,22 +131,22 @@ async function called(by: MusterMember, node: string, stone?: string): Promise<M
 const kept = () => storage.get("muster") as Kept | undefined;
 const seed = atlasSeed(CREW);
 const nodeOf = (id: string) => atlasNodeById(seed, id)!;
-/** A landfall beside the Harbor: it needs no lodestone. */
+/** A landfall beside the Harbor: it needs no charter. */
 const first = () => nodeOf(ATLAS_HOME).links[0];
-/** A place a ring out from `from`, which a route runs to over calm water once `from` is cleared: it needs a lodestone. */
+/** A place a ring out from `from`, which a route runs to over calm water once `from` is cleared: it needs a charter. */
 const beyond = (from: string) => nodeOf(from).links.find((id) => nodeOf(id).ring === 2 && atlasPassage(seed, from, id)!.kind === "calm")!;
 /** Clear the landfall beside the Harbor and give the place beyond it. */
 async function farPlace(): Promise<string> {
   const near = first();
   await clearNode(db, CREW, near);
   const far = beyond(near);
-  expect(needsStone(nodeOf(far))).toBe(true);
+  expect(needsCharter(nodeOf(far))).toBe(true);
   return far;
 }
 const give = (who: string, stone: ZoneMod[] = []) =>
-  sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?, ?, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").run(who, stoneItem(stone));
+  sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?, ?, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").run(who, charterItem(stone));
 const zones = () => sql.prepare("SELECT code, options_json, kind, crew_id, node, status, created_by FROM zones ORDER BY created_at, code").all() as { code: string; options_json: string; kind: string; crew_id: string; node: string; status: string; created_by: string }[];
-const nodeRow = (node: string) => sql.prepare("SELECT status, zone_code, attempts, opened_by, stone FROM atlas_nodes WHERE crew_id = ? AND node = ?").get(CREW, node) as { status: string; zone_code: string | null; attempts: number; opened_by: string | null; stone: string | null } | undefined;
+const nodeRow = (node: string) => sql.prepare("SELECT status, zone_code, attempts, opened_by, charter FROM atlas_nodes WHERE crew_id = ? AND node = ?").get(CREW, node) as { status: string; zone_code: string | null; attempts: number; opened_by: string | null; stone: string | null } | undefined;
 const optionsOf = (code: string) => JSON.parse(zones().find((z) => z.code === code)!.options_json) as ZoneOptions;
 
 beforeEach(() => {
@@ -275,7 +275,7 @@ describe("answering a muster", () => {
     expect((await ask("")).json.muster).toEqual(three.json.muster);
   });
 
-  it("keeps the crew and the lodestone with it through the answers, and sends neither to anyone", async () => {
+  it("keeps the crew and the charter with it through the answers, and sends neither to anyone", async () => {
     const b = inTown(bo);
     inTown(cy);
     give("ann", ["hardy"]);
@@ -306,7 +306,7 @@ describe("answering a muster", () => {
     expect(made).toHaveLength(1);
     expect(made[0]).toMatchObject({ code: ended.code, kind: "atlas", crew_id: CREW, node, status: "open", created_by: "ann" });
     expect(optionsOf(ended.code!)).toMatchObject({ party: 2, name: nodeOf(node).name });
-    expect(nodeRow(node)).toEqual({ status: "open", zone_code: ended.code, attempts: 1, opened_by: "ann", stone: null });
+    expect(nodeRow(node)).toEqual({ status: "open", zone_code: ended.code, attempts: 1, opened_by: "ann", charter: null });
     expect((await chartFor(db, CREW)).nodes.find((n) => n.id === node)).toMatchObject({ state: "open", zone: ended.code });
     // Everyone hears how it ended, and then that the board has changed.
     for (const ws of [a, b, c]) {
@@ -422,7 +422,7 @@ describe("answering a muster", () => {
     for (const ws of [a, b, c, d]) expect(ws.musters.at(-1)).toEqual(ended);
   });
 
-  it("the caller's cancel ends it as fallen through: no map, and the lodestone still in the pack", async () => {
+  it("the caller's cancel ends it as fallen through: no map, and the charter still in the pack", async () => {
     const [a, b] = [inTown(ann), inTown(bo)];
     const far = await farPlace();
     give("ann");
@@ -434,7 +434,7 @@ describe("answering a muster", () => {
     expect(off.json.muster).not.toHaveProperty("code");
     expect(zones()).toEqual([]);
     expect(nodeRow(far)).toBeUndefined();
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
     for (const ws of [a, b]) {
       expect(ws.musters.at(-1)).toEqual(off.json.muster);
       // The chart has not changed, so the board is not told again.
@@ -447,7 +447,7 @@ describe("answering a muster", () => {
     vi.setSystemTime(T0 + MUSTER_MS);
     await room().alarm();
     expect(zones()).toEqual([]);
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
   });
 
   it("another can be called straight after one has ended, while that one is still being told", async () => {
@@ -510,12 +510,12 @@ describe("answering a muster", () => {
     const ended = (await answer(bo, "ready")).json.muster!;
     expect(ended.code).toBe(theirs.code);
     expect(zones()).toHaveLength(1);
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
     expect(b.musters.at(-1)).toEqual(ended);
   });
 });
 
-describe("a muster and the lodestone", () => {
+describe("a muster and the charter", () => {
   it("spends the caller's stone when it starts, not when it is called", async () => {
     inTown(ann);
     inTown(bo);
@@ -524,17 +524,17 @@ describe("a muster and the lodestone", () => {
     give("ann");
     give("bo");
     await called(ann, far, "");
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
     await answer(bo, "ready");
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
     expect(zones()).toEqual([]);
     const ended = (await answer(cy, "ready")).json.muster!;
     expect(ended.code).toEqual(expect.any(String));
     // Ann's is gone; Bo, who only came along, still has theirs.
-    expect(await lodestonesOf(db, "ann")).toEqual([]);
-    expect(await lodestonesOf(db, "bo")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([]);
+    expect(await chartersOf(db, "bo")).toEqual([{ stone: [], qty: 1 }]);
     expect(optionsOf(ended.code!).party).toBe(3);
-    expect(nodeRow(far)).toEqual({ status: "open", zone_code: ended.code, attempts: 1, opened_by: "ann", stone: "" });
+    expect(nodeRow(far)).toEqual({ status: "open", zone_code: ended.code, attempts: 1, opened_by: "ann", charter: "" });
     expect((await chartFor(db, CREW)).nodes.find((n) => n.id === far)).toMatchObject({ zone: ended.code, stone: [] });
   });
 
@@ -547,8 +547,8 @@ describe("a muster and the lodestone", () => {
     const ended = (await answer(bo, "no")).json.muster!;
     expect(optionsOf(ended.code!).mods).toEqual(["hardy", "numerous"]);
     expect(optionsOf(ended.code!).party).toBe(1);
-    expect(await lodestonesOf(db, "ann")).toEqual([]);
-    expect(nodeRow(node)).toMatchObject({ zone_code: ended.code, stone: "hardy+numerous" });
+    expect(await chartersOf(db, "ann")).toEqual([]);
+    expect(nodeRow(node)).toMatchObject({ zone_code: ended.code, charter: "hardy+numerous" });
   });
 
   it("falls through when the place needs a stone the caller turns out not to have: nothing is made", async () => {
@@ -563,7 +563,7 @@ describe("a muster and the lodestone", () => {
     expect(ended).not.toHaveProperty("code");
     expect(zones()).toEqual([]);
     expect(nodeRow(far)).toBeUndefined();
-    expect(await lodestonesOf(db, "bo")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "bo")).toEqual([{ stone: [], qty: 1 }]);
     for (const ws of [a, b]) {
       expect(ws.musters.at(-1)).toEqual(ended);
       expect(ws.kinds).not.toContain("board");
@@ -645,7 +645,7 @@ describe("a muster's alarm", () => {
     const ended = kept()!.muster;
     expect(ended).toMatchObject({ ready: [ann], declined: [], endedAt: T0 + MUSTER_MS + 250 });
     expect(optionsOf(ended.code!).party).toBe(1);
-    expect(await lodestonesOf(db, "ann")).toEqual([]);
+    expect(await chartersOf(db, "ann")).toEqual([]);
   });
 
   it("coming early starts nothing, and is set again for the deadline", async () => {
@@ -818,7 +818,7 @@ describe("two things starting a muster at once", () => {
     expect(nodeRow(node)).toMatchObject({ attempts: 1, zone_code: zones()[0].code });
   });
 
-  it("makes one map and spends one lodestone when the last answer comes as the alarm goes", async () => {
+  it("makes one map and spends one charter when the last answer comes as the alarm goes", async () => {
     inTown(ann);
     const b = inTown(bo);
     const far = await farPlace();
@@ -832,7 +832,7 @@ describe("two things starting a muster at once", () => {
     await Promise.all([ask("/answer", { who: bo, answer: "ready" }, one), one.alarm()]);
     lag = false;
     expect(zones()).toHaveLength(1);
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 1 }]);
     expect(b.musters.at(-1)).toMatchObject({ code: zones()[0].code });
     expect(kept()!.muster).not.toHaveProperty("failed");
   });

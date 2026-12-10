@@ -27,8 +27,8 @@ import {
   atMaxLevel,
   unlockedFor,
   xpToNext,
-} from "@gantt-quest/world";
-import type { BestiaryRecord } from "@gantt-quest/world";
+} from "@heylets/world";
+import type { BestiaryRecord } from "@heylets/world";
 import { api, type Me, type StatKey } from "./api";
 import { BestiaryPage, bestiaryNews } from "./Bestiary";
 import { CatchBookPanel } from "./CatchBook";

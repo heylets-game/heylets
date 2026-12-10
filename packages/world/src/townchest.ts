@@ -7,10 +7,10 @@
 //
 //   general     a grid like a sea chest's (CHEST_COLS across, TOWN_TAB_ROWS
 //               down): gear by its footprint, and stacks of materials and
-//               of lodestones a square each. The tabs a crew buys are these.
+//               of charters a square each. The tabs a crew buys are these.
 //   materials   one place for each kind of material, and no squares to run
 //               out of: what the crew has gathered, at a glance.
-//   lodestones  the stones that open a place on the atlas, sorted by how
+//   charters  the stones that open a place on the atlas, sorted by how
 //               much they carry.
 //
 // A tab has a name and may have a colour, which anyone in the crew may
@@ -20,16 +20,16 @@
 
 import { RESOURCE_KINDS, CHEST_COLS, type ResourceKind } from "./hut";
 import { addedSlots, stackSlots } from "./carry";
-import { stoneOfItem } from "./lodestone";
+import { charterOfItem } from "./charter";
 
-export type TabKind = "general" | "materials" | "lodestones";
-export const TAB_KINDS: TabKind[] = ["general", "materials", "lodestones"];
+export type TabKind = "general" | "materials" | "charters";
+export const TAB_KINDS: TabKind[] = ["general", "materials", "charters"];
 
 /** The tabs a crew's chest has from the start. */
 export const STARTING_TABS: { name: string; kind: TabKind }[] = [
   { name: "Chest", kind: "general" },
   { name: "Materials", kind: "materials" },
-  { name: "Charters", kind: "lodestones" },
+  { name: "Charters", kind: "charters" },
 ];
 
 /** How many rows of squares a general tab has, and so how many squares. */
@@ -39,7 +39,7 @@ export const TOWN_TAB_CELLS = CHEST_COLS * TOWN_TAB_ROWS;
 export const TOWN_TABS_MAX = 12;
 /** The longest a tab's name may be. */
 export const TOWN_TAB_NAME = 18;
-/** The most of one kind of thing a materials or lodestones tab holds, and the most moved in one go. */
+/** The most of one kind of thing a materials or charters tab holds, and the most moved in one go. */
 export const TOWN_STACK_MAX = 9999;
 
 /** The colours a tab can be given. What each looks like is the client's business. */
@@ -70,15 +70,15 @@ export function cleanTabName(raw: unknown): string | null {
   return name.length > 0 ? name : null;
 }
 
-/** What a stack is, by its kind as an item: a material, a lodestone, or neither. */
-export const stackSort = (kind: unknown): "material" | "lodestone" | null =>
-  typeof kind !== "string" ? null : RESOURCE_KINDS.includes(kind as ResourceKind) ? "material" : stoneOfItem(kind) !== null ? "lodestone" : null;
+/** What a stack is, by its kind as an item: a material, a charter, or neither. */
+export const stackSort = (kind: unknown): "material" | "charter" | null =>
+  typeof kind !== "string" ? null : RESOURCE_KINDS.includes(kind as ResourceKind) ? "material" : charterOfItem(kind) !== null ? "charter" : null;
 
 /** Whether a tab of this kind takes gear, and whether it takes a stack of this kind of thing. */
 export const tabTakesGear = (tab: TabKind): boolean => tab === "general";
 export function tabTakesStack(tab: TabKind, kind: unknown): boolean {
   const sort = stackSort(kind);
-  return sort !== null && (tab === "general" || (tab === "materials" ? sort === "material" : sort === "lodestone"));
+  return sort !== null && (tab === "general" || (tab === "materials" ? sort === "material" : sort === "charter"));
 }
 
 /** How many squares of a general tab are filled: each piece of gear's footprint, and a square a stack. */

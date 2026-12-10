@@ -9,10 +9,10 @@
 //
 // Not while either of the two is in a fight: what is in a pack there is what a fight draws on.
 
-import { RESOURCE_KINDS, STACK_MAX, STONE_ITEM, THROWABLE_KINDS, itemCells, type CarryState } from "@gantt-quest/world";
+import { RESOURCE_KINDS, STACK_MAX, CHARTER_ITEM, THROWABLE_KINDS, itemCells, type CarryState } from "@heylets/world";
 import { consumablesOf } from "./consumables";
 import { carryState, carriedSql, getCharacter, getInventory, rowToItem, type InventoryRow } from "./db";
-import { lodestonesOf, type HeldStone } from "./lodestones";
+import { chartersOf, type HeldCharter } from "./charters";
 import { partyOf } from "./party";
 import { inAFight } from "./zones";
 
@@ -26,7 +26,7 @@ export interface PartyPack {
   inventory: InventoryRow[];
   materials: Record<string, number>;
   consumables: Record<string, number>;
-  lodestones: HeldStone[];
+  charters: HeldCharter[];
   carry: CarryState | null;
 }
 
@@ -35,20 +35,20 @@ export async function partyPacks(db: D1Database, playerId: string): Promise<Part
   const ids = await partyOf(db, playerId);
   const packs = await Promise.all(
     ids.map(async (id) => {
-      const [c, inventory, carry, held, consumables, lodestones] = await Promise.all([
+      const [c, inventory, carry, held, consumables, charters] = await Promise.all([
         getCharacter(db, id),
         getInventory(db, id),
         carryState(db, id),
         db.prepare("SELECT kind, qty FROM resources WHERE player_id = ? AND qty > 0").bind(id).all<{ kind: string; qty: number }>(),
         consumablesOf(db, id),
-        lodestonesOf(db, id),
+        chartersOf(db, id),
       ]);
       if (c?.status !== "active") return null;
       return {
         id, name: c.name, classId: c.class_id, level: c.level,
         inventory: inventory.filter((r) => !r.equipped),
         materials: Object.fromEntries(held.results.map((r) => [r.kind, r.qty])),
-        consumables: consumables as Record<string, number>, lodestones, carry,
+        consumables: consumables as Record<string, number>, charters, carry,
       } satisfies PartyPack;
     }),
   );
@@ -68,7 +68,7 @@ const whole = (n: unknown): n is number => typeof n === "number" && Number.isInt
 /** The table a kind of stack is kept in: a material's, or (to drink or throw, a charter) the consumables'. Null for anything else. */
 function tableOf(kind: string): "resources" | "consumables" | null {
   if ((RESOURCE_KINDS as readonly string[]).includes(kind)) return "resources";
-  if ((THROWABLE_KINDS as readonly string[]).includes(kind) || kind === STONE_ITEM || kind.startsWith(`${STONE_ITEM}:`)) return "consumables";
+  if ((THROWABLE_KINDS as readonly string[]).includes(kind) || kind === CHARTER_ITEM || kind.startsWith(`${CHARTER_ITEM}:`)) return "consumables";
   return null;
 }
 

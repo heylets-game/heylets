@@ -8,10 +8,10 @@
 // the seed a node's map and its dice are made from is rolled afresh and never
 // leaves the server.
 
-import { FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, ferryFare, ferryProblem, atlasWay, cleanStone, needsStone, nodeOptions, nodePlace, stoneKey, stoneName, stoneOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Lodestone, type ZoneMod, type ZoneOptions, type ZoneState } from "@gantt-quest/world";
+import { renameOldIds, FERRY, MAX_PARTY, PASSAGES, atlasNodeById, atlasOpen, atlasPassageById, atlasPassages, passageOpen, atlasView, sailProblem, ferryFare, ferryProblem, atlasWay, cleanCharter, needsCharter, nodeOptions, nodePlace, charterKey, charterName, charterOn, zoneOptions, type AtlasNode, type AtlasNodeView, type AtlasPassage, type AtlasPassageView, type CrewShip, type Charter, type ZoneMod, type ZoneOptions, type ZoneState } from "@heylets/world";
 import { crewShipState, shipOf, wearShip } from "./db/ships";
 import { payStatements } from "./db/spending";
-import { spendStone } from "./lodestones";
+import { spendCharter } from "./charters";
 import { partyOf } from "./party";
 import { partyGold } from "./purse";
 import { CAVE_IDLE_MS, createZoneRow, crewPlaces, getZoneRow, letGoZone, type ZoneRow } from "./zones";
@@ -40,16 +40,16 @@ interface NodeRow {
   status: "open" | "cleared";
   zone_code: string | null;
   attempts: number;
-  /** The lodestone its map was made with (what it carries, joined with '+': the empty string for a plain one), or null for none. */
-  stone: string | null;
+  /** The charter its map was made with (what it carries, joined with '+': the empty string for a plain one), or null for none. */
+  charter: string | null;
 }
 
 /**
  * A node as the chart is sent: what a crew sees of it, and (on one being fought through) its map, who is on it
- * and the lodestone that was set into it to make that map. Its own `mods` are as the chart made them: what the
- * stone added is worked out from the two (`stoneOn`).
+ * and the charter that was set into it to make that map. Its own `mods` are as the chart made them: what the
+ * stone added is worked out from the two (`charterOn`).
  */
-export type ChartNode = AtlasNodeView & { zone?: string; here?: string[]; stone?: Lodestone };
+export type ChartNode = AtlasNodeView & { zone?: string; here?: string[]; stone?: Charter };
 export interface Chart {
   /** What the chart was worked out from: the client makes the land it lies on from the same (atlasMap.ts). */
   seed: string;
@@ -61,7 +61,7 @@ export interface Chart {
 }
 
 const rowsOf = async (db: D1Database, crewId: string) =>
-  (await db.prepare("SELECT node, status, zone_code, attempts, stone FROM atlas_nodes WHERE crew_id = ?").bind(crewId).all<NodeRow>()).results;
+  (await db.prepare("SELECT node, status, zone_code, attempts, charter FROM atlas_nodes WHERE crew_id = ?").bind(crewId).all<NodeRow>()).results;
 
 /** The map still being fought through for a node: made for it, not cleared, and visited lately. Null if there is none. */
 async function liveZone(db: D1Database, code: string | null): Promise<string | null> {
@@ -103,7 +103,7 @@ export async function chartFor(db: D1Database, crewId: string): Promise<Chart> {
     const row = rowOf(node);
     const zone = row?.zone_code && live.has(row.zone_code) ? row.zone_code : null;
     // The stone belongs to the map it made: once that is let go, the slot is empty again.
-    const stone = zone ? cleanStone(row?.stone) : null;
+    const stone = zone ? cleanCharter(row?.charter) : null;
     nodes.push(zone ? { ...node, zone, here: places.filter((m) => m.zone?.code === zone).map((m) => m.name), ...(stone ? { stone } : {}) } : node);
   }
   // A passage being fought now has its map, and who is on it, as an open node has.
@@ -160,8 +160,8 @@ async function openPassage(db: D1Database, crewId: string, playerId: string, pas
   const code = await createZoneRow(db, playerId, options, crypto.randomUUID().slice(0, 12), "atlas", crewId, passage.id);
   await db
     .prepare(
-      `INSERT INTO atlas_nodes (crew_id, node, status, zone_code, attempts, opened_by, opened_at, stone) VALUES (?1, ?2, 'open', ?3, ?4, ?5, ?6, NULL)
-       ON CONFLICT(crew_id, node) DO UPDATE SET zone_code = ?3, attempts = ?4, opened_by = ?5, opened_at = ?6, stone = NULL WHERE atlas_nodes.status != 'cleared'`,
+      `INSERT INTO atlas_nodes (crew_id, node, status, zone_code, attempts, opened_by, opened_at, charter) VALUES (?1, ?2, 'open', ?3, ?4, ?5, ?6, NULL)
+       ON CONFLICT(crew_id, node) DO UPDATE SET zone_code = ?3, attempts = ?4, opened_by = ?5, opened_at = ?6, charter = NULL WHERE atlas_nodes.status != 'cleared'`,
     )
     .bind(crewId, passage.id, code, found.attempts + 1, playerId, Date.now())
     .run();
@@ -195,7 +195,7 @@ function passageFirst(seed: string, rows: readonly { node: string; status: strin
  * or from one they have cleared, and unless the crew's ship sails that far out (voyage/ships.ts): a map already
  * being fought through can always be gone back to, whatever the ship.
  *
- * A fresh map is made with the lodestone put into the node's slot (`stone`: what it carries, as it is sent).
+ * A fresh map is made with the charter put into the node's slot (`stone`: what it carries, as it is sent).
  * It comes out of the pack of whoever sets out, and is spent; what it carries is added to the node's own.
  * Anywhere but beside the Harbor there must be one. Joining a map already made needs none.
  */
@@ -210,7 +210,7 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
   if (mine?.status === "cleared") return { error: `${node.name} is cleared already.`, status: 409 };
   const live = await liveZone(db, mine?.zone_code ?? null);
   if (live) return { code: live, fresh: false };
-  const set = stone === undefined || stone === null ? null : cleanStone(stone);
+  const set = stone === undefined || stone === null ? null : cleanCharter(stone);
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
   // Past water not yet beaten: set out on it, bound for here, and make landfall once through it.
   const first = passageFirst(seed, rows, node, set);
@@ -222,37 +222,37 @@ export async function openNode(db: D1Database, crewId: string, playerId: string,
   if (tooFar) return { error: tooFar, status: 409 };
   if (ferry && first) return { error: FERRY_NO_PASSAGE, status: 409 };
   const carries = ferry ? FERRY.heroes : ship.heroes;
-  if (!set && needsStone(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
+  if (!set && needsCharter(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
   if (first) {
     // (A voyage already under way there is joined as it is: nothing is spent.)
     const found = await passageWay(db, crewId, first);
     if ("error" in found) return found;
     if (found.live) return { code: found.live, fresh: false };
-    if (set && !paid && !(await spendStone(db, playerId, set))) return { error: `You have no ${stoneName(set).toLowerCase()} like that in your pack.`, status: 409 };
-    return openPassage(db, crewId, playerId, first, party, { node: node.id, name: node.name, ...(set ? { stone: stoneKey(set) } : {}) });
+    if (set && !paid && !(await spendCharter(db, playerId, set))) return { error: `You have no ${charterName(set).toLowerCase()} like that in your pack.`, status: 409 };
+    return openPassage(db, crewId, playerId, first, party, { node: node.id, name: node.name, ...(set ? { stone: charterKey(set) } : {}) });
   }
   // The fare, from whoever sets out, before anything else is spent: a hero a ferry takes pays for themselves and each of the party.
   const going = Math.min(MAX_PARTY, carries, Math.max(1, Math.round(party)));
   const fare = ferry ? ferryFare(going) : 0;
   if (fare && !(await spendGold(db, playerId, fare))) return { error: fareRefusal(fare, going, await goldOf(db, playerId)), status: 409 };
   // Out of the pack before the map is made: a stone is never used twice (one carried on a voyage was spent already).
-  if (set && !paid && !(await spendStone(db, playerId, set))) {
+  if (set && !paid && !(await spendCharter(db, playerId, set))) {
     // (No stone, no trip: the fare is given back.)
     if (fare) await db.prepare("UPDATE characters SET gold = gold + ?2 WHERE player_id = ?1 AND status = 'active'").bind(playerId, fare).run();
-    return { error: `You have no ${stoneName(set).toLowerCase()} like that in your pack.`, status: 409 };
+    return { error: `You have no ${charterName(set).toLowerCase()} like that in your pack.`, status: 409 };
   }
   // A fresh map, and a different one each time: the last was cleared out by time, not by the crew. Its seed is
   // rolled here and kept here (the chart's own is the crew's id, which anyone in the crew can read).
   const attempt = (mine?.attempts ?? 0) + 1;
-  // How much the stone carried goes with the map: the lodestones in its spoils are reckoned from it.
-  const options = nodeOptions(seed, node, going, set ? stoneOn(node, set).added : [], set ? set.length : undefined);
+  // How much the stone carried goes with the map: the charters in its spoils are reckoned from it.
+  const options = nodeOptions(seed, node, going, set ? charterOn(node, set).added : [], set ? set.length : undefined);
   const code = await createZoneRow(db, playerId, options, crypto.randomUUID().slice(0, 12), "atlas", crewId, node.id);
   await db
     .prepare(
-      `INSERT INTO atlas_nodes (crew_id, node, status, zone_code, attempts, opened_by, opened_at, stone) VALUES (?1, ?2, 'open', ?3, ?4, ?5, ?6, ?7)
-       ON CONFLICT(crew_id, node) DO UPDATE SET zone_code = ?3, attempts = ?4, opened_by = ?5, opened_at = ?6, stone = ?7 WHERE atlas_nodes.status != 'cleared'`,
+      `INSERT INTO atlas_nodes (crew_id, node, status, zone_code, attempts, opened_by, opened_at, charter) VALUES (?1, ?2, 'open', ?3, ?4, ?5, ?6, ?7)
+       ON CONFLICT(crew_id, node) DO UPDATE SET zone_code = ?3, attempts = ?4, opened_by = ?5, opened_at = ?6, charter = ?7 WHERE atlas_nodes.status != 'cleared'`,
     )
-    .bind(crewId, node.id, code, attempt, playerId, Date.now(), set ? stoneKey(set) : null)
+    .bind(crewId, node.id, code, attempt, playerId, Date.now(), set ? charterKey(set) : null)
     .run();
   return { code, fresh: true };
 }
@@ -279,7 +279,7 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
   if (mine?.status === "cleared") return { error: `${node.name} is cleared already.`, status: 409 };
   const live = await liveZone(db, mine?.zone_code ?? null);
   if (live) return { live };
-  const set = stone === undefined || stone === null ? null : cleanStone(stone);
+  const set = stone === undefined || stone === null ? null : cleanCharter(stone);
   if (stone !== undefined && stone !== null && !set) return { error: "That is no charter.", status: 400 };
   const first = passageFirst(seed, rows, node, set);
   const barred = first ? null : wayProblem(seed, rows, node, set);
@@ -293,7 +293,7 @@ export async function scoutNode(db: D1Database, crewId: string, nodeId: unknown,
     const gold = await goldOf(db, ferry.by);
     if ((gold ?? 0) < ferryFare(1)) return { error: fareRefusal(ferryFare(1), 1, gold), status: 409 };
   }
-  if (!set && needsStone(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
+  if (!set && needsCharter(node)) return { error: `${node.name} needs a charter in its slot before anyone can set out for it.`, status: 409 };
   if (first) {
     // The voyage first: through the passage, then landfall.
     const found = await passageWay(db, crewId, first);
@@ -347,7 +347,7 @@ export function enterProblem(zone: Pick<ZoneRow, "kind" | "crew_id"> & { status?
  *
  * Any of the crew may ask, from the Harbor or the atlas (on the map itself the crew votes: zone-room.ts), but not while a fight is on there, and not while another of
  * the crew is still out on it (the asker's own party goes with them): it would pull the map out from under them. What
- * a lodestone set into the place was spent when it was made, and is not given back.
+ * a charter set into the place was spent when it was made, and is not given back.
  */
 export async function abandonMap(db: D1Database, crewId: string, playerId: string, code: unknown): Promise<{ code: string; place: string } | { error: string; status: 400 | 403 | 409 }> {
   if (typeof code !== "string") return { error: "Which map?", status: 400 };
@@ -363,7 +363,7 @@ export async function abandonMap(db: D1Database, crewId: string, playerId: strin
   // A fight breaking out between the reads above and this write leaves it alone.
   if (!(await letGoZone(db, zone.code))) return { error: "Something changed there just then. Try again.", status: 409 };
   // A voyage let go has worn her hull as far as she had come, as one that ended would (letting go is no way to dodge it).
-  if (zone.state_json) await wearForLetGo(db, crewId, JSON.parse(zone.state_json) as ZoneState);
+  if (zone.state_json) await wearForLetGo(db, crewId, renameOldIds(JSON.parse(zone.state_json) as ZoneState));
   return { code: zone.code, place };
 }
 

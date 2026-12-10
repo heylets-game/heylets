@@ -1,13 +1,13 @@
 // Selling out of the whole party (server/purse.ts): the market stall buys the gear in any hero of the party's pack,
-// and the stall, the dealer and the Lapidary buy materials out of every pack, the hero selling first. The gold goes to
+// and the stall, the dealer and the Chartmaker buy materials out of every pack, the hero selling first. The gold goes to
 // the hero selling. Nothing is bought from anyone outside the party, or from a hero in a fight.
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { GEM_PRICE, STALL_BUYS, sellPrice } from "@gantt-quest/world";
+import { GEM_PRICE, STALL_BUYS, sellPrice } from "@heylets/world";
 import { sellItem, sellMaterial } from "../src/server/db/stall";
 import { dealerView, sellToDealer } from "../src/server/dealer";
-import { sellGems } from "../src/server/lapidary";
+import { sellGems } from "../src/server/chartmaker";
 import { addHero, openDb } from "./d1";
 
 let sql: DatabaseSync;
@@ -65,7 +65,7 @@ describe("selling out of the whole party", () => {
     expect(qty("bo", herb)).toBe(1);
   });
 
-  it("sells gems to the Lapidary out of every pack", async () => {
+  it("sells gems to the Chartmaker out of every pack", async () => {
     give("bo", "gem", 3);
     expect(await sellGems(db, "ann", 2)).toBe(GEM_PRICE * 2);
     expect([qty("bo", "gem"), gold("ann")]).toEqual([1, GEM_PRICE * 2]);

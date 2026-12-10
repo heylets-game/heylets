@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
 import { attackContext, has } from "./engine";
@@ -13,9 +13,9 @@ import type { ZoneAction, ZoneEvent, ZoneState } from "./types";
 // A Pack Leader: it howls its pack into a frenzy, tears deep with its bite, and leaps on whoever stands apart.
 
 const strike = (kind: string, name: string) => enemyStrikes(kind, 1).find((s) => s.name === name)!;
-const howl = strike("alpha", "Howl");
-const savageBite = strike("alpha", "Savage Bite");
-const greatLunge = strike("alpha", "Great Lunge");
+const howl = strike("pack_leader", "Howl");
+const savageBite = strike("pack_leader", "Savage Bite");
+const greatLunge = strike("pack_leader", "Great Lunge");
 const wolfBite = strike("wolf", "Bite");
 
 /** Ann, hardy, a Pack Leader at `leaderAt` and a Dire Wolf at each of `wolves`, in a fight with the AI off. */
@@ -23,10 +23,10 @@ function setUp(leaderAt: HexPos, wolves: HexPos[] = [], annAt = at(5, 6)) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
   state.aiOff = true;
   Object.assign(
-    standHero(state, "ann", annAt, { classId: "qa_paladin", level: 1, abilities: ["bash", "block"], items: {} }),
+    standHero(state, "ann", annAt, { classId: "paladin", level: 1, abilities: ["bash", "block"], items: {} }),
     { hp: 900, maxHp: 900 },
   );
-  const leader = enemy(state, "alpha", leaderAt).id;
+  const leader = enemy(state, "pack_leader", leaderAt).id;
   const pack = wolves.map((p) => enemy(state, "wolf", p).id);
   state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
   return { state, leader, pack };
@@ -67,7 +67,7 @@ describe("a Pack Leader's Howl", () => {
 
   it("is worth more to it the more allies it would stir from where it stands, and nothing with none in reach", () => {
     const { state, leader, pack } = setUp(at(9, 6), [at(9, 4), at(9, 8), at(2, 6)]);
-    const look = { state, enemy: unit(state, leader), mind: mindOf("alpha") };
+    const look = { state, enemy: unit(state, leader), mind: mindOf("pack_leader") };
     const worth = (from: HexPos) => behaviourOf(howl).value(look, from, howl, [unit(state, "ann")])?.worth ?? 0;
     const reached = (from: HexPos) => pack.filter((w) => hexDistance(unit(state, w).pos, from) <= 3).length;
     expect(reached(at(9, 6))).toBe(2);
@@ -152,7 +152,7 @@ describe("a Frenzy and an attack that does no harm", () => {
 describe("a spur on a hero", () => {
   it("works for whoever has it: a hero's ability that does harm has advantage, and spends a use", () => {
     let state = flatBoard({ rng: 4242, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
-    standHero(state, "ann", at(4, 4), { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+    standHero(state, "ann", at(4, 4), { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
     const foe = enemy(state, "bandit", at(5, 4), "g1", { hp: 500, maxHp: 500 });
     unit(state, "ann").conditions.push({ kind: "frenzied", rounds: 1, amount: 2 });
     state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });

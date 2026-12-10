@@ -244,7 +244,7 @@ export const HUT_TIERS: HutTier[] = [
 /**
  * Materials the market stall buys, and what it pays for each piece: what
  * islanders forage. The stall has no use for timber or ore, and gems go to
- * the lapidary (lapidary.ts).
+ * the chartmaker (chartmaker.ts).
  *
  * At 3 gold a piece, a healing potion's 3 herbs sell for 9 against the 28 the
  * apothecary asks for one ready-made, so making your own is the better use of

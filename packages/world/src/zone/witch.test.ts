@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { ENEMIES } from "../content";
 import { enemyTurn } from "./ai";
@@ -19,7 +19,7 @@ const strike = (name: string) => enemyStrikes("witch", 1).find((s) => s.name ===
 const hex = strike("Weakening Hex");
 const brew = strike("Witches' Brew");
 
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 /** Ann far off, a Hedge Witch at `witchAt` and a Dire Wolf at each of `wolves`, in a fight with the AI off. */
 function setUp(witchAt: HexPos, wolves: HexPos[] = [], annAt = at(5, 6)) {

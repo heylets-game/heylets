@@ -6,7 +6,7 @@
 // blows, blasts and bombs reach crates too (crates.ts).
 
 import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
-import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addUses, addShield, addStacks, inflict, attackContext, attackRoll, damage, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
@@ -1749,7 +1749,7 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       for (const u of own(e.range)) addCondition(ctx, u, "rallied", e.rounds, e.pct);
       return;
     case "hide":
-      for (const u of own(e.range)) addCondition(ctx, u, "invisible", e.rounds);
+      for (const u of own(e.range)) addCondition(ctx, u, "unseen", e.rounds);
       return;
     // Into the pack of whoever it is used on: the user's own, or an ally's.
     case "smuggle":

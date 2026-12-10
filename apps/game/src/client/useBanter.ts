@@ -7,7 +7,7 @@
 // turning them would fight the conversation's own turn).
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { BANTER_GAP_MS, BANTER_SLOT_MS, banterAt, banterPair, type BanterLine, type Gossip } from "@gantt-quest/world";
+import { BANTER_GAP_MS, BANTER_SLOT_MS, banterAt, banterPair, type BanterLine, type Gossip } from "@heylets/world";
 import { api } from "./api";
 import type { WorldRenderer } from "./render/WorldRenderer";
 

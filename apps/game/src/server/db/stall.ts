@@ -2,7 +2,7 @@
 // day's stock bought from it. (Furniture bought and sold there is with the
 // rest of what a hut costs, in spending.ts.)
 
-import { STALL_BUYS, carryProblem, itemCells, sellMaterialProblem, sellPrice, shopStock, type ResourceKind, type ShopEntry } from "@gantt-quest/world";
+import { STALL_BUYS, carryProblem, itemCells, sellMaterialProblem, sellPrice, shopStock, type ResourceKind, type ShopEntry } from "@heylets/world";
 import { getCharacter } from "./characters";
 import { carryState, keptAtHome, packHasRoomSql } from "./inventory";
 import { now, paidItemStatement, rowToItem, type InventoryRow } from "./rows";

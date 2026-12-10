@@ -3,7 +3,7 @@
 // second; a new list only when a hole has moved or turned, so nothing re-renders for nothing.
 
 import { useEffect, useState, type RefObject } from "react";
-import { fishingHoles, type FishingHole } from "@gantt-quest/world";
+import { fishingHoles, type FishingHole } from "@heylets/world";
 import type { WorldRenderer } from "./render/WorldRenderer";
 
 const LOOK_MS = 1000;

@@ -1,7 +1,7 @@
 // A kept fight as D1 holds it (migration 0076, combat_fights) and as it is read back: shared by the Worker
 // (server/metrics.ts) and the command line (scripts/metrics.ts), so it imports nothing a script cannot.
 
-import type { FightRecord } from "@gantt-quest/world";
+import type { FightRecord } from "@heylets/world";
 
 /** One fight as it is read back. */
 export interface FightRow {

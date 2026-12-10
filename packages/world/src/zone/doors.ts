@@ -16,7 +16,7 @@
 // anyone it could strike (ai.ts approach). The place is its own: it needs no
 // key and no roll, makes no noise, and leaves the party's ring alone.
 
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { BASE_HEIGHT, type Poi, type Tile } from "../map";
 import { saveRoll, type Ctx } from "./engine";
 import { covers, inFight, span } from "./geometry";

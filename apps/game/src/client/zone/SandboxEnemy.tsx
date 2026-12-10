@@ -5,7 +5,7 @@
 // What it does is what its own turn would do (world: strikes.ts, enemyAct).
 
 import { useState } from "react";
-import { ENEMY_DEV_MAX_TIER, MIN_ENEMY_TIER, rangeText, unitTier, strikeAim, unitStrike, type EnemyStrike, type Unit, type ZoneState } from "@gantt-quest/world";
+import { ENEMY_DEV_MAX_TIER, MIN_ENEMY_TIER, rangeText, unitTier, strikeAim, unitStrike, type EnemyStrike, type Unit, type ZoneState } from "@heylets/world";
 import type { HudSlot } from "../ui/Hud";
 import { abilityIcon } from "./actionIcons";
 import { setZoneDev, useZoneDev, type ZoneDevState } from "./zoneDev";

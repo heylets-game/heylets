@@ -4,7 +4,7 @@
 //
 // Kept on every deployment, as the bestiary is: a courtesy that never holds a fight up. Read only on a development one.
 
-import type { FightRecord } from "@gantt-quest/world";
+import type { FightRecord } from "@heylets/world";
 import { BUILD_COMMIT } from "virtual:build-commit";
 import { BUILD_ID } from "../build";
 import { fightFromRow, type FightRow, type FightRowSql } from "./metricsRow";

@@ -12,7 +12,7 @@
 // Both are written to D1 before the table's state is saved and before
 // anyone is told.
 
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import {
   CREW_MAX_PLAYERS,
   DICE_MAX_PLAYERS,
@@ -55,7 +55,7 @@ import {
   tideWins,
   type TideGame,
   type TideRequest,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import type { Env } from "./db";
 import { spendStatements } from "./db/spending";
 import { partyGold, shareCost, type Share } from "./purse";

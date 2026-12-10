@@ -10,7 +10,7 @@
 // Each finish carries what it is drawn with (`look`): the client paints the wallpaper and the floor from it
 // (render/groundArt.ts) and colours the roof, its shutters and the Lodge's pennant with it (render/places/huts.ts).
 
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import { DAWN, GAME_DAY_MS, harborSky, timeOfDay } from "./gameclock";
 import { makeRng, seedFromString } from "./rng";
 

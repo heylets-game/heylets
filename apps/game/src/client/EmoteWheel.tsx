@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { EMOTES, type Emote } from "@gantt-quest/world";
+import { EMOTES, type Emote } from "@heylets/world";
 import { PixelIcon } from "./PixelIcon";
 import "./emoteWheel.css";
 

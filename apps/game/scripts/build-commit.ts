@@ -87,7 +87,7 @@ function invalidate(server: ViteDevServer): void {
 export function buildCommit(): Plugin {
   let read: BuildCommit | null = null;
   return {
-    name: "gantt-quest:build-commit",
+    name: "heylets:build-commit",
     resolveId: (id) => (id === VIRTUAL ? RESOLVED : undefined),
     load(id) {
       if (id !== RESOLVED) return undefined;

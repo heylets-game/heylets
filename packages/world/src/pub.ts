@@ -9,7 +9,7 @@
 // what it does (its perks: gathering outings back, a few stat points until
 // the day turns) is listed on the board; nothing is carried away from the bar.
 
-import type { HexGrid, HexPos, Stats } from "@gantt-quest/core";
+import type { HexGrid, HexPos, Stats } from "@heylets/core";
 import type { CrewRequest, CrewView } from "./crew";
 import type { DiceRequest, DiceView } from "./dice";
 import type { ShoalsRequest, ShoalsView } from "./shoals";
@@ -142,7 +142,7 @@ export const PUB_MENU: PubItem[] = [
     name: "Sailor's Pie",
     price: 18,
     blurb: "Eaten slowly, with stories.",
-    perks: [{ kind: "stats", stats: { str: 1, int_stat: 1, vit: 1, agi: 1, dex: 1, wis: 1 } }, { kind: "outings", amount: 2 }],
+    perks: [{ kind: "stats", stats: { str: 1, int: 1, vit: 1, agi: 1, dex: 1, wis: 1 } }, { kind: "outings", amount: 2 }],
   },
 ];
 

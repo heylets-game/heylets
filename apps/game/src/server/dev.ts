@@ -8,7 +8,7 @@
 //
 // Each returns what it did, or a sentence saying why it did not.
 
-import { MAX_LEVEL, RARITIES, RESOURCE_KINDS, RESOURCE_LABEL, addedSlots, carryProblem, itemCells, itemOfRef, makeRng, toLevel, type ItemDef, type Rarity, type ResourceKind } from "@gantt-quest/world";
+import { MAX_LEVEL, RARITIES, RESOURCE_KINDS, RESOURCE_LABEL, addedSlots, carryProblem, itemCells, itemOfRef, makeRng, toLevel, type ItemDef, type Rarity, type ResourceKind } from "@heylets/world";
 import { carryState, getCharacter, insertItem, resourceStatements, type Env } from "./db";
 import { statsOf } from "./db/rows";
 
@@ -79,8 +79,8 @@ export async function seedLevel(db: D1Database, heroes: readonly string[], level
   await db.batch(
     done.map(({ c, next }) =>
       db
-        .prepare("UPDATE characters SET level = ?, xp = ?, str = ?, int_stat = ?, vit = ?, agi = ?, dex = ?, wis = ?, unspent_points = ? WHERE player_id = ? AND status = 'active'")
-        .bind(next.level, next.xp, next.stats.str, next.stats.int_stat, next.stats.vit, next.stats.agi, next.stats.dex, next.stats.wis, next.unspent, c.player_id),
+        .prepare("UPDATE characters SET level = ?, xp = ?, str = ?, int = ?, vit = ?, agi = ?, dex = ?, wis = ?, unspent_points = ? WHERE player_id = ? AND status = 'active'")
+        .bind(next.level, next.xp, next.stats.str, next.stats.int, next.stats.vit, next.stats.agi, next.stats.dex, next.stats.wis, next.unspent, c.player_id),
     ),
   );
   return { heroes: done.map(({ c, next }) => ({ id: c.player_id, name: c.name, level: next.level })) };

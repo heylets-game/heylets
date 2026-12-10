@@ -3,14 +3,14 @@
 // refuse is never shown, and an answer that differs from what was shown is settled by cutting the picture back.
 
 import { describe, expect, it } from "vitest";
-import { hexDistance, type HexPos } from "@gantt-quest/core";
-import { createZone, makeRng, standInHero, stepZone, zoneOptions, zoneView, type ZoneEvent, type ZoneState, type ZoneView } from "@gantt-quest/world";
+import { hexDistance, type HexPos } from "@heylets/core";
+import { createZone, makeRng, standInHero, stepZone, zoneOptions, zoneView, type ZoneEvent, type ZoneState, type ZoneView } from "@heylets/world";
 import { believe, foreseeWalk, giveUp, settle, standing, type Ahead, type WalkAhead } from "../src/client/zone/ahead";
 
 /** A generated meadow with wolves on it, Ann walked in, and the enemy told to hold still on its turns so hers come round. */
 function meadow(seed: string, options: Record<string, unknown> = {}): ZoneState {
   let state = createZone("TEST", seed, zoneOptions({ size: "small", biome: "meadow", groups: 2, kinds: ["wolf"], elevation: 1, obstacles: 2, clear: 3, party: 1, ...options }));
-  for (const action of [{ type: "join", hero: standInHero("qa_paladin", "ann", 1)! }, { type: "dev", by: "ann", dev: { op: "ai", off: true } }] as const) {
+  for (const action of [{ type: "join", hero: standInHero("paladin", "ann", 1)! }, { type: "dev", by: "ann", dev: { op: "ai", off: true } }] as const) {
     const step = stepZone(state, action);
     if (!step.ok) throw new Error(step.error);
     state = step.state;
@@ -121,7 +121,7 @@ describe("a walk shown ahead of the server", () => {
       expect(walked.slice(0, seen.path.length)).toEqual(seen.path);
     }
     // A friend standing there instead: the walk is shown onto their hex, and the server makes it.
-    const joined = stepZone(state, { type: "join", hero: standInHero("devops_mage", "bo", 1)! });
+    const joined = stepZone(state, { type: "join", hero: standInHero("mage", "bo", 1)! });
     if (!joined.ok) throw new Error(joined.error);
     state = joined.state;
     const bo = state.units.find((u) => u.id === "bo")!;

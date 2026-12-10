@@ -8,7 +8,7 @@
 // the scene draws, and none of them throws a shadow.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 
 /** The pub's game tables, by the id of their point of interest. */
 export const LAMP_TABLES = new Set(["dice", "shoals", "crew", "tide"]);

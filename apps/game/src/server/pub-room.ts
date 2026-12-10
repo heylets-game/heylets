@@ -9,7 +9,7 @@
 // people (and, via /bubble, what is said to and by the barkeep).
 
 import { DurableObject } from "cloudflare:workers";
-import { pubPath, pubRoom, type PubClientMessage, type PubServerMessage } from "@gantt-quest/world";
+import { pubPath, pubRoom, type PubClientMessage, type PubServerMessage } from "@heylets/world";
 import { crewFor, getCharacter, heroInitFor, type Env, type Player } from "./db";
 import { pubTables, type PubTable } from "./stake-table";
 import type { PubGame } from "./pub-scores";

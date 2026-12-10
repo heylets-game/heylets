@@ -4,7 +4,7 @@
 // limit is never sent.
 
 import type { Context } from "hono";
-import { PUB_MAX_TALK, TALK_PER_DAY, isTownsperson, type Townsperson } from "@gantt-quest/world";
+import { PUB_MAX_TALK, TALK_PER_DAY, isTownsperson, type Townsperson } from "@heylets/world";
 import { townsfolkReply } from "../ai";
 import { crewFor, getCharacter } from "../db";
 import { crewGossip } from "../gossip";

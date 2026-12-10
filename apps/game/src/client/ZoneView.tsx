@@ -28,7 +28,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { holdTap } from "./holdTap";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import {
   ABILITIES,
   ALERT_RANGE,
@@ -164,7 +164,7 @@ import {
   type ZoneView as ZoneViewState,
   type Lean,
   modName,
-  stoneName,
+  charterName,
   carriesLantern,
   FIELD_KINDS,
   GUARDED_CUT_PCT,
@@ -173,7 +173,7 @@ import {
   type GearTrait,
   helpOf,
   type GearPassive,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { api, type Me } from "./api";
 import { actAs, actingHero } from "./party";
 import { CrewRoster, type RosterMember } from "./CrewRoster";
@@ -598,7 +598,7 @@ function lootLine(item: LootSpot["loot"][string][number]): string {
     case "res": return `${item.n} ${label("resource", item.kind).toLowerCase()}`;
     case "use": return `${item.n === 1 ? (/^[aeiou]/i.test(THROWABLES[item.kind].name) ? "an" : "a") : item.n} ${THROWABLES[item.kind].name.toLowerCase()}${item.n === 1 ? "" : "s"}`;
     case "gear": return item.item.name;
-    case "stone": return `a ${stoneName(item.stone).toLowerCase()}${item.stone.length > 0 ? ` (${item.stone.map((id) => modName(id)).join(", ")})` : ""}`;
+    case "stone": return `a ${charterName(item.stone).toLowerCase()}${item.stone.length > 0 ? ` (${item.stone.map((id) => modName(id)).join(", ")})` : ""}`;
     case "blueprint": return "a blueprint";
     default: return item.grant.label;
   }
@@ -1172,8 +1172,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (ownHero(next, ev.id)) later(() => void refresh());
       } else if (ev.t === "seen") {
         const u = find(ev.id);
-        if (u) u.conditions = u.conditions.filter((c) => c.kind !== "invisible");
-        later(() => view?.floatOver(ev.id, "Seen!", CONDITION_INFO.invisible.color));
+        if (u) u.conditions = u.conditions.filter((c) => c.kind !== "unseen");
+        later(() => view?.floatOver(ev.id, "Seen!", CONDITION_INFO.unseen.color));
         say(`${name(ev.id)} gives themselves away.`);
       } else if (ev.t === "heavy") {
         // Something tried to move one bigger than a hex: it stays put, and says why.
@@ -1383,13 +1383,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             // Healing Aura) on the user, following them, for as long as the picture shows them carrying it.
             view?.bless(ev.id, null);
             const holder = ev.id;
-            const kind = look.kind === "beacon" ? "beacon" : "mending";
+            const kind = look.kind === "beacon" ? "beacon" : "healing_aura";
             const holding = () => !!shownNow.current?.units.find((u) => u.id === holder && u.hp > 0)?.conditions.some((c) => c.kind === kind);
             timers.current.push(
               setTimeout(() => {
                 fxs.ring(point(user.pos, 0.05), 3.4, look.color, 0.7);
                 if (look.kind === "beacon") fxs.beacon({ key: `beacon:${holder}`, follow: () => renderer.current?.unitHead(holder) ?? null, holding }, look.color);
-                else fxs.aura({ key: `mending:${holder}`, follow: () => renderer.current?.unitFeet(holder) ?? null, holding }, look.color);
+                else fxs.aura({ key: `healing_aura:${holder}`, follow: () => renderer.current?.unitFeet(holder) ?? null, holding }, look.color);
               }, 260),
             );
           } else if (look.kind === "bolster") {
@@ -1554,12 +1554,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           } else if (look.kind === "ring") {
             // Struck all round (a song, played): the ring goes out as the blow lands.
             const ring = () => fxs.ring(point(user.pos, 0.05), foeMove ? 3.6 : covered.length > 6 ? 3.6 : 1.9, look.color);
-            if (view) view.burst(ev.id, ev.name, ["int_stat", "wis"].includes(ABILITIES[ev.what]?.stat ?? ""), thenOn(ring));
+            if (view) view.burst(ev.id, ev.name, ["int", "wis"].includes(ABILITIES[ev.what]?.stat ?? ""), thenOn(ring));
             else ring();
           } else if (look.kind === "bless") {
             // A guard is braced behind; a heal or a blessing is played or cast, toward whoever it is for.
             const whom = ev.target && ev.target !== ev.id ? find(ev.target) : null;
-            if (ev.what === "block" || ev.what === "raise_guard" || ev.what === "stand_strong" || ev.what === "against_the_waves") view?.brace(ev.id);
+            if (ev.what === "block" || ev.what === "against_the_waves" || ev.what === "stand_strong" || ev.what === "endure") view?.brace(ev.id);
             else view?.bless(ev.id, whom ? point(whom.pos) : null);
             // A heal shows as it lands (see heal). Anything else shows on whoever it is for as the gesture ends:
             // a guard as a ward round them, a slip out of sight as smoke, a call as water where it is called to.
@@ -1569,8 +1569,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               setTimeout(() => {
                 if (GUARDS.has(ev.what)) {
                   fxs.ward(on, look.color);
-                  // Against the Waves (the axe, id raise_guard): the sea breaking on them.
-                  if (ev.what === "raise_guard") fxs.breaker(on, look.color);
+                  // Against the Waves (the axe, id against_the_waves): the sea breaking on them.
+                  if (ev.what === "against_the_waves") fxs.breaker(on, look.color);
                 }
                 else if (ev.what === "sneak") {
                   // Everyone it hides goes in smoke: the user, and every ally beside them.
@@ -2045,7 +2045,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           ...(ev.torches ? [ev.torches === 1 ? "a torch" : `${ev.torches} torches`] : []),
           ...(ev.blueprint ? ["a blueprint"] : []),
           ...(ev.furnishing ? [ev.furnishing] : []),
-          ...(ev.stone ? [`a ${stoneName(ev.stone).toLowerCase()} (${ev.stone.map((id) => modName(id)).join(", ")}) for the crew's case`] : []),
+          ...(ev.stone ? [`a ${charterName(ev.stone).toLowerCase()} (${ev.stone.map((id) => modName(id)).join(", ")}) for the crew's case`] : []),
         ];
         // A crate pays no XP: only what was in it is told.
         if (ev.xp > 0) say(`${name(ev.id)} earns ${ev.xp} XP${found.length > 0 ? ` and takes ${found.join(", ")}` : ""}.`);
@@ -2060,7 +2060,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           ...(ev.torches ? [{ text: ev.torches === 1 ? "+1 torch" : `+${ev.torches} torches`, color: "#ffb070" }] : []),
           ...(ev.blueprint ? [{ text: "+a blueprint", color: "#9fd8ff" }] : []),
           ...(ev.furnishing ? [{ text: `+${ev.furnishing}`, color: "#9fd8ff" }] : []),
-          ...(ev.stone ? [{ text: `+${stoneName(ev.stone)}`, color: "#7fd0ff" }] : []),
+          ...(ev.stone ? [{ text: `+${charterName(ev.stone)}`, color: "#7fd0ff" }] : []),
         ];
         if (pops.length > 0) later(() => view?.pickups(ev.id, pops));
         // Your own level, XP and materials as the server now has them (the hero acted as: the others are read on switching to them).
@@ -2490,7 +2490,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // What lies round the land: the sea, or a void it floats over.
       backdrop: (state.scene?.backdrop as BackdropKind | undefined) ?? "sea",
       // A lit torch is held in the off hand, where a shield would be.
-      heroes: picture.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: u.kind, pos: shownAt.get(u.id) ?? u.pos, name: u.name, outfit: u.torch ? { ...u.outfit, off_hand: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u), down: u.down, ...(u.summon ? { fleeting: true } : {}), prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "invisible"), active: turn(u.id) })),
+      heroes: picture.units.filter((u) => u.side === "hero").map((u) => ({ id: u.id, classId: u.kind, pos: shownAt.get(u.id) ?? u.pos, name: u.name, outfit: u.torch ? { ...u.outfit, off_hand: TORCH_IN_HAND } : u.outfit, torch: !!u.torch || u.conditions.some((c) => c.kind === "beacon") || carriesLantern(u), effects: badgesOf(u), level: u.level, hp: u.hp, maxHp: u.maxHp, shield: shieldOf(u), down: u.down, ...(u.summon ? { fleeting: true } : {}), prone: u.conditions.some((c) => c.kind === "prone"), unseen: u.conditions.some((c) => c.kind === "unseen"), active: turn(u.id) })),
       // What the dark hides is not drawn: out of a fight the server does not even send it.
       // The fallen lie where they fell, to be searched (the picture's own, while it still has them, are drawn over these).
       // One lost to a pit is not drawn at all.
@@ -2747,7 +2747,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (u.down) continue;
       const song = shantyOf(u);
       if (song) out.push({ hexes: zoneBlast(state.map, u.pos, shantyRadius(song)), color: CONDITION_INFO[song.kind].color, line: 0.6, dashed: true });
-      for (const kind of ["beacon", "mending"] as const) if (u.conditions.some((c) => c.kind === kind)) out.push({ hexes: zoneBlast(state.map, u.pos, AURAS.range), color: CONDITION_INFO[kind].color, line: 0.6, dashed: true });
+      for (const kind of ["beacon", "healing_aura"] as const) if (u.conditions.some((c) => c.kind === kind)) out.push({ hexes: zoneBlast(state.map, u.pos, AURAS.range), color: CONDITION_INFO[kind].color, line: 0.6, dashed: true });
       // A field (a Slowing Field, a Blizzard Aura): as far as it reaches from any of its bearer's hexes.
       for (const kind of FIELD_KINDS) {
         const field = u.conditions.find((c) => c.kind === kind)?.amount;

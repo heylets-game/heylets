@@ -3,7 +3,7 @@
 // The client uses the same functions to draw ranges, so what is lit up is
 // exactly what the server will allow.
 
-import { hexDistance, hexNeighbors, inBounds, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, hexNeighbors, inBounds, posKey, type HexPos } from "@heylets/core";
 import { MOVE_COST, tileAt, tilesByKey, type Tile, type WorldMap } from "../map";
 import { crateAt } from "./crates";
 import { ENEMY_KIT, gripping, holdsShip } from "./kit";

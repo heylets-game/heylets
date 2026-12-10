@@ -16,7 +16,7 @@ import {
   wishGift,
   wishProblem,
   type WellGift,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { consumablesOf } from "./consumables";
 import { carryState, getCharacter, payStatements } from "./db";
 import { canOf } from "./garden";

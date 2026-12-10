@@ -17,7 +17,7 @@
 // have. The server holds the state: `gatherView` is what a client may see,
 // and leaves out the seed, the RNG and anything still hidden.
 
-import type { HexPos, StatKey } from "@gantt-quest/core";
+import type { HexPos, StatKey } from "@heylets/core";
 import { rollCheck, statPct, MAX_PCT, MIN_PCT, type CheckResult } from "./check";
 import type { ResourceKind, Resources } from "./hut";
 import { makeRng, type Rng } from "./rng";

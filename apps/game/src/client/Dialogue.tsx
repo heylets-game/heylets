@@ -3,7 +3,7 @@
 // It sits along the bottom of the screen, and the view frames the two of you in what it leaves clear.
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
-import type { TalkChoice } from "@gantt-quest/world";
+import type { TalkChoice } from "@heylets/world";
 import { uiZoom } from "./uiScale";
 import "./dialogue.css";
 

@@ -6,7 +6,7 @@
 // when. Every kind's full list is on the Record Board at the bar.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { FISH, formatLength, formatWeight } from "@gantt-quest/world";
+import { FISH, formatLength, formatWeight } from "@heylets/world";
 import { RELEASES, releaseTitle, unseenCount, type Release } from "../../releases";
 import { api, type PubWall } from "../api";
 import { catchIcon } from "../render/catchArt";

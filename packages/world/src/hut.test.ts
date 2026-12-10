@@ -166,7 +166,7 @@ describe("the resource bin on a new plot", () => {
 });
 
 describe("selling foraged goods to the stall", () => {
-  it("buys herbs and mushrooms only, whole amounts the seller holds, and sends gems to the Lapidary", () => {
+  it("buys herbs and mushrooms only, whole amounts the seller holds, and sends gems to the Chartmaker", () => {
     expect(Object.keys(STALL_BUYS).sort()).toEqual(["herbs", "mushrooms"]);
     const have = { herbs: 4, mushrooms: 1, wood: 9, gem: 2, iron: 3 };
     expect(sellMaterialProblem("gem", 2, have)).toMatch(/Charter & Trade/);
@@ -179,7 +179,7 @@ describe("selling foraged goods to the stall", () => {
     for (const bad of [0, -1, 1.5, "2", null]) expect(sellMaterialProblem("herbs", bad, have)).toMatch(/at least one/);
   });
 
-  it("sells gems to the lapidary: whole amounts the seller holds", () => {
+  it("sells gems to the chartmaker: whole amounts the seller holds", () => {
     expect(GEM_PRICE).toBeGreaterThan(0);
     expect(sellGemsProblem(2, { gem: 2 })).toBeNull();
     expect(sellGemsProblem(3, { gem: 2 })).toMatch(/only have 2 gems/);

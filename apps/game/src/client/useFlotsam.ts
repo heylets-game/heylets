@@ -4,7 +4,7 @@
 // at once when somebody takes a piece (`gone`). Looked at every second; a new list only when it has changed.
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { FLOTSAM_TIDE_MS, JUNK, flotsamAt, type Flotsam } from "@gantt-quest/world";
+import { FLOTSAM_TIDE_MS, JUNK, flotsamAt, type Flotsam } from "@heylets/world";
 import { api } from "./api";
 import type { WorldRenderer } from "./render/WorldRenderer";
 

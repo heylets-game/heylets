@@ -6,7 +6,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { makeRng, outfitKey, outfitOf, weaponItem, type ItemDef, type Outfit } from "@gantt-quest/world";
+import { makeRng, outfitKey, outfitOf, weaponItem, type ItemDef, type Outfit } from "@heylets/world";
 import { equipItem, getInventory, insertItem, setGearHidden, unequipItem } from "../src/server/db";
 import { LOOK_HOLD_MS, lookToDraw, wornAhead, type LookAhead, type WearChange } from "../src/client/wearAhead";
 import { addHero, openDb } from "./d1";
@@ -20,7 +20,7 @@ const state = (rows: { id: number; equipped: number; hidden?: number }[]) => row
 
 beforeEach(async () => {
   ({ sql, db } = openDb());
-  addHero(sql, { id: "ann", name: "Ann", level: 3, str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4 });
+  addHero(sql, { id: "ann", name: "Ann", level: 3, str: 9, int: 4, vit: 9, agi: 4, dex: 4 });
   // Two helms (one worn, and hidden), two pairs of boots (neither worn), a coat (worn), and a helm of a tier too high for her.
   for (const [item, worn] of [[piece("hat", "helmet"), true], [piece("helm", "helmet"), false], [piece("shoes", "boots"), false], [piece("seaboots", "boots"), false], [piece("coat", "body"), true], [piece("crown", "helmet", { tier: 9 }), false]] as const) {
     await insertItem(db, "ann", item, worn).run();

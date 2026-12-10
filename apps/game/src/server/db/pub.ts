@@ -1,6 +1,6 @@
 // The pub's menu in D1: ordering a meal.
 
-import { gatherDay, mealOutings, pubItem } from "@gantt-quest/world";
+import { gatherDay, mealOutings, pubItem } from "@heylets/world";
 import { payStatements } from "./spending";
 
 // ---------- the pub ----------

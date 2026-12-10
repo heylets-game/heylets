@@ -3,7 +3,7 @@ import { rangeFor } from "./rules";
 // (gearstats.ts TRAITS; hooked into surfaces.ts, geometry.ts, combat.ts, engine.ts and zone.ts).
 
 import { describe, expect, it } from "vitest";
-import { posKey, type HexPos } from "@gantt-quest/core";
+import { posKey, type HexPos } from "@heylets/core";
 import { at, fails, flatBoard, has, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { ENEMIES } from "../content";
 import { BLINK_AP, rollTrait, traitStrength, traitsFrom, type Traits } from "../gearstats";
@@ -23,7 +23,7 @@ const board = (edit: (t: Tile) => void = () => {}): ZoneState => flatBoard({ rng
 
 /** Ann, a Paladin, in what gives these powers. */
 const ann = (state: ZoneState, pos: HexPos, traits: Traits = {}): Unit => {
-  const u = standHero(state, "ann", pos, { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} });
+  const u = standHero(state, "ann", pos, { classId: "paladin", level: 1, abilities: ["bash"], items: {} });
   if (Object.keys(traits).length > 0) u.traits = traits;
   return u;
 };
@@ -105,7 +105,7 @@ describe("Ice Cleats (sure-footed)", () => {
 describe("Springheel Boots (long jump)", () => {
   it("jump farther, for 1 AP less", () => {
     let state = board();
-    ann(state, at(4, 6), { long_jump: 1 });
+    ann(state, at(4, 6), { spring_heels: 1 });
     foe(state, at(14, 6));
     state = fight(state);
     const far = at(4 + JUMP_RANGE + 1, 6);
@@ -199,7 +199,7 @@ describe("Courier's Shoes (swift) and Windrunner Leggings (fleet)", () => {
 
   it("fleet: free hexes at the start of a turn, and no Slowing", () => {
     let state = board();
-    ann(state, at(4, 6), { fleet: 2 });
+    ann(state, at(4, 6), { freedom_of_movement: 2 });
     foe(state, at(14, 2));
     state = fight(state);
     expect(state.encounter!.budgets.ann.move).toBe(2);

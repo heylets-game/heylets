@@ -28,7 +28,7 @@
 // shows as a blow lands (ZoneView's `roll`), so it stands in that card's place.
 
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { WEAK_SHARE, rangeText, swingsOf, type LandedBy, type Roll, type RollMod, type Rolled, type Swing } from "@gantt-quest/world";
+import { WEAK_SHARE, rangeText, swingsOf, type LandedBy, type Roll, type RollMod, type Rolled, type Swing } from "@heylets/world";
 import { ChatInput } from "../ChatInput";
 import "./fight.css";
 

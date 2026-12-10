@@ -7,7 +7,7 @@
 // every browser in a crew sees the same regular in the same place, walking the same way. A day's routes are worked
 // out once and kept.
 
-import { hexNeighbors, type HexPos } from "@gantt-quest/core";
+import { hexNeighbors, type HexPos } from "@heylets/core";
 import { DAWN, DUSK, GAME_DAY_MS } from "./gameclock";
 import { gatherDay } from "./gather";
 import { HARBOR_BOARD, HARBOR_BRIDGE, HARBOR_GATHER, HARBOR_LIGHTHOUSE, HARBOR_PIERS, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WELL, HARBOR_WORKS, generateHarbor, harborPath } from "./harbor";

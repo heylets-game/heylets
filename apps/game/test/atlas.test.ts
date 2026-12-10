@@ -3,11 +3,11 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { ATLAS_HOME, GEM_PRICE, PLAIN_STONE_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsStone, rerollCost, stoneItem, temperCost, type ZoneMod, type ZoneOptions, atlasPassage, atlasWay, createZone } from "@gantt-quest/world";
+import { ATLAS_HOME, GEM_PRICE, PLAIN_CHARTER_COST, STACK_MAX, TOWN_TABS_MAX, TOWN_TAB_CELLS, atlasNodeById, attuneCost, modsOf, nodePlace, townTabCost, needsCharter, rerollCost, charterItem, temperCost, type ZoneMod, type ZoneOptions, atlasPassage, atlasWay, createZone } from "@heylets/world";
 import { abandonMap, atlasSeed, chartFor, clearNode, devClearNode, devResetChart, enterProblem, makeLandfall, openNode, scoutNode } from "../src/server/atlas";
 import { applyZoneGrant, carryState, sellMaterial } from "../src/server/db";
-import { sellGems } from "../src/server/lapidary";
-import { attuneStone, cutStone, fuseStones, gainStone, lodestonesOf, rerollStone, temperStone } from "../src/server/lodestones";
+import { sellGems } from "../src/server/chartmaker";
+import { attuneCharter, cutCharter, fuseCharters, gainCharter, chartersOf, rerollCharter, temperCharter } from "../src/server/charters";
 import { chestBuyTab, chestColorTab, chestFor, chestMoveTab, chestPutGear, chestPutStack, chestRenameTab, chestTakeGear, chestTakeStack } from "../src/server/townchest";
 import { CAVE_IDLE_MS, getZoneRow, saveZoneStatement, setPresence } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
@@ -39,12 +39,12 @@ const barred = (crew = CREW) => {
   throw new Error("no barred place on this chart");
 };
 const states = async (crew = CREW) => new Map((await chartFor(db, crew)).nodes.map((n) => [n.id, n.state]));
-/** Put a lodestone in someone's pack: a plain one, or one that carries these. */
+/** Put a charter in someone's pack: a plain one, or one that carries these. */
 const give = (who: string, stone: ZoneMod[] = []) =>
-  sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?, ?, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").run(who, stoneItem(stone));
-/** Set out for a place, with a plain lodestone in its slot where it needs one. */
+  sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES (?, ?, 1) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").run(who, charterItem(stone));
+/** Set out for a place, with a plain charter in its slot where it needs one. */
 const went = async (node: unknown, crew = CREW, by = "ann", party = 2) => {
-  const needs = needsStone(atlasNodeById(atlasSeed(crew), node)!);
+  const needs = needsCharter(atlasNodeById(atlasSeed(crew), node)!);
   if (needs) give(by);
   const res = await openNode(db, crew, by, node, party, needs ? "" : undefined);
   if ("error" in res) throw new Error(res.error);
@@ -174,7 +174,7 @@ describe("scouting a place before a muster is called for it", () => {
     expect(everything()).toBe(before);
     expect(sql.prepare("SELECT COUNT(*) AS n FROM zones").get()).toEqual({ n: 0 });
     expect(sql.prepare("SELECT COUNT(*) AS n FROM atlas_nodes").get()).toEqual({ n: 0 });
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: ["hardy"], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: ["hardy"], qty: 1 }]);
     // Every landfall beside the Harbor can be scouted, and each is its own place.
     const all = await Promise.all(home().links.map((id) => scoutNode(db, CREW, id)));
     expect(all).toEqual(home().links.map((id) => placeOf(id)));
@@ -196,7 +196,7 @@ describe("scouting a place before a muster is called for it", () => {
     await clearNode(db, CREW, node);
     expect(await refused(node)).toMatchObject({ status: 409, error: expect.stringMatching(/cleared already/) });
     expect(await refused(node, "")).toMatchObject({ status: 409, error: expect.stringMatching(/cleared already/) });
-    // Beyond it a route now runs, and the place needs a lodestone in its slot.
+    // Beyond it a route now runs, and the place needs a charter in its slot.
     expect(await refused(far)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a charter/) });
     expect(await refused(far, null)).toMatchObject({ status: 409, error: expect.stringMatching(/needs a charter/) });
     expect(await refused(far, "rainy")).toMatchObject({ status: 400, error: "That is no charter." });
@@ -303,25 +303,25 @@ describe("abandoning a map", () => {
   });
 });
 
-describe("lodestones", () => {
+describe("charters", () => {
   it("are a hero's own, in the pack: each kind counted, the ones that carry most first", async () => {
     give("ann", ["hardy"]);
     give("ann", ["hardy"]);
     give("ann");
     give("ann", ["tangled", "savage"]);
-    await gainStone(db, "bo", ["swift"]).run();
-    // Something else in the pack is no lodestone.
+    await gainCharter(db, "bo", ["swift"]).run();
+    // Something else in the pack is no charter.
     sql.prepare("INSERT INTO consumables (player_id, kind, qty) VALUES ('ann', 'healing', 3)").run();
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: ["tangled", "savage"], qty: 1 }, { stone: ["hardy"], qty: 2 }, { stone: [], qty: 1 }]);
-    expect(await lodestonesOf(db, "bo")).toEqual([{ stone: ["swift"], qty: 1 }]);
-    expect(await lodestonesOf(db, "cy")).toEqual([]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: ["tangled", "savage"], qty: 1 }, { stone: ["hardy"], qty: 2 }, { stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "bo")).toEqual([{ stone: ["swift"], qty: 1 }]);
+    expect(await chartersOf(db, "cy")).toEqual([]);
   });
 
   it("one found in a bounty goes into the pack of the hero who found it", async () => {
     await applyZoneGrant(db, "ann", { xp: 5, resources: {}, stone: ["fouled", "swift"] });
     await applyZoneGrant(db, "ann", { xp: 5, resources: {}, stone: "nonsense" });
     await applyZoneGrant(db, "ann", { xp: 5, resources: {} });
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: ["fouled", "swift"], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: ["fouled", "swift"], qty: 1 }]);
   });
 
   it("must be in a place's slot to set out for it, anywhere but beside the Harbor, and is spent from the pack of whoever sets out", async () => {
@@ -337,14 +337,14 @@ describe("lodestones", () => {
     give("bo");
     // Bo's stone is not Ann's.
     expect(await openNode(db, CREW, "ann", far, 2, "")).toMatchObject({ status: 409 });
-    expect(await lodestonesOf(db, "bo")).toEqual([{ stone: [], qty: 1 }]);
+    expect(await chartersOf(db, "bo")).toEqual([{ stone: [], qty: 1 }]);
     const a = await openNode(db, CREW, "bo", far, 2, "");
     expect(a).toMatchObject({ fresh: true });
-    expect(await lodestonesOf(db, "bo")).toEqual([]);
+    expect(await chartersOf(db, "bo")).toEqual([]);
     // Whoever follows joins the same map, and spends nothing, whatever they hold out.
     give("ann", ["hardy"]);
     expect(await openNode(db, CREW, "ann", far, 2, "hardy")).toEqual({ code: (a as { code: string }).code, fresh: false });
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: ["hardy"], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: ["hardy"], qty: 1 }]);
     // A plain stone adds nothing to the map, and the chart says one is in the slot.
     expect((JSON.parse((await getZoneRow(db, (a as { code: string }).code))!.options_json) as ZoneOptions).mods ?? []).toEqual(atlasNodeById(atlasSeed(CREW), far)!.mods);
     expect((await chartFor(db, CREW)).nodes.find((n) => n.id === far)).toMatchObject({ state: "open", stone: [] });
@@ -359,7 +359,7 @@ describe("lodestones", () => {
     if ("error" in a) throw new Error(a.error);
     expect((JSON.parse((await getZoneRow(db, a.code))!.options_json) as ZoneOptions).mods).toEqual(["hardy", "numerous"]);
     expect((await chartFor(db, CREW)).nodes.find((n) => n.id === node)).toMatchObject({ zone: a.code, stone: ["hardy", "numerous"] });
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: ["hardy", "numerous"], qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: ["hardy", "numerous"], qty: 1 }]);
     // Left alone too long, the map is gone and so is the stone that made it: the next is made plain.
     sql.prepare("UPDATE zones SET updated_at = ? WHERE code = ?").run(Date.now() - CAVE_IDLE_MS - 1000, a.code);
     expect((await chartFor(db, CREW)).nodes.find((n) => n.id === node)!.stone).toBeUndefined();
@@ -370,14 +370,14 @@ describe("lodestones", () => {
   });
 
   it("a blank one can be drawn up from fur and wood, and not without them", async () => {
-    expect(await cutStone(db, "ann")).toMatch(/fur and wood/);
-    for (const [kind, qty] of Object.entries(PLAIN_STONE_COST)) sql.prepare("INSERT INTO resources (player_id, kind, qty) VALUES ('ann', ?, ?)").run(kind, qty! * 2 + 1);
-    expect(await cutStone(db, "ann")).toBeNull();
-    expect(await cutStone(db, "ann")).toBeNull();
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: [], qty: 2 }]);
+    expect(await cutCharter(db, "ann")).toMatch(/fur and wood/);
+    for (const [kind, qty] of Object.entries(PLAIN_CHARTER_COST)) sql.prepare("INSERT INTO resources (player_id, kind, qty) VALUES ('ann', ?, ?)").run(kind, qty! * 2 + 1);
+    expect(await cutCharter(db, "ann")).toBeNull();
+    expect(await cutCharter(db, "ann")).toBeNull();
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 2 }]);
     // What was left is not enough for a third.
-    expect(await cutStone(db, "ann")).toMatch(/fur and wood/);
-    expect(sql.prepare("SELECT kind, qty FROM resources WHERE player_id = 'ann' ORDER BY kind").all()).toEqual(Object.keys(PLAIN_STONE_COST).sort().map((kind) => ({ kind, qty: 1 })));
+    expect(await cutCharter(db, "ann")).toMatch(/fur and wood/);
+    expect(sql.prepare("SELECT kind, qty FROM resources WHERE player_id = 'ann' ORDER BY kind").all()).toEqual(Object.keys(PLAIN_CHARTER_COST).sort().map((kind) => ({ kind, qty: 1 })));
   });
 });
 
@@ -396,9 +396,9 @@ describe("the town chest", () => {
   const pack = (who: string) => (sql.prepare("SELECT name FROM inventory WHERE player_id = ? ORDER BY id").all(who) as { name: string }[]).map((r) => r.name);
   const gold = (who: string) => (sql.prepare("SELECT gold FROM characters WHERE player_id = ?").get(who) as { gold: number }).gold;
 
-  it("starts with a chest, a tab for materials and one for lodestones, all empty, and makes them once", async () => {
+  it("starts with a chest, a tab for materials and one for charters, all empty, and makes them once", async () => {
     const chest = await chestFor(db, CREW);
-    expect(chest.tabs.map((t) => [t.name, t.kind])).toEqual([["Chest", "general"], ["Materials", "materials"], ["Charters", "lodestones"]]);
+    expect(chest.tabs.map((t) => [t.name, t.kind])).toEqual([["Chest", "general"], ["Materials", "materials"], ["Charters", "charters"]]);
     expect(chest.tabs.every((t) => t.gear.length === 0 && t.stacks.length === 0)).toBe(true);
     expect(chest.nextTab).toBe(townTabCost(1));
     expect((await chestFor(db, CREW)).tabs.map((t) => t.id)).toEqual(chest.tabs.map((t) => t.id));
@@ -484,32 +484,32 @@ describe("the town chest", () => {
     hand("ann", "wood", 30);
     give("ann", ["hardy"]);
     give("ann", ["hardy"]);
-    const [chest, materials, stones] = [await tabOf("general"), await tabOf("materials"), await tabOf("lodestones")];
+    const [chest, materials, stones] = [await tabOf("general"), await tabOf("materials"), await tabOf("charters")];
     expect(await chestPutStack(db, CREW, "ann", materials.id, "wood", 20)).toBeNull();
-    expect(await chestPutStack(db, CREW, "ann", stones.id, stoneItem(["hardy"]), 1)).toBeNull();
+    expect(await chestPutStack(db, CREW, "ann", stones.id, charterItem(["hardy"]), 1)).toBeNull();
     // A general tab takes either.
     expect(await chestPutStack(db, CREW, "ann", chest.id, "wood", 4)).toBeNull();
-    expect(await chestPutStack(db, CREW, "ann", chest.id, stoneItem(["hardy"]), 1)).toBeNull();
+    expect(await chestPutStack(db, CREW, "ann", chest.id, charterItem(["hardy"]), 1)).toBeNull();
     expect(mats("ann")).toEqual({ wood: 6 });
-    expect(await lodestonesOf(db, "ann")).toEqual([]);
+    expect(await chartersOf(db, "ann")).toEqual([]);
     expect((await tabOf("materials")).stacks).toEqual([{ kind: "wood", qty: 20 }]);
-    expect((await tabOf("lodestones")).stacks).toEqual([{ kind: "lodestone:hardy", qty: 1 }]);
-    expect((await tabOf("general")).stacks).toEqual([{ kind: "lodestone:hardy", qty: 1 }, { kind: "wood", qty: 4 }]);
+    expect((await tabOf("charters")).stacks).toEqual([{ kind: "charter:hardy", qty: 1 }]);
+    expect((await tabOf("general")).stacks).toEqual([{ kind: "charter:hardy", qty: 1 }, { kind: "wood", qty: 4 }]);
     // Bo takes some out.
     expect(await chestTakeStack(db, CREW, "bo", materials.id, "wood", 15)).toBeNull();
-    expect(await chestTakeStack(db, CREW, "bo", chest.id, "lodestone:hardy", 1)).toBeNull();
+    expect(await chestTakeStack(db, CREW, "bo", chest.id, "charter:hardy", 1)).toBeNull();
     expect(mats("bo")).toEqual({ wood: 15 });
-    expect(await lodestonesOf(db, "bo")).toEqual([{ stone: ["hardy"], qty: 1 }]);
+    expect(await chartersOf(db, "bo")).toEqual([{ stone: ["hardy"], qty: 1 }]);
     expect((await tabOf("materials")).stacks).toEqual([{ kind: "wood", qty: 5 }]);
     expect((await tabOf("general")).stacks).toEqual([{ kind: "wood", qty: 4 }]);
   });
 
   it("gives nothing that is not there, and takes nothing that is not carried or does not belong", async () => {
     hand("ann", "wood", 5);
-    const [materials, stones] = [await tabOf("materials"), await tabOf("lodestones")];
+    const [materials, stones] = [await tabOf("materials"), await tabOf("charters")];
     expect(await chestPutStack(db, CREW, "ann", materials.id, "wood", 6)).toMatch(/no longer carry/);
     expect(await chestPutStack(db, CREW, "ann", stones.id, "wood", 1)).toMatch(/does not belong/);
-    expect(await chestPutStack(db, CREW, "ann", materials.id, "lodestone", 1)).toMatch(/does not belong/);
+    expect(await chestPutStack(db, CREW, "ann", materials.id, "charter", 1)).toMatch(/does not belong/);
     expect(await chestPutStack(db, CREW, "ann", 99999, "wood", 1)).toMatch(/no such tab/);
     expect(await chestPutStack(db, CREW, "ann", materials.id, "wood", 0)).toMatch(/not an amount/);
     expect(await chestPutStack(db, CREW, "ann", materials.id, "wood", 5)).toBeNull();
@@ -538,7 +538,7 @@ describe("the town chest", () => {
     sql.prepare("UPDATE characters SET gold = ? WHERE player_id = 'bo'").run(cost + townTabCost(2) - 1);
     expect(await chestBuyTab(db, CREW, "bo", "  Spare   gear ")).toBeNull();
     const chest = await chestFor(db, CREW);
-    expect(chest.tabs.map((t) => [t.name, t.kind])).toEqual([["Chest", "general"], ["Materials", "materials"], ["Charters", "lodestones"], ["Spare gear", "general"]]);
+    expect(chest.tabs.map((t) => [t.name, t.kind])).toEqual([["Chest", "general"], ["Materials", "materials"], ["Charters", "charters"], ["Spare gear", "general"]]);
     expect(chest.nextTab).toBe(townTabCost(2));
     expect(townTabCost(2)).toBeGreaterThan(cost);
     expect(gold("bo")).toBe(townTabCost(2) - 1);
@@ -558,22 +558,22 @@ describe("the town chest", () => {
   });
 
   it("lets anyone in the crew name a tab again, and nobody else", async () => {
-    const stones = await tabOf("lodestones");
+    const stones = await tabOf("charters");
     expect(await chestRenameTab(db, CREW, stones.id, "  Keys to the   sea ")).toBeNull();
-    expect((await tabOf("lodestones")).name).toBe("Keys to the sea");
+    expect((await tabOf("charters")).name).toBe("Keys to the sea");
     expect(await chestRenameTab(db, CREW, stones.id, "   ")).toMatch(/needs a name/);
     expect(await chestRenameTab(db, OTHER, stones.id, "Ours")).toMatch(/no such tab/);
-    expect((await tabOf("lodestones")).name).toBe("Keys to the sea");
+    expect((await tabOf("charters")).name).toBe("Keys to the sea");
   });
 
   it("lets the crew colour a tab, and move the tabs about", async () => {
     const [chest, materials, stones] = (await chestFor(db, CREW)).tabs;
     expect(chest.color).toBeNull();
     expect(await chestColorTab(db, CREW, stones.id, "teal")).toBeNull();
-    expect((await tabOf("lodestones")).color).toBe("teal");
+    expect((await tabOf("charters")).color).toBe("teal");
     // Not a colour there is: the tab goes back to having none. Nor another crew's tab.
     expect(await chestColorTab(db, CREW, stones.id, "#ff0000")).toBeNull();
-    expect((await tabOf("lodestones")).color).toBeNull();
+    expect((await tabOf("charters")).color).toBeNull();
     expect(await chestColorTab(db, OTHER, stones.id, "red")).toMatch(/no such tab/);
     const order = async (crew = CREW) => (await chestFor(db, crew)).tabs.map((t) => t.id);
     expect(await chestMoveTab(db, CREW, stones.id, 0)).toBeNull();
@@ -597,10 +597,10 @@ describe("the town chest", () => {
   });
 });
 
-describe("the Lapidary: the lodestone bench, and gems", () => {
+describe("the Chartmaker: the charter bench, and gems", () => {
   const gold = (who: string) => (sql.prepare("SELECT gold FROM characters WHERE player_id = ?").get(who) as { gold: number }).gold;
   const hand = (who: string, kind: string, qty: number) => sql.prepare("INSERT INTO resources (player_id, kind, qty) VALUES (?, ?, ?) ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + excluded.qty").run(who, kind, qty);
-  const count = async (who: string) => (await lodestonesOf(db, who)).reduce((n, h) => n + h.qty, 0);
+  const count = async (who: string) => (await chartersOf(db, who)).reduce((n, h) => n + h.qty, 0);
 
   it("buys gems for gold, only the ones held, and the market stall no longer does", async () => {
     const gems = () => (sql.prepare("SELECT qty FROM resources WHERE player_id = 'ann' AND kind = 'gem'").get() as { qty: number } | undefined)?.qty ?? 0;
@@ -626,34 +626,34 @@ describe("the Lapidary: the lodestone bench, and gems", () => {
 
   it("fuses three stones that carry the same into one that carries one more, and uses the three up", async () => {
     for (let i = 0; i < 3; i++) give("ann");
-    const plain = await fuseStones(db, "ann", ["", "", ""]);
+    const plain = await fuseCharters(db, "ann", ["", "", ""]);
     if (typeof plain === "string") throw new Error(plain);
     expect(plain.made.length).toBe(1);
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: plain.made, qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: plain.made, qty: 1 }]);
     // Three different ones: two of what they carried.
     sql.prepare("DELETE FROM consumables WHERE player_id = 'ann'").run();
     give("ann", ["hardy"]);
     give("ann", ["swift"]);
     give("ann", ["tangled"]);
-    const two = await fuseStones(db, "ann", ["hardy", "swift", "tangled"]);
+    const two = await fuseCharters(db, "ann", ["hardy", "swift", "tangled"]);
     if (typeof two === "string") throw new Error(two);
     expect(two.made.length).toBe(2);
     expect(two.made.every((id) => ["hardy", "swift", "tangled"].includes(id))).toBe(true);
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: two.made, qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: two.made, qty: 1 }]);
   });
 
   it("fuses nothing it is not given three of in the pack, and uses nothing up when it does not", async () => {
     give("ann", ["hardy"]);
     give("ann", ["hardy"]);
     give("ann");
-    expect(await fuseStones(db, "ann", ["hardy", "hardy", "hardy"])).toMatch(/no longer have/);
-    expect(await fuseStones(db, "ann", ["hardy", "hardy", ""])).toMatch(/same number/);
-    expect(await fuseStones(db, "ann", ["hardy", "hardy"])).toMatch(/takes 3/);
-    expect(await fuseStones(db, "ann", ["hardy", "hardy", "rainy"])).toMatch(/no charter/);
-    expect(await fuseStones(db, "ann", "hardy")).toMatch(/takes 3/);
+    expect(await fuseCharters(db, "ann", ["hardy", "hardy", "hardy"])).toMatch(/no longer have/);
+    expect(await fuseCharters(db, "ann", ["hardy", "hardy", ""])).toMatch(/same number/);
+    expect(await fuseCharters(db, "ann", ["hardy", "hardy"])).toMatch(/takes 3/);
+    expect(await fuseCharters(db, "ann", ["hardy", "hardy", "rainy"])).toMatch(/no charter/);
+    expect(await fuseCharters(db, "ann", "hardy")).toMatch(/takes 3/);
     // Bo's are not Ann's.
     for (let i = 0; i < 3; i++) give("bo", ["swift"]);
-    expect(await fuseStones(db, "ann", ["swift", "swift", "swift"])).toMatch(/no longer have/);
+    expect(await fuseCharters(db, "ann", ["swift", "swift", "swift"])).toMatch(/no longer have/);
     expect(await count("ann")).toBe(3);
     expect(await count("bo")).toBe(3);
   });
@@ -663,34 +663,34 @@ describe("the Lapidary: the lodestone bench, and gems", () => {
     const cost = attuneCost(["swift"], "hardy");
     // Not without the gold and the material.
     sql.prepare("UPDATE characters SET gold = 0 WHERE player_id = 'ann'").run();
-    expect(await attuneStone(db, "ann", "swift", "hardy")).toMatch(/no longer have/);
+    expect(await attuneCharter(db, "ann", "swift", "hardy")).toMatch(/no longer have/);
     sql.prepare("UPDATE characters SET gold = ? WHERE player_id = 'ann'").run(cost.gold + 3);
-    expect(await attuneStone(db, "ann", "swift", "hardy")).toMatch(/no longer have/);
+    expect(await attuneCharter(db, "ann", "swift", "hardy")).toMatch(/no longer have/);
     for (const [kind, qty] of Object.entries(cost.resources)) hand("ann", kind, qty! + 1);
-    expect(await attuneStone(db, "ann", "swift", "hardy")).toEqual({ made: ["hardy", "swift"] });
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: ["hardy", "swift"], qty: 1 }]);
+    expect(await attuneCharter(db, "ann", "swift", "hardy")).toEqual({ made: ["hardy", "swift"] });
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: ["hardy", "swift"], qty: 1 }]);
     expect(gold("ann")).toBe(3);
     expect(sql.prepare("SELECT qty FROM resources WHERE player_id = 'ann' AND kind = 'fur'").get()).toEqual({ qty: 1 });
     // What cannot be: twice, a stone not held, nonsense.
-    expect(await attuneStone(db, "ann", "hardy+swift", "hardy")).toMatch(/already/);
-    expect(await attuneStone(db, "ann", "tangled", "hardy")).toMatch(/no longer have/);
-    expect(await attuneStone(db, "ann", "hardy+swift", "rainy")).toMatch(/no such thing/);
+    expect(await attuneCharter(db, "ann", "hardy+swift", "hardy")).toMatch(/already/);
+    expect(await attuneCharter(db, "ann", "tangled", "hardy")).toMatch(/no longer have/);
+    expect(await attuneCharter(db, "ann", "hardy+swift", "rainy")).toMatch(/no such thing/);
     expect(await count("ann")).toBe(1);
   });
 
   it("rerolls what a stone carries for gold: as many things, and not the same", async () => {
     give("ann", ["hardy", "swift"]);
     sql.prepare("UPDATE characters SET gold = ? WHERE player_id = 'ann'").run(rerollCost(["hardy", "swift"]) + 5);
-    const done = await rerollStone(db, "ann", "hardy+swift");
+    const done = await rerollCharter(db, "ann", "hardy+swift");
     if (typeof done === "string") throw new Error(done);
     expect(done.made.length).toBe(2);
     expect(done.made).not.toEqual(["hardy", "swift"]);
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: done.made, qty: 1 }]);
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: done.made, qty: 1 }]);
     expect(gold("ann")).toBe(5);
     // Not without the gold; and a plain one has nothing to change.
-    expect(await rerollStone(db, "ann", done.made)).toMatch(/no longer have/);
+    expect(await rerollCharter(db, "ann", done.made)).toMatch(/no longer have/);
     give("ann");
-    expect(await rerollStone(db, "ann", "")).toMatch(/nothing to change/);
+    expect(await rerollCharter(db, "ann", "")).toMatch(/nothing to change/);
     expect(await count("ann")).toBe(2);
   });
 });
@@ -704,17 +704,17 @@ describe("ranks and boons", () => {
     sql.prepare("UPDATE characters SET gold = ? WHERE player_id = 'ann'").run(cost.gold);
     // Not without the gems.
     for (const [kind, qty] of Object.entries(cost.resources)) if (kind !== "gem") hand("ann", kind, qty!);
-    expect(await temperStone(db, "ann", "hardy+swift", "hardy")).toMatch(/no longer have/);
+    expect(await temperCharter(db, "ann", "hardy+swift", "hardy")).toMatch(/no longer have/);
     hand("ann", "gem", cost.resources.gem!);
-    expect(await temperStone(db, "ann", "hardy+swift", "hardy")).toEqual({ made: ["hardy2", "swift"] });
-    expect(await lodestonesOf(db, "ann")).toEqual([{ stone: ["hardy2", "swift"], qty: 1 }]);
+    expect(await temperCharter(db, "ann", "hardy+swift", "hardy")).toEqual({ made: ["hardy2", "swift"] });
+    expect(await chartersOf(db, "ann")).toEqual([{ stone: ["hardy2", "swift"], qty: 1 }]);
     expect((sql.prepare("SELECT gold FROM characters WHERE player_id = 'ann'").get() as { gold: number }).gold).toBe(0);
     // What cannot be: a thing it does not carry, the rank it used to have, a stone not held.
-    expect(await temperStone(db, "ann", "hardy2+swift", "savage")).toMatch(/does not say/);
-    expect(await temperStone(db, "ann", "hardy2+swift", "hardy")).toMatch(/does not say/);
-    expect(await temperStone(db, "ann", "hardy+swift", "hardy")).toMatch(/no longer have/);
+    expect(await temperCharter(db, "ann", "hardy2+swift", "savage")).toMatch(/does not say/);
+    expect(await temperCharter(db, "ann", "hardy2+swift", "hardy")).toMatch(/does not say/);
+    expect(await temperCharter(db, "ann", "hardy+swift", "hardy")).toMatch(/no longer have/);
     give("ann", ["swift2"]);
-    expect(await temperStone(db, "ann", "swift2", "swift2")).toMatch(/as much of it/);
+    expect(await temperCharter(db, "ann", "swift2", "swift2")).toMatch(/as much of it/);
   });
 
   it("a stone's ranks and boons go onto the map made with it, over the place's own", async () => {

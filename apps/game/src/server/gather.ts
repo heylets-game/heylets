@@ -48,8 +48,8 @@ import {
   isBaitId,
   lureLost,
   type BaitCounts,
-} from "@gantt-quest/world";
-import type { HexPos } from "@gantt-quest/core";
+} from "@heylets/world";
+import type { HexPos } from "@heylets/core";
 import { baitOf, ownedRod, spendBaitAfter } from "./bait";
 import { heroInitFor } from "./db";
 import { closeSitting, type SittingPaid } from "./fishing";

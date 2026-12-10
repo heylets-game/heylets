@@ -12,8 +12,8 @@
 //
 // Local development needs no Cloudflare resources:
 //   1. cp apps/game/wrangler.example.jsonc apps/game/wrangler.jsonc
-//   2. pnpm --filter @gantt-quest/game db:migrate:local
-//   3. pnpm --filter @gantt-quest/game dev
+//   2. pnpm --filter @heylets/game db:migrate:local
+//   3. pnpm --filter @heylets/game dev
 //
 // AI_MODE "mock" swaps Workers AI for a scripted stand-in so the game runs
 // offline and for free. "live" uses real models for the barkeep's replies and

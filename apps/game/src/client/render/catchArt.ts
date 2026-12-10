@@ -11,7 +11,7 @@
 // not reach) and in the sprite renderer.
 
 import * as THREE from "three";
-import { FISH, type CaughtFish } from "@gantt-quest/world";
+import { FISH, type CaughtFish } from "@heylets/world";
 import { fishModel } from "./fishModels";
 import { DARK, ball, box, cone, cyl, part, ring } from "./meshKit";
 

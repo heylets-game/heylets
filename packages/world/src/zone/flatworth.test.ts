@@ -12,7 +12,7 @@ import type { ZoneEvent } from "./types";
 // What an enemy makes of its abilities is a flat amount for each one they would land on: never their damage, its tier,
 // or how many HP anyone has.
 
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function board(kind: string, tier: number, hp = 900) {
   const state = flatBoard({ rng: 5, start: at(2, 6), options: { party: 3, tier } });

@@ -1,7 +1,7 @@
 // Footsteps: when a walking hero's hop lands, what they landed on, and how it looks.
 // Kept free of Three.js and the DOM so the rules can be tested on their own.
 
-import type { Biome } from "@gantt-quest/world";
+import type { Biome } from "@heylets/world";
 
 /** What a foot comes down on, which sets both the sound of the step and the puff it kicks up. */
 export type StepGround = "grass" | "dirt" | "stone" | "wood" | "mud" | "water" | "floor";

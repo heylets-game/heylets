@@ -1,4 +1,4 @@
-// Inside the smithy, the apothecary, the galley or the Lapidary: a small room
+// Inside the smithy, the apothecary, the galley or the Chartmaker: a small room
 // drawn by the same renderer as the pub and the huts, with the keeper at their
 // work (Greta hammering at her anvil, Ansel stirring his cauldron, Gorm
 // chopping at his block, Tilda holding a stone to her wheel). Walk up to them
@@ -16,9 +16,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import * as THREE from "three";
-import { type HexPos } from "@gantt-quest/core";
+import { type HexPos } from "@heylets/core";
 import { useOwnLook } from "./ownLook";
-import { KEEPER_PLACES, dealerTalk, fittingHexes, keeperPath, keeperRoom, keeperTalk, keeperWallPieces, outfitOf, type Conversation, type KeeperHouse, type KeeperPartner } from "@gantt-quest/world";
+import { KEEPER_PLACES, dealerTalk, fittingHexes, keeperPath, keeperRoom, keeperTalk, keeperWallPieces, outfitOf, type Conversation, type KeeperHouse, type KeeperPartner } from "@heylets/world";
 import { api, type ApothecaryView, type GalleyView, type Me, type SmithyView } from "./api";
 import { useAudioScene } from "./audio/useAudioScene";
 import { InventoryScreen } from "./InventoryScreen";
@@ -34,7 +34,7 @@ import { withLook } from "./render/sprites";
 import { TileAction } from "./TileAction";
 import { HudBar } from "./ui/Hud";
 import { ApothecaryKeeperPanel, GalleyKeeperPanel, SmithyKeeperPanel } from "./works/KeeperPanels";
-import { LapidaryKeeperPanel } from "./works/LapidaryPanel";
+import { ChartmakerKeeperPanel } from "./works/ChartmakerPanel";
 import { DealerPanel, type DealerTab } from "./board/DealerPanel";
 import { useConversation } from "./useConversation";
 import "./hut.css";
@@ -75,12 +75,12 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
 
   /**
    * The shop as the server has it: what is for sale, what your gear would cost to work, and what you hold. The
-   * Lapidary has none: it sells from no stock, nobody had to build it, and what you carry is in `me`.
+   * Chartmaker has none: it sells from no stock, nobody had to build it, and what you carry is in `me`.
    */
   const [view, setView] = useState<ApothecaryView | SmithyView | GalleyView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const reload = useCallback(
-    () => (shop === "lapidary" ? Promise.resolve() : (shop === "apothecary" ? api.apothecary() : shop === "smithy" ? api.smithy() : api.galley()).then(setView, (e: Error) => setLoadError(e.message))),
+    () => (shop === "chartmaker" ? Promise.resolve() : (shop === "apothecary" ? api.apothecary() : shop === "smithy" ? api.smithy() : api.galley()).then(setView, (e: Error) => setLoadError(e.message))),
     [shop],
   );
   useEffect(() => {
@@ -110,8 +110,8 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
       indoors: true,
       // Every keeper keeps the lamp out and the shop dim, lit in pools with dark between: the apothecary by candles,
       // the cauldron's fire and the green glow of the brew; the smithy by the forge, a lantern and a candle; the
-      // galley by the range's fire, and candles and a lantern round the walls; the Lapidary by the work lamp on the
-      // wheel's bench, candles, and the blue of the lodestones in their case.
+      // galley by the range's fire, and candles and a lantern round the walls; the Chartmaker by the work lamp on the
+      // wheel's bench, candles, and the blue of the charters in their case.
       lampOff: true,
       gloom: true,
       // Each shop's walls dressed to its trade: rough stone and sooted timber; green wainscot and old printed paper;
@@ -229,7 +229,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
   /** The partner on a hex (their own, or the one in front of them), for a click. */
   const partnerOn = useRef((_at: HexPos): KeeperPartner | undefined => undefined);
   partnerOn.current = (at) => partners.find((p) => same(at, p.pos) || same(at, p.stand));
-  const open = shop === "lapidary" || !!view?.built;
+  const open = shop === "chartmaker" || !!view?.built;
   /** Their panel was asked for (from the conversation); stepping away puts it away. */
   const [shopOpen, setShopOpen] = useState(false);
   /** A partner's board (Hollis's trading or his contracts), asked for from a word with him. */
@@ -315,8 +315,8 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
     <div className={`run hut-view keeper-view keeper-view-${shop}`}>
       <div key="stage" className="stage" ref={mount} />
 
-      {dealing && (shop === "lapidary"
-        ? <LapidaryKeeperPanel me={me} refresh={refresh} onSay={say} onDone={panel.onDone} />
+      {dealing && (shop === "chartmaker"
+        ? <ChartmakerKeeperPanel me={me} refresh={refresh} onSay={say} onDone={panel.onDone} />
         : shop === "apothecary" ? <ApothecaryKeeperPanel view={view as ApothecaryView} setView={setView} {...panel} />
         : shop === "smithy" ? <SmithyKeeperPanel me={me} view={view as SmithyView} setView={setView} {...panel} />
         : <GalleyKeeperPanel onDone={panel.onDone} />)}
@@ -332,7 +332,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
         <TopBar
           sign
           title={place.title}
-          help={<>Click {keeper.short} to walk up: {shop === "lapidary" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : "buy, have work done, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</>}
+          help={<>Click {keeper.short} to walk up: {shop === "chartmaker" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : "buy, have work done, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</>}
           items={[
             ...(refused ? [] : [
               { key: "keeper", label: `Talk to ${keeper.short}`, icon: TALK, title: `Walk up to ${keeper.name}, ${keeper.trade}`, primary: !atPartner && !atDoor, run: () => talkTo.current() },

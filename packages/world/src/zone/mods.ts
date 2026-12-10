@@ -1,6 +1,6 @@
 // Modifiers: what makes one map unlike the next beyond its ground and its
-// size. The atlas rolls a few onto each node (atlas.ts), a lodestone carries
-// some more (lodestone.ts); a map's options carry them (`ZoneOptions.mods`),
+// size. The atlas rolls a few onto each node (atlas.ts), a charter carries
+// some more (charter.ts); a map's options carry them (`ZoneOptions.mods`),
 // and everything that reads a map's danger or its pay asks `modsOf` what
 // they add up to.
 //
@@ -31,7 +31,7 @@ import type { SurfaceKind, ZoneOptions, ZoneSize } from "./types";
 export type ZoneModId =
   | "tangled" | "craggy" | "sprawling" | "smouldering" | "fouled" | "slick" | "frozen"
   | "hardy" | "savage" | "swift" | "numerous"
-  | "gilded" | "storied" | "laden" | "lodebearing" | "piloted";
+  | "gilded" | "storied" | "laden" | "well_charted" | "piloted";
 /** A modifier as a map or a stone carries it: its id, and its rank on the end if that is above the first. */
 export type ZoneMod = ZoneModId | `${ZoneModId}${2 | 3}`;
 
@@ -56,7 +56,7 @@ interface ModEffect {
   move?: number;
   /** More in every group: another of whoever came with its leader. */
   extras?: number;
-  /** A boon's share more of the bounty's gold, of its experience, of its chance of gear, and of its chance of a lodestone. */
+  /** A boon's share more of the bounty's gold, of its experience, of its chance of gear, and of its chance of a charter. */
   gold?: number;
   xp?: number;
   gear?: number;
@@ -114,7 +114,7 @@ export const ZONE_MODS: Record<ZoneModId, ZoneModDef> = {
   gilded: { id: "gilded", name: "Gilded", kind: "boon", weight: 5, blurb: "A third more gold in its bounty.", pay: 0, gold: 0.33, more: [{ blurb: "Two thirds more gold in its bounty.", pay: 0, gold: 0.66 }, { blurb: "Twice the gold in its bounty.", pay: 0, gold: 1 }] },
   storied: { id: "storied", name: "Storied", kind: "boon", weight: 5, blurb: "A quarter more experience in its bounty.", pay: 0, xp: 0.25, more: [{ blurb: "Half as much experience again in its bounty.", pay: 0, xp: 0.5 }, { blurb: "Four fifths more experience in its bounty.", pay: 0, xp: 0.8 }] },
   laden: { id: "laden", name: "Laden", kind: "boon", weight: 3, blurb: "A better chance of gear in its bounty, and of a better piece.", pay: 0, gear: 0.2, more: [{ blurb: "A much better chance of gear in its bounty, and of a better piece.", pay: 0, gear: 0.35 }, { blurb: "Gear in its bounty, as near as makes no odds, and good.", pay: 0, gear: 0.5 }] },
-  lodebearing: { id: "lodebearing", name: "Well-charted", kind: "boon", weight: 2, blurb: "A better chance of a charter in its bounty, and of one that says more.", pay: 0, stones: 0.2, more: [{ blurb: "A much better chance of a charter in its bounty, and of one that says more.", pay: 0, stones: 0.35 }, { blurb: "A charter in its bounty, as near as makes no odds, and a fine one.", pay: 0, stones: 0.5 }] },
+  well_charted: { id: "well_charted", name: "Well-charted", kind: "boon", weight: 2, blurb: "A better chance of a charter in its bounty, and of one that says more.", pay: 0, stones: 0.2, more: [{ blurb: "A much better chance of a charter in its bounty, and of one that says more.", pay: 0, stones: 0.35 }, { blurb: "A charter in its bounty, as near as makes no odds, and a fine one.", pay: 0, stones: 0.5 }] },
   piloted: {
     id: "piloted", name: "Pilot's soundings", kind: "boon", weight: 2, blurb: "The ship slips past salvage waters on the way: no fight at sea, and no salvage.", pay: 0, soundings: 1,
     more: [{ blurb: "The ship slips past salvage waters and a kraken's on the way: no fight at sea, and no salvage.", pay: 0, soundings: 2 }, { blurb: "The ship slips past any waters on the way, raiders' too: no fight at sea, and no salvage.", pay: 0, soundings: 3 }],
@@ -138,7 +138,7 @@ export const modToken = (id: ZoneModId, rank = 1): ZoneMod => (rank <= 1 ? id : 
 /** What a carried modifier is: which one, at what rank. Null if it is none (or a rank it has not got). */
 export function modOf(raw: unknown): { id: ZoneModId; rank: number } | null {
   if (typeof raw !== "string") return null;
-  const m = /^([a-z]+)([23])?$/.exec(raw);
+  const m = /^([a-z_]+)([23])?$/.exec(raw);
   if (!m || !(m[1] in ZONE_MODS)) return null;
   const id = m[1] as ZoneModId;
   const rank = m[2] ? Number(m[2]) : 1;
@@ -202,7 +202,7 @@ export interface ModSum {
   extras: number;
   /** The share the perils add to what clearing the map pays. */
   pay: number;
-  /** The shares the boons add: of gold, of experience, of the chance of gear, of the chance of a lodestone. */
+  /** The shares the boons add: of gold, of experience, of the chance of gear, of the chance of a charter. */
   gold: number;
   xp: number;
   gear: number;

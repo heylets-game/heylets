@@ -3,7 +3,7 @@
 // everyone sees the new look; see LOOK_CHANGED.
 
 import { useEffect, useState } from "react";
-import { outfitOf, type Appearance, type PublicHero } from "@gantt-quest/world";
+import { outfitOf, type Appearance, type PublicHero } from "@heylets/world";
 import { api } from "./api";
 import { LookBuilder } from "./LookBuilder";
 

@@ -5,10 +5,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAudioScene } from "./audio/useAudioScene";
-import { hexDistance, hexNeighbors, type HexPos } from "@gantt-quest/core";
-import { GATHER_SPOTS, GATHER_SPOT_IDS, HARBOR_APOTHECARY, HARBOR_LAPIDARY, HARBOR_BOARD, HARBOR_BUILDINGS, footing, HARBOR_CAVE, HARBOR_FOUNTAIN, HARBOR_SHIP, SHIPS, STARTING_SHIP, ashoreProblem, shipById, cleanHull, mendCost, HARBOR_CHEST, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_SMITHY, HARBOR_GATHER, HARBOR_NAME, HARBOR_PLOTS, HARBOR_PLOT_FACING, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WORKS, PLOT_PRICE, RESOURCE_KINDS, SHACK_COST, binFill, binNeeds, builtProjects, BOOK_TITLE, fishFrom, harborDoor, tileAt, type FishSpot, FISH_SPOTS, HOLE_NAMES, holeFishNames, generateHarbor, projectById, projectProgress, harborPoi, hutTier, poiAt, salesman, gardenBeds, gardenCorner, gardenLooks, plotAt, gardenSpotAt, GARDEN_SPOTS, HARBOR_WELL, HARBOR_WELL_AT, bedProgress, nextReady, readyCount, growText, type GardenBed, type GatherSpot, type Resources, regular as regularOf, regularTalk, type RegularId, roofColor, DECORATOR, DECORATOR_SHUT, FINISHES_STALL, HARBOR_FINISHES, decoratorOpen, decoratorOpensAt, decoratorTalk, FISHMONGER, FISHMONGER_FACES, FISHMONGER_POS, isFishmongerAt, fishmongerAdvice, fishmongerTalk, fishmongerTip, bestHole } from "@gantt-quest/world";
-import { FURNISHINGS as FURNITURE, MAX_PARTY, flotsamName, flotsamWithin } from "@gantt-quest/world";
-import type { Poi, Vessel, WorldMap } from "@gantt-quest/world";
+import { hexDistance, hexNeighbors, type HexPos } from "@heylets/core";
+import { GATHER_SPOTS, GATHER_SPOT_IDS, HARBOR_APOTHECARY, HARBOR_CHARTMAKER, HARBOR_BOARD, HARBOR_BUILDINGS, footing, HARBOR_CAVE, HARBOR_FOUNTAIN, HARBOR_SHIP, SHIPS, STARTING_SHIP, ashoreProblem, shipById, cleanHull, mendCost, HARBOR_CHEST, HARBOR_GALLEY, HARBOR_LIGHTHOUSE, HARBOR_SMITHY, HARBOR_GATHER, HARBOR_NAME, HARBOR_PLOTS, HARBOR_PLOT_FACING, HARBOR_PUB, HARBOR_RING, HARBOR_SHOP, HARBOR_SPAWN, HARBOR_WORKS, PLOT_PRICE, RESOURCE_KINDS, SHACK_COST, binFill, binNeeds, builtProjects, BOOK_TITLE, fishFrom, harborDoor, tileAt, type FishSpot, FISH_SPOTS, HOLE_NAMES, holeFishNames, generateHarbor, projectById, projectProgress, harborPoi, hutTier, poiAt, salesman, gardenBeds, gardenCorner, gardenLooks, plotAt, gardenSpotAt, GARDEN_SPOTS, HARBOR_WELL, HARBOR_WELL_AT, bedProgress, nextReady, readyCount, growText, type GardenBed, type GatherSpot, type Resources, regular as regularOf, regularTalk, type RegularId, roofColor, DECORATOR, DECORATOR_SHUT, FINISHES_STALL, HARBOR_FINISHES, decoratorOpen, decoratorOpensAt, decoratorTalk, FISHMONGER, FISHMONGER_FACES, FISHMONGER_POS, isFishmongerAt, fishmongerAdvice, fishmongerTalk, fishmongerTip, bestHole } from "@heylets/world";
+import { FURNISHINGS as FURNITURE, MAX_PARTY, flotsamName, flotsamWithin } from "@heylets/world";
+import type { Poi, Vessel, WorldMap } from "@heylets/world";
 import { MusterPanel, useMuster } from "./atlas/Muster";
 import { api, type Me, type RegularsView } from "./api";
 import { BaitPanel } from "./BaitPanel";
@@ -578,7 +578,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
     : hoverPoi.kind === "lighthouse" ? (lit ? "The lighthouse: it lights the way home" : lighthouseFill > 0 ? "The lighthouse going up, out on the point" : "A bare point over the wreck, where the lighthouse will stand")
     : hoverPoi.kind === "ship" ? (board.maps?.[0] ? `The crew's ${crewShip.name}: go aboard and sail out to ${board.maps[0].place}` : `The crew's ${crewShip.name}: go aboard to open the atlas and set out${nextHull ? `. The ${nextHull.name} is ${slipFill > 0 ? "rising" : "to be built"} on the slipway beside her` : ""}`) + (hullNeeds > 0 ? `. Her hull is ${shipHull}/${crewShip.hull}: she is mended from the atlas` : "")
     : hoverPoi.kind === "apothecary" ? (apothecaryBuilt ? "The apothecary: potions and flasks, bought or brewed, and a keeper to haggle with" : "The apothecary's building site: a crew project at the works")
-    : hoverPoi.kind === "lapidary" ? "Charter & Trade: charters drawn up and worked for the atlas, gems bought, and Hollis trading materials"
+    : hoverPoi.kind === "chartmaker" ? "Charter & Trade: charters drawn up and worked for the atlas, gems bought, and Hollis trading materials"
     : hoverPoi.kind === "smithy" ? (smithyBuilt ? "The smithy: arms and armour off the rack, your own sharpened or reinforced, and a smith to haggle with" : "The smithy's building site: a crew project at the works")
     : hoverPoi.kind === "galley" ? (galleyBuilt ? "The galley: the cook is in, with nothing to sell" : "The galley's building site: a crew project at the works")
     : hoverPoi.kind === "well" ? "The town well: fill a watering can or a water skin, or toss in a coin for luck"
@@ -596,7 +596,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   const title = !hoverPoi ? null
     : hoverPoi.kind === "cave" ? "The Haunted Caverns"
     : hoverPoi.kind === "townchest" ? "The Town Chest"
-    : hoverPoi.kind === "lapidary" ? "Charter & Trade"
+    : hoverPoi.kind === "chartmaker" ? "Charter & Trade"
     : hoverPoi.kind === "board" ? "Notice Board"
     : hoverPoi.kind === "shop" ? "Market Stall"
     : hoverPoi.kind === "finishes" ? "Home Furnishings"
@@ -653,7 +653,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
   const gardenSpot = self ? gardenSpotAt(self.pos) : -1;
   const gardenHere = gardenSpot >= 0 ? board.members.find((m) => m.plot === gardenSpot && m.garden && !m.bin) : undefined;
   const atBoard = !!self && same(self.pos, HARBOR_BOARD);
-  const atLapidary = !!self && same(self.pos, HARBOR_LAPIDARY);
+  const atChartmaker = !!self && same(self.pos, HARBOR_CHARTMAKER);
   const atWell = !!self && same(self.pos, HARBOR_WELL);
   // Walking away from the well puts its card away.
   useEffect(() => {
@@ -898,8 +898,8 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
         run: () => setWellOpen(true),
       }
     : atChest ? { title: <>The town chest <span className="muted">· the crew's shared store, in tabs: gear, materials, charters</span></>, label: "Open the town chest", run: () => setChest(true) }
-    // The Lapidary was never a building site: it is open from a crew's first day, for nobody goes out without a lodestone.
-    : atLapidary ? { title: <>Charter & Trade <span className="muted">· charters for the atlas are drawn up and worked here, gems bought, and Hollis buys and sells materials</span></>, label: "Go in", run: () => goInside(`${HARBOR_LAPIDARY.q},${HARBOR_LAPIDARY.r}`, "lapidary") }
+    // The Chartmaker was never a building site: it is open from a crew's first day, for nobody goes out without a charter.
+    : atChartmaker ? { title: <>Charter & Trade <span className="muted">· charters for the atlas are drawn up and worked here, gems bought, and Hollis buys and sells materials</span></>, label: "Go in", run: () => goInside(`${HARBOR_CHARTMAKER.q},${HARBOR_CHARTMAKER.r}`, "chartmaker") }
     : atCave ? { title: <>The Haunted Caverns <span className="muted">· something lurks in the dark</span></>, label: "Go down", run: goDown }
     : atShop ? { title: "The market stall", label: "Browse the wares", run: () => setShop(true) }
     : atFinishes ? (nellIn
@@ -1032,7 +1032,7 @@ export function HarborView({ me, refresh, resting = false, inside = null }: { me
               <p>Setting out takes a charter: they are drawn up and worked at <strong>Charter & Trade</strong>, the narrow shop at the foot of the west road, with a sealed charter on its sign. Tilda also buys gems there, and Hollis, the trader, buys and sells materials and has supply contracts.</p>
               <p>What the crew shares is kept in the <strong>town chest</strong>, on its dais down on the west shore.</p>
               <div className="harbor-guide-go">
-                {([["the ship", HARBOR_SHIP], ["Charter & Trade", HARBOR_LAPIDARY], ["the town chest", HARBOR_CHEST]] as const).map(([name, at]) => (
+                {([["the ship", HARBOR_SHIP], ["Charter & Trade", HARBOR_CHARTMAKER], ["the town chest", HARBOR_CHEST]] as const).map(([name, at]) => (
                   <button key={name} onClick={() => { setTopDrop(null); renderer.current?.lookAt(at); }}>Show me {name}</button>
                 ))}
               </div>

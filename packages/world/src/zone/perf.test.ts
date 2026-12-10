@@ -4,10 +4,10 @@ import type { Tile } from "../map";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // How long enemy turns take. Only runs when BENCH is set, and asserts nothing about the time: it prints the median
-// of seven runs, so a speed-up can be shown. `BENCH=1 pnpm --filter @gantt-quest/world exec vitest run perf`.
+// of seven runs, so a speed-up can be shown. `BENCH=1 pnpm --filter @heylets/world exec vitest run perf`.
 
 const bench = process.env.BENCH ? it : it.skip;
-const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 3, abilities: ["bash"], items: {} };
 
 /**
  * Broken ground between the two sides: pillars of rock to hide behind and a rise of high ground, so line of sight is

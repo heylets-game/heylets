@@ -2,14 +2,14 @@
 // stands open, a cleared place's spoils are heaped on the ground, and each hero walks up and takes from them.
 // A body and a chest are everyone's, first come first served: one lot of things, the same for all who look, and
 // what one takes is gone for the rest. The spoils are each hero's own share.
-// And what is in each of them: the tables by what an enemy was, a chest's pay, the lodestones of a place.
+// And what is in each of them: the tables by what an enemy was, a chest's pay, the charters of a place.
 
 import { describe, expect, it } from "vitest";
 import { at, fails, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { ENEMIES } from "../content";
 import { rollItem } from "../gear";
-import { SPOIL_STONES, STONE_MODS, cleanStone, rollStone, spoilStones } from "../lodestone";
+import { SPOIL_CHARTERS, CHARTER_MODS, cleanCharter, rollCharter, spoilCharters } from "../charter";
 import { makeRng } from "../rng";
 import { ZONE_MODS } from "./mods";
 import { ITEM_AP, AP_TURN } from "./kit";
@@ -25,7 +25,7 @@ import type { LootItem, LootSpot, Unit, ZoneAction, ZoneEffect, ZoneEvent, ZoneS
 const board = (options: Partial<ZoneState["options"]> = {}): ZoneState => flatBoard({ rng: 777, start: at(1, 1), options: { party: 2, ...options }, flags: { aiOff: true } });
 /** A hero of a player's own, or (`controller`) a stand-in that player plays. */
 const hero = (state: ZoneState, id: string, pos: HexPos, controller?: string, level = 2): Unit =>
-  standHero(state, id, pos, { classId: "qa_paladin", level, abilities: ["bash"], items: { healing: 1 }, controller });
+  standHero(state, id, pos, { classId: "paladin", level, abilities: ["bash"], items: { healing: 1 }, controller });
 const enemy = (state: ZoneState, kind: string, pos: HexPos, group = "g1", tier = 1): Unit => standEnemy(state, kind, pos, group, { tier });
 const spotOf = (state: ZoneState, id: string): LootSpot => state.loot!.find((s) => s.id === id)!;
 const startFight = (state: ZoneState, events: ZoneEvent[] = []) => must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } }, events);
@@ -162,7 +162,7 @@ describe("searching", () => {
   /** The same, with a known lot of things already found on it: each with its own number, as a look would have given them. */
   function stocked() {
     const made = body();
-    const [sword, helm] = [rollItem(makeRng(1), "qa_paladin", 0.5, 2), rollItem(makeRng(2), "qa_paladin", 0.5, 2)];
+    const [sword, helm] = [rollItem(makeRng(1), "paladin", 0.5, 2), rollItem(makeRng(2), "paladin", 0.5, 2)];
     const things: LootItem[] = [
       { t: "gold", n: 7 },
       { t: "res", kind: "bone", n: 2 },
@@ -270,7 +270,7 @@ describe("searching", () => {
     expect(geared).toEqual([{ type: "grant", heroId: "ann", xp: 0, resources: {}, item: items[6].t === "gear" ? items[6].item : null }]);
   });
 
-  it("taking all takes all that is there: the grants add up to exactly what lay there, a piece of gear or a lodestone to a grant", () => {
+  it("taking all takes all that is there: the grants add up to exactly what lay there, a piece of gear or a charter to a grant", () => {
     const { state, spot, items, sword, helm } = stocked();
     const [events, effects]: [ZoneEvent[], ZoneEffect[]] = [[], []];
     const after = must(state, take("ann", spot), events, effects);
@@ -569,7 +569,7 @@ describe("the spoils of a place the atlas made", () => {
     expect(spotOf(state, SPOILS_ID).shareOf).toEqual({ ann: "ann", ann2: "ann", ann3: "ann", ann4: "ann" });
   });
 
-  it("hold each hero's own share: what a good chest that far out would, and lodestones, never fewer than one", () => {
+  it("hold each hero's own share: what a good chest that far out would, and charters, never fewer than one", () => {
     const pay = bountyPay(3, 0);
     for (let seed = 1; seed <= 25; seed++) {
       let { state } = cleared(seed * 7);
@@ -588,7 +588,7 @@ describe("the spoils of a place the atlas made", () => {
         expect(share.stones.length, `seed ${seed} ${id}`).toBeGreaterThanOrEqual(1);
         const stones = effects.flatMap((e) => (e.stone ? [e.stone] : []));
         expect([2, 3]).toContain(stones[0].length);
-        for (const stone of stones) expect(cleanStone(stone)).toEqual(stone);
+        for (const stone of stones) expect(cleanCharter(stone)).toEqual(stone);
       }
       expect(spotOf(state, SPOILS_ID).loot).toEqual({ ann: [], bo: [] });
     }
@@ -608,7 +608,7 @@ describe("the spoils of a place the atlas made", () => {
       // Each is sent their own share and not a word of the other's.
       expect(zoneView(state, "ann").loot!.find((s) => s.id === SPOILS_ID)!.loot).toEqual({ ann: before.ann });
       expect(zoneView(state, "bo").loot!.find((s) => s.id === SPOILS_ID)!.loot).toEqual({ bo: before.bo });
-      // Ann takes one thing of hers, then the rest: Bo's is as it was throughout, lodestones and all.
+      // Ann takes one thing of hers, then the rest: Bo's is as it was throughout, charters and all.
       const hers: ZoneEffect[] = [];
       state = must(state, takeOne("ann", SPOILS_ID, before.ann[0].uid!), [], hers);
       expect(spotOf(state, SPOILS_ID).loot).toEqual({ ann: before.ann.slice(1), bo: before.bo });
@@ -665,8 +665,8 @@ describe("the bounty for clearing a map the atlas made", () => {
     return startFight(state);
   }
 
-  /** The lodestones Ann takes out of the spoils of a place cleared, in the order they lay there. */
-  const stonesTaken = (options: Partial<ZoneState["options"]>, rng: number) => {
+  /** The charters Ann takes out of the spoils of a place cleared, in the order they lay there. */
+  const chartersTaken = (options: Partial<ZoneState["options"]>, rng: number) => {
     const start = fight(options);
     start.rng = rng;
     const effects: ZoneEffect[] = [];
@@ -674,19 +674,19 @@ describe("the bounty for clearing a map the atlas made", () => {
     return effects.flatMap((e) => (e.stone ? [e.stone] : []));
   };
 
-  it("always holds a lodestone, each one fit to keep, and more of them the more the stone that opened the place carried; a chart-less map has no spoils at all", () => {
+  it("always holds a charter, each one fit to keep, and more of them the more the stone that opened the place carried; a chart-less map has no spoils at all", () => {
     const tries = 80;
     const mean: Record<number, number> = {};
     for (const carried of [0, 1, 3]) {
       let total = 0;
       for (let i = 0; i < tries; i++) {
-        const stones = stonesTaken({ rings: 6, stone: carried }, i * 9973 + 11);
+        const stones = chartersTaken({ rings: 6, stone: carried }, i * 9973 + 11);
         // Never none. The first is as good as the stone that opened the place, or a thing better.
         expect(stones.length, `${carried} ${i}`).toBeGreaterThanOrEqual(1);
-        expect([carried, Math.min(STONE_MODS, carried + 1)], `${carried} ${i}`).toContain(stones[0].length);
+        expect([carried, Math.min(CHARTER_MODS, carried + 1)], `${carried} ${i}`).toContain(stones[0].length);
         for (const stone of stones) {
-          expect(cleanStone(stone)).toEqual(stone);
-          expect(stone.length).toBeLessThanOrEqual(STONE_MODS);
+          expect(cleanCharter(stone)).toEqual(stone);
+          expect(stone.length).toBeLessThanOrEqual(CHARTER_MODS);
         }
         total += stones.length;
       }
@@ -695,7 +695,7 @@ describe("the bounty for clearing a map the atlas made", () => {
     expect(mean[1]).toBeGreaterThan(mean[0]);
     expect(mean[3]).toBeGreaterThan(mean[1]);
     // A place beside the Harbor is opened by no stone at all: it is reckoned as a plain one.
-    for (let i = 0; i < 20; i++) expect(stonesTaken({ rings: 1 }, i + 1).length).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < 20; i++) expect(chartersTaken({ rings: 1 }, i + 1).length).toBeGreaterThanOrEqual(1);
     // A map the atlas did not make has no spoils to take, and what fell on it carried no stone.
     const plain = win(fight({}), [], []);
     expect(plain.loot!.map((s) => s.kind)).toEqual(["body"]);
@@ -820,7 +820,7 @@ describe("what each player is sent of the loot", () => {
 // ---------- the tables ----------
 
 describe("what a body holds", () => {
-  const who = "qa_paladin";
+  const who = "paladin";
   const KINDS = Object.keys(ENEMIES).filter((k) => k !== "dummy");
   const TRIES = 300;
   /** What one kind of enemy held over many bodies of it. */
@@ -894,9 +894,9 @@ describe("what a body holds", () => {
     expect(gear.length / TRIES).toBeLessThan(0.15);
   });
 
-  it("a boss always has gold on it, more of everything its kind has, gear more often than not, and on the atlas sometimes a lodestone", () => {
+  it("a boss always has gold on it, more of everything its kind has, gear more often than not, and on the atlas sometimes a charter", () => {
     const BOSSES = KINDS.filter((k) => ENEMIES[k].boss);
-    expect(BOSSES).toEqual(expect.arrayContaining(["alpha", "great_bear", "broodmother", "haunt", "guardian"]));
+    expect(BOSSES).toEqual(expect.arrayContaining(["pack_leader", "great_bear", "broodmother", "haunt", "guardian"]));
     for (const kind of BOSSES) {
       const tier = 5;
       const all = bodies(kind, { rings: 6 }, tier);
@@ -911,11 +911,11 @@ describe("what a body holds", () => {
       expect(Math.abs(share("stone") - BOSS_LOOT.stone), kind).toBeLessThan(0.1);
       // Off the atlas, never a stone.
       expect(share("stone", bodies(kind, {}, tier)), kind).toBe(0);
-      for (const stone of all.flat().flatMap((i) => (i.t === "stone" ? [i.stone] : []))) expect(cleanStone(stone)).toEqual(stone);
+      for (const stone of all.flat().flatMap((i) => (i.t === "stone" ? [i.stone] : []))) expect(cleanCharter(stone)).toEqual(stone);
     }
     // A pack leader has twice the pelt a wolf would, when it has one.
     const most = (kind: string) => Math.max(...bodies(kind).flat().map((i) => (i.t === "res" && i.kind === "fur" ? i.n : 0)));
-    expect(most("alpha")).toBe(2 * most("wolf"));
+    expect(most("pack_leader")).toBe(2 * most("wolf"));
     // Nothing that is not a boss ever has a stone, atlas or no.
     for (const kind of KINDS.filter((k) => !ENEMIES[k].boss)) expect(bodies(kind, { rings: 9 }).flat().some((i) => i.t === "stone"), kind).toBe(false);
   });
@@ -928,7 +928,7 @@ describe("what a body holds", () => {
 });
 
 describe("what a chest holds, and a place's spoils", () => {
-  const who = "devops_mage";
+  const who = "mage";
 
   it("gear in a chest, on a body and in a place's spoils is of the tier it was found at, however high", () => {
     const tiers = (items: LootItem[]) => items.flatMap((i) => (i.t === "gear" ? [i.item.tier] : []));
@@ -961,7 +961,7 @@ describe("what a chest holds, and a place's spoils", () => {
     }
   });
 
-  it("a place's spoils: a chest's worth at that ring, and its lodestones after, reckoned from the stone that opened it", () => {
+  it("a place's spoils: a chest's worth at that ring, and its charters after, reckoned from the stone that opened it", () => {
     const count = (stone: number | undefined) => {
       let n = 0;
       for (let i = 0; i < 300; i++) {
@@ -982,9 +982,9 @@ describe("what a chest holds, and a place's spoils", () => {
   });
 });
 
-describe("the lodestones in a place's spoils", () => {
+describe("the charters in a place's spoils", () => {
   const TRIES = 2000;
-  const rolled = (carried: number | undefined, lode = 0, tier = 8) => Array.from({ length: TRIES }, (_, i) => spoilStones(makeRng(i * 104729 + 7), tier, carried, lode));
+  const rolled = (carried: number | undefined, lode = 0, tier = 8) => Array.from({ length: TRIES }, (_, i) => spoilCharters(makeRng(i * 104729 + 7), tier, carried, lode));
 
   it("are never none: the first is as good as the stone that opened the place, or one thing better a quarter of the time", () => {
     for (const carried of [0, 1, 2, 3]) {
@@ -992,10 +992,10 @@ describe("the lodestones in a place's spoils", () => {
       let better = 0;
       for (const stones of all) {
         expect(stones.length).toBeGreaterThanOrEqual(1);
-        expect([carried, Math.min(STONE_MODS, carried + 1)]).toContain(stones[0].length);
+        expect([carried, Math.min(CHARTER_MODS, carried + 1)]).toContain(stones[0].length);
         if (stones[0].length > carried) better++;
       }
-      if (carried < STONE_MODS) expect(Math.abs(better / TRIES - SPOIL_STONES.better), `carried ${carried}`).toBeLessThan(0.04);
+      if (carried < CHARTER_MODS) expect(Math.abs(better / TRIES - SPOIL_CHARTERS.better), `carried ${carried}`).toBeLessThan(0.04);
       else expect(better).toBe(0);
     }
     // A place opened by no stone at all is reckoned as a plain one's.
@@ -1015,8 +1015,8 @@ describe("the lodestones in a place's spoils", () => {
       for (const stones of rolled(carried)) {
         expect(stones.length).toBeLessThanOrEqual(2 + carried);
         for (const stone of stones) {
-          expect(stone.length).toBeLessThanOrEqual(STONE_MODS);
-          expect(cleanStone(stone)).toEqual(stone);
+          expect(stone.length).toBeLessThanOrEqual(CHARTER_MODS);
+          expect(cleanCharter(stone)).toEqual(stone);
           // The rest are a thing poorer than the stone was, its equal, or a thing better: never further off than that.
           expect(Math.abs(stone.length - carried)).toBeLessThanOrEqual(1);
         }
@@ -1027,15 +1027,15 @@ describe("the lodestones in a place's spoils", () => {
   it("a stone asked for by size carries just that many things, whatever the ring: none is a plain one", () => {
     for (const tier of [1, 4, 12]) {
       for (let i = 0; i < 200; i++) {
-        for (const size of [0, 1, 2, 3]) expect(rollStone(makeRng(i * 17 + size), tier, size), `ring ${tier}`).toHaveLength(size);
+        for (const size of [0, 1, 2, 3]) expect(rollCharter(makeRng(i * 17 + size), tier, size), `ring ${tier}`).toHaveLength(size);
         // Left to itself it carries what that ring can show: one thing near the Harbor, up to three far out.
-        const free = rollStone(makeRng(i * 17 + 5), tier);
+        const free = rollCharter(makeRng(i * 17 + 5), tier);
         expect(free.length).toBeGreaterThanOrEqual(1);
-        expect(free.length).toBeLessThanOrEqual(tier <= 3 ? 1 : tier <= 7 ? 2 : STONE_MODS);
+        expect(free.length).toBeLessThanOrEqual(tier <= 3 ? 1 : tier <= 7 ? 2 : CHARTER_MODS);
       }
     }
-    expect(rollStone(makeRng(1), 5, 9)).toHaveLength(STONE_MODS);
-    expect(rollStone(makeRng(1), 5, -1)).toEqual([]);
+    expect(rollCharter(makeRng(1), 5, 9)).toHaveLength(CHARTER_MODS);
+    expect(rollCharter(makeRng(1), 5, -1)).toEqual([]);
   });
 });
 

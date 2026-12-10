@@ -4,8 +4,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
-import { goldPrice, zoneOptions, type ZoneView } from "@gantt-quest/world";
+import { hexDistance } from "@heylets/core";
+import { goldPrice, zoneOptions, type ZoneView } from "@heylets/world";
 import { createZoneRow } from "../src/server/zones";
 import { addHero, openDb } from "./d1";
 import { FakeSocket as RoomSocket, fakeRoomState, fakeUpgrades } from "./rooms";
@@ -51,7 +51,7 @@ function stepFrom(view: ZoneView, id: string) {
 beforeEach(() => {
   ({ sql, db } = openDb());
   const at = Date.now();
-  for (const [id, name] of [["ann", "Ann"], ["ann2", "Annika"], ["bo", "Bo"]]) addHero(sql, { id, name, str: 9, int_stat: 4, vit: 9, agi: 4, dex: 4, crew: CREW, at });
+  for (const [id, name] of [["ann", "Ann"], ["ann2", "Annika"], ["bo", "Bo"]]) addHero(sql, { id, name, str: 9, int: 4, vit: 9, agi: 4, dex: 4, crew: CREW, at });
   const state = fakeRoomState<FakeSocket>();
   let alarm: number | null = null;
   Object.assign(state.ctx, { waitUntil: () => {} });
@@ -144,7 +144,7 @@ describe("a party on a map", () => {
     const ws = await connect(code, "ann", ["ann2"]);
     await connect(code, "bo");
     await send(ws, { type: "dev", dev: { op: "ai", off: true } });
-    await send(ws, { type: "dev", dev: { op: "kit", unit: "ann", classId: "refactor_rogue", weapon: "daggers", level: 1, abilities: ["contraband"] } });
+    await send(ws, { type: "dev", dev: { op: "kit", unit: "ann", classId: "rogue", weapon: "gutting_knives", level: 1, abilities: ["contraband"] } });
     await send(ws, { type: "dev", dev: { op: "start_fight" } });
     await send(ws, { type: "dev", dev: { op: "set_turn", unit: "ann" } });
     const ann = () => ws.state.units.find((u) => u.id === "ann")!;

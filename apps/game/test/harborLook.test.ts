@@ -4,7 +4,7 @@
 // kept. The room is driven with fake hibernatable sockets (rooms.ts).
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HARBOR_SPAWN, LOOK_MIN_MS, LOOK_STEPS, lookStep, lookYaw, validLook, type HarborPlayer } from "@gantt-quest/world";
+import { HARBOR_SPAWN, LOOK_MIN_MS, LOOK_STEPS, lookStep, lookYaw, validLook, type HarborPlayer } from "@heylets/world";
 import { HarborSocket } from "./rooms";
 
 const { HarborRoom } = await import("../src/server/harbor-room");

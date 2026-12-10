@@ -2,7 +2,7 @@
 // off, damage dealt, someone healed, an attack or a save rolled. Each one
 // changes the state in the context and adds what happened to its events.
 
-import { hexDistance, posKey, type HexPos, type StatKey } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos, type StatKey } from "@heylets/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
@@ -131,7 +131,7 @@ function setStacks(c: UnitCondition, stacks: DotStack[]): void {
 export function gearWards(unit: Unit, kind: Condition): boolean {
   if (kind === "burning") return traitOf(unit, "fireproof") > 0;
   if (kind === "prone") return traitOf(unit, "steady") > 0;
-  if (kind === "slowed") return traitOf(unit, "fleet") > 0;
+  if (kind === "slowed") return traitOf(unit, "freedom_of_movement") > 0;
   return false;
 }
 
@@ -249,12 +249,12 @@ export function addUses(ctx: Ctx, unit: Unit, kind: Condition, uses: number, by?
 }
 
 /** Whether a unit is Unseen (Sneak): no enemy can attack it, or pick it out to. */
-export const unseen = (unit: Unit): boolean => has(unit, "invisible");
+export const unseen = (unit: Unit): boolean => has(unit, "unseen");
 
 /** A unit Unseen gives itself away (it has used an ability, thrown something, shoved): it can be seen again. */
 export function giveAway(ctx: Ctx, unit: Unit): void {
   if (!unseen(unit)) return;
-  removeCondition(unit, "invisible");
+  removeCondition(unit, "unseen");
   ctx.events.push({ t: "seen", id: unit.id });
 }
 
@@ -891,7 +891,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (has(target, "exposed")) adv("Exposed", "the target is Exposed");
   if (has(target, "stunned")) adv("Stunned", "the target is Stunned");
   if (has(target, "prone") && opts.melee) adv("Prone", "the target is Prone");
-  if (has(attacker, "invisible")) adv("Unseen", "you are Unseen");
+  if (has(attacker, "unseen")) adv("Unseen", "you are Unseen");
   if (has(attacker, "inspired")) adv("Inspired", "you are Inspired");
   if (has(attacker, "lucky")) adv("Lucky", "you are Lucky");
   // A spur is for an attack that does harm (decision R4): a shove gets nothing from a Frenzy.

@@ -9,6 +9,7 @@
 // more call below.
 
 import { Hono } from "hono";
+import { renameOldIds } from "@heylets/world";
 import { atlasRoutes } from "./server/routes/atlas";
 import { characterRoutes } from "./server/routes/character";
 import { chestRoutes } from "./server/routes/chest";
@@ -22,7 +23,7 @@ import { gatherRoutes } from "./server/routes/gather";
 import { heroRoutes } from "./server/routes/heroes";
 import { hutRoutes } from "./server/routes/huts";
 import { keeperRoutes } from "./server/routes/keepers";
-import { lapidaryRoutes } from "./server/routes/lapidary";
+import { chartmakerRoutes } from "./server/routes/chartmaker";
 import { dealerRoutes } from "./server/routes/dealer";
 import { meRoutes } from "./server/routes/me";
 import { projectRoutes } from "./server/routes/projects";
@@ -49,6 +50,20 @@ versionRoutes(app);
 
 // Everything from here on answers only to a signed-in player.
 signedInOnly(app);
+// A tab left open on a build from before ids were renamed still sends the old ones (oldids.ts): what it sends is
+// read as if it had sent the new.
+app.use("/api/*", async (c, next) => {
+  if (c.req.method !== "GET" && c.req.header("content-type")?.includes("application/json")) {
+    try {
+      const sent: unknown = JSON.parse(await c.req.raw.clone().text());
+      const renamed = renameOldIds(sent);
+      if (renamed !== sent) c.req.raw = new Request(c.req.raw, { body: JSON.stringify(renamed) });
+    } catch {
+      // Not JSON after all: the route says so itself.
+    }
+  }
+  await next();
+});
 
 meRoutes(app);
 heroRoutes(app);
@@ -70,7 +85,7 @@ keeperRoutes(app);
 tradeRoutes(app);
 crewRoutes(app);
 atlasRoutes(app);
-lapidaryRoutes(app);
+chartmakerRoutes(app);
 dealerRoutes(app);
 chestRoutes(app);
 gardenRoutes(app);

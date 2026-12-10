@@ -16,7 +16,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { inkLine } from "./fancy";
-import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, INK_LEVELS, INK_REGIONS, RARITY_COLOR, WEAPONS, WEAPON_ICON, appearanceK, decodeInk, eyePatchOf, limbsOf, inkColorOf, inkLevelOf, wearsLanternHelm, type Appearance, type Emote, type Ink, type InkRegion, type InkView, type Outfit, type Slot } from "@gantt-quest/world";
+import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, INK_LEVELS, INK_REGIONS, RARITY_COLOR, WEAPONS, WEAPON_ICON, appearanceK, decodeInk, eyePatchOf, limbsOf, inkColorOf, inkLevelOf, wearsLanternHelm, type Appearance, type Emote, type Ink, type InkRegion, type InkView, type Outfit, type Slot } from "@heylets/world";
 import type { Look } from "./looks";
 import { torchFlame } from "./torchFlame";
 import { buildLowPoly, disposeLowPoly, type Dangle, type Spin } from "./gearModels";
@@ -823,7 +823,7 @@ class Part {
   }
 
   /**
-   * Triangles lying just over a surface (see inkOn): a tattoo's ink, lit, with no outline, `alpha` of it laid
+   * Triangles lying just over a surface (see inkOn): a tattoo's ink, lit, with no outline, an alpha of it laid
    * over what is under it (the skin shows through faint ink).
    */
   inkGeometry(color: string, alpha: number, positions: number[]): this {
@@ -972,9 +972,9 @@ const HOLD: Record<string, Hold> = {
   broadsword: { grip: [0, 0.3, 0], scale: 0.72, turn: FORWARD, pose: { tilt: 0.4 } },
   "hammer-drop": { grip: [0, -4, 0], scale: 0.6, turn: FORWARD, pose: { tilt: 0.4 } },
   "wizard-staff": { grip: [0, -3.5, 0], scale: 0.8 },
-  "root-staff": { grip: [0, -4.2, 0], scale: 0.8 },
+  "driftwood-staff": { grip: [0, -4.2, 0], scale: 0.8 },
   // Held low on its wrapped grip, so the whirlpool at its head rides above a hat's brim.
-  "void-staff": { grip: [0, -6, 0], scale: 0.8 },
+  "undertow-staff": { grip: [0, -6, 0], scale: 0.8 },
   "scroll-unfurled": { grip: [0, 1.2, 0], scale: 0.33, turn: FORWARD },
   // Held up in front on the palm, its sigil to the front.
   grimoire: { grip: [0, -6.5, 0], scale: 0.33, at: [0, 0, 0.6], pose: { arm: -0.9 } },
@@ -983,8 +983,8 @@ const HOLD: Record<string, Hold> = {
   sickle: { grip: [0, -4.5, 0], scale: 0.5, turn: FORWARD, pose: { tilt: 0.4 } },
   orb: { grip: [0, -5, 0], scale: 0.45, pose: { arm: -0.5 } },
   scepter: { grip: [0, -5.5, 0], scale: 0.55, pose: { tilt: 0.3 } },
-  "pager-axe": { grip: [0, -6.5, 0], scale: 0.65, turn: FORWARD, pose: { tilt: 0.25 } },
-  maul: { grip: [0, -9, 0], scale: 0.65, turn: FORWARD, pose: { tilt: 0.2 } },
+  "foghorn-axe": { grip: [0, -6.5, 0], scale: 0.65, turn: FORWARD, pose: { tilt: 0.25 } },
+  ships_anchor: { grip: [0, -9, 0], scale: 0.65, turn: FORWARD, pose: { tilt: 0.2 } },
   // Sea blades, edge forward like the sword; a knuckle bow comes round in front of the fist.
   cutlass: { grip: [0, 0.3, 0], scale: 0.74, turn: FORWARD, pose: { tilt: 0.4 } },
   sabre: { grip: [0, 0.3, 0], scale: 0.7, turn: FORWARD, pose: { tilt: 0.4 } },
@@ -997,12 +997,12 @@ const HOLD: Record<string, Hold> = {
   "harpoon-gun": { grip: [-2.4, -6.6, 0], scale: 0.62, turn: GUN },
   "heavy-crossbow": { grip: [0, -6, 0], scale: 0.62, turn: BOLT },
   // One in each fist (see heldGear).
-  daggers: { grip: [0, -1.8, 0], scale: 0.53, turn: FORWARD, pose: { tilt: 0.7 } },
+  gutting_knives: { grip: [0, -1.8, 0], scale: 0.53, turn: FORWARD, pose: { tilt: 0.7 } },
   dirks: { grip: [0, 0.5, 0], scale: 0.58, turn: FORWARD, pose: { tilt: 0.7 } },
   // In the lute's own frame (see drawLute): the belly at the origin.
   lute: { grip: [0, -3, 0], scale: 0.5 },
   // The signature weapons.
-  "ballast-flail": { grip: [0, -3.8, 0], scale: 0.75, turn: FORWARD, pose: { tilt: 0.3 } },
+  "chainshot-flail": { grip: [0, -3.8, 0], scale: 0.75, turn: FORWARD, pose: { tilt: 0.3 } },
   "barometer-rod": { grip: [0, -3.5, 0], scale: 0.8 },
   // One in each fist, like the daggers, the hooks curling forward.
   "gaff-hook": { grip: [0, -2.2, 0], scale: 0.55, turn: FORWARD, pose: { tilt: 0.5 } },
@@ -1045,10 +1045,10 @@ const OFF_HAND_CARRY: Record<string, "aloft" | "across"> = {
 };
 
 /** What a bard plays (see Biped.instrument). */
-type Instrument = "lute" | "flute" | "bell" | "accordion";
+type Instrument = "lute" | "bosuns_pipe" | "bell" | "squeeze_box";
 
 /** Icons held one in each fist (see heldGear). */
-const PAIRED = new Set(["daggers", "dirks", "gaff-hook"]);
+const PAIRED = new Set(["gutting_knives", "dirks", "gaff-hook"]);
 
 /** The icon (so the model) a stock look's weapon is drawn as: a class weapon's own, or the one most like it. */
 const STOCK_ICON: Record<string, string> = { ...WEAPON_ICON, sword: "broadsword", bow: "crossbow", cutlass: "cutlass" };
@@ -1553,7 +1553,7 @@ function heldGear(icon: string, b: Biped, trim: string, shield: boolean): Carry 
     return hold.pose ?? {};
   }
   // A flail is held with its chain hanging straight, to swing (its picture curls it round).
-  if (!gear(b.heldR, icon, trim, hold, icon === "ballast-flail")) return null;
+  if (!gear(b.heldR, icon, trim, hold, icon === "chainshot-flail")) return null;
   // Held as it is made (nothing with an edge is: see HOLD), a thing is flat to the front and its sides lead.
   if (!hold.turn) b.cutsAlong("x");
   const motes = MOTES[icon];
@@ -2757,7 +2757,7 @@ const ACT_HIT = { strike: SWING.hit, stab: THRUST.hit, slices: SLICES.hit, slam:
  * stab downward (see POUNCE), a rapier's a straight thrust at arm's length (see THRUST). An archer strikes with
  * the knife kept for it (see heldGear), as with a dagger; and bare hands jab straight out, a punch.
  */
-const LIGHT: Record<string, "pounce" | "stab"> = { daggers: "pounce", dirk: "pounce", rapier: "stab", shortbow: "pounce", crossbow: "pounce", pistol: "pounce", blunderbuss: "pounce", harpoon_gun: "pounce", bow: "pounce", none: "stab" };
+const LIGHT: Record<string, "pounce" | "stab"> = { gutting_knives: "pounce", dirk: "pounce", rapier: "stab", shortbow: "pounce", crossbow: "pounce", pistol: "pounce", blunderbuss: "pounce", harpoon_gun: "pounce", bow: "pounce", none: "stab" };
 /** The blows a knife kept out of sight is drawn for (see biped's sidearm). */
 const DRAWN = new Set<Act["kind"]>(["strike", "stab", "pounce", "heavy", "twin", "slices", "slam"]);
 /** Things cast with by being held up, not swung: lifted high beside the head, then presented to the mark in both hands, upright all the while. */
@@ -3011,7 +3011,7 @@ function biped(top: THREE.Group, parts: Part[], drawnElbow = ELBOW) {
   /** An instrument played in the hands (see sling): where it is held at rest, how long it is, and the notes of its song. */
   let music: { kind: Instrument; joint: THREE.Object3D; home: { pos: THREE.Vector3; quat: THREE.Quaternion }; span: number; notes: ReturnType<typeof makeNotes>; from: THREE.Vector3; mouth: THREE.Vector3; axis: THREE.Vector3 } | null = null;
   const instrument = (kind: Instrument, held: Part, span: number, color: string) => {
-    const notes = makeNotes(color, kind === "accordion" ? 1.8 : 1);
+    const notes = makeNotes(color, kind === "squeeze_box" ? 1.8 : 1);
     torso.joint.add(notes.group);
     music = { kind, joint: held.joint, home: { pos: held.joint.position.clone(), quat: held.joint.quaternion.clone() }, span, notes, from: new THREE.Vector3(), mouth: new THREE.Vector3(), axis: new THREE.Vector3(1, 0.14, 0).normalize() };
   };
@@ -3388,7 +3388,7 @@ function biped(top: THREE.Group, parts: Part[], drawnElbow = ELBOW) {
         head.joint.rotation.x += 0.06 * Math.sin(beat) * w;
         music.from.copy(music.home.pos);
         music.from.y += 1.6;
-      } else if (music.kind === "accordion") {
+      } else if (music.kind === "squeeze_box") {
         // Squeezed shut and drawn open on the beat, an end board in each hand, about its middle; the head sways along.
         const open = 1 + 0.16 * Math.sin(beat * 0.5) * w;
         music.axis.set(0, 1, 0).applyQuaternion(music.home.quat);
@@ -6524,7 +6524,7 @@ type AmuletLook = { badge: true } | { pendant: Pendant; chain: string; cord?: bo
 
 const AMULET_LOOKS: Record<string, AmuletLook> = {
   badge: { badge: true },
-  keystone: { pendant: "key", chain: GEAR.gold },
+  lighthouse_key: { pendant: "key", chain: GEAR.gold },
   lanyard: { pendant: "stone", chain: GEAR.gold },
   ballast_pendant: { pendant: "rock", chain: GEAR.leather, cord: true },
   anchor_pendant: { pendant: "anchor", chain: GEAR.iron },
@@ -8855,7 +8855,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
   /** Two points mirrored across the blade's flat (x), `t` either side of it. */
   const flat = (t: number, y: number, z: number): Pt[] => [[t, y, z], [-t, y, z]];
   const axe = (band: string) => {
-    if (lowPoly && gear(w, "pager-axe", band, HOLD["pager-axe"])) {
+    if (lowPoly && gear(w, "foghorn-axe", band, HOLD["foghorn-axe"])) {
       return;
     }
     shaft(GEAR.wood, 14, 3.4);
@@ -8893,7 +8893,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box(GEAR.shine, 0.5, 7.5, 0.35, 0, 5.3, 0);
       w.box(GEAR.steel, 0.45, 0.9, 0.7, 0, 9.5, 0);
       return { tilt: 0.55 };
-    case "greatsword":
+    case "cutlass":
       w.box(GEAR.wood, 0.9, 2.6, 0.9, 0, 0.4, 0);
       w.box(trim, 1.2, 1.2, 1.2, 0, -1.2, 0);
       w.box(GEAR.gold, 1.1, 0.7, 4.6, 0, 1.9, 0);
@@ -8907,7 +8907,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       for (const s of [-1, 1]) w.box(GEAR.gold, 0.35, 1.9, 0.35, s * 1.35, 12.7, 0);
       w.glowBall(trim, 1.4, 0, 13.1, 0);
       return {};
-    case "root_staff":
+    case "driftwood_staff":
       shaft(GEAR.wood, 16, 2.8);
       w.box(GEAR.wood, 0.7, 3.4, 0.7, -0.9, 12, 0, [0, 0, 0.35]);
       w.box(GEAR.wood, 0.7, 4, 0.7, 1, 12.3, 0, [0, 0, -0.4]);
@@ -8915,7 +8915,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box("#a6d06a", 1.5, 0.4, 0.9, 2.2, 14.3, 0);
       w.box("#a6d06a", 1.1, 0.4, 0.8, -1.9, 13.6, 0.2);
       return {};
-    case "void_staff":
+    case "undertow_staff":
       shaft(GEAR.dark, 16, 2.8);
       w.ring(GEAR.dark, 1.5, 0.42, 0, 12.4, 0);
       w.glowBall(trim, 0.65, 0, 12.4, 0);
@@ -8927,7 +8927,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box(GEAR.steel, 0.5, 2.6, 4.3, 0, 7.5, 0);
       w.box(GEAR.steel, 4.3, 2.6, 0.5, 0, 7.5, 0);
       return { tilt: 0.4 };
-    case "maul":
+    case "ships_anchor":
       // An anchor upside down: the shank, a stock across it, and the crown with its arms hanging to the flukes.
       shaft(GEAR.iron, 13, 3);
       w.box(GEAR.wood, 0.6, 0.6, 4.6, 0, 1.4, 0);
@@ -8935,7 +8935,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box(GEAR.iron, 6.4, 0.9, 0.9, 0, 10.6, 0);
       for (const s of [-1, 1]) w.box(GEAR.steel, 2.4, 1.3, 0.7, s * 3.6, 9.8, 0, [0, 0, -s * 0.6]);
       return { tilt: 0.2 };
-    case "pager_axe":
+    case "foghorn_axe":
       axe(trim);
       return { tilt: 0.25 };
     case "sickle":
@@ -8945,7 +8945,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box(GEAR.steel, 0.4, 0.8, 3.2, 0, 5.9, 1.3);
       w.box(GEAR.shine, 0.4, 1.7, 0.8, 0, 5, 2.9);
       return { tilt: 0.4 };
-    case "daggers": {
+    case "gutting_knives": {
       // One in each fist (the second unless a shield is there), both tipped forward the same and angled out
       // from the body, up and away from the hands.
       dagger(outward(w, 1));
@@ -8963,7 +8963,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box(id === "bow" ? GEAR.leather : trim, 0.9, 1.6, 0.9, -1.4, 0, 0.3);
       return {};
     }
-    case "tome":
+    case "logbook":
       w.box(trim, 1.3, 4.2, 3.2, 0, -0.4, 0.4);
       w.box(GEAR.paper, 0.9, 3.8, 3.3, 0, -0.4, 0.5);
       w.box(GEAR.dark, 1.35, 4.2, 0.5, 0, -0.4, -1.1);
@@ -9008,7 +9008,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box(trim, 1.2, 1.3, 0.8, 0, 5.6, 1.1);
       w.box(GEAR.paper, 0.3, 6.4, 0.1, 0, 1.6, 1.5);
       return {};
-    case "flute":
+    case "bosuns_pipe":
       if (lowPoly) {
         // Held across the chest in both hands, the lower end in the right, the upper in the left.
         const low = handAt(-1, FLUTE_ARMS.right, -0.1);
@@ -9021,13 +9021,13 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
         const back = new Part(b.torso.joint, -0.6, 2.6, -(1.9 * m.girth + 0.55));
         back.joint.rotation.set(0, Math.PI, 0.85);
         drawFlute(back, trim, 8.5);
-        return sling(b, flute, back, FLUTE_ARMS, "flute", span.length(), trim);
+        return sling(b, flute, back, FLUTE_ARMS, "bosuns_pipe", span.length(), trim);
       }
       w.cyl(GEAR.paper, 0.38, 0.38, 8, 0, 2.6, 0, 6);
       for (const y of [1.5, 3, 4.5]) w.box(GEAR.dark, 0.3, 0.4, 0.3, 0, y, 0.3);
       w.cyl(trim, 0.5, 0.5, 0.8, 0, 6.8, 0, 6);
       return { tilt: 0.6 };
-    case "accordion":
+    case "squeeze_box":
       if (lowPoly) {
         // Held before the chest by an end board in each hand, the bellows between.
         const right = handAt(-1, ACCORDION_ARMS.right, -0.1);
@@ -9040,7 +9040,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
         const back = new Part(b.torso.joint, -4, 2.6, -(1.9 * m.girth + 1.4));
         back.joint.rotation.set(0, Math.PI, HALF_PI - 0.12);
         drawAccordion(back, trim, 8);
-        return sling(b, box, back, ACCORDION_ARMS, "accordion", span.length(), trim);
+        return sling(b, box, back, ACCORDION_ARMS, "squeeze_box", span.length(), trim);
       }
       w.box("#b8333a", 2.4, 2.6, 1.6, 0, 1.4, 0.6);
       w.box(GEAR.paper, 2, 2.2, 1.4, 0, 3.6, 0.6);
@@ -9153,7 +9153,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box("#2a2623", 0.38, 0.5, 0.5, 0, 7.3, -0.5);
       return { tilt: 0.5 };
     case "dop":
-      // The lapidary's dop: a short turned stick with a brass ferrule, a lump of dark wax on its end and the stone
+      // The chartmaker's dop: a short turned stick with a brass ferrule, a lump of dark wax on its end and the stone
       // being cut set in the wax. It is what she holds the stone to the wheel with.
       w.cyl("#8a6a44", 0.34, 0.42, 4.6, 0, 1.9, 0, 6);
       w.cyl(GEAR.gold, 0.46, 0.46, 0.5, 0, 4.2, 0, 6);
@@ -9218,7 +9218,7 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       return { tilt: 0.25 };
     }
     // The signature weapons.
-    case "ballast_flail":
+    case "chainshot_flail":
       shaft(GEAR.wood, 6.4, 1.6);
       w.cyl(trim, 0.62, 0.62, 0.7, 0, 4.4, 0, 6);
       // The Chainshot Flail: three chains from the head, a small cannon ball on each.
@@ -9692,7 +9692,7 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
   const amuletOver = longCoat ? 0.45 : body ? (TOP_OVER[body.ref] ?? 0.36) : undressed ? 0.04 : 0.14;
   if (amulet && !lowPoly) {
     torso.box(GEAR.gold, 3.4, 0.4, 0.3, 0, 5.3, front + 0.1);
-    if (amulet.ref === "keystone") {
+    if (amulet.ref === "lighthouse_key") {
       // A key on its cord.
       torso.box(GEAR.gold, 0.5, 1.9, 0.3, 0, 4.2, front + 0.15);
       torso.box(GEAR.gold, 1, 0.4, 0.3, 0.4, 3.5, front + 0.15);
@@ -9937,7 +9937,7 @@ const ACCORDION_ARMS = { right: -1.0, left: -1.0 };
 /** A squeeze box in its own part's frame: from the end board at the origin up +y to the other at `span`, keys to the front. */
 function drawAccordion(p: Part, trim: string, span: number) {
   // Its icon's model, drawn out to reach from hand to hand: 15.5 long from board to board.
-  if (gear(p, "accordion", trim, { grip: [0, -7.75, 0], scale: [0.5, span / 15.5, 0.5] })) return;
+  if (gear(p, "squeeze_box", trim, { grip: [0, -7.75, 0], scale: [0.5, span / 15.5, 0.5] })) return;
   p.box("#b8333a", 3.4, 1, 2.2, 0, 0.5, 0);
   p.box(GEAR.paper, 3, span - 2, 1.9, 0, span / 2, 0);
   p.box("#b8333a", 3.4, 1, 2.2, 0, span - 0.5, 0);
@@ -9947,7 +9947,7 @@ function drawAccordion(p: Part, trim: string, span: number) {
 /** A flute in its own part's frame: a pipe up +y from just below the grip at the origin to past `span`, finger holes to the front. */
 function drawFlute(p: Part, trim: string, span: number) {
   // Its icon's model, slimmed and drawn out to reach from hand to hand: 16 long from foot to mouthpiece.
-  if (gear(p, "flute", trim, { grip: [0, -8, 0], scale: [0.45, (span + 1.6) / 16, 0.45], at: [0, -0.8, 0] })) return;
+  if (gear(p, "bosuns_pipe", trim, { grip: [0, -8, 0], scale: [0.45, (span + 1.6) / 16, 0.45], at: [0, -0.8, 0] })) return;
   p.cyl(GEAR.paper, 0.38, 0.38, span + 1.6, 0, span / 2, 0, 8);
   for (const t of [0.3, 0.45, 0.6]) p.box(GEAR.dark, 0.3, 0.4, 0.3, 0, span * t, 0.3);
   p.cyl(trim, 0.5, 0.5, 0.8, 0, span + 0.4, 0, 8);
@@ -11840,7 +11840,7 @@ function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | und
   switch (kind) {
     case "wolf":
       return wolf(top);
-    case "alpha":
+    case "pack_leader":
       return wolf(top, "#4a4f5c", "#2c3039", "#ff4d4d", undefined, true);
     case "bear":
       return bear(top);
@@ -11953,7 +11953,7 @@ function castShape(top: THREE.Group, made: THREE.BufferGeometry[]): THREE.Mesh |
 export const SEEN_FROM_ABOVE = new Set(["spider", "broodmother", "spiderling"]);
 
 /** The animals that stand side-on in a portrait, as they did in their sprites. */
-export const FOUR_LEGGED = new Set(["wolf", "alpha", "bear", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);
+export const FOUR_LEGGED = new Set(["wolf", "pack_leader", "bear", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);
 
 // ---------- falling dead ----------
 

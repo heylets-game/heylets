@@ -24,8 +24,8 @@
 // nothing of the rules: the view says what stands where.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
-import type { ShipDef } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import type { ShipDef } from "@heylets/world";
 import { hexToWorld, type WorldRenderer } from "../render/WorldRenderer";
 import { FERRY_SCALE, ferryModel, type FerryModel } from "../render/ferry";
 import { shipModel, type ShipModel } from "../render/ship";

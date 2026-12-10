@@ -19,7 +19,7 @@
 //   crag      a hill in steps, ladders from one to the next, a beacon on top
 //   den       a hollow ringed with boulders and bones
 
-import { hexDistance, type HexPos } from "@gantt-quest/core";
+import { hexDistance, type HexPos } from "@heylets/core";
 import type { Clime } from "../map";
 import { makeRng, seedFromString } from "../rng";
 import type { ZoneBiome } from "./types";
@@ -107,7 +107,7 @@ export const SITES = {
   cove: { name: "Cove", blurb: "A landing, and whoever got there first.", backdrop: "sea", pieces: ["camp", "watch", "keep", "camp"], factions: ["raiders", "cult", "giants", "raiders"], woods: 0.2, water: 0.2, scatter: ["boulder", "barrels", "dead_tree", "cart"], shore: COAST_SHORE },
   crag: { name: "Crag", blurb: "A hill in steps, and whoever holds the top sees everything.", backdrop: "mist", pieces: ["crag", "camp", "watch"], factions: ["raiders", "wolves", "giants"], woods: 0.2, water: 0.05, scatter: ["boulder", "boulder", "standing_stone", "dead_tree"] },
   den: { name: "Den", blurb: "Something big sleeps here, and its own kind keep it company.", backdrop: "mist", pieces: ["den", "camp", "henge"], factions: ["wolves", "spiders", "coven"], woods: 0.4, water: 0.15, scatter: ["boulder", "ribs", "dead_tree", "great_tree"] },
-  citadel: { name: "Stronghold", blurb: "Inside the walls: guardrooms, a gallery, and a great hall with somebody in the high seat.", backdrop: "dark", inside: "halls", pieces: [], factions: ["raiders", "giants", "cult", "raiders"], woods: 0, water: 0, scatter: ["barrels", "table", "weapon_rack", "statue", "bookshelf", "cage"] },
+  stronghold: { name: "Stronghold", blurb: "Inside the walls: guardrooms, a gallery, and a great hall with somebody in the high seat.", backdrop: "dark", inside: "halls", pieces: [], factions: ["raiders", "giants", "cult", "raiders"], woods: 0, water: 0, scatter: ["barrels", "table", "weapon_rack", "statue", "bookshelf", "cage"] },
   crypt: { name: "Crypt", blurb: "Vaults under the ruin, and the ones laid in them, who did not stay laid.", backdrop: "dark", inside: "halls", pieces: [], factions: ["dead", "cult", "dead", "dead"], woods: 0, water: 0, scatter: ["sarcophagus", "sarcophagus", "statue", "pillar_broken", "altar", "bones"] },
   cavern: { name: "Cavern", blurb: "Under the hill: wet stone, cold light, and what lives without the sun.", backdrop: "dark", inside: "caves", pieces: [], factions: ["deep", "spiders", "dead", "deep"], woods: 0, water: 0.5, scatter: ["stalagmite", "stalagmite", "boulder", "mushrooms", "crystal"] },
   hollow: { name: "Hollow", blurb: "A den gone deep into the rock. The bones get thicker the further in you go.", backdrop: "dark", inside: "caves", pieces: [], factions: ["wolves", "spiders", "coven"], woods: 0, water: 0.2, scatter: ["bones", "stalagmite", "boulder", "ribs", "mushrooms"] },
@@ -135,11 +135,11 @@ export const SITE_GROUNDS: SiteGround[] = ["meadow", "woods", "shore", "heights"
  * sand, a fen in the mire, a crag in the hills. (The ashlands have no sea, so no cove: their shore is the edge of the fire.)
  */
 const CLIME_SITES: Record<Clime, Record<SiteGround, SiteId[]>> = {
-  greenwood: { meadow: ["keep", "ruins", "camp", "citadel"], woods: ["wilds", "henge", "camp", "cavern"], shore: ["cove", "camp", "keep", "cavern"], heights: ["crag", "keep", "ruins", "cavern"] },
-  frost: { meadow: ["icefield", "keep", "ruins", "citadel"], woods: ["icefield", "henge", "camp", "cavern"], shore: ["cove", "icefield", "keep", "cavern"], heights: ["crag", "icefield", "keep", "cavern"] },
+  greenwood: { meadow: ["keep", "ruins", "camp", "stronghold"], woods: ["wilds", "henge", "camp", "cavern"], shore: ["cove", "camp", "keep", "cavern"], heights: ["crag", "keep", "ruins", "cavern"] },
+  frost: { meadow: ["icefield", "keep", "ruins", "stronghold"], woods: ["icefield", "henge", "camp", "cavern"], shore: ["cove", "icefield", "keep", "cavern"], heights: ["crag", "icefield", "keep", "cavern"] },
   dunes: { meadow: ["boneyard", "ruins", "camp", "crypt"], woods: ["boneyard", "henge", "ruins", "crypt"], shore: ["cove", "boneyard", "camp", "crypt"], heights: ["crag", "ruins", "boneyard", "crypt"] },
   mire: { meadow: ["fen", "henge", "ruins", "cavern"], woods: ["fen", "wilds", "henge", "cavern"], shore: ["fen", "cove", "camp", "crypt"], heights: ["crag", "henge", "ruins", "cavern"] },
-  ash: { meadow: ["caldera", "ruins", "keep", "citadel"], woods: ["caldera", "boneyard", "ruins", "cavern"], shore: ["caldera", "boneyard", "keep", "crypt"], heights: ["crag", "caldera", "keep", "cavern"] },
+  ash: { meadow: ["caldera", "ruins", "keep", "stronghold"], woods: ["caldera", "boneyard", "ruins", "cavern"], shore: ["caldera", "boneyard", "keep", "crypt"], heights: ["crag", "caldera", "keep", "cavern"] },
 };
 
 /** What the void round the land is in each climate, where a site does not say otherwise (the sea is the sea everywhere). */
@@ -165,8 +165,8 @@ export const LAIR_INSIDE = 0.7;
  * the ground: the likeliest comes up a little under half the time, and the last, the one indoors, about one time in six.
  */
 export function siteFor(biome: ZoneBiome | SiteGround, clime: Clime | undefined, what: "landfall" | "lookout" | "lair", roll: number): SiteId {
-  if (what === "lookout") return roll < LOOKOUT_INSIDE ? "citadel" : "crag";
-  if (what === "lair") return roll >= LAIR_INSIDE ? "den" : biome === "shore" ? "citadel" : "hollow";
+  if (what === "lookout") return roll < LOOKOUT_INSIDE ? "stronghold" : "crag";
+  if (what === "lair") return roll >= LAIR_INSIDE ? "den" : biome === "shore" ? "stronghold" : "hollow";
   const sites = CLIME_SITES[clime ?? "greenwood"][biome === "caves" ? "meadow" : biome];
   return sites[roll < 0.44 ? 0 : roll < 0.68 ? 1 : roll < 0.84 ? 2 : 3];
 }

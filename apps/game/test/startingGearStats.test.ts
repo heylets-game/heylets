@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_APPEARANCE, STARTER_TIER, gearRating, rarityIndex, ratingSpent } from "@gantt-quest/world";
+import { DEFAULT_APPEARANCE, STARTER_TIER, gearRating, rarityIndex, ratingSpent } from "@heylets/world";
 import { confirmCharacter, dressInGarb, rerollOldGear, saveDraft } from "../src/server/db";
 import { addHero, openDb } from "./d1";
 
@@ -32,8 +32,8 @@ const migrate0077 = () => sql.exec(readFileSync(new URL("../migrations/0077_star
 
 describe("starting gear", () => {
   it("is made with a common tier 1 piece's stats for a new hero: their weapon, and the clothes they start in", async () => {
-    addHero(sql, { id: "ann", name: "Ann", status: "draft", classId: "staff_sage" });
-    await saveDraft(db, "ann", "Ann", "staff_sage", { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5 } as never);
+    addHero(sql, { id: "ann", name: "Ann", status: "draft", classId: "sage" });
+    await saveDraft(db, "ann", "Ann", "sage", { str: 5, int: 5, vit: 5, agi: 5, dex: 5, wis: 5 } as never);
     sql.prepare("UPDATE characters SET appearance = ? WHERE player_id = 'ann'").run(JSON.stringify(DEFAULT_APPEARANCE));
     expect(await confirmCharacter(db, "ann")).toBe(true);
     const kit = sql.prepare("SELECT kind, ref, rarity, tier, stat_bonus_json FROM inventory WHERE player_id = 'ann'").all() as { kind: string; ref: string; rarity: string; tier: number; stat_bonus_json: string }[];
@@ -46,7 +46,7 @@ describe("starting gear", () => {
 
   it("is made with stats when a hero from before looks came in is first dressed", async () => {
     addHero(sql, { id: "ann", name: "Ann" });
-    await dressInGarb(db, "ann", "qa_paladin");
+    await dressInGarb(db, "ann", "paladin");
     const garb = sql.prepare("SELECT stat_bonus_json FROM inventory WHERE player_id = 'ann'").all() as { stat_bonus_json: string }[];
     expect(garb).toHaveLength(4);
     for (const piece of garb) expect(spent(piece.stat_bonus_json)).toBe(TIER1);

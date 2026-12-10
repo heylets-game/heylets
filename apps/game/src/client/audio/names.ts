@@ -6,7 +6,7 @@
 // lists every name the game can ask for; a test checks the manifest against it,
 // so a misspelt event is caught rather than silently never playing.
 
-import { ABILITIES, ENEMIES, ENEMY_ABILITIES, RARITIES, RESOURCE_KINDS, WEAPONS, type Biome, type EffectKind } from "@gantt-quest/world";
+import { ABILITIES, ENEMIES, ENEMY_ABILITIES, RARITIES, RESOURCE_KINDS, WEAPONS, type Biome, type EffectKind } from "@heylets/world";
 import { slug } from "./select";
 
 /** How an attack travels, which the renderer already decides for its effects. */

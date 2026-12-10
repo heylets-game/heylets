@@ -8,7 +8,7 @@
 // fare, hut furniture) live in thingArt.ts and are merged in below,
 // so they go through the same lookup and admin overrides as gear.
 
-import { parseGarbIcon, type GarbPiece } from "@gantt-quest/world";
+import { parseGarbIcon, type GarbPiece } from "@heylets/world";
 import { C, spans, type Art, type Pen } from "./artKit";
 import { ACTION_ART } from "./actionArt";
 import { THING_ART } from "./thingArt";
@@ -93,7 +93,7 @@ const ART: Record<string, Art> = {
     p.r(8, 6, 2, 2, p.shade);
     p.r(12, 7, 1, 2, C.gold);
   },
-  daggers: (p) => {
+  gutting_knives: (p) => {
     p.l(3, 1, 8, 6, C.steel);
     p.l(4, 1, 9, 6, C.shine);
     p.l(12, 1, 7, 6, C.steel);
@@ -203,7 +203,7 @@ const ART: Record<string, Art> = {
   },
 
   // ---- armor ----
-  "root-staff": (p) => {
+  "driftwood-staff": (p) => {
     // A crooked staff, roots at the top, a leaf budding.
     p.l(4, 15, 9, 4, C.wood);
     p.l(5, 15, 10, 4, C.bark);
@@ -230,7 +230,7 @@ const ART: Record<string, Art> = {
     p.r(13, 1, 2, 2, p.accent);
     p.l(5, 10, 11, 4, C.paper);
   },
-  flute: (p) => {
+  bosuns_pipe: (p) => {
     // A pale pipe on the slant, finger holes along it.
     p.l(2, 14, 13, 3, C.paper);
     p.l(3, 14, 14, 3, C.bone);
@@ -238,7 +238,7 @@ const ART: Record<string, Art> = {
     for (const [x, y] of [[5, 11], [7, 9], [9, 7], [11, 5]]) p.r(x, y, 1, 1, C.dark);
     p.r(12, 2, 2, 2, p.accent);
   },
-  accordion: (p) => {
+  squeeze_box: (p) => {
     // A squeeze box side on: a lacquered end board each side, the pleated bellows between, keys down one board,
     // buttons on the other, and a strap over the top.
     const lacquer = "#b8333a";
@@ -269,7 +269,7 @@ const ART: Record<string, Art> = {
     p.r(11, 2, 2, 2, p.accent);
     p.r(11, 2, 1, 1, C.shine);
   },
-  "pager-axe": (p) => {
+  "foghorn-axe": (p) => {
     // A long haft on the slant and a broad bearded blade.
     p.l(3, 15, 11, 3, C.wood);
     p.l(4, 15, 12, 3, C.bark);
@@ -278,7 +278,7 @@ const ART: Record<string, Art> = {
     p.r(10, 1, 2, 1, p.accent);
     p.r(3, 13, 2, 1, p.accent);
   },
-  maul: (p) => {
+  ships_anchor: (p) => {
     // A rusted anchor upside down: the eye at the bottom, a broad shank, and at the top the crown's wide arc
     // with a barbed fluke at each end. A band of the accent round the grip.
     const rust = "#7a4b34";
@@ -300,7 +300,7 @@ const ART: Record<string, Art> = {
     p.r(6, 10, 4, 1, p.accent);
     p.r(11, 7, 2, 2, C.gold);
   },
-  "void-staff": (p) => {
+  "undertow-staff": (p) => {
     // The Undertow Staff: a snapped length of black drowned mast, a rusted band and a stub of rigging in the
     // accent, water wound down it, and at its top a whirlpool, bright water frothing round a dark throat.
     p.l(3, 15, 9, 6, "#2c3236");
@@ -315,7 +315,7 @@ const ART: Record<string, Art> = {
     for (const [x, y] of [[9, 0], [11, 0], [13, 0], [14, 1], [10, 1], [12, 2], [11, 3]]) p.r(x, y, 1, 1, "#eaf7f7");
   },
   // ---- signature weapons ----
-  "ballast-flail": (p) => {
+  "chainshot-flail": (p) => {
     // The Chainshot Flail: a short haft banded in the accent, and three chains, each with a small cannon ball.
     p.l(3, 15, 7, 9, C.wood);
     p.l(4, 15, 8, 9, C.bark);
@@ -2122,7 +2122,7 @@ function paintIcon(art: Art, accent: string, silhouette: boolean, lines = false)
 
 const drawIcon = (art: Art, accent: string, silhouette: boolean, lines = false): string => paintIcon(art, accent, silhouette, lines).toDataURL();
 
-/** The flat picture of a class's own piece of starting clothes ("garb-tunic:staff_sage"): the plain one of its kind. */
+/** The flat picture of a class's own piece of starting clothes ("garb-tunic:sage"): the plain one of its kind. */
 const GARB_ART: Record<GarbPiece, string> = { hat: "knit-cap", tunic: "naval-tunic", trousers: "armored-pants", shoes: "deck-boots" };
 const codeArt = (name: string): Art => {
   const garb = parseGarbIcon(name);

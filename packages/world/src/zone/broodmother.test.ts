@@ -1,6 +1,6 @@
 import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { describe, expect, it } from "vitest";
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
@@ -16,7 +16,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // a spider, and quickens a spider), and Brood Swarm, calling two Spiderlings to its side.
 
 const strike = (name: string) => enemyStrikes("broodmother", 1).find((s) => s.name === name)!;
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function board(spider = true) {
   let state = flatBoard({ rng: 12345, start: at(1, 6), options: { party: 2 }, flags: { shareTurns: true } });

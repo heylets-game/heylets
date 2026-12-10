@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { HAUL_XP, createZone, standInHero, stepZone, zoneCleared, zoneOptions } from "../zone";
 import { nextTick } from "../zone/clock";
 import { shift } from "../zone/combat";
@@ -17,7 +17,7 @@ const T0 = 1_000_000;
 /** A sloop at sea with Ann aboard, the clock started. */
 function atSea(v: VoyageOptions = SLOOP, seed = "voyage-seed"): ZoneState {
   let state = createZone("SEA1", seed, zoneOptions({ party: 1, level: 2, voyage: v }));
-  state = must(state, { type: "join", hero: standInHero("refactor_rogue", "ann", 3)! });
+  state = must(state, { type: "join", hero: standInHero("rogue", "ann", 3)! });
   return must(state, { type: "time", now: T0 });
 }
 /** Sail on to so long after the start, a few seconds at a time as the room would tell it. */

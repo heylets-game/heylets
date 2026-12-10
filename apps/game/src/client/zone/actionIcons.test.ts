@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_POOLS, WEAPONS } from "@gantt-quest/world";
+import { ABILITY_POOLS, WEAPONS } from "@heylets/world";
 import { ACTION_ART } from "../actionArt";
 import { ABILITY_ICON } from "./actionIcons";
 

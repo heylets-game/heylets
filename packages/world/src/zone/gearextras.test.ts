@@ -11,11 +11,11 @@ import { checkThrow, damageRoll, doCommon } from "./combat";
 import { attackContext, defenceMods, defenceOf, saveBonus, saveMods, type Ctx } from "./engine";
 import { critMultiplier } from "./rules";
 import { zoneHero } from "./zone";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (seed = 12345): ZoneState => flatBoard({ rng: seed, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
-const hero = (state: ZoneState, pos: HexPos, extras: Extras = {}, classId = "qa_paladin", abilities = ["bash"]): Unit => {
+const hero = (state: ZoneState, pos: HexPos, extras: Extras = {}, classId = "paladin", abilities = ["bash"]): Unit => {
   const u = standHero(state, "ann", pos, { classId, level: 1, abilities, items: {} });
   if (Object.keys(extras).length > 0) u.extras = extras;
   return u;
@@ -57,9 +57,9 @@ describe("gear extras in a fight", () => {
   });
 
   it("max HP: on top of what Vitality and level give, carried into the map", () => {
-    const stats = { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5 };
+    const stats = { str: 5, int: 5, vit: 5, agi: 5, dex: 5, wis: 5 };
     expect(maxHpFor(stats, 3, { max_hp: 7 })).toBe(maxHpFor(stats, 3) + 7);
-    const sheet = { id: "ann", name: "Ann", classId: "qa_paladin", level: 3, base: stats, bonus: {}, weapon: "mace", extras: { max_hp: 7, defence: 1 } };
+    const sheet = { id: "ann", name: "Ann", classId: "paladin", level: 3, base: stats, bonus: {}, weapon: "mace", extras: { max_hp: 7, defence: 1 } };
     const h = zoneHero(sheet);
     expect(h.maxHp).toBe(maxHpFor(stats, 3) + 7);
     expect(h.extras).toEqual({ max_hp: 7, defence: 1 });
@@ -93,7 +93,7 @@ describe("gear extras in a fight", () => {
   it("healing: added to the hero's heals, and no chip", () => {
     const heals = (extras: Extras) => {
       let state = board();
-      const u = hero(state, at(4, 6), extras, "devops_mage", ["mend"]);
+      const u = hero(state, at(4, 6), extras, "mage", ["mend"]);
       u.hp = 1;
       foe(state, at(8, 6));
       state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
@@ -112,7 +112,7 @@ describe("gear extras in a fight", () => {
 
 // How far they throw and how far they shove.
 
-const thrower = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: { acid: 3 } };
+const thrower = { classId: "paladin", level: 3, abilities: ["bash"], items: { acid: 3 } };
 
 function setUp() {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });

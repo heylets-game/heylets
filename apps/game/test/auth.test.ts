@@ -124,7 +124,7 @@ describe("logins", () => {
 
 /** A finished hero for a player row, as character creation leaves one. */
 function giveHero(sql: DatabaseSync, playerId: string, name: string) {
-  sql.prepare("INSERT INTO characters (player_id, name, class_id, status, level, str, int_stat, vit, agi, dex, gold, created_at) VALUES (?, ?, 'qa_paladin', 'active', 1, 5, 5, 5, 5, 5, 0, 0)").run(playerId, name);
+  sql.prepare("INSERT INTO characters (player_id, name, class_id, status, level, str, int, vit, agi, dex, gold, created_at) VALUES (?, ?, 'paladin', 'active', 1, 5, 5, 5, 5, 5, 0, 0)").run(playerId, name);
 }
 
 describe("several heroes to an account", () => {

@@ -2,7 +2,7 @@
 // re-roll), how it looks, and the abilities and stat points picked
 // as it levels.
 
-import { CREATION_FREE_POINTS, type StatKey, type Stats } from "@gantt-quest/core";
+import { CREATION_FREE_POINTS, type StatKey, type Stats } from "@heylets/core";
 import {
   DEFAULT_APPEARANCE,
   HAIR_COLORS,
@@ -19,7 +19,7 @@ import {
   withAbilityInSlot,
   type AbilityPools,
   type Appearance,
-} from "@gantt-quest/world";
+} from "@heylets/world";
 import { LOOKS } from "../../client/render/looks";
 import { kitStatements } from "../consumables";
 import { onAZone } from "../zones";
@@ -64,12 +64,12 @@ export async function renameCharacter(db: D1Database, playerId: string, name: st
 export async function saveDraft(db: D1Database, playerId: string, name: string, classId: string, stats: Stats): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO characters (player_id, name, class_id, status, str, int_stat, vit, agi, dex, wis, created_at, island_tier)
+      `INSERT INTO characters (player_id, name, class_id, status, str, int, vit, agi, dex, wis, created_at, island_tier)
        VALUES (?1, ?2, ?3, 'draft', ?4, ?5, ?6, ?7, ?8, ?10, ?9, 0)
-       ON CONFLICT(player_id) DO UPDATE SET name = ?2, class_id = ?3, str = ?4, int_stat = ?5, vit = ?6, agi = ?7, dex = ?8, wis = ?10
+       ON CONFLICT(player_id) DO UPDATE SET name = ?2, class_id = ?3, str = ?4, int = ?5, vit = ?6, agi = ?7, dex = ?8, wis = ?10
        WHERE characters.status = 'draft'`,
     )
-    .bind(playerId, name, classId, stats.str, stats.int_stat, stats.vit, stats.agi, stats.dex, now(), stats.wis)
+    .bind(playerId, name, classId, stats.str, stats.int, stats.vit, stats.agi, stats.dex, now(), stats.wis)
     .run();
 }
 

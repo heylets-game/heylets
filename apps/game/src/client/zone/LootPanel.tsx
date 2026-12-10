@@ -19,11 +19,11 @@
 // reports what was asked for, and the view (and the server) do the taking.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, THROWABLES, modEffect, modName, modSide, stoneName, type ItemDef, type LootItem, type Slot } from "@gantt-quest/world";
+import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, THROWABLES, modEffect, modName, modSide, charterName, type ItemDef, type LootItem, type Slot } from "@heylets/world";
 import { Icon, ItemBonuses, ItemDetail, TraitLines } from "../items";
 import { blurb, itemName, label } from "../labels";
 import { BlueprintIcon, GOLD_ICON, ThingIcon, furnishingIcon, resourceIcon } from "../thingIcons";
-import { ITEM_ICON, STONE_ICON } from "./actionIcons";
+import { ITEM_ICON, CHARTER_ICON } from "./actionIcons";
 import { dragSource } from "../dragDrop";
 import { touchScreen } from "../holdTap";
 import "../ui/slots.css";
@@ -63,7 +63,7 @@ export function lootName(item: LootItem): string {
     case "res": return label("resource", item.kind);
     case "use": return THROWABLES[item.kind].name;
     case "gear": return itemName(item.item);
-    case "stone": return stoneName(item.stone);
+    case "stone": return charterName(item.stone);
     case "blueprint": return `Blueprint: ${label("furnishing", item.id)}`;
     case "furnishing": return item.grant.label;
   }
@@ -79,7 +79,7 @@ export function LootIcon({ item, size }: { item: LootItem; size: number }) {
     case "res": return <ThingIcon icon={resourceIcon(item.kind)} size={size} />;
     case "use": return <Icon name={ITEM_ICON[item.kind].name} color={ITEM_ICON[item.kind].color} size={size} />;
     case "gear": return <Icon name={item.item.icon} color={RARITY_COLOR[item.item.rarity]} size={size} />;
-    case "stone": return <Icon name={STONE_ICON(item.stone.length).name} color={STONE_ICON(item.stone.length).color} size={size} />;
+    case "stone": return <Icon name={CHARTER_ICON(item.stone.length).name} color={CHARTER_ICON(item.stone.length).color} size={size} />;
     case "blueprint": return <BlueprintIcon defId={item.id} size={Math.round(size * 0.86)} />;
     case "furnishing": return <ThingIcon icon={furnishingIcon(item.grant.defId)} size={size} />;
   }
@@ -90,7 +90,7 @@ function tintOf(item: LootItem): string | undefined {
   switch (item.t) {
     case "gear": return RARITY_COLOR[item.item.rarity];
     case "gold": return "#f4c64e";
-    case "stone": return STONE_ICON(item.stone.length).color;
+    case "stone": return CHARTER_ICON(item.stone.length).color;
     case "blueprint": return "#6b9bd0";
     case "furnishing": return "#c084fc";
     default: return undefined;

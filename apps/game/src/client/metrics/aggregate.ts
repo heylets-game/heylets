@@ -4,7 +4,7 @@
 // Every column is a line in UNIT_COLUMNS or ABILITY_COLUMNS: what it adds up, and how its figure is made from the
 // sums. A new figure is a new line there; the page, the sort and the CSV take it from that.
 
-import type { AbilityTally, FightRecord, UnitTally } from "@gantt-quest/world";
+import type { AbilityTally, FightRecord, UnitTally } from "@heylets/world";
 import type { FightRow } from "../../server/metricsRow";
 
 /** A unit's rank as a number: a hero's level, an enemy's tier (in records before version 2 an enemy's `level` was its tier). */
@@ -366,7 +366,7 @@ function flatUnit(u: UnitTally): Record<string, unknown> {
   return out;
 }
 
-/** A hero as the companion columns name them: "Bo (qa_paladin L3)". */
+/** A hero as the companion columns name them: "Bo (paladin L3)". */
 const who = (u: { name: string; kind: string; level: number }) => `${u.name} (${u.kind} L${u.level})`;
 
 /**

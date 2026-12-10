@@ -7,7 +7,7 @@
 // spar with), and `tier` writes every kind up at that tier, not its base.
 
 import { useEffect, useMemo, useState } from "react";
-import { BESTIARY_ALWAYS, BESTIARY_KINDS, bestiaryEntry, bestiaryMet, bestiaryProgress, type BestiaryRecord } from "@gantt-quest/world";
+import { BESTIARY_ALWAYS, BESTIARY_KINDS, bestiaryEntry, bestiaryMet, bestiaryProgress, type BestiaryRecord } from "@heylets/world";
 import { spriteDataUrl } from "./render/sprites";
 
 /** Kept for each player, so one browser shared by two of them does not take one's book for the other's. */

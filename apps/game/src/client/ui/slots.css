@@ -216,7 +216,7 @@
 
 /* ---------- The town chest, in a chest's place ----------
    Its tabs run across the top (chest/townchest.css). A general tab is a grid like any chest's. The materials
-   tab and the lodestones tab are ledgers: a place for each kind of thing, as tall as a general tab so the
+   tab and the charters tab are ledgers: a place for each kind of thing, as tall as a general tab so the
    window does not jump from one to the next, and what is in hand goes in wherever on them it is set down. */
 .town-ledger {
   flex: 0 1 auto; min-height: calc(var(--u) * 8 + 8px); overflow: hidden auto; display: flex; flex-direction: column; gap: 12px; padding: 12px;
@@ -227,7 +227,7 @@
 .town-ledger.takes { box-shadow: inset 0 0 0 2px var(--good), inset 0 0 30px rgba(127, 227, 166, 0.22); }
 .town-ledger.refuses { box-shadow: inset 0 0 0 2px var(--bad), inset 0 0 30px rgba(255, 90, 70, 0.2); }
 .town-places { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.town-ledger.lodestones .town-places { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.town-ledger.charters .town-places { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .bag .town-place {
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 8px 4px 6px; border: 1px solid transparent; border-radius: 0; text-shadow: none;
   background: radial-gradient(circle at 50% 30%, #2a2119, #0d0a08 90%) padding-box, linear-gradient(135deg, #a48652 0, #4a3a23 45%, #2e2416 60%, #7d6540 100%) border-box;
@@ -248,7 +248,7 @@
 .town-shelf h3 .muted { font-family: var(--font-body, inherit); font-size: 12px; letter-spacing: 0; }
 .town-none { grid-column: 1 / -1; font-size: 13px; padding: 2px 0; }
 @media (max-width: 760px) {
-  .town-places, .town-ledger.lodestones .town-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .town-places, .town-ledger.charters .town-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .town-window .bag-foot button { flex: none; white-space: nowrap; }
 

@@ -1,8 +1,8 @@
-// Dealing with the chartmaker (the lapidary, in the code), standing in front
-// of her in her shop (KeeperView): everything to do with charters (lodestones,
+// Dealing with the chartmaker (the chartmaker, in the code), standing in front
+// of her in her shop (KeeperView): everything to do with charters (charters,
 // in the code) and gems. She draws up a blank one from fur and wood, works the
 // ones you carry at her bench (fuse, attune, temper, reroll, shown as bind,
-// annotate, seal, redraw: atlas/StoneBench.tsx), and buys gems for gold.
+// annotate, seal, redraw: atlas/CharterBench.tsx), and buys gems for gold.
 //
 // It stands on the same shelves as the smith's and the apothecary's
 // (ShopShelf.tsx): her face and her last word at the top with what you hold,
@@ -14,9 +14,9 @@
 // checks every cut, piece of work and sale again.
 
 import { useState } from "react";
-import { GEM_PRICE, KEEPER_PLACES, stoneName, type Lodestone } from "@gantt-quest/world";
+import { GEM_PRICE, KEEPER_PLACES, charterName, type Charter } from "@heylets/world";
 import { api, type Me } from "../api";
-import { StoneBench } from "../atlas/StoneBench";
+import { CharterBench } from "../atlas/CharterBench";
 import { RewardChips } from "../hutDrops";
 import { regularFace } from "../RegularPanel";
 import { ShopShelf, type Said, type ShelfWare } from "../ShopShelf";
@@ -34,16 +34,16 @@ const SAYS = {
   gems: "Good colour, the lot. I will take them.",
 } as const;
 
-export function LapidaryKeeperPanel({ me, refresh, onSay, onDone }: {
+export function ChartmakerKeeperPanel({ me, refresh, onSay, onDone }: {
   me: Me;
-  /** Fetch the hero again (gold, the pack, the lodestones in it). */
+  /** Fetch the hero again (gold, the pack, the charters in it). */
   refresh(): Promise<unknown>;
   /** The keeper says something out loud, over her head. */
   onSay(text: string): void;
   /** Step back from the keeper, which puts the panel away. */
   onDone(): void;
 }) {
-  const { keeper, title } = KEEPER_PLACES.lapidary;
+  const { keeper, title } = KEEPER_PLACES.chartmaker;
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
   const gold = me.character?.gold ?? 0;
@@ -51,9 +51,9 @@ export function LapidaryKeeperPanel({ me, refresh, onSay, onDone }: {
   const held = me.purse?.materials ?? me.materials ?? {};
   const gems = held.gem ?? 0;
 
-  const made = (stone: Lodestone, how: keyof typeof SAYS) => {
+  const made = (stone: Charter, how: keyof typeof SAYS) => {
     onSay(SAYS[how]);
-    setSaid({ text: `“${SAYS[how]}” ${how === "cut" ? "A blank charter" : stoneName(stone)} goes into your pack.`, tone: "good" });
+    setSaid({ text: `“${SAYS[how]}” ${how === "cut" ? "A blank charter" : charterName(stone)} goes into your pack.`, tone: "good" });
   };
   const sell = async (qty: number): Promise<boolean> => {
     setBusy(true);
@@ -92,9 +92,9 @@ export function LapidaryKeeperPanel({ me, refresh, onSay, onDone }: {
 
   return (
     <ShopShelf
-      id="keeper.lapidary"
+      id="keeper.chartmaker"
       title={title}
-      className="keeper-lapidary"
+      className="keeper-chartmaker"
       keeper={{ name: keeper.name, trade: keeper.trade, face: regularFace(keeper.look) }}
       says={keeper.line}
       said={said}
@@ -102,7 +102,7 @@ export function LapidaryKeeperPanel({ me, refresh, onSay, onDone }: {
       purse={<RewardChips zeros gold={gold} resources={{ gem: gems, fur: held.fur ?? 0, wood: held.wood ?? 0 }} />}
       shelves={[
         { id: "gems", title: "Sell gems", sub: `${GEM_PRICE}g each · sealing and annotating take them too`, wares: [gemWare] },
-        { id: "bench", title: "At her bench", sub: "Charters drawn up blank, or worked · out of your pack", wares: [], body: <StoneBench me={me} refresh={refresh} onMade={made} /> },
+        { id: "bench", title: "At her bench", sub: "Charters drawn up blank, or worked · out of your pack", wares: [], body: <CharterBench me={me} refresh={refresh} onMade={made} /> },
       ]}
       notes={<p>Gems turn up in the quarry's seams and geodes, in a pearl oyster on the line, and now and then on what you beat out on the maps.</p>}
     />

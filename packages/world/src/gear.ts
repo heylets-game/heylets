@@ -14,7 +14,7 @@
 // TIER_REACH tiers above their level, and any tier at all once they are as high as heroes go.
 
 import { appearanceKey, type Appearance } from "./appearance";
-import type { StatKey, Stats } from "@gantt-quest/core";
+import type { StatKey, Stats } from "@heylets/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
@@ -92,28 +92,28 @@ export const statPoints = (item: Pick<ItemDef, "statBonus">) => Object.values(it
 /** The icon each weapon is drawn with (the admin page lists which items share an icon). */
 export const WEAPON_ICON: Record<string, string> = {
   mace: "hammer-drop",
-  greatsword: "cutlass",
+  cutlass: "cutlass",
   staff: "wizard-staff",
-  tome: "scroll-unfurled",
-  daggers: "dirks",
+  logbook: "scroll-unfurled",
+  gutting_knives: "dirks",
   shortbow: "crossbow",
-  root_staff: "root-staff",
+  driftwood_staff: "driftwood-staff",
   sickle: "sickle",
   lute: "lute",
-  flute: "flute",
-  accordion: "accordion",
+  bosuns_pipe: "bosuns_pipe",
+  squeeze_box: "squeeze_box",
   orb: "orb",
   scepter: "scepter",
-  pager_axe: "pager-axe",
-  maul: "maul",
+  foghorn_axe: "foghorn-axe",
+  ships_anchor: "ships_anchor",
   grimoire: "grimoire",
-  void_staff: "void-staff",
+  undertow_staff: "undertow-staff",
   // Ship's guns (the models are in the client's gearModels).
   pistol: "pistol",
   blunderbuss: "blunderbuss",
   harpoon_gun: "harpoon-gun",
   // Each class's third weapon, with an icon of its own (saved items were moved over by migration 0031).
-  ballast_flail: "ballast-flail",
+  chainshot_flail: "chainshot-flail",
   barometer_rod: "barometer-rod",
   gaff_hook: "gaff-hook",
   coral_staff: "coral-staff",
@@ -206,11 +206,11 @@ export const PASSIVE_TUNING = {
   /** Far Sight (Spyglass): the hexes further every ability that reaches past arm's length goes. */
   farSight: 1,
   /** Static Charge (Bottled Storm): the damage an enemy that steps beside the holder saves against, grown evenly with Dexterity and Intelligence. */
-  staticCharge: { base: 2, by: ["dex", "int_stat"] },
+  staticCharge: { base: 2, by: ["dex", "int"] },
   /** Davy Jones' Due (Cursed Doubloon): the stacks of Drowning an enemy gets for critically failing a save the holder asked for. */
   davyJones: 1,
   /** Second Wind (Message in a Bottle): the heal the holder gets when an enemy critically fails a save they asked for, grown evenly with Intelligence and Vitality. */
-  secondWind: { base: 2, by: ["int_stat", "vit"] },
+  secondWind: { base: 2, by: ["int", "vit"] },
   /** Keep the Beat (Tambourine, Hand Drum): hexes more each AP of walking takes the holder, and what allies beside them get to saves. */
   keepTheBeat: { stride: 1, saves: 1 },
 } as const;
@@ -416,7 +416,7 @@ const SHIELD: Partial<Base> = { typeBonus: { defence: 2 }, offhandPassive: "shie
  */
 const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
   off_hand: [
-    { ref: "firewall", name: "Seawall Shield", icon: "shield", shape: "str_vit", ...SHIELD },
+    { ref: "seawall_shield", name: "Seawall Shield", icon: "shield", shape: "str_vit", ...SHIELD },
     { ref: "buckler", name: "Barrel-Lid Buckler", icon: "round-shield", shape: "vit_str", ...SHIELD },
     { ref: "hatch_shield", name: "Hatch-Cover Shield", icon: "hatch-shield", shape: "str_vit_even", ...SHIELD },
     { ref: "signal_lantern", name: "Signal Lantern", icon: "signal-lantern", shape: "wis_vit", offhandPassive: "lamplight", typeBonus: { saves: [2, 2, 2, 3, 3] } },
@@ -450,7 +450,7 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
   ],
   helmet: [
     { ref: "boarding_helm", name: "Boarding Helm", icon: "boarding-helm", shape: "str_vit", ...HELMET },
-    { ref: "hardhat", name: "Diving Helm", icon: "heavy-helm", shape: "vit_str", ...HELMET },
+    { ref: "diving_helm", name: "Diving Helm", icon: "heavy-helm", shape: "vit_str", ...HELMET },
     { ref: "kettle_helm", name: "Kettle Helm", icon: "kettle-helm", shape: "str_vit_even", ...HELMET },
     { ref: "keepers_cap", name: "Lightkeeper's Cap", icon: "keepers-cap", shape: "wis_vit", ...HAT },
     { ref: "souwester", name: "Sou'wester", icon: "souwester", shape: "vit_wis", ...HAT },
@@ -466,7 +466,7 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     // A hat, and Initiative on top: +1 at uncommon, a point more each rarity up.
     { ref: "lookout_cap", name: "Lookout's Cap", icon: "lookout-cap", min: "uncommon", shape: "agi_dex", ...HAT, typeBonus: { ...HAT.typeBonus, initiative: [0, 1, 2, 3, 4] } },
     { ref: "miners_lamp", name: "Miner's Lamp", icon: "miners-lamp", min: "rare", shape: "str_vit", ...HELMET, trait: "lamp" },
-    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int_stat: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, trait: "clear_head" },
+    { ref: "storm_crown", name: "Storm Crown", icon: "storm-crown", min: "legendary", stats: { str: "medium", int: "medium", vit: "medium", agi: "medium", dex: "medium", wis: "medium" }, ...CROWN, trait: "clear_head" },
   ],
   legs: [
     { ref: "tassets", name: "Plated Tassets", icon: "plated-tassets", shape: "str_vit", ...GREAVES },
@@ -485,7 +485,7 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "breeches", name: "Striped Breeches", icon: "striped-breeches", shape: "dex_agi", ...PANTS },
     { ref: "chaps", name: "Leather Chaps", icon: "leather-chaps", shape: "agi_dex", ...PANTS },
     { ref: "pathfinders", name: "Pathfinder's Breeches", icon: "pathfinder-breeches", min: "uncommon", shape: "vit_wis", ...PANTS, trait: "trailblazer" },
-    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", shape: "agi_dex", ...PANTS, trait: "fleet" },
+    { ref: "windrunners", name: "Windrunner Leggings", icon: "windrunner-leggings", min: "legendary", shape: "agi_dex", ...PANTS, trait: "freedom_of_movement" },
   ],
   boots: [
     { ref: "boots", name: "Sea Boots", icon: "boots", shape: "str_vit", ...HEAVY_BOOTS },
@@ -502,7 +502,7 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "dancing_shoes", name: "Dancing Shoes", icon: "dancing-shoes", shape: "int_agi", ...SHOES },
     { ref: "clogs", name: "Cork Clogs", icon: "cork-clogs", shape: "agi_int", ...SHOES },
     { ref: "buckled_shoes", name: "Buckled Shoes", icon: "buckled-shoes", shape: "dex_agi", ...SHOES },
-    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", trait: "long_jump", shape: "agi_int", ...SHOES },
+    { ref: "springheels", name: "Springheel Boots", icon: "springheel-boots", min: "rare", trait: "spring_heels", shape: "agi_int", ...SHOES },
     { ref: "couriers", name: "Courier's Shoes", icon: "courier-shoes", min: "rare", trait: "swift", shape: "agi_dex", ...SHOES },
     { ref: "sneaks", name: "Soft-Sole Sneaks", icon: "soft-sneaks", min: "legendary", trait: "light_step", shape: "dex_agi", ...SHOES },
     { ref: "cloudsteps", name: "Cloudstep Boots", icon: "cloudstep-boots", min: "legendary", trait: "hover", stats: { agi: "medium", vit: "medium", wis: "medium" }, ...SHOES, favours: HERO_CLASSES.map((c) => c.id) },
@@ -527,7 +527,7 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "badge", name: "Harbormaster's Badge", icon: "crowned-heart", shape: "str_vit", ...TRINKET },
     { ref: "ballast_pendant", name: "Ballast-Stone Pendant", icon: "ballast-stone", shape: "vit_str", ...TRINKET },
     { ref: "anchor_pendant", name: "Anchor Pendant", icon: "anchor-pendant", shape: "str_vit_even", ...TRINKET },
-    { ref: "keystone", name: "Lighthouse Key", icon: "key", shape: "wis_vit", ...TRINKET },
+    { ref: "lighthouse_key", name: "Lighthouse Key", icon: "key", shape: "wis_vit", ...TRINKET },
     { ref: "shell_necklace", name: "Shell Necklace", icon: "shell-necklace", shape: "vit_wis", ...TRINKET },
     { ref: "driftwood_charm", name: "Driftwood Charm", icon: "driftwood-charm", shape: "wis_agi", ...TRINKET },
     { ref: "star_locket", name: "Star-Chart Locket", icon: "star-locket", shape: "wis_int", ...TRINKET },
@@ -549,8 +549,8 @@ const SLOT_TRAITS: Record<Exclude<Slot, "main_hand">, readonly GearTrait[]> = {
   off_hand: ["throwing_arm"],
   body: ["fireproof", "thorns", "ghostly", "resurrection"],
   helmet: ["lamp", "clear_head", "resolute"],
-  legs: ["steady", "trailblazer", "fleet"],
-  boots: ["long_jump", "swift", "light_step", "sure_footed", "hover", "blink", "evasive", "alert"],
+  legs: ["steady", "trailblazer", "freedom_of_movement"],
+  boots: ["spring_heels", "swift", "light_step", "sure_footed", "hover", "blink", "evasive", "alert"],
   ring: ["throwing_arm"],
   amulet: ["resurrection", "martyr"],
 };
@@ -595,7 +595,7 @@ export const GARB_PROFILES: Record<string, GearProfile> = Object.fromEntries(GAR
 export const STARTER_TIER = 1;
 
 /**
- * The icon of a class's own piece of starting clothes, "garb-tunic:staff_sage": pictured in that class's look, as
+ * The icon of a class's own piece of starting clothes, "garb-tunic:sage": pictured in that class's look, as
  * it is drawn on a hero of that class. Read back with parseGarbIcon.
  */
 export const garbIcon = (piece: GarbPiece, classId: string) => `garb-${piece}:${classId}`;
@@ -605,7 +605,7 @@ export function parseGarbIcon(icon: string): { piece: GarbPiece; classId: string
 }
 
 /** The class whose own hat is a lantern helm: a steel helm with a little lantern burning on top. */
-export const LANTERN_HELM_CLASS = "qa_paladin";
+export const LANTERN_HELM_CLASS = "paladin";
 /** The lantern helm's icon: the Lighthouse Paladin's starter hat is saved with it, and it is what makes a hat one. */
 export const LANTERN_HELM_ICON = "lantern-helm";
 
@@ -664,7 +664,7 @@ const SLOT_WEIGHT: [Slot, number][] = [
   ["main_hand", 2], ["off_hand", 1], ["body", 2], ["helmet", 1.5], ["legs", 1.5], ["boots", 1], ["ring", 1], ["amulet", 1],
 ];
 /** Every stat gear can add to: what is worn is added up over them. */
-const STATS: StatKey[] = ["str", "int_stat", "vit", "agi", "dex", "wis"];
+const STATS: StatKey[] = ["str", "int", "vit", "agi", "dex", "wis"];
 
 export function kindOfSlot(slot: Slot): ItemKind {
   return slot === "main_hand" ? "weapon" : ARMOR_SLOTS.includes(slot) ? "armor" : "trinket";
@@ -701,7 +701,7 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "medium", wis: "medium" },
   },
-  ballast_flail: {
+  chainshot_flail: {
     typeBonus: TO_HIT,
     stats: { str: "extreme", vit: "medium", wis: "low" },
   },
@@ -709,21 +709,21 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     twoHanded: true,
     twoHandedPassive: "drenched_mending",
     typeBonus: TO_HIT,
-    stats: { int_stat: "extreme", dex: "very_high", agi: "low", wis: "medium" },
+    stats: { int: "extreme", dex: "very_high", agi: "low", wis: "medium" },
   },
-  tome: {
+  logbook: {
     typeBonus: TO_HIT,
-    stats: { int_stat: "very_high", dex: "high", agi: "medium", wis: "low" },
+    stats: { int: "very_high", dex: "high", agi: "medium", wis: "low" },
   },
   barometer_rod: {
     typeBonus: TO_HIT,
-    stats: { int_stat: "very_high", dex: "medium", agi: "medium", wis: "medium" },
+    stats: { int: "very_high", dex: "medium", agi: "medium", wis: "medium" },
   },
-  daggers: {
+  gutting_knives: {
     twoHanded: true,
     twoHandedPassive: "flanking",
     typeBonus: TO_HIT,
-    stats: { dex: "extreme", agi: "very_high", int_stat: "high" },
+    stats: { dex: "extreme", agi: "very_high", int: "high" },
   },
   shortbow: {
     twoHanded: true,
@@ -731,15 +731,15 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     typeBonus: TO_HIT,
     // The Rogue's pool, with Far range and Point blank for its one bow in place of what is for blows up close.
     traits: traitPool(["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "far_range", "close_shot", "secret_entrance", "lifesteal", "last_stand"]),
-    stats: { dex: "very_high", agi: "high", int_stat: "low" },
+    stats: { dex: "very_high", agi: "high", int: "low" },
   },
   gaff_hook: {
     twoHanded: true,
     twoHandedPassive: "hooked",
     typeBonus: TO_HIT,
-    stats: { dex: "very_high", agi: "high", int_stat: "high" },
+    stats: { dex: "very_high", agi: "high", int: "high" },
   },
-  root_staff: {
+  driftwood_staff: {
     twoHanded: true,
     twoHandedPassive: "heartwood",
     typeBonus: TO_HIT,
@@ -759,43 +759,43 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     twoHanded: true,
     twoHandedPassive: "close_harmony",
     typeBonus: TO_HIT,
-    stats: { int_stat: "very_high", agi: "high", wis: "low", vit: "very_low" },
+    stats: { int: "very_high", agi: "high", wis: "low", vit: "very_low" },
   },
-  flute: {
+  bosuns_pipe: {
     twoHanded: true,
     twoHandedPassive: "pipers_call",
     typeBonus: SAVE_DC,
-    stats: { int_stat: "very_high", agi: "very_high", vit: "low", wis: "low" },
+    stats: { int: "very_high", agi: "very_high", vit: "low", wis: "low" },
   },
-  accordion: {
+  squeeze_box: {
     twoHanded: true,
     twoHandedPassive: "rousing_air",
     typeBonus: SAVE_DC,
-    stats: { int_stat: "very_high", agi: "very_high", vit: "medium", wis: "low" },
+    stats: { int: "very_high", agi: "very_high", vit: "medium", wis: "low" },
   },
   ships_bell: {
     typeBonus: TO_HIT,
-    stats: { int_stat: "very_high", agi: "high", wis: "low" },
+    stats: { int: "very_high", agi: "high", wis: "low" },
   },
   orb: {
     typeBonus: TO_HIT,
-    stats: { wis: "very_high", int_stat: "high", dex: "low", agi: "low" },
+    stats: { wis: "very_high", int: "high", dex: "low", agi: "low" },
   },
   scepter: {
     typeBonus: TO_HIT,
-    stats: { wis: "very_high", int_stat: "high", agi: "very_low", dex: "low" },
+    stats: { wis: "very_high", int: "high", agi: "very_low", dex: "low" },
   },
   astrolabe: {
     twoHanded: true,
     twoHandedPassive: "starlit",
     typeBonus: SAVE_DC,
-    stats: { wis: "very_high", int_stat: "very_high", agi: "low", dex: "low" },
+    stats: { wis: "very_high", int: "very_high", agi: "low", dex: "low" },
   },
-  pager_axe: {
+  foghorn_axe: {
     typeBonus: TO_HIT,
-    stats: { str: "very_high", vit: "high", wis: "low", int_stat: "low" },
+    stats: { str: "very_high", vit: "high", wis: "low", int: "low" },
   },
-  maul: {
+  ships_anchor: {
     typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "very_high", wis: "low" },
   },
@@ -803,15 +803,15 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     twoHanded: true,
     twoHandedPassive: "off_balance",
     typeBonus: TO_HIT,
-    stats: { str: "very_high", dex: "very_high", vit: "high", agi: "low", wis: "low", int_stat: "low" },
+    stats: { str: "very_high", dex: "very_high", vit: "high", agi: "low", wis: "low", int: "low" },
   },
   pistol: {
     typeBonus: TO_HIT,
-    stats: { dex: "extreme", str: "high", vit: "low", agi: "low", wis: "low", int_stat: "low" },
+    stats: { dex: "extreme", str: "high", vit: "low", agi: "low", wis: "low", int: "low" },
   },
   bilge_chalice: {
     typeBonus: SAVE_DC,
-    stats: { int_stat: "very_high", dex: "high", vit: "medium", agi: "low" },
+    stats: { int: "very_high", dex: "high", vit: "medium", agi: "low" },
   },
   boarding_pike: {
     twoHanded: true,
@@ -821,21 +821,21 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
   },
   grimoire: {
     typeBonus: TO_HIT,
-    stats: { int_stat: "very_high", dex: "high", agi: "low", vit: "low" },
+    stats: { int: "very_high", dex: "high", agi: "low", vit: "low" },
   },
-  void_staff: {
+  undertow_staff: {
     twoHanded: true,
     twoHandedPassive: "undertow",
     typeBonus: TO_HIT,
-    stats: { int_stat: "very_high", dex: "very_high", vit: "very_low", agi: "very_low" },
+    stats: { int: "very_high", dex: "very_high", vit: "very_low", agi: "very_low" },
   },
   blunderbuss: {
     twoHanded: true,
     twoHandedPassive: "point_blank",
     typeBonus: TO_HIT,
-    stats: { dex: "very_high", str: "very_high", vit: "medium", agi: "very_low", wis: "very_low", int_stat: "very_low" },
+    stats: { dex: "very_high", str: "very_high", vit: "medium", agi: "very_low", wis: "very_low", int: "very_low" },
   },
-  greatsword: {
+  cutlass: {
     typeBonus: TO_HIT,
     stats: { str: "very_high", vit: "high", wis: "medium" },
   },
@@ -847,14 +847,14 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
  * has those instead.
  */
 const WEAPON_TRAITS: Record<string, readonly GearTrait[]> = {
-  qa_paladin: ["healer", "group_therapy", "first_strike", "confidence", "strike_fear", "riposte", "no_escape", "revenge", "last_stand"],
-  devops_mage: ["healer", "resolute", "spellcraft", "arc_lightning", "far_range", "confidence", "strike_fear", "close_shot"],
-  refactor_rogue: ["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "no_escape", "riposte", "secret_entrance", "lifesteal", "last_stand"],
-  backend_druid: ["healer", "group_therapy", "joyful_altruist", "spellcraft", "far_range", "martyr", "rest", "summoner"],
-  frontend_bard: ["group_therapy", "healer", "mocking_words", "confidence", "schadenfreude", "spellcraft", "far_range", "alert"],
-  staff_sage: ["resolute", "wary", "spellcraft", "arc_lightning", "far_range", "first_strike", "confidence", "strike_fear", "close_shot"],
-  sre_warden: ["wary", "resolute", "riposte", "regret", "no_escape", "strike_fear", "first_strike", "revenge", "last_stand"],
-  data_warlock: ["resolute", "spellcraft", "arc_lightning", "strike_fear", "mocking_words", "regret", "far_range", "lifesteal", "summoner", "close_shot"],
+  paladin: ["healer", "group_therapy", "first_strike", "confidence", "strike_fear", "riposte", "no_escape", "revenge", "last_stand"],
+  mage: ["healer", "resolute", "spellcraft", "arc_lightning", "far_range", "confidence", "strike_fear", "close_shot"],
+  rogue: ["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "no_escape", "riposte", "secret_entrance", "lifesteal", "last_stand"],
+  druid: ["healer", "group_therapy", "joyful_altruist", "spellcraft", "far_range", "martyr", "rest", "summoner"],
+  bard: ["group_therapy", "healer", "mocking_words", "confidence", "schadenfreude", "spellcraft", "far_range", "alert"],
+  sage: ["resolute", "wary", "spellcraft", "arc_lightning", "far_range", "first_strike", "confidence", "strike_fear", "close_shot"],
+  warden: ["wary", "resolute", "riposte", "regret", "no_escape", "strike_fear", "first_strike", "revenge", "last_stand"],
+  warlock: ["resolute", "spellcraft", "arc_lightning", "strike_fear", "mocking_words", "regret", "far_range", "lifesteal", "summoner", "close_shot"],
   "": ["wary", "first_strike", "confidence", "strike_fear", "far_range", "close_shot", "alert"],
 };
 

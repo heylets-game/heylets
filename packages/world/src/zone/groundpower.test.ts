@@ -1,7 +1,7 @@
 import { forceDamage, KNOCK_DAMAGE } from "./combat";
 import { STAT_GROWTH, scaled } from "./rules";
 import { describe, expect, it } from "vitest";
-import { posKey } from "@gantt-quest/core";
+import { posKey } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { rangeAverage, rangeFor } from "./rules";
@@ -18,7 +18,7 @@ import type { ZoneEvent, ZoneState } from "./types";
 // Ground can be grown by whoever lays it (GroundSurface `power`): more damage, more of what it leaves, a harder save.
 // An ability grows it through its Tactic `ground`, a thrown flask through its own `scales` with the thrower.
 
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 const ctxOf = (state: ZoneState, seed = 1): Ctx => ({ state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] });
 
 function board() {
@@ -79,20 +79,20 @@ describe("ground grown by its maker", () => {
 
   it("an ability's ground grows with its user, from a part that counts what it leaves out as 0", () => {
     const before = TACTICS.waterbolt;
-    TACTICS.waterbolt = { ...before, ground: {}, scales: [{ what: "ground.dc", by: "int_stat", add: 1, per: 5 }] };
+    TACTICS.waterbolt = { ...before, ground: {}, scales: [{ what: "ground.dc", by: "int", add: 1, per: 5 }] };
     try {
-      expect(tacticFor({ stats: { str: 5, int_stat: 12, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 }, "waterbolt").ground).toEqual({ dc: 2 });
+      expect(tacticFor({ stats: { str: 5, int: 12, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 }, "waterbolt").ground).toEqual({ dc: 2 });
     } finally {
       TACTICS.waterbolt = before;
     }
   });
 
   it("Unholy Waters grows the fire it lays with the Warlock, and leaves its water as water is", () => {
-    const user = { stats: { str: 5, int_stat: 12, vit: 5, agi: 5, dex: 6, wis: 5 }, level: 3 };
+    const user = { stats: { str: 5, int: 12, vit: 5, agi: 5, dex: 6, wis: 5 }, level: 3 };
     // Nothing on the tactic: its fire is grown as its damage is, when it is laid (combat.ts abilityGround).
     expect(tacticFor(user, "unholy_waters").ground).toBeUndefined();
     const { state, foe } = board();
-    unit(state, "ann").stats = { ...unit(state, "ann").stats!, int_stat: 12, dex: 6 };
+    unit(state, "ann").stats = { ...unit(state, "ann").stats!, int: 12, dex: 6 };
     unit(state, "ann").abilities = ["unholy_waters"];
     // 5% of the fire's own a point of 0.7 × 12 Intelligence + 0.3 × 6 Dexterity: its hex's 2, its Burning's 3.
     const fireMore = (base: number) => base * STAT_GROWTH * (0.7 * 12 + 0.3 * 6);
@@ -104,24 +104,24 @@ describe("ground grown by its maker", () => {
   });
 
   it("the poison flask's pool hurts more with Dexterity, and acid hits harder with Agility", () => {
-    const thrower = { stats: { str: 5, int_stat: 5, vit: 5, agi: 10, dex: 20, wis: 5 }, level: 1 };
+    const thrower = { stats: { str: 5, int: 5, vit: 5, agi: 10, dex: 20, wis: 5 }, level: 1 };
     expect(throwableFor(thrower, THROWABLES.poison).ground).toEqual({ damage: 2 });
     const acid = throwableFor(thrower, THROWABLES.acid);
     expect(rangeAverage(acid.damage!)).toBeGreaterThan(THROWABLES.acid.damage!);
   });
 
   it("a knock or a fall grows with whoever caused it: a hero's stat, an enemy's tier, else the map's", () => {
-    const bard = { id: "bard", side: "hero", stats: { str: 5, int_stat: 15, vit: 5, agi: 5, dex: 5, wis: 5 } };
+    const bard = { id: "bard", side: "hero", stats: { str: 5, int: 15, vit: 5, agi: 5, dex: 5, wis: 5 } };
     const wolf = { id: "wolf", side: "enemy", tier: 3 };
     const state = { units: [bard, wolf], options: { tier: 5 } } as unknown as ZoneState;
-    expect(forceDamage(state, KNOCK_DAMAGE, "bard", "int_stat")).toBeCloseTo(KNOCK_DAMAGE * (1 + STAT_GROWTH * 15));
+    expect(forceDamage(state, KNOCK_DAMAGE, "bard", "int")).toBeCloseTo(KNOCK_DAMAGE * (1 + STAT_GROWTH * 15));
     expect(forceDamage(state, KNOCK_DAMAGE, "bard")).toBeCloseTo(KNOCK_DAMAGE * (1 + STAT_GROWTH * 5));
     expect(forceDamage(state, KNOCK_DAMAGE, "wolf")).toBeCloseTo(scaled(KNOCK_DAMAGE, 3));
     expect(forceDamage(state, KNOCK_DAMAGE, null)).toBeCloseTo(scaled(KNOCK_DAMAGE, 5));
   });
 
   it("a thrown flask grows with its thrower: its blast and the ground it leaves", () => {
-    const thrower = { stats: { str: 10, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 };
+    const thrower = { stats: { str: 10, int: 5, vit: 5, agi: 5, dex: 5, wis: 5 }, level: 1 };
     // With no scales of its own it is as it is.
     expect(throwableFor(thrower, { ...THROWABLES.fire, scales: [] })).toEqual({ damage: rangeFor(THROWABLES.fire.damage!), heal: undefined });
     const bomb = {
@@ -137,9 +137,9 @@ describe("ground grown by its maker", () => {
   });
 
   it("a fire bomb: its blast, its fire's hex and its Burning all grow with Dexterity and Agility", () => {
-    const none = { stats: { str: 0, int_stat: 0, vit: 0, agi: 0, dex: 0, wis: 0 }, level: 1 };
+    const none = { stats: { str: 0, int: 0, vit: 0, agi: 0, dex: 0, wis: 0 }, level: 1 };
     expect(throwableFor(none, THROWABLES.fire)).toEqual({ damage: rangeFor(THROWABLES.fire.damage!), heal: undefined });
-    const thrower = { stats: { str: 0, int_stat: 10, vit: 0, agi: 20, dex: 40, wis: 0 }, level: 1 };
+    const thrower = { stats: { str: 0, int: 10, vit: 0, agi: 20, dex: 40, wis: 0 }, level: 1 };
     const as = throwableFor(thrower, THROWABLES.fire);
     // 5% of each a point of 0.7 × 40 Dexterity + 0.3 × 20 Agility: 34 points.
     const more = (base: number) => base * STAT_GROWTH * 34;

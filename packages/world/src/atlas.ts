@@ -43,15 +43,15 @@
 //   lairs      something big has made its den there, and its own kind keep
 //              it company. A tier above its ring, and its bounty is that
 //              of a place three rings further out.
-//   lodestones a crew may set a stone into a place before setting out for
-//              it (lodestone.ts): what the stone carries is added to what
+//   charters a crew may set a stone into a place before setting out for
+//              it (charter.ts): what the stone carries is added to what
 //              the place has.
 //
 // What a crew sees of it (`atlasView`) is the nodes it has cleared, the ones
 // open to it (a route from the Harbor or from a cleared node), and a ring of
 // fog beyond those: where there is something, and nothing more.
 
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import type { Clime } from "./map";
 import { makeRng, seedFromString, type Rng } from "./rng";
 import { zoneOptions } from "./zone/gen";
@@ -87,7 +87,7 @@ export interface AtlasNode {
   ring: number;
   /** The tier of what stands on it (zone/kit.ts ENEMY_TIER_GROWTH). */
   tier: number;
-  /** The perils it carries of its own (zone/mods.ts). A place has no boons of its own: those come on a lodestone. */
+  /** The perils it carries of its own (zone/mods.ts). A place has no boons of its own: those come on a charter. */
   mods: ZoneMod[];
   /** The nodes its routes run to. */
   links: string[];
@@ -133,7 +133,7 @@ const LAIR_CHANCE = 0.15;
 /** A lair's bounty is that of a place this many rings further out. */
 export const LAIR_RINGS = 3;
 /** What has made its den in a lair, by the ground it is on; and, in some climates, whatever the ground. */
-const LAIR_BEAST: Record<ZoneBiome, string> = { meadow: "alpha", woods: "great_bear", shore: "guardian", caves: "haunt" };
+const LAIR_BEAST: Record<ZoneBiome, string> = { meadow: "pack_leader", woods: "great_bear", shore: "guardian", caves: "haunt" };
 const CLIME_BEAST: Partial<Record<Clime, string>> = { mire: "broodmother" };
 
 const DIRS: AtlasCell[] = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
@@ -741,9 +741,9 @@ export const nodePlace = (seed: string, node: Pick<AtlasNode, "id" | "kind" | "l
 /**
  * What a node's map is made from, for a party of this many. The ring sets the tier; the ground, the climate and
  * what the place is (its site) set the rest. The nodes beside the Harbor are small and gentle; further out a
- * place is a sprawl with several bands on it. `more` is what a lodestone set into the node adds to its own
- * modifiers (lodestone.ts: `stoneOn(node, stone).added`), and `stone` how much that stone carried in all (left
- * out with no stone): the lodestones in the place's spoils are reckoned from it.
+ * place is a sprawl with several bands on it. `more` is what a charter set into the node adds to its own
+ * modifiers (charter.ts: `charterOn(node, stone).added`), and `stone` how much that stone carried in all (left
+ * out with no stone): the charters in the place's spoils are reckoned from it.
  */
 export function nodeOptions(seed: string, node: AtlasNode, party: number, more: readonly ZoneMod[] = [], stone?: number): ZoneOptions {
   const rng = rngFor(seed, "lay", node.id);

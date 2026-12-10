@@ -5,8 +5,8 @@ import { abilityStats, countOf, pooled, saveOrFor, scalesOf, summonHp, damageRan
 import { AURAS, BLOCK, CONTRABAND_GROWTH, CONTRABAND_PRICE, DROWNED_CUTLASS, DROWNED_GUNNER, PICKPOCKET_GOLD, PICKPOCKET_GROWTH, SEA_TURTLE, TACTICS, WEATHER, growsWith, tacticOf } from "./kit";
 import { STAT_GROWTH, rangeAverage, rangeFor } from "./rules";
 
-const hero = (over: Partial<{ str: number; int_stat: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
-  stats: { str: 5, int_stat: 5, vit: 5, agi: 5, dex: 5, wis: 5, ...over },
+const hero = (over: Partial<{ str: number; int: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
+  stats: { str: 5, int: 5, vit: 5, agi: 5, dex: 5, wis: 5, ...over },
   level,
 });
 
@@ -42,12 +42,12 @@ describe("how an ability grows", () => {
   });
 
   it("by a share of the number for every point over where it starts counting, a rate by name or outright", () => {
-    expect(growthOf({ what: "damage", by: "int_stat", share: 0.6 }, hero({ int_stat: 9 }), 10)).toBeCloseTo(10 * 0.6 * 9);
+    expect(growthOf({ what: "damage", by: "int", share: 0.6 }, hero({ int: 9 }), 10)).toBeCloseTo(10 * 0.6 * 9);
     expect(growthOf({ what: "damage", by: "level", share: 0.1, from: 1 }, hero({}, 11), 6)).toBeCloseTo(6);
   });
 
   it("keeps within its least and most", () => {
-    expect(growthOf({ what: "heal", by: "int_stat", add: 1, per: 2, from: 5, atLeast: 0 }, hero({ int_stat: 2 }), 6)).toBe(0);
+    expect(growthOf({ what: "heal", by: "int", add: 1, per: 2, from: 5, atLeast: 0 }, hero({ int: 2 }), 6)).toBe(0);
     expect(growthOf({ what: "range", by: "dex", add: 1, atMost: 3 }, hero({ dex: 20 }), 5)).toBe(3);
   });
 
@@ -68,9 +68,9 @@ describe("how an ability grows", () => {
     // Level adds nothing.
     expect(damageRange(hero({ str: 9 }, 20), ABILITIES.flail_strike)).toEqual(made);
     // A heal: the stat, and nothing for level.
-    withScales("mend", undefined, () => expect(healRangeFor(hero({ int_stat: 3 }, 4), ABILITIES.mend)).toEqual(rangeFor(by(ABILITIES.mend.heal!, 3))));
+    withScales("mend", undefined, () => expect(healRangeFor(hero({ int: 3 }, 4), ABILITIES.mend)).toEqual(rangeFor(by(ABILITIES.mend.heal!, 3))));
     // A shield grows with nothing unless the ability says.
-    withScales("raise_guard", undefined, () => expect(effectOf(tacticFor(hero({}, 7), "raise_guard"), "shieldAllies")?.shield).toBe(effectOf(TACTICS.raise_guard, "shieldAllies")!.shield));
+    withScales("against_the_waves", undefined, () => expect(effectOf(tacticFor(hero({}, 7), "against_the_waves"), "shieldAllies")?.shield).toBe(effectOf(TACTICS.against_the_waves, "shieldAllies")!.shield));
     // Nothing that goes on a d20 is in it.
     expect(defaultScales(ABILITIES.flail_strike, TACTICS.flail_strike).map((s) => s.what)).toEqual(["damage"]);
   }));
@@ -119,7 +119,7 @@ describe("how an ability grows", () => {
     withScales("flail_strike", [{ what: "damage", by: "str", add: 1, per: 2 }], () => {
       expect(damageRange(hero({ str: 10 }, 20), ABILITIES.flail_strike)).toEqual(rangeFor(ABILITIES.flail_strike.damage! + 5));
     });
-    withScales("mend", [], () => expect(healRangeFor(hero({ int_stat: 3 }, 4), ABILITIES.mend)).toEqual(rangeFor(by(ABILITIES.mend.heal!, 3))));
+    withScales("mend", [], () => expect(healRangeFor(hero({ int: 3 }, 4), ABILITIES.mend)).toEqual(rangeFor(by(ABILITIES.mend.heal!, 3))));
   });
 
   it("counts every stat that grows the same number together, each keeping its rate", () => {
@@ -153,7 +153,7 @@ describe("how an ability grows", () => {
 
   it("the knives: Stab's share with advantage stays as it is, and Eviscerate's Bleeding takes more", () => {
     expect(effectOf(tacticFor(hero({ dex: 20 }), "stab"), "edge")?.pct).toBe(20);
-    const user = hero({ dex: 20, agi: 10, int_stat: 10 }, 3);
+    const user = hero({ dex: 20, agi: 10, int: 10 }, 3);
     expect(damageRange(user, ABILITIES.eviscerate)).toEqual(rangeFor(by(ABILITIES.eviscerate.damage!, 20)));
     // Always one stack: 2 a turn, 2.5% more for each of 30 Dexterity and Agility: 3.5, laid as 4.
     expect(saveOrFor(user, ABILITIES.eviscerate)).toEqual({ effect: "bleeding", tick: 4 });
@@ -169,17 +169,17 @@ describe("how an ability grows", () => {
     expect(targetEffectFor(user, ABILITIES.branding_strike)).toEqual({ effect: "burning", tick: 5 });
     expect(targetEffectFor(hero({ wis: 0 }), ABILITIES.branding_strike)).toEqual({ effect: "burning" });
     // An ability that says nothing of it leaves what it always has.
-    expect(targetEffectFor(hero({ int_stat: 40 }), ABILITIES.chorus)).toEqual(ABILITIES.chorus.targetEffect);
+    expect(targetEffectFor(hero({ int: 40 }), ABILITIES.chorus)).toEqual(ABILITIES.chorus.targetEffect);
     expect(targetEffectFor(user, ABILITIES.bash)).toBeUndefined();
   });
 
   it("Soothing Rain: the rain heals more with the Intelligence of whoever made it", () => {
     const base = WEATHER.rain.heal;
-    expect(grownRange(hero({ int_stat: 0 }), "soothing_rain", "heal", base)).toEqual(rangeFor(base));
-    expect(grownRange(hero({ int_stat: 12 }), "soothing_rain", "heal", base)).toEqual(rangeFor(by(base, 12)));
-    expect(grownRange(hero({ int_stat: 25 }), "soothing_rain", "heal", base)).toEqual(rangeFor(by(base, 25)));
+    expect(grownRange(hero({ int: 0 }), "soothing_rain", "heal", base)).toEqual(rangeFor(base));
+    expect(grownRange(hero({ int: 12 }), "soothing_rain", "heal", base)).toEqual(rangeFor(by(base, 12)));
+    expect(grownRange(hero({ int: 25 }), "soothing_rain", "heal", base)).toEqual(rangeFor(by(base, 25)));
     // An ability that grows no heal leaves it as it is.
-    expect(grownRange(hero({ int_stat: 40 }), "trade_winds", "heal", base)).toEqual(rangeFor(base));
+    expect(grownRange(hero({ int: 40 }), "trade_winds", "heal", base)).toEqual(rangeFor(base));
   });
 
   it("Coral Field: the coral cuts 1, and more with the Wisdom and Vitality of whoever made it, half from each", () => {
@@ -189,7 +189,7 @@ describe("how an ability grows", () => {
   });
 
   it("Clarion Call's ripple heal gets half the growth of its main heal", () => {
-    const user = hero({ int_stat: 12, agi: 9 }, 3);
+    const user = hero({ int: 12, agi: 9 }, 3);
     const points = 0.7 * 12 + 0.3 * 9;
     expect(healAmount(user, ABILITIES.clarion_call)).toBeCloseTo(by(ABILITIES.clarion_call.heal!, points));
     expect(healAmount(user, ABILITIES.clarion_call, effectOf(TACTICS.clarion_call, "ripple")!.base, effectOf(TACTICS.clarion_call, "ripple")!.growth)).toBeCloseTo(by(effectOf(TACTICS.clarion_call, "ripple")!.base, points / 2));
@@ -197,7 +197,7 @@ describe("how an ability grows", () => {
 
   it("St. Elmo's Fire leaves hotter Burning a blow with Wisdom and Intelligence together", () => {
     // 3 a turn, 2.5% more for each of 13 (rounded as it is laid).
-    expect(effectOf(tacticFor(hero({ wis: 9, int_stat: 4 }), "st_elmos_fire"), "starlit")?.tick).toBeCloseTo(3.97);
+    expect(effectOf(tacticFor(hero({ wis: 9, int: 4 }), "st_elmos_fire"), "starlit")?.tick).toBeCloseTo(3.97);
   });
 
   it("Water Burst's spray gets half the growth of its blow", () => {
@@ -208,7 +208,7 @@ describe("how an ability grows", () => {
 
   it("Focus Light leaves hotter Burning on the lit with Wisdom and Intelligence together", () => {
     // 3 a turn, 2.5% more for each of 17.
-    expect(effectOf(tacticFor(hero({ wis: 9, int_stat: 8 }), "focus_light"), "kindle")?.tick).toBeCloseTo(4.27);
+    expect(effectOf(tacticFor(hero({ wis: 9, int: 8 }), "focus_light"), "kindle")?.tick).toBeCloseTo(4.27);
   });
 
   it("Healing Aura's heal grows with Vitality and Wisdom together, as any two-stat heal does", () => {
@@ -217,7 +217,7 @@ describe("how an ability grows", () => {
   });
 
   it("the class abilities set all at once grow what enemies grow against, and nothing that lasts or reaches", () => {
-    const sage = hero({ wis: 12, int_stat: 10, vit: 8, agi: 10, str: 10 }, 5);
+    const sage = hero({ wis: 12, int: 10, vit: 8, agi: 10, str: 10 }, 5);
     // A condition's numbers, carried from the caster: Coral Armor's Defence and cut, a shanty's lift.
     // Buffs to hit and to Defence stay as they are: only the cut and the damage grow.
     expect(effectOf(tacticFor(sage, "coral_armor"), "coralArmor")).toMatchObject({ defence: effectOf(TACTICS.coral_armor, "coralArmor")!.defence, thorns: Math.floor(by(effectOf(TACTICS.coral_armor, "coralArmor")!.thorns, 0.75 * 12 + 0.25 * 8)), rounds: effectOf(TACTICS.coral_armor, "coralArmor")!.rounds });
@@ -226,10 +226,10 @@ describe("how an ability grows", () => {
     expect(effectOf(tacticFor(sage, "dour_shanty"), "shanty")?.song).toBeUndefined();
     expect(tacticFor(sage, "aqueous_regeneration").effects).toEqual(TACTICS.aqueous_regeneration.effects);
     // Shields from Vitality, not level.
-    expect(effectOf(tacticFor(sage, "against_the_waves"), "shieldAllies")?.shield).toBe(Math.floor(by(effectOf(TACTICS.against_the_waves, "shieldAllies")!.shield, 8)));
+    expect(effectOf(tacticFor(sage, "endure"), "shieldAllies")?.shield).toBe(Math.floor(by(effectOf(TACTICS.endure, "shieldAllies")!.shield, 8)));
     expect(effectOf(tacticFor(sage, "bulwark_strike"), "brace")?.shield).toBe(Math.floor(by(effectOf(TACTICS.bulwark_strike, "brace")!.shield, 8)));
     // Ranges and turns stay as they are.
-    expect(tacticFor(hero({ wis: 40, int_stat: 40 }, 20), "chart_a_course").effects).toEqual(TACTICS.chart_a_course.effects);
+    expect(tacticFor(hero({ wis: 40, int: 40 }, 20), "chart_a_course").effects).toEqual(TACTICS.chart_a_course.effects);
     for (const id of ["dour_shanty", "windgod_shanty", "chart_a_course", "fortify", "taunt", "red_sky_at_morning"]) expect(ABILITIES[id].stat, id).toBeUndefined();
   });
 
@@ -243,20 +243,20 @@ describe("how an ability grows", () => {
     expect(summonHp(hero({ vit: 12, wis: 13 }, 20), turtle.grows, SEA_TURTLE.hp)).toBe(turtleHp);
     const bitten = { stats: { ...SEA_TURTLE.stats, wis: 13 }, level: 1 };
     expect(damageRange(bitten, ABILITIES.turtle_bite)).toEqual(rangeFor(by(ABILITIES.turtle_bite.damage!, 13)));
-    const warlock = hero({ int_stat: 12, dex: 8 }, 1);
+    const warlock = hero({ int: 12, dex: 8 }, 1);
     const sailors = effectOf(TACTICS.summon_sunken_sailors, "callAlly")!.calls!;
     expect(summonHp(warlock, sailors.drowned_cutlass!.grows, DROWNED_CUTLASS.hp)).toBe(Math.floor(DROWNED_CUTLASS.hp * 0.74 * 12 + 1e-9));
     expect(summonHp(warlock, sailors.drowned_gunner!.grows, DROWNED_GUNNER.hp)).toBe(Math.floor(DROWNED_GUNNER.hp * 0.74 * 12 + 1e-9));
     // The gunner's shot: half from the Intelligence it is given, half from the Dexterity.
-    const gunner = { stats: { ...DROWNED_GUNNER.stats, int_stat: 12, dex: 8 }, level: 1 };
+    const gunner = { stats: { ...DROWNED_GUNNER.stats, int: 12, dex: 8 }, level: 1 };
     expect(damageRange(gunner, ABILITIES.sailor_pistol)).toEqual(rangeFor(by(ABILITIES.sailor_pistol.damage!, 10)));
-    const cutlass = { stats: { ...DROWNED_CUTLASS.stats, int_stat: 12 }, level: 1 };
+    const cutlass = { stats: { ...DROWNED_CUTLASS.stats, int: 12 }, level: 1 };
     expect(damageRange(cutlass, ABILITIES.sailor_scimitar)).toEqual(rangeFor(by(ABILITIES.sailor_scimitar.damage!, 12)));
   });
 
   it("every stat an ability grows with, for its line: what its scales read, a summon's, Contraband's bombs'", () => {
     expect(abilityStats("summon_sea_turtle")).toEqual(["wis", "vit"]);
-    expect(abilityStats("summon_sunken_sailors")).toEqual(["int_stat", "dex"]);
+    expect(abilityStats("summon_sunken_sailors")).toEqual(["int", "dex"]);
     expect(abilityStats("contraband")).toEqual(expect.arrayContaining(["dex", "agi"]));
     expect(abilityStats("recover")).toEqual(["vit", "wis"]);
     expect(abilityStats("sneak")).toEqual([]);

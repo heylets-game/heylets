@@ -26,8 +26,8 @@ import {
   xpToNext,
   type ItemDef,
   type PublicHero,
-  type Slot, abilitiesFor, isTwoHanded, heroDefence, HERO_ROLLS, statsFrom, } from "@gantt-quest/world";
-import type { StatKey } from "@gantt-quest/core";
+  type Slot, abilitiesFor, isTwoHanded, heroDefence, HERO_ROLLS, statsFrom, } from "@heylets/world";
+import type { StatKey } from "@heylets/core";
 import { api, type Me } from "./api";
 import { LogbookButton } from "./Logbook";
 import { ChangeLook, LOOK_CHANGED } from "./ChangeLook";

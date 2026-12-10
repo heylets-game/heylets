@@ -1,6 +1,6 @@
 // How a boat finds its way over the atlas's water: round islands, never over them (seaway.ts).
 
-import { hexDistance, posKey, type HexPos } from "@gantt-quest/core";
+import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { describe, expect, it } from "vitest";
 import { ATLAS_HOME, atlasGround, atlasNodeById, smoothWay, seaWay, type IsWater } from "./index";
 

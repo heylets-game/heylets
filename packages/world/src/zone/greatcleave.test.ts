@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hexDistance } from "@gantt-quest/core";
+import { hexDistance } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct, sweepHexes } from "./combat";
@@ -12,7 +12,7 @@ import type { ZoneEvent } from "./types";
 // everyone in them saves against for a weak hit.
 
 const cleave = enemyStrikes("brute", 1).find((s) => s.name === "Great Cleave")!;
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 function swing(seed: number) {
   let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 3 }, flags: { shareTurns: true } });

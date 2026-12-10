@@ -8,14 +8,14 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { HIT_WORTH, behaviourOf } from "./behaviours";
 import { checkStrike, strikeAim, strikeHexes } from "./strikes";
 import type { Ctx } from "./engine";
-import type { HexPos } from "@gantt-quest/core";
+import type { HexPos } from "@heylets/core";
 import type { ZoneEvent } from "./types";
 
 // A Cave Bat: a plain Bite, and a Fell Swoop that dashes it straight through a line of heroes, each saving for half
 // and Bleeding on a fail, to come to rest beyond them.
 
 const swoop = () => enemyStrikes("bat", 1).find((s) => s.id === "fell_swoop")!;
-const hero = { classId: "qa_paladin", level: 1, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 1, abilities: ["bash"], items: {} };
 
 /** A bat at (1,6), Ann and Bob in a row east of it (two and three hexes off), Cal off the line; `more` stood too. */
 function board(more: [string, HexPos][] = []) {

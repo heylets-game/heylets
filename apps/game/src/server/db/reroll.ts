@@ -3,7 +3,7 @@
 //   reroll = 1: from before every item had a profile of its own (migration 0074): made again from it (rerollItem).
 //   reroll = 2: starting gear from before it had stats (migration 0077): given them if it has none (fillBare).
 
-import { fillBare, gearColumns, rerollItem } from "@gantt-quest/world";
+import { fillBare, gearColumns, rerollItem } from "@heylets/world";
 import { rowToItem, type InventoryRow } from "./rows";
 
 /** A row of either table as read whole: a town chest row has no `hidden`, which reads as not hidden. */

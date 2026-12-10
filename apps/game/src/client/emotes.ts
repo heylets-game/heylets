@@ -3,7 +3,7 @@
 // Like gaze.ts, so that the connection (the Harbor, a hut, the pub or a map)
 // and the view need not know each other.
 
-import type { Emote } from "@gantt-quest/world";
+import type { Emote } from "@heylets/world";
 
 type Fn = (id: string, emote: Emote) => void;
 const heard = new Set<Fn>();

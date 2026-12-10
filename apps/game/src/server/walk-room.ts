@@ -24,8 +24,8 @@
 //                     and emote
 //   webSocketClose    closed
 
-import type { HexPos } from "@gantt-quest/core";
-import { EMOTE_MIN_MS, HARBOR_MAX_SAY, LOOK_MIN_MS, UNSTICK_COOLDOWN_MS, validEmote, validLook, type EmoteMessage, type HarborPlayer, type HeroInit, type LookMessage, type XpMessage } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import { EMOTE_MIN_MS, HARBOR_MAX_SAY, LOOK_MIN_MS, UNSTICK_COOLDOWN_MS, validEmote, validLook, type EmoteMessage, type HarborPlayer, type HeroInit, type LookMessage, type XpMessage } from "@heylets/world";
 import { readXpPost, relayXp } from "./harbor-xp";
 
 /** What every walk-in room tells its sockets about the people in it. Each room's own messages include these. */

@@ -5,8 +5,8 @@
 // back. Decoration only: where they are and what they are comes from the rules, and nothing here changes them.
 
 import * as THREE from "three";
-import type { HexPos } from "@gantt-quest/core";
-import type { FlotsamKind, JunkDef } from "@gantt-quest/world";
+import type { HexPos } from "@heylets/core";
+import type { FlotsamKind, JunkDef } from "@heylets/world";
 import { addWaterRipple } from "./water";
 import { hexToWorld } from "./places/placing";
 

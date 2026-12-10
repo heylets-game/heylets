@@ -27,7 +27,7 @@
 // A record is one fight. Read across many of them (the dev tools' metrics page), it says how hard each hero hits
 // with each ability, how often each enemy kind lands its blows, how many turns it lasts, and so on.
 
-import { posKey, type HexPos, type Stats } from "@gantt-quest/core";
+import { posKey, type HexPos, type Stats } from "@heylets/core";
 import { ENEMIES } from "../content";
 import type { WornPiece } from "../gear";
 import type { Roll, Unit, ZoneEvent, ZoneState } from "./types";

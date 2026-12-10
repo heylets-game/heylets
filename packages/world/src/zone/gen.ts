@@ -4,7 +4,7 @@
 // first fight. The same seed and options always make the same map. One day
 // the atlas hands these out; for now the dev toolbox does.
 
-import { allHexesInGrid, hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@gantt-quest/core";
+import { allHexesInGrid, hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@heylets/core";
 import { ENEMIES, bandKinds, cavernBand, type CavernLead, type RoamerLead } from "../content";
 import { BASE_HEIGHT, CLIMES, type Biome, type Clime, type Tile, type WorldMap } from "../map";
 import { makeRng, seedFromString } from "../rng";

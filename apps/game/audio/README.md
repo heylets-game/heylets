@@ -15,7 +15,7 @@ The WAVs here are not committed (they are in `.gitignore`). What ships is the en
 ## Placeholders
 
 ```bash
-pnpm --filter @gantt-quest/game audio:placeholders
+pnpm --filter @heylets/game audio:placeholders
 ```
 
 writes a rough synthesized stand-in for every file the starter manifest names, so the engine can be heard before the real sounds exist. It never overwrites a file of yours, and placeholders are never shipped. Replace one by bouncing your own file to the same path.
@@ -213,7 +213,7 @@ While developing, the Sound panel has **Show engine readout**: the scene, the gr
 ## Shipping
 
 ```bash
-pnpm --filter @gantt-quest/game audio:build
+pnpm --filter @heylets/game audio:build
 ```
 
 encodes every master to Ogg Opus and AAC in `public/audio`, and writes `public/audio/index.json`. It needs [ffmpeg](https://ffmpeg.org/download.html) on your PATH. Commit `public/audio`: the deployed game plays only what is there. Until this has been run, the deployed game is silent.

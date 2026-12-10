@@ -2,12 +2,12 @@
 // that has noticed nobody would see the walker on (zone.ts watchedHexes); a plain walk goes straight through.
 
 import { describe, expect, it } from "vitest";
-import { posKey } from "@gantt-quest/core";
+import { posKey } from "@heylets/core";
 import { at, flatBoard, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { watchedHexes } from "./zone";
 import type { ZoneEvent, ZoneState } from "./types";
 
-const hero = { classId: "qa_paladin", level: 3, abilities: ["bash"], items: {} };
+const hero = { classId: "paladin", level: 3, abilities: ["bash"], items: {} };
 
 /** Ann at (2,6), a bandit band at (8,9) that has noticed nobody, and open ground everywhere. */
 function setUp(): ZoneState {

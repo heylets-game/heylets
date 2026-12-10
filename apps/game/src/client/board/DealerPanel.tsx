@@ -8,7 +8,7 @@
 // one he has too much of a "Cheap" one.
 
 import { useCallback, useEffect, useState } from "react";
-import { DEALER_BUY_DAILY, DEALER_KINDS, DEALER_SELL_DAILY, CONTRACTS_PER_DAY, DEALER, dueIn, type DealerKind } from "@gantt-quest/world";
+import { DEALER_BUY_DAILY, DEALER_KINDS, DEALER_SELL_DAILY, CONTRACTS_PER_DAY, DEALER, dueIn, type DealerKind } from "@heylets/world";
 import { api, type DealerView } from "../api";
 import { RewardChips } from "../hutDrops";
 import { label } from "../labels";
