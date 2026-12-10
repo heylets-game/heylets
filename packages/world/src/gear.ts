@@ -550,7 +550,7 @@ const SLOT_TRAITS: Record<Exclude<Slot, "main_hand">, readonly GearTrait[]> = {
   body: ["fireproof", "thorns", "ghostly", "resurrection"],
   helmet: ["lamp", "clear_head", "resolute"],
   legs: ["steady", "trailblazer", "fleet"],
-  boots: ["long_jump", "swift", "light_step", "sure_footed", "hover", "blink", "evasive"],
+  boots: ["long_jump", "swift", "light_step", "sure_footed", "hover", "blink", "evasive", "alert"],
   ring: ["throwing_arm"],
   amulet: ["resurrection", "martyr"],
 };
@@ -729,8 +729,8 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     twoHanded: true,
     twoHandedPassive: "long_shot",
     typeBonus: TO_HIT,
-    // The Rogue's pool, with Far range for its one bow in place of No Escape, which is for blows up close.
-    traits: traitPool(["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "far_range"]),
+    // The Rogue's pool, with Far range and Point blank for its one bow in place of what is for blows up close.
+    traits: traitPool(["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "far_range", "close_shot", "secret_entrance", "lifesteal", "last_stand"]),
     stats: { dex: "very_high", agi: "high", int_stat: "low" },
   },
   gaff_hook: {
@@ -847,15 +847,15 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
  * has those instead.
  */
 const WEAPON_TRAITS: Record<string, readonly GearTrait[]> = {
-  qa_paladin: ["healer", "group_therapy", "first_strike", "confidence", "strike_fear", "riposte", "no_escape"],
-  devops_mage: ["healer", "resolute", "spellcraft", "arc_lightning", "far_range", "confidence", "strike_fear"],
-  refactor_rogue: ["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "no_escape", "riposte"],
-  backend_druid: ["healer", "group_therapy", "joyful_altruist", "spellcraft", "far_range", "martyr"],
-  frontend_bard: ["group_therapy", "healer", "mocking_words", "confidence", "schadenfreude", "spellcraft", "far_range"],
-  staff_sage: ["resolute", "wary", "spellcraft", "arc_lightning", "far_range", "first_strike", "confidence", "strike_fear"],
-  sre_warden: ["wary", "resolute", "riposte", "regret", "no_escape", "strike_fear", "first_strike"],
-  data_warlock: ["resolute", "spellcraft", "arc_lightning", "strike_fear", "mocking_words", "regret", "far_range"],
-  "": ["wary", "first_strike", "confidence", "strike_fear", "far_range"],
+  qa_paladin: ["healer", "group_therapy", "first_strike", "confidence", "strike_fear", "riposte", "no_escape", "revenge", "last_stand"],
+  devops_mage: ["healer", "resolute", "spellcraft", "arc_lightning", "far_range", "confidence", "strike_fear", "close_shot"],
+  refactor_rogue: ["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "no_escape", "riposte", "secret_entrance", "lifesteal", "last_stand"],
+  backend_druid: ["healer", "group_therapy", "joyful_altruist", "spellcraft", "far_range", "martyr", "rest", "summoner"],
+  frontend_bard: ["group_therapy", "healer", "mocking_words", "confidence", "schadenfreude", "spellcraft", "far_range", "alert"],
+  staff_sage: ["resolute", "wary", "spellcraft", "arc_lightning", "far_range", "first_strike", "confidence", "strike_fear", "close_shot"],
+  sre_warden: ["wary", "resolute", "riposte", "regret", "no_escape", "strike_fear", "first_strike", "revenge", "last_stand"],
+  data_warlock: ["resolute", "spellcraft", "arc_lightning", "strike_fear", "mocking_words", "regret", "far_range", "lifesteal", "summoner", "close_shot"],
+  "": ["wary", "first_strike", "confidence", "strike_fear", "far_range", "close_shot", "alert"],
 };
 
 /** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class (or the universal group for one with none) and its class's trait pool (WEAPON_TRAITS). */

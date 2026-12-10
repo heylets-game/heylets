@@ -31,7 +31,9 @@ import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
-import { UNTIMED_KEEPS, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { UNTIMED_KEEPS, addCondition, countDown, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { react } from "./traitreactions";
+import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
 import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
@@ -404,7 +406,9 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
   if (enc.init[unit.id] === undefined) {
     // A Lookout's Cap: quicker off the mark.
     const bonus = unit.side === "hero" ? HERO_ROLLS.initiative + extraOf(unit, "initiative") : (ENEMIES[unit.kind]?.init ?? 0);
-    const roll = d20(ctx.rng, { kind: "initiative", id: unit.id, label: "Initiative", bonus, vs: 0, adv: 0 });
+    // Gear that gives initiative advantage (TraitDef `advantageOn`: Alert).
+    const alert = GEAR_TRAITS.filter((t) => TRAITS[t].advantageOn === "initiative" && traitOf(unit, t) > 0).map((t) => TRAITS[t].name);
+    const roll = d20(ctx.rng, { kind: "initiative", id: unit.id, label: "Initiative", bonus, vs: 0, adv: alert.length > 0 ? 1 : 0, ...(alert.length > 0 ? { advWhy: alert } : {}) });
     ctx.events.push({ t: "roll", roll });
     enc.init[unit.id] = roll.total;
     rollOff(ctx, enc, unit);
@@ -412,6 +416,14 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
   const before = (a: string, b: string) => enc.init[b] - enc.init[a] || (enc.tie?.[b] ?? 0) - (enc.tie?.[a] ?? 0) || a.localeCompare(b);
   const at = enc.order.findIndex((id) => before(unit.id, id) < 0);
   enc.order.splice(at < 0 ? enc.order.length : at, 0, unit.id);
+  // What their gear has on them from the start of a fight (TraitDef `startsFightWith`: Secret entrance), once in it. Not
+  // for one coming back after fleeing: it is the same fight.
+  if (!enc.fled?.includes(unit.id)) {
+    for (const t of GEAR_TRAITS) {
+      const start = TRAITS[t].startsFightWith;
+      if (start && traitOf(unit, t) > 0) addCondition(ctx, unit, start.condition, start.rounds);
+    }
+  }
   // One who fled it and is back is simply in it again.
   if (enc.fled?.includes(unit.id)) enc.fled = enc.fled.filter((id) => id !== unit.id);
 }
@@ -891,6 +903,9 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
  * Then the stacks of Drowning it is owed for how it ended the turn (drowning.ts), each running its full count.
  */
 function endTurn(ctx: Ctx, unit: Unit): void {
+  // What gear does as a turn ends (TraitTrigger `turn_ended`, `foe_turn_ended`), while its AP left is still known: Rest, Immolate.
+  react(ctx, unit, "turn_ended");
+  for (const other of ctx.state.units.filter((u) => u.side !== unit.side)) react(ctx, other, "foe_turn_ended", unit);
   for (const key of Object.keys(unit.cooldowns)) {
     unit.cooldowns[key] -= 1;
     if (unit.cooldowns[key] <= 0) delete unit.cooldowns[key];

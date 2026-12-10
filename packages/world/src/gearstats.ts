@@ -93,7 +93,9 @@ export type GearTrait =
   | "healer" | "far_range" | "wary" | "first_strike" | "resolute"
   | "spellcraft" | "throwing_arm" | "riposte" | "confidence" | "schadenfreude" | "strike_fear" | "mocking_words"
   | "arc_lightning" | "group_therapy" | "constitution" | "joyful_altruist" | "regret" | "evasive" | "no_escape"
-  | "martyr" | "resurrection";
+  | "martyr" | "resurrection"
+  | "alert" | "close_shot" | "revenge" | "last_stand" | "rest" | "immolate" | "secret_entrance" | "lifesteal" | "stony_skin"
+  | "summoner";
 /** The traits a piece (or all a hero wears) has, each with its strength (1 for a trait with no number). */
 export type Traits = Partial<Record<GearTrait, number>>;
 
@@ -126,9 +128,31 @@ export interface TraitDef {
    * Long Shot does (zone/abilityscale.ts reachHeld); `healing_pct`, a percentage onto every heal its wearer gives
    * (zone/engine.ts heal); `throw_range`, hexes onto how far its wearer throws (zone/kit.ts throwReach);
    * `over_time_cut_pct`, a percentage off the damage its wearer takes from conditions that hurt them turn by turn,
-   * Bleeding, Burning, Drowning and the rest, not the ground (zone/engine.ts tick).
+   * Bleeding, Burning, Drowning and the rest, not the ground (zone/engine.ts tick); `damage_pct`, a percentage onto
+   * the damage its wearer deals (zone/engine.ts passiveShares), while `whileHpAtMost` holds if it is set; `lifesteal_pct`,
+   * a percentage of the damage its wearer deals the other side healed back to them (zone/engine.ts damage);
+   * `summon_pct`, a percentage onto the max HP of the creatures its wearer calls (zone/summon.ts summonCall) and onto
+   * the damage they deal (passiveShares).
    */
   adds?: TraitAdds;
+  /**
+   * The rarities it comes at, where they are not one run from `from` to `upTo` (Revenge: uncommon and legendary, a
+   * strength for each). In place of `from` and `upTo`.
+   */
+  at?: readonly TraitRarity[];
+  /** Rolls its wearer makes with advantage, the trait's name given as why: `initiative` (zone/zone.ts enter). */
+  advantageOn?: "initiative";
+  /** Its wearer's ranged attacks have no disadvantage for an enemy beside them (zone/engine.ts attackContext). */
+  shootsClose?: true;
+  /**
+   * Its wearer's attacks at the last enemy to damage them have advantage (zone/engine.ts attackContext): at strength 1
+   * only the next one, used up by it until another blow lands; from 2, every one.
+   */
+  revenge?: true;
+  /** For a trait that `adds` damage_pct: only while its wearer is at or below this share (%) of their max HP. */
+  whileHpAtMost?: number;
+  /** What its wearer has on them from the moment they come into a fight (zone/zone.ts enter): Secret entrance's Unseen. */
+  startsFightWith?: { condition: "invisible"; rounds: number };
   /** The least rare piece it can come on. Absent: any above common. A pool that names it for a rarer piece is passed over (rollTrait). */
   from?: TraitRarity;
   /** The rarest piece it can come on. Absent: any from `from` up. A pool that names it for a rarer piece is passed over (rollTrait). */
@@ -156,7 +180,7 @@ export interface TraitDef {
 export type FirstRoll = "attack" | "attacked" | "save" | "forced";
 
 /** What a trait's strength can add to (TraitDef `adds`). */
-export type TraitAdds = "range" | "healing_pct" | "throw_range" | "over_time_cut_pct";
+export type TraitAdds = "range" | "healing_pct" | "throw_range" | "over_time_cut_pct" | "damage_pct" | "lifesteal_pct" | "summon_pct";
 
 /**
  * What sets off a trait's reaction (TraitReaction `on`), and who "them" is for it. Every one is in a fight, and only
@@ -169,8 +193,10 @@ export type TraitAdds = "range" | "healing_pct" | "throw_range" | "over_time_cut
  * - `healed_ally`: its wearer heals an ally, not themselves, with an ability, there and then (not a heal over time). Them: that ally.
  * - `mended_ally`: its wearer heals an ally, not themselves, in any way, heals over time they laid too. Them: that ally.
  * - `downed`: its wearer is about to go down. What it does happens first: healed above 0, they stay up.
+ * - `turn_ended`: its wearer's turn ends (what AP they have left is still theirs). No them.
+ * - `foe_turn_ended`: the turn of someone of the other side ends. Them: that one.
  */
-export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "healed_ally" | "mended_ally" | "downed";
+export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "healed_ally" | "mended_ally" | "downed" | "turn_ended" | "foe_turn_ended";
 
 /**
  * One thing a reaction does (zone/traitreactions.ts). `n` in a blurb is the trait's strength on its wearer (grown with
@@ -180,20 +206,26 @@ export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" 
  * - `heal`: about `n` healing, to its wearer, or (`next_ally`) to the nearest other ally of the wearer's `within` hexes of them.
  * - `heal_share`: `pct` of the healed one's max HP, to its wearer or to every ally in the fight.
  * - `push`: every one of the other side beside its wearer is knocked back `hexes`.
+ * - `heal_spare_ap`: `n` healing to its wearer for each AP they have left past `over` (grown with tier, not rolled).
+ * - `save_or`: them saves against its wearer's save DC, or has `effect` for `turns` turns, at `n` (Reeling: `n` AP less).
  */
 export type TraitDeed =
   | { kind: "uses"; to: "self" | "them" | "allies"; condition: "inspired" | "fumbling" }
   | { kind: "damage"; to: "them" | "next_foe"; within?: number }
   | { kind: "heal"; to: "self" | "next_ally"; within?: number }
   | { kind: "heal_share"; to: "self" | "allies"; pct: number }
-  | { kind: "push"; to: "foes_beside"; hexes: number };
+  | { kind: "push"; to: "foes_beside"; hexes: number }
+  | { kind: "heal_spare_ap"; over: number }
+  | { kind: "save_or"; effect: "reeling"; turns: number };
 
 /**
  * Something a trait does when `on` happens (TraitTrigger). `once`: how often at most: once a round, once a round for
- * each of them (`round_each`), or once a fight. Absent: every time.
+ * each of them (`round_each`), or once a fight. Absent: every time. `within`: only when them is that many hexes of its
+ * wearer or nearer (1: beside them).
  */
 export interface TraitReaction {
   on: TraitTrigger;
+  within?: number;
   once?: "round" | "round_each" | "fight";
   does: readonly TraitDeed[];
 }
@@ -277,7 +309,34 @@ export const TRAITS: Record<GearTrait, TraitDef> = {
     name: "Resurrection", min: 1, max: 1, from: "legendary", upTo: "legendary",
     reactions: [{ on: "downed", once: "fight", does: [{ kind: "heal_share", to: "self", pct: 10 }, { kind: "push", to: "foes_beside", hexes: 2 }] }],
     blurb: () => "The first time you would go down in a fight, you are healed to 10% of your max HP instead, and every enemy beside you is knocked back 2 hexes",
+  },  alert: { name: "Alert", min: 1, max: 1, from: "uncommon", upTo: "uncommon", advantageOn: "initiative", blurb: () => "Advantage on initiative rolls" },
+  // Its id is not point_blank: that is the Blunderbuss's passive (GEAR_PASSIVES), and the two would be told apart by id.
+  close_shot: { name: "Point blank", min: 1, max: 1, from: "epic", upTo: "epic", shootsClose: true, blurb: () => "No disadvantage on ranged attacks with an enemy beside you" },
+  revenge: {
+    name: "Revenge", min: 1, max: 2, at: ["uncommon", "legendary"], revenge: true,
+    blurb: (n) => (n >= 2 ? "Advantage on attacks against the last enemy to damage you" : "Advantage on your next attack against the last enemy to damage you"),
   },
+  last_stand: { name: "Last stand", min: 20, max: 40, from: "rare", adds: "damage_pct", whileHpAtMost: 25, blurb: (n) => `You deal ${n}% more damage while you are at or below 25% of your max HP` },
+  rest: {
+    name: "Rest", min: 2, max: 2, from: "rare", upTo: "rare", growsWithTier: true,
+    reactions: [{ on: "turn_ended", does: [{ kind: "heal_spare_ap", over: 2 }] }],
+    blurb: (n) => `End your turn with more than 2 AP unspent and you heal ${Math.round(n * 10) / 10} for each AP past 2`,
+  },
+  immolate: {
+    name: "Immolate", min: 3, max: 3, from: "legendary", upTo: "legendary", growsWithTier: true,
+    reactions: [{ on: "foe_turn_ended", within: 1, does: [{ kind: "damage", to: "them" }] }],
+    blurb: (n) => `Enemies that end their turn beside you take about ${Math.round(n * 10) / 10} damage`,
+  },
+  // Unseen for as long as Sneak leaves it (kit.ts SNEAK.rounds), and given away the same way.
+  secret_entrance: { name: "Secret entrance", min: 1, max: 1, from: "legendary", upTo: "legendary", startsFightWith: { condition: "invisible", rounds: 3 }, blurb: () => "You start every fight Unseen" },
+  lifesteal: { name: "Lifesteal", min: 10, max: 30, from: "rare", adds: "lifesteal_pct", blurb: (n) => `You heal for ${n}% of the damage you deal` },
+  stony_skin: {
+    name: "Stony Skin", min: 1, max: 2, from: "epic",
+    reactions: [{ on: "hurt_by", within: 1, does: [{ kind: "save_or", effect: "reeling", turns: 1 }] }],
+    blurb: (n) => `An enemy beside you that damages you must save against your save DC or be Reeling ${n}`,
+  },
+  summoner: { name: "Summoner", min: 10, max: 30, from: "rare", adds: "summon_pct", blurb: (n) => `The creatures you call have ${n}% more HP and deal ${n}% more damage` },
+
 };
 
 /** What the traits of `unit`'s gear add to `what` together (TraitDef `adds`), or 0. */
@@ -303,6 +362,11 @@ export const TRAIT_STRENGTH: Partial<Record<GearTrait, Partial<Record<Rarity, nu
   group_therapy: { rare: 2, epic: 3, legendary: 4 },
   constitution: { epic: 30, legendary: 40 },
   joyful_altruist: { epic: 2, legendary: 3 },
+  revenge: { legendary: 2 },
+  last_stand: { epic: 30, legendary: 40 },
+  lifesteal: { epic: 20, legendary: 30 },
+  stony_skin: { legendary: 2 },
+  summoner: { epic: 20, legendary: 30 },
 };
 
 /**
@@ -326,9 +390,9 @@ export function traitStrength(trait: GearTrait, rarity: Rarity): number {
   return Math.min(n, def.max);
 }
 
-/** Whether `trait` can come on a piece of `rarity`: from its least rarity (`from`) to its rarest (`upTo`). */
+/** Whether `trait` can come on a piece of `rarity`: at one of its rarities (`at`), or from its least rarity (`from`) to its rarest (`upTo`). */
 export const comesAt = (trait: GearTrait, rarity: Rarity): boolean =>
-  rarity !== "common" && RARITY_RANK[TRAITS[trait].from ?? "uncommon"] <= RARITY_RANK[rarity] && RARITY_RANK[rarity] <= RARITY_RANK[TRAITS[trait].upTo ?? "legendary"];
+  rarity !== "common" && (TRAITS[trait].at ? TRAITS[trait].at!.includes(rarity) : RARITY_RANK[TRAITS[trait].from ?? "uncommon"] <= RARITY_RANK[rarity] && RARITY_RANK[rarity] <= RARITY_RANK[TRAITS[trait].upTo ?? "legendary"]);
 
 /** The rarities that can have a trait: all but common, which never has one. */
 export type TraitRarity = Exclude<Rarity, "common">;
@@ -349,17 +413,17 @@ export function traitsFrom(from: TraitRarity, pool: readonly GearTrait[]): Parti
  */
 export const TRAIT_ROLES = {
   /** Front-liners who take the blows: Paladin, Warden. */
-  guard: ["wary", "resolute", "riposte", "constitution", "regret", "martyr"],
+  guard: ["wary", "resolute", "riposte", "constitution", "regret", "martyr", "revenge", "last_stand", "stony_skin", "immolate"],
   /** Healers who stand in the fight: Paladin, Druid. */
-  mender: ["healer", "group_therapy", "resolute", "joyful_altruist", "constitution", "martyr"],
+  mender: ["healer", "group_therapy", "resolute", "joyful_altruist", "constitution", "martyr", "rest"],
   /** Healers and spellcasters at once: Sage. */
-  seer: ["healer", "group_therapy", "resolute", "joyful_altruist", "far_range", "spellcraft"],
+  seer: ["healer", "group_therapy", "resolute", "joyful_altruist", "far_range", "spellcraft", "rest"],
   /** Casters who hurt: Mage, Warlock. */
-  storm: ["resolute", "wary", "far_range", "arc_lightning", "spellcraft", "strike_fear"],
+  storm: ["resolute", "wary", "far_range", "arc_lightning", "spellcraft", "strike_fear", "close_shot"],
   /** Those who lift the party and needle the enemy: Bard. */
-  minstrel: ["group_therapy", "wary", "mocking_words", "confidence", "schadenfreude", "spellcraft"],
+  minstrel: ["group_therapy", "wary", "mocking_words", "confidence", "schadenfreude", "spellcraft", "alert"],
   /** Quick, precise fighters: Rogue. */
-  skirmisher: ["wary", "evasive", "schadenfreude", "strike_fear", "first_strike", "constitution"],
+  skirmisher: ["wary", "evasive", "schadenfreude", "strike_fear", "first_strike", "constitution", "alert", "revenge", "secret_entrance"],
 } as const satisfies Record<string, readonly GearTrait[]>;
 export type TraitRole = keyof typeof TRAIT_ROLES;
 

@@ -288,6 +288,8 @@ export interface Encounter {
   fled?: string[];
   /** Who has taken Disengage in this fight: once a fight each. Missing: nobody yet. */
   disengaged?: string[];
+  /** Who of the other side last damaged each unit, by its id (Revenge: TraitDef `revenge`). Missing: nobody yet. */
+  lastHurtBy?: Record<string, string>;
   /** Attacks each hero in a Ghostsail Cloak has had miss them this fight (the Ghostly power). Missing: none yet. */
   ghosted?: Record<string, number>;
   /**

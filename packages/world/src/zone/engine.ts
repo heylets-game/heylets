@@ -545,6 +545,14 @@ export function passiveShares(state: ZoneState, by: Unit, target: Unit, ability?
     if (stacks > 0) out.push({ name: "Undertow", pct: PASSIVE_TUNING.undertowPct * stacks });
   }
   if (holds(by, "point_blank") && ability && ABILITIES[ability] && tacticOf(ability).reach !== "melee" && gap(by, target) <= 1) out.push({ name: "Point Blank", pct: PASSIVE_TUNING.pointBlankPct });
+  // What its gear adds to the damage it deals (TraitDef `adds` damage_pct: Last stand, while it is low enough).
+  for (const t of GEAR_TRAITS.filter((t) => TRAITS[t].adds === "damage_pct" && traitOf(by, t) > 0)) {
+    const low = TRAITS[t].whileHpAtMost;
+    if (low === undefined || by.hp * 100 <= by.maxHp * low) out.push({ name: TRAITS[t].name, pct: traitOf(by, t) });
+  }
+  // A called creature: what its caller's gear adds to its blows (TraitDef `adds` summon_pct: Summoner).
+  const caller = by.summon ? state.units.find((u) => u.id === by.summon!.by) : undefined;
+  if (caller) for (const t of GEAR_TRAITS.filter((t) => TRAITS[t].adds === "summon_pct" && traitOf(caller, t) > 0)) out.push({ name: TRAITS[t].name, pct: traitOf(caller, t) });
   return out;
 }
 
@@ -590,6 +598,12 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(cut.length > 0 ? { cut } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
   if (by && by.side !== target.side && dealt > 0) {
+    // Whom Revenge is against: the last of the other side to damage them.
+    if (ctx.state.encounter) (ctx.state.encounter.lastHurtBy ??= {})[target.id] = by.id;
+    // What its dealer's gear heals them back for it (TraitDef `adds` lifesteal_pct: Lifesteal).
+    const steal = traitAdds(by, "lifesteal_pct");
+    const back = Math.floor((dealt * steal) / 100 + 1e-9);
+    if (back > 0 && !by.down) heal(ctx, by, back, { actor: null, what: "lifesteal" });
     react(ctx, target, "hurt_by", by);
     // An ability aimed at this one alone, not the shock of it on someone beside them (Arc of Lightning).
     if (!opts.splash && ABILITIES[opts.what] && tacticOf(opts.what).shape === "single") react(ctx, by, "struck_one", target);
@@ -888,6 +902,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   for (const t of firstRollTraits(state, attacker, "attack")) adv(TRAITS[t].name, `your first attack this turn (${TRAITS[t].name})`);
   for (const t of firstRollTraits(state, target, "attacked")) dis(TRAITS[t].name, `the first attack against the target this round (${TRAITS[t].name})`);
   if (opts.opportunity) for (const t of opportunityTraits(attacker)) adv(TRAITS[t].name, `a blow of opportunity (${TRAITS[t].name})`);
+  for (const t of revengeTraits(state, attacker, target)) adv(TRAITS[t].name, `the target was the last to damage you (${TRAITS[t].name})`);
   if (has(attacker, "poisoned")) dis("Poisoned", "Poisoned");
   if (has(attacker, "fumbling")) dis("Fumbling", "Fumbling");
   if (has(attacker, "black_spot")) dis("Black Spot", "the Black Spot is on you");
@@ -895,7 +910,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   // The party strikes blind at what the light does not reach. The things of the caves see in the dark.
   if (attacker.side === "hero" && span(target).every((p) => inDark(state, p))) dis("Dark", "the target is in the dark");
   if (!opts.melee) {
-    if (state.units.some((u) => u.side !== attacker.side && !u.down && inFight(state, u.id) && gap(u, attacker) <= 1)) dis("Enemy beside", "an enemy is beside you");
+    if (!GEAR_TRAITS.some((t) => TRAITS[t].shootsClose && traitOf(attacker, t) > 0) && state.units.some((u) => u.side !== attacker.side && !u.down && inFight(state, u.id) && gap(u, attacker) <= 1)) dis("Enemy beside", "an enemy is beside you");
     if (has(target, "prone")) dis("Prone", "the target is Prone");
   }
   const parts: RollMod[] = [];
@@ -952,6 +967,8 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
   const c = attackContext(ctx.state, attacker, target, { melee: opts.melee, harmless: !opts.harms, opportunity: ctx.reaction === attacker.id });
   useFirsts(ctx.state, attacker, "attack");
   useFirsts(ctx.state, target, "attacked");
+  // Revenge at strength 1 is for the next attack alone: spent until someone damages them again.
+  if (revengeTraits(ctx.state, attacker, target).some((t) => traitOf(attacker, t) < 2)) delete ctx.state.encounter!.lastHurtBy![attacker.id];
   const roll = d20(ctx.rng, {
     kind: "attack", id: attacker.id, target: target.id, label: opts.label, bonus: opts.bonus + c.mods, vs: defenceOf(target, ctx.state), adv: c.adv,
     ...momentOf({ mods: c.parts, vsMods: defenceMods(target, ctx.state), advWhy: c.advWhy, cancelled: c.cancelled }),
@@ -977,6 +994,12 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
     if (roll.kept === 1) react(ctx, target, "their_fumble", attacker);
   }
   return roll;
+}
+
+/** The traits of `attacker`'s gear that give advantage against `target` for being the last to damage them (TraitDef `revenge`). Only in a fight. */
+function revengeTraits(state: ZoneState, attacker: Unit, target: Unit): GearTrait[] {
+  if (state.encounter?.lastHurtBy?.[attacker.id] !== target.id) return [];
+  return GEAR_TRAITS.filter((t) => TRAITS[t].revenge && traitOf(attacker, t) > 0);
 }
 
 /** The traits of `unit`'s gear that better their blows of opportunity (TraitDef `opportunity`: No Escape). */

@@ -4,7 +4,7 @@
 
 import { GEAR_TRAITS, TRAITS, type GearTrait, type TraitDeed, type TraitReaction, type TraitTrigger } from "../gearstats";
 import { knockBack } from "./combat";
-import { addUses, damage, heal, type Ctx } from "./engine";
+import { addCondition, addUses, damage, heal, saveDcOf, saveRoll, type Ctx } from "./engine";
 import { gap, inFight, traitOf } from "./geometry";
 import { rangeFor, rollShown } from "./rules";
 import type { Unit } from "./types";
@@ -22,7 +22,7 @@ export function react(ctx: Ctx, unit: Unit, on: TraitTrigger, them?: Unit): void
     const n = traitOf(unit, t);
     if (n <= 0) continue;
     for (const r of TRAITS[t].reactions ?? []) {
-      if (r.on !== on || !spend(ctx, unit, t, r, them)) continue;
+      if (r.on !== on || (r.within !== undefined && (!them || gap(unit, them) > r.within)) || !spend(ctx, unit, t, r, them)) continue;
       for (const deed of r.does) act(ctx, unit, t, n, deed, them);
     }
   }
@@ -76,6 +76,17 @@ function act(ctx: Ctx, unit: Unit, t: GearTrait, n: number, deed: TraitDeed, the
     case "heal_share": {
       const to = deed.to === "self" ? [unit] : alliesOf(ctx, unit);
       for (const u of to) heal(ctx, u, Math.max(1, Math.round((u.maxHp * deed.pct) / 100)), blow);
+      return;
+    }
+    case "heal_spare_ap": {
+      const spare = (ctx.state.encounter?.budgets[unit.id]?.ap ?? 0) - deed.over;
+      if (spare > 0) heal(ctx, unit, Math.max(1, Math.round(n * spare)), blow);
+      return;
+    }
+    case "save_or": {
+      if (!them || them.down) return;
+      const roll = saveRoll(ctx, them, saveDcOf(unit), TRAITS[t].name, { against: deed.effect, by: unit.id });
+      if (!roll.ok) addCondition(ctx, them, deed.effect, deed.turns, n);
       return;
     }
     case "push":

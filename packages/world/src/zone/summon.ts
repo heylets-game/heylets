@@ -11,6 +11,7 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@gantt-quest/cor
 import { ENEMIES } from "../content";
 import { tileAt } from "../map";
 import { summonHp } from "./abilityscale";
+import { traitAdds } from "../gearstats";
 import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
 import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type SummonCalls, type Tactic } from "./kit";
@@ -112,7 +113,8 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
     // What the spell gives it (a `callAlly` effect's `calls`): the caller's stats it takes in place of its own, and its HP
     // grown with them, not with their level. Its attacks grow with the stats it now has.
     const given = calls[kind];
-    const hp = Math.max(1, Math.floor(def.hp + summonHp(caller, given?.grows, def.hp) + 1e-9));
+    // The caller's gear makes it hardier (TraitDef `adds` summon_pct: Summoner).
+    const hp = Math.max(1, Math.floor((def.hp + summonHp(caller, given?.grows, def.hp)) * (1 + traitAdds(caller, "summon_pct") / 100) + 1e-9));
     const stats = { ...def.stats };
     for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
     const unit: Unit = {

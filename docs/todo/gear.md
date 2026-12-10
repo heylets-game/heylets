@@ -13,6 +13,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   `TRAITS`, `zone/traitreactions.ts`) show in the fight log only as the hit, heal or stack they give, named for the
   trait, with no line saying why; Arc of Lightning has no look of its own (whoever it reaches just flinches). Nobody
   has tried them in the browser yet.
+- The ten traits added after the pools (Alert, Point blank, Revenge, Last stand, Rest, Immolate, Secret entrance,
+  Lifesteal, Stony Skin, Summoner) are tested in `zone/moretraits.test.ts` but not tried in the browser. Rest, Immolate,
+  Lifesteal and Stony Skin show in the fight log only as the heal, hit or save they give; Immolate has no look of its own.
 - The two-handed passives (`GEAR_PASSIVES` in `gear.ts`) have only the item card's plain line: the fight log shows
   their share of damage and heals in the roll, but Flanking's advantage, Hooked's Slowed and the rest show only as
   their effect. Tune their numbers (`PASSIVE_TUNING`) once played.
