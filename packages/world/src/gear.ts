@@ -15,7 +15,8 @@
 
 import { appearanceKey, type Appearance } from "./appearance";
 import type { StatKey, Stats } from "@heylets/core";
-import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
+import { HERO_CLASSES, WEAPONS, heroClass, type Element } from "./content";
+import type { Condition } from "./zone/types";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
 import { GEAR_TRAITS, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type TraitReaction, type Traits } from "./gearstats";
@@ -252,6 +253,16 @@ export interface PassiveDef {
   foeBeside?: { damage: PassiveGrows };
   /** Hexes further every aura of the holder's reaches: their abilities' (Beacon, Healing Aura) and their gear's (`aura`). */
   auraReach?: number;
+  /**
+   * The holder's abilities of `element` do `pct`% more to anyone with `condition`: of what they roll, on top of what
+   * the ability itself does against it (an `against` effect) (zone/combat.ts againstMods).
+   */
+  against?: { element: Element; condition: Condition; pct: number };
+  /**
+   * The holder and every ally standing with `condition` get `defence` to their Defence while the holder stands: one
+   * holder's worth of it, however many hold it (zone/engine.ts defenceMods).
+   */
+  sideDefence?: { condition: Condition; defence: number };
   /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.

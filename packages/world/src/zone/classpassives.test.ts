@@ -2,11 +2,12 @@
 
 import { describe, expect, it } from "vitest";
 import type { HexPos } from "@heylets/core";
-import { at, flatBoard, inAFight, standEnemy, standHero } from "../test/zoneBoard";
+import { at, flatBoard, inAFight, must, standEnemy, standHero, unit } from "../test/zoneBoard";
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import { makeRng } from "../rng";
-import { auraSaves, damage, grownBy, type Ctx } from "./engine";
-import type { Unit, ZoneState } from "./types";
+import { auraSaves, damage, defenceOf, grownBy, type Ctx } from "./engine";
+import { resolveAbility } from "./combat";
+import type { Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
 const hero = (state: ZoneState, id: string, pos: HexPos): Unit => standHero(state, id, pos, { classId: "paladin", level: 5, abilities: ["bash"], items: {} });
@@ -91,5 +92,69 @@ describe("Greater Auras", () => {
     expect(auraSaves(state, bo)).toEqual([]);
     ann.passives = ["lamplight", "greater_auras"];
     expect(auraSaves(state, bo)).toEqual([{ name: "Lamplight", n: 1 }]);
+  });
+});
+
+describe("Misty Armor", () => {
+  it("gives the holder and every Wet ally standing +1 Defence, once however many hold it", () => {
+    const state = board();
+    const ann = hero(state, "ann", at(5, 6));
+    const bo = hero(state, "bo", at(15, 6));
+    const cy = hero(state, "cy", at(16, 6));
+    const b1 = foe(state, "b1", at(5, 8));
+    for (const u of [ann, bo, b1]) u.conditions.push({ kind: "wet", rounds: 3 });
+    const was = { ann: defenceOf(ann, state), bo: defenceOf(bo, state), cy: defenceOf(cy, state), b1: defenceOf(b1, state) };
+    ann.passives = ["misty_armor"];
+    cy.passives = ["misty_armor"];
+    expect(defenceOf(ann, state)).toBe(was.ann + 1);
+    expect(defenceOf(bo, state)).toBe(was.bo + 1);
+    // Not Wet, or of the other side: nothing.
+    expect(defenceOf(cy, state)).toBe(was.cy);
+    expect(defenceOf(b1, state)).toBe(was.b1);
+    // The holder down: nothing from theirs, though another's still counts.
+    ann.down = true;
+    expect(defenceOf(bo, state)).toBe(was.bo + 1);
+    cy.down = true;
+    expect(defenceOf(bo, state)).toBe(was.bo);
+  });
+});
+
+describe("Hydroconductivity", () => {
+  /** What `ability` adds against a Wet bandit, by name, on its full landings over a few seeds, as a share of the rest. */
+  function shares(ability: string, passives: Unit["passives"]) {
+    let state = flatBoard({ rng: 12345, start: at(2, 6), options: { party: 1 }, flags: { shareTurns: true } });
+    state.aiOff = true;
+    const ann = standHero(state, "ann", at(4, 6), { classId: "mage", level: 5, abilities: [ability], items: {} });
+    ann.stats = { ...ann.stats!, int: 30 };
+    ann.passives = passives;
+    const wet = standEnemy(state, "bandit", at(6, 6), "g1", { hp: 900, maxHp: 900 }).id;
+    unit(state, wet).conditions.push({ kind: "wet", rounds: 9 });
+    state = must(state, { type: "dev", by: "ann", dev: { op: "start_fight" } });
+    const out: { base: number; mods: Record<string, number> }[] = [];
+    for (let seed = 1; seed <= 30; seed++) {
+      const ctx: Ctx = { state: structuredClone(state), rng: makeRng(seed), events: [] as ZoneEvent[], effects: [] };
+      resolveAbility(ctx, unit(ctx.state, "ann"), ability, { target: wet });
+      const hit = ctx.events.find((e): e is Extract<ZoneEvent, { t: "hit" }> => e.t === "hit" && e.target === wet);
+      if (!hit?.dice || hit.dice.weak || hit.dice.crit) continue;
+      const mods = Object.fromEntries((hit.dice.mods ?? []).map((m) => [m.name, m.n]));
+      out.push({ base: hit.dice.total - Object.values(mods).reduce((n, m) => n + m, 0), mods });
+    }
+    return out;
+  }
+
+  it("lightning does 20% more to the Wet on top of its own 20%", () => {
+    for (const ability of ["shock", "lightning_strike", "chain_lightning"]) {
+      const seen = shares(ability, ["hydroconductivity"]);
+      expect(seen.length, ability).toBeGreaterThan(0);
+      for (const { base, mods } of seen) {
+        expect(mods.Wet, ability).toBe(Math.floor(base * 0.2 + 1e-9));
+        expect(mods.Hydroconductivity, ability).toBe(Math.floor(base * 0.2 + 1e-9));
+      }
+    }
+  });
+
+  it("nothing more without it, nor for what is not lightning", () => {
+    for (const { mods } of shares("shock", [])) expect(mods.Hydroconductivity).toBeUndefined();
+    for (const { mods } of shares("waterbolt", ["hydroconductivity"])) expect(mods.Hydroconductivity).toBeUndefined();
   });
 });

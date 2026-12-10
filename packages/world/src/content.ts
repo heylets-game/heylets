@@ -156,8 +156,8 @@ export const onlyInFights = (def: Pick<AbilityDef, "target">): boolean => def.ta
  * What a hit is made of, where it is more than a blow: fire (a torch, a fire bomb, Burning, burning ground) or ice
  * (frost, ice on the ground). An enemy may be weak to one (EnemyDef `weakTo`). Nothing else reads it yet.
  */
-export type Element = "fire" | "ice";
-export const ELEMENT_NAME: Record<Element, string> = { fire: "fire", ice: "ice" };
+export type Element = "fire" | "ice" | "lightning";
+export const ELEMENT_NAME: Record<Element, string> = { fire: "fire", ice: "ice", lightning: "lightning" };
 
 /**
  * What an ability leaves on a target by how it landed (zone/rules.ts landing): each said for one is left in place of
@@ -206,12 +206,12 @@ export const ABILITIES: Record<string, AbilityDef> = {
   flail_strike: { id: "flail_strike", name: "Strike", stat: "str", target: "enemy", damage: 6, saveOr: { effect: "slowed", turns: 2 }, blurb: "A swing of the flail. On a hit, the target must save or be Slowed." },
   armor_crush: { id: "armor_crush", name: "Armor Crush", stat: "str", target: "enemy", damage: 3, saveOr: { effect: "sundered", turns: 2 }, blurb: "A quick blow at the joints of its armor. On a hit, the target must save or be Sundered, with 2 less Defence for 2 turns." },
   // Mage weapons. Staff: Shock and Mend. Logbook: Slicing Wind and Wind's Blessing. Rod: Waterbolt and Lightning Strike.
-  shock: { id: "shock", name: "Shock", stat: "int", target: "enemy", damage: 5, blurb: "A bolt of lightning. Does 20% more to anything Wet." },
+  shock: { id: "shock", element: "lightning", name: "Shock", stat: "int", target: "enemy", damage: 5, blurb: "A bolt of lightning. Does 20% more to anything Wet." },
   mend: { id: "mend", name: "Mend", stat: "int", target: "ally", heal: 6, blurb: "Heal an ally (or yourself) a good amount." },
   slicing_wind: { id: "slicing_wind", name: "Slicing Wind", stat: "int", target: "enemy", damage: 5, blurb: "A blade of wind at an enemy, and the gust carries you: 1 more movement for each AP for the rest of this turn." },
   winds_blessing: { id: "winds_blessing", name: "Wind's Blessing", stat: "int", target: "ally", heal: 3, blurb: "Heal an ally (or yourself) a little, and put the wind at their back: 1 more movement for each AP, this turn if they are taking it, else their next." },
   waterbolt: { id: "waterbolt", name: "Waterbolt", stat: "int", target: "enemy", damage: 5, blurb: "A bolt of seawater. On a hit, it leaves water under the target, soaking it Wet." },
-  lightning_strike: { id: "lightning_strike", name: "Lightning Strike", stat: "int", target: "enemy", damage: 10, saveOr: { effect: "stunned", turns: 1 }, blurb: "Lightning out of the sky: a heavy blow, 20% harder on anything Wet. On a hit, the target must save or be Stunned." },
+  lightning_strike: { id: "lightning_strike", element: "lightning", name: "Lightning Strike", stat: "int", target: "enemy", damage: 10, saveOr: { effect: "stunned", turns: 1 }, blurb: "Lightning out of the sky: a heavy blow, 20% harder on anything Wet. On a hit, the target must save or be Stunned." },
   // Rogue weapons. Knives: Stab and Eviscerate. Shortbow: Shot and Take Aim. Gaff Hook: Tear and Snag.
   stab: { id: "stab", name: "Stab", stat: "dex", target: "enemy", damage: 6, blurb: "A quick stab with the knives. Made with advantage, it finds a gap: 20% more damage." },
   eviscerate: { id: "eviscerate", name: "Eviscerate", stat: "dex", target: "enemy", damage: 8, saveOr: { effect: "bleeding" }, blurb: "Open them up with both knives: a heavy blow, and on a hit the target must save or start Bleeding, harder the more Dexterity and Agility you have." },
@@ -272,7 +272,7 @@ export const ABILITIES: Record<string, AbilityDef> = {
   healing_aura: { id: "healing_aura", name: "Healing Aura", stat: "vit", target: "self", blurb: "For 4 turns, at the start of each of your turns, you and every ally within 2 hexes heal a little, 1 more for every 8 of your Vitality and Wisdom together." },
   branding_strike: { id: "branding_strike", element: "fire", name: "Branding Strike", stat: "str", target: "enemy", damage: 7, targetEffect: { effect: "burning" }, blurb: "A searing blow that hits harder than most, and sets the target Burning, hotter the more Wisdom you have." },
   soothing_rain: { id: "soothing_rain", name: "Soothing Rain", stat: "int", target: "ally", blurb: "A rain cloud over 3 hexes for 3 turns. It lays water under itself, and heals your side a little as it comes (more with Intelligence), as each of you starts a turn in it, and the first time on a turn each of you walks into it." },
-  chain_lightning: { id: "chain_lightning", name: "Chain Lightning", stat: "int", target: "enemy", damage: 4.5, blurb: "Lightning strikes an enemy, then leaps to the nearest enemy within 2 hexes it has not struck yet, and on, to every one it can reach. Each braces for half. 20% more to anything Wet." },
+  chain_lightning: { id: "chain_lightning", element: "lightning", name: "Chain Lightning", stat: "int", target: "enemy", damage: 4.5, blurb: "Lightning strikes an enemy, then leaps to the nearest enemy within 2 hexes it has not struck yet, and on, to every one it can reach. Each braces for half. 20% more to anything Wet." },
   roar_of_thunder: { id: "roar_of_thunder", name: "Roar of Thunder", stat: "int", target: "enemy", saveOr: { effect: "stunned", turns: 1 }, blurb: "A thunderclap that never misses: the enemy is thrown a hex back from you, and must save or be Stunned." },
   trade_winds: { id: "trade_winds", name: "Trade Winds", target: "ally", blurb: "Winds over 19 hexes for 3 turns: your side moves twice as far in them, and the enemy is Slowed." },
   tidal_wave: { id: "tidal_wave", name: "Tidal Wave", stat: "int", target: "all_enemies", damage: 7, blurb: "A wave rolls out 5 hexes in a line, striking every enemy in it. Those that fail to brace are swept to the end of it, and the line is left under water." },

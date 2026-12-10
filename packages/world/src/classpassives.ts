@@ -24,6 +24,10 @@ export const PASSIVE_SLOTS = PASSIVE_LEVELS.length;
 export const CLASS_PASSIVE_TUNING = {
   /** Greater Auras: hexes further every aura of the holder's reaches. */
   greaterAuras: 1,
+  /** Misty Armor: what the holder and their allies get to Defence while Wet. */
+  mistyArmor: 1,
+  /** Hydroconductivity: how much more the holder's lightning does to the Wet, in percent, on top of lightning's own. */
+  hydroconductivity: 20,
   /** Holy Strikes: how far from the holder the ally it heals may be, and the heal, grown with Vitality and (less) Wisdom. */
   holyStrikes: { within: 3, heal: { base: 1, by: ["vit", "wis"], weighted: true } },
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
@@ -43,6 +47,17 @@ export const CLASS_PASSIVES = {
     blurb: `Each time an ability of yours hurts an enemy (once a use, however many it hits), the ally within ${hexes(CLASS_PASSIVE_TUNING.holyStrikes.within)} of you with the least HP heals ${CLASS_PASSIVE_TUNING.holyStrikes.heal.base}, more with Vitality and a little with Wisdom. One at ${Math.round(LOW_ALLY_SHARE * 100)}% of their max HP or more is passed over while there is anyone else`,
     strength: CLASS_PASSIVE_TUNING.holyStrikes.heal,
     reactions: [{ on: "ability_hurt", once: "ability", does: [{ kind: "heal", to: "low_ally", within: CLASS_PASSIVE_TUNING.holyStrikes.within }] }],
+  },
+  // Mage, level 5.
+  misty_armor: {
+    name: "Misty Armor",
+    blurb: `You and your allies get +${CLASS_PASSIVE_TUNING.mistyArmor} Defence while Wet`,
+    sideDefence: { condition: "wet", defence: CLASS_PASSIVE_TUNING.mistyArmor },
+  },
+  hydroconductivity: {
+    name: "Hydroconductivity",
+    blurb: `Your lightning abilities do ${CLASS_PASSIVE_TUNING.hydroconductivity}% more damage to anything Wet, on top of what lightning already does to it`,
+    against: { element: "lightning", condition: "wet", pct: CLASS_PASSIVE_TUNING.hydroconductivity },
   },
 } satisfies Record<string, PassiveDef>;
 
@@ -79,6 +94,10 @@ export const PASSIVE_POOLS: PassivePools = {
   paladin: [
     { id: "greater_auras", level: 5 },
     { id: "holy_strikes", level: 5 },
+  ],
+  mage: [
+    { id: "misty_armor", level: 5 },
+    { id: "hydroconductivity", level: 5 },
   ],
 };
 

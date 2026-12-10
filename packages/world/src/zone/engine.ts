@@ -304,6 +304,15 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   if (armor) out.push({ name: "Coral Armor", n: armor.carried?.defence ?? CORAL_ARMOR.defence });
   if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
   if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralDefence });
+  // What a passive of their side's gives them for a condition they have (PassiveDef `sideDefence`: Misty Armor), once each.
+  if (state) {
+    const got = new Map<string, number>();
+    for (const holder of state.units) {
+      if (holder.side !== unit.side || holder.down) continue;
+      for (const d of passiveDefs(holder.passives)) if (d.sideDefence && has(unit, d.sideDefence.condition)) got.set(d.name, Math.max(got.get(d.name) ?? 0, d.sideDefence.defence));
+    }
+    for (const [name, n] of got) out.push({ name, n });
+  }
   return out;
 }
 

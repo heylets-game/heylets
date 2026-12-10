@@ -15,7 +15,7 @@ import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
-import { passiveDef } from "../classpassives";
+import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
@@ -947,20 +947,27 @@ const rollHeal = (ctx: Ctx, unit: Unit, dice: RollRange, also: RollMod[] = []): 
  * What a blow of `tactic`'s adds against `victim` for a condition it has (an `against` effect): its percentage of `base`,
  * rounded down, shown under the condition's name. Nothing when it has no such condition.
  */
-function againstMods(a: Extract<Effect, { kind: "against" }> | undefined, victim: Unit, base: number): RollMod[] {
-  if (!a || !has(victim, a.condition)) return [];
-  const n = Math.floor((base * a.pct) / 100 + 1e-9);
-  return n > 0 ? [{ name: CONDITION_INFO[a.condition].name, n }] : [];
+function againstMods(a: Extract<Effect, { kind: "against" }> | undefined, victim: Unit, base: number, user: Unit, ability: string): RollMod[] {
+  const out: RollMod[] = [];
+  const add = (name: string, pct: number) => {
+    const n = Math.floor((base * pct) / 100 + 1e-9);
+    if (n > 0) out.push({ name, n });
+  };
+  if (a && has(victim, a.condition)) add(CONDITION_INFO[a.condition].name, a.pct);
+  // What the user's passives add for an ability of their element (PassiveDef `against`: Hydroconductivity), on top.
+  const element = ABILITIES[ability]?.element;
+  if (element) for (const d of passiveDefs(user.passives)) if (d.against?.element === element && has(victim, d.against.condition)) add(d.name, d.against.pct);
+  return out;
 }
 
 /**
  * `rolled` raised by what its blow adds against `victim` (againstMods), and by its share more for being made with
  * advantage (`edged`: an `edge` effect's `pct`), each a share of what it came to, shown with its other parts of the moment.
  */
-function addAgainst(rolled: Rolled, against: Extract<Effect, { kind: "against" }> | undefined, edgePct: number | undefined, victim: Unit, edged = false): void {
+function addAgainst(rolled: Rolled, against: Extract<Effect, { kind: "against" }> | undefined, edgePct: number | undefined, victim: Unit, user: Unit, ability: string, edged = false): void {
   const base = rolled.total;
   const edge = edged && edgePct ? Math.floor((base * edgePct) / 100 + 1e-9) : 0;
-  for (const m of [...againstMods(against, victim, base), ...(edge > 0 ? [{ name: "Advantage", n: edge }] : [])]) {
+  for (const m of [...againstMods(against, victim, base, user, ability), ...(edge > 0 ? [{ name: "Advantage", n: edge }] : [])]) {
     rolled.plus += m.n;
     rolled.total += m.n;
     rolled.mods = [...(rolled.mods ?? []), m];
@@ -1103,7 +1110,7 @@ function blowAt(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, target: Uni
       ...(wading && inWater(state, user) ? [{ name: "In water", n: wading.n }] : []),
     ],
     raise: (rolled, adv) => {
-      addAgainst(rolled, effectOf(spec, "against"), edge?.pct, target, adv === 1);
+      addAgainst(rolled, effectOf(spec, "against"), edge?.pct, target, user, spec.id, adv === 1);
       // Bulwark Strike: harder for the shield carried, but by no more than the most the blow could roll without it.
       if (bulwark) {
         const most = n.dice.max + rolled.plus;
@@ -1830,7 +1837,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         const push = effectOf(spec, "push");
         landArea(ctx, user, n, victims, {
           dice,
-          more: (victim) => [...(vsWet && has(victim, "wet") ? [{ name: "Wet", n: vsWet.n }] : []), ...againstMods(against, victim, dice.total)],
+          more: (victim) => [...(vsWet && has(victim, "wet") ? [{ name: "Wet", n: vsWet.n }] : []), ...againstMods(against, victim, dice.total, user, spec.id)],
           after: (victim, how) => {
             if (!gotThrough(how)) return;
             // Moonlight: whoever fails to brace is lit.
@@ -1937,7 +1944,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         const dice = rollDamage(ctx, user, n.dice);
         const reached = chain.filter((u) => !u.down);
         const against = effectOf(spec, "against");
-        landArea(ctx, user, n, reached, { dice, more: (victim) => againstMods(against, victim, dice.total) });
+        landArea(ctx, user, n, reached, { dice, more: (victim) => againstMods(against, victim, dice.total, user, spec.id) });
         return reached.length > 0;
       }
       // A weak hit or a miss breaks the chain: it goes no further than the foe that dodged it.
