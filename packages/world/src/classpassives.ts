@@ -114,8 +114,8 @@ export const CLASS_PASSIVES = {
   },
   bright_beacons: {
     name: "Bright Beacons",
-    blurb: `Enemies lit by Guiding Light glow, lighting ${hexes(CLASS_PASSIVE_TUNING.brightBeacons)} round them in the dark, and make every save with disadvantage`,
-    foesWith: { condition: "guiding_light", light: CLASS_PASSIVE_TUNING.brightBeacons, saves: "disadvantage" },
+    blurb: `Enemies lit by Guiding Light glow, lighting ${hexes(CLASS_PASSIVE_TUNING.brightBeacons)} round them in the dark, and make every attack with disadvantage`,
+    foesWith: { condition: "guiding_light", light: CLASS_PASSIVE_TUNING.brightBeacons, attacks: "disadvantage" },
   },
   // Warden, level 5.
   thick_shields: {

@@ -283,10 +283,10 @@ export interface PassiveDef {
   allyBeside?: { summons: boolean };
   /**
    * What every enemy of the holder's with `condition` suffers, the holder up or down: it gives `light` hexes of light
-   * round it in the dark (zone/light.ts lightSources), and with `saves`, it makes every save with disadvantage while the
-   * holder is in its fight (zone/engine.ts saveRoll).
+   * round it in the dark (zone/light.ts lightSources), and with `attacks`, it makes every attack with disadvantage while
+   * the holder is in its fight (zone/engine.ts attackContext).
    */
-  foesWith?: { condition: Condition; light?: number; saves?: "disadvantage" };
+  foesWith?: { condition: Condition; light?: number; attacks?: "disadvantage" };
   /**
    * As the holder comes into a fight, they do this effect of the first of their abilities that has one, free and with
    * no cooldown: `shanty`, a shanty struck up as that ability grows it (zone/zone.ts enter). Only `shanty` so far; another

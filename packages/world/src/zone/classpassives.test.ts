@@ -420,17 +420,18 @@ describe("Bright Beacons", () => {
     b1.conditions.push({ kind: "guiding_light", rounds: 3 });
     return { state, ann, b1, b2 };
   }
-  const save = (ctx: Ctx, u: Unit) => saveRoll(ctx, u, 10, "test", { by: "ann" });
+  const beaconed = (state: ZoneState, attacker: Unit, target: Unit) => attackContext(state, attacker, target, { melee: true }).advWhy.includes("Bright Beacons");
 
-  it("an enemy lit by Guiding Light makes every save with disadvantage, the holder up or down", () => {
+  it("an enemy lit by Guiding Light makes every attack with disadvantage, the holder up or down", () => {
     const { state, ann, b1, b2 } = party();
-    const ctx = fighting(state);
-    const roll = save(ctx, b1);
-    expect(roll.adv).toBe(-1);
-    expect(roll.advWhy).toContain("Bright Beacons");
-    expect(save(ctx, b2).adv).toBe(0);
+    fighting(state);
+    expect(beaconed(state, b1, ann)).toBe(true);
+    expect(attackContext(state, b1, ann, { melee: true }).adv).toBe(-1);
+    expect(beaconed(state, b2, ann)).toBe(false);
     ann.down = true;
-    expect(save(ctx, b1).adv).toBe(-1);
+    expect(beaconed(state, b1, ann)).toBe(true);
+    // Its saves are its own.
+    expect(saveRoll(fighting(state), b1, 10, "test", { by: "ann" }).adv).toBe(0);
   });
 
   it("an enemy lit by Guiding Light glows a hex round it in the dark", () => {

@@ -282,16 +282,16 @@ export function dreadOver(state: ZoneState, unit: Unit): string | null {
 }
 
 /**
- * The passives of `unit`'s foes in the fight, up or down, that give it disadvantage on saves for a condition it has
- * (PassiveDef `foesWith` `saves`: Bright Beacons), by name, each once.
+ * The passives of `unit`'s foes in the fight, up or down, that give it disadvantage on attacks for a condition it has
+ * (PassiveDef `foesWith` `attacks`: Bright Beacons), each once by name, with the condition.
  */
-export function markedBy(state: ZoneState, unit: Unit): string[] {
-  const names = new Set<string>();
+export function markedBy(state: ZoneState, unit: Unit): { name: string; condition: Condition }[] {
+  const out = new Map<string, Condition>();
   for (const u of state.units) {
     if (u.side === unit.side || !inFight(state, u.id)) continue;
-    for (const d of passiveDefs(u.passives)) if (d.foesWith?.saves === "disadvantage" && has(unit, d.foesWith.condition)) names.add(d.name);
+    for (const d of passiveDefs(u.passives)) if (d.foesWith?.attacks === "disadvantage" && has(unit, d.foesWith.condition)) out.set(d.name, d.foesWith.condition);
   }
-  return [...names];
+  return [...out].map(([name, condition]) => ({ name, condition }));
 }
 
 /** The conditions that count as wounds, for abilities that grow with them. */
@@ -977,6 +977,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   if (has(attacker, "poisoned")) dis("Poisoned", "Poisoned");
   if (has(attacker, "fumbling")) dis("Fumbling", "Fumbling");
   if (has(attacker, "black_spot")) dis("Black Spot", "the Black Spot is on you");
+  for (const m of markedBy(state, attacker)) dis(m.name, `${CONDITION_INFO[m.condition].name} is on you`);
   if (has(attacker, "red_sky")) dis("Red Sky", "Red Sky at Morning");
   // The party strikes blind at what the light does not reach. The things of the caves see in the dark.
   if (attacker.side === "hero" && span(target).every((p) => inDark(state, p))) dis("Dark", "the target is in the dark");
@@ -1141,7 +1142,7 @@ export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "fren
  */
 export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string | readonly string[]; advantage?: readonly string[]; against?: Condition; by?: string } = {}): Roll {
   // Within a Terror Aura of the other side's, every save is made with disadvantage.
-  const worse = [...(typeof opts.disadvantage === "string" ? [opts.disadvantage] : (opts.disadvantage ?? [])), dreadOver(ctx.state, unit), ...markedBy(ctx.state, unit)].filter((w): w is string => !!w);
+  const worse = [...(typeof opts.disadvantage === "string" ? [opts.disadvantage] : (opts.disadvantage ?? [])), dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
   const against = opts.against;
   const better = [...(opts.advantage ?? [])];
   if (against) better.push(...GEAR_TRAITS.filter((t) => traitOf(unit, t) > 0 && (TRAITS[t].advantageAgainst as readonly string[] | undefined)?.includes(against)).map((t) => TRAITS[t].name));

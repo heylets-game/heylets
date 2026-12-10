@@ -18,3 +18,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   each changes how the code is written, not what a player sees, except where its own `Release-note:` line says so.
   f8a4473a's line is wrong: write it as "Gear: Point Blank adds its damage to every ranged ability at an enemy beside
   you, as its text says" (it is a two-handed weapon's passive, not Scattershot's alone).
+  5b24d05f's line says Bright Beacons makes lit enemies save with disadvantage; it is attacks now (Sage, level 5):
+  "Sage: at level 5, choose Light of Rebuke (enemies that hurt you must save or be lit with Guiding Light) or Bright
+  Beacons (enemies lit by Guiding Light glow in the dark and attack with disadvantage)".
