@@ -12,7 +12,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
 import { react } from "./traitreactions";
 import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, type GearPassive, type PassiveGrows } from "../gear";
-import { passiveDef, passiveDefs, type PassiveId } from "../classpassives";
+import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpassives";
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { AQUEOUS, AURAS, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
@@ -63,6 +63,8 @@ export interface Ctx {
   spent?: ApSpent[];
   /** Piper's Call: the abilities (`<unit id>:<ability>`) that have already given someone a stack of Inspired this action. */
   piped?: Set<string>;
+  /** Reactions that go off once each use of an ability (TraitReaction `once: "ability"`) and have this action: `<unit id>:<source>:<ability>`. */
+  reacted?: Set<string>;
   /** The id of whoever is striking a blow of opportunity now (combat.ts provoke): what their gear makes of it (TraitDef `opportunity`). */
   reaction?: string;
 }
@@ -360,7 +362,7 @@ export function auraSaves(state: ZoneState, unit: Unit): RollMod[] {
     if (ally.id === unit.id || ally.side !== unit.side || ally.down || !inFight(state, ally.id)) continue;
     for (const p of ally.passives ?? []) {
       const aura = passiveDef(p)?.aura;
-      if (aura?.saves && gap(ally, unit) <= aura.range) got.set(p, Math.max(got.get(p) ?? 0, aura.saves));
+      if (aura?.saves && gap(ally, unit) <= aura.range + auraReachOf(ally)) got.set(p, Math.max(got.get(p) ?? 0, aura.saves));
     }
   }
   return [...got].map(([p, n]) => ({ name: passiveDef(p)?.name ?? p, n }));
@@ -369,9 +371,11 @@ export function auraSaves(state: ZoneState, unit: Unit): RollMod[] {
 /** The save DC a hero's abilities ask for: the base, and what their gear adds (the `save_dc` extra). */
 export const saveDcOf = (unit: Unit): number => HERO_ROLLS.saveDc + extraOf(unit, "save_dc");
 
-/** A number a passive grows evenly with two stats (PassiveGrows), for `unit`, rolled as a range of it. */
-export const rollGrows = (ctx: Ctx, unit: Unit, g: PassiveGrows, what: "damage" | "heal"): Rolled =>
-  rollShown(ctx.rng, rangeFor(grown([growsWith(what, g.by[0], g.by[1], true)], what, unit, g.base)));
+/** A number a passive grows with two stats (PassiveGrows), for `unit`: evenly, or mostly with the first (`weighted`). */
+export const grownBy = (unit: Unit, g: PassiveGrows, what: "damage" | "heal"): number => grown([growsWith(what, g.by[0], g.by[1], !g.weighted)], what, unit, g.base);
+
+/** A number a passive grows with two stats (PassiveGrows), for `unit`, rolled as a range of it. */
+export const rollGrows = (ctx: Ctx, unit: Unit, g: PassiveGrows, what: "damage" | "heal"): Rolled => rollShown(ctx.rng, rangeFor(grownBy(unit, g, what)));
 
 /**
  * `saver` has critically failed (a natural 1) a save that `askerId` asked of them: what the asker holds does to them
@@ -608,6 +612,8 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
     react(ctx, target, "hurt_by", by);
     // An ability aimed at this one alone, not the shock of it on someone beside them (Arc of Lightning).
     if (!opts.splash && ABILITIES[opts.what] && tacticOf(opts.what).shape === "single") react(ctx, by, "struck_one", target);
+    // Any ability, of any shape: each one it hurts (Holy Strikes, once a use).
+    if (ABILITIES[opts.what]) react(ctx, by, "ability_hurt", target, opts.what);
   }
   // Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once.
   if (by && holds(by, "pipers_call") && by.side !== target.side && dealt > 0) {
@@ -917,7 +923,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   const parts: RollMod[] = [];
   const add = (name: string, n: number, why: string) => { parts.push({ name, n }); notes.push(`${n < 0 ? "-" : "+"}${Math.abs(n)} ${why}`); };
   // A Beacon on the attacker, or on an ally near enough (AURAS.range): a steady bonus to hit, however many are lit.
-  if (state.units.some((u) => u.side === attacker.side && !u.down && has(u, "beacon") && gap(u, attacker) <= AURAS.range)) {
+  if (state.units.some((u) => u.side === attacker.side && !u.down && has(u, "beacon") && gap(u, attacker) <= AURAS.range + auraReachOf(u))) {
     add("Beacon", AURAS.beaconHit, has(attacker, "beacon") ? "your Beacon" : "an ally's Beacon");
   }
   const sung = songHit(state, attacker);

@@ -11,8 +11,8 @@
 // `passives` (withClassPassives), and the fight reads them all alike. A pool
 // can name a gear passive as well as one of CLASS_PASSIVES.
 
-import { GEAR_PASSIVES, type GearPassive, type PassiveDef } from "./gear";
-import { sumExtras, type Extras } from "./gearstats";
+import { GEAR_PASSIVES, type GearPassive, type PassiveDef, type PassiveGrows } from "./gear";
+import { LOW_ALLY_SHARE, sumExtras, type Extras } from "./gearstats";
 
 /** The hero levels a class passive opens at: one slot each, in this order. */
 export const PASSIVE_LEVELS = [5, 10, 15, 20] as const;
@@ -20,8 +20,31 @@ export const PASSIVE_LEVELS = [5, 10, 15, 20] as const;
 /** How many class passives a hero can hold at once: one for each of PASSIVE_LEVELS. */
 export const PASSIVE_SLOTS = PASSIVE_LEVELS.length;
 
+/** The numbers of what the class passives do (the rules read them through each passive's PassiveDef, and the blurbs say them). */
+export const CLASS_PASSIVE_TUNING = {
+  /** Greater Auras: hexes further every aura of the holder's reaches. */
+  greaterAuras: 1,
+  /** Holy Strikes: how far from the holder the ally it heals may be, and the heal, grown with Vitality and (less) Wisdom. */
+  holyStrikes: { within: 3, heal: { base: 1, by: ["vit", "wis"], weighted: true } },
+} as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
+
+const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
+
 /** The passives only classes give, by id. Written as PassiveDefs, so the rules read them as they do gear passives. */
-export const CLASS_PASSIVES = {} satisfies Record<string, PassiveDef>;
+export const CLASS_PASSIVES = {
+  // Paladin, level 5.
+  greater_auras: {
+    name: "Greater Auras",
+    blurb: `Every aura of yours reaches ${hexes(CLASS_PASSIVE_TUNING.greaterAuras)} further: your abilities' and your gear's`,
+    auraReach: CLASS_PASSIVE_TUNING.greaterAuras,
+  },
+  holy_strikes: {
+    name: "Holy Strikes",
+    blurb: `Each time an ability of yours hurts an enemy (once a use, however many it hits), the ally within ${hexes(CLASS_PASSIVE_TUNING.holyStrikes.within)} of you with the least HP heals ${CLASS_PASSIVE_TUNING.holyStrikes.heal.base}, more with Vitality and a little with Wisdom. One at ${Math.round(LOW_ALLY_SHARE * 100)}% of their max HP or more is passed over while there is anyone else`,
+    strength: CLASS_PASSIVE_TUNING.holyStrikes.heal,
+    reactions: [{ on: "ability_hurt", once: "ability", does: [{ kind: "heal", to: "low_ally", within: CLASS_PASSIVE_TUNING.holyStrikes.within }] }],
+  },
+} satisfies Record<string, PassiveDef>;
 
 /** A passive only a class gives (CLASS_PASSIVES). */
 export type ClassPassive = keyof typeof CLASS_PASSIVES;
@@ -39,6 +62,9 @@ export function passiveDef(id: string): PassiveDef | undefined {
 /** What each passive a unit holds does, as data (PassiveDef). */
 export const passiveDefs = (passives: readonly PassiveId[] | undefined): PassiveDef[] => (passives ?? []).flatMap((p) => passiveDef(p) ?? []);
 
+/** Hexes further every aura `unit` gives reaches, for the passives it holds (PassiveDef `auraReach`: Greater Auras). */
+export const auraReachOf = (unit: { passives?: readonly PassiveId[] }): number => passiveDefs(unit.passives).reduce((n, d) => n + (d.auraReach ?? 0), 0);
+
 export interface PassivePoolEntry {
   /** An id in GEAR_PASSIVES or CLASS_PASSIVES. */
   id: PassiveId;
@@ -49,7 +75,12 @@ export interface PassivePoolEntry {
 export type PassivePools = Record<string, PassivePoolEntry[]>;
 
 /** What each class can choose from, by class id. A class with no entries has no class passives yet. */
-export const PASSIVE_POOLS: PassivePools = {};
+export const PASSIVE_POOLS: PassivePools = {
+  paladin: [
+    { id: "greater_auras", level: 5 },
+    { id: "holy_strikes", level: 5 },
+  ],
+};
 
 /** A hero's picks, one per slot (PASSIVE_LEVELS order), or null for a slot left at its first option. */
 export type PassiveLoadout = (string | null)[];

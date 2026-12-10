@@ -18,7 +18,7 @@ import type { StatKey, Stats } from "@heylets/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_TRAITS, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type TraitReaction, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -215,10 +215,14 @@ export const PASSIVE_TUNING = {
   keepTheBeat: { stride: 1, saves: 1 },
 } as const;
 
-/** A number that grows evenly with two stats, as an ability's does (kit.ts growsWith, `even`): `base` and what it grows by. */
+/**
+ * A number that grows with two stats, as an ability's does (kit.ts growsWith): `base` and what it grows by. Evenly
+ * between the two, or (`weighted`) mostly with the first, as an ability's main stat and its second share it (MAIN_SHARE).
+ */
 export interface PassiveGrows {
   base: number;
   by: readonly [StatKey, StatKey];
+  weighted?: true;
 }
 
 /**
@@ -246,6 +250,14 @@ export interface PassiveDef {
   critFailed?: { drowning?: number; heal?: PassiveGrows };
   /** The first time each round an enemy steps beside the holder: it saves against the holder's save DC, or takes this damage (combat.ts walk). */
   foeBeside?: { damage: PassiveGrows };
+  /** Hexes further every aura of the holder's reaches: their abilities' (Beacon, Healing Aura) and their gear's (`aura`). */
+  auraReach?: number;
+  /**
+   * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
+   * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.
+   */
+  reactions?: readonly TraitReaction[];
+  strength?: PassiveGrows;
 }
 
 /** "evenly with Dexterity and Intelligence", for a blurb. */

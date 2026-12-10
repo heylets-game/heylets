@@ -169,6 +169,7 @@ import {
   FIELD_KINDS,
   GUARDED_CUT_PCT,
   passiveDef,
+  auraReachOf,
   TRAITS,
   type GearTrait,
   helpOf,
@@ -2746,7 +2747,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (u.down) continue;
       const song = shantyOf(u);
       if (song) out.push({ hexes: zoneBlast(state.map, u.pos, shantyRadius(song)), color: CONDITION_INFO[song.kind].color, line: 0.6, dashed: true });
-      for (const kind of ["beacon", "healing_aura"] as const) if (u.conditions.some((c) => c.kind === kind)) out.push({ hexes: zoneBlast(state.map, u.pos, AURAS.range), color: CONDITION_INFO[kind].color, line: 0.6, dashed: true });
+      for (const kind of ["beacon", "healing_aura"] as const) if (u.conditions.some((c) => c.kind === kind)) out.push({ hexes: zoneBlast(state.map, u.pos, AURAS.range + auraReachOf(u)), color: CONDITION_INFO[kind].color, line: 0.6, dashed: true });
       // A field (a Slowing Field, a Blizzard Aura): as far as it reaches from any of its bearer's hexes.
       for (const kind of FIELD_KINDS) {
         const field = u.conditions.find((c) => c.kind === kind)?.amount;

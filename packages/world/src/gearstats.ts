@@ -190,20 +190,23 @@ export type TraitAdds = "range" | "healing_pct" | "throw_range" | "over_time_cut
  * - `missed_me`: someone's blow at its wearer up close, one that does harm, misses or lands weakly. Them: who struck.
  * - `hurt_by`: someone damages its wearer. Them: that one.
  * - `struck_one`: its wearer damages someone with an ability aimed at one target alone (not the shock of it beside them). Them: that one.
+ * - `ability_hurt`: its wearer damages someone with an ability of any shape: each one it hurts. Them: that one. (`once: "ability"` makes it one go a use.)
  * - `healed_ally`: its wearer heals an ally, not themselves, with an ability, there and then (not a heal over time). Them: that ally.
  * - `mended_ally`: its wearer heals an ally, not themselves, in any way, heals over time they laid too. Them: that ally.
  * - `downed`: its wearer is about to go down. What it does happens first: healed above 0, they stay up.
  * - `turn_ended`: its wearer's turn ends (what AP they have left is still theirs). No them.
  * - `foe_turn_ended`: the turn of someone of the other side ends. Them: that one.
  */
-export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "healed_ally" | "mended_ally" | "downed" | "turn_ended" | "foe_turn_ended";
+export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "ability_hurt" | "healed_ally" | "mended_ally" | "downed" | "turn_ended" | "foe_turn_ended";
 
 /**
  * One thing a reaction does (zone/traitreactions.ts). `n` in a blurb is the trait's strength on its wearer (grown with
  * the piece's tier, for one that grows: traitAt).
  * - `uses`: a stack of Inspired or Fumbling, to its wearer (`self`), to them, or to every ally of the wearer's in the fight (`allies`).
  * - `damage`: about `n` damage, to them, or (`next_foe`) to the nearest other of their side `within` hexes of them.
- * - `heal`: about `n` healing, to its wearer, or (`next_ally`) to the nearest other ally of the wearer's `within` hexes of them.
+ * - `heal`: about `n` healing, to its wearer, or (`next_ally`) to the nearest other ally of the wearer's `within` hexes of them,
+ *   or (`low_ally`) to the ally (not the wearer) `within` hexes of the wearer with the least HP, passing over any at
+ *   LOW_ALLY_SHARE of their max HP or more while there is anyone else in reach.
  * - `heal_share`: `pct` of the healed one's max HP, to its wearer or to every ally in the fight.
  * - `push`: every one of the other side beside its wearer is knocked back `hexes`.
  * - `heal_spare_ap`: `n` healing to its wearer for each AP they have left past `over` (grown with tier, not rolled).
@@ -212,21 +215,24 @@ export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" 
 export type TraitDeed =
   | { kind: "uses"; to: "self" | "them" | "allies"; condition: "inspired" | "fumbling" }
   | { kind: "damage"; to: "them" | "next_foe"; within?: number }
-  | { kind: "heal"; to: "self" | "next_ally"; within?: number }
+  | { kind: "heal"; to: "self" | "next_ally" | "low_ally"; within?: number }
   | { kind: "heal_share"; to: "self" | "allies"; pct: number }
   | { kind: "push"; to: "foes_beside"; hexes: number }
   | { kind: "heal_spare_ap"; over: number }
   | { kind: "save_or"; effect: "reeling"; turns: number };
 
+/** A heal to the `low_ally` (TraitDeed) passes over an ally with this share of their max HP or more, while there is anyone else. */
+export const LOW_ALLY_SHARE = 0.9;
+
 /**
  * Something a trait does when `on` happens (TraitTrigger). `once`: how often at most: once a round, once a round for
- * each of them (`round_each`), or once a fight. Absent: every time. `within`: only when them is that many hexes of its
+ * each of them (`round_each`), once each use of an ability (`ability`), or once a fight. Absent: every time. `within`: only when them is that many hexes of its
  * wearer or nearer (1: beside them).
  */
 export interface TraitReaction {
   on: TraitTrigger;
   within?: number;
-  once?: "round" | "round_each" | "fight";
+  once?: "round" | "round_each" | "ability" | "fight";
   does: readonly TraitDeed[];
 }
 

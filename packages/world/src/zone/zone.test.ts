@@ -3247,6 +3247,21 @@ describe("the Paladin's class abilities", () => {
     expect(unit(state, "cy").hp).toBe(1);
   });
 
+  it("Greater Auras: Beacon Aura and Healing Aura reach a hex further", () => {
+    let { state, dummy } = party();
+    unit(state, "ann").passives = ["greater_auras"];
+    const was = attackContext(state, unit(state, "cy"), unit(state, dummy), { melee: false }).mods;
+    for (const id of ["ann", "bo", "cy"]) unit(state, id).hp = 1;
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "beacon_aura" });
+    expect(attackContext(state, unit(state, "cy"), unit(state, dummy), { melee: false }).mods).toBe(was + AURAS.beaconHit);
+    state = endShared(state);
+    while (!state.encounter!.acting.includes("ann")) state = must(state, { type: "timeout" });
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "healing_aura" });
+    const events: ZoneEvent[] = [];
+    for (let turn = 0; turn < 3; turn++) state = nextTurn(state, events);
+    expect(events.some((e) => e.t === "heal" && e.what === "healing_aura" && e.target === "cy")).toBe(true);
+  });
+
   it("Healing Aura: does not get a fallen ally up", () => {
     let { state } = party();
     Object.assign(unit(state, "bo"), { hp: 0, down: true });

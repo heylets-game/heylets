@@ -22,7 +22,7 @@ import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "
 import { classAbilitiesOf, poolFor, withClassAbilities } from "../classabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear";
-import { passiveDefs, withClassPassives } from "../classpassives";
+import { auraReachOf, passiveDefs, withClassPassives } from "../classpassives";
 import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
 import { addStats, maxHpFor } from "../progression";
@@ -837,7 +837,7 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
     // Its heal, as the healer grew it as they raised it (its `aura` effect's `heal`), carried on the aura.
     const dice = rangeFor(mending.amount ?? AURAS.heal);
     for (const u of ctx.state.units) {
-      if (u.side === unit.side && !u.down && u.hp < u.maxHp && hexDistance(u.pos, unit.pos) <= AURAS.range) heal(ctx, u, rollRange(ctx.rng, dice), { actor: unit.id, what: "healing_aura" });
+      if (u.side === unit.side && !u.down && u.hp < u.maxHp && hexDistance(u.pos, unit.pos) <= AURAS.range + auraReachOf(unit)) heal(ctx, u, rollRange(ctx.rng, dice), { actor: unit.id, what: "healing_aura" });
     }
   }
   // Aqueous Regeneration comes again.
