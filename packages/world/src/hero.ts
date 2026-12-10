@@ -30,6 +30,8 @@ export interface HeroSheet {
   passives?: GearPassive[];
   /** The class abilities chosen for the hero's slots (classabilities.ts). Fought with on top of the weapon's. They are changed only in the Harbor. */
   abilityLoadout?: (string | null)[];
+  /** The class passive picked for each of the hero's passive slots (classpassives.ts), null where none is picked yet. Changed only in the Harbor. */
+  passiveLoadout?: (string | null)[];
   /** The pub meal (PUB_MENU id) the hero ate today, if they did. Its stat points are already in `bonus`. */
   fed?: string;
 }

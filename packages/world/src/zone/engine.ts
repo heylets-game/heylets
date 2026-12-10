@@ -11,7 +11,8 @@ import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
 import { react } from "./traitreactions";
-import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, passiveDefs, type GearPassive, type PassiveGrows } from "../gear";
+import { GEAR_PASSIVES, PASSIVE_TUNING, SHIELD_CUT, type GearPassive, type PassiveGrows } from "../gear";
+import { passiveDef, passiveDefs, type PassiveId } from "../classpassives";
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { AQUEOUS, AURAS, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
@@ -354,15 +355,15 @@ export const saveMods = (unit: Unit, state?: ZoneState): RollMod[] => {
  */
 export function auraSaves(state: ZoneState, unit: Unit): RollMod[] {
   if (!state.encounter || !inFight(state, unit.id)) return [];
-  const got = new Map<GearPassive, number>();
+  const got = new Map<PassiveId, number>();
   for (const ally of state.units) {
     if (ally.id === unit.id || ally.side !== unit.side || ally.down || !inFight(state, ally.id)) continue;
     for (const p of ally.passives ?? []) {
-      const aura = GEAR_PASSIVES[p].aura;
+      const aura = passiveDef(p)?.aura;
       if (aura?.saves && gap(ally, unit) <= aura.range) got.set(p, Math.max(got.get(p) ?? 0, aura.saves));
     }
   }
-  return [...got].map(([p, n]) => ({ name: GEAR_PASSIVES[p].name, n }));
+  return [...got].map(([p, n]) => ({ name: passiveDef(p)?.name ?? p, n }));
 }
 
 /** The save DC a hero's abilities ask for: the base, and what their gear adds (the `save_dc` extra). */
@@ -380,7 +381,7 @@ function critFailedAgainst(ctx: Ctx, askerId: string, saver: Unit): void {
   const asker = ctx.state.units.find((u) => u.id === askerId);
   if (!asker || asker.down || asker.side === saver.side) return;
   for (const p of asker.passives ?? []) {
-    const on = GEAR_PASSIVES[p].critFailed;
+    const on = passiveDef(p)?.critFailed;
     if (!on) continue;
     if (on.drowning && !saver.down) drown(ctx, saver, on.drowning, saveDcOf(asker));
     if (on.heal) {

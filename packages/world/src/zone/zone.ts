@@ -21,7 +21,8 @@
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { classAbilitiesOf, poolFor, withClassAbilities } from "../classabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
-import { passiveDefs, weaponItem } from "../gear";
+import { weaponItem } from "../gear";
+import { passiveDefs, withClassPassives } from "../classpassives";
 import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
 import { addStats, maxHpFor } from "../progression";
@@ -338,7 +339,9 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
 }
 
 /** A hero's sheet, as a zone needs it: stats with gear, how much they can take, and (`items`) what their pack holds to drink or throw. */
-export function zoneHero(sheet: HeroSheet, items?: Partial<Record<Throwable, number>>, luck = 0): ZoneHero {
+export function zoneHero(heroSheet: HeroSheet, items?: Partial<Record<Throwable, number>>, luck = 0): ZoneHero {
+  // Their class passives held beside their gear's, so the fight reads them alike.
+  const sheet = withClassPassives(heroSheet);
   const stats = addStats(sheet.base, sheet.bonus);
   return {
     id: sheet.id, name: sheet.name, classId: sheet.classId, level: sheet.level, stats, weapon: sheet.weapon, outfit: sheet.outfit,

@@ -10,7 +10,7 @@ import type { AbilityScale } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
 import type { AbilitySpec, Effect } from "./spec";
 import { BLINK_AP, GEAR_TRAITS, TRAITS, traitAdds } from "../gearstats";
-import { passiveDefs } from "../gear";
+import { passiveDefs } from "../classpassives";
 import { modsOf } from "./mods";
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rangeText, scaled, type RollRange } from "./rules";
 import type { CommonAction, Condition, DotStack, GroundPower, ShantyKind, SurfaceKind, Throwable, Unit, UnitCondition, WeatherKind, ZoneState } from "./types";

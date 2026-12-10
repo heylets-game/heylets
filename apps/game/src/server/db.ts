@@ -23,6 +23,7 @@ export {
   saveAppearance,
   saveDraft,
   setAbilitySlot,
+  setPassiveSlot,
   spendPoint,
 } from "./db/characters";
 export { CELLS_SQL, carriedSql, carryState, equipItem, getInventory, packHasRoomSql, setGearHidden, storeItem, unequipItem } from "./db/inventory";

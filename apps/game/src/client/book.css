@@ -169,6 +169,15 @@
 .ability-slot.on { border-color: #1c4576; box-shadow: 0 0 0 1px #1c4576; }
 .ability-slot:disabled, .book-pool-item:disabled { opacity: 0.55; cursor: default; }
 .ability-slot small, .book-pool-item small { flex-basis: 100%; font-size: 13px; color: #5a4a30; }
+/* Class passives: a row a level, its options side by side, the one held marked as a picked slot is. */
+.book-passives { display: grid; gap: 8px; margin: 6px 0; }
+.book-passive-row { display: grid; gap: 4px; }
+.book-passive-level { font-weight: bold; font-size: 13px; color: #5a4a30; }
+.book-passive-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; }
+.book-passive { align-content: flex-start; }
+.book-passive.on { border-color: #1c4576; box-shadow: 0 0 0 1px #1c4576; opacity: 1; }
+.book-passive-row.locked .book-passive { opacity: 0.55; }
+.book-passive-lock { font-size: 12px; font-style: italic; color: #5a4a30; }
 .book-pool { display: grid; gap: 4px; margin: 4px 0 8px; padding-left: 12px; border-left: 2px solid #c29a4c; }
 
 /* The way into the logbook from the sea bag and your own hero sheet, with a diamond when something waits there. */

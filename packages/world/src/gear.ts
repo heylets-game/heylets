@@ -331,9 +331,6 @@ export const GEAR_PASSIVES: Record<GearPassive, PassiveDef> = {
   },
 };
 
-/** What each passive held does, as data (PassiveDef), for a unit's held passives. */
-export const passiveDefs = (passives: readonly GearPassive[] | undefined): PassiveDef[] => (passives ?? []).map((p) => GEAR_PASSIVES[p]);
-
 /** What a piece does by being held, if anything: its off-hand passive, or its two-handed one. */
 export function passiveOf(item: Pick<ItemDef, "ref" | "slot">): GearPassive | undefined {
   if (item.slot === "off_hand") return BASES.off_hand.find((b) => b.ref === item.ref)?.offhandPassive;

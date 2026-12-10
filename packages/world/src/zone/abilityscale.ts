@@ -6,7 +6,8 @@
 // as an enemy's do; what the moment adds on top (a Bard's
 // tune, Rallied) is left to combat.ts.
 
-import { PASSIVE_TUNING, passiveDefs } from "../gear";
+import { PASSIVE_TUNING } from "../gear";
+import { passiveDefs } from "../classpassives";
 import { traitAdds } from "../gearstats";
 import type { StatKey } from "@heylets/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";

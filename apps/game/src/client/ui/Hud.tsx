@@ -47,7 +47,7 @@
 
 import { Children, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { dragSource, useDropTarget } from "../dragDrop";
-import { ITEM_AP, RARITY_COLOR, isTwoHanded, loadoutOf, maxHpFor, mealBonus, statsFrom, sumBonuses, atMaxLevel, xpToNext } from "@heylets/world";
+import { ITEM_AP, RARITY_COLOR, heroExtras, isTwoHanded, loadoutOf, maxHpFor, parsePassiveLoadout, mealBonus, statsFrom, sumBonuses, atMaxLevel, xpToNext } from "@heylets/world";
 import { api, type Me } from "../api";
 import { Icon, ItemDetail, toOwned } from "../items";
 import { PixelIcon } from "../PixelIcon";
@@ -381,7 +381,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   const loadout = loadoutOf(worn);
   const bonus = sumBonuses(loadout.bonus, mealBonus(c, Date.now()));
   const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
-  const maxHp = hp?.max ?? maxHpFor(stats, c.level, loadout.extras);
+  const maxHp = hp?.max ?? maxHpFor(stats, c.level, heroExtras(c.class_id, c.level, loadout, parsePassiveLoadout(c.passive_loadout)));
   const nowHp = hp?.now ?? maxHp;
   const next = xpToNext(c.level);
   const news = logbookNews(c);

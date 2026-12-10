@@ -61,6 +61,8 @@ export interface CharacterRow {
   ability_loadout: string;
   /** 1 once its class ability slots have been filled for it (fillAbilitySlots). */
   ability_loadout_filled?: number;
+  /** JSON list of the class passive picked for each passive slot (parse with parsePassiveLoadout). */
+  passive_loadout?: string;
   /** JSON Appearance (appearance.ts), or null if they never chose one. */
   appearance?: string | null;
   /** The pub meal they last ate (PUB_MENU id), and the UTC day they ate it: its perks last that day (pub.ts fedBy). */

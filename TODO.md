@@ -7,7 +7,7 @@ Take a line off once it is done.
 
 | Area | File | What is waiting |
 | --- | --- | --- |
-| Combat | [combat.md](docs/todo/combat.md) | ability bases and stat edges to set; a browser check of the fight screen after the engine merge; golden recordings off |
+| Combat | [combat.md](docs/todo/combat.md) | class passive pools to fill; ability bases and stat edges to set; a browser check of the fight screen after the engine merge; golden recordings off |
 | Gear | [gear.md](docs/todo/gear.md) | trait strengths to set before migration 0074 ships; trait pools to tune; the box figure for 59 new bases; passives' fight-log lines |
 | Enemies | [enemies.md](docs/todo/enemies.md) | level-named columns; heroes have no ice damage |
 | UI | [ui.md](docs/todo/ui.md) | every window still in the old pixel frame; the chat over the party picker |

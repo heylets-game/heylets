@@ -1,0 +1,126 @@
+// Class passives: at each of PASSIVE_LEVELS a class offers a choice of passives
+// (two, as the pools are written, though the rules take any number), and a hero
+// holds one from each level they have reached. Until they pick, a level's first
+// option is theirs, so nobody goes without one. Picks are changed in the Harbor,
+// never mid-adventure (the server checks; see apps/game db.ts `setPassiveSlot`),
+// just as class abilities are (classabilities.ts).
+//
+// A passive is a PassiveDef, the shape gear passives already have (gear.ts
+// GEAR_PASSIVES), so whatever the rules do for a passive held in the hand they
+// do for one a class gives: a hero's chosen class passives join their gear's in
+// `passives` (withClassPassives), and the fight reads them all alike. A pool
+// can name a gear passive as well as one of CLASS_PASSIVES.
+
+import { GEAR_PASSIVES, type GearPassive, type PassiveDef } from "./gear";
+import { sumExtras, type Extras } from "./gearstats";
+
+/** The hero levels a class passive opens at: one slot each, in this order. */
+export const PASSIVE_LEVELS = [5, 10, 15, 20] as const;
+
+/** How many class passives a hero can hold at once: one for each of PASSIVE_LEVELS. */
+export const PASSIVE_SLOTS = PASSIVE_LEVELS.length;
+
+/** The passives only classes give, by id. Written as PassiveDefs, so the rules read them as they do gear passives. */
+export const CLASS_PASSIVES = {} satisfies Record<string, PassiveDef>;
+
+/** A passive only a class gives (CLASS_PASSIVES). */
+export type ClassPassive = keyof typeof CLASS_PASSIVES;
+
+/** Any passive a hero can hold: from their gear (GEAR_PASSIVES) or their class (CLASS_PASSIVES). */
+export type PassiveId = GearPassive | ClassPassive;
+
+/** What a passive does, gear's or a class's. Undefined for an id that is neither. */
+export function passiveDef(id: string): PassiveDef | undefined {
+  if (Object.hasOwn(GEAR_PASSIVES, id)) return GEAR_PASSIVES[id as GearPassive];
+  if (Object.hasOwn(CLASS_PASSIVES, id)) return (CLASS_PASSIVES as Record<string, PassiveDef>)[id];
+  return undefined;
+}
+
+/** What each passive a unit holds does, as data (PassiveDef). */
+export const passiveDefs = (passives: readonly PassiveId[] | undefined): PassiveDef[] => (passives ?? []).flatMap((p) => passiveDef(p) ?? []);
+
+export interface PassivePoolEntry {
+  /** An id in GEAR_PASSIVES or CLASS_PASSIVES. */
+  id: PassiveId;
+  /** The hero level it opens at: one of PASSIVE_LEVELS, which also says the slot it goes in. */
+  level: (typeof PASSIVE_LEVELS)[number];
+}
+
+export type PassivePools = Record<string, PassivePoolEntry[]>;
+
+/** What each class can choose from, by class id. A class with no entries has no class passives yet. */
+export const PASSIVE_POOLS: PassivePools = {};
+
+/** A hero's picks, one per slot (PASSIVE_LEVELS order), or null for a slot left at its first option. */
+export type PassiveLoadout = (string | null)[];
+
+/** The options at one slot's level, in the order they are shown: the first is the one held until another is picked. */
+export function passiveOptions(classId: string, slot: number, pools: PassivePools = PASSIVE_POOLS): PassivePoolEntry[] {
+  const level = PASSIVE_LEVELS[slot];
+  return level === undefined ? [] : (pools[classId] ?? []).filter((e) => e.level === level);
+}
+
+/** Parse a stored loadout into exactly PASSIVE_SLOTS slots, dropping anything malformed. Whether a pick is still an option is decided by `classPassivesOf`. */
+export function parsePassiveLoadout(json: string | null | undefined): PassiveLoadout {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json ?? "[]");
+  } catch {
+    raw = [];
+  }
+  const list = Array.isArray(raw) ? raw : [];
+  return Array.from({ length: PASSIVE_SLOTS }, (_, i) => (typeof list[i] === "string" && passiveDef(list[i]) ? (list[i] as string) : null));
+}
+
+/**
+ * The passive each slot gives a hero of `level`, by slot: their pick if it is still one of that slot's options,
+ * else the slot's first option. Null for a slot whose level they have not reached, or that has no options.
+ */
+export function passiveSlotsOf(classId: string, level: number, loadout: readonly (string | null)[] | undefined, pools: PassivePools = PASSIVE_POOLS): (PassiveId | null)[] {
+  return PASSIVE_LEVELS.map((at, slot) => {
+    if (level < at) return null;
+    const options = passiveOptions(classId, slot, pools);
+    return options.find((e) => e.id === loadout?.[slot])?.id ?? options[0]?.id ?? null;
+  });
+}
+
+/** The class passives a hero holds (passiveSlotsOf), each once, in slot order. */
+export function classPassivesOf(classId: string, level: number, loadout: readonly (string | null)[] | undefined, pools: PassivePools = PASSIVE_POOLS): PassiveId[] {
+  return [...new Set(passiveSlotsOf(classId, level, loadout, pools).filter((p): p is PassiveId => p !== null))];
+}
+
+/** Why `id` can't be picked for `slot` now, or null if it can. */
+export function passiveSlotError(classId: string, level: number, slot: number, id: string, pools: PassivePools = PASSIVE_POOLS): string | null {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= PASSIVE_SLOTS) return "There is no such slot.";
+  if (!passiveOptions(classId, slot, pools).some((e) => e.id === id)) return "That isn't one of the passives for that level.";
+  if (level < PASSIVE_LEVELS[slot]) return `That opens at level ${PASSIVE_LEVELS[slot]}.`;
+  return null;
+}
+
+/** The loadout with `id` picked for `slot`. */
+export function withPassiveInSlot(loadout: readonly (string | null)[], slot: number, id: string): PassiveLoadout {
+  return Array.from({ length: PASSIVE_SLOTS }, (_, i) => (i === slot ? id : (loadout[i] ?? null)));
+}
+
+/**
+ * A hero's sheet with their class passives held as their gear's are: added to `passives`, and what they add to the
+ * hero's bonuses (PassiveDef `extras`) added to `extras`. Anything that reads a hero's passives or extras (a fight, the
+ * hero's figures) takes the sheet through here first.
+ */
+export function withClassPassives<T extends { classId: string; level: number; passives?: readonly PassiveId[]; extras?: Extras; passiveLoadout?: readonly (string | null)[] }>(
+  sheet: T,
+  pools: PassivePools = PASSIVE_POOLS,
+): T & { passives?: PassiveId[] } {
+  const mine = classPassivesOf(sheet.classId, sheet.level, sheet.passiveLoadout, pools).filter((p) => !sheet.passives?.includes(p));
+  if (mine.length === 0) return sheet as T & { passives?: PassiveId[] };
+  const extras = sumExtras(sheet.extras, ...mine.map((p) => passiveDef(p)?.extras));
+  return { ...sheet, passives: [...(sheet.passives ?? []), ...mine], ...(Object.keys(extras).length > 0 ? { extras } : {}) };
+}
+
+/**
+ * What a hero's gear (`gear`: its Loadout, gear.ts loadoutOf) and their class passives add to besides their stats: the
+ * extras anything working out their figures away from a fight (max HP in the sea bag, the hero's detailed stats) reads.
+ */
+export function heroExtras(classId: string, level: number, gear: { extras: Extras; passives: readonly PassiveId[] }, passiveLoadout: readonly (string | null)[] | undefined): Extras {
+  return withClassPassives({ classId, level, extras: gear.extras, passives: gear.passives, passiveLoadout }).extras ?? {};
+}

@@ -11,7 +11,8 @@ import type { Salvage, SeaThingId } from "../voyage/seathings";
 import type { HexPos, Stats } from "@heylets/core";
 import type { EffectKind, Element, Inflict } from "../content";
 import type { RollRange } from "./rules";
-import type { GearPassive, ItemDef, Outfit, WornPiece } from "../gear";
+import type { ItemDef, Outfit, WornPiece } from "../gear";
+import type { PassiveId } from "../classpassives";
 import type { Extras, GearTrait, Traits } from "../gearstats";
 import type { ResourceKind, Resources } from "../hut";
 import type { Clime, WorldMap } from "../map";
@@ -107,8 +108,8 @@ export interface Unit {
   traits?: Traits;
   /** What a hero's gear adds to besides their stats (HeroSheet.extras): read with extraOf. */
   extras?: Extras;
-  /** What the pieces a hero holds do by being held (HeroSheet.passives): a shield's less damage taken. */
-  passives?: GearPassive[];
+  /** What a hero holds passively: their gear's (a shield's less damage taken) and their class's (classpassives.ts). */
+  passives?: PassiveId[];
   /** A hero: what they brought (ZoneHero.sheet), kept for the combat metrics and never sent to a client (zoneView). */
   sheet?: UnitSheet;
   conditions: UnitCondition[];
@@ -296,7 +297,7 @@ export interface Encounter {
    * When each unit last used each trait of its gear that betters its first roll of a round or a turn (TraitDef
    * `firstRoll`): the round, or for one by the turn the turn's number (`turnNo`). Missing: never yet.
    */
-  firsts?: Record<string, Partial<Record<GearTrait | GearPassive | string, number>>>;
+  firsts?: Record<string, Partial<Record<GearTrait | PassiveId | string, number>>>;
   /** The alarm bell (bell.ts): which enemy is going to ring it, and the last round the enemy side rolled for one to. */
   bell?: { goer: string | null; rolled: number };
   /**
@@ -528,8 +529,8 @@ export interface ZoneHero {
   traits?: Traits;
   /** What their gear adds to besides their stats (HeroSheet.extras). */
   extras?: Extras;
-  /** What the pieces they hold do by being held (HeroSheet.passives). */
-  passives?: GearPassive[];
+  /** What they hold passively: their gear's (HeroSheet.passives) and their class's (classpassives.ts withClassPassives). */
+  passives?: PassiveId[];
   /** What they brought, for the combat metrics: their stats without gear, every piece they wear, the meal they ate. */
   sheet?: UnitSheet;
   maxHp: number;

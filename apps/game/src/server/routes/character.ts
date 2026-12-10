@@ -17,6 +17,7 @@ import {
   saveAppearance,
   saveDraft,
   setAbilitySlot,
+  setPassiveSlot,
   setGearHidden,
   spendPoint,
   unequipItem,
@@ -108,6 +109,13 @@ export function characterRoutes(app: GameApp): void {
     // A string puts that ability in the slot; null (and only null) empties it.
     if (body.ability !== null && typeof body.ability !== "string") return c.json({ error: "Which ability?" }, 400);
     const error = await setAbilitySlot(c.env.DB, c.get("player").id, Number(body.slot), body.ability);
+    return error ? c.json({ error }, 409) : c.json({ ok: true });
+  });
+
+  app.post("/api/character/passive", async (c) => {
+    const body = await c.req.json<{ slot?: unknown; passive?: unknown }>().catch(() => ({}) as { slot?: unknown; passive?: unknown });
+    if (typeof body.passive !== "string") return c.json({ error: "Which passive?" }, 400);
+    const error = await setPassiveSlot(c.env.DB, c.get("player").id, Number(body.slot), body.passive);
     return error ? c.json({ error }, 409) : c.json({ ok: true });
   });
 

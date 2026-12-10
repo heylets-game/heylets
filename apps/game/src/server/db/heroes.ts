@@ -2,7 +2,7 @@
 // need to know to draw and fight one (heroInitFor), and the sheet a crewmate
 // opens on a click (publicHero).
 
-import { fedBy, gearSheet, mealBonus, parseAbilityLoadout, parseAppearance, sumBonuses, type HeroInit, type PublicHero } from "@heylets/world";
+import { fedBy, gearSheet, mealBonus, parseAbilityLoadout, parseAppearance, parsePassiveLoadout, sumBonuses, type HeroInit, type PublicHero } from "@heylets/world";
 import { getCharacter } from "./characters";
 import { getInventory } from "./inventory";
 import { rowToItem, statsOf } from "./rows";
@@ -28,6 +28,7 @@ export async function heroInitFor(db: D1Database, playerId: string): Promise<Her
     unspent: c.unspent_points,
     base: statsOf(c),
     abilityLoadout: parseAbilityLoadout(c.ability_loadout),
+    passiveLoadout: parsePassiveLoadout(c.passive_loadout),
     ...gear,
     bonus,
     ...(meal ? { fed: meal.id } : {}),

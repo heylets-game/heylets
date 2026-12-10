@@ -68,6 +68,8 @@ export interface Character {
   gold: number;
   /** JSON list of the class abilities in the hero's slots (parse with parseAbilityLoadout). */
   ability_loadout?: string;
+  /** JSON list of the class passive picked for each passive slot (parse with parsePassiveLoadout). */
+  passive_loadout?: string;
   /** JSON Appearance (parse with parseAppearance), or null if they never chose one. */
   appearance?: string | null;
   /** The pub meal they last ate and the UTC day they ate it: its perks last that day (fedBy, mealBonus). */
@@ -224,6 +226,8 @@ export const api = {
   spend: (stat: StatKey) => request("/api/character/spend", { stat }),
   /** Put a class ability in a slot (null empties it). Harbor only. */
   setAbility: (slot: number, ability: string | null) => request("/api/character/ability", { slot, ability }),
+  /** Pick one of a passive slot's options. Harbor only. */
+  setPassive: (slot: number, passive: string) => request("/api/character/passive", { slot, passive }),
   equip: (itemId: number) => request("/api/character/equip", { itemId }),
   unequip: (itemId: number) => request("/api/character/unequip", { itemId }),
   /** Show or hide a worn piece on the hero; it counts either way. */

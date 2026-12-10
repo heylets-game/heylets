@@ -13,7 +13,8 @@ import { gap, inFight, sees, span } from "./geometry";
 import { propOf } from "./props";
 import { AURAS, FIRE_GLOW, LIGHT_RADIUS } from "./kit";
 import { GLOWCAP_LIGHT } from "./forage";
-import { passiveDefs, wearsLanternHelm } from "../gear";
+import { wearsLanternHelm } from "../gear";
+import { passiveDefs } from "../classpassives";
 
 /** How far the daylight at a cave mouth reaches into the dark. */
 export const DAYLIGHT_RADIUS = 2;

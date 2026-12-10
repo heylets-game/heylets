@@ -168,11 +168,10 @@ import {
   carriesLantern,
   FIELD_KINDS,
   GUARDED_CUT_PCT,
-  GEAR_PASSIVES,
+  passiveDef,
   TRAITS,
   type GearTrait,
   helpOf,
-  type GearPassive,
 } from "@heylets/world";
 import { api, type Me } from "./api";
 import { actAs, actingHero } from "./party";
@@ -589,7 +588,7 @@ type Wave = { from: THREE.Vector3; at: number; rolled: Promise<number> };
 const BUOY_COLOR = "#e0443a";
 
 const blowName = (what: string) =>
-  ABILITIES[what]?.name ?? ENEMY_ABILITIES[what]?.name ?? (Object.hasOwn(GEAR_PASSIVES, what) ? GEAR_PASSIVES[what as GearPassive].name : Object.hasOwn(TRAITS, what) ? TRAITS[what as GearTrait].name : what);
+  ABILITIES[what]?.name ?? ENEMY_ABILITIES[what]?.name ?? (passiveDef(what) ? passiveDef(what)!.name : Object.hasOwn(TRAITS, what) ? TRAITS[what as GearTrait].name : what);
 
 /** One thing taken out of something searched, in a few words: "12 gold", "2 bone", "a fine charter". */
 function lootLine(item: LootSpot["loot"][string][number]): string {

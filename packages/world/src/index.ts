@@ -47,6 +47,7 @@ export * from "./carry";
 export * from "./catalogue";
 export * from "./enemytraits";
 export * from "./classabilities";
+export * from "./classpassives";
 export * from "./zone";
 export * from "./roomedges";
 export * from "./atlas";

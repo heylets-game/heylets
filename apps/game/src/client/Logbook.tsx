@@ -3,7 +3,8 @@
 // Tier: the highest tier of island they have helped clear); the
 // right-hand page turns with the ribbons down its edge: Stats, where points
 // are spent, and Skills, what the weapon in hand can do and the class
-// abilities slotted on top, and the Bestiary, every enemy they have met
+// abilities slotted on top, then the class passives picked at each level
+// they open at, and the Bestiary, every enemy they have met
 // (Bestiary.tsx). A last ribbon opens the Catch Book.
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,6 +19,11 @@ import {
   abilitiesFor,
   classAbilitiesOf,
   parseAbilityLoadout,
+  parsePassiveLoadout,
+  passiveDef,
+  passiveOptions,
+  passiveSlotsOf,
+  PASSIVE_LEVELS,
   poolFor,
   fedBy,
   loadoutOf,
@@ -231,6 +237,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
                   )}
                 </>
               )}
+              <ClassPassives hero={c} onIsland={onIsland} busy={busy} pick={(slot, id) => act(() => api.setPassive(slot, id))} />
               {cls?.passive && <div className="book-skill"><span className="book-skill-n">✦</span><div><strong>Passive</strong><small> always on</small><p>{cls.passive}</p></div></div>}
             </>
           )}
@@ -251,5 +258,45 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
       </div>
       {catches && <CatchBookPanel onClose={() => setCatches(false)} />}
     </div>
+  );
+}
+
+/**
+ * The class passives: a row for each level they open at, with that level's options side by side and the one held
+ * marked. Until a pick is made the first is held. Picked in the Harbor only; nothing shows for a class with none yet.
+ */
+function ClassPassives({ hero: c, onIsland, busy, pick }: { hero: Hero; onIsland: boolean; busy: boolean; pick(slot: number, id: string): unknown }) {
+  const options = PASSIVE_LEVELS.map((_, slot) => passiveOptions(c.class_id, slot));
+  if (options.every((o) => o.length === 0)) return null;
+  const held = passiveSlotsOf(c.class_id, c.level, parsePassiveLoadout(c.passive_loadout));
+  return (
+    <>
+      <h3>Class passives</h3>
+      <p className="book-note">{onIsland ? "Your passives can only be changed in the Harbor." : "At each of these levels you hold one of its passives. Swap between them in the Harbor."}</p>
+      <div className="book-passives">
+        {PASSIVE_LEVELS.map((level, slot) => {
+          if (options[slot].length === 0) return null;
+          const locked = c.level < level;
+          return (
+            <div key={level} className={`book-passive-row ${locked ? "locked" : ""}`}>
+              <span className="book-passive-level">Level {level}</span>
+              <div className="book-passive-options">
+                {options[slot].map((e) => {
+                  const def = passiveDef(e.id);
+                  const on = held[slot] === e.id;
+                  return (
+                    <button key={e.id} className={`book-pool-item book-passive ${on ? "on" : ""}`} disabled={locked || onIsland || busy || on} aria-pressed={on} onClick={() => pick(slot, e.id)}>
+                      <strong>{def?.name ?? e.id}</strong>
+                      <small>{def?.blurb}</small>
+                    </button>
+                  );
+                })}
+              </div>
+              {locked && <small className="book-passive-lock">Opens at level {level}</small>}
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }

@@ -14,7 +14,8 @@ import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, reachFrom, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
-import { GEAR_PASSIVES, PASSIVE_TUNING } from "../gear";
+import { PASSIVE_TUNING } from "../gear";
+import { passiveDef } from "../classpassives";
 import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, SMUGGLED, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, type EnemyStrike, type Tactic } from "./kit";
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
@@ -216,12 +217,12 @@ function cameBeside(ctx: Ctx, unit: Unit, was: HexPos, flush: () => void): boole
     if (holder.side === unit.side || holder.down || !inFight(ctx.state, holder.id)) continue;
     if (gap(holder, unit) !== 1 || gap(holder, { ...unit, pos: was }) <= 1) continue;
     for (const p of holder.passives ?? []) {
-      const on = GEAR_PASSIVES[p].foeBeside;
+      const on = passiveDef(p)?.foeBeside;
       const mine = ((enc.firsts ??= {})[holder.id] ??= {});
       if (!on || mine[p] === enc.round) continue;
       mine[p] = enc.round;
       flush();
-      saveAgainst(ctx, [unit], { dc: saveDcOf(holder), label: GEAR_PASSIVES[p].name, dice: rollGrows(ctx, holder, on.damage, "damage"), blow: { actor: holder.id, what: p } });
+      saveAgainst(ctx, [unit], { dc: saveDcOf(holder), label: passiveDef(p)?.name ?? p, dice: rollGrows(ctx, holder, on.damage, "damage"), blow: { actor: holder.id, what: p } });
     }
   }
   return unit.down;

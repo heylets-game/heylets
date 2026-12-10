@@ -4,6 +4,11 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 
 ## Combat
 
+- Fill the class passive pools (`PASSIVE_POOLS`, `CLASS_PASSIVES` in `packages/world/src/classpassives.ts`): two
+  options per class at levels 5, 10, 15 and 20, written as `PassiveDef`s. The Logbook's "Class passives" section
+  stays hidden until a class has some; check it in the browser then (it was built with tests only).
+- A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
+  passive loadout, so a class passive's `extras` don't show there.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.
   Armor Crush, Focus Light, Constellation, Coral Burst, Cleave, Chain Lightning and Starbeam have been set; the rest
   were left as they were, so at tier 10 low ones do far less than before (Wind's Blessing, Pistol Whip, Restore,

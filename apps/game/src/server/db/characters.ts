@@ -1,5 +1,5 @@
 // Characters in D1: reading one, creating it (name, draft, confirm,
-// re-roll), how it looks, and the abilities and stat points picked
+// re-roll), how it looks, and the abilities, passives and stat points picked
 // as it levels.
 
 import { CREATION_FREE_POINTS, type StatKey, type Stats } from "@heylets/core";
@@ -13,11 +13,15 @@ import {
   heroClass,
   parseAbilityLoadout,
   parseAppearance,
+  parsePassiveLoadout,
+  passiveSlotError,
   starterGarb,
   starterWeapon,
   makeRng,
   withAbilityInSlot,
+  withPassiveInSlot,
   type AbilityPools,
+  type PassivePools,
   type Appearance,
 } from "@heylets/world";
 import { LOOKS } from "../../client/render/looks";
@@ -246,6 +250,26 @@ export async function setAbilitySlot(db: D1Database, playerId: string, slot: num
   const res = await db
     .prepare("UPDATE characters SET ability_loadout = ? WHERE player_id = ? AND status = 'active' AND ability_loadout = ?")
     .bind(next, playerId, c.ability_loadout)
+    .run();
+  return res.meta.changes > 0 ? null : "Try again.";
+}
+
+/**
+ * Pick one of a passive slot's options for the hero (classpassives.ts). Null on success, else why not.
+ * Only in the Harbor, as for class abilities.
+ */
+export async function setPassiveSlot(db: D1Database, playerId: string, slot: number, passiveId: string, pools?: PassivePools): Promise<string | null> {
+  const c = await getCharacter(db, playerId);
+  if (!c || c.status !== "active") return "No character.";
+  const error = passiveSlotError(c.class_id, c.level, slot, passiveId, pools);
+  if (error) return error;
+  if (await onAZone(db, playerId)) return "Passives can only be changed in the Harbor.";
+  const was = c.passive_loadout ?? "[]";
+  const next = JSON.stringify(withPassiveInSlot(parsePassiveLoadout(was), slot, passiveId));
+  // Only if the loadout is still what was read, so two quick clicks can't both land.
+  const res = await db
+    .prepare("UPDATE characters SET passive_loadout = ? WHERE player_id = ? AND status = 'active' AND passive_loadout = ?")
+    .bind(next, playerId, was)
     .run();
   return res.meta.changes > 0 ? null : "Try again.";
 }

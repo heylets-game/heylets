@@ -91,6 +91,8 @@ import {
   itemSize,
   loadoutOf,
   maxHpFor,
+  heroExtras,
+  parsePassiveLoadout,
   sellPrice,
   stackSlots,
   type Furnishing,
@@ -1517,7 +1519,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 </button>
               )}
               <span className="spacer" />
-              <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level, loadout.extras)}</span>
+              <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level, heroExtras(c.class_id, c.level, loadout, parsePassiveLoadout(c.passive_loadout)))}</span>
             </>
           )}
         </div>
