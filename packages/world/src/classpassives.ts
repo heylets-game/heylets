@@ -36,6 +36,8 @@ export const CLASS_PASSIVE_TUNING = {
   symbiosis: 50,
   /** Strengthening Presence: how far from the holder (if their shanty reaches less) allies do more damage, and how much more, in percent. */
   strengtheningPresence: { within: 2, pct: 10 },
+  /** Thick Shields: what the holder gets to Defence while they have a shield. */
+  thickShields: 2,
   /** Holy Strikes: how far from the holder the ally it heals may be, and the heal, grown with Vitality and (less) Wisdom. */
   holyStrikes: { within: 3, heal: { base: 1, by: ["vit", "wis"], weighted: true } },
   /** Light of Rebuke: the turns of Guiding Light an enemy that damages the holder is lit with if it fails its save (as long as it always lasts: zone/kit.ts GUIDING_LIGHT). */
@@ -115,6 +117,17 @@ export const CLASS_PASSIVES = {
     blurb: `Enemies lit by Guiding Light glow, lighting ${hexes(CLASS_PASSIVE_TUNING.brightBeacons)} round them in the dark, and make every save with disadvantage`,
     foesWith: { condition: "guiding_light", light: CLASS_PASSIVE_TUNING.brightBeacons, saves: "disadvantage" },
   },
+  // Warden, level 5.
+  thick_shields: {
+    name: "Thick Shields",
+    blurb: `+${CLASS_PASSIVE_TUNING.thickShields} Defence while you have any shield`,
+    shieldedDefence: CLASS_PASSIVE_TUNING.thickShields,
+  },
+  sturdy: {
+    name: "Sturdy",
+    blurb: "Nothing can move you by force: no shove, pull or sweep",
+    unmoved: true,
+  },
 } satisfies Record<string, PassiveDef>;
 
 /** A passive only a class gives (CLASS_PASSIVES). */
@@ -170,6 +183,10 @@ export const PASSIVE_POOLS: PassivePools = {
   sage: [
     { id: "light_of_rebuke", level: 5 },
     { id: "bright_beacons", level: 5 },
+  ],
+  warden: [
+    { id: "thick_shields", level: 5 },
+    { id: "sturdy", level: 5 },
   ],
 };
 

@@ -774,7 +774,7 @@ export type ZoneEvent =
   | { t: "began"; id: string }
   /** Something done, said before its rolls: an ability, a common action, a throw, an enemy's attack by name. */
   /** Something tried to move a big unit by force (a shove, a pull, a wave), and it was too heavy to budge. */
-  | { t: "heavy"; id: string }
+  | { t: "heavy"; id: string; /** Not its size but what it holds that keeps it put (PassiveDef `unmoved`), by name. */ why?: string }
   /**
    * `again`: the second part of something used on an earlier turn (an Earthquake's heave), not a new use of it; `at`
    * then is where its user stood (its anchor) when it was first used, where it goes off from.

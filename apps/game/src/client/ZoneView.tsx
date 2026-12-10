@@ -1176,9 +1176,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         later(() => view?.floatOver(ev.id, "Seen!", CONDITION_INFO.unseen.color));
         say(`${name(ev.id)} gives themselves away.`);
       } else if (ev.t === "heavy") {
-        // Something tried to move one bigger than a hex: it stays put, and says why.
-        later(() => view?.floatOver(ev.id, "Too Heavy!", "#e6e1d6"));
-        say(`${name(ev.id)} is too heavy to move.`);
+        // Something tried to move one bigger than a hex, or one who holds what keeps them put: it stays put, and says why.
+        const why = ev.why;
+        later(() => view?.floatOver(ev.id, why ? `${why}!` : "Too Heavy!", "#e6e1d6"));
+        say(why ? `${name(ev.id)} holds their ground (${why}).` : `${name(ev.id)} is too heavy to move.`);
       } else if (ev.t === "shoved") {
         const u = find(ev.target);
         const to = ev.to;

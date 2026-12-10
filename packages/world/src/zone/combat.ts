@@ -287,12 +287,14 @@ export function edgeDc(by: Unit | undefined): number {
 export type Shift = "moved" | "fell" | "held" | "blocked" | "lost" | "heavy";
 
 /**
- * Whether `target` is too heavy for anything to move it by force (bigger than a hex). If it is, that is told (`heavy`),
- * so the picture can say why it did not budge.
+ * Whether nothing can move `target` by force: it is bigger than a hex, or holds what keeps it put (PassiveDef
+ * `unmoved`: Sturdy). If so, that is told (`heavy`, with the passive's name as `why` for one), so the picture can say
+ * why it did not budge.
  */
 export function tooHeavy(ctx: Ctx, target: Unit): boolean {
-  if (!big(target)) return false;
-  ctx.events.push({ t: "heavy", id: target.id });
+  const held = big(target) ? undefined : passiveDefs(target.passives).find((d) => d.unmoved);
+  if (!big(target) && !held) return false;
+  ctx.events.push({ t: "heavy", id: target.id, ...(held ? { why: held.name } : {}) });
   return true;
 }
 

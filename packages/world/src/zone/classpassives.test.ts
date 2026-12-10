@@ -11,7 +11,7 @@ import { damageShares } from "./numbers";
 import { effectOf } from "./spec";
 import { GUIDING_LIGHT } from "./kit";
 import { lightSources } from "./light";
-import { abilityArea, resolveAbility } from "./combat";
+import { abilityArea, push, resolveAbility } from "./combat";
 import type { Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
@@ -422,7 +422,7 @@ describe("Bright Beacons", () => {
   }
   const save = (ctx: Ctx, u: Unit) => saveRoll(ctx, u, 10, "test", { by: "ann" });
 
-  it("an enemy lit by Guiding Light makes every save with disadvantage while the holder stands", () => {
+  it("an enemy lit by Guiding Light makes every save with disadvantage, the holder up or down", () => {
     const { state, ann, b1, b2 } = party();
     const ctx = fighting(state);
     const roll = save(ctx, b1);
@@ -430,7 +430,7 @@ describe("Bright Beacons", () => {
     expect(roll.advWhy).toContain("Bright Beacons");
     expect(save(ctx, b2).adv).toBe(0);
     ann.down = true;
-    expect(save(ctx, b1).adv).toBe(0);
+    expect(save(ctx, b1).adv).toBe(-1);
   });
 
   it("an enemy lit by Guiding Light glows a hex round it in the dark", () => {
@@ -439,7 +439,42 @@ describe("Bright Beacons", () => {
     const glows = (u: Unit) => lightSources(state).some((s) => s.at.q === u.pos.q && s.at.r === u.pos.r && s.radius === CLASS_PASSIVE_TUNING.brightBeacons);
     expect(glows(b1)).toBe(true);
     expect(glows(b2)).toBe(false);
+    ann.down = true;
+    expect(glows(b1)).toBe(true);
     ann.passives = [];
     expect(glows(b1)).toBe(false);
+  });
+});
+
+describe("Thick Shields", () => {
+  it("+2 Defence while the holder has any shield, and nothing without one", () => {
+    const state = board();
+    const ann = standHero(state, "ann", at(5, 6), { classId: "warden", level: 5, abilities: ["bash"], items: {} });
+    const plain = defenceOf(ann, state);
+    ann.passives = ["thick_shields"];
+    expect(defenceOf(ann, state)).toBe(plain);
+    ann.conditions.push({ kind: "bolstered", rounds: 2, amount: 1 });
+    const shielded = defenceOf(ann, state);
+    ann.passives = [];
+    expect(shielded).toBe(defenceOf(ann, state) + CLASS_PASSIVE_TUNING.thickShields);
+  });
+});
+
+describe("Sturdy", () => {
+  it("nothing moves the holder by force, and it is told why", () => {
+    const state = board();
+    const ann = standHero(state, "ann", at(5, 6), { classId: "warden", level: 5, abilities: ["bash"], items: {} });
+    ann.passives = ["sturdy"];
+    const b1 = foe(state, "b1", at(4, 6));
+    const ctx = fighting(state);
+    const hp = ann.hp;
+    expect(push(ctx, b1.pos, ann, b1.id)).toBe("heavy");
+    expect(ann.pos).toEqual(at(5, 6));
+    expect(ann.hp).toBe(hp);
+    expect(ctx.events).toContainEqual({ t: "heavy", id: "ann", why: "Sturdy" });
+    // Without it, the same shove moves her.
+    ann.passives = [];
+    expect(push(ctx, b1.pos, ann, b1.id)).toBe("moved");
+    expect(ann.pos).not.toEqual(at(5, 6));
   });
 });

@@ -37,9 +37,9 @@ export function lightSources(state: ZoneState): { at: HexPos; radius: number }[]
     const radius = u.down ? 0 : Math.max(0, ...passiveDefs(u.passives).map((d) => d.light ?? 0));
     if (radius > 0) out.push({ at: u.pos, radius });
   }
-  // An enemy marked with a condition one of its foes' passives makes shine (PassiveDef `foesWith`: Bright Beacons).
+  // An enemy marked with a condition one of its foes' passives makes shine (PassiveDef `foesWith`: Bright Beacons),
+  // whether that foe is up or down.
   for (const u of state.units) {
-    if (u.down) continue;
     for (const d of passiveDefs(u.passives)) {
       const shine = d.foesWith;
       if (!shine?.light) continue;

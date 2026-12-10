@@ -282,9 +282,9 @@ export interface PassiveDef {
    */
   allyBeside?: { summons: boolean };
   /**
-   * What every enemy of the holder's with `condition` suffers while the holder stands: it gives `light` hexes of light
-   * round it in the dark (zone/light.ts lightSources), and with `saves`, it makes every save with disadvantage
-   * (zone/engine.ts saveRoll).
+   * What every enemy of the holder's with `condition` suffers, the holder up or down: it gives `light` hexes of light
+   * round it in the dark (zone/light.ts lightSources), and with `saves`, it makes every save with disadvantage while the
+   * holder is in its fight (zone/engine.ts saveRoll).
    */
   foesWith?: { condition: Condition; light?: number; saves?: "disadvantage" };
   /**
@@ -298,6 +298,10 @@ export interface PassiveDef {
    * damage, of what they roll: the most any holder in reach gives, not added up (zone/numbers.ts damageShares).
    */
   presence?: { pct: number; within: number };
+  /** What the holder gets to their Defence while they have a shield, any (zone/engine.ts defenceMods, shieldOf). */
+  shieldedDefence?: number;
+  /** Nothing moves the holder by force: a shove, a pull, a sweep (zone/combat.ts tooHeavy), as nothing moves a big one. */
+  unmoved?: true;
   /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.

@@ -282,13 +282,13 @@ export function dreadOver(state: ZoneState, unit: Unit): string | null {
 }
 
 /**
- * The passives of `unit`'s foes standing in the fight that give it disadvantage on saves for a condition it has
+ * The passives of `unit`'s foes in the fight, up or down, that give it disadvantage on saves for a condition it has
  * (PassiveDef `foesWith` `saves`: Bright Beacons), by name, each once.
  */
 export function markedBy(state: ZoneState, unit: Unit): string[] {
   const names = new Set<string>();
   for (const u of state.units) {
-    if (u.side === unit.side || u.down || !inFight(state, u.id)) continue;
+    if (u.side === unit.side || !inFight(state, u.id)) continue;
     for (const d of passiveDefs(u.passives)) if (d.foesWith?.saves === "disadvantage" && has(unit, d.foesWith.condition)) names.add(d.name);
   }
   return [...names];
@@ -335,6 +335,8 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
     }
     for (const [name, n] of got) out.push({ name, n });
   }
+  // Held while they have a shield, any (PassiveDef `shieldedDefence`: Thick Shields).
+  if (shieldOf(unit) > 0) for (const d of passiveDefs(unit.passives)) if (d.shieldedDefence) out.push({ name: d.name, n: d.shieldedDefence });
   return out;
 }
 
