@@ -237,8 +237,8 @@ export interface PassiveDef {
   extras?: Extras;
   /** Hexes of light it gives round its holder in the dark (light.ts lightSources). */
   light?: number;
-  /** What every ally within `range` of its holder (not the holder) gets while it is held: to saves (engine.ts saveMods). */
-  aura?: { range: number; saves: number };
+  /** What every ally within `range` of its holder (not the holder, unless `self`) gets while it is held: to saves (engine.ts saveMods). */
+  aura?: { range: number; saves: number; self?: true };
   /** Hexes more each AP of walking takes its holder (zone.ts, a turn's stride). */
   stride?: number;
   /** Hexes further the holder's abilities that reach past arm's length go: every one, or only those aimed at a target or a hex (`aimed`). */
@@ -314,6 +314,13 @@ export interface PassiveDef {
   shieldedDefence?: number;
   /** Nothing moves the holder by force: a shove, a pull, a sweep (zone/combat.ts tooHeavy), as nothing moves a big one. */
   unmoved?: true;
+  /**
+   * The holder's Shove: it reaches `range` hexes, in sight (a ranged attack past arm's length), and what it knocks into
+   * a wall or over a drop is hurt more with `stat` in place of Strength (zone/combat.ts shoveOf).
+   */
+  shove?: { range: number; stat: StatKey };
+  /** Saves against the holder laying `condition` are made against `dc` more (zone/engine.ts saveRoll). */
+  dcAgainst?: { condition: Condition; dc: number };
   /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.

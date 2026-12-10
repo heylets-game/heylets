@@ -12,6 +12,7 @@
 // can name a gear passive as well as one of CLASS_PASSIVES.
 
 import { GEAR_PASSIVES, type GearPassive, type PassiveDef, type PassiveGrows } from "./gear";
+import { FROZEN_MORE_PCT } from "./content";
 import { LOW_ALLY_SHARE, sumExtras, type Extras } from "./gearstats";
 
 /** The hero levels a class passive opens at: one slot each, in this order. */
@@ -46,6 +47,14 @@ export const CLASS_PASSIVE_TUNING = {
   brightBeacons: 1,
   /** Pulled Down Together: how near the one who falls Drowning the enemy that gets its stacks must be, and how many. */
   pulledDownTogether: { within: 2, stacks: 1 },
+  /** Protective Aura: how far from the holder allies (and the holder) get it, and what they get to saves. */
+  protectiveAura: { within: 2, saves: 1 },
+  /** Burning Fury: the stacks of Burning a critical lays (each as hot as a Paladin's own, grown with Wisdom). */
+  burningFury: 1,
+  /** Gale: how far the holder's Shove reaches, in sight. */
+  gale: 5,
+  /** Sheer Cold: what it adds to the DC of saves against being Frozen by the holder. */
+  sheerCold: 2,
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
@@ -64,6 +73,17 @@ export const CLASS_PASSIVES = {
     strength: CLASS_PASSIVE_TUNING.holyStrikes.heal,
     reactions: [{ on: "ability_hurt", once: "ability", does: [{ kind: "heal", to: "low_ally", within: CLASS_PASSIVE_TUNING.holyStrikes.within }] }],
   },
+  // Paladin, level 10.
+  protective_aura: {
+    name: "Protective Aura",
+    blurb: `You and every ally within ${hexes(CLASS_PASSIVE_TUNING.protectiveAura.within)} of you get +${CLASS_PASSIVE_TUNING.protectiveAura.saves} to saves`,
+    aura: { range: CLASS_PASSIVE_TUNING.protectiveAura.within, saves: CLASS_PASSIVE_TUNING.protectiveAura.saves, self: true },
+  },
+  burning_fury: {
+    name: "Burning Fury",
+    blurb: `Each time you critically hit an enemy, or one critically fails a save against you, on a roll that decides damage (not a save against what a blow leaves, as Prone), it gets ${CLASS_PASSIVE_TUNING.burningFury === 1 ? "a stack" : `${CLASS_PASSIVE_TUNING.burningFury} stacks`} of Burning, hotter the more Wisdom you have`,
+    reactions: [{ on: "my_crit", harming: true, does: [{ kind: "stacks", to: "them", effect: "burning", stacks: CLASS_PASSIVE_TUNING.burningFury, grows: ["wis"] }] }],
+  },
   // Mage, level 5.
   misty_armor: {
     name: "Misty Armor",
@@ -74,6 +94,17 @@ export const CLASS_PASSIVES = {
     name: "Hydroconductivity",
     blurb: `Your lightning abilities do ${CLASS_PASSIVE_TUNING.hydroconductivity}% more damage to anything Wet, on top of what lightning already does to it`,
     against: { element: "lightning", condition: "wet", pct: CLASS_PASSIVE_TUNING.hydroconductivity },
+  },
+  // Mage, level 10.
+  gale: {
+    name: "Gale",
+    blurb: `Your Shove reaches any enemy within ${hexes(CLASS_PASSIVE_TUNING.gale)} you can see, and what it knocks into a wall or over a drop is hurt more with your Intelligence, not your Strength`,
+    shove: { range: CLASS_PASSIVE_TUNING.gale, stat: "int" },
+  },
+  sheer_cold: {
+    name: "Sheer Cold",
+    blurb: `Saves against being Frozen by you are made against your save DC +${CLASS_PASSIVE_TUNING.sheerCold}. Frozen: it loses its next turn and takes ${FROZEN_MORE_PCT}% more damage until then`,
+    dcAgainst: { condition: "frozen", dc: CLASS_PASSIVE_TUNING.sheerCold },
   },
   // Rogue, level 5.
   mobile: {
@@ -176,10 +207,14 @@ export const PASSIVE_POOLS: PassivePools = {
   paladin: [
     { id: "greater_auras", level: 5 },
     { id: "holy_strikes", level: 5 },
+    { id: "protective_aura", level: 10 },
+    { id: "burning_fury", level: 10 },
   ],
   mage: [
     { id: "misty_armor", level: 5 },
     { id: "hydroconductivity", level: 5 },
+    { id: "gale", level: 10 },
+    { id: "sheer_cold", level: 10 },
   ],
   rogue: [
     { id: "mobile", level: 5 },

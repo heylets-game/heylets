@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@heylets/core";
-import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
+import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, FROZEN_MORE_PCT, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
 import type { AbilitySpec, Effect } from "./spec";
@@ -633,6 +633,7 @@ export const CONDITION_INFO: Record<Condition, { name: string; blurb: string; co
   burning: info("burning", `Loses HP for each stack at the start of each of its turns: ${EFFECT_TICK.burning}, or more from a stronger source. Each stack burns out ${STACK_TURNS.burning} turns after it caught. Water puts it all out.`),
   stunned: info("stunned", "Loses its next turn, and cannot strike at anyone passing it until then. Attacks against it have advantage."),
   guarded: info("guarded", `Takes ${GUARDED_CUT_PCT}% less damage until its next turn.`),
+  frozen: info("frozen", `Frozen solid: loses its next turn, and cannot strike at anyone passing it until then. Takes ${FROZEN_MORE_PCT}% more damage, and attacks against it have advantage.`),
   taunting: info("taunting", "Draws the enemy: they would far sooner attack it than anyone else, until its next turn."),
   slowed: info("slowed", "Half movement for each AP."),
   hasted: info("hasted", "Double movement for each AP."),
@@ -903,6 +904,15 @@ export const blinkRange = (unit: Pick<Unit, "traits">): number => unit.traits?.b
 export function helpOf(unit: Pick<Unit, "passives">): { ap: number; range: number } {
   const helps = passiveDefs(unit.passives).flatMap((d) => (d.help ? [d.help] : []));
   return { ap: Math.max(0, ...helps.map((h) => h.ap)), range: Math.max(1, ...helps.map((h) => h.range)) };
+}
+
+/**
+ * A unit's Shove, for what it holds (PassiveDef `shove`: Gale): how far it reaches (in sight past arm's length), and
+ * the stat what it knocks into a wall or over a drop is hurt more with. The furthest reach any gives, and its stat.
+ */
+export function shoveOf(unit: Pick<Unit, "passives">): { range: number; stat: StatKey } {
+  const best = passiveDefs(unit.passives).flatMap((d) => (d.shove ? [d.shove] : [])).sort((a, b) => b.range - a.range)[0];
+  return best ?? { range: 1, stat: "str" };
 }
 
 export function commonCostFor(unit: Pick<Unit, "kind" | "traits" | "passives">, what: CommonAction, blink = false): number {

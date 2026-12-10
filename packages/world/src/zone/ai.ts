@@ -42,7 +42,7 @@ import { behaviourOf, maxReach, type Look } from "./behaviours";
 import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
 import { apForMove, checkCommon, doCommon, enemyAct, leavesReach, walk, walkAp } from "./combat";
 import { effectOf } from "./spec";
-import { has, unseen, type Ctx } from "./engine";
+import { has, turnLost, unseen, type Ctx } from "./engine";
 import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
 import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
 import { ENEMY_ABILITIES } from "./enemyabilities";
@@ -254,7 +254,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
       if (!budget.disengaged) {
         let from = enemy.pos;
         for (const step of path) {
-          for (const h of t.heroes) if (leavesFor(h, from, step) && !state.encounter?.reacted.includes(h.id) && !has(h, "stunned") && !has(h, "prone")) drawn.add(h.id);
+          for (const h of t.heroes) if (leavesFor(h, from, step) && !state.encounter?.reacted.includes(h.id) && !turnLost(h) && !has(h, "prone")) drawn.add(h.id);
           from = step;
         }
         score -= mind.caution * 3 * drawn.size;

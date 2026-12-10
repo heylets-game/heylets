@@ -6,7 +6,7 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@heylets/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, ENEMIES, EFFECT_TICK, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, FROZEN_MORE_PCT, GUARDED_CUT_PCT, type Element, STACKING, STACK_TURNS, SUNDERED_DEFENCE, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
@@ -295,7 +295,16 @@ export function markedBy(state: ZoneState, unit: Unit): { name: string; conditio
 }
 
 /** The conditions that count as wounds, for abilities that grow with them. */
-export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "blinded"];
+export const DEBUFFS: readonly Condition[] = ["bleeding", "burning", "stunned", "slowed", "fumbling", "exposed", "poisoned", "prone", "sundered", "reeling", "memento_mori", "fettered", "weakened", "frozen", "blinded"];
+
+/**
+ * The conditions that take their bearer's next turn (zone.ts takes it), and until then keep it from striking at anyone
+ * passing and give attacks against it advantage: Stunned, and Frozen, which takes more damage besides (engine.ts damage).
+ */
+export const LOSES_TURN: readonly ("stunned" | "frozen")[] = ["stunned", "frozen"];
+
+/** The first of LOSES_TURN `unit` has, or undefined: it loses its next turn. */
+export const turnLost = (unit: Unit): (typeof LOSES_TURN)[number] | undefined => LOSES_TURN.find((c) => has(unit, c));
 
 /** Fortify: one of the side that raised a wall, standing beside it, is the steadier for it. */
 export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): number =>
@@ -385,16 +394,18 @@ export const saveMods = (unit: Unit, state?: ZoneState): RollMod[] => {
 };
 
 /**
- * What allies near a unit in a fight give its saves by what they hold (PassiveDef `aura`: Lamplight, Keep the Beat): each
- * passive once, however many hold it, named for it.
+ * What allies near a unit in a fight give its saves by what they hold (PassiveDef `aura`: Lamplight, Keep the Beat), and
+ * what it gives itself by one that reaches its holder too (`self`: Protective Aura): each passive once, however many
+ * hold it, named for it.
  */
 export function auraSaves(state: ZoneState, unit: Unit): RollMod[] {
   if (!state.encounter || !inFight(state, unit.id)) return [];
   const got = new Map<PassiveId, number>();
   for (const ally of state.units) {
-    if (ally.id === unit.id || ally.side !== unit.side || ally.down || !inFight(state, ally.id)) continue;
+    if (ally.side !== unit.side || ally.down || !inFight(state, ally.id)) continue;
     for (const p of ally.passives ?? []) {
       const aura = passiveDef(p)?.aura;
+      if (ally.id === unit.id && !aura?.self) continue;
       if (aura?.saves && gap(ally, unit) <= aura.range + auraReachOf(ally)) got.set(p, Math.max(got.get(p) ?? 0, aura.saves));
     }
   }
@@ -671,6 +682,9 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   // What the gear of the one who dealt it (or of their side) makes it: a share more each (passiveShares).
   const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.what) : [];
   const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
+  // Frozen: a share more of whatever hits it, from anyone.
+  const frozen = has(target, "frozen") ? Math.floor((amount * FROZEN_MORE_PCT) / 100 + 1e-9) : 0;
+  if (frozen > 0) more.push({ name: CONDITION_INFO.frozen.name, n: frozen });
   amount += more.reduce((n, m) => n + m.n, 0);
   // What took a share off before HP did, each told on the hit with what it took (its `cut`).
   const cut: RollMod[] = [];
@@ -769,7 +783,7 @@ export interface Blast {
  */
 export function saveAgainst(ctx: Ctx, victims: readonly Unit[], o: Blast): void {
   for (const victim of victims) {
-    const landed = landing(saveRoll(ctx, victim, o.dc, o.label, { against: o.against, by: o.blow.actor }));
+    const landed = landing(saveRoll(ctx, victim, o.dc, o.label, { against: o.against, by: o.blow.actor, harms: o.dice.total > 0 }));
     const extra = (o.more?.(victim) ?? []).filter((m) => m.n !== 0);
     const added = extra.reduce((n, m) => n + m.n, 0);
     const full = extra.length > 0 ? { ...o.dice, plus: o.dice.plus + added, total: o.dice.total + added, mods: [...(o.dice.mods ?? []), ...extra] } : o.dice;
@@ -1020,7 +1034,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   const adv = (name: string, why: string) => { ups.push(name); notes.push(`Advantage: ${why}`); };
   const dis = (name: string, why: string) => { downs.push(name); notes.push(`Disadvantage: ${why}`); };
   if (has(target, "exposed")) adv("Exposed", "the target is Exposed");
-  if (has(target, "stunned")) adv("Stunned", "the target is Stunned");
+  for (const c of LOSES_TURN) if (has(target, c)) adv(CONDITION_INFO[c].name, `the target is ${CONDITION_INFO[c].name}`);
   if (has(target, "prone") && opts.melee) adv("Prone", "the target is Prone");
   if (has(attacker, "unseen")) adv("Unseen", "you are Unseen");
   if (has(attacker, "inspired")) adv("Inspired", "you are Inspired");
@@ -1131,7 +1145,7 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
   ctx.events.push({ t: "roll", roll });
   // What either side's gear does for a critical hit, or a natural 1 (TraitTrigger `my_crit`, `their_fumble`).
   if (attacker.side !== target.side) {
-    if (roll.crit) react(ctx, attacker, "my_crit", target);
+    if (roll.crit) react(ctx, attacker, "my_crit", target, undefined, !!opts.harms);
     if (roll.kept === 1) react(ctx, target, "their_fumble", attacker);
   }
   return roll;
@@ -1205,9 +1219,14 @@ export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "fren
  * name) or these. `advantage`: it is made with advantage for these, on top of what always gives it. `against`: the
  * condition it keeps off, so that a trait of the unit's gear that is good against it gives advantage (gearstats.ts
  * TraitDef advantageAgainst). `by`: the id of whoever asked for it, for what they hold to answer a critical failure
- * (critFailedAgainst).
+ * (critFailedAgainst). `harms`: it is a save against damage itself (a blast, a blow landed by the target's save), not
+ * against what a blow leaves, for what answers only such a roll (TraitReaction `harming`).
  */
-export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string | readonly string[]; advantage?: readonly string[]; against?: Condition; by?: string } = {}): Roll {
+/** What `asker` holds that adds to the DC of a save against their laying `condition` on someone (PassiveDef `dcAgainst`). */
+export const dcAgainst = (asker: Unit, condition: Condition): RollMod[] =>
+  passiveDefs(asker.passives).flatMap((d) => (d.dcAgainst?.condition === condition ? [{ name: d.name, n: d.dcAgainst.dc }] : []));
+
+export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: { disadvantage?: string | readonly string[]; advantage?: readonly string[]; against?: Condition; by?: string; harms?: boolean } = {}): Roll {
   // Within a Terror Aura of the other side's, every save is made with disadvantage.
   const worse = [...(typeof opts.disadvantage === "string" ? [opts.disadvantage] : (opts.disadvantage ?? [])), dreadOver(ctx.state, unit)].filter((w): w is string => !!w);
   const against = opts.against;
@@ -1227,15 +1246,17 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
   const { adv, advWhy, cancelled } = advantageOf(better, worse);
   // A save against a blow of opportunity, by one who holds something against it (PassiveDef `vsOpportunity`).
   const dodging = asker && ctx.reaction === asker.id ? vsOpportunity(unit, "saves") : [];
+  // Harder to keep off what the asker holds something for (PassiveDef `dcAgainst`: Sheer Cold and Frozen).
+  const harder = asker && against ? dcAgainst(asker, against) : [];
   const roll = d20(ctx.rng, {
-    kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state) + dodging.reduce((n, m) => n + m.n, 0), vs, adv,
-    ...momentOf({ mods: [...saveMods(unit, ctx.state), ...dodging], advWhy, cancelled }),
+    kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state) + dodging.reduce((n, m) => n + m.n, 0), vs: vs + harder.reduce((n, m) => n + m.n, 0), adv,
+    ...momentOf({ mods: [...saveMods(unit, ctx.state), ...dodging], vsMods: harder, advWhy, cancelled }),
   });
   ctx.events.push({ t: "roll", roll });
   // A critical failure (a natural 1) on a save someone asked for: what they hold may have its say (PassiveDef `critFailed`).
   if (!roll.ok && roll.kept === 1 && opts.by) critFailedAgainst(ctx, opts.by, unit);
   // What either side's gear does for it (TraitTrigger `my_crit`, `their_fumble`).
-  if (asker && !roll.ok && roll.kept === 1) react(ctx, asker, "my_crit", unit);
+  if (asker && !roll.ok && roll.kept === 1) react(ctx, asker, "my_crit", unit, undefined, !!opts.harms);
   if (asker && roll.kept === 20) react(ctx, unit, "their_fumble", asker);
   return roll;
 }
