@@ -18,7 +18,7 @@ import type { StatKey, Stats } from "@gantt-quest/core";
 import { HERO_CLASSES, WEAPONS, heroClass } from "./content";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, SHAPE_TRAIT_ROLE, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
+import { GEAR_TRAITS, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -849,7 +849,7 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
 const WEAPON_TRAITS: Record<string, readonly GearTrait[]> = {
   qa_paladin: ["healer", "group_therapy", "first_strike", "confidence", "strike_fear", "riposte", "no_escape"],
   devops_mage: ["healer", "resolute", "spellcraft", "arc_lightning", "far_range", "confidence", "strike_fear"],
-  refactor_rogue: ["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "no_escape"],
+  refactor_rogue: ["wary", "first_strike", "confidence", "strike_fear", "schadenfreude", "no_escape", "riposte"],
   backend_druid: ["healer", "group_therapy", "joyful_altruist", "spellcraft", "far_range", "martyr"],
   frontend_bard: ["group_therapy", "healer", "mocking_words", "confidence", "schadenfreude", "spellcraft", "far_range"],
   staff_sage: ["resolute", "wary", "spellcraft", "arc_lightning", "far_range", "first_strike", "confidence", "strike_fear"],
@@ -963,8 +963,8 @@ export function rollItem(rng: Rng, classId: string, quality: number, tier: numbe
   return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity));
 }
 
-/** Whether a base is ever made in this rarity. */
-const madeIn = (b: Base, rarity: Rarity) => rarityIndex(rarity) >= rarityIndex(b.min ?? "common");
+/** Whether a base is ever made in this rarity: from its floor (`min`), and for one named for a trait, only where that trait comes (gearstats.ts comesAt). */
+const madeIn = (b: Base, rarity: Rarity) => rarityIndex(rarity) >= rarityIndex(b.min ?? "common") && (!b.trait || comesAt(b.trait, rarity));
 
 /** A piece of armor or a trinket made from one base, carrying what was made for it. */
 function baseItem(slot: Exclude<Slot, "main_hand">, base: Base, rarity: Rarity, tier: number, made: GearRoll): ItemDef {
@@ -996,9 +996,9 @@ export function itemOfRef(rng: Rng, _classId: string, ref: string, rarity: Rarit
   if (!slot) return undefined;
   if (slot === "main_hand") return makeWeapon(rng, ref, rarity, tier);
   const base = BASES[slot].find((b) => b.ref === ref);
-  // Starting clothes are never made this way; a base is never made below its floor.
+  // Starting clothes are never made this way; a base is never made below its floor, or above its trait's rarest (upTo).
   if (!base) return undefined;
-  if (!madeIn(base, rarity)) rarity = base.min!;
+  if (!madeIn(base, rarity)) rarity = rarityIndex(rarity) < rarityIndex(base.min ?? "common") ? base.min! : (TRAITS[base.trait!].upTo ?? "legendary");
   return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity));
 }
 

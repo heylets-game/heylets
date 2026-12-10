@@ -375,11 +375,11 @@ describe("traits that better a first roll, heals and range", () => {
     expect(tacticFor({ ...far, passives: ["long_shot"] }, "pistol_shot").range).toBe(tacticFor(plain, "pistol_shot").range + 2 + PASSIVE_TUNING.longShot);
   });
 
-  it("each grows with rarity as set, and none comes on a piece less rare than it can", () => {
+  it("each grows with rarity as set, and each comes only at the rarities it can", () => {
     const rarities = ["uncommon", "rare", "epic", "legendary"] as const;
     expect(rarities.map((r) => traitStrength("healer", r))).toEqual([15, 20, 25, 30]);
     expect(rarities.map((r) => traitStrength("far_range", r))).toEqual([1, 1, 2, 3]);
     const profile = { traits: traitsFrom("uncommon", ["first_strike"]) };
-    expect(rarities.map((r) => rollTrait(makeRng(1), profile, r))).toEqual([{}, {}, { first_strike: 1 }, { first_strike: 1 }]);
+    expect(rarities.map((r) => rollTrait(makeRng(1), profile, r))).toEqual([{}, {}, { first_strike: 1 }, {}]);
   });
 });

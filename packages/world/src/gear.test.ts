@@ -5,7 +5,7 @@ import { abilityChecks } from "./zone/combat";
 import { tacticOf } from "./zone/kit";
 import { fillBare, isBare, rerollItem } from "./reroll";
 import { smithied } from "./smithy";
-import { GEAR_SHAPES, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
+import { GEAR_SHAPES, GEAR_TRAITS, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
   ABILITIES,
@@ -339,7 +339,7 @@ describe("spending a gear rating", () => {
 });
 
 describe("a piece's trait", () => {
-  const profile: GearProfile = { traits: { uncommon: ["thorns"], epic: ["thorns", "steady", "swift"] } };
+  const profile: GearProfile = { traits: { uncommon: ["thorns"], epic: ["thorns", "long_jump", "swift"] } };
 
   it("is none on a common piece, or at a rarity with no pool", () => {
     const rng = makeRng(2);
@@ -356,7 +356,7 @@ describe("a piece's trait", () => {
       expect(got.length).toBe(1);
       count[got[0]] = (count[got[0]] ?? 0) + 1;
     }
-    for (const t of ["thorns", "steady", "swift"]) expect(count[t] / 3000).toBeCloseTo(1 / 3, 1);
+    for (const t of ["thorns", "long_jump", "swift"]) expect(count[t] / 3000).toBeCloseTo(1 / 3, 1);
   });
 
   it("comes at the strength its rarity gives it", () => {
@@ -380,10 +380,20 @@ describe("a piece's trait", () => {
     expect(rollTrait(rng, own, "common")).toEqual({});
   });
 
-  it("never comes on a base below the trait's least rarity", () => {
-    const rank = ["common", "uncommon", "rare", "epic", "legendary"];
+  it("is as rare as the base named for it: from the base's floor, and the base only where the trait comes", () => {
     for (const b of GEAR_BASES.filter((b) => b.trait)) {
-      expect(rank.indexOf(b.min ?? "common"), b.ref).toBeGreaterThanOrEqual(rank.indexOf(TRAITS[b.trait!].from ?? "uncommon"));
+      expect(TRAITS[b.trait!].from ?? "uncommon", b.ref).toBe(b.min);
+      for (const r of ["uncommon", "rare", "epic", "legendary"] as const) {
+        const made = itemOfRef(makeRng(1), "qa_paladin", b.ref, r, 1)!;
+        expect(comesAt(b.trait!, made.rarity), `${b.ref} asked ${r}, made ${made.rarity}`).toBe(true);
+      }
+    }
+  });
+
+  it("has each strength at one rarity only", () => {
+    for (const t of GEAR_TRAITS) {
+      const at = (["uncommon", "rare", "epic", "legendary"] as const).filter((r) => comesAt(t, r)).map((r) => traitStrength(t, r));
+      expect(new Set(at).size, `${t}: ${at.join(", ")}`).toBe(at.length);
     }
   });
 });
