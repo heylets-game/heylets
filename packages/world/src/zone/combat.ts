@@ -931,7 +931,7 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     return tries.includes(null) ? null : tries[0];
   };
   const inReach = (pos: HexPos): string | null => {
-    // A big user (a young kraken) reaches from the nearest of its hexes.
+    // A big user (a sea monster) reaches from the nearest of its hexes.
     const from = nearOf(unit, pos);
     const dist = hexDistance(from, pos);
     if (tactic.reach === "melee") {

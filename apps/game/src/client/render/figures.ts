@@ -11232,6 +11232,122 @@ function seaSnake(top: THREE.Group): Rig {
 }
 
 /**
+ * A Warlock's sea monster (Summon Sea Monster), facing +z, sprawled over three hexes: a low, lumpen mound of wet dark
+ * flesh, studded with eyes of every size that glow a sickly green and roll each on its own, a gash of a mouth down its
+ * front ringed with needle teeth, and a crown of tentacles of every length rising out of it, writhing, their tips
+ * curling. It heaves as it breathes; to strike, the tentacles at its front lash forward and its mouth gapes.
+ */
+function seaMonster(top: THREE.Group): Rig {
+  const skin = "#1d3b3a";
+  const dark = "#0d1d20";
+  const pale = "#6f9a86";
+  const glow = "#c3ff5c";
+  const parts: Part[] = [];
+  const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
+  const body = part(top, 0, 0, 0);
+  // The mound: broad and low, lopsided, with lesser swellings heaped on it.
+  body.loft(skin, [[0, 8.2, 7.4], [2.2, 8.6, 7.8], [4.6, 7.4, 6.6], [6.6, 5, 4.6], [8, 2.4, 2.2], [8.6, 0.3, 0.3]], 12);
+  for (const [r, x, y, z] of [[3.4, -5, 2.6, -2.5], [2.8, 5.2, 2.2, -3], [2.4, -3, 4.6, 2.6], [2.6, 3.6, 3.8, 3.2], [2.2, 0.5, 6.4, -2.4]] as const) body.ball(skin, r, x, y, z, 1, [1, 0.8, 1]);
+  // Dark blotches and pale warts over it.
+  for (let i = 0; i < 10; i++) spot(body, dark, 1.2 - (i % 3) * 0.25, 0.8, 0.4, Math.sin(i * 2.4) * 6.5, 1.6 + (i % 4) * 1.4, Math.cos(i * 2.4) * 6, [0, i * 2.4, 0]);
+  for (let i = 0; i < 14; i++) body.ball(pale, 0.3 + (i % 3) * 0.12, Math.sin(i * 1.9) * (4 + (i % 3)), 2.8 + (i % 5) * 0.9, Math.cos(i * 1.9) * (4 + (i % 3)), 0, [1, 0.7, 1]);
+  // The mouth: a gash down its front, its lips parting on a dark throat ringed with needle teeth.
+  const MOUTH = { y: 3.4, z: 7.2 };
+  const lips: Part[] = [];
+  for (const side of [-1, 1]) {
+    const lip = part(body.joint, side * 0.5, MOUTH.y, MOUTH.z);
+    lip.ball(pale, 1, 0, 0, 0, 1, [0.45, 2.6, 0.6]);
+    for (let k = 0; k < 5; k++) lip.cone(GEAR.bone, 0.18, 0.9, -side * 0.45, -2 + k, 0.2, 3, [0, 0, side * HALF_PI]);
+    lips.push(lip);
+  }
+  body.ball("#05090b", 1.2, 0, MOUTH.y, MOUTH.z - 0.5, 1, [0.8, 2.4, 0.5]);
+  // Its eyes: many, of every size, scattered and askew, each a glowing ball with a slit of a pupil that rolls on its own.
+  const EYES: readonly (readonly [number, number, number, number])[] = [
+    [1.3, -2.4, 5.8, 5.6], [1.6, 2.6, 6.2, 5], [0.7, 0, 7.6, 3.6], [0.9, -5.6, 3.8, 5.2], [0.6, 5.8, 4.4, 5],
+    [0.5, -4, 6.6, 2.6], [0.8, 4.4, 5.6, 1.6], [0.45, -1.2, 8.1, 1.4], [0.55, 7.2, 2.2, 3.8], [0.6, -7.2, 2.6, 2.6], [0.4, 1.6, 4.8, 6.8],
+  ];
+  const eyes = EYES.map(([r, x, y, z], i) => {
+    const holder = new THREE.Group();
+    holder.position.set(x, y, z);
+    // Looking out from the mound, the way it faces.
+    holder.lookAt(x * 2, y * 1.1, z * 2 + 6);
+    body.joint.add(holder);
+    const eye = part(holder, 0, 0, 0);
+    eye.ball(dark, r * 1.18, 0, 0, -r * 0.15, 1);
+    eye.glowBall(glow, r);
+    eye.ball(OUTLINE, r * 0.62, 0, 0, r * 0.6, 1, [0.22, 1, 0.4]);
+    return { eye, phase: i * 1.37, r };
+  });
+  // The tentacles: a crown of them out of the mound, of every length, each a chain thick at the root and fine at its
+  // curling tip, suckers down the inside of the curl. Those at its front (`front`) are the ones it lashes with.
+  const ARMS = [
+    { a: 0.25, out: 5.5, len: 2.4, n: 9, root: 1.7, lean: 0.55 },
+    { a: -0.35, out: 5.2, len: 2.2, n: 8, root: 1.5, lean: 0.5 },
+    { a: 1.25, out: 6.4, len: 2.0, n: 8, root: 1.4, lean: 0.75 },
+    { a: -1.35, out: 6.2, len: 2.1, n: 8, root: 1.5, lean: 0.8 },
+    { a: 2.3, out: 5.6, len: 2.6, n: 9, root: 1.6, lean: 0.4 },
+    { a: -2.2, out: 5.4, len: 2.5, n: 9, root: 1.6, lean: 0.45 },
+    { a: 3.1, out: 4.6, len: 2.9, n: 10, root: 1.9, lean: 0.25 },
+    { a: 0.8, out: 3.0, len: 1.4, n: 7, root: 0.9, lean: 0.3 },
+    { a: -1.9, out: 2.8, len: 1.3, n: 7, root: 0.8, lean: 0.35 },
+  ];
+  const arms = ARMS.map((arm, i) => {
+    const holder = new THREE.Group();
+    // Out round the mound, its own +z pointing out from the middle (a = 0 straight ahead).
+    holder.position.set(Math.sin(arm.a) * arm.out, 6.2 - arm.out * 0.55, Math.cos(arm.a) * arm.out);
+    holder.rotation.y = arm.a;
+    body.joint.add(holder);
+    const segs: Part[] = [];
+    let parent: THREE.Object3D = holder;
+    for (let j = 0; j < arm.n; j++) {
+      const seg = part(parent, 0, j === 0 ? 0 : arm.len, 0);
+      const [r0, r1] = [j / arm.n, (j + 1) / arm.n].map((k) => arm.root * (1 - k * 0.86));
+      strut(seg, j % 3 === 2 ? dark : skin, [0, 0, 0], [0, arm.len * 1.08, 0], r0, r1);
+      if (j >= 1) seg.ball(pale, r0 * 0.36, 0, arm.len * 0.5, r0 * 0.8, 0, [1, 0.7, 0.6]);
+      segs.push(seg);
+      parent = seg.joint;
+    }
+    return { ...arm, segs, phase: i * 1.9, front: Math.abs(arm.a) < 0.5 };
+  });
+  /** How far it has sunk into the ground, dead: 0 as it dies, 1 gone. */
+  let sinking = 0;
+  let was = -1;
+  const animate = (a: Anim) => {
+    const dt = was < 0 ? 0 : Math.min(0.1, Math.max(0, a.t - was));
+    was = a.t;
+    if (a.lying) {
+      // Slumped flat, its tentacles limp along the ground; dead, it settles down into the ground over a few seconds.
+      sinking = a.down ? Math.min(1, sinking + dt / 3) : 0;
+      top.scale.set(1.1, 0.55 * (1 - sinking * 0.9), 1.1);
+      top.position.set(0, -sinking * 2, 0);
+      for (const arm of arms) arm.segs.forEach((seg, j) => seg.joint.rotation.set(j === 0 ? HALF_PI * 0.9 : 0.05, 0, 0));
+      for (const lip of lips) lip.joint.position.x = Math.sign(lip.joint.position.x) * 0.5;
+      return;
+    }
+    sinking = 0;
+    // It heaves as it breathes, swelling and sinking.
+    top.scale.set(1 + a.breath * 0.03, 1 - a.breath * 0.04 + a.strike * 0.08, 1 + a.breath * 0.03);
+    top.position.set(0, 0, a.strike * 1.2);
+    // Each tentacle sways and writhes, a wave running up it and its tip curling; to strike, the front ones lash forward.
+    for (const arm of arms) {
+      const lash = arm.front ? a.strike : a.strike * 0.3;
+      arm.segs.forEach((seg, j) => {
+        const k = j / (arm.n - 1);
+        const wave = Math.sin(a.t * 1.6 + arm.phase - j * 0.6);
+        const bend = j === 0 ? arm.lean + wave * 0.08 - lash * 0.2 : wave * 0.16 * (0.3 + k) - k * k * 0.35 + lash * (0.25 + k * 0.2);
+        seg.joint.rotation.set(bend, 0, Math.sin(a.t * 1.1 + arm.phase + j * 0.5) * 0.12);
+      });
+    }
+    // Its eyes roll, each its own way; its mouth gapes as it strikes, and twitches as it waits.
+    for (const e of eyes) e.eye.joint.rotation.set(Math.sin(a.t * 0.7 + e.phase) * 0.35, Math.sin(a.t * 0.5 + e.phase * 2) * 0.5, 0);
+    const gape = 0.5 + a.strike * 0.9 + Math.max(0, Math.sin(a.t * 2.3)) ** 8 * 0.3;
+    for (const lip of lips) lip.joint.position.x = Math.sign(lip.joint.position.x) * gape;
+  };
+  // It slumps and sinks in its own way (`animate`, lying), never thrown about as a ragdoll.
+  return { parts, animate, clean: true, ownFall: 0 };
+}
+
+/**
  * A water elemental (Water Elemental Form: drawn in place of whoever is in it), facing +z: a column of water rising
  * out of a swirl on the ground into broad shoulders and a heavy head with two pale lights for eyes, its arms great
  * swells of water. It churns as it stands, its arms heave as it moves, and both swing forward to strike.
@@ -11614,25 +11730,12 @@ const ABOARD = { sit: -3, front: 2.5, lean: 0.3, hangDip: 1.0, anchorDip: 1.35, 
 export const KRAKEN_LOOK = { skin: "#5d3a5e", dark: "#35203a", pale: "#c99ab0" } as const;
 
 /**
- * How a kraken is drawn besides the great one's way: its colours (`look`), and how far up it sits (`lift`, in its own
- * units: the great one rides 2 down in the sea; a young one called onto land sits up on the ground at 2).
- */
-interface KrakenOpts {
-  look?: { skin: string; dark: string; pale: string };
-  lift?: number;
-}
-
-/** A Warlock's young kraken (Summon Young Kraken): up on the ground, paler and rosier than the great one. */
-const YOUNG_KRAKEN: KrakenOpts = { look: { skin: "#7d4c7a", dark: "#47284c", pale: "#e3b6ca" }, lift: 2 };
-
-/**
  * A kraken, up out of the deep beside a ship: a great domed mantle, mottled and ridged, two huge eyes under heavy brows
  * at the waterline, a hooked beak between them, and the roots of its arms spread out round it in the water. It rides
  * the swell low and slow, and rears up to strike.
  */
-function kraken(top: THREE.Group, opts: KrakenOpts = {}): Rig {
-  const { skin, dark, pale } = opts.look ?? KRAKEN_LOOK;
-  const lift = opts.lift ?? 0;
+function kraken(top: THREE.Group): Rig {
+  const { skin, dark, pale } = KRAKEN_LOOK;
   const body = new Part(top, 0, 0, 0);
   // The mantle: broad at the water, swelling, then narrowing to a blunt crown leaning back.
   body.loft(skin, [[-1, 6.2, 5.6], [3, 7.4, 6.8], [8, 7, 6.4], [13, 5.6, 5.2], [17.5, 3.6, 3.4], [20.5, 1.6, 1.5], [21.6, 0.3, 0.3]], 12, 0, 0, -1.2);
@@ -11728,13 +11831,13 @@ function kraken(top: THREE.Group, opts: KrakenOpts = {}): Rig {
     if (a.lying) {
       sinking = a.down ? Math.min(1, sinking + dt / 3.2) : 0;
       top.rotation.set(-0.3 - sinking * 0.35, 0, 0.12 + sinking * 0.1);
-      top.position.set(0, lift - 2.6 - sinking * sinking * 30, 0);
+      top.position.set(0, -2.6 - sinking * sinking * 30, 0);
       return;
     }
     sinking = 0;
     // Low in the water, rising and falling slowly with the swell; it rears up and forward to strike. Hauled up on her
     // rail, its body lies over it, leaning onto her deck (its front at the rail, its base at her deck's height).
-    const swell = Math.sin(a.t * 0.9) * 0.6 - 2 + lift;
+    const swell = Math.sin(a.t * 0.9) * 0.6 - 2;
     const hauled = a.holding ? { up: a.holding.up * a.scale + ABOARD.sit, z: Math.max(0, a.holding.across * a.scale - ABOARD.front) } : last;
     last = hauled;
     const base = { y: swell + (hauled.up - swell) * aboard, z: hauled.z * aboard, pitch: ABOARD.lean * aboard };
@@ -11964,8 +12067,8 @@ function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | und
       return squid(top);
     case "kraken":
       return kraken(top);
-    case "young_kraken":
-      return kraken(top, YOUNG_KRAKEN);
+    case "sea_monster":
+      return seaMonster(top);
     case "kraken_arm":
       return krakenArm(top);
     case "shade":
