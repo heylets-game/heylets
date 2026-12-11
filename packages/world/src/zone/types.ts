@@ -810,7 +810,7 @@ export type ZoneEvent =
   | { t: "hit"; actor: string | null; target: string; amount: number; /** The ability's id, as the `used` event's, or what else did it (a fall, a retort, a hex of fire). */ what: string; crit: boolean; blocked?: number; /** What took a share off it before it was blocked or hurt (a shield held, Guarded), by name: what each took. */ cut?: RollMod[]; dice?: Rolled; splash?: boolean; /** It was of an element the target is weak to, and hurt the more for it. */ weak?: Element }
   /** Nothing of it lands. `saved`: not a miss, but the target's natural 20 on its save. */
   | { t: "miss"; actor: string; target: string; /** The ability's id, as the `used` event's. */ what: string; saved?: true }
-  | { t: "heal"; actor: string | null; target: string; amount: number; /** The ability's id, as the `used` event's, or what else did it. */ what: string; dice?: Rolled }
+  | { t: "heal"; actor: string | null; target: string; amount: number; /** The ability's id, as the `used` event's, or what else did it. */ what: string; dice?: Rolled; /** Regeneration (engine.ts regenerate), not a heal: HP grown back on its own as a turn starts. */ regen?: true }
   /** Someone drops off a height (shoved off it, or leaping from too high): how many levels. The harm follows as a `hit` by "fall". */
   | { t: "fell"; id: string; levels: number }
   /** Someone knocked toward a drop or a pit (`at`) catches the edge, and stays where they are. */

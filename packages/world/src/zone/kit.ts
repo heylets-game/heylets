@@ -252,8 +252,8 @@ export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: 2 };
 /**
  * The Bard's shanties (song.ts): sung for `rounds` of the Bard's turns, reaching `radius` hexes and a hex more for each
  * ally who joins. Lively: `hit` to hit and `damagePct`% more damage (a share of each blow, as Rallied's). Dour: `defence`. Wind-god's: `move`
- * more movement and no Slowing. Revitalizing: `heal` to everyone in it as the Bard's turn starts, and `join` to whoever
- * joins it, there and then (both grown with the Bard's Agility). Each joining adds `surge` (Lively) or `perJoin` more of
+ * more movement and no Slowing. Revitalizing: everyone in it regenerates `heal` as their turn starts (not a heal), and whoever
+ * joins it is healed `join` there and then (both grown with the Bard's Agility). Each joining adds `surge` (Lively) or `perJoin` more of
  * it, until the Bard's next turn.
  */
 export const SHANTY = {
@@ -856,7 +856,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   lively_shanty: { name: "Lively Shanty", blurb: `Singing: allies within reach get +${SHANTY.lively.hit} to hit and ${SHANTY.lively.damagePct}% more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`, color: "#ffb020" },
   dour_shanty: { name: "Dour Shanty", blurb: `Singing: allies within reach get +${SHANTY.dour.defence} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`, color: "#6f8fff" },
   windgod_shanty: { name: "Wind-god's Shanty", blurb: `Singing: allies within reach move ${SHANTY.windgod.move} further for each AP of movement and cannot be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more for each AP until the Bard's next turn.`, color: "#3fe0c5" },
-  revitalizing_shanty: { name: "Revitalizing Shanty", blurb: `Singing: allies within reach heal ${SHANTY.revitalizing.heal} at the start of each of the Bard's turns. Each who joins widens it a hex, heals at once, and adds ${SHANTY.revitalizing.perJoin} to the next heal.`, color: "#7dff9a" },
+  revitalizing_shanty: { name: "Revitalizing Shanty", blurb: `Singing: allies within reach regenerate ${SHANTY.revitalizing.heal} at the start of each of their turns. Each who joins widens it a hex, heals at once, and adds ${SHANTY.revitalizing.perJoin} to the regeneration until the Bard's next turn.`, color: "#7dff9a" },
   spurred: { name: "Spurred", blurb: `Its next turn starts with ${GO_FOR_IT.ap} AP more (${AP_MAX} at most).`, color: "#ffcf5a" },
   // Its stacks are the inspired rolls left: they do not run down with the turns, only with the rolls.
   inspired: { name: "Inspired", blurb: "Each of its next rolls to hit, one for each stack, has advantage. Gone when the fight ends.", color: "#ffe08a" },
@@ -950,7 +950,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   windgod_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: ${SHANTY.windgod.move + (c.surge ?? 0) * SHANTY.windgod.perJoin} more movement for each AP, and none of them can be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more until the Bard's next turn.`,
   // What it heals by is song.ts songHeal's, written out here: song.ts reads kit.ts, not the other way round.
   revitalizing_shanty: (c) =>
-    `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: heals ${rangeText(rangeFor((c.carried?.heal ?? SHANTY.revitalizing.heal) + (c.surge ?? 0) * SHANTY.revitalizing.perJoin))} at the start of the Bard's next turn. Each who joins widens it a hex, heals ${rangeText(rangeFor(c.carried?.join ?? SHANTY.revitalizing.join))} at once, and adds ${SHANTY.revitalizing.perJoin} to the next heal.`,
+    `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: each regenerates ${rangeText(rangeFor((c.carried?.heal ?? SHANTY.revitalizing.heal) + (c.surge ?? 0) * SHANTY.revitalizing.perJoin))} at the start of each of their turns. Each who joins widens it a hex, heals ${rangeText(rangeFor(c.carried?.join ?? SHANTY.revitalizing.join))} at once, and adds ${SHANTY.revitalizing.perJoin} to the regeneration until the Bard's next turn.`,
   motes: (c) => `${nextOf(c.amount ?? c.rounds, "ability", "abilities")} to hurt an enemy does ${c.carried?.damage ?? MOTES.damage} more damage to the first it hurts. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   spurred: (c) => `Its next turn starts with ${c.amount ?? GO_FOR_IT.ap} AP more (${AP_MAX} at most).`,
 };

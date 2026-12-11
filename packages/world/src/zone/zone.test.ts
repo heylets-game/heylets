@@ -5059,7 +5059,7 @@ describe("the Bard's shanties", () => {
   /** What `who` was healed by `what` in `events`, in all. */
   const healedBy = (events: ZoneEvent[], who: string, what: string) => events.filter((e) => e.t === "heal" && e.target === who && e.what === what).reduce((n, e) => n + (e.t === "heal" ? e.amount : 0), 0);
 
-  it("Revitalizing Shanty: as the Bard's turn starts, it heals everyone in it, not one further off", () => {
+  it("Revitalizing Shanty: everyone in it regenerates as their turn starts, not one further off", () => {
     let { state } = party();
     for (const id of ["ann", "bo", "cy"]) unit(state, id).hp = 1;
     state = must(state, sing("revitalizing_shanty"));
@@ -5075,11 +5075,26 @@ describe("the Bard's shanties", () => {
       const healed = healedBy(events, id, "revitalizing_shanty");
       expect(healed).toBeGreaterThanOrEqual(dice.min);
       expect(healed).toBeLessThanOrEqual(dice.max);
+      // Regeneration, not a heal, and nobody heals them: it grows back on its own.
+      expect(events.find((e) => e.t === "heal" && e.target === id && e.what === "revitalizing_shanty")).toMatchObject({ regen: true });
     }
     expect(healedBy(events, "cy", "revitalizing_shanty")).toBe(0);
   });
 
-  it("Revitalizing Shanty: joining heals you at once, and adds 1 to its next heal for each who joined", () => {
+  it("Revitalizing Shanty: its regeneration is not a heal, so nothing that reacts to healing does", () => {
+    let { state } = party();
+    unit(state, "ann").passives = ["rousing_air", "heartwood"];
+    unit(state, "bo").hp = 1;
+    unit(state, "bo").conditions.push({ kind: "bleeding", rounds: 3, amount: 1 });
+    state = must(state, sing("revitalizing_shanty"));
+    const events: ZoneEvent[] = [];
+    state = nextTurn(state, events);
+    expect(healedBy(events, "bo", "revitalizing_shanty")).toBeGreaterThan(0);
+    for (const kind of ["inspired", "heartwood"] as const) expect(has(state, "bo", kind)).toBe(false);
+    expect(has(state, "bo", "bleeding")).toBe(true);
+  });
+
+  it("Revitalizing Shanty: joining heals you at once, and adds 1 to its regeneration for each who joined", () => {
     let { state } = party();
     for (const id of ["ann", "bo"]) unit(state, id).hp = 1;
     state = must(state, sing("revitalizing_shanty"));
@@ -5091,11 +5106,12 @@ describe("the Bard's shanties", () => {
     expect(healed).toBeGreaterThanOrEqual(once.min);
     expect(healed).toBeLessThanOrEqual(once.max);
     expect(songHeal(song(state))).toBe(plain + SHANTY.revitalizing.perJoin);
-    // The lift lasts until the Bard's next turn starts: its heal then is the lifted one, and after it the plain one again.
-    unit(state, "ann").hp = 1;
+    // The lift lasts until the Bard's next turn starts: the regeneration of all who start their turns with the Bard
+    // is the lifted one, and after it the plain one again.
+    for (const id of ["ann", "bo"]) unit(state, id).hp = 1;
     const later: ZoneEvent[] = [];
     state = nextTurn(state, later);
-    expect(healedBy(later, "ann", "revitalizing_shanty")).toBeGreaterThanOrEqual(rangeFor(plain + SHANTY.revitalizing.perJoin).min);
+    for (const id of ["ann", "bo"]) expect(healedBy(later, id, "revitalizing_shanty")).toBeGreaterThanOrEqual(rangeFor(plain + SHANTY.revitalizing.perJoin).min);
     expect(songHeal(song(state))).toBe(plain);
   });
 

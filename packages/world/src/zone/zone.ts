@@ -32,7 +32,7 @@ import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
-import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regenerate, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
@@ -59,7 +59,7 @@ import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors
 import { checkForage, forage } from "./forage";
 import { dismiss, enemyMaxHp, enemyUnit } from "./summon";
 import { curseDc, drown, drowningAtStart, drowningOwed, holdBreath } from "./drowning";
-import { inSong, shantyOf, songHeal, songMove, windward } from "./song";
+import { shantyOf, songHeal, songMove, songRegen, windward } from "./song";
 import { courseMarks } from "./stars";
 import { modsOf } from "./mods";
 import { effectOf } from "./spec";
@@ -858,14 +858,9 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   untilOver(ctx.state, unit);
   removeCondition(unit, "guarded");
   removeCondition(unit, "taunting");
-  // A Revitalizing Shanty mends everyone in it, with what those who joined it since the Bard's last turn add.
-  const song = shantyOf(unit);
-  if (song?.kind === "revitalizing_shanty") {
-    const dice = rangeFor(songHeal(song));
-    for (const u of inSong(ctx.state, unit)) if (u.hp < u.maxHp) heal(ctx, u, rollRange(ctx.rng, dice), { actor: unit.id, what: "revitalizing_shanty" });
-  }
-  // A shanty's lift from those who joined it lasts until its Bard's turn comes round again.
-  if (song) song.surge = 0;
+  // In a Revitalizing Shanty, it regenerates (not a heal), with what those who joined it since the Bard's last turn add.
+  const revitalizing = songRegen(ctx.state, unit);
+  if (revitalizing && unit.hp < unit.maxHp) regenerate(ctx, unit, rollRange(ctx.rng, rangeFor(songHeal(revitalizing.song))), { by: revitalizing.bard.id, what: "revitalizing_shanty" });
   tickStacks(ctx, unit);
   if (unit.down) return false;
   // The ground it cracked on its last turn heaves (an Earthquake), whether or not it is fit to do anything else.
@@ -1176,6 +1171,13 @@ function advance(ctx: Ctx): void {
     enc.acting = next.map((u) => u.id);
     (ctx.begun ??= []).push({ at: ctx.events.length, ids: enc.acting });
     const ready = next.filter((u) => beginTurn(ctx, enc, u));
+    // A shanty's lift from those who joined it lasts until its Bard's turn comes round again: until all who start
+    // their turns with the Bard have started them, so what they get as they start (a Revitalizing Shanty's
+    // regeneration, a Wind-god's movement) does not hang on who of them is first.
+    for (const u of next) {
+      const song = shantyOf(u);
+      if (song) song.surge = 0;
+    }
     enc.done = next.filter((u) => !ready.includes(u)).map((u) => u.id);
     if (settle(ctx)) return;
     if (ready.length === 0) continue;

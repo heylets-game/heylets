@@ -47,7 +47,7 @@ export type LogEntry =
   | { k: "hit"; id: number; actor?: string; side: LogSide; target: string; what: string; amount: number; dice?: Rolled; crit?: boolean; blocked?: number; /** What took a share off it first (a shield held, Guarded), by name: hit event `cut`. */ cut?: RollMod[]; /** Of an element the target is weak to (fire on a squid): hurt the more for it. */ weak?: string }
   /** `saved`: not a miss, but the target's natural 20 on its save. */
   | { k: "miss"; id: number; actor: string; side: LogSide; target: string; what: string; saved?: boolean }
-  | { k: "heal"; id: number; actor?: string; target: string; what: string; amount: number; dice?: Rolled }
+  | { k: "heal"; id: number; actor?: string; target: string; what: string; amount: number; dice?: Rolled; /** Regeneration, not a heal: worded as HP grown back. */ regen?: true }
   /** Something a crewmate (or you) said. */
   | { k: "chat"; id: number; who: string; text: string; mine?: boolean };
 
@@ -263,7 +263,7 @@ export function logLine(e: LogEntry): string {
     case "roll": return e.roll.kind === "initiative" ? `${e.who} rolls ${e.roll.total} for initiative` : `${e.who}: ${e.roll.label} ${e.roll.total} vs ${e.roll.vs}, ${rollOutcome(e.roll).word.toLowerCase()}${((t) => (t ? ` (${t})` : ""))(swingText(e.roll, swingsOf(e.roll)))}`;
     case "hit": return (e.actor ? `${e.actor} ${hitVerb(e)} ${e.target} with ${e.what} for ${e.amount}${e.crit ? " (critical)" : ""}` : `${e.target} takes ${e.amount} from ${e.what}`) + (e.weak ? ` (weak to ${e.weak})` : "");
     case "miss": return e.saved ? `${e.target} is unharmed by ${e.actor}'s ${e.what}` : `${e.actor} misses ${e.target} with ${e.what}`;
-    case "heal": return e.actor && e.actor !== e.target ? `${e.actor} heals ${e.target} for ${e.amount} with ${e.what}` : `${e.target} recovers ${e.amount} from ${e.what}`;
+    case "heal": return e.regen ? `${e.target} regenerates ${e.amount} from ${e.what}` : e.actor && e.actor !== e.target ? `${e.actor} heals ${e.target} for ${e.amount} with ${e.what}` : `${e.target} recovers ${e.amount} from ${e.what}`;
     case "chat": return `${e.who}: ${e.text}`;
   }
 }
@@ -313,10 +313,12 @@ const Row = memo(function Row({ e, fresh }: { e: LogEntry; fresh: boolean }) {
       return (
         <div className={cls("hero")}>
           <div className="fl-line">
-            {e.actor && e.actor !== e.target
+            {e.regen
+              ? <span><b>{e.target}</b> regenerates <span className="fl-what">· {e.what}</span></span>
+              : e.actor && e.actor !== e.target
               ? <span><b>{e.actor}</b> heals <span className="fl-tgt">{e.target}</span> <span className="fl-what">with {e.what}</span></span>
               : <span><b>{e.target}</b> recovers <span className="fl-what">· {e.what}</span></span>}
-            <strong className="fl-amt heal" title={`${e.amount} healed`}>+{e.amount}</strong>
+            <strong className="fl-amt heal" title={`${e.amount} ${e.regen ? "regenerated" : "healed"}`}>+{e.amount}</strong>
           </div>
           {e.dice && <div className="fl-math"><DiceSum dice={e.dice} /></div>}
         </div>

@@ -956,6 +956,20 @@ export function heal(ctx: Ctx, target: Unit, amount: number, opts: { actor: stri
 }
 
 /**
+ * A unit regenerates: HP that grows back on its own, as its turn starts. Not a heal: nothing a healer holds adds to
+ * it or reacts to it (Drenched Mending, Rousing Air, Heartwood…), it closes no Bleeding, and it gets no one up who is
+ * down. `by`: whose it is (a Bard's Revitalizing Shanty), for the log. Returns what grew back.
+ */
+export function regenerate(ctx: Ctx, unit: Unit, amount: number, opts: { by: string | null; what: string; dice?: Rolled }): number {
+  if (unit.down || amount <= 0) return 0;
+  const grown = Math.max(0, Math.min(unit.maxHp - unit.hp, Math.round(amount)));
+  if (grown <= 0) return 0;
+  unit.hp += grown;
+  ctx.events.push({ t: "heal", actor: opts.by, target: unit.id, amount: grown, what: opts.what, regen: true, ...(opts.dice ? { dice: opts.dice } : {}) });
+  return grown;
+}
+
+/**
  * `healer` heals themselves the share they hold of `amount`, a heal of an ability of theirs given to someone else
  * (PassiveDef `healsBack`: Symbiosis), named for what gives it. Nothing for one who holds none, or is down.
  */

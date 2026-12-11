@@ -65,18 +65,21 @@ export const songMove = (state: Pick<ZoneState, "units">, unit: Unit): number =>
 /** In a Wind-god's Shanty: it cannot be Slowed. */
 export const windward = (state: Pick<ZoneState, "units">, unit: Unit): boolean => songsOn(state, unit).some((s) => s.song.kind === "windgod_shanty");
 
-/**
- * Everyone a shanty of `bard`'s reaches now, of their side and standing, the Bard among them: who a Revitalizing
- * Shanty mends as the Bard's turn starts. Nobody if they sing none.
- */
+/** Everyone a shanty of `bard`'s reaches now, of their side and standing, the Bard among them. Nobody if they sing none. */
 export function inSong(state: Pick<ZoneState, "units">, bard: Unit): Unit[] {
   const song = shantyOf(bard);
   if (!song || bard.down) return [];
   return state.units.filter((u) => u.side === bard.side && !u.down && hexDistance(bard.pos, u.pos) <= shantyRadius(song));
 }
 
-/** What a Revitalizing Shanty mends each it reaches by as its Bard's turn starts: its heal, as the Bard grew it, and SHANTY.revitalizing.perJoin more for each who joined since the Bard's last turn. */
+/** What a Revitalizing Shanty lets each it reaches regenerate as their turn starts: its heal, as the Bard grew it, and SHANTY.revitalizing.perJoin more for each who joined since the Bard's last turn. */
 export const songHeal = (song: UnitCondition): number => (song.carried?.heal ?? SHANTY.revitalizing.heal) + SHANTY.revitalizing.perJoin * (song.surge ?? 0);
+
+/** The Revitalizing Shanty that lets `unit` regenerate the most as its turn starts, if one reaches it: two do not add up. */
+export function songRegen(state: Pick<ZoneState, "units">, unit: Unit): Song | undefined {
+  const songs = songsOn(state, unit).filter((s) => s.song.kind === "revitalizing_shanty");
+  return songs.reduce<Song | undefined>((top, s) => (!top || songHeal(s.song) > songHeal(top.song) ? s : top), undefined);
+}
 
 /** The shanties a unit could join now: ones it stands in, not its own, that it has not joined already. */
 export const joinable = (state: Pick<ZoneState, "units">, unit: Unit): Song[] =>

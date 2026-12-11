@@ -284,7 +284,7 @@ const JOIN_LIFT: Record<ShantyKind, [string, string]> = {
   lively_shanty: ["You: advantage on your next attack", "Everyone in it: +1 to hit"],
   dour_shanty: [`You: Guarded (${GUARDED_CUT_PCT}% less damage)`, "Everyone in it: +1 Defence"],
   windgod_shanty: ["You: Disengage (no blows drawn moving away)", "Everyone in it: +1 movement for each AP"],
-  revitalizing_shanty: ["You: healed at once", "Everyone in it: +1 to the shanty's heal"],
+  revitalizing_shanty: ["You: healed at once", "Everyone in it: +1 to the shanty's regeneration"],
 };
 
 /** What joining a shanty does, in a few lines, for the Join button's tooltip. */
@@ -1907,7 +1907,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const u = find(ev.target);
         if (u) u.hp = Math.min(u.maxHp, u.hp + ev.amount);
         later(() => {
-          logAdd({ k: "heal", ...(ev.actor ? { actor: name(ev.actor) } : {}), target: name(ev.target), what: blowName(ev.what.replace(/^(drink|throw):/, "")), amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}) });
+          logAdd({ k: "heal", ...(ev.actor ? { actor: name(ev.actor) } : {}), target: name(ev.target), what: blowName(ev.what.replace(/^(drink|throw):/, "")), amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.regen ? { regen: true as const } : {}) });
           sounds.heal(blowName(ev.what), view?.whereIs(ev.target));
           const healed = find(ev.target);
           // A wave of healing heals each as it reaches them.
