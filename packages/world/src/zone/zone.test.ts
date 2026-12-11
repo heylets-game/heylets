@@ -74,7 +74,7 @@ function duel(kind = "bandit", classId = "paladin", heroAt = at(5, 6), enemyAt =
 }
 
 /** Ann uses an ability, at a target or a hex if it takes one. */
-const use = (ability: string, aim: { target?: string; at?: HexPos } = {}): ZoneAction => ({ type: "use", by: "ann", unit: "ann", ability, ...aim });
+const use = (ability: string, aim: { target?: string; at?: HexPos; hexes?: HexPos[] } = {}): ZoneAction => ({ type: "use", by: "ann", unit: "ann", ability, ...aim });
 /** Everyone sharing ann's turn ends it (conditions run down as a shared turn ends, not as each one in it does). A stand-in or a summon is ended by whoever plays it. */
 function endShared(state: ZoneState, sink: ZoneEvent[] = []): ZoneState {
   for (const id of [...state.encounter!.acting]) if (!state.encounter!.done.includes(id) && !unit(state, id).down) state = must(state, { type: "end_turn", by: unit(state, id).controller ?? id, unit: id }, sink);
@@ -5418,30 +5418,43 @@ describe("the Warden's wall", () => {
     expect(has(body.state, body.ids[0], "stunned")).toBe(false);
   });
 
-  it("Fortify: an Action, 5 hexes, 3 turns to wait; a wall of 3 hexes, broadside on to the Warden, that nobody walks through", () => {
+  // A wall of three laid hex by hex, each touching one before it.
+  const WALL = [at(8, 6), at(8, 5), at(7, 7)];
+  it("Stone Wall: an Action, 5 hexes, 3 turns to wait; a wall of the 3 hexes laid, that nobody walks through", () => {
     let { state, foes } = party([at(12, 6)]);
-    state = must(state, use("fortify", { at: at(8, 6) }));
+    state = must(state, use("fortify", { hexes: WALL }));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - ACTION_AP });
     expect(unit(state, "ann").cooldowns.fortify).toBe(4);
     const wall = state.weather!.find((w) => w.kind === "wall")!;
-    expect(wall.hexes).toHaveLength(3);
-    expect(wall.hexes).toContainEqual(at(8, 6));
+    expect(wall.hexes).toEqual(WALL);
     for (const p of wall.hexes) {
-      expect(hexDistance(p, at(8, 6))).toBeLessThanOrEqual(1);
-      // Broadside on: every hex of it as far from the Warden as the one aimed at.
-      expect(hexDistance(p, at(5, 6))).toBe(3);
       for (const u of [unit(state, "ann"), unit(state, foes[0])]) expect(stepCost(state, u, { q: p.q - 1, r: p.r }, p).cost).toBe(Infinity);
     }
     // Out of reach, and nowhere to raise it.
-    expect(fails(state, use("fortify", { at: at(11, 6) }))).toMatch(/Out of range/);
+    expect(fails(state, use("fortify", { hexes: [at(11, 6)] }))).toMatch(/Out of range/);
     ({ state } = party([at(8, 6)]));
-    expect(fails(state, use("fortify", { at: at(8, 6) }))).toMatch(/room/);
+    expect(fails(state, use("fortify", { hexes: WALL }))).toMatch(/room/);
   });
 
-  it("Fortify: the Warden's side sees over it and is steadier beside it; the enemy sees nothing through it and is no steadier", () => {
+  it("Stone Wall: one to three hexes, each touching one laid before it, none twice", () => {
+    const { state } = party([at(12, 6)]);
+    const raised = (hexes: HexPos[]) => must(state, use("fortify", { hexes })).weather!.find((w) => w.kind === "wall")!.hexes;
+    expect(raised([at(8, 6)])).toEqual([at(8, 6)]);
+    expect(raised([at(8, 6), at(8, 5)])).toEqual([at(8, 6), at(8, 5)]);
+    // Touching the first, not the one just before it.
+    expect(raised([at(8, 5), at(8, 6), at(7, 6)])).toHaveLength(3);
+    expect(fails(state, use("fortify", { hexes: [at(8, 6), at(8, 4)] }))).toMatch(/touch/);
+    expect(fails(state, use("fortify", { hexes: [at(8, 6), at(8, 6)] }))).toMatch(/already/);
+    expect(fails(state, use("fortify", { hexes: [...WALL, at(9, 6)] }))).toMatch(/Only 3/);
+    expect(fails(state, use("fortify", {}))).toMatch(/Pick a hex/);
+    // Every one in reach, not only the first.
+    expect(fails(state, use("fortify", { hexes: [at(10, 6), at(11, 6)] }))).toMatch(/Out of range/);
+  });
+
+  it("Stone Wall: the Warden's side sees over it and is steadier beside it; the enemy sees nothing through it and is no steadier", () => {
     let { state, foes } = party([at(10, 6)], { bo: at(7, 6) });
     const before = { bo: defenceOf(unit(state, "bo"), state), foe: defenceOf(unit(state, foes[0]), state) };
-    state = must(state, use("fortify", { at: at(8, 6) }));
+    state = must(state, use("fortify", { hexes: WALL }));
     expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + 1);
     // Walk the dummy up to the far side of it: no steadier there.
     unit(state, foes[0]).pos = at(9, 6);
@@ -5450,9 +5463,9 @@ describe("the Warden's wall", () => {
     expect(seesFor(state, "enemy", at(11, 6), at(5, 6))).toBe(false);
   });
 
-  it("Fortify: the wall comes down after its rounds", () => {
+  it("Stone Wall: the wall comes down after its rounds", () => {
     let { state } = party([at(12, 6)]);
-    state = must(state, use("fortify", { at: at(8, 6) }));
+    state = must(state, use("fortify", { hexes: WALL }));
     // The round it goes up in, and 3 more.
     for (let i = 0; i < 4; i++) {
       expect(state.weather!.some((w) => w.kind === "wall")).toBe(true);
@@ -5466,7 +5479,7 @@ describe("the Warden's wall", () => {
     const pit = (t: Tile) => { if (hexDistance(t, at(11, 6)) === 1) t.elev = 2; };
     const shotAtAnn = (wall: boolean) => {
       let { state, foes } = party([at(11, 6)], { kind: "archer", bo: at(0, 11), edit: pit });
-      if (wall) state = must(state, use("fortify", { at: at(7, 6) }));
+      if (wall) state = must(state, use("fortify", { hexes: [at(7, 6), at(7, 5), at(6, 7)] }));
       state.aiOff = false;
       const events: ZoneEvent[] = [];
       nextTurn(state, events);
@@ -5478,7 +5491,7 @@ describe("the Warden's wall", () => {
 
   it("nobody leaps over the wall, from either side, nor through where two of its hexes meet", () => {
     let { state } = party([at(12, 6)]);
-    state = must(state, use("fortify", { at: at(8, 6) }));
+    state = must(state, use("fortify", { hexes: WALL }));
     const wall = state.weather!.find((w) => w.kind === "wall")!;
     unit(state, "ann").pos = at(7, 6);
     expect(fails(state, { type: "common", by: "ann", unit: "ann", what: "jump", at: at(9, 6) })).toMatch(/in the way/);

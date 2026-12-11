@@ -71,11 +71,11 @@ export type Reach =
    */
   | { kind: "spread"; spread?: Spread; catches: "foes" | "own" | "all"; /** How far off the hex aimed at may be (an enemy's; a hero's is its Tactic's). */ range?: number }
   /**
-   * Hexes alone (`spread`, a rain's: weather.ts rainHexes, a wall's: wallHexes, or a constellation's: stars.ts
-   * constellationHexes), landing on nobody: what it does is laid on them, or on
+   * Hexes alone (`spread`, a rain's: weather.ts rainHexes, those its user laid one by one: `placed`, the aim's
+   * `hexes`, or a constellation's: stars.ts constellationHexes), landing on nobody: what it does is laid on them, or on
    * whoever stands there, by its effects, with no roll and no save.
    */
-  | { kind: "hexes"; spread?: Spread | "rain" | "wall" | "stars" }
+  | { kind: "hexes"; spread?: Spread | "rain" | "placed" | "stars" }
   /** A dash `range` hexes long through everyone in the way, its user coming to rest beyond (dashWay). */
   | { kind: "dash"; range: number };
 
@@ -323,8 +323,9 @@ const DONE_BY_USER: readonly Effect["kind"][] = ["callAlly", "chart", "newMoon"]
  * its reach is worked out from it here.
  */
 export function reachOfTactic(t: Tactic): Reach {
+  if (t.shape === "placed") return { kind: "hexes", spread: "placed" };
   const weather = effectOf(t, "weather")?.weather;
-  if (weather) return { kind: "hexes", spread: weather === "rain" ? "rain" : weather === "wall" ? "wall" : aimSpread(t) };
+  if (weather) return { kind: "hexes", spread: weather === "rain" ? "rain" : aimSpread(t) };
   if (effectOf(t, "starStrike")) return { kind: "hexes", spread: "stars" };
   if (LAID_ON_HEXES.some((k) => effectOf(t, k))) return { kind: "hexes", spread: aimSpread(t) };
   if (DONE_BY_USER.some((k) => effectOf(t, k))) return { kind: "self" };

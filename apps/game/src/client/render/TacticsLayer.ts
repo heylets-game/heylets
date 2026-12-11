@@ -638,7 +638,7 @@ export class TacticsLayer {
 
   /**
    * Draw the weather: a pale wash and an outline over its hexes, and rain falling on them or wind
-   * streaming across them (snow blown along it, for a Snowstorm), or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Fortify) a wall of stone on them, or (a Depth Charge) a mine on its hex.
+   * streaming across them (snow blown along it, for a Snowstorm), or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Stone Wall) a wall of stone on them, or (a Depth Charge) a mine on its hex.
    */
   setWeather(list: { kind: WeatherKind; hexes: HexPos[] }[]) {
     const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}`).join("|");
@@ -962,7 +962,7 @@ export class TacticsLayer {
   }
 
   /**
-   * A wall (Fortify): one wall of rough stone run from hex to hex through the middles of `hexes`, along every pair of
+   * A wall (Stone Wall): one wall of rough stone run from hex to hex through the middles of `hexes`, along every pair of
    * them that touch, and on a little past each end, in courses whose joints break against the course under them; a
    * squared pier where two runs meet, a coping along the top and merlons on it, in shades of the colour. Each run climbs
    * or drops with the ground between the two hexes it joins.

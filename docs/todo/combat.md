@@ -24,7 +24,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   typechecks and their own tests only): the snake's figure and slither, the anemone on its hex (it should show round
   whoever stands on it), the water elemental drawn in place of a hero in the form and back again when it ends, the form's
   HP shown as a shield, the seven new icons, and Whirlpool's and Water Whip's effects.
-- Check the Warden's Fortify wall and Depth Charge in the browser (built 2026-12-10 with typechecks and their own
+- Check the Warden's Stone Wall (laid hex by hex: right-click and a click on a laid hex take one back, Enter goes early) and Depth Charge in the browser (built 2026-12-10 with typechecks and their own
   tests only): the wall drawn as one run of stone from hex to hex with piers and merlons (on flat ground and over a
   slope), the mine's figure, its icon and its lob, its blast when an enemy is shoved into it, and the mines going when
   the fight ends.
@@ -40,7 +40,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Check the fight screen in the browser after the engine merge (docs/combat-effects-design.md, built 2026-12-04 with
   typechecks and tests only): enemy moves and the fight log since events name abilities by id, and aiming every shape,
   a blink (Smuggler's Route carrying an ally, Tactical Retreat), a summon, Chart a Course, North Star, the Constellation,
-  Fortify's wall and Soothing Rain, with their reach labels and previews, and a second player.
+  Stone Wall and Soothing Rain, with their reach labels and previews, and a second player.
 - The golden combat recordings (`packages/world/src/zone/golden.test.ts`) are off and not kept in git. Do not record
   or rely on them for balance work until the progression and item reworks are finalized (not only the
   progression-and-item-reworks branch merging: more of that work may follow). The one exception, agreed on

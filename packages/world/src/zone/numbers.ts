@@ -79,6 +79,8 @@ export interface UseAim {
   at?: HexPos;
   /** Where in `at` it is aimed, for a shape that turns with the pointer (combat.ts Aim `lean`). */
   lean?: Lean;
+  /** The hexes its user laid one by one, for a `placed` shape (combat.ts Aim `hexes`). */
+  hexes?: HexPos[];
 }
 
 /** A hero's ability, as `unit` uses it now: grown with their stats, level and weapon (abilityscale.ts). `tactic` is theirs, grown (tacticFor). */
@@ -99,7 +101,7 @@ export const heroNumbers = (unit: Unit, def: AbilityDef, tactic: Tactic): Number
   healPart: (base, share) => healRangeFor(unit, def, base, share),
   ground: (kind) => abilityGround(unit, def.id, tactic, kind),
   part: (share, growth) => damageRange(unit, def, share, growth),
-  used: (_spec, { target, crate, at, lean }) => ({ t: "used", id: unit.id, what: def.id, name: def.name, target: target?.id ?? crate?.id, at, ...(lean ? { lean } : {}) }),
+  used: (_spec, { target, crate, at, lean, hexes }) => ({ t: "used", id: unit.id, what: def.id, name: def.name, target: target?.id ?? crate?.id, at, ...(lean ? { lean } : {}), ...(hexes ? { hexes } : {}) }),
 });
 
 /** An enemy's ability, as `enemy` uses it: its numbers grown with tier and edge when it was built (kit.ts abilityStrikes). */

@@ -313,7 +313,7 @@ export const LOSES_TURN: readonly ("stunned" | "frozen")[] = ["stunned", "frozen
 /** The first of LOSES_TURN `unit` has, or undefined: it loses its next turn. */
 export const turnLost = (unit: Unit): (typeof LOSES_TURN)[number] | undefined => LOSES_TURN.find((c) => has(unit, c));
 
-/** Fortify: one of the side that raised a wall, standing beside it, is the steadier for it. */
+/** Stone Wall: one of the side that raised a wall, standing beside it, is the steadier for it. */
 export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): number =>
   (state.weather ?? []).some((w) => w.kind === "wall" && w.side === unit.side && w.hexes.some((p) => gapTo(unit, p) === 1)) ? FORTIFY.defence : 0;
 

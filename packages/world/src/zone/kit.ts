@@ -28,7 +28,7 @@ import type { CommonAction, Condition, DotStack, FormKind, GroundPower, ShantyKi
  * - `self`: yourself.
  */
 /** `unit`: anyone but its user, ally or enemy, in range and in sight; what it does is for them, with no roll (Bait and Switch). */
-export type Shape = "single" | "adjacent" | "arc" | "cone" | "chain" | "blast" | "burst" | "line" | "ally" | "unit" | "self";
+export type Shape = "single" | "adjacent" | "arc" | "cone" | "chain" | "blast" | "burst" | "line" | "ally" | "unit" | "self" | "placed";
 
 /**
  * Action Points (AP): every unit gets AP_TURN at the start of its turn, on top of what it saved (AP_MAX at most), and spends
@@ -70,6 +70,11 @@ export interface Tactic {
   sight?: boolean;
   /** Line: how many hexes. */
   length?: number;
+  /**
+   * Placed: how many hexes its user lays down one at a time, each in reach and touching one laid before (Stone Wall).
+   * It goes off when the last is laid, or with fewer if its user says so (combat.ts placedWrong).
+   */
+  places?: number;
   /** Chain: how many more targets after the first. */
   jumps?: number;
   /**
@@ -156,7 +161,7 @@ export const BOLSTER = { range: 2, shield: 10 };
 
 /**
  * The Warden's. Endure: a shield of `shield` plus the Warden's level on themselves (and they are Guarded: content.ts).
- * Overwhelm drives an enemy `hexes` back (`weak` on a weak hit, `crit` on a critical), and Stuns it `stun` of its turns if it is driven into a wall. Fortify raises a wall of
+ * Overwhelm drives an enemy `hexes` back (`weak` on a weak hit, `crit` on a critical), and Stuns it `stun` of its turns if it is driven into a wall. Stone Wall raises a wall of
  * `hexes` hexes for `rounds` rounds; the user's side gets `defence` more Defence beside it. Bulwark Strike shields the Warden
  * `shield` plus their level first, then adds `perShield` of their shield to the damage, but never more than `upTo` times
  * the most the blow could roll without it (1d8 + 2: 10). Taunt reaches `range` hexes, for `rounds`.
@@ -191,7 +196,7 @@ export const WEATHER = {
   // A Sea Anemone, on one hex: heals (`heal`) its maker's side standing on it as each starts a turn there, and gives them
   // `saves` more on saves; every one of the other side that ends a turn on it or beside it saves against its sting (`damage`).
   anemone: { rounds: 3, heal: 3, damage: 2, save: true, saves: 2, stings: 1 },
-  // Fortify: a wall, standing where it was raised. Its own side sees over it.
+  // Stone Wall: a wall, standing where it was raised. Its own side sees over it.
   wall: { rounds: FORTIFY.rounds, blocks: true, blinds: "foes" },
   // Depth Charge: a mine on one hex, in everyone's way and sight, until the fight is over (`lasts`), `most` of them a
   // maker. Whoever is moved into it by force sets it off: every foe of its maker's beside it saves against `damage`.
@@ -680,7 +685,7 @@ export const TACTICS: Record<string, Tactic> = {
   throw_pike: shot(4, { cooldown: 3, scales: [growsWith("damage", "str")], effects: [{ kind: "pull", hexes: 2 }] }),
   endure: { ...guard(), cooldown: 3, scales: [growsWith("shieldAllies.shield", "vit")], effects: [{ kind: "shieldAllies", range: ENDURE.range, shield: ENDURE.shield }] },
   overwhelm: melee({ cost: 1, cooldown: 3, effects: [{ kind: "overwhelm", hexes: OVERWHELM.hexes, stun: OVERWHELM.stun, byLanding: { weak: OVERWHELM.weak, crit: OVERWHELM.crit } }] }),
-  fortify: spell(5, { shape: "blast", radius: 0, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
+  fortify: spell(5, { shape: "placed", places: FORTIFY.hexes, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
   depth_charge: spell(5, { shape: "blast", radius: 0, cooldown: 2, scales: [growsWith("damage", "str")], effects: [{ kind: "weather", weather: "mine" }] }),
   bulwark_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), growsWith("brace.shield", "vit")], effects: [{ kind: "brace", shield: BULWARK.shield }, { kind: "bulwark", perShield: BULWARK.perShield, upTo: BULWARK.upTo }] }),
   taunt: { ...guard(), cost: 2, cooldown: 4, effects: [{ kind: "taunt", range: TAUNT.range, rounds: TAUNT.rounds }] },

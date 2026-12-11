@@ -3,7 +3,7 @@
 // and keeps its hexes under water; Trade Winds speed the caster's side and
 // slow the other; a Coral Field cuts and slows the other side, and lets the
 // caster's walk through untouched; a Snowstorm hurts the other side, saved
-// against, and may leave it Frozen; a wall (Fortify) stands on its hexes, and
+// against, and may leave it Frozen; a wall (Stone Wall) stands on its hexes, and
 // nobody passes it (geometry.ts blockerAt). What is laid on the ground (surfaces.ts) is the ground's
 // business; weather hangs over it, and puts water down where it rains.
 //
@@ -31,21 +31,11 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   wind: { name: "Trade Winds", blurb: "The caster's side is Hasted in it, the other side Slowed.", color: "#d9f2e6" },
   coral: { name: "Coral Field", blurb: "Harmless to the caster's side. The other side is cut and Slowed, once a turn, as each starts a turn in it or walks into it.", color: "#ff7f6e" },
   snow: { name: "Snowstorm", blurb: "Harmless to the caster's side. The other side saves against ice damage, once a turn, as each starts a turn in it or walks into it, and one that fails may be Frozen.", color: "#eef7ff" },
-  wall: { name: "Fortification", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${FORTIFY.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
+  wall: { name: "Stone Wall", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${FORTIFY.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
   anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
   mine: { name: "Depth Charge", blurb: "A mine. Nobody walks onto it, leaps over it or sees through it. Anyone moved into it by force sets it off, and every one of the other side beside it saves against the blast. It lasts until the fight is over.", color: "#7d8a96" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
-
-/**
- * The hexes a wall (Fortify) raised on `at` stands on: that hex and the two beside it that are as far from `from` (the
- * user's hex) as it is, so it stands broadside on to them. A hex nobody could stand on (rock, a chest, somebody already there) is left out.
- */
-export function wallHexes(state: Pick<ZoneState, "map" | "units" | "weather">, from: HexPos, at: HexPos): HexPos[] {
-  const i = HEX_DIRS.indexOf(directionToward(from, at));
-  const wings = [HEX_DIRS[(i + 2) % 6], HEX_DIRS[(i + 4) % 6]].slice(0, FORTIFY.hexes - 1).map((d) => ({ q: at.q + d.q, r: at.r + d.r }));
-  return [at, ...wings].filter((p) => !!tileAt(state.map, p) && !solid(tileAt(state.map, p)) && !blockerAt(state, p) && !unitAt(state as ZoneState, p));
-}
 
 /**
  * `n` hexes in a clump about the one aimed at. Aimed at a spot in it (`lean`, as a hero aims with the pointer): the `n`

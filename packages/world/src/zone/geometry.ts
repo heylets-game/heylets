@@ -277,7 +277,7 @@ function seeAlong(map: WorldMap, blocked: Set<string>, hilly: boolean, from: Hex
 }
 
 /**
- * `sees`, for one of `side`: a weather that blinds (WeatherRule `blinds`) blocks the view as rock does: a wall (Fortify)
+ * `sees`, for one of `side`: a weather that blinds (WeatherRule `blinds`) blocks the view as rock does: a wall (Stone Wall)
  * raised by the other side, which their own side sees over, or a mine (Depth Charge), which nobody sees through.
  */
 export function seesFor(state: Pick<ZoneState, "map" | "weather">, side: Side, from: HexPos, to: HexPos): boolean {
@@ -418,7 +418,7 @@ export const courseShare = (course: Course | undefined, from: HexPos, to: HexPos
 /** A chest, strongbox or hoard stands on this hex (it is opened from beside it). */
 export const chestAt = (state: Pick<ZoneState, "map">, pos: HexPos): boolean => state.map.pois.some((p) => p.kind === "cache" && p.pos.q === pos.q && p.pos.r === pos.r);
 
-/** The weather nobody passes (WeatherRule `blocks`: a wall raised by Fortify, a Depth Charge's mine) standing on this hex, if one is. */
+/** The weather nobody passes (WeatherRule `blocks`: a wall raised by Stone Wall, a Depth Charge's mine) standing on this hex, if one is. */
 export const wallAt = (state: { weather?: Weather[] }, pos: HexPos): Weather | undefined =>
   state.weather?.find((w) => weatherRule(w.kind).blocks && w.hexes.some((p) => p.q === pos.q && p.r === pos.r));
 

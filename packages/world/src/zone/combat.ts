@@ -27,7 +27,7 @@ import { seenByHeroes } from "./light";
 import { HINDERING, harms, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
 import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type Throwable, type Unit, type UnitCondition, type ZoneState } from "./types";
-import { burst, clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes, wallHexes } from "./weather";
+import { burst, clusterHexes, enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes } from "./weather";
 import { callKin, summonCall, summonSpots } from "./summon";
 import { endForm, formOf } from "./forms";
 import { layCurse, drown } from "./drowning";
@@ -41,6 +41,8 @@ export interface Aim {
   at?: HexPos;
   /** Where in `at` it is aimed, for a shape that turns with the pointer (clusterHexes). */
   lean?: Lean;
+  /** The hexes laid one by one, in the order laid, for a `placed` shape (Stone Wall). */
+  hexes?: HexPos[];
 }
 
 // ---------- walking ----------
@@ -803,8 +805,9 @@ function shapeHexes(state: ZoneState, spread: Spread, from: HexPos, at: HexPos):
  * The hexes an ability covers, for one that takes a shape: what is lit up before it is used, and what it then hits.
  * `target`: the ally an ability that reaches round an ally (North Star) is used on. `lean`: where in `at` it is aimed (Aim).
  */
-export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: HexPos, target?: string, lean?: Lean): HexPos[] {
+export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: HexPos, target?: string, lean?: Lean, hexes?: readonly HexPos[]): HexPos[] {
   const tactic = tacticFor(unit, ability);
+  if (tactic.shape === "placed") return [...(hexes ?? [])];
   if (effectOf(tactic, "starStrike")) return at ? constellationHexes(state, unit, at) : [];
   if (effectOf(tactic, "newMoon")) return litFoes(state, unit).map((u) => u.pos);
   if (effectOf(tactic, "northStar")) {
@@ -812,7 +815,6 @@ export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: 
     return ally ? [ally.pos, ...hexNeighbors(ally.pos, state.map.grid)] : [];
   }
   if (effectOf(tactic, "weather")?.weather === "rain") return at ? rainHexes(state, unit.pos, at, lean) : [];
-  if (effectOf(tactic, "weather")?.weather === "wall") return at && !sameHex(at, unit.pos) ? wallHexes(state, unit.pos, at) : [];
   return spreadOn(state, aimSpread(tactic), unit.pos, at, lean) ?? [];
 }
 
@@ -974,11 +976,28 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex for the star.";
     return inReach(aim.at) ?? (constellationLinks(state, unit, aim.at).length > 0 ? null : `No ally of yours is within ${CONSTELLATION.link} hexes of the star, in clear sight, to link to.`);
   }
+  // Hexes laid one at a time (Stone Wall): one to `places` of them, each in reach, each touching one laid before it.
+  if (tactic.shape === "placed") {
+    const hexes = aim.hexes ?? [];
+    if (hexes.length === 0) return "Pick a hex.";
+    if (hexes.length > (tactic.places ?? 1)) return `Only ${tactic.places ?? 1} hexes.`;
+    const blocks = !!effectOf(tactic, "weather") && weatherRule(effectOf(tactic, "weather")!.weather).blocks;
+    for (const [i, p] of hexes.entries()) {
+      if (!tileAt(state.map, p)) return "Pick a hex.";
+      if (hexes.slice(0, i).some((q) => sameHex(q, p))) return "That hex is picked already.";
+      if (i > 0 && !hexes.slice(0, i).some((q) => hexDistance(q, p) === 1)) return "Each hex has to touch one picked before it.";
+      // What nobody passes goes on open ground nobody is on, as a blast's does below.
+      if (blocks && (sameHex(p, unit.pos) || !standable(state, p) || state.units.some((u) => covers(u, p)))) return "There is no room for that there.";
+      const far = inReach(p);
+      if (far) return far;
+    }
+    return null;
+  }
   if (tactic.shape === "blast") {
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex.";
     // What nobody passes (a wall, a mine: WeatherRule `blocks`) goes on open ground: the hex aimed at has to be one somebody could stand on, and nobody is on.
     const raised = effectOf(tactic, "weather")?.weather;
-    if (raised && weatherRule(raised).blocks && (sameHex(aim.at, unit.pos) || !standable(state, aim.at) || state.units.some((u) => covers(u, aim.at!)))) return raised === "wall" ? "There is no room to raise a wall there." : "There is no room for that there.";
+    if (raised && weatherRule(raised).blocks && (sameHex(aim.at, unit.pos) || !standable(state, aim.at) || state.units.some((u) => covers(u, aim.at!)))) return "There is no room for that there.";
     return inReach(aim.at);
   }
   if (tactic.shape === "line" || tactic.shape === "cone") return aim.at && !sameHex(aim.at, unit.pos) ? null : "Pick a direction.";
@@ -1412,7 +1431,7 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const target = aim.target ? unitById(state, aim.target) : undefined;
   const crate = aim.target && !target ? crateById(state, aim.target) : undefined;
   // Aimed at a crate, a chain goes no further: there is nothing in one to jump from.
-  useAbility(ctx, unit, heroSpec(unit, ability, !!crate), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean });
+  useAbility(ctx, unit, heroSpec(unit, ability, !!crate), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean, hexes: aim.hexes });
 }
 
 /**
@@ -1908,7 +1927,7 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
 }
 
 /** What `user` uses does to whoever and wherever it reaches (useAbility). True if it landed: what its user is left once it has (`self`) waits on that. */
-function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at, lean }: UseAim, wasUnseen: boolean): boolean {
+function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at, lean, hexes: laid }: UseAim, wasUnseen: boolean): boolean {
   const { state } = ctx;
   const { reach } = spec;
   // Fettered by it, on a failed save against what it leaves (`tether`).
@@ -2009,8 +2028,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
           ? at ? rainHexes(state, user.pos, at, lean) : []
           : reach.spread === "stars"
             ? at ? constellationHexes(state, user, at) : []
-          : reach.spread === "wall"
-            ? at && !sameHex(at, user.pos) ? wallHexes(state, user.pos, at) : []
+          : reach.spread === "placed"
+            ? [...(laid ?? [])]
             : (spreadOn(state, reach.spread, user.pos, at, lean) ?? []);
       const keys = new Set(hexes.map(posKey));
       for (const e of spec.effects) {
