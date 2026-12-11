@@ -144,23 +144,23 @@ describe("a party on a map", () => {
     const ws = await connect(code, "ann", ["ann2"]);
     await connect(code, "bo");
     await send(ws, { type: "dev", dev: { op: "ai", off: true } });
-    await send(ws, { type: "dev", dev: { op: "kit", unit: "ann", classId: "rogue", weapon: "gutting_knives", level: 1, abilities: ["contraband"] } });
+    await send(ws, { type: "dev", dev: { op: "kit", unit: "ann", classId: "rogue", weapon: "gutting_knives", level: 1, abilities: ["contraband_firebomb"] } });
     await send(ws, { type: "dev", dev: { op: "start_fight" } });
     await send(ws, { type: "dev", dev: { op: "set_turn", unit: "ann" } });
     const ann = () => ws.state.units.find((u) => u.id === "ann")!;
-    const price = goldPrice(ann(), "contraband");
+    const price = goldPrice(ann(), "contraband_firebomb");
     expect(price).toBeGreaterThan(5);
     const smuggled = () => ann().conditions.some((c) => c.kind === "smuggled_fire");
 
     purse("ann", 5);
     purse("ann2", price - 6);
     purse("bo", 500);
-    await send(ws, { type: "use", unit: "ann", ability: "contraband", target: "ann" });
+    await send(ws, { type: "use", unit: "ann", ability: "contraband_firebomb", target: "ann" });
     expect(ws.errors.at(-1)).toBe(`That costs ${price} gold, and you have ${price - 1}.`);
-    expect([smuggled(), ann().cooldowns.contraband ?? 0, purse("ann"), purse("ann2"), purse("bo")]).toEqual([false, 0, 5, price - 6, 500]);
+    expect([smuggled(), ann().cooldowns.contraband_firebomb ?? 0, purse("ann"), purse("ann2"), purse("bo")]).toEqual([false, 0, 5, price - 6, 500]);
 
     purse("ann2", price);
-    await send(ws, { type: "use", unit: "ann", ability: "contraband", target: "ann" });
+    await send(ws, { type: "use", unit: "ann", ability: "contraband_firebomb", target: "ann" });
     expect([smuggled(), purse("ann"), purse("ann2"), purse("bo")]).toEqual([true, 0, 5, 500]);
   });
 

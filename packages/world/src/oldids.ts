@@ -41,6 +41,7 @@ export const RENAMED_IDS: Readonly<Record<string, string>> = {
   raise_guard: "against_the_waves",
   against_the_waves: "endure",
   fortify: "stone_wall",
+  contraband: "contraband_firebomb",
   // Enemies and what they do.
   alpha: "pack_leader",
   mauling_swipe: "rending_swipe",

@@ -720,7 +720,7 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(15, 6, 1, 1, p.accent);
   },
   /** Contraband: Fire Bomb: a crate with a bomb in it, its fuse already lit. */
-  "act-contraband": (p) => {
+  "act-contraband-firebomb": (p) => {
     spans(p, C.iron, [[3, 6, 10], [4, 5, 11], [5, 5, 11], [6, 5, 11]]);
     p.r(6, 4, 1, 1, C.steel);
     p.r(10, 2, 1, 1, C.bark);

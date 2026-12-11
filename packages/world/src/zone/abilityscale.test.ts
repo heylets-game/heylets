@@ -111,7 +111,7 @@ describe("how an ability grows", () => {
   });
 
   it("Contraband's price grows a share for each point of Dexterity and Agility, together", () => {
-    for (const [id, item] of [["contraband", "fire"], ["contraband_poison", "poison"], ["contraband_healing", "healing"]] as const) {
+    for (const [id, item] of [["contraband_firebomb", "fire"], ["contraband_poison", "poison"], ["contraband_healing", "healing"]] as const) {
       expect(tacticFor(hero({ dex: 0, agi: 0 }), id).price).toEqual({ gold: Math.floor(CONTRABAND_PRICE[item]!) });
       expect(tacticFor(hero({ dex: 50, agi: 50 }), id).price).toEqual({ gold: Math.floor(CONTRABAND_PRICE[item]! * (1 + CONTRABAND_GROWTH * 50)) });
     }
@@ -259,7 +259,7 @@ describe("how an ability grows", () => {
   it("every stat an ability grows with, for its line: what its scales read, a summon's, Contraband's bombs'", () => {
     expect(abilityStats("summon_sea_turtle")).toEqual(["wis", "vit"]);
     expect(abilityStats("summon_sunken_sailors")).toEqual(["int", "dex"]);
-    expect(abilityStats("contraband")).toEqual(expect.arrayContaining(["dex", "agi"]));
+    expect(abilityStats("contraband_firebomb")).toEqual(expect.arrayContaining(["dex", "agi"]));
     expect(abilityStats("recover")).toEqual(["vit", "wis"]);
     expect(abilityStats("sneak")).toEqual([]);
   });

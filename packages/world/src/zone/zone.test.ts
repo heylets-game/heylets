@@ -3943,7 +3943,7 @@ describe("a second save before an effect takes hold (Inflict resist)", () => {
 });
 
 describe("the Rogue's class abilities", () => {
-  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband", "contraband_poison", "contraband_healing", "bait_and_switch", "throwing_knife"];
+  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband_firebomb", "contraband_poison", "contraband_healing", "bait_and_switch", "throwing_knife"];
   /**
    * A Rogue (ann) with a crewmate (bo) beside her and another (cy) further off, in a fight with a dummy far down
    * row 6. Ann's turn. `edit` changes the board first.
@@ -4249,7 +4249,7 @@ describe("the Rogue's class abilities", () => {
   it("Contraband: an ally gets one fire bomb, thrown before any of their own, gone after 3 turns; the user none", () => {
     let { state } = party();
     unit(state, "ann").items.fire = 0;
-    state = must(state, use("contraband", { target: "bo" }));
+    state = must(state, use("contraband_firebomb", { target: "bo" }));
     expect(state.encounter!.budgets.ann.ap).toBeLessThanOrEqual(AP_TURN - BONUS_AP);
     expect(has(state, "ann", "smuggled_fire")).toBe(false);
     expect(unit(state, "bo").conditions.find((c) => c.kind === "smuggled_fire")?.amount).toBe(CONTRABAND.count);
@@ -4264,7 +4264,7 @@ describe("the Rogue's class abilities", () => {
     expect(has(state, "bo", "smuggled_fire")).toBe(false);
     // Not thrown, it is gone after the 3 turns that follow.
     let later = party().state;
-    later = must(later, use("contraband", { target: "ann" }));
+    later = must(later, use("contraband_firebomb", { target: "ann" }));
     for (let turn = 1; turn <= 3; turn++) later = nextTurn(later);
     expect(has(later, "ann", "smuggled_fire")).toBe(true);
     later = nextTurn(later);
@@ -4273,18 +4273,18 @@ describe("the Rogue's class abilities", () => {
 
   it("Contraband: whoever uses it owes its price, not who it goes to; a stand-in owes nothing", () => {
     const { state } = party();
-    const gold = tacticFor(unit(state, "ann"), "contraband").price!.gold;
-    const s = step(state, use("contraband", { target: "bo" }));
+    const gold = tacticFor(unit(state, "ann"), "contraband_firebomb").price!.gold;
+    const s = step(state, use("contraband_firebomb", { target: "bo" }));
     expect(s.owed).toEqual({ heroId: "ann", gold });
     expect(s.events).toContainEqual({ t: "paid", id: "ann", gold });
     unit(state, "ann").controller = "ann";
-    expect(step(state, use("contraband", { target: "bo" })).owed).toBeUndefined();
+    expect(step(state, use("contraband_firebomb", { target: "bo" })).owed).toBeUndefined();
   });
 
   it("Contraband: used on yourself, the one bomb is yours", () => {
     let { state } = party();
     unit(state, "ann").items.fire = 0;
-    state = must(state, use("contraband"));
+    state = must(state, use("contraband_firebomb"));
     expect(has(state, "bo", "smuggled_fire")).toBe(false);
     // Contraband takes 1 AP: plenty left to throw it.
     state.encounter!.budgets.ann.ap = AP_MAX;
@@ -4325,7 +4325,7 @@ describe("the Rogue's class abilities", () => {
     const rogue = party().state;
     const price = (id: string) => tacticFor(unit(rogue, "ann"), id).price!.gold;
     expect(price("contraband_poison")).toBeLessThan(price("contraband_healing"));
-    expect(price("contraband_healing")).toBeLessThan(price("contraband"));
+    expect(price("contraband_healing")).toBeLessThan(price("contraband_firebomb"));
   });
 
   it("throwing gives the Unseen away too", () => {

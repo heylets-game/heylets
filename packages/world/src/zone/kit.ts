@@ -623,7 +623,7 @@ export const TACTICS: Record<string, Tactic> = {
   bait_and_switch: { cost: 2, reach: "spell", range: SWITCH_RANGE, shape: "unit", cooldown: 3, effects: [{ kind: "swap", side: "own" }, { kind: "beside", side: "foe" }] },
   // As far as its user throws (`rangeIs`); a stack of Bleeding at the base tick, on a failed save.
   throwing_knife: shot(THROW_RANGE, { rangeIs: "throw", cooldown: 1, scales: [growsWith("damage", "dex")] }),
-  contraband: contraband("fire"),
+  contraband_firebomb: contraband("fire"),
   contraband_poison: contraband("poison"),
   contraband_healing: contraband("healing"),
   // Druid

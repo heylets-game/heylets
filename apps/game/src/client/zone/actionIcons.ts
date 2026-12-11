@@ -62,7 +62,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   sneak: icon("sneak", "#b8c4d6"),
   pickpocket: icon("pickpocket", "#ffd23f"),
   tactical_retreat: icon("retreat", "#ff6b6b"),
-  contraband: icon("contraband", "#ff8a3a"),
+  contraband_firebomb: icon("contraband-firebomb", "#ff8a3a"),
   contraband_poison: icon("contraband-poison", "#84cc16"),
   bait_and_switch: icon("switch", "#a78bfa"),
   throwing_knife: icon("throwing-knife", "#f87171"),
