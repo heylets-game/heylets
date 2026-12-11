@@ -32,9 +32,15 @@ export interface ZoneDevState {
   sea: "fair" | "overcast" | "rain" | "storm" | null;
   /**
    * Every voyage is over as soon as it is open: she is through her stretch at once (DevOp `through`), and where she was
-   * bound for, landfall is made there straight away (Voyage.tsx). This viewer's, remembered on this device (setSkipVoyages).
+   * bound for, landfall is made there straight away (Voyage.tsx). This viewer's, remembered on this device (setDevSwitch).
    */
   skipVoyages: boolean;
+  /**
+   * The logbook opened on a map lets the hero's class ability slots and passives be changed, as in the Harbor. A change
+   * reaches the map as the hero is read again (outside a fight, and not for a hero given a dev kit). This viewer's,
+   * remembered on this device (setDevSwitch).
+   */
+  slotsOnMap: boolean;
 }
 
 
@@ -60,7 +66,9 @@ export interface KitHero {
   abilities: string[];
 }
 
-const SKIP_KEY = "gq.dev.skipVoyages";
+/** The viewer's own switches, each remembered on this device under its key. */
+const SWITCH_KEYS = { skipVoyages: "gq.dev.skipVoyages", slotsOnMap: "gq.dev.slotsOnMap" } as const;
+type DevSwitch = keyof typeof SWITCH_KEYS;
 /** A switch of this viewer's, remembered on this device. */
 const recall = (key: string): boolean => {
   try {
@@ -78,7 +86,7 @@ const remember = (key: string, on: boolean) => {
   }
 };
 
-let state: ZoneDevState = { open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null, anywhere: false, sea: null, skipVoyages: recall(SKIP_KEY) };
+let state: ZoneDevState = { open: null, tool: null, heroes: [], flags: NO_FLAGS, picked: null, anywhere: false, sea: null, skipVoyages: recall(SWITCH_KEYS.skipVoyages), slotsOnMap: recall(SWITCH_KEYS.slotsOnMap) };
 const listeners = new Set<() => void>();
 
 export function setZoneDev(next: Partial<ZoneDevState>): void {
@@ -101,10 +109,10 @@ if (typeof window !== "undefined") {
   );
 }
 
-/** Turn skipping voyages on or off (ZoneDevState.skipVoyages), and remember it on this device. */
-export function setSkipVoyages(on: boolean): void {
-  remember(SKIP_KEY, on);
-  setZoneDev({ skipVoyages: on });
+/** Turn one of the viewer's own switches (SWITCH_KEYS) on or off, and remember it on this device. */
+export function setDevSwitch(name: DevSwitch, on: boolean): void {
+  remember(SWITCH_KEYS[name], on);
+  setZoneDev({ [name]: on });
 }
 
 export function useZoneDev(): ZoneDevState {

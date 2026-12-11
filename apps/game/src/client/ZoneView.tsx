@@ -716,7 +716,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const [tradeWith, setTradeWith] = useState<string | null>(null);
   /** The sea bag, open over the map. */
   const [bag, setBag] = useState(false);
-  /** The logbook, opened from the HUD or the bag: read-only for class abilities on a map (`onIsland`), but stat points can be spent. */
+  /** The logbook, opened from the HUD or the bag: read-only for class abilities on a map (`onIsland`) unless the dev toolbox opens them (slotsOnMap), but stat points can be spent. */
   const [book, setBook] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   /** Whoever the picture is showing act right now (an enemy mid-turn, while the server already waits on you). */
@@ -4154,7 +4154,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           }}
         />
       </div>
-      {book && me.character && <Logbook key={me.player.id} me={me} onIsland refresh={() => refresh().then(() => zone.resheet())} onClose={() => setBook(false)} />}
+      {book && me.character && <Logbook key={me.player.id} me={me} onIsland slotsLocked={!dev.slotsOnMap} refresh={() => refresh().then(() => zone.resheet())} onClose={() => setBook(false)} />}
       {me.character && <Trading me={me} partners={crew.filter((m) => m.id !== selfId)} withId={tradeWith} onWith={setTradeWith} refresh={refresh} nudge={zone.trades} />}
       {bag && !tradeWith && me.character && (
         <InventoryScreen

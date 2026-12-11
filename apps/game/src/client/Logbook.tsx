@@ -82,9 +82,11 @@ interface Props {
   onClose(): void;
   /** Opened away from the Harbor: the hero cannot be re-rolled or leave the crew from here, and the class ability slots stay as they are (stat points can still be spent). The maps open it so. */
   onIsland?: boolean;
+  /** The class ability slots and passives cannot be changed. Unless said, so on a map (`onIsland`) and not in the Harbor; the dev toolbox can open them on a map (ZoneDevState.slotsOnMap). */
+  slotsLocked?: boolean;
 }
 
-export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
+export function Logbook({ me, refresh, onClose, onIsland = false, slotsLocked = onIsland }: Props) {
   const c = me.character!;
   const { busy, error, act } = useAct(refresh);
   const [page, setPage] = useState<Page>("stats");
@@ -205,7 +207,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
               {pool.length > 0 && (
                 <>
                   <h3>Class abilities</h3>
-                  <p className="book-note">{onIsland ? "Your slots can only be changed in the Harbor." : <>Choose {ABILITY_SLOTS} from your class's abilities. They come with you on top of your weapon's skills. Change them in the Harbor.</>}</p>
+                  <p className="book-note">{slotsLocked ? "Your slots can only be changed in the Harbor." : <>Choose {ABILITY_SLOTS} from your class's abilities. They come with you on top of your weapon's skills. Change them in the Harbor.</>}</p>
                   <div className="book-slots">
                     {Array.from({ length: ABILITY_SLOTS }, (_, slot) => {
                       const id = slotted[slot];
@@ -213,9 +215,9 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
                       const idle = !!id && !equipped.includes(id);
                       const entry = id ? pool.find((e) => e.id === id) : undefined;
                       return (
-                        <button key={slot} className={`ability-slot ${pickSlot === slot ? "on" : ""} ${idle ? "idle" : ""}`} disabled={onIsland || busy} aria-pressed={pickSlot === slot} onClick={() => setPickSlot(pickSlot === slot ? null : slot)}>
+                        <button key={slot} className={`ability-slot ${pickSlot === slot ? "on" : ""} ${idle ? "idle" : ""}`} disabled={slotsLocked || busy} aria-pressed={pickSlot === slot} onClick={() => setPickSlot(pickSlot === slot ? null : slot)}>
                           <span className="book-skill-n">{slot + 1}</span>
-                          {id ? <strong>{label("ability", id)}</strong> : <strong className="ability-empty">{onIsland ? "Empty" : "Empty - Click to pick an ability"}{slotOpen && <i className="news-diamond" aria-label="an ability to put here" />}</strong>}
+                          {id ? <strong>{label("ability", id)}</strong> : <strong className="ability-empty">{slotsLocked ? "Empty" : "Empty - Click to pick an ability"}{slotOpen && <i className="news-diamond" aria-label="an ability to put here" />}</strong>}
                           {id && <small>{!idle ? blurb("ability", id) : entry ? `Opens at level ${entry.level}: does nothing until then.` : "No longer one of your class's abilities: does nothing."}</small>}
                         </button>
                       );
@@ -237,7 +239,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
                   )}
                 </>
               )}
-              <ClassPassives hero={c} onIsland={onIsland} busy={busy} pick={(slot, id) => act(() => api.setPassive(slot, id))} />
+              <ClassPassives hero={c} locked={slotsLocked} busy={busy} pick={(slot, id) => act(() => api.setPassive(slot, id))} />
               {cls?.passive && <div className="book-skill"><span className="book-skill-n">✦</span><div><strong>Passive</strong><small> always on</small><p>{cls.passive}</p></div></div>}
             </>
           )}
@@ -265,14 +267,14 @@ export function Logbook({ me, refresh, onClose, onIsland = false }: Props) {
  * The class passives: a row for each level they open at, with that level's options side by side and the one held
  * marked. Until a pick is made the first is held. Picked in the Harbor only; nothing shows for a class with none yet.
  */
-function ClassPassives({ hero: c, onIsland, busy, pick }: { hero: Hero; onIsland: boolean; busy: boolean; pick(slot: number, id: string): unknown }) {
+function ClassPassives({ hero: c, locked: slotsLocked, busy, pick }: { hero: Hero; locked: boolean; busy: boolean; pick(slot: number, id: string): unknown }) {
   const options = PASSIVE_LEVELS.map((_, slot) => passiveOptions(c.class_id, slot));
   if (options.every((o) => o.length === 0)) return null;
   const held = passiveSlotsOf(c.class_id, c.level, parsePassiveLoadout(c.passive_loadout));
   return (
     <>
       <h3>Class passives</h3>
-      <p className="book-note">{onIsland ? "Your passives can only be changed in the Harbor." : "At each of these levels you hold one of its passives. Swap between them in the Harbor."}</p>
+      <p className="book-note">{slotsLocked ? "Your passives can only be changed in the Harbor." : "At each of these levels you hold one of its passives. Swap between them in the Harbor."}</p>
       <div className="book-passives">
         {PASSIVE_LEVELS.map((level, slot) => {
           if (options[slot].length === 0) return null;
@@ -285,7 +287,7 @@ function ClassPassives({ hero: c, onIsland, busy, pick }: { hero: Hero; onIsland
                   const def = passiveDef(e.id);
                   const on = held[slot] === e.id;
                   return (
-                    <button key={e.id} className={`book-pool-item book-passive ${on ? "on" : ""}`} disabled={locked || onIsland || busy || on} aria-pressed={on} onClick={() => pick(slot, e.id)}>
+                    <button key={e.id} className={`book-pool-item book-passive ${on ? "on" : ""}`} disabled={locked || slotsLocked || busy || on} aria-pressed={on} onClick={() => pick(slot, e.id)}>
                       <strong>{def?.name ?? e.id}</strong>
                       <small>{def?.blurb}</small>
                     </button>

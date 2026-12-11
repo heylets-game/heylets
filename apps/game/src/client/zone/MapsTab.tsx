@@ -7,7 +7,8 @@
 // by hand (the combat sandbox: any hero or enemy in it, at any time),
 // and make any hero of yours on it (you, or a stand-in) any class, level and
 // weapon with any of the class's abilities. That last holds on that map,
-// through a reload, and leaves your own character as it is.
+// through a reload, and leaves your own character as it is. It can also let
+// the logbook change your heroes' class abilities and passives on a map.
 //
 // Making a map is a dev route (worker.ts, /api/dev/zone); everything done
 // to an open one is a dev action over its socket (zoneDev.ts), which the
@@ -17,7 +18,7 @@ import { useEffect, useState } from "react";
 import { SEA_TROUBLE, ABILITIES, ENEMY_DEV_MAX_TIER, KIT_MAX_LEVEL, MIN_ENEMY_TIER, MAX_MAP_TIER, MAX_PARTY, CLIMES, DEFAULT_ZONE_OPTIONS, ENEMIES, HERO_CLASSES, SITES, SITE_IDS, SURFACE_INFO, WEAPONS, poolFor, type SurfaceKind, type ZoneBiome, type ZoneSize } from "@heylets/world";
 import { api, PROFILE } from "../api";
 import { DevSection } from "../DevSection";
-import { setSkipVoyages, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
+import { setDevSwitch, setZoneDev, useZoneDev, type KitHero, type ZoneDevTool } from "./zoneDev";
 import { setWaterSmooth, waterSmooth } from "../render/water";
 
 const SIZES: ZoneSize[] = ["small", "medium", "large"];
@@ -243,12 +244,15 @@ export function MapsTab() {
           </div>
           {dev.heroes.map((h) => <HeroKit key={h.id} hero={h} send={send} />)}
           <p className="muted">A second player: open <a href={link} target="_blank" rel="noreferrer">this link</a> in another window. Stand-ins are yours to play on their turns.</p>
+          <div className="dev-row">
+            <label title="The logbook opened on a map lets your heroes' class abilities and passives be changed, as in the Harbor. A change shows on the map once you are out of any fight; not for a hero given a kit here. Yours alone, remembered on this device."><input type="checkbox" checked={dev.slotsOnMap} onChange={(e) => setDevSwitch("slotsOnMap", e.target.checked)} /> Change abilities and passives in the logbook on a map</label>
+          </div>
           </DevSection>
         </>
       )}
       <DevSection id="maps.voyage" title="Voyages and the ship">
         <div className="dev-row">
-          <label title="Every voyage is over as soon as it opens: she is through at once, and lands you straight on the island she was bound for. Yours alone, remembered on this device."><input type="checkbox" checked={dev.skipVoyages} onChange={(e) => setSkipVoyages(e.target.checked)} /> Skip voyages (straight to the island)</label>
+          <label title="Every voyage is over as soon as it opens: she is through at once, and lands you straight on the island she was bound for. Yours alone, remembered on this device."><input type="checkbox" checked={dev.skipVoyages} onChange={(e) => setDevSwitch("skipVoyages", e.target.checked)} /> Skip voyages (straight to the island)</label>
         </div>
         {dev.open && send ? (
           <>
