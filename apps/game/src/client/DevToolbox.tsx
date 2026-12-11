@@ -82,17 +82,21 @@ const remember = (key: string, value: string | null) => {
 };
 
 /**
- * The camera's column of buttons on the right edge of the map on screen (render/WorldRenderer.ts builds it, outside
- * React), so the spanner can sit at its foot. Null on a screen with no map. A window's view in a hut is drawn by a
- * renderer of its own, with a column nobody sees, so only one that is laid out counts.
+ * The camera's column of buttons on the map on screen (render/WorldRenderer.ts builds it, outside React), so the
+ * spanner can sit in it. `column` is null on a screen with no map, and on a desktop, where the column is hidden
+ * (render/camera.css): a window's view in a hut is drawn by a renderer of its own, with a column nobody sees, so only
+ * one that is laid out counts. `onMap` says a map is up all the same, for the spanner to go to the top-left corner.
  */
-function useCameraColumn(): HTMLElement | null {
+function useCameraColumn(): { column: HTMLElement | null; onMap: boolean } {
   const [column, setColumn] = useState<HTMLElement | null>(null);
+  const [onMap, setOnMap] = useState(false);
   useEffect(() => {
     const find = () => {
-      const shown = [...document.querySelectorAll<HTMLElement>(".camera-rotate")].filter((el) => el.getClientRects().length > 0);
+      const all = [...document.querySelectorAll<HTMLElement>(".camera-rotate")];
+      const shown = all.filter((el) => el.getClientRects().length > 0);
       const next = shown[shown.length - 1] ?? null;
       setColumn((prev) => (prev === next ? prev : next));
+      setOnMap(all.length > 0);
     };
     find();
     // Looked for again once a frame at most, however much of the page changes in it.
@@ -106,7 +110,7 @@ function useCameraColumn(): HTMLElement | null {
       cancelAnimationFrame(frame);
     };
   }, []);
-  return column;
+  return { column, onMap };
 }
 
 /** The bottom bar and the turn bar over it: the toolbox stays to the left of both. */
@@ -141,7 +145,7 @@ function useDockWidth(): number | null {
 }
 
 export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }) {
-  const column = useCameraColumn();
+  const { column, onMap } = useCameraColumn();
   const [open, setOpen] = useState(() => recall(OPEN_KEY) === "1");
   // (Gold, Sky & sound and Figures had tabs of their own once: they are on Items and Audio/visual now.)
   const [tab, setTab] = useState<Tab>(() => TABS.find(([id]) => id === (FORMER_TABS[recall(TAB_KEY) ?? ""] ?? recall(TAB_KEY)))?.[0] ?? "av");
@@ -182,7 +186,7 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
     setTab(id);
   };
   const spanner = (
-    <button type="button" className={`dev-corner ${column ? "in-column" : ""} ${open ? "selected" : ""}`} title="Dev toolbox (T)" aria-label="Dev toolbox" aria-keyshortcuts="T" aria-pressed={open} onClick={() => show(!open)}>
+    <button type="button" className={`dev-corner ${column ? "in-column" : onMap ? "on-map" : ""} ${open ? "selected" : ""}`} title="Dev toolbox (T)" aria-label="Dev toolbox" aria-keyshortcuts="T" aria-pressed={open} onClick={() => show(!open)}>
       <PixelIcon rows={WRENCH} size={column ? 18 : 14} />
     </button>
   );
