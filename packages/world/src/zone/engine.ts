@@ -369,8 +369,9 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
 export const inWater = (state: ZoneState, unit: Unit): boolean => span(unit).some((p) => state.surfaces[posKey(p)]?.kind === "water");
 
 /**
- * Heals that come again as a unit's turn starts (or a round passes out of a fight): Aqueous Regeneration, more for one
- * standing in water, and Rejuvenate's second heal, its range rolled again with the bonus the first one had.
+ * What comes again as a unit's turn starts (or a round passes out of a fight): Aqueous Regeneration's regeneration
+ * (regenerate: not a heal), more for one standing in water, and Rejuvenate's second heal, its range rolled again with
+ * the bonus the first one had.
  */
 export function regrow(ctx: Ctx, unit: Unit): void {
   if (unit.down) return;
@@ -379,7 +380,7 @@ export function regrow(ctx: Ctx, unit: Unit): void {
     const water = inWater(ctx.state, unit) ? AQUEOUS.water : 0;
     // The heal it was laid on with, as the Druid grew it then (combat.ts useSupport): its range made from it, rolled afresh.
     const rolled = rollShown(ctx.rng, rangeFor(regen.amount ?? 0), water, false, water ? [{ name: "In water", n: water }] : []);
-    heal(ctx, unit, rolled.total, { actor: null, what: "aqueous_regeneration", dice: rolled, ...(regen.by ? { over: regen.by } : {}) });
+    regenerate(ctx, unit, rolled.total, { by: regen.by ?? null, what: "aqueous_regeneration", dice: rolled });
   }
   const again = unit.conditions.find((c) => c.kind === "rejuvenating");
   if (again && unit.hp < unit.maxHp) {

@@ -26,7 +26,7 @@ export type Side = "hero" | "enemy";
 /**
  * What can be on a unit: the old fights' effects, three the tiles bring, the auras a hero can carry (kit.ts AURAS),
  * what the Rogue's tricks leave: Unseen (Sneak), and something smuggled into the pack for a few turns (Contraband: Smuggled);
- * the Druid's: a heal that comes again each turn (Aqueous Regeneration), and a shell of coral (Coral Armor);
+ * the Druid's: regeneration each turn (Aqueous Regeneration), and a shell of coral (Coral Armor);
  * the Bard's: a shanty sung (song.ts), Inspired (from joining one, or Lead by Example: the next roll to hit has advantage),
  * and Spurred (Go for it!: AP more as its next turn starts, `amount` of them);
  * and the Sage's (stars.ts): Guiding Light on an enemy (whoever attacks it has advantage), North Star on an ally (their blows

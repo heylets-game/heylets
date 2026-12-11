@@ -4441,14 +4441,14 @@ describe("the Druid's class abilities", () => {
     expect(cuts(events, bandit.id)).toBe(0);
   });
 
-  it("Aqueous Regeneration: a Bonus action that heals now and at the start of each of the ally's next 3 turns, then stops", () => {
+  it("Aqueous Regeneration: a Bonus action that heals now, and the ally regenerates at the start of each of their next 3 turns, then stops", () => {
     let { state } = party();
     unit(state, "bo").hp = 1;
     const events: ZoneEvent[] = [];
     state = must(state, use("aqueous_regeneration", { target: "bo" }), events);
     expect(events.filter((e) => e.t === "heal" && e.target === "bo")).toHaveLength(1);
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
-    const ticks = (evs: ZoneEvent[]) => evs.filter((e) => e.t === "heal" && e.target === "bo" && e.what === "aqueous_regeneration" && e.actor === null).length;
+    const ticks = (evs: ZoneEvent[]) => evs.filter((e) => e.t === "heal" && e.target === "bo" && e.what === "aqueous_regeneration" && !!e.regen).length;
     for (let turn = 1; turn <= 3; turn++) {
       unit(state, "bo").hp = 1;
       const seen: ZoneEvent[] = [];
@@ -4462,7 +4462,7 @@ describe("the Druid's class abilities", () => {
     expect(has(state, "bo", "regenerating")).toBe(false);
   });
 
-  it("Aqueous Regeneration: each heal that comes again is the first heal over, as the Druid grew it", () => {
+  it("Aqueous Regeneration: each regeneration is the first heal over, as the Druid grew it", () => {
     let { state } = party();
     unit(state, "bo").hp = 1;
     const events: ZoneEvent[] = [];
@@ -4475,7 +4475,7 @@ describe("the Druid's class abilities", () => {
       unit(state, "bo").hp = 1;
       const seen: ZoneEvent[] = [];
       state = nextTurn(state, seen);
-      const tick = seen.find((e) => e.t === "heal" && e.target === "bo" && e.what === "aqueous_regeneration" && e.actor === null);
+      const tick = seen.find((e) => e.t === "heal" && e.target === "bo" && e.what === "aqueous_regeneration" && !!e.regen);
       expect(tick?.t === "heal" && tick.amount, `turn ${turn}`).toBeGreaterThanOrEqual(dice.min);
       expect(tick?.t === "heal" && tick.amount, `turn ${turn}`).toBeLessThanOrEqual(dice.max);
     }
