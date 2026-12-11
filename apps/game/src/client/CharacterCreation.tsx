@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CREATION_FREE_POINTS, STARTING_STATS } from "@heylets/core";
-import { DEFAULT_APPEARANCE, HERO_CLASSES, RARITY_COLOR, STAT_BLURB, STAT_KEYS, STAT_LABEL, WEAPON_ICON, statPct, type Appearance } from "@heylets/world";
+import { DEFAULT_APPEARANCE, HERO_CLASSES, RARITY_COLOR, STAT_BLURB, STAT_KEYS, STAT_LABEL, WEAPON_ICON, type Appearance } from "@heylets/world";
 import { api, type Character, type StatKey } from "./api";
 import { Icon } from "./items";
 import { blurb, label } from "./labels";
@@ -74,7 +74,6 @@ function StatBar({ stat, value, base, onAdd, onTake }: { stat: StatKey; value: n
         <span className={`statbar-delta ${delta > 0 ? "good" : "muted"}`} aria-live="polite">{delta > 0 ? `+${delta}` : ""}</span>
         <button type="button" className="statbar-step" disabled={!onAdd} onClick={onAdd} aria-label={`Put a point in ${STAT_LABEL[stat]}`}>+</button>
       </span>
-      <span className="statbar-pct muted">{statPct(value)}%</span>
       <span className="statbar-blurb" id={`${id}-blurb`}>{STAT_BLURB[stat]}</span>
     </div>
   );

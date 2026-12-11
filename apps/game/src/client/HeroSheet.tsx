@@ -21,7 +21,6 @@ import {
   outfitOf,
   pubItem,
   statBonusText,
-  statPct,
   atMaxLevel,
   xpToNext,
   type ItemDef,
@@ -280,7 +279,6 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
               <span>{STAT_LABEL[k]}</span>
               <strong>{total(k)}</strong>
               <span className={hero.bonus[k] ? "good" : "muted"}>{hero.bonus[k] ? `(${hero.base[k]} +${hero.bonus[k]})` : ""}</span>
-              <span className="muted">{statPct(total(k))}%</span>
             </div>
           ))}
         </div>
