@@ -80,6 +80,9 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "new_moon", level: 1 },
     { id: "chart_a_course", level: 1 },
     { id: "north_star", level: 1 },
+    { id: "star_cluster", level: 1 },
+    { id: "great_comet", level: 1 },
+    { id: "motes_of_light", level: 1 },
   ],
   warden: [
     { id: "endure", level: 1 },

@@ -69,7 +69,15 @@ export type Reach =
    * fight, itself too; or (`all`) both, which an ability must say it does (decision R6: none does yet). With no
    * `spread`, the hex aimed at alone.
    */
-  | { kind: "spread"; spread?: Spread; catches: "foes" | "own" | "all"; /** How far off the hex aimed at may be (an enemy's; a hero's is its Tactic's). */ range?: number }
+  | {
+      kind: "spread";
+      spread?: Spread;
+      catches: "foes" | "own" | "all";
+      /** How far off the hex aimed at may be (an enemy's; a hero's is its Tactic's). */
+      range?: number;
+      /** On the hexes its user picked one by one (the aim's `hexes`: Star Cluster), in place of a `spread` round one hex. */
+      picked?: true;
+    }
   /**
    * Hexes alone (`spread`, a rain's: weather.ts rainHexes, those its user laid one by one: `placed`, the aim's
    * `hexes`, or a constellation's: stars.ts constellationHexes), landing on nobody: what it does is laid on them, or on
@@ -146,7 +154,7 @@ export type Effect =
   /** Ground left where it lands: every hex of a spread, or where a blow that gets through struck (and, `underUser`, under its user too). */
   /** `aroundUser`: over an area, laid on its user's hex and every hex within that many of it, in place of the area (Low Tide). */
   | { kind: "ground"; surface: SurfaceKind; rounds: number; underUser?: boolean; aroundUser?: number }
-  /** Water where a blow that gets through struck freezes (surfaces.ts chill). */
+  /** Water freezes where a blow that gets through struck, or over every hex of a spread (surfaces.ts chill: Great Comet). */
   | { kind: "chill" }
   /**
    * Pushed `hexes` straight away from its user once it has landed (`save`: unless they save), `critFail` on a save
@@ -241,6 +249,11 @@ export type Effect =
   /** `ap` more AP as the next turn of the one it is for starts (AP_MAX at most, as ever): Spurred (Go for it!). */
   | { kind: "spur"; ap: number }
   /**
+   * Motes of Light: `uses` of them on the one it is for and on its user, in place of any they have left. Each is spent
+   * on the first foe an ability of its bearer's damages, `damage` more to that one (engine.ts BLOW_BONUSES).
+   */
+  | { kind: "motes"; uses: number; damage: number }
+  /**
    * The one it is for is changed into `form` (kit.ts FORMS) for `rounds` of their turns: `hp` of its own that blows take
    * first, Defence `defence` in place of their own and `saves` more on saves, and the form's abilities in place of their
    * own (forms.ts takeForm).
@@ -293,7 +306,7 @@ export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
   "push", "launch", "pull", "steal", "inspire", "laugh", "curse", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
-  "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "spur",
+  "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "spur", "motes",
   "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
   "self", "stride",
 ];
@@ -340,7 +353,8 @@ const DONE_BY_USER: readonly Effect["kind"][] = ["callAlly", "chart", "newMoon"]
  * its reach is worked out from it here.
  */
 export function reachOfTactic(t: Tactic): Reach {
-  if (t.shape === "placed") return { kind: "hexes", spread: "placed" };
+  // Foes picked one by one (Star Cluster): each saves, as in any area; hexes laid one by one (Stone Wall): laid on.
+  if (t.shape === "placed") return t.picks === "foes" ? { kind: "spread", catches: "foes", picked: true } : { kind: "hexes", spread: "placed" };
   const weather = effectOf(t, "weather")?.weather;
   if (weather) return { kind: "hexes", spread: weather === "rain" ? "rain" : aimSpread(t) };
   if (effectOf(t, "starStrike")) return { kind: "hexes", spread: "stars" };

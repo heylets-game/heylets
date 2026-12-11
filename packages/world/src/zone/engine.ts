@@ -63,6 +63,8 @@ export interface Ctx {
   /** AP spent in this step, by whom, and where among its events (the action or turn it went on began): for the combat metrics. */
   spent?: ApSpent[];
   /** Piper's Call: the abilities (`<unit id>:<ability>`) that have already given someone a stack of Inspired this action. */
+  /** BLOW_BONUSES: the ones (`<kind>:<unit id>:<ability>`) already spent on a foe this action. */
+  boosted?: Set<string>;
   piped?: Set<string>;
   /** Reactions that go off once each use of an ability (TraitReaction `once: "ability"`) and have this action: `<unit id>:<source>:<ability>`. */
   reacted?: Set<string>;
@@ -714,6 +716,7 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   // What the gear of the one who dealt it (or of their side) makes it: a share more each (passiveShares).
   const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.what) : [];
   const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
+  if (by && by.side !== target.side && !opts.splash && amount > 0 && ABILITIES[opts.what]) more.push(...blowBonuses(ctx, by, opts.what));
   // Frozen: a share more of whatever hits it, from anyone.
   const frozen = has(target, "frozen") ? Math.floor((amount * FROZEN_MORE_PCT) / 100 + 1e-9) : 0;
   if (frozen > 0) more.push({ name: CONDITION_INFO.frozen.name, n: frozen });
@@ -1251,7 +1254,28 @@ export function spendLuck(ctx: Ctx, unit: Unit): void {
  * spent by blows. What each has left is its `amount`, shown as stacks, never as turns (usesLeft). All but Lucky go when
  * the fight does, as every condition does (leaveFight: zone.ts settle, and flee for one who gets away).
  */
-export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood", "mighty", "resolute"]);
+export const UNTIMED: ReadonlySet<string> = new Set(["lucky", "bolstered", "frenzied", "fumbling", "inspired", "heartwood", "mighty", "resolute", "motes"]);
+
+/**
+ * Untimed conditions (UNTIMED) that add their `carried.damage` to the first foe one of their bearer's abilities hurts,
+ * a use spent on it, once a use of the ability however many it hurts (Motes of Light). Unlike a spur (SPURS), nothing
+ * is spent by an ability that hurts nobody. Only abilities count: Burning, the ground and the weather spend none.
+ */
+export const BLOW_BONUSES: readonly Condition[] = ["motes"];
+
+/** What `by`'s BLOW_BONUSES add to this blow of `what`'s, each spent on it, if this use of `what` has not had them yet. */
+function blowBonuses(ctx: Ctx, by: Unit, what: string): RollMod[] {
+  const out: RollMod[] = [];
+  for (const kind of BLOW_BONUSES) {
+    const held = by.conditions.find((c) => c.kind === kind);
+    const key = `${kind}:${by.id}:${what}`;
+    if (!held || usesLeft(held) <= 0 || ctx.boosted?.has(key)) continue;
+    (ctx.boosted ??= new Set()).add(key);
+    out.push({ name: CONDITION_INFO[kind].name, n: held.carried?.damage ?? 0 });
+    spendUse(ctx, by, kind);
+  }
+  return out.filter((m) => m.n > 0);
+}
 
 /**
  * Roll a save against a difficulty and say so. `disadvantage`: it is made with disadvantage, for this reason (a short

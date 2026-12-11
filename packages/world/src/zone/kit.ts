@@ -77,6 +77,11 @@ export interface Tactic {
    * It goes off when the last is laid, or with fewer if its user says so (combat.ts placedWrong).
    */
   places?: number;
+  /**
+   * Placed: `foes` makes each hex one an enemy of its user's stands on, picked one at a time, apart or together, the
+   * ability landing on each as on everyone in an area (Star Cluster). Left out, they are ground it lays (Stone Wall).
+   */
+  picks?: "foes";
   /** Chain: how many more targets after the first. */
   jumps?: number;
   /**
@@ -418,6 +423,12 @@ export const GUIDING_LIGHT = { rounds: 3 };
 export const CONSTELLATION = { link: 4 };
 export const CHART = { range: 8, speed: 1, rounds: 4 };
 export const NORTH_STAR = { rounds: 3 };
+/** Star Cluster: up to `picks` enemies, each in range and in sight. */
+export const STAR_CLUSTER = { picks: 3 };
+/** Great Comet: a line `length` hexes long, from the Sage. */
+export const GREAT_COMET = { length: 6 };
+/** Motes of Light: `uses` motes each on the ally and the Sage, each spent for `damage` more (grown with the Sage's Wisdom). */
+export const MOTES = { uses: 3, damage: 3 };
 
 /**
  * The Warlock's (drowning.ts). Drowning is stacks on an enemy, for `rounds` of its turns, each stack laid on starting the count
@@ -691,6 +702,9 @@ export const TACTICS: Record<string, Tactic> = {
   new_moon: { cost: 3, reach: "spell", range: 0, shape: "self", cooldown: 5, scales: [growsWith("damage", "wis", "int")], effects: [{ kind: "newMoon" }] },
   chart_a_course: { cost: 1, reach: "spell", range: CHART.range, shape: "blast", radius: 0, cooldown: 3, effects: [{ kind: "chart", rounds: CHART.rounds }] },
   north_star: mend(6, { cooldown: 4, scales: [growsWith("damage", "wis"), ...dotScales("northStar.tick", "burning", "wis", "int")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "northStar", rounds: NORTH_STAR.rounds, guide: GUIDING_LIGHT.rounds, tick: EFFECT_TICK.burning }] }),
+  star_cluster: spell(4, { shape: "placed", places: STAR_CLUSTER.picks, picks: "foes", lands: "save", cooldown: 3, scales: [growsWith("damage", "wis", "int", true)], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
+  great_comet: spell(GREAT_COMET.length, { shape: "line", length: GREAT_COMET.length, foesOnly: true, cooldown: 2, scales: [growsWith("damage", "wis", "int")], effects: [{ kind: "chill" }] }),
+  motes_of_light: mend(6, { cost: 1, cooldown: 4, others: true, scales: [growsWith("motes.damage", "wis")], effects: [{ kind: "motes", uses: MOTES.uses, damage: MOTES.damage }] }),
   // Warden
   // Warden class abilities
   sturdy_blow: melee({ scales: [growsWith("damage", "str"), growsWith("brace.shield", "vit")], effects: [{ kind: "brace", shield: STURDY.shield }] }),
@@ -826,6 +840,8 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   // Its stacks are the attacks it has left: they do not run down with the turns, only with the attacks (engine.ts SPURS).
   frenzied: { name: "Frenzied", blurb: "Driven on by a howl: each of its next attacks, one for each stack, has advantage, and every one that draws blood leaves a stack of Bleeding.", color: "#e0322b" },
   guiding_light: { name: "Guiding Light", blurb: "Lit up by a star: every attack against it has advantage.", color: "#fff3a8" },
+  // Its stacks are the motes left: they do not run down with the turns, only as its abilities hurt (engine.ts BLOW_BONUSES).
+  motes: { name: "Motes of Light", blurb: `Each of its next abilities to hurt an enemy, one for each mote, does ${MOTES.damage} more damage to the first it hurts. Gone when the fight ends.`, color: "#fff7c2" },
   north_star: { name: "North Star", blurb: "Every blow it lands sets the target Burning, one stack more if the blow would have set it Burning anyway.", color: "#ffd166" },
   taunted: { name: "Taunted", blurb: "Goaded: it attacks no one but the one who taunted it, and comes at them if it cannot reach them yet.", color: "#ff5a3c" },
   charted: { name: "Course Charted", blurb: `A mark on the map: it and its allies move ${CHART.speed} further each turn, on steps that bring them nearer the mark.`, color: "#ff4d4d" },
@@ -908,6 +924,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   // What it heals by is song.ts songHeal's, written out here: song.ts reads kit.ts, not the other way round.
   revitalizing_shanty: (c) =>
     `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: heals ${rangeText(rangeFor((c.carried?.heal ?? SHANTY.revitalizing.heal) + (c.surge ?? 0) * SHANTY.revitalizing.perJoin))} at the start of the Bard's next turn. Each who joins widens it a hex, heals ${rangeText(rangeFor(c.carried?.join ?? SHANTY.revitalizing.join))} at once, and adds ${SHANTY.revitalizing.perJoin} to the next heal.`,
+  motes: (c) => `${nextOf(c.amount ?? c.rounds, "ability", "abilities")} to hurt an enemy does ${c.carried?.damage ?? MOTES.damage} more damage to the first it hurts. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   spurred: (c) => `Its next turn starts with ${c.amount ?? GO_FOR_IT.ap} AP more (${AP_MAX} at most).`,
 };
 

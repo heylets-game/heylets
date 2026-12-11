@@ -275,7 +275,7 @@ function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
   if (tactic.shape === "burst") return `radius ${tactic.radius}`;
   if (tactic.reach === "melee") return tactic.shape === "adjacent" ? "melee, all round" : tactic.shape === "arc" ? ((tactic.length ?? 1) > 1 ? `melee, arc ${tactic.length} deep` : "melee, arc") : tactic.range > 1 ? `melee, reach ${tactic.range}` : "melee";
   const base = tactic.shape === "line" ? `line ${tactic.length}` : tactic.shape === "cone" ? `cone ${tactic.length}` : `range ${tactic.range}`;
-  const extra = tactic.shape === "placed" ? `, ${tactic.places} hexes` : weather === "rain" ? ", 3 hexes" : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? (tactic.radius ? `, blast ${tactic.radius}` : ", 1 hex") : "";
+  const extra = tactic.shape === "placed" ? (tactic.picks === "foes" ? `, up to ${tactic.places} enemies` : `, ${tactic.places} hexes`) : weather === "rain" ? ", 3 hexes" : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? (tactic.radius ? `, blast ${tactic.radius}` : ", 1 hex") : "";
   return base + extra;
 }
 
@@ -1351,7 +1351,21 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             });
             return;
           }
-          if (look.kind === "meteor" && aim) {
+          // Stars brought down on several picked one by one (Star Cluster): one on each, close behind each other.
+          if (look.kind === "meteor" && ev.hexes && ev.hexes.length > 0) {
+            const spots = ev.hexes.map((p) => point(p, 0.05));
+            cast(ev.id, ev.name, spots[0].x, spots[0].z, () => {
+              const down = landing();
+              spots.forEach((spot, i) =>
+                timers.current.push(
+                  setTimeout(() => fxs.launch("meteor", from, spot, look.color, () => {
+                    if (i === 0) down();
+                    fxs.ring(spot, 1.8, look.color);
+                  }), i * 160),
+                ),
+              );
+            });
+          } else if (look.kind === "meteor" && aim) {
             cast(ev.id, ev.name, aim.x, aim.z, () => {
               const down = landing();
               fxs.launch("meteor", from, aim, look.color, () => {
@@ -2996,6 +3010,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const aimHint = (() => {
     if (pick?.kind === "ability" && tacticNow(pick.id).shape === "placed") {
       const left = (tacticNow(pick.id).places ?? 1) - (pick.placed?.length ?? 0);
+      const name = ABILITIES[pick.id]?.name ?? "it";
+      if (tacticNow(pick.id).picks === "foes")
+        return pick.placed?.length
+          ? `Up to ${left} more ${left === 1 ? "enemy" : "enemies"}. Enter or ${name} again to go with these; right-click takes the last back`
+          : `Pick up to ${left} ${left === 1 ? "enemy" : "enemies"}, one at a time`;
       return pick.placed?.length
         ? `${left} more hex${left === 1 ? "" : "es"}, each touching one laid. Enter or ${ABILITIES[pick.id]?.name ?? "it"} again to go with these; right-click takes the last back`
         : `Pick ${left} hex${left === 1 ? "" : "es"}, one at a time, each touching one laid`;

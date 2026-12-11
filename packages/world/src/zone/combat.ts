@@ -976,6 +976,23 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     if (!aim.at || !tileAt(state.map, aim.at)) return "Pick a hex for the star.";
     return inReach(aim.at) ?? (constellationLinks(state, unit, aim.at).length > 0 ? null : `No ally of yours is within ${CONSTELLATION.link} hexes of the star, in clear sight, to link to.`);
   }
+  // Foes picked one at a time (Star Cluster): one to `places` of them, each a different one, each in reach and in sight.
+  if (tactic.shape === "placed" && tactic.picks === "foes") {
+    const hexes = aim.hexes ?? [];
+    if (hexes.length === 0) return "Pick an enemy.";
+    if (hexes.length > (tactic.places ?? 1)) return (tactic.places ?? 1) === 1 ? "Only one enemy." : `Only ${tactic.places} enemies.`;
+    const picked: Unit[] = [];
+    for (const p of hexes) {
+      const foe = foesOf(state, unit).find((u) => covers(u, p));
+      if (!foe) return "Pick an enemy.";
+      if (picked.includes(foe)) return "That enemy is picked already.";
+      if (unit.side === "hero" && !seenByHeroes(state, foe)) return "It is too dark to make it out: bring a light, or get beside it.";
+      picked.push(foe);
+      const far = inReach(p);
+      if (far) return far;
+    }
+    return null;
+  }
   // Hexes laid one at a time (Stone Wall): one to `places` of them, each in reach, each touching one laid before it.
   if (tactic.shape === "placed") {
     const hexes = aim.hexes ?? [];
@@ -1752,7 +1769,7 @@ function forOne(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, 
 const SELF_STEPS = [
   "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink", "swap", "beside",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "leave",
-  "aura", "steady", "tailwind", "spur", "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+  "aura", "steady", "tailwind", "spur", "motes", "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
 ] as const satisfies readonly (Effect["kind"] | "leave")[];
 
 /** One of forOne's steps. */
@@ -1892,6 +1909,14 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       if (spur && state.encounter?.acting.includes(who.id)) spur.fresh = true;
       return;
     }
+    // Motes of Light: on the one it is for and on its user, a fresh set each, in place of what they had left.
+    case "motes":
+      for (const u of new Set([who, user])) {
+        removeCondition(u, "motes");
+        addCondition(ctx, u, "motes", UNTIMED_KEEPS, e.uses);
+        carry(u, "motes", { damage: e.damage });
+      }
+      return;
     // Water Elemental Form: the one it is for changed, its abilities the form's, growing with what its user lends it.
     case "form":
       takeForm(ctx, user, who, e);
@@ -1975,7 +2000,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // its user, swept through rows of hexes, reached out over a cone, or flung down a line. Everyone there saves for a
       // weak hit, and whatever it leaves on the ground is left on all of it. (Aimed at a hex, it needs nobody on it: the
       // combat sandbox aims these by hand.)
-      const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
+      const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : reach.picked ? [...(laid ?? [])] : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
       if (!hexes) return false;
       const on = (u: Unit) => hexes.some((p) => covers(u, p));
       // A burst: every foe within its reach of its user, round corners unless it needs sight of them.
@@ -2043,6 +2068,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         for (const box of cratesOn(state, hexes)) hurtCrate(ctx, box, dice.total, n.blow);
       }
       if (effectOf(spec, "ignite")) for (const pos of hexes) ignite(ctx, pos, user.id, n.ground("fire"));
+      // Cold over all it covers (Great Comet): the water on it freezes.
+      if (effectOf(spec, "chill")) for (const pos of hexes) chill(ctx, pos, user.id);
       // Round its user (`aroundUser`: Low Tide's water), or over all it covers.
       if (ground) placeSurface(ctx, ground.aroundUser !== undefined ? hexesWithin(state.map, user.pos, ground.aroundUser) : hexes, ground.surface, ground.rounds, user.id, n.ground(ground.surface));
       return true;

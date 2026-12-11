@@ -117,6 +117,9 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   new_moon: icon("new-moon", "#9aa7ff"),
   chart_a_course: icon("chart", "#ff4d4d"),
   north_star: icon("north-star", "#ffd166"),
+  star_cluster: icon("star-cluster", "#fff3a8"),
+  great_comet: icon("great-comet", "#cfe9ff"),
+  motes_of_light: icon("motes-of-light", "#fff7c2"),
   // Warden
   sturdy_blow: icon("sturdy-blow", "#9ec9ff"),
   stand_strong: icon("stand-strong", "#9ec9ff"),
