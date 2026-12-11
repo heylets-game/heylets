@@ -123,7 +123,9 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
     // grown with them, not with their level. Its attacks grow with the stats it now has.
     const given = calls[kind];
     // The caller's gear makes it hardier (TraitDef `adds` summon_pct: Summoner).
-    const hp = Math.max(1, Math.floor((def.hp + summonHp(caller, given?.grows, def.hp)) * (1 + traitAdds(caller, "summon_pct") / 100) + 1e-9));
+    // Or a share of its caller's max HP (`ofCaller`), in place of its own grown: as hardy as they are, whatever their gear.
+    const own = given?.ofCaller !== undefined ? caller.maxHp * given.ofCaller : def.hp + summonHp(caller, given?.grows, def.hp);
+    const hp = Math.max(1, Math.floor(own * (1 + traitAdds(caller, "summon_pct") / 100) + 1e-9));
     const stats = { ...def.stats };
     for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
     const unit: Unit = {

@@ -45,9 +45,10 @@ export const BONUS_AP = 1;
 /**
  * What a summon gives each creature it calls, by the creature's kind (a `callAlly` effect's `calls`). `passes`: the
  * caller's stats it takes in place of its own, for its abilities to grow with (its attacks' `scales`) and everything
- * else of it that reads them; `grows`: its "hp", grown with the caller's stats (abilityscale.ts summonHp).
+ * else of it that reads them; `grows`: its "hp", grown with the caller's stats (abilityscale.ts summonHp); `ofCaller`: its
+ * HP that share of its caller's max HP instead, its own `hp` and `grows` aside.
  */
-export type SummonCalls = Partial<Record<string, { passes: readonly StatKey[]; grows?: readonly AbilityScale[] }>>;
+export type SummonCalls = Partial<Record<string, { passes: readonly StatKey[]; grows?: readonly AbilityScale[]; ofCaller?: number }>>;
 
 /** What a shanty gives over its kind's own (SHANTY), the Bard's, grown and carried on the song: `hit` and `damage` (Lively), `defence` (Dour). */
 export type ShantySong = { hit?: number; damage?: number; defence?: number };
@@ -346,12 +347,12 @@ export const DROWNED_CUTLASS: SummonDef = {
 };
 
 /**
- * The Warlock's sea monster: three hexes of eyes and tentacles, slow, lashing two enemies beside it at once. Its HP is about its
- * caller's own (a third more of its own than a cutlass, who has three quarters of theirs).
+ * The Warlock's sea monster: three hexes of eyes and tentacles, slow, lashing two enemies beside it at once. Its HP is
+ * its caller's max HP (Summon Sea Monster's `ofCaller`), not its own `hp`.
  */
 export const SEA_MONSTER: SummonDef = {
   name: "Sea Monster",
-  hp: 3.2,
+  hp: 1,
   move: 2,
   defence: 12,
   stats: { str: 8, int: 3, vit: 9, agi: 4, dex: 4, wis: 5 },
@@ -779,8 +780,8 @@ export const TACTICS: Record<string, Tactic> = {
     range: 3,
     shape: "self",
     cooldown: 4,
-    // The Warlock's Intelligence: its lash grows with it, and its HP, about the Warlock's own (SEA_MONSTER).
-    effects: [{ kind: "callAlly", call: "sea_monster", calls: { sea_monster: { passes: ["int"], grows: [{ what: "hp", by: "int", share: 0.74 }] } } }],
+    // The Warlock's Intelligence: its lash grows with it. Its HP is the Warlock's own max HP, whatever their gear.
+    effects: [{ kind: "callAlly", call: "sea_monster", calls: { sea_monster: { passes: ["int"], ofCaller: 1 } } }],
   },
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, effects: [{ kind: "mark", condition: "red_sky", rounds: RED_SKY.rounds }] }),
   unholy_waters: spell(5, {
