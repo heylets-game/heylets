@@ -136,7 +136,7 @@ function partsOf(roll: Roll, swings: Swing[]) {
 /** Why a roll had advantage or disadvantage, as its badge shows it after the word: " · Dark", or nothing if not known. */
 const reasons = (roll: Roll) => (roll.advWhy?.length ? ` · ${roll.advWhy.join(", ")}` : "");
 
-const CANCEL_TIP = "Advantage and disadvantage cancel: one die, no better and no worse";
+const CANCEL_TIP = "Advantage and disadvantage cancel one for one";
 
 /** Advantage and disadvantage that cancelled on a roll (Roll `cancelled`), as its badge reads: "cancelled · Exposed / Poisoned", for in green and against in red. */
 function Cancelled({ roll }: { roll: Roll }) {

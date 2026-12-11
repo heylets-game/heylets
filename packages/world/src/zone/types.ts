@@ -716,7 +716,7 @@ export interface Roll {
   vsMods?: RollMod[];
   /** Why it was rolled with advantage or disadvantage (`adv`), a short name each: "Exposed", "Terror Aura". */
   advWhy?: string[];
-  /** It had both advantage and disadvantage, which cancelled (`adv` 0): why each, a short name each. */
+  /** It had both advantage and disadvantage: what cancelled one for one, a short name each (engine.ts advantageOf). */
   cancelled?: { adv: string[]; dis: string[] };
 }
 

@@ -18,7 +18,7 @@ import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
 import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
-import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, netAdvantage, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
+import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
 /**
  * The base damage of the ability a blow is from, what the stats on how it lands are a share of (rules.ts STAT_EDGES):
@@ -1025,7 +1025,7 @@ export interface AttackContext {
   parts: RollMod[];
   /** Why it has advantage or disadvantage (`adv`), a short name each, for the roll (Roll `advWhy`). Empty when neither. */
   advWhy: string[];
-  /** It has both, which cancel: why each (Roll `cancelled`). Absent otherwise. */
+  /** What advantage and disadvantage cancelled between them, why each (Roll `cancelled`). Absent when it had not both. */
   cancelled?: { adv: string[]; dis: string[] };
   /** Why, in a few words each, for the tooltip. */
   notes: string[];
@@ -1121,17 +1121,22 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
     else add("Ladder", -2, "striking up a ladder");
   }
   const net = advantageOf(ups, downs);
+  parts.push(...net.extra);
   return { adv: net.adv, mods: gear + parts.reduce((n, p) => n + p.n, 0), parts, advWhy: net.advWhy, ...(net.cancelled ? { cancelled: net.cancelled } : {}), notes };
 }
 
 /**
- * A roll's advantage from what gives it (`ups`) and what takes it away (`downs`), a short name each: whether it has
- * either (both cancel), why, and (when both are there) why each, as a Roll carries them.
+ * A roll's advantage from what gives it (`ups`) and what takes it away (`downs`), a short name each. They cancel one for
+ * one; what is left of the side with more gives the roll advantage (or disadvantage) for the first of them (`advWhy`),
+ * and +1 (or -1) for each after it (`extra`, a RollMod each, to add to the roll's bonus and its `mods`). `cancelled`:
+ * what cancelled, when it had both.
  */
-export function advantageOf(ups: readonly string[], downs: readonly string[]): { adv: -1 | 0 | 1; advWhy: string[]; cancelled?: { adv: string[]; dis: string[] } } {
-  const adv = netAdvantage(ups.length > 0, downs.length > 0);
-  const cancelled = ups.length > 0 && downs.length > 0 ? { adv: [...ups], dis: [...downs] } : undefined;
-  return { adv, advWhy: adv > 0 ? [...ups] : adv < 0 ? [...downs] : [], ...(cancelled ? { cancelled } : {}) };
+export function advantageOf(ups: readonly string[], downs: readonly string[]): { adv: -1 | 0 | 1; advWhy: string[]; extra: RollMod[]; cancelled?: { adv: string[]; dis: string[] } } {
+  const net = ups.length - downs.length;
+  const adv = Math.sign(net) as -1 | 0 | 1;
+  const left = adv > 0 ? ups.slice(0, net) : adv < 0 ? downs.slice(0, -net) : [];
+  const cancelled = ups.length > 0 && downs.length > 0 ? { adv: ups.slice(adv > 0 ? net : 0), dis: downs.slice(adv < 0 ? -net : 0) } : undefined;
+  return { adv, advWhy: left.slice(0, 1), extra: left.slice(1).map((name) => ({ name, n: adv })), ...(cancelled ? { cancelled } : {}) };
 }
 
 /**
@@ -1282,14 +1287,14 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
     // Against one who holds something for a condition on them, or whose caller does (PassiveDef `vsCondition`).
     worse.push(...vsConditionOf(ctx.state, asker, unit, "saves").map((m) => m.name));
   }
-  const { adv, advWhy, cancelled } = advantageOf(better, worse);
+  const { adv, advWhy, extra, cancelled } = advantageOf(better, worse);
   // A save against a blow of opportunity, by one who holds something against it (PassiveDef `vsOpportunity`).
   const dodging = asker && ctx.reaction === asker.id ? vsOpportunity(unit, "saves") : [];
   // Harder to keep off what the asker holds something for (PassiveDef `dcAgainst`: Sheer Cold and Frozen).
   const harder = asker && against ? dcAgainst(asker, against) : [];
   const roll = d20(ctx.rng, {
-    kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state) + dodging.reduce((n, m) => n + m.n, 0), vs: vs + harder.reduce((n, m) => n + m.n, 0), adv,
-    ...momentOf({ mods: [...saveMods(unit, ctx.state), ...dodging], vsMods: harder, advWhy, cancelled }),
+    kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state) + [...dodging, ...extra].reduce((n, m) => n + m.n, 0), vs: vs + harder.reduce((n, m) => n + m.n, 0), adv,
+    ...momentOf({ mods: [...saveMods(unit, ctx.state), ...dodging, ...extra], vsMods: harder, advWhy, cancelled }),
   });
   ctx.events.push({ t: "roll", roll });
   // A critical failure (a natural 1) on a save someone asked for: what they hold may have its say (PassiveDef `critFailed`).

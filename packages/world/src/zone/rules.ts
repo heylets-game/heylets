@@ -220,9 +220,6 @@ export function rollLanded(rng: Rng, full: Rolled, landed: Exclude<Landed, "none
   return done({ ...range, n, plus, weak: by }, [...(o.more ? [{ ...o.more, n: raised }] : []), ...(o.less ? [{ ...o.less, n: -lowered }] : [])]);
 }
 
-/** Advantage and disadvantage cancel: any of each leaves a plain roll. */
-export const netAdvantage = (advantage: boolean, disadvantage: boolean): -1 | 0 | 1 => (advantage === disadvantage ? 0 : advantage ? 1 : -1);
-
 /** One d20 against a number to reach. A natural 20 always makes it and a natural 1 never does, on attacks and saves. */
 export function d20(rng: Rng, opts: Pick<Roll, "kind" | "id" | "target" | "label" | "bonus" | "vs" | "adv" | "mods" | "vsMods" | "advWhy" | "cancelled">): Roll {
   const dice = opts.adv === 0 ? [rng.int(1, 20)] : [rng.int(1, 20), rng.int(1, 20)];

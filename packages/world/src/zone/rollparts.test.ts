@@ -84,6 +84,27 @@ describe("what of the moment a roll carries", () => {
     expect(roll).not.toHaveProperty("advWhy");
   });
 
+  it("advantage and disadvantage cancel one for one, and each left past the first adds 1", () => {
+    const { state, ann, wolf } = setUp();
+    wolf.conditions.push({ kind: "exposed", rounds: 2 }, { kind: "stunned", rounds: 2 }, { kind: "guiding_light", rounds: 2 });
+    ann.conditions.push({ kind: "poisoned", rounds: 2 });
+    const up = attackRoll(ctxOf(state), ann, wolf, { label: "Shot", bonus: 3, melee: false });
+    expect(up.adv).toBe(1);
+    expect(up.advWhy).toEqual(["Exposed"]);
+    expect(up.mods).toEqual([{ name: "High ground", n: 2 }, { name: "Stunned", n: 1 }]);
+    expect(up.bonus).toBe(3 + 2 + 1);
+    expect(up.cancelled).toEqual({ adv: ["Guiding Light"], dis: ["Poisoned"] });
+
+    wolf.conditions = [];
+    ann.conditions.push({ kind: "black_spot", rounds: 2 }, { kind: "blinded", rounds: 2 });
+    const down = attackRoll(ctxOf(state), ann, wolf, { label: "Shot", bonus: 3, melee: false });
+    expect(down.adv).toBe(-1);
+    expect(down.advWhy).toEqual(["Poisoned"]);
+    expect(down.mods).toEqual([{ name: "High ground", n: 2 }, { name: "Black Spot", n: -1 }, { name: "Blinded", n: -1 }]);
+    expect(down.bonus).toBe(3 + 2 - 2);
+    expect(down).not.toHaveProperty("cancelled");
+  });
+
   it("a Defence is what it is made of: its base, and what of the moment there is", () => {
     const { state, ann } = setUp();
     const bare = defenceOf(ann, state);

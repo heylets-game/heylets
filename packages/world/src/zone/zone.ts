@@ -32,7 +32,7 @@ import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
-import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, countDown, syncAuras, damage, has, leaveFight, heal, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
@@ -424,7 +424,8 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
     const bonus = unit.side === "hero" ? HERO_ROLLS.initiative + extraOf(unit, "initiative") : (ENEMIES[unit.kind]?.init ?? 0);
     // Gear that gives initiative advantage (TraitDef `advantageOn`: Alert).
     const alert = GEAR_TRAITS.filter((t) => TRAITS[t].advantageOn === "initiative" && traitOf(unit, t) > 0).map((t) => TRAITS[t].name);
-    const roll = d20(ctx.rng, { kind: "initiative", id: unit.id, label: "Initiative", bonus, vs: 0, adv: alert.length > 0 ? 1 : 0, ...(alert.length > 0 ? { advWhy: alert } : {}) });
+    const { adv, advWhy, extra } = advantageOf(alert, []);
+    const roll = d20(ctx.rng, { kind: "initiative", id: unit.id, label: "Initiative", bonus: bonus + extra.reduce((n, m) => n + m.n, 0), vs: 0, adv, ...momentOf({ mods: extra, advWhy }) });
     ctx.events.push({ t: "roll", roll });
     enc.init[unit.id] = roll.total;
     rollOff(ctx, enc, unit);
