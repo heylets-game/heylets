@@ -23,3 +23,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   Beacons (enemies lit by Guiding Light glow in the dark and attack with disadvantage)".
   d5c2b092's second line names the Paladin's new cone "Blind"; it is Blinding Light now: "Paladin: Blinding Light, a
   cone of light that leaves enemies Blinded: worse attacks and shorter reach".
+  19cf5932 ("Warlock: Summon Young Kraken") and 1f79d3da ("… Summon Sea Monster in place of the young kraken") are
+  one change: write them as a single line, "Warlock: Summon Sea Monster, a heap of eyes and tentacles over three hexes
+  that lashes two enemies at once" (there never was a young kraken a player saw).
