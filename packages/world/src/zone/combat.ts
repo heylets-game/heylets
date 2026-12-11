@@ -1098,10 +1098,6 @@ export const damageRoll = (state: ZoneState, unit: Unit, def: AbilityDef): RollR
 /** An ability's healing as `unit` would roll it now: its dice, grown by the healer. */
 export const healRoll = (unit: Unit, def: AbilityDef): RollRange => healRangeFor(unit, def);
 
-/** The save anything `unit` does asks for: every hero's (HERO_ROLLS), and what the user's gear adds to it. */
-/** The save DC a hero's abilities ask for (engine.ts saveDcOf). */
-const saveDc = saveDcOf;
-
 /** Why an ability for fights alone (onlyInFights) cannot be used out of one. */
 export const FIGHTS_ONLY = "That is for a fight.";
 
@@ -2417,7 +2413,7 @@ export function throwItem(ctx: Ctx, unit: Unit, item: Throwable, at: HexPos): vo
     const dice = rollShown(ctx.rng, thrown.damage);
     saveAgainst(ctx, inIt.filter((c) => !c.down), {
       // Saved against as the thrower's own abilities are: their save DC, gear and all.
-      dc: smuggledDc ?? saveDc(unit), label: def.name, dice,
+      dc: smuggledDc ?? saveDcOf(unit), label: def.name, dice,
       blow: { actor: unit.id, what: `throw:${item}` },
       from: smuggledBy,
       // What it leaves on them (acid's holes) only sticks to those who did not dodge it.
