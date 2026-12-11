@@ -931,15 +931,17 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     return tries.includes(null) ? null : tries[0];
   };
   const inReach = (pos: HexPos): string | null => {
-    const dist = hexDistance(unit.pos, pos);
+    // A big user (a young kraken) reaches from the nearest of its hexes.
+    const from = nearOf(unit, pos);
+    const dist = hexDistance(from, pos);
     if (tactic.reach === "melee") {
       if (dist > tactic.range) return tactic.range > 1 ? `Too far: it has to be within ${tactic.range} hexes.` : "Too far: you have to be next to it.";
       // A blow that reaches further than the next hex (Long Reach): in sight, with no cliff between.
-      if (dist > 1) return inArmsReach(state.map, unit.pos, pos, tactic.range) ? null : "It is out of reach from here.";
-      return strikes(state.map, unit.pos, pos) ? null : elevOf(state.map, pos) > elevOf(state.map, unit.pos) ? "It is out of reach up there: climb up to it, or find a ladder." : "It is out of reach down there: climb down to it, or find a ladder.";
+      if (dist > 1) return inArmsReach(state.map, from, pos, tactic.range) ? null : "It is out of reach from here.";
+      return strikes(state.map, from, pos) ? null : elevOf(state.map, pos) > elevOf(state.map, from) ? "It is out of reach up there: climb up to it, or find a ladder." : "It is out of reach down there: climb down to it, or find a ladder.";
     }
     if (dist > tactic.range) return "Out of range.";
-    return sees(state.map, unit.pos, pos) ? null : "There is no clear line to it.";
+    return sees(state.map, from, pos) ? null : "There is no clear line to it.";
   };
   if (tactic.shape === "single" || tactic.shape === "chain") {
     // A crate: a hero can break it with anything that does damage. It is in plain view, lit or not.

@@ -16,7 +16,7 @@ import "./camera.css";
 import { MORE_ICON, PINCH_PAN_SLACK, followIconSvg, pixelGlyphSvg, readFollow, writeFollow } from "./cameraFollow";
 import type { HexPos } from "@heylets/core";
 import { hexDistance } from "@heylets/core";
-import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@heylets/world";
+import { lookStep, lookYaw, BASE_HEIGHT, HARBOR_HEART_AT, BIG_REACH, ENEMIES, SUMMONS, HEX_DIRS, SEATS, onFloorPart, spanAt, squaredWalls, tileCost, WALL_FACE_HALF, WALL_ITEM_BOTTOM, WALL_ITEM_TOP, hexAt, reachable, tileAt, wallFace, wallFaces, wallOutline, wallSheets, type WallSheet, type Biome, type Clime, type Emote, type Outfit, type Poi, type Tile, type WorldMap, type FloorLook, type WallCut, type WallLook } from "@heylets/world";
 import { fancy, fancyGrass, inkLine } from "./fancy";
 import { NightLife } from "./nightlife";
 import { Storm } from "./storm";
@@ -107,7 +107,7 @@ const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 const isBig = (kind: string) => kind === "brute" || kind === "bear" || kind === "snow_bear" || kind === "ogre" || kind === "troll";
 /** How tall an enemy is drawn. The Pack Leader is half as big again as the wolves it leads, and a Great Bear half again a Cave Bear. */
 /** How big an enemy of a kind is drawn (a figure's size, setSize). */
-export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "pack_leader" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
+export const enemySize = (kind: string) => (kind === "spiderling" ? 0.75 : kind === "pack_leader" ? 2.1 : kind === "great_bear" ? 2.4 : kind === "guardian" ? 3.4 : kind === "kraken" ? 3 : kind === "young_kraken" ? 2.2 : kind === "kraken_arm" ? 2.3 : isBoss(kind) ? 1.9 : isBig(kind) ? 1.6 : 1.4);
 
 /** Seconds between one pickup told over a hero's head and the next. */
 const PICKUP_GAP = 0.55;
@@ -637,7 +637,7 @@ const noise = (q: number, r: number, salt: number) => {
 const DUST_TRAIL = { every: 0.045, life: 0.45, color: "#c9b994" };
 
 /** How many hexes an enemy of this kind stands on (ENEMIES `size`): it is drawn in the middle of them all. */
-const hexesOf = (kind: string): number => ENEMIES[kind.split("|")[0]]?.size ?? 1;
+const hexesOf = (kind: string): number => ENEMIES[kind.split("|")[0]]?.size ?? SUMMONS[kind]?.size ?? 1;
 
 interface Unit {
   /** Wearing Phase Treads (shown): it leaves a faint afterimage trail as it walks. */
@@ -5607,17 +5607,19 @@ export class WorldRenderer {
     const seen = new Map<string, number>();
     const seats = this.seatsOf(state);
     for (const h of state.heroes) {
-      const n = stacks.get(key(h.pos))!;
-      const i = seen.get(key(h.pos)) ?? 0;
-      seen.set(key(h.pos), i + 1);
-      const pos = this.standAt(h.pos);
+      // A creature called as big as a great enemy (a young kraken) stands over all its hexes, as one of those does.
+      const wide = hexesOf(h.classId) > 1;
+      const n = wide ? 1 : stacks.get(key(h.pos))!;
+      const i = wide ? 0 : (seen.get(key(h.pos)) ?? 0);
+      if (!wide) seen.set(key(h.pos), i + 1);
+      const pos = wide ? this.bodyAt(h.classId, h.pos) : this.standAt(h.pos);
       // Whoever is on a stool's hex sits on the stool, wherever in the hex it stands.
       const seat = i === 0 && !h.at && !h.asleep && !h.down && !h.prone ? seats.get(key(h.pos)) : undefined;
       if (h.at) pos.add(new THREE.Vector3(h.at.x, h.at.y, h.at.z));
       else if (seat) {
         pos.x += seat.x;
         pos.z += seat.z;
-      } else {
+      } else if (!wide) {
         pos.x += (i - (n - 1) / 2) * 0.6;
         pos.z += 0.25;
       }
@@ -5627,7 +5629,7 @@ export class WorldRenderer {
       const label = plate && full ? firstName(full) : full;
       // A player's hero is named in their side's colour: yours gold, the rest sea-green. Townsfolk in plain parchment.
       const tone: PlateTone = !plate ? "plain" : h.id === state.you ? "you" : "ally";
-      want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), size: 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, falls: true, prone: h.prone, effects: h.effects, mark: h.down && !h.fleeting ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
+      want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), ...(wide ? { hexes: spanAt(h.pos, hexesOf(h.classId)).map(key) } : {}), size: wide ? enemySize(h.classId) : 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, falls: true, prone: h.prone, effects: h.effects, mark: h.down && !h.fleeting ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
     }
     // A zone's enemies: beside whoever else is on their hex. The fallen lie in the middle of theirs.
     for (const u of state.units ?? []) {

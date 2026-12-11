@@ -14,7 +14,7 @@ import { tileAt } from "../map";
 import { summonHp } from "./abilityscale";
 import { traitAdds } from "../gearstats";
 import type { Ctx } from "./engine";
-import { HEX_ROOM, blockerAt, extraOf, isDead, sameHex, solid, span, unitAt, unitsAt } from "./geometry";
+import { HEX_ROOM, blockerAt, extraOf, isDead, sameHex, solid, span, spanAt, unitAt, unitsAt } from "./geometry";
 import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type SummonCalls, type Tactic } from "./kit";
 import { statOf } from "./rules";
 import type { KinCall } from "./enemyabilities";
@@ -75,7 +75,8 @@ export function dismiss(ctx: Ctx, unit: Unit): void {
 
 /**
  * Where each creature of a call would stand, aimed at `at` by `caller`: the first on `at`, each one after on the open hex
- * beside it nearest the caller. What the caller called before by the same call is about to go (replacedBy), so the hexes it holds count as open.
+ * beside it nearest the caller. A big one (SummonDef `size`) has its anchor there, and needs every hex it would stand on
+ * open. What the caller called before by the same call is about to go (replacedBy), so the hexes it holds count as open.
  * Null if any of them has nowhere to stand.
  */
 export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at: HexPos): HexPos[] | null {
@@ -85,16 +86,20 @@ export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at
     const there = unitAt(state, p);
     return !!tile && !solid(tile) && !blockerAt(state, p) && (!there || leaving.has(there.id));
   };
+  // Every hex it would stand on open, and none of them one another of the same call stands on.
+  const taken: HexPos[] = [];
+  const fits = (p: HexPos, kind: string) => spanAt(p, SUMMONS[kind]?.size ?? 1).every((h) => open(h) && !taken.some((t) => sameHex(t, h)));
   const spots: HexPos[] = [];
   for (let i = 0; i < SUMMON_CALLS[call].length; i++) {
     const spot =
       i === 0
-        ? open(at) ? at : undefined
+        ? fits(at, SUMMON_CALLS[call][0]) ? at : undefined
         : hexNeighbors(at, state.map.grid)
-            .filter((p) => open(p) && !spots.some((s) => sameHex(s, p)))
+            .filter((p) => fits(p, SUMMON_CALLS[call][i]))
             .sort((a, b) => hexDistance(a, caller.pos) - hexDistance(b, caller.pos) || a.q - b.q || a.r - b.r)[0];
     if (!spot) return null;
     spots.push(spot);
+    taken.push(...spanAt(spot, SUMMONS[SUMMON_CALLS[call][i]]?.size ?? 1));
   }
   return spots;
 }
