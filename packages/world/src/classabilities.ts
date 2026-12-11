@@ -70,6 +70,9 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "windgod_shanty", level: 1 },
     { id: "chorus", level: 1 },
     { id: "lead_by_example", level: 1 },
+    { id: "revitalizing_shanty", level: 1 },
+    { id: "tomfoolery", level: 1 },
+    { id: "go_for_it", level: 1 },
   ],
   sage: [
     { id: "falling_star", level: 1 },

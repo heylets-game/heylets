@@ -161,6 +161,12 @@ export type Effect =
   | { kind: "steal"; gold: number }
   /** Its user's side is inspired by it landing (engine.ts inspireNearest). */
   | { kind: "inspire" }
+  /**
+   * If it leaves `when` on the one it lands on, who did not have it before, every hero of its user's side (its user
+   * too, never a creature called into the fight) within `range` of them who can see them laughs: a stack of `uses` on
+   * them for each one who does (Tomfoolery: combat.ts laughAt).
+   */
+  | { kind: "laugh"; when: Condition; range: number; uses: "fumbling" | "inspired" }
   /** A curse laid on them once it has landed, for `rounds` (drowning.ts layCurse). */
   | { kind: "curse"; condition: "drowning_curse" | "black_spot"; rounds: number }
   /** Its user blinks to the hex aimed at once it is done, landed or not, if they can stand there. */
@@ -216,14 +222,20 @@ export type Effect =
   | { kind: "standStrong"; shield: number; perFoePct: number }
   /** Coral Armor on the one it is for. */
   | { kind: "coralArmor"; rounds: number; defence: number; thorns: number }
-  /** A shanty struck up by its user (song.ts), what it does for those who join it as `song`. */
-  | { kind: "shanty"; shanty: ShantyKind; song?: ShantySong }
+  /**
+   * A shanty struck up by its user (song.ts), what it does for those who join it as `song`. `heal`: what it mends
+   * everyone in it by as its user's turn starts; `join`: what it mends whoever joins it by, there and then (a
+   * Revitalizing Shanty's, carried on the song).
+   */
+  | { kind: "shanty"; shanty: ShantyKind; song?: ShantySong; heal?: number; join?: number }
   /** A condition round its user (`heal`: what it heals by). */
   | { kind: "aura"; condition: Condition; rounds: number; heal?: number }
   /** Inspired, for `uses` rolls. */
   | { kind: "steady"; uses: number }
   /** `n` more movement for each AP, now for one mid-turn, else on their next. */
   | { kind: "tailwind"; n: number }
+  /** `ap` more AP as the next turn of the one it is for starts (AP_MAX at most, as ever): Spurred (Go for it!). */
+  | { kind: "spur"; ap: number }
   /**
    * The one it is for is changed into `form` (kit.ts FORMS) for `rounds` of their turns: `hp` of its own that blows take
    * first, Defence `defence` in place of their own and `saves` more on saves, and the form's abilities in place of their
@@ -275,9 +287,9 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
-  "push", "launch", "pull", "steal", "inspire", "curse", "blink", "swap", "beside",
+  "push", "launch", "pull", "steal", "inspire", "laugh", "curse", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
-  "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind",
+  "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "spur",
   "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
   "self", "stride",
 ];

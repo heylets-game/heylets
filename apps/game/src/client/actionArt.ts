@@ -305,6 +305,42 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(3, 12, 6, 1, p.shade);
     p.r(5, 14, 7, 1, p.shade);
   },
+  /** Revitalizing Shanty: a red heart, a note in the song's colour rising off it. */
+  "act-shanty-revive": (p) => {
+    spans(p, "#e0453a", [[7, 2, 4], [7, 6, 8], [8, 1, 9], [9, 1, 9], [10, 2, 8], [11, 3, 7], [12, 4, 6], [13, 5, 5]]);
+    spans(p, "#9e2a22", [[10, 8, 8], [11, 7, 7], [12, 6, 6]]);
+    p.r(2, 8, 1, 1, C.shine);
+    p.r(13, 1, 1, 7, p.accent);
+    p.r(14, 1, 1, 1, p.accent);
+    p.r(15, 2, 1, 1, p.accent);
+    spans(p, p.accent, [[7, 11, 13], [8, 11, 13]]);
+    p.r(11, 7, 1, 1, C.shine);
+    p.r(9, 3, 2, 1, p.shade);
+    p.r(10, 1, 1, 1, p.shade);
+  },
+  /** Tomfoolery: a fool's cap, three floppy points, a bell on each. */
+  "act-tomfoolery": (p) => {
+    spans(p, p.accent, [[5, 1, 2], [6, 2, 3], [7, 2, 4], [8, 3, 4]]);
+    spans(p, p.accent, [[5, 13, 14], [6, 12, 13], [7, 11, 13], [8, 11, 12]]);
+    spans(p, p.shade, [[3, 7, 8], [4, 7, 8], [5, 6, 9], [6, 6, 9], [7, 5, 10], [8, 5, 10]]);
+    spans(p, p.accent, [[9, 4, 11], [10, 4, 11]]);
+    p.r(3, 11, 10, 2, C.paper);
+    for (const x of [4, 7, 10]) p.r(x, 12, 2, 1, C.gold);
+    for (const [x, y] of [[0, 3], [7, 1], [14, 3]] as const) {
+      p.r(x, y, 2, 2, C.gold);
+      p.r(x, y, 1, 1, C.shine);
+    }
+  },
+  /** Go for it!: two chevrons pointing up, onward and more. */
+  "act-go-for-it": (p) => {
+    for (const [y0, color] of [[2, p.accent], [8, p.shade]] as const) {
+      for (let i = 0; i <= 4; i++) {
+        p.r(7 - i, y0 + i, 2, 1, color);
+        p.r(7 + i, y0 + i, 2, 1, color);
+      }
+    }
+    p.r(7, 2, 2, 1, C.shine);
+  },
   /** Chorus: three notes rising together, many voices at once. */
   "act-chorus": (p) => {
     for (const [x, y] of [[1, 9], [6, 5], [11, 1]] as const) {

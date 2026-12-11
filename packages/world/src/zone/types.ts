@@ -27,7 +27,8 @@ export type Side = "hero" | "enemy";
  * What can be on a unit: the old fights' effects, three the tiles bring, the auras a hero can carry (kit.ts AURAS),
  * what the Rogue's tricks leave: Unseen (Sneak), and something smuggled into the pack for a few turns (Contraband: Smuggled);
  * the Druid's: a heal that comes again each turn (Aqueous Regeneration), and a shell of coral (Coral Armor);
- * the Bard's: a shanty sung (song.ts), and Inspired (from joining one, or Lead by Example: the next roll to hit has advantage);
+ * the Bard's: a shanty sung (song.ts), Inspired (from joining one, or Lead by Example: the next roll to hit has advantage),
+ * and Spurred (Go for it!: AP more as its next turn starts, `amount` of them);
  * and the Sage's (stars.ts): Guiding Light on an enemy (whoever attacks it has advantage), North Star on an ally (their blows
  * set what they hit Burning), and a course charted (on the Sage: the mark their allies move faster toward);
  * and the Warden's: Taunted, on an enemy (it attacks no one but the Warden who taunted it);
@@ -40,13 +41,13 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 /** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
 export type Smuggled = `smuggled_${Throwable}`;
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | FormKind;
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "spurred" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | FormKind;
 
 /** A form a unit can be changed into for a while (kit.ts FORMS): a condition on it, by the form's name. */
 export type FormKind = "water_elemental";
 
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
-export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty";
+export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty" | "revitalizing_shanty";
 
 export interface UnitCondition {
   kind: Condition;
@@ -54,7 +55,7 @@ export interface UnitCondition {
   rounds: number;
   /** Put on during the bearer's own turn: the end of that turn does not count against it. */
   fresh?: boolean;
-  /** Bolstered: the points of shield left, spent before HP. Bleeding, Burning: its stacks (none said is one), each hurting for the full tick. Drowning: its stacks. Tailwind: the movement it adds. Slowing Field: how many hexes it reaches. Fettered: how far from its spot it may go. */
+  /** Bolstered: the points of shield left, spent before HP. Bleeding, Burning: its stacks (none said is one), each hurting for the full tick. Drowning: its stacks. Tailwind: the movement it adds. Spurred: the AP it adds. Slowing Field: how many hexes it reaches. Fettered: how far from its spot it may go. */
   amount?: number;
   /** Bleeding, Burning: each stack of it (`rounds` is the longest any has left, `amount` how many there are). */
   stacks?: DotStack[];
@@ -72,7 +73,7 @@ export interface UnitCondition {
   by?: string;
   /**
    * Numbers its maker grew, read by what it does in place of its kind's own (kit.ts): Coral Armor's `defence` and
-   * `cut`, a shanty's `hit`, `damage` and `defence`, the save DC (`dc`) of whoever laid a Drowning or the curse that lays it. Each one left out is as its kind always is.
+   * `cut`, a shanty's `hit`, `damage` and `defence` (a Revitalizing Shanty's `heal` and `join`), the save DC (`dc`) of whoever laid a Drowning or the curse that lays it. Each one left out is as its kind always is.
    */
   carried?: Record<string, number>;
   /** Lasts until the start of this unit's next turn, whatever the bearer's own turns (a Coral Ward: its healer). */
@@ -829,6 +830,10 @@ export type ZoneEvent =
   | { t: "stood"; id: string }
   /** One Reeling from a heavy blow starts its turn short: `ap` is how much less it has to spend. */
   | { t: "reeled"; id: string; ap: number }
+  /** Heroes (`by`) laugh at one an ability brought down (`at`): a `laugh` effect (Tomfoolery). */
+  | { t: "laughed"; at: string; by: string[] }
+  /** One Spurred starts its turn with `ap` more (Go for it!). */
+  | { t: "spurred"; id: string; ap: number }
   /** Drowning: it failed to hold its breath, and loses 2 of its AP this turn. */
   | { t: "choked"; id: string }
   | { t: "down"; id: string }

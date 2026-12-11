@@ -66,6 +66,8 @@ export interface Tactic {
   rangeIs?: "throw";
   /** Blast and burst: how far out from the middle. */
   radius?: number;
+  /** An `ally` shape for another of its user's side, never its user (Go for it!). Left out, its user may be the one it is for. */
+  others?: boolean;
   /** A burst that catches only those its user can see. Left out, a burst reaches round corners, as every one does today. */
   sight?: boolean;
   /** Line: how many hexes. */
@@ -238,7 +240,9 @@ export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: 2 };
 /**
  * The Bard's shanties (song.ts): sung for `rounds` of the Bard's turns, reaching `radius` hexes and a hex more for each
  * ally who joins. Lively: `hit` to hit and `damagePct`% more damage (a share of each blow, as Rallied's). Dour: `defence`. Wind-god's: `move`
- * more movement and no Slowing. Each joining adds `surge` (Lively) or `perJoin` more of it, until the Bard's next turn.
+ * more movement and no Slowing. Revitalizing: `heal` to everyone in it as the Bard's turn starts, and `join` to whoever
+ * joins it, there and then (both grown with the Bard's Agility). Each joining adds `surge` (Lively) or `perJoin` more of
+ * it, until the Bard's next turn.
  */
 export const SHANTY = {
   rounds: 4,
@@ -246,7 +250,14 @@ export const SHANTY = {
   lively: { hit: 2, damagePct: 10, surge: 1 },
   dour: { defence: 2, perJoin: 1 },
   windgod: { move: 1, perJoin: 1 },
+  revitalizing: { heal: 1, join: 5, perJoin: 1 },
 };
+
+/** Tomfoolery: how near the one it knocks flat each hero who laughs at them must be, in hexes, and in sight of them. */
+export const TOMFOOLERY = { range: 2 };
+
+/** Go for it!: how far off the ally may be, and the AP more their next turn starts with (AP_MAX at most, as ever). */
+export const GO_FOR_IT = { range: 6, ap: 2 };
 
 /** Hornpipe: who it reaches round the Bard, how long a Rally waits to be used, and what it adds to the blow that uses it. */
 /**
@@ -637,9 +648,19 @@ export const TACTICS: Record<string, Tactic> = {
   lively_shanty: { ...guard(), cooldown: 5, effects: [{ kind: "shanty", shanty: "lively_shanty", song: {} }] },
   dour_shanty: { ...guard(), cooldown: 5, effects: [{ kind: "shanty", shanty: "dour_shanty" }] },
   windgod_shanty: { ...guard(), cooldown: 5, effects: [{ kind: "shanty", shanty: "windgod_shanty" }] },
+  // Both its heals grow with the Bard's Agility: what it mends a turn, and what it mends whoever joins it.
+  revitalizing_shanty: {
+    ...guard(),
+    cooldown: 5,
+    scales: [growsWith("shanty.heal", "agi"), growsWith("shanty.join", "agi")],
+    effects: [{ kind: "shanty", shanty: "revitalizing_shanty", heal: SHANTY.revitalizing.heal, join: SHANTY.revitalizing.join }],
+  },
   // What each ally singing along adds: CHORUS_PCT of its base damage, grown by Agility as damage is.
   chorus: spell(5, { shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("damage", "int"), growsWith("chorus.n", "agi")], effects: [{ kind: "chorus", n: ((ABILITIES.chorus.damage ?? 0) * CHORUS_PCT) / 100 }] }),
   lead_by_example: spell(5, { cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "inspire" }] }),
+  // Saved against, a failed save knocking them Prone (its AbilityDef `saveOr`): then every hero near enough to see it laughs.
+  tomfoolery: spell(5, { lands: "save", cooldown: 3, scales: [growsWith("damage", "agi", "int")], effects: [{ kind: "laugh", when: "prone", range: TOMFOOLERY.range, uses: "fumbling" }] }),
+  go_for_it: mend(GO_FOR_IT.range, { others: true, cooldown: 1, effects: [{ kind: "spur", ap: GO_FOR_IT.ap }] }),
   // Sage
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, scales: [growsWith("damage", "wis")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
   focus_light: spell(5, {
@@ -785,6 +806,8 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   lively_shanty: { name: "Lively Shanty", blurb: `Singing: allies within reach get +${SHANTY.lively.hit} to hit and ${SHANTY.lively.damagePct}% more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`, color: "#ffb020" },
   dour_shanty: { name: "Dour Shanty", blurb: `Singing: allies within reach get +${SHANTY.dour.defence} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`, color: "#6f8fff" },
   windgod_shanty: { name: "Wind-god's Shanty", blurb: `Singing: allies within reach move ${SHANTY.windgod.move} further for each AP of movement and cannot be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more for each AP until the Bard's next turn.`, color: "#3fe0c5" },
+  revitalizing_shanty: { name: "Revitalizing Shanty", blurb: `Singing: allies within reach heal ${SHANTY.revitalizing.heal} at the start of each of the Bard's turns. Each who joins widens it a hex, heals at once, and adds ${SHANTY.revitalizing.perJoin} to the next heal.`, color: "#7dff9a" },
+  spurred: { name: "Spurred", blurb: `Its next turn starts with ${GO_FOR_IT.ap} AP more (${AP_MAX} at most).`, color: "#ffcf5a" },
   // Its stacks are the inspired rolls left: they do not run down with the turns, only with the rolls.
   inspired: { name: "Inspired", blurb: "Each of its next rolls to hit, one for each stack, has advantage. Gone when the fight ends.", color: "#ffe08a" },
   // Its stacks are the lucky rolls left: they do not run down with the turns, only with the rolls.
@@ -873,6 +896,10 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   lively_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.lively.hit + (c.carried?.hit ?? 0) + (c.surge ?? 0) * SHANTY.lively.surge} to hit and ${SHANTY.lively.damagePct}% more damage. Each who joins widens it a hex and adds +${SHANTY.lively.surge} to hit until the Bard's next turn.`,
   dour_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: +${SHANTY.dour.defence + (c.carried?.defence ?? 0) + (c.surge ?? 0) * SHANTY.dour.perJoin} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`,
   windgod_shanty: (c) => `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: ${SHANTY.windgod.move + (c.surge ?? 0) * SHANTY.windgod.perJoin} more movement for each AP, and none of them can be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more until the Bard's next turn.`,
+  // What it heals by is song.ts songHeal's, written out here: song.ts reads kit.ts, not the other way round.
+  revitalizing_shanty: (c) =>
+    `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: heals ${rangeText(rangeFor((c.carried?.heal ?? SHANTY.revitalizing.heal) + (c.surge ?? 0) * SHANTY.revitalizing.perJoin))} at the start of the Bard's next turn. Each who joins widens it a hex, heals ${rangeText(rangeFor(c.carried?.join ?? SHANTY.revitalizing.join))} at once, and adds ${SHANTY.revitalizing.perJoin} to the next heal.`,
+  spurred: (c) => `Its next turn starts with ${c.amount ?? GO_FOR_IT.ap} AP more (${AP_MAX} at most).`,
 };
 
 /** What a condition on a unit does, in full, with its own numbers (CONDITION_DETAIL), or what CONDITION_INFO says of its kind. */

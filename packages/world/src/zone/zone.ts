@@ -59,7 +59,7 @@ import { checkUnlock, dropKeys, heardBy, withDoorsOpen, workDoor } from "./doors
 import { checkForage, forage } from "./forage";
 import { dismiss, enemyMaxHp, enemyUnit } from "./summon";
 import { curseDc, drown, drowningAtStart, drowningOwed, holdBreath } from "./drowning";
-import { shantyOf, songMove, windward } from "./song";
+import { inSong, shantyOf, songHeal, songMove, windward } from "./song";
 import { courseMarks } from "./stars";
 import { modsOf } from "./mods";
 import { effectOf } from "./spec";
@@ -857,8 +857,13 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   untilOver(ctx.state, unit);
   removeCondition(unit, "guarded");
   removeCondition(unit, "taunting");
-  // A Lively Shanty's lift from those who joined it lasts until its Bard's turn comes round again.
+  // A Revitalizing Shanty mends everyone in it, with what those who joined it since the Bard's last turn add.
   const song = shantyOf(unit);
+  if (song?.kind === "revitalizing_shanty") {
+    const dice = rangeFor(songHeal(song));
+    for (const u of inSong(ctx.state, unit)) if (u.hp < u.maxHp) heal(ctx, u, rollRange(ctx.rng, dice), { actor: unit.id, what: "revitalizing_shanty" });
+  }
+  // A shanty's lift from those who joined it lasts until its Bard's turn comes round again.
   if (song) song.surge = 0;
   tickStacks(ctx, unit);
   if (unit.down) return false;
@@ -903,7 +908,13 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   if (has(unit, "slowed") && stride > 0) stride = Math.max(1, Math.floor(stride / 2));
   if (has(unit, "hasted")) stride *= 2;
   // Fresh AP on top of what was saved from its last turn.
-  let ap = Math.min(AP_MAX, (enc.banked?.[unit.id] ?? 0) + (unit.summon && unit.side === "hero" ? SUMMON_AP_TURN : AP_TURN));
+  // Spurred (Go for it!): more on top, within the same most.
+  const spur = unit.conditions.find((c) => c.kind === "spurred");
+  const spurred = spur?.amount ?? 0;
+  if (spur) removeCondition(unit, "spurred");
+  const fresh = (enc.banked?.[unit.id] ?? 0) + (unit.summon && unit.side === "hero" ? SUMMON_AP_TURN : AP_TURN);
+  let ap = Math.min(AP_MAX, fresh + spurred);
+  if (ap > Math.min(AP_MAX, fresh)) ctx.events.push({ t: "spurred", id: unit.id, ap: ap - Math.min(AP_MAX, fresh) });
   if (enc.banked) delete enc.banked[unit.id];
   // Getting up off the ground takes an AP.
   if (has(unit, "prone")) {

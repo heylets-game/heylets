@@ -13,7 +13,7 @@ import { heroNumbers } from "./numbers";
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import type { Rng } from "../rng";
 import type { Inflict } from "../content";
-import { shantyOf, shantyRadius, songsOn } from "./song";
+import { shantyOf, shantyRadius, songHeal, songsOn } from "./song";
 import { chartOf, constellationLinks } from "./stars";
 import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./gen";
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, pathIn, sameHex, seesFor, solid, stepCost, tolledReach, unitAt, zoneReach } from "./geometry";
@@ -4823,7 +4823,7 @@ describe("the Druid's class abilities", () => {
 });
 
 describe("the Bard's shanties", () => {
-  const ALL = ["lively_shanty", "dour_shanty", "windgod_shanty", "chorus", "lead_by_example"];
+  const ALL = ["lively_shanty", "dour_shanty", "windgod_shanty", "chorus", "lead_by_example", "revitalizing_shanty", "tomfoolery", "go_for_it"];
   /**
    * A Bard (ann) with a crewmate beside her (bo) and another 4 hexes off (cy), in a fight with a dummy far down row 6.
    * The three heroes share one turn, and it is theirs.
@@ -5054,6 +5054,93 @@ describe("the Bard's shanties", () => {
       expect(unit(state, "ann").cooldowns.lead_by_example).toBe(3);
     }
     expect(landedOnce).toBe(true);
+  });
+
+  /** What `who` was healed by `what` in `events`, in all. */
+  const healedBy = (events: ZoneEvent[], who: string, what: string) => events.filter((e) => e.t === "heal" && e.target === who && e.what === what).reduce((n, e) => n + (e.t === "heal" ? e.amount : 0), 0);
+
+  it("Revitalizing Shanty: as the Bard's turn starts, it heals everyone in it, not one further off", () => {
+    let { state } = party();
+    for (const id of ["ann", "bo", "cy"]) unit(state, id).hp = 1;
+    state = must(state, sing("revitalizing_shanty"));
+    expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
+    expect(unit(state, "ann").cooldowns.revitalizing_shanty).toBe(5);
+    // What the Bard grows it by (Agility), carried on the song.
+    const grown = effectOf(tacticFor(unit(state, "ann"), "revitalizing_shanty"), "shanty")!;
+    expect(song(state).carried).toMatchObject({ heal: grown.heal, join: grown.join });
+    const dice = rangeFor(songHeal(song(state)));
+    const events: ZoneEvent[] = [];
+    state = nextTurn(state, events);
+    for (const id of ["ann", "bo"]) {
+      const healed = healedBy(events, id, "revitalizing_shanty");
+      expect(healed).toBeGreaterThanOrEqual(dice.min);
+      expect(healed).toBeLessThanOrEqual(dice.max);
+    }
+    expect(healedBy(events, "cy", "revitalizing_shanty")).toBe(0);
+  });
+
+  it("Revitalizing Shanty: joining heals you at once, and adds 1 to its next heal for each who joined", () => {
+    let { state } = party();
+    for (const id of ["ann", "bo"]) unit(state, id).hp = 1;
+    state = must(state, sing("revitalizing_shanty"));
+    const plain = songHeal(song(state));
+    const events: ZoneEvent[] = [];
+    state = must(state, join("bo"), events);
+    const once = rangeFor(song(state).carried!.join);
+    const healed = healedBy(events, "bo", "revitalizing_shanty");
+    expect(healed).toBeGreaterThanOrEqual(once.min);
+    expect(healed).toBeLessThanOrEqual(once.max);
+    expect(songHeal(song(state))).toBe(plain + SHANTY.revitalizing.perJoin);
+    // The lift lasts until the Bard's next turn starts: its heal then is the lifted one, and after it the plain one again.
+    unit(state, "ann").hp = 1;
+    const later: ZoneEvent[] = [];
+    state = nextTurn(state, later);
+    expect(healedBy(later, "ann", "revitalizing_shanty")).toBeGreaterThanOrEqual(rangeFor(plain + SHANTY.revitalizing.perJoin).min);
+    expect(songHeal(song(state))).toBe(plain);
+  });
+
+  it("Tomfoolery: a failed save knocks the enemy Prone, and every hero within 2 who sees it laughs, a stack of Fumbling each", () => {
+    let { state } = party();
+    const foe = addFoe(state, at(7, 6));
+    // Bo beside it, Ann 2 off, Cy too far off to laugh.
+    unit(state, "bo").pos = hexNeighbors(at(7, 6), GRID).find((p) => hexDistance(p, unit(state, "ann").pos) === 1 && !state.units.some((u) => sameHex(u.pos, p)))!;
+    expect(hexDistance(unit(state, "ann").pos, at(7, 6))).toBe(2);
+    expect(hexDistance(unit(state, "cy").pos, at(7, 6))).toBeGreaterThan(2);
+    const use: ZoneAction = { type: "use", by: "ann", unit: "ann", ability: "tomfoolery", target: foe };
+    const failed = untilHit(state, use, foe, failedSave);
+    expect(has(failed.state, foe, "prone")).toBe(true);
+    expect(unit(failed.state, foe).conditions.find((c) => c.kind === "fumbling")?.amount).toBe(2);
+    expect(failed.events.find((e) => e.t === "laughed")).toMatchObject({ at: foe, by: expect.arrayContaining(["ann", "bo"]) });
+    expect(failed.state.encounter!.budgets.ann.ap).toBe(AP_TURN - ACTION_AP);
+    expect(unit(failed.state, "ann").cooldowns.tomfoolery).toBe(3);
+    // Saved: a weak hit, no fall, no laughing.
+    const kept = untilHit(state, use, foe, (events) => !failedSave(events));
+    expect(has(kept.state, foe, "prone")).toBe(false);
+    expect(has(kept.state, foe, "fumbling")).toBe(false);
+  });
+
+  it("Tomfoolery: one already Prone is not laughed at again", () => {
+    let { state } = party();
+    const foe = addFoe(state, at(7, 6));
+    unit(state, foe).conditions.push({ kind: "prone", rounds: 1 });
+    const { state: after } = untilHit(state, { type: "use", by: "ann", unit: "ann", ability: "tomfoolery", target: foe }, foe, failedSave);
+    expect(has(after, foe, "fumbling")).toBe(false);
+  });
+
+  it("Go for it!: an ally (never the Bard) starts their next turn with 2 AP more, within the most AP there can be", () => {
+    let { state } = party();
+    expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "go_for_it", target: "ann" })).toMatch(/not yourself/);
+    state = must(state, { type: "use", by: "ann", unit: "ann", ability: "go_for_it", target: "bo" });
+    expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - ACTION_AP);
+    expect(unit(state, "ann").cooldowns.go_for_it).toBe(1);
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "spurred")?.amount).toBe(2);
+    // Bo spends all of this turn's, so nothing is saved for the next.
+    state.encounter!.budgets.bo.ap = 0;
+    const events: ZoneEvent[] = [];
+    state = nextTurn(state, events);
+    expect(state.encounter!.budgets.bo.ap).toBe(Math.min(AP_MAX, AP_TURN + 2));
+    expect(has(state, "bo", "spurred")).toBe(false);
+    expect(events.some((e) => e.t === "spurred" && e.id === "bo")).toBe(true);
   });
 
   it("Join the Song is for a fight", () => {

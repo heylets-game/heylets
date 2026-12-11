@@ -116,7 +116,7 @@ const fx = (kind: FxKind, color: string, style?: EruptStyle): Fx => ({ kind, col
 const sung = (color: string): Fx => ({ kind: "bless", color, notes: true });
 
 /** How each shanty's notes move. */
-export const SONG_MOOD: Record<string, SongMood> = { lively_shanty: "lively", dour_shanty: "dour", windgod_shanty: "wind" };
+export const SONG_MOOD: Record<string, SongMood> = { lively_shanty: "lively", dour_shanty: "dour", windgod_shanty: "wind", revitalizing_shanty: "warm" };
 /**
  * What a blow by hand leaves as it lands, besides its slash: a shield gone up round the one who struck (they gain one,
  * hit or miss), steel sparks off the target, a "!" over it (it is goaded into coming at them), flames on it (it is set
@@ -137,7 +137,7 @@ export const FLOURISH: Record<string, "shield" | "sparks" | "goad" | "brand" | "
 };
 
 /** How each blow of sound lands: heavy, ringing like a bell, or out of tune. Plain for any not here. */
-export const SOUND_KIND: Record<string, SoundKind> = { lead_by_example: "heavy", peal: "bell", dissonance: "discord" };
+export const SOUND_KIND: Record<string, SoundKind> = { lead_by_example: "heavy", peal: "bell", dissonance: "discord", tomfoolery: "discord" };
 
 const ABILITY_FX: Record<string, Fx> = {
   falling_star: fx("meteor", "#ffcf5a"),
@@ -218,6 +218,9 @@ const ABILITY_FX: Record<string, Fx> = {
   windgod_shanty: fx("song", "#3fe0c5"),
   chorus: fx("chorus", "#ff6fa8"),
   lead_by_example: fx("sound", "#ffe08a"),
+  revitalizing_shanty: fx("song", "#7dff9a"),
+  tomfoolery: fx("sound", "#e879f9"),
+  go_for_it: sung("#ffcf5a"),
   endure: fx("bless", "#fbbf24"),
   overwhelm: fx("charge", "#ff9a4a"),
   fortify: fx("erupt", "#c9b48a", "stone"),
