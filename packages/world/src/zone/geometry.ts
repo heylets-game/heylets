@@ -6,7 +6,7 @@
 import { hexDistance, hexNeighbors, inBounds, posKey, type HexPos } from "@heylets/core";
 import { MOVE_COST, tileAt, tilesByKey, type Tile, type WorldMap } from "../map";
 import { crateAt } from "./crates";
-import { ENEMY_KIT, gripping, holdsShip, weatherRule } from "./kit";
+import { ENEMY_KIT, SUMMONS, gripping, holdsShip, weatherRule } from "./kit";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ENEMIES } from "../content";
 import { propOf } from "./props";
@@ -27,7 +27,7 @@ export const sameHex = (a: HexPos, b: HexPos): boolean => a.q === b.q && a.r ===
 
 // ---------- how much ground a unit stands on ----------
 //
-// Most stand on one hex. A few great enemies stand on three (ENEMIES `size`): a triangle of hexes all touching, its
+// Most stand on one hex. A few great enemies stand on three (ENEMIES `size`), and so does a creature called as big (SummonDef `size`): a triangle of hexes all touching, its
 // `pos` (the anchor) and the hexes to the east and the south-east of it, never turned. Wherever the rules ask where a
 // unit is, how far it is from something, or whether something reaches it, a big one is all three of its hexes: it is
 // as near as its nearest. It walks only where all three can go, and nothing pushes it.
@@ -37,8 +37,8 @@ export const SPAN3: readonly HexPos[] = [{ q: 0, r: 0 }, { q: 1, r: 0 }, { q: 0,
 
 type Placed = Pick<Unit, "kind" | "side" | "pos">;
 
-/** How many hexes a unit stands on (ENEMIES `size`): 1 for all but a few great enemies. */
-export const bulk = (unit: Pick<Unit, "kind" | "side">): number => (unit.side === "enemy" ? (ENEMIES[unit.kind]?.size ?? 1) : 1);
+/** How many hexes a unit stands on (ENEMIES `size`, SummonDef `size`): 1 for all but a few great enemies and big creatures called. */
+export const bulk = (unit: Pick<Unit, "kind" | "side">): number => (unit.side === "enemy" ? (ENEMIES[unit.kind]?.size ?? 1) : (SUMMONS[unit.kind]?.size ?? 1));
 
 /** Whether a unit is bigger than a hex: too heavy for anything to push. */
 export const big = (unit: Pick<Unit, "kind" | "side">): boolean => bulk(unit) > 1;

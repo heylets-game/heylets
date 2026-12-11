@@ -11614,12 +11614,25 @@ const ABOARD = { sit: -3, front: 2.5, lean: 0.3, hangDip: 1.0, anchorDip: 1.35, 
 export const KRAKEN_LOOK = { skin: "#5d3a5e", dark: "#35203a", pale: "#c99ab0" } as const;
 
 /**
+ * How a kraken is drawn besides the great one's way: its colours (`look`), and how far up it sits (`lift`, in its own
+ * units: the great one rides 2 down in the sea; a young one called onto land sits up on the ground at 2).
+ */
+interface KrakenOpts {
+  look?: { skin: string; dark: string; pale: string };
+  lift?: number;
+}
+
+/** A Warlock's young kraken (Summon Young Kraken): up on the ground, paler and rosier than the great one. */
+const YOUNG_KRAKEN: KrakenOpts = { look: { skin: "#7d4c7a", dark: "#47284c", pale: "#e3b6ca" }, lift: 2 };
+
+/**
  * A kraken, up out of the deep beside a ship: a great domed mantle, mottled and ridged, two huge eyes under heavy brows
  * at the waterline, a hooked beak between them, and the roots of its arms spread out round it in the water. It rides
  * the swell low and slow, and rears up to strike.
  */
-function kraken(top: THREE.Group): Rig {
-  const { skin, dark, pale } = KRAKEN_LOOK;
+function kraken(top: THREE.Group, opts: KrakenOpts = {}): Rig {
+  const { skin, dark, pale } = opts.look ?? KRAKEN_LOOK;
+  const lift = opts.lift ?? 0;
   const body = new Part(top, 0, 0, 0);
   // The mantle: broad at the water, swelling, then narrowing to a blunt crown leaning back.
   body.loft(skin, [[-1, 6.2, 5.6], [3, 7.4, 6.8], [8, 7, 6.4], [13, 5.6, 5.2], [17.5, 3.6, 3.4], [20.5, 1.6, 1.5], [21.6, 0.3, 0.3]], 12, 0, 0, -1.2);
@@ -11715,13 +11728,13 @@ function kraken(top: THREE.Group): Rig {
     if (a.lying) {
       sinking = a.down ? Math.min(1, sinking + dt / 3.2) : 0;
       top.rotation.set(-0.3 - sinking * 0.35, 0, 0.12 + sinking * 0.1);
-      top.position.set(0, -2.6 - sinking * sinking * 30, 0);
+      top.position.set(0, lift - 2.6 - sinking * sinking * 30, 0);
       return;
     }
     sinking = 0;
     // Low in the water, rising and falling slowly with the swell; it rears up and forward to strike. Hauled up on her
     // rail, its body lies over it, leaning onto her deck (its front at the rail, its base at her deck's height).
-    const swell = Math.sin(a.t * 0.9) * 0.6 - 2;
+    const swell = Math.sin(a.t * 0.9) * 0.6 - 2 + lift;
     const hauled = a.holding ? { up: a.holding.up * a.scale + ABOARD.sit, z: Math.max(0, a.holding.across * a.scale - ABOARD.front) } : last;
     last = hauled;
     const base = { y: swell + (hauled.up - swell) * aboard, z: hauled.z * aboard, pitch: ABOARD.lean * aboard };
@@ -11951,6 +11964,8 @@ function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | und
       return squid(top);
     case "kraken":
       return kraken(top);
+    case "young_kraken":
+      return kraken(top, YOUNG_KRAKEN);
     case "kraken_arm":
       return krakenArm(top);
     case "shade":

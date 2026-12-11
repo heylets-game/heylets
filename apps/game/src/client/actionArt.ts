@@ -1039,6 +1039,26 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(12, 8, 13, 15, K.leaf);
     p.r(4, 13, 1, 2, K.leafLit);
   },
+  /** Summon Young Kraken: a kraken's domed head, its eyes lit, four arms curling out under it. */
+  "act-kraken": (p) => {
+    const skin = "#7d4c7a";
+    const dark = "#47284c";
+    const pale = "#e3b6ca";
+    spans(p, skin, [[1, 6, 9], [2, 5, 10], [3, 4, 11], [4, 4, 11], [5, 3, 12], [6, 3, 12], [7, 3, 12], [8, 4, 11], [9, 3, 12]]);
+    spans(p, dark, [[1, 6, 6], [2, 5, 5], [3, 4, 4], [4, 4, 4], [5, 3, 3], [6, 3, 3], [7, 3, 3]]);
+    p.r(7, 2, 1, 1, dark);
+    p.r(9, 3, 1, 1, dark);
+    p.r(4, 5, 3, 1, dark);
+    p.r(9, 5, 3, 1, dark);
+    p.r(5, 6, 2, 2, p.accent);
+    p.r(9, 6, 2, 2, p.accent);
+    p.r(6, 6, 1, 2, C.dark);
+    p.r(9, 6, 1, 2, C.dark);
+    // Its arms: two curling out to each side, two hanging and curling in under it.
+    for (const [x, y] of [[2, 10], [1, 11], [1, 12], [2, 13], [3, 13], [5, 10], [5, 11], [6, 12], [6, 13], [5, 14], [10, 10], [10, 11], [9, 12], [9, 13], [10, 14], [13, 10], [14, 11], [14, 12], [13, 13], [12, 13]] as const) p.r(x, y, 1, 1, skin);
+    for (const [x, y] of [[1, 12], [6, 13], [9, 13], [14, 12]] as const) p.r(x, y, 1, 1, pale);
+    p.r(7, 10, 2, 1, dark);
+  },
   /** Red Sky at Morning: a red dawn, the sun half up out of a dark sea and its light running red across the water. */
   "act-red-sky": (p) => {
     spans(p, p.shade, [[1, 2, 13], [2, 1, 14]]);

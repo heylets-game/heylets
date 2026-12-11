@@ -147,9 +147,12 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   red_sky_at_morning: icon("red-sky", "#e2483d"),
   unholy_waters: icon("unholy", "#2fa4c9"),
   the_black_spot: icon("black-spot", "#7a6a8f"),
+  summon_young_kraken: icon("kraken", "#f29a2e"),
   // The sunken sailors' own
   sailor_pistol: icon("pistol", "#ffd23f"),
   sailor_scimitar: icon("slash", "#9fb59a"),
+  // The young kraken's own
+  kraken_lash: icon("slash", "#c99ab0"),
 };
 
 export const abilityIcon = (id: string): ActionIcon => ABILITY_ICON[id] ?? ABILITY_ICON.punch;
