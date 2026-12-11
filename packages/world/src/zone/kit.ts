@@ -70,7 +70,7 @@ export interface Tactic {
   others?: boolean;
   /** A burst that catches only those its user can see. Left out, a burst reaches round corners, as every one does today. */
   sight?: boolean;
-  /** Line: how many hexes. */
+  /** Line, cone: how many hexes. Arc: how many rows of three, one behind the other (Stay Back!: 2). */
   length?: number;
   /**
    * Placed: how many hexes its user lays down one at a time, each in reach and touching one laid before (Stone Wall).
@@ -170,6 +170,8 @@ export const BOLSTER = { range: 2, shield: 10 };
  */
 export const ENDURE = { range: 0, shield: 5 };
 export const OVERWHELM = { hexes: 2, weak: 1, crit: 3, stun: 1 };
+/** How long the water anything leaves lasts, whatever left it (abilities, a water skin, rain, ice melting). */
+export const WATER_ROUNDS = 3;
 export const STONE_WALL = { hexes: 3, rounds: 3, defence: 1 };
 export const BULWARK = { shield: 2, perShield: 0.5, upTo: 1 };
 export const TAUNT = { range: 2, rounds: 2 };
@@ -188,7 +190,7 @@ export const AGAINST_WAVES = { range: 0, shield: 4, waterPct: 40 };
  * `heal` (once a turn) and keeps `water` rounds of water under itself; the winds Haste the caster's side and Slow the other.
  */
 export const WEATHER = {
-  rain: { rounds: 3, heal: 4.5, water: 2 },
+  rain: { rounds: 3, heal: 4.5, water: WATER_ROUNDS },
   wind: { rounds: 3 },
   // Coral Field: cuts and Slows the other side, once a turn, as one starts a turn in it or walks into it on its turn.
   coral: { rounds: 4, damage: 1 },
@@ -271,7 +273,7 @@ export const GO_FOR_IT = { range: 6, ap: 2 };
 export const RALLY = { range: 2, rounds: 1, pct: 20, atLeast: 1 };
 
 /** Revitalizing Splash: how many hexes it covers, and the rounds of water it leaves on them. */
-export const SPLASH = { hexes: 4, water: 3 };
+export const SPLASH = { hexes: 4, water: WATER_ROUNDS };
 
 /** A creature a hero can call into a fight (summon.ts): played by the hero's player, on the hero's initiative. */
 export interface SummonDef {
@@ -434,7 +436,7 @@ export const drowningDamage = (unit: Pick<Unit, "maxHp">, stacks: number): numbe
 export const DROWNING_CURSE = { rounds: 3 };
 export const BLACK_SPOT = { rounds: 4 };
 export const RED_SKY = { rounds: 3 };
-export const UNHOLY_WATERS = { water: 3, fire: 2 };
+export const UNHOLY_WATERS = { water: WATER_ROUNDS, fire: 2 };
 
 /** Block (the greatsword): a shield of `shield` points (grown by the user's Vitality and Wisdom) on themselves. */
 export const BLOCK = { range: 0, shield: 6 };
@@ -534,7 +536,7 @@ export const TACTICS: Record<string, Tactic> = {
   }),
   slicing_wind: spell(6, { scales: [growsWith("damage", "int")], effects: [{ kind: "stride", hexes: 1 }] }),
   winds_blessing: mend(5, { cost: 1, cooldown: 1, scales: [growsWith("heal", "int", "dex")], effects: [{ kind: "mend" }, { kind: "tailwind", n: 1 }] }),
-  waterbolt: spell(6, { scales: [growsWith("damage", "int")], effects: [{ kind: "ground", surface: "water", rounds: 3 }] }),
+  waterbolt: spell(6, { scales: [growsWith("damage", "int")], effects: [{ kind: "ground", surface: "water", rounds: WATER_ROUNDS }] }),
   lightning_strike: spell(5, {
     cooldown: 2,
     scales: [growsWith("damage", "int")],
@@ -555,7 +557,7 @@ export const TACTICS: Record<string, Tactic> = {
     scales: [{ what: "damage", by: { int: 0.7, dex: 0.3 }, share: STAT_GROWTH }],
     effects: [{ kind: "launch", range: WHIRLWIND.range, levels: WHIRLWIND.levels, by: { int: 0.7, dex: 0.3 } }],
   }),
-  tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "sweep" }, { kind: "ground", surface: "water", rounds: 2 }] }),
+  tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "sweep" }, { kind: "ground", surface: "water", rounds: WATER_ROUNDS }] }),
   // Its harm is the weather's (WEATHER.snow), grown with Intelligence as a blow of its would be (weather.ts makeWeather).
   snowstorm: spell(5, { cost: 3, shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("damage", "int")], effects: [{ kind: "weather", weather: "snow" }] }),
   sleet: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "ground", surface: "ice", rounds: 3 }] }),
@@ -585,7 +587,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Druid
   thornlash: spell(5, { scales: [growsWith("damage", "wis")] }),
   rejuvenate: mend(5, { cooldown: 1, scales: [growsWith("heal", "wis", "vit")], effects: [{ kind: "mend", echo: 1 }] }),
-  sea_slash: melee({ scales: [growsWith("damage", "wis")], effects: [{ kind: "ground", surface: "water", rounds: 3, underUser: true }] }),
+  sea_slash: melee({ scales: [growsWith("damage", "wis")], effects: [{ kind: "ground", surface: "water", rounds: WATER_ROUNDS, underUser: true }] }),
   binding_kelp: spell(4, { cost: 1, cooldown: 1, effects: [{ kind: "bind", slowed: 1, stunned: 1 }] }),
   coral_burst: spell(3, {
     shape: "cone",
@@ -706,6 +708,8 @@ export const TACTICS: Record<string, Tactic> = {
   throw_pike: shot(4, { cooldown: 3, scales: [growsWith("damage", "str")], effects: [{ kind: "pull", hexes: 2 }] }),
   endure: { ...guard(), cooldown: 3, scales: [growsWith("shieldAllies.shield", "vit")], effects: [{ kind: "shieldAllies", range: ENDURE.range, shield: ENDURE.shield }] },
   overwhelm: melee({ cost: 1, cooldown: 3, effects: [{ kind: "overwhelm", hexes: OVERWHELM.hexes, stun: OVERWHELM.stun, byLanding: { weak: OVERWHELM.weak, crit: OVERWHELM.crit } }] }),
+  stay_back: melee({ cost: 3, cooldown: 3, shape: "arc", length: 2, effects: [{ kind: "push", hexes: 2, critFail: 3, onSave: 1, save: true }] }),
+  low_tide: { cost: 2, reach: "spell", range: 0, shape: "burst", radius: 2, cooldown: 3, scales: [growsWith("damage", "str")], effects: [{ kind: "pull", hexes: 2 }, { kind: "ground", surface: "water", rounds: WATER_ROUNDS, aroundUser: 1 }] },
   stone_wall: spell(5, { shape: "placed", places: STONE_WALL.hexes, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
   depth_charge: spell(5, { shape: "blast", radius: 0, cooldown: 2, scales: [growsWith("damage", "str")], effects: [{ kind: "weather", weather: "mine" }] }),
   bulwark_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), growsWith("brace.shield", "vit")], effects: [{ kind: "brace", shield: BULWARK.shield }, { kind: "bulwark", perShield: BULWARK.perShield, upTo: BULWARK.upTo }] }),
@@ -1021,7 +1025,7 @@ export const THROWABLES: Record<Throwable, ThrowableDef> = {
     scales: [growsWith("damage", "dex", "agi"), growsWith("ground.damage", "dex", "agi"), growsWith("ground.tick", "dex", "agi")],
   },
   oil: { name: "Oil flask", color: "#57534e", blurb: "Slick ground that slows whoever crosses it, and goes up at a spark.", radius: 1, surface: { kind: "oil", rounds: 4 } },
-  water: { name: "Water skin", color: "#38bdf8", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: 3 } },
+  water: { name: "Water skin", color: "#38bdf8", blurb: "Douses fire and leaves the ground wet for 3 rounds.", radius: 1, surface: { kind: "water", rounds: WATER_ROUNDS } },
   acid: { name: "Acid flask", color: "#e8dc2c", blurb: "Slime acid that burns on contact and is gone: a little damage to everyone near, and leaves them Exposed for 2 rounds unless they dodge it. It hurts more with your Agility. No pool is left behind.", radius: 1, damage: 3.5, condition: { kind: "exposed", rounds: 2 }, scales: [{ what: "damage", by: "agi", share: STAT_GROWTH }] },
   slime: { name: "Slime flask", color: "#4d7c0f", blurb: "Leaves a sticky slick for 3 rounds: it costs a step more to cross and slows whoever walks into it.", radius: 1, surface: { kind: "slime", rounds: 3 } },
   torch: { name: "Torch", color: "#ffb070", blurb: "Light it to hold in your off hand (1 AP) and see in the dark, with your shield set aside. Thrown, it lies burning where it lands, and sets oil alight.", radius: 0, light: true },

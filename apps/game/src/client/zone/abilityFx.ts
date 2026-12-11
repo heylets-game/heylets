@@ -225,6 +225,8 @@ const ABILITY_FX: Record<string, Fx> = {
   overwhelm: fx("charge", "#ff9a4a"),
   stone_wall: fx("erupt", "#c9b48a", "stone"),
   depth_charge: fx("lob", "#7d8a96"),
+  stay_back: fx("sweep", "#93c5fd"),
+  low_tide: fx("whirl", "#38bdf8"),
   bulwark_strike: fx("melee", "#93c5fd"),
   taunt: fx("taunt", "#ff5a3c"),
   mend: fx("bless", "#7dff9a"),

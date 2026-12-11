@@ -19,7 +19,7 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, pathIn, sameHex, seesFor, solid, stepCost, tolledReach, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { THROW_RANGE, ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, ICE_ARMOR, WEATHER, DROWNING, POTION_PCT, SEA_SNAKE, SEA_TURTLE, FORMS, WATER_FORM, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
+import { THROW_RANGE, WATER_ROUNDS, ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, ICE_ARMOR, WEATHER, DROWNING, POTION_PCT, SEA_SNAKE, SEA_TURTLE, FORMS, WATER_FORM, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, landing, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, STAT_GROWTH, statOf } from "./rules";
@@ -5397,7 +5397,7 @@ describe("the Sage's stars", () => {
 });
 
 describe("the Warden's wall", () => {
-  const ALL = ["endure", "overwhelm", "stone_wall", "bulwark_strike", "taunt", "depth_charge"];
+  const ALL = ["endure", "overwhelm", "stone_wall", "bulwark_strike", "taunt", "depth_charge", "stay_back", "low_tide"];
   /**
    * A Warden (ann) with a crewmate (bo, a Mage) in a fight with `foes` (dummies with HP to spare, unless `kind` says
    * otherwise). The two heroes share one turn, and it is theirs. `edit` changes the board first.
@@ -5574,6 +5574,75 @@ describe("the Warden's wall", () => {
     };
     expect(shotAtAnn(false)).toBe(true);
     expect(shotAtAnn(true)).toBe(false);
+  });
+
+  /** How each foe's save against `what` went, from the rolls told: "crit" (a natural 1), "full" (failed), "weak" (made) or "none" (a natural 20). */
+  const savedHow = (events: ZoneEvent[], id: string) => {
+    const roll = events.find((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === id)!;
+    expect(roll, id).toBeDefined();
+    const r = (roll as Extract<ZoneEvent, { t: "roll" }>).roll;
+    return r.ok ? (r.kept === 20 ? "none" : "weak") : r.kept === 1 ? "crit" : "full";
+  };
+
+  it("Stay Back!: 3 AP, 3 turns to wait; two rows of arc in front, each foe pushed 1 on a save, 2 on a fail, 3 on a natural 1, none on a natural 20", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      // One foe beside her, one in the row behind it, one behind her that the shove does not reach.
+      let { state, foes } = party([at(6, 6), at(7, 6), at(4, 6)]);
+      state.rng = seed;
+      const was = foes.map((id) => hexDistance(unit(state, id).pos, at(5, 6)));
+      const events: ZoneEvent[] = [];
+      state = must(state, use("stay_back", { at: at(6, 6) }), events);
+      expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 3);
+      expect(unit(state, "ann").cooldowns.stay_back).toBe(3);
+      // The far one goes first, and a hex has room for two, so each goes the whole way.
+      for (const [i, id] of foes.slice(0, 2).entries()) {
+        const how = savedHow(events, id);
+        seen.add(how);
+        const by = { none: 0, weak: 1, full: 2, crit: 3 }[how];
+        expect(hexDistance(unit(state, id).pos, at(5, 6)), `seed ${seed} ${id} ${how}`).toBe(was[i] + by);
+      }
+      expect(events.some((e) => e.t === "roll" && e.roll.id === foes[2])).toBe(false);
+      expect(unit(state, foes[2]).pos).toEqual(at(4, 6));
+      // No harm done.
+      expect(events.some((e) => e.t === "hit" && e.what === "stay_back")).toBe(false);
+    }
+    expect(seen.has("weak") && seen.has("full")).toBe(true);
+  });
+
+  it("Low Tide: 2 AP, 3 turns to wait; foes within 2 save against a little damage, those that fail dragged up to 2 toward her; water round her for 3 rounds", () => {
+    const seen = { pulled: 0, braced: 0 };
+    for (let seed = 1; seed <= 30; seed++) {
+      let { state, foes } = party([at(7, 6), at(8, 6)]);
+      state.rng = seed;
+      const events: ZoneEvent[] = [];
+      state = must(state, use("low_tide"), events);
+      expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 2);
+      expect(unit(state, "ann").cooldowns.low_tide).toBe(3);
+      const struck = events.find((e) => (e.t === "hit" || e.t === "miss") && e.target === foes[0] && e.what === "low_tide");
+      expect(struck, `seed ${seed}`).toBeDefined();
+      const braced = struck!.t === "miss" || (struck!.t === "hit" && !!struck!.dice?.weak);
+      if (braced) {
+        seen.braced++;
+        expect(unit(state, foes[0]).pos).toEqual(at(7, 6));
+      } else {
+        seen.pulled++;
+        expect(hexDistance(unit(state, foes[0]).pos, at(5, 6)), `seed ${seed}`).toBe(1);
+      }
+      // Out of its reach, 3 off: untouched.
+      expect(events.some((e) => (e.t === "hit" || e.t === "miss") && e.target === foes[1])).toBe(false);
+      // Water on her hex and every hex beside her, and no further.
+      for (const p of [at(5, 6), ...hexNeighbors(at(5, 6), GRID)]) expect(state.surfaces[posKey(p)], `${p.q},${p.r}`).toMatchObject({ kind: "water", rounds: WATER_ROUNDS });
+      expect(state.surfaces[posKey(at(7, 6))]?.kind).not.toBe("water");
+    }
+    expect(seen.pulled).toBeGreaterThan(0);
+    expect(seen.braced).toBeGreaterThan(0);
+  });
+
+  it("everything that leaves water leaves it for the same 3 rounds", () => {
+    expect(WATER_ROUNDS).toBe(3);
+    expect(WEATHER.rain.water).toBe(WATER_ROUNDS);
+    for (const id of ["waterbolt", "tidal_wave", "sea_slash"]) expect(TACTICS[id].effects!.find((e) => e.kind === "ground")).toMatchObject({ surface: "water", rounds: WATER_ROUNDS });
   });
 
   it("nobody leaps over the wall, from either side, nor through where two of its hexes meet", () => {

@@ -144,11 +144,15 @@ export type Effect =
   /** Fettered where they stand, on a save against it that fails (combat.ts fetter). */
   | { kind: "tether"; reach: number; turns: number; look?: TetherLook }
   /** Ground left where it lands: every hex of a spread, or where a blow that gets through struck (and, `underUser`, under its user too). */
-  | { kind: "ground"; surface: SurfaceKind; rounds: number; underUser?: boolean }
+  /** `aroundUser`: over an area, laid on its user's hex and every hex within that many of it, in place of the area (Low Tide). */
+  | { kind: "ground"; surface: SurfaceKind; rounds: number; underUser?: boolean; aroundUser?: number }
   /** Water where a blow that gets through struck freezes (surfaces.ts chill). */
   | { kind: "chill" }
-  /** Pushed `hexes` straight away from its user once it has landed (`save`: unless they save), `critFail` on a save failed with a natural 1 (`hexes` unless said). */
-  | { kind: "push"; hexes: number; save?: boolean; critFail?: number; stat?: StatKey }
+  /**
+   * Pushed `hexes` straight away from its user once it has landed (`save`: unless they save), `critFail` on a save
+   * failed with a natural 1 (`hexes` unless said). Over an area, `onSave` on a save kept, bar a natural 20 (Stay Back!).
+   */
+  | { kind: "push"; hexes: number; save?: boolean; critFail?: number; onSave?: number; stat?: StatKey }
   /**
    * Thrown up into the air once it has landed (combat.ts launchUp), to come down on a hex within `range` of the middle of
    * the area, picked at random from those it could stand on, never the one it left: a fall of `levels` levels as it lands,
@@ -311,8 +315,9 @@ export function aimSpread(tactic: Tactic): Spread | undefined {
       return { shape: "line", length: tactic.length ?? 3 };
     case "adjacent":
       return { shape: "adjacent" };
+    // Rows of arcs one behind the other, for one `length` deep (Stay Back!).
     case "arc":
-      return { shape: "arc" };
+      return (tactic.length ?? 1) > 1 ? { shape: "sweep", rows: tactic.length! } : { shape: "arc" };
     case "cone":
       return { shape: "cone", rows: tactic.length ?? 3 };
   }

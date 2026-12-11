@@ -14,7 +14,7 @@ import { rangeFor, rollRange } from "./rules";
 import { flies, hovers, inFight, traitOf, solid, span } from "./geometry";
 import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit, ZoneState } from "./types";
 import { EFFECT_TICK, ENEMIES, isStacking } from "../content";
-import { CONDITION_INFO, TORCH_HELD_ROUNDS, enemyTick, hpScale, unitTier } from "./kit";
+import { CONDITION_INFO, TORCH_HELD_ROUNDS, WATER_ROUNDS, enemyTick, hpScale, unitTier } from "./kit";
 
 export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; color: string }> = {
   poison: { name: "Poison", blurb: "Hurts and Poisons whoever enters it or starts a turn in it. Fire sets it off.", color: "#84cc16" },
@@ -299,7 +299,7 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
           set(p, "fire", Math.max(rounds, SPREAD_FIRE_ROUNDS));
         }
       } else if (there === "water") set(pos, null);
-      else if (there === "ice") set(pos, "water", 2);
+      else if (there === "ice") set(pos, "water", WATER_ROUNDS);
       // Slime burns off: the hex burns for a moment and is clean after.
       else if (there === "slime") set(pos, "fire", 1);
       else set(pos, "fire");
@@ -314,7 +314,7 @@ export function placeSurface(ctx: Ctx, hexes: HexPos[], kind: SurfaceKind, round
       if (there === "fire") set(pos, "fire", Math.max(rounds, surfaces[posKey(pos)]!.rounds + 1), surfaces[posKey(pos)]!.power);
       else set(pos, "oil");
     } else if (kind === "ice") {
-      if (there === "fire") set(pos, "water", 2);
+      if (there === "fire") set(pos, "water", WATER_ROUNDS);
       else set(pos, "ice");
     } else if (kind === "slime") {
       // Slime smothers a fire and sticks over anything else.

@@ -273,7 +273,7 @@ function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
   if (rally) return `allies, radius ${rally.range}`;
   if (tactic.shape === "self") return "self";
   if (tactic.shape === "burst") return `radius ${tactic.radius}`;
-  if (tactic.reach === "melee") return tactic.shape === "adjacent" ? "melee, all round" : tactic.shape === "arc" ? "melee, arc" : tactic.range > 1 ? `melee, reach ${tactic.range}` : "melee";
+  if (tactic.reach === "melee") return tactic.shape === "adjacent" ? "melee, all round" : tactic.shape === "arc" ? ((tactic.length ?? 1) > 1 ? `melee, arc ${tactic.length} deep` : "melee, arc") : tactic.range > 1 ? `melee, reach ${tactic.range}` : "melee";
   const base = tactic.shape === "line" ? `line ${tactic.length}` : tactic.shape === "cone" ? `cone ${tactic.length}` : `range ${tactic.range}`;
   const extra = tactic.shape === "placed" ? `, ${tactic.places} hexes` : weather === "rain" ? ", 3 hexes" : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? (tactic.radius ? `, blast ${tactic.radius}` : ", 1 hex") : "";
   return base + extra;
