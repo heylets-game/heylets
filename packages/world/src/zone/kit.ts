@@ -346,28 +346,28 @@ export const DROWNED_CUTLASS: SummonDef = {
 };
 
 /**
- * The Warlock's young kraken: three hexes of it, slow, its arms lashing two enemies beside it at once. Its HP is about its
+ * The Warlock's sea monster: three hexes of eyes and tentacles, slow, lashing two enemies beside it at once. Its HP is about its
  * caller's own (a third more of its own than a cutlass, who has three quarters of theirs).
  */
-export const YOUNG_KRAKEN: SummonDef = {
-  name: "Young Kraken",
+export const SEA_MONSTER: SummonDef = {
+  name: "Sea Monster",
   hp: 3.2,
   move: 2,
   defence: 12,
   stats: { str: 8, int: 3, vit: 9, agi: 4, dex: 4, wis: 5 },
-  abilities: ["kraken_lash"],
+  abilities: ["monster_lash"],
   size: 3,
 };
 
 /** Every creature that can be called, by its kind (the unit's `kind`). */
-export const SUMMONS: Record<string, SummonDef> = { sea_turtle: SEA_TURTLE, sea_snake: SEA_SNAKE, drowned_cutlass: DROWNED_CUTLASS, drowned_gunner: DROWNED_GUNNER, young_kraken: YOUNG_KRAKEN };
+export const SUMMONS: Record<string, SummonDef> = { sea_turtle: SEA_TURTLE, sea_snake: SEA_SNAKE, drowned_cutlass: DROWNED_CUTLASS, drowned_gunner: DROWNED_GUNNER, sea_monster: SEA_MONSTER };
 
 /**
  * What a summoning ability calls: the creatures' kinds, the first on the hex aimed at and the rest beside it. A call
  * sends away only what its caller called before by the same call: a Druid's snake and turtle can be out together.
  */
-export type SummonCall = "sea_turtle" | "sea_snake" | "sunken_sailors" | "young_kraken";
-export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_turtle"], sea_snake: ["sea_snake"], sunken_sailors: ["drowned_cutlass", "drowned_gunner"], young_kraken: ["young_kraken"] };
+export type SummonCall = "sea_turtle" | "sea_snake" | "sunken_sailors" | "sea_monster";
+export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_turtle"], sea_snake: ["sea_snake"], sunken_sailors: ["drowned_cutlass", "drowned_gunner"], sea_monster: ["sea_monster"] };
 
 /**
  * A form a unit is changed into for a while (a `form` effect): a condition by the form's name. Its `abilities` are all
@@ -773,14 +773,14 @@ export const TACTICS: Record<string, Tactic> = {
       },
     ],
   },
-  summon_young_kraken: {
+  summon_sea_monster: {
     cost: 3,
     reach: "spell",
     range: 3,
     shape: "self",
     cooldown: 4,
-    // The Warlock's Intelligence: its lash grows with it, and its HP, about the Warlock's own (YOUNG_KRAKEN).
-    effects: [{ kind: "callAlly", call: "young_kraken", calls: { young_kraken: { passes: ["int"], grows: [{ what: "hp", by: "int", share: 0.74 }] } } }],
+    // The Warlock's Intelligence: its lash grows with it, and its HP, about the Warlock's own (SEA_MONSTER).
+    effects: [{ kind: "callAlly", call: "sea_monster", calls: { sea_monster: { passes: ["int"], grows: [{ what: "hp", by: "int", share: 0.74 }] } } }],
   },
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, effects: [{ kind: "mark", condition: "red_sky", rounds: RED_SKY.rounds }] }),
   unholy_waters: spell(5, {
@@ -799,7 +799,7 @@ export const TACTICS: Record<string, Tactic> = {
   sailor_pistol: shot(4, { scales: [growsWith("damage", "int", "dex", true)] }),
   sailor_scimitar: melee({ scales: [growsWith("damage", "int")] }),
   // Up to two enemies beside it, picked one at a time, a roll to hit each.
-  kraken_lash: melee({ shape: "placed", places: 2, picks: "foes", scales: [growsWith("damage", "int")] }),
+  monster_lash: melee({ shape: "placed", places: 2, picks: "foes", scales: [growsWith("damage", "int")] }),
 };
 
 export const tacticOf = (ability: string): Tactic => TACTICS[ability] ?? TACTICS.punch;

@@ -250,8 +250,8 @@ const ABILITY_FX: Record<string, Fx> = {
   red_sky_at_morning: fx("omen", "#e2483d"),
   unholy_waters: fx("erupt", "#2fa4c9", "water"),
   the_black_spot: fx("spot", "#7a6a8f"),
-  summon_young_kraken: fx("bless", "#c99ab0"),
-  kraken_lash: fx("melee", "#c99ab0"),
+  summon_sea_monster: fx("bless", "#c3ff5c"),
+  monster_lash: fx("melee", "#6f9a86"),
   sailor_pistol: fx("bolt", "#ffd23f"),
   sailor_scimitar: fx("melee", "#9fb59a"),
   turtle_bite: fx("melee", "#4fb286"),
@@ -278,7 +278,7 @@ export const BARBS: Record<string, BarbLook> = {
   thorns: { color: "#c9bea2", tip: "#f6f0e0", chips: "#8a8170" },
 };
 /** Calls for help: water breaks where the help comes up. */
-export const SUMMONS = new Set(["summon_sea_turtle", "summon_sea_snake", "summon_sunken_sailors", "summon_young_kraken"]);
+export const SUMMONS = new Set(["summon_sea_turtle", "summon_sea_snake", "summon_sunken_sailors", "summon_sea_monster"]);
 
 /** What enemies shoot and cast, by the ability's id. Anything not here is a blow up close, or (an attack on every hero) a ring. */
 const ENEMY_FX: Record<string, Fx> = {

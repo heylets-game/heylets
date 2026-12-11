@@ -1039,25 +1039,23 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(12, 8, 13, 15, K.leaf);
     p.r(4, 13, 1, 2, K.leafLit);
   },
-  /** Summon Young Kraken: a kraken's domed head, its eyes lit, four arms curling out under it. */
-  "act-kraken": (p) => {
-    const skin = "#7d4c7a";
-    const dark = "#47284c";
-    const pale = "#e3b6ca";
-    spans(p, skin, [[1, 6, 9], [2, 5, 10], [3, 4, 11], [4, 4, 11], [5, 3, 12], [6, 3, 12], [7, 3, 12], [8, 4, 11], [9, 3, 12]]);
-    spans(p, dark, [[1, 6, 6], [2, 5, 5], [3, 4, 4], [4, 4, 4], [5, 3, 3], [6, 3, 3], [7, 3, 3]]);
-    p.r(7, 2, 1, 1, dark);
-    p.r(9, 3, 1, 1, dark);
-    p.r(4, 5, 3, 1, dark);
-    p.r(9, 5, 3, 1, dark);
-    p.r(5, 6, 2, 2, p.accent);
-    p.r(9, 6, 2, 2, p.accent);
-    p.r(6, 6, 1, 2, C.dark);
-    p.r(9, 6, 1, 2, C.dark);
-    // Its arms: two curling out to each side, two hanging and curling in under it.
-    for (const [x, y] of [[2, 10], [1, 11], [1, 12], [2, 13], [3, 13], [5, 10], [5, 11], [6, 12], [6, 13], [5, 14], [10, 10], [10, 11], [9, 12], [9, 13], [10, 14], [13, 10], [14, 11], [14, 12], [13, 13], [12, 13]] as const) p.r(x, y, 1, 1, skin);
-    for (const [x, y] of [[1, 12], [6, 13], [9, 13], [14, 12]] as const) p.r(x, y, 1, 1, pale);
-    p.r(7, 10, 2, 1, dark);
+  /** Summon Sea Monster: a dark heap of a thing, one great eye glowing in it and lesser ones round it, tentacles curling up off it. */
+  "act-sea-monster": (p) => {
+    const skin = "#1d3b3a";
+    const dark = "#0d1d20";
+    const pale = "#6f9a86";
+    spans(p, skin, [[8, 5, 10], [9, 3, 12], [10, 2, 13], [11, 1, 14], [12, 1, 14], [13, 1, 14], [14, 2, 13]]);
+    spans(p, dark, [[13, 1, 3], [14, 2, 4], [12, 12, 14], [13, 13, 14]]);
+    // Tentacles: two curling up and out of each side of it.
+    for (const [x, y] of [[3, 8], [2, 7], [1, 6], [1, 5], [2, 4], [3, 4], [5, 7], [5, 6], [4, 5], [4, 4], [4, 3], [5, 2], [10, 7], [11, 6], [11, 5], [11, 4], [10, 3], [10, 2], [12, 8], [13, 7], [14, 6], [14, 5], [13, 4], [12, 4]] as const) p.r(x, y, 1, 1, skin);
+    for (const [x, y] of [[1, 5], [4, 4], [11, 4], [14, 5]] as const) p.r(x, y, 1, 1, pale);
+    // The great eye, its slit pupil, and lesser eyes round it.
+    spans(p, p.accent, [[9, 6, 9], [10, 5, 10], [11, 6, 9]]);
+    p.r(7, 9, 2, 3, C.dark);
+    for (const [x, y] of [[3, 11], [12, 10], [4, 13], [11, 13]] as const) p.r(x, y, 1, 1, p.accent);
+    // A gash of a mouth under it, and teeth.
+    p.r(5, 13, 6, 1, C.dark);
+    for (const x of [6, 8, 10]) p.r(x, 13, 1, 1, C.bone);
   },
   /** Red Sky at Morning: a red dawn, the sun half up out of a dark sea and its light running red across the water. */
   "act-red-sky": (p) => {
