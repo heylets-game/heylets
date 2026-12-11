@@ -256,6 +256,8 @@ export const api = {
   addToParty: (id: string) => request("/api/party/add", { id }),
   /** One of the account's heroes out of the party. */
   leaveParty: (id: string) => request("/api/party/remove", { id }),
+  /** The hero this device plays (`from`) out of their own party: `to`, another of it, leads it and is played here from now on. */
+  passLead: (from: string, to: string) => request("/api/party/pass-lead", { from, to }).then((r) => (actAs(null), r)),
   /** Every other hero of the party, with what is in their pack (server/partybags.ts). */
   partyPacks: () => request<{ packs: PartyPack[] }>("/api/party/packs"),
   /** One thing from one hero of the party's pack to another's: a piece of gear by its id, or so many of a kind of stack. */

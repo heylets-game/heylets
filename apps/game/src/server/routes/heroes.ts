@@ -9,7 +9,7 @@ import { setCookie } from "hono/cookie";
 import { MAX_HEROES, heroCookieName } from "../auth";
 import { RETIRE_IN_TOWN, refreshHarbor, retireHero } from "../db";
 import { currentCrewSql, now } from "../db/rows";
-import { PARTY_IN_TOWN, addToParty, dropFromParty } from "../party";
+import { PARTY_IN_TOWN, addToParty, dropFromParty, passLead } from "../party";
 import type { AppEnv, GameApp } from "./shared";
 import { movePartyThing, partyPacks, type PartyMove } from "../partybags";
 
@@ -126,6 +126,18 @@ export function heroRoutes(app: GameApp): void {
     const body = await c.req.json<{ id?: string }>().catch(() => ({}) as { id?: string });
     const error = await dropFromParty(c.env.DB, player.userId, player.id, String(body.id ?? ""));
     return error ? c.json({ error }, error === PARTY_IN_TOWN ? 409 : 404) : c.json({ ok: true });
+  });
+
+  // The hero this device plays out of their own party: another of it (`to`) takes the lead, and this device plays them.
+  app.post("/api/party/pass-lead", async (c) => {
+    const player = c.get("player");
+    if (!player.userId) return c.json({ error: "Not signed in." }, 401);
+    const body = await c.req.json<{ from?: string; to?: string }>().catch(() => ({}) as { from?: string; to?: string });
+    const to = String(body.to ?? "");
+    const error = await passLead(c.env.DB, player.userId, String(body.from ?? ""), to);
+    if (error) return c.json({ error }, error === PARTY_IN_TOWN ? 409 : 404);
+    setHero(c, to);
+    return c.json({ ok: true });
   });
 
   // The party's bags (server/partybags.ts): every other hero's pack, and one thing moved between any two of them.

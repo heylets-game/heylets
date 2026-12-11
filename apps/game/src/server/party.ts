@@ -14,12 +14,15 @@
 // always in it. On a map, only the members who are in the same world as that
 // hero come along: adding a hero from another world brings them into this one.
 //
+// The hero being played can be taken out of it too (passLead): the lead passes to another of the party, whom the
+// device plays from then on.
+//
 // A party is at most PARTY_MOST heroes, the one being played among them. A party
 // already bigger than that (from before the limit) brings only its oldest along.
 
 import { MAX_CREW, PARTY_MOST } from "@heylets/world";
 import { crewFor, joinCrew, refreshHarbor, type Env } from "./db";
-import { currentCrewSql } from "./db/rows";
+import { currentCrewSql, now } from "./db/rows";
 import { onAZone } from "./zones";
 
 /** Said when the party cannot be changed: one of them is out on a map. */
@@ -118,4 +121,21 @@ export async function dropFromParty(db: D1Database, userId: string, playerId: st
   if (!(await allInTown(db, playerId, heroId))) return PARTY_IN_TOWN;
   const done = await db.prepare("UPDATE players SET party = 0 WHERE id = ? AND user_id = ?").bind(heroId, userId).run();
   return done.meta.changes > 0 ? null : "That is not one of your heroes.";
+}
+
+/**
+ * Take the hero this device plays (`from`) out of their own party: the lead passes to `to`, another of it, who this
+ * device plays from now on (the caller sets the hero cookie) and who keeps the rest of the party. `from` stays in the
+ * world, out of the party. Gives an error to show, or null.
+ */
+export async function passLead(db: D1Database, userId: string, from: string, to: string): Promise<string | null> {
+  if (from === to) return "Pick another of your party to lead it.";
+  if (!(await ownHero(db, userId, from)) || !(await ownHero(db, userId, to))) return "That is not one of your heroes.";
+  if (!(await partyOf(db, from)).includes(to)) return "Only one of your party can take the lead.";
+  if (!(await allInTown(db, from, to))) return PARTY_IN_TOWN;
+  await db.batch([
+    db.prepare("UPDATE players SET last_played_at = ?, party = 1 WHERE id = ?").bind(now(), to),
+    db.prepare("UPDATE players SET party = 0 WHERE id = ?").bind(from),
+  ]);
+  return null;
 }
