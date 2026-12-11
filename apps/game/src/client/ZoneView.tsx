@@ -4173,7 +4173,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           }}
         />
       </div>
-      {book && me.character && <Logbook key={me.player.id} me={me} onIsland slotsLocked={!dev.slotsOnMap} refresh={() => refresh().then(() => zone.resheet())} onClose={() => setBook(false)} />}
+      {book && me.character && <Logbook key={me.player.id} me={me} onIsland slotsLocked={!dev.slotsOnMap} refresh={() => refresh().then(() => zone.resheet(dev.slotsOnMap))} onClose={() => setBook(false)} />}
       {me.character && <Trading me={me} partners={crew.filter((m) => m.id !== selfId)} withId={tradeWith} onWith={setTradeWith} refresh={refresh} nudge={zone.trades} />}
       {bag && !tradeWith && me.character && (
         <InventoryScreen

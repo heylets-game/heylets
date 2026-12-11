@@ -41,8 +41,8 @@ export interface ZoneConnection {
   trades: number;
   /** Send an action. Returns the number its answer will carry, or null if no answer to it can be waited on (no connection, or a server that does not number its answers). */
   send(action: ZoneSend): number | null;
-  /** Your gear has changed: have the server read your hero again. */
-  resheet(): void;
+  /** Your gear has changed: have the server read your hero again. `midFight`: in a fight too, for their class abilities and passives (the dev toolbox's slotsOnMap). */
+  resheet(midFight?: boolean): void;
   /** Wave, cheer, bow, dance or breakdance where your hero stands (in a fight too, for nothing; the server drops one from a hero who is down). */
   emote(emote: Emote): void;
   /** Say a line of chat to everyone on the map: in a fight too, for nothing. */
@@ -176,8 +176,8 @@ export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
     sent.current = n;
     return answers.current ? n : null;
   }, []);
-  const resheet = useCallback(() => {
-    post({ type: "sheet", ...(actingHero() ? { as: actingHero() } : {}) });
+  const resheet = useCallback((midFight = false) => {
+    post({ type: "sheet", ...(actingHero() ? { as: actingHero() } : {}), ...(midFight && { midFight }) });
   }, []);
   const emote = useCallback((emote: Emote) => {
     post({ type: "emote", emote, ...(actingHero() ? { as: actingHero() } : {}) });

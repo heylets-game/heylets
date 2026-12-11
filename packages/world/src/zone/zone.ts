@@ -1555,7 +1555,12 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
       }
       // Back again, perhaps with different gear: the sheet is refreshed, and where they stand and how hurt they are is kept.
       // Not in a fight, though: that is fought in the gear it was started in. Nor a hero given a dev kit.
-      if (inFight(state, here.id) || here.devKit) return null;
+      // A dev refit (`midFight`) changes only their class abilities and passives, mid-fight too.
+      if (here.devKit) return null;
+      if (inFight(state, here.id)) {
+        if (action.midFight) Object.assign(here, { passives: hero.passives, abilities: heroAbilities(hero) });
+        return null;
+      }
       Object.assign(here, { name: hero.name, kind: hero.classId, level: hero.level, stats: hero.stats, outfit: hero.outfit, lantern: hero.lantern, traits: hero.traits, extras: hero.extras, passives: hero.passives, sheet: hero.sheet, maxHp: hero.maxHp });
       here.abilities = heroAbilities(hero);
       here.hp = Math.min(here.hp, here.maxHp);

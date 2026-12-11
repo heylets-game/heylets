@@ -626,8 +626,12 @@ export type DevOp =
 export type ZoneAction = ZoneActionOf & { calm?: true };
 
 type ZoneActionOf =
-  /** `near`: arrive beside this unit (a crewmate teleported to) and not at the start, unless they are in a fight. */
-  | { type: "join"; hero: ZoneHero; near?: string }
+  /**
+   * `near`: arrive beside this unit (a crewmate teleported to) and not at the start, unless they are in a fight.
+   * `midFight`: a hero here already, in a fight, has their class abilities and passives read again too (the dev
+   * toolbox's slotsOnMap; the server sends it on a development deployment only, and no client can send a join).
+   */
+  | { type: "join"; hero: ZoneHero; near?: string; midFight?: true }
   /**
    * `from`: out of a fight, the hex the hero has got to on their last walk, still being played on screen: that walk is
    * called off there and this one sets off from it, if nothing came of the last (see ZoneState.strolls). `now`: server

@@ -240,11 +240,14 @@ export class ZoneRoom extends DurableObject<Env> {
     return refused;
   }
 
-  /** A hero read again from their sheet as it is now (their gear, their level). In a fight the reducer leaves them as they were. */
-  private async resheet(playerId: string): Promise<void> {
+  /**
+   * A hero read again from their sheet as it is now (their gear, their level). In a fight the reducer leaves them as
+   * they were, unless `midFight` (the dev toolbox's slotsOnMap): then their class abilities and passives are read again.
+   */
+  private async resheet(playerId: string, midFight = false): Promise<void> {
     await this.load();
     const hero = await heroInitFor(this.env.DB, playerId);
-    if (hero) await this.apply({ type: "join", hero: zoneHero(hero, await consumablesOf(this.env.DB, playerId)) });
+    if (hero) await this.apply({ type: "join", hero: zoneHero(hero, await consumablesOf(this.env.DB, playerId)), ...(midFight && { midFight }) });
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -324,7 +327,7 @@ export class ZoneRoom extends DurableObject<Env> {
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
     if (typeof message !== "string" || message.length > 8000) return;
-    let msg: { type?: string; action?: unknown; n?: unknown; emote?: unknown; text?: unknown; as?: unknown; op?: unknown };
+    let msg: { type?: string; action?: unknown; n?: unknown; emote?: unknown; text?: unknown; as?: unknown; op?: unknown; midFight?: unknown };
     try {
       msg = JSON.parse(message);
     } catch {
@@ -336,8 +339,9 @@ export class ZoneRoom extends DurableObject<Env> {
     // Which hero of the party this is from: one of this connection's, else the player's own.
     const playerId = typeof msg.as === "string" && seat.party?.includes(msg.as) ? msg.as : seat.playerId;
     if (msg.type === "sheet") {
-      // Gear was changed in the bag: the hero is read again. In a fight the reducer leaves them as they were.
-      await this.serial(() => this.resheet(playerId));
+      // Gear was changed in the bag: the hero is read again. In a fight the reducer leaves them as they were, unless
+      // the logbook asks for its slots mid-fight (the dev toolbox's slotsOnMap), which a development deployment allows.
+      await this.serial(() => this.resheet(playerId, msg.midFight === true && isDev(this.env)));
       return;
     }
     if (msg.type === "emote") return this.serial(() => this.emote(playerId, msg.emote));
