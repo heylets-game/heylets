@@ -140,7 +140,6 @@ import {
   shoveDest,
   heldAgainst,
   edgeDc,
-  reachFrom,
   strikes,
   inArmsReach,
   pitAt,
@@ -2690,8 +2689,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const unitOn = (pos: HexPos | null) => (pos && z ? (unitAt(z, pos) ?? z.units.find((u) => covers(u, pos))) : undefined);
   /** A crate still whole on this hex. */
   const crateOn = (pos: HexPos | null) => (pos && state ? crateAt(state, pos) : undefined);
-  /** The hexes something of this range reaches from where you stand: further from above, when `high` (a shot or a spell). */
-  const within = (range: number, sight: boolean, high = false) => (state && act ? state.map.tiles.filter((t) => hexDistance(t, act.pos) <= (high ? reachFrom(state.map, act.pos, t, range) : range) && hexDistance(t, act.pos) > 0 && (!sight || sees(state.map, act.pos, t))) : []);
+  /** The hexes something of this range reaches from where you stand. */
+  const within = (range: number, sight: boolean) => (state && act ? state.map.tiles.filter((t) => hexDistance(t, act.pos) <= range && hexDistance(t, act.pos) > 0 && (!sight || sees(state.map, act.pos, t))) : []);
   /**
    * The hexes a hand reaches: beside you (and your own, for a friend who shares it: an enemy never does), where no cliff
    * is between; and, for a blow that reaches further (`reach`: Long Reach), the hexes that far in sight, no cliff between.
@@ -2842,8 +2841,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const tactic = tacticNow(pick.id);
       const melee = tactic.reach === "melee";
       // A course is charted by the stars: any hex in range, seen or not.
-      // A blow by hand reaches whoever is in arm's length (no cliff between); a shot or a spell, further from above.
-      if (tactic.shape !== "line" && tactic.shape !== "cone") out.push({ hexes: melee ? inArm(tactic.range) : within(tactic.range, !effectOf(tactic, "chart"), !effectOf(tactic, "chart")), color: "#ffd23f", fill: 0.1, line: 0.8 });
+      // A blow by hand reaches whoever is in arm's length (no cliff between); a shot or a spell, as far as its range.
+      if (tactic.shape !== "line" && tactic.shape !== "cone") out.push({ hexes: melee ? inArm(tactic.range) : within(tactic.range, !effectOf(tactic, "chart")), color: "#ffd23f", fill: 0.1, line: 0.8 });
       // Round an ally (North Star): the ally under the pointer, or yourself.
       const ally = effectOf(tactic, "northStar") && hover ? unitFor(hover, "friend")?.id : undefined;
       const area = abilityArea(z, act, pick.id, hover ?? undefined, ally, leanIn(hover ?? undefined));

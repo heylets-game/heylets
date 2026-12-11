@@ -18,7 +18,7 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
 import { alliesReached, dashWay, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
 import { has, turnLost, unseen } from "./engine";
-import { HIGH_REACH, blast, covers, gap, inFight, meet, nearOf, reachFrom, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
+import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
 import { SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
@@ -65,7 +65,7 @@ export interface Behaviour {
 /** How much more than the truth `furthest` says, so it is never too short. */
 const SLACK = 1;
 
-/** Whether an attack of an enemy's reaches from `pos` to a hero: a blow by hand, by the rules of reach (strikes); a leap, by where it could land; a shot, by its range (further from above) and a clear line. */
+/** Whether an attack of an enemy's reaches from `pos` to a hero: a blow by hand, by the rules of reach (strikes); a leap, by where it could land; a shot, by its range and a clear line. */
 export function strikeReaches(state: ZoneState, enemy: Unit, pos: HexPos, attack: EnemyStrike, hero: Unit): boolean {
   // A leap (a Dire Wolf's Lunge): anyone it could spring at and land beside.
   if (leaps(attack)) return !!lungeLanding(state, enemy, pos, attack, hero);
@@ -82,10 +82,7 @@ export function aimReaches(state: ZoneState, enemy: Unit, pos: HexPos, attack: E
 
 function aimReachesFrom(state: ZoneState, enemy: Unit, pos: HexPos, attack: EnemyStrike, at: HexPos): boolean {
   if (attack.range === 1) return strikes(state.map, pos, at);
-  // The lie of the land is looked up only where it could settle it: height adds up to HIGH_REACH to a range and takes nothing from it.
-  const far = hexDistance(pos, at);
-  if (far > attack.range + HIGH_REACH) return false;
-  return (far <= attack.range || far <= reachFrom(state.map, pos, at, attack.range)) && seesFor(state, enemy.side, pos, at);
+  return hexDistance(pos, at) <= attack.range && seesFor(state, enemy.side, pos, at);
 }
 
 /** One way of using an ability, before its fancy and any taunt are counted. */
@@ -249,12 +246,12 @@ const strike: Behaviour = {
     const spread = spreadOf(attack.spec);
     if (dashes(attack.spec)) return Math.max(attack.range, 1) + SLACK;
     if (leaps(attack)) return attack.range + 1 + SLACK;
-    if (!spread) return attack.range + HIGH_REACH + SLACK;
+    if (!spread) return attack.range + SLACK;
     switch (spread.shape) {
       case "cluster":
-        return attack.range + 1 + HIGH_REACH + SLACK;
+        return attack.range + 1 + SLACK;
       case "blast":
-        return attack.range + spread.radius + HIGH_REACH + SLACK;
+        return attack.range + spread.radius + SLACK;
       case "sweep":
         return spread.rows + 1 + SLACK;
       case "cone":
@@ -329,7 +326,8 @@ const burst: Behaviour = {
  * not come into it.
  */
 const shove: Behaviour = {
-  furthest: () => 1 + HIGH_REACH + SLACK,
+  // A shove is by hand, but a hand may reach further than the next hex (EnemyDef `struckFrom`, a big one's span): two hexes more is room enough.
+  furthest: () => 3 + SLACK,
   flat: true,
   reaches: (look, from, _attack, targets) => targets.some((h) => reaches(look.state.map, look.enemy, h, from)),
   value(look, from, attack, targets) {

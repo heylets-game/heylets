@@ -723,12 +723,6 @@ export function pitAt(map: WorldMap, pos: HexPos): Pit | null {
   return tile.clime === "ash" ? "lava" : "water";
 }
 
-/** The most that standing above a target adds to how far a shot or a spell reaches: a hex for each level, up to this. */
-export const HIGH_REACH = 2;
-
-/** How far a shot or a spell of this range reaches from one hex to another: further from above, a hex for each level up to `HIGH_REACH`. */
-export const reachFrom = (map: WorldMap, from: HexPos, to: HexPos, range: number): number => range + Math.max(0, Math.min(HIGH_REACH, elevOf(map, from) - elevOf(map, to)));
-
 /** Whether two hexes lie side by side. */
 export const adjacent = (a: HexPos, b: HexPos): boolean => hexDistance(a, b) === 1;
 

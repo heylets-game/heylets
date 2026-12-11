@@ -16,7 +16,7 @@ import { strikeReaches } from "./ai";
 import { BY_HAND, ENEMY_ABILITIES, HIT } from "./enemyabilities";
 import { attackContext, defenceOf, type Ctx } from "./engine";
 import { ALERT_RANGE } from "./gen";
-import { HEX_DIRS, HEX_ROOM, HIGH_REACH, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, reachFrom, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
+import { HEX_DIRS, HEX_ROOM, MAX_ELEV, elevOf, heldAgainst, isDead, ladderBetween, pitAt, roomAt, sees, stepCost, strikes, unitsAt, solid, zoneReach } from "./geometry";
 import { ACTION_AP, AP_MAX, AP_TURN, POTION_DRINK_PCT, SUMMON_AP_TURN, COMMON_ACTIONS, ENEMY_KIT, ENEMY_MOVE_AP, JUMP_DOWN, JUMP_UP, enemyMove, enemyStrikes, tacticOf } from "./kit";
 import { CRIT_BASE, HERO_ROLLS, rangeFor, rollShown } from "./rules";
 import { SITE_IDS, siteInside, siteOpen } from "./sites";
@@ -728,31 +728,23 @@ describe("high ground", () => {
     expect(checkAbility(ridge, unit(ridge, "ann"), "bow_shot", { target: foe.id })).toMatch(/no clear line/);
   });
 
-  it("lets a shot or a spell reach a hex further for each level it looks down, two at the most, and no further for looking up", () => {
+  it("lets a shot or a spell reach no further from above, but land better for it", () => {
     const range = tacticOf("bow_shot").range;
-    const map = board(both(on([at(1, 6)], { elev: 1 }), on([at(1, 7)], { elev: 2 }), on([at(1, 8)], { elev: MAX_ELEV }))).map;
-    expect(reachFrom(map, at(1, 5), at(9, 5), range)).toBe(range);
-    expect(reachFrom(map, at(1, 6), at(9, 5), range)).toBe(range + 1);
-    expect(reachFrom(map, at(1, 7), at(9, 5), range)).toBe(range + 2);
-    expect(reachFrom(map, at(1, 8), at(9, 5), range)).toBe(range + HIGH_REACH);
-    expect(reachFrom(map, at(9, 5), at(1, 8), range)).toBe(range);
-    // An archer three levels up a tower reaches two hexes past her bow's range; from the ground she does not.
+    // An archer three levels up a tower reaches as far as her bow does, and no further.
     const tower = board(on([at(1, 6)], { elev: 3 }));
     const ann = hero(tower, "ann", "rogue", at(1, 6), ["bow_shot"]);
-    const far = enemy(tower, "dummy", at(1 + range + HIGH_REACH, 6));
-    const further = enemy(tower, "dummy", at(2 + range + HIGH_REACH, 6));
+    const far = enemy(tower, "dummy", at(1 + range, 6));
+    const further = enemy(tower, "dummy", at(2 + range, 6));
     expect(checkAbility(tower, ann, "bow_shot", { target: far.id })).toBeNull();
     expect(checkAbility(tower, ann, "bow_shot", { target: further.id })).toMatch(/Out of range/);
-    expect(checkAbility(tower, { ...ann, pos: at(1, 7) }, "bow_shot", { target: unit(tower, far.id).id })).toMatch(/Out of range/);
-    // And lands better for it: +2 from above, -2 shooting up.
+    // But lands better for it: +2 from above, -2 shooting up.
     expect(attackContext(tower, ann, unit(tower, far.id), { melee: false }).notes).toContain("+2 high ground");
     expect(attackContext(tower, { ...ann, pos: at(5, 6) }, { ...unit(tower, far.id), pos: at(1, 6) }, { melee: false }).notes).toContain("-2 shooting uphill");
     // The enemy's archers reckon it the same way.
     const volley = enemyStrikes("archer", 1).find((s) => s.range > 1)!;
     const archer = enemy(tower, "archer", at(1, 6), "g2");
-    const mark = { ...ann, pos: at(1 + volley.range + HIGH_REACH, 6) };
-    expect(strikeReaches(tower, archer, at(1, 6), volley, mark)).toBe(true);
-    expect(strikeReaches(tower, archer, at(1, 7), volley, mark)).toBe(false);
+    expect(strikeReaches(tower, archer, at(1, 6), volley, { ...ann, pos: at(1 + volley.range, 6) })).toBe(true);
+    expect(strikeReaches(tower, archer, at(1, 6), volley, { ...ann, pos: at(2 + volley.range, 6) })).toBe(false);
   });
 });
 
