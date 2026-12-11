@@ -229,6 +229,9 @@ export function MapsTab() {
           </DevSection>
           <DevSection id="maps.crew" title="Crew" note="stand-ins, and your heroes' kits">
           <div className="dev-row">
+            <label title="The logbook opened on a map lets your heroes' class abilities and passives be changed, as in the Harbor. A change shows on the map once you are out of any fight; not for a hero given a kit here. Yours alone, remembered on this device."><input type="checkbox" checked={dev.slotsOnMap} onChange={(e) => setDevSwitch("slotsOnMap", e.target.checked)} /> Change abilities and passives in the logbook on a map</label>
+          </div>
+          <div className="dev-row">
             <label>
               Stand-in crewmate
               <select value={standIn} onChange={(e) => setStandIn(e.target.value)}>{HERO_CLASSES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
@@ -244,9 +247,6 @@ export function MapsTab() {
           </div>
           {dev.heroes.map((h) => <HeroKit key={h.id} hero={h} send={send} />)}
           <p className="muted">A second player: open <a href={link} target="_blank" rel="noreferrer">this link</a> in another window. Stand-ins are yours to play on their turns.</p>
-          <div className="dev-row">
-            <label title="The logbook opened on a map lets your heroes' class abilities and passives be changed, as in the Harbor. A change shows on the map once you are out of any fight; not for a hero given a kit here. Yours alone, remembered on this device."><input type="checkbox" checked={dev.slotsOnMap} onChange={(e) => setDevSwitch("slotsOnMap", e.target.checked)} /> Change abilities and passives in the logbook on a map</label>
-          </div>
           </DevSection>
         </>
       )}
