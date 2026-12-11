@@ -148,6 +148,8 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   unholy_waters: icon("unholy", "#2fa4c9"),
   the_black_spot: icon("black-spot", "#7a6a8f"),
   summon_sea_monster: icon("sea-monster", "#c3ff5c"),
+  curse_of_restlessness: icon("restless", "#9b7ad8"),
+  sirens_call: icon("siren", "#7fd6e8"),
   // The sunken sailors' own
   sailor_pistol: icon("pistol", "#ffd23f"),
   sailor_scimitar: icon("slash", "#9fb59a"),

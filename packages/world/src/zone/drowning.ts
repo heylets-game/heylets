@@ -14,7 +14,7 @@
 import { addCondition, has, inWater, removeCondition, saveRoll, tick, type Ctx } from "./engine";
 import { flies } from "./geometry";
 import { ACTION_AP, DROWNING, breathDc, drowningDamage } from "./kit";
-import type { Budget, StackSource, Unit, ZoneState } from "./types";
+import type { Budget, CurseKind, StackSource, Unit, ZoneState } from "./types";
 
 /** The stacks of Drowning on a unit, 0 for none. */
 export const drowningStacks = (unit: Pick<Unit, "conditions">): number => unit.conditions.find((c) => c.kind === "drowning")?.amount ?? 0;
@@ -64,7 +64,7 @@ export const drowningOwed = (state: ZoneState, unit: Unit): ("drowning_curse" | 
 export const curseDc = (unit: Unit, kind: "drowning_curse" | "black_spot"): number | undefined => unit.conditions.find((c) => c.kind === kind)?.carried?.dc;
 
 /** Lay a curse that remembers who laid it (Curse of Drowning, the Black Spot), and their save DC, on an enemy, afresh. */
-export function layCurse(ctx: Ctx, by: Pick<Unit, "id">, target: Unit, kind: "drowning_curse" | "black_spot", rounds: number, dc?: number): void {
+export function layCurse(ctx: Ctx, by: Pick<Unit, "id">, target: Unit, kind: CurseKind, rounds: number, dc?: number): void {
   if (target.down) return;
   removeCondition(target, kind);
   addCondition(ctx, target, kind, rounds);

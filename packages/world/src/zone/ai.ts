@@ -40,13 +40,13 @@
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
 import { behaviourOf, maxReach, type Look } from "./behaviours";
 import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
-import { apForMove, checkCommon, doCommon, enemyAct, leavesReach, walk, walkAp } from "./combat";
+import { apForMove, buyStride, checkCommon, doCommon, enemyAct, leavesReach, moveLeft, walk, walkAp } from "./combat";
 import { effectOf } from "./spec";
-import { has, turnLost, unseen, type Ctx } from "./engine";
-import { big, blast, close, elevOf, flies, gap, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
+import { has, removeCondition, turnLost, unseen, type Ctx } from "./engine";
+import { HEX_DIRS, big, blast, close, elevOf, flies, gap, gapTo, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
 import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { ACTION_AP, AP_MAX, COMMON_ACTIONS, ENEMY_WHIM, ITEM_AP, jumpRange, mindOf, unitStrikes, type EnemyStrike, type Mind } from "./kit";
+import { ACTION_AP, AP_MAX, COMMON_ACTIONS, ENEMY_MOVE_AP, ENEMY_WHIM, RESTLESS, ITEM_AP, jumpRange, mindOf, unitStrikes, type EnemyStrike, type Mind } from "./kit";
 import { seedFromString } from "../rng";
 import { harms } from "./surfaces";
 import type { Poi } from "../map";
@@ -192,6 +192,8 @@ export interface Turn {
 /** A step of an enemy's turn: it does its part, and says whether the turn goes on to the next step or is over. */
 export interface TurnStep {
   id: string;
+  /** It is played even by one with nothing to fight with or at (a walk it is made to take): the rest only when there is. */
+  always?: boolean;
   run(turn: Turn): "on" | "end";
 }
 
@@ -437,8 +439,8 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
     approach,
     toward,
   };
-  if (t.blows.length === 0 || t.heroes.length === 0) return;
-  for (const step of TURN_STEPS) if (step.run(t) === "end") break;
+  const fights = t.blows.length > 0 && t.heroes.length > 0;
+  for (const step of TURN_STEPS) if ((step.always || fights) && step.run(t) === "end") break;
   rang.done = t.rang;
 }
 
@@ -549,8 +551,81 @@ const fightStep: TurnStep = {
 };
 
 /**
- * The steps of every enemy's turn, in order (each can end it): the bell, if it is the one sent to ring it; then the
- * fight. A new kind of thing an enemy does on its turn, beside using its
- * abilities, is a new step here.
+ * Lured (Siren's Call): it starts its turn with a walk as near the hex it is lured to as it can get, its own movement
+ * up to a turn's worth (ENEMY_MOVE_AP), blows drawn and all. None of that counts against what it may walk after: then
+ * it goes on as it likes. The lure is spent, whether it could get nearer or not.
  */
-export const TURN_STEPS: readonly TurnStep[] = [bellStep, fightStep];
+const luredStep: TurnStep = {
+  id: "lured",
+  always: true,
+  run(t) {
+    const { ctx, state, enemy, budget } = t;
+    const to = enemy.conditions.find((c) => c.kind === "lured")?.at;
+    removeCondition(enemy, "lured");
+    if (!to || t.out() || budget.stride <= 0) return "on";
+    const kept = budget.walk;
+    budget.walk = ENEMY_MOVE_AP;
+    const reach = zoneReach(state, enemy, moveLeft(budget));
+    let best: Reached | undefined;
+    const near = (p: HexPos) => gapTo(enemy, to, p);
+    for (const r of reach.values()) if (r.stop && (!best || near(r.pos) < near(best.pos) || (near(r.pos) === near(best.pos) && r.cost < best.cost))) best = r;
+    if (best && near(best.pos) < near(enemy.pos)) walk(ctx, enemy, pathIn(reach, best.pos) ?? [], budget);
+    budget.walk = kept;
+    return t.out() ? "end" : "on";
+  },
+};
+
+/**
+ * Restless (Curse of Restlessness): it starts its turn spending RESTLESS.ap of its AP on a walk, blows drawn and all,
+ * a random way (restlessWalk). That walking counts against what it may walk this turn, as any does.
+ */
+const restlessStep: TurnStep = {
+  id: "restless",
+  always: true,
+  run(t) {
+    const { ctx, enemy, budget } = t;
+    if (!has(enemy, "restless") || t.out()) return "on";
+    for (let i = 0; i < RESTLESS.ap; i++) if (!restlessWalk(ctx, enemy, budget)) break;
+    return t.out() ? "end" : "on";
+  },
+};
+
+/**
+ * One AP of movement spent walking a random way: in a line while it can, turning as little as it must where the way
+ * is shut, and back the way it came if nothing else is open, so in a tight spot it paces back and forth. Each step is
+ * one it can stop on. False if it had no AP to walk with.
+ */
+function restlessWalk(ctx: Ctx, unit: Unit, budget: Budget): boolean {
+  if (!buyStride(budget)) return false;
+  let dir = ctx.rng.int(0, HEX_DIRS.length - 1);
+  // Straight on; a little to one side or the other (which first, at random); further round; then straight back.
+  const side = ctx.rng.next() < 0.5 ? 1 : -1;
+  const turns = [0, side, -side, 2 * side, -2 * side, 3];
+  // (However cheap the ground, never more steps than this: a guard, not a rule.)
+  for (let steps = 0; steps < 32 && budget.move > 0 && !unit.down && !has(unit, "prone"); steps++) {
+    const reach = zoneReach(ctx.state, unit, budget.move);
+    let next: HexPos | undefined;
+    for (const turn of turns) {
+      const d = (dir + turn + HEX_DIRS.length) % HEX_DIRS.length;
+      const p = { q: unit.pos.q + HEX_DIRS[d].q, r: unit.pos.r + HEX_DIRS[d].r };
+      const r = reach.get(posKey(p));
+      if (r?.stop && stepCost(ctx.state, unit, unit.pos, p).cost <= budget.move) {
+        next = p;
+        dir = d;
+        break;
+      }
+    }
+    if (!next) break;
+    const was = unit.pos;
+    walk(ctx, unit, [next], budget);
+    if (sameHex(unit.pos, was)) break;
+  }
+  return true;
+}
+
+/**
+ * The steps of every enemy's turn, in order (each can end it): a walk it is made to take (Lured, then Restless); the
+ * bell, if it is the one sent to ring it; then the fight. A new kind of thing an enemy does on its turn, beside using
+ * its abilities, is a new step here.
+ */
+export const TURN_STEPS: readonly TurnStep[] = [luredStep, restlessStep, bellStep, fightStep];

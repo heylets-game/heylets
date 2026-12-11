@@ -101,6 +101,8 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "unholy_waters", level: 1 },
     { id: "the_black_spot", level: 1 },
     { id: "summon_sea_monster", level: 1 },
+    { id: "curse_of_restlessness", level: 1 },
+    { id: "sirens_call", level: 1 },
   ],
 };
 

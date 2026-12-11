@@ -214,6 +214,9 @@ export const WEATHER = {
   // An Earthquake's cracked ground: it heaves as its maker's next turn begins, and is gone (weather.ts quakeAtTurn).
   // Should that turn not come in the next round, it settles at the round's end.
   quake: { rounds: 1 },
+  // Siren's Call: the siren's image on the hex those Lured to it are drawn to. It does nothing itself, blocks no one and
+  // hides nothing; it stays while any of them has still to go to it (`holds`).
+  siren: { rounds: 1, lasts: "fight", image: true, holds: "lured" },
 } satisfies Record<WeatherKind, WeatherRule>;
 
 /**
@@ -223,6 +226,8 @@ export const WEATHER = {
  * away with the rounds but stays until the fight is over (and goes out of one at the next round). `most`: how many of
  * it one maker can have out at once; a new one past that takes the place of their oldest. `bursts`: it goes off when
  * someone is moved into it by force, every foe of its maker's within that many hexes saving against its `damage`.
+ * `image`: it does nothing to anyone, only shows something (a siren). `holds`: it stays only while someone has this
+ * condition from its maker, and goes at the end of a turn that leaves nobody with it (weather.ts weatherAtTurnEnd).
  */
 export interface WeatherRule {
   rounds: number;
@@ -237,6 +242,8 @@ export interface WeatherRule {
   lasts?: "fight";
   most?: number;
   bursts?: number;
+  image?: boolean;
+  holds?: Condition;
 }
 
 /** The rule for one kind of weather (WEATHER, read as a WeatherRule). */
@@ -464,6 +471,13 @@ export const drowningDamage = (unit: Pick<Unit, "maxHp">, stacks: number): numbe
 export const DROWNING_CURSE = { rounds: 3 };
 export const BLACK_SPOT = { rounds: 4 };
 export const RED_SKY = { rounds: 3 };
+/** Curse of Restlessness: for `rounds` of its turns, the enemy cursed spends `ap` AP of each on a walk a random way (ai.ts restlessStep). */
+export const RESTLESS = { rounds: 3, ap: 1 };
+/**
+ * Siren's Call: every enemy within `radius` of the siren saves or is Lured to it, its next turn starting with a walk as
+ * near it as it can get (`rounds`: that one turn).
+ */
+export const SIREN = { radius: 3, rounds: 1 };
 export const UNHOLY_WATERS = { water: WATER_ROUNDS, fire: 2 };
 
 /** Block (the greatsword): a shield of `shield` points (grown by the user's Vitality and Wisdom) on themselves. */
@@ -783,6 +797,8 @@ export const TACTICS: Record<string, Tactic> = {
     // The Warlock's Intelligence: its lash grows with it. Its HP is the Warlock's own max HP, whatever their gear.
     effects: [{ kind: "callAlly", call: "sea_monster", calls: { sea_monster: { passes: ["int"], ofCaller: 1 } } }],
   },
+  curse_of_restlessness: spell(5, { cooldown: 3, lands: "sure", effects: [{ kind: "curse", condition: "restless", rounds: RESTLESS.rounds }] }),
+  sirens_call: spell(6, { shape: "blast", radius: SIREN.radius, cooldown: 3, lands: "save", effects: [{ kind: "lure", rounds: SIREN.rounds, image: "siren" }] }),
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, effects: [{ kind: "mark", condition: "red_sky", rounds: RED_SKY.rounds }] }),
   unholy_waters: spell(5, {
     shape: "blast",
@@ -877,6 +893,8 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   drowning_curse: { name: "Curse of Drowning", blurb: "Takes a stack of Drowning each time it starts or ends a turn standing in water.", color: "#1f7fa0" },
   black_spot: { name: "The Black Spot", blurb: "Its attacks are rolled with disadvantage, and it takes a stack of Drowning at the end of each of its turns. If it falls with the Spot still on it, the Spot passes to the nearest of its side.", color: "#7a6a8f" },
   tailwind: { name: "Tailwind", blurb: "The wind at its back: more movement for each AP on its next turn.", color: "#bfe8ff" },
+  restless: { name: "Restless", blurb: `Cannot keep still: it spends ${RESTLESS.ap} AP of each of its turns walking a random way, blows or no blows.`, color: "#9b7ad8" },
+  lured: { name: "Lured", blurb: "Its next turn starts with a walk as near the siren as it can get, blows or no blows. Then it goes on as it likes.", color: "#7fd6e8" },
   red_sky: { name: "Red Sky at Morning", blurb: "A bad omen: its attacks are rolled with disadvantage.", color: "#e2483d" },
   // Its stack is the attack it is kept for: it does not run down with the turns, only with the attack (engine.ts SPURS).
   heartwood: { name: "Heartwood", blurb: "Its next attack does more damage. Kept until it attacks or the fight ends.", color: "#c99a5b" },

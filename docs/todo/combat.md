@@ -50,3 +50,4 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   2026-12-04, was the engine merge (now built): it recorded them locally as a before-and-after check. A later
   refactor that must not change a fight may do the same, locally, if the owner agrees.
 - Gale (0a78e188): its test "a Shove reaches enemies within 5 hexes…" fails on its own commit: the shoved enemy ends at q 1, r 10, not q 0, r 10 (knocked back along a different line than the test expects).
+- The combat sandbox skips the walks an enemy is made to take (Lured by Siren's Call, Restless): its turn waits on the dev and never reaches ai.ts TURN_STEPS. Run the `always` steps as a sandbox enemy's turn begins.

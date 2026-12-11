@@ -251,6 +251,8 @@ const ABILITY_FX: Record<string, Fx> = {
   unholy_waters: fx("erupt", "#2fa4c9", "water"),
   the_black_spot: fx("spot", "#7a6a8f"),
   summon_sea_monster: fx("bless", "#c3ff5c"),
+  curse_of_restlessness: fx("hex", "#9b7ad8"),
+  sirens_call: fx("chorus", "#7fd6e8"),
   monster_lash: fx("melee", "#6f9a86"),
   sailor_pistol: fx("bolt", "#ffd23f"),
   sailor_scimitar: fx("melee", "#9fb59a"),

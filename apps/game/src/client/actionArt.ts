@@ -1057,6 +1057,37 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(5, 13, 6, 1, C.dark);
     for (const x of [6, 8, 10]) p.r(x, 13, 1, 1, C.bone);
   },
+  /** Curse of Restlessness: footprints wandering off every which way, a curse's mark glowing in each step. */
+  "act-restless": (p) => {
+    // Three bare footprints, heel and toes, in a crooked line.
+    for (const [x, y] of [[2, 9], [7, 4], [11, 9]] as const) {
+      p.r(x, y + 2, 3, 3, C.dark);
+      p.r(x + 1, y + 5, 1, 1, C.dark);
+      for (const t of [0, 1, 2]) p.r(x + t, y, 1, 1, C.dark);
+      p.r(x + 1, y + 3, 1, 1, p.accent);
+    }
+    // Swirls of the curse between them.
+    for (const [x, y] of [[5, 8], [6, 9], [10, 6], [9, 7], [1, 14], [14, 14]] as const) p.r(x, y, 1, 1, p.shade);
+    p.r(13, 1, 1, 2, p.accent);
+    p.r(12, 2, 3, 1, p.accent);
+  },
+  /** Siren's Call: a siren of pale light, her head back and her hair streaming, singing out a note. */
+  "act-siren": (p) => {
+    // Her hair, streaming back behind her.
+    spans(p, p.shade, [[2, 3, 6], [3, 2, 7], [4, 2, 3], [5, 2, 3], [6, 2, 4], [7, 3, 4]]);
+    // Her head and face, her body, and her arm reaching up.
+    spans(p, C.shine, [[3, 4, 6], [4, 4, 6], [5, 5, 6]]);
+    p.r(6, 4, 1, 1, C.dark);
+    spans(p, p.accent, [[6, 5, 7], [7, 5, 8], [8, 5, 8], [9, 5, 7]]);
+    p.l(8, 6, 10, 4, p.accent);
+    // Her tail curling round under her, to a fin.
+    spans(p, p.accent, [[10, 5, 8], [11, 6, 9], [12, 7, 10], [13, 9, 11]]);
+    spans(p, p.shade, [[12, 12, 13], [13, 12, 14], [14, 11, 14], [11, 12, 12]]);
+    // The note she sings.
+    p.r(12, 1, 1, 5, C.dark);
+    p.r(13, 1, 2, 1, C.dark);
+    p.r(10, 5, 2, 2, C.dark);
+  },
   /** Red Sky at Morning: a red dawn, the sun half up out of a dark sea and its light running red across the water. */
   "act-red-sky": (p) => {
     spans(p, p.shade, [[1, 2, 13], [2, 1, 14]]);
