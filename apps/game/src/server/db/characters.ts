@@ -239,12 +239,13 @@ export async function retireHero(db: D1Database, userId: string, heroId: string)
  * Put a class ability in one of the hero's slots, or (`null`) empty it. Null on success, else why not.
  * Only in the Harbor: a hero out on a zone keeps the loadout they walked out with.
  */
-export async function setAbilitySlot(db: D1Database, playerId: string, slot: number, abilityId: string | null, pools?: AbilityPools): Promise<string | null> {
+/** `onMap`: allowed while the hero is on a map too (the dev toolbox's slotsOnMap; the route grants it on a development deployment only). */
+export async function setAbilitySlot(db: D1Database, playerId: string, slot: number, abilityId: string | null, pools?: AbilityPools, onMap = false): Promise<string | null> {
   const c = await getCharacter(db, playerId);
   if (!c || c.status !== "active") return "No character.";
   const error = abilitySlotError(c.class_id, c.level, slot, abilityId, pools);
   if (error) return error;
-  if (await onAZone(db, playerId)) return "Abilities can only be changed in the Harbor.";
+  if (!onMap && (await onAZone(db, playerId))) return "Abilities can only be changed in the Harbor.";
   const next = JSON.stringify(withAbilityInSlot(parseAbilityLoadout(c.ability_loadout), slot, abilityId));
   // Only if the loadout is still what was read, so two quick clicks can't both land.
   const res = await db
@@ -256,14 +257,14 @@ export async function setAbilitySlot(db: D1Database, playerId: string, slot: num
 
 /**
  * Pick one of a passive slot's options for the hero (classpassives.ts). Null on success, else why not.
- * Only in the Harbor, as for class abilities.
+ * Only in the Harbor, as for class abilities, unless `onMap` (as in setAbilitySlot).
  */
-export async function setPassiveSlot(db: D1Database, playerId: string, slot: number, passiveId: string, pools?: PassivePools): Promise<string | null> {
+export async function setPassiveSlot(db: D1Database, playerId: string, slot: number, passiveId: string, pools?: PassivePools, onMap = false): Promise<string | null> {
   const c = await getCharacter(db, playerId);
   if (!c || c.status !== "active") return "No character.";
   const error = passiveSlotError(c.class_id, c.level, slot, passiveId, pools);
   if (error) return error;
-  if (await onAZone(db, playerId)) return "Passives can only be changed in the Harbor.";
+  if (!onMap && (await onAZone(db, playerId))) return "Passives can only be changed in the Harbor.";
   const was = c.passive_loadout ?? "[]";
   const next = JSON.stringify(withPassiveInSlot(parsePassiveLoadout(was), slot, passiveId));
   // Only if the loadout is still what was read, so two quick clicks can't both land.

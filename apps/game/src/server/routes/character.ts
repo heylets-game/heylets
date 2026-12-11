@@ -5,6 +5,7 @@
 import { HERO_CLASSES, creationPicks, parseAppearance, startingStats } from "@heylets/world";
 import { heroName } from "../ai";
 import { heroAsked } from "../auth";
+import { isDev } from "../dev";
 import {
   cleanHeroName,
   confirmCharacter,
@@ -105,17 +106,17 @@ export function characterRoutes(app: GameApp): void {
   });
 
   app.post("/api/character/ability", async (c) => {
-    const body = await c.req.json<{ slot?: unknown; ability?: unknown }>().catch(() => ({}) as { slot?: unknown; ability?: unknown });
+    const body = await c.req.json<{ slot?: unknown; ability?: unknown; onMap?: unknown }>().catch(() => ({}) as { slot?: unknown; ability?: unknown; onMap?: unknown });
     // A string puts that ability in the slot; null (and only null) empties it.
     if (body.ability !== null && typeof body.ability !== "string") return c.json({ error: "Which ability?" }, 400);
-    const error = await setAbilitySlot(c.env.DB, c.get("player").id, Number(body.slot), body.ability);
+    const error = await setAbilitySlot(c.env.DB, c.get("player").id, Number(body.slot), body.ability, undefined, body.onMap === true && isDev(c.env));
     return error ? c.json({ error }, 409) : c.json({ ok: true });
   });
 
   app.post("/api/character/passive", async (c) => {
-    const body = await c.req.json<{ slot?: unknown; passive?: unknown }>().catch(() => ({}) as { slot?: unknown; passive?: unknown });
+    const body = await c.req.json<{ slot?: unknown; passive?: unknown; onMap?: unknown }>().catch(() => ({}) as { slot?: unknown; passive?: unknown; onMap?: unknown });
     if (typeof body.passive !== "string") return c.json({ error: "Which passive?" }, 400);
-    const error = await setPassiveSlot(c.env.DB, c.get("player").id, Number(body.slot), body.passive);
+    const error = await setPassiveSlot(c.env.DB, c.get("player").id, Number(body.slot), body.passive, undefined, body.onMap === true && isDev(c.env));
     return error ? c.json({ error }, 409) : c.json({ ok: true });
   });
 

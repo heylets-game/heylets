@@ -89,6 +89,8 @@ interface Props {
 export function Logbook({ me, refresh, onClose, onIsland = false, slotsLocked = onIsland }: Props) {
   const c = me.character!;
   const { busy, error, act } = useAct(refresh);
+  /** Slots opened on a map by the dev toolbox: the server is told so, or it refuses (characters.ts setAbilitySlot). */
+  const onMap = onIsland && !slotsLocked;
   const [page, setPage] = useState<Page>("stats");
   /** The right-hand page: on a phone, scrolled up to when a tab is picked. */
   const right = useRef<HTMLElement>(null);
@@ -228,18 +230,18 @@ export function Logbook({ me, refresh, onClose, onIsland = false, slotsLocked = 
                       {pool.map((e) => {
                         const locked = c.level < e.level;
                         return (
-                          <button key={e.id} className="book-pool-item" disabled={locked || busy} onClick={() => act(() => api.setAbility(pickSlot, e.id)).then(() => setPickSlot(null))}>
+                          <button key={e.id} className="book-pool-item" disabled={locked || busy} onClick={() => act(() => api.setAbility(pickSlot, e.id, onMap)).then(() => setPickSlot(null))}>
                             <strong>{label("ability", e.id)}</strong>
                             <small>{locked ? `Opens at level ${e.level}` : blurb("ability", e.id)}</small>
                           </button>
                         );
                       })}
-                      {slotted[pickSlot] && <button className="book-pool-item" disabled={busy} onClick={() => act(() => api.setAbility(pickSlot, null)).then(() => setPickSlot(null))}><strong>Empty this slot</strong></button>}
+                      {slotted[pickSlot] && <button className="book-pool-item" disabled={busy} onClick={() => act(() => api.setAbility(pickSlot, null, onMap)).then(() => setPickSlot(null))}><strong>Empty this slot</strong></button>}
                     </div>
                   )}
                 </>
               )}
-              <ClassPassives hero={c} locked={slotsLocked} busy={busy} pick={(slot, id) => act(() => api.setPassive(slot, id))} />
+              <ClassPassives hero={c} locked={slotsLocked} busy={busy} pick={(slot, id) => act(() => api.setPassive(slot, id, onMap))} />
               {cls?.passive && <div className="book-skill"><span className="book-skill-n">✦</span><div><strong>Passive</strong><small> always on</small><p>{cls.passive}</p></div></div>}
             </>
           )}

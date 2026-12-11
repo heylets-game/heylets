@@ -224,10 +224,10 @@ export const api = {
   /** `hero`: another of the account's heroes to dress (another of the party); else the hero acted as. */
   setAppearance: (appearance: Appearance, hero?: string) => request("/api/character/appearance", { appearance }, hero ? { "x-gq-hero": hero } : {}),
   spend: (stat: StatKey) => request("/api/character/spend", { stat }),
-  /** Put a class ability in a slot (null empties it). Harbor only. */
-  setAbility: (slot: number, ability: string | null) => request("/api/character/ability", { slot, ability }),
-  /** Pick one of a passive slot's options. Harbor only. */
-  setPassive: (slot: number, passive: string) => request("/api/character/passive", { slot, passive }),
+  /** Put a class ability in a slot (null empties it). Harbor only, unless `onMap`: the dev toolbox's slotsOnMap, which the server allows on a development deployment only. */
+  setAbility: (slot: number, ability: string | null, onMap = false) => request("/api/character/ability", { slot, ability, ...(onMap && { onMap }) }),
+  /** Pick one of a passive slot's options. Harbor only, unless `onMap` (as for setAbility). */
+  setPassive: (slot: number, passive: string, onMap = false) => request("/api/character/passive", { slot, passive, ...(onMap && { onMap }) }),
   equip: (itemId: number) => request("/api/character/equip", { itemId }),
   unequip: (itemId: number) => request("/api/character/unequip", { itemId }),
   /** Show or hide a worn piece on the hero; it counts either way. */
