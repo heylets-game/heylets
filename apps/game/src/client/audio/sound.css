@@ -20,12 +20,12 @@
 .camera-rotate .dev-corner.in-column { position: static; width: 34px; height: 34px; margin-top: 6px; opacity: 1; color: var(--brass-hi, #c9c3e6); }
 .camera-rotate .dev-corner.in-column.selected { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
 @media (pointer: coarse) { .camera-rotate .dev-corner.in-column { width: 44px; height: 44px; } }
-/* On a map whose camera buttons are hidden (a desktop, render/camera.css): in the top-left corner, as big as they are,
-   with what sits in that corner (the voyage bar, the place's name and its buttons) moved down to make room for it. */
+/* On a map whose camera buttons are hidden (a desktop, render/camera.css): as big as they are, just below what sits
+   in the top-left corner (the voyage bar, or the place's name and its buttons), which DevToolbox.tsx measures and
+   sets as its top and left; in the corner itself where nothing is there. */
 .dev-corner.on-map { bottom: auto; right: auto; top: 6px; left: 6px; width: 34px; height: 34px; opacity: 1; color: var(--brass-hi, #c9c3e6); zoom: var(--ui-z, 1); }
 /* The toolbox docks over that corner when open, with its own close button: the spanner steps aside. */
 .dev-corner.on-map.selected { display: none; }
-.dev-tools:has(.dev-corner.on-map:not(.selected)) :is(.top-bar, .voyage-bar) { margin-top: 34px; }
 .dev-tools .sound-corner { right: 40px; }
 .dev-tools .hud-corner { right: 40px; max-width: calc(100% - 54px); }
 /* Its window: tabs across the top, for the sky and the engine readout, and for seeding gold and items. */

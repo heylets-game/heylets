@@ -113,6 +113,35 @@ function useCameraColumn(): { column: HTMLElement | null; onMap: boolean } {
   return { column, onMap };
 }
 
+/** The panel in the top-left corner of a map: a walk-in place's name and buttons, or a voyage's bar. */
+const CORNER_PANEL = ".top-bar > :first-child, .voyage-bar > :first-child";
+const SPANNER_GAP = 6;
+
+/**
+ * Where the spanner sits on a map with no camera column: just below the corner's panel, at its left edge, measured on
+ * the screen (the panel's height changes with its name and the UI scale), looked at twice a second and on resizing.
+ * Null: no panel on screen, so the spanner keeps the corner itself.
+ */
+function useBelowCornerPanel(on: boolean): { top: number; left: number } | null {
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null);
+  useEffect(() => {
+    if (!on) return setAt(null);
+    const measure = () => {
+      const r = [...document.querySelectorAll<HTMLElement>(CORNER_PANEL)].map((el) => el.getBoundingClientRect()).find((b) => b.width > 0);
+      const next = r ? { top: Math.round(r.bottom + SPANNER_GAP), left: Math.round(r.left) } : null;
+      setAt((prev) => (prev?.top === next?.top && prev?.left === next?.left ? prev : next));
+    };
+    measure();
+    const timer = setInterval(measure, 500);
+    addEventListener("resize", measure);
+    return () => {
+      clearInterval(timer);
+      removeEventListener("resize", measure);
+    };
+  }, [on]);
+  return at;
+}
+
 /** The bottom bar and the turn bar over it: the toolbox stays to the left of both. */
 const BARS = ".hud.full .hud-rack, .fight-turn-bar";
 /** The toolbox's widest, and the gap it keeps from the bars. */
@@ -185,8 +214,11 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
     remember(TAB_KEY, id);
     setTab(id);
   };
+  const below = useBelowCornerPanel(!column && onMap);
+  // The spanner is zoomed by the UI scale (sound.css), so its own top and left are in zoomed pixels.
+  const zoomed = (px: number) => `calc(${px}px / var(--ui-z, 1))`;
   const spanner = (
-    <button type="button" className={`dev-corner ${column ? "in-column" : onMap ? "on-map" : ""} ${open ? "selected" : ""}`} title="Dev toolbox (T)" aria-label="Dev toolbox" aria-keyshortcuts="T" aria-pressed={open} onClick={() => show(!open)}>
+    <button type="button" className={`dev-corner ${column ? "in-column" : onMap ? "on-map" : ""} ${open ? "selected" : ""}`} style={!column && below ? { top: zoomed(below.top), left: zoomed(below.left) } : undefined} title="Dev toolbox (T)" aria-label="Dev toolbox" aria-keyshortcuts="T" aria-pressed={open} onClick={() => show(!open)}>
       <PixelIcon rows={WRENCH} size={column ? 18 : 14} />
     </button>
   );
