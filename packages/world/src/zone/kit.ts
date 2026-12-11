@@ -428,7 +428,7 @@ export const STAR_CLUSTER = { picks: 3 };
 /** Great Comet: a line `length` hexes long, from the Sage. */
 export const GREAT_COMET = { length: 6 };
 /** Motes of Light: `uses` motes each on the ally and the Sage, each spent for `damage` more (grown with the Sage's Wisdom). */
-export const MOTES = { uses: 3, damage: 3 };
+export const MOTES = { uses: 3, damage: 2 };
 
 /**
  * The Warlock's (drowning.ts). Drowning is stacks on an enemy, for `rounds` of its turns, each stack laid on starting the count
