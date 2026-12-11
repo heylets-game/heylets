@@ -273,7 +273,7 @@ export interface PassiveDef {
   /**
    * The holder heals `pct`% of what their healing abilities give others (zone/engine.ts heal, combat.ts useAbility): of
    * the largest heal rolled for anyone else each use, and nothing for a use that heals the holder too; of each heal one
-   * of them brings back later (Aqueous Regeneration's, Rejuvenate's second) on anyone else, as it comes.
+   * of them brings back later (Rejuvenate's second) on anyone else, as it comes. Not of regeneration (Aqueous Regeneration's).
    */
   healsBack?: { pct: number };
   /**

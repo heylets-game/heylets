@@ -242,8 +242,8 @@ export interface WeatherRule {
 export const weatherRule = (kind: WeatherKind): WeatherRule => WEATHER[kind];
 
 /**
- * Aqueous Regeneration: the same heal again at the start of each of the ally's turns for `rounds` (its amount as the
- * Druid grew it when they laid it on, rolled afresh each time), and `water` more on each heal for one standing in water.
+ * Aqueous Regeneration: a heal now, and the ally regenerates as much (not a heal) at the start of each of their turns for
+ * `rounds` (its amount as the Druid grew it when they laid it on, rolled afresh each time); `water` more on each for one standing in water.
  */
 export const AQUEOUS = { rounds: 3, water: 2 };
 /** Coral Armor: `defence` more, for `rounds` of the wearer's turns; whoever lands a blow on them up close takes `thorns`. */
@@ -849,7 +849,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   mighty: { name: "Mighty", blurb: "Roused by a Might Aura: 20% more Strength and Intelligence while it stays near.", color: "#ffb35c" },
   bolstered: { name: "Bolstered", blurb: "A shield takes the damage of blows before its HP does, until it is spent or the fight ends.", color: "#9ec9ff" },
   unseen: { name: "Unseen", blurb: "Enemies cannot see it to attack it. Its next roll to hit has advantage, and using any ability (or throwing, or shoving) gives it away.", color: "#b8c4d6" },
-  regenerating: { name: "Regenerating", blurb: "Heals at the start of each of its turns, more when it stands in water.", color: "#5eead4" },
+  regenerating: { name: "Regenerating", blurb: "Regenerates at the start of each of its turns, more when it stands in water.", color: "#5eead4" },
   rejuvenating: { name: "Rejuvenating", blurb: "Heals again at the start of its next turn.", color: "#8be38f" },
   rallied: { name: "Rallied", blurb: `${RALLY.pct}% more damage on its next attack.`, color: "#facc15" },
   coral_armor: { name: "Coral Armor", blurb: `+${CORAL_ARMOR.defence} Defence, and whoever lands a blow on it up close is cut.`, color: "#ff8f7a" },

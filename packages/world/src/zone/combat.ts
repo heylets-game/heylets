@@ -1864,7 +1864,7 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       carry(who, "north_star", { tick: e.tick });
       return;
     }
-    // Its heals to come (Aqueous Regeneration): the same heal as this one, as its user grew it now, carried on the condition and rolled afresh each time.
+    // Its regeneration to come (Aqueous Regeneration): as much as this heal, as its user grew it now, carried on the condition and rolled afresh each time.
     case "regen":
       addCondition(ctx, who, "regenerating", e.rounds, n.healAmount ?? 0);
       laidBy(who, "regenerating", user);

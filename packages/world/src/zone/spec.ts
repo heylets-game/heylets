@@ -224,7 +224,7 @@ export type Effect =
   | { kind: "soothe"; range: number }
   /** Every foe beside the one it is for struck by one roll of its damage and lit for `guide`; then the North Star on them for `rounds`, its Burning at `tick`. */
   | { kind: "northStar"; rounds: number; guide: number; tick?: number }
-  /** Its heal again each turn for `rounds` (Aqueous Regeneration). */
+  /** Its heal over again each turn for `rounds`, as regeneration, not a heal (Aqueous Regeneration). */
   | { kind: "regen"; rounds: number }
   /** The North Star on the one it is for, for `rounds`, its Burning at `tick` (St. Elmo's Fire). */
   | { kind: "starlit"; rounds: number; tick?: number }
