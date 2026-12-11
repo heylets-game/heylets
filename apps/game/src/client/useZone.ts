@@ -169,7 +169,11 @@ export function useZone(code: string, handlers: ZoneHandlers): ZoneConnection {
     const n = sent.current + 1;
     // Whose this is: the hero whose unit it moves, or who plays it (a stand-in, a creature called in).
     const unit = "unit" in action ? latest.current?.units.find((u) => u.id === action.unit) : undefined;
-    const as = unit ? (unit.controller ?? unit.id) : actingHero();
+    // A dev action aimed at one hero (the Maps tab's kit, say) is that hero's too, whichever of the party is being played.
+    const aimedId = action.type === "dev" && "unit" in action.dev ? action.dev.unit : undefined;
+    const aimed = aimedId ? latest.current?.units.find((u) => u.id === aimedId && u.side === "hero") : undefined;
+    const owner = unit ?? aimed;
+    const as = owner ? (owner.controller ?? owner.id) : actingHero();
     // Not in a fight as far as has been heard: if one has taken them in by the time it gets there, it is not done in it.
     const calm = !!unit && !latest.current?.encounter?.order.includes(unit.id);
     if (!post({ type: "action", action: calm ? { ...action, calm: true } : action, n, ...(as ? { as } : {}) })) return null;
