@@ -863,7 +863,7 @@ export const ACTION_ART: Record<string, Art> = {
     for (const [x, y] of [[12, 2], [12, 13], [11, 1]] as const) p.r(x, y, 1, 1, C.shine);
   },
   /** Stone Wall: a short wall of stone blocks, a banner of light along its top. */
-  "act-fortify": (p) => {
+  "act-stone-wall": (p) => {
     p.r(1, 6, 14, 9, C.iron);
     for (const y of [8, 11, 14]) p.r(1, y, 14, 1, C.dark);
     for (const [x, y] of [[5, 6], [10, 6], [3, 9], [8, 9], [13, 9], [5, 12], [10, 12]] as const) p.r(x, y, 1, 2, C.dark);

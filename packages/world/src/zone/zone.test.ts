@@ -5310,7 +5310,7 @@ describe("the Sage's stars", () => {
 });
 
 describe("the Warden's wall", () => {
-  const ALL = ["endure", "overwhelm", "fortify", "bulwark_strike", "taunt", "depth_charge"];
+  const ALL = ["endure", "overwhelm", "stone_wall", "bulwark_strike", "taunt", "depth_charge"];
   /**
    * A Warden (ann) with a crewmate (bo, a Mage) in a fight with `foes` (dummies with HP to spare, unless `kind` says
    * otherwise). The two heroes share one turn, and it is theirs. `edit` changes the board first.
@@ -5422,39 +5422,39 @@ describe("the Warden's wall", () => {
   const WALL = [at(8, 6), at(8, 5), at(7, 7)];
   it("Stone Wall: an Action, 5 hexes, 3 turns to wait; a wall of the 3 hexes laid, that nobody walks through", () => {
     let { state, foes } = party([at(12, 6)]);
-    state = must(state, use("fortify", { hexes: WALL }));
+    state = must(state, use("stone_wall", { hexes: WALL }));
     expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - ACTION_AP });
-    expect(unit(state, "ann").cooldowns.fortify).toBe(4);
+    expect(unit(state, "ann").cooldowns.stone_wall).toBe(4);
     const wall = state.weather!.find((w) => w.kind === "wall")!;
     expect(wall.hexes).toEqual(WALL);
     for (const p of wall.hexes) {
       for (const u of [unit(state, "ann"), unit(state, foes[0])]) expect(stepCost(state, u, { q: p.q - 1, r: p.r }, p).cost).toBe(Infinity);
     }
     // Out of reach, and nowhere to raise it.
-    expect(fails(state, use("fortify", { hexes: [at(11, 6)] }))).toMatch(/Out of range/);
+    expect(fails(state, use("stone_wall", { hexes: [at(11, 6)] }))).toMatch(/Out of range/);
     ({ state } = party([at(8, 6)]));
-    expect(fails(state, use("fortify", { hexes: WALL }))).toMatch(/room/);
+    expect(fails(state, use("stone_wall", { hexes: WALL }))).toMatch(/room/);
   });
 
   it("Stone Wall: one to three hexes, each touching one laid before it, none twice", () => {
     const { state } = party([at(12, 6)]);
-    const raised = (hexes: HexPos[]) => must(state, use("fortify", { hexes })).weather!.find((w) => w.kind === "wall")!.hexes;
+    const raised = (hexes: HexPos[]) => must(state, use("stone_wall", { hexes })).weather!.find((w) => w.kind === "wall")!.hexes;
     expect(raised([at(8, 6)])).toEqual([at(8, 6)]);
     expect(raised([at(8, 6), at(8, 5)])).toEqual([at(8, 6), at(8, 5)]);
     // Touching the first, not the one just before it.
     expect(raised([at(8, 5), at(8, 6), at(7, 6)])).toHaveLength(3);
-    expect(fails(state, use("fortify", { hexes: [at(8, 6), at(8, 4)] }))).toMatch(/touch/);
-    expect(fails(state, use("fortify", { hexes: [at(8, 6), at(8, 6)] }))).toMatch(/already/);
-    expect(fails(state, use("fortify", { hexes: [...WALL, at(9, 6)] }))).toMatch(/Only 3/);
-    expect(fails(state, use("fortify", {}))).toMatch(/Pick a hex/);
+    expect(fails(state, use("stone_wall", { hexes: [at(8, 6), at(8, 4)] }))).toMatch(/touch/);
+    expect(fails(state, use("stone_wall", { hexes: [at(8, 6), at(8, 6)] }))).toMatch(/already/);
+    expect(fails(state, use("stone_wall", { hexes: [...WALL, at(9, 6)] }))).toMatch(/Only 3/);
+    expect(fails(state, use("stone_wall", {}))).toMatch(/Pick a hex/);
     // Every one in reach, not only the first.
-    expect(fails(state, use("fortify", { hexes: [at(10, 6), at(11, 6)] }))).toMatch(/Out of range/);
+    expect(fails(state, use("stone_wall", { hexes: [at(10, 6), at(11, 6)] }))).toMatch(/Out of range/);
   });
 
   it("Stone Wall: the Warden's side sees over it and is steadier beside it; the enemy sees nothing through it and is no steadier", () => {
     let { state, foes } = party([at(10, 6)], { bo: at(7, 6) });
     const before = { bo: defenceOf(unit(state, "bo"), state), foe: defenceOf(unit(state, foes[0]), state) };
-    state = must(state, use("fortify", { hexes: WALL }));
+    state = must(state, use("stone_wall", { hexes: WALL }));
     expect(defenceOf(unit(state, "bo"), state)).toBe(before.bo + 1);
     // Walk the dummy up to the far side of it: no steadier there.
     unit(state, foes[0]).pos = at(9, 6);
@@ -5465,7 +5465,7 @@ describe("the Warden's wall", () => {
 
   it("Stone Wall: the wall comes down after its rounds", () => {
     let { state } = party([at(12, 6)]);
-    state = must(state, use("fortify", { hexes: WALL }));
+    state = must(state, use("stone_wall", { hexes: WALL }));
     // The round it goes up in, and 3 more.
     for (let i = 0; i < 4; i++) {
       expect(state.weather!.some((w) => w.kind === "wall")).toBe(true);
@@ -5479,7 +5479,7 @@ describe("the Warden's wall", () => {
     const pit = (t: Tile) => { if (hexDistance(t, at(11, 6)) === 1) t.elev = 2; };
     const shotAtAnn = (wall: boolean) => {
       let { state, foes } = party([at(11, 6)], { kind: "archer", bo: at(0, 11), edit: pit });
-      if (wall) state = must(state, use("fortify", { hexes: [at(7, 6), at(7, 5), at(6, 7)] }));
+      if (wall) state = must(state, use("stone_wall", { hexes: [at(7, 6), at(7, 5), at(6, 7)] }));
       state.aiOff = false;
       const events: ZoneEvent[] = [];
       nextTurn(state, events);
@@ -5491,7 +5491,7 @@ describe("the Warden's wall", () => {
 
   it("nobody leaps over the wall, from either side, nor through where two of its hexes meet", () => {
     let { state } = party([at(12, 6)]);
-    state = must(state, use("fortify", { hexes: WALL }));
+    state = must(state, use("stone_wall", { hexes: WALL }));
     const wall = state.weather!.find((w) => w.kind === "wall")!;
     unit(state, "ann").pos = at(7, 6);
     expect(fails(state, { type: "common", by: "ann", unit: "ann", what: "jump", at: at(9, 6) })).toMatch(/in the way/);

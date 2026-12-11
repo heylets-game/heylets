@@ -66,7 +66,7 @@ export {
   AGAINST_WAVES,
   ENDURE,
   OVERWHELM,
-  FORTIFY,
+  STONE_WALL,
   weatherRule,
   type WeatherRule,
   BULWARK,

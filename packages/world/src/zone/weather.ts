@@ -17,7 +17,7 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, saveDcOf, type Ctx } from "./engine";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, gapTo, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
-import { FORTIFY, WEATHER, weatherRule } from "./kit";
+import { STONE_WALL, WEATHER, weatherRule } from "./kit";
 import { grownRange, leavesOn } from "./abilityscale";
 import { tileAt } from "../map";
 import { rangeFor, rollRange, rollShown, type RollRange } from "./rules";
@@ -31,7 +31,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   wind: { name: "Trade Winds", blurb: "The caster's side is Hasted in it, the other side Slowed.", color: "#d9f2e6" },
   coral: { name: "Coral Field", blurb: "Harmless to the caster's side. The other side is cut and Slowed, once a turn, as each starts a turn in it or walks into it.", color: "#ff7f6e" },
   snow: { name: "Snowstorm", blurb: "Harmless to the caster's side. The other side saves against ice damage, once a turn, as each starts a turn in it or walks into it, and one that fails may be Frozen.", color: "#eef7ff" },
-  wall: { name: "Stone Wall", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${FORTIFY.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
+  wall: { name: "Stone Wall", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${STONE_WALL.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
   anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
   mine: { name: "Depth Charge", blurb: "A mine. Nobody walks onto it, leaps over it or sees through it. Anyone moved into it by force sets it off, and every one of the other side beside it saves against the blast. It lasts until the fight is over.", color: "#7d8a96" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },

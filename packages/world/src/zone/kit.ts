@@ -168,7 +168,7 @@ export const BOLSTER = { range: 2, shield: 10 };
  */
 export const ENDURE = { range: 0, shield: 5 };
 export const OVERWHELM = { hexes: 2, weak: 1, crit: 3, stun: 1 };
-export const FORTIFY = { hexes: 3, rounds: 3, defence: 1 };
+export const STONE_WALL = { hexes: 3, rounds: 3, defence: 1 };
 export const BULWARK = { shield: 2, perShield: 0.5, upTo: 1 };
 export const TAUNT = { range: 2, rounds: 2 };
 /** Sturdy Blow (the maul): a shield of `shield` (grown by the user's Vitality), on top of any they have, hit or miss. */
@@ -197,7 +197,7 @@ export const WEATHER = {
   // `saves` more on saves; every one of the other side that ends a turn on it or beside it saves against its sting (`damage`).
   anemone: { rounds: 3, heal: 3, damage: 2, save: true, saves: 2, stings: 1 },
   // Stone Wall: a wall, standing where it was raised. Its own side sees over it.
-  wall: { rounds: FORTIFY.rounds, blocks: true, blinds: "foes" },
+  wall: { rounds: STONE_WALL.rounds, blocks: true, blinds: "foes" },
   // Depth Charge: a mine on one hex, in everyone's way and sight, until the fight is over (`lasts`), `most` of them a
   // maker. Whoever is moved into it by force sets it off: every foe of its maker's beside it saves against `damage`.
   mine: { rounds: 1, blocks: true, blinds: "all", lasts: "fight", most: 2, damage: 6, save: true, bursts: 1 },
@@ -685,7 +685,7 @@ export const TACTICS: Record<string, Tactic> = {
   throw_pike: shot(4, { cooldown: 3, scales: [growsWith("damage", "str")], effects: [{ kind: "pull", hexes: 2 }] }),
   endure: { ...guard(), cooldown: 3, scales: [growsWith("shieldAllies.shield", "vit")], effects: [{ kind: "shieldAllies", range: ENDURE.range, shield: ENDURE.shield }] },
   overwhelm: melee({ cost: 1, cooldown: 3, effects: [{ kind: "overwhelm", hexes: OVERWHELM.hexes, stun: OVERWHELM.stun, byLanding: { weak: OVERWHELM.weak, crit: OVERWHELM.crit } }] }),
-  fortify: spell(5, { shape: "placed", places: FORTIFY.hexes, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
+  stone_wall: spell(5, { shape: "placed", places: STONE_WALL.hexes, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
   depth_charge: spell(5, { shape: "blast", radius: 0, cooldown: 2, scales: [growsWith("damage", "str")], effects: [{ kind: "weather", weather: "mine" }] }),
   bulwark_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), growsWith("brace.shield", "vit")], effects: [{ kind: "brace", shield: BULWARK.shield }, { kind: "bulwark", perShield: BULWARK.perShield, upTo: BULWARK.upTo }] }),
   taunt: { ...guard(), cost: 2, cooldown: 4, effects: [{ kind: "taunt", range: TAUNT.range, rounds: TAUNT.rounds }] },

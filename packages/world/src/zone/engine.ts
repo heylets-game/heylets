@@ -16,7 +16,7 @@ import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpa
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
-import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, FORTIFY, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, netAdvantage, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
@@ -315,7 +315,7 @@ export const turnLost = (unit: Unit): (typeof LOSES_TURN)[number] | undefined =>
 
 /** Stone Wall: one of the side that raised a wall, standing beside it, is the steadier for it. */
 export const wallDefence = (state: Pick<ZoneState, "weather">, unit: Unit): number =>
-  (state.weather ?? []).some((w) => w.kind === "wall" && w.side === unit.side && w.hexes.some((p) => gapTo(unit, p) === 1)) ? FORTIFY.defence : 0;
+  (state.weather ?? []).some((w) => w.kind === "wall" && w.side === unit.side && w.hexes.some((p) => gapTo(unit, p) === 1)) ? STONE_WALL.defence : 0;
 
 /** What `unit` holds against a blow of opportunity (PassiveDef `vsOpportunity`), to its Defence or its saves, by name. */
 const vsOpportunity = (unit: Unit, to: "defence" | "saves"): RollMod[] =>

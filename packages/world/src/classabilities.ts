@@ -81,7 +81,7 @@ export const ABILITY_POOLS: AbilityPools = {
   warden: [
     { id: "endure", level: 1 },
     { id: "overwhelm", level: 1 },
-    { id: "fortify", level: 1 },
+    { id: "stone_wall", level: 1 },
     { id: "bulwark_strike", level: 1 },
     { id: "taunt", level: 1 },
     { id: "depth_charge", level: 1 },

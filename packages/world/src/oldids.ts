@@ -40,6 +40,7 @@ export const RENAMED_IDS: Readonly<Record<string, string>> = {
   butt_stroke: "bludgeon",
   raise_guard: "against_the_waves",
   against_the_waves: "endure",
+  fortify: "stone_wall",
   // Enemies and what they do.
   alpha: "pack_leader",
   mauling_swipe: "rending_swipe",

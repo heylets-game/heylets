@@ -232,7 +232,7 @@ describe("how an ability grows", () => {
     expect(effectOf(tacticFor(sage, "bulwark_strike"), "brace")?.shield).toBe(Math.floor(by(effectOf(TACTICS.bulwark_strike, "brace")!.shield, 8)));
     // Ranges and turns stay as they are.
     expect(tacticFor(hero({ wis: 40, int: 40 }, 20), "chart_a_course").effects).toEqual(TACTICS.chart_a_course.effects);
-    for (const id of ["dour_shanty", "windgod_shanty", "chart_a_course", "fortify", "taunt", "red_sky_at_morning"]) expect(ABILITIES[id].stat, id).toBeUndefined();
+    for (const id of ["dour_shanty", "windgod_shanty", "chart_a_course", "stone_wall", "taunt", "red_sky_at_morning"]) expect(ABILITIES[id].stat, id).toBeUndefined();
   });
 
   it("a summon gives its creatures the caller's stats for their attacks, and grows their HP, not with level", () => {

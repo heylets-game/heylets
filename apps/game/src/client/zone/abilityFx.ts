@@ -220,7 +220,7 @@ const ABILITY_FX: Record<string, Fx> = {
   lead_by_example: fx("sound", "#ffe08a"),
   endure: fx("bless", "#fbbf24"),
   overwhelm: fx("charge", "#ff9a4a"),
-  fortify: fx("erupt", "#c9b48a", "stone"),
+  stone_wall: fx("erupt", "#c9b48a", "stone"),
   depth_charge: fx("lob", "#7d8a96"),
   bulwark_strike: fx("melee", "#93c5fd"),
   taunt: fx("taunt", "#ff5a3c"),
