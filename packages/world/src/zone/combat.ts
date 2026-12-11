@@ -146,7 +146,7 @@ export const walkAp = (budget: Budget, back = 0): number => Math.max(0, Math.min
 export const moveLeft = (budget: Budget): number => budget.move + walkAp(budget) * budget.stride;
 
 /** Spend 1 AP on movement: a stride more, and a course charted's share with it. False if there is nothing to buy it with. */
-function buyStride(budget: Budget, course?: Course): boolean {
+export function buyStride(budget: Budget, course?: Course): boolean {
   if (walkAp(budget) <= 0 || budget.stride <= 0) return false;
   budget.ap -= 1;
   if (budget.walk !== undefined) budget.walk -= 1;
@@ -2020,6 +2020,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // Pushed back, the far ones go first too, so the near ones have somewhere to go.
       else if (push) victims = victims.sort((a, b) => gap(user, b) - gap(user, a));
       const drag = effectOf(spec, "pull");
+      const lure = effectOf(spec, "lure");
+      // The hex it is aimed at: what a lure draws them to.
+      const middle = at ?? target?.pos ?? user.pos;
       // Moved by how each saved: pushed `onSave` on a save kept (not a natural 20), `hexes` on one failed and `critFail`
       // on a natural 1 (Stay Back!); dragged in on one failed (Low Tide).
       const shift = (victim: Unit, how: Landed) => {
@@ -2027,15 +2030,24 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         const by = how === "weak" ? push?.onSave : !gotThrough(how) ? undefined : how === "crit" ? (push?.critFail ?? push?.hexes) : push?.hexes;
         if (push && by) knockBack(ctx, user, victim, by, push.stat);
         if (drag && gotThrough(how) && !victim.down) pull(ctx, user, victim, drag.hexes, drag.stat);
+        // Siren's Call: whoever fails is Lured to its middle, to walk there as their next turn starts (ai.ts luredStep).
+        if (lure && gotThrough(how) && !victim.down) {
+          removeCondition(victim, "lured");
+          addCondition(ctx, victim, "lured", lure.rounds);
+          const c = victim.conditions.find((x) => x.kind === "lured");
+          if (c) Object.assign(c, { at: { q: middle.q, r: middle.r }, by: user.id });
+        }
       };
       // One that does no harm but moves them (Stay Back!): each saves against that alone.
-      if (!n.harms && (push || drag)) {
+      if (!n.harms && (push || drag || lure)) {
         for (const victim of victims) {
           const how = landing(saveRoll(ctx, victim, n.dc, n.label, { by: user.id, harms: false }));
           if (how === "none") ctx.events.push({ t: "miss", actor: user.id, target: victim.id, what: n.blow.what, saved: true });
           leaveOn(ctx, user, n, victim, { saved: how }, then);
           if (how !== "none") shift(victim, how);
         }
+        // What shows where they are drawn (a siren), on its middle hex: it goes once none it lured has still to go (weather.ts releaseHeld).
+        if (lure?.image) makeWeather(ctx, lure.image, [middle], user, spec.id);
       } else if (!n.harms) blast(victims);
       else {
         // A chorus swells with every voice of the user's side caught up in it (the user's own aside).

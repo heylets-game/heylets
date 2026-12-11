@@ -41,7 +41,7 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 /** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
 export type Smuggled = `smuggled_${Throwable}`;
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "red_sky" | "tailwind" | "spurred" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | FormKind;
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "spurred" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | FormKind;
 
 /** A form a unit can be changed into for a while (kit.ts FORMS): a condition on it, by the form's name. */
 export type FormKind = "water_elemental";
@@ -59,7 +59,7 @@ export interface UnitCondition {
   amount?: number;
   /** Bleeding, Burning: each stack of it (`rounds` is the longest any has left, `amount` how many there are). */
   stacks?: DotStack[];
-  /** A course charted (Chart a Course): the hex marked. Fettered: the hex it is chained to. */
+  /** A course charted (Chart a Course): the hex marked. Fettered: the hex it is chained to. Lured: the hex it is drawn to. */
   at?: HexPos;
   /** Fettered: how the hold is drawn (a `tether` effect look; a chain when not said). Who holds them is `by`. */
   look?: "chain" | "coil";
@@ -69,7 +69,7 @@ export interface UnitCondition {
   joinedOwn?: string[];
   /** A shanty: how many have joined it since the Bard's turn last began (the extra each joining gives lasts that long). */
   surge?: number;
-  /** Taunted: the unit that taunted it. The Curse of Drowning and the Black Spot: who laid it. Fettered: who holds them. */
+  /** Taunted: the unit that taunted it. The Curse of Drowning, the Black Spot and the Curse of Restlessness: who laid it. Fettered: who holds them. Lured: who lured it. */
   by?: string;
   /**
    * Numbers its maker grew, read by what it does in place of its kind's own (kit.ts): Coral Armor's `defence` and
@@ -167,7 +167,10 @@ export interface Unit {
 }
 
 /** What a spell can leave hanging over (or standing on) some hexes (weather.ts). A wall (Stone Wall) is one too: nobody passes it. */
-export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "wall" | "quake" | "anemone" | "mine";
+/** A curse laid on one enemy by who laid it (drowning.ts layCurse): the Curse of Drowning, the Black Spot, the Curse of Restlessness. */
+export type CurseKind = "drowning_curse" | "black_spot" | "restless";
+
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "wall" | "quake" | "anemone" | "mine" | "siren";
 
 export interface Weather {
   kind: WeatherKind;

@@ -12,7 +12,7 @@ import type { Spread } from "./geometry";
 import type { Drain } from "./unless";
 import type { KinCall, TetherLook } from "./enemyabilities";
 import type { ShantySong, SummonCall, SummonCalls, Tactic } from "./kit";
-import type { Condition, FieldKind, FormKind, ShantyKind, SurfaceKind, Throwable, WeatherKind } from "./types";
+import type { Condition, CurseKind, FieldKind, FormKind, ShantyKind, SurfaceKind, Throwable, WeatherKind } from "./types";
 import type { StatKey } from "@heylets/core";
 
 /** An ability, as useAbility carries it out. */
@@ -180,7 +180,7 @@ export type Effect =
    */
   | { kind: "laugh"; when: Condition; range: number; uses: "fumbling" | "inspired" }
   /** A curse laid on them once it has landed, for `rounds` (drowning.ts layCurse). */
-  | { kind: "curse"; condition: "drowning_curse" | "black_spot"; rounds: number }
+  | { kind: "curse"; condition: CurseKind; rounds: number }
   /** Its user blinks to the hex aimed at once it is done, landed or not, if they can stand there. */
   | { kind: "blink"; range: number; carry?: boolean }
   /** Its user and the one it is for trade places, drawing no blows (combat.ts swapPlaces); only one of `side`, if it says. */
@@ -202,6 +202,11 @@ export type Effect =
   | { kind: "hull"; hp: number; range: number; grip?: number }
   /** Weather laid over its hexes (weather.ts makeWeather). */
   | { kind: "weather"; weather: WeatherKind }
+  /**
+   * Every foe on its hexes saves, and whoever fails is Lured to its middle for `rounds` (their next turn starts with a
+   * walk as near it as they can get: ai.ts luredStep). `image`: a weather left on its middle hex to show where (a siren).
+   */
+  | { kind: "lure"; rounds: number; image?: WeatherKind }
   /** Every foe on its hexes is marked with `condition` for `rounds` (Red Sky's omen). */
   | { kind: "mark"; condition: Condition; rounds: number }
   /** Water over its hexes, bar where a foe stands: that hex comes up burning (Unholy Waters). */
@@ -304,7 +309,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
-  "push", "launch", "pull", "steal", "inspire", "laugh", "curse", "blink", "swap", "beside",
+  "push", "launch", "pull", "lure", "steal", "inspire", "laugh", "curse", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "spur", "motes",
   "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",

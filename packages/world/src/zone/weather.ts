@@ -34,6 +34,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   wall: { name: "Stone Wall", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${STONE_WALL.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
   anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
   mine: { name: "Depth Charge", blurb: "A mine. Nobody walks onto it, leaps over it or sees through it. Anyone moved into it by force sets it off, and every one of the other side beside it saves against the blast. It lasts until the fight is over.", color: "#7d8a96" },
+  siren: { name: "Siren", blurb: "The image of a siren, singing. Whoever she has lured walks to her at the start of their next turn. Nobody is stopped by her, or hidden.", color: "#7fd6e8" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
 
@@ -84,7 +85,8 @@ function wetGround(ctx: Ctx, w: Weather): void {
 function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number, moment: "made" | "turn" | "enter"): void {
   // What nobody passes (a wall, a mine) acts on nobody: nobody is ever in it. Cracked ground only acts as it heaves (quakeAtTurn).
   // Out of a fight it does nobody any harm, or good (inPlay).
-  if (unit.down || weatherRule(w.kind).blocks || w.kind === "quake" || !inPlay(ctx, unit)) return;
+  // An image (a siren) only shows something.
+  if (unit.down || weatherRule(w.kind).blocks || weatherRule(w.kind).image || w.kind === "quake" || !inPlay(ctx, unit)) return;
   const friend = unit.side === w.side;
   if (w.kind === "rain") {
     if (!friend || w.touched[unit.id] === turn) return;
@@ -170,6 +172,7 @@ export function weatherAtTurn(ctx: Ctx, unit: Unit): void {
  * ends its turn within that many hexes of the weather's hexes (on it, or beside it), saved against for a weak hit.
  */
 export function weatherAtTurnEnd(ctx: Ctx, unit: Unit): void {
+  releaseHeld(ctx);
   if (unit.down || !inPlay(ctx, unit)) return;
   for (const w of ctx.state.weather ?? []) {
     const reach = (WEATHER[w.kind] as { stings?: number }).stings;
@@ -179,6 +182,22 @@ export function weatherAtTurnEnd(ctx: Ctx, unit: Unit): void {
       dc: w.dc ?? 10, label: def?.name ?? WEATHER_INFO[w.kind].name, dice: rollShown(ctx.rng, w.damage ?? rangeFor((WEATHER[w.kind] as { damage?: number }).damage ?? 0)), blow: { actor: w.by, what: w.ability ?? w.kind },
     });
   }
+}
+
+/**
+ * What stays only while someone has a condition from its maker (WeatherRule `holds`: a siren, while any she lured has
+ * still to walk to her) goes once nobody has: at the end of any turn, its maker's own included.
+ */
+function releaseHeld(ctx: Ctx): void {
+  const list = ctx.state.weather ?? [];
+  const held = (w: Weather) => {
+    const kind = weatherRule(w.kind).holds;
+    return !kind || ctx.state.units.some((u) => !u.down && u.conditions.some((c) => c.kind === kind && c.by === w.by));
+  };
+  const gone = list.filter((w) => !held(w));
+  if (gone.length === 0) return;
+  ctx.state.weather = list.filter(held);
+  for (const w of gone) ctx.events.push({ t: "weather", kind: null, hexes: w.hexes, by: w.by });
 }
 
 /**
