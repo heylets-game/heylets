@@ -981,7 +981,9 @@ function healedBy(ctx: Ctx, healer: Unit, target: Unit): void {
     const held = target.conditions.find((c) => c.kind === "coral_ward");
     if (held) held.until = healer.id;
   }
-  if (holds(healer, "rousing_air")) addUses(ctx, target, "inspired", 1, healer);
+  // Rousing Air: only someone not Inspired already gets a stack; it does not pile more on.
+  const inspired = target.conditions.find((c) => c.kind === "inspired");
+  if (holds(healer, "rousing_air") && !(inspired && usesLeft(inspired) > 0)) addUses(ctx, target, "inspired", 1, healer);
 }
 
 /** A unit's turn starts: whatever it left on others to last until then (UnitCondition `until`: a Coral Ward) is gone. */

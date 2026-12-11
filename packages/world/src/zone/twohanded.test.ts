@@ -168,6 +168,9 @@ describe("two-handed passives", () => {
     heal(ctx, ally, 5, { actor: "bard", what: "hornpipe" });
     heal(ctx, bard, 5, { actor: "bard", what: "hornpipe" });
     expect([stacksOf(ally, "inspired"), stacksOf(bard, "inspired")]).toEqual([1, 1]);
+    // Someone already Inspired gets no more.
+    heal(ctx, ally, 5, { actor: "bard", what: "hornpipe" });
+    expect(stacksOf(ally, "inspired")).toBe(1);
   });
 
   it("Starlit: the holder's whole side does more to what is lit by Guiding Light", () => {

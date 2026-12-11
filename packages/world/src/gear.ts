@@ -362,7 +362,7 @@ export const GEAR_PASSIVES: Record<GearPassive, PassiveDef> = {
     blurb: `A stack of Fumbling or Inspired you give to someone within ${PASSIVE_TUNING.harmonyRange} hexes of you who has none of it yet is ${PASSIVE_TUNING.harmonyStacks} stacks`,
   },
   pipers_call: { name: "Piper's Call", blurb: "When one of your abilities hurts an enemy, the ally nearest it gets a stack of Inspired (once an ability)" },
-  rousing_air: { name: "Rousing Air", blurb: "Anyone you heal, you too, gets a stack of Inspired" },
+  rousing_air: { name: "Rousing Air", blurb: "Anyone you heal who is not Inspired already, you too, gets a stack of Inspired" },
   starlit: { name: "Starlit", blurb: `You and your allies do ${PASSIVE_TUNING.starlitPct}% more damage to whatever is lit by Guiding Light` },
   long_reach: { name: "Long Reach", blurb: `Your blows by hand at one target reach ${PASSIVE_TUNING.longReach} hex further` },
   undertow: { name: "Undertow", blurb: `You do ${PASSIVE_TUNING.undertowPct}% more damage for each stack of Drowning on your enemies, all told` },
