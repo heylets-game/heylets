@@ -406,6 +406,37 @@ export const ACTION_ART: Record<string, Art> = {
     for (const [x, y] of [[4, 3], [10, 3], [4, 9], [10, 9]] as const) p.r(x, y, 1, 1, p.shade);
     p.r(7, 6, 1, 1, C.shine);
   },
+  /** Star Cluster: three stars falling apart from each other, each on its own mark. */
+  "act-star-cluster": (p) => {
+    for (const [x, y] of [[3, 3], [11, 5], [6, 11]] as const) {
+      p.r(x, y - 2, 1, 5, p.accent);
+      p.r(x - 2, y, 5, 1, p.accent);
+      p.r(x - 1, y - 1, 3, 3, p.accent);
+      p.r(x, y, 1, 1, C.shine);
+      p.l(x + 2, y - 3, x + 3, y - 4, p.shade);
+    }
+  },
+  /** Great Comet: a great head of ice and light low down, its long tail streaming back up to the far corner. */
+  "act-great-comet": (p) => {
+    p.l(5, 9, 14, 0, p.shade);
+    p.l(4, 8, 13, 0, p.shade);
+    p.l(6, 10, 15, 1, p.shade);
+    p.l(5, 8, 12, 2, p.accent);
+    p.l(6, 9, 13, 3, p.accent);
+    p.r(1, 9, 6, 5, p.accent);
+    p.r(2, 8, 4, 7, p.accent);
+    p.r(2, 10, 3, 2, C.shine);
+  },
+  /** Motes of Light: specks of light drifting up in a loose column, brightest at the top. */
+  "act-motes-of-light": (p) => {
+    for (const [x, y, n] of [[7, 1, 2], [3, 4, 2], [11, 5, 2], [6, 8, 2], [10, 10, 1], [2, 11, 1], [7, 13, 1], [13, 13, 1]] as const) {
+      p.r(x, y, n, n, p.accent);
+      if (n > 1) p.r(x, y, 1, 1, C.shine);
+    }
+    p.r(4, 2, 1, 1, p.shade);
+    p.r(12, 3, 1, 1, p.shade);
+    p.r(9, 7, 1, 1, p.shade);
+  },
   // ---- class abilities: each its own picture ----
   /** Beacon Aura: a lantern blazing, its light thrown out all round. */
   "act-beacon": (p) => {
