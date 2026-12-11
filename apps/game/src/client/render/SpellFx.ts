@@ -48,8 +48,8 @@ const FETTER_LINKS = 12;
 /** How high a fetter's stake stands, to its ring, where the chain is made fast (SpellFx.fetter). */
 const FETTER_HEAD = 0.95;
 
-/** How a song moves its notes: a lively shanty's bob up, a dour one's rise slowly and sink back, the wind-god's swirl. */
-export type SongMood = "lively" | "dour" | "wind";
+/** How a song moves its notes: a lively shanty's bob up, a dour one's rise slowly and sink back, the wind-god's swirl, a revitalizing one's drift up swaying. */
+export type SongMood = "lively" | "dour" | "wind" | "warm";
 
 /** A blow of sound (see SpellFx.sound): plain, heavy (Lead by Example), ringing like a bell (Peal), or out of tune (Dissonance). */
 export type SoundKind = "plain" | "heavy" | "bell" | "discord";
@@ -3276,8 +3276,10 @@ export class SpellFx {
       const slow = mood === "dour" ? 0.6 : 1;
       const a = mood === "wind" ? angle + t * 2.6 : angle;
       const out = speed * slow * t * (1 - k * 0.5);
-      const rise = mood === "lively" ? t * 1.2 + Math.abs(Math.sin(t * 9)) * 0.15 : mood === "dour" ? t * 0.55 - k * k * 0.4 : t * 0.9;
-      s.position.set(at.x + Math.cos(a) * out, at.y + rise, at.z + Math.sin(a) * out);
+      const rise = mood === "lively" ? t * 1.2 + Math.abs(Math.sin(t * 9)) * 0.15 : mood === "dour" ? t * 0.55 - k * k * 0.4 : mood === "warm" ? t * 0.75 : t * 0.9;
+      // A warm song's notes sway from side to side as they drift up, across the way they go.
+      const sway = mood === "warm" ? Math.sin(t * 4 + wiggle) * 0.14 : 0;
+      s.position.set(at.x + Math.cos(a) * out - Math.sin(a) * sway, at.y + rise, at.z + Math.sin(a) * out + Math.cos(a) * sway);
       s.scale.setScalar(size * Math.min(1, k / 0.12));
       s.material.opacity = 1 - k * k;
       s.material.rotation = Math.sin(t * 6 + wiggle) * 0.3;

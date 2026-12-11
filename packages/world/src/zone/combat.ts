@@ -1011,7 +1011,8 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
   if (tactic.shape === "ally") {
     const target = aim.target ? unitById(state, aim.target) : unit;
     if (!target || target.side !== unit.side) return "Pick an ally.";
-    return target.id === unit.id ? null : reachUnit(target);
+    if (target.id === unit.id) return tactic.others ? "Pick an ally, not yourself." : null;
+    return reachUnit(target);
   }
   if (effectOf(tactic, "newMoon")) return litFoes(state, unit).length > 0 ? null : "No enemy is lit by Guiding Light.";
   const taunt = effectOf(tactic, "taunt");
@@ -1448,7 +1449,7 @@ export function strikeUp(ctx: Ctx, user: Unit, e: Extract<Effect, { kind: "shant
   for (const kind of SHANTIES) removeCondition(user, kind);
   addCondition(ctx, user, e.shanty, SHANTY.rounds);
   Object.assign(shantyOf(user)!, { joined: [], joinedOwn: [], surge: 0 });
-  if (e.song) carry(user, e.shanty, e.song);
+  carry(user, e.shanty, { ...e.song, heal: e.heal, join: e.join });
   retune(ctx);
 }
 
@@ -1751,7 +1752,7 @@ function forOne(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, 
 const SELF_STEPS = [
   "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink", "swap", "beside",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "leave",
-  "aura", "steady", "tailwind", "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+  "aura", "steady", "tailwind", "spur", "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
 ] as const satisfies readonly (Effect["kind"] | "leave")[];
 
 /** One of forOne's steps. */
@@ -1883,6 +1884,14 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
         if (blessing && state.encounter?.acting.includes(who.id)) blessing.fresh = true;
       }
       return;
+    // Go for it!: more AP as their next turn starts. An ally done with their turn in this same phase has it ended again
+    // as the phase does: it must outlast that (as a Tailwind's).
+    case "spur": {
+      addCondition(ctx, who, "spurred", 1, e.ap);
+      const spur = who.conditions.find((c) => c.kind === "spurred");
+      if (spur && state.encounter?.acting.includes(who.id)) spur.fresh = true;
+      return;
+    }
     // Water Elemental Form: the one it is for changed, its abilities the form's, growing with what its user lends it.
     case "form":
       takeForm(ctx, user, who, e);
@@ -2134,6 +2143,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   const steal = effectOf(spec, "steal");
   const drive = effectOf(spec, "overwhelm");
   const held = effectOf(spec, "bind");
+  // Tomfoolery: whether they had what it laughs at already, so only one it brings down is laughed at.
+  const laugh = effectOf(spec, "laugh");
+  const had = !!laugh && has(target, laugh.when);
   let landed: boolean;
   // A pocket picked unseen is no blow, just a quick hand.
   if (steal && wasUnseen) landed = true;
@@ -2163,6 +2175,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   if (landed && drag && !target.down) pull(ctx, user, target, drag.hexes, drag.stat);
   if (steal && landed) pocket(ctx, user, target, steal.gold);
   if (effectOf(spec, "inspire") && landed) inspireNearest(ctx, user, target);
+  if (laugh && landed && !had && !target.down && has(target, laugh.when)) laughAt(ctx, user, target, laugh);
   if (landed) for (const e of spec.effects) if (e.kind === "curse") layCurse(ctx, user, target, e.condition, e.rounds, n.dc);
   // Then away, hit or miss, if a hex was picked.
   if (effectOf(spec, "blink") && at && !user.down && standable(state, at, user)) blinkTo(ctx, user, at);
@@ -2289,9 +2302,23 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
   }
 }
 
+/**
+ * Every hero of `user`'s side (`user` too, never a creature called into the fight) within the laugh's range of `target`,
+ * in the fight and able to see them (not Blinded, a clear line), laughs at them: a stack of its `uses` on them for each.
+ */
+function laughAt(ctx: Ctx, user: Unit, target: Unit, e: Extract<Effect, { kind: "laugh" }>): void {
+  const { state } = ctx;
+  const laughing = state.units.filter(
+    (u) => u.side === user.side && !u.down && !u.away && !u.summon && inFight(state, u.id) && !has(u, "blinded") && gap(u, target) <= e.range && seesFor(state, u.side, u.pos, target.pos),
+  );
+  if (laughing.length === 0) return;
+  ctx.events.push({ t: "laughed", at: target.id, by: laughing.map((u) => u.id) });
+  addUses(ctx, target, e.uses, laughing.length, user);
+}
+
 /** Join a shanty (checked already): it reaches a hex further, and the one joining gets the lift of joining that kind. */
 function joinSong(ctx: Ctx, unit: Unit, aim: Aim, budget: Budget | null): void {
-  const { song } = joinable(ctx.state, unit).find((s) => !aim.target || s.bard.id === aim.target)!;
+  const { song, bard } = joinable(ctx.state, unit).find((s) => !aim.target || s.bard.id === aim.target)!;
   // A creature called into the fight gets the lift of joining, and nothing more: the shanty reaches no further, and gives nobody else any more.
   if (unit.summon) song.joinedOwn = [...(song.joinedOwn ?? []), unit.id];
   else {
@@ -2301,6 +2328,8 @@ function joinSong(ctx: Ctx, unit: Unit, aim: Aim, budget: Budget | null): void {
   }
   if (song.kind === "lively_shanty") addUses(ctx, unit, "inspired", 1);
   else if (song.kind === "dour_shanty") addCondition(ctx, unit, "guarded", 1);
+  // Revitalizing: mended there and then, by the heal the Bard grew it with.
+  else if (song.kind === "revitalizing_shanty") heal(ctx, unit, rollRange(ctx.rng, rangeFor(song.carried?.join ?? SHANTY.revitalizing.join)), { actor: bard.id, what: "revitalizing_shanty" });
   // Wind-god's: away on the wind, drawing no blows for the rest of the turn. That is this fight's Disengage, and there is only one.
   else if (budget) markDisengaged(ctx, unit, budget);
   retune(ctx);

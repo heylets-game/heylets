@@ -29,6 +29,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   slope), the mine's figure, its icon and its lob, its blast when an enemy is shoved into it, and the mines going when
   the fight ends.
 - A blink (Phase Treads, Smuggler's Route) still goes past a wall or a mine: only a leap is stopped by them.
+- Check the Bard's Revitalizing Shanty, Tomfoolery and Go for it! in the browser (built 2026-12-10 with typechecks
+  only; their tests in `zone.test.ts` not run yet): the three icons, the swaying green notes, the "Ha!" over each
+  hero who laughs, "+2 AP" as a Spurred hero's turn starts, and the Join tooltip.
 - A crewmate's hero sheet (`client/HeroSheet.tsx`) works out their max HP from gear alone: `PublicHero` carries no
   passive loadout, so a class passive's `extras` don't show there.
 - Set ability bases (`damage`, `heal` in `packages/world/src/content.ts`; any number) now that growth is a share of them.

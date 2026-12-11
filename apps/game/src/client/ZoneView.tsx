@@ -279,10 +279,18 @@ function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
   return base + extra;
 }
 
+/** What joining each shanty gives: the one who joins, then everyone in it until the Bard's next turn. */
+const JOIN_LIFT: Record<ShantyKind, [string, string]> = {
+  lively_shanty: ["You: advantage on your next attack", "Everyone in it: +1 to hit"],
+  dour_shanty: [`You: Guarded (${GUARDED_CUT_PCT}% less damage)`, "Everyone in it: +1 Defence"],
+  windgod_shanty: ["You: Disengage (no blows drawn moving away)", "Everyone in it: +1 movement for each AP"],
+  revitalizing_shanty: ["You: healed at once", "Everyone in it: +1 to the shanty's heal"],
+};
+
 /** What joining a shanty does, in a few lines, for the Join button's tooltip. */
 function joinTip(bard: string, kind: ShantyKind, summoned = false): string {
   const who = bard.split(" ")[0];
-  const lift = kind === "lively_shanty" ? ["You: advantage on your next attack", "Everyone in it: +1 to hit"] : kind === "dour_shanty" ? [`You: Guarded (${GUARDED_CUT_PCT}% less damage)`, "Everyone in it: +1 Defence"] : ["You: Disengage (no blows drawn moving away)", "Everyone in it: +1 movement for each AP"];
+  const lift = JOIN_LIFT[kind];
   // A creature called into the fight gets its own lift, and nothing for the rest.
   if (summoned) return [`Join ${who}'s ${CONDITION_INFO[kind].name}`, `${COMMON_ACTIONS.join.cost} AP · once per shanty`, lift[0].replace(/^You/, "It"), "Called into the fight: the shanty reaches no further, and nobody else gets more of it"].join("\n");
   return [`Join ${who}'s ${CONDITION_INFO[kind].name}`, `${COMMON_ACTIONS.join.cost} AP · once per shanty`, lift[0], `${lift[1]}, until ${who}'s next turn`, "The shanty reaches 1 hex further"].join("\n");
@@ -298,7 +306,7 @@ const AHEAD_WAIT_MS = 6000;
 /** The shimmer of a blink through Phase Treads, and the hexes only a blink reaches. */
 const PHASE_COLOR = "#b98cff";
 
-const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "used", "moved", "jumped", "blinked", "shoved", "reaction", "turn", "round", "fight_start", "fight_end"]);
+const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "spurred", "used", "moved", "jumped", "blinked", "shoved", "reaction", "turn", "round", "fight_start", "fight_end"]);
 
 /**
  * Which events land on several at once, and which is the last of its run. What comes of one thing done
@@ -448,7 +456,8 @@ function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carrie
     case "skip": case "choked": return 320;
     // Up off the ground: what it does next waits till it is on its feet.
     case "stood": return 450;
-    case "reeled": return 400;
+    case "reeled": case "spurred": return 400;
+    case "laughed": return 500;
     case "surface": return many ? 80 : 240;
     case "up": case "fight_join": case "round": case "alert": return 240;
     case "burst": case "reaction": return 300;
@@ -1023,7 +1032,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       /** The unit makes its gesture (a cast, or a bow drawn), and `go`, what leaves its hand, runs as the gesture ends: at once with no view to draw it. */
       const cast = (id: string, name: string, x: number, z: number, go: () => void, thrown = false) => (view ? view.cast(id, name, x, z, go, thrown) : go());
       const reacts = ev.t === "used" && ev.id === reacting;
-      const doing = ev.t === "began" || ev.t === "stood" || ev.t === "reeled" || ev.t === "moved" || ev.t === "used" || ev.t === "jumped" || ev.t === "blinked";
+      const doing = ev.t === "began" || ev.t === "stood" || ev.t === "reeled" || ev.t === "spurred" || ev.t === "moved" || ev.t === "used" || ev.t === "jumped" || ev.t === "blinked";
       if (doing) reacting = null;
       if (doing && !reacts && next.encounter?.order.includes(ev.id)) {
         // A turn begins with its `began`, before anything its start does (a Healing Aura, the ground). So the pace of
@@ -1970,6 +1979,18 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (u) u.conditions = u.conditions.filter((c) => c.kind !== "reeling");
         later(() => view?.floatOver(ev.id, `Reeling −${ev.ap} AP`, CONDITION_INFO.reeling.color));
         say(`${name(ev.id)} is Reeling and has ${ev.ap} less AP this turn.`, find(ev.id)?.side === "hero" ? "bad" : "good");
+      } else if (ev.t === "spurred") {
+        // Go for it!: the turn starts with more to spend.
+        const u = find(ev.id);
+        if (u) u.conditions = u.conditions.filter((c) => c.kind !== "spurred");
+        later(() => view?.floatOver(ev.id, `+${ev.ap} AP`, CONDITION_INFO.spurred.color));
+        say(`${name(ev.id)} is Spurred and has ${ev.ap} more AP this turn.`, find(ev.id)?.side === "hero" ? "good" : "bad");
+      } else if (ev.t === "laughed") {
+        // Tomfoolery: every hero who saw it fall laughs, each a stack of Fumbling on it.
+        later(() => {
+          for (const id of ev.by) view?.floatOver(id, "Ha!", CONDITION_INFO.fumbling.color);
+        });
+        say(`${ev.by.map(name).join(", ")} ${ev.by.length === 1 ? "laughs" : "laugh"} at ${name(ev.at)}.`);
       } else if (ev.t === "skip") {
         say(`${name(ev.id)} is ${CONDITION_INFO[ev.kind].name} and loses the turn.`);
       } else if (ev.t === "choked") {
@@ -3344,7 +3365,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (shape === "blast" || shape === "line" || shape === "arc" || shape === "cone") return use(pick.id, { at: pos });
       // An ally ability goes only on an ally clicked (yourself among them, on your own hex): open ground is no one,
       // and the pick stays up to be aimed again.
-      if (shape === "ally") return there ? use(pick.id, { target: there.id }) : setNote("Pick an ally, or yourself.");
+      if (shape === "ally") return there ? use(pick.id, { target: there.id }) : setNote(tacticNow(pick.id).others ? "Pick an ally." : "Pick an ally, or yourself.");
       if (shape === "unit") return there && there.id !== act.id ? use(pick.id, { target: there.id }) : setNote("Pick an ally or an enemy.");
       const box = crateOn(pos);
       if (there) use(pick.id, { target: there.id });
