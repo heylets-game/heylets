@@ -886,6 +886,33 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(1, 13, 14, 1, p.shade);
     p.r(3, 14, 10, 1, p.shade);
   },
+  /** Stay Back!: a shield thrust out, and two rows of arcs driven off its face. */
+  "act-stay-back": (p) => {
+    spans(p, C.iron, [[2, 2, 4], [3, 1, 5], [4, 1, 5], [5, 1, 5], [6, 1, 5], [7, 1, 5], [8, 1, 5], [9, 1, 5], [10, 1, 5], [11, 2, 4], [12, 3, 3]]);
+    spans(p, C.steel, [[3, 2, 4], [4, 2, 4], [5, 2, 4], [6, 2, 4], [7, 2, 4], [8, 2, 4], [9, 2, 4], [10, 2, 4], [11, 3, 3]]);
+    p.r(3, 4, 1, 6, C.gold);
+    p.r(2, 6, 3, 1, C.gold);
+    p.r(2, 3, 1, 2, C.shine);
+    // The two rows of the shove, the near one brighter.
+    for (const [x, c] of [[8, p.accent], [12, p.shade]] as const) {
+      p.l(x, 2, x + 2, 5, c);
+      p.r(x + 2, 6, 1, 3, c);
+      p.l(x + 2, 10, x, 13, c);
+    }
+    p.r(1, 14, 14, 1, p.shade);
+  },
+  /** Low Tide: the water drawn back from a ring of wet sand, and arrows on it pulling inward. */
+  "act-low-tide": (p) => {
+    spans(p, C.paper, [[9, 3, 12], [10, 2, 13], [11, 2, 13], [12, 3, 12]]);
+    spans(p, p.accent, [[4, 4, 11], [5, 2, 13], [6, 1, 14], [7, 1, 3], [7, 12, 14], [8, 1, 2], [8, 13, 14]]);
+    spans(p, p.shade, [[13, 1, 14], [14, 3, 12]]);
+    p.r(7, 8, 2, 2, C.dark);
+    for (const [x0, x1] of [[3, 5], [12, 10]] as const) {
+      p.l(x0, 10, x1, 10, C.dark);
+      p.r(x1, 9, 1, 3, C.dark);
+    }
+    p.r(5, 3, 6, 1, C.shine);
+  },
   /** Bulwark Strike: a hammer swung from behind a shield, its blow glowing with the shield's light. */
   "act-bulwark": (p) => {
     spans(p, C.steel, [[6, 1, 7], [7, 1, 7], [8, 1, 7], [9, 1, 7], [10, 2, 6], [11, 2, 6], [12, 3, 5], [13, 4, 4]]);

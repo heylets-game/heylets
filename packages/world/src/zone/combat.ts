@@ -13,7 +13,7 @@ import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds,
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
@@ -958,7 +958,7 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
   }
   if (tactic.shape === "arc") {
     if (!aim.at || sameHex(aim.at, unit.pos)) return "Pick which way to swing.";
-    const keys = new Set(arcHexes(state, unit.pos, aim.at).map(posKey));
+    const keys = new Set(spreadOver(state, aimSpread(tactic)!, unit.pos, aim.at).map(posKey));
     if (state.units.some((u) => u.side !== unit.side && !u.down && span(u).some((p) => keys.has(posKey(p)) && strikes(state.map, unit.pos, p)))) return null;
     return unit.side === "hero" && def.damage && cratesBeside(state, unit).some((c) => keys.has(posKey(c.pos))) ? null : "No enemy is in that swing.";
   }
@@ -1983,8 +1983,28 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // A wave: the far ones are swept first, so the near ones have somewhere to go.
       const sweep = effectOf(spec, "sweep");
       const along = (u: Unit) => hexes.findIndex((p) => covers(u, p));
+      const push = effectOf(spec, "push");
       if (sweep) victims = victims.sort((a, b) => along(b) - along(a));
-      if (!n.harms) blast(victims);
+      // Pushed back, the far ones go first too, so the near ones have somewhere to go.
+      else if (push) victims = victims.sort((a, b) => gap(user, b) - gap(user, a));
+      const drag = effectOf(spec, "pull");
+      // Moved by how each saved: pushed `onSave` on a save kept (not a natural 20), `hexes` on one failed and `critFail`
+      // on a natural 1 (Stay Back!); dragged in on one failed (Low Tide).
+      const shift = (victim: Unit, how: Landed) => {
+        if (victim.down) return;
+        const by = how === "weak" ? push?.onSave : !gotThrough(how) ? undefined : how === "crit" ? (push?.critFail ?? push?.hexes) : push?.hexes;
+        if (push && by) knockBack(ctx, user, victim, by, push.stat);
+        if (drag && gotThrough(how) && !victim.down) pull(ctx, user, victim, drag.hexes, drag.stat);
+      };
+      // One that does no harm but moves them (Stay Back!): each saves against that alone.
+      if (!n.harms && (push || drag)) {
+        for (const victim of victims) {
+          const how = landing(saveRoll(ctx, victim, n.dc, n.label, { by: user.id, harms: false }));
+          if (how === "none") ctx.events.push({ t: "miss", actor: user.id, target: victim.id, what: n.blow.what, saved: true });
+          leaveOn(ctx, user, n, victim, { saved: how }, then);
+          if (how !== "none") shift(victim, how);
+        }
+      } else if (!n.harms) blast(victims);
       else {
         // A chorus swells with every voice of the user's side caught up in it (the user's own aside).
         const chorus = effectOf(spec, "chorus");
@@ -1994,7 +2014,6 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         const against = effectOf(spec, "against");
         const guide = effectOf(spec, "guide");
         const drowns = effectOf(spec, "drown");
-        const push = effectOf(spec, "push");
         const launch = effectOf(spec, "launch");
         // Where a blast comes down: what a launch throws them up from.
         const centre = at ?? target?.pos ?? user.pos;
@@ -2002,13 +2021,13 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
           dice,
           more: (victim) => [...(vsWet && has(victim, "wet") ? [{ name: "Wet", n: vsWet.n }] : []), ...againstMods(against, victim, dice.total, user, spec.id)],
           after: (victim, how) => {
+            // Bellows Blast: whoever fails to brace is blown back, away from the user; Low Tide drags them in.
+            shift(victim, how);
             if (!gotThrough(how)) return;
             // Moonlight: whoever fails to brace is lit.
             if (guide && !victim.down) addCondition(ctx, victim, "guiding_light", guide.turns);
             // Pull of the Deep: whoever fails to brace is dragged under.
             if (drowns) drown(ctx, victim, drowns.n, n.dc);
-            // Bellows Blast: whoever fails to brace is blown back, away from the user.
-            if (push) knockBack(ctx, user, victim, how === "crit" ? (push.critFail ?? push.hexes) : push.hexes, push.stat);
             // Whirlwind: whoever fails to brace is thrown up, and comes down somewhere near.
             if (launch) launchUp(ctx, user, victim, centre, launch);
             if (sweep && !victim.down) sweepAlong(ctx, victim, hexes, user.id, sweep.stat);
@@ -2019,7 +2038,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         for (const box of cratesOn(state, hexes)) hurtCrate(ctx, box, dice.total, n.blow);
       }
       if (effectOf(spec, "ignite")) for (const pos of hexes) ignite(ctx, pos, user.id, n.ground("fire"));
-      if (ground) placeSurface(ctx, hexes, ground.surface, ground.rounds, user.id, n.ground(ground.surface));
+      // Round its user (`aroundUser`: Low Tide's water), or over all it covers.
+      if (ground) placeSurface(ctx, ground.aroundUser !== undefined ? hexesWithin(state.map, user.pos, ground.aroundUser) : hexes, ground.surface, ground.rounds, user.id, n.ground(ground.surface));
       return true;
     }
     case "hexes": {
