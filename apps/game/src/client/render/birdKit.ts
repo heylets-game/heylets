@@ -21,6 +21,12 @@ export interface Beat {
   /** Seconds on the render clock, and beats a second (in radians a second: 2pi is one a second). */
   t: number;
   rate: number;
+  /**
+   * Where the beat is, in radians, kept by a rig whose rate changes from one frame to the next (adding rate x dt each
+   * frame): used in place of t x rate, which on a long-running clock jumps a long way at the smallest change of rate and
+   * sets the wings buzzing. Leave it out for a steady rate.
+   */
+  phase?: number;
   /** How far up and down the arm swings about its held angle. */
   depth: number;
   /** The angle it is held at (a slight lift when gliding). */
@@ -38,9 +44,10 @@ export interface Beat {
 /** Pose a pair or more of wings as one beat. */
 export function beatWings(wings: readonly Wing[], b: Beat): void {
   const live = 1 - (b.glide ?? 0);
-  const arm = Math.sin(b.t * b.rate) * b.depth * live + (b.hold ?? 0);
+  const at = b.phase ?? b.t * b.rate;
+  const arm = Math.sin(at) * b.depth * live + (b.hold ?? 0);
   // The hand follows a little behind the arm, and bends further the harder it beats.
-  const hand = Math.sin(b.t * b.rate - 0.9) * b.depth * (b.whip ?? 0.5) * live;
+  const hand = Math.sin(at - 0.9) * b.depth * (b.whip ?? 0.5) * live;
   for (const w of wings) {
     w.arm.joint.rotation.set(0, w.side * (b.sweep ?? 0) * -1, w.side * arm);
     w.hand.joint.rotation.set(0, w.side * (b.fold ?? 0) * -1, w.side * hand);

@@ -11365,12 +11365,12 @@ function seagull(top: THREE.Group): Rig {
   const puff = { joints: loose, life: 1 };
   hidePuff(puff);
   // What it keeps from one frame to the next: when its last peck and its last hurt began, its speed of flight.
-  const was = { strike: 0, peckAt: -9, hurtN: -1, hurtAt: -9, t: 0, move: 0, air: 0 };
+  const was = { strike: 0, peckAt: -9, hurtN: -1, hurtAt: -9, t: 0, move: 0, air: 0, beat: 0 };
   const animate = (a: Anim) => {
     const dt = Math.max(0, Math.min(0.1, a.t - was.t));
     was.t = a.t;
-    // How fast it is going: smoothed, the stride swinging either way.
-    was.move += (Math.min(1, Math.abs(a.swing) * 1.6) - was.move) * Math.min(1, dt * 8);
+    // How fast it is going: smoothed slowly, so the stride swinging either way does not pulse through the flight.
+    was.move += (Math.min(1, Math.abs(a.swing) * 1.6) - was.move) * Math.min(1, dt * 3);
     const move = was.move;
     if (a.strike >= 0.55 && was.strike < 0.3 && !a.act) was.peckAt = a.t;
     was.strike = a.strike;
@@ -11440,11 +11440,14 @@ function seagull(top: THREE.Group): Rig {
     const groundPeck = Math.max(0, Math.sin(a.t * 0.7 + 2) * 3 - 2);
     top.rotation.set(pitch * air - 0.1 * stand, 0, roll * air);
     top.position.set(0, (bob + lift) * air - STAND * stand + Math.sin(a.t * 1.6) * 0.06 * stand, ahead * air);
-    beatWings(wings, { t: a.t, rate: hurt >= 0 && hurt < 0.6 ? 20 : peck >= 0 && peck < 0.8 ? 14 : rate, depth: flapDepth, hold: hold + (glide ? 0.05 : 0), glide: hurt >= 0 && hurt < 0.6 ? 0 : glide, whip: 0.7, sweep, fold: sweep * 0.8 });
+    // The beat's rate changes (moving, pecking, struck), so its phase is kept and moved on by it (Beat.phase).
+    const beatRate = hurt >= 0 && hurt < 0.6 ? 20 : peck >= 0 && peck < 0.8 ? 14 : rate;
+    was.beat = (was.beat + beatRate * dt) % (Math.PI * 200);
+    beatWings(wings, { t: a.t, rate: beatRate, phase: was.beat, depth: flapDepth, hold: hold + (glide ? 0.05 : 0), glide: hurt >= 0 && hurt < 0.6 ? 0 : glide, whip: 0.7, sweep, fold: sweep * 0.8 });
     // The head cocks first one way and then the other, quick and a little too sure of itself; low and still when it dives.
     const cock = Math.sin(a.t * 1.7) * 0.55 + Math.sin(a.t * 4.1) * 0.08;
     head.joint.rotation.set(neck * air - pitch * 0.5 * air + stand * (0.1 + groundPeck * 0.5), Math.sin(a.t * 0.9 + 1) * 0.35 * (1 - move * air) + Math.sin(a.t * 0.37) * 0.4 * stand, cock * (1 - Math.abs(neck)) * 0.6);
-    tail.joint.rotation.set(-pitch * 0.4 * air + 0.1 * stand + Math.sin(a.t * rate * 0.5) * 0.08 * air, Math.sin(a.t * 1.3) * 0.1 + waggle * 0.3 * stand, 0);
+    tail.joint.rotation.set(-pitch * 0.4 * air + 0.1 * stand + Math.sin(was.beat * 0.5) * 0.08 * air, Math.sin(a.t * 1.3) * 0.1 + waggle * 0.3 * stand, 0);
     legs.forEach((l, i) => l.joint.rotation.set((0.15 + move * 0.9 + Math.abs(neck) * 0.7 + Math.sin(a.t * 2 + i) * 0.05) * air + 0.1 * stand, 0, 0));
     // Wings folded back along the flanks (the arm swept back, the hand folded on it), and blended with the beat on the way.
     if (stand > 0.001) {
