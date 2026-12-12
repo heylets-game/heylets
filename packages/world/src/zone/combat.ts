@@ -1873,7 +1873,7 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
   ctx.mending = { by: user.id, most: 0, self: false };
   // A price paid in its user's own HP comes first, so what it buys is struck by one already hurt.
   const harm = effectOf(spec, "selfHarm");
-  if (harm) hurtSelf(ctx, user, harm.hp, spec.id);
+  if (harm) hurtSelf(ctx, user, Math.max(1, Math.round((user.maxHp * harm.pct) / 100)), spec.id);
   const landed = reachAndLand(ctx, user, spec, n, aim, wasUnseen);
   const mended = ctx.mending;
   ctx.mending = outer;
@@ -1888,7 +1888,7 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
 }
 
 /**
- * Its user cuts into itself for `hp` (Effect `selfHarm`): told as a hit on it with no actor, by the ability, which no shield, guard or
+ * Its user cuts into itself for `hp` (Effect `selfHarm`, its share of their most HP): told as a hit on it with no actor, by the ability, which no shield, guard or
  * weakness changes, and which stops short of felling it (it is left on 1 HP at the least).
  */
 function hurtSelf(ctx: Ctx, user: Unit, hp: number, what: string): void {
