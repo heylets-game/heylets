@@ -41,7 +41,7 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 /** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
 export type Smuggled = `smuggled_${Throwable}`;
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "spurred" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | FormKind;
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "spurred" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | "obscured" | FormKind;
 
 /** A form a unit can be changed into for a while (kit.ts FORMS): a condition on it, by the form's name. */
 export type FormKind = "water_elemental";
@@ -78,6 +78,11 @@ export interface UnitCondition {
   carried?: Record<string, number>;
   /** Lasts until the start of this unit's next turn, whatever the bearer's own turns (a Coral Ward: its healer). */
   until?: string;
+  /**
+   * Kept on it by where it stands, not by turns (a weather's `keeps`: Smoke Bomb's Obscured and Blinded): it does not
+   * count down, and goes the moment it is out (engine.ts syncAuras). One of the same kind it had already stays as it was.
+   */
+  kept?: true;
 }
 
 /** What a hero carries to use in a zone: thrown at a hex, and (a healing potion) drunk. */
@@ -170,7 +175,7 @@ export interface Unit {
 /** A curse laid on one enemy by who laid it (drowning.ts layCurse): the Curse of Drowning, the Black Spot, the Curse of Restlessness. */
 export type CurseKind = "drowning_curse" | "black_spot" | "restless";
 
-export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "hurricane" | "wall" | "quake" | "anemone" | "mine" | "siren";
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "hurricane" | "wall" | "quake" | "anemone" | "mine" | "siren" | "smoke";
 
 export interface Weather {
   kind: WeatherKind;

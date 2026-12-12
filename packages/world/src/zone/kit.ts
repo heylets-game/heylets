@@ -220,6 +220,9 @@ export const WEATHER = {
   // Siren's Call: the siren's image on the hex those Lured to it are drawn to. It does nothing itself, blocks no one and
   // hides nothing; it stays while any of them has still to go to it (`holds`).
   siren: { rounds: 1, lasts: "fight", image: true, holds: "lured" },
+  // Smoke Bomb: a cloud of smoke. Its maker's side in it is Obscured (attacks on them have disadvantage, theirs have
+  // advantage); the other side in it is Blinded. Each only while they stand in it (`keeps`).
+  smoke: { rounds: 2, keeps: { own: "obscured", foes: "blinded" } },
 } satisfies Record<WeatherKind, WeatherRule>;
 
 /**
@@ -236,7 +239,8 @@ export const WEATHER = {
  * one starts a turn in it or walks into it on its turn: a save against its `damage` for a weak hit, and a failed save
  * leaves what the ability that made it says (`saveOr`, `bySave`). `drifts`: it moves that many hexes at the start of
  * each of its maker's turns, straight away from where they stood as they made it; nothing stops it, and it is gone
- * once it has gone off the map (weather.ts driftAtTurn).
+ * once it has gone off the map (weather.ts driftAtTurn). `keeps`: a condition on each of its maker's side (`own`) and of
+ * the other side (`foes`) standing in it, for as long as they do and no longer (engine.ts syncAuras): it does nothing else.
  */
 export interface WeatherRule {
   rounds: number;
@@ -256,6 +260,7 @@ export interface WeatherRule {
   bursts?: number;
   image?: boolean;
   holds?: Condition;
+  keeps?: { own?: Condition; foes?: Condition };
 }
 
 /** The rule for one kind of weather (WEATHER, read as a WeatherRule). */
@@ -640,6 +645,8 @@ export const TACTICS: Record<string, Tactic> = {
   contraband_firebomb: contraband("fire"),
   contraband_poison: contraband("poison"),
   contraband_healing: contraband("healing"),
+  // A cloud of smoke (WEATHER.smoke) as far off as its user throws (`rangeIs`).
+  smoke_bomb: spell(THROW_RANGE, { rangeIs: "throw", shape: "blast", radius: 1, cooldown: 4, effects: [{ kind: "weather", weather: "smoke" }] }),
   // Druid
   thornlash: spell(5, { scales: [growsWith("damage", "wis")] }),
   rejuvenate: mend(5, { cooldown: 1, scales: [growsWith("heal", "wis", "vit")], effects: [{ kind: "mend", echo: 1 }] }),
@@ -879,6 +886,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   might: { name: "Might Aura", blurb: `It and allies within ${AURAS.range} hexes are Mighty.`, color: "#ffb35c" },
   mighty: { name: "Mighty", blurb: "Roused by a Might Aura: 20% more Strength and Intelligence while it stays near.", color: "#ffb35c" },
   bolstered: { name: "Bolstered", blurb: "A shield takes the damage of blows before its HP does, until it is spent or the fight ends.", color: "#9ec9ff" },
+  obscured: { name: "Obscured", blurb: "Hidden in smoke: attacks against it have disadvantage, and its own attacks have advantage, while it stays in the smoke.", color: "#a8b0ba" },
   unseen: { name: "Unseen", blurb: "Enemies cannot see it to attack it. Its next roll to hit has advantage, and using any ability (or throwing, or shoving) gives it away.", color: "#b8c4d6" },
   regenerating: { name: "Regenerating", blurb: "Regenerates at the start of each of its turns, more when it stands in water.", color: "#5eead4" },
   rejuvenating: { name: "Rejuvenating", blurb: "Heals again at the start of its next turn.", color: "#8be38f" },
@@ -956,7 +964,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   },
   reeling: (c) => `Shaken by a heavy blow: ${c.amount ?? REELING_AP} AP less to spend on ${c.rounds > 1 ? `each of its next ${c.rounds} turns` : "its next turn"}.`,
   weakened: (c) => `Hexed: ${c.amount ?? WEAKENED_SAVES} less on every save, for ${plural(c.rounds, "more turn")}.`,
-  blinded: (c) => `Dazzled: its attacks have disadvantage, and its abilities reach ${plural(c.amount ?? BLINDED_REACH, "hex", "hexes")} less (never under 1), for ${plural(c.rounds, "more turn")}.`,
+  blinded: (c) => `Dazzled: its attacks have disadvantage, and its abilities reach ${plural(c.amount ?? BLINDED_REACH, "hex", "hexes")} less (never under 1), ${c.kept ? "while it stays where it is" : `for ${plural(c.rounds, "more turn")}`}.`,
   fettered: (c) => `Chained to a spot: it cannot go more than ${plural(c.amount ?? 1, "hex", "hexes")} from it by its own doing, for ${plural(c.rounds, "more turn")}.`,
   fumbling: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit is", "rolls to hit is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   inspired: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),

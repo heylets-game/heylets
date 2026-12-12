@@ -5,7 +5,7 @@
 // nothing of the rules: the view tells it which hexes and what colour.
 
 import * as THREE from "three";
-import { fireField, gooMaterial, poisonFumes, poisonMaterial, tickFumes, tickGround, waterMaterial, webField } from "./groundFx";
+import { SMOKE_FUMES, fireField, fumes, gooMaterial, poisonFumes, poisonMaterial, tickFumes, tickGround, waterMaterial, webField } from "./groundFx";
 import { posKey, type HexPos } from "@heylets/core";
 import { SURFACE_INFO, WEATHER_INFO, tileAt, type Biome, type SurfaceKind, type WeatherKind, type WorldMap } from "@heylets/world";
 import { OUTLINE } from "./figures";
@@ -220,6 +220,8 @@ export class TacticsLayer {
   private sparks: THREE.Points[] = [];
   /** Fumes rising off poison (groundFx.ts). */
   private fumes: THREE.Group[] = [];
+  /** The smoke of each Smoke Bomb's cloud: fumes, drifted as the ground's are (tickFumes). */
+  private smokes: THREE.Group[] = [];
   /** Weather over the ground (zone/weather.ts): its drops or gusts, each with where it started and its kind. */
   private sky = new THREE.Group();
   private skySig = "";
@@ -252,6 +254,7 @@ export class TacticsLayer {
       for (const [i, m] of this.pulse.entries()) m.opacity = (m.userData.base as number) * (0.82 + 0.18 * Math.sin(clock * 2.2 + i));
       tickGround(clock, this.goo, this.flames, this.sparks, 1 - 0.7 * renderer.night);
       tickFumes(clock, this.fumes, 1 - 0.7 * renderer.night);
+      tickFumes(clock, this.smokes, 1 - 0.7 * renderer.night);
       this.tickSky(clock);
       this.marchOffset.value = (clock * MARCH_SPEED) % 1;
       if (this.compass) {
@@ -642,7 +645,7 @@ export class TacticsLayer {
 
   /**
    * Draw the weather: a pale wash and an outline over its hexes, and rain falling on them or wind
-   * streaming across them (snow blown along it, for a Snowstorm), or (a Hurricane) a dark cloud pouring rain over a spinning funnel of wind, or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Stone Wall) a wall of stone on them, or (a Depth Charge) a mine on its hex.
+   * streaming across them (snow blown along it, for a Snowstorm), or (a Hurricane) a dark cloud pouring rain over a spinning funnel of wind, or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Stone Wall) a wall of stone on them, or (a Depth Charge) a mine on its hex, or (a Smoke Bomb) smoke rolling up off it.
    */
   setWeather(list: { kind: WeatherKind; hexes: HexPos[] }[]) {
     const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}`).join("|");
@@ -666,6 +669,7 @@ export class TacticsLayer {
     this.winds = [];
     this.quakes = [];
     this.sirens = [];
+    this.smokes = [];
     for (const w of list) {
       const color = WEATHER_INFO[w.kind].color;
       const wash = new THREE.Mesh(this.fill(w.hexes, 0.05, 0.95), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
@@ -696,6 +700,13 @@ export class TacticsLayer {
       }
       if (w.kind === "siren") {
         this.sky.add(this.siren(w.hexes, color));
+        continue;
+      }
+      if (w.kind === "smoke") {
+        // Thick grey smoke rolling up off every hex of it.
+        const smoke = fumes(w.hexes, (p) => ({ ...hexToWorld(p), y: this.top(p) }), new THREE.Color(color), SMOKE_FUMES);
+        this.sky.add(smoke);
+        this.smokes.push(smoke);
         continue;
       }
       if (w.kind === "hurricane") {

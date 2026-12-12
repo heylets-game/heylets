@@ -37,6 +37,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
   mine: { name: "Depth Charge", blurb: "A mine. Nobody walks onto it, leaps over it or sees through it. Anyone moved into it by force sets it off, and every one of the other side beside it saves against the blast. It lasts until the fight is over.", color: "#7d8a96" },
   siren: { name: "Siren", blurb: "The image of a siren, singing. Whoever she has lured walks to her at the start of their next turn. Nobody is stopped by her, or hidden.", color: "#7fd6e8" },
+  smoke: { name: "Smoke Bomb", blurb: "A cloud of smoke. The thrower's side in it is Obscured: attacks against them have disadvantage, and theirs have advantage. The other side in it is Blinded.", color: "#a8b0ba" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
 
@@ -89,8 +90,8 @@ function wetGround(ctx: Ctx, w: Weather): void {
 function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number, moment: "made" | "turn" | "enter"): void {
   // What nobody passes (a wall, a mine) acts on nobody: nobody is ever in it. Cracked ground only acts as it heaves (quakeAtTurn).
   // Out of a fight it does nobody any harm, or good (inPlay).
-  // An image (a siren) only shows something.
-  if (unit.down || weatherRule(w.kind).blocks || weatherRule(w.kind).image || w.kind === "quake" || !inPlay(ctx, unit)) return;
+  // An image (a siren) only shows something. What keeps a condition on those in it (smoke) does it as they stand (engine.ts syncAuras).
+  if (unit.down || weatherRule(w.kind).blocks || weatherRule(w.kind).image || weatherRule(w.kind).keeps || w.kind === "quake" || !inPlay(ctx, unit)) return;
   const friend = unit.side === w.side;
   if (w.kind === "rain") {
     if (!friend || w.touched[unit.id] === turn) return;

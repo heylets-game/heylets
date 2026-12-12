@@ -747,6 +747,16 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(13, 1, 1, 1, K.flame);
     crate(p);
   },
+  /** Smoke Bomb: a round black bomb, its fuse lit, smoke (the accent) billowing up off it. */
+  "act-smoke-bomb": (p) => {
+    spans(p, C.dark, [[7, 6, 9], [8, 4, 11], [9, 3, 12], [10, 3, 12], [11, 3, 12], [12, 3, 12], [13, 4, 11], [14, 6, 9]]);
+    p.r(5, 9, 2, 2, C.iron);
+    p.r(7, 5, 2, 2, C.iron);
+    p.r(8, 4, 1, 1, C.bark);
+    p.r(9, 3, 1, 1, C.bark);
+    p.r(10, 2, 1, 1, K.flame);
+    spans(p, p.accent, [[0, 11, 13], [1, 10, 14], [2, 11, 15], [3, 12, 14], [1, 4, 6], [2, 3, 7], [3, 4, 6]]);
+  },
   /** Contraband: Poison Flask: a crate with a flask of venom in it, fumes curling off the cork. */
   "act-contraband-poison": (p) => {
     crateFlask(p);

@@ -251,17 +251,34 @@ function puff(): THREE.Texture {
   return puffTex;
 }
 
-/** Fumes off poison: a few soft green wisps to a hex, drifting up, swelling and thinning away, and rising again. */
-export function poisonFumes(hexes: HexPos[], at: (p: HexPos) => { x: number; y: number; z: number }, color: string): THREE.Group {
+/**
+ * How a set of fumes looks (fumes): wisps to a hex, how far they spread from its middle, how high they rise, how big
+ * they start and how much they swell, and how thick they are at their thickest.
+ */
+export interface FumeLook {
+  per: number;
+  spread: number;
+  rise: number;
+  size: number;
+  swell: number;
+  opacity: number;
+}
+
+/** Poison's: a few small wisps rising off the middle of each hex. */
+const POISON_FUMES: FumeLook = { per: 3, spread: 0.5, rise: 1.1, size: 0.45, swell: 0.7, opacity: 0.3 };
+/** A cloud of smoke's (Smoke Bomb): thick, wide puffs rolling low over the whole of each hex, hiding what stands in it. */
+export const SMOKE_FUMES: FumeLook = { per: 7, spread: 0.85, rise: 1.4, size: 1.1, swell: 0.9, opacity: 0.55 };
+
+/** Soft wisps off the ground on each hex, drifting up, swelling and thinning away, and rising again (tickFumes). */
+export function fumes(hexes: HexPos[], at: (p: HexPos) => { x: number; y: number; z: number }, tint: THREE.Color, look: FumeLook): THREE.Group {
   const group = new THREE.Group();
-  const tint = new THREE.Color(color).lerp(new THREE.Color("#d9f7a8"), 0.3);
   for (const p of hexes) {
     const { x, y, z } = at(p);
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < look.per; k++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color: tint, transparent: true, opacity: 0, depthWrite: false }));
       const a = Math.random() * Math.PI * 2;
-      const d = Math.random() * 0.5;
-      s.userData.fume = { x: x + Math.cos(a) * d, y, z: z + Math.sin(a) * d, seed: Math.random(), speed: 0.25 + Math.random() * 0.15 };
+      const d = Math.sqrt(Math.random()) * look.spread;
+      s.userData.fume = { x: x + Math.cos(a) * d, y, z: z + Math.sin(a) * d, seed: Math.random(), speed: 0.25 + Math.random() * 0.15, look };
       group.add(s);
     }
   }
@@ -269,16 +286,20 @@ export function poisonFumes(hexes: HexPos[], at: (p: HexPos) => { x: number; y: 
   return group;
 }
 
-/** Drift each fume up off its poison, and round again. */
+/** Fumes off poison: a few soft green wisps to a hex. */
+export const poisonFumes = (hexes: HexPos[], at: (p: HexPos) => { x: number; y: number; z: number }, color: string): THREE.Group =>
+  fumes(hexes, at, new THREE.Color(color).lerp(new THREE.Color("#d9f7a8"), 0.3), POISON_FUMES);
+
+/** Drift each fume up off its ground, and round again. */
 export function tickFumes(clock: number, groups: readonly THREE.Group[], shade = 1): void {
   for (const g of groups) {
     for (const o of g.children) {
       const s = o as THREE.Sprite;
-      const f = s.userData.fume as { x: number; y: number; z: number; seed: number; speed: number };
+      const f = s.userData.fume as { x: number; y: number; z: number; seed: number; speed: number; look: FumeLook };
       const t = (clock * f.speed + f.seed) % 1;
-      s.position.set(f.x + Math.sin(clock * 0.9 + f.seed * 9) * 0.12 * t, f.y + 0.1 + t * 1.1, f.z + Math.cos(clock * 0.7 + f.seed * 7) * 0.12 * t);
-      s.scale.setScalar(0.45 + t * 0.7);
-      s.material.opacity = Math.sin(Math.PI * t) * 0.3 * fumeLight(shade);
+      s.position.set(f.x + Math.sin(clock * 0.9 + f.seed * 9) * 0.12 * t, f.y + 0.1 + t * f.look.rise, f.z + Math.cos(clock * 0.7 + f.seed * 7) * 0.12 * t);
+      s.scale.setScalar(f.look.size + t * f.look.swell);
+      s.material.opacity = Math.sin(Math.PI * t) * f.look.opacity * fumeLight(shade);
     }
   }
 }

@@ -8,7 +8,7 @@ import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, SUNDERED_DEFENCE, REELIN
 import { CLIMES, type Tile } from "../map";
 import { makeRng } from "../rng";
 import { FALL_DAMAGE, FIGHTS_ONLY, abilityArea, forceDamage, abilityChecks, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
-import { addCondition, addShield, addStacks, attackContext, burnOf, damage, defenceOf, inflict, saveBonus, saveDcOf, saveRoll, shieldOf, shieldUnit, type Ctx } from "./engine";
+import { addCondition, addShield, addStacks, attackContext, syncAuras, burnOf, damage, defenceOf, inflict, saveBonus, saveDcOf, saveRoll, shieldOf, shieldUnit, type Ctx } from "./engine";
 import { heroNumbers } from "./numbers";
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import type { Rng } from "../rng";
@@ -3943,7 +3943,7 @@ describe("a second save before an effect takes hold (Inflict resist)", () => {
 });
 
 describe("the Rogue's class abilities", () => {
-  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband_firebomb", "contraband_poison", "contraband_healing", "bait_and_switch", "throwing_knife"];
+  const ALL = ["smugglers_route", "sneak", "pickpocket", "tactical_retreat", "contraband_firebomb", "contraband_poison", "contraband_healing", "bait_and_switch", "throwing_knife", "smoke_bomb"];
   /**
    * A Rogue (ann) with a crewmate (bo) beside her and another (cy) further off, in a fight with a dummy far down
    * row 6. Ann's turn. `edit` changes the board first.
@@ -3991,6 +3991,41 @@ describe("the Rogue's class abilities", () => {
     state = must(state, use("throwing_knife", { target: far }));
     expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 2);
     expect(unit(state, "ann").cooldowns.throwing_knife).toBe(1);
+  });
+
+  it("Smoke Bomb: a blast of smoke as far as you throw, for 2 AP and a cooldown of 4, lasting 2 rounds", () => {
+    let { state } = party();
+    const ann = unit(state, "ann");
+    expect(tacticFor(ann, "smoke_bomb")).toMatchObject({ cost: 2, range: THROW_RANGE, shape: "blast", radius: 1, cooldown: 4 });
+    expect(fails(state, use("smoke_bomb", { at: at(5 + THROW_RANGE + 1, 6) }))).toMatch(/range/i);
+    ann.extras = { ...ann.extras, throw_range: 1 };
+    state = must(state, use("smoke_bomb", { at: at(5 + THROW_RANGE + 1, 6) }));
+    expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 2);
+    expect(unit(state, "ann").cooldowns.smoke_bomb).toBe(4);
+    expect(state.weather).toEqual([expect.objectContaining({ kind: "smoke", side: "hero" })]);
+    expect(state.weather![0].hexes).toHaveLength(7);
+    expect(WEATHER.smoke.rounds).toBe(2);
+  });
+
+  it("Smoke Bomb: your side in it is Obscured and the enemy in it Blinded, only while they stand in it", () => {
+    let { state } = party();
+    const foe = addFoe(state, at(6, 6));
+    const far = addFoe(state, at(8, 8));
+    // Blinded already, for longer: that one is its own and outlasts the smoke.
+    addCondition({ state, rng: makeRng(1), events: [], effects: [] }, unit(state, far), "blinded", 5);
+    state = must(state, use("smoke_bomb", { at: at(5, 6) }));
+    expect([has(state, "ann", "obscured"), has(state, "bo", "obscured"), has(state, foe, "blinded"), has(state, foe, "obscured"), has(state, "cy", "obscured")]).toEqual([true, true, true, false, false]);
+    const [a, f] = [unit(state, "ann"), unit(state, foe)];
+    expect(f.conditions.find((x) => x.kind === "blinded")).toMatchObject({ kept: true });
+    // Struck from in the smoke at one hidden in it: disadvantage twice over; striking out of it, advantage.
+    expect(attackContext(state, f, a, { melee: true }).adv).toBe(-1);
+    expect(attackContext(state, a, f, { melee: true }).adv).toBe(1);
+    expect(attackContext(state, a, f, { melee: true }).advWhy).toContain("Obscured");
+    // The smoke gone, so is what it kept on them; a Blinded of its own stays.
+    state.weather = [];
+    syncAuras(state);
+    expect(["ann", "bo", foe].map((id) => unit(state, id).conditions.some((x) => x.kind === "obscured" || x.kind === "blinded"))).toEqual([false, false, false]);
+    expect(has(state, far, "blinded")).toBe(true);
   });
 
   it("Throwing Knife: a hit leaves the target to save against one stack of Bleeding", () => {

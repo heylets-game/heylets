@@ -16,7 +16,7 @@ import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpa
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
-import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier } from "./kit";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
@@ -105,7 +105,11 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
   const enc = ctx.state.encounter;
   const mine = !!enc && enc.acting.includes(unit.id) && !enc.done.includes(unit.id);
   const held = unit.conditions.find((c) => c.kind === kind);
-  if (held) held.rounds = Math.max(held.rounds, rounds);
+  // One kept on it only by where it stands (a smoke's Blinded) is its own now, for its turns.
+  if (held?.kept) {
+    delete held.kept;
+    held.rounds = rounds;
+  } else if (held) held.rounds = Math.max(held.rounds, rounds);
   else {
     unit.conditions.push(mine ? { kind, rounds, fresh: true } : { kind, rounds });
     // On its own turn, what changes how far it can go is felt at once.
@@ -224,7 +228,7 @@ export function tickStacks(ctx: Ctx, unit: Unit): void {
  */
 export function countDown(unit: Unit): void {
   for (const c of unit.conditions) {
-    if (UNTIMED.has(c.kind) || c.until) continue;
+    if (UNTIMED.has(c.kind) || c.until || c.kept) continue;
     if (isStacking(c.kind)) {
       setStacks(c, dotStacks(c).map(({ fresh, ...s }) => (fresh ? s : { ...s, rounds: s.rounds - 1 })).filter((s) => s.rounds > 0));
       continue;
@@ -476,25 +480,37 @@ function critFailedAgainst(ctx: Ctx, askerId: string, saver: Unit): void {
 /**
  * Keep every aura's condition on those it reaches (kit.ts AURA_GIVES: Might Aura's Mighty): each unit standing, of the
  * bearer's side, within AURAS.range of a bearer standing (and what reaches further: auraReachOf), has it, and nobody
- * else does. Told by no event: it is read off the units as they stand, after every step and every hex walked.
+ * else does. And every weather's (WeatherRule `keeps`: Smoke Bomb's) on those standing in it, of its maker's side or
+ * the other, kept (UnitCondition `kept`) while they do: one of that kind they had already is theirs and stays as it is.
+ * Told by no event: it is read off the units as they stand, after every step and every hex walked.
  */
 export function syncAuras(state: ZoneState): void {
   const given = new Set(Object.values(AURA_GIVES));
-  if (given.size === 0) return;
   const want = new Map<string, Set<Condition>>();
+  const wants = (u: Unit, kind: Condition) => (want.get(u.id) ?? want.set(u.id, new Set()).get(u.id)!).add(kind);
   for (const bearer of state.units) {
     if (bearer.down) continue;
     for (const c of bearer.conditions) {
       const gives = AURA_GIVES[c.kind];
       if (!gives) continue;
-      for (const u of state.units)
-        if (u.side === bearer.side && !u.down && gap(u, bearer) <= AURAS.range + auraReachOf(bearer)) (want.get(u.id) ?? want.set(u.id, new Set()).get(u.id)!).add(gives);
+      for (const u of state.units) if (u.side === bearer.side && !u.down && gap(u, bearer) <= AURAS.range + auraReachOf(bearer)) wants(u, gives);
+    }
+  }
+  for (const w of state.weather ?? []) {
+    const keeps = weatherRule(w.kind).keeps;
+    if (!keeps) continue;
+    for (const u of state.units) {
+      const kind = u.side === w.side ? keeps.own : keeps.foes;
+      if (kind && !u.down && w.hexes.some((p) => covers(u, p))) wants(u, kind);
     }
   }
   for (const u of state.units) {
     const wanted = want.get(u.id);
-    u.conditions = u.conditions.filter((c) => !given.has(c.kind) || !!wanted?.has(c.kind));
-    for (const kind of wanted ?? []) if (!u.conditions.some((c) => c.kind === kind)) u.conditions.push({ kind, rounds: UNTIMED_KEEPS });
+    u.conditions = u.conditions.filter((c) => !(given.has(c.kind) || c.kept) || !!wanted?.has(c.kind));
+    for (const kind of wanted ?? []) {
+      if (u.conditions.some((c) => c.kind === kind)) continue;
+      u.conditions.push({ kind, rounds: UNTIMED_KEEPS, ...(given.has(kind) ? {} : { kept: true as const }) });
+    }
   }
 }
 
@@ -1091,6 +1107,8 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   for (const c of LOSES_TURN) if (has(target, c)) adv(CONDITION_INFO[c].name, `the target is ${CONDITION_INFO[c].name}`);
   if (has(target, "prone") && opts.melee) adv("Prone", "the target is Prone");
   if (has(attacker, "unseen")) adv("Unseen", "you are Unseen");
+  if (has(attacker, "obscured")) adv("Obscured", "you are hidden in smoke");
+  if (has(target, "obscured")) dis("Obscured", "the target is hidden in smoke");
   if (has(attacker, "inspired")) adv("Inspired", "you are Inspired");
   if (has(attacker, "lucky")) adv("Lucky", "you are Lucky");
   // A spur is for an attack that does harm (decision R4): a shove gets nothing from a Frenzy.
