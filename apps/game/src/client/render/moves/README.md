@@ -127,7 +127,8 @@ play(ctx) {
 when it was cut short (the unit died, the fight ended): let a shield crack where a timed look would thaw. For a shield
 use `ctx.whileShielded(who, build)`, which lasts until `ctx.shield(who)` is 0 (the shield points the picture shows).
 
-A move that leads into a lasting **image** the rules lay on the aimed hex (a weather with an `image`, Siren's Call's siren) sets
+A move that leads into a lasting **image** the rules lay on the aimed or picked hexes (a weather: Siren's Call's siren, a
+Stone Wall, a Depth Charge's mine) sets
 `laysImage: true`. In a fight the image is held out of sight from the moment the ability is used, and the move shows it with
 `ctx.revealImage()` (also done for it as it ends or is cut short): remove the move's own figure in the same frame, so there
 are never two. Where no image is laid (the dev toolbox) `ctx.imageHeld` is false, so the move must finish its own figure there

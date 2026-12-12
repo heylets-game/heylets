@@ -1280,8 +1280,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (moveDef && user && movers.current) {
           const results = resultsOf(events, i, ev.what, CAUSES);
           const call = effectOf(tacticOf(ev.what), "callAlly")?.call;
-          // A lasting image it leaves (Siren's Call's siren) is kept out of sight until the move hands over to it (MoveDef laysImage).
-          const holdAt = moveDef.laysImage && ev.at ? ev.at : null;
+          // What it leaves on the ground (Siren's Call's siren, a Stone Wall, a Depth Charge's mine) is kept out of sight
+          // on every hex it was laid on until the move hands over to it (MoveDef laysImage).
+          const laid = ev.hexes?.length ? ev.hexes : ev.at ? [ev.at] : [];
+          const holdAt = moveDef.laysImage && laid.length ? laid : null;
           if (holdAt) layer.current?.holdImage(holdAt);
           const run = movers.current.prepare(
             moveDef,

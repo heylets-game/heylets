@@ -281,8 +281,8 @@ export interface MoveDef {
   /** Seconds a "manual" move may take before whatever it left unstruck is struck anyway. Default 3. */
   lasts?: number;
   /**
-   * The ability leaves a lasting image on the hex aimed at (a weather with an `image`: Siren's Call's siren). In a fight the
-   * image is kept out of sight from the moment the ability is used until the move calls `ctx.revealImage()` (or ends or is cut
+   * The ability leaves a lasting image on the hexes it was aimed at or laid on (a weather: Siren's Call's siren, a Stone Wall,
+   * a Depth Charge's mine), its outline included. In a fight the image is kept out of sight from the moment the ability is used until the move calls `ctx.revealImage()` (or ends or is cut
    * short), so the move leads into it rather than drawing over it: she may stay up as the cast's own figure goes. See `imageHeld`.
    */
   laysImage?: boolean;

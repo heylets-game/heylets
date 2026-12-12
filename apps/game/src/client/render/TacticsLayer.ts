@@ -240,13 +240,16 @@ export class TacticsLayer {
   /** Cracked ground (an Earthquake's), trembling until it heaves (see cracked). */
   private quakes: THREE.Group[] = [];
   /** Each siren's image (Siren's Call): the figure, bobbing and swaying, and the rings of her song spreading out (see siren). */
-  private sirens: { key: string; body: THREE.Group; fig: SirenFigure; rings: THREE.Mesh[]; phase: number; yaw: number; last: number }[] = [];
+  private sirens: { body: THREE.Group; fig: SirenFigure; rings: THREE.Mesh[]; phase: number; yaw: number; last: number }[] = [];
   /**
-   * Lasting images kept out of sight for now, by hex (holdImage): an ability's move that leads into its image shows its own
-   * figure first and hands over (revealImage). The value is the clock a hold was first seen at (-1 until then): one never
-   * revealed (the move was lost) is let go after IMAGE_HOLD seconds, so an image is never hidden for good.
+   * Lasting images kept out of sight for now, by hex (holdImage): an ability's move that leads into what it leaves on the
+   * ground (a siren, a wall, a mine) shows its own figure first and hands over (revealImage). The value is the clock a hold
+   * was first seen at (-1 until then): one never revealed (the move was lost) is let go after IMAGE_HOLD seconds, so an
+   * image is never hidden for good.
    */
   private heldImages = new Map<string, number>();
+  /** Everything each weather drew (its wash and outline and any figure), with the hexes it lies on: hidden while any is held. */
+  private images: { keys: string[]; parts: THREE.Object3D[] }[] = [];
   /** Each Destiny's mark: a star turning slowly over its hex, bobbing, in a column of pale light (see fated). */
   private fates: THREE.Group[] = [];
   private anemones: Anemone[] = [];
@@ -706,10 +709,22 @@ export class TacticsLayer {
     this.winds = [];
     this.quakes = [];
     this.sirens = [];
+    this.images = [];
     this.smokes = [];
     this.anemones = [];
     this.fates = [];
     for (const w of list) {
+      const before = this.sky.children.length;
+      this.drawWeather(w);
+      const image = { keys: w.hexes.map(posKey), parts: this.sky.children.slice(before) };
+      this.images.push(image);
+      this.showImage(image);
+    }
+  }
+
+  /** One weather's look, added to the sky (see setWeather). */
+  private drawWeather(w: { kind: WeatherKind; hexes: HexPos[]; toward?: HexPos }) {
+    {
       const color = WEATHER_INFO[w.kind].color;
       const wash = new THREE.Mesh(this.fill(w.hexes, 0.05, 0.95), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
       wash.renderOrder = 2;
@@ -719,40 +734,40 @@ export class TacticsLayer {
       this.sky.add(rim);
       if (w.kind === "coral") {
         this.sky.add(this.coral(w.hexes, color));
-        continue;
+        return;
       }
       if (w.kind === "wall") {
         this.sky.add(this.stones(w.hexes, color));
-        continue;
+        return;
       }
       if (w.kind === "mine") {
         this.sky.add(this.mine(w.hexes, color));
-        continue;
+        return;
       }
       if (w.kind === "anemone") {
         this.sky.add(this.anemone(w.hexes, color));
-        continue;
+        return;
       }
       if (w.kind === "quake") {
         this.sky.add(this.cracked(w.hexes));
-        continue;
+        return;
       }
       if (w.kind === "siren") {
         this.sky.add(this.siren(w.hexes, color, w.toward));
-        continue;
+        return;
       }
       if (w.kind === "destiny") {
         const mark = this.fated(w.hexes, color);
         this.sky.add(mark);
         this.fates.push(mark);
-        continue;
+        return;
       }
       if (w.kind === "smoke") {
         // Thick grey smoke rolling up off every hex of it.
         const smoke = fumes(w.hexes, (p) => ({ ...hexToWorld(p), y: this.top(p) }), new THREE.Color(color), SMOKE_FUMES);
         this.sky.add(smoke);
         this.smokes.push(smoke);
-        continue;
+        return;
       }
       if (w.kind === "hurricane") {
         // The ground dark under it, a storm cloud of spiral bands turning round its eye and pouring rain, and gusts
@@ -762,7 +777,7 @@ export class TacticsLayer {
         this.sky.add(shade);
         this.rain(w.hexes, true);
         this.sky.add(this.streaks(w.hexes, color));
-        continue;
+        return;
       }
       if (w.kind === "rain") {
         // The ground in the cloud's shade, the cloud, and its rain.
@@ -770,7 +785,7 @@ export class TacticsLayer {
         shade.renderOrder = 2;
         this.sky.add(shade);
         this.rain(w.hexes);
-        continue;
+        return;
       }
       // Streaks of air running along the wind over each hex, and motes tumbling in them (a Snowstorm: thick snow
       // falling and blown along).
@@ -1034,29 +1049,28 @@ export class TacticsLayer {
     return group;
   }
 
-  /** Keep the lasting image on this hex out of sight, whether it is drawn yet or not, until `revealImage` (or IMAGE_HOLD). */
-  holdImage(hex: HexPos) {
-    const key = posKey(hex);
-    this.heldImages.set(key, -1);
-    this.showImage(key, false);
+  /**
+   * Keep whatever lasting weather lies on these hexes out of sight (all of it, its outline too), whether it is drawn yet or
+   * not, until `revealImage` (or IMAGE_HOLD).
+   */
+  holdImage(hexes: HexPos[]) {
+    for (const h of hexes) this.heldImages.set(posKey(h), -1);
+    for (const image of this.images) this.showImage(image);
   }
 
-  /** Show the lasting image held on this hex (a no-op if none is held). */
-  revealImage(hex: HexPos) {
-    this.revealImageKey(posKey(hex));
+  /** Show what was held on these hexes (a no-op for any not held). */
+  revealImage(hexes: HexPos[]) {
+    this.revealKeys(hexes.map(posKey));
   }
 
-  private revealImageKey(key: string) {
-    if (!this.heldImages.delete(key)) return;
-    this.showImage(key, true);
+  private revealKeys(keys: string[]) {
+    for (const k of keys) this.heldImages.delete(k);
+    for (const image of this.images) this.showImage(image);
   }
 
-  private showImage(key: string, on: boolean) {
-    for (const s of this.sirens) {
-      if (s.key !== key) continue;
-      s.body.visible = on;
-      for (const r of s.rings) r.visible = on;
-    }
+  private showImage(image: { keys: string[]; parts: THREE.Object3D[] }) {
+    const on = !image.keys.some((k) => this.heldImages.has(k));
+    for (const part of image.parts) part.visible = on;
   }
 
   /**
@@ -1090,11 +1104,7 @@ export class TacticsLayer {
         group.add(ring);
         rings.push(ring);
       }
-      const key = posKey(p);
-      const held = this.heldImages.has(key);
-      body.visible = !held;
-      for (const r of rings) r.visible = !held;
-      this.sirens.push({ key, body, fig, rings, phase: Math.random() * Math.PI * 2, yaw, last: -1 });
+      this.sirens.push({ body, fig, rings, phase: Math.random() * Math.PI * 2, yaw, last: -1 });
     }
     return group;
   }
@@ -1271,7 +1281,7 @@ export class TacticsLayer {
     // A siren bobs and sways as she sings; the rings of her song spread out to 3 hexes and fade.
     for (const [key, since] of this.heldImages) {
       if (since < 0) this.heldImages.set(key, clock);
-      else if (clock - since > IMAGE_HOLD || clock < since) this.revealImageKey(key);
+      else if (clock - since > IMAGE_HOLD || clock < since) this.revealKeys([key]);
     }
     for (const s of this.sirens) {
       // A small sway about the way she faces, no wider than the cast's own, so the cast hands over to her without a turn.
