@@ -37,7 +37,10 @@ export function spiritWaterMaterial(o: SpiritWaterOptions = {}): THREE.ShaderMat
       uniform float uT; uniform float uOpacity; uniform float uBody; uniform float uSolid; uniform float uFadeY;
       uniform vec3 uCore; uniform vec3 uRim;
       void main(){
-        float fres = pow(1.0 - abs(normalize(vN).z), 1.6);
+        // 1 - z*z, not 1 - |z|: abs() has a sharp crease wherever an interpolated normal turns edge-on (z = 0),
+        // and on a thin lock's facets that crease drew a hard bright line down its length.
+        float nz = normalize(vN).z;
+        float fres = pow(max(1.0 - nz * nz, 0.0), 1.1);
         float g = smoothstep(uFadeY, uSolid, vP.y);
         float flow = 0.5 + 0.5 * sin(vP.y * 15.0 + vP.x * 6.0 - uT * 2.6);
         vec3 c = mix(uCore, uRim, clamp(fres * 1.15 + flow * 0.2, 0.0, 1.0));
