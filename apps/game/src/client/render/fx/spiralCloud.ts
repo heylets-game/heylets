@@ -56,14 +56,14 @@ export function spiralCloudGeometry(o: SpiralCloudOptions, rings = 44, around = 
     // The eyewall, thick and high just round the eye; clear inside it, fading out at the edge.
     const ring = Math.exp(-(((r - wall) / 0.28) ** 2));
     const eye = smooth(inner, wall * 0.95, r);
-    const edge = 1 - smooth(0.7, 1, t);
+    const edge = 1 - smooth(0.8, 1, t);
     for (let j = 0; j < around; j++) {
       const a = (j / around) * Math.PI * 2;
       // Seen from above a growing angle round (x, z) goes clockwise: a band trails clockwise as it goes out.
       const band = (0.5 + 0.5 * Math.cos(arms * (a - wind * Math.log(Math.max(r, inner) / wall)))) ** 1.6;
       const lump = lumps(a, r);
       const body = Math.max(ring, band * (1 - 0.45 * t)) * (0.75 + 0.5 * lump);
-      const density = Math.min(1, (haze + (1 - haze) * body)) * eye * edge;
+      const density = Math.min(1, haze + (1 - haze) * body) * eye * edge;
       positions.push(Math.cos(a) * r, rise * (0.7 * ring + 0.45 * body * (1 - t)) - 0.12 * t * t, Math.sin(a) * r);
       c.copy(trough).lerp(crest, Math.min(1, body));
       colors.push(c.r, c.g, c.b, density * thick);

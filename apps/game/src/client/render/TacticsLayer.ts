@@ -254,7 +254,7 @@ export class TacticsLayer {
    * Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). `spin`: a storm
    * cloud (one spiral of bands, see spiralCloud), held about its middle and turned slowly round it (see rain).
    */
-  private clouds: { cloud: THREE.Group; drops: THREE.InstancedMesh; base: Float32Array; floor: Float32Array; born: number; veil: { material: THREE.Material; full: number }[]; rising?: Rising; pour?: number; slant?: number; spin?: THREE.Group }[] = [];
+  private clouds: { cloud: THREE.Group; drops: THREE.InstancedMesh; base: Float32Array; floor: Float32Array; born: number; veil: { material: THREE.Material; full: number; thin: number }[]; rising?: Rising; pour?: number; slant?: number; spin?: THREE.Group }[] = [];
   /**
    * Materials kept from one drawing to the next, so their shaders are compiled once and not again each time the
    * ground or the marks change: the moving sheet of each kind of surface, and the marks' fills and outlines by
@@ -832,7 +832,7 @@ export class TacticsLayer {
         const { x, z } = hexToWorld(p);
         return Math.hypot(x - middle.x, z - middle.z);
       }));
-      spin.add(new THREE.Mesh(spiralCloudGeometry({ reach: far + 1.1 }), sheet));
+      spin.add(new THREE.Mesh(spiralCloudGeometry({ reach: far + 1.1, haze: 0.6, thick: 1 }), sheet));
       cloud.add(spin);
     }
     const lay = (x: number, y: number, z: number, r: number, flat: number, mat: THREE.Material) => {
@@ -883,8 +883,9 @@ export class TacticsLayer {
     drops.frustumCulled = false;
     this.sky.add(drops);
     const rising = storm ? undefined : this.rising(hexes);
-    // (How see-through each part is at its fullest: the combat view thins the cloud further, see tickSky.)
-    this.clouds.push({ cloud, drops, base, floor, born: -1, veil: [...(sheet ? [sheet] : [top, belly, ink]), drops.material as THREE.Material].map((material) => ({ material, full: material.opacity })), ...(rising ? { rising } : {}), ...(storm ? { pour: 2.6, slant: 0.45 } : {}), ...(spin ? { spin } : {}) });
+    // (How see-through each part is at its fullest, and how much the combat view thins it further, see tickSky: a
+    // storm's cloud only a little, as it is a single sheet that would all but vanish.)
+    this.clouds.push({ cloud, drops, base, floor, born: -1, veil: [...(sheet ? [sheet] : [top, belly, ink]), drops.material as THREE.Material].map((material) => ({ material, full: material.opacity, thin: material === sheet ? 0.2 : 0.6 })), ...(rising ? { rising } : {}), ...(storm ? { pour: 2.6, slant: 0.45 } : {}), ...(spin ? { spin } : {}) });
   }
 
   /**
@@ -1310,7 +1311,7 @@ export class TacticsLayer {
       const s = 1 - (1 - grow) ** 3;
       c.cloud.scale.set(s, s, s);
       // While the combat view is on the cloud is thinner still: it is there to be read, and whoever stands under it is seen.
-      for (const v of c.veil) v.material.opacity = v.full * (1 - 0.6 * this.renderer.cutaway);
+      for (const v of c.veil) v.material.opacity = v.full * (1 - v.thin * this.renderer.cutaway);
       c.cloud.position.y = Math.sin(clock * 0.8) * 0.05;
       if (!c.spin) for (const puff of c.cloud.children) puff.rotation.y = Math.sin(clock * 0.5 + (puff.userData.breath as number)) * 0.15;
       // A storm's bands wheel round its eye, anticlockwise seen from above as a hurricane's do.
