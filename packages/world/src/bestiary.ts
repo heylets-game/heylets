@@ -115,6 +115,8 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   const quake = effectOf(def, "quake");
   const tether = effectOf(def, "tether");
   const push = effectOf(def, "push");
+  const pull = effectOf(def, "pull");
+  const brace = effectOf(def, "brace");
   const ground = effectOf(def, "ground");
   // What it costs its own HP, before anything else.
   if (selfHarm) parts.push(`Cuts itself for ${selfHarm.pct}% of its HP first`);
@@ -138,6 +140,9 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   if (left) parts.push(`save or ${inflictText(left)}`);
   if (tether) parts.push(`held within ${hexes(tether.reach)} for ${plural(tether.turns, "turn")}`);
   if (push) parts.push(`knocks back ${hexes(push.hexes)}`);
+  if (pull) parts.push(pull.all ? "hauls whoever it hits in beside it" : `drags whoever it hits ${hexes(pull.hexes)} closer`);
+  if (brace) parts.push(`${brace.shield} shield on itself first`);
+  if (def.prefers === "far") parts.push("goes for whoever stands furthest off");
   if (effectOf(def, "splash")) parts.push("batters whoever stands beside the target");
   if (ground) parts.push(`leaves ${SURFACE_INFO[ground.surface].name.toLowerCase()} on the ground`);
   if (effectOf(def, "chill")) parts.push("freezes water");

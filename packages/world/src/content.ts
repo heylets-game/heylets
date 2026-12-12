@@ -694,6 +694,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
     kind: "fanatic", name: "Fanatic", hp: 20, defence: 11, move: 2, save: 0, init: 1, xp: 12,
     abilities: ["ritual_cut", "blood_rite"],
   },
+  // A knight in spiked black plate: it tears at whoever is close behind its serrated shield and hauls the rest in on a hooked
+  // chain (spec.ts `pull` with `all`). As hard to put down as a Brute.
+  dark_knight: {
+    kind: "dark_knight", name: "Dark Knight", hp: 31, defence: 10, move: 2, save: 2, init: -1, xp: 18,
+    abilities: ["spiked_blow", "serrated_shield", "binding_chains"],
+  },
   // A beast boss: it howls its pack into a frenzy, tears deep with its bite, and leaps on whoever stands apart.
   pack_leader: {
     kind: "pack_leader", name: "Pack Leader", hp: 79, defence: 12, move: 3, save: 3, init: 2, xp: 40, boss: true,

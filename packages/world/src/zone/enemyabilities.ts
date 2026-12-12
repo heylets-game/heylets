@@ -63,6 +63,11 @@ export interface EnemyAbilityDef {
    * leaves are made against (kit.ts strikeDc).
    */
   potency: number;
+  /**
+   * Whom it would rather aim at, where it has a choice (behaviours.ts): "far", the hero furthest from its user, each hex past
+   * the first worth FAR_SHARE more (a Dark Knight's Binding Chains, for hauling in whoever stands back).
+   */
+  prefers?: "far";
   /** Action Points it takes: ACTION_AP (kit.ts) when not said. */
   cost?: number;
   /** Its user's turns it is not ready for after it is used, as a hero's cooldowns are (kit.ts Tactic). None: every turn. */
@@ -214,6 +219,15 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // It opens its own arm (15% of its most HP, never to its last) and the rite bursts out of it on every hero beside it, each saving for
   // a weak hit, and whoever fails is left Bleeding. It needs a few turns to bleed for another.
   blood_rite: { id: "blood_rite", name: "Blood Rite", reach: around(1), lands: SAVE, effects: [{ kind: "selfHarm", pct: 15 }], damage: 14, potency: 3, saveOr: { effect: "bleeding" }, cooldown: 3, weight: 1.8 },
+  // ---- the dark knight ----
+  // Its everyday blow: a spiked gauntlet's heavy swing, a little harder than a Rake, and the spikes tear: a save or Bleeding.
+  spiked_blow: { id: "spiked_blow", name: "Spiked Blow", reach: BY_HAND, lands: HIT, damage: 9, potency: 4, saveOr: { effect: "bleeding" }, weight: 1.15 },
+  // It braces behind its shield (a small shield on itself) and the serrated rim bites everyone beside it, each saving for a
+  // weak hit, and whoever fails is left Bleeding. Cheap, so it uses it again the turn after.
+  serrated_shield: { id: "serrated_shield", name: "Serrated Shield", reach: around(1), lands: SAVE, effects: [{ kind: "brace", shield: 3 }], damage: 4, potency: 3, saveOr: { effect: "bleeding" }, cost: 1, cooldown: 1, weight: 1 },
+  // A hook on a chain, thrown at one hero up to 4 hexes off in a clear line: a light hit, and if it lands the hero is hauled
+  // in as close to it as they can get. It would rather throw it at whoever stands furthest back.
+  binding_chains: { id: "binding_chains", name: "Binding Chains", reach: shot(4), lands: HIT, effects: [{ kind: "pull", hexes: 3, all: true }], damage: 5, potency: 4, cost: 2, cooldown: 4, prefers: "far", weight: 1.25 },
   // ---- the gunner ----
   // Its everyday shot, a pistol ball from as far off as an Archer's arrow and as hard.
   pistol_shot: { id: "pistol_shot", name: "Pistol Shot", reach: shot(6), lands: HIT, damage: 8, potency: 4, weight: 1.05 },

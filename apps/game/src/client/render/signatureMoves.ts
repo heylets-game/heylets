@@ -11,6 +11,7 @@ import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, KRAKEN_LOOK, SLICES_APART, type F
 import type { FxKind } from "./sprites";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths, type CrackOpts } from "./cracks";
 import { knifeThrust } from "./fx/thrusts";
+import { hookChain } from "./fx/hookChain";
 import { aimLine, dizzySwirl, gunShot, muzzleOf } from "./fx/gunShot";
 import { AMBER, CRIMSON, FROST_WHITE, PALE_GOLD, PARCHMENT, SAND, WARM_WHITE, WHITE, YELLOW } from "./fxPalette";
 
@@ -3107,6 +3108,153 @@ function bloodRite(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alon
   }, wait + waveReaches(far, radius, life));
 }
 
+// ---------- a Dark Knight's ----------
+
+/** The black of its plate, the grey of its steel and the red it is edged in. */
+const KNIGHT_BLACK = "#16161d";
+const KNIGHT_STEEL = "#aab0bf";
+const KNIGHT_RED = "#b3202c";
+
+/**
+ * A Dark Knight's Spiked Blow: a heavy two-handed-weight swing (the blow it strikes with, figures.ts "heavy"), the sword
+ * coming down hard. Where it lands a dark cut is drawn through a red one, a black ring and a red one rolling out
+ * over the ground, red-black streaks bursting off the point and flecks of steel flung off; the target is jolted hard.
+ */
+function spikedBlow(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = figure.strike("heavy");
+  if (wait <= 0) stage.lunge();
+  const red = crit ? CRIT_GLINT : KNIGHT_RED;
+  const steel = crit ? CRIT_GLINT : KNIGHT_STEEL;
+  stage.later(() => {
+    stage.sound();
+    const at = hitAt.clone();
+    const ground = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("slash", red, dir < 0, { from: at, to: at, life: 0.26, size: [1.5, 2.4], turn: dir < 0 ? -Math.PI / 3 : Math.PI / 3, spin: dir * 0.4, fade: true });
+    stage.spawnFx("slash", KNIGHT_BLACK, dir > 0, { from: offset(at, 0, -0.05, 0), to: offset(at, 0, -0.05, 0), life: 0.3, size: [1.8, 2.8], turn: dir < 0 ? -Math.PI / 3 : Math.PI / 3, spin: dir * 0.4, fade: true });
+    stage.spawnFx("burst", red, false, { from: at, to: at, life: 0.24, size: [0.8, 2], spin: 0.5, fade: true });
+    stage.wave({ at: offset(ground, 0, 0.06, 0), radius: 1.2, life: 0.4, color: KNIGHT_BLACK, width: 0.22 });
+    stage.wave({ at: offset(ground, 0, 0.08, 0), radius: 0.9, life: 0.34, color: red, width: 0.12 });
+    for (const side of [false, true]) for (const turn of [-0.6, 0, 0.6]) stage.spawnFx("streak", side ? red : KNIGHT_BLACK, side, { from: at, to: at, life: 0.22, size: [0.7, 1.8], turn: side ? -turn : turn, spin: 0, fade: true });
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2;
+      stage.spawnFx("fleck", steel, Math.cos(a) < 0, { from: at, to: offset(at, Math.cos(a) * 0.7, 0.2 + Math.random() * 0.4, Math.sin(a) * 0.5), life: 0.32, size: [0.3, 0.2], spin: 0, fade: true, arc: 0.4 });
+    }
+    stage.jolt(1.3);
+    stage.shake?.(0.01, 0.25);
+    onImpact();
+  }, Math.max(0, wait));
+}
+
+/**
+ * A Serrated Shield: how far it bursts (just past every hero its reach away), how long each ring takes, the seconds
+ * between them, and how bright it glows as it braces (`held`) and lets go (`flash`), back to its own over `fade` seconds.
+ */
+export const SERRATED_SHIELD = { radius: HEX * ((r) => (r.kind === "around" ? r.range : 1))(ENEMY_ABILITIES.serrated_shield.reach) + 0.5, life: 0.4, apart: 0.08, held: 1.5, flash: 2.4, fade: 0.5, brace: 0.45 };
+
+/**
+ * A Dark Knight's Serrated Shield: it braces behind the shield, the arm drawn up (the cast stance), the serrated rim
+ * flashing white at the shield hand and a pale steel shimmer settling on it, motes of steel drawn down in to it, a ring
+ * of the shimmer drawn round it. Then it drives the rim out: a ring of jagged steel and red streaks bursts from it to
+ * every adjacent hero at once, a black ring and a red one rolling out over the ground; each hero is caught as the first
+ * ring reaches them, a red burst and jagged streaks at their feet, and jolted together. The shield it gains is shown
+ * by the fight (the shield on its bar), not here.
+ */
+function serratedShield(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alone }: MoveCtx) {
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const { radius, life, apart, held, flash, fade, brace } = SERRATED_SHIELD;
+  const red = crit ? CRIT_GLINT : KNIGHT_RED;
+  const steel = crit ? CRIT_GLINT : KNIGHT_STEEL;
+  const wait = echo ? 0 : Math.max(brace, figure.cast());
+  if (!echo) {
+    // The rim catching the light at the shield hand (the hand its weapon is not in, or its middle).
+    const rim = () => {
+      const open = figure.hands()?.[1];
+      return open ? open.getWorldPosition(new THREE.Vector3()) : upFigure(figure, 0.5);
+    };
+    stage.later(() => {
+      const at = rim();
+      stage.spawnFx("burst", WARM_WHITE, false, { from: at, to: at, life: 0.22, size: [0.7, 1.7], spin: 0.7, fade: true });
+      for (let i = 0; i < 5; i++) stage.spawnFx("spark", steel, i % 2 === 0, { from: at, to: offset(at, (i - 2) * 0.12, 0.25, 0), life: 0.18, size: [0.3, 0.1], spin: 1.2, fade: true });
+    }, wait * 0.15);
+    // A shimmer settling on it: steel motes drawn down in to it from over its head, and the glow rising.
+    for (let s = wait * 0.2; s < wait; s += 0.04) {
+      const k = s / wait;
+      stage.later(() => {
+        figure.setGlow(1 + (held - 1) * k * k);
+        const a = Math.random() * Math.PI * 2;
+        const from = offset(upFigure(figure, 0.95), Math.cos(a) * 0.7, 0.3 + Math.random() * 0.4, Math.sin(a) * 0.5);
+        stage.spawnFx("mote", Math.random() < 0.7 ? steel : WARM_WHITE, Math.cos(a) < 0, { from, to: upFigure(figure, 0.5 + Math.random() * 0.15), life: 0.3, size: [0.3, 0.12], spin: 0, fade: true });
+      }, s - wait * 0.2);
+    }
+    stage.later(() => stage.wave({ at: upFigure(figure, 0.5), radius: 0.8, life: 0.35, color: steel, width: 0.07 }), wait * 0.6);
+    stage.later(() => {
+      const heart = upFigure(figure, 0.55);
+      stage.spawnFx("burst", crit ? CRIT_GLINT : WARM_WHITE, false, { from: heart, to: heart, life: 0.2, size: [0.9, 2.6], spin: 0.6, fade: true });
+      for (let s = 0; s <= fade; s += 0.03) stage.later(() => figure.setGlow(1 + (flash - 1) * (1 - s / fade) ** 2), s);
+      stage.later(() => figure.setGlow(1), fade + 0.05);
+      // A black ring and a red one rolling out over the ground, and one level through the air at its middle.
+      [KNIGHT_BLACK, red, steel].forEach((color, n) => stage.later(() => stage.wave({ at: ground, radius: radius * (1 - n * 0.06), life, color, width: n === 0 ? 0.22 : 0.12 }), n * apart));
+      stage.wave({ at: heart, radius: radius * 0.8, life: life * 0.8, color: steel, width: 0.06 });
+      // Jagged streaks of steel and red bursting off it every way: a longer and a shorter in turn, so the ring is toothed.
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const len = i % 2 ? 1.1 : 1.7;
+        stage.spawnFx("streak", i % 2 ? red : steel, Math.cos(a) < 0, { from: heart, to: offset(heart, Math.cos(a) * len, Math.sin(a) * len * 0.55, 0), life: 0.24, size: [0.7, i % 2 ? 1.3 : 1.9], turn: a, spin: 0, fade: true });
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + Math.random() * 0.3;
+        const far = radius * (0.5 + Math.random() * 0.4);
+        stage.spawnFx("fleck", i % 2 ? steel : KNIGHT_BLACK, Math.cos(a) < 0, { from: heart, to: offset(ground, Math.cos(a) * far, 0, Math.sin(a) * far), life: 0.4 + Math.random() * 0.2, size: [0.3, 0.2], spin: 0, fade: true, arc: 0.4 + Math.random() * 0.3 });
+      }
+      stage.shake?.(0.012, 0.3);
+    }, wait);
+  }
+  if (alone) return stage.later(onImpact, wait);
+  // Whoever it reaches is caught as the first ring passes under them, every one of them together.
+  const far = Math.hypot(hitAt.x - feet.x, hitAt.z - feet.z);
+  stage.later(() => {
+    const at = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("burst", red, false, { from: at, to: offset(at, 0, 0.5, 0), life: 0.28, size: [0.6, 1.6], spin: 0.5, fade: true });
+    for (const side of [-1, 1]) stage.spawnFx("streak", side > 0 ? steel : red, side > 0, { from: at, to: offset(at, side * 0.25, 0.7, 0), life: 0.28, size: [0.8, 0.6], turn: Math.PI / 2 + side * 0.4, spin: 0, fade: true });
+    stage.jolt();
+    onImpact();
+  }, wait + waveReaches(far, radius, life));
+}
+
+/** Binding Chains: seconds the hook is in the air, held once it bites, and reeled in; the links it is made of. */
+export const BINDING_CHAINS = { fly: 0.24, hold: 0.14, reel: 0.45, links: 16, iron: "#3a3b45", glow: "#d34a54" };
+
+/**
+ * A Dark Knight's Binding Chains: it hurls a hook on a chain (the same throw as a Haunt's, arms up), the links paying
+ * out through the air to the target (fx/hookChain.ts). The hook catches in a red flash and a bite of sparks, the chain
+ * drawn taut and the target jolted, and the blow is told as it bites. The chain then reels back into its hand while the
+ * fight's own forced move hauls the target in along it (WorldRenderer: dragged as a shove is, and dust at its heels).
+ * The hook that misses is not told here: a miss shows as the target's, and the chain is drawn the same.
+ */
+function bindingChains(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx) {
+  const { fly, hold, reel, links, iron, glow } = BINDING_CHAINS;
+  const wait = Math.max(0, figure.strike("hurl"));
+  if (wait <= 0) stage.lunge();
+  const red = crit ? CRIT_GLINT : KNIGHT_RED;
+  const catchAt = hitAt.clone().setY(hitAt.y + 0.05);
+  stage.lay(hookChain({ hand: () => upFigure(figure, 0.9), to: catchAt, after: wait, fly, hold, reel, links, iron, glow: crit ? CRIT_GLINT : glow }));
+  // A scatter of steel at its hand as it throws.
+  stage.later(() => {
+    const at = upFigure(figure, 0.9);
+    for (let i = 0; i < 4; i++) stage.spawnFx("spark", KNIGHT_STEEL, i % 2 === 0, { from: at, to: offset(at, (i - 1.5) * 0.15, 0.2, 0), life: 0.16, size: [0.3, 0.1], spin: 1.2, fade: true });
+  }, wait);
+  stage.later(() => {
+    stage.sound();
+    stage.spawnFx("burst", red, false, { from: catchAt, to: catchAt, life: 0.24, size: [0.8, 2], spin: 0.6, fade: true });
+    stage.spawnFx("burst", WARM_WHITE, true, { from: catchAt, to: catchAt, life: 0.14, size: [0.5, 1.2], spin: -0.4, fade: true });
+    for (const side of [-1, 1]) stage.spawnFx("streak", KNIGHT_STEEL, side > 0, { from: catchAt, to: offset(catchAt, side * 0.5, 0.15, 0), life: 0.22, size: [0.7, 0.5], turn: 0, spin: 0, fade: true });
+    stage.wave({ at: hitAt.clone().setY(hitAt.y - 0.4), radius: 0.9, life: 0.35, color: red, width: 0.1 });
+    stage.jolt();
+    onImpact();
+  }, wait + fly);
+}
+
 /**
  * An Ember Hound's Searing Bite: a snap forward, smoke and embers trailing from its jaws, jaws of glowing embers
  * closing on the target as two orange arches. As they meet, a white-hot flash with a burst of fire swelling after it,
@@ -4035,6 +4183,9 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   ember_burst: { who: "ember_hound", blurb: "Hunkers down, legs splayed and head low, trembling harder and harder as embers are drawn in to it and the glow in it burns brighter, then springs up stiff-legged and the fire in it bursts out: a white-hot flash, three rings of flame rolling out over the ground, flames licking up as they pass, embers flung every way, a glowing scorch left under it and smoke rising after; each hero is jolted, flame bursting up at their feet, as the first ring reaches them.", play: emberBurst },
   ritual_cut: { who: "fanatic", blurb: "The ceremonial dagger comes round in a quick stab, and where it lands a red cut is drawn and a second crossed over it, a dark red ring pulsing out of the ground under the target and red streaks off the cross; the target is jolted.", play: ritualCut },
   blood_rite: { who: "fanatic", blurb: "Draws the dagger across its own palm: a bright red line and a few red drops falling, then dark red power drawn in to it from all round as it glows brighter and its arm lifts; at its height it lets go, a red flash at its chest, three dark red rings rolling out over the ground and red streaks bursting off it every way, and every hero beside it is caught together as the first ring reaches them, a red burst at their feet, and jolted. It is hurt by its own cut, shown as the damage on it.", play: bloodRite },
+  spiked_blow: { who: "dark_knight", blurb: "The sword comes down in a heavy swing, and where it lands a black cut is drawn through a red one, a black ring and a red one rolling out over the ground, red and black streaks bursting off the point and flecks of steel flung off; the target is jolted hard.", play: spikedBlow },
+  serrated_shield: { who: "dark_knight", blurb: "Braces behind its shield, the serrated rim flashing white and a pale steel shimmer settling on it as steel motes are drawn in; then a toothed ring of long and short steel and red streaks bursts out of it, a black ring and a red one rolling out over the ground, and every hero beside it is caught together as the first ring reaches them, a red burst and jagged streaks at their feet, and jolted. The shield it gains shows on its bar.", play: serratedShield },
+  binding_chains: { who: "dark_knight", blurb: "Hurls a hooked chain at the target with its arm thrown up, link after link paying out through the air to the hook; it bites in a red flash and a scatter of steel, the chain drawn taut and the target jolted, and the chain reels back into its hand as the target is hauled in along it.", play: bindingChains },
   searing_bite: { who: "ember_hound", blurb: "A snap forward, smoke and embers trailing from its jaws, jaws of glowing embers closing on the target as two orange arches: a white-hot flash and a burst of fire, heat streaks either side, flames licking up off the target, embers flung off, smoke curling up and a ring of fire at their feet.", play: searingBite },
   rime_bite: { who: "frost_wolf", blurb: "A snap forward, cold breath trailing from its jaws, jaws of ice closing on the target as two pale blue arches: a cold flash and a deeper blue one, frost streaks either side, shards of ice flung off, frost drifting down and a ring of frost at their feet.", play: rimeBite },
   ghastly_fetter: { who: "haunt", blurb: "Rises with its arms raised overhead as violet motes gather to its hands, then flings a chain of grave-iron at the target, link after link: a stake comes down into the ground at their feet with a violet flash and a ring, a loop of chain pulls tight round them, and the thrown chain fades from the Haunt's end.", play: ghastlyFetter },

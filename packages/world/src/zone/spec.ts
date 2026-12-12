@@ -190,8 +190,11 @@ export type Effect =
    * grown by its user's stats by `by` (each point of one worth its weight: forceDamage). One too heavy to move stays put.
    */
   | { kind: "launch"; range: number; levels: number; by?: MovedBy }
-  /** Dragged up to `hexes` straight toward its user once it has landed (combat.ts pull). */
-  | { kind: "pull"; hexes: number; stat?: StatKey }
+  /**
+   * Dragged up to `hexes` straight toward its user once it has landed (combat.ts pull). `all`: as close to its user as the
+   * way is open, whatever that is (a Dark Knight's Binding Chains), `hexes` then only what it is worth on a card.
+   */
+  | { kind: "pull"; hexes: number; stat?: StatKey; all?: boolean }
   /** Their pocket picked, once it has landed, for `gold`; used Unseen, there is no blow at all. */
   | { kind: "steal"; gold: number }
   /** Its user's side is inspired by it landing (engine.ts inspireNearest). */
