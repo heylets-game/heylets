@@ -145,7 +145,7 @@ import {
   slipsAway,
   strikesAsLeaving,
   shiftInto,
-  shoveDest,
+  shoveStep,
   heldAgainst,
   edgeDc,
   strikes,
@@ -4112,7 +4112,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const ground = hover ? tileAt(state.map, hover) : undefined;
   // What a shove would do to whoever is under the pointer, while Shove is picked and they are in arm's length.
   const shoving = pick?.kind === "common" && pick.what === "shove" && under && under.side !== act.side && !under.down && (strikes(state.map, act.pos, under.pos) || inArmsReach(state.map, act.pos, under.pos, shoveOf(act).range));
-  const shoveInto = shoving ? shiftInto(asState(state), under.pos, shoveDest(act.pos, under.pos), under) : null;
+  const shoveInto = shoving ? shiftInto(asState(state), under.pos, shoveStep(nearOf(act, under.pos), under.pos), under) : null;
   const shoveBlocked = shoving && !shoveInto;
   // What stands on the hex, whether it is a pit, and what there is to search on it.
   const hoverProp = propOf(ground);
@@ -4412,7 +4412,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               {/* One that stands on more than one hex: nothing moves it. */}
               {span(under).length > 1 && (shoveInto || shoveBlocked) && <div className="muted">Too heavy to shove, pull or knock back.</div>}
               {shoveInto && span(under).length === 1 && <div style={{ color: shoveInto.how === "open" ? undefined : "#ffb070" }} className={shoveInto.how === "open" ? "muted" : ""}>{shoveInto.how === "pit" ? `Shoved from here they go ${shoveInto.pit === "lava" ? "into the lava" : shoveInto.pit === "water" ? "into deep water" : "off the edge of the land"}, and are lost, unless they catch the edge (they roll ${edgeDc(act)} or better).` : shoveInto.how === "drop" ? `Shoved from here they go over a drop of ${shoveInto.levels} levels (${shoveInto.levels - 1}d4 and Prone), unless they catch the edge (they roll ${edgeDc(act)} or better).` : (act.extras?.shove ?? 0) > 0 ? `Shoved from here they go back up to ${1 + act.extras!.shove!} hexes.` : "Shoved from here they go back a hex."}</div>}
-              {shoveBlocked && span(under).length === 1 && <div className="muted">Shoved from here they have nowhere to go{heldAgainst(asState(state), shoveDest(act.pos, under.pos), under.side) ? " (one of yours is in the way)" : ""}: a knock, and Prone.</div>}
+              {shoveBlocked && span(under).length === 1 && <div className="muted">Shoved from here they have nowhere to go{heldAgainst(asState(state), shoveStep(nearOf(act, under.pos), under.pos), under.side) ? " (one of yours is in the way)" : ""}: a knock, and Prone.</div>}
               {preview && (
                 <div className="zone-chance">
                   <strong>{Math.round(preview.chance * 100)}% to hit</strong> <span className="muted">· d20 {preview.bonus >= 0 ? "+" : "−"} {Math.abs(preview.bonus)} against {preview.vs}</span>

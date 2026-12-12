@@ -478,6 +478,18 @@ export function shoveDest(from: HexPos, at: HexPos): HexPos {
 }
 
 /**
+ * The hex a Shove from `from` sends someone standing at `at` to first: the next hex along the exact straight line from
+ * `from` through `at` (lineThrough, as a push `aimed` goes), not the nearest of the six ways. On one of the six lines
+ * it is the same hex as shoveDest.
+ */
+export function shoveStep(from: HexPos, at: HexPos): HexPos {
+  return lineThrough(at, shoveToward(from, at), 1)[0] ?? shoveDest(from, at);
+}
+
+/** A hex straight on past `at`, as seen from `from`: what a push `aimed` is given to go along the line from `from` through `at`. */
+const shoveToward = (from: HexPos, at: HexPos): HexPos => ({ q: 2 * at.q - from.q, r: 2 * at.r - from.r });
+
+/**
  * Who an area attack of `side`'s hits: whoever of the other side stands on what `on` says, standing, whether they are in
  * the fight or not, and whether or not they can be seen. A hero whose player has left (`away`) is spared, as they are
  * from every blow, until the player comes back. (What an enemy weighs when it picks an attack leaves the hidden and those
@@ -2527,7 +2539,8 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
     giveAway(ctx, unit);
     // A hex, and a hex more for each their gear adds (the "shove" extra). Into a wall, it knocks harder for a hero's
     // Strength, or the stat their Shove goes by (forceDamage).
-    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), shove.stat);
+    // It goes along the exact line from them through it, not the nearest of the six ways (a ranged Shove from a Gale can be off the six lines).
+    if (roll.ok) knockBack(ctx, unit, target, 1 + extraOf(unit, "shove"), shove.stat, { toward: shoveToward(nearOf(unit, target.pos), target.pos) });
     else ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: "shove" });
   } else if (what === "jump" && isBlink(ctx.state, unit, aim.at)) {
     // Phase Treads: there at once, crossing nothing, drawing no blow on the way.

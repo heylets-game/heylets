@@ -52,7 +52,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   progression-and-item-reworks branch merging: more of that work may follow). The one exception, agreed on
   2026-12-04, was the engine merge (now built): it recorded them locally as a before-and-after check. A later
   refactor that must not change a fight may do the same, locally, if the owner agrees.
-- Gale's ranged Shove: a target off the six straight lines from the Mage is knocked back one hex along the nearest of the six ways (geometry.ts directionToward), so from a target 3 down and 1 over it can land on either of the two hexes equally far from her. Decide whether it should go along the exact line instead (the way `knockBack` with `toward` does); the test now shoots down a straight line.
 - The combat sandbox skips the walks an enemy is made to take (Lured by Siren's Call, Restless): its turn waits on the dev and never reaches ai.ts TURN_STEPS. Run the `always` steps as a sandbox enemy's turn begins.
 - Let render/conditions/water_elemental.ts use `LookCtx.shield()` and `camera()` if it needs them; it was being edited for anchors when the hooks were added.
 - The dev toolbox's Animations tab plays only the move, so a move that waits on a fight event (`ctx.onEvent`: Destiny claimed, Revitalizing Shanty's regeneration and joiners, Tomfoolery's laughers, Motes of Light's flying mote) shows nothing for it there (Tomfoolery shows a stand-in). Let the toolbox fake the follow-on events.
