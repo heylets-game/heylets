@@ -56,12 +56,48 @@ type Hero = NonNullable<Me["character"]>;
 export const openedLevel = (c: Pick<Hero, "level" | "dev_unlock_all">): number => unlockLevelOf(c.level, !!c.dev_unlock_all);
 
 /**
- * Whether the logbook has something waiting: points to spend, or a class ability slot left empty while
- * there is an opened ability to put in it. Marks every way into the logbook.
+ * Whether the logbook has something waiting: points to spend, a class ability slot left empty while
+ * there is an opened ability to put in it, or a class ability or passive opened since the logbook was last
+ * open here. Marks every way into the logbook.
  */
 export function logbookNews(c: Hero): boolean {
   if (c.unspent_points > 0) return true;
-  return abilitySlotOpen(c);
+  return abilitySlotOpen(c) || unlocksOf(c) > unlocksSeen(c);
+}
+
+/** How many class abilities and passive options the hero has opened. */
+function unlocksOf(c: Hero): number {
+  const level = openedLevel(c);
+  const passives = PASSIVE_LEVELS.reduce((n, at, slot) => n + (level >= at ? passiveOptions(c.class_id, slot).length : 0), 0);
+  return unlockedFor(c.class_id, level).length + passives;
+}
+
+// Kept in this browser, by hero (class and name: the sheet carries no id), as the bestiary's mark is.
+const unlocksKey = (c: Hero) => `heylets.logbook.unlocks.${c.class_id}.${c.name}`;
+
+/**
+ * How many unlocks the logbook has shown this hero. A hero with nothing kept yet starts from what they have,
+ * so heroes from before the mark existed don't all light up at once: the first read writes it.
+ */
+function unlocksSeen(c: Hero): number {
+  try {
+    const kept = localStorage.getItem(unlocksKey(c));
+    if (kept !== null) return Number(kept) || 0;
+    const now = unlocksOf(c);
+    localStorage.setItem(unlocksKey(c), String(now));
+    return now;
+  } catch {
+    // No storage (a private window): no mark for unlocks, only for points and empty slots.
+    return Infinity;
+  }
+}
+
+function markUnlocksSeen(c: Hero) {
+  try {
+    localStorage.setItem(unlocksKey(c), String(unlocksOf(c)));
+  } catch {
+    // No storage: nothing to clear.
+  }
 }
 
 /** A class ability slot gives nothing while there is an opened ability not yet slotted. */
@@ -74,7 +110,7 @@ function abilitySlotOpen(c: Hero): boolean {
 export function LogbookButton({ hero, onOpen, wide = false }: { hero: Hero; onOpen(): void; /** Stretched across the panel it sits in. */ wide?: boolean }) {
   const news = logbookNews(hero);
   return (
-    <button type="button" className={`small logbook-btn ${wide ? "wide" : ""}`} onClick={onOpen} title={news ? "Something to spend or pick in the logbook (L)" : "Open the logbook (L)"}>
+    <button type="button" className={`small logbook-btn ${wide ? "wide" : ""}`} onClick={onOpen} title={news ? "Something to spend, pick or see in the logbook (L)" : "Open the logbook (L)"}>
       Assign skills and stats{news && <i className="news-diamond" aria-label="something waiting" />}
     </button>
   );
@@ -105,6 +141,10 @@ export function Logbook({ me, refresh, onClose, onIsland = false, slotsLocked = 
   useEffect(() => {
     api.bestiary().then((b) => setBeasts(b.records), (e: Error) => setBeastsError(e.message));
   }, []);
+  // Opening the book is seeing what has opened in it: the HUD's star for a new ability or passive goes.
+  const unlocks = unlocksOf(c);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => markUnlocksSeen(c), [unlocks, c.class_id, c.name]);
   // Read as the ribbon is drawn: opening the page marks it seen, and the next draw finds it so.
   const beastNews = page !== "bestiary" && bestiaryNews(beasts, me.player.id);
 
