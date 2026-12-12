@@ -65,9 +65,21 @@ export const CLASS_PASSIVE_TUNING = {
   readTheStars: { oneOf: ["omen_stride", "omen_hit", "omen_defence", "omen_saves", "omen_dc"], rounds: 2 },
   /** Protective Guidance: the shield anyone of the holder's side gets for hurting an enemy lit by Guiding Light, grown with the holder's Wisdom. */
   protectiveGuidance: { base: 2, by: ["wis"] },
+  /** Excessive Force: hexes further the holder knocks or drives an enemy. */
+  excessiveForce: 1,
+  /** Phalanx: the share of each shield the holder gains that allies near them get, in percent, and how near. */
+  phalanx: { pct: 30, within: 1 },
+  /** Dark Rituals: what a hero of the holder's side heals for felling an enemy, grown with the holder's Intelligence. */
+  darkRituals: { base: 2, by: ["int"] },
+  /** Potent Curses: the holder's curses, the turns more what they lay lasts, and the curses that make holding a breath harder. */
+  potentCurses: {
+    abilities: ["curse_of_drowning", "curse_of_restlessness", "red_sky_at_morning", "mano_wars_sting", "the_black_spot"],
+    turns: 1,
+    breath: ["drowning_curse", "restless", "red_sky", "black_spot"],
+  },
   /** Insurmountable Advantage: the dice the holder's first roll with advantage each round is made with, the highest kept. */
   insurmountableAdvantage: 3,
-} as const satisfies { holyStrikes: { within: number; heal: PassiveGrows }; naturalRegeneration: PassiveGrows; protectiveGuidance: PassiveGrows } & Record<string, unknown>;
+} as const satisfies { holyStrikes: { within: number; heal: PassiveGrows }; naturalRegeneration: PassiveGrows; protectiveGuidance: PassiveGrows; darkRituals: PassiveGrows } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
 
@@ -218,6 +230,17 @@ export const CLASS_PASSIVES = {
     blurb: "Nothing can move you by force: no shove, pull or sweep",
     unmoved: true,
   },
+  // Warden, level 20.
+  excessive_force: {
+    name: "Excessive Force",
+    blurb: `Whatever you knock or drive an enemy back with pushes it ${hexes(CLASS_PASSIVE_TUNING.excessiveForce)} further`,
+    pushFurther: CLASS_PASSIVE_TUNING.excessiveForce,
+  },
+  phalanx: {
+    name: "Phalanx",
+    blurb: `Whenever you gain shield, every ally within ${hexes(CLASS_PASSIVE_TUNING.phalanx.within)} of you gains ${CLASS_PASSIVE_TUNING.phalanx.pct}% of it too`,
+    shieldShare: CLASS_PASSIVE_TUNING.phalanx,
+  },
   // Warlock, level 10.
   hit_them_while_they_drown: {
     name: "Hit Them While They Drown",
@@ -228,6 +251,17 @@ export const CLASS_PASSIVES = {
     name: "Pulled Down Together",
     blurb: `When an enemy dies Drowning, the nearest other enemy within ${hexes(CLASS_PASSIVE_TUNING.pulledDownTogether.within)} of it gets ${CLASS_PASSIVE_TUNING.pulledDownTogether.stacks === 1 ? "a stack" : `${CLASS_PASSIVE_TUNING.pulledDownTogether.stacks} stacks`} of Drowning`,
     passesOn: { condition: "drowning", ...CLASS_PASSIVE_TUNING.pulledDownTogether },
+  },
+  // Warlock, level 20.
+  dark_rituals: {
+    name: "Dark Rituals",
+    blurb: `Whenever a hero of your side fells an enemy, they heal ${CLASS_PASSIVE_TUNING.darkRituals.base}, more with your Intelligence`,
+    fellHeal: CLASS_PASSIVE_TUNING.darkRituals,
+  },
+  potent_curses: {
+    name: "Potent Curses",
+    blurb: `What your curses lay (the Curses, Red Sky at Morning, Man-o'-War's Sting and the Black Spot) lasts ${CLASS_PASSIVE_TUNING.potentCurses.turns === 1 ? "a turn" : `${CLASS_PASSIVE_TUNING.potentCurses.turns} turns`} longer, and anyone carrying one of your curses holds their breath against Drowning with disadvantage`,
+    curses: CLASS_PASSIVE_TUNING.potentCurses,
   },
 } satisfies Record<string, PassiveDef>;
 
@@ -300,10 +334,14 @@ export const PASSIVE_POOLS: PassivePools = {
   warden: [
     { id: "thick_shields", level: 10 },
     { id: "sturdy", level: 10 },
+    { id: "excessive_force", level: 20 },
+    { id: "phalanx", level: 20 },
   ],
   warlock: [
     { id: "hit_them_while_they_drown", level: 10 },
     { id: "pulled_down_together", level: 10 },
+    { id: "dark_rituals", level: 20 },
+    { id: "potent_curses", level: 20 },
   ],
 };
 

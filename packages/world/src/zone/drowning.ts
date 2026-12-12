@@ -13,6 +13,7 @@
 
 import { addCondition, has, inWater, removeCondition, saveRoll, tick, type Ctx } from "./engine";
 import { flies } from "./geometry";
+import { passiveDefs } from "../classpassives";
 import { ACTION_AP, DROWNING, breathDc, drowningDamage } from "./kit";
 import type { Budget, CurseKind, StackSource, Unit, ZoneState } from "./types";
 
@@ -47,7 +48,12 @@ export function drowningAtStart(ctx: Ctx, unit: Unit): void {
 export function holdBreath(ctx: Ctx, unit: Unit, budget: Budget): void {
   const stacks = drowningStacks(unit);
   if (unit.down || stacks <= 0) return;
-  if (saveRoll(ctx, unit, breathDc(stacks, unit.conditions.find((c) => c.kind === "drowning")?.carried?.dc), "Hold your breath").ok) return;
+  // A curse on it whose layer holds something for that (PassiveDef `curses` `breath`: Potent Curses): with disadvantage.
+  const worse = unit.conditions.flatMap((c) => {
+    const layer = c.by ? ctx.state.units.find((u) => u.id === c.by) : undefined;
+    return passiveDefs(layer?.passives).filter((d) => d.curses?.breath?.includes(c.kind)).map((d) => d.name);
+  });
+  if (saveRoll(ctx, unit, breathDc(stacks, unit.conditions.find((c) => c.kind === "drowning")?.carried?.dc), "Hold your breath", { disadvantage: [...new Set(worse)] }).ok) return;
   budget.ap = Math.max(0, budget.ap - ACTION_AP);
   ctx.events.push({ t: "choked", id: unit.id });
 }

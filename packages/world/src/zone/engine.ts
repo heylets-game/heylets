@@ -674,12 +674,38 @@ const shieldable = (ctx: Ctx, unit: Unit): boolean => inFight(ctx.state, unit.id
  * `mods`: what of the moment is in `amount` (standing in water), told with it to be shown.
  */
 export function shieldUnit(ctx: Ctx, unit: Unit, amount: number, mods: RollMod[] = []): void {
-  if (amount > 0 && shieldable(ctx, unit)) addCondition(ctx, unit, "bolstered", SHIELD_KEEPS, amount, undefined, { mods });
+  if (amount <= 0 || !shieldable(ctx, unit)) return;
+  const was = shieldOf(unit);
+  addCondition(ctx, unit, "bolstered", SHIELD_KEEPS, amount, undefined, { mods });
+  shareShield(ctx, unit, shieldOf(unit) - was);
 }
 
-/** Add `amount` points to whatever shield a unit in a fight already has (Bulwark Strike), to last the fight. `mods` as shieldUnit's. */
-export function addShield(ctx: Ctx, unit: Unit, amount: number, mods: RollMod[] = []): void {
-  if (amount > 0 && shieldable(ctx, unit)) addCondition(ctx, unit, "bolstered", SHIELD_KEEPS, shieldOf(unit) + amount, undefined, { mods });
+/**
+ * Add `amount` points to whatever shield a unit in a fight already has (Bulwark Strike), to last the fight. `mods` as
+ * shieldUnit's. `shared`: it is a share of another's (shareShield), so it is not shared on again.
+ */
+export function addShield(ctx: Ctx, unit: Unit, amount: number, mods: RollMod[] = [], shared = false): void {
+  if (amount <= 0 || !shieldable(ctx, unit)) return;
+  const was = shieldOf(unit);
+  addCondition(ctx, unit, "bolstered", SHIELD_KEEPS, was + amount, undefined, { mods });
+  if (!shared) shareShield(ctx, unit, shieldOf(unit) - was);
+}
+
+/**
+ * `unit` has gained `gained` points of shield: what it holds hands a share of them to each ally near it, on top of
+ * whatever shield they have (PassiveDef `shieldShare`: Phalanx), rounded. A share is not shared on again.
+ */
+function shareShield(ctx: Ctx, unit: Unit, gained: number): void {
+  if (gained <= 0) return;
+  for (const d of passiveDefs(unit.passives)) {
+    const share = d.shieldShare;
+    if (!share) continue;
+    const n = Math.round((gained * share.pct) / 100);
+    if (n <= 0) continue;
+    for (const ally of ctx.state.units) {
+      if (ally !== unit && ally.side === unit.side && !ally.down && gap(ally, unit) <= share.within) addShield(ctx, ally, n, [{ name: d.name, n }], true);
+    }
+  }
 }
 
 /**
@@ -799,6 +825,7 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const dice = opts.dice && more.length > 0 ? { ...opts.dice, plus: opts.dice.plus + more.reduce((n, m) => n + m.n, 0), total: amount, mods: [...(opts.dice.mods ?? []), ...more] } : opts.dice;
   ctx.events.push({ t: "hit", actor: opts.actor, target: target.id, amount: dealt, what: opts.what, crit: !!opts.crit, ...(blocked > 0 ? { blocked } : {}), ...(cut.length > 0 ? { cut } : {}), ...(dice ? { dice } : {}), ...(opts.splash ? { splash: true } : {}), ...(weak > 1 && element ? { weak: element } : {}) });
   if (target.hp <= 0) fall(ctx, target);
+  if (by && by.side !== target.side && target.down) felled(ctx, by);
   if (by && by.side !== target.side && dealt > 0) {
     // Whom Revenge is against: the last of the other side to damage them.
     if (ctx.state.encounter) (ctx.state.encounter.lastHurtBy ??= {})[target.id] = by.id;
@@ -1120,6 +1147,23 @@ function moreDice(state: ZoneState, unit: Unit, adv: -1 | 0 | 1): { dice: number
   const mine = ((enc.firsts ??= {})[unit.id] ??= {});
   for (const id of more.ids) mine[id] = passiveDef(id)!.advantageDice!.per === "round" ? enc.round : enc.turnNo;
   return { dice: more.dice, why: more.why };
+}
+
+/**
+ * `by` has felled an enemy: what anyone of their side holds (they too) heals them for it, grown with the holder's stats
+ * (PassiveDef `fellHeal`: Dark Rituals). Not a creature someone called.
+ */
+function felled(ctx: Ctx, by: Unit): void {
+  if (by.down || by.summon) return;
+  for (const holder of ctx.state.units) {
+    if (holder.side !== by.side || holder.down || (ctx.state.encounter && !inFight(ctx.state, holder.id))) continue;
+    for (const p of holder.passives ?? []) {
+      const g = passiveDef(p)?.fellHeal;
+      if (!g) continue;
+      const dice = rollGrows(ctx, holder, g, "heal");
+      heal(ctx, by, dice.total, { actor: holder.id, what: p, dice });
+    }
+  }
 }
 
 /**

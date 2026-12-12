@@ -7,9 +7,11 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Browser check of the ability-move and condition-look groundwork (`render/moves`, `render/conditions`, `render/fx`, the dev
   toolbox's Animations tab): it was built with typecheck only. Play a test move, an area save together, a lasting
   look and a condition look on a walking, knocked and dying unit.
-- Fill the class passive pools (`PASSIVE_POOLS`, `CLASS_PASSIVES` in `packages/world/src/classpassives.ts`): two
-  options per class at levels 10 and 20, written as `PassiveDef`s. Done: level 10 for every class; level 20 for every class but the Warden and the Warlock. Check the Logbook's
-  "Class passives" section in the browser (it was built with tests only).
+- Check the class passives in the browser (built 2026-12-12 with typechecks only, tests not run): the Logbook's
+  "Class passives" section with its two slots (levels 10 and 20), and in a fight the level-20 ones: Insurmountable
+  Advantage's third die in the log, Discount's price on the bar, Entangle, Natural Regeneration, Never Forget, You're
+  Going Down, the five omens of Read the Stars (badges fall back to the default look), Protective Guidance, Excessive
+  Force, Phalanx, Dark Rituals and Potent Curses.
 - Frozen comes from the Mage's Snowstorm and Sleet, as a second save (`Inflict` `resist`, DC 1, 2 on a critical fail)
   after a failed one. An ability's DC as the client shows it before use is the first save's, and leaves Sheer Cold's +2
   on the second out; Frozen has no sound of its own (it falls back to Stunned's).

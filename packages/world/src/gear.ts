@@ -342,6 +342,17 @@ export interface PassiveDef {
    * `shield`, grown with the holder's stats: once a use of the ability (zone/engine.ts shieldHitter).
    */
   shieldsHitters?: { condition: Condition; shield: PassiveGrows };
+  /** Hexes further the holder knocks or drives an enemy, whatever does it (zone/combat.ts knockBack, overwhelm). */
+  pushFurther?: number;
+  /** Each time the holder gains shield, every ally within `within` hexes gets `pct`% of what they gained, on top of their own (zone/engine.ts shareShield). */
+  shieldShare?: { pct: number; within: number };
+  /** Anyone of the holder's side (not a creature someone called) who fells an enemy heals this, grown with the holder's stats (zone/engine.ts felled). */
+  fellHeal?: PassiveGrows;
+  /**
+   * What the holder's `abilities` lay lasts `turns` turns longer (zone/combat.ts cursesLonger); and one carrying any of
+   * `breath` the holder laid holds its breath against Drowning with disadvantage (zone/drowning.ts holdBreath).
+   */
+  curses?: { abilities: readonly string[]; turns: number; breath?: readonly Condition[] };
   /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.

@@ -7,7 +7,7 @@
 
 import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
-import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef } from "../content";
+import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef, type Inflict } from "../content";
 import { tileAt, type Poi } from "../map";
 import { DEBUFFS, advantageDiceOf, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { react } from "./traitreactions";
@@ -557,8 +557,21 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: St
   return went;
 }
 
+/** Hexes further `by` knocks or drives an enemy, for what they hold (PassiveDef `pushFurther`: Excessive Force). */
+const pushFurther = (by: Unit, target: Unit): number => (by.side === target.side ? 0 : passiveDefs(by.passives).reduce((n, d) => n + (d.pushFurther ?? 0), 0));
+
+/** Turns longer what `user`'s `ability` lays lasts, for what they hold (PassiveDef `curses`: Potent Curses). */
+export const cursesLonger = (user: Pick<Unit, "passives">, ability: string): number =>
+  passiveDefs(user.passives).reduce((n, d) => n + (d.curses?.abilities.includes(ability) ? d.curses.turns : 0), 0);
+
+/** `list` of what `user`'s `ability` lays, each that lasts some turns lasting cursesLonger more. */
+const longerFor = (user: Unit, ability: string, list: Inflict[]): Inflict[] => {
+  const more = cursesLonger(user, ability);
+  return more > 0 ? list.map((i) => ("turns" in i ? { ...i, turns: i.turns + more } : i)) : list;
+};
+
 /**
- * Knock `target` back up to `hexes`, a hex at a time, straight away from `by` (from the hex of it nearest them, if it is
+ * Knock `target` back up to `base` hexes (and what `by` holds adds: pushFurther), a hex at a time, straight away from `by` (from the hex of it nearest them, if it is
  * a big one): it stops at the first that does not simply move it. Against a wall it is one knock, not one for every hex
  * still to go; over an edge it falls and that is the end of it. However far it goes, it is one forced movement (Force).
  * `toward`: a hex it is aimed at (a push `aimed`): it goes along the straight line from where it stands through that hex,
@@ -566,7 +579,8 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: St
  * away from `by`. The line is not cut short at rock, so a wall in the way is a knock into it. `knock`: a knock on the way
  * is harder (a push `knock`).
  */
-export function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey, opts: { toward?: HexPos; knock?: HardKnock } = {}): void {
+export function knockBack(ctx: Ctx, by: Unit, target: Unit, base: number, stat?: StatKey, opts: { toward?: HexPos; knock?: HardKnock } = {}): void {
+  const hexes = base + (base > 0 ? pushFurther(by, target) : 0);
   const f = force(ctx, target, by.id, { stat, ...(opts.knock ? { knock: opts.knock } : {}) });
   const toward = opts.toward;
   const line = toward ? lineThrough(target.pos, toward, hexes) : [];
@@ -593,7 +607,8 @@ function overwhelm(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, opts: Extract
   const { state } = ctx;
   const roll = attackRoll(ctx, unit, target, { label: n.label, bonus: HERO_ROLLS.toHit, melee: true, glances: opts.byLanding?.weak !== undefined });
   const landed = landing(roll);
-  const hexes = landed === "none" ? 0 : landed === "full" ? opts.hexes : (opts.byLanding?.[landed] ?? opts.hexes);
+  const driven = landed === "none" ? 0 : landed === "full" ? opts.hexes : (opts.byLanding?.[landed] ?? opts.hexes);
+  const hexes = driven + (driven > 0 ? pushFurther(unit, target) : 0);
   if (hexes <= 0) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: n.blow.what });
     return false;
@@ -1195,10 +1210,10 @@ export const FIGHTS_ONLY = "That is for a fight.";
  */
 function leaveOn(ctx: Ctx, user: Unit, n: Numbers, target: Unit, how: { hit?: Landed; saved?: Landed } = {}, then?: AfterSave): void {
   if (target.down) return;
-  inflictAll(ctx, target, n.hitLeaves(how.hit ?? how.saved ?? "full"), user);
+  inflictAll(ctx, target, longerFor(user, n.blow.what, n.hitLeaves(how.hit ?? how.saved ?? "full")), user);
   if (!n.against || how.hit === "weak" || target.down || (!n.asksOutOfFight && !inPlay(ctx, target))) return;
   const saved = how.saved ?? landing(saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { against: n.asks, by: user.id }));
-  inflictAll(ctx, target, n.saveLeaves(saved), user);
+  inflictAll(ctx, target, longerFor(user, n.blow.what, n.saveLeaves(saved)), user);
   then?.(target, saved);
 }
 
@@ -2213,7 +2228,14 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
           });
         }
         // An omen, not a blow: no roll and no save, and only the other side reads it.
-        else if (e.kind === "mark") for (const foe of foesOf(state, user).filter((u) => caught(u, keys))) addCondition(ctx, foe, e.condition, e.rounds);
+        else if (e.kind === "mark") {
+          for (const foe of foesOf(state, user).filter((u) => caught(u, keys))) {
+            addCondition(ctx, foe, e.condition, e.rounds + cursesLonger(user, n.blow.what));
+            // Who laid it, as a curse remembers (drowning.ts holdBreath reads it for Potent Curses).
+            const laid = foe.conditions.find((c) => c.kind === e.condition);
+            if (laid) laid.by = user.id;
+          }
+        }
         else if (e.kind === "unholy") {
           // Water over it all, bar where a foe stands: that hex comes up burning, whatever water or ice was on it gone
           // first. (Oil or poison under a foe goes up with it, and takes the rest of its spill along.)
@@ -2341,7 +2363,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   if (steal && landed) pocket(ctx, user, target, steal.gold);
   if (effectOf(spec, "inspire") && landed) inspireNearest(ctx, user, target);
   if (laugh && landed && !had && !target.down && has(target, laugh.when)) laughAt(ctx, user, target, laugh);
-  if (landed) for (const e of spec.effects) if (e.kind === "curse") layCurse(ctx, user, target, e.condition, e.rounds, n.dc);
+  if (landed) for (const e of spec.effects) if (e.kind === "curse") layCurse(ctx, user, target, e.condition, e.rounds + cursesLonger(user, n.blow.what), n.dc);
   const rouse = effectOf(spec, "rouse");
   if (rouse) rouseAround(ctx, user, n, setOff, rouse);
   // Then away, hit or miss, if a hex was picked.
