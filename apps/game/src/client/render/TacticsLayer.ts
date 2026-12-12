@@ -5,6 +5,7 @@
 // nothing of the rules: the view tells it which hexes and what colour.
 
 import * as THREE from "three";
+import { Anemone } from "./anemone";
 import { SMOKE_FUMES, fireField, fumes, gooMaterial, poisonFumes, poisonMaterial, tickFumes, tickGround, waterMaterial, webField } from "./groundFx";
 import { posKey, type HexPos } from "@heylets/core";
 import { SURFACE_INFO, WEATHER_INFO, tileAt, type Biome, type SurfaceKind, type WeatherKind, type WorldMap } from "@heylets/world";
@@ -247,6 +248,7 @@ export class TacticsLayer {
   private heldImages = new Map<string, number>();
   /** Each Destiny's mark: a star turning slowly over its hex, bobbing, in a column of pale light (see fated). */
   private fates: THREE.Group[] = [];
+  private anemones: Anemone[] = [];
   /** Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). */
   private clouds: { cloud: THREE.Group; drops: THREE.InstancedMesh; base: Float32Array; floor: Float32Array; born: number; veil: { material: THREE.Material; full: number }[]; rising?: Rising; pour?: number; slant?: number }[] = [];
   /** Each hurricane's funnel: rings of wind spinning round its middle, and the spray and leaves whirled up in it (see vortex). */
@@ -704,6 +706,7 @@ export class TacticsLayer {
     this.quakes = [];
     this.sirens = [];
     this.smokes = [];
+    this.anemones = [];
     this.fates = [];
     for (const w of list) {
       const color = WEATHER_INFO[w.kind].color;
@@ -1021,42 +1024,17 @@ export class TacticsLayer {
     return mesh;
   }
 
-  /**
-   * A Sea Anemone on each of its hexes: a squat body in the middle, and a ring of fronds round it leaning out, their tips
-   * pale, wide enough to show round whoever stands on it.
-   */
+  /** A Sea Anemone round the rim of each of its hexes, its middle open (anemone.ts); it writhes in tickSky. */
   private anemone(hexes: HexPos[], color: string): THREE.Group {
     const group = new THREE.Group();
-    const base = new THREE.Color(color);
-    const body = new THREE.MeshLambertMaterial({ color: base.clone().offsetHSL(0, 0, -0.12), flatShading: true });
-    const fronds = 16;
-    const frond = new THREE.ConeGeometry(0.045, 1, 5);
-    frond.translate(0, 0.5, 0);
-    const ring = new THREE.InstancedMesh(frond, new THREE.MeshLambertMaterial({ flatShading: true }), hexes.length * fronds);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const e = new THREE.Euler();
-    const tint = new THREE.Color();
-    let i = 0;
     for (const p of hexes) {
+      const a = new Anemone({ color });
       const { x, z } = hexToWorld(p);
-      const y = this.top(p);
-      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.18, 9), body);
-      stalk.position.set(x, y + 0.09, z);
-      group.add(stalk);
-      for (let k = 0; k < fronds; k++) {
-        const a = (k / fronds) * Math.PI * 2 + Math.random() * 0.2;
-        const d = 0.3 + Math.random() * 0.12;
-        // Leaning out from the middle, a little more or less each.
-        q.setFromEuler(e.set(Math.sin(a) * (0.6 + Math.random() * 0.3), 0, -Math.cos(a) * (0.6 + Math.random() * 0.3)));
-        m.compose(new THREE.Vector3(x + Math.cos(a) * d, y + 0.12, z + Math.sin(a) * d), q, new THREE.Vector3(1, 0.32 + Math.random() * 0.16, 1));
-        ring.setMatrixAt(i, m);
-        ring.setColorAt(i, tint.copy(base).offsetHSL((Math.random() - 0.5) * 0.05, 0, 0.05 + Math.random() * 0.12));
-        i++;
-      }
+      a.group.position.set(x, this.top(p), z);
+      group.add(a.group);
+      this.anemones.push(a);
     }
-    ring.renderOrder = 2;
-    group.add(ring);
+    group.renderOrder = 2;
     return group;
   }
 
@@ -1356,6 +1334,8 @@ export class TacticsLayer {
         star.position.y = (star.userData.y as number) + Math.sin(clock * 1.6) * 0.08;
       }
     }
+    // A sea anemone's tentacles writhe.
+    for (const a of this.anemones) a.update(clock);
     for (const g of this.quakes) {
       const hard = 0.5 + 0.5 * Math.max(0, Math.sin(clock * 1.7)) ** 6;
       g.position.set(Math.sin(clock * 41) * 0.012 * hard, 0, Math.cos(clock * 37) * 0.012 * hard);

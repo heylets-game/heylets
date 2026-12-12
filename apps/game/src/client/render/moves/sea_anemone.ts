@@ -1,10 +1,11 @@
 // Sea Anemone (Druid): the Druid flicks a seed of pink light that arcs to the hex (up to 5 off). It sinks in, a small
 // tide pool of seawater spreads over the hex with bubbles, and the anemone blooms up out of it: soft pink and coral
-// tentacles unfurling outward and swaying (about the size and colour of the lasting anemone the weather draws in
-// TacticsLayer, which takes over as this ends), a puff of pink spores drifting up and out over the hex and its
+// tentacles rising round the hex's rim and writhing (the same model as the lasting anemone the weather draws in
+// TacticsLayer, anemone.ts, which takes over as this ends), a puff of pink spores drifting up and out over the hex and its
 // neighbours, and a ring of sparkling bubbles. About 1.5 s.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
+import { Anemone } from "../anemone";
 import { defineMove } from "./types";
 
 const PINK = "#ff7ab8";
@@ -17,8 +18,6 @@ const UP = new THREE.Vector3(0, 1, 0);
 const SEED = 0.4; // the seed's flight
 const BLOOM = SEED + 0.4; // the anemone blooms up
 const END = BLOOM + 0.8;
-const FRONDS = 16; // as many as the lasting look
-const REACH = 0.42; // how far out its fronds lean, as the lasting look's do
 
 export const move = defineMove({
   gesture: "cast",
@@ -66,55 +65,19 @@ export const move = defineMove({
       ctx.particles.emit({ shape: { kind: "ring", at: lift(at, 0.08), radius: 0.8, width: 0.15 }, texture: "bubble", burst: 14, rise: 0.9, speed: [0, 0.3], lifetime: [0.6, 1], size: [0.1, 0.15], color: [PALE, WATER] });
       ctx.particles.emit({ shape: { kind: "ring", at: lift(at, 0.1), radius: 0.8, width: 0.15 }, texture: "sparkle", burst: 12, speed: 0, rise: 0.5, lifetime: [0.5, 0.9], size: [0.14, 0.03], color: [PALE, CORAL] });
 
-      // The fronds: cones that grow up and lean out, swaying, to rest where the lasting ones stand.
-      const geom = new THREE.ConeGeometry(0.045, 1, 5);
-      geom.translate(0, 0.5, 0);
-      const mat = new THREE.MeshBasicMaterial({ vertexColors: false, transparent: true, opacity: 0.95 });
-      const fronds = new THREE.InstancedMesh(geom, mat, FRONDS);
-      const base = new THREE.Color(PINK);
-      const tip = new THREE.Color(CORAL);
-      const phase: number[] = [];
-      const lean: number[] = [];
-      const len: number[] = [];
-      const tint = new THREE.Color();
-      for (let k = 0; k < FRONDS; k++) {
-        phase.push(Math.random() * Math.PI * 2);
-        lean.push(0.6 + Math.random() * 0.3);
-        len.push(0.32 + Math.random() * 0.16);
-        fronds.setColorAt(k, tint.copy(base).lerp(tip, k % 2 ? 0.55 : 0.1).offsetHSL(0, 0, 0.06));
-      }
-      fronds.renderOrder = 3;
-      ctx.add(fronds);
-      const m = new THREE.Matrix4();
-      const q = new THREE.Quaternion();
-      const e = new THREE.Euler();
-      const pos = new THREE.Vector3();
-      const scale = new THREE.Vector3();
+      // The anemone itself grows up round the rim and writhes, then the lasting one (the same model) takes over.
+      const anemone = new Anemone({ color: PINK, transparent: true });
+      anemone.group.position.copy(at);
+      ctx.add(anemone.group);
       const GROW = 0.45;
       const LIFE = END - BLOOM;
       ctx.every((dt, age) => {
         const grow = Math.min(1, age / GROW);
-        const eased = 1 - Math.pow(1 - grow, 3);
-        for (let k = 0; k < FRONDS; k++) {
-          const a = (k / FRONDS) * Math.PI * 2;
-          // Starts upright and tight, unfurls outward, and sways.
-          const sway = Math.sin(age * 5 + phase[k]) * 0.12 * eased;
-          const tilt = lean[k] * eased + sway;
-          const d = (0.1 + (REACH - 0.1) * eased) * 0.8;
-          q.setFromEuler(e.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt));
-          pos.set(at.x + Math.cos(a) * d, at.y + 0.12, at.z + Math.sin(a) * d);
-          scale.set(1, len[k] * (0.2 + 0.8 * eased), 1);
-          m.compose(pos, q, scale);
-          fronds.setMatrixAt(k, m);
-        }
-        fronds.instanceMatrix.needsUpdate = true;
-        // Hand over to the lasting anemone: fade out at the end.
-        mat.opacity = 0.95 * Math.min(1, Math.max(0, (LIFE - age) / 0.25));
+        anemone.update(age, 1 - Math.pow(1 - grow, 3));
+        anemone.setOpacity(Math.min(1, Math.max(0, (LIFE - age) / 0.25)));
         if (age >= LIFE) {
-          ctx.remove(fronds);
-          geom.dispose();
-          mat.dispose();
-          fronds.dispose();
+          ctx.remove(anemone.group);
+          anemone.dispose();
           return false;
         }
         return true;
