@@ -11297,8 +11297,8 @@ function bat(top: THREE.Group): Rig {
  * posed by birdKit.ts.
  *
  * It only flies when it has cause to: on the move (Anim.swing), pecking or struck (Anim.strike, Anim.act). Otherwise
- * it stands on the ground on its legs with its wings folded, its head bobbing and turning and a wing ruffled now and
- * then; it takes off and lands again in a blend (`air`, 0 landed to 1 flying). Rig.dropped tells the effect anchors
+ * it stands on the ground on its legs with its wings folded, its head bobbing and turning and its tail waggled now
+ * and then; it takes off and lands again in a blend (`air`, 0 landed to 1 flying). Rig.dropped tells the effect anchors
  * how far down it has come.
  */
 function seagull(top: THREE.Group): Rig {
@@ -11397,9 +11397,11 @@ function seagull(top: THREE.Group): Rig {
     const busy = move > 0.1 || a.strike > 0.05 || !!a.act || (peckAge >= 0 && peckAge < 1) || (hurt >= 0 && hurt < 0.9);
     was.air += ((busy ? 1 : 0) - was.air) * Math.min(1, dt * (busy ? 7 : 3.5));
     const air = was.air * was.air * (3 - 2 * was.air);
-    // Idle: a hover with beats between glides, a bob on the air; moving, a fast flap and glide.
-    const glide = move > 0.1 ? (Math.sin(a.t * 3) > 0.5 ? 0.85 : 0) : Math.sin(a.t * 0.9) > 0.35 ? 0.9 : 0;
-    const rate = 9 + move * 7;
+    // Idle: a hover with beats between glides, a bob on the air; moving, slow deep beats (a gull's, a little over one a
+    // second) easing into a glide now and then rather than snapping into it.
+    const glideAt = (x: number, from: number) => Math.max(0, Math.min(1, (x - from) / 0.3));
+    const glide = 0.85 * (move > 0.1 ? glideAt(Math.sin(a.t * 1.3), 0.4) : glideAt(Math.sin(a.t * 0.9), 0.35));
+    const rate = 8 - move * 1.5;
     const bob = Math.sin(a.t * 2.3) * 0.55;
     let lift = 0;
     let pitch = move * 0.18;
@@ -11432,25 +11434,25 @@ function seagull(top: THREE.Group): Rig {
       flapDepth = 0.9;
       hold = 0.5;
     }
-    // On the ground: upright, a little breath, its head forward and back and turned about; a wing now and then ruffled.
+    // On the ground: upright, a little breath, its head forward and back and turned about; its tail now and then waggled.
     const stand = 1 - air;
-    const ruffle = Math.max(0, Math.sin(a.t * 0.55) * 2 - 1.4) * Math.sin(a.t * 38);
-    const groundPeck = Math.max(0, Math.sin(a.t * 0.7 + 2) * 3 - 2) ;
+    const waggle = Math.max(0, Math.sin(a.t * 0.55) * 2 - 1.4) * Math.sin(a.t * 14);
+    const groundPeck = Math.max(0, Math.sin(a.t * 0.7 + 2) * 3 - 2);
     top.rotation.set(pitch * air - 0.1 * stand, 0, roll * air);
     top.position.set(0, (bob + lift) * air - STAND * stand + Math.sin(a.t * 1.6) * 0.06 * stand, ahead * air);
     beatWings(wings, { t: a.t, rate: hurt >= 0 && hurt < 0.6 ? 20 : peck >= 0 && peck < 0.8 ? 14 : rate, depth: flapDepth, hold: hold + (glide ? 0.05 : 0), glide: hurt >= 0 && hurt < 0.6 ? 0 : glide, whip: 0.7, sweep, fold: sweep * 0.8 });
     // The head cocks first one way and then the other, quick and a little too sure of itself; low and still when it dives.
     const cock = Math.sin(a.t * 1.7) * 0.55 + Math.sin(a.t * 4.1) * 0.08;
     head.joint.rotation.set(neck * air - pitch * 0.5 * air + stand * (0.1 + groundPeck * 0.5), Math.sin(a.t * 0.9 + 1) * 0.35 * (1 - move * air) + Math.sin(a.t * 0.37) * 0.4 * stand, cock * (1 - Math.abs(neck)) * 0.6);
-    tail.joint.rotation.set(-pitch * 0.4 * air + 0.1 * stand + Math.sin(a.t * rate * 0.5) * 0.08 * air, Math.sin(a.t * 1.3) * 0.1, 0);
+    tail.joint.rotation.set(-pitch * 0.4 * air + 0.1 * stand + Math.sin(a.t * rate * 0.5) * 0.08 * air, Math.sin(a.t * 1.3) * 0.1 + waggle * 0.3 * stand, 0);
     legs.forEach((l, i) => l.joint.rotation.set((0.15 + move * 0.9 + Math.abs(neck) * 0.7 + Math.sin(a.t * 2 + i) * 0.05) * air + 0.1 * stand, 0, 0));
     // Wings folded back along the flanks (the arm swept back, the hand folded on it), and blended with the beat on the way.
     if (stand > 0.001) {
       wings.forEach((w) => {
         const r = w.arm.joint.rotation;
         const h = w.hand.joint.rotation;
-        r.set(r.x * air, r.y * air + w.side * 1.3 * stand, r.z * air - w.side * (0.12 - ruffle * 0.25) * stand);
-        h.set(h.x * air, h.y * air + w.side * 0.7 * stand, h.z * air + w.side * ruffle * 0.3 * stand);
+        r.set(r.x * air, r.y * air + w.side * 1.3 * stand, r.z * air - w.side * 0.12 * stand);
+        h.set(h.x * air, h.y * air + w.side * 0.7 * stand, h.z * air);
       });
     }
   };
