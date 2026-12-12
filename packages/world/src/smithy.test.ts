@@ -25,6 +25,12 @@ describe("the price of the smith's work", () => {
     expect(upgradeCost({ ref: "mace", rarity: "rare", tier: 20 })!.gold).toBe(139);
   });
 
+  it("asks for the same gems and material at every tier and rarity", () => {
+    expect(upgradeCost({ ref: "mace", rarity: "common", tier: 20 })!.resources).toEqual({ gem: 1, iron: 1 });
+    expect(upgradeCost({ ref: "mace", rarity: "rare", tier: 20 })!.resources).toEqual({ gem: 1, iron: 1 });
+    expect(craftCost("mace", 20)!.resources).toEqual({ gem: 2, iron: 2 });
+  });
+
   it("is nothing for a piece that cannot be raised", () => {
     expect(upgradeCost({ ref: "mace", rarity: "epic", tier: 5 })).toBeNull();
     expect(upgradeCost({ ref: "mace", rarity: "common", tier: 5, rarityRaised: true })).toBeNull();
@@ -80,7 +86,7 @@ describe("raising a rarity", () => {
     const piece = made("hauberk", "common", 10);
     expect(smithyUpgradeProblem(piece, { ...rich, built: false })).toMatch(/not built/);
     expect(smithyUpgradeProblem(piece, { ...rich, gold: 379 })).toMatch(/380 gold/);
-    expect(smithyUpgradeProblem(piece, { ...rich, resources: { ...rich.resources, gem: 1 } })).toMatch(/2 gems/);
+    expect(smithyUpgradeProblem(piece, { ...rich, resources: { ...rich.resources, gem: 0 } })).toMatch(/1 gem/);
     expect(smithyUpgradeProblem(piece, { ...rich, resources: { gem: 5 } })).toMatch(/iron/);
     expect(smithyUpgradeProblem(piece, rich)).toBeNull();
   });

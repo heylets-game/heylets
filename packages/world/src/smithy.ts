@@ -6,7 +6,8 @@
 // - Craft: she makes the exact piece you ask for, of any weapon or base that is made at common, at any tier up to your
 //   hero's own, in a rarity rolled as the market stall's odds are (craftItem).
 //
-// Both cost gold, gems and the piece's own material (gear.ts GearMaterial: iron for a blade, cloth for a robe).
+// Both cost gold, gems and the piece's own material (gear.ts GearMaterial: iron for a blade, cloth for a robe). The gold
+// climbs with the piece's tier and the rarity asked for; the gems and material are a flat few at every tier and rarity.
 // Every number is in SMITHY_TUNING.
 
 import type { StatKey, Stats } from "@heylets/core";
@@ -49,10 +50,12 @@ export const SMITHY_TUNING = {
    * piece's stat points (GEAR_TUNING.rating rarityMult). The tiers climb as income does (smithyFactor).
    */
   steepness: 2,
-  /** The gold that one gem, and one of the piece's material, are worth in a price: gems = gold / this, material = gold / this. */
-  goldPerGem: 200,
-  goldPerMaterial: 40,
-  /** What crafting costs, as a multiple of raising the same piece's tier from common to uncommon: of its gold, its gems and its material. */
+  /**
+   * The gems and the piece's material one raise asks for: the same at every tier and rarity, since what the game drops of
+   * them does not grow with the tier. Only the gold climbs (smithyFactor).
+   */
+  upgrade: { gems: 1, material: 1 },
+  /** What crafting costs, as a multiple of what raising the same piece from common to uncommon asks: of its gold, its gems and its material. */
   craft: { gold: 1, gems: 2, material: 2 },
   /** The quality the rarity of a crafted piece is rolled with (rollRarity): the market stall's. */
   craftQuality: 0.3,
@@ -99,11 +102,10 @@ export function smithyFactor(tier: number, rarity: number): number {
   return (income(tier) / income(1)) * rarityPart(rarity);
 }
 
-/** The cost of a job at `factor` for a piece made of `material`: gold, one kind of gem and the material, each at least one. */
+/** The cost of a job at `factor` for a piece made of `material`: gold that follows the factor, and flat gems and material (SMITHY_TUNING.upgrade). */
 function costAt(factor: number, material: GearMaterial): SmithyCost {
   const t = SMITHY_TUNING;
-  const gold = Math.round(t.gold * factor);
-  return { gold, resources: { gem: Math.max(1, Math.round(gold / t.goldPerGem)), [material]: Math.max(1, Math.round(gold / t.goldPerMaterial)) } };
+  return { gold: Math.round(t.gold * factor), resources: { gem: t.upgrade.gems, [material]: t.upgrade.material } };
 }
 
 /** The cost of raising a piece of `material` and `tier` to `rarity` (the rarity it will have, not the one it has). */
@@ -249,7 +251,7 @@ export const craftableOf = (ref: string): Craftable | undefined => craftable().f
 
 /**
  * What the smith asks to make a piece of `tier`: the gold of raising a piece of that tier from common to uncommon, and
- * gems and its material at twice what that asks (SMITHY_TUNING.craft). Null for a ref she cannot make.
+ * the flat gems and material of a raise times SMITHY_TUNING.craft (twice). Null for a ref she cannot make.
  */
 export function craftCost(ref: string, tier: number): SmithyCost | null {
   const made = craftableOf(ref);
