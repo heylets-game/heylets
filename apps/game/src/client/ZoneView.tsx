@@ -215,7 +215,7 @@ import { playback, type Playback } from "./zone/playback";
 import { ParticleFx } from "./render/fx/particles";
 import { MovePlayer, type MoveRun } from "./render/fx/movePlayer";
 import { ConditionLooks } from "./render/fx/lookFx";
-import { moveFor } from "./render/moves";
+import { detonationFor, moveFor } from "./render/moves";
 import type { MoveDef } from "./render/moves/types";
 import { moveInputFor, resultsOf } from "./zone/moveInput";
 import { setFxDev, type FxDevHandle } from "./zone/fxDev";
@@ -2111,6 +2111,30 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       } else if (ev.t === "detonated") {
         // A mine set off (a Depth Charge): a flash, debris and a ring of water thrown out over the hexes beside it.
         const at = ev.hexes[0] ? point(ev.hexes[0], 0.3) : null;
+        // An ability whose file says how it goes off (render/moves `detonation`) plays that instead, over the hex and the six round it.
+        const goesOff = detonationFor(ev.what);
+        const maker = find(ev.by);
+        if (goesOff && maker && ev.hexes[0] && movers.current && renderer.current) {
+          const mine = ev.hexes[0];
+          const round = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]] as const;
+          const covered = [mine, ...round.map(([q, r]) => ({ q: mine.q + q, r: mine.r + r }))];
+          const run = movers.current.prepare(
+            goesOff,
+            moveInputFor({
+              renderer: renderer.current,
+              point,
+              ability: { id: ev.what, name: ABILITIES[ev.what]?.name ?? ev.what, color: WEATHER_INFO[ev.kind].color },
+              user: maker,
+              units: [],
+              results: new Map(),
+              covered,
+              aimed: mine,
+              picked: [mine],
+              holds: () => false,
+            }),
+          );
+          later(() => run.start());
+        } else
         later(() => {
           const fxs = spells.current;
           sounds.zone("burst", ev.hexes[0] && hexToWorld(ev.hexes[0]));

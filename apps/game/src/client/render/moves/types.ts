@@ -186,6 +186,13 @@ export interface MoveDef {
 /** A move file's exports: its animation and its sounds. */
 export interface MoveModule {
   move?: MoveDef;
+  /**
+   * What is shown when the thing the ability left behind goes off (a Depth Charge's mine, set off as someone is moved
+   * into it). Played as a move of its own: `caster` is the one who set it, `aimed` the hex it stood on, `covered` that
+   * hex and the six round it, `targets` empty (those who save or are hurt are struck by the log's own events), and its
+   * `sound` cues are the file's. Use `gesture: "none"`.
+   */
+  detonation?: MoveDef;
   sounds?: MoveSounds;
 }
 
