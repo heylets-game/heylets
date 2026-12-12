@@ -485,6 +485,11 @@ export interface GearProfile {
    * it, in place of a draw from `traits`. Its least rarity (`min` on the base) is never below the trait's `from`.
    */
   trait?: GearTrait;
+  /**
+   * How many times the gear rating of its rarity and tier it spends on its stats (profileRating): a two-handed weapon's
+   * is GEAR_TUNING.twoHandedRating. Absent: 1.
+   */
+  ratingScale?: number;
   /** The classes it favours: a drop for a hero of one is that much likelier to be it (GEAR_TUNING.favoured). */
   favours?: readonly string[];
   /**
@@ -607,6 +612,8 @@ export const GEAR_TUNING = {
    * tiers some rarities come out the same.
    */
   rating: { perTier: 5, rarityMult: [0, 0.05, 0.1, 0.15, 0.2] },
+  /** How many times a one-handed weapon's rating a two-handed weapon spends (GearProfile.ratingScale). */
+  twoHandedRating: 2,
   /** How much each rank weighs in a draw. */
   weight: { none: 0, very_low: 2, low: 4, medium: 8, high: 16, very_high: 32, extreme: 64 } as Record<GearRank, number>,
   /** What a point of each stat costs. */
@@ -624,6 +631,10 @@ export function gearRating(rarityIndex: number, tier: number): number {
   return Math.round(tidy(Math.max(0, tier) * r.perTier * (1 + mult)));
 }
 
+/** The rating a piece made from `profile` at this rarity (its index) and tier spends on its stats: gearRating, times its `ratingScale`. */
+export const profileRating = (profile: GearProfile | undefined, rarityIndex: number, tier: number): number =>
+  Math.round(gearRating(rarityIndex, tier) * (profile?.ratingScale ?? 1));
+
 // ---------- making a piece ----------
 
 /** What a piece is made with: its stat points and its trait. */
@@ -639,12 +650,13 @@ const EPS = 1e-9;
  * The trait a piece of `rarity` made from `profile` has, at the strength the rarity gives it (traitStrength): the
  * profile's own trait (GearProfile `trait`) if it has one, else one drawn evenly from its pool for that rarity. None for
  * common, or for a rarity with no pool. `kept`: a trait the piece has already, which it keeps in place of drawing one
- * (reroll.ts), at the strength its rarity gives it now; a profile's own trait still comes first.
+ * (reroll.ts), at the strength its rarity gives it now; a profile's own trait still comes first, and a piece whose pool
+ * for its rarity is empty (an off-hand piece's) loses it.
  */
 export function rollTrait(rng: Rng, profile: GearProfile, rarity: Rarity, kept?: GearTrait): Traits {
   if (rarity === "common") return {};
   const pool = (profile.traits?.[rarity] ?? []).filter((t) => comesAt(t, rarity));
-  const trait = profile.trait ?? kept ?? (pool.length > 0 ? rng.pick(pool) : undefined);
+  const trait = profile.trait ?? (pool.length > 0 ? (kept ?? rng.pick(pool)) : undefined);
   return trait ? { [trait]: traitStrength(trait, rarity) } : {};
 }
 

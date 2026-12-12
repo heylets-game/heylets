@@ -5,14 +5,15 @@
 // - Starting gear from before it was made with stats (migration 0077): a starting weapon or starting clothes with
 //   nothing on them but the smithy's work are given the stats a common piece of tier 1 has. fillBare.
 //
-// Either way a piece keeps what it is (its ref, rarity, tier and name), the trait it had if it had one, and the
-// smithy's work on it; its stats are spent afresh from its gear rating. A piece above common with no trait draws one
+// Either way a piece keeps what it is (its ref, rarity, tier and name), the trait it had if it had one (unless it can
+// have none now, as an off-hand piece can't), and the smithy's work on it; its stats are spent afresh from its gear
+// rating (twice as much for a two-handed weapon). A piece above common with no trait draws one
 // from its profile's pool, as a new piece does. Whatever extras it had are gone: what a piece adds besides its stats is
 // its type bonus, read from its kind.
 
 import type { ItemDef } from "./gear";
 import { STARTER_TIER, profileOfRef, rarityIndex } from "./gear";
-import { gearRating, spendRating, type GearTrait } from "./gearstats";
+import { profileRating, spendRating, type GearTrait } from "./gearstats";
 import { makeRng } from "./rng";
 import { smithied } from "./smithy";
 
@@ -26,7 +27,7 @@ export function rerollItem(item: ItemDef, seed: number): ItemDef {
   const profile = profileOfRef(item.ref);
   if (!profile) return item;
   const kept = Object.keys(item.traits ?? {})[0] as GearTrait | undefined;
-  const roll = spendRating(makeRng(seed), profile, gearRating(rarityIndex(item.rarity), item.tier), item.rarity, kept);
+  const roll = spendRating(makeRng(seed), profile, profileRating(profile, rarityIndex(item.rarity), item.tier), item.rarity, kept);
   const { traits: _t, ...rest } = item;
   let out: ItemDef = { ...rest, statBonus: roll.statBonus, ...(Object.keys(roll.traits).length > 0 ? { traits: roll.traits } : {}) };
   for (let i = 0; i < Math.floor(item.upgrades ?? 0); i++) out = { ...out, statBonus: smithied(out) };

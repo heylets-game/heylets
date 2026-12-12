@@ -1,6 +1,7 @@
 // Gear marked to be made again (world reroll.ts): a player's, and their crew's in the town chest, the first time they
 // come in after the change that marked it (routes/me.ts).
-//   reroll = 1: from before every item had a profile of its own (migration 0074): made again from it (rerollItem).
+//   reroll = 1: from before every item had a profile of its own (migration 0074), or before the trait pools, off hands
+//   without traits and two-handed weapons at twice the stats (0083): made again from it (rerollItem).
 //   reroll = 2: starting gear from before it had stats (migration 0077): given them if it has none (fillBare).
 
 import { fillBare, gearColumns, rerollItem } from "@heylets/world";

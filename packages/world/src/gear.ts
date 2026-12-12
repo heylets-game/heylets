@@ -19,7 +19,7 @@ import { HERO_CLASSES, WEAPONS, heroClass, type Element } from "./content";
 import type { Condition } from "./zone/types";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type TraitReaction, type Traits } from "./gearstats";
+import { GEAR_TRAITS, GEAR_TUNING, profileRating, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type TraitReaction, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -653,10 +653,11 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
 /**
  * What a base in each slot can have on top of its shape's trait pool (gearstats.ts SHAPE_TRAIT_ROLE): the traits the
  * named pieces of that slot are named for (any boots may have Spring heels, any hat Lamp), and Resurrection on the
- * body and the neck, Martyr on the neck, Resolute on the head, Evasive on the feet, Throwing Arm in the hands.
+ * body and the neck, Martyr on the neck, Resolute on the head, Evasive on the feet, Throwing Arm on a ring. A slot set
+ * to `null` has no traits at all, not even its shape's: an off-hand piece's passive is what it adds instead.
  */
-const SLOT_TRAITS: Record<Exclude<Slot, "main_hand">, readonly GearTrait[]> = {
-  off_hand: ["throwing_arm"],
+const SLOT_TRAITS: Record<Exclude<Slot, "main_hand">, readonly GearTrait[] | null> = {
+  off_hand: null,
   body: ["fireproof", "thorns", "ghostly", "resurrection"],
   helmet: ["lamp", "clear_head", "resolute"],
   legs: ["steady", "trailblazer", "freedom_of_movement"],
@@ -665,8 +666,9 @@ const SLOT_TRAITS: Record<Exclude<Slot, "main_hand">, readonly GearTrait[]> = {
   amulet: ["resurrection", "martyr"],
 };
 
-/** A base's trait pool: its own `traits` if it names them, else its shape's pool and its slot's (SLOT_TRAITS). None for a base with no shape. */
+/** A base's trait pool: its own `traits` if it names them, else its shape's pool and its slot's (SLOT_TRAITS). None for a base with no shape, or in a slot with none. */
 function baseTraits(slot: Exclude<Slot, "main_hand">, base: Base): Base {
+  if (SLOT_TRAITS[slot] === null) return { ...base, traits: {} };
   if (base.traits || !base.shape) return base;
   return { ...base, traits: traitPool(TRAIT_ROLES[SHAPE_TRAIT_ROLE[base.shape]], SLOT_TRAITS[slot]) };
 }
@@ -968,10 +970,11 @@ const WEAPON_TRAITS: Record<string, readonly GearTrait[]> = {
   "": ["wary", "first_strike", "confidence", "strike_fear", "far_range", "close_shot", "alert"],
 };
 
-/** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class (or the universal group for one with none) and its class's trait pool (WEAPON_TRAITS). */
+/** What pieces of a weapon can be made with: its WEAPON_GEAR, over the favour of its class (or the universal group for one with none), its class's trait pool (WEAPON_TRAITS) and, held in both hands, GEAR_TUNING.twoHandedRating times the stats. */
 export function weaponProfile(weaponId: string): WeaponGear & { id: string } {
   const cls = WEAPONS[weaponId]?.classId;
-  return { ...(cls ? { favours: [cls] } : { group: "universal" as const }), traits: traitPool(WEAPON_TRAITS[cls ?? ""] ?? []), ...WEAPON_GEAR[weaponId], id: weaponId };
+  const gear = WEAPON_GEAR[weaponId];
+  return { ...(cls ? { favours: [cls] } : { group: "universal" as const }), traits: traitPool(WEAPON_TRAITS[cls ?? ""] ?? []), ...(gear?.twoHanded ? { ratingScale: GEAR_TUNING.twoHandedRating } : {}), ...gear, id: weaponId };
 }
 
 /** What a piece with this ref is made from: its weapon's profile, its base, or (starting clothes) GARB_PROFILES. Undefined for anything else. */
@@ -1023,7 +1026,7 @@ export function weaponItem(weaponId: string, rarity: Rarity = "common", tier = 1
 
 /** A weapon of this rarity and tier, made from its profile (spendRating). */
 function makeWeapon(rng: Rng, weaponId: string, rarity: Rarity, tier: number): ItemDef {
-  const made = spendRating(rng, weaponProfile(weaponId), gearRating(rarityIndex(rarity), tier), rarity);
+  const made = spendRating(rng, weaponProfile(weaponId), profileRating(weaponProfile(weaponId), rarityIndex(rarity), tier), rarity);
   return weaponItem(weaponId, rarity, tier, made.statBonus, made);
 }
 
@@ -1070,7 +1073,7 @@ export function rollItem(rng: Rng, classId: string, quality: number, tier: numbe
     return makeWeapon(rng, pickFavoured(rng, usable.map(weaponProfile), classId).id, rarity, tier);
   }
   const base = pickFavoured(rng, BASES[slot].filter((b) => madeIn(b, rarity)), classId);
-  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity));
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, profileRating(base, rarityIndex(rarity), tier), rarity));
 }
 
 /** Whether a base is ever made in this rarity: from its floor (`min`), and for one named for a trait, only where that trait comes (gearstats.ts comesAt). */
@@ -1109,7 +1112,7 @@ export function itemOfRef(rng: Rng, _classId: string, ref: string, rarity: Rarit
   // Starting clothes are never made this way; a base is never made below its floor, or above its trait's rarest (upTo).
   if (!base) return undefined;
   if (!madeIn(base, rarity)) rarity = rarityIndex(rarity) < rarityIndex(base.min ?? "common") ? base.min! : (TRAITS[base.trait!].upTo ?? "legendary");
-  return baseItem(slot, base, rarity, tier, spendRating(rng, base, gearRating(rarityIndex(rarity), tier), rarity));
+  return baseItem(slot, base, rarity, tier, spendRating(rng, base, profileRating(base, rarityIndex(rarity), tier), rarity));
 }
 
 // ---------- what gear does ----------
@@ -1222,10 +1225,10 @@ export function equipProblem(item: ItemDef, classId: string, level: number): str
 const RARITY_PRICE = [20, 45, 100, 220, 500];
 
 /**
- * A piece's gear budget: the rating its rarity and tier give it to spend on its stats (gearRating), and a point more
- * for each step the smithy has taken it (each adds a stat point, smithy.ts).
+ * A piece's gear budget: the rating it spends on its stats for its kind, rarity and tier (profileRating), and a point
+ * more for each step the smithy has taken it (each adds a stat point, smithy.ts).
  */
-export const gearBudget = (item: Pick<ItemDef, "rarity" | "tier" | "upgrades">): number => gearRating(rarityIndex(item.rarity), item.tier) + (item.upgrades ?? 0);
+export const gearBudget = (item: Pick<ItemDef, "ref" | "rarity" | "tier" | "upgrades">): number => profileRating(profileOfRef(item.ref), rarityIndex(item.rarity), item.tier) + (item.upgrades ?? 0);
 
 /** How a piece stands against what is in its slot now (gearVerdict). */
 export type GearVerdict = "UPGRADE" | "DOWNGRADE" | "SIDEGRADE" | "SAME";
