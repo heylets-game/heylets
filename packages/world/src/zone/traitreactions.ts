@@ -10,7 +10,7 @@ import { EFFECT_TICK } from "../content";
 import { grown } from "./abilityscale";
 import { addCondition, addStacks, addUses, damage, grownBy, heal, regenerate, saveDcOf, saveRoll, type Ctx } from "./engine";
 import { dotScales } from "./kit";
-import { gap, inFight, traitOf } from "./geometry";
+import { gap, inFight, meet, seesFor, traitOf } from "./geometry";
 import { rangeFor, rollShown } from "./rules";
 import type { Unit } from "./types";
 
@@ -76,6 +76,8 @@ function nearest(ctx: Ctx, unit: Unit, own: boolean, to: Unit, within: number, n
 
 /** Everyone of `unit`'s side standing in the fight, bar `unit`. */
 const alliesOf = (ctx: Ctx, unit: Unit): Unit[] => ctx.state.units.filter((u) => u.side === unit.side && u.id !== unit.id && !u.down && inFight(ctx.state, u.id));
+/** Those of the other side from `unit` standing in the fight. */
+const foesOf = (ctx: Ctx, unit: Unit): Unit[] => ctx.state.units.filter((u) => u.side !== unit.side && !u.down && inFight(ctx.state, u.id));
 
 /**
  * The ally (not `unit`) standing in the fight within `within` hexes of `unit` with the least HP, passing over any at
@@ -93,8 +95,8 @@ function act(ctx: Ctx, unit: Unit, src: Source, deed: TraitDeed, them?: Unit): v
   const blow = { actor: unit.id, what: src.id };
   switch (deed.kind) {
     case "uses": {
-      const to = deed.to === "self" ? [unit] : deed.to === "them" ? (them ? [them] : []) : alliesOf(ctx, unit);
-      for (const u of to) if (!u.down) addUses(ctx, u, deed.condition, 1, unit);
+      const to = deed.to === "self" ? [unit] : deed.to === "them" ? (them ? [them] : []) : deed.to === "allies" ? alliesOf(ctx, unit) : foesOf(ctx, unit);
+      for (const u of to) if (!u.down && (!deed.seen || u === unit || seesFor(ctx.state, unit.side, ...meet(unit, u)))) addUses(ctx, u, deed.condition, 1, unit);
       return;
     }
     case "damage": {

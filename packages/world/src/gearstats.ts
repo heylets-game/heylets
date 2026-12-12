@@ -197,12 +197,13 @@ export type TraitAdds = "range" | "healing_pct" | "throw_range" | "over_time_cut
  * - `turn_ended`: its wearer's turn ends (what AP they have left is still theirs). No them.
  * - `foe_turn_ended`: the turn of someone of the other side ends. Them: that one.
  */
-export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "ability_hurt" | "healed_ally" | "mended_ally" | "downed" | "turn_ended" | "foe_turn_ended" | "turn_started";
+export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "ability_hurt" | "healed_ally" | "mended_ally" | "downed" | "turn_ended" | "foe_turn_ended" | "turn_started" | "ally_downed" | "foe_downed";
 
 /**
  * One thing a reaction does (zone/traitreactions.ts). `n` in a blurb is the trait's strength on its wearer (grown with
  * the piece's tier, for one that grows: traitAt).
- * - `uses`: a stack of Inspired or Fumbling, to its wearer (`self`), to them, or to every ally of the wearer's in the fight (`allies`).
+ * - `uses`: a stack of Inspired or Fumbling, to its wearer (`self`), to them, or to every ally (`allies`) or every
+ *   enemy (`foes`) of the wearer's in the fight; with `seen`, only those in the wearer's line of sight.
  * - `damage`: about `n` damage, to them, or (`next_foe`) to the nearest other of their side `within` hexes of them.
  * - `heal`: about `n` healing, to its wearer, or (`next_ally`) to the nearest other ally of the wearer's `within` hexes of them,
  *   or (`low_ally`) to the ally (not the wearer) `within` hexes of the wearer with the least HP, passing over any at
@@ -218,7 +219,7 @@ export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" 
  *   wearer's `grows` stats as an ability's are (zone/kit.ts dotScales).
  */
 export type TraitDeed =
-  | { kind: "uses"; to: "self" | "them" | "allies"; condition: "inspired" | "fumbling" }
+  | { kind: "uses"; to: "self" | "them" | "allies" | "foes"; condition: "inspired" | "fumbling"; seen?: true }
   | { kind: "damage"; to: "them" | "next_foe"; within?: number }
   | { kind: "heal"; to: "self" | "next_ally" | "low_ally"; within?: number }
   | { kind: "heal_share"; to: "self" | "allies"; pct: number }

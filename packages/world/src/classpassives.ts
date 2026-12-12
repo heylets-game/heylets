@@ -170,6 +170,17 @@ export const CLASS_PASSIVES = {
     blurb: `You and every ally within ${hexes(CLASS_PASSIVE_TUNING.strengtheningPresence.within)} of you, or within your shanty, do ${CLASS_PASSIVE_TUNING.strengtheningPresence.pct}% more damage`,
     presence: CLASS_PASSIVE_TUNING.strengtheningPresence,
   },
+  // Bard, level 20.
+  never_forget: {
+    name: "Never Forget",
+    blurb: "The first time in a fight an ally goes down, you and every ally in your line of sight get a stack of Inspired",
+    reactions: [{ on: "ally_downed", once: "fight", does: [{ kind: "uses", to: "self", condition: "inspired" }, { kind: "uses", to: "allies", condition: "inspired", seen: true }] }],
+  },
+  youre_going_down: {
+    name: "You're Going Down",
+    blurb: "The first time in a fight an enemy falls, every enemy in your line of sight gets a stack of Fumbling",
+    reactions: [{ on: "foe_downed", once: "fight", does: [{ kind: "uses", to: "foes", condition: "fumbling", seen: true }] }],
+  },
   // Sage, level 10.
   light_of_rebuke: {
     name: "Light of Rebuke",
@@ -262,6 +273,8 @@ export const PASSIVE_POOLS: PassivePools = {
   bard: [
     { id: "quick_with_a_tune", level: 10 },
     { id: "strengthening_presence", level: 10 },
+    { id: "never_forget", level: 20 },
+    { id: "youre_going_down", level: 20 },
   ],
   sage: [
     { id: "light_of_rebuke", level: 10 },

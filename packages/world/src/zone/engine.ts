@@ -602,6 +602,12 @@ function fall(ctx: Ctx, unit: Unit): void {
   unit.down = true;
   unit.conditions = [];
   ctx.events.push({ t: "down", id: unit.id });
+  // What everyone else holds for one going down (TraitTrigger `ally_downed`, `foe_downed`: Never Forget). A creature
+  // someone called is not an ally going down.
+  for (const other of ctx.state.units) {
+    if (other === unit || (other.side === unit.side && unit.summon)) continue;
+    react(ctx, other, other.side === unit.side ? "ally_downed" : "foe_downed", unit);
+  }
   if (spot) passSpot(ctx, unit, spot);
   passOn(ctx, unit, carried);
 }
