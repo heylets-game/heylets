@@ -346,13 +346,14 @@ export function burst(ctx: Ctx, w: Weather): void {
   });
 }
 
-/** A fight is over: whatever weather lasts only as long as one (WeatherRule `lasts`: a Depth Charge's mines) is gone with it. */
+/**
+ * A fight is over: every weather is gone with it at once, whatever rounds it had left (a rain cloud, a Stone Wall, a
+ * Depth Charge's mines that last the fight, WeatherRule `lasts`). None of it outlasts the fight it was made in.
+ */
 export function clearFightWeather(ctx: Ctx): void {
-  const list = ctx.state.weather ?? [];
-  const gone = list.filter((w) => weatherRule(w.kind).lasts === "fight");
-  if (gone.length === 0) return;
+  if (!ctx.state.weather?.length) return;
   // Quietly: the picture follows the state.
-  ctx.state.weather = list.filter((w) => !gone.includes(w));
+  ctx.state.weather = [];
 }
 
 /**

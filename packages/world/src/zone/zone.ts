@@ -987,7 +987,7 @@ function settle(ctx: Ctx): boolean {
   ctx.events.push({ t: "fight_end", outcome: won ? "victory" : lost ? "defeat" : "fled" });
   // What was called into it goes with it.
   for (const u of state.units.filter((x) => x.summon)) dismiss(ctx, u);
-  // And what was set down to last it (a Depth Charge's mines).
+  // And every weather made in it (walls, mines, rain, smoke), whatever rounds it had left.
   clearFightWeather(ctx);
   state.encounter = null;
   // Nothing it left on anyone outlasts it (bar luck): it goes from everyone who was in it, those who fled it too.
