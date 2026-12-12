@@ -1,11 +1,13 @@
 // Siren's Call (Warlock): a pool of shimmering water spreads on the aimed hex and a ghostly teal siren rises out of it
-// (a few low-poly translucent shapes: hair, torso, raised arms, a fish tail curling into the pool). She sings: slow
+// (a sculpted figure of spirit water: shaped torso under a shell-and-kelp bodice, a head with a face, flowing hair,
+// two arms with hands, one beckoning, and a fish tail curling to a fanned fin). She sings: slow
 // rings of teal light ripple out across the whole reach, teal notes drift outward on curling paths to every enemy in
 // it at once, and the song washes over them all together (one strikeAll), each with a faint glimmer at the head.
 // Then she sinks back and the pool drains away. About 2.4 s.
 import * as THREE from "three";
 import { defineSounds, type SynthKit } from "../../audio/moveSounds";
 import { noteTexture } from "../fx/noteTexture";
+import { buildSiren } from "../fx/sirenFigure";
 import { defineMove } from "./types";
 
 const TEAL = "#7fd6e8";
@@ -44,47 +46,24 @@ export const move = defineMove({
     ctx.add(pool);
     toDispose.push(pool.geometry, poolMat);
 
-    // The siren: translucent additive shapes in a group that rises from the pool.
-    const glowMat = new THREE.MeshBasicMaterial({ color: TEAL, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const hairMat = new THREE.MeshBasicMaterial({ color: "#4fb8d4", transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const coreMat = new THREE.MeshBasicMaterial({ color: PALE, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
-    toDispose.push(glowMat, hairMat, coreMat);
-    const siren = new THREE.Group();
-    const part = (geo: THREE.BufferGeometry, mat: THREE.Material) => {
-      toDispose.push(geo);
-      const m = new THREE.Mesh(geo, mat);
-      siren.add(m);
-      return m;
-    };
-    // Torso: a tapering low-poly body, from the waist (0) up to the shoulders.
-    part(new THREE.CylinderGeometry(0.2, 0.13, 0.7, 6), glowMat).position.y = 0.55;
-    // Head and a crest of flowing hair.
-    part(new THREE.SphereGeometry(0.12, 6, 5), coreMat).position.y = 1.05;
-    const hair = part(new THREE.ConeGeometry(0.26, 0.9, 5, 1, true), hairMat);
-    hair.position.set(0, 0.8, -0.1);
-    hair.rotation.x = Math.PI + 0.15;
-    // Arms raised in a V.
-    for (const s of [-1, 1]) {
-      const arm = part(new THREE.CylinderGeometry(0.035, 0.05, 0.65, 4), glowMat);
-      arm.position.set(s * 0.3, 0.98, 0);
-      arm.rotation.z = -s * 0.55;
-    }
-    // The tail: a curling tube of segments tapering down into the pool, ending in a fin.
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.2, 0), new THREE.Vector3(0.08, -0.15, 0.1), new THREE.Vector3(-0.12, -0.5, 0.25), new THREE.Vector3(0.1, -0.8, 0.2), new THREE.Vector3(0.28, -1.0, 0.05),
-    ]);
-    part(new THREE.TubeGeometry(curve, 10, 0.1, 5, false), glowMat);
-    const fin = part(new THREE.ConeGeometry(0.22, 0.4, 3), hairMat);
-    fin.position.set(0.36, -1.1, 0.0);
-    fin.rotation.z = Math.PI / 2 + 0.4;
+    // The siren: a sculpted spirit figure of seawater (fx/sirenFigure.ts), turned to face the ones she sings to.
+    const fig = buildSiren();
+    toDispose.push(fig);
+    const siren = fig.group;
+    const faceTo = ctx.targets.length ? ctx.targets.reduce((p, t) => p.add(t.chest), new THREE.Vector3()).divideScalar(ctx.targets.length) : ctx.areaCentre;
+    const yaw = Math.atan2(faceTo.x - at.x, faceTo.z - at.z);
     siren.position.copy(at);
-    siren.scale.setScalar(1.5);
+    siren.scale.setScalar(1.2);
     siren.visible = false;
     ctx.add(siren);
+    const world = (p: THREE.Vector3) => siren.localToWorld(p.clone());
 
     ctx.sound("rise", at);
     ctx.fx.ring(at, 1.2, TEAL, 0.5);
     ctx.particles.emit({ shape: { kind: "disc", at: at.clone().add(new THREE.Vector3(0, 0.08, 0)), radius: 0.9 }, texture: "droplet", burst: 14, speed: [0.8, 2], direction: new THREE.Vector3(0, 1, 0), spread: 0.5, gravity: 5, lifetime: [0.4, 0.8], size: [0.1, 0.04], color: [PALE, TEAL] });
+    // Droplets and motes drifting off her hair and the tail's fin as she sings.
+    ctx.particles.emit({ shape: { kind: "around", at: () => (siren.visible ? world(fig.hairTips[(Math.random() * fig.hairTips.length) | 0]!) : null), radius: 0.1 }, texture: "droplet", rate: 22, duration: RISE + SING, speed: [0, 0.4], gravity: 2, lifetime: [0.5, 0.9], size: [0.08, 0.03], color: [PALE, TEAL] });
+    ctx.particles.emit({ shape: { kind: "around", at: () => (siren.visible ? world(fig.tailTip) : null), radius: 0.25 }, texture: "sparkle", rate: 18, duration: RISE + SING, rise: 0.5, lifetime: [0.6, 1], size: [0.14, 0.03], color: [PALE, TEAL] });
     ctx.particles.emit({ shape: { kind: "disc", at: at.clone().add(new THREE.Vector3(0, 0.1, 0)), radius: 1 }, texture: "sparkle", rate: 24, duration: RISE + SING, rise: 0.8, lifetime: [0.6, 1], size: [0.16, 0.03], color: [PALE, TEAL] });
 
     // She sings: rings out across the whole reach, notes to every enemy.
@@ -115,7 +94,12 @@ export const move = defineMove({
 
     // She sinks back, the pool drains.
     const SINK_AT = RISE + SING;
-    ctx.after(SINK_AT, () => ctx.sound("sink", at));
+    ctx.after(SINK_AT, () => {
+      ctx.sound("sink", at);
+      // She dissolves into spray and foam.
+      ctx.particles.emit({ shape: { kind: "around", at: () => mid.clone().add(new THREE.Vector3(0, 0.6, 0)), radius: 0.7 }, texture: "droplet", burst: 26, speed: [0.5, 2], direction: new THREE.Vector3(0, 1, 0), spread: 0.9, gravity: 5, lifetime: [0.4, 0.9], size: [0.12, 0.04], color: [PALE, TEAL] });
+      ctx.particles.emit({ shape: { kind: "around", at: () => mid.clone().add(new THREE.Vector3(0, 0.4, 0)), radius: 0.8 }, texture: "glow", burst: 8, rise: 0.4, lifetime: [0.5, 0.9], size: [0.4, 0.9], color: [PALE, TEAL], opacity: [0.5, 0] });
+    });
 
     ctx.every((_dt, age) => {
       const spread = Math.min(1, age / 0.35);
@@ -123,19 +107,16 @@ export const move = defineMove({
       pool.scale.setScalar(Math.max(0.01, (1.4 * (1 - (1 - spread) ** 2)) * (1 - drain * 0.7)));
       poolMat.uniforms.uT!.value = age;
       poolMat.uniforms.uFade!.value = spread * (1 - drain);
-      // Rise and sink.
+      // Rise out of the pool in a swirl, sink back and dissolve.
       const up = Math.min(1, Math.max(0, (age - 0.15) / RISE));
       const down = Math.min(1, Math.max(0, (age - SINK_AT) / SINK));
       const h = (up * up * (3 - 2 * up)) * (1 - down * down);
       siren.visible = h > 0.01;
-      siren.position.y = at.y + 0.1 - (1 - h) * 1.8 + 1.3 * h;
-      siren.scale.setScalar(Math.max(0.01, 1.5 * Math.min(1, h * 2)));
-      siren.rotation.y = Math.sin(age * 1.5) * 0.3;
-      const sway = Math.sin(age * 3) * 0.06;
-      hair.rotation.z = sway * 2;
-      fin.position.x = 0.36 + sway;
-      const pulse = age > RISE && age < SINK_AT ? 0.45 + 0.15 * Math.sin(age * 9) : 0.35;
-      glowMat.opacity = pulse * (0.4 + 0.6 * h);
+      siren.position.y = at.y - 0.1 - (1 - h) * 2.2 + 2 * h;
+      siren.scale.setScalar(1.2 * (0.6 + 0.4 * Math.min(1, h * 1.5)) * (1 + down * 0.15));
+      siren.rotation.y = yaw + (1 - up) * 2.6 + Math.sin(age * 1.5) * 0.12;
+      const song = age > RISE && age < SINK_AT ? Math.min(1, (age - RISE) / 0.3) : 0;
+      fig.update(age, song, Math.min(1, h * 1.6) * (1 - down * 0.6));
       return age < SINK_AT + SINK + 0.9;
     });
     return () => {
