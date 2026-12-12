@@ -9,10 +9,15 @@ import { SMOKE_FUMES, fireField, fumes, gooMaterial, poisonFumes, poisonMaterial
 import { posKey, type HexPos } from "@heylets/core";
 import { SURFACE_INFO, WEATHER_INFO, tileAt, type Biome, type SurfaceKind, type WeatherKind, type WorldMap } from "@heylets/world";
 import { OUTLINE } from "./figures";
+import { buildSiren, type SirenFigure } from "./fx/sirenFigure";
 import { inkLine } from "./fancy";
 import { setSqualls } from "./wind";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths } from "./cracks";
 import { hexToWorld, tileTop, type WorldRenderer } from "./WorldRenderer";
+
+/** Where Siren's Call's cast (moves/sirens_call.ts) leaves her: her waist this high above the hex, at this scale. */
+const SIREN_WAIST = 1.9;
+const SIREN_SCALE = 1.2;
 
 /**
  * A compass rose, drawn once: an inked ring with a tick for each point, four long points and four short ones between,
@@ -231,7 +236,7 @@ export class TacticsLayer {
   /** Cracked ground (an Earthquake's), trembling until it heaves (see cracked). */
   private quakes: THREE.Group[] = [];
   /** Each siren's image (Siren's Call): the figure, bobbing and swaying, and the rings of her song spreading out (see siren). */
-  private sirens: { body: THREE.Group; rings: THREE.Mesh[]; phase: number }[] = [];
+  private sirens: { body: THREE.Group; fig: SirenFigure; rings: THREE.Mesh[]; phase: number; last: number }[] = [];
   /** Each Destiny's mark: a star turning slowly over its hex, bobbing, in a column of pale light (see fated). */
   private fates: THREE.Group[] = [];
   /** Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). */
@@ -1080,43 +1085,21 @@ export class TacticsLayer {
   }
 
   /**
-   * A siren's image on each hex (Siren's Call): a ghostly mer-figure of light, her tail curled on the ground under her,
-   * arms spread and head thrown back in song, her long hair streaming. She glows through whatever is behind her, bobs
-   * and sways, and rings of her song spread out from her and fade (tickSky).
+   * A siren's image on each hex (Siren's Call): the same sculpted spirit-water figure the cast raises (fx/sirenFigure.ts),
+   * standing at the cast's own height and scale so the cast leads straight into her, singing, her tail hanging to the
+   * ground. She bobs and sways, and rings of her song spread out from her and fade (tickSky).
    */
   private siren(hexes: HexPos[], color: string): THREE.Group {
     const group = new THREE.Group();
-    const glow = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
-    const pale = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).offsetHSL(0, -0.2, 0.2), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
-    const ball = new THREE.SphereGeometry(1, 10, 8);
-    const put = (into: THREE.Object3D, mat: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, rz = 0) => {
-      const m = new THREE.Mesh(ball, mat);
-      m.position.set(x, y, z);
-      m.scale.set(sx, sy, sz);
-      m.rotation.set(rx, 0, rz);
-      m.renderOrder = 3;
-      into.add(m);
-    };
     for (const p of hexes) {
       const { x, z } = hexToWorld(p);
       const y = this.top(p);
-      const body = new THREE.Group();
-      body.position.set(x, y, z);
-      // About as tall as a hero.
-      body.scale.setScalar(1.6);
-      // Her tail: a curl round on the ground, tapering, ending in a fin.
-      for (let i = 0; i < 9; i++) {
-        const k = i / 8;
-        const a = -0.6 + k * 3.6;
-        const r = 0.12 + k * 0.16;
-        put(body, glow, Math.sin(a) * r, 0.1 + (1 - k) * 0.25, Math.cos(a) * r * 0.8, 0.13 - k * 0.08, 0.13 - k * 0.08, 0.13 - k * 0.08);
-      }
-      for (const side of [-1, 1]) put(body, pale, -0.42 + side * 0.08, 0.06, 0.1, 0.12, 0.02, 0.07, 0, side * 0.6);
-      // Her body rising out of it, her head thrown back, and her arms spread.
-      put(body, glow, 0, 0.62, 0, 0.12, 0.26, 0.09);
-      put(body, pale, 0, 0.98, -0.03, 0.09, 0.1, 0.09);
-      for (let i = 0; i < 5; i++) put(body, glow, (i - 2) * 0.035, 0.9 - i * 0.02, -0.12 - i * 0.03, 0.03, 0.2, 0.03, 0.5, (i - 2) * 0.12);
-      for (const side of [-1, 1]) put(body, glow, side * 0.2, 0.86, 0.02, 0.03, 0.17, 0.03, 0, side * -0.9);
+      const fig = buildSiren();
+      const body = fig.group;
+      // As the cast leaves her: waist 1.9 above the ground, scale 1.2, so her tail just reaches it.
+      body.position.set(x, y + SIREN_WAIST, z);
+      body.scale.setScalar(SIREN_SCALE);
+      body.userData.y = body.position.y;
       group.add(body);
       // The rings of her song, spreading out over the ground.
       const rings: THREE.Mesh[] = [];
@@ -1129,7 +1112,7 @@ export class TacticsLayer {
         group.add(ring);
         rings.push(ring);
       }
-      this.sirens.push({ body, rings, phase: Math.random() * Math.PI * 2 });
+      this.sirens.push({ body, fig, rings, phase: Math.random() * Math.PI * 2, last: -1 });
     }
     return group;
   }
@@ -1307,7 +1290,12 @@ export class TacticsLayer {
     for (const s of this.sirens) {
       s.body.rotation.y = Math.sin(clock * 0.6 + s.phase) * 0.4;
       s.body.rotation.z = Math.sin(clock * 1.1 + s.phase) * 0.05;
-      s.body.position.y = (s.body.userData.y ??= s.body.position.y) + 0.06 + Math.sin(clock * 1.4 + s.phase) * 0.05;
+      s.body.position.y = (s.body.userData.y as number) + Math.sin(clock * 1.4 + s.phase) * 0.05;
+      // Her figure's own swaying, singing: redrawn about 30 times a second, since she stays up for rounds.
+      if (clock - s.last > 1 / 30 || clock < s.last) {
+        s.last = clock;
+        s.fig.update(clock + s.phase, 1, 1);
+      }
       for (const ring of s.rings) {
         const k = (clock * 0.45 + (ring.userData.offset as number)) % 1;
         // Out to the 3 hexes round her it reaches (a hex's middle is SQRT3 from the next).
