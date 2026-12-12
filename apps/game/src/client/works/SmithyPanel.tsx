@@ -96,15 +96,17 @@ export function RarityOdds({ odds }: { odds: Partial<Record<Rarity, number>> }) 
 /**
  * A bar per stat: its label, a bar for its share of the points, the share as a percentage and, when `points` is given
  * (the points the piece carries in all), roughly how many of them that comes to. Any list of stat shares will do.
+ * A bar's fill is its share of all the points (a full track is `max`, 1 by default); pass a smaller `max` to zoom in.
+ * Any stat that can roll at all keeps a sliver showing.
  */
-export function StatBars({ spread, points }: { spread: { stat: StatKey; share: number }[]; points?: number }) {
-  const top = Math.max(...spread.map((s) => s.share), 0.01);
+export function StatBars({ spread, points, max = 1 }: { spread: { stat: StatKey; share: number }[]; points?: number; max?: number }) {
+  const fill = (share: number) => (share > 0 ? Math.max(Math.min(share / max, 1) * 100, 3) : 0);
   return (
     <ul className="stat-bars">
       {spread.map(({ stat, share }) => (
         <li key={stat}>
           <span className="stat-bar-name">{STAT_LABEL[stat]}</span>
-          <span className="stat-bar-track" role="img" aria-label={`${STAT_LABEL[stat]} ${Math.round(share * 100)}%`}><i style={{ width: `${(share / top) * 100}%` }} /></span>
+          <span className="stat-bar-track" role="img" aria-label={`${STAT_LABEL[stat]} ${Math.round(share * 100)}%`}><i style={{ width: `${fill(share)}%` }} /></span>
           <strong className="stat-bar-pct">{Math.round(share * 100)}%</strong>
           {points !== undefined && <small className="stat-bar-pts muted">≈ {Math.round(share * points * 10) / 10}</small>}
         </li>
