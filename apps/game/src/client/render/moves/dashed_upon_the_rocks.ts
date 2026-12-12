@@ -1,7 +1,8 @@
 // Dashed Upon the Rocks (Warlock): a green-blue wave rises under the enemy, catches them up and hurls them away from
 // the Warlock, then jagged grey rocks burst up out of the ground where they land with spray and flying stone chips.
-// The rules choose the way (an aimed push) but the move cannot see the destination, so the wave runs straight away
-// from the caster, as far as the push goes (two hexes, one on a save). On a save the wave is small and the rocks only
+// The rules choose the way (an aimed push) and tell the move where the target ended (`target.shove`), so the wave runs
+// that way to that hex (two hexes, one on a save); with no word of it (the dev toolbox) it runs straight away from
+// the caster as far as the push goes. On a save the wave is small and the rocks only
 // stir. Struck together as it crashes down.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
@@ -27,11 +28,13 @@ export const move = defineMove({
     const start = (target?.ground ?? ctx.aimedGround ?? ctx.areaCentre).clone();
     const aimedHex = ctx.aimed ?? target?.hex ?? ctx.caster.hex;
     const step = ctx.hexPoint({ q: aimedHex.q + 1, r: aimedHex.r }).distanceTo(ctx.hexPoint(aimedHex)) || 1.7;
-    const dir = start.clone().sub(ctx.caster.ground).setY(0);
+    // The way the rules sent them and where they ended (the fight's own say of it); else straight away from the caster, as far as the push goes.
+    const shove = target?.shove?.to ? target.shove : null;
+    const dir = (shove ? shove.dir.clone() : start.clone().sub(ctx.caster.ground).setY(0));
     if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0);
     dir.normalize();
     const scale = faint ? 0.6 : 1;
-    const dest = start.clone().addScaledVector(dir, step * (faint ? 1 : 2));
+    const dest = shove ? shove.pathGround[shove.pathGround.length - 1]!.clone() : start.clone().addScaledVector(dir, step * (faint ? 1 : 2));
     const yaw = Math.atan2(dir.x, dir.z);
     const up = new THREE.Vector3(0, 1, 0);
 

@@ -1,6 +1,7 @@
 // Motes of Light: one warm golden orb for each mote left slowly orbits the bearer's chest, each trailing a soft glow and
 // shedding a tiny sparkle now and then. update(stacks) takes one away as it is spent: it darts up in a small golden
-// flash. (The look is told only how many are left, not what was struck, so it cannot fly the mote into the enemy.)
+// flash, and flies on to the enemy it was spent on: the look hears the bearer's blow (a `hit` by the bearer, ctx.onEvent)
+// and sends a bolt of light from where the mote left to each enemy struck, whichever of the two is shown first.
 
 import * as THREE from "three";
 import { defineLookSounds } from "../../audio/moveSounds";
@@ -35,11 +36,28 @@ export const look = defineLook({
       });
       orbs.push({ mesh, trail });
     };
+    // The mote spent, and the enemies the blow it was spent on struck, whichever is shown first: it flies from the one to the others.
+    let clock = 0;
+    let spent: { from: THREE.Vector3; at: number } | null = null;
+    let struck: { id: string; at: number }[] = [];
+    const WINDOW = 1.5;
+    const fly = (from: THREE.Vector3, id: string) => {
+      const to = ctx.renderer.unitAnchors(id)?.core;
+      if (to) ctx.fx.launch("bolt", from, to.clone(), GOLD, () => ctx.fx.flash(to.clone(), GOLD, 0.8));
+    };
+    ctx.onEvent((ev) => {
+      if (ev.t !== "hit" || ev.actor !== ctx.unitId || ev.target === ctx.unitId || ev.splash) return;
+      if (spent && clock - spent.at < WINDOW) fly(spent.from, ev.target);
+      else struck = [...struck.filter((s) => clock - s.at < WINDOW), { id: ev.target, at: clock }];
+    });
     const drop = () => {
       const o = orbs.pop();
       if (!o) return;
       o.trail.stop();
       o.mesh.getWorldPosition(world);
+      spent = { from: world.clone(), at: clock };
+      for (const s of struck) if (clock - s.at < WINDOW) fly(world.clone(), s.id);
+      struck = [];
       // The spent mote leaves in a small golden flash.
       ctx.particles.emit({ shape: { kind: "point", at: world.clone() }, texture: "sparkle", burst: 8, speed: [0.5, 1.6], spread: Math.PI, gravity: -0.4, drag: 1, lifetime: [0.3, 0.6], size: [h * 0.1, 0], color: [WHITE, GOLD, AMBER] });
       ctx.particles.emit({ shape: { kind: "point", at: world.clone() }, texture: "glow", burst: 1, speed: 0, lifetime: 0.25, size: [h * 0.1, h * 0.3], color: GOLD, opacity: [0.9, 0] });
@@ -49,6 +67,7 @@ export const look = defineLook({
 
     for (let i = 0; i < ctx.stacks; i++) add();
     ctx.every((_dt, age) => {
+      clock = age;
       const an = ctx.anchors();
       if (!an) return;
       const n = orbs.length;

@@ -462,6 +462,10 @@ export class SpellFx {
   private stop: () => void;
   /** Where the camera is, so a streak of light can be turned to face it. */
   private eye = new THREE.Vector3(0, 20, 20);
+  /** Where the camera is now (as of the last frame): one object, refilled each frame, so copy what you keep. For turning a flat thing to face the viewer. */
+  get camera(): THREE.Vector3 {
+    return this.eye;
+  }
   /** Seconds of effects run, for flickering a meteor's flame. */
   private clock = 0;
   /**

@@ -4,11 +4,11 @@
 
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
-import type { ZoneEvent } from "@heylets/world";
+import { SUMMONS, spanAt, type ZoneEvent } from "@heylets/world";
 import type { WorldAnchors } from "../render/fx/anchors";
 import type { MoveInput } from "../render/fx/movePlayer";
 import type { Strikes } from "../render/fx/strikes";
-import type { MoveOutcome, MoveTarget } from "../render/moves/types";
+import type { MoveGround, MoveOutcome, MoveShove, MoveSummon, MoveTarget } from "../render/moves/types";
 import type { WorldRenderer } from "../render/WorldRenderer";
 
 /** How an ability fared against one unit. */
@@ -48,6 +48,50 @@ export function resultsOf(events: readonly ZoneEvent[], i: number, what: string,
   return out;
 }
 
+/** How the ability forced one unit along (a `shoved` event's say of where). */
+export interface UseShove {
+  from: HexPos;
+  to: HexPos | null;
+  path?: readonly HexPos[];
+  pulled?: boolean;
+  flung?: boolean;
+}
+
+/** Each unit the ability used at `events[i]` forced along: the first `shoved` event on each that follows it, up to the next thing anyone sets out to do. */
+export function shovesFrom(events: readonly ZoneEvent[], i: number, ends: ReadonlySet<ZoneEvent["t"]>): Map<string, UseShove> {
+  const out = new Map<string, UseShove>();
+  for (let k = i + 1; k < events.length; k++) {
+    const e = events[k];
+    if (ends.has(e.t) && e.t !== "shoved") break;
+    if (e.t === "shoved" && !out.has(e.target)) out.set(e.target, { from: e.from, to: e.to, ...(e.path ? { path: e.path } : {}), ...(e.pulled ? { pulled: true } : {}), ...(e.flung ? { flung: true } : {}) });
+  }
+  return out;
+}
+
+/** A creature the ability called: its unit id, its kind and the hex it came up on (the `summoned` event's). */
+export interface UseSummon {
+  id: string;
+  kind: string;
+  at: HexPos;
+}
+
+/** The creatures the ability used at `events[i]` by `by` called: the `summoned` events that follow it, up to the next thing anyone sets out to do. */
+export function summonsFrom(events: readonly ZoneEvent[], i: number, by: string, ends: ReadonlySet<ZoneEvent["t"]>, kindOf: (id: string, nth: number) => string | undefined): UseSummon[] {
+  const out: UseSummon[] = [];
+  for (let k = i + 1; k < events.length; k++) {
+    const e = events[k];
+    if (ends.has(e.t) && e.t !== "shoved") break;
+    if (e.t === "summoned" && e.by === by) out.push({ id: e.id, kind: kindOf(e.id, out.length) ?? "", at: e.at });
+  }
+  return out;
+}
+
+/** What `groundAt` says of these hexes now, kept as it is (the picture moves on; the move plays on what it was when used); other hexes are asked live. */
+function frozenGround(groundAt: (hex: HexPos) => MoveGround, hexes: readonly HexPos[]): (hex: HexPos) => MoveGround {
+  const kept = new Map(hexes.map((h) => [`${h.q},${h.r}`, groundAt(h)] as const));
+  return (hex) => kept.get(`${hex.q},${hex.r}`) ?? groundAt(hex);
+}
+
 /** Everything `prepare` needs, from the units as they stood when the ability was used. */
 export function moveInputFor(o: {
   renderer: WorldRenderer;
@@ -61,7 +105,17 @@ export function moveInputFor(o: {
   covered: readonly HexPos[];
   aimed: HexPos | null;
   picked: readonly HexPos[];
+  /** The creatures it called, where they landed (see summonsFrom). */
+  summons?: readonly UseSummon[];
+  /** How it forced each unit along, by unit id (see shovesFrom). */
+  shoves?: ReadonlyMap<string, UseShove>;
+  /** The ground on a hex (its tile and what lies on it) now: read for every covered hex as the move is made, so later changes do not reach it. */
+  groundAt?: (hex: HexPos) => MoveGround;
   holds: (unitId: string, condition: string) => boolean;
+  /** The points of shield a unit has now on the picture on screen. */
+  shield?: (unitId: string) => number;
+  /** Whether the fight's later events reach the move (false for the dev toolbox). Default true. */
+  told?: boolean;
   strikes?: Strikes;
 }): MoveInput {
   const { renderer, point } = o;
@@ -75,6 +129,17 @@ export function moveInputFor(o: {
     let held: WorldAnchors | undefined;
     return () => (held = renderer.unitAnchors(id, held) ?? undefined) ?? null;
   };
+  const shoveOf = (id: string): MoveShove | null => {
+    const s = o.shoves?.get(id);
+    if (!s) return null;
+    const path = s.path ?? (s.to ? [s.to] : []);
+    const fromGround = point(s.from, 0.05);
+    const pathGround = path.map((h) => point(h, 0.05));
+    const end = pathGround[pathGround.length - 1];
+    const dir = end ? end.clone().sub(fromGround).setY(0) : new THREE.Vector3();
+    if (dir.lengthSq() > 1e-6) dir.normalize();
+    return { from: s.from, to: s.to, path, pulled: !!s.pulled, flung: !!s.flung, fromGround, pathGround, dir };
+  };
   const target = (u: MoveUnit, r: UseResult): MoveTarget => ({
     id: u.id,
     name: u.name,
@@ -86,10 +151,16 @@ export function moveInputFor(o: {
     crit: r.crit,
     damage: r.damage,
     healed: r.healed,
+    shove: shoveOf(u.id),
     follow: () => renderer.unitAnchors(u.id)?.core.clone() ?? null,
     feet: () => renderer.unitFeet(u.id),
     head: () => renderer.unitAnchors(u.id)?.head.clone() ?? null,
     anchors: anchorsOf(u.id),
+  });
+  const summons: MoveSummon[] = (o.summons ?? []).map((s) => {
+    // A big creature fills several hexes about its anchor (SummonDef `size`).
+    const hexes = spanAt(s.at, SUMMONS[s.kind]?.size ?? 1);
+    return { id: s.id, kind: s.kind, hex: s.at, hexes, ground: hexes.map((h) => point(h, 0.05)) };
   });
   return {
     id: o.ability.id,
@@ -109,8 +180,12 @@ export function moveInputFor(o: {
     aimed: o.aimed,
     picked: o.picked,
     covered: o.covered,
+    summons,
     hexPoint: point,
+    ...(o.groundAt ? { groundAt: frozenGround(o.groundAt, [...o.covered, ...o.picked, ...(o.aimed ? [o.aimed] : [])]) } : {}),
     holds: o.holds,
+    ...(o.shield ? { shield: o.shield } : {}),
+    ...(o.told === false ? { told: false } : {}),
     ...(o.strikes ? { strikes: o.strikes } : {}),
   };
 }

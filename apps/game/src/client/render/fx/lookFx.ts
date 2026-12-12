@@ -5,6 +5,7 @@
 // (fx/anchors.ts) refreshed every frame for the look to place itself by.
 
 import * as THREE from "three";
+import type { ZoneEvent } from "@heylets/world";
 import { audio } from "../../audio/engine";
 import { hasLookCue, lookFor } from "../conditions";
 import type { LookCtx, LookHandle } from "../conditions/types";
@@ -18,6 +19,8 @@ export interface LookUnit {
   id: string;
   /** Alive and on the map: a dead one carries no looks. */
   alive: boolean;
+  /** The points of shield it has left (0 if none). */
+  shield?: number;
   conditions: readonly { kind: string; stacks: number; rounds: number }[];
 }
 
@@ -30,6 +33,7 @@ interface Live {
   handle: LookHandle | void;
   emitters: Emitter[];
   frames: ((dt: number, age: number) => void)[];
+  listeners: ((ev: ZoneEvent) => boolean | void)[];
   age: number;
   /** Its figure's anchors in the world, refreshed every frame (null while it is not on the map). */
   anchors: WorldAnchors | null;
@@ -39,6 +43,8 @@ export class ConditionLooks {
   private lives = new Map<string, Live>();
   /** Looks put on by hand (the dev toolbox): the picture does not take them off. */
   private forced = new Set<string>();
+  /** The shield each unit shown has left, as of the last `sync`. */
+  private shields = new Map<string, number>();
   private group = new THREE.Group();
   private stopTicker: () => void;
 
@@ -77,8 +83,17 @@ export class ConditionLooks {
     return [...this.lives.values()].map((l) => ({ unit: l.unit, kind: l.kind }));
   }
 
+  /** Tell every look of a fight event, as it is shown (LookCtx.onEvent). */
+  deliver(ev: ZoneEvent) {
+    for (const live of [...this.lives.values()]) {
+      if (live.listeners.length === 0) continue;
+      live.listeners = live.listeners.filter((fn) => this.guard(() => fn(ev)) !== false);
+    }
+  }
+
   /** Make the looks match what the picture shows. */
   sync(units: readonly LookUnit[]) {
+    this.shields = new Map(units.map((u) => [u.id, u.shield ?? 0]));
     const wanted = new Map<string, { unit: LookUnit; kind: string; stacks: number; rounds: number }>();
     for (const unit of units) {
       if (!unit.alive) continue;
@@ -115,7 +130,7 @@ export class ConditionLooks {
     const { renderer } = this;
     const group = new THREE.Group();
     this.group.add(group);
-    const live: Live = { unit, kind, stacks, rounds, group, handle: undefined, emitters: [], frames: [], age: 0, anchors: renderer.unitAnchors(unit) };
+    const live: Live = { unit, kind, stacks, rounds, group, handle: undefined, emitters: [], frames: [], listeners: [], age: 0, anchors: renderer.unitAnchors(unit) };
     this.lives.set(key, live);
     if (live.anchors) group.position.copy(live.anchors.feet);
     const anchors = () => live.anchors;
@@ -139,12 +154,15 @@ export class ConditionLooks {
       head,
       body,
       height: () => live.anchors?.height ?? 1.4,
+      camera: () => this.fx.camera,
+      shield: () => this.shields.get(unit) ?? 0,
       emit: (options: EmitterOptions) => {
         const e = this.particles.emit({ follow: () => live.anchors?.core ?? null, ...options });
         live.emitters.push(e);
         return e;
       },
       every: (fn) => live.frames.push(fn),
+      onEvent: (fn) => void live.listeners.push(fn),
       sound: (cue, o) => {
         if (import.meta.env.DEV && !hasLookCue(kind, cue)) console.warn(`[conditions] ${kind} plays "${cue}" but declares no such cue in its sounds`);
         const f = live.anchors?.feet;

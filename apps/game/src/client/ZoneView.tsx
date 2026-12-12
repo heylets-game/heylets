@@ -48,6 +48,8 @@ import {
   boardingHexes,
   ENEMY_ABILITIES,
   effectOf,
+  SUMMON_CALLS,
+  summonSpots,
   spreadOf,
   CONSTELLATION,
   weatherRule,
@@ -217,7 +219,7 @@ import { MovePlayer, type MoveRun } from "./render/fx/movePlayer";
 import { ConditionLooks } from "./render/fx/lookFx";
 import { detonationFor, moveFor } from "./render/moves";
 import type { MoveDef } from "./render/moves/types";
-import { moveInputFor, resultsOf } from "./zone/moveInput";
+import { moveInputFor, resultsOf, shovesFrom, summonsFrom } from "./zone/moveInput";
 import { setFxDev, type FxDevHandle } from "./zone/fxDev";
 import { Strikes } from "./render/fx/strikes";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
@@ -1047,6 +1049,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (!marching[i] && marchEnd > at) at = marchEnd;
       // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going.
       if (!marching[i]) arrive([...involved(ev), acting]);
+      // Whatever a move or a condition's look is listening for (ctx.onEvent) is told as this is shown.
+      later(() => {
+        movers.current?.deliver(ev);
+        looks.current?.deliver(ev);
+      });
       /** Run once the picture has caught up with this event (see the end of the loop). */
       let afterShown: (() => void) | null = null;
       /** A shot of this event's that the view has drawn back to frame (shotFrom): let go once it is all seen. */
@@ -1262,6 +1269,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const moveDef = !foeMove && !thrown && !ev.tossed && ev.what !== "join" && !ev.what.startsWith("drink:") && user && ABILITIES[ev.what] && movers.current && renderer.current ? moveFor(ev.what) : undefined;
         if (moveDef && user && movers.current) {
           const results = resultsOf(events, i, ev.what, CAUSES);
+          const call = effectOf(tacticOf(ev.what), "callAlly")?.call;
           const run = movers.current.prepare(
             moveDef,
             moveInputFor({
@@ -1274,6 +1282,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               covered,
               aimed: ev.at ?? null,
               picked: ev.hexes ?? (ev.at ? [ev.at] : []),
+              shoves: shovesFrom(events, i, CAUSES),
+              groundAt: (h) => ({ biome: tileAt(next.map, h)?.biome ?? "", surface: draft.surfaces[posKey(h)]?.kind ?? null }),
+              summons: summonsFrom(events, i, ev.id, CAUSES, (id, nth) => next.units.find((u) => u.id === id)?.kind ?? (call ? SUMMON_CALLS[call][nth] : undefined)),
+              shield: (uid) => shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0,
               holds: (id, kind) => !!shownNow.current?.units.find((u) => u.id === id && u.hp > 0)?.conditions.some((c) => c.kind === kind),
             }),
           );
@@ -2510,7 +2522,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const fighting = !!act && !!enc?.order.includes(act.id);
   // Each condition's look (render/conditions) on whoever carries it in the picture on screen, for as long as the fight lasts.
   useEffect(() => {
-    looks.current?.sync(!fighting || !picture ? [] : picture.units.map((u) => ({ id: u.id, alive: u.hp > 0 && !u.down, conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })) })));
+    looks.current?.sync(!fighting || !picture ? [] : picture.units.map((u) => ({ id: u.id, alive: u.hp > 0 && !u.down, shield: u.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0, conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })) })));
   }, [picture, fighting]);
   // The rest of the group who walk with the one being played: only out of a fight, and only those up and out of one.
   const followers = !act || fighting ? [] : mine.filter((u) => u.id !== act.id && group.includes(u.id) && !u.down && !enc?.order.includes(u.id));
@@ -2682,10 +2694,15 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         covered = at ? [at] : [];
       }
       const ability = ABILITIES[id];
+      // A summon: the creatures it would call, on the hexes they would take (what the fight's own events tell it).
+      const call = effectOf(tacticOf(id), "callAlly")?.call;
+      const spots = call && at ? summonSpots(z, user, call, at) : null;
+      const summons = call && spots ? spots.map((hex, n) => ({ id: `dev${n}`, kind: SUMMON_CALLS[call][n] ?? "", at: hex })) : [];
       const wanted = (u: { side: string }) => (ability?.heal ? u.side === user.side : u.side !== user.side);
       const reached = z.units.filter((u) => u.hp > 0 && u.id !== user.id && wanted(u) && [...covered, ...(at ? [at] : [])].some((p) => p.q === u.pos.q && p.r === u.pos.r));
       const results = new Map(reached.map((u) => [u.id, { outcome: ability?.heal ? ("healed" as const) : ("hit" as const), crit: false, damage: 0, healed: 0 }]));
       const name = ability?.name ?? id;
+      const startedAt = performance.now();
       const run = mover.prepare(
         def,
         moveInputFor({
@@ -2698,6 +2715,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           covered,
           aimed: at ?? null,
           picked: at ? [at] : [],
+          groundAt: (h) => ({ biome: tileAt(z.map, h)?.biome ?? "", surface: (shownNow.current?.surfaces ?? z.surfaces)[posKey(h)]?.kind ?? null }),
+          summons,
+          told: false,
+          // (No shield is really laid here: the toolbox shows one for five seconds, then breaks it.)
+          shield: (uid) => (uid === (reached[0] ?? user).id && performance.now() - startedAt < 5000 ? 1 : 0),
           holds: (uid, kind) => !!shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.some((c) => c.kind === kind),
           strikes: new Strikes(),
         }),

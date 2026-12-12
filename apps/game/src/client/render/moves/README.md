@@ -123,6 +123,28 @@ play(ctx) {
 }
 ```
 
+`ctx.lasting` hands `build`'s cleanup `ended`: true when `until` went false (the condition ran out, the shield broke), false
+when it was cut short (the unit died, the fight ended): let a shield crack where a timed look would thaw. For a shield
+use `ctx.whileShielded(who, build)`, which lasts until `ctx.shield(who)` is 0 (the shield points the picture shows).
+
+### What else a move is told
+
+Beyond the caster, targets and area, read the following from `ctx` instead of guessing it:
+
+- `ctx.summons` / `ctx.summonArea`: the creatures a summon called, each with its hex, every hex it fills and their ground.
+  A summon is cast round the user, so `covered` is only their own hex: use these for where the creature rises.
+- `target.shove`: how the ability forced that target along (`from`, `to`, `path`, `dir`, `pulled`, `flung`), null if it did
+  not or the toolbox plays it (then fall back to a straight line from the caster).
+- `ctx.ground` (one per covered hex) and `ctx.groundAt(hex)`: the tile's `biome` and the `surface` on it (`water`, `ice`,
+  `fire`...), as the picture showed them when it was used. Frost only the hexes with `surface === "water"`.
+- `ctx.camera()`: where the camera is, to turn a flat shape to face the viewer rather than a unit.
+- `ctx.onEvent(fn, until?)`: hear the fight's later events as they are shown (a mark claimed turns after, a ricochet, a
+  regeneration tick, who laughed). `fn` gets every `ZoneEvent` and returns `false` to stop; it stops by itself when `until`
+  goes false or the fight ends. It also gets what was shown since the move was made ready, so an event shown before the move
+  began is not lost. By then the move's own run may be over, so draw with `ctx.fx` and `ctx.particles` and not `ctx.add` or
+  `ctx.after`. `ctx.told` is false where no events come (the dev toolbox): show a stand-in then.
+- A condition look has the same `onEvent`, `shield()` and `camera()` on its `LookCtx`.
+
 ## The particle system (`render/fx/particles.ts`)
 
 `ctx.particles.emit(options)` starts an emitter and returns `{ stop(), dispose(), burst(n), setRate(n), stopped }`.

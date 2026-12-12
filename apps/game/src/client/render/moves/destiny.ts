@@ -1,6 +1,8 @@
 // Destiny (Sage): a thread of starlight draws up from the Sage, a falling star streaks onto the marked hex and burns a
 // constellation sigil (a ring with an X at its heart) over the whole hex; sparkles settle and motes rise off it. The
 // star that then hangs over the hex while the mark lasts is the weather's own look (TacticsLayer), which this leads into.
+// When an ally walks onto the mark and is made Destined (a `condition` event, heard through ctx.onEvent), the star over
+// the hex bursts and a streak of starlight flies to them and settles round them.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
@@ -115,6 +117,29 @@ export const move = defineMove({
         mat.dispose();
         return false;
       });
+    });
+
+    // 4. The mark is claimed, turns after the cast (the mark lasts a round or so, so it is heard until two rounds have passed):
+    // the starlight over the hex leaps to whoever walked onto it. What is drawn belongs to the effects, as this move's run is over by then.
+    let rounds = 0;
+    ctx.onEvent((ev) => {
+      if (ev.t === "round" && ++rounds > 2) return false;
+      if (ev.t !== "condition" || ev.kind !== "destined" || ev.spent) return;
+      const a = ctx.renderer.unitAnchors(ev.target);
+      const mark = ground.clone().add(new THREE.Vector3(0, 0.3, 0));
+      ctx.fx.flash(mark.clone().add(new THREE.Vector3(0, 0.8, 0)), WHITE, 1.4);
+      ctx.fx.ring(ground, 1.4, VIOLET, 0.5);
+      ctx.particles.emit({ shape: { kind: "point", at: mark.clone() }, texture: "streak", burst: 12, speed: [2, 4.5], spread: Math.PI, gravity: 2, lifetime: [0.3, 0.6], size: [0.2, 0.02], color: [WHITE, VIOLET] });
+      if (!a) return false;
+      const to = a.core.clone();
+      ctx.fx.launch("bolt", mark.clone().add(new THREE.Vector3(0, 1.2, 0)), to, VIOLET, () => {
+        const now = ctx.renderer.unitAnchors(ev.target);
+        const at = now ? now.core.clone() : to;
+        ctx.fx.flash(at.clone(), GOLD, 1.3);
+        ctx.fx.ring(now ? now.feet.clone() : ground, 1.1, GOLD, 0.5);
+        ctx.particles.emit({ shape: { kind: "body", feet: (now ?? a).feet.clone(), height: Math.max(1, (now ?? a).height), radius: 0.4 }, texture: "sparkle", burst: 18, speed: [0.4, 1.4], spread: Math.PI, gravity: -0.4, drag: 1, lifetime: [0.5, 1], size: [0.2, 0.03], color: [WHITE, GOLD, VIOLET], follow: () => ctx.renderer.unitFeet(ev.target) });
+      });
+      return false;
     });
     return () => {
       star.geometry.dispose();

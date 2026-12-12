@@ -1,8 +1,8 @@
 // Tomfoolery (Bard): clowning. A flourish and a puff of jester-coloured confetti, a flurry of silly notes looping in a
 // playful arc to the enemy; over it a burst of confetti and streamers, a cartoon wobble ring and dizzy stars round its
 // head. If it fails and falls Prone, a pratfall puff of dust; then a bubbling of bright notes and sparkles rises over
-// the whole 2-hex ring of heroes round it who laugh (they are not told to the move, so the whole area is lit at once).
-// About a second and a half.
+// each hero who laughs, as the fight tells it (the `laughed` event, heard through ctx.onEvent). In the dev toolbox,
+// which tells no events, the whole 2-hex ring round the enemy is lit instead. About a second and a half.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { noteTexture } from "../fx/noteTexture";
@@ -88,15 +88,45 @@ export const move = defineMove({
         ctx.particles.emit({ shape: { kind: "disc", at: lift(at, 0.1), radius: 0.4 }, texture: "smoke", blend: "normal", burst: 10, outward: [0.4, 1.4], rise: 0.6, lifetime: [0.4, 0.8], size: [0.3, 0.7], opacity: [0.8, 0.4, 0], color: ["#e8e0cf", "#a89f8c"], spin: [-1, 1] });
         ctx.particles.emit({ shape: { kind: "disc", at: lift(at, 0.3), radius: 0.3 }, texture: "sparkle", burst: 8, outward: [0.5, 1.5], rise: 1.2, gravity: 3, lifetime: [0.35, 0.6], size: [0.28, 0.05], color: [YELLOW, "#ffffff"] });
       });
-      ctx.after(FLIGHT + 0.5, () => {
-        // Everyone who laughs, together: notes and sparkles bubble up across the whole 2-hex area round the enemy.
-        ctx.sound("giggle", at);
-        ctx.sound("giggle", at, { delay: 0.12 });
-        ctx.sound("giggle", at, { delay: 0.25 });
-        ctx.particles.emit({ shape: { kind: "disc", at: lift(at, 0.2), radius: LAUGH_RADIUS }, texture: noteTexture("single"), blend: "normal", burst: 22, rise: 1.6, gravity: -0.5, turbulence: 0.5, lifetime: [0.7, 1.1], size: [0.22, 0.3, 0.1], opacity: [0, 1, 0.8, 0], color: ["#fff6a8", "#ff9bf5", "#7ff5e3"], spin: [-1.5, 1.5] });
-        ctx.particles.emit({ shape: { kind: "disc", at: lift(at, 0.3), radius: LAUGH_RADIUS }, texture: "sparkle", burst: 26, rise: 1.2, turbulence: 0.6, lifetime: [0.5, 1], size: [0.22, 0.04], color: [YELLOW, "#ffffff", MAGENTA] });
-        ctx.particles.emit({ shape: { kind: "disc", at: lift(at, 0.1), radius: LAUGH_RADIUS }, texture: "bubble", burst: 10, rise: 0.9, lifetime: [0.6, 1], size: [0.14, 0.2], opacity: [0.8, 0.6, 0], color: ["#ffffff", TEAL] });
-      });
+      // The heroes who laughed, as the fight tells it (a `laughed` event for this foe).
+      const laughers: { by: string[] | null } = { by: null };
+      if (ctx.told)
+        ctx.onEvent((ev) => {
+          if (ev.t === "laughed" && ev.at === foe?.id) {
+            laughers.by = ev.by;
+            return false;
+          }
+          if (ev.t === "used" || ev.t === "round") return false;
+        });
+      /** One laugh: notes and sparkles bubbling up from one spot, over `radius`. */
+      const laugh = (where: THREE.Vector3, radius: number, scale: number) => {
+        ctx.particles.emit({ shape: { kind: "disc", at: lift(where, 0.2), radius }, texture: noteTexture("single"), blend: "normal", burst: Math.round(22 * scale), rise: 1.6, gravity: -0.5, turbulence: 0.5, lifetime: [0.7, 1.1], size: [0.22, 0.3, 0.1], opacity: [0, 1, 0.8, 0], color: ["#fff6a8", "#ff9bf5", "#7ff5e3"], spin: [-1.5, 1.5] });
+        ctx.particles.emit({ shape: { kind: "disc", at: lift(where, 0.3), radius }, texture: "sparkle", burst: Math.round(26 * scale), rise: 1.2, turbulence: 0.6, lifetime: [0.5, 1], size: [0.22, 0.04], color: [YELLOW, "#ffffff", MAGENTA] });
+        ctx.particles.emit({ shape: { kind: "disc", at: lift(where, 0.1), radius }, texture: "bubble", burst: Math.round(10 * scale), rise: 0.9, lifetime: [0.6, 1], size: [0.14, 0.2], opacity: [0.8, 0.6, 0], color: ["#ffffff", TEAL] });
+      };
+      if (!ctx.told) {
+        // No word of who laughed (the toolbox): everyone round the enemy, together, across the whole 2-hex area.
+        ctx.after(FLIGHT + 0.5, () => {
+          ctx.sound("giggle", at);
+          ctx.sound("giggle", at, { delay: 0.12 });
+          ctx.sound("giggle", at, { delay: 0.25 });
+          laugh(at, LAUGH_RADIUS, 1);
+        });
+      } else {
+        // Each hero who laughed, from over their own head, together; waits a little for the fight's word of them.
+        ctx.every((_dt, age) => {
+          if (age < FLIGHT + 0.5) return true;
+          if (!laughers.by) return age < FLIGHT + 2.5;
+          laughers.by.forEach((id, i) => {
+            const head = ctx.renderer.unitAnchors(id)?.head;
+            if (!head) return;
+            const spot = head.clone();
+            ctx.sound("giggle", { x: spot.x, z: spot.z }, { delay: i * 0.1 });
+            laugh(new THREE.Vector3(spot.x, spot.y - 0.2, spot.z), 0.45, 0.45);
+          });
+          return false;
+        });
+      }
     }
   },
 });

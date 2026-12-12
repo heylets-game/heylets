@@ -1,8 +1,9 @@
 // Revitalizing Shanty (Bard): a warm, restorative shanty. Green-gold notes spiral out from the Bard and settle into a
 // slowly turning ring of notes and soft light that fills the whole reach (a faint glowing disc with leaf-like motes
 // drifting up across it), and every ally inside has green motes drift up off them with a small warm glow. While the song
-// lasts the Bard keeps notes bobbing up round them and a faint ring at the edge of the reach. (A regeneration tick or an
-// ally joining is not given to a move, so those keep their usual look.)
+// lasts the Bard keeps notes bobbing up round them and a faint ring at the edge of the reach. The song is told of what
+// follows (ctx.onEvent): as each ally regenerates at the start of their turn, green motes and a warm glow drift up off
+// them; and as an ally joins, the song widens a hex, a ring going out from the Bard and light drawn in from the joiner.
 import * as THREE from "three";
 import { defineSounds, type SynthKit } from "../../audio/moveSounds";
 import { defineMove } from "./types";
@@ -74,6 +75,27 @@ export const move = defineMove({
       const notes = ctx.particles.emit({ shape: { kind: "disc", at: ctx.caster.ground, radius: 0.6 }, texture: "sparkle", rate: 6, rise: 1, speed: [0.1, 0.4], turbulence: 0.7, lifetime: [1, 1.5], size: [0.16, 0.04], color: [GOLD, GREEN], follow: ctx.caster.feet });
       let next = 0.6;
       let age = 0;
+      // What the song does as the turns go by (heard while it lasts; what it draws belongs to the effects, not this move's run).
+      ctx.onEvent((ev) => {
+        if (ev.t === "heal" && ev.regen && ev.what === "revitalizing_shanty" && ev.actor === caster) {
+          // An ally regenerates: motes drift up off them with a small warm glow.
+          const a = ctx.renderer.unitAnchors(ev.target);
+          if (!a) return;
+          ctx.fx.flash(a.core.clone(), GOLD, 0.6);
+          ctx.particles.emit({ shape: { kind: "body", feet: a.feet.clone(), height: Math.max(1, a.height), radius: 0.35 }, texture: "sparkle", burst: 8, direction: up, spread: 0.4, speed: [0.3, 0.9], rise: 0.8, lifetime: [0.7, 1.1], size: [0.15, 0.03], color: [PALE, GREEN], follow: () => ctx.renderer.unitFeet(ev.target) });
+          ctx.particles.emit({ shape: { kind: "body", feet: a.feet.clone(), height: Math.max(1, a.height), radius: 0.3 }, texture: "leaf", blend: "normal", burst: 3, rise: 0.8, speed: [0.1, 0.4], turbulence: 0.8, lifetime: [0.9, 1.4], size: [0.12, 0.08, 0.02], color: [GREEN, "#a8ffb8"], spin: [-2, 2], follow: () => ctx.renderer.unitFeet(ev.target) });
+        } else if (ev.t === "used" && ev.what === "join" && ev.target === caster) {
+          // An ally joins: light is drawn in from them to the Bard, and the ring of the song widens a hex.
+          const joiner = ctx.renderer.unitAnchors(ev.id);
+          const bard = ctx.caster.feet() ?? at;
+          if (joiner) {
+            ctx.fx.chime(joiner.core.clone(), GOLD, "warm");
+            ctx.particles.emit({ shape: { kind: "point", at: joiner.core.clone() }, texture: "sparkle", burst: 10, speed: [0.5, 1.6], spread: Math.PI, lifetime: [0.4, 0.8], size: [0.18, 0.03], color: [PALE, GOLD] });
+          }
+          ctx.fx.ring(bard.clone(), R + 1.7, GREEN, 0.6);
+          ctx.fx.ring(bard.clone(), R + 0.9, GOLD, 0.7);
+        }
+      }, () => age < 2.5 || ctx.holds(caster, "revitalizing_shanty"));
       ctx.every((dt) => {
         age += dt;
         if (age >= next) {

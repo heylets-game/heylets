@@ -3,6 +3,7 @@
 // nothing of the renderer at run time (types only): it gets everything through `ctx`.
 
 import type * as THREE from "three";
+import type { ZoneEvent } from "@heylets/world";
 import type { LookSounds } from "../../audio/moveSounds";
 import type { WorldAnchors } from "../fx/anchors";
 import type { Emitter, EmitterOptions, ParticleFx } from "../fx/particles";
@@ -47,8 +48,14 @@ export interface LookCtx {
   head(): THREE.Vector3 | null;
   /** The middle of their body now (a copy; `anchors().core`). */
   body(): THREE.Vector3 | null;
+  /** Where the camera is now (one object, refilled each frame: copy what you keep): to turn a flat thing to face the viewer. */
+  camera(): THREE.Vector3;
+  /** The points of shield they have left now (0 if none): what blows take off before their HP. Read it in `every` to show a shield wearing down or breaking. */
+  shield(): number;
   /** How high their body stands, in world units (`anchors().height`; shorter as they lie down). */
   height(): number;
+  /** The points of shield they have left now (0 if none): what blows take off before their HP. Read it in `every` to show a shield wearing down or breaking. */
+  shield(): number;
 
   /**
    * Start a particle emitter that rides the figure (its `follow` is set to the unit's body unless you give one).
@@ -57,6 +64,12 @@ export interface LookCtx {
   emit(options: EmitterOptions): Emitter;
   /** Run `fn(dt, age)` every frame while the look lasts (age in seconds since it began); it is dropped when the look ends. */
   every(fn: (dt: number, age: number) => void): void;
+  /**
+   * Hear the fight's events as they are shown while the look lasts (a Deflecting Warden's ricochet, a Regenerating
+   * unit's heal): `fn` is given each event (`ZoneEvent`: filter on `t`, and on the unit it is about, `unitId`), and may
+   * return `false` to stop listening. Dropped when the look ends. Not told of events in the dev toolbox.
+   */
+  onEvent(fn: (ev: ZoneEvent) => boolean | void): void;
   /** Play one of the look's own sounds (a cue declared in its `sounds`) from the unit. */
   sound(cue: string, o?: { gainDb?: number; delay?: number }): void;
 }
