@@ -890,6 +890,16 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(1, 14, 14, 1, "#3f8fc4");
     p.r(3, 15, 10, 1, "#2f6f9f");
   },
+  /** Deluge: a heavy grey cloud, sheets of water pouring out of it and crashing in a splash at the bottom. */
+  "act-deluge": (p) => {
+    spans(p, C.iron, [[1, 4, 8], [2, 2, 12], [3, 1, 14], [4, 1, 14], [5, 2, 13]]);
+    p.r(5, 1, 4, 1, C.steel);
+    p.r(10, 2, 2, 1, C.steel);
+    for (const x of [3, 6, 9, 12]) p.r(x, 6, 2, 7, p.accent);
+    for (const x of [4, 7, 10, 13]) p.r(x, 7, 1, 5, C.shine);
+    spans(p, p.accent, [[13, 1, 14], [14, 0, 15]]);
+    for (const x of [1, 5, 10, 14]) p.r(x, 12, 1, 1, C.shine);
+  },
   /** Sea Anemone: a squat anemone, its fronds waving up. */
   "act-anemone": (p) => {
     for (const [x0, x1, top] of [[3, 2, 5], [5, 4, 2], [7, 7, 1], [9, 10, 2], [11, 12, 4], [13, 14, 6]] as const) {

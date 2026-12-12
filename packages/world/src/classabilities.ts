@@ -68,6 +68,7 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "sea_anemone", level: 1 },
     { id: "water_elemental_form", level: 1 },
     { id: "summon_seagulls", level: 1 },
+    { id: "deluge", level: 1 },
   ],
   bard: [
     { id: "lively_shanty", level: 1 },

@@ -4373,7 +4373,7 @@ describe("the Rogue's class abilities", () => {
 });
 
 describe("the Druid's class abilities", () => {
-  const ALL = ["coral_field", "aqueous_regeneration", "coral_armor", "revitalizing_splash", "summon_sea_turtle", "summon_sea_snake", "sea_anemone", "water_elemental_form", "summon_seagulls"];
+  const ALL = ["coral_field", "aqueous_regeneration", "coral_armor", "revitalizing_splash", "summon_sea_turtle", "summon_sea_snake", "sea_anemone", "water_elemental_form", "summon_seagulls", "deluge"];
   /** A Druid (ann) with a crewmate (bo) beside her and another (cy) further off, in a fight with a dummy far down row 6. Ann's turn. */
   function party() {
     let state = board();
@@ -4751,6 +4751,27 @@ describe("the Druid's class abilities", () => {
     state = must(state, use("summon_seagulls", { at: at(6, 5) }));
     expect(gullsOf(state)).toHaveLength(2);
     expect(gullsOf(state).some((g) => first.includes(g.id))).toBe(false);
+  });
+
+  it("Deluge: 3 hexes up to 5 off for 2 AP and a cooldown of 3, saved against by the enemy there, and left under water", () => {
+    let { state } = party();
+    const foes = [at(8, 6), at(9, 6)].map((p) => addFoe(state, p));
+    const events: ZoneEvent[] = [];
+    state = must(state, use("deluge", { at: at(8, 6) }), events);
+    const area = abilityArea(state, unit(state, "ann"), "deluge", at(8, 6));
+    expect(area).toHaveLength(3);
+    for (const p of area) expect(state.surfaces[posKey(p)]?.kind).toBe("water");
+    expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
+    for (const id of foes) expect(events.filter((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === id)).toHaveLength(1);
+    expect(tacticOf("deluge")).toMatchObject({ cost: 2, range: 5, cooldown: 3 });
+    expect(ABILITIES.deluge).toMatchObject({ damage: 5, stat: "wis" });
+  });
+
+  it("Deluge: an enemy that fails its save is Reeling 1", () => {
+    const { state } = party();
+    const foe = addFoe(state, at(8, 6), "bandit");
+    const hit = untilHit(state, use("deluge", { at: at(8, 6) }), foe, failedSave);
+    expect(unit(hit.state, foe).conditions.find((c) => c.kind === "reeling")).toMatchObject({ amount: 1 });
   });
 
   it("Sea Anemone: one hex for 3 rounds; your side on it has +2 to saves and heals as its turn starts there, not as it is set", () => {

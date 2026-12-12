@@ -732,6 +732,8 @@ export const TACTICS: Record<string, Tactic> = {
     cooldown: 4,
     effects: [{ kind: "callAlly", call: "seagulls", calls: { seagull: { passes: ["wis"], grows: [{ what: "hp", by: "wis", share: 0.16 }] } } }],
   },
+  // A clump of 3 hexes: every enemy there saves against its damage, a failed save leaving them Reeling; water is left on all 3.
+  deluge: spell(5, { shape: "blast", cluster: 3, foesOnly: true, lands: "save", cooldown: 3, scales: [growsWith("damage", "wis")], effects: [{ kind: "ground", surface: "water", rounds: WATER_ROUNDS }] }),
   // A seagull's own: its Wisdom is the Druid's (summon_seagulls).
   gull_peck: melee({ scales: [growsWith("damage", "wis")] }),
   sea_anemone: spell(5, { shape: "blast", radius: 0, cooldown: 3, scales: [growsWith("heal", "wis", "vit"), growsWith("damage", "wis")], effects: [{ kind: "weather", weather: "anemone" }] }),

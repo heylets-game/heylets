@@ -244,6 +244,7 @@ const ABILITY_FX: Record<string, Fx> = {
   summon_sea_turtle: fx("bless", "#4fb286"),
   summon_sea_snake: fx("bless", "#3fb8a0"),
   summon_seagulls: fx("bless", "#f4f2ea"),
+  deluge: fx("splash", "#38bdf8"),
   sea_anemone: fx("erupt", "#ff7ab8", "water"),
   water_elemental_form: fx("bless", "#4fc3f7"),
   water_slam: fx("melee", "#4fc3f7"),
