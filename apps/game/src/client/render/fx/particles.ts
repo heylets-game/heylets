@@ -186,7 +186,14 @@ class LiveEmitter implements Emitter {
   /** Its shape is read off a creature's anchors each time (spots, footprint): it follows by itself. */
   private live = false;
 
-  constructor(readonly o: EmitterOptions, readonly batch: Batch) {
+  readonly o: EmitterOptions;
+
+  constructor(options: EmitterOptions, readonly batch: Batch) {
+    // A followed shape is copied as it is now, so it stays where it was made and `follow` alone carries it. Moves
+    // often give the one moving point as both the shape's `at` and the `follow`; read live as well, it would be
+    // counted twice and the particles would be born past it, by as far again as it had come.
+    const o = options.follow ? { ...options, shape: fixedShape(options.shape) } : options;
+    this.o = o;
     this.rate = o.rate ?? 0;
     this.sizes = asList(o.size ?? 0.2);
     this.colors = asList(o.color ?? "#ffffff").map((c) => new THREE.Color(c));
@@ -294,6 +301,25 @@ class LiveEmitter implements Emitter {
       seed: Math.random() * 100,
     };
     this.batch.add(p);
+  }
+}
+
+/** A copy of a shape, its points taken as they are now (a shape read off anchors is left live: it rides by itself). */
+function fixedShape(s: ParticleShape): ParticleShape {
+  switch (s.kind) {
+    case "point":
+    case "sphere":
+    case "disc":
+    case "ring":
+      return { ...s, at: s.at.clone() };
+    case "line":
+      return { ...s, from: s.from.clone(), to: s.to.clone() };
+    case "hexes":
+      return { ...s, centres: s.centres.map((c) => c.clone()) };
+    case "body":
+      return { ...s, feet: s.feet.clone() };
+    default:
+      return s;
   }
 }
 

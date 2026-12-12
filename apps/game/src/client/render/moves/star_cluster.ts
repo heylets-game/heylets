@@ -41,7 +41,8 @@ export const move = defineMove({
       ctx.particles.emit({ shape: { kind: "point", at: knot }, texture: "sparkle", burst: 24, speed: [1, 4], spread: Math.PI, lifetime: [0.3, 0.6], size: [0.18, 0.04], color: [WHITE, GOLD] });
       spots.forEach((to, i) => {
         const pos = knot.clone();
-        const end = to.clone().add(new THREE.Vector3(0, 2.6, 0));
+        // Down onto the hex itself, a little above the ground (a target standing there is struck in the middle).
+        const end = to.clone().add(new THREE.Vector3(0, 0.5, 0));
         const trail = ctx.particles.emit({
           shape: { kind: "point", at: pos }, texture: i % 2 ? "sparkle" : "glow", rate: 90, duration: FLIGHT,
           lifetime: [0.25, 0.5], speed: [0, 0.6], spread: Math.PI, gravity: 1.5, size: [0.16, 0.03], color: [WHITE, PALE, GOLD], follow: () => pos,
@@ -50,7 +51,7 @@ export const move = defineMove({
         ctx.every((_dt, age) => {
           const t = Math.min(1, (age - GATHER) / FLIGHT);
           if (t < 0) return true;
-          pos.copy(ctx.arc(knot, end, 2.2 + i * 0.3, t));
+          pos.copy(ctx.arc(knot, end, 2.2 + i * 0.3, t * t));
           return t < 1;
         });
       });
