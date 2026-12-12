@@ -928,10 +928,8 @@ export const ACTION_ART: Record<string, Art> = {
     for (let i = 0; i < 6; i++) p.r(1 + i, 1 + i, 2, 1, C.steel);
     spans(p, p.accent, [[5, 9, 9], [6, 8, 10], [7, 6, 12], [8, 7, 11], [9, 7, 11], [10, 6, 8], [10, 10, 12]]);
     p.r(9, 7, 1, 1, C.shine);
-    p.l(4, 12, 7, 15, C.gold);
-    p.l(7, 12, 4, 15, C.gold);
-    p.l(11, 12, 14, 15, p.shade);
-    p.l(14, 12, 11, 15, p.shade);
+    p.l(9, 12, 12, 15, C.gold);
+    p.l(12, 12, 9, 15, C.gold);
   },
   /** Sea Anemone: a squat anemone, its fronds waving up. */
   "act-anemone": (p) => {
