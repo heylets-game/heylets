@@ -1359,6 +1359,15 @@ export const DEFAULT_MIND: Mind = { spacing: 0, height: 0, caution: 1, clear: 0,
 /** The most hexes behind their crew's front a hero counts as standing, for a Mind's `backline`. */
 export const BACKLINE_MOST = 4;
 
+/**
+ * How much more an ability that prefers the far (EnemyAbilityDef `prefers: "far"`) is worth on a hero for each hex they stand
+ * from its user beyond the first, up to FAR_MOST hexes: a share of the plain worth, added on (behaviours.ts).
+ */
+export const FAR_SHARE = 0.5;
+
+/** The most hexes past the first that count for `prefers: "far"`. */
+export const FAR_MOST = 3;
+
 /** What a creature called into a fight minds about standing beside its caller (Mind `clear`): less than a blow, so it still strikes from there if that is the only place it can. */
 export const CLEAR_OF_CALLER = 2;
 
@@ -1393,6 +1402,7 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   cutthroat: { mind: { backline: 0.35 } },
   gunner: { mind: SHOOTER },
   fanatic: {},
+  dark_knight: {},
   pack_leader: { pack: true },
   great_bear: {},
   guardian: {},
@@ -1549,7 +1559,8 @@ function buildStrike(id: string, tier: number, more: number): EnemyStrike | unde
   const edge = ENEMY_EDGE + more;
   const a = ENEMY_ABILITIES[id];
   if (!a || a.aura) return undefined;
-  const effects = a.effects ?? [];
+  // A shield it sets on itself (`brace`) is grown with tier as its blows are, so it stays worth the same against them.
+  const effects = (a.effects ?? []).map((e) => (e.kind === "brace" ? Object.freeze({ ...e, shield: Math.max(1, Math.round(scaled(e.shield, tier))) }) : e));
   const of = <K extends Effect["kind"]>(kind: K) => effects.find((e): e is Extract<Effect, { kind: K }> => e.kind === kind);
   const mend = of("heal");
   const ship = of("hull");

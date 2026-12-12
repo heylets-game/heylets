@@ -4585,7 +4585,7 @@ let face: Face | null = null;
 /** The kinds that are townsfolk, each given a face of their own (see faceFor). */
 const TOWNSFOLK = /^(npc|dealer|regular_|salesman_|keeper_)/;
 /** The enemies drawn as people, each given a face of its own by its id (see faceFor), so no two in a fight are twins. */
-const FACED_FOES = new Set(["bandit", "brute", "archer", "cultist", "acolyte", "cutthroat", "gunner", "fanatic"]);
+const FACED_FOES = new Set(["bandit", "brute", "archer", "cultist", "acolyte", "cutthroat", "gunner", "fanatic", "dark_knight"]);
 /** Of those, the living raiders, who also get their own skin, hair colour and facial hair; the drowned and the stone keep their look's. */
 const COLOURED_FOES = new Set(["bandit", "brute", "archer", "cutthroat", "gunner", "fanatic"]);
 /** Whether a kind's figure picks its face from a key (makeFigure's `face`): townsfolk and the enemies drawn as people. */
@@ -6085,6 +6085,13 @@ function lowHat(head: Part, look: Look) {
       const f = facet(helm, 10, 2, 0, 0.02);
       for (const x of [-0.5, 0, 0.5]) head.box(OUTLINE, 0.22, 1.1, 0.3, x, 2, f.z);
       head.shape(look.accent, sym([[0.42, 7.3, 2.1], [0.42, 8.8, 0.9], [0.42, 9.1, -0.8], [0.42, 8.2, -2.8], [0.42, 7.1, -2.6]]));
+      // A look with spikes has a row of them down the crest's sides and one at each cheek.
+      if (look.spikes) {
+        for (const s of [-1, 1]) {
+          for (const [y, z] of [[7.2, 1.4], [7.9, -0.2], [7.3, -1.9]] as const) spike(head, look.spikes, [s * 1.7, y, z], [s * 0.7, 1, 0], 1.5, 0.3);
+          spike(head, look.spikes, [s * 3.4, 2.4, 1.4], [s, 0.1, 0.5], 1.5, 0.3);
+        }
+      }
       return;
     }
     case "diver": {
@@ -8913,6 +8920,16 @@ function drawHood(head: Part, c: string, trim?: string) {
 }
 
 /**
+ * A spike standing out of `part`: a thin cone with its foot at `at`, pointing along `dir` (any length, it is turned to one),
+ * `len` long and `wid` wide at its foot. What a look's `spikes` studs its armour with (shoulders, helm, shield rim).
+ */
+function spike(part: Part, color: string, at: Pt, dir: Pt, len: number, wid: number) {
+  const d = new THREE.Vector3(...dir).normalize();
+  const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d));
+  part.cone(color, wid, len, at[0] + d.x * len / 2, at[1] + d.y * len / 2, at[2] + d.z * len / 2, 4, [e.x, e.y, e.z]);
+}
+
+/**
  * What is carried, in the frame of the hand that carries it: the grip at the origin, up along +y.
  * Returns how far forward the arm rests and how the thing is tipped, where it is not held upright at the side.
  */
@@ -9286,9 +9303,17 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       for (const [x, z] of [[-0.8, 0.4], [0.7, 0.5], [0, 1.5]]) p.ball("#6fae4a", 0.9, x, -0.4, z);
       return {};
     }
-    case "axe_shield": {
-      // A big axe in the right hand, a tower shield on the left arm.
-      axe(look.accent);
+    case "axe_shield":
+    case "sword_shield": {
+      // A big axe (or, for a knight, a broadsword) in the right hand, a tower shield on the left arm.
+      if (id === "sword_shield") {
+        w.box(GEAR.wood, 0.8, 2, 0.8, 0, 0.1, 0);
+        w.ball(look.accent, 0.7, 0, -1.1, 0);
+        w.box(GEAR.iron, 1, 0.7, 4.6, 0, 1.4, 0);
+        w.box(GEAR.steel, 0.5, 10.5, 1.5, 0, 7, 0);
+        w.box(GEAR.shine, 0.54, 10, 0.4, 0, 7, 0.1);
+        w.box(GEAR.steel, 0.5, 1.4, 0.9, 0, 12.7, 0);
+      } else axe(look.accent);
       const s = b.shield();
       if (lowPoly) {
         // A tall shield, rounded at the shoulders and pointed at the foot: a steel rim, its face in the accent,
@@ -9299,6 +9324,21 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
         s.shape("#6f7480", plate(1, -0.35, 0.15), 0.4, -2.6, 1.9, turn);
         s.shape(look.accent, plate(0.84, 0.12, 0.36), 0.4, -2.6, 1.9, turn);
         s.shape(GEAR.steel, [[-2.2, 0.55, 0.3], [2.2, 0.55, 0.3], [-2.2, 1.3, 0.3], [2.2, 1.3, 0.3], [-2.2, 0.55, 0.5], [2.2, 0.55, 0.5], [-2.2, 1.3, 0.5], [2.2, 1.3, 0.5]], 0.4, -2.6, 1.9, turn);
+        // A look with spikes has them all round the rim, a serrated edge, standing out of the face's plane and outward.
+        if (look.spikes) {
+          const cos = Math.cos(0.35), sin = Math.sin(0.35);
+          const at = (x: number, y: number, z: number): Pt => [0.4 + x * cos + z * sin, -2.6 + y, 1.9 - x * sin + z * cos];
+          for (let i = 0; i < outline.length; i++) {
+            const [x, y] = outline[i], [nx, ny] = outline[(i + 1) % outline.length];
+            for (const t of [0.25, 0.75]) {
+              const px = x + (nx - x) * t, py = y + (ny - y) * t;
+              // Outward from the middle of the shield, a little forward.
+              const out = new THREE.Vector2(px, py + 0.2).normalize();
+              const base = at(px * 1.02, py * 1.02, 0.1);
+              spike(s, look.spikes, base, [out.x * cos + 0.25 * sin, out.y, -out.x * sin + 0.25 * cos], 1.15, 0.28);
+            }
+          }
+        }
         return { tilt: 0.25 };
       }
       s.box("#6f7480", 4.8, 8.4, 0.7, 0.4, -2.6, 1.9, [0, 0.35, 0]);
@@ -9842,6 +9882,15 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
           arm.box(look.epaulettes, 2.3, 0.4, 2.5, s * 0.35, 1.35, 0);
           for (let i = 0; i < 6; i++) arm.box(tone(look.epaulettes, -0.08), 0.16, 0.85, 0.16, s * 1.45, 0.85, -1 + (2 * i) / 5);
           for (let i = 0; i < 3; i++) arm.box(tone(look.epaulettes, -0.08), 0.16, 0.85, 0.16, s * (1.0 - i * 0.45), 0.85, 1.2);
+        }
+        if (look.spikes && !undressed) {
+          // Spiked pauldrons: a big domed plate over the shoulder with a fan of spikes standing off the top and outside, and
+          // short ones along the gauntlet's back.
+          arm.ball(tone(cloth, 0.05), 1.55, s * 0.35, 0.85, 0, 1, [1.15, 0.7, 1.1]);
+          for (const [dx, dy, dz, len] of [[0.55, 1, 0, 1.9], [1, 0.55, 0.2, 1.6], [0.2, 1, 0.7, 1.4], [0.2, 1, -0.7, 1.4], [1, 0.4, -0.5, 1.2]] as const) {
+            spike(arm, look.spikes, [s * (0.35 + dx * 0.9), 0.85 + dy * 0.45, dz * 0.9], [s * dx, dy, dz], len, 0.3);
+          }
+          for (const z of [-0.45, 0.45]) spike(arm, look.spikes, [0, -3.5, z], [s * 0.35, -0.2, z * 1.4], 0.9, 0.2);
         }
         if (look.barnacles && !undressed) {
           // Barnacles crusted over the top of the shoulder, and a sprig of red coral among them.

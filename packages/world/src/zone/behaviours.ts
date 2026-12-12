@@ -19,7 +19,7 @@ import { tileAt } from "../map";
 import { alliesReached, dashWay, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
 import { has, turnLost, unseen } from "./engine";
 import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
-import { BACKLINE_MOST, SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
+import { BACKLINE_MOST, FAR_MOST, FAR_SHARE, SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
 import { blinksAt, dashes, effectOf, spreadOf } from "./spec";
@@ -310,7 +310,7 @@ const strike: Behaviour = {
         const beside = effectOf(attack.spec, "splash") ? targets.filter((h) => h !== hero && hexDistance(h.pos, hero.pos) === 1).length : 0;
         yield {
           target: hero,
-          worth: HIT_WORTH * (1 + beside * SPLASH_SHARE),
+          worth: HIT_WORTH * (1 + beside * SPLASH_SHARE) * (attack.def.prefers === "far" ? 1 + FAR_SHARE * Math.max(0, Math.min(FAR_MOST, gap(look.enemy, hero, from) - 1)) : 1),
           after: leaps(attack) ? leapRisk(look.state, look.enemy, from, lungeLanding(look.state, look.enemy, from, attack, hero)!, blinksAt(attack.spec)) : undefined,
           taunted: has(hero, "taunting"),
         };

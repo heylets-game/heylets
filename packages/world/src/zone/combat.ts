@@ -639,16 +639,21 @@ function overwhelm(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, opts: Extract
   return true;
 }
 
+/** Hexes a drag that goes all the way (Effect `pull` `all`) tries at most: more than any map is wide. */
+const PULL_ALL = 64;
+
 /**
- * Drag `target` up to `hexes` straight toward `unit`, stopping beside them or at anything in the way, which a hex
- * the puller's side holds is (Throw Pike). Dragged over an edge, it falls.
+ * Drag `target` up to `hexes` straight toward `unit` (or all the way, if the effect says `all`), stopping beside them or at
+ * anything in the way, which a hex the puller's side holds is (Throw Pike). Dragged over an edge, it falls.
  */
-function pull(ctx: Ctx, unit: Unit, target: Unit, hexes: number, stat?: StatKey): void {
+function pull(ctx: Ctx, unit: Unit, target: Unit, e: Extract<Effect, { kind: "pull" }>): void {
+  const { hexes, stat } = e;
   if (sameHex(target.pos, unit.pos)) return;
   const dir = directionToward(target.pos, unit.pos);
   // The whole drag is one forced movement (Force): one haul.
   const f = force(ctx, target, unit.id, { pulled: true, stat });
-  const far = hexes + (hexes > 0 ? forceFurther(unit, target) : 0);
+  // As far as there is to go (Effect `pull` `all`): the drag stops beside its user anyway, or where the way is shut.
+  const far = e.all ? PULL_ALL :  hexes + (hexes > 0 ? forceFurther(unit, target) : 0);
   for (let i = 0; i < far && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     if (sameHex(dest, unit.pos)) break;
@@ -2153,6 +2158,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // combat sandbox aims these by hand.)
       const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : reach.picked ? clumpsOf(state, user, laid ?? [], reach.clumps, leans) : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
       if (!hexes) return false;
+      // A shield its user sets first (Effect `brace`), as a blow by hand does: Serrated Shield's, before it cuts all round.
+      raiseShields(ctx, user, spec);
       // Foes picked one at a time: only those picked, not whoever else shares a hex with one.
       const picked = reach.kind === "spread" && reach.picked && !reach.clumps ? pickedFoes(state, user, laid ?? [], targets) : null;
       const on = (u: Unit) => (picked ? picked.includes(u) : hexes.some((p) => covers(u, p)));
@@ -2180,7 +2187,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
         if (victim.down) return;
         const by = how === "weak" ? push?.onSave : !gotThrough(how) ? undefined : how === "crit" ? (push?.critFail ?? push?.hexes) : push?.hexes;
         if (push && by) knockBack(ctx, user, victim, by, push.stat, gotThrough(how) && push.knock ? { knock: push.knock } : {});
-        if (drag && gotThrough(how) && !victim.down) pull(ctx, user, victim, drag.hexes, drag.stat);
+        if (drag && gotThrough(how) && !victim.down) pull(ctx, user, victim, drag);
         // Siren's Call: whoever fails is Lured to its middle, to walk there as their next turn starts (ai.ts luredStep).
         if (lure && gotThrough(how) && !victim.down) {
           removeCondition(victim, "lured");
@@ -2396,7 +2403,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
     if (shove > 0) knockBack(ctx, user, target, shove, push.stat, { ...(toward ? { toward } : {}), ...(gotThrough(how) && push.knock ? { knock: push.knock } : {}) });
   }
   const drag = effectOf(spec, "pull");
-  if (landed && drag && !target.down) pull(ctx, user, target, drag.hexes, drag.stat);
+  if (landed && drag && !target.down) pull(ctx, user, target, drag);
   if (steal && landed) pocket(ctx, user, target, steal.gold);
   if (effectOf(spec, "inspire") && landed) inspireNearest(ctx, user, target);
   if (laugh && landed && !had && !target.down && has(target, laugh.when)) laughAt(ctx, user, target, laugh);
