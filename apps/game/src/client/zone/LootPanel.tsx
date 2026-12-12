@@ -26,6 +26,7 @@ import { BlueprintIcon, GOLD_ICON, ThingIcon, furnishingIcon, resourceIcon } fro
 import { ITEM_ICON, CHARTER_ICON } from "./actionIcons";
 import { dragSource } from "../dragDrop";
 import { touchScreen } from "../holdTap";
+import { frozenClass, keepWheel, useAltFrozen } from "../ui/altFreeze";
 import "../ui/slots.css";
 import "./fight.css";
 
@@ -111,7 +112,7 @@ function Head({ item, tag, color }: { item: LootItem; tag: string; color?: strin
 }
 
 /** The card for the thing pointed at: what it is, what it does, and how to take it. */
-function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelProps["viewer"]; how: string }) {
+function LootCard({ item, viewer, how, frozen }: { item: LootItem; viewer?: LootPanelProps["viewer"]; how: string; frozen: boolean }) {
   let body: ReactNode;
   switch (item.t) {
     case "gear": {
@@ -195,7 +196,7 @@ function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelPro
       break;
   }
   return (
-    <aside className="loot-card panel" role="tooltip">
+    <aside className={`loot-card panel ${frozenClass(frozen)}`} role="tooltip" onWheel={keepWheel}>
       {body}
       <p className="loot-how">{how}</p>
     </aside>
@@ -236,7 +237,9 @@ export function LootPanel({ title, subtitle, kind, items, sources, share, blocke
   }, []);
 
   // What the pointer was over may be gone once something is taken.
-  const shown = hover !== null && hover < items.length && dragging === null ? items[hover] : null;
+  // Holding Alt keeps the card that was up, to scroll it (altFreeze.ts).
+  const frozenHover = useAltFrozen(hover);
+  const shown = frozenHover.value !== null && frozenHover.value < items.length && dragging === null ? items[frozenHover.value] : null;
 
   // A key for each square that stays with its thing as others are taken from before it (by you, or by someone
   // else from a body or a chest): its own number where it has one.
@@ -308,7 +311,7 @@ export function LootPanel({ title, subtitle, kind, items, sources, share, blocke
         </button>
       </footer>
 
-      {shown && <LootCard item={shown} viewer={viewer} how={blocked ?? (touch ? "Tap to take it, or hold it and drag it to your bag." : "Click to take it, or drag it to your bag.")} />}
+      {shown && <LootCard item={shown} viewer={viewer} frozen={frozenHover.frozen} how={blocked ?? (touch ? "Tap to take it, or hold it and drag it to your bag." : "Click to take it, or drag it to your bag.")} />}
     </div>
   );
 }

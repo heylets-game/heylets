@@ -1,0 +1,20 @@
+/* A hover panel kept up by holding Alt (altFreeze.ts): it takes the pointer, so it can be moved onto, and scrolls. The
+   doubled class beats each panel's own `pointer-events: none` and max-height wherever they are written. A panel
+   gives its own room in --frozen-max (what its height may be on this screen). */
+.alt-frozen.alt-frozen {
+  pointer-events: auto;
+  max-height: var(--frozen-max, calc(100vh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--brass-lo, #7a5a22) transparent;
+}
+.alt-frozen::-webkit-scrollbar { width: 8px; }
+.alt-frozen::-webkit-scrollbar-track { background: transparent; }
+.alt-frozen::-webkit-scrollbar-thumb { background: var(--brass-lo, #7a5a22); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+
+/* How tall each kind of panel may be while kept: the room it has on this screen. */
+.hud-tip.alt-frozen { --frozen-max: calc(100vh - 190px); }
+.bag-card.alt-frozen { --frozen-max: calc(100% - 60px); }
+.shelf-card.alt-frozen { --frozen-max: calc(100vh - 80px); }
+.loot-card.alt-frozen { --frozen-max: min(420px, calc(100vh - 80px)); }

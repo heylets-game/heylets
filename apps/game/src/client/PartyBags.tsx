@@ -19,6 +19,7 @@ import { label } from "./labels";
 import { StackIcon, stackName, toStacks, type Stack } from "./ui/Slots";
 import { BrassCorners } from "./ui/BrassCorners";
 import type { PartyPack } from "../server/partybags";
+import { frozenClass, keepWheel } from "./ui/altFreeze";
 import "./partyBags.css";
 
 export type { PartyPack };
@@ -97,7 +98,7 @@ function Box({ pack, busy, onMove, onHover }: { pack: PartyPack; busy: boolean; 
 }
 
 /** The window: a box for each other hero of the party. `packs` null while they are being read. */
-export function PartyBags({ packs, busy, note, onMove, onHover, card, onClose }: {
+export function PartyBags({ packs, busy, note, onMove, onHover, card, cardFrozen, onClose }: {
   packs: PartyPack[] | null;
   busy: boolean;
   note: string | null;
@@ -106,6 +107,8 @@ export function PartyBags({ packs, busy, note, onMove, onHover, card, onClose }:
   onHover(hover: { pack: PartyPack; stack: Stack } | null): void;
   /** The card of what is pointed at (the bag's own), shown outside the window's left edge, level with the thing. */
   card: ReactNode;
+  /** The card is being kept up by Alt (altFreeze.ts): it can be scrolled. */
+  cardFrozen?: boolean;
   onClose(): void;
 }) {
   const win = useRef<HTMLDivElement>(null);
@@ -126,7 +129,7 @@ export function PartyBags({ packs, busy, note, onMove, onHover, card, onClose }:
   return (
     <div ref={win} className="party-window timber window" role="dialog" aria-label="Your party's packs">
       {card && (
-        <aside className={`bag-card panel party-card ${inside ? "inside" : ""}`} style={{ "--at": `${top}px` } as CSSProperties}>
+        <aside className={`bag-card panel party-card ${inside ? "inside" : ""} ${frozenClass(!!cardFrozen)}`} onWheel={keepWheel} style={{ "--at": `${top}px` } as CSSProperties}>
           {card}
         </aside>
       )}
