@@ -63,7 +63,7 @@ describe("crafting", () => {
   it("names what is missing", () => {
     expect(craftProblem("table", STARTER_BLUEPRINTS, { wood: 5 })).toBe("You need 1 more wood.");
     expect(craftProblem("lantern", STARTER_BLUEPRINTS, { wood: 1 })).toBe("You need 3 more copper.");
-    expect(craftProblem("bed", ["bed"], {})).toBe("You need 8 more wood, 4 more fur.");
+    expect(craftProblem("bed", ["bed"], {})).toBe("You need 8 more wood, 4 more pelts.");
   });
 
   it("needs the blueprint for the pieces that have one", () => {

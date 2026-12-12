@@ -15,7 +15,7 @@ describe("gear verdicts", () => {
   it("call better in budget or rarity, and worse in neither, an upgrade; the reverse a downgrade", () => {
     expect(gearVerdict(ring("common", 5), ring("common", 4))).toBe("UPGRADE");
     expect(gearVerdict(ring("rare", 4), ring("common", 4))).toBe("UPGRADE");
-    expect(gearVerdict(ring("common", 4), ring("common", 3))).toBe("DOWNGRADE");
+    expect(gearVerdict(ring("common", 3), ring("common", 4))).toBe("DOWNGRADE");
     expect(gearVerdict(ring("uncommon", 3), ring("rare", 4))).toBe("DOWNGRADE");
     expect(gearVerdict(ring("epic", 1), null)).toBe("UPGRADE");
   });
