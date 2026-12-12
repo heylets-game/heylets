@@ -149,6 +149,9 @@ export const LOOKS: Record<string, Look> = {
   // The Cultist serves a drowned god: a sea-green hood, eyes lit cyan, a scarf over the face, barnacles on the
   // shoulders, a necklace of teeth, and a coral staff.
   cultist: { skin: "#a9b8b2", hair: "#1f2a28", body: "#2a4a44", legs: "#1a2a28", accent: "#5fe0d0", hat: "hood", hatColor: "#1f4a46", weapon: "coral_staff", glowEyes: "#5fe0d0", mask: "#24302f", barnacles: true, teeth: "#5fe0d0", coat: true, coatTrim: "#1a3a36" },
+  // The Acolyte is the cult's youngest: a plain grey-blue robe belted with rope under a drawn hood, pale and
+  // unmasked, no barnacles or teeth yet, and a little lantern of cold sea-light held out in front of it.
+  acolyte: { skin: "#cdbfae", hair: "#3a3028", body: "#5b6478", legs: "#343a4a", accent: "#7fd4c8", hat: "hood", hatColor: "#46506a", weapon: "lantern", coat: true, coatColor: "#5b6478", coatTrim: "#3f8f88", sash: "#8a7050", boots: "#2a2220" },
   // The Brute is a dockside bruiser: bare arms, a band round the brow, a leather vest and straps, and an axe.
   brute: { skin: "#c9a27c", hair: "#2a1c14", body: "#8a7a62", legs: "#3a2e22", accent: "#b9433d", hat: "none", weapon: "foghorn_axe", sleeveless: true, bandana: "#3a3030", vest: "#5a3d26", straps: "#3a2a1c", boots: "#2a2220" },
   // The Archer keeps the lookout with a bow: a weathered hood, a leather vest over an olive shirt, and a strap

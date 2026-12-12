@@ -626,6 +626,16 @@ export const ENEMIES: Record<string, EnemyDef> = {
     kind: "cultist", name: "Cultist", hp: 19, defence: 10, move: 2, save: 0, init: 0, xp: 14,
     abilities: ["dark_bolt", "immolate"],
   },
+  // A junior of the cult: it has no blade or bolt, only a curse that cracks a hero's guard, and a rite that calls a Sea Imp to its side.
+  acolyte: {
+    kind: "acolyte", name: "Acolyte", hp: 19, defence: 10, move: 2, save: 0, init: 0, xp: 14,
+    abilities: ["sundering_curse", "call_sea_imp"],
+  },
+  // What an Acolyte calls up out of the brine (Call Sea Imp): small, frail and quick, with a weak claw.
+  sea_imp: {
+    kind: "sea_imp", name: "Sea Imp", hp: 8, defence: 11, move: 3, save: 0, init: 2, xp: 3,
+    abilities: ["imp_claw"],
+  },
   brute: {
     kind: "brute", name: "Brute", hp: 31, defence: 10, move: 2, save: 2, init: -1, xp: 18,
     abilities: ["beatdown", "battering_ram", "great_cleave"],

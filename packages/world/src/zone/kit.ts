@@ -1384,6 +1384,9 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   // It rakes and chomps up close, and will throw a rock at whoever keeps away. (Its wounds closing is in zone.ts, at the start of its turn.)
   troll: {},
   cultist: { mind: SHOOTER },
+  acolyte: { mind: SHOOTER },
+  // Called up out of the brine like a Broodmother's young: it keeps off the hexes round its caller, so there is room for more.
+  sea_imp: { pack: true, mind: { clear: CLEAR_OF_CALLER } },
   brute: {},
   archer: { mind: SHOOTER },
   // It looks past whoever is in front of it for the hero furthest behind its own side's front.

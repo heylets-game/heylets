@@ -242,6 +242,8 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   spider: anchorsOf("crawler"),
   broodmother: anchorsOf("crawler", { scale: 1.2 }),
   spiderling: anchorsOf("crawler"),
+  // Small and hunched (figures.ts seaImp, modelled at 0.62 of a person): a person's anchors, drawn smaller and lower.
+  sea_imp: anchorsOf("upright", { scale: [0.62, 0.5, 0.62] }),
   // Long and low.
   sea_snake: anchorsOf("serpent"),
   // In the air.

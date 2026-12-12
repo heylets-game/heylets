@@ -3298,6 +3298,161 @@ function weakeningHex(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: 
   }, wait);
 }
 
+const CURSE_TEAL = "#7fd4c8";
+const CURSE_DEEP = "#2f6f78";
+const CURSE_PALE = "#e8fffa";
+
+/** A Sundering Curse: how long its bolt is in the air, how many shards its cracked guard breaks into, and how long they fall. */
+export const SUNDERING_CURSE = { flight: 0.34, shards: 9, fall: 0.7 };
+
+/**
+ * An Acolyte's Sundering Curse: it mutters a chant, cold sea-light curling in to its casting hand from all round (the
+ * cast), then flings a curse bolt of dark brine-teal at the target, motes dripping off it. Where it lands their guard is
+ * drawn round them for a beat, a shield-round ring of teal arcs at their middle, and cracked: pale cracks run across it
+ * from the middle, it bursts apart and its shards are flung out and fall, with a ring rolling out at their feet and
+ * cracks running over the ground there. The blow is told as it lands.
+ */
+function sunderingCurse(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const wait = Math.max(0, figure.cast());
+  const glint = crit ? CRIT_GLINT : CURSE_TEAL;
+  // The chant: sea-light curling in to the hand, and a drop or two of brine falling off it.
+  for (let s = 0; s < wait; s += 0.05) {
+    stage.later(() => {
+      const at = castingHand(figure);
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(at, Math.cos(a) * 0.5, (Math.random() - 0.5) * 0.4, Math.sin(a) * 0.5);
+      stage.spawnFx("mote", Math.random() < 0.6 ? CURSE_TEAL : CURSE_PALE, Math.cos(a) < 0, { from, to: at, life: 0.3, size: [0.34, 0.14], spin: 2, fade: true });
+      if (Math.random() < 0.3) stage.spawnFx("drop", SEA_SPRAY, false, { from: at, to: offset(at, 0, -0.5, 0), life: 0.35, size: [0.2, 0.1], spin: 0, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    const from = castingHand(figure);
+    const { flight, shards, fall } = SUNDERING_CURSE;
+    stage.spawnFx("burst", CURSE_TEAL, false, { from, to: from, life: 0.14, size: [0.3, 0.9], spin: 0.5, fade: true });
+    const land = () => {
+      const feet = hitAt.clone().setY(hitAt.y - 0.45);
+      const floor = feet.clone().setY(feet.y + 0.05);
+      stage.spawnFx("burst", glint, false, { from: hitAt, to: hitAt, life: 0.24, size: [0.8, 2.2], spin: 0.7, fade: true });
+      // Their guard, drawn round them as a ring of arcs...
+      const arcs = 6;
+      for (let i = 0; i < arcs; i++) {
+        const a = (i / arcs) * Math.PI * 2;
+        const at = offset(hitAt, Math.cos(a) * 0.55, Math.sin(a) * 0.6, 0);
+        stage.spawnFx("slash", glint, Math.cos(a) < 0, { from: at, to: at, life: 0.22, size: [0.7, 0.7], turn: a, spin: 0, fade: false });
+      }
+      // ...and cracked: pale jagged strokes across it from the middle, then it bursts, its shards flung out and falling.
+      stage.later(() => {
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + 0.4;
+          stage.spawnFx("streak", CURSE_PALE, Math.cos(a) < 0, { from: hitAt, to: offset(hitAt, Math.cos(a) * 0.5, Math.sin(a) * 0.55, 0), life: 0.2, size: [0.9, 0.2], turn: a, spin: 0, fade: true });
+        }
+        stage.spawnFx("burst", CURSE_DEEP, true, { from: hitAt, to: hitAt, life: 0.3, size: [0.6, 1.8], spin: -0.5, fade: true });
+        for (let i = 0; i < shards; i++) {
+          const a = (i / shards) * Math.PI * 2 + Math.random() * 0.4;
+          const out = offset(hitAt, Math.cos(a) * (0.7 + Math.random() * 0.5), Math.sin(a) * 0.5 + 0.2, (Math.random() - 0.5) * 0.3);
+          stage.spawnFx("fleck", i % 3 ? CURSE_TEAL : CURSE_PALE, Math.cos(a) < 0, { from: hitAt, to: offset(out, 0, -fall * 0.6, 0), life: 0.45 + Math.random() * 0.25, size: [0.34, 0.18], spin: 4, fade: true, arc: 0.3 });
+        }
+        stage.jolt();
+        onImpact();
+      }, 0.16);
+      // The ground under them cracking as the curse takes hold, and rings going out over it.
+      stage.lay(groundCracks(floor, { count: 6, reach: 1.1, width: 0.05, step: 0.2, wander: 0.5, fork: 0.12, grow: 0.25, hold: 0.5, fade: 0.5 }));
+      stage.wave({ at: floor, radius: 1.2, life: 0.4, color: CURSE_TEAL, width: 0.16 });
+      stage.later(() => stage.wave({ at: floor, radius: 1.6, life: 0.55, color: CURSE_DEEP, width: 0.1 }), 0.2);
+    };
+    stage.spawnFx("bolt", glint, dir < 0, { from, to: hitAt, life: flight, size: [1.1, 1.3], spin: dir * 9, fade: false, onEnd: land });
+    // Brine-dark motes dripping off it as it goes.
+    for (let s = 0.03; s < flight; s += 0.04) {
+      stage.later(() => {
+        const at = from.clone().lerp(hitAt, s / flight);
+        stage.spawnFx("mote", CURSE_DEEP, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.2, -0.35, 0), life: 0.35, size: [0.3, 0.15], spin: 0, fade: true });
+      }, s);
+    }
+  }, wait);
+}
+
+/** A Call Sea Imp: seconds of chanting before the rite breaks, how long the circle takes to draw, how many runes it has, how long the brine spirals up, and how high. */
+export const CALL_SEA_IMP = { chant: 0.8, draw: 0.35, runes: 8, spiral: 0.7, rise: 1.5 };
+
+/**
+ * An Acolyte's Call Sea Imp: it raises its arms and chants, sea-light and brine drawn up round it, then a ritual circle
+ * is drawn on the ground where the imp will stand (MoveCtx `calls`: where the fight put it; in the lab, a couple of hexes
+ * ahead): a ring spreading out over the stones with a ring of rune strokes round it, a second ring turning inside. Brine
+ * swirls up out of the circle in two spirals of drops and motes, higher as they go round, and the imp comes up out of it
+ * in a burst of spray with a splash and a ring rolling out over the ground, and there it is.
+ */
+function callSeaImp(stage: MoveStage, { figure, hitAt, crit, onImpact, calls }: MoveCtx) {
+  const { chant, draw, runes, spiral, rise } = CALL_SEA_IMP;
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const spots = calls?.length ? calls.map((p) => p.clone().setY(p.y + 0.05)) : [feet.clone().addScaledVector(ahead, HEX * 2).setY(feet.y + 0.05)];
+  const glint = crit ? CRIT_GLINT : CURSE_TEAL;
+  const wait = Math.max(chant, figure.cast());
+  // The chant: sea-light and drops drawn up round it from the ground, rising to its raised hands.
+  for (let s = 0.05; s < wait; s += 0.06) {
+    stage.later(() => {
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(feet, Math.cos(a) * 0.7, 0.05, Math.sin(a) * 0.7);
+      stage.spawnFx("mote", Math.random() < 0.6 ? CURSE_TEAL : SEA_SPRAY, Math.cos(a) < 0, { from, to: upFigure(figure, 0.8), life: 0.45, size: [0.3, 0.12], spin: 2, fade: true });
+    }, s);
+  }
+  stage.later(() => {
+    stage.sound();
+    spots.forEach((spot, n) => {
+      const late = n * 0.1;
+      // The circle drawn: a ring spreading over the ground, a ring of rune strokes standing round it, an inner ring after.
+      stage.later(() => {
+        stage.wave({ at: spot, radius: HEX * 0.62, life: draw, color: glint, width: 0.1 });
+        for (let i = 0; i < runes; i++) {
+          const a = (i / runes) * Math.PI * 2;
+          const at = offset(spot, Math.cos(a) * HEX * 0.5, 0.03, Math.sin(a) * HEX * 0.5);
+          stage.later(() => stage.spawnFx("streak", i % 2 ? CURSE_PALE : CURSE_TEAL, Math.cos(a) < 0, { from: at, to: offset(at, 0, 0.35, 0), life: 0.5, size: [0.5, 0.18], turn: Math.PI / 2, spin: 0, fade: true }), (i / runes) * draw);
+        }
+        stage.later(() => stage.wave({ at: spot, radius: HEX * 0.38, life: 0.5, color: CURSE_DEEP, width: 0.3 }), draw * 0.6);
+      }, late);
+      // Brine swirling up out of it in two spirals, round and round and higher.
+      for (const turn of [0, Math.PI]) {
+        for (let k = 0; k < 14; k++) {
+          const at = late + draw * 0.5 + (k / 14) * spiral;
+          stage.later(() => {
+            const a = turn + (k / 14) * Math.PI * 3;
+            const r = HEX * 0.38 * (1 - (k / 14) * 0.4);
+            const low = offset(spot, Math.cos(a) * r, 0.05 + (k / 14) * rise * 0.4, Math.sin(a) * r);
+            stage.spawnFx(k % 3 ? "drop" : "mote", k % 2 ? SEA_SPRAY : SEA_DEEP, Math.cos(a) < 0, { from: low, to: offset(low, -Math.sin(a) * 0.3, rise * 0.25, Math.cos(a) * 0.3), life: 0.4, size: [0.26, 0.14], spin: 2, fade: true });
+          }, at);
+        }
+      }
+      // The imp comes up: spray and a splash, drops flung out every way, and a ring rolling out over the ground.
+      stage.later(() => {
+        stage.spawnFx("splash", crit ? CRIT_GLINT : SEA_SPRAY, false, { from: spot, to: offset(spot, 0, 0.5, 0), life: 0.4, size: [1, 2], spin: 0, fade: true });
+        stage.spawnFx("burst", CURSE_TEAL, false, { from: spot, to: offset(spot, 0, 0.35, 0), life: 0.3, size: [0.6, 1.6], spin: 0.4, fade: true });
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          stage.spawnFx("drop", i % 2 ? SEA_SPRAY : SEA_DEEP, Math.cos(a) < 0, { from: spot, to: offset(spot, Math.cos(a) * 0.8, 0.5 + Math.random() * 0.4, Math.sin(a) * 0.6), life: 0.45, size: [0.24, 0.12], spin: 0, fade: true, arc: 0.5 });
+        }
+        stage.wave({ at: spot, radius: HEX * 0.8, life: 0.45, color: SEA_SPRAY, width: 0.12 });
+        stage.jolt();
+      }, late + draw * 0.5 + spiral);
+    });
+    stage.later(onImpact, (spots.length - 1) * 0.1 + draw * 0.5 + spiral + 0.15);
+  }, wait);
+}
+
+/** A Sea Imp's Claw: a quick swipe of its webbed claw, three thin teal scratches across the target. */
+function impClaw(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const color = crit ? CRIT_GLINT : CURSE_TEAL;
+  const wait = figure.strike("light");
+  // A creature with no swing of its own springs at the target, and the scratches land as it does.
+  if (wait <= 0) stage.lunge();
+  stage.later(() => {
+    for (const k of [-1, 0, 1]) {
+      const at = offset(hitAt, 0, k * 0.16, 0);
+      stage.spawnFx("slash", k ? color : CURSE_PALE, dir < 0, { from: at, to: at, life: 0.22, size: [1, 1.7], spin: -dir * 0.8, fade: true });
+    }
+    stage.spawnFx("burst", color, dir < 0, { from: hitAt, to: hitAt, life: 0.2, size: [0.5, 1.2], spin: 0.5, fade: true });
+    onImpact();
+  }, Math.max(0, wait));
+}
+
 const BREW = "#6fdc6a";
 const BREW_DEEP = "#2f9e5a";
 const BREW_GLOW = "#e9ffb8";
@@ -3676,6 +3831,9 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   rain_of_arrows: { who: "archer", blurb: "Draws and looses a sheaf of arrows straight up, then they come down slanting on the hex and all round it, one after another, each landing with a puff of dust and standing in the ground a moment, a pale ring pulsing out as the first hit.", play: rainOfArrows },
   rending_cleave: { who: "great_bear", blurb: "Rears a little and sweeps a forepaw flat across its whole front, a red swoosh behind its claws: one great red slash is cut into the ground through the three hexes before it, dust kicked up along it and red flecks thrown off its far end.", play: rendingCleave },
   thunderous_roar: { who: "great_bear", blurb: "Rears right up, throws its head back and bellows: rings roll out over the ground from its feet, pale then purple, sound lines burst from its mouth every way and dust is blown out all round; each hero is jolted as the first ring reaches them.", play: thunderousRoar },
+  sundering_curse: { who: "acolyte", blurb: "Mutters a chant as cold sea-light curls in to its hand, then flings a curse bolt of dark brine-teal at the target, motes dripping off it: a ring of teal arcs is drawn round them like a guard, pale cracks run across it and it bursts, its shards flung out and falling, with cracks running over the ground at their feet and rings rolling out.", play: sunderingCurse },
+  call_sea_imp: { who: "acolyte", blurb: "Raises its arms and chants, sea-light and drops drawn up round it, then a ritual circle is drawn on the ground where the imp will stand, a ring of rune strokes standing round it and a second ring turning inside. Brine swirls up out of it in two spirals, and the Sea Imp comes up out of it in a burst of spray with a splash and a ring rolling out over the ground.", holds: CALL_SEA_IMP.chant + CALL_SEA_IMP.draw * 0.5 + CALL_SEA_IMP.spiral, play: callSeaImp },
+  imp_claw: { who: "sea_imp", blurb: "A quick swipe of a webbed claw, leaving three thin teal scratches across the target.", play: impClaw },
   immolate: { who: "cultist", blurb: "Sparks swirl round its staff as it winds up, then a fireball goes up in a high arc trailing embers and bursts where it lands: a ring of flame rolling out over the hexes round it, flames licking up, embers flung out and smoke rising.", play: immolate },
   slam: { who: "ogre", blurb: "Crouches, springs up into the air and lands on its backside: a wave pulses out over the ground from its feet, clouds of dust rolling out after it, and each hero is jolted as it reaches them.", play: seatSlam },
   club_smash: { who: "ogre", blurb: "Heaves its club right up over its head and brings it straight down: the ground bursts where it lands, a pulse rolling out to the hexes round it, dust thrown out all round and chunks of rock flung every way.", play: clubSmash },

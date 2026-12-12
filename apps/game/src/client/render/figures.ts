@@ -4584,7 +4584,7 @@ let face: Face | null = null;
 /** The kinds that are townsfolk, each given a face of their own (see faceFor). */
 const TOWNSFOLK = /^(npc|dealer|regular_|salesman_|keeper_)/;
 /** The enemies drawn as people, each given a face of its own by its id (see faceFor), so no two in a fight are twins. */
-const FACED_FOES = new Set(["bandit", "brute", "archer", "cultist"]);
+const FACED_FOES = new Set(["bandit", "brute", "archer", "cultist", "acolyte"]);
 /** Of those, the living raiders, who also get their own skin, hair colour and facial hair; the drowned and the stone keep their look's. */
 const COLOURED_FOES = new Set(["bandit", "brute", "archer"]);
 /** Whether a kind's figure picks its face from a key (makeFigure's `face`): townsfolk and the enemies drawn as people. */
@@ -10559,6 +10559,78 @@ function ogre(top: THREE.Group): Rig {
 }
 
 /**
+ * A Sea Imp (an Acolyte's Call Sea Imp): a small hunched sprite of sea-green skin, a potbelly, big finned ears and a fin
+ * down its back, webbed claws and feet, a thin tail ending in a fin that lashes behind it, and wide glowing eyes over a
+ * toothy grin. Built on the giant's joints but grown small (it stands about as high as a person's chest, hunched).
+ */
+function seaImp(top: THREE.Group): Rig {
+  const parts: Part[] = [];
+  const b = giant(top, parts, { ...USUAL, legs: 0.7, girth: 1.1, shoulders: 0.9, hips: 0.9, head: 1.15 }, 0.62);
+  const skin = "#3fa89a";
+  const dark = tone(skin, -0.14);
+  const belly = "#a8dcc6";
+  const fin = "#2f8f9a";
+  const finEdge = "#7fe0d0";
+  const claw = "#efe8d2";
+  const eye = "#fff27a";
+  // Short bowed legs and big webbed feet: three clawed toes with skin between them.
+  for (const [thigh, shin, foot] of [[b.thighR, b.shinR, b.footR], [b.thighL, b.shinL, b.footL]] as const) {
+    lowLeg(thigh, shin, skin);
+    shin.ball(dark, 0.7, 0, 0.1, 0.4, 0, [1, 0.8, 0.8]);
+    giantFoot(foot, skin, claw, 1.2, 2.5, true);
+    foot.shape(fin, sym([[1.2, 0.05, 2.3], [0, 0.05, 2.3], [0.6, 0.05, 3.4], [0, 0.05, 3.4]]));
+  }
+  const t = b.torso;
+  // A narrow chest over a round potbelly, hunched.
+  const trunk: Ring[] = [[-0.6, 3.2, 2.4, 0.1], [1, 3.9, 3.1, 0.55], [2.6, 3.6, 3, 0.45], [4.4, 3.2, 2.5, 0.1], [6, 2.7, 2.1, -0.1], [6.8, 1.6, 1.4, -0.1]];
+  t.loft(skin, trunk, 8);
+  t.shape(belly, sym([[2.2, 0.6, 2.9], [2.5, 2.2, 3.4], [1.7, 3.8, 2.8], [0, 0.4, 3.3], [0, 2.2, 3.8], [0, 3.7, 3]]));
+  // A fin down its back, a row of spines each shorter than the last, with a pale edge.
+  for (const [y, h] of [[6.2, 2.4], [4.6, 2.9], [3, 2.8], [1.4, 2.2]] as const) {
+    t.shape(fin, [[-0.25, y, -2.1], [0.25, y, -2.1], [-0.25, y - 1.3, -2.5], [0.25, y - 1.3, -2.5], [0, y + 0.3, -2.1 - h]]);
+    t.shape(finEdge, [[-0.12, y + 0.2, -2.15 - h * 0.6], [0.12, y + 0.2, -2.15 - h * 0.6], [0, y + 0.3, -2.1 - h]]);
+  }
+  // The head, big for the body and pushed forward on a short neck.
+  const h = b.head;
+  h.joint.position.set(0, 6.2, 1.5);
+  h.loft(skin, [[0.1, 2.3, 2.1, 0.7], [1.2, 3.0, 2.7, 0.5], [2.7, 3.1, 2.7, 0.15], [4, 2.5, 2.2, -0.05], [4.8, 1.2, 1.2, -0.1], [5.1, 0.4, 0.4, -0.1]], 8);
+  // Great round glowing eyes under a heavy brow, a snub nose, and a wide grin of little teeth.
+  for (const s of [-1, 1]) {
+    h.shape(dark, [[s * 0.4, 3.9, 2.7], [s * 2.3, 3.5, 2.5], [s * 0.4, 3.45, 2.95], [s * 2.3, 3.0, 2.7]]);
+    h.glowBall(eye, 0.7, s * 1.25, 2.95, 2.55);
+    h.ball(OUTLINE, 0.26, s * 1.25, 2.95, 3.15);
+    h.ball(dark, 0.22, s * 0.35, 1.75, 3.15);
+  }
+  h.box(OUTLINE, 3, 0.26, 0.3, 0, 1.0, 2.95);
+  for (const x of [-1.1, -0.35, 0.4, 1.15]) h.cone(claw, 0.2, 0.55, x, 0.78, 3.02, 4, [Math.PI, 0, 0]);
+  // Ears like great fins, out to either side and swept up and back, a pale edge along each, with a crest between.
+  for (const s of [-1, 1]) {
+    h.shape(fin, [[s * 2.6, 2.1, 0.3], [s * 2.6, 3.7, 0.3], [s * 2.6, 2.1, -0.3], [s * 2.6, 3.7, -0.3], [s * 6.6, 6.2, -0.4], [s * 5.4, 3.0, -0.4]]);
+    h.shape(finEdge, [[s * 4.2, 4.6, -0.2], [s * 4.2, 4.8, -0.2], [s * 6.6, 6.2, -0.4], [s * 5.8, 4.6, -0.3]]);
+  }
+  h.shape(fin, [[-0.25, 4.4, 1.2], [0.25, 4.4, 1.2], [-0.25, 4.6, -1.8], [0.25, 4.6, -1.8], [0, 6.8, -0.5]]);
+  // Thin arms to webbed claws, the three fingers spread with skin between.
+  for (const arm of [b.armR, b.armL]) {
+    arm.loft(skin, [[0.6, 0.95, 0.95], [-1.4, 0.8, 0.8], [-3.2, 0.7, 0.7], [-4.3, 0.85, 0.85]], 6);
+    arm.shape(fin, sym([[1.1, -4.2, 0.2], [0, -4.2, 0.2], [1.4, -5.6, 0.9], [0, -5.9, 1.2]]));
+    for (const x of [-0.9, 0, 0.9]) strut(arm, claw, [x * 0.5, -4.4, 0.2], [x * 1.1, -6.1, 0.9], 0.28, 0.06, 4);
+  }
+  // A thin tail with a fin on its end, lashing behind it.
+  const tail = new Part(t.joint, 0, 0.4, -2.2);
+  parts.push(tail);
+  strut(tail, skin, [0, 0, 0], [0, -0.6, -3], 0.8, 0.55);
+  strut(tail, skin, [0, -0.6, -3], [0, 0.4, -6], 0.55, 0.3);
+  tail.shape(fin, [[-0.2, 0.4, -5.8], [0.2, 0.4, -5.8], [-0.2, -1.4, -7.4], [0.2, -1.4, -7.4], [0, 2.4, -7.6], [-0.2, 0.4, -8.4], [0.2, 0.4, -8.4]]);
+  const walk = stooped(b, 0.32, 0.08);
+  const animate = (a: Anim) => {
+    walk(a);
+    // It lashes its tail as it stands, and harder as it goes.
+    tail.joint.rotation.set(a.lying ? 0.2 : 0.35 + Math.sin(a.t * 5) * 0.12, a.lying ? 0.4 : Math.sin(a.t * 3.4) * (0.35 + Math.abs(a.swing) * 0.4), 0);
+  };
+  return { parts, animate, acts: true, getUp: BIPED_GET_UP };
+}
+
+/**
  * A troll: tall, gaunt and stooped, its arms hanging to its knees and ending in claws; grey-green hide with
  * moss and stony warts on it, a long drooping nose, small yellow eyes, ears out to the sides and fangs up
  * from the jaw. A ragged hide round its hips and nothing in its hands.
@@ -13117,6 +13189,8 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
       return spider(top);
     case "broodmother":
       return spider(top, "#2b1d3a", "#140d1f", "#3d2857", "#e23a30", "#ff3b3b", "brood");
+    case "sea_imp":
+      return seaImp(top);
     case "spiderling":
       return spider(top, "#1b1b1f", "#0b0b0d", "#232328", "#1b1b1f", "#c8463a", "hatchling");
     case "frost_wolf":
