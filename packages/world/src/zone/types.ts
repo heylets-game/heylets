@@ -41,7 +41,7 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 /** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
 export type Smuggled = `smuggled_${Throwable}`;
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "vigor" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | "obscured" | FormKind;
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "vigor" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | "obscured" | "destined" | FormKind;
 
 /** A form a unit can be changed into for a while (kit.ts FORMS): a condition on it, by the form's name. */
 export type FormKind = "water_elemental";
@@ -188,7 +188,7 @@ export interface Unit {
 /** A curse laid on one enemy by who laid it (drowning.ts layCurse): the Curse of Drowning, the Black Spot, the Curse of Restlessness. */
 export type CurseKind = "drowning_curse" | "black_spot" | "restless";
 
-export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "hurricane" | "wall" | "quake" | "anemone" | "mine" | "siren" | "smoke";
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "hurricane" | "wall" | "quake" | "anemone" | "mine" | "siren" | "smoke" | "destiny";
 
 export interface Weather {
   kind: WeatherKind;
@@ -204,6 +204,8 @@ export interface Weather {
   heading?: HexPos;
   /** Rain, coral and snow: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
   touched: Record<string, number>;
+  /** A weather one of its side claims (WeatherRule `claim`: Destiny): how many hexes lay between each of them and it as it was made. */
+  far?: Record<string, number>;
   /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownRange). Its WEATHER heal when not set. */
   heal?: RollRange;
   /** A weather that hurts (coral): what it hurts with, as its maker grew it. Its WEATHER damage when not set. */

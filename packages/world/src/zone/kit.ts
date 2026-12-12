@@ -114,6 +114,8 @@ export interface Tactic {
   cluster?: number;
   /** Blast or line: strikes only the other side (Blasting Tone, Rust Armor). */
   foesOnly?: boolean;
+  /** Blast: the hex aimed at has to be further than this many hexes from every ally of its user (Destiny: not beside one). */
+  apart?: number;
   /**
    * What using it costs besides AP: `gold` (which grows: "price.gold"), rounded down. The rules only say what is owed
    * (ZoneStep `owed`): the server takes it from the user's own gold, then their party's, and refuses the ability if
@@ -230,6 +232,9 @@ export const WEATHER = {
   // Smoke Bomb: a cloud of smoke. Its maker's side in it is Obscured (attacks on them have disadvantage, theirs have
   // advantage); the other side in it is Blinded. Each only while they stand in it (`keeps`).
   smoke: { rounds: 2, keeps: { own: "obscured", foes: "blinded" } },
+  // Destiny: a mark on one hex for the round. The first of its maker's side to walk onto it on their turn is Destined
+  // for 2 rounds, 5% more damage for every hex there was between them and it as it was made, and it is gone.
+  destiny: { rounds: 1, claim: { condition: "destined", rounds: 2, perHex: 5 } },
 } satisfies Record<WeatherKind, WeatherRule>;
 
 /**
@@ -248,6 +253,9 @@ export const WEATHER = {
  * each of its maker's turns, straight away from where they stood as they made it; nothing stops it, and it is gone
  * once it has gone off the map (weather.ts driftAtTurn). `keeps`: a condition on each of its maker's side (`own`) and of
  * the other side (`foes`) standing in it, for as long as they do and no longer (engine.ts syncAuras): it does nothing else.
+ * `claim`: the first of its maker's side to walk into it on their turn takes its `condition` for `rounds`, its number
+ * `perHex` for every hex there was between them and it as it was made (Weather `far`), and it is gone. Nobody else
+ * claims it, and it does nothing to the other side. Its hexes have to be ground somebody could stand on.
  */
 export interface WeatherRule {
   rounds: number;
@@ -268,6 +276,7 @@ export interface WeatherRule {
   image?: boolean;
   holds?: Condition;
   keeps?: { own?: Condition; foes?: Condition };
+  claim?: { condition: Condition; rounds: number; perHex: number };
 }
 
 /** The rule for one kind of weather (WEATHER, read as a WeatherRule). */
@@ -540,6 +549,9 @@ export const AURAS = {
  * side within AURAS.range (and what reaches it further: classpassives.ts auraReachOf) has the condition, and loses it
  * the moment they are out of reach or the aura is gone (engine.ts syncAuras). Might Aura: Mighty.
  */
+/** Conditions whose number is how much more damage, in percent, their bearer deals (numbers.ts damageShares): Destined. */
+export const DAMAGE_PCT_CONDITIONS: ReadonlySet<Condition> = new Set<Condition>(["destined"]);
+
 export const AURA_GIVES: Partial<Record<Condition, Condition>> = { might: "mighty" };
 
 export const TACTICS: Record<string, Tactic> = {
@@ -805,6 +817,8 @@ export const TACTICS: Record<string, Tactic> = {
   north_star: mend(6, { cooldown: 4, scales: [growsWith("damage", "wis"), ...dotScales("northStar.tick", "burning", "wis", "int")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "northStar", rounds: NORTH_STAR.rounds, guide: GUIDING_LIGHT.rounds, tick: EFFECT_TICK.burning }] }),
   star_cluster: spell(4, { shape: "placed", places: STAR_CLUSTER.picks, picks: "foes", lands: "save", cooldown: 3, scales: [growsWith("damage", "wis", "int", true)], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
   great_comet: spell(GREAT_COMET.length, { shape: "line", length: GREAT_COMET.length, foesOnly: true, cooldown: 2, scales: [growsWith("damage", "wis", "int")], effects: [{ kind: "chill" }] }),
+  // A mark on one hex up to 6 off, not beside any ally (`apart`): the first ally onto it is Destined (WEATHER.destiny).
+  destiny: spell(6, { shape: "blast", radius: 0, apart: 1, cooldown: 3, effects: [{ kind: "weather", weather: "destiny" }] }),
   motes_of_light: mend(6, { cost: 1, cooldown: 4, others: true, scales: [growsWith("motes.damage", "wis")], effects: [{ kind: "motes", uses: MOTES.uses, damage: MOTES.damage }] }),
   // Warden
   // Warden class abilities
@@ -935,6 +949,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   might: { name: "Might Aura", blurb: `It and allies within ${AURAS.range} hexes are Mighty.`, color: "#ffb35c" },
   mighty: { name: "Mighty", blurb: "Roused by a Might Aura: 20% more Strength and Intelligence while it stays near.", color: "#ffb35c" },
   bolstered: { name: "Bolstered", blurb: "A shield takes the damage of blows before its HP does, until it is spent or the fight ends.", color: "#9ec9ff" },
+  destined: { name: "Destined", blurb: "Fate is with it: more damage, as its number says, for as long as it lasts.", color: "#c4b5fd" },
   obscured: { name: "Obscured", blurb: "Hidden in smoke: attacks against it have disadvantage, and its own attacks have advantage, while it stays in the smoke.", color: "#a8b0ba" },
   unseen: { name: "Unseen", blurb: "Enemies cannot see it to attack it. Its next roll to hit has advantage, and using any ability (or throwing, or shoving) gives it away.", color: "#b8c4d6" },
   regenerating: { name: "Regenerating", blurb: "Regenerates at the start of each of its turns, more when it stands in water.", color: "#5eead4" },
@@ -1013,6 +1028,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   },
   reeling: (c) => `Shaken by a heavy blow: ${c.amount ?? REELING_AP} AP less to spend on ${c.rounds > 1 ? `each of its next ${c.rounds} turns` : "its next turn"}.`,
   weakened: (c) => `Hexed: ${c.amount ?? WEAKENED_SAVES} less on every save, for ${plural(c.rounds, "more turn")}.`,
+  destined: (c) => `Fate is with it: ${c.amount ?? 0}% more damage, for ${plural(c.rounds, "more turn")}.`,
   blinded: (c) => `Dazzled: its attacks have disadvantage, and its abilities reach ${plural(c.amount ?? BLINDED_REACH, "hex", "hexes")} less (never under 1), ${c.kept ? "while it stays where it is" : `for ${plural(c.rounds, "more turn")}`}.`,
   fettered: (c) => `Chained to a spot: it cannot go more than ${plural(c.amount ?? 1, "hex", "hexes")} from it by its own doing, for ${plural(c.rounds, "more turn")}.`,
   fumbling: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit is", "rolls to hit is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),

@@ -232,6 +232,8 @@ export class TacticsLayer {
   private quakes: THREE.Group[] = [];
   /** Each siren's image (Siren's Call): the figure, bobbing and swaying, and the rings of her song spreading out (see siren). */
   private sirens: { body: THREE.Group; rings: THREE.Mesh[]; phase: number }[] = [];
+  /** Each Destiny's mark: a star turning slowly over its hex, bobbing, in a column of pale light (see fated). */
+  private fates: THREE.Group[] = [];
   /** Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). */
   private clouds: { cloud: THREE.Group; drops: THREE.InstancedMesh; base: Float32Array; floor: Float32Array; born: number; veil: { material: THREE.Material; full: number }[]; rising?: Rising; pour?: number; slant?: number }[] = [];
   /** Each hurricane's funnel: rings of wind spinning round its middle, and the spray and leaves whirled up in it (see vortex). */
@@ -670,6 +672,7 @@ export class TacticsLayer {
     this.quakes = [];
     this.sirens = [];
     this.smokes = [];
+    this.fates = [];
     for (const w of list) {
       const color = WEATHER_INFO[w.kind].color;
       const wash = new THREE.Mesh(this.fill(w.hexes, 0.05, 0.95), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
@@ -700,6 +703,12 @@ export class TacticsLayer {
       }
       if (w.kind === "siren") {
         this.sky.add(this.siren(w.hexes, color));
+        continue;
+      }
+      if (w.kind === "destiny") {
+        const mark = this.fated(w.hexes, color);
+        this.sky.add(mark);
+        this.fates.push(mark);
         continue;
       }
       if (w.kind === "smoke") {
@@ -1020,6 +1029,38 @@ export class TacticsLayer {
   }
 
   /**
+   * A mark of fate on each hex (Destiny): a five-pointed star glowing in its colour, standing on edge over the hex and
+   * turning, and a faint column of light under it down to the ground (tickSky).
+   */
+  private fated(hexes: HexPos[], color: string): THREE.Group {
+    const group = new THREE.Group();
+    const outline = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
+      const r = i % 2 === 0 ? 0.42 : 0.17;
+      if (i === 0) outline.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else outline.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const starGeom = new THREE.ExtrudeGeometry(outline, { depth: 0.08, bevelEnabled: false });
+    starGeom.translate(0, 0, -0.04);
+    const glow = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 });
+    const beam = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+    for (const p of hexes) {
+      const { x, z } = hexToWorld(p);
+      const y = this.top(p);
+      const star = new THREE.Mesh(starGeom, glow);
+      star.position.set(x, y + 1.3, z);
+      star.userData = { star: true, y: y + 1.3 };
+      group.add(star);
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.45, 1.2, 12, 1, true), beam);
+      column.position.set(x, y + 0.6, z);
+      group.add(column);
+    }
+    group.renderOrder = 3;
+    return group;
+  }
+
+  /**
    * A siren's image on each hex (Siren's Call): a ghostly mer-figure of light, her tail curled on the ground under her,
    * arms spread and head thrown back in song, her long hair streaming. She glows through whatever is behind her, bobs
    * and sways, and rings of her song spread out from her and fade (tickSky).
@@ -1256,6 +1297,13 @@ export class TacticsLayer {
       }
     }
     // Cracked ground trembles: shivering a little this way and that, now and then harder.
+    // A mark of fate turns slowly, bobbing over its hex.
+    for (const g of this.fates) {
+      for (const star of g.children.filter((c) => c.userData.star)) {
+        star.rotation.y = clock * 0.8;
+        star.position.y = (star.userData.y as number) + Math.sin(clock * 1.6) * 0.08;
+      }
+    }
     for (const g of this.quakes) {
       const hard = 0.5 + 0.5 * Math.max(0, Math.sin(clock * 1.7)) ** 6;
       g.position.set(Math.sin(clock * 41) * 0.012 * hard, 0, Math.cos(clock * 37) * 0.012 * hard);

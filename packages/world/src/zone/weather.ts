@@ -37,6 +37,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
   mine: { name: "Depth Charge", blurb: "A mine. Nobody walks onto it, leaps over it or sees through it. Anyone moved into it by force sets it off, and every one of the other side beside it saves against the blast. It lasts until the fight is over.", color: "#7d8a96" },
   siren: { name: "Siren", blurb: "The image of a siren, singing. Whoever she has lured walks to her at the start of their next turn. Nobody is stopped by her, or hidden.", color: "#7fd6e8" },
+  destiny: { name: "Destiny", blurb: "A mark of fate. The first of the caster's side to walk onto it is Destined: 5% more damage for every hex there was between them and it when it was made, for 2 turns.", color: "#c4b5fd" },
   smoke: { name: "Smoke Bomb", blurb: "A cloud of smoke. The thrower's side in it is Obscured: attacks against them have disadvantage, and theirs have advantage. The other side in it is Blinded.", color: "#a8b0ba" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
@@ -93,6 +94,15 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number, moment: "made
   // An image (a siren) only shows something. What keeps a condition on those in it (smoke) does it as they stand (engine.ts syncAuras).
   if (unit.down || weatherRule(w.kind).blocks || weatherRule(w.kind).image || weatherRule(w.kind).keeps || w.kind === "quake" || !inPlay(ctx, unit)) return;
   const friend = unit.side === w.side;
+  // Claimed (Destiny): the first of its side to walk in takes what it gives, by how far off they were, and it is gone.
+  const claim = weatherRule(w.kind).claim;
+  if (claim) {
+    const far = w.far?.[unit.id];
+    if (!friend || moment !== "enter" || far === undefined) return;
+    addCondition(ctx, unit, claim.condition, claim.rounds, claim.perHex * far);
+    ctx.state.weather = (ctx.state.weather ?? []).filter((o) => o !== w);
+    return;
+  }
   if (w.kind === "rain") {
     if (!friend || w.touched[unit.id] === turn) return;
     w.touched[unit.id] = turn;
@@ -146,6 +156,11 @@ const turnOf = (state: ZoneState, unit: Unit) => (state.encounter && inFight(sta
 export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string, at?: HexPos): void {
   const state = ctx.state;
   const w: Weather = { kind, hexes, rounds: WEATHER[kind].rounds, fresh: true, by: by.id, side: by.side, touched: {} };
+  // One its side claims (WeatherRule `claim`): how many hexes lie between each of them and it now.
+  if (weatherRule(kind).claim) {
+    w.far = {};
+    for (const u of state.units) if (u.side === by.side && !u.down) w.far[u.id] = Math.max(0, Math.min(...hexes.map((p) => gapTo(u, p))) - 1);
+  }
   // Cast on its maker's own hex, it has no way away from them: it goes the first of the six ways (directionToward).
   if (weatherRule(kind).drifts) w.heading = directionToward(by.pos, at ?? hexes[0] ?? by.pos);
   const made = WEATHER[kind] as { heal?: number; damage?: number; save?: boolean };

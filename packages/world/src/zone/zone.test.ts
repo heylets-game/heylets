@@ -9,7 +9,7 @@ import { CLIMES, type Tile } from "../map";
 import { makeRng } from "../rng";
 import { FALL_DAMAGE, FIGHTS_ONLY, abilityArea, forceDamage, abilityChecks, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
 import { addCondition, addShield, addStacks, attackContext, syncAuras, burnOf, damage, defenceOf, inflict, saveBonus, saveDcOf, saveRoll, shieldOf, shieldUnit, type Ctx } from "./engine";
-import { heroNumbers } from "./numbers";
+import { damageShares, heroNumbers } from "./numbers";
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import type { Rng } from "../rng";
 import type { Inflict } from "../content";
@@ -5282,7 +5282,7 @@ describe("a dev kit", () => {
 });
 
 describe("the Sage's stars", () => {
-  const ALL = ["falling_star", "constellation", "new_moon", "chart_a_course", "north_star"];
+  const ALL = ["falling_star", "constellation", "new_moon", "chart_a_course", "north_star", "star_cluster", "great_comet", "motes_of_light", "destiny"];
   /**
    * A Sage (ann) with a crewmate 3 hexes along row 6 (bo) and another 3 past him (cy), in a fight with `foes` (dummies,
    * with HP to spare). The three heroes share one turn, and it is theirs.
@@ -5310,6 +5310,27 @@ describe("the Sage's stars", () => {
 
   it("are all in the Sage's pool", () => {
     expect(poolFor("sage").map((e) => e.id)).toEqual(ALL);
+  });
+
+  it("Destiny: a hex up to 6 off, not beside an ally, for 2 AP and a cooldown of 3", () => {
+    const { state } = party();
+    expect(tacticOf("destiny")).toMatchObject({ cost: 2, range: 6, cooldown: 3 });
+    expect(fails(state, cast("destiny", { at: at(9, 6) }))).toMatch(/near an ally/i);
+    expect(fails(state, cast("destiny", { at: at(13, 6) }))).toMatch(/range/i);
+    const next = must(state, cast("destiny", { at: at(8, 9) }));
+    expect(next.weather).toEqual([expect.objectContaining({ kind: "destiny", side: "hero", hexes: [at(8, 9)], rounds: 1 })]);
+  });
+
+  it("Destiny: the first ally onto it is Destined, 5% more damage a hex there was between them, for 2 turns, and it is gone", () => {
+    let { state } = party();
+    const mark = at(8, 9);
+    const far = hexDistance(unit(state, "bo").pos, mark) - 1;
+    expect(far).toBeGreaterThan(0);
+    state = must(state, cast("destiny", { at: mark }));
+    state = must(state, { type: "move", by: "bo", unit: "bo", to: mark });
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "destined")).toMatchObject({ amount: 5 * far, rounds: 2 });
+    expect(damageShares(state, unit(state, "bo"))).toContainEqual({ name: "Destined", pct: 5 * far });
+    expect(state.weather ?? []).toHaveLength(0);
   });
 
   it("Guiding Light: anyone attacking a lit enemy has advantage", () => {

@@ -126,6 +126,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   new_moon: icon("new-moon", "#9aa7ff"),
   chart_a_course: icon("chart", "#ff4d4d"),
   north_star: icon("north-star", "#ffd166"),
+  destiny: icon("destiny", "#c4b5fd"),
   star_cluster: icon("star-cluster", "#fff3a8"),
   great_comet: icon("great-comet", "#cfe9ff"),
   motes_of_light: icon("motes-of-light", "#fff7c2"),

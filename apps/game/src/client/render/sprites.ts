@@ -894,6 +894,8 @@ const GLYPHS: Record<string, string[]> = {
   // Claw marks torn across it.
   frenzied: ["#..#...", ".#..#..", "..#..#.", "#..#..#", ".#..#..", "..#..#.", "...#..#"],
   taunted: ["##...##", "#.#.#.#", "...#...", ".#####.", "#.....#", ".......", "..###.."],
+  // A star with a trail behind it, falling toward its mark (Destined).
+  destined: ["#.....#", ".#...#.", "..#.###", "....###", "....###", ".......", "......."],
   charted: ["#.....#", ".#...#.", "..#.#..", "...#...", "..#.#..", ".#...#.", "#.....#"],
   // The Warlock's: bubbles rising off a sinking head; a hand reaching up out of the waves; a black spot on a scrap of paper; a red sun on the sea.
   drowning: [".#...#.", "....#..", ".#.....", "..###..", ".#####.", "#.#.#.#", ".#.#.#."],

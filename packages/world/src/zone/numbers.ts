@@ -9,7 +9,7 @@ import type { StatKey } from "@heylets/core";
 import { damageRange, firstSaveAgainst, healAmount, healRangeFor, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
 import { GROUND } from "./surfaces";
 import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
-import { CONDITION_INFO, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
+import { CONDITION_INFO, DAMAGE_PCT_CONDITIONS, RALLY, strikeDc, type EnemyStrike, type Tactic } from "./kit";
 import { HERO_ROLLS, STAT_GROWTH, rangeFor, rollRange, rollShown, type RollRange } from "./rules";
 import { shantyOf, shantyRadius, songDamagePct } from "./song";
 import { passiveDefs } from "../classpassives";
@@ -188,7 +188,7 @@ export const rollDamage = (ctx: Ctx, unit: Unit, dice: RollRange, also: RollMod[
 /**
  * What the moment adds to a unit's damage as a share of what it comes to (a percentage each, a short name each, shown
  * with the roll): a Lively Shanty (song.ts songDamagePct), a Strengthening Presence (presenceOn), and Rallied (Hornpipe), by its percentage, never less than
- * RALLY.atLeast. Only those there are. What is the user's own (a hero's stat and weapon) is in the range already.
+ * RALLY.atLeast, and any condition of DAMAGE_PCT_CONDITIONS by its number. Only those there are. What is the user's own (a hero's stat and weapon) is in the range already.
  * Either side's (decision R7), though nothing gives an enemy any of them today.
  */
 export function damageShares(state: ZoneState, unit: Unit): Share[] {
@@ -199,6 +199,8 @@ export function damageShares(state: ZoneState, unit: Unit): Share[] {
   if (presence) out.push(presence);
   const rally = unit.conditions.find((c) => c.kind === "rallied");
   if (rally) out.push({ name: "Rallied", pct: rally.amount ?? RALLY.pct, atLeast: RALLY.atLeast });
+  // A condition whose number is a share more damage (Destined).
+  for (const c of unit.conditions) if (DAMAGE_PCT_CONDITIONS.has(c.kind) && c.amount) out.push({ name: CONDITION_INFO[c.kind].name, pct: c.amount });
   return out;
 }
 

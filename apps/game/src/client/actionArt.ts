@@ -923,6 +923,16 @@ export const ACTION_ART: Record<string, Art> = {
     spans(p, p.accent, [[13, 1, 14], [14, 0, 15]]);
     for (const x of [1, 5, 10, 14]) p.r(x, 12, 1, 1, C.shine);
   },
+  /** Destiny: a star falling on a trail of light toward an X marked on the ground. */
+  "act-destiny": (p) => {
+    for (let i = 0; i < 6; i++) p.r(1 + i, 1 + i, 2, 1, C.steel);
+    spans(p, p.accent, [[5, 9, 9], [6, 8, 10], [7, 6, 12], [8, 7, 11], [9, 7, 11], [10, 6, 8], [10, 10, 12]]);
+    p.r(9, 7, 1, 1, C.shine);
+    p.l(4, 12, 7, 15, C.gold);
+    p.l(7, 12, 4, 15, C.gold);
+    p.l(11, 12, 14, 15, p.shade);
+    p.l(14, 12, 11, 15, p.shade);
+  },
   /** Sea Anemone: a squat anemone, its fronds waving up. */
   "act-anemone": (p) => {
     for (const [x0, x1, top] of [[3, 2, 5], [5, 4, 2], [7, 7, 1], [9, 10, 2], [11, 12, 4], [13, 14, 6]] as const) {

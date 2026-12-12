@@ -91,6 +91,7 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "star_cluster", level: 1 },
     { id: "great_comet", level: 1 },
     { id: "motes_of_light", level: 1 },
+    { id: "destiny", level: 1 },
   ],
   warden: [
     { id: "endure", level: 1 },
