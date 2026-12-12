@@ -679,6 +679,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
     kind: "gunner", name: "Gunner", hp: 16, defence: 11, move: 2, save: 0, init: 1, xp: 13,
     abilities: ["pistol_shot", "headshot"],
   },
+  // A cultist who fights with a knife, and bleeds itself to hurt all beside it (its Blood Rite: spec.ts `selfHarm`).
+  fanatic: {
+    kind: "fanatic", name: "Fanatic", hp: 20, defence: 11, move: 2, save: 0, init: 1, xp: 12,
+    abilities: ["ritual_cut", "blood_rite"],
+  },
   // A beast boss: it howls its pack into a frenzy, tears deep with its bite, and leaps on whoever stands apart.
   pack_leader: {
     kind: "pack_leader", name: "Pack Leader", hp: 79, defence: 12, move: 3, save: 3, init: 2, xp: 40, boss: true,

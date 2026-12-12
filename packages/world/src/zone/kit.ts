@@ -1389,6 +1389,7 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   // It looks past whoever is in front of it for the hero furthest behind its own side's front.
   cutthroat: { mind: { backline: 0.35 } },
   gunner: { mind: SHOOTER },
+  fanatic: {},
   pack_leader: { pack: true },
   great_bear: {},
   guardian: {},

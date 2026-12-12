@@ -16,7 +16,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { inkLine } from "./fancy";
-import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, INK_LEVELS, INK_REGIONS, RARITY_COLOR, WEAPONS, WEAPON_ICON, appearanceK, decodeInk, eyePatchOf, limbsOf, inkColorOf, inkLevelOf, wearsLanternHelm, type Appearance, type Emote, type Ink, type InkRegion, type InkView, type Outfit, type Slot } from "@heylets/world";
+import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, INK_LEVELS, INK_REGIONS, RARITY_COLOR, WEAPONS, WEAPON_ICON, appearanceK, decodeInk, inkCell, eyePatchOf, limbsOf, inkColorOf, inkLevelOf, wearsLanternHelm, type Appearance, type Emote, type Ink, type InkRegion, type InkView, type Outfit, type Slot } from "@heylets/world";
 import type { Look } from "./looks";
 import { torchFlame } from "./torchFlame";
 import { gaze, rebound, taper, tint, writhe } from "./tentacle";
@@ -2772,7 +2772,7 @@ export const swingLands = (how: "light" | "stab" | "heavy" | "slices" | "slam") 
  * stab downward (see POUNCE), a rapier's a straight thrust at arm's length (see THRUST). An archer strikes with
  * the knife kept for it (see heldGear), as with a dagger; and bare hands jab straight out, a punch.
  */
-const LIGHT: Record<string, "pounce" | "stab"> = { gutting_knives: "pounce", dirk: "pounce", rapier: "stab", shortbow: "pounce", crossbow: "pounce", pistol: "pounce", blunderbuss: "pounce", harpoon_gun: "pounce", bow: "pounce", none: "stab" };
+const LIGHT: Record<string, "pounce" | "stab"> = { gutting_knives: "pounce", dirk: "pounce", ritual_dagger: "stab", rapier: "stab", shortbow: "pounce", crossbow: "pounce", pistol: "pounce", blunderbuss: "pounce", harpoon_gun: "pounce", bow: "pounce", none: "stab" };
 /** The blows a knife kept out of sight is drawn for (see biped's sidearm). */
 const DRAWN = new Set<Act["kind"]>(["strike", "stab", "pounce", "heavy", "twin", "slices", "slam"]);
 /** Things cast with by being held up, not swung: lifted high beside the head, then presented to the mark in both hands, upright all the while. */
@@ -4342,6 +4342,7 @@ function lowHead(head: Part, look: Look, asleep: boolean, covered = false) {
     head.cyl("#cfeaff", 0.4, 0.4, 0.08, x, 3.05, z + 1.1, 8, [HALF_PI, 0, 0]);
   }
   if (chosen?.ink) inkPart(head, "head", chosen.ink);
+  else if (look.tattoos) tattooPart(head, "head", look.tattoos, face);
   if (chosen) lowFacialHair(head, chosen.beard, chosen.mustache, skin, look.hair, rings, chinY, mouthY);
   // A stock figure's own (the galley's cook, the fishmonger): just what its look names.
   else if (face || look.mustache || look.beard) lowFacialHair(head, look.beard ?? face?.beard ?? "none", look.mustache ?? face?.mustache ?? "none", skin, look.hair, rings, chinY, mouthY);
@@ -4584,9 +4585,9 @@ let face: Face | null = null;
 /** The kinds that are townsfolk, each given a face of their own (see faceFor). */
 const TOWNSFOLK = /^(npc|dealer|regular_|salesman_|keeper_)/;
 /** The enemies drawn as people, each given a face of its own by its id (see faceFor), so no two in a fight are twins. */
-const FACED_FOES = new Set(["bandit", "brute", "archer", "cultist"]);
+const FACED_FOES = new Set(["bandit", "brute", "archer", "cultist", "fanatic"]);
 /** Of those, the living raiders, who also get their own skin, hair colour and facial hair; the drowned and the stone keep their look's. */
-const COLOURED_FOES = new Set(["bandit", "brute", "archer"]);
+const COLOURED_FOES = new Set(["bandit", "brute", "archer", "fanatic"]);
 /** Whether a kind's figure picks its face from a key (makeFigure's `face`): townsfolk and the enemies drawn as people. */
 export const hasOwnFace = (kind: string) => TOWNSFOLK.test(kind) || FACED_FOES.has(kind);
 /** Skin tones and hair colours a townsperson may have: the everyday ones, not the painted. */
@@ -6902,7 +6903,7 @@ export interface InkSurface {
   cell: number;
 }
 
-export function inkSurface(region: InkRegion, look?: Appearance | null): InkSurface {
+export function inkSurface(region: InkRegion, look?: Pick<Appearance, "headShape"> | null): InkSurface {
   const cell = INK_CELL;
   const half = (INK_REGIONS[region].cols * cell) / 2;
   switch (region) {
@@ -7032,6 +7033,57 @@ function inkPart(part: Part, region: InkRegion, ink: Ink) {
     const cells = decodeInk(ink[`${region}.${view}`], cols);
     if (cells.size) inkOn(part, surface, cols, view, cells);
   }
+}
+
+/**
+ * The ink a stock figure's Look `tattoos` lays on `region` seen from `view`: its cells, on the same grids a hero draws
+ * theirs on, so it is laid by the same code (inkOn). Bare forearms get bands at the elbow and wrist with a zigzag
+ * between; the head, a diamond and a line on the brow and a pair of stripes on each cheek from the front, and
+ * zigzag bands across the crown from behind. Any look can have them: the pattern follows its region, not its kind.
+ */
+function tattooCells(region: InkRegion, view: InkView, color: number): Map<number, number> {
+  const { cols } = INK_REGIONS[region];
+  const cells = new Map<number, number>();
+  const ink = inkCell(color, INK_LEVELS);
+  const put = (row: number, col: number) => {
+    if (col >= 0 && col < cols && row >= 0) cells.set(row * cols + col, ink);
+  };
+  const run = (row: number, from: number, to: number) => {
+    for (let c = from; c <= to; c++) put(row, c);
+  };
+  if (region === "armR" || region === "armL") {
+    for (const r of [1, 2, 23, 24]) run(r, 0, cols - 1);
+    // A zigzag down the arm, two cells thick, between the bands.
+    for (let r = 5; r <= 20; r++) {
+      const k = Math.abs(((r - 5) % 8) - 4);
+      run(r, 5 + k * 2, 6 + k * 2);
+    }
+  } else if (region === "head") {
+    if (view === "f") {
+      // A diamond over the brow with a line rising from it, and two stripes down each cheek.
+      for (let r = 11; r <= 17; r++) {
+        const d = Math.abs(r - 14);
+        run(r, 28 - (3 - d), 27 + (3 - d));
+      }
+      for (let r = 4; r <= 10; r++) run(r, 27, 28);
+      for (const [a, b] of [[17, 18], [20, 21], [34, 35], [37, 38]]) for (let r = 28; r <= 35; r++) run(r, a, b);
+    } else {
+      for (const top of [12, 22]) {
+        for (let c = 12; c <= 43; c++) {
+          const k = Math.abs(((c - 12) % 8) - 4);
+          run(top + (k >> 1), c, c);
+        }
+      }
+    }
+  }
+  return cells;
+}
+
+/** A stock figure's tattoos (its Look `tattoos`) on `region` of `part`, front and back. */
+function tattooPart(part: Part, region: InkRegion, color: number, head?: Pick<Appearance, "headShape"> | null) {
+  const surface = inkSurface(region, head);
+  const { cols } = INK_REGIONS[region];
+  for (const view of ["f", "b"] as const) inkOn(part, surface, cols, view, tattooCells(region, view, color));
 }
 
 /**
@@ -8925,6 +8977,19 @@ function drawHeld(id: string, b: Biped, trim: string, look: Look, shield: boolea
       w.box(GEAR.shine, 0.56, 10.6, 0.5, 0, 7.8, 0);
       w.box(GEAR.steel, 0.5, 1, 1, 0, 13.6, 0);
       return { tilt: 0.4 };
+    case "ritual_dagger": {
+      // A ceremonial dagger: a short grip wound in cord, a gold guard with a red stone, and a wavy blade (a kris's) in steel.
+      w.box(GEAR.wood, 0.7, 1.7, 0.7, 0, 0.1, 0);
+      w.box(look.coatTrim ?? look.accent, 0.9, 0.4, 0.9, 0, -0.7, 0);
+      w.box(GEAR.gold, 0.9, 0.6, 2.6, 0, 1.1, 0);
+      w.glowBall("#c4362e", 0.32, 0, 1.1, 0.95);
+      for (let i = 0; i < 5; i++) {
+        const z = (i % 2 ? -1 : 1) * 0.28;
+        w.box(GEAR.steel, 0.36, 1.1, 0.8 - i * 0.1, 0, 2.2 + i * 1.05, z);
+      }
+      w.box(GEAR.shine, 0.4, 0.8, 0.3, 0, 7.4, 0);
+      return { tilt: 0.6 };
+    }
     case "staff":
       shaft(GEAR.wood, 17, 3.2);
       w.cyl(GEAR.gold, 0.75, 0.75, 0.6, 0, 11.6, 0, 6);
@@ -9750,6 +9815,7 @@ function person(top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep
           // Bare arms: undressed, or a shirt with no sleeves.
           lowBareArm(arm, look.skin);
           if (chosen?.ink) inkPart(arm, region, chosen.ink);
+          else if (look.tattoos) tattooPart(arm, region, look.tattoos);
         } else if (inkedArms) {
           // Sleeves rolled up, to show off the ink on the forearms.
           lowRolledSleeve(arm, look.skin, cloth);

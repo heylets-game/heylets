@@ -111,10 +111,13 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   const summon = effectOf(def, "summon")?.call;
   const frenzy = effectOf(def, "frenzy");
   const field = effectOf(def, "field");
+  const selfHarm = effectOf(def, "selfHarm");
   const quake = effectOf(def, "quake");
   const tether = effectOf(def, "tether");
   const push = effectOf(def, "push");
   const ground = effectOf(def, "ground");
+  // What it costs its own HP, before anything else.
+  if (selfHarm) parts.push(`Cuts itself for ${selfHarm.hp} HP first`);
   // What it is for.
   if (summon) parts.push(`Calls to its side: ${summon.count} × ${ENEMIES[summon.kind]?.name ?? summon.kind}${summon.most ? `, ${summon.most} at most at once` : ""}`);
   else if (frenzy) parts.push(`Its allies within ${hexes(range)} are ${CONDITION_INFO.frenzied.name} for ${plural(frenzy.attacks, "attack")}`);

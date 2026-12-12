@@ -2925,6 +2925,129 @@ function emberBurst(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alo
   }, wait + waveReaches(far, radius, life));
 }
 
+// ---------- a Fanatic's ----------
+
+/** The dark red of a rite: blood drawn for it and the power it gathers. */
+const RITE_DARK = "#5a0f1a";
+const RITE_RED = "#b3202c";
+
+/**
+ * A Fanatic's Ritual Cut: the dagger comes round in a slash (the quick stab of a light weapon), and where it lands a
+ * second cut is drawn across the first, crossed like a mark, with a dark red ring pulsing out of the ground under
+ * the target and short red streaks off the cross. The target is jolted, and the blow is told as the second cut lands.
+ */
+function ritualCut(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const wait = figure.strike("stab");
+  // A creature with no stab of its own springs at the target, and the cuts land as it does.
+  if (wait <= 0) stage.lunge();
+  const cut = (flip: boolean, drop: number) => {
+    const at = hitAt.clone().setY(hitAt.y + drop);
+    stage.spawnFx("slash", red, flip, { from: at, to: at, life: 0.24, size: [1.3, 2.1], turn: flip ? -Math.PI / 4 : Math.PI / 4, spin: (flip ? 1 : -1) * 0.5, fade: true });
+  };
+  stage.later(() => {
+    cut(dir < 0, 0.12);
+    stage.jolt();
+  }, Math.max(0, wait));
+  stage.later(() => {
+    stage.sound();
+    cut(dir > 0, -0.08);
+    const ground = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.wave({ at: ground.clone().setY(ground.y + 0.05), radius: 1.1, life: 0.38, color: crit ? CRIT_GLINT : RITE_RED, width: 0.2 });
+    stage.spawnFx("burst", red, dir < 0, { from: hitAt, to: hitAt, life: 0.22, size: [0.6, 1.5], spin: 0.5, fade: true });
+    for (const side of [false, true]) for (const turn of [-0.5, 0.5]) stage.spawnFx("streak", red, side, { from: hitAt, to: hitAt, life: 0.2, size: [0.6, 1.6], turn: side ? -turn : turn, spin: 0, fade: true });
+    stage.jolt();
+    onImpact();
+  }, Math.max(0, wait) + (wait > 0 ? 0.14 : 0.2));
+}
+
+/**
+ * A Blood Rite: how far it rolls out (just past every hero its reach away), how long each ring takes, the seconds
+ * between them, and how bright it glows as the rite is gathered (`held`) and let go (`flash`), back to its own over
+ * `fade` seconds (Figure.setGlow).
+ */
+export const BLOOD_RITE = { radius: HEX * ((r) => (r.kind === "around" ? r.range : 2))(ENEMY_ABILITIES.blood_rite.reach) + 0.5, life: 0.5, apart: 0.1, held: 1.9, flash: 3, fade: 0.6 };
+
+/**
+ * A Fanatic's Blood Rite: it draws the dagger across its own palm (a bright red line at the hand, a few stylised red
+ * drops falling from it), and dark red power is drawn in to it from all round as it glows brighter, the dagger arm
+ * lifted as it casts. At its height it lets go: a red flash at its chest, three rings of dark red rolling out over the
+ * ground to every hero beside it at once, red streaks bursting off it every way and motes flung out. Each hero is
+ * caught as the first ring reaches them, a red burst and short streaks at their feet, and jolted. The harm it does
+ * itself is told by the fight (a hit on it, with no blow), not here.
+ */
+function bloodRite(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alone }: MoveCtx) {
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const { radius, life, apart, held, flash, fade } = BLOOD_RITE;
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const deep = crit ? CRIT_GLINT : RITE_RED;
+  const dark = crit ? CRIT_GLINT : RITE_DARK;
+  // Only the first plays the rite: by the time the others are told, it has already gone out.
+  const wait = echo ? 0 : Math.max(0.6, figure.cast());
+  if (!echo) {
+    // Where the cut is made: the hand its dagger is not in, or the middle of it if it has none to show.
+    const palm = () => {
+      const open = figure.hands()?.[1];
+      return open ? open.getWorldPosition(new THREE.Vector3()) : upFigure(figure, 0.5);
+    };
+    // The cut: a red line drawn across the palm, and a few drops falling off it.
+    stage.later(() => {
+      const at = palm();
+      stage.spawnFx("slash", red, false, { from: at, to: at, life: 0.2, size: [0.7, 1.1], turn: Math.PI / 4, spin: 0.4, fade: true });
+      stage.spawnFx("spark", WARM_WHITE, true, { from: at, to: offset(at, 0, 0.12, 0), life: 0.14, size: [0.35, 0.12], spin: 1.5, fade: true });
+      for (let i = 0; i < 4; i++) {
+        stage.later(() => {
+          const from = offset(palm(), (Math.random() - 0.5) * 0.15, -0.05, 0);
+          stage.spawnFx("drop", deep, Math.random() < 0.5, { from, to: offset(from, 0, -0.7, 0), life: 0.4, size: [0.22, 0.14], spin: 0, fade: true });
+        }, 0.06 + i * 0.09);
+      }
+    }, wait * 0.2);
+    // Power drawn in to it from all round, low and wide, thickening as the glow builds.
+    for (let s = wait * 0.3; s < wait; s += 0.035) {
+      const k = s / wait;
+      stage.later(() => {
+        figure.setGlow(1 + (held - 1) * k * k);
+        const a = Math.random() * Math.PI * 2;
+        const far = 0.9 + Math.random() * 1.3;
+        const from = offset(ground, Math.cos(a) * far, 0.1 + Math.random() * 0.7, Math.sin(a) * far * 0.7);
+        stage.spawnFx("mote", Math.random() < 0.6 ? deep : dark, Math.cos(a) < 0, { from, to: upFigure(figure, 0.5 + Math.random() * 0.15), life: 0.34, size: [0.4, 0.14], spin: 0, fade: true });
+      }, s - wait * 0.3);
+    }
+    stage.later(() => {
+      const heart = upFigure(figure, 0.55);
+      stage.spawnFx("burst", crit ? CRIT_GLINT : WARM_WHITE, false, { from: heart, to: heart, life: 0.2, size: [0.9, 2.8], spin: 0.6, fade: true });
+      stage.spawnFx("burst", deep, true, { from: heart, to: heart, life: 0.4, size: [0.9, 3], spin: -0.5, fade: true });
+      for (let s = 0; s <= fade; s += 0.03) stage.later(() => figure.setGlow(1 + (flash - 1) * (1 - s / fade) ** 2), s);
+      stage.later(() => figure.setGlow(1), fade + 0.05);
+      // Three rings rolling out over the ground, each darker than the last, and one level through the air at its middle.
+      [red, deep, dark].forEach((color, n) => stage.later(() => stage.wave({ at: ground, radius: radius * (1 - n * 0.07), life, color, width: n ? 0.2 : 0.12 }), n * apart));
+      stage.wave({ at: heart, radius: radius * 0.8, life: life * 0.8, color: red, width: 0.06 });
+      // Red streaks bursting off it every way, and motes flung out over the ground.
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        stage.spawnFx("streak", i % 2 ? red : deep, Math.cos(a) < 0, { from: heart, to: offset(heart, Math.cos(a) * 1.4, Math.sin(a) * 0.8, 0), life: 0.26, size: [0.7, 1.6], turn: a, spin: 0, fade: true });
+      }
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+        const far = radius * (0.5 + Math.random() * 0.4);
+        stage.spawnFx("fleck", i % 2 ? deep : dark, Math.cos(a) < 0, { from: heart, to: offset(ground, Math.cos(a) * far, 0, Math.sin(a) * far), life: 0.45 + Math.random() * 0.2, size: [0.35, 0.2], spin: 0, fade: true, arc: 0.5 + Math.random() * 0.4 });
+      }
+      stage.shake?.(0.015, 0.4);
+    }, wait);
+  }
+  if (alone) return stage.later(onImpact, wait);
+  // Whoever it reaches is caught as the first ring passes under them, every one of them together.
+  const far = Math.hypot(hitAt.x - feet.x, hitAt.z - feet.z);
+  stage.later(() => {
+    const at = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("burst", red, false, { from: at, to: offset(at, 0, 0.5, 0), life: 0.3, size: [0.6, 1.6], spin: 0.5, fade: true });
+    for (const side of [-1, 1]) stage.spawnFx("streak", deep, side > 0, { from: at, to: offset(at, side * 0.2, 0.7, 0), life: 0.3, size: [0.8, 0.5], turn: Math.PI / 2, spin: 0, fade: true });
+    stage.jolt();
+    onImpact();
+  }, wait + waveReaches(far, radius, life));
+}
+
 /**
  * An Ember Hound's Searing Bite: a snap forward, smoke and embers trailing from its jaws, jaws of glowing embers
  * closing on the target as two orange arches. As they meet, a white-hot flash with a burst of fire swelling after it,
@@ -3642,6 +3765,8 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   ice_spear: { who: "haunt", blurb: "Rises with its arms raised high and a spear of ice grows over its head, cold motes drawn in to it; then it flings it straight and low down the whole line, a pale streak and frost trailing it and frost laid on the ground under it, and it shatters at the end in a cold flash and a spray of shards.", play: iceSpear },
   frost_breath: { who: "frost_wolf", blurb: "Draws breath with its front lifted and head thrown back, cold motes pulled in to its jaws, then thrusts its head out low and breathes: a pale flash at its mouth, freezing mist billowing out over the whole cone with frost motes, glints and shards of ice streaming through it, frost running out over the ground to the far row and lying there glinting, and a ring of frost where it ends.", play: frostBreath },
   ember_burst: { who: "ember_hound", blurb: "Hunkers down, legs splayed and head low, trembling harder and harder as embers are drawn in to it and the glow in it burns brighter, then springs up stiff-legged and the fire in it bursts out: a white-hot flash, three rings of flame rolling out over the ground, flames licking up as they pass, embers flung every way, a glowing scorch left under it and smoke rising after; each hero is jolted, flame bursting up at their feet, as the first ring reaches them.", play: emberBurst },
+  ritual_cut: { who: "fanatic", blurb: "The ceremonial dagger comes round in a quick stab, and where it lands a red cut is drawn and a second crossed over it, a dark red ring pulsing out of the ground under the target and red streaks off the cross; the target is jolted.", play: ritualCut },
+  blood_rite: { who: "fanatic", blurb: "Draws the dagger across its own palm: a bright red line and a few red drops falling, then dark red power drawn in to it from all round as it glows brighter and its arm lifts; at its height it lets go, a red flash at its chest, three dark red rings rolling out over the ground and red streaks bursting off it every way, and every hero beside it is caught together as the first ring reaches them, a red burst at their feet, and jolted. It is hurt by its own cut, shown as the damage on it.", play: bloodRite },
   searing_bite: { who: "ember_hound", blurb: "A snap forward, smoke and embers trailing from its jaws, jaws of glowing embers closing on the target as two orange arches: a white-hot flash and a burst of fire, heat streaks either side, flames licking up off the target, embers flung off, smoke curling up and a ring of fire at their feet.", play: searingBite },
   rime_bite: { who: "frost_wolf", blurb: "A snap forward, cold breath trailing from its jaws, jaws of ice closing on the target as two pale blue arches: a cold flash and a deeper blue one, frost streaks either side, shards of ice flung off, frost drifting down and a ring of frost at their feet.", play: rimeBite },
   ghastly_fetter: { who: "haunt", blurb: "Rises with its arms raised overhead as violet motes gather to its hands, then flings a chain of grave-iron at the target, link after link: a stake comes down into the ground at their feet with a violet flash and a ring, a loop of chain pulls tight round them, and the thrown chain fades from the Haunt's end.", play: ghastlyFetter },
