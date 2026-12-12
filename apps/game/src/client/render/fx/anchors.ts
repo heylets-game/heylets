@@ -185,14 +185,15 @@ export function makeWorldAnchors(spec: AnchorSpec = DEFAULT_ANCHORS): WorldAncho
 
 /**
  * Lay a creature's anchors on the world: its feet where it stands, turned `yaw` (as its root is), drawn `size` world
- * units tall (22 model units), `lie` the share of its height it keeps standing (1 upright; less as it lies down).
+ * units tall (22 model units), `lie` the share of its height it keeps standing (1 upright; less as it lies down), `drop`
+ * model units lower than the spec is drawn for (a flier come down to land; Figure.anchorDrop).
  * Fills `out` (made for the same spec) and gives it back. Allocates nothing.
  */
-export function placeAnchors(out: WorldAnchors, spec: AnchorSpec, feet: THREE.Vector3, yaw: number, size: number, lie = 1): WorldAnchors {
+export function placeAnchors(out: WorldAnchors, spec: AnchorSpec, feet: THREE.Vector3, yaw: number, size: number, lie = 1, drop = 0): WorldAnchors {
   const k = size / ANCHOR_FRAME;
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
-  const put = (to: THREE.Vector3, p: AnchorPt) => to.set(feet.x + (p[0] * c + p[2] * s) * k, feet.y + p[1] * k * lie, feet.z + (-p[0] * s + p[2] * c) * k);
+  const put = (to: THREE.Vector3, p: AnchorPt) => to.set(feet.x + (p[0] * c + p[2] * s) * k, feet.y + Math.max(0, p[1] - drop) * k * lie, feet.z + (-p[0] * s + p[2] * c) * k);
   out.feet.copy(feet);
   out.yaw = yaw;
   const at = spec.ground.at;
@@ -203,8 +204,8 @@ export function placeAnchors(out: WorldAnchors, spec: AnchorSpec, feet: THREE.Ve
   put(out.core, spec.core);
   put(out.head, spec.head);
   out.bodyRadius = spec.bodyRadius * k;
-  out.height = Math.max(0.05, spec.height * k * lie);
-  out.afloat = (spec.afloat ?? 0) * k * lie;
+  out.height = Math.max(0.05, (spec.height - drop) * k * lie);
+  out.afloat = Math.max(0, (spec.afloat ?? 0) - drop) * k * lie;
   for (let i = 0; i < spec.spots.length; i++) put(out.spots[i], spec.spots[i]);
   return out;
 }
