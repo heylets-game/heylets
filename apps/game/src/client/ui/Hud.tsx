@@ -60,6 +60,7 @@ import { logbookNews, openedLevel } from "../Logbook";
 import { GOLD_ICON, ThingIcon } from "../thingIcons";
 import { BAR_ROW } from "../zone/hotbar";
 import { PHONE_QUERY, useMedia } from "../useMedia";
+import { frozenClass, keepWheel, useAltFrozen } from "./altFreeze";
 import "./hud.css";
 
 /** A campfire: rest. */
@@ -188,6 +189,8 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   const [tip, setTip] = useState<{ x: number; node: ReactNode; kept?: boolean } | null>(null);
   // A card a finger brought up goes at the next press anywhere (a press on the bar brings up its own).
   const kept = !!tip?.kept;
+  // Holding Alt keeps the card that was up, to move onto and scroll (altFreeze.ts).
+  const shownTip = useAltFrozen(tip);
   useEffect(() => {
     if (!kept) return;
     const close = () => setTip(null);
@@ -580,7 +583,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
         </span>
 
         {/* What the pointer is over, explained: a card over the bar, above that thing. */}
-        {tip && <div className="hud-tip timber" style={{ left: `clamp(150px, ${tip.x}px, calc(100% - 150px))` }} role="tooltip">{tip.node}</div>}
+        {shownTip.value && <div className={`hud-tip timber ${frozenClass(shownTip.frozen)}`} style={{ left: `clamp(150px, ${shownTip.value.x}px, calc(100% - 150px))` }} role="tooltip" onWheel={keepWheel}>{shownTip.value.node}</div>}
       </div>
     </div>
   );

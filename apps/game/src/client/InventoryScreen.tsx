@@ -122,6 +122,7 @@ import {
 } from "@heylets/world";
 import { api, type ChestView, type Hut, type InventoryItem, type Me } from "./api";
 import { useAct } from "./useAct";
+import { frozenClass, keepWheel, useAltFrozen } from "./ui/altFreeze";
 import { Icon, ItemDetail, ItemTile, TraitBadge, toOwned, type OwnedItem } from "./items";
 import { label } from "./labels";
 import { ThingIcon, furnishingIcon, resourceIcon } from "./thingIcons";
@@ -1173,7 +1174,8 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const bonus = loadout.bonus;
   const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
   /** Whose card is up: what a finger opened over the screen, or else what the pointer is on. */
-  const look = sheet ?? hover;
+  const frozenLook = useAltFrozen(sheet ?? hover);
+  const look = frozenLook.value;
   const shown = look ? (look.zone === "worn" ? wornStacks : look.zone === "theirs" ? theirStacks : stacksOf(look.zone)).find((s) => s.key === look.key) ?? null : null;
   /** The stack on the open sheet, if it could be split across as a right click on it would (the grids' onSplit, below). */
   const sheetSplit: Splittable | null =
@@ -1193,20 +1195,21 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   const picked = inside.find((f) => f.id === pickedDecor) ?? null;
 
   /** A thing in a party member's pack (PartyBags.tsx): its usual card, which the party window shows beside itself. Gear is weighed for its holder. */
-  const partyCard = partyHover && !held && !split ? (
-    partyHover.stack.t === "gear"
-      ? <ItemDetail item={partyHover.stack.item} current={null} equipped={false} classId={partyHover.pack.classId} level={partyHover.pack.level} hero={null} />
-      : partyHover.stack.t === "stone"
-      ? <CharterDetail stone={partyHover.stack.stone} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
-      : partyHover.stack.t === "use"
-      ? <ConsumableDetail kind={partyHover.stack.kind} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
-      : <MaterialDetail kind={partyHover.stack.kind} total={partyHover.stack.total} where="party" who={partyHover.pack.name} />
+  const frozenParty = useAltFrozen(partyHover);
+  const partyCard = frozenParty.value && !held && !split ? (
+    frozenParty.value.stack.t === "gear"
+      ? <ItemDetail item={frozenParty.value.stack.item} current={null} equipped={false} classId={frozenParty.value.pack.classId} level={frozenParty.value.pack.level} hero={null} />
+      : frozenParty.value.stack.t === "stone"
+      ? <CharterDetail stone={frozenParty.value.stack.stone} total={frozenParty.value.stack.total} who={frozenParty.value.pack.name} how={PARTY_HOW} />
+      : frozenParty.value.stack.t === "use"
+      ? <ConsumableDetail kind={frozenParty.value.stack.kind} total={frozenParty.value.stack.total} who={frozenParty.value.pack.name} how={PARTY_HOW} />
+      : <MaterialDetail kind={frozenParty.value.stack.kind} total={frozenParty.value.stack.total} where="party" who={frozenParty.value.pack.name} />
   ) : null;
 
   return (
     <div className={`overlay inv-overlay bag-overlay ${sideOpen ? "with-chest" : ""}`}>
       {partyOpen && !sideOpen && !trade && (
-        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} card={partyCard} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
+        <PartyBags packs={partyPacks} busy={partyBusy} note={partyNote} onMove={(from, to, thing) => void partyMove(from, to, thing)} onHover={setPartyHover} card={partyCard} cardFrozen={frozenParty.frozen} onClose={() => (setPartyOpen(false), setPartyHover(null))} />
       )}
       {trade && (
         <div className={`bag trade-window panel window timber ${held ? "holding" : ""}`} role="dialog" aria-label={`Trade with ${trade.with}`} style={{ "--u": `${CU}px` } as CSSProperties} onContextMenu={putBack}>
@@ -1574,7 +1577,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
         {/* The card stands out to the bag's left. With a chest open there, it lies over the gear instead, clear of both grids (unless it is the gear being looked at).
             Opened by a finger's press and hold, it is over the whole screen, with an X, and a Split button where a right click would split the stack. */}
         {shown && look && !held && !split && (sheet || !finger.current) && (
-          <aside className={sheet ? "bag-card bag-sheet panel timber" : `bag-card panel ${sideOpen && look.zone !== "worn" ? "over-doll" : ""}`} role={sheet ? "dialog" : undefined} aria-label={sheet ? stackName(shown) : undefined}>
+          <aside className={sheet ? "bag-card bag-sheet panel timber" : `bag-card panel ${sideOpen && look.zone !== "worn" ? "over-doll" : ""} ${frozenClass(frozenLook.frozen)}`} onWheel={keepWheel} role={sheet ? "dialog" : undefined} aria-label={sheet ? stackName(shown) : undefined}>
             {sheet && <button className="bag-sheet-close hud-btn" aria-label="Close" onClick={() => setSheet(null)}>×</button>}
             {shown.t === "gear"
               ? <ItemDetail item={shown.item} current={comparedWith(shown.item, (s) => worn.get(s))} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
