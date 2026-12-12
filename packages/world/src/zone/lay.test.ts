@@ -457,9 +457,10 @@ describe("the bands", () => {
       const plan = lay(`wall-${seed}`, { site: "keep", party: 4 });
       const tiles = tilesOf(plan);
       const [first] = plan.groups;
-      const up = (kind: string) => first.posts.filter((_, i) => first.kinds[i] === kind).map((p) => tiles.get(posKey(p))!.elev ?? 0);
-      expect(up("archer").length, `seed ${seed}`).toBeGreaterThan(0);
-      if (up("archer").every((e) => e === 3) && up("bandit").every((e) => e === 0)) onTheWall++;
+      // The keep's first band is the raiders': those of their shot slot shoot, those of their front slot stand on the ground.
+      const up = (kinds: readonly string[]) => first.posts.filter((_, i) => kinds.includes(first.kinds[i])).map((p) => tiles.get(posKey(p))!.elev ?? 0);
+      expect(up(FACTIONS.raiders.shot).length, `seed ${seed}`).toBeGreaterThan(0);
+      if (up(FACTIONS.raiders.shot).every((e) => e === 3) && up(FACTIONS.raiders.front).every((e) => e === 0)) onTheWall++;
     }
     expect(onTheWall).toBeGreaterThanOrEqual(9);
   });

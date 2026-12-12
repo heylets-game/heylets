@@ -1369,7 +1369,8 @@ describe("the enemy's turn", () => {
     const strides: Record<string, number> = {
       dummy: 0, squid: 0, kraken: 0, kraken_arm: 0,
       bandit: 2, skeleton: 2, cultist: 2, brute: 2, bear: 2, ogre: 2, troll: 2, slime: 2, snow_bear: 2, wraith: 2, witch: 2, archer: 2,
-      wolf: 3, frost_wolf: 3, ember_hound: 3, spider: 3, spiderling: 3, shade: 3, bat: 3,
+      cutthroat: 2, gunner: 2, acolyte: 2, fanatic: 2,
+      wolf: 3, frost_wolf: 3, ember_hound: 3, spider: 3, spiderling: 3, shade: 3, bat: 3, sea_imp: 3,
       pack_leader: 3, great_bear: 2, guardian: 2, haunt: 2, broodmother: 2,
     };
     expect(Object.keys(strides).sort()).toEqual(Object.keys(ENEMIES).sort());
