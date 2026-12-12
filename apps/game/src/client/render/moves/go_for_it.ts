@@ -105,7 +105,8 @@ export const move = defineMove({
         live = true;
         c.visible = true;
         c.position.set(to.x, baseY + 0.2 + u * 1.5, to.z);
-        c.lookAt(from.x, c.position.y, from.z); // faces the Bard, so it reads from the side
+        const eye = ctx.camera();
+        c.lookAt(eye.x, c.position.y, eye.z); // faces the camera, so it always reads flat on to the viewer
         (c.material as THREE.MeshBasicMaterial).opacity = Math.sin(Math.PI * Math.min(1, u * 1.3)) * 0.85;
         c.scale.setScalar(0.9 + u * 0.4);
       });

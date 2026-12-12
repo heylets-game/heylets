@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
+import type { ZoneEvent } from "@heylets/world";
 import { audio } from "../../audio/engine";
 import { hasCue } from "../moves";
 import type { MoveCaster, MoveCtx, MoveDef, MoveGround, MoveSummon, MoveTarget } from "../moves/types";
@@ -30,6 +31,8 @@ export interface MoveInput {
   summons?: readonly MoveSummon[];
   /** The ground at the middle of a hex, lifted `lift` above it. */
   hexPoint(hex: HexPos, lift?: number): THREE.Vector3;
+  /** Whether the fight's later events reach the move (ctx.onEvent): false for the dev toolbox's stand-in. */
+  told?: boolean;
   /** The points of shield this unit has now on the picture on screen (0 if none). */
   shield?(unitId: string): number;
   /** Whether the picture on screen shows this unit with this condition. */
@@ -72,6 +75,10 @@ export class MovePlayer {
   private group = new THREE.Group();
   private runs = new Set<Run>();
   private kept = new Set<Kept>();
+  /** The fight events delivered lately, numbered: a move that starts listening is told those shown since it was made ready (they may be shown before it has begun). */
+  private recent: { n: number; ev: ZoneEvent }[] = [];
+  private seq = 0;
+  private listeners = new Set<{ fn: (ev: ZoneEvent) => boolean | void; until?: () => boolean }>();
   private stopTicker: () => void;
 
   constructor(
@@ -113,12 +120,13 @@ export class MovePlayer {
   /** Make a move ready to play. Nothing shows until `start()`. */
   prepare(def: MoveDef, input: MoveInput): MoveRun {
     const strikes = input.strikes ?? new Strikes();
+    const mark = this.seq;
     let run: Run | null = null;
     const start = () => {
       if (run) return;
       run = { age: 0, timers: [], frames: [], objects: [], over: false };
       this.runs.add(run);
-      const ctx = this.contextFor(run, input, strikes);
+      const ctx = this.contextFor(run, input, strikes, mark);
       // Struck on the move's own say; anything it leaves is struck at the end, so nothing waits on it for ever.
       const lands = def.strikes === "manual" ? (def.lasts ?? DEFAULT_LASTS) : (def.lands ?? DEFAULT_LANDS);
       ctx.after(lands, () => strikes.strikeAll());
@@ -150,7 +158,7 @@ export class MovePlayer {
     this.guard(() => (typeof k.cleanup === "function" ? k.cleanup(ended) : undefined));
   }
 
-  private contextFor(run: Run, input: MoveInput, strikes: Strikes): MoveCtx {
+  private contextFor(run: Run, input: MoveInput, strikes: Strikes, mark: number): MoveCtx {
     const { renderer } = this;
     const idOf = (who: string | MoveTarget) => (typeof who === "string" ? who : who.id);
     const area = input.covered.map((h) => input.hexPoint(h));
@@ -183,6 +191,7 @@ export class MovePlayer {
       summons: input.summons ?? [],
       summonArea: (input.summons ?? []).flatMap((s) => s.ground),
       facing,
+      camera: () => this.fx.camera,
       hexPoint: input.hexPoint,
       arc: (from, to, height, t) => from.clone().lerp(to, t).addScaledVector(new THREE.Vector3(0, 1, 0), height * 4 * t * (1 - t)),
       strike: (who) => strikes.strike(idOf(who)),
@@ -200,6 +209,16 @@ export class MovePlayer {
         run.objects = run.objects.filter((o) => o !== obj);
       },
       holds: input.holds,
+      told: input.told ?? true,
+      onEvent: (fn, until) => {
+        const l = { fn, ...(until ? { until } : {}) };
+        this.listeners.add(l);
+        // What was shown since this move was made ready, before it began: told now, in order.
+        for (const { n, ev } of [...this.recent]) {
+          if (n <= mark || !this.listeners.has(l)) continue;
+          if (this.guard(() => fn(ev)) === false) this.listeners.delete(l);
+        }
+      },
       lasting: (until, build, grace = 2.5) => {
         const kept: Kept = { until, cleanup: undefined, age: 0, grace };
         kept.cleanup = this.guard(build);
@@ -219,8 +238,20 @@ export class MovePlayer {
     return ctx;
   }
 
+  /** Tell every move listening (ctx.onEvent) of a fight event, as it is shown. */
+  deliver(ev: ZoneEvent) {
+    this.recent.push({ n: ++this.seq, ev });
+    if (this.recent.length > 64) this.recent.shift();
+    if (this.listeners.size === 0) return;
+    for (const l of [...this.listeners]) {
+      if (l.until && this.guard(l.until) === false) this.listeners.delete(l);
+      else if (this.guard(() => l.fn(ev)) === false) this.listeners.delete(l);
+    }
+  }
+
   /** Take away every lasting look (the fight is over, or a unit's gone). */
   endLasting() {
+    this.listeners.clear();
     for (const k of [...this.kept]) this.release(k);
   }
 

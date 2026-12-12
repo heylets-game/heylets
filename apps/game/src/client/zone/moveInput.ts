@@ -114,6 +114,8 @@ export function moveInputFor(o: {
   holds: (unitId: string, condition: string) => boolean;
   /** The points of shield a unit has now on the picture on screen. */
   shield?: (unitId: string) => number;
+  /** Whether the fight's later events reach the move (false for the dev toolbox). Default true. */
+  told?: boolean;
   strikes?: Strikes;
 }): MoveInput {
   const { renderer, point } = o;
@@ -183,6 +185,7 @@ export function moveInputFor(o: {
     ...(o.groundAt ? { groundAt: frozenGround(o.groundAt, [...o.covered, ...o.picked, ...(o.aimed ? [o.aimed] : [])]) } : {}),
     holds: o.holds,
     ...(o.shield ? { shield: o.shield } : {}),
+    ...(o.told === false ? { told: false } : {}),
     ...(o.strikes ? { strikes: o.strikes } : {}),
   };
 }

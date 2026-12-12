@@ -7,6 +7,7 @@
 
 import type * as THREE from "three";
 import type { HexPos } from "@heylets/core";
+import type { ZoneEvent } from "@heylets/world";
 import type { MoveSounds } from "../../audio/moveSounds";
 import type { WorldAnchors } from "../fx/anchors";
 import type { ParticleFx } from "../fx/particles";
@@ -165,6 +166,8 @@ export interface MoveCtx {
   /** A unit vector over the ground from the caster toward where it was aimed (or toward the area's middle). */
   facing: THREE.Vector3;
 
+  /** Where the camera is now (one object refilled each frame: read it in `every`, copy what you keep): to turn a flat thing to face the viewer rather than a unit. */
+  camera(): THREE.Vector3;
   /** The ground at the middle of any hex (its top, lifted `lift` above it). */
   hexPoint(hex: HexPos, lift?: number): THREE.Vector3;
   /** A point `t` (0 to 1) of the way along an arc from `from` to `to`, `height` above the straight line at its top. */
@@ -209,6 +212,19 @@ export interface MoveCtx {
    * function `build` returns is told `ended` true when the shield was spent (crack it away), false when it was cut short.
    */
   whileShielded(who: string | MoveTarget, build: () => ((ended: boolean) => void) | void, grace?: number): void;
+
+  /**
+   * Hear the fight's later events as they are shown, long after this move has played (the mark Destiny laid being claimed
+   * turns after, a ricochet, a laugh, a regeneration tick). `fn` is given each event (`ZoneEvent`: filter on `t` and what
+   * it is about; it is told all of them, not only this ability's) the moment it is shown, and may return `false` to stop
+   * listening. Listening also stops when `until` (asked before each event) returns false, the fight ends or the view is
+   * left, never with the move's own run: anything it draws then belongs to `ctx.renderer`, not `ctx.add` (which is taken
+   * away as the move ends), so use `ctx.fx`, `ctx.particles` or something added to the renderer and taken away yourself.
+   * Not told of events in the dev toolbox's Animations tab, which plays only the move (see `told`).
+   */
+  onEvent(fn: (ev: ZoneEvent) => boolean | void, until?: () => boolean): void;
+  /** Whether `onEvent` is told of the fight's events here (true in a fight, false in the dev toolbox): a move that waits for an event to show something has to show a stand-in when it is false. */
+  told: boolean;
 
   /**
    * Play one of the move's own sounds (a cue declared in its `sounds`), from `at` (a point or hex position on the

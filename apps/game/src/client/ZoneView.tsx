@@ -1049,6 +1049,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (!marching[i] && marchEnd > at) at = marchEnd;
       // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going.
       if (!marching[i]) arrive([...involved(ev), acting]);
+      // Whatever a move or a condition's look is listening for (ctx.onEvent) is told as this is shown.
+      later(() => {
+        movers.current?.deliver(ev);
+        looks.current?.deliver(ev);
+      });
       /** Run once the picture has caught up with this event (see the end of the loop). */
       let afterShown: (() => void) | null = null;
       /** A shot of this event's that the view has drawn back to frame (shotFrom): let go once it is all seen. */
@@ -2712,6 +2717,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           picked: at ? [at] : [],
           groundAt: (h) => ({ biome: tileAt(z.map, h)?.biome ?? "", surface: (shownNow.current?.surfaces ?? z.surfaces)[posKey(h)]?.kind ?? null }),
           summons,
+          told: false,
           // (No shield is really laid here: the toolbox shows one for five seconds, then breaks it.)
           shield: (uid) => (uid === (reached[0] ?? user).id && performance.now() - startedAt < 5000 ? 1 : 0),
           holds: (uid, kind) => !!shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.some((c) => c.kind === kind),
