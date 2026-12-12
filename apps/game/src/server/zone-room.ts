@@ -505,7 +505,7 @@ export class ZoneRoom extends DurableObject<Env> {
     }
     // The bestiary: who has now faced what, and what went down in whose fight. A courtesy to the log book: nobody
     // waits on it to be told of the fight, and it is never a reason for one to fail. If it cannot be written (a
-    // database without migration 0069 yet), that is logged.
+    // database without migration 0070 yet), that is logged.
     const met = bestiaryMarks(prev, next, res.events);
     if (met.length > 0) {
       this.ctx.waitUntil(

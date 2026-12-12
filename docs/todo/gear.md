@@ -4,6 +4,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 
 - Set every profile before migration 0075 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
+- Re-roll marks 2 and 3 are unreachable now that no migration sets them (0075 marks every row 1): the `fillBare` and `unsmithied` branches in `packages/world/src/reroll.ts` and `apps/game/src/server/db/reroll.ts` can go, once nothing needs them.
 - Set the starting clothes' profiles (`GARB_PROFILES` in `gear.ts`): each is empty, so its tier 1 stat points spread
   evenly over all six stats, with no type bonus.
 - The trait pools are a first pass, untried in play: the role pools by shape (`TRAIT_ROLES`, `SHAPE_TRAIT_ROLE` in
