@@ -167,7 +167,8 @@ export type Effect =
   /**
    * Pushed `hexes` straight away from its user once it has landed (`save`: unless they save), `critFail` on a save
    * failed with a natural 1 (`hexes` unless said), and `onSave` on a save kept, bar a natural 20 (Stay Back!).
-   * `aimed`: the way is picked by its user, from the target toward the hex aimed at, not away from them (Dashed Upon
+   * `aimed`: the way is picked by its user, along the straight line from the target through the hex aimed at (any
+   * way round, between the six too, as a line ability's is: geometry.ts lineThrough), not away from them (Dashed Upon
    * the Rocks). `knock`: one that failed (or had no save to make) and is knocked into something on the way takes `pct`
    * percent more from the knock, and is left `leaves`.
    */

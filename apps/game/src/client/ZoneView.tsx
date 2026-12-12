@@ -116,7 +116,8 @@ import {
   previewAttack,
   WEAK_SHARE,
   sameHex,
-  directionToward,
+  lineThrough,
+  HEX_DIRS,
   sees,
   tacticFor,
   tacticOf,
@@ -715,6 +716,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const hoverNow = useRef<HexPos | null>(null);
   /** The last hex the pointer was over: the dev toolbox's Animations tab plays at it (the pointer has left the map to press a button there). */
   const lastHover = useRef<HexPos | null>(null);
+  /** The dev toolbox's turn of a pushed target: each press of a forced-movement move turns the way they are sent by half a hex direction. */
+  const devTurn = useRef(0);
   /**
    * Exactly where on the ground the pointer is (fractions of a hex, see RendererCallbacks.onHoverSpot), for an ability
    * whose shape turns with it (clusterHexes). Only taken when the hexes it would cover change, so it does not draw the
@@ -2702,6 +2705,30 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const reached = z.units.filter((u) => u.hp > 0 && u.id !== user.id && wanted(u) && [...covered, ...(at ? [at] : [])].some((p) => p.q === u.pos.q && p.r === u.pos.r));
       const results = new Map(reached.map((u) => [u.id, { outcome: ability?.heal ? ("healed" as const) : ("hit" as const), crit: false, damage: 0, healed: 0 }]));
       const name = ability?.name ?? id;
+      // A move that forces its target along (a push) is told, as in a fight, the hexes it crossed, which the toolbox works out
+      // here: the hovered enemy, or else the nearest, sent along a line (lineThrough) that turns by 30 degrees each press, or
+      // toward the hovered hex when that is not the enemy's own. (No rule is run: only the line and the hexes it is open on.)
+      const pushed = effectOf(tacticOf(id), "push");
+      const shoves = new Map<string, { from: HexPos; to: HexPos | null; path: HexPos[] }>();
+      if (pushed && !ability?.heal) {
+        const foe = reached[0] ?? z.units.filter((u) => u.hp > 0 && u.side !== user.side).sort((a, b) => hexDistance(a.pos, user.pos) - hexDistance(b.pos, user.pos))[0];
+        if (foe) {
+          if (!reached.includes(foe)) {
+            reached.push(foe);
+            results.set(foe.id, { outcome: "hit" as const, crit: false, damage: 0, healed: 0 });
+          }
+          const turn = devTurn.current++ % 12;
+          const a = HEX_DIRS[Math.floor(turn / 2)];
+          const b = HEX_DIRS[(Math.floor(turn / 2) + (turn % 2)) % 6];
+          const toward = at && !sameHex(at, foe.pos) ? at : { q: foe.pos.q + (a.q + b.q) * 3, r: foe.pos.r + (a.r + b.r) * 3 };
+          const path: HexPos[] = [];
+          for (const h of lineThrough(foe.pos, toward, pushed.hexes)) {
+            if (!tileAt(z.map, h) || z.units.some((u) => u.hp > 0 && u.id !== foe.id && sameHex(u.pos, h))) break;
+            path.push(h);
+          }
+          if (path.length > 0) shoves.set(foe.id, { from: foe.pos, to: path[path.length - 1]!, path });
+        }
+      }
       const startedAt = performance.now();
       const run = mover.prepare(
         def,
@@ -2717,6 +2744,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           picked: at ? [at] : [],
           groundAt: (h) => ({ biome: tileAt(z.map, h)?.biome ?? "", surface: (shownNow.current?.surfaces ?? z.surfaces)[posKey(h)]?.kind ?? null }),
           summons,
+          shoves,
           told: false,
           // (No shield is really laid here: the toolbox shows one for five seconds, then breaks it.)
           shield: (uid) => (uid === (reached[0] ?? user).id && performance.now() - startedAt < 5000 ? 1 : 0),
@@ -3087,10 +3115,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       }
       out.push({ hexes: span(first), color: "#ff6b6b", fill: 0.35, line: 0.9 });
       if (hover && !sameHex(hover, first.pos)) {
-        const dir = directionToward(first.pos, hover);
         const push = effectOf(tactic, "push")!;
         const most = Math.max(push.hexes, push.critFail ?? 0, push.onSave ?? 0);
-        for (let k = 1; k <= most; k++) out.push({ hexes: [{ q: first.pos.q + dir.q * k, r: first.pos.r + dir.r * k }], color: "#ff9a4a", fill: 0.38 - 0.09 * k, line: 0.8 });
+        // The line they would travel: straight from them through the pointer, any way round (lineThrough), as a line ability's is laid.
+        for (const [k, h] of lineThrough(first.pos, hover, most).entries()) out.push({ hexes: [h], color: "#ff9a4a", fill: 0.29 - 0.09 * k, line: 0.8 });
       }
       return out;
     }
@@ -3343,10 +3371,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (effectOf(tactic, "push")?.aimed && pick.first) {
         const first = z.units.find((u) => u.id === pick.first);
         if (!first || sameHex(first.pos, hover)) return null;
-        const dir = directionToward(first.pos, hover);
         const push = effectOf(tactic, "push")!;
         const most = Math.max(push.hexes, push.critFail ?? 0, push.onSave ?? 0);
-        return { from: point(first.pos, 0.35), to: point({ q: first.pos.q + dir.q * most, r: first.pos.r + dir.r * most }, 0.35), height: 0, color: "#ff9a4a", head: true };
+        const end = lineThrough(first.pos, hover, most).pop();
+        return end ? { from: point(first.pos, 0.35), to: point(end, 0.35), height: 0, color: "#ff9a4a", head: true } : null;
       }
       if (tactic.reach === "melee" || tactic.shape === "line" || tactic.shape === "cone" || tactic.shape === "self" || tactic.shape === "burst" || tactic.shape === "adjacent") return null;
       const wrong = checkAbility(z, act, pick.id, tactic.shape === "blast" ? { at: hover } : { target: there?.id ?? box?.id });

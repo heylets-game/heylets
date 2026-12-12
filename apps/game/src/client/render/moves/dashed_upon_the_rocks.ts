@@ -1,9 +1,9 @@
-// Dashed Upon the Rocks (Warlock): a green-blue wave rises under the enemy, catches them up and hurls them away from
-// the Warlock, then jagged grey rocks burst up out of the ground where they land with spray and flying stone chips.
-// The rules choose the way (an aimed push) and tell the move where the target ended (`target.shove`), so the wave runs
-// that way to that hex (two hexes, one on a save); with no word of it (the dev toolbox) it runs straight away from
-// the caster as far as the push goes. On a save the wave is small and the rocks only
-// stir. Struck together as it crashes down.
+// Dashed Upon the Rocks (Warlock): a green-blue wave rises under the enemy, catches them up and hurls them away along
+// the line the Warlock picked, ending in a crash of spray where they land.
+// The rules choose the line (an aimed push, any way round) and tell the move the hexes the target crossed
+// (`target.shove.path`), so the wave runs over exactly those hex centres, from the target's own hex to the one they land
+// on (two hexes, one on a save); with no word of it (a toolbox that does not fake one) it runs straight away from the
+// caster as far as the push goes. On a save the wave is small. Struck together as it crashes down.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
@@ -11,7 +11,6 @@ import { defineMove } from "./types";
 const SEA = "#7dd3fc";
 const DEEP = "#1d6fa5";
 const FOAM = "#ffffff";
-const STONE = ["#6b7280", "#4b5563", "#9ca3af", "#52525b", "#78716c"];
 
 const RISE = 0.3; // the wave swells under them
 const CARRY = 0.5; // and hurls them on
@@ -25,17 +24,34 @@ export const move = defineMove({
   play(ctx) {
     const target = ctx.targets[0];
     const faint = !!target && (target.outcome === "saved" || target.outcome === "missed");
-    const start = (target?.ground ?? ctx.aimedGround ?? ctx.areaCentre).clone();
+    // The middle of the hex itself (ctx.hexPoint with no lift), so the wave sits on the hex the target stands on, not a step off it.
+    const start = (target ? ctx.hexPoint(target.hex) : ctx.aimedGround ?? ctx.areaCentre).clone();
     const aimedHex = ctx.aimed ?? target?.hex ?? ctx.caster.hex;
     const step = ctx.hexPoint({ q: aimedHex.q + 1, r: aimedHex.r }).distanceTo(ctx.hexPoint(aimedHex)) || 1.7;
-    // The way the rules sent them and where they ended (the fight's own say of it); else straight away from the caster, as far as the push goes.
+    // The way the rules sent them: over the middle of every hex they crossed, the last where they ended; else straight away from the caster, as far as the push goes.
     const shove = target?.shove?.to ? target.shove : null;
-    const dir = (shove ? shove.dir.clone() : start.clone().sub(ctx.caster.ground).setY(0));
-    if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0);
-    dir.normalize();
     const scale = faint ? 0.6 : 1;
-    const dest = shove ? shove.pathGround[shove.pathGround.length - 1]!.clone() : start.clone().addScaledVector(dir, step * (faint ? 1 : 2));
-    const yaw = Math.atan2(dir.x, dir.z);
+    const away = start.clone().sub(ctx.caster.ground).setY(0);
+    if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
+    away.normalize();
+    const route: THREE.Vector3[] = [start, ...(shove ? shove.path.map((h) => ctx.hexPoint(h)) : [start.clone().addScaledVector(away, step * (faint ? 1 : 2))])];
+    const dest = route[route.length - 1]!;
+    // How far along the route each leg ends, so the wave can run its whole length and face the way of the leg it is on.
+    const ends: number[] = [];
+    let total = 0;
+    for (let i = 1; i < route.length; i++) ends.push((total += route[i]!.distanceTo(route[i - 1]!)));
+    const headingOf = (i: number) => route[i + 1]!.clone().sub(route[i]!).setY(0).normalize();
+    const dir = total > 1e-4 ? headingOf(0) : away.clone();
+    const along = (e: number, out: THREE.Vector3, face: THREE.Vector3) => {
+      const d = e * total;
+      let i = 0;
+      while (i < ends.length - 1 && d > ends[i]!) i++;
+      const from = i === 0 ? 0 : ends[i - 1]!;
+      if (total > 1e-4) out.lerpVectors(route[i]!, route[i + 1]!, Math.min(1, Math.max(0, (d - from) / Math.max(1e-4, ends[i]! - from))));
+      else out.copy(route[0]!);
+      face.copy(total > 1e-4 ? headingOf(i) : dir);
+    };
+    const facing = dir.clone();
     const up = new THREE.Vector3(0, 1, 0);
 
     const mats: THREE.Material[] = [];
@@ -51,31 +67,10 @@ export const move = defineMove({
     mats.push(waveMat, coreMat);
     const wave = new THREE.Group();
     wave.add(new THREE.Mesh(coreGeo, coreMat), new THREE.Mesh(waveGeo, waveMat));
-    wave.rotation.y = yaw;
+    wave.rotation.y = Math.atan2(dir.x, dir.z);
     wave.position.copy(start);
     wave.visible = false;
     ctx.add(wave);
-
-    // The rocks: jagged cones round where they land, grey in several tones.
-    const rocks: { mesh: THREE.Mesh; h: number; delay: number }[] = [];
-    const rockN = faint ? 4 : 8;
-    for (let i = 0; i < rockN; i++) {
-      const h = (0.7 + Math.random() * 0.8) * (faint ? 0.55 : 1);
-      const geo = new THREE.ConeGeometry(0.16 + Math.random() * 0.14, h, 5);
-      geo.translate(0, h / 2, 0);
-      const mat = new THREE.MeshBasicMaterial({ color: STONE[i % STONE.length] });
-      geos.push(geo);
-      mats.push(mat);
-      const mesh = new THREE.Mesh(geo, mat);
-      const a = (i / rockN) * Math.PI * 2 + Math.random() * 0.5;
-      const r = i === 0 ? 0 : 0.35 + Math.random() * 0.45;
-      mesh.position.set(dest.x + Math.cos(a) * r, dest.y, dest.z + Math.sin(a) * r);
-      mesh.rotation.set((Math.random() - 0.5) * 0.7, Math.random() * 6, (Math.random() - 0.5) * 0.7);
-      mesh.scale.set(1, 0.001, 1);
-      mesh.visible = false;
-      ctx.add(mesh);
-      rocks.push({ mesh, h, delay: Math.random() * 0.06 });
-    }
 
     ctx.sound("surge", start);
     // The wave gathers: water welling up under their feet.
@@ -91,8 +86,9 @@ export const move = defineMove({
         wave.visible = true;
         const swell = smooth(Math.min(1, age / RISE));
         const e = age < RISE ? 0.12 * swell : 0.12 + 0.88 * smooth(Math.min(1, (age - RISE) / CARRY));
-        pos.lerpVectors(start, dest, e);
+        along(e, pos, facing);
         wave.position.copy(pos);
+        wave.rotation.y = Math.atan2(facing.x, facing.z);
         const fade = age > LAND ? Math.max(0, 1 - (age - LAND) / 0.05) : 1;
         wave.scale.set(scale, scale * (0.3 + 0.9 * swell), scale * (0.6 + 0.4 * swell));
         waveMat.opacity = 0.55 * fade;
@@ -102,8 +98,8 @@ export const move = defineMove({
         const n = Math.floor(spray);
         spray -= n;
         if (n > 0 && age > RISE * 0.5) {
-          const top = pos.clone().addScaledVector(up, 0.75 * scale).addScaledVector(dir, 0.3);
-          ctx.particles.emit({ shape: { kind: "sphere", at: top, radius: 0.35 * scale }, texture: "droplet", burst: n, direction: dir.clone().add(up).normalize(), spread: 0.8, speed: [0.8, 2.2], gravity: 5, lifetime: [0.3, 0.6], size: [0.16, 0.05], color: [FOAM, SEA] });
+          const top = pos.clone().addScaledVector(up, 0.75 * scale).addScaledVector(facing, 0.3);
+          ctx.particles.emit({ shape: { kind: "sphere", at: top, radius: 0.35 * scale }, texture: "droplet", burst: n, direction: facing.clone().add(up).normalize(), spread: 0.8, speed: [0.8, 2.2], gravity: 5, lifetime: [0.3, 0.6], size: [0.16, 0.05], color: [FOAM, SEA] });
         }
       } else wave.visible = false;
 
@@ -111,28 +107,17 @@ export const move = defineMove({
         landed = true;
         ctx.strikeAll();
         ctx.sound("crash", dest);
-        ctx.after(0.05, () => ctx.sound(faint ? "wash" : "crunch", dest));
+        if (faint) ctx.after(0.05, () => ctx.sound("wash", dest));
         ctx.fx.ring(dest.clone().setY(dest.y + 0.08), faint ? 0.7 : 1.4, SEA, 0.35);
         ctx.fx.flash(dest.clone().setY(dest.y + 0.6), SEA, faint ? 0.6 : 1.4);
         ctx.particles.emit({ shape: { kind: "disc", at: dest.clone().setY(dest.y + 0.1), radius: 0.5 * scale }, texture: "droplet", burst: faint ? 14 : 40, direction: up, spread: 1, speed: [2, 5], gravity: 9, lifetime: [0.4, 0.9], size: [0.2, 0.05], color: [FOAM, SEA, DEEP] });
         ctx.particles.emit({ shape: { kind: "disc", at: dest.clone().setY(dest.y + 0.1), radius: 0.7 * scale }, texture: "smoke", blend: "normal", burst: faint ? 3 : 9, direction: up, spread: 1.2, speed: [0.3, 1.2], lifetime: [0.5, 0.9], size: [0.5, 1.4], color: ["#e0f2fe", "#94a3b8"], opacity: [0.5, 0] });
-        if (!faint) ctx.particles.emit({ shape: { kind: "disc", at: dest.clone().setY(dest.y + 0.2), radius: 0.5 }, texture: "chip", blend: "normal", burst: 22, direction: up, spread: 1.1, speed: [2, 5.5], gravity: 11, spin: [-8, 8], lifetime: [0.5, 0.9], size: [0.16, 0.1], color: ["#9ca3af", "#52525b"] });
-        for (const r of rocks) r.mesh.visible = true;
-      }
-      if (landed) {
-        const t = age - LAND;
-        for (const r of rocks) {
-          const u = Math.min(1, Math.max(0, (t - r.delay) / 0.12));
-          const sink = Math.max(0, (t - 0.8) / 0.6);
-          r.mesh.scale.y = Math.max(0.001, smooth(u) * (1 - sink));
-        }
       }
       return age < LIFE;
     });
 
     return () => {
       ctx.remove(wave);
-      for (const r of rocks) ctx.remove(r.mesh);
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
     };
@@ -182,14 +167,6 @@ export const sounds = defineSounds({
         k.noise(0.02, { filter: "highpass", freq: 4000, decay: 0.35, gain: 0.18 });
       },
       play: { reverb: 0.2 },
-    },
-    crunch: {
-      length: 0.6,
-      render: (k) => {
-        k.tone(0, { type: "sine", freq: 110, freqTo: 45, decay: 0.2, gain: 0.35 });
-        for (let i = 0; i < 6; i++) k.noise(i * 0.025 + k.rnd() * 0.02, { filter: "bandpass", freq: 700 + k.rnd() * 1800, q: 2.5, decay: 0.05, gain: 0.28 });
-        k.noise(0.1, { filter: "bandpass", freq: 1500, q: 1, decay: 0.25, gain: 0.12 });
-      },
     },
     wash: {
       length: 0.6,

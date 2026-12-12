@@ -810,6 +810,17 @@ export function lineFrom(map: WorldMap, from: HexPos, toward: HexPos, length: nu
   return out;
 }
 
+/**
+ * The `length` hexes in a straight line from `from` (not included) through `toward`, as lineFrom lays one but not cut
+ * short at rock or the map's edge: where a thing sent along it (a push `aimed`) would go if nothing were in the way,
+ * for the rules to meet what is, and for the aim preview to draw.
+ */
+export function lineThrough(from: HexPos, toward: HexPos, length: number): HexPos[] {
+  if (sameHex(from, toward)) return [];
+  const aim = bearing(from, toward);
+  return Array.from({ length }, (_, i) => ringToward(from, i + 1, aim, 1)[0]);
+}
+
 /** Every hex within `radius` of `center`, itself included, that is on the map. */
 export function blast(map: WorldMap, center: HexPos, radius: number): HexPos[] {
   const out: HexPos[] = [];
