@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statSpread, statSpreadOfRef, GARB_HAT, GEAR_BASES, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
+import { statSpread, statSpreadOfRef, GARB_HAT, GEAR_BASES, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, groupRarities, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
 import { heldCut } from "./zone/engine";
 import { abilityChecks } from "./zone/combat";
 import { tacticOf } from "./zone/kit";
@@ -680,4 +680,19 @@ describe("traitName", () => {
       expect(traitName(t, "common")).toBe(TRAITS[t].name);
     }
   });
+});
+
+describe("groupRarities", () => {
+  const g = (vals: [Parameters<typeof rarityIndex>[0], string][]) => groupRarities(vals, (v) => v).map((x) => [x.from, x.to, x.toEnd]);
+  it("joins consecutive equal values and leaves others alone", () => {
+    expect(g([["common", "a"], ["uncommon", "a"], ["rare", "a"], ["epic", "b"]])).toEqual([["common", "rare", false], ["epic", "epic", false]]);
+  });
+  it("marks a run reaching the end, but not a lone last entry", () => {
+    expect(g([["common", "a"], ["uncommon", "b"], ["rare", "b"]])).toEqual([["common", "common", false], ["uncommon", "rare", true]]);
+    expect(g([["common", "a"], ["uncommon", "b"]])).toEqual([["common", "common", false], ["uncommon", "uncommon", false]]);
+  });
+  it("does not join equal values that are not neighbours", () => {
+    expect(g([["common", "a"], ["uncommon", "b"], ["rare", "a"]]).length).toBe(3);
+  });
+  it("handles nothing", () => expect(g([])).toEqual([]));
 });

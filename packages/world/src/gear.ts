@@ -89,6 +89,23 @@ export interface ItemDef {
 }
 
 export const rarityIndex = (r: Rarity) => RARITIES.indexOf(r);
+
+/**
+ * Runs of consecutive rarities that share a value, so a list per rarity can show "Common–Rare" once instead of three
+ * identical lines. `key` says when two values are the same. `toEnd` is set on a run of two or more that reaches the last
+ * entry given ("Rare+"); a lone last entry is not one.
+ */
+export function groupRarities<T>(entries: readonly (readonly [Rarity, T])[], key: (value: T) => string): { from: Rarity; to: Rarity; value: T; toEnd: boolean }[] {
+  const runs: { from: Rarity; to: Rarity; value: T; toEnd: boolean; k: string; n: number }[] = [];
+  for (const [rarity, value] of entries) {
+    const k = key(value);
+    const last = runs[runs.length - 1];
+    if (last && last.k === k) { last.to = rarity; last.n++; } else runs.push({ from: rarity, to: rarity, value, toEnd: false, k, n: 1 });
+  }
+  const end = runs[runs.length - 1];
+  if (end && end.n > 1) end.toEnd = true;
+  return runs.map(({ from, to, value, toEnd }) => ({ from, to, value, toEnd }));
+}
 export const statPoints = (item: Pick<ItemDef, "statBonus">) => Object.values(item.statBonus).reduce((a, n) => a + (n ?? 0), 0);
 
 /** The icon each weapon is drawn with (the admin page lists which items share an icon). */

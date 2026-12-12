@@ -15,6 +15,7 @@ import {
   HERO_CLASSES,
   KEEPER_PLACES,
   RARITIES,
+  groupRarities,
   RARITY_COLOR,
   SLOTS,
   SLOT_ICON,
@@ -64,6 +65,14 @@ const asItemDef = (i: SmithyItem): ItemDef => ({ kind: i.kind, ref: i.ref, name:
 export function RarityTag({ rarity }: { rarity: Rarity }) {
   const color = RARITY_COLOR[rarity];
   return <span className="rarity-tag" style={{ color, borderColor: color }}>{rarity}</span>;
+}
+
+/** A run of rarities as one label: "Rare" alone, "Common–Rare", or "Rare+" when it runs to the last rarity listed (`toEnd`). Each name in its rarity colour. */
+export function RarityRange({ from, to, toEnd }: { from: Rarity; to: Rarity; toEnd?: boolean }) {
+  const name = (r: Rarity) => <b style={{ color: RARITY_COLOR[r] }}>{rarityWord(r)}</b>;
+  if (from === to) return name(from);
+  if (toEnd) return <><b style={{ color: RARITY_COLOR[from] }}>{rarityWord(from)}+</b></>;
+  return <>{name(from)}–{name(to)}</>;
 }
 
 /** What a piece is now and what it becomes, side by side with an arrow, in the rarity colours. */
@@ -438,6 +447,8 @@ function CraftMode({ me, view, busy, reveal, setReveal, craft }: ModeProps & { c
   );
 }
 
+const extrasText = (extras: Record<string, number>): string => Object.entries(extras).map(([k, n]) => extraText(k as Parameters<typeof extraText>[0], n)).join(", ");
+
 /** What every piece of this make does, whatever its rarity: its weapon's abilities, its type bonus by rarity, and what it holds. */
 function BaseSheet({ piece }: { piece: Craftable }) {
   const abilities = piece.kind === "weapon" ? (WEAPONS[piece.ref]?.abilities ?? []) : [];
@@ -453,7 +464,7 @@ function BaseSheet({ piece }: { piece: Craftable }) {
         <div className="type-bonus">
           <span className="type-bonus-label">Type bonus</span>
           <span className="type-bonus-text">
-            {bonus.map(([r, extras]) => <span key={r} className="smithy-bonus"><b style={{ color: RARITY_COLOR[r] }}>{rarityWord(r)}</b> {Object.entries(extras).map(([k, n]) => extraText(k as Parameters<typeof extraText>[0], n)).join(", ")}</span>)}
+            {groupRarities(bonus, (extras) => extrasText(extras)).map((g) => <span key={g.from} className="smithy-bonus"><RarityRange from={g.from} to={g.to} toEnd={g.toEnd} /> {extrasText(g.value)}</span>)}
           </span>
         </div>
       )}
@@ -461,6 +472,9 @@ function BaseSheet({ piece }: { piece: Craftable }) {
     </>
   );
 }
+
+/** What a rarity's traits read as (ids, names with their numerals, and effects), so equal neighbours can share a line. */
+const traitsKey = (t: { own?: GearTrait; pool: GearTrait[] }, rarity: Rarity, tier: number): string => (t.own ? [t.own] : t.pool).map((tr) => JSON.stringify(traitReading(tr, rarity, tier))).join("|") + (t.own ? "own" : "");
 
 /** The workbench: the piece picked, the tier, the odds, the traits, the price, and the button. */
 function Workbench({ piece, tier, setTier, view, busy, craft }: { piece: Craftable; tier: number; setTier(n: number): void; view: SmithyView; busy: boolean; craft(ref: string, tier: number): Promise<void> }) {
@@ -502,11 +516,11 @@ function Workbench({ piece, tier, setTier, view, busy, craft }: { piece: Craftab
       </Block>
       <Block title="Traits it could come with">
         <ul className="bench-traits">
-          {traits.map(([r, t]) => (
-            <li key={r}>
-              <b style={{ color: RARITY_COLOR[r] }}>{rarityWord(r)}</b>
+          {groupRarities(traits.map(([r, t]) => [r, { ...t, key: traitsKey(t, r, tier) }] as const), (t) => t.key).map((g) => (
+            <li key={g.from}>
+              <RarityRange from={g.from} to={g.to} toEnd={g.toEnd} />
               <span className="trait-chips">
-                {t.own ? <TraitChip trait={t.own} rarity={r} tier={tier} note="its own" /> : t.pool.map((tr) => <TraitChip key={tr} trait={tr} rarity={r} tier={tier} />)}
+                {g.value.own ? <TraitChip trait={g.value.own} rarity={g.from} tier={tier} note="its own" /> : g.value.pool.map((tr) => <TraitChip key={tr} trait={tr} rarity={g.from} tier={tier} />)}
               </span>
             </li>
           ))}
