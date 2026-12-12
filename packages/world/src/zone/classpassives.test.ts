@@ -644,12 +644,14 @@ describe("Gale", () => {
       const s = board();
       const a = hero(s, "ann", at(5, 6));
       a.passives = ["gale"];
-      const b = foe(s, "b1", at(5, 9));
+      // Straight down one of the six ways from her (SE), so the knock is unambiguous: a foe off that line is knocked
+      // toward the nearest of the six ways directly away from her (geometry.ts directionToward).
+      const b = foe(s, "b1", { q: a.pos.q, r: a.pos.r + 3 });
       const ctx = fighting(s, seed);
       doCommon(ctx, a, "shove", { target: b.id }, null);
       const roll = ctx.events.find((e): e is Extract<ZoneEvent, { t: "roll" }> => e.t === "roll" && e.roll.label === "Shove")?.roll;
       if (!roll?.ok) continue;
-      expect(b.pos).toEqual(at(5, 10));
+      expect(b.pos).toEqual({ q: a.pos.q, r: a.pos.r + 4 });
       return;
     }
     throw new Error("no shove landed");

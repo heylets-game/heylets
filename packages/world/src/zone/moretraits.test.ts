@@ -8,7 +8,7 @@ import { comesAt, traitStrength, type GearTrait, type Traits } from "../gearstat
 import { makeRng } from "../rng";
 import { attackContext, attackRoll, damage, passiveShares, type Ctx } from "./engine";
 import { react } from "./traitreactions";
-import { summonCall } from "./summon";
+import { calledAs, summonCall } from "./summon";
 import type { Unit, ZoneEvent, ZoneState } from "./types";
 
 const board = (): ZoneState => flatBoard({ rng: 12345, start: at(1, 1), options: { party: 1 }, flags: { aiOff: true } });
@@ -127,7 +127,9 @@ describe("Last stand and Summoner: a share more damage", () => {
     const strong = board();
     const bo = hero(strong, "bo", at(5, 6), { summoner: 20 }, "druid");
     const big = summonCall({ state: strong, rng: makeRng(1), events: [], effects: [] }, bo, "sea_turtle", at(5, 8))[0];
-    expect(big.maxHp).toBe(Math.floor(turtle.maxHp * 1.2 + 1e-9));
+    // Its HP is worked out unrounded (CalledAs.own), then grown by the percent and rounded down once.
+    expect(big.maxHp).toBe(Math.floor(calledAs(bo, "sea_turtle").own * 1.2 + 1e-9));
+    expect(big.maxHp).toBeGreaterThan(turtle.maxHp);
     const wolf = foe(strong, "wolf", at(6, 8));
     expect(passiveShares(strong, big, wolf)).toContainEqual({ name: "Summoner", pct: 20 });
   });
