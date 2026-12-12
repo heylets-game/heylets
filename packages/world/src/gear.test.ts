@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GARB_HAT, GEAR_BASES, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
+import { statSpread, statSpreadOfRef, GARB_HAT, GEAR_BASES, slotOfRef, LANTERN_HELM_ICON, SHIELD_CUT, SHIPS_GUNS, WEAPON_GEAR, handsClash, itemOfRef, parseGarbIcon, passiveOf, profileOfRef, rarityIndex, STARTER_TIER, starterGarb, starterWeapon, traitLines, traitsOf, typeBonusOf, typeBonusSummary, wearsLanternHelm, weaponProfile } from "./gear";
 import { heldCut } from "./zone/engine";
 import { abilityChecks } from "./zone/combat";
 import { tacticOf } from "./zone/kit";
@@ -522,6 +522,20 @@ describe("shapes", () => {
     const pct = (split: Record<string, number | undefined>) => Object.values(split).map((n) => Math.round(n! * 100)).sort((a, b) => b - a);
     expect(pct(expectedSplit(GEAR_SHAPES.int_dex))).toEqual([62, 31, 8]);
     expect(pct(expectedSplit(GEAR_SHAPES.str_vit_even))).toEqual([44, 44, 11]);
+  });
+});
+
+describe("a profile's stat spread", () => {
+  it("lists what it can roll in stat order, the shares adding to 1", () => {
+    const spread = statSpread({ ...profileOfRef("hauberk")!, shape: undefined, stats: { vit: "high", str: "medium", wis: "none" } });
+    expect(spread.map((s) => s.stat)).toEqual(["str", "vit"]);
+    expect(spread.map((s) => s.share)).toEqual([8 / 24, 16 / 24]);
+  });
+
+  it("is the share the ranks give, of a piece made from a ref", () => {
+    const spread = statSpreadOfRef("hauberk");
+    expect(spread.reduce((n, s) => n + s.share, 0)).toBeCloseTo(1);
+    expect(statSpreadOfRef("no_such_ref")).toEqual([]);
   });
 });
 

@@ -9,6 +9,7 @@
 // upgradePreview, craftOdds, craftTraits, smithyCraftProblem); the server checks every job again.
 
 import { useState, type ReactNode } from "react";
+import type { StatKey } from "@heylets/core";
 import {
   CRAFT_RARITIES,
   HERO_CLASSES,
@@ -22,12 +23,14 @@ import {
   STAT_LABEL,
   WEAPONS,
   craftCost,
+  craftRatings,
   craftOdds,
   craftTraits,
   craftTypeBonus,
   craftable,
   extraText,
   smithyCraftProblem,
+  statSpreadOfRef,
   traitLines,
   traitReading,
   upgradePreview,
@@ -87,6 +90,26 @@ export function RarityOdds({ odds }: { odds: Partial<Record<Rarity, number>> }) 
         {shown.map((r) => <li key={r}><i style={{ background: RARITY_COLOR[r] }} />{rarityWord(r)} <strong>{pct(r)}%</strong></li>)}
       </ul>
     </div>
+  );
+}
+
+/**
+ * A bar per stat: its label, a bar for its share of the points, the share as a percentage and, when `points` is given
+ * (the points the piece carries in all), roughly how many of them that comes to. Any list of stat shares will do.
+ */
+export function StatBars({ spread, points }: { spread: { stat: StatKey; share: number }[]; points?: number }) {
+  const top = Math.max(...spread.map((s) => s.share), 0.01);
+  return (
+    <ul className="stat-bars">
+      {spread.map(({ stat, share }) => (
+        <li key={stat}>
+          <span className="stat-bar-name">{STAT_LABEL[stat]}</span>
+          <span className="stat-bar-track" role="img" aria-label={`${STAT_LABEL[stat]} ${Math.round(share * 100)}%`}><i style={{ width: `${(share / top) * 100}%` }} /></span>
+          <strong className="stat-bar-pct">{Math.round(share * 100)}%</strong>
+          {points !== undefined && <small className="stat-bar-pts muted">≈ {Math.round(share * points * 10) / 10}</small>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -443,6 +466,8 @@ function Workbench({ piece, tier, setTier, view, busy, craft }: { piece: Craftab
   const cost = craftCost(piece.ref, tier);
   const problem = smithyCraftProblem(piece.ref, tier, { built: view.built, gold: view.gold, resources: view.resources, maxTier: view.heroTier });
   const traits = Object.entries(craftTraits(piece.ref)) as [Rarity, { own?: GearTrait; pool: GearTrait[] }][];
+  const spread = statSpreadOfRef(piece.ref);
+  const ratings = craftRatings(piece.ref, tier);
   return (
     <>
       <header className="bench-head">
@@ -465,6 +490,13 @@ function Workbench({ piece, tier, setTier, view, busy, craft }: { piece: Craftab
       </Block>
       <Block title="Its rarity is rolled">
         <RarityOdds odds={craftOdds()} />
+      </Block>
+      <Block title="Its stat points">
+        <p className="stat-totals">
+          {CRAFT_RARITIES.map((r) => <span key={r}><b style={{ color: RARITY_COLOR[r] }}>{rarityWord(r)}</b> {ratings[r] ?? 0}</span>)}
+        </p>
+        {spread.length > 0 ? <StatBars spread={spread} points={ratings.uncommon} /> : <span className="muted">It carries none.</span>}
+        <small className="muted">Each point goes to a stat at random, weighted as shown; the points are an uncommon piece's. The type bonus is on top.</small>
       </Block>
       <Block title="Traits it could come with">
         <ul className="bench-traits">

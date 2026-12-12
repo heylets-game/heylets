@@ -117,6 +117,16 @@
 @keyframes smithy-spark { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: var(--dx) var(--dy); } }
 @media (prefers-reduced-motion: reduce) { .smithy-reveal, .smithy-new, .spark { animation: none; } .spark { display: none; } }
 
+.stat-totals { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+.stat-totals b { font-weight: normal; font-family: var(--font-head); margin-right: 3px; }
+.stat-bars { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.stat-bars li { display: grid; grid-template-columns: minmax(74px, 30%) 1fr 40px 42px; align-items: center; gap: 8px; }
+.stat-bar-name { font-family: var(--font-head); }
+.stat-bar-track { display: block; height: 10px; overflow: hidden; border: 1px solid var(--t-out); border-radius: 3px; background: #1b110f; }
+.stat-bar-track i { display: block; height: 100%; background: linear-gradient(#d9a95a, #a9742e); }
+.stat-bar-pct { text-align: right; }
+.stat-bar-pts { text-align: right; }
+
 /* ---------- Phones ---------- */
 /* Docked along the bottom, clear of the way back to the conversation; the list above the bench, the whole body scrolling. */
 @media (max-width: 760px) {

@@ -20,7 +20,7 @@ import type { ResourceKind } from "./hut";
 import type { Condition } from "./zone/types";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { GEAR_TRAITS, GEAR_TUNING, profileRating, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type TraitReaction, type Traits } from "./gearstats";
+import { expectedSplit, profileStats, GEAR_TRAITS, GEAR_TUNING, profileRating, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type TraitReaction, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -1058,6 +1058,24 @@ export function materialOfRef(ref: string): GearMaterial | undefined {
   if (Object.hasOwn(WEAPON_GEAR, ref)) return WEAPON_GEAR[ref].material;
   return GEAR_BASES.find((b) => b.ref === ref)?.material ?? GARB.find((g) => g.ref === ref)?.material;
 }
+
+/**
+ * The stats a piece made from `profile` can roll, and the share of its points each comes to on average (they add to 1),
+ * in STAT_KEYS order; a stat it can never roll is left out. This is expectedSplit of its ranks, and it is exact for
+ * the share of the points drawn: each draw (spendStats) is weighted by rank alone. The one thing that can move it is a
+ * stat costing more than what is left to spend (GEAR_TUNING.stats), which drops out of the last draws; while every stat
+ * costs a whole point, as now, that never happens.
+ */
+export function statSpread(profile: GearProfile): { stat: StatKey; share: number }[] {
+  const split = expectedSplit(profileStats(profile));
+  return STAT_KEYS.filter((k) => (split[k] ?? 0) > 0).map((stat) => ({ stat, share: split[stat]! }));
+}
+
+/** statSpread of the piece with this ref; empty for a ref that makes nothing. */
+export const statSpreadOfRef = (ref: string): { stat: StatKey; share: number }[] => {
+  const profile = profileOfRef(ref);
+  return profile ? statSpread(profile) : [];
+};
 
 /** What a piece with this ref is made from: its weapon's profile, its base, or (starting clothes) GARB_PROFILES. Undefined for anything else. */
 export function profileOfRef(ref: string): GearProfile | undefined {

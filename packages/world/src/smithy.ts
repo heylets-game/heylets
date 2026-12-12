@@ -304,6 +304,12 @@ export const CRAFT_RARITIES: readonly Rarity[] = RARITIES.slice(0, rarityIndex(S
 /** The chance of each rarity a crafted piece rolls (0..1, adding to 1): craftItem's roll, with what is rarer than the top folded into it. */
 export const craftOdds = (): Record<Rarity, number> => rarityOdds(SMITHY_TUNING.craftQuality, SMITHY_TUNING.topRarity);
 
+/** The stat points a made piece of this ref and tier carries in all, at each rarity it can come as (profileRating: a two-handed piece's are doubled). */
+export function craftRatings(ref: string, tier: number): Partial<Record<Rarity, number>> {
+  const profile = profileOfRef(ref);
+  return Object.fromEntries(CRAFT_RARITIES.map((r) => [r, profileRating(profile, rarityIndex(r), tier)] as const));
+}
+
 /** What a made piece of this ref carries by its kind, at each rarity it can come as (typeBonusAt): empty at the rarities that give nothing. */
 export function craftTypeBonus(ref: string): Partial<Record<Rarity, Extras>> {
   const bonus = profileOfRef(ref)?.typeBonus;
