@@ -8,13 +8,13 @@ import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, ty
 import { passiveDef, type PassiveId } from "./classpassives";
 import { GEAR_PASSIVES, isTwoHanded, passiveOf, typeBonusOf, type ItemDef } from "./gear";
 import { GEAR_TRAITS, TRAITS, type Extras, type GearExtra } from "./gearstats";
-import { STAT_KEYS, STAT_LABEL } from "./progression";
+import { STAT_LABEL } from "./progression";
 import { damageRange, grower, growsFinely, growthParts, grownTactic, healAmount, hitLeaves, numberIn, rangeHeldParts, roundTactic, saveLeaves, saveOrFor, scalesOf, sourceOf, tacticBase, tacticFor, targetEffectFor, type AbilityScale, type NumberPart, type ScaledNumber, type TacticNumber } from "./zone/abilityscale";
 import { abilityChecks, damageRoll, healRoll } from "./zone/combat";
 import { bonusMods } from "./zone/engine";
 import { CONDITION_INFO, SHANTY, SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, tacticOf, type Tactic } from "./zone/kit";
 import { effectOf, type Effect } from "./zone/spec";
-import { calledAs } from "./zone/summon";
+import { calledAs, calledExtras } from "./zone/summon";
 import { damageShares, withShares, type Share } from "./zone/numbers";
 import { HERO_ROLLS, RANGE_SPREAD, rangeText, type RollRange } from "./zone/rules";
 import { songHit } from "./zone/song";
@@ -520,20 +520,21 @@ export function summonBreakdown(caller: Unit, ability: string): SummonedBreakdow
       },
       ...(def.saves ? [{ label: "Save bonus", value: `+${def.saves}`, parts: [], note: "Its own, on every save it makes" }] : []),
       {
-        label: "Stats",
-        value: as.passed.length > 0 ? `${as.passed.map((k) => STAT_LABEL[k]).join(", ")} yours` : "its own",
-        parts: STAT_KEYS.map((k) => ({ name: `${STAT_LABEL[k]}${as.passed.includes(k) ? " (yours)" : ""}`, n: as.stats[k] })),
+        label: "Grows with",
+        value: as.passed.length > 0 ? `your ${as.passed.map((k) => STAT_LABEL[k]).join(", ")}` : "nothing",
+        parts: as.passed.map((k) => ({ name: `Your ${STAT_LABEL[k]}`, n: as.stats[k] })),
         plain: true,
+        note: "No stats of its own: yours grow its attacks and HP, and nothing else",
       },
     ];
-    // The creature as it stands once called, for its attacks: its stats, its caller's level, and the save DC its caller's gear gives.
+    // The creature as it stands once called, for its attacks: what it grows with, its caller's level, and what its caller's gear gives it (calledExtras).
     const creature: Unit = {
       id: `${caller.id}:${kind}`, side: caller.side, name: def.name, kind, level: caller.level, pos: caller.pos, hp: as.hp, maxHp: as.hp, stats: as.stats,
       defence: def.defence, abilities: [...def.abilities], conditions: [], down: false, cooldowns: {}, items: {},
-      ...(caller.extras?.save_dc ? { extras: { save_dc: caller.extras.save_dc } } : {}), summon: { by: caller.id },
+      ...calledExtras(caller), summon: { by: caller.id },
     };
     const shares: Share[] = as.summonPct ? [{ name: "Your gear: Summoner", pct: as.summonPct }] : [];
-    const sources: ExtraSource[] = caller.extras?.save_dc ? [{ name: "Your gear", extras: { save_dc: caller.extras.save_dc } }] : [];
+    const sources: ExtraSource[] = creature.extras ? [{ name: "Your gear", extras: creature.extras }] : [];
     const abilities = def.abilities.flatMap((id) => (ABILITIES[id] ? [{ id, name: ABILITIES[id].name, lines: abilityBreakdown(creature, id, { shares, sources }) }] : []));
     return [{ kind, name: def.name, count: kinds.filter((k) => k === kind).length, lines, abilities }];
   });

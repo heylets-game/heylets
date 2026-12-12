@@ -236,6 +236,8 @@ describe("how an ability grows", () => {
   });
 
   it("a summon gives its creatures the caller's stats for their attacks, and grows their HP, not with level", () => {
+    // A creature has no stats of its own: only what it is passed.
+    const NO_STATS = { str: 0, int: 0, vit: 0, agi: 0, dex: 0, wis: 0 };
     const druid = hero({ vit: 12, wis: 13 }, 1);
     const turtle = effectOf(TACTICS.summon_sea_turtle, "callAlly")!.calls!.sea_turtle!;
     // HP a share of its own more for every Vitality, not level; its bite grows with the Wisdom it is given.
@@ -243,7 +245,7 @@ describe("how an ability grows", () => {
     const turtleHp = Math.floor(SEA_TURTLE.hp * 0.13 * 12 + 1e-9);
     expect(summonHp(druid, turtle.grows, SEA_TURTLE.hp)).toBe(turtleHp);
     expect(summonHp(hero({ vit: 12, wis: 13 }, 20), turtle.grows, SEA_TURTLE.hp)).toBe(turtleHp);
-    const bitten = { stats: { ...SEA_TURTLE.stats, wis: 13 }, level: 1 };
+    const bitten = { stats: { ...NO_STATS, wis: 13 }, level: 1 };
     expect(damageRange(bitten, ABILITIES.turtle_bite)).toEqual(rangeFor(by(ABILITIES.turtle_bite.damage!, 13)));
     const warlock = hero({ int: 12, dex: 8 }, 1);
     const sailors = effectOf(TACTICS.summon_sunken_sailors, "callAlly")!.calls!;
@@ -253,9 +255,9 @@ describe("how an ability grows", () => {
     expect(monster.passes).toEqual(["int"]);
     expect(summonHp(warlock, monster.grows, SEA_MONSTER.hp)).toBe(Math.floor(SEA_MONSTER.hp * 0.74 * 12 + 1e-9));
     // The gunner's shot: half from the Intelligence it is given, half from the Dexterity.
-    const gunner = { stats: { ...DROWNED_GUNNER.stats, int: 12, dex: 8 }, level: 1 };
+    const gunner = { stats: { ...NO_STATS, int: 12, dex: 8 }, level: 1 };
     expect(damageRange(gunner, ABILITIES.sailor_pistol)).toEqual(rangeFor(by(ABILITIES.sailor_pistol.damage!, 10)));
-    const cutlass = { stats: { ...DROWNED_CUTLASS.stats, int: 12 }, level: 1 };
+    const cutlass = { stats: { ...NO_STATS, int: 12 }, level: 1 };
     expect(damageRange(cutlass, ABILITIES.sailor_scimitar)).toEqual(rangeFor(by(ABILITIES.sailor_scimitar.damage!, 12)));
   });
 

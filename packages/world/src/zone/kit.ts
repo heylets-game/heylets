@@ -338,7 +338,10 @@ export interface SummonDef {
   move: number;
   /** Its Defence: its own, whatever its caller's is. */
   defence: number;
-  stats: Stats;
+  /**
+   * What it fights with. It has no stats of its own: its attacks and its HP grow with the stats its spell passes from its
+   * caller (a `callAlly` effect's `calls`), and nothing else of it reads a stat (summon.ts calledAs).
+   */
   abilities: string[];
   /** How many hexes it stands on (geometry.ts bulk): 3 for one as big as a great enemy, its hexes laid as theirs are. One unless said. */
   size?: 3;
@@ -358,7 +361,6 @@ export const SEA_TURTLE: SummonDef = {
   swim: 1,
   move: 1,
   defence: 15,
-  stats: { str: 7, int: 3, vit: 10, agi: 5, dex: 3, wis: 5 },
   abilities: ["turtle_bite"],
 };
 
@@ -372,7 +374,6 @@ export const SEA_SNAKE: SummonDef = {
   swim: 1,
   move: 2,
   defence: 10,
-  stats: { str: 5, int: 3, vit: 7, agi: 8, dex: 5, wis: 5 },
   abilities: ["snake_bite"],
 };
 
@@ -385,7 +386,6 @@ export const DROWNED_GUNNER: SummonDef = {
   hp: 1.6,
   move: 2,
   defence: 13,
-  stats: { str: 4, int: 3, vit: 5, agi: 6, dex: 9, wis: 5 },
   abilities: ["sailor_pistol"],
 };
 export const DROWNED_CUTLASS: SummonDef = {
@@ -393,7 +393,6 @@ export const DROWNED_CUTLASS: SummonDef = {
   hp: 2.4,
   move: 2,
   defence: 15,
-  stats: { str: 8, int: 3, vit: 8, agi: 5, dex: 4, wis: 5 },
   abilities: ["sailor_scimitar"],
 };
 
@@ -407,7 +406,6 @@ export const SEA_MONSTER: SummonDef = {
   hp: DROWNED_CUTLASS.hp * 1.6,
   move: 2,
   defence: 13,
-  stats: { str: 8, int: 3, vit: 9, agi: 4, dex: 4, wis: 5 },
   abilities: ["monster_lash"],
   size: 3,
 };
@@ -423,7 +421,6 @@ export const SEAGULL: SummonDef = {
   defence: 14,
   saves: 2,
   fly: true,
-  stats: { str: 3, int: 3, vit: 3, agi: 8, dex: 6, wis: 5 },
   abilities: ["gull_peck"],
 };
 

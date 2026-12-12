@@ -94,11 +94,12 @@ export const STAT_EDGES = {
 export type StatEdge = keyof typeof STAT_EDGES;
 
 /** The percentage of a blow's base damage `unit`'s stat gives it of this (STAT_EDGES), not rounded: 0 for one with no stats. */
-export const statEdgePct = (unit: (Pick<Unit, "stats"> & { conditions?: readonly { kind: Condition }[] }) | undefined, edge: StatEdge): number =>
-  unit?.stats ? Math.max(0, statOf(unit, STAT_EDGES[edge].stat)) * STAT_EDGES[edge].pct : 0;
+export const statEdgePct = (unit: (Pick<Unit, "stats"> & { summon?: unknown; conditions?: readonly { kind: Condition }[] }) | undefined, edge: StatEdge): number =>
+  // A called creature has no stats of its own (summon.ts calledAs): what it grows with is for its attacks and HP alone.
+  unit?.stats && !unit.summon ? Math.max(0, statOf(unit, STAT_EDGES[edge].stat)) * STAT_EDGES[edge].pct : 0;
 
 /** What `unit`'s stat gives it of this (STAT_EDGES) on a blow of `base` damage (its ability's, before growth), rounded down. */
-export const statEdge = (unit: Pick<Unit, "stats"> | undefined, edge: StatEdge, base: number): number =>
+export const statEdge = (unit: (Pick<Unit, "stats"> & { summon?: unknown }) | undefined, edge: StatEdge, base: number): number =>
   Math.floor((Math.max(0, base) * statEdgePct(unit, edge)) / 100 + 1e-9);
 
 /** Steps of open ground 1 AP buys a hero, whatever their stats. */

@@ -17,6 +17,7 @@ import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, extraOf, isDead, sameHex, solid, span, spanAt, unitAt, unitsAt } from "./geometry";
 import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, enemyHp, enemyTierOf, unitTier, type SummonCall, type SummonCalls, type Tactic } from "./kit";
 import { statOf } from "./rules";
+import { statsFrom } from "../progression";
 import type { KinCall } from "./enemyabilities";
 import { modsOf } from "./mods";
 import type { Rng } from "../rng";
@@ -136,7 +137,7 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
       down: false,
       cooldowns: {},
       items: {},
-      ...(extraOf(caller, "save_dc") ? { extras: { save_dc: extraOf(caller, "save_dc") } } : {}),
+      ...calledExtras(caller),
       controller: caller.controller ?? caller.id,
       summon: { by: caller.id },
       // A swimmer: each AP takes it `swim` hexes further over water, so a step there costs that share of one.
@@ -151,6 +152,15 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
   return called;
 }
 
+/**
+ * What a creature takes from its caller's gear and passives besides its numbers: what they add to the save DC its
+ * abilities ask, and to its attacks' rolls to hit. None when they add nothing.
+ */
+export function calledExtras(caller: Pick<Unit, "extras">): Pick<Unit, "extras"> {
+  const extras = { ...(extraOf(caller, "save_dc") ? { save_dc: extraOf(caller, "save_dc") } : {}), ...(extraOf(caller, "to_hit") ? { to_hit: extraOf(caller, "to_hit") } : {}) };
+  return Object.keys(extras).length > 0 ? { extras } : {};
+}
+
 /** What a creature called by a hero is given by its caller (calledAs). */
 export interface CalledAs {
   /** Its max HP, and what it is before the caller's gear makes it hardier (`own`). */
@@ -161,7 +171,7 @@ export interface CalledAs {
   growth: { scale: AbilityScale; n: number }[];
   /** What the caller's gear adds to its HP and its blows, in percent (TraitDef `adds` summon_pct: Summoner). */
   summonPct: number;
-  /** Its stats: its kind's, with the caller's in place of those `passed`. */
+  /** What it grows with: the caller's stats it is `passed`, every other one 0. It has none of its own. */
   stats: Stats;
   passed: readonly StatKey[];
 }
@@ -180,7 +190,8 @@ export function calledAs(caller: Pick<Unit, "stats" | "level" | "maxHp" | "trait
   const own = ofCaller !== undefined ? caller.maxHp * ofCaller : def.hp + summonHp(caller, given?.grows, def.hp);
   const summonPct = traitAdds(caller, "summon_pct");
   const hp = Math.max(1, Math.floor(own * (1 + summonPct / 100) + 1e-9));
-  const stats = { ...def.stats };
+  // No stats of its own: only those its spell passes from its caller, for its attacks and HP to grow with.
+  const stats = statsFrom(() => 0);
   for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
   return { hp, own, ...(ofCaller !== undefined ? { ofCaller } : {}), growth, summonPct, stats, passed: given?.passes ?? [] };
 }

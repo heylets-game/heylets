@@ -280,6 +280,8 @@ export const KNOCK_DAMAGE = 2.5;
  */
 export function forceDamage(state: ZoneState, base: number, by: string | null, stat?: MovedBy): number {
   const who = by ? unitById(state, by) : undefined;
+  // A hero's called creature has no stats to drive it with: it moves someone by the base alone.
+  if (who?.side === "hero" && who.summon) return base;
   if (who?.side === "hero" && who.stats) {
     // Several stats: each point of one counts for its weight (Whirlwind's seven parts Intelligence to three of Dexterity).
     const points = typeof stat === "object" ? (Object.entries(stat) as [StatKey, number][]).reduce((n, [k, w]) => n + w * statOf(who, k), 0) : statOf(who, stat ?? "str");

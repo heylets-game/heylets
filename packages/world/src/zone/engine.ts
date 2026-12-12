@@ -880,7 +880,7 @@ export function land(ctx: Ctx, target: Unit, full: Rolled, landed: Landed, by: L
   const base = blowBase(blow);
   // Whose stats and gear its side of it comes from: its actor's, unless it says (`from`: a smuggled bomb's smuggler).
   const own = from ?? actor;
-  const edge = (unit: Pick<Unit, "stats"> | undefined, of: StatEdge): RollMod => ({ name: STAT_LABEL[STAT_EDGES[of].stat], n: foes ? statEdge(unit, of, base) : 0 });
+  const edge = (unit: (Pick<Unit, "stats"> & { summon?: unknown }) | undefined, of: StatEdge): RollMod => ({ name: STAT_LABEL[STAT_EDGES[of].stat], n: foes ? statEdge(unit, of, base) : 0 });
   const dice = rollLanded(ctx.rng, full, landed, by, {
     times: own ? critMultiplier(own) : CRIT_BASE,
     more: edge(own, landed === "crit" ? "crit" : by === "hit" ? "weakHit" : "weakSave"),
