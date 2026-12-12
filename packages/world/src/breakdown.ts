@@ -18,7 +18,7 @@ import { calledAs, calledExtras } from "./zone/summon";
 import { damageShares, withShares, type Share } from "./zone/numbers";
 import { HERO_ROLLS, RANGE_SPREAD, rangeText, type RollRange } from "./zone/rules";
 import { songHit } from "./zone/song";
-import type { Condition, Unit, ZoneState } from "./zone/types";
+import type { Condition, Landed, Unit, ZoneState } from "./zone/types";
 
 export type { NumberPart } from "./zone/abilityscale";
 
@@ -446,13 +446,17 @@ function inflictText(now: Inflict): string {
 }
 
 /**
- * Everything an ability leaves, a line each, as `unit` would leave it now: on a failed save (its `saveOr`, `bySave`), on
- * a hit (`targetEffect`, `byHit`), and on its user (`selfEffect`). Where its turns or its Bleeding's or Burning's damage
- * grow, what they are made of.
+ * Everything an ability leaves, as `unit` would leave it now (grown): by a save (its `saveOr`, `bySave`) and by a hit
+ * (`targetEffect`, `byHit`), a line for each way it can come out that leaves something different, and on its user
+ * (`selfEffect`). A failed save or a hit comes first; a natural 1 or a critical only where it leaves something else; a
+ * kept save or a weak hit, where it leaves anything, on the first line when that is the same. Where the turns of what a
+ * failed save or a hit leaves, or its Bleeding's or Burning's damage, grow, what they are made of.
  */
 function leaveLines(unit: Unit, def: AbilityDef): BreakdownLine[] {
   const out: BreakdownLine[] = [];
-  const grownLine = (label: string, prefix: "save_or" | "target_effect", on: Inflict, now: Inflict) => {
+  /** What `on` (its own) grown to `now` is made of, for a line's parts: none where it does not grow. */
+  const grownOf = (prefix: "save_or" | "target_effect", on: Inflict | undefined, now: Inflict | undefined): NumberPart[] => {
+    if (!on || !now) return [];
     let parts: NumberPart[] = [];
     if ("turns" in on && "turns" in now) parts = rounded(grownParts(unit, def.id, `${prefix}.turns`, on.turns), now.turns);
     else if (isStacking(on.effect)) {
@@ -460,21 +464,20 @@ function leaveLines(unit: Unit, def: AbilityDef): BreakdownLine[] {
       const total = ("tick" in now ? now.tick : undefined) ?? base;
       parts = rounded(grownParts(unit, def.id, `${prefix}.tick`, base), total);
     }
-    out.push({ label, value: inflictText(now), parts: parts.length > 1 ? parts : [] });
+    return parts.length > 1 ? parts : [];
   };
-  const now = saveOrFor(unit, def);
-  if (def.saveOr && now) grownLine("On a failed save", "save_or", def.saveOr, now);
-  const hit = targetEffectFor(unit, def);
-  if (def.targetEffect && hit) grownLine("On a hit", "target_effect", def.targetEffect, hit);
-  const landings: [ByLanding | undefined, string][] = [[def.bySave, "save"], [def.byHit, "hit"]];
-  for (const [by, how] of landings) {
-    for (const landed of ["full", "crit", "weak"] as const) {
-      for (const on of [by?.[landed] ?? []].flat()) {
-        const label = how === "save" ? { full: "On a failed save", crit: "On a natural 1 save", weak: "On a kept save" }[landed] : { full: "On a hit", crit: "On a critical", weak: "On a weak hit" }[landed];
-        const grownOn = how === "save" ? saveLeaves(unit, def, landed).find((x) => x.effect === on.effect) : hitLeaves(unit, def, landed).find((x) => x.effect === on.effect);
-        out.push({ label, value: inflictText(grownOn ?? on), parts: [] });
-      }
-    }
+  const ways = [
+    { has: !!(def.saveOr || def.bySave), leaves: (l: Landed) => saveLeaves(unit, def, l), prefix: "save_or" as const, own: def.saveOr, labels: { full: "On a failed save", crit: "On a natural 1 save", weak: "On a kept save", both: "Whether they save or not" } },
+    { has: !!(def.targetEffect || def.byHit), leaves: (l: Landed) => hitLeaves(unit, def, l), prefix: "target_effect" as const, own: def.targetEffect, labels: { full: "On a hit", crit: "On a critical", weak: "On a weak hit", both: "On a hit, even a weak one" } },
+  ];
+  for (const way of ways) {
+    if (!way.has) continue;
+    const text = (l: Landed) => way.leaves(l).map(inflictText).join(" and ");
+    const [full, crit, weak] = [text("full"), text("crit"), text("weak")];
+    const own = way.leaves("full").find((x) => x.effect === way.own?.effect);
+    if (full) out.push({ label: weak === full ? way.labels.both : way.labels.full, value: full, parts: grownOf(way.prefix, way.own, own) });
+    if (crit && crit !== full) out.push({ label: way.labels.crit, value: crit, parts: [] });
+    if (weak && weak !== full) out.push({ label: way.labels.weak, value: weak, parts: [] });
   }
   if (def.selfEffect) out.push({ label: "On you", value: inflictText(def.selfEffect), parts: [] });
   return out;
