@@ -1,10 +1,11 @@
-/* A hover panel kept up by holding Alt (altFreeze.ts): it takes the pointer, so it can be moved onto, and scrolls. The
-   doubled class beats each panel's own `pointer-events: none` and max-height wherever they are written. A panel
-   gives its own room in --frozen-max (what its height may be on this screen). */
-.alt-frozen.alt-frozen {
-  pointer-events: auto;
-  max-height: var(--frozen-max, calc(100vh - 24px));
-  overflow-y: auto;
+/* A hover panel kept up by holding Alt (altFreeze.ts): it takes the pointer, so it can be moved onto, and scrolls. Its
+   few rules are !important: they must beat each panel's own `pointer-events: none`, max-height and overflow, whatever
+   their selectors and wherever their stylesheets load (the bar's tooltip, `.hud .hud-tip`, loads after this one and
+   is as specific). A panel gives its own room in --frozen-max (what its height may be on this screen). */
+.alt-frozen {
+  pointer-events: auto !important;
+  max-height: var(--frozen-max, calc(100vh - 24px)) !important;
+  overflow-y: auto !important;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--brass-lo, #7a5a22) transparent;
