@@ -1,9 +1,9 @@
 // Gear marked to be made again (world reroll.ts): a player's, and their crew's in the town chest, the first time they
 // come in after the change that marked it (routes/me.ts).
-//   reroll = 1: from before every item had a profile of its own (migration 0074), or before the trait pools, off hands
-//   without traits and two-handed weapons at twice the stats (0083): made again from it (rerollItem).
-//   reroll = 2: starting gear from before it had stats (migration 0077): given them if it has none (fillBare).
-//   reroll = 3: gear with steps of the old smithy's work (`upgrades`, migration 0084): the steps taken off (unsmithied).
+//   reroll = 1: from before every item had a profile of its own or before the trait pools, off hands without
+//   traits and two-handed weapons at twice the stats (migration 0075 marks every row): made again from it (rerollItem).
+//   reroll = 2: starting gear from before it had stats (no migration sets this mark now): given them if it has none (fillBare).
+//   reroll = 3: gear with steps of the old smithy's work (`upgrades`; no migration sets this mark now, 0075 marks every row 1): the steps taken off (unsmithied).
 // Whatever the mark, steps of the old work are taken off first and `upgrades` is set to 0, so a piece marked 1 or 2 that
 // had some loses them too.
 

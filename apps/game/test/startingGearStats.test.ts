@@ -1,8 +1,7 @@
 // Starting gear is made with stats, as a common piece of tier 1 (world gear.ts starterWeapon, starterGarb): a new hero's,
-// and (migration 0077, rerollOldGear) any hero's from before, the first time they come in after. Against a real SQLite
+// and (reroll mark 2, rerollOldGear) any hero's from before, the first time they come in after. Against a real SQLite
 // database with the game's migrations applied (the stand-in for D1 in d1.ts).
 
-import { readFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_APPEARANCE, STARTER_TIER, gearRating, rarityIndex, ratingSpent } from "@heylets/world";
@@ -20,7 +19,7 @@ const statsOf = (json: string) => JSON.parse(json) as Record<string, number>;
 const spent = (json: string) => ratingSpent({ statBonus: statsOf(json) });
 const total = (json: string) => Object.values(statsOf(json)).reduce((a, b) => a + b, 0);
 
-/** A piece in Ann's inventory as it was saved before this change, unmarked (as 0077 finds it). */
+/** A piece in Ann's inventory as it was saved before this change, unmarked (as the mark finds it). */
 const put = (o: { ref: string; kind: string; slot: string; stats?: object; rarity?: string; tier?: number; upgrades?: number; traits?: object; reroll?: number }) =>
   Number(
     sql
@@ -28,7 +27,13 @@ const put = (o: { ref: string; kind: string; slot: string; stats?: object; rarit
       .run(o.kind, o.ref, o.ref, o.rarity ?? "common", o.slot, o.tier ?? 1, JSON.stringify(o.stats ?? {}), o.traits ? JSON.stringify(o.traits) : null, o.upgrades ?? 0, o.reroll ?? 0).lastInsertRowid,
   );
 const row = (id: number) => sql.prepare("SELECT stat_bonus_json, tier, reroll FROM inventory WHERE id = ?").get(id) as { stat_bonus_json: string; tier: number; reroll: number };
-const migrate0077 = () => sql.exec(readFileSync(new URL("../migrations/0077_starting_gear_stats.sql", import.meta.url), "utf8"));
+// Reroll mark 2 is set by no migration now (the fold left it out, as every row is marked 1): marked here the way the
+// one that set it did, every common weapon and piece of starting clothes with no trait that is not already marked.
+const markStarting = () => {
+  for (const table of ["inventory", "town_gear"]) {
+    sql.exec(`UPDATE ${table} SET reroll = 2 WHERE reroll = 0 AND rarity = 'common' AND traits_json IS NULL AND (kind = 'weapon' OR ref LIKE 'garb\\_%' ESCAPE '\\')`);
+  }
+};
 
 describe("starting gear", () => {
   it("is made with a common tier 1 piece's stats for a new hero: their weapon, and the clothes they start in", async () => {
@@ -62,9 +67,9 @@ describe("starting gear", () => {
     const odd = put({ ref: "garb_hat", kind: "armor", slot: "helmet", stats: { str: 1, dex: 1 }, upgrades: 1 });
     // Rare gear is not even looked at.
     const rare = put({ ref: "staff", kind: "weapon", slot: "main_hand", rarity: "rare", tier: 3 });
-    // Starting gear still waiting for the 0074 re-roll is filled by that.
+    // Starting gear still waiting for the 0075 re-roll is filled by that.
     const waiting = put({ ref: "garb_shoes", kind: "trinket", slot: "boots", reroll: 1 });
-    migrate0077();
+    markStarting();
     expect([weapon, tunic, dropped, odd, waiting, rare].map((id) => row(id).reroll)).toEqual([2, 2, 2, 2, 1, 0]);
 
     expect(await rerollOldGear(db, "ann", "c1")).toBe(true);
@@ -86,7 +91,7 @@ describe("starting gear", () => {
     addHero(sql, { id: "ann", name: "Ann", crew: "c1" });
     sql.prepare("INSERT INTO town_tabs (id, crew_id, name, position, created_at) VALUES (1, 'c1', 'Tab', 0, 0)").run();
     sql.prepare("INSERT INTO town_gear (id, tab_id, kind, ref, name, rarity, slot, tier, stat_bonus_json, put_at) VALUES (900, 1, 'armor', 'garb_hat', 'Lantern Helm', 'common', 'helmet', 1, '{}', 0)").run();
-    migrate0077();
+    markStarting();
     await rerollOldGear(db, "ann", "c1");
     const hat = sql.prepare("SELECT stat_bonus_json, reroll FROM town_gear WHERE id = 900").get() as { stat_bonus_json: string; reroll: number };
     expect(spent(hat.stat_bonus_json)).toBe(TIER1);

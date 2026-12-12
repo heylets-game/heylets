@@ -1,4 +1,7 @@
--- Every hero's stats rebuilt from levelling alone, all points they had placed given back to place again.
+-- Wisdom, the sixth stat (every save a hero makes: packages/world/src/zone/rules.ts heroSave), and every hero's stats
+-- rebuilt from levelling alone, all points they had placed given back to place again.
+-- `wis` is added at 5, as DEFAULT_STATS has it, and set with the rest below.
+--
 -- A hero's stats are their class's starting stats (STARTING_STATS in packages/core/src/stats.ts, nothing rolled:
 -- the creation roll is gone, and was never kept apart to give back), +1 to the class stat whose turn it was at
 -- each level past 1 (levelUpStat), and nothing else. Their unspent points are every free point they would have
@@ -6,6 +9,7 @@
 -- (freePointsAt). A draft gets none yet: it is given its 2 when it is confirmed. Gear and meals are not stats
 -- kept here, and are untouched. The same rebuild in code is packages/world/src/progression.ts heroAtLevel; the
 -- numbers below were written out from those tables, for each class at each level 1 to 20.
+ALTER TABLE characters ADD COLUMN wis INTEGER NOT NULL DEFAULT 5;
 UPDATE characters SET
   str = CASE class_id
     WHEN 'devops_mage' THEN 4

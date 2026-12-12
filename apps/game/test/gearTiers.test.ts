@@ -3,12 +3,12 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import type { ItemDef } from "@heylets/world";
 
-// The migration that gives gear a tier (0072_gear_tiers.sql) has to work out what level each piece made before it was
-// made at, from what the piece kept. Here gear is made as it was before 0071 (power and armor still its own, the
+// The migration that gives gear a tier (0073_gear_tiers.sql) has to work out what level each piece made before it was
+// made at, from what the piece kept. Here gear is made as it was before 0072 (power and armor still its own, the
 // level it needed to wear it), both migrations run over it, and each piece must come out with the tier its drop
 // level points to.
 
-const FIRST = "0071_gear_stats_only.sql";
+const FIRST = "0072_gear_stats_only.sql";
 
 function migrated(setUp: (sql: DatabaseSync) => void): DatabaseSync {
   const dir = new URL("../migrations/", import.meta.url);
@@ -24,7 +24,7 @@ function migrated(setUp: (sql: DatabaseSync) => void): DatabaseSync {
 
 const RARITIES = ["common", "uncommon", "rare", "epic", "legendary"] as const;
 
-/** A piece as it was made before 0071, at `level`: its power (with the smithy's steps), its points and the level it asked for. */
+/** A piece as it was made before 0072, at `level`: its power (with the smithy's steps), its points and the level it asked for. */
 function oldPiece(kind: ItemDef["kind"], slot: string, rarity: (typeof RARITIES)[number], level: number, upgrades = 0) {
   const ri = RARITIES.indexOf(rarity);
   const power = kind === "weapon" ? ri + Math.floor(level / 4) : kind === "armor" ? (slot === "body" ? 3 : 2) + ri + Math.floor(level / 3) : 0;
@@ -32,7 +32,7 @@ function oldPiece(kind: ItemDef["kind"], slot: string, rarity: (typeof RARITIES)
   return { kind, slot, rarity, level, upgrades, power: power + upgrades, stats: points > 0 ? { dex: points } : {}, levelReq: ri >= 2 ? Math.max(1, level - 1) : 1 };
 }
 
-/** The tier 0072 means to give it: the drop level back for rare and better, what the power tells for the rest. */
+/** The tier 0073 means to give it: the drop level back for rare and better, what the power tells for the rest. */
 function wanted(p: ReturnType<typeof oldPiece>): number {
   if (["rare", "epic", "legendary"].includes(p.rarity)) return p.levelReq + 1;
   if (p.kind === "weapon") return Math.max(1, 4 * Math.floor(p.level / 4));
@@ -71,7 +71,7 @@ describe("gear made before tiers", () => {
         const p = PIECES[i];
         const what = `${table} ${p.rarity} ${p.kind} ${p.slot} at level ${p.level}`;
         expect(row.tier, what).toBe(wanted(p));
-        // 0071 turned its power into points; 0072 changes none of them.
+        // 0072 turned its power into points; 0073 changes none of them.
         const points = Object.values(JSON.parse(row.stat_bonus_json) as Record<string, number>).reduce((a, b) => a + b, 0);
         expect(points, what).toBe(Object.values(p.stats).reduce((a, b) => a + b, 0) + p.power);
       });

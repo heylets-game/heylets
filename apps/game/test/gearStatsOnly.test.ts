@@ -3,11 +3,11 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { WEAPONS, formerIds, smithyStat, type ItemDef } from "@heylets/world";
 
-// The migration that turns gear's old power and armor into stat points (0071_gear_stats_only.sql) writes out by hand
+// The migration that turns gear's old power and armor into stat points (0072_gear_stats_only.sql) writes out by hand
 // the stat each weapon's abilities use. Here it is run on gear of every kind, and must put each point where a step at
 // the smithy would (smithy.ts smithyStat).
 
-const MIGRATION = "0071_gear_stats_only.sql";
+const MIGRATION = "0072_gear_stats_only.sql";
 
 function beforeAndAfter(setUp: (sql: DatabaseSync) => void): DatabaseSync {
   const dir = new URL("../migrations/", import.meta.url);
@@ -49,7 +49,7 @@ describe("gear's old power and armor, as stat points", () => {
          VALUES (?, 1, ?, ?, 'x', 'rare', 'body', ?, 1, 'x', ?, 0)`,
       );
       PIECES.forEach((p, i) => {
-        // Saved then under the id it had then: 0080 renames it after (oldids.ts).
+        // Saved then under the id it had then: 0078 renames it after (oldids.ts).
         const ref = formerIds(p.ref)[0] ?? p.ref;
         pack.run(p.kind, ref, p.power, JSON.stringify(p.stats));
         chest.run(i + 1, p.kind, ref, p.power, JSON.stringify(p.stats));

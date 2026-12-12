@@ -12,7 +12,7 @@ and the whole file once the branch has shipped and phase 5 has its own lines els
   deleted on purpose: see [combat.md](combat.md)).
 - `@heylets/world` and `@heylets/game` typecheck clean. Code hygiene is good: no `console.log`, almost no `any`.
 - All 66 worktree branches are merged into it and none has uncommitted changes, so nothing is waiting outside it.
-- 16 new migrations (0069–0084). Several rewrite player data and cannot be undone (see phase 3).
+- 11 new migrations (0071–0081, folded down from 16 and renumbered after `origin/main`'s 0070_bestiary). Several rewrite player data and cannot be undone (see phase 3).
 - About 10 features were built with typecheck only, and three tests are known to fail (see [combat.md](combat.md)).
   The full suites have not been run on the tip.
 
@@ -55,15 +55,14 @@ Work through every "check in the browser" line in [combat.md](combat.md) and [ge
 
 These run against production data on the first release that holds them, and cannot be taken back.
 
-- **(owner)** Set every gear profile, and the starting clothes' `GARB_PROFILES` in `gear.ts`, before 0074 and 0083
-  reach production: they re-roll every piece of gear players own from the profiles in that build.
+- **(owner)** Set every gear profile, and the starting clothes' `GARB_PROFILES` in `gear.ts`, before 0075
+  reaches production: they re-roll every piece of gear players own from the profiles in that build.
 - **(owner)** Decide whether the trait pools, `PASSIVE_TUNING` and `SMITHY_TUNING` need a pass first, or can be tuned
   after (only the profiles are baked into the re-roll).
-- Fold 0074 and 0083 into one re-roll if nothing has shipped between them (they mark the same rows twice).
-- Run all 16 migrations, in order, against a copy of production data (0080 in particular, see [names.md](names.md)),
-  then log in as a few real heroes and look at their gear, stats and abilities. Check 0070 (stats reset) and 0078
-  (drops `extras_json`) do what players will expect.
-- Plan the follow-up named in [names.md](names.md): 0080 shipped again under a new number in the release after.
+- Run all 11 migrations, in order, against a copy of production data (0078 in particular, see [names.md](names.md)),
+  then log in as a few real heroes and look at their gear, stats and abilities. Check 0071 (stats reset) does what
+  players will expect.
+- Plan the follow-up named in [names.md](names.md): 0078 shipped again under a new number in the release after.
 - Note: merging to `main` deploys staging, so staging's data takes the re-roll at merge time, not at release.
 
 ## Phase 4: merge and release
@@ -77,6 +76,11 @@ These run against production data on the first release that holds them, and cann
   `gh pr merge --squash --subject "…" --body "Release-note: …"` (or override the squash commit afterwards in
   `release-note-overrides.ts`).
 - Open the PR with the checks from phases 1–3 listed; tests run then (as the repo's rules say).
+- **(owner, decided)** A short maintenance break for the deploy: 0078 renames columns (`int_stat`, `stone`), so the old
+  Worker breaks from the migrate step until the new Worker is live. Announce it, and deploy at a quiet hour.
+- Every dev and local D1 must be reset after this merges, the main checkout's dev server included (the migrations were
+  renumbered and folded, so a database that ran the old ones will not take the new). Stop the dev server, then from
+  the checkout: delete `apps/game/.wrangler/state` and run `pnpm --filter @heylets/game db:migrate:local`.
 - After merge: try it on staging, check "Coming next" on its notice board, then the owner tags production.
 
 ## Phase 5: refactors after the merge

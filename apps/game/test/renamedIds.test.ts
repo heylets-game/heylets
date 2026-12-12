@@ -1,4 +1,4 @@
-// Migration 0080: every stored id renamed to what it is now (packages/world/src/oldids.ts), against a SQLite database
+// Migration 0078: every stored id renamed to what it is now (packages/world/src/oldids.ts), against a SQLite database
 // made with the migrations before it and filled the way the build before it left it.
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SQL_DEPTH_LIMIT, migrationSql } from "../scripts/rename-ids.ts";
 
 const dir = new URL("../migrations/", import.meta.url);
-const FILE = "0080_renamed_ids.sql";
+const FILE = "0078_renamed_ids.sql";
 const read = (file: string) => readFileSync(new URL(file, dir), "utf8");
 
 let sql: DatabaseSync;
@@ -20,7 +20,7 @@ const migrate = () => sql.exec(read(FILE));
 const one = (q: string) => sql.prepare(q).get() as Record<string, unknown>;
 const all = (q: string) => sql.prepare(q).all() as Record<string, unknown>[];
 
-describe("migration 0080, old ids renamed", () => {
+describe("migration 0078, old ids renamed", () => {
   it("is what the rename script makes of the table today", () => {
     expect(read(FILE)).toBe(migrationSql());
   });

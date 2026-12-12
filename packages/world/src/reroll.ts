@@ -1,8 +1,8 @@
 // Gear made again from its profile, once: the server does it the first time its owner comes in after a change marks
 // it (apps/game server db/reroll.ts).
 //
-// - Gear from before every piece had a profile of its own (gearstats.ts, migration 0074) is made again: rerollItem.
-// - Starting gear from before it was made with stats (migration 0077): a starting weapon or starting clothes with
+// - Gear from before every piece had a profile of its own (gearstats.ts, migration 0075) is made again: rerollItem.
+// - Starting gear from before it was made with stats (no migration marks these now): a starting weapon or starting clothes with
 //   nothing on them are given the stats a common piece of tier 1 has. fillBare.
 //
 // Either way a piece keeps what it is (its ref, rarity, tier and name) and the trait it had if it had one (unless it

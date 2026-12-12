@@ -2,7 +2,7 @@
 
 See [TODO.md](../../TODO.md) for how these lists are kept.
 
-- Set every profile before migration 0074 reaches production: old gear is re-rolled from whatever profiles are in
+- Set every profile before migration 0075 reaches production: old gear is re-rolled from whatever profiles are in
   the build that first runs it.
 - Set the starting clothes' profiles (`GARB_PROFILES` in `gear.ts`): each is empty, so its tier 1 stat points spread
   evenly over all six stats, with no type bonus.
