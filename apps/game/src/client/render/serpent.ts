@@ -13,9 +13,12 @@ export function ease(k: number, a = 0, b = 1): number {
   return x * x * (3 - 2 * x);
 }
 
-/** A wave running tail to head: its offset at `u` (0 tail, 1 head) and time `t`, `waves` full cycles along the whole body. */
+/**
+ * A wave running head to tail, as a swimming or slithering body pushes itself forward: its offset at `u` (0 tail,
+ * 1 head) and time `t`, `waves` full cycles along the whole body.
+ */
 export function travelling(u: number, t: number, speed: number, waves: number, phase = 0): number {
-  return Math.sin(t * speed + phase - u * waves * Math.PI * 2);
+  return Math.sin(t * speed + phase + u * waves * Math.PI * 2);
 }
 
 /**

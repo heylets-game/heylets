@@ -11826,7 +11826,7 @@ function seaSnake(top: THREE.Group): Rig {
         y = girth(u) * 0.85 + 3.3 * front + Math.sin(a.t * 1.1 + u * 3) * 0.06 * front;
         // The coil draws it back and up; the lunge throws it forward and down; a hit jerks it back.
         z += front * (reach * 4.2 - coil * 2.1 - flinch * 1.8);
-        y += front * (coil * 1.5 - reach * 1.4 + Math.abs(flinch) * 0.6) + Math.abs(Math.sin(wc * 2 - u * 6)) * moving * 0.1 * (1 - front);
+        y += front * (coil * 1.5 - reach * 1.4 + Math.abs(flinch) * 0.6) + Math.abs(Math.sin(wc * 2 + u * 6)) * moving * 0.1 * (1 - front);
         // Over water it rides low.
         if (a.afloat) y -= 0.25;
       }
