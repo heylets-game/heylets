@@ -18,7 +18,7 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, saveDcOf, type Ctx } from "./engine";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, gapTo, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
-import { STONE_WALL, WEATHER, weatherRule } from "./kit";
+import { RAIN_HEXES, STONE_WALL, WEATHER, weatherRule } from "./kit";
 import { grownRange, leavesOn } from "./abilityscale";
 import { tileAt } from "../map";
 import { rangeFor, rollRange, rollShown, type RollRange } from "./rules";
@@ -65,7 +65,7 @@ export function clusterHexes(state: Pick<ZoneState, "map">, from: HexPos, at: He
 }
 
 /** The three hexes a rain cloud covers: the one aimed at and the two beside it nearest the caster. */
-export const rainHexes = (state: Pick<ZoneState, "map">, from: HexPos, at: HexPos, lean?: Lean): HexPos[] => clusterHexes(state, from, at, 3, lean);
+export const rainHexes = (state: Pick<ZoneState, "map">, from: HexPos, at: HexPos, lean?: Lean): HexPos[] => clusterHexes(state, from, at, RAIN_HEXES, lean);
 
 /** Whether a unit is under a weather: on any of its hexes, for a big one. */
 const inside = (w: Weather, unit: Unit) => w.hexes.some((p) => covers(unit, p));

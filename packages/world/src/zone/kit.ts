@@ -461,6 +461,10 @@ export const WATER_PUSH = { hexes: 1, critFail: 2 };
  */
 export const PICKPOCKET_GOLD = 3.1;
 export const PICKPOCKET_GROWTH = 0.016;
+/** How far a chain of lightning (the `chain` shape) leaps from one foe to the nearest one it has not struck, in hexes (combat.ts). */
+export const CHAIN_HOP = 2;
+/** How many hexes a rain cloud covers: the one aimed at and the nearest ones beside it (weather.ts rainHexes). */
+export const RAIN_HEXES = 3;
 /** How far any hero can throw, in hexes, before what their gear adds (the throw_range extra). */
 export const THROW_RANGE = 6;
 /** How far Smuggler's Route takes the Rogue (and whoever comes along), and how far Tactical Retreat does. */
