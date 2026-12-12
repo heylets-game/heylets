@@ -1,7 +1,8 @@
 // Keeps each condition's look (render/conditions) on the units that carry it. The fight's view calls `sync` with
 // what the picture on screen shows (who has which condition, with how many stacks), and this starts a look when a
 // unit gains a condition, tells it when its stacks change, and stops it when the condition ends, the unit dies or
-// the fight is over. A look rides its figure by itself: a group kept at the unit's feet every frame.
+// the fight is over. A look rides its figure by itself: a group kept at the unit's feet every frame, and the figure's effect anchors
+// (fx/anchors.ts) refreshed every frame for the look to place itself by.
 
 import * as THREE from "three";
 import { audio } from "../../audio/engine";
@@ -9,6 +10,7 @@ import { hasLookCue, lookFor } from "../conditions";
 import type { LookCtx, LookHandle } from "../conditions/types";
 import type { SpellFx } from "../SpellFx";
 import type { WorldRenderer } from "../WorldRenderer";
+import type { WorldAnchors } from "./anchors";
 import type { Emitter, EmitterOptions, ParticleFx } from "./particles";
 
 /** One unit as the picture shows it. */
@@ -29,6 +31,8 @@ interface Live {
   emitters: Emitter[];
   frames: ((dt: number, age: number) => void)[];
   age: number;
+  /** Its figure's anchors in the world, refreshed every frame (null while it is not on the map). */
+  anchors: WorldAnchors | null;
 }
 
 export class ConditionLooks {
@@ -51,9 +55,9 @@ export class ConditionLooks {
       const step = Math.min(dt, 0.05);
       for (const live of this.lives.values()) {
         live.age += step;
-        const feet = renderer.unitFeet(live.unit);
-        live.group.visible = !!feet;
-        if (feet) live.group.position.copy(feet);
+        live.anchors = renderer.unitAnchors(live.unit, live.anchors ?? undefined);
+        live.group.visible = !!live.anchors;
+        if (live.anchors) live.group.position.copy(live.anchors.feet);
         for (const fn of live.frames) this.guard(() => fn(step, live.age));
       }
     });
@@ -111,15 +115,14 @@ export class ConditionLooks {
     const { renderer } = this;
     const group = new THREE.Group();
     this.group.add(group);
-    const live: Live = { unit, kind, stacks, rounds, group, handle: undefined, emitters: [], frames: [], age: 0 };
+    const live: Live = { unit, kind, stacks, rounds, group, handle: undefined, emitters: [], frames: [], age: 0, anchors: renderer.unitAnchors(unit) };
     this.lives.set(key, live);
-    const feet = () => renderer.unitFeet(unit);
-    const head = () => renderer.unitHead(unit);
-    const body = () => {
-      const f = feet();
-      const h = head();
-      return f && h ? f.lerp(h, 0.5) : null;
-    };
+    if (live.anchors) group.position.copy(live.anchors.feet);
+    const anchors = () => live.anchors;
+    // The old measures, now read off the anchors (a copy each time: the caller may move it).
+    const feet = () => live.anchors?.feet.clone() ?? null;
+    const head = () => live.anchors?.head.clone() ?? null;
+    const body = () => live.anchors?.core.clone() ?? null;
     const ctx: LookCtx = {
       unitId: unit,
       kind,
@@ -130,23 +133,21 @@ export class ConditionLooks {
       fx: this.fx,
       particles: this.particles,
       group,
+      anchors,
+      local: (world, out = new THREE.Vector3()) => out.copy(world).sub(group.position),
       feet,
       head,
       body,
-      height: () => {
-        const f = feet();
-        const h = head();
-        return f && h ? Math.max(0.3, h.y - f.y) : 1.4;
-      },
+      height: () => live.anchors?.height ?? 1.4,
       emit: (options: EmitterOptions) => {
-        const e = this.particles.emit({ follow: body, ...options });
+        const e = this.particles.emit({ follow: () => live.anchors?.core ?? null, ...options });
         live.emitters.push(e);
         return e;
       },
       every: (fn) => live.frames.push(fn),
       sound: (cue, o) => {
         if (import.meta.env.DEV && !hasLookCue(kind, cue)) console.warn(`[conditions] ${kind} plays "${cue}" but declares no such cue in its sounds`);
-        const f = feet();
+        const f = live.anchors?.feet;
         audio.play([`look.${kind}.${cue}`], { at: f ? { x: f.x, z: f.z } : undefined, ...o });
       },
     };

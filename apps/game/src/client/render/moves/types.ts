@@ -8,6 +8,7 @@
 import type * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import type { MoveSounds } from "../../audio/moveSounds";
+import type { WorldAnchors } from "../fx/anchors";
 import type { ParticleFx } from "../fx/particles";
 import type { SpellFx } from "../SpellFx";
 import type { WorldRenderer } from "../WorldRenderer";
@@ -36,7 +37,7 @@ export interface MoveTarget {
   hex: HexPos;
   /** The ground at the middle of that hex. */
   ground: THREE.Vector3;
-  /** The middle of their body at that hex. */
+  /** The middle of their body at that hex (at the height of their own core: lower on a snake, higher on a gull). */
   chest: THREE.Vector3;
   outcome: MoveOutcome;
   /** Whether it was a critical hit. */
@@ -51,6 +52,8 @@ export interface MoveTarget {
   feet(): THREE.Vector3 | null;
   /** The top of their head now. */
   head(): THREE.Vector3 | null;
+  /** Where effects go on their body now (render/fx/anchors.ts): footprint, core, head, spots, height. One object refilled on each call; null once they are not on the map. */
+  anchors(): WorldAnchors | null;
 }
 
 /** The user of the ability. */
@@ -66,6 +69,8 @@ export interface MoveCaster {
   feet(): THREE.Vector3 | null;
   /** The top of their head now. */
   head(): THREE.Vector3 | null;
+  /** Where effects go on their body now (see MoveTarget.anchors). */
+  anchors(): WorldAnchors | null;
 }
 
 /** Everything a move is given to play with. */

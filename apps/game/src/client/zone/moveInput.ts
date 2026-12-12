@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import type { ZoneEvent } from "@heylets/world";
+import type { WorldAnchors } from "../render/fx/anchors";
 import type { MoveInput } from "../render/fx/movePlayer";
 import type { Strikes } from "../render/fx/strikes";
 import type { MoveOutcome, MoveTarget } from "../render/moves/types";
@@ -64,24 +65,31 @@ export function moveInputFor(o: {
   strikes?: Strikes;
 }): MoveInput {
   const { renderer, point } = o;
+  /** How far up the creature's body its core is, as it stood when the ability was used (its own anchors: a snake's is low, a gull's high): the chest and hand sit there on the hex. Falls back to a person's. */
+  const coreLift = (id: string, fallback: number) => {
+    const a = renderer.unitAnchors(id);
+    return a ? Math.max(0.05, a.core.y - a.feet.y) : fallback;
+  };
+  /** The unit's anchors in the world now, each call into the same object (null if it is not on the map). */
+  const anchorsOf = (id: string) => {
+    let held: WorldAnchors | undefined;
+    return () => (held = renderer.unitAnchors(id, held) ?? undefined) ?? null;
+  };
   const target = (u: MoveUnit, r: UseResult): MoveTarget => ({
     id: u.id,
     name: u.name,
     side: u.side === "enemy" ? "enemy" : "hero",
     hex: u.pos,
     ground: point(u.pos, 0.05),
-    chest: point(u.pos, 0.8),
+    chest: point(u.pos, coreLift(u.id, 0.8)),
     outcome: r.outcome,
     crit: r.crit,
     damage: r.damage,
     healed: r.healed,
-    follow: () => {
-      const f = renderer.unitFeet(u.id);
-      const h = renderer.unitHead(u.id);
-      return f && h ? f.lerp(h, 0.5) : null;
-    },
+    follow: () => renderer.unitAnchors(u.id)?.core.clone() ?? null,
     feet: () => renderer.unitFeet(u.id),
-    head: () => renderer.unitHead(u.id),
+    head: () => renderer.unitAnchors(u.id)?.head.clone() ?? null,
+    anchors: anchorsOf(u.id),
   });
   return {
     id: o.ability.id,
@@ -92,9 +100,10 @@ export function moveInputFor(o: {
       name: o.user.name,
       hex: o.user.pos,
       ground: point(o.user.pos, 0.05),
-      hand: point(o.user.pos, 0.9),
+      hand: point(o.user.pos, coreLift(o.user.id, 0.8) * 1.12),
       feet: () => renderer.unitFeet(o.user.id),
-      head: () => renderer.unitHead(o.user.id),
+      head: () => renderer.unitAnchors(o.user.id)?.head.clone() ?? null,
+      anchors: anchorsOf(o.user.id),
     },
     targets: o.units.filter((u) => o.results.has(u.id)).map((u) => target(u, o.results.get(u.id)!)),
     aimed: o.aimed,

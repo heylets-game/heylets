@@ -77,8 +77,8 @@ export const sounds = defineSounds({
 
 - `id`, `name`, `color`: the ability, and its colour as the older kinds draw it.
 - `renderer` (the `WorldRenderer`), `fx` (the `SpellFx`: bolts, rings, beams, eruptions, waves...), `particles` (below).
-- `caster`: `{ id, name, hex, ground, hand, feet(), head() }`. `ground` and `hand` are where they stood as it began; `feet()` and `head()` follow them now.
-- `targets`: everyone it reaches, each `{ id, name, side, hex, ground, chest, outcome, crit, damage, healed, follow(), feet(), head() }`. `outcome` is `"hit" | "crit" | "weak" | "saved" | "missed" | "healed"`, so a move can look different on a save than on a hit. `follow()` is the middle of their body now, wherever they have got to. `damage` is the health it took off them.
+- `caster`: `{ id, name, hex, ground, hand, feet(), head(), anchors() }`. `ground` and `hand` are where they stood as it began (`hand` at the height of the creature's own core); `feet()`, `head()` and `anchors()` follow them now.
+- `targets`: everyone it reaches, each `{ id, name, side, hex, ground, chest, outcome, crit, damage, healed, follow(), feet(), head(), anchors() }`. `chest` and `follow()` are at the creature's own core (a snake's is low, a gull's high); `head()` is its anchor's head, and `anchors()` gives its footprint, spots and body radius to spread an effect over. `outcome` is `"hit" | "crit" | "weak" | "saved" | "missed" | "healed"`, so a move can look different on a save than on a hit. `follow()` is the middle of their body now, wherever they have got to. `damage` is the health it took off them.
 - `aimed` / `aimedGround`: the hex aimed at, or null. `picked` / `pickedGround`: every hex laid one by one for a placed ability (Star Cluster's stars), else the aimed hex alone.
 - `covered` / `area` (same order): **every hex it covers**, as hexes and as ground points; `areaCentre`, `areaRadius`, `facing` (caster toward the aim).
 - `hexPoint(hex, lift?)`, `arc(from, to, height, t)`.
@@ -178,8 +178,8 @@ import { defineLook } from "./types";
 
 export const look = defineLook({
   attach(ctx) {
-    // Embers rise off the body, more of them with more stacks. `ctx.emit` follows the figure by itself.
-    const flames = ctx.emit({ shape: { kind: "body", feet: ctx.feet() ?? ctx.group.position }, texture: "ember", rate: 10 * ctx.stacks, rise: 3, size: [0.2, 0.04], color: ["#fff1c9", "#ff7a2a"], lifetime: [0.4, 0.8] });
+    // Embers rise off the body, more of them with more stacks. A `spots` shape is read off the creature's anchors, so it follows the figure by itself.
+    const flames = ctx.emit({ shape: { kind: "spots", anchors: ctx.anchors }, texture: "ember", rate: 10 * ctx.stacks, rise: 3, size: [0.2, 0.04], color: ["#fff1c9", "#ff7a2a"], lifetime: [0.4, 0.8] });
     return { update: (stacks) => flames.setRate(10 * stacks) };
   },
 });
@@ -192,12 +192,37 @@ export const sounds = defineLookSounds({ gain: { length: 0.3, render: (k) => k.t
 `ctx` gives `unitId`, `kind`, `color` (the condition's colour), `stacks`, `rounds`, `renderer`, `fx`, `particles`, and:
 
 - `group`: a `THREE.Group` kept at the unit's feet every frame (walking, knocked back, leaping, falling, lying), hidden while the figure is off the map. Add meshes to it in local coordinates (feet at 0, up is +y).
-- `feet()`, `head()`, `body()`, `height()`: the figure now.
+- `anchors()`: where effects go on this creature's body, in the world, this frame (see "Effect anchors"). Place a look by these, never by "feet to shoulders". `local(world)` turns a world point into `group`'s own coordinates.
+- `feet()`, `head()`, `body()`, `height()`: the figure now (copies, read off the anchors: ground, head, core, how high the body stands).
 - `emit(options)`: a particle emitter that rides the body (`follow` set for you); stopped when the look ends, disposed at once on a death or the fight's end.
 - `every((dt, age) => ...)`, `sound(cue)`.
 
 `sounds.gain` is played as the condition is put on (`effect.<kind>`, replacing the generic tell), and `cues` are played with
 `ctx.sound(cue)` as `look.<kind>.<cue>`. Dispose the geometry and materials of meshes you made yourself in `stop()`.
+
+## Effect anchors
+
+A figure is not always a person: a sea snake lies along the ground, a gull hangs in the air, a slime is a heap, the sea monster fills three hexes.
+So **every model declares where effects go on it** (`render/fx/anchors.ts`), in the figure's own space (model units, 22 to a person's height, nose
+toward +z, so it scales and turns with the figure), and looks and moves place themselves by that, not by an assumed body "from feet to shoulders".
+
+An anchor spec is `{ height, head, core, bodyRadius, ground: { rx, rz, at? }, spots: [...], afloat? }`: the top of the head, the middle of the body and its
+radius, the ground footprint (an ellipse: `rx` across, `rz` along the way it faces), spots over the body to spread small effects over (along a snake's
+spine, a beast's back and flanks, a flier's body and wings), and for a flier how high it hangs (ground effects stay on the ground under it).
+
+**Rule for every new creature: give it anchors.** Pick a preset in `ANCHOR_PRESETS` (`upright`, `quadruped`, `serpent`, `flier`, `blob`, `mass`,
+`column`, `crawler`) and add a line to `CREATURE_ANCHORS` (keyed by the kind `rigFor` in `figures.ts` builds), with what differs:
+`anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] })` scales a preset (all of it, or `[across, up, along]`), and any field given replaces the preset's.
+A kind left out is `upright`, so a creature that is not a person must not be. Each frame the figure's anchors are laid on the world
+(`renderer.unitAnchors(id)`), turned and sized as the unit is, and lower as it lies.
+
+Using them:
+
+- In a look, `ctx.anchors()` gives the `WorldAnchors` (`ground`, `groundRx`, `groundRz`, `yaw`, `core`, `bodyRadius`, `head`, `height`, `afloat`, `spots[]`); it is one object refilled each frame, so read it in `every` and copy what you keep. `bodySize(a)` is the number to size an effect by (a person's height; a wide mass counts by breadth).
+- Particle shapes that follow the body by themselves: `{ kind: "spots", anchors: ctx.anchors, spread? }` (each particle at one of the spots), `{ kind: "footprint", anchors: ctx.anchors, scale?, inner? }` (over the ground ellipse), `{ kind: "around", at: () => ctx.anchors()?.head ?? null, radius? }` (a ball round a point you pick). Do not give them a `follow`.
+- Meshes go in `ctx.group` (at the feet, unturned): `mesh.position.copy(spot).sub(ctx.group.position)` each frame, or `ctx.local(point)`.
+- In a move, `target.chest` / `follow()` / `head()` are already at the creature's own core and head, and `target.anchors()` / `caster.anchors()` give the rest: `{ kind: "spots", anchors: t.anchors }` makes a hit's sparks cover a snake's length. Do not use `feet() + height * 0.6` for "the chest".
+- Try a new look on the dev toolbox's **Animations** tab, putting it on a snake, a gull, a slime and a sea monster as well as a hero.
 
 ## Trying it
 

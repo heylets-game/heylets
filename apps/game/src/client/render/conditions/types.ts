@@ -4,6 +4,7 @@
 
 import type * as THREE from "three";
 import type { LookSounds } from "../../audio/moveSounds";
+import type { WorldAnchors } from "../fx/anchors";
 import type { Emitter, EmitterOptions, ParticleFx } from "../fx/particles";
 import type { SpellFx } from "../SpellFx";
 import type { WorldRenderer } from "../WorldRenderer";
@@ -30,13 +31,23 @@ export interface LookCtx {
    * map, and taken out of the scene when the look ends.
    */
   group: THREE.Group;
-  /** Their feet now (null while they are not on the map). */
+  /**
+   * Where effects go on this creature's body, in the world, as of this frame (null while it is not on the map): the
+   * ground footprint, the core and its radius, the head, the body's `spots`, how high it hangs over the ground. Every
+   * model declares its own (render/fx/anchors.ts), so place a look by these and it fits a snake, a gull or a mass
+   * as well as a person: do not assume an upright body from feet to shoulders. It is one object, refilled each frame:
+   * read it in `every`, copy what you keep. Particle shapes `spots` and `footprint` take this function as their `anchors`.
+   */
+  anchors(): WorldAnchors | null;
+  /** A world point in `group`'s own coordinates (the group is at the feet, unturned): to place a mesh at an anchor. Fills `out` if given. */
+  local(world: THREE.Vector3, out?: THREE.Vector3): THREE.Vector3;
+  /** Their feet now (null while they are not on the map). A copy; the same as `anchors().feet`. */
   feet(): THREE.Vector3 | null;
-  /** The top of their head now. */
+  /** The top of their head now (a copy; `anchors().head`). */
   head(): THREE.Vector3 | null;
-  /** The middle of their body now. */
+  /** The middle of their body now (a copy; `anchors().core`). */
   body(): THREE.Vector3 | null;
-  /** How tall they stand, in world units (their head above their feet; shorter as they lie down). */
+  /** How high their body stands, in world units (`anchors().height`; shorter as they lie down). */
   height(): number;
 
   /**

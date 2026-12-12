@@ -5,6 +5,7 @@
 //
 // Fights are played on the map itself: enemies stand on their own hexes like the heroes do.
 
+import { makeWorldAnchors, placeAnchors, type AnchorSpec, type WorldAnchors } from "./fx/anchors";
 import * as THREE from "three";
 import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
 import { buildCaveDressing } from "./caveDressing";
@@ -2766,6 +2767,24 @@ export class WorldRenderer {
   /** Where a unit's feet are this frame (the hop left out), or null if it is not on the map. */
   unitFeet(id: string): THREE.Vector3 | null {
     return this.units.get(id)?.feet.clone() ?? null;
+  }
+
+  /**
+   * Where effects attach on a unit this frame (see fx/anchors.ts): its figure's own anchors laid on where it stands,
+   * turned as it is, drawn as big as it is and as low as it lies. Fills `out` (made with `makeWorldAnchors(unitAnchorSpec(id))`;
+   * a new one if none is given) and returns it, or null if it is not on the map. Allocates nothing when `out` is given.
+   */
+  unitAnchors(id: string, out?: WorldAnchors): WorldAnchors | null {
+    const unit = this.units.get(id);
+    if (!unit) return null;
+    const spec = unit.figure.anchors;
+    const into = out && out.spots.length === spec.spots.length ? out : makeWorldAnchors(spec);
+    return placeAnchors(into, spec, unit.feet, unit.root.rotation.y, unit.size, unit.lying ? LYING : 1);
+  }
+
+  /** A unit's figure's anchors in its own space (what `makeWorldAnchors` is made from), or null if it is not on the map. */
+  unitAnchorSpec(id: string): AnchorSpec | null {
+    return this.units.get(id)?.figure.anchors ?? null;
   }
 
   /** Where a unit stands in the world, for a sound's distance. */
