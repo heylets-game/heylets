@@ -13,7 +13,7 @@ import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds,
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, lineThrough, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
@@ -561,14 +561,23 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: St
  * Knock `target` back up to `hexes`, a hex at a time, straight away from `by` (from the hex of it nearest them, if it is
  * a big one): it stops at the first that does not simply move it. Against a wall it is one knock, not one for every hex
  * still to go; over an edge it falls and that is the end of it. However far it goes, it is one forced movement (Force).
- * `along`: a way picked for it (one of the six: a push `aimed`), in place of straight away from `by`. `knock`: a knock
- * on the way is harder (a push `knock`).
+ * `toward`: a hex it is aimed at (a push `aimed`): it goes along the straight line from where it stands through that hex,
+ * as a line ability's is laid (geometry.ts lineFrom: any way round, between the six too), hex by hex, in place of straight
+ * away from `by`. The line is not cut short at rock, so a wall in the way is a knock into it. `knock`: a knock on the way
+ * is harder (a push `knock`).
  */
-export function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey, opts: { along?: HexPos; knock?: HardKnock } = {}): void {
+export function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey, opts: { toward?: HexPos; knock?: HardKnock } = {}): void {
   const f = force(ctx, target, by.id, { stat, ...(opts.knock ? { knock: opts.knock } : {}) });
-  const along = opts.along;
+  const toward = opts.toward;
+  const line = toward ? lineThrough(target.pos, toward, hexes) : [];
   for (let k = 0; k < hexes && !target.down; k++) {
-    const from = along ? { q: target.pos.q - along.q, r: target.pos.r - along.r } : nearOf(by, target.pos);
+    let from: HexPos;
+    if (toward) {
+      // The next hex of the line out of where it began; if it is not the one beside it (a line can wander a step), the nearest of the six ways to it.
+      const next = line[k];
+      const way = hexDistance(target.pos, next) === 1 ? { q: next.q - target.pos.q, r: next.r - target.pos.r } : directionToward(target.pos, next);
+      from = { q: target.pos.q - way.q, r: target.pos.r - way.r };
+    } else from = nearOf(by, target.pos);
     if (push(ctx, from, target, by.id, stat, f) !== "moved") break;
   }
   f.end();
@@ -2315,9 +2324,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
     // on a natural 1 (Gush, Dashed Upon the Rocks).
     const how: Landed = push.save ? landing(saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { by: user.id })) : "full";
     const shove = how === "weak" ? (push.onSave ?? 0) : how === "crit" ? (push.critFail ?? push.hexes) : how === "full" ? push.hexes : 0;
-    // Aimed: the way the user picked, from the target toward the hex aimed at.
-    const along = push.aimed && at && !sameHex(at, target.pos) ? directionToward(target.pos, at) : undefined;
-    if (shove > 0) knockBack(ctx, user, target, shove, push.stat, { ...(along ? { along } : {}), ...(gotThrough(how) && push.knock ? { knock: push.knock } : {}) });
+    // Aimed: the line the user picked, from the target through the hex aimed at (any way round, as a line ability's is).
+    const toward = push.aimed && at && !sameHex(at, target.pos) ? at : undefined;
+    if (shove > 0) knockBack(ctx, user, target, shove, push.stat, { ...(toward ? { toward } : {}), ...(gotThrough(how) && push.knock ? { knock: push.knock } : {}) });
   }
   const drag = effectOf(spec, "pull");
   if (landed && drag && !target.down) pull(ctx, user, target, drag.hexes, drag.stat);
