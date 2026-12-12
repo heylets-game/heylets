@@ -12125,7 +12125,7 @@ function seaMonster(top: THREE.Group): Rig {
  * A water elemental (Water Elemental Form: drawn in place of whoever is in it), facing +z: a body of living seawater.
  * It stands out of a whirl of three counter-turning tiers, foam crests curling round their rims, and rises through a
  * hip, a waist and a broad chest (each a piece of its own, so a ripple climbs it) to a rounded head with a breaking
- * crest of foam, slit eyes of pale light and a deep dark mouth, a bright heart of light on its chest tinted by the
+ * crest of foam, slit eyes of pale light (no mouth), a bright heart of light on its chest tinted by the
  * hero within. Its arms are surges of water in three links, ending in broad fists with drips off their knuckles; foam
  * bands turn about its hips and chest, and bubbles swell up its sides. It never stops flowing; it glides, leaning into
  * the way it goes, the whirl spinning faster; it rears up and crashes down for a blow (Water Slam), gathers and
@@ -12198,7 +12198,7 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
   const core = part(chest.joint, 0, 0.5, 2.15);
   core.glowBall(w.glow, 1.15);
   core.ring(w.foam, 1.7, 0.18, 0, 0, 0.1);
-  // The head: a round of water with a breaking crest of foam, eyes of slit light and a deep mouth.
+  // The head: a round of water with a breaking crest of foam and eyes of slit light; no mouth.
   const head = part(chest.joint, 0, 4.9, 0.2);
   head.ball(w.shallow, 2.1, 0, 0, 0, 1, [1.05, 1.08, 0.95]);
   head.shape(w.foam, sym([[0.3, 1.5, -2], [0.3, 1.9, 0.8], [0.25, 3.3, 2.4], [0.2, 1.8, 2.2]]));
@@ -12206,9 +12206,9 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
   head.ball(w.crest, 0.6, 0, 2.7, 0.7, 0);
   for (const s of [-1, 1]) {
     // Slanting down to the middle (inner ends low), so it glares rather than droops.
+    head.glowBox(w.glow, 1.1, 0.45, 0.45, s * 0.85, 0.35, 2, [0, 0, s * 0.3]);
     head.ball(w.foam, 0.4, s * 2.2, -0.2, 0.2, 0, [0.6, 1.8, 1]);
   }
-  head.ball(w.abyss, 0.55, 0, -0.75, 1.95, 0, [2, 0.7, 0.4]);
   // Bubbles that swell out of the water as they climb a piece of the column and pop at the top of it.
   const bubbles = column.flatMap((seg, i) => {
     const rings = [hipRings, waistRings, chestRings][i];
