@@ -1,4 +1,4 @@
-// Blinded: a small ring of dazzle sparkles and pale star glints spins round the head, more of them with more stacks,
+// Blinded: a small ring of dazzle sparkles and pale star glints spins round the head (its anchor), more of them with more stacks,
 // with an odd glint popping in front of the eyes. Meshes ride `ctx.group`; the glints are particles.
 
 import * as THREE from "three";
@@ -9,11 +9,12 @@ const GOLD = "#fff2a8";
 
 export const look = defineLook({
   attach(ctx) {
-    const h = ctx.height();
+    // A ring at the head, as wide as the body is: its size goes by how big the creature's head is (a person's, 22 tall, is 0.26 of its height).
+    const headReach = () => (ctx.anchors()?.bodyRadius ?? 0.3) * 1.25;
+    const h = headReach() / 0.26;
     const mat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const geo = new THREE.PlaneGeometry(1, 1); // a four-point star made of two crossed slivers
     const ring = new THREE.Group();
-    ring.position.y = h * 1.02;
     ctx.group.add(ring);
     const stars: THREE.Group[] = [];
     const build = (n: number) => {
@@ -32,9 +33,11 @@ export const look = defineLook({
       }
     };
     build(ctx.stacks);
-    const glints = ctx.emit({ shape: { kind: "body", feet: (ctx.feet() ?? ctx.group.position).clone(), height: h * 1.1, radius: h * 0.15, shell: true }, texture: "sparkle", rate: 3 + 2 * ctx.stacks, lifetime: [0.3, 0.6], speed: 0, size: [0, h * 0.09, 0], spin: [-1, 1], color: ["#ffffff", GOLD], opacity: [0, 1, 0] });
+    const glints = ctx.emit({ shape: { kind: "around", at: () => ctx.anchors()?.head ?? null, radius: h * 0.15, shell: true }, texture: "sparkle", rate: 3 + 2 * ctx.stacks, lifetime: [0.3, 0.6], speed: 0, size: [0, h * 0.09, 0], spin: [-1, 1], color: ["#ffffff", GOLD], opacity: [0, 1, 0] });
 
     ctx.every((_dt, age) => {
+      const a = ctx.anchors();
+      if (a) ring.position.set(a.head.x - ctx.group.position.x, a.head.y - ctx.group.position.y + h * 0.02, a.head.z - ctx.group.position.z);
       const r = h * 0.26;
       stars.forEach((s, i) => {
         const a = age * 2.6 + (i / stars.length) * Math.PI * 2;

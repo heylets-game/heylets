@@ -12,8 +12,10 @@ const WHITE = "#ffffff";
 
 export const look = defineLook({
   attach(ctx) {
-    const h = ctx.height();
+    // Sized as for a person (22 tall, a body radius of 4.5): by the creature's body radius, orbiting its core, round a long body as long as it is.
+    const h = (ctx.anchors()?.bodyRadius ?? 0.3) * (22 / 4.5);
     const radius = h * 0.32;
+    const o = new THREE.Vector3();
     const geo = new THREE.SphereGeometry(h * 0.045, 12, 8);
     const mat = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
     const halo = new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -43,15 +45,25 @@ export const look = defineLook({
       ctx.particles.emit({ shape: { kind: "point", at: world.clone() }, texture: "glow", burst: 1, speed: 0, lifetime: 0.25, size: [h * 0.1, h * 0.3], color: GOLD, opacity: [0.9, 0] });
       ctx.group.remove(o.mesh);
     };
-    const sparkles = ctx.emit({ shape: { kind: "body", feet: (ctx.feet() ?? ctx.group.position).clone(), height: h, radius: radius }, texture: "sparkle", rate: 2 * ctx.stacks, lifetime: [0.4, 0.8], speed: 0, size: [0, h * 0.06, 0], color: [WHITE, GOLD], opacity: [0, 1, 0] });
+    const sparkles = ctx.emit({ shape: { kind: "around", at: () => ctx.anchors()?.core ?? null, radius }, texture: "sparkle", rate: 2 * ctx.stacks, lifetime: [0.4, 0.8], speed: 0, size: [0, h * 0.06, 0], color: [WHITE, GOLD], opacity: [0, 1, 0] });
 
     for (let i = 0; i < ctx.stacks; i++) add();
     ctx.every((_dt, age) => {
+      const an = ctx.anchors();
+      if (!an) return;
       const n = orbs.length;
-      orbs.forEach((o, i) => {
+      // The orbit is an ellipse round the core, as long and wide as the footprint if that is more (a snake, a mass), turned as the body is.
+      const rx = Math.max(radius, an.groundRx * 0.8);
+      const rz = Math.max(radius, an.groundRz * 0.8);
+      const c = Math.cos(an.yaw);
+      const s = Math.sin(an.yaw);
+      o.set(an.core.x - ctx.group.position.x, an.core.y - ctx.group.position.y, an.core.z - ctx.group.position.z);
+      orbs.forEach((orb, i) => {
         const a = age * 1.6 + (i / n) * Math.PI * 2;
-        o.mesh.position.set(Math.cos(a) * radius, h * 0.55 + Math.sin(age * 2 + i * 2) * h * 0.05 + Math.sin(a) * h * 0.05, Math.sin(a) * radius);
-        o.mesh.scale.setScalar(1 + 0.12 * Math.sin(age * 5 + i));
+        const x = Math.cos(a) * rx;
+        const z = Math.sin(a) * rz;
+        orb.mesh.position.set(o.x + x * c + z * s, o.y + h * 0.05 + Math.sin(age * 2 + i * 2) * h * 0.05 + Math.sin(a) * h * 0.05, o.z - x * s + z * c);
+        orb.mesh.scale.setScalar(1 + 0.12 * Math.sin(age * 5 + i));
       });
     });
 

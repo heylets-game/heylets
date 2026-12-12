@@ -1,19 +1,21 @@
 // Vigor (Go for it!, Imbue Vigor): a faint warm golden ember glow pulsing slowly at the chest, with a few motes rising
 // off the shoulders. More stacks make it livelier.
 import { defineLookSounds } from "../../audio/moveSounds";
+import { bodySize } from "../fx/anchors";
 import { defineLook } from "./types";
 
 export const look = defineLook({
   attach(ctx) {
-    const feet = ctx.feet() ?? ctx.group.position;
-    const h = ctx.height();
+    // A glow pulsing at the core of the body, motes rising off its spots.
+    const u = Math.min(2, Math.max(0.4, bodySize(ctx.anchors()) / 1.7));
+    const core = () => ctx.anchors()?.core ?? null;
     const glow = ctx.emit({
-      shape: { kind: "body", feet, height: h * 0.6, radius: 0.15 },
-      texture: "glow", rate: 1.2, lifetime: [1.2, 1.6], size: [0.5, 0.8, 0.5], color: ["#ff9f43", "#ffcf5a"], opacity: [0, 0.4, 0],
+      shape: { kind: "around", at: core, radius: 0.15 * u },
+      texture: "glow", rate: 1.2, lifetime: [1.2, 1.6], size: [0.5 * u, 0.8 * u, 0.5 * u], color: ["#ff9f43", "#ffcf5a"], opacity: [0, 0.4, 0],
     });
     const motes = ctx.emit({
-      shape: { kind: "body", feet, height: h * 0.9, radius: 0.28 },
-      texture: "ember", rate: 3, rise: 0.8, turbulence: 0.4, lifetime: [0.8, 1.3], size: [0.1, 0.02], color: ["#fff3c9", "#ffcf5a", "#ff9f43"], opacity: [0, 0.8, 0],
+      shape: { kind: "spots", anchors: ctx.anchors, spread: 0.4 },
+      texture: "ember", rate: 3, rise: 0.8 * u, turbulence: 0.4 * u, lifetime: [0.8, 1.3], size: [0.1 * u, 0.02 * u], color: ["#fff3c9", "#ffcf5a", "#ff9f43"], opacity: [0, 0.8, 0],
     });
     return {
       update: (stacks) => {

@@ -25,6 +25,7 @@ import { chainAlong, ease, spineEnd, travelling, type SpinePt } from "./serpent"
 import { beatWings, hidePuff, puffFeathers } from "./birdKit";
 import { buildLowPoly, disposeLowPoly, type Dangle, type Spin } from "./gearModels";
 import { makeSilhouette, type Silhouette } from "./silhouette";
+import { anchorsForKind, type AnchorSpec } from "./fx/anchors";
 import { barnacles, coralTuft, dripAt, jawClack, kelpStrand, SEA_FLOOR, swayKelp } from "./drownedKit";
 import { bubbleAt, dropAt, makeSpray, sway, throwSpray, waterShades } from "./waterBody";
 
@@ -2771,6 +2772,8 @@ const FOCUS = new Set(["orb", "astrolabe", "bilge-chalice"]);
 
 interface Rig {
   parts: Part[];
+  /** Where effects attach on it (fx/anchors.ts); set by rigFor from the kind's entry in CREATURE_ANCHORS (the person's if none). */
+  anchors?: AnchorSpec;
   animate(a: Anim): void;
   /** Never touches the ground (a ghost, a bat) or is all one wet thing (a slime): no mud on it. */
   clean?: boolean;
@@ -13047,6 +13050,13 @@ function krakenArm(top: THREE.Group): Rig {
 }
 
 function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep: boolean): Rig {
+  const rig = rigBody(kind, top, look, outfit, asleep);
+  // Every creature declares where effects go on it (CREATURE_ANCHORS); a hero in an outfit is a person.
+  rig.anchors = outfit ? anchorsForKind("") : anchorsForKind(kind);
+  return rig;
+}
+
+function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | undefined, asleep: boolean): Rig {
   if (outfit) return person(top, look, outfit, asleep);
   switch (kind) {
     case "wolf":
@@ -13552,6 +13562,8 @@ export const SITTING_DROP = 3.7 / FRAME;
 export interface Figure {
   /** Stands on its origin, facing +z: place it and turn it about y. */
   readonly root: THREE.Group;
+  /** Where effects attach on it, in its own space (fx/anchors.ts): what a condition's look or a move's flash goes by. */
+  readonly anchors: AnchorSpec;
   /** How tall the 22-unit frame is in world units: what a sprite's height used to be. */
   setSize(size: number): void;
   update(pose: FigurePose): void;
@@ -13976,6 +13988,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
   }
   return {
     root,
+    anchors: rig.anchors ?? anchorsForKind(""),
     setSize: (size) => scaler.scale.setScalar(size / FRAME),
     update,
     head: () => rig.head ?? null,

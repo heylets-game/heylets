@@ -13,6 +13,7 @@
 
 import * as THREE from "three";
 import type { WorldRenderer } from "../WorldRenderer";
+import { onFootprint, type WorldAnchors } from "./anchors";
 import { particleTexture, type ParticleTextureName } from "./particleTextures";
 
 export type { ParticleTextureName } from "./particleTextures";
@@ -44,7 +45,18 @@ export type ParticleShape =
    */
   | { kind: "hexes"; centres: readonly THREE.Vector3[]; size?: number; height?: Range }
   /** Round a figure's body from its feet to its head, on a cylinder (or within it). */
-  | { kind: "body"; feet: THREE.Vector3; height?: number; radius?: number; shell?: boolean };
+  | { kind: "body"; feet: THREE.Vector3; height?: number; radius?: number; shell?: boolean }
+  /**
+   * Over a creature's body spots (anchors.ts: along a snake, over a beast's back and flanks, a flier's wings), each
+   * particle at one spot and a little round it (`spread` of the body's radius, default 0.5). It is read from the
+   * creature's anchors as it is now, so it rides the figure by itself (a `follow` is ignored): give `anchors` from
+   * `ctx.anchors`. It ends when the anchors do (the creature is gone).
+   */
+  | { kind: "spots"; anchors: () => WorldAnchors | null; spread?: number }
+  /** Over a creature's footprint on the ground (an ellipse, long for a snake, wide for a mass), `scale` of its reach, a hole in the middle with `inner` (0 to 1). Rides the figure like `spots`. */
+  | { kind: "footprint"; anchors: () => WorldAnchors | null; scale?: number; inner?: number }
+  /** Within a ball (or on its surface) round a point read live each time (a creature's head or core off `ctx.anchors`): rides it by itself, a `follow` is ignored. Ends when `at` gives null. */
+  | { kind: "around"; at: () => THREE.Vector3 | null; radius?: number; shell?: boolean };
 
 /** What an emitter makes: where, how, and how it lives. Every field but `shape` is optional. */
 export interface EmitterOptions {
@@ -171,6 +183,8 @@ class LiveEmitter implements Emitter {
   readonly mid: THREE.Vector3;
   alive = 0;
   private told = false;
+  /** Its shape is read off a creature's anchors each time (spots, footprint): it follows by itself. */
+  private live = false;
 
   constructor(readonly o: EmitterOptions, readonly batch: Batch) {
     this.rate = o.rate ?? 0;
@@ -179,9 +193,11 @@ class LiveEmitter implements Emitter {
     this.opacities = asList(o.opacity ?? (FADE_OUT as readonly number[]));
     this.dir = (o.direction ?? UP).clone().normalize();
     this.mid = centreOf(o.shape);
-    this.origin = o.follow?.() ?? null;
+    this.origin = o.follow?.()?.clone() ?? null;
+    this.live = o.shape.kind === "spots" || o.shape.kind === "footprint" || o.shape.kind === "around";
+    if (this.live) this.origin = null;
     this.extra = o.burst ?? 0;
-    if (o.follow && !this.origin) this.stopped = true;
+    if (o.follow && !this.origin && !this.live) this.stopped = true;
   }
 
   stop() {
@@ -226,8 +242,17 @@ class LiveEmitter implements Emitter {
     if (this.stopped) return;
     this.waited += dt;
     if (this.waited < (this.o.delay ?? 0)) return;
-    const shift = this.moved()?.clone() ?? null;
+    const shift = this.live ? null : this.moved()?.clone() ?? null;
     if (this.stopped) return;
+    if (this.live) {
+      const sh = this.o.shape;
+      const at = sh.kind === "around" ? sh.at() : (sh as { anchors: () => WorldAnchors | null }).anchors()?.ground;
+      if (!at) {
+        this.stopped = true;
+        return;
+      }
+      this.mid.copy(at);
+    }
     const per = this.o.shape.kind === "hexes" ? this.o.shape.centres.length : 1;
     let n = this.extra * per;
     this.extra = 0;
@@ -277,6 +302,8 @@ function centreOf(s: ParticleShape): THREE.Vector3 {
   if (s.kind === "line") return s.from.clone().lerp(s.to, 0.5);
   if (s.kind === "hexes") return s.centres.reduce((a, c) => a.add(c), new THREE.Vector3()).divideScalar(Math.max(1, s.centres.length));
   if (s.kind === "body") return s.feet.clone();
+  if (s.kind === "spots" || s.kind === "footprint") return s.anchors()?.ground.clone() ?? new THREE.Vector3();
+  if (s.kind === "around") return s.at()?.clone() ?? new THREE.Vector3();
   return s.at.clone();
 }
 
@@ -315,6 +342,27 @@ function sample(s: ParticleShape, i: number): THREE.Vector3 {
         if (Math.abs(z) + Math.abs(x) / Math.sqrt(3) <= k) break;
       }
       return new THREE.Vector3(c.x + x, c.y + (s.height ? between(s.height) : 0), c.z + z);
+    }
+    case "spots": {
+      const a = s.anchors();
+      if (!a) return new THREE.Vector3(0, -1000, 0);
+      const spot = a.spots.length ? a.spots[Math.floor(Math.random() * a.spots.length)] : a.core;
+      const r = a.bodyRadius * (s.spread ?? 0.5);
+      const d = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
+      return d.multiplyScalar(r).add(spot);
+    }
+    case "around": {
+      const c = s.at();
+      if (!c) return new THREE.Vector3(0, -1000, 0);
+      const d = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
+      while (d.lengthSq() > 1 || d.lengthSq() < 1e-4) d.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1);
+      const r = s.radius ?? 0.3;
+      return d.normalize().multiplyScalar(s.shell ? r : r * Math.cbrt(Math.random())).add(c);
+    }
+    case "footprint": {
+      const a = s.anchors();
+      if (!a) return new THREE.Vector3(0, -1000, 0);
+      return onFootprint(a, new THREE.Vector3(), s.scale, s.inner);
     }
     case "body": {
       const a = Math.random() * Math.PI * 2;
