@@ -4,19 +4,19 @@
 // the functions a fight uses (zone/abilityscale.ts, zone/numbers.ts, zone/engine.ts), so it says what a fight does.
 
 import type { StatKey } from "@heylets/core";
-import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "./content";
+import { ABILITIES, CHORUS_PCT, EFFECT_TICK, GUARDED_CUT_PCT, isStacking, type AbilityDef, type ByLanding, type Inflict } from "./content";
 import { passiveDef, type PassiveId } from "./classpassives";
 import { GEAR_PASSIVES, isTwoHanded, passiveOf, typeBonusOf, type ItemDef } from "./gear";
 import { GEAR_TRAITS, TRAITS, type Extras, type GearExtra } from "./gearstats";
 import { STAT_KEYS, STAT_LABEL } from "./progression";
-import { damageRange, grower, growsFinely, growthParts, grownTactic, healAmount, hitLeaves, numberIn, rangeHeldParts, roundTactic, saveLeaves, saveOrFor, scalesOf, sourceOf, tacticBase, tacticFor, targetEffectFor, type AbilityScale, type NumberPart, type ScaledNumber, type TacticNumber } from "./zone/abilityscale";
+import { damageRange, grownRange, grower, growsFinely, growthParts, grownTactic, healAmount, hitLeaves, numberIn, rangeHeldParts, roundTactic, saveLeaves, saveOrFor, scalesOf, sourceOf, tacticBase, tacticFor, targetEffectFor, type AbilityScale, type NumberPart, type ScaledNumber, type TacticNumber } from "./zone/abilityscale";
 import { abilityChecks, damageRoll, healRoll } from "./zone/combat";
 import { bonusMods } from "./zone/engine";
-import { CONDITION_INFO, SHANTY, SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, tacticOf, type Tactic } from "./zone/kit";
+import { AP_MAX, AURA_GIVES, AURAS, CHAIN_HOP, CONDITION_INFO, RAIN_HEXES, RESTLESS, SHANTY, STONE_WALL, SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, tacticOf, weatherRule, type Tactic } from "./zone/kit";
 import { effectOf, type Effect } from "./zone/spec";
 import { calledAs } from "./zone/summon";
 import { damageShares, withShares, type Share } from "./zone/numbers";
-import { HERO_ROLLS, RANGE_SPREAD, rangeText, type RollRange } from "./zone/rules";
+import { CONDITION_STATS, HERO_ROLLS, RANGE_SPREAD, rangeText, type RollRange } from "./zone/rules";
 import { songHit } from "./zone/song";
 import type { Condition, Unit, ZoneState } from "./zone/types";
 
@@ -89,6 +89,11 @@ const sum = (parts: readonly NumberPart[]): number => parts.reduce((n, p) => n +
 /** How a scale reads in a breakdown: what it counts, as the hero has it, and how fast it grows ("Strength 14 (+5% of base a point)"). */
 export function scaleName(scale: AbilityScale, unit: Pick<Unit, "stats" | "level">): string {
   const weights = typeof scale.by === "string" ? { [scale.by]: 1 } : scale.by;
+  // Several stats sharing one growth: each one's own rate (a share of base, its weight of the whole), as a player reads it.
+  if (scale.share !== undefined && typeof scale.by !== "string") {
+    const each = (Object.entries(weights) as [StatKey | "level", number][]).map(([src, w]) => `${src === "level" ? "Level" : STAT_LABEL[src]} ${sourceOf(unit, src)} (+${fmt(w * scale.share! * 100)}% of base a point)`);
+    return `${each.join(" + ")}${scale.from ? `, counted over ${scale.from}` : ""}`;
+  }
   const counted = (Object.entries(weights) as [StatKey | "level", number][]).map(([src, w]) => `${src === "level" ? "Level" : STAT_LABEL[src]} ${sourceOf(unit, src)}${w !== 1 ? ` ×${fmt(w)}` : ""}`).join(" + ");
   const per = Math.max(1, scale.per ?? 1);
   const rate = scale.share !== undefined ? `+${fmt(scale.share * 100)}% of base a point` : `+${fmt(scale.add!)} ${per === 1 ? "a point" : `for every ${per}`}`;
@@ -273,7 +278,7 @@ export const TACTIC_NUMBERS: Record<string, NumberName | null> = {
   places: { label: "Hexes you place" },
   clumps: { label: "Clumps" },
   jumps: { label: "Jumps" },
-  cluster: { label: "Cluster", unit: "hexes" },
+  cluster: { label: "Hexes covered", unit: "hexes" },
   apart: { label: "Hexes apart", unit: "hexes" },
   toHit: null,
   "price.gold": { label: "Gold it costs", unit: "gold" },
@@ -295,7 +300,7 @@ export const EFFECT_NUMBERS: Partial<Record<Effect["kind"], Record<string, Numbe
   vsWet: { n: { label: "Damage against the Wet", unit: "plus" } },
   edge: { n: { label: "Damage with advantage", unit: "plus" }, pct: { label: "More damage with advantage", unit: "%" } },
   wading: { n: { label: "Damage standing in water", unit: "plus" } },
-  against: { pct: { label: "More damage against the condition", unit: "%" } },
+  against: { pct: null },
   bulwark: { perShield: { label: "Damage a point of your shield" }, upTo: { label: "At most, of its top roll", unit: "times" } },
   "drain": { "drain.share": { label: "Healed, of the damage", unit: "times" } },
   guide: { turns: { label: "Guiding Light", unit: "turns" } },
@@ -354,13 +359,17 @@ export const EFFECT_NUMBERS: Partial<Record<Effect["kind"], Record<string, Numbe
 export interface TableNumber {
   label: string;
   value: string;
+  /** A few words on it, shown under the line. */
+  note?: string;
+  /** It grows with its user's stats as the ability's own `what` does (a weather's heal or damage): its value is the range they would roll, and its parts are what it is made of. */
+  grows?: { what: ScaledNumber; base: number };
 }
 
 /**
  * Numbers an effect reads from shared tables (kit.ts SHANTY and the like) rather than from the ability, shown with its own.
  * One for each kind whose numbers live elsewhere: a number a player reads in its description belongs on its breakdown.
  */
-export const EFFECT_TABLES: { [K in Effect["kind"]]?: (effect: Extract<Effect, { kind: K }>) => TableNumber[] } = {
+export const EFFECT_TABLES: { [K in Effect["kind"]]?: (effect: Extract<Effect, { kind: K }>, tactic: Tactic) => TableNumber[] } = {
   shanty: (e) => {
     const lines: TableNumber[] = [
       { label: "Lasts", value: unitText(SHANTY.rounds, "turns") },
@@ -374,6 +383,49 @@ export const EFFECT_TABLES: { [K in Effect["kind"]]?: (effect: Extract<Effect, {
     if (e.shanty === "revitalizing_shanty") lines.push({ label: "Heal each turn, for each who joins", value: unitText(SHANTY.revitalizing.perJoin, "plus") });
     return lines;
   },
+  // An aura: how far it reaches, and what those it reaches have (Beacon's light and to hit, what a Might Aura's Mighty adds to their stats).
+  aura: (e) => {
+    const lines: TableNumber[] = [{ label: "Reaches allies within", value: unitText(AURAS.range, "hexes") }];
+    if (e.condition === "beacon") lines.push({ label: "Light", value: unitText(AURAS.beaconLight, "hexes") }, { label: "To hit", value: unitText(AURAS.beaconHit, "plus") });
+    const gives = AURA_GIVES[e.condition];
+    for (const [stat, pct] of Object.entries((gives && CONDITION_STATS[gives]) || {}) as [StatKey, number][]) lines.push({ label: `More ${STAT_LABEL[stat]}`, value: unitText(pct, "%") });
+    return lines;
+  },
+  // A weather: what it does each turn, from the table of weathers (kit.ts WEATHER), a heal or harm grown as the ability's own are.
+  weather: (e) => {
+    const rule = weatherRule(e.weather);
+    const lines: TableNumber[] = [];
+    lines.push(rule.lasts === "fight" ? { label: "Lasts", value: "Until the fight is over" } : { label: "Lasts", value: unitText(rule.rounds, "turns") });
+    if (e.weather === "rain") lines.push({ label: "Hexes covered", value: unitText(RAIN_HEXES, "hexes") });
+    if (rule.heal) lines.push({ label: "Heals a turn", value: "", grows: { what: "heal", base: rule.heal } });
+    if (rule.damage) lines.push({ label: rule.bursts ? "Blast damage" : "Damage a turn", value: "", grows: { what: "damage", base: rule.damage } });
+    if (rule.water) lines.push({ label: "Water lasts", value: unitText(rule.water, "turns") });
+    if (rule.drifts) lines.push({ label: "Moves on each of your turns", value: unitText(rule.drifts, "hexes") });
+    if (rule.most) lines.push({ label: "Out at once", value: String(rule.most), note: "A new one past that takes the place of the oldest" });
+    if (rule.saves) lines.push({ label: "More to saves", value: unitText(rule.saves, "plus") });
+    if (e.weather === "wall") lines.push({ label: "Defence beside it", value: unitText(STONE_WALL.defence, "plus") });
+    if (rule.claim) lines.push({ label: "Destined for", value: unitText(rule.claim.rounds, "turns") }, { label: "More damage for every hex from it", value: unitText(rule.claim.perHex, "%") });
+    return lines;
+  },
+  against: (e) => [{ label: `More damage against the ${CONDITION_INFO[e.condition]?.name ?? e.condition}`, value: unitText(e.pct, "%") }],
+  chorus: () => [{ label: "Each ally singing along adds", value: `${unitText(CHORUS_PCT, "%")} of its base damage` }],
+  vigor: () => [{ label: "AP a turn, at most", value: unitText(AP_MAX, "AP") }],
+  curse: (e) => (e.condition === "restless" ? [{ label: "Walks a random way each turn", value: unitText(RESTLESS.ap, "AP") }] : []),
+  // A push by a save: what is left to say of the roll's ends, a natural 20 keeping its feet.
+  push: (e) => (e.save && e.onSave !== undefined ? [{ label: "Pushed on a natural 20", value: unitText(0, "hexes") }] : []),
+};
+
+/**
+ * Numbers an ability's shape gives it, by shape, where they are not in its tactic: how many hexes a blast or a cone covers,
+ * how far a chain leaps. (A rain cloud is its own clump of hexes, whatever radius it is aimed with: its weather says so.)
+ */
+export const SHAPE_TABLES: Partial<Record<NonNullable<Tactic["shape"]>, (tactic: Tactic) => TableNumber[]>> = {
+  blast: (t) => (t.cluster === undefined && t.radius && effectOf(t, "weather")?.weather !== "rain" ? [{ label: "Hexes covered", value: unitText(1 + 3 * t.radius * (t.radius + 1), "hexes") }] : []),
+  cone: (t) => {
+    const rows = Array.from({ length: t.length ?? 0 }, (_, i) => i + 1);
+    return rows.length > 0 ? [{ label: "Hexes covered", value: unitText(rows.reduce((n, r) => n + r, 0), "hexes"), note: `Rows of ${rows.join(", ")} hexes, widening as it goes` }] : [];
+  },
+  chain: () => [{ label: "Leaps to the nearest foe within", value: unitText(CHAIN_HOP, "hexes") }],
 };
 
 /** The name a number of an ability goes by: its own (TACTIC_NUMBERS, EFFECT_NUMBERS), or its path made readable. Null: not shown. */
@@ -399,7 +451,9 @@ function tacticLines(unit: Unit, ability: string, grown: Tactic, held: Tactic): 
   const out: BreakdownLine[] = [];
   const line = (path: string, base: number, growable: boolean, heldValue: number | undefined) => {
     const name = nameOf(path);
-    if (!name) return;
+    // Not a number a player reads: one that is nothing (a self-cast's 0 hexes of reach, a chain's endless jumps), a rain's radius (it covers its own clump).
+    if (!name || !Number.isFinite(base) || (name.unit === "hexes" && (heldValue ?? base) === 0)) return;
+    if (path === "radius" && effectOf(own, "weather")?.weather === "rain") return;
     const growth = growable ? grownParts(unit, ability, path as ScaledNumber, base) : [{ name: "Base", n: base }];
     const value = growable ? roundTactic(sum(growth), growsFinely(ability, path as ScaledNumber)) : base;
     let parts = rounded(growth, value);
@@ -422,24 +476,43 @@ function tacticLines(unit: Unit, ability: string, grown: Tactic, held: Tactic): 
     for (const [key, v] of Object.entries(e)) {
       if (key === "kind") continue;
       if (typeof v === "number") line(`${e.kind}.${key}`, v, first, first ? path(held, `${e.kind}.${key}`) : undefined);
-      else if (v && typeof v === "object" && !Array.isArray(v) && !("effect" in v)) {
+      else if (key !== "by" && v && typeof v === "object" && !Array.isArray(v) && !("effect" in v)) {
         for (const [sub, n] of Object.entries(v)) if (typeof n === "number") line(`${e.kind}.${key}.${sub}`, n, false, undefined);
       }
     }
-    const table = EFFECT_TABLES[e.kind] as ((effect: Effect) => TableNumber[]) | undefined;
-    for (const t of table?.(e) ?? []) out.push({ label: t.label, value: t.value, parts: [] });
+    const table = EFFECT_TABLES[e.kind] as ((effect: Effect, tactic: Tactic) => TableNumber[]) | undefined;
+    for (const t of table?.(e, own) ?? []) out.push(tableLine(unit, ability, t));
   }
+  for (const t of (own.shape && SHAPE_TABLES[own.shape])?.(held) ?? []) out.push(tableLine(unit, ability, t));
   // Its own roll to hit and its AP cost are first among them, as the tooltip's line has them: cost first.
   return out.sort((a, b) => Number(b.label === "AP cost") - Number(a.label === "AP cost"));
+}
+
+/** A number read from a shared table, as a line: one that grows is the range it would roll for `unit`, made of its base and what their stats add. */
+function tableLine(unit: Unit, ability: string, t: TableNumber): BreakdownLine {
+  if (!t.grows) return { label: t.label, value: t.value, parts: [], ...(t.note ? { note: t.note } : {}) };
+  const range = grownRange(unit, ability, t.grows.what, t.grows.base);
+  const parts = grownParts(unit, ability, t.grows.what, t.grows.base);
+  return { label: t.label, value: rangeText(range), parts: parts.length > 1 ? parts : [], note: rollNote(range) };
 }
 
 /** The number at `p` of `tactic`, if it has one. */
 const path = (tactic: Tactic, p: string): number | undefined => numberIn(tactic, p as TacticNumber);
 
+/** Numbers a condition an ability leaves has of its own (content.ts), by the condition: what a Guarded unit takes off every blow. */
+export const CONDITION_NUMBERS: Partial<Record<Inflict["effect"], () => TableNumber[]>> = {
+  guarded: () => [{ label: "Guarded: less damage taken", value: unitText(GUARDED_CUT_PCT, "%") }],
+};
+
 /** How what an ability leaves reads: its condition, and how long or how many (grown: `now`). */
 function inflictText(now: Inflict): string {
   const name = conditionName(now.effect);
-  if ("turns" in now) return `${name}, ${unitText(now.turns, "turns")}`;
+  if ("turns" in now) {
+    // How much of it (Reeling 2, Blinded 1) and the second save some ask before they take hold ("then a save against DC 1").
+    const much = now.amount !== undefined ? ` ${fmt(now.amount)}` : "";
+    const resist = now.resist !== undefined ? `, then a save against DC ${fmt(now.resist)}` : "";
+    return `${name}${much}, ${unitText(now.turns, "turns")}${resist}`;
+  }
   const stacks = now.stacks ?? 1;
   const tick = isStacking(now.effect) ? (now.tick ?? EFFECT_TICK[now.effect]) : undefined;
   return `${name}${stacks !== 1 ? `, ${unitText(stacks, "stacks")}` : ""}${tick !== undefined ? `, ${fmt(tick)} a turn` : ""}`;
@@ -477,6 +550,9 @@ function leaveLines(unit: Unit, def: AbilityDef): BreakdownLine[] {
     }
   }
   if (def.selfEffect) out.push({ label: "On you", value: inflictText(def.selfEffect), parts: [] });
+  // What each condition it leaves does by a number of its own.
+  const left = [def.saveOr, def.targetEffect, def.selfEffect, ...[def.bySave, def.byHit].flatMap((by) => Object.values(by ?? {}).flat())].flatMap((i) => (i ? [i.effect] : []));
+  for (const effect of new Set(left)) for (const t of CONDITION_NUMBERS[effect]?.() ?? []) out.push({ label: t.label, value: t.value, parts: [] });
   return out;
 }
 
