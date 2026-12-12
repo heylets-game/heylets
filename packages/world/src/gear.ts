@@ -1331,9 +1331,14 @@ export function gearVerdict(candidate: ItemDef, current: ItemDef | readonly Item
   return off.length === 1 && alike(candidate) === alike(off[0]) ? "SAME" : "SIDEGRADE";
 }
 
+/** The stall's price for a piece of `rarity` carrying `rating` points of gear rating: the rarity's base, and 10 for each point. */
+export function listPrice(rarity: Rarity, rating: number): number {
+  return Math.round(RARITY_PRICE[rarityIndex(rarity)] + rating * 10);
+}
+
 /** What a piece costs at the stall: by its rarity, and 10 for each point of gear rating it carries (ratingSpent). */
 export function itemPrice(item: ItemDef): number {
-  return Math.round(RARITY_PRICE[rarityIndex(item.rarity)] + ratingSpent(item) * 10);
+  return listPrice(item.rarity, ratingSpent(item));
 }
 
 /** What the market stall pays for an item. */

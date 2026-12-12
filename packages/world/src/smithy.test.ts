@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RARITIES, WEAPONS, itemOfRef, materialOfRef, rarityIndex, starterGarb, type ItemDef } from "./index";
 import { makeRng } from "./rng";
 import { ratingSpent, profileRating } from "./gearstats";
-import { profileOfRef } from "./gear";
+import { listPrice, profileOfRef } from "./gear";
 import { SMITHY_TUNING, craftCost, craftItem, craftOdds, craftTraits, craftTypeBonus, craftable, smithyCraftProblem, smithyUpgradeProblem, unsmithied, upgradeCost, upgradePreview, upgradeRarity } from "./smithy";
 import { rarityOdds, rollRarity } from "./gear";
 
@@ -41,10 +41,10 @@ describe("the price of the smith's work", () => {
     expect(upgradeCost({ ref: "storm_pendant", rarity: "common", tier: 5 })!.resources.glass).toBeGreaterThan(0);
   });
 
-  it("crafts for the common-to-uncommon gold, and twice its gems and material", () => {
+  it("crafts for the stall's uncommon price at the piece's budget, and twice a raise's gems and material", () => {
     const up = upgradeCost({ ref: "mace", rarity: "common", tier: 10 })!;
     const c = craftCost("mace", 10)!;
-    expect(c.gold).toBe(up.gold);
+    expect(c.gold).toBe(listPrice("uncommon", profileRating(profileOfRef("mace"), rarityIndex("uncommon"), 10)));
     expect(c.resources).toEqual({ gem: up.resources.gem! * 2, iron: up.resources.iron! * 2 });
     expect(craftCost("garb_tunic", 1)).toBeNull();
   });

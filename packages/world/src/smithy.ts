@@ -7,7 +7,8 @@
 //   hero's own, in a rarity rolled as the market stall's odds are (craftItem).
 //
 // Both cost gold, gems and the piece's own material (gear.ts GearMaterial: iron for a blade, cloth for a robe). The gold
-// climbs with the piece's tier and the rarity asked for; the gems and material are a flat few at every tier and rarity.
+// of a raise climbs with the piece's tier and the rarity asked for, and of a craft is the market stall's price for an
+// uncommon piece of the same base and tier (SMITHY_TUNING.craft.priceAs); the gems and material are a flat few at every tier and rarity.
 // Every number is in SMITHY_TUNING.
 
 import type { StatKey, Stats } from "@heylets/core";
@@ -35,7 +36,7 @@ import { bountyPay } from "./zone/spoils";
 import { GEAR_TUNING, TRAITS, comesAt, profileRating, ratingSpent, rollTrait, spendStats, traitAt, traitStrength, typeBonusAt, type Extras, type GearProfile, type GearTrait, type TraitRarity } from "./gearstats";
 import { RESOURCE_LABEL, type ResourceKind, type Resources } from "./hut";
 import { STAT_KEYS } from "./progression";
-import { rarityOdds, rollRarity } from "./gear";
+import { listPrice, rarityOdds, rollRarity } from "./gear";
 import type { Rng } from "./rng";
 
 /** The project id the smithy is built under (see PROJECTS). */
@@ -55,8 +56,11 @@ export const SMITHY_TUNING = {
    * them does not grow with the tier. Only the gold climbs (smithyFactor).
    */
   upgrade: { gems: 1, material: 1 },
-  /** What crafting costs, as a multiple of what raising the same piece from common to uncommon asks: of its gold, its gems and its material. */
-  craft: { gold: 1, gems: 2, material: 2 },
+  /**
+   * What crafting costs: the gold is what the market stall would ask for a piece of the rarity `priceAs` (of the same
+   * base and tier, at its full budget: gear.ts listPrice); the gems and material are a multiple of what one raise asks.
+   */
+  craft: { priceAs: "uncommon", gems: 2, material: 2 },
   /** The quality the rarity of a crafted piece is rolled with (rollRarity): the market stall's. */
   craftQuality: 0.3,
   /** The rarest a crafted piece comes out, and the rarest a piece can be raised to: as rare as a shop sells. */
@@ -250,15 +254,18 @@ const weaponIcon = (ref: string): string => itemOfRef({ next: () => 0 } as Rng, 
 export const craftableOf = (ref: string): Craftable | undefined => craftable().find((c) => c.ref === ref);
 
 /**
- * What the smith asks to make a piece of `tier`: the gold of raising a piece of that tier from common to uncommon, and
- * the flat gems and material of a raise times SMITHY_TUNING.craft (twice). Null for a ref she cannot make.
+ * What the smith asks to make a piece of `tier`: the gold the market stall would ask for a piece of that base and tier
+ * at the rarity SMITHY_TUNING.craft.priceAs, at its full budget (so no luck of the roll moves it, and a two-handed
+ * weapon, with its bigger budget, costs more), and the flat gems and material of a raise times SMITHY_TUNING.craft
+ * (twice). Null for a ref she cannot make.
  */
 export function craftCost(ref: string, tier: number): SmithyCost | null {
   const made = craftableOf(ref);
   if (!made) return null;
   const up = upgradeCostFor(made.material, tier, "uncommon");
   const c = SMITHY_TUNING.craft;
-  return { gold: Math.round(up.gold * c.gold), resources: Object.fromEntries(Object.entries(up.resources).map(([k, n]) => [k, Math.round(n! * (k === "gem" ? c.gems : c.material))])) };
+  const gold = listPrice(c.priceAs, profileRating(profileOfRef(ref), rarityIndex(c.priceAs), tier));
+  return { gold, resources: Object.fromEntries(Object.entries(up.resources).map(([k, n]) => [k, Math.round(n! * (k === "gem" ? c.gems : c.material))])) };
 }
 
 /** Why the smith cannot make this piece at this tier now, or null if she can. `maxTier` is the highest tier the hero may ask for (their island tier). */
