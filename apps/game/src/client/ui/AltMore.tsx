@@ -5,7 +5,7 @@
 // Also here, the two lists such a closer look is made of: a number's parts (a BreakdownLine each), and what changes
 // for the hero between two sets of gear (a FigureChange each). Both come worked out by the rules (@heylets/world).
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { BreakdownLine, FigureChange, SummonedBreakdown } from "@heylets/world";
 import { altName, useHeldKey } from "../heldKey";
 import "./altMore.css";
@@ -55,14 +55,19 @@ export function FigureChangeList({ title, changes }: { title: string; changes: F
     <div className="alt-lines">
       <div className="alt-line-head"><span>{title}</span></div>
       {changes.length === 0 && <p className="alt-none">Changes none of your figures.</p>}
-      {changes.map((c) => {
+      {changes.map((c, i) => {
         const better = c.to > c.from === c.higherIsBetter;
+        // A creature they call: under a heading of the ability that calls it, the first time it comes.
+        const head = c.group && c.group !== changes[i - 1]?.group ? <div className="alt-summon-sub">{c.group}</div> : null;
         return (
-          <div key={c.label} className="alt-part alt-change">
+          <Fragment key={`${c.group ?? ""}:${c.label}`}>
+          {head}
+          <div className="alt-part alt-change">
             <span>{c.label}</span>
             <span className="alt-from">{side(c, c.from, c.range?.from)} →</span>
             <span className={better ? "good" : "bad"}>{side(c, c.to, c.range?.to)}</span>
           </div>
+          </Fragment>
         );
       })}
       {changes.some((c) => c.ofBase) && <div className="alt-note">Damage percentages are of each ability's base damage, before your stats grow it</div>}

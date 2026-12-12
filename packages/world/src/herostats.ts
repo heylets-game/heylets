@@ -5,6 +5,7 @@
 
 import type { StatKey, Stats } from "@heylets/core";
 import { ABILITIES, abilitiesFor } from "./content";
+import { summonBreakdown, type BreakdownLine } from "./breakdown";
 import { classAbilitiesOf } from "./classabilities";
 import { heroExtras } from "./classpassives";
 import { loadoutOf, traitsOf, type ItemDef } from "./gear";
@@ -13,6 +14,7 @@ import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, STAT_LABEL, maxHpFor } fr
 import { damageRange, grownTactic, healAmount, healRangeFor } from "./zone/abilityscale";
 import { abilityChecks } from "./zone/combat";
 import { THROW_RANGE } from "./zone/kit";
+import type { Unit } from "./zone/types";
 import { CRIT_BASE, HERO_ROLLS, HERO_STRIDE, STAT_EDGES, rangeText, heroDefence, statEdgePct, type StatEdge } from "./zone/rules";
 
 /** One thing a number is made of, by name: "Agility +2", "Gear +1". */
@@ -177,6 +179,8 @@ export interface FigureChange {
   range?: { from: string; to: string };
   /** A percentage of the base damage of each blow it is on (a stat edge: zone/rules.ts STAT_EDGES). */
   ofBase?: boolean;
+  /** The heading it is listed under, for a figure not the hero's own: a creature they call ("Called by Summon Sea Turtle"). */
+  group?: string;
 }
 
 /**
@@ -219,6 +223,67 @@ export function figureChanges(basis: HeroBasis, before: ItemDef[], after: ItemDe
     }
     if (now.heal && was.heal && now.heal !== was.heal) {
       out.push({ label: `${now.name}: heal`, from: healAmount(statsOf(a), def) + a.healing.total, to: healAmount(statsOf(b), def) + b.healing.total, unit: "", higherIsBetter: true, range: { from: was.heal, to: now.heal } });
+    }
+  }
+  out.push(...calledChanges(basis, before, after, a, b));
+  return out;
+}
+
+/**
+ * The hero `basis` describes wearing `worn`, standing as they would in a fight, for what they call (summon.ts calledAs):
+ * their stats and max HP as `f` gives them, and their gear's traits and extras.
+ */
+function callerWearing(basis: HeroBasis, worn: ItemDef[], f: HeroFigures): Unit {
+  const loadout = loadoutOf(worn);
+  const traits = traitsOf(worn);
+  return {
+    id: "you", side: "hero", name: "You", kind: basis.classId, level: basis.level, pos: { q: 0, r: 0 }, hp: f.maxHp.total, maxHp: f.maxHp.total,
+    stats: Object.fromEntries(f.stats.map((s) => [s.stat, s.total])) as unknown as Stats, abilities: f.abilities.map((x) => x.id),
+    extras: heroExtras(basis.classId, basis.opened, loadout, basis.passiveLoadout), ...(Object.keys(traits).length > 0 ? { traits } : {}),
+    conditions: [], down: false, cooldowns: {}, items: {},
+  };
+}
+
+/** The numbers of a breakdown line a change is made of: its value's numbers, averaged ("3–7" is 5, "+4" is 4). Null for one with none. */
+function lineAverage(line: BreakdownLine): number | null {
+  const ns = [...line.value.matchAll(/[−-]?\d+(?:\.\d+)?/g)].map((m) => Number(m[0].replace("−", "-")));
+  return ns.length > 0 ? ns.reduce((n, x) => n + x, 0) / ns.length : null;
+}
+
+/** The lines of a called creature, and of its attacks, a change in gear can move, and what each is called on a piece's card. */
+const CALLED_LINES: Record<string, string> = { HP: "HP", Damage: "damage", Heal: "heal", "To hit": "to hit", "Save DC": "save DC" };
+
+/**
+ * What changes for the creatures the hero calls between wearing `before` and wearing `after` (summonBreakdown): each
+ * one's HP, and its attacks' damage, heals, rolls to hit and save DCs, for every ability they have either way that
+ * calls one. The stats a spell passes them, and what the hero's gear adds to their blows, to-hit and DCs, move these.
+ */
+function calledChanges(basis: HeroBasis, before: ItemDef[], after: ItemDef[], a: HeroFigures, b: HeroFigures): FigureChange[] {
+  const callers = [callerWearing(basis, before, a), callerWearing(basis, after, b)] as const;
+  const out: FigureChange[] = [];
+  for (const { id } of b.abilities) {
+    if (!a.abilities.some((x) => x.id === id) || !ABILITIES[id]) continue;
+    const [was, now] = callers.map((c) => summonBreakdown(c, id));
+    const group = `Called by ${ABILITIES[id].name}`;
+    const compare = (prefix: string, from: BreakdownLine[], to: BreakdownLine[]) => {
+      for (const line of to) {
+        const name = CALLED_LINES[line.label];
+        const old = from.find((l) => l.label === line.label);
+        if (!name || !old || old.value === line.value) continue;
+        const [x, y] = [lineAverage(old), lineAverage(line)];
+        if (x === null || y === null) continue;
+        const ranged = line.label === "Damage" || line.label === "Heal";
+        out.push({ label: `${prefix}: ${name}`, from: x, to: y, unit: "", higherIsBetter: true, group, ...(ranged ? { range: { from: old.value, to: line.value } } : { from: Math.round(x * 100) / 100, to: Math.round(y * 100) / 100 }) });
+      }
+    };
+    for (const c of now) {
+      const o = was.find((w) => w.kind === c.kind);
+      if (!o) continue;
+      compare(c.name, o.lines, c.lines);
+      for (const atk of c.abilities) {
+        const p = o.abilities.find((x) => x.id === atk.id);
+        if (p) compare(`Its ${atk.name}`, p.lines, atk.lines);
+      }
     }
   }
   return out;
