@@ -895,7 +895,7 @@ export const TACTICS: Record<string, Tactic> = {
     ],
   },
   summon_sea_monster: {
-    cost: 4,
+    cost: 5,
     reach: "spell",
     range: 3,
     shape: "self",
