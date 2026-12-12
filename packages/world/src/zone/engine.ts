@@ -16,7 +16,7 @@ import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpa
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
-import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
@@ -396,10 +396,11 @@ export function regrow(ctx: Ctx, unit: Unit): void {
 
 /**
  * What a unit adds to a save: what its gear adds, and what the moment does (saveMods: Coral Ward, Weakened). No stat
- * moves it, and a hero has nothing of their own; an enemy has its own (EnemyDef `save`).
+ * moves it, and a hero has nothing of their own; an enemy has its own (EnemyDef `save`), and so has a creature a hero
+ * calls (SummonDef `saves`).
  */
 export const saveBonus = (unit: Unit, state?: ZoneState): number =>
-  (unit.side === "hero" ? 0 : enemySave(unit.kind)) + extraOf(unit, "saves") + saveMods(unit, state).reduce((n, m) => n + m.n, 0);
+  (unit.side === "hero" ? (unit.summon ? (SUMMONS[unit.kind]?.saves ?? 0) : 0) : enemySave(unit.kind)) + extraOf(unit, "saves") + saveMods(unit, state).reduce((n, m) => n + m.n, 0);
 
 /**
  * What of a unit's save bonus (saveBonus) comes from the moment, a short name each (Roll `mods`): Coral Ward, Weakened,

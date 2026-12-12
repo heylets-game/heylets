@@ -326,6 +326,10 @@ export interface SummonDef {
   abilities: string[];
   /** How many hexes it stands on (geometry.ts bulk): 3 for one as big as a great enemy, its hexes laid as theirs are. One unless said. */
   size?: 3;
+  /** It flies, as a bat does (geometry.ts flies): over water, cliffs, rough going and what lies on the ground. */
+  fly?: boolean;
+  /** What it adds to every save it makes (engine.ts saveBonus). None unless said. */
+  saves?: number;
 }
 
 /**
@@ -391,15 +395,30 @@ export const SEA_MONSTER: SummonDef = {
   size: 3,
 };
 
+/**
+ * The Druid's seagulls, called two at a time: they fly, and are hard to hit and quick to shake things off, but frail,
+ * each with a quarter of its caller's max HP (Summon Seagulls' `ofCaller`), not its own `hp`, and a light peck.
+ */
+export const SEAGULL: SummonDef = {
+  name: "Seagull",
+  hp: 1,
+  move: 2,
+  defence: 14,
+  saves: 2,
+  fly: true,
+  stats: { str: 3, int: 3, vit: 3, agi: 8, dex: 6, wis: 5 },
+  abilities: ["gull_peck"],
+};
+
 /** Every creature that can be called, by its kind (the unit's `kind`). */
-export const SUMMONS: Record<string, SummonDef> = { sea_turtle: SEA_TURTLE, sea_snake: SEA_SNAKE, drowned_cutlass: DROWNED_CUTLASS, drowned_gunner: DROWNED_GUNNER, sea_monster: SEA_MONSTER };
+export const SUMMONS: Record<string, SummonDef> = { sea_turtle: SEA_TURTLE, sea_snake: SEA_SNAKE, seagull: SEAGULL, drowned_cutlass: DROWNED_CUTLASS, drowned_gunner: DROWNED_GUNNER, sea_monster: SEA_MONSTER };
 
 /**
  * What a summoning ability calls: the creatures' kinds, the first on the hex aimed at and the rest beside it. A call
  * sends away only what its caller called before by the same call: a Druid's snake and turtle can be out together.
  */
-export type SummonCall = "sea_turtle" | "sea_snake" | "sunken_sailors" | "sea_monster";
-export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_turtle"], sea_snake: ["sea_snake"], sunken_sailors: ["drowned_cutlass", "drowned_gunner"], sea_monster: ["sea_monster"] };
+export type SummonCall = "sea_turtle" | "sea_snake" | "seagulls" | "sunken_sailors" | "sea_monster";
+export const SUMMON_CALLS: Record<SummonCall, string[]> = { sea_turtle: ["sea_turtle"], sea_snake: ["sea_snake"], seagulls: ["seagull", "seagull"], sunken_sailors: ["drowned_cutlass", "drowned_gunner"], sea_monster: ["sea_monster"] };
 
 /**
  * A form a unit is changed into for a while (a `form` effect): a condition by the form's name. Its `abilities` are all
@@ -703,6 +722,17 @@ export const TACTICS: Record<string, Tactic> = {
   },
   // The sea snake's own: its Wisdom is the Druid's (summon_sea_snake), and its save DC too (summon.ts).
   snake_bite: melee({ scales: [growsWith("damage", "wis")] }),
+  // Two seagulls, each with a quarter of the Druid's max HP, whatever their gear; their pecks grow with the Druid's Wisdom.
+  summon_seagulls: {
+    cost: 3,
+    reach: "spell",
+    range: 3,
+    shape: "self",
+    cooldown: 4,
+    effects: [{ kind: "callAlly", call: "seagulls", calls: { seagull: { passes: ["wis"], ofCaller: 0.25 } } }],
+  },
+  // A seagull's own: its Wisdom is the Druid's (summon_seagulls).
+  gull_peck: melee({ scales: [growsWith("damage", "wis")] }),
   sea_anemone: spell(5, { shape: "blast", radius: 0, cooldown: 3, scales: [growsWith("heal", "wis", "vit"), growsWith("damage", "wis")], effects: [{ kind: "weather", weather: "anemone" }] }),
   water_elemental_form: mend(3, {
     cost: 3,

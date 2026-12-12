@@ -4373,7 +4373,7 @@ describe("the Rogue's class abilities", () => {
 });
 
 describe("the Druid's class abilities", () => {
-  const ALL = ["coral_field", "aqueous_regeneration", "coral_armor", "revitalizing_splash", "summon_sea_turtle", "summon_sea_snake", "sea_anemone", "water_elemental_form"];
+  const ALL = ["coral_field", "aqueous_regeneration", "coral_armor", "revitalizing_splash", "summon_sea_turtle", "summon_sea_snake", "sea_anemone", "water_elemental_form", "summon_seagulls"];
   /** A Druid (ann) with a crewmate (bo) beside her and another (cy) further off, in a fight with a dummy far down row 6. Ann's turn. */
   function party() {
     let state = board();
@@ -4727,6 +4727,30 @@ describe("the Druid's class abilities", () => {
     expect(ABILITIES.snake_bite).toMatchObject({ damage: 5, saveOr: { effect: "poisoned" } });
     const bitten = untilHit(state, { type: "use", by: "ann", unit: snake.id, ability: "snake_bite", target: foe }, foe, failedSave);
     expect(has(bitten.state, foe, "poisoned")).toBe(true);
+  });
+
+  it("Summon Seagulls: two gulls that fly, each a quarter of the Druid's max HP, Defence 14 and +2 to saves; calling again sends both away", () => {
+    let { state } = party();
+    const gullsOf = (s: ZoneState) => s.units.filter((u) => u.summon?.by === "ann" && u.kind === "seagull");
+    state = must(state, use("summon_seagulls", { at: at(7, 6) }));
+    const gulls = gullsOf(state);
+    expect(gulls).toHaveLength(2);
+    const druid = unit(state, "ann");
+    for (const g of gulls) {
+      expect(g).toMatchObject({ side: "hero", controller: "ann", abilities: ["gull_peck"], maxHp: Math.floor(druid.maxHp / 4) });
+      expect(defenceOf(g)).toBe(14);
+      expect(saveBonus(g, state)).toBe(2);
+      expect(flies(g)).toBe(true);
+      expect(statOf(g, "wis")).toBe(statOf(druid, "wis"));
+    }
+    expect(flies(druid)).toBe(false);
+    expect(ABILITIES.gull_peck).toMatchObject({ damage: 2, stat: "wis" });
+    expect(tacticOf("summon_seagulls")).toMatchObject({ cost: 3, range: 3, cooldown: 4 });
+    for (let i = 0; i < 4; i++) state = nextTurn(state);
+    const first = gullsOf(state).map((g) => g.id);
+    state = must(state, use("summon_seagulls", { at: at(6, 5) }));
+    expect(gullsOf(state)).toHaveLength(2);
+    expect(gullsOf(state).some((g) => first.includes(g.id))).toBe(false);
   });
 
   it("Sea Anemone: one hex for 3 rounds; your side on it has +2 to saves and heals as its turn starts there, not as it is set", () => {

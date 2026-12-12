@@ -11050,6 +11050,54 @@ function bat(top: THREE.Group): Rig {
   return { parts, animate, clean: true, dives: true };
 }
 
+/**
+ * A seagull (Summon Seagulls), as the harbor's gulls are: white, grey-backed, black at the wingtips, a yellow beak with
+ * a red spot. It hangs in the air on long narrow wings, gliding with a slow beat now and then; it dips its beak to peck.
+ */
+function seagull(top: THREE.Group): Rig {
+  const parts: Part[] = [];
+  const white = "#f4f2ea";
+  const grey = "#a9b2bb";
+  const black = "#33363c";
+  const yellow = "#e8b534";
+  const body = (parts[0] = new Part(top, 0, 9, 0));
+  // A long white body, its tail a grey fan behind, and a round head on before.
+  lengthwise(body, white, [[-3.4, 0.35, 0.25], [-2.4, 0.95, 0.75], [-0.8, 1.35, 1.2], [0.9, 1.35, 1.25, 0.1], [2.2, 1, 1, 0.3], [2.8, 0.55, 0.6, 0.4]]);
+  body.shape(grey, [[-0.9, 0.15, -3], [0.9, 0.15, -3], [-1.1, 0, -4.9], [1.1, 0, -4.9], [0, 0.35, -3.2], [0, -0.1, -4.4]]);
+  body.shape(black, [[-1.1, 0, -4.8], [1.1, 0, -4.8], [0, 0.05, -5.3], [0, 0.2, -4.7]]);
+  body.ball(white, 1.15, 0, 1.25, 3.1);
+  for (const s of [-1, 1]) body.ball(OUTLINE, 0.18, s * 0.72, 1.55, 3.65);
+  body.shape(yellow, [[-0.32, 1.25, 3.9], [0.32, 1.25, 3.9], [0, 1.6, 3.9], [0, 0.95, 3.9], [0, 1.05, 5.5]]);
+  body.ball("#d8443a", 0.13, 0, 1.0, 4.85);
+  // Its feet tucked up under it.
+  for (const s of [-1, 1]) body.shape(yellow, [[s * 0.35, -1, -1.6], [s * 0.75, -1, -1.6], [s * 0.55, -0.7, -0.9], [s * 0.55, -1.2, -2.4]]);
+  const wings = [-1, 1].map((s) => {
+    const p = (parts[parts.length] = new Part(body.joint, s * 1.1, 0.6, 0.3));
+    // Laid flat: a broad grey arm out to the wrist, a long narrow hand swept back, black at its tip.
+    const sheet = (color: string, pts: [number, number][]) => p.shape(color, pts.flatMap(([x, z]): Pt[] => [[x, -0.12, z], [x, 0.12, z]]));
+    sheet(grey, [[0, 1.3], [s * 4.4, 0.9], [s * 4.4, -0.9], [0, -1.5]]);
+    sheet(grey, [[s * 4.4, 0.9], [s * 7.4, -0.2], [s * 7, -1.3], [s * 4.4, -0.9]]);
+    sheet(black, [[s * 7.4, -0.2], [s * 9.3, -1.4], [s * 7, -1.3]]);
+    sheet(white, [[0, -1.5], [s * 4.4, -0.9], [s * 3, -1.6]]);
+    return p;
+  });
+  const animate = (a: Anim) => {
+    if (a.lying) {
+      top.rotation.set(0, 0, HALF_PI);
+      top.position.set(-8, -4, 0);
+      wings.forEach((p, i) => p.joint.rotation.set(0, 0, (i ? -1 : 1) * 0.15));
+      return;
+    }
+    // A glide on the wind, rising and dipping, with a few slow beats each time round; its beak down to peck.
+    const beat = Math.max(0, Math.sin(a.t * 1.3)) ** 3;
+    const flap = Math.sin(a.t * 9) * 0.55 * beat + 0.12;
+    top.rotation.set(a.strike * 0.6, 0, Math.sin(a.t * 0.9) * 0.08);
+    top.position.set(0, Math.sin(a.t * 1.6) * 0.7, a.strike * 2);
+    wings.forEach((p, i) => p.joint.rotation.set(0, 0, (i ? 1 : -1) * flap));
+  };
+  return { parts, animate, clean: true };
+}
+
 /** A cave slime: a green blob with a shine on it, two dark eyes, and a drip. Dead, it melts into a puddle (MELT). */
 function slime(top: THREE.Group): Rig {
   const green = "#6fcf5a";
@@ -12091,6 +12139,8 @@ function rigFor(kind: string, top: THREE.Group, look: Look, outfit: Outfit | und
       return seaTurtle(top);
     case "sea_snake":
       return seaSnake(top);
+    case "seagull":
+      return seagull(top);
     case "water_elemental":
       return waterElemental(top);
     case "spider":

@@ -86,6 +86,8 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   turtle_bite: icon("fist", "#4fb286"),
   summon_sea_snake: icon("snake", "#3fb8a0"),
   snake_bite: icon("fist", "#3fb8a0"),
+  summon_seagulls: icon("seagull", "#f4f2ea"),
+  gull_peck: icon("fist", "#e8b534"),
   sea_anemone: icon("anemone", "#ff7ab8"),
   water_elemental_form: icon("water-form", "#4fc3f7"),
   water_slam: icon("water-slam", "#4fc3f7"),

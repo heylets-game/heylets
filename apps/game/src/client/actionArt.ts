@@ -873,6 +873,23 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(15, 3, 1, 1, "#ff4d4d");
     p.r(15, 4, 1, 1, "#ff4d4d");
   },
+  /** Summon Seagulls: two gulls on the wing over the sea, black-tipped, the nearer with its yellow beak. */
+  "act-seagull": (p) => {
+    for (const [x0, y0, x1, y1] of [[1, 8, 4, 5], [4, 5, 7, 9], [7, 9, 10, 5], [10, 5, 14, 8]] as const) {
+      p.l(x0, y0, x1, y1, p.accent);
+      p.l(x0, y0 + 1, x1, y1 + 1, p.accent);
+    }
+    p.r(1, 8, 1, 2, C.dark);
+    p.r(14, 8, 1, 2, C.dark);
+    p.r(6, 9, 3, 2, p.accent);
+    p.r(7, 11, 1, 1, "#e8b534");
+    p.l(9, 2, 11, 1, C.iron);
+    p.l(11, 1, 12, 3, C.iron);
+    p.l(12, 3, 13, 1, C.iron);
+    p.l(13, 1, 15, 2, C.iron);
+    p.r(1, 14, 14, 1, "#3f8fc4");
+    p.r(3, 15, 10, 1, "#2f6f9f");
+  },
   /** Sea Anemone: a squat anemone, its fronds waving up. */
   "act-anemone": (p) => {
     for (const [x0, x1, top] of [[3, 2, 5], [5, 4, 2], [7, 7, 1], [9, 10, 2], [11, 12, 4], [13, 14, 6]] as const) {

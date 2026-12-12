@@ -369,7 +369,7 @@ export function noWayThere(state: ZoneState, unit: Unit, to: HexPos): string | n
 
 export const unitById = (state: ZoneState, id: string): Unit | undefined => state.units.find((u) => u.id === id);
 
-export const flies = (unit: Unit): boolean => unit.side === "enemy" && !!ENEMY_KIT[unit.kind]?.fly;
+export const flies = (unit: Unit): boolean => (unit.side === "enemy" && !!ENEMY_KIT[unit.kind]?.fly) || (!!unit.summon && !!SUMMONS[unit.kind]?.fly);
 
 /** How strong a trait from a hero's gear is on them (gearstats.ts TRAITS), or 0 when they don't have it. */
 export const traitOf = (unit: Unit, trait: GearTrait): number => unit.traits?.[trait] ?? 0;
