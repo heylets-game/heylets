@@ -123,6 +123,8 @@ export function moveInputFor(o: {
   results: ReadonlyMap<string, UseResult>;
   covered: readonly HexPos[];
   aimed: HexPos | null;
+  /** The unit it was aimed at (the `used` event's `target`): `aimed` then becomes the hex it stood on, and the raw `aimed` is kept as `pointed`. */
+  aimedAt?: string;
   picked: readonly HexPos[];
   /** The creatures it called, where they landed (see summonsFrom). */
   summons?: readonly UseSummon[];
@@ -140,6 +142,9 @@ export function moveInputFor(o: {
   strikes?: Strikes;
 }): MoveInput {
   const { renderer, point } = o;
+  // Aimed at a unit, it is aimed at where that unit stood, not at the hex under the pointer (often the ground behind a tall figure).
+  const aimedUnit = o.aimedAt ? o.units.find((u) => u.id === o.aimedAt && u.id !== o.user.id) : undefined;
+  const aimed = aimedUnit ? aimedUnit.pos : o.aimed;
   /** How far up the creature's body its core is, as it stood when the ability was used (its own anchors: a snake's is low, a gull's high): the chest and hand sit there on the hex. Falls back to a person's. */
   const coreLift = (id: string, fallback: number) => {
     const a = renderer.unitAnchors(id);
@@ -198,12 +203,13 @@ export function moveInputFor(o: {
       anchors: anchorsOf(o.user.id),
     },
     targets: o.units.filter((u) => o.results.has(u.id)).map((u) => target(u, o.results.get(u.id)!)),
-    aimed: o.aimed,
+    aimed,
+    pointed: o.aimed,
     picked: o.picked,
     covered: o.covered,
     summons,
     hexPoint: point,
-    ...(o.groundAt ? { groundAt: frozenGround(o.groundAt, [...o.covered, ...o.picked, ...(o.aimed ? [o.aimed] : [])]) } : {}),
+    ...(o.groundAt ? { groundAt: frozenGround(o.groundAt, [...o.covered, ...o.picked, ...(aimed ? [aimed] : []), ...(o.aimed ? [o.aimed] : [])]) } : {}),
     holds: o.holds,
     ...(o.revealImage ? { revealImage: o.revealImage } : {}),
     ...(o.shield ? { shield: o.shield } : {}),

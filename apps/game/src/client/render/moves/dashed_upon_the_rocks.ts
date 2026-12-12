@@ -26,7 +26,7 @@ export const move = defineMove({
     const faint = !!target && (target.outcome === "saved" || target.outcome === "missed");
     // The middle of the hex itself (ctx.hexPoint with no lift), so the wave sits on the hex the target stands on, not a step off it.
     const start = (target ? ctx.hexPoint(target.hex) : ctx.aimedGround ?? ctx.areaCentre).clone();
-    const aimedHex = ctx.aimed ?? target?.hex ?? ctx.caster.hex;
+    const aimedHex = ctx.pointed ?? target?.hex ?? ctx.caster.hex;
     const step = ctx.hexPoint({ q: aimedHex.q + 1, r: aimedHex.r }).distanceTo(ctx.hexPoint(aimedHex)) || 1.7;
     // The way the rules sent them: over the middle of every hex they crossed, the last where they ended; else straight away from the caster, as far as the push goes.
     const shove = target?.shove?.to ? target.shove : null;

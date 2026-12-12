@@ -136,10 +136,17 @@ export interface MoveCtx {
   /** Everyone the ability reaches, with how it fared against each. Empty for an ability that only changes the ground. */
   targets: readonly MoveTarget[];
 
-  /** The hex it was aimed at, null if it was not aimed (one cast round the user, or at no one). */
+  /**
+   * The hex it was aimed at, null if it was not aimed (one cast round the user, or at no one). When it was aimed at a unit
+   * this is the hex that unit stood on when it was used (never the hex under the pointer, which for a tall figure can be the
+   * ground behind it); otherwise the hex picked.
+   */
   aimed: HexPos | null;
   /** The ground at the middle of the aimed hex. */
   aimedGround: THREE.Vector3 | null;
+  /** The raw hex the player pointed at, whatever it was aimed at: the way a push is thrown, where a blink goes. Same as `aimed` when no unit was aimed at. */
+  pointed: HexPos | null;
+  pointedGround: THREE.Vector3 | null;
   /** Every hex laid one by one for an ability that is placed (Star Cluster's stars), in the order they were laid; else the aimed hex alone, or none. */
   picked: readonly HexPos[];
   pickedGround: readonly THREE.Vector3[];

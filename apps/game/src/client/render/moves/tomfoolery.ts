@@ -21,7 +21,8 @@ export const move = defineMove({
   lasts: 2,
   play(ctx) {
     const foe = ctx.targets.find((t) => t.side === "enemy") ?? ctx.targets[0];
-    const at = (ctx.aimedGround ?? foe?.ground ?? ctx.areaCentre).clone();
+    // The enemy's own hex (ctx.aimedGround is its hex too when it was aimed at it), where its feet, the rings and the dust are.
+    const at = (foe?.ground ?? ctx.aimedGround ?? ctx.areaCentre).clone();
     const from = ctx.caster.hand.clone();
     const fell = !!foe && (foe.outcome === "hit" || foe.outcome === "crit");
     const lift = (v: THREE.Vector3, y: number) => v.clone().add(new THREE.Vector3(0, y, 0));
@@ -41,7 +42,8 @@ export const move = defineMove({
     const glints = ctx.particles.emit({ shape: { kind: "point", at: pos }, texture: "sparkle", rate: 70, lifetime: [0.2, 0.4], size: [0.25, 0.03], color: [YELLOW, MAGENTA], spread: Math.PI, speed: [0, 0.5], follow: () => (flying ? pos : null) });
     ctx.every((_dt, age) => {
       const t = Math.min(age / FLIGHT, 1);
-      const p = ctx.arc(from, lift(at, 1.1), 0.9, t);
+      // Toward the enemy's head as it is drawn now (the hex centre is below it, and a tall or small figure puts it elsewhere).
+      const p = ctx.arc(from, headNow(), 0.9, t);
       const loop = Math.sin(t * Math.PI * 4) * 0.28 * Math.sin(t * Math.PI);
       pos.copy(p).addScaledVector(side, loop);
       pos.y += Math.cos(t * Math.PI * 4) * 0.22 * Math.sin(t * Math.PI) + Math.abs(Math.sin(t * Math.PI * 6)) * 0.12;
