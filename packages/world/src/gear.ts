@@ -628,7 +628,7 @@ const BASE_DEFS: Record<Exclude<Slot, "main_hand">, Base[]> = {
     { ref: "reef_walkers", material: "fur", name: "Reef Walkers", icon: "reef-walkers", shape: "wis_agi", ...SHOES },
     { ref: "sandals", material: "cloth", name: "Rope Sandals", icon: "rope-sandals", shape: "int_wis", ...SHOES },
     { ref: "slippers", material: "cloth", name: "Storm Slippers", icon: "storm-slippers", shape: "int_dex", ...SHOES },
-    { ref: "treads", material: "wood", name: "Gangplank Treads", icon: "treads", shape: "dex_int", ...SHOES },
+    { ref: "treads", material: "fur", name: "Gangplank Treads", icon: "treads", shape: "dex_int", ...SHOES },
     { ref: "felt_boots", material: "cloth", name: "Felt Boots", icon: "felt-boots", shape: "int_vit", ...SHOES },
     { ref: "dancing_shoes", material: "fur", name: "Dancing Shoes", icon: "dancing-shoes", shape: "int_agi", ...SHOES },
     { ref: "clogs", material: "wood", name: "Cork Clogs", icon: "cork-clogs", shape: "agi_int", ...SHOES },
@@ -875,7 +875,7 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { int: "extreme", dex: "very_high", agi: "low", wis: "medium" },
   },
   logbook: {
-    material: "cloth",
+    material: "fur",
     typeBonus: TO_HIT,
     stats: { int: "very_high", dex: "high", agi: "medium", wis: "low" },
   },
@@ -992,7 +992,7 @@ export const WEAPON_GEAR: Record<string, WeaponGear> = {
     stats: { dex: "extreme", str: "high", vit: "low", agi: "low", wis: "low", int: "low" },
   },
   bilge_chalice: {
-    material: "precious_metal",
+    material: "iron",
     typeBonus: SAVE_DC,
     stats: { int: "very_high", dex: "high", vit: "medium", agi: "low" },
   },
