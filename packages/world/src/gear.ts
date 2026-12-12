@@ -222,7 +222,8 @@ export const PASSIVE_TUNING = {
  */
 export interface PassiveGrows {
   base: number;
-  by: readonly [StatKey, StatKey];
+  /** One stat, or two (`weighted`: the first counts more; else evenly). */
+  by: readonly [StatKey, StatKey?];
   weighted?: true;
 }
 
@@ -340,7 +341,7 @@ export interface PassiveDef {
 }
 
 /** "evenly with Dexterity and Intelligence", for a blurb. */
-const evenly = (g: PassiveGrows): string => `${g.base}, growing evenly with ${STAT_LABEL[g.by[0]]} and ${STAT_LABEL[g.by[1]]}`;
+const evenly = (g: PassiveGrows): string => `${g.base}, growing ${g.by[1] ? `evenly with ${STAT_LABEL[g.by[0]]} and ${STAT_LABEL[g.by[1]]}` : `with ${STAT_LABEL[g.by[0]]}`}`;
 /** Saves for allies beside the holder, for a blurb. */
 const besideSaves = (n: number): string => `allies beside you get +${n} to saves`;
 

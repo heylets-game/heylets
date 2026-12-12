@@ -878,6 +878,8 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   }
   // Aqueous Regeneration comes again.
   regrow(ctx, unit);
+  // What gear and passives do as a turn starts (TraitTrigger `turn_started`: Natural Regeneration).
+  react(ctx, unit, "turn_started");
   // A troll's wounds close at the start of each of its turns, unless it is on fire.
   const grows = regenOf(ctx.state, unit);
   if (grows) heal(ctx, unit, grows.amount, { actor: unit.id, what: grows.name });

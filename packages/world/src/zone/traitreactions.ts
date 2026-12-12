@@ -8,7 +8,7 @@ import { GEAR_TRAITS, LOW_ALLY_SHARE, TRAITS, type TraitDeed, type TraitReaction
 import { knockBack } from "./combat";
 import { EFFECT_TICK } from "../content";
 import { grown } from "./abilityscale";
-import { addCondition, addStacks, addUses, damage, grownBy, heal, saveDcOf, saveRoll, type Ctx } from "./engine";
+import { addCondition, addStacks, addUses, damage, grownBy, heal, regenerate, saveDcOf, saveRoll, type Ctx } from "./engine";
 import { dotScales } from "./kit";
 import { gap, inFight, traitOf } from "./geometry";
 import { rangeFor, rollShown } from "./rules";
@@ -125,6 +125,14 @@ function act(ctx: Ctx, unit: Unit, src: Source, deed: TraitDeed, them?: Unit): v
       if (!them || them.down) return;
       const roll = saveRoll(ctx, them, saveDcOf(unit), src.name, { against: deed.effect, by: unit.id });
       if (!roll.ok) addCondition(ctx, them, deed.effect, deed.turns, n > 0 ? n : undefined);
+      return;
+    }
+    case "condition":
+      if (them && !them.down) addCondition(ctx, them, deed.effect, deed.turns);
+      return;
+    case "regen": {
+      const dice = rollShown(ctx.rng, rangeFor(n));
+      regenerate(ctx, unit, dice.total, { by: unit.id, what: src.id, dice });
       return;
     }
     case "stacks": {

@@ -197,7 +197,7 @@ export type TraitAdds = "range" | "healing_pct" | "throw_range" | "over_time_cut
  * - `turn_ended`: its wearer's turn ends (what AP they have left is still theirs). No them.
  * - `foe_turn_ended`: the turn of someone of the other side ends. Them: that one.
  */
-export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "ability_hurt" | "healed_ally" | "mended_ally" | "downed" | "turn_ended" | "foe_turn_ended";
+export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" | "struck_one" | "ability_hurt" | "healed_ally" | "mended_ally" | "downed" | "turn_ended" | "foe_turn_ended" | "turn_started";
 
 /**
  * One thing a reaction does (zone/traitreactions.ts). `n` in a blurb is the trait's strength on its wearer (grown with
@@ -212,6 +212,8 @@ export type TraitTrigger = "my_crit" | "their_fumble" | "missed_me" | "hurt_by" 
  * - `heal_spare_ap`: `n` healing to its wearer for each AP they have left past `over` (grown with tier, not rolled).
  * - `save_or`: them saves against its wearer's save DC, or has `effect` for `turns` turns, at `n` (Reeling: `n` AP less;
  *   Guiding Light takes no strength).
+ * - `condition`: them has `effect` for `turns` turns, no save (Entangle: Slowed).
+ * - `regen`: about `n` regeneration (not a heal: zone/engine.ts regenerate) to its wearer.
  * - `stacks`: `stacks` stacks of `effect` on them, no save, each taking what an ability's does a turn, grown with the
  *   wearer's `grows` stats as an ability's are (zone/kit.ts dotScales).
  */
@@ -223,6 +225,8 @@ export type TraitDeed =
   | { kind: "push"; to: "foes_beside"; hexes: number }
   | { kind: "heal_spare_ap"; over: number }
   | { kind: "save_or"; effect: "reeling" | "guiding_light"; turns: number }
+  | { kind: "condition"; effect: EffectKind; turns: number }
+  | { kind: "regen" }
   | { kind: "stacks"; to: "them"; effect: StackingEffect; stacks: number; grows?: readonly StatKey[] };
 
 /** A heal to the `low_ally` (TraitDeed) passes over an ally with this share of their max HP or more, while there is anyone else. */

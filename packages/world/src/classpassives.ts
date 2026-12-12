@@ -57,9 +57,13 @@ export const CLASS_PASSIVE_TUNING = {
   sheerCold: 2,
   /** Discount: how much less the holder's Contraband (each of these abilities) costs in gold, in percent. */
   discount: { pct: 25, abilities: ["contraband_firebomb", "contraband_poison", "contraband_healing"] },
+  /** Entangle: how near the holder an enemy that ends its turn is Slowed, and for how many turns. */
+  entangle: { within: 1, turns: 2 },
+  /** Natural Regeneration: what the holder regenerates as each turn of theirs starts, grown with Vitality. */
+  naturalRegeneration: { base: 1, by: ["vit"] },
   /** Insurmountable Advantage: the dice the holder's first roll with advantage each round is made with, the highest kept. */
   insurmountableAdvantage: 3,
-} as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
+} as const satisfies { holyStrikes: { within: number; heal: PassiveGrows }; naturalRegeneration: PassiveGrows } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
 
@@ -142,6 +146,18 @@ export const CLASS_PASSIVES = {
     name: "Schooling",
     blurb: "You and the creatures you summon have advantage on attacks while an ally stands beside the one attacking",
     allyBeside: { summons: true },
+  },
+  // Druid, level 20.
+  entangle: {
+    name: "Entangle",
+    blurb: `An enemy that ends its turn ${CLASS_PASSIVE_TUNING.entangle.within === 1 ? "beside you" : `within ${hexes(CLASS_PASSIVE_TUNING.entangle.within)} of you`} is Slowed for ${CLASS_PASSIVE_TUNING.entangle.turns} turns`,
+    reactions: [{ on: "foe_turn_ended", within: CLASS_PASSIVE_TUNING.entangle.within, does: [{ kind: "condition", effect: "slowed", turns: CLASS_PASSIVE_TUNING.entangle.turns }] }],
+  },
+  natural_regeneration: {
+    name: "Natural Regeneration",
+    blurb: `You regenerate ${CLASS_PASSIVE_TUNING.naturalRegeneration.base} as each of your turns starts, more with Vitality`,
+    strength: CLASS_PASSIVE_TUNING.naturalRegeneration,
+    reactions: [{ on: "turn_started", does: [{ kind: "regen" }] }],
   },
   // Bard, level 10.
   quick_with_a_tune: {
@@ -240,6 +256,8 @@ export const PASSIVE_POOLS: PassivePools = {
   druid: [
     { id: "symbiosis", level: 10 },
     { id: "schooling", level: 10 },
+    { id: "entangle", level: 20 },
+    { id: "natural_regeneration", level: 20 },
   ],
   bard: [
     { id: "quick_with_a_tune", level: 10 },
