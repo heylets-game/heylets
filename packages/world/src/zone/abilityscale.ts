@@ -255,6 +255,9 @@ export const roundTactic = (n: number, fine: boolean): number => Math.max(0, fin
 /** Whether any of `ability`'s scales of `what` grows it by fractions, so tacticFor keeps it to a hundredth (roundTactic). */
 export const growsFinely = (ability: string, what: ScaledNumber): boolean => scalesOf(ability).some((s) => s.what === what && s.add !== undefined && !Number.isInteger(s.add));
 
+/** The number at `path` of `tactic` (its own, or one of its effects': the first of that kind); undefined if it has none there. */
+export const numberIn = (tactic: Tactic, path: TacticNumber): number | undefined => numberAt(tactic, path);
+
 /** The number at `path` of `ability`'s own tactic, before anything grows it; undefined if it has none there. */
 export const tacticBase = (ability: string, path: TacticNumber): number | undefined => numberAt(tacticOf(ability), path);
 
