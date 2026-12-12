@@ -182,6 +182,16 @@ const softTex = painted(64, 64, (ctx) => radial(ctx, 64, [[0, 1], [0.18, 0.75], 
 const ringTex = painted(128, 128, (ctx) => radial(ctx, 128, [[0, 0.04], [0.6, 0.1], [0.8, 0.5], [0.9, 1], [0.95, 0.4], [1, 0]]));
 /** Across a streak of light (a beam, a bolt's tail, lightning): nothing at the edges, white down the middle. */
 const streakTex = painted(4, 32, (ctx) => linear(ctx, 4, 32, [[0, 0], [0.28, 0.25], [0.5, 1], [0.72, 0.25], [1, 0]]));
+/** Across a beam that thins out along its length (u runs along it): soft at the edges, bright at its root, gone at its far end. */
+const fadingBeamTex = painted(32, 32, (ctx) => {
+  linear(ctx, 32, 32, [[0, 0], [0.28, 0.25], [0.5, 1], [0.72, 0.25], [1, 0]]);
+  const g = ctx.createLinearGradient(0, 0, 32, 0);
+  for (const [at, a] of [[0, 1], [0.35, 0.7], [0.75, 0.25], [1, 0]] as const) g.addColorStop(at, `rgba(255,255,255,${a})`);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.globalCompositeOperation = "source-over";
+});
 /** Up a column of light: strong at its foot, gone at its head. */
 const columnTex = painted(4, 64, (ctx) => linear(ctx, 4, 64, [[0, 0], [0.55, 0.25], [0.92, 0.85], [1, 0.5]]));
 
@@ -2271,7 +2281,10 @@ export class SpellFx {
     this.bound.get(bind.key)?.();
     this.bound.set(bind.key, release);
     const N = 10;
-    const beams = [0, Math.PI].map((off) => ({ off, r: new Ribbon(N, light(color, 0, streakTex())) }));
+    const beams = [0, Math.PI].map((off) => ({ off, r: new Ribbon(N, light(color, 0, fadingBeamTex())) }));
+    // Light through leaves, not a solid: no depth test, so a tree or the ground never cuts it off in a hard line, and it
+    // thins to nothing along its length so it is never seen ending anywhere.
+    for (const b of beams) b.r.material.depthTest = false;
     for (const b of beams) this.add(b.r.mesh);
     const lamp = this.halo(new THREE.Vector3(), paler(color, 0.4), 0.9, 0);
     const pool = this.sheet(new THREE.Vector3(), color, softTex(), 0);
@@ -2289,9 +2302,9 @@ export class SpellFx {
         pool.material.opacity = 0.35 * k;
         for (const b of beams) {
           const a = age * 1.1 + b.off;
-          const dir = new THREE.Vector3(Math.cos(a), -0.12, Math.sin(a));
+          const dir = new THREE.Vector3(Math.cos(a), 0.04, Math.sin(a));
           const line = Array.from({ length: N }, (_, i) => src.clone().addScaledVector(dir, (i / (N - 1)) * 3.6));
-          b.r.material.opacity = 0.42 * k;
+          b.r.material.opacity = 0.36 * k;
           b.r.lay(line, (t) => 0.12 + 1.1 * t, this.eye);
         }
       }
