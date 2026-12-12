@@ -2763,6 +2763,11 @@ const ACT_OVER: Record<Act["kind"], number> = { strike: SWING.over, stab: THRUST
 /** When each kind of blow lands. */
 const ACT_HIT = { strike: SWING.hit, stab: THRUST.hit, slices: SLICES.hit, slam: SLAM.hit, pounce: POUNCE.hit, heavy: SWEEP.hit, twin: TWIN.hit };
 /**
+ * Seconds from a person's `strike(how)` to its blow landing, for one of the swings a person makes with a weapon ("light"
+ * by the usual sword swing): to start it so that it lands at a given time (WorldRenderer.leapAt).
+ */
+export const swingLands = (how: "light" | "stab" | "heavy" | "slices" | "slam") => (how === "light" ? SWING.hit : ACT_HIT[how]);
+/**
  * The weapons whose ordinary blow is not a cut, by weapon or by the icon in the hand: a dagger's is a leap and a
  * stab downward (see POUNCE), a rapier's a straight thrust at arm's length (see THRUST). An archer strikes with
  * the knife kept for it (see heldGear), as with a dagger; and bare hands jab straight out, a punch.

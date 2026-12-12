@@ -29,7 +29,7 @@ import { FishingHoleMarks, type HoleMark } from "./fishingHoles";
 import { FlotsamMarks, type FlotsamMark } from "./flotsam";
 import { OVERLAY_LAYER, PostFx, type Air } from "./post";
 import { fishMount } from "./catchArt";
-import { FRAME, OUTLINE, SITTING_DROP, inflate, makeFigure, type Figure } from "./figures";
+import { FRAME, OUTLINE, SITTING_DROP, inflate, makeFigure, swingLands, type Figure } from "./figures";
 import { ownMove } from "../zone/ownMoves";
 import { POUNCE, dashTime, groundWave, leapAir, pounceAt, pounceLands, pounceOver, type MoveStage } from "./signatureMoves";
 import { HIDES, hidingMaterial } from "./silhouette";
@@ -2846,12 +2846,36 @@ export class WorldRenderer {
   }
 
   /**
+   * Leap a unit bodily at `targetId` as a Dire Wolf's Lunge does (pounce): a crouch, a low fast spring that comes down in
+   * the target's face, a moment there, then settling onto `to`, the hex it took beside them (none: back where it set
+   * off, as in the dev toolbox). For a hero's move that carries its user (MoveDef `carries`: Lead the Charge), which is
+   * played before the leap is told (see lungeFrom). `swing`: a blow of the figure's own (a person's), started so that it
+   * comes down as it lands. Returns the seconds until it lands, 0 if it does not leap.
+   */
+  leapAt(actorId: string, targetId: string, o: { to?: HexPos | null; swing?: Parameters<typeof swingLands>[0] } = {}): number {
+    const a = this.units.get(actorId);
+    if (!a) return 0;
+    if (o.to) {
+      this.fight.setOff(actorId);
+      const from = a.root.position.clone();
+      from.y -= a.bob;
+      a.launch = { from, since: this.clock };
+      a.goal.copy(this.standAt(o.to));
+    }
+    const lands = this.pounce(actorId, targetId);
+    const swing = o.swing;
+    if (lands > 0 && swing) this.later(() => a.figure.strike(swing), Math.max(0, lands - swingLands(swing)));
+    return lands;
+  }
+
+  /**
    * The leap of a Lunge, given before its blow: the unit is held where it stands, though its hex is now the one
    * beside its target, and the blow's own animation (signatureMoves.ts wolfLunge, by pounce) carries it there.
    */
   lungeFrom(id: string) {
     const unit = this.units.get(id);
-    if (!unit) return;
+    // Already leaping there (leapAt: a hero's move that carries them, played before the leap was told).
+    if (!unit || unit.pounce) return;
     this.fight.setOff(id);
     const from = unit.root.position.clone();
     from.y -= unit.bob;

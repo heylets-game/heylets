@@ -115,6 +115,8 @@ export interface MoveCaster {
   head(): THREE.Vector3 | null;
   /** Where effects go on their body now (see MoveTarget.anchors). */
   anchors(): WorldAnchors | null;
+  /** The hex they leapt to for it (a leaping blow: Lead the Charge), to carry them there (`ctx.renderer.leapAt`); null if none. */
+  leapsTo: HexPos | null;
 }
 
 /** Everything a move is given to play with. */
@@ -284,6 +286,12 @@ export interface MoveDef {
    * short), so the move leads into it rather than drawing over it: she may stay up as the cast's own figure goes. See `imageHeld`.
    */
   laysImage?: boolean;
+  /**
+   * It carries its user through the air onto the hex they took beside their target (a leaping blow: Lead the Charge),
+   * with `ctx.renderer.leapAt`: so the leap told before the blow is held for it, not drawn by itself as a Jump (ZoneView
+   * lungeBlow), as an enemy's move that `carries` does (signatureMoves.ts).
+   */
+  carries?: boolean;
   /** Play it. May return a function that cuts what it started short (the view is left, a new update begins). */
   play(ctx: MoveCtx): void | (() => void);
 }
