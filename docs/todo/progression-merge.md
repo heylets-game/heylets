@@ -56,9 +56,9 @@ These run against production data on the first release that holds them, and cann
   the owner's call, 2026-12-12.
 - **(owner)** Decide whether the trait pools, `PASSIVE_TUNING` and `SMITHY_TUNING` need a pass first, or can be tuned
   after (only the profiles are baked into the re-roll).
-- Run all 11 migrations, in order, against a copy of production data (0078 in particular, see [names.md](names.md)),
-  then log in as a few real heroes and look at their gear, stats and abilities. Check 0071 (stats reset) does what
-  players will expect.
+- No run against a copy of production data: the owner's call, 2026-12-12 (a little breakage in players' data is
+  acceptable). The fold was checked against seeded local databases instead. Look at a few heroes on staging after the
+  merge, since staging takes the migrations first.
 - Plan the follow-up named in [names.md](names.md): 0078 shipped again under a new number in the release after.
 - Note: merging to `main` deploys staging, so staging's data takes the re-roll at merge time, not at release.
 
