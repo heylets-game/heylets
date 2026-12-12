@@ -378,8 +378,9 @@ export function reachOfTactic(t: Tactic): Reach {
   switch (t.shape) {
     case "adjacent":
       return { kind: "adjacent", melee };
+    // An arc more than a row deep (Stay Back!) is swept over rows of hexes, each foe there saving, as any area is.
     case "arc":
-      return { kind: "arc", melee };
+      return (t.length ?? 1) > 1 ? { kind: "spread", spread: aimSpread(t), catches: "foes" } : { kind: "arc", melee };
     case "chain":
       return { kind: "chain", range: t.range, jumps: t.jumps ?? 0, melee };
     case "burst":
