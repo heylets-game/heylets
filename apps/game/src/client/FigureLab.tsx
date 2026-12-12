@@ -308,7 +308,7 @@ export default function FigureLab({ me, onClose }: { me: Me; onClose(): void }) 
           jolt: () => {},
         };
         const began = t;
-        play(stage, { figure, hitAt, dir, crit: false, onImpact: () => setNote(`The blow is told ${(t - began).toFixed(2)}s in.`) });
+        play(stage, { figure, hitAt, head: new THREE.Vector3(0, SIZE * 0.85, TARGET_AHEAD), dir, crit: false, onImpact: () => setNote(`The blow is told ${(t - began).toFixed(2)}s in.`) });
         return "";
       }
       if (action === "hit") {

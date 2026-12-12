@@ -39,7 +39,7 @@ describe("brewing for the pack", () => {
     expect((await apothecaryView(db, "ann")).carried).toEqual({ healing: 2 });
   });
 
-  it("makes torches two at a time from a piece of wood and a fur", async () => {
+  it("makes torches two at a time from a piece of wood and a pelt", async () => {
     build();
     give("wood", 1);
     give("fur", 1);

@@ -4,7 +4,7 @@
 
 export const HATS = ["helm", "wizard", "hood", "horns", "leaves", "feather", "tricorn", "circlet", "brim", "turban", "kerchief", "watchcap", "greathelm", "diver", "coral", "lamphelm", "none"] as const;
 export type Hat = (typeof HATS)[number];
-export const LOOK_WEAPONS = ["sword", "staff", "gutting_knives", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "foghorn_axe", "blunderbuss", "coral_staff", "mace", "ships_anchor", "driftwood_staff", "none"] as const;
+export const LOOK_WEAPONS = ["sword", "staff", "gutting_knives", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "dirk", "foghorn_axe", "blunderbuss", "pistol", "coral_staff", "mace", "ships_anchor", "driftwood_staff", "ritual_dagger", "none"] as const;
 export type Weapon = (typeof LOOK_WEAPONS)[number];
 
 export interface Look {
@@ -71,6 +71,8 @@ export interface Look {
   eyes?: "big" | "beady" | "narrow" | "sleepy" | "fierce";
   /** The hair on a stock figure, where it is not left to the face its kind is given (which may be bald). */
   hairStyle?: "short" | "long" | "ponytail" | "bun" | "braids" | "bald";
+  /** Tattoos in this ink (1 for the first of INK_COLORS), painted on the bare skin: zigzags and bands on bare forearms, marks on the brow and cheeks and over the crown (figures.ts tattooCells). */
+  tattoos?: number;
   /** A jeweller's loupe of this colour: a short tube with a glass in it over one eye, on a leather band round the brow. */
   loupe?: string;
 }
@@ -146,6 +148,15 @@ export const LOOKS: Record<string, Look> = {
   // Fight enemies, made over for the sea. The Bandit is a deckhand raider: a red kerchief knotted at the side, a
   // shirt banded in navy, a leather vest, a sash, and a cutlass.
   bandit: { skin: "#d9a67c", hair: "#3a2a20", body: "#e3dccb", legs: "#3a3a3a", accent: "#8a2a2a", hat: "kerchief", hatColor: "#8a2a2a", knotSide: true, weapon: "cutlass", stripes: "#2d3a5a", vest: "#4a3426", sash: "#5a2a2a", boots: "#2a2220" },
+  // The Cutthroat is the raiders' assassin: lean and dark, a charcoal hood over a soot-black shirt and breeches, a
+  // grey cloth drawn up over the nose and mouth so only the eyes show, a strap across the chest, and a dirk.
+  cutthroat: { skin: "#c9a27c", hair: "#1c1814", body: "#2b2a30", legs: "#1c1c22", accent: "#6a2630", hat: "hood", hatColor: "#232329", weapon: "dirk", mask: "#3b3a42", straps: "#141418", sash: "#3a1c22", boots: "#17161a", coat: true, coatTrim: "#17161a" },
+  // The Gunner is a raider with a pistol: a battered black tricorn over a red band, a long oxblood coat edged in
+  // tarnished gold over a cream shirt, a sash knotted at the hip, tall boots, and a flintlock pistol.
+  gunner: { skin: "#d2a07a", hair: "#2a1f18", body: "#e3dccb", legs: "#2f2a26", accent: "#c9a24a", hat: "tricorn", hatColor: "#22202a", weapon: "pistol", coat: true, coatColor: "#6b2a2a", coatTrim: "#a8863a", bandana: "#8a2a2a", sash: "#3a2f55", boots: "#2a2220" },
+  // The Fanatic is the cult's zealot: a shaved head and a bare face tattooed in dark ink, a rust-red robe cut sleeveless
+  // so the ink on its forearms shows, a rope for a belt, and a wavy ceremonial dagger.
+  fanatic: { skin: "#d6a98a", hair: "#2a2220", hairStyle: "bald", body: "#8a2f2a", legs: "#3a2622", accent: "#d9c28a", hat: "none", weapon: "ritual_dagger", coat: true, coatColor: "#8a2f2a", coatTrim: "#d9c28a", sleeveless: true, sash: "#3a2a22", tattoos: 5, boots: "#2a2220" },
   // The Cultist serves a drowned god: a sea-green hood, eyes lit cyan, a scarf over the face, barnacles on the
   // shoulders, a necklace of teeth, and a coral staff.
   cultist: { skin: "#a9b8b2", hair: "#1f2a28", body: "#2a4a44", legs: "#1a2a28", accent: "#5fe0d0", hat: "hood", hatColor: "#1f4a46", weapon: "coral_staff", glowEyes: "#5fe0d0", mask: "#24302f", barnacles: true, teeth: "#5fe0d0", coat: true, coatTrim: "#1a3a36" },

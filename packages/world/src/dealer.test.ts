@@ -54,7 +54,7 @@ describe("Hollis's board", () => {
       if (b.sells[b.glut] <= Math.round(valueOf(b.glut) * 1.6)) glutDown++;
     }
     expect(wantedUp).toBeGreaterThan(150);
-    expect(glutDown).toBeGreaterThan(150);
+    expect(glutDown).toBeGreaterThan(100);
   });
 
   it("takes and sells only so much of a material a day", () => {

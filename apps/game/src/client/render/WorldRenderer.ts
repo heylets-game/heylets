@@ -2322,6 +2322,8 @@ export class WorldRenderer {
   blinkUnit(id: string, to: HexPos) {
     const unit = this.units.get(id);
     if (!unit) return;
+    // One put out of sight for its blink (hideUnit) is seen again where it comes out.
+    if (this.hidden.delete(id)) unit.root.visible = true;
     this.fight.setOff(id);
     unit.path = [];
     unit.leaps?.clear();
@@ -2331,6 +2333,20 @@ export class WorldRenderer {
     const at = this.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
     unit.root.position.copy(at);
     unit.goal.copy(at);
+  }
+
+  /** The units put out of sight for a blink (hideUnit), to be seen again when blinkUnit puts them down. */
+  private hidden = new Set<string>();
+
+  /**
+   * Put a unit out of sight for a blink that takes a moment (a Shadowstep, melted into shadow): call blinkUnit to bring
+   * it back where it comes out. Take any afterimages of it first, as they are copied from it as it stands.
+   */
+  hideUnit(id: string) {
+    const unit = this.units.get(id);
+    if (!unit || !unit.root.visible) return;
+    this.hidden.add(id);
+    unit.root.visible = false;
   }
 
   /**
@@ -2906,7 +2922,8 @@ export class WorldRenderer {
     const a = this.units.get(actorId);
     const t = this.units.get(targetId);
     if (!a || !t || a === t) return onImpact();
-    sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
+    // One that sounds its own (a gun's report, where the shot goes off) is not sounded as it begins.
+    if (!ownMove(ability, a)?.ownSound) sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
     // Left or right as the viewer sees it, whichever way the camera has been turned.
     const dir = t.goal.clone().project(this.camera).x >= a.goal.clone().project(this.camera).x ? 1 : -1;
     const flip = dir < 0;
@@ -2950,7 +2967,7 @@ export class WorldRenderer {
     if (signature) {
       const stage = this.moveStage(actorId, targetId, ability, t, dir, landed);
       if (ownSweep && !caughtAlready) this.quakeAt.set(actorId, this.clock);
-      signature.play(stage, { figure: a.figure, hitAt, dir, crit, onImpact, echo: caughtAlready });
+      signature.play(stage, { figure: a.figure, hitAt, head: this.unitAnchors(targetId)?.head, dir, crit, onImpact, echo: caughtAlready });
       return;
     }
     const rock = THROWN[ability];
@@ -3051,8 +3068,8 @@ export class WorldRenderer {
       lunge: () => this.lunge(actorId, targetId),
       pounce: () => this.pounce(actorId, targetId),
       shake: (by, seconds) => this.shake(by, seconds),
-      jolt: () => {
-        if (landed) t.kick.set(dir * 0.1, 0, 0);
+      jolt: (by = 1) => {
+        if (landed) t.kick.set(dir * 0.1 * by, 0, 0);
       },
     };
   }

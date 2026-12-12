@@ -19,7 +19,7 @@ import { ALERT_RANGE, DEFAULT_ZONE_OPTIONS, generateZone, zoneOptions } from "./
 import { HEX_ROOM, adjacent, blast, blockerAt, flies, isDead, pathIn, sameHex, seesFor, solid, stepCost, tolledReach, unitAt, zoneReach } from "./geometry";
 import { propOf } from "./props";
 import { SITE_IDS, backdropOf, siteInside, type SiteId } from "./sites";
-import { THROW_RANGE, WATER_ROUNDS, ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, ICE_ARMOR, WEATHER, DROWNING, POTION_PCT, SEA_SNAKE, SEA_TURTLE, FORMS, WATER_FORM, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
+import { THROW_RANGE, WATER_ROUNDS, ACTION_AP, AP_MAX, AP_TURN, AQUEOUS, ICE_ARMOR, WEATHER, DROWNING, POTION_PCT, SEA_SNAKE, SEA_TURTLE, SEAGULL, FORMS, WATER_FORM, SHANTY, BULWARK, RALLY, WHIRLWIND, SUMMON_AP_TURN, AURAS, CHART, COMMON_ACTIONS, CONTRABAND, BLOCK, BONUS_AP, BOLSTER, AGAINST_WAVES, ENDURE, STAND_STRONG, STURDY, ENEMY_BURST, ENEMY_KIT, ENEMY_MOVE_AP, EXPLORE_ROUND_MS, FLEE_RANGE, LIGHT_RADIUS, SHIELD_SET_ASIDE, TACTICS, TORCH_GROUND_ROUNDS, TORCH_HELD_ROUNDS, TORCH_ROUND_MS, commonCost, enemyDefence, enemyHp, enemySave, ENEMY_TIER_GROWTH, DEFAULT_MIND, abilityStrikes, enemyMove, enemyStrikes, mindOf, retortDamage, tacticOf, unitStrikes } from "./kit";
 import { MAX_CATCHUP_ROUNDS, nextTick } from "./clock";
 import { clusterHexes } from "./weather";
 import { critMultiplier, d20, landing, rangeAverage, rangeFor, heroMove, HERO_ROLLS, hitChance, rollShown, STAT_GROWTH, statOf } from "./rules";
@@ -221,8 +221,11 @@ describe("the kit", () => {
 
   it("gives melee abilities a reach of one hex and everything else a range", () => {
     for (const [id, t] of Object.entries(TACTICS)) {
-      if (t.reach === "melee") expect(t.range, id).toBe(1);
-      else if (t.shape !== "self" && t.shape !== "burst") expect(t.range, id).toBeGreaterThan(1);
+      // (A melee leap, Lead the Charge, springs up to its range to the open hex beside its target; a line aimed any way
+      // round, Wave of Mutilation, starts beside its user and reaches by its length.)
+      if (t.reach === "melee" && !t.leap) expect(t.range, id).toBe(1);
+      else if (t.shape === "line" && t.reach !== "melee") expect(t.range, id).toBeGreaterThanOrEqual(1);
+      else if (t.shape !== "self" && t.shape !== "burst" && !t.leap) expect(t.range, id).toBeGreaterThan(1);
     }
   });
 });
@@ -732,7 +735,7 @@ describe("attacks", () => {
     expect(fails(state, { type: "use", by: "ann", unit: "ann", ability: "bash", target: foe })).toMatch(/takes 2 AP/);
     state = must(state, { type: "end_turn", by: "ann", unit: "ann" });
     must(state, { type: "use", by: "ann", unit: "ann", ability: "armor_crush", target: foe });
-    const basic = new Set([...Object.values(WEAPONS).map((w) => w.abilities[0]), "punch", "turtle_bite", "sailor_pistol", "sailor_scimitar"]);
+    const basic = new Set([...Object.values(WEAPONS).map((w) => w.abilities[0]), "punch", "turtle_bite", "snake_bite", "gull_peck", "water_slam", "monster_lash", "sailor_pistol", "sailor_scimitar"]);
     for (const [id, t] of Object.entries(TACTICS)) {
       if (basic.has(id) && !t.cooldown) continue;
       expect(t.cooldown, id).toBeGreaterThanOrEqual(1);
@@ -3191,7 +3194,7 @@ describe("the Paladin's class abilities", () => {
   const lasts = (state: ZoneState, kind: string) => unit(state, "ann").conditions.find((c) => c.kind === kind)?.rounds;
 
   it("are all in the Paladin's pool", () => {
-    expect(poolFor("paladin").map((e) => e.id)).toEqual(["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way", "might_aura", "blinding_light"]);
+    expect(poolFor("paladin").map((e) => e.id).sort()).toEqual(["beacon_aura", "healing_aura", "branding_strike", "stoke_the_fire", "bolster", "show_the_way", "might_aura", "blinding_light", "lead_the_charge", "lighthouse_beam"].sort());
   });
 
   it("Beacon Aura: a Bonus action that gives the Paladin and allies within 2 hexes +2 to hit, not anyone further off", () => {
@@ -3602,7 +3605,7 @@ describe("the Mage's class abilities", () => {
   const healsOf = (events: ZoneEvent[], id: string) => events.filter((e) => e.t === "heal" && e.what === "soothing_rain" && e.target === id).length;
 
   it("are all in the Mage's pool", () => {
-    expect(poolFor("mage").map((e) => e.id)).toEqual(["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave", "whirlwind", "snowstorm", "sleet", "ice_armor"]);
+    expect(poolFor("mage").map((e) => e.id).sort()).toEqual(["soothing_rain", "chain_lightning", "roar_of_thunder", "trade_winds", "tidal_wave", "whirlwind", "snowstorm", "sleet", "ice_armor", "hurricane"].sort());
   });
 
   it("Soothing Rain: a 3-hex cloud that lays water, and heals the caster's side under it as it comes, not the enemy", () => {
@@ -3844,7 +3847,8 @@ describe("the Mage's class abilities", () => {
     const turn: ZoneEvent[] = [];
     state = nextTurn(state, turn);
     expect(savesBy(turn, "Snowstorm", foe)).toHaveLength(1);
-    for (let round = 1; round < WEATHER.snow.rounds; round++) {
+    // Made part-way through a round, it lasts that many whole rounds after it (as Soothing Rain does).
+    for (let round = 1; round <= WEATHER.snow.rounds; round++) {
       expect(state.weather, `round ${round}`).toHaveLength(1);
       state = nextTurn(state);
     }
@@ -3853,7 +3857,9 @@ describe("the Mage's class abilities", () => {
 
   it("Sleet: 3 hexes up to 5 off, saved against, and the ground frozen over", () => {
     let { state } = party(["sleet"]);
-    const foes = [at(8, 6), at(9, 6)].map((p) => addDummy(state, p));
+    // Two of the clump's three hexes (a clump turns toward the caster: it is not the hex beside it on the far side).
+    const clump = abilityArea(state, unit(state, "ann"), "sleet", at(8, 6));
+    const foes = [clump[0], clump[1]].map((p) => addDummy(state, p));
     const events: ZoneEvent[] = [];
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "sleet", at: at(8, 6) }, events);
     const area = abilityArea(state, unit(state, "ann"), "sleet", at(8, 6));
@@ -3974,7 +3980,7 @@ describe("the Rogue's class abilities", () => {
   const rock = (...hexes: HexPos[]) => (t: Tile) => { if (hexes.some((p) => p.q === t.q && p.r === t.r)) t.biome = "rock"; };
 
   it("are all in the Rogue's pool", () => {
-    expect(poolFor("rogue").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("rogue").map((e) => e.id).sort()).toEqual([...ALL].sort());
   });
 
   it("Throwing Knife: reaches exactly as far as you throw, for 2 AP and a cooldown of 1", () => {
@@ -4406,7 +4412,7 @@ describe("the Druid's class abilities", () => {
   const boUses = (ability: string, aim: { target?: string; at?: HexPos } = {}): ZoneAction => ({ type: "use", by: "bo", unit: "bo", ability, ...aim });
 
   it("are all in the Druid's pool", () => {
-    expect(poolFor("druid").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("druid").map((e) => e.id).sort()).toEqual([...ALL].sort());
   });
 
   it("Coral Field: 7 hexes for 4 rounds that cut and Slow the enemy under them, and leave your side alone", () => {
@@ -4623,7 +4629,7 @@ describe("the Druid's class abilities", () => {
     const [turtle] = turtleOf(state);
     expect(turtle).toMatchObject({ side: "hero", kind: "sea_turtle", controller: "ann", pos: at(7, 6) });
     // Hard to hurt for its armor.
-    expect(defenceOf(turtle)).toBeGreaterThanOrEqual(16);
+    expect(defenceOf(turtle)).toBe(15);
     const enc = state.encounter!;
     expect(enc.order[enc.order.indexOf("ann") + 1]).toBe(turtle.id);
     expect(enc.acting).toContain(turtle.id);
@@ -4695,7 +4701,7 @@ describe("the Druid's class abilities", () => {
     expect(turtleOf(state)).toHaveLength(0);
   });
 
-  it("Summon Sea Snake: three quarters of a turtle's HP, Defence 10, quicker; it stands beside a turtle, and a second snake sends the first away", () => {
+  it("Summon Sea Snake: a little less HP than a turtle's, Defence 10, quicker; it stands beside a turtle, and a second snake sends the first away", () => {
     let { state } = party();
     state = must(state, use("summon_sea_turtle", { at: at(7, 6) }));
     state = nextTurn(state);
@@ -4704,9 +4710,9 @@ describe("the Druid's class abilities", () => {
     const [snake] = snakeOf(state);
     expect(snake).toMatchObject({ side: "hero", kind: "sea_snake", controller: "ann", pos: at(6, 7), abilities: ["snake_bite"] });
     expect(defenceOf(snake)).toBe(10);
-    expect(defenceOf(turtle)).toBe(18);
+    expect(defenceOf(turtle)).toBe(15);
     // Each rounded down on its own: within a point or two.
-    expect(Math.abs(snake.maxHp - turtle.maxHp * 0.75)).toBeLessThan(2);
+    expect(Math.abs(snake.maxHp - turtle.maxHp * (SEA_SNAKE.hp / SEA_TURTLE.hp))).toBeLessThan(2);
     expect(SEA_SNAKE.move).toBeGreaterThan(SEA_TURTLE.move);
     expect(tacticOf("summon_sea_snake")).toMatchObject({ cost: 3, range: 3, cooldown: 4 });
     for (let i = 0; i < 4; i++) state = nextTurn(state);
@@ -4737,14 +4743,14 @@ describe("the Druid's class abilities", () => {
     expect(gulls).toHaveLength(2);
     const druid = unit(state, "ann");
     for (const g of gulls) {
-      expect(g).toMatchObject({ side: "hero", controller: "ann", abilities: ["gull_peck"], maxHp: Math.floor(3.5 + Math.floor(3.5 * 0.16 * statOf(druid, "wis") + 1e-9)) });
+      expect(g).toMatchObject({ side: "hero", controller: "ann", abilities: ["gull_peck"], maxHp: Math.floor(SEAGULL.hp + Math.floor(SEAGULL.hp * 0.16 * statOf(druid, "wis") + 1e-9)) });
       expect(defenceOf(g)).toBe(14);
       expect(saveBonus(g, state)).toBe(2);
       expect(flies(g)).toBe(true);
       expect(statOf(g, "wis")).toBe(statOf(druid, "wis"));
     }
     expect(flies(druid)).toBe(false);
-    expect(ABILITIES.gull_peck).toMatchObject({ damage: 2, stat: "wis" });
+    expect(ABILITIES.gull_peck).toMatchObject({ damage: 7, stat: "wis" });
     expect(tacticOf("summon_seagulls")).toMatchObject({ cost: 3, range: 3, cooldown: 4 });
     for (let i = 0; i < 4; i++) state = nextTurn(state);
     const first = gullsOf(state).map((g) => g.id);
@@ -4755,7 +4761,9 @@ describe("the Druid's class abilities", () => {
 
   it("Deluge: 3 hexes up to 5 off for 2 AP and a cooldown of 3, saved against by the enemy there, and left under water", () => {
     let { state } = party();
-    const foes = [at(8, 6), at(9, 6)].map((p) => addFoe(state, p));
+    // Two of the clump's three hexes (a clump turns toward the caster: it is not the hex beside it on the far side).
+    const clump = abilityArea(state, unit(state, "ann"), "deluge", at(8, 6));
+    const foes = [clump[0], clump[1]].map((p) => addFoe(state, p));
     const events: ZoneEvent[] = [];
     state = must(state, use("deluge", { at: at(8, 6) }), events);
     const area = abilityArea(state, unit(state, "ann"), "deluge", at(8, 6));
@@ -4903,7 +4911,7 @@ describe("the Druid's class abilities", () => {
 });
 
 describe("the Bard's shanties", () => {
-  const ALL = ["lively_shanty", "dour_shanty", "windgod_shanty", "chorus", "lead_by_example", "revitalizing_shanty", "tomfoolery", "go_for_it"];
+  const ALL = ["lively_shanty", "dour_shanty", "windgod_shanty", "chorus", "lead_by_example", "revitalizing_shanty", "tomfoolery", "go_for_it", "imbue_vigor", "wave_of_mutilation"];
   /**
    * A Bard (ann) with a crewmate beside her (bo) and another 4 hexes off (cy), in a fight with a dummy far down row 6.
    * The three heroes share one turn, and it is theirs.
@@ -4928,7 +4936,7 @@ describe("the Bard's shanties", () => {
   const hitMods = (state: ZoneState, id: string, dummy: string) => attackContext(state, unit(state, id), unit(state, dummy), { melee: false }).mods;
 
   it("are all in the Bard's pool", () => {
-    expect(poolFor("bard").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("bard").map((e) => e.id).sort()).toEqual([...ALL].sort());
   });
 
   it("a shanty is a Bonus action, sung for 4 turns, 4 to wait; one at a time, the new one replacing the old", () => {
@@ -5078,6 +5086,9 @@ describe("the Bard's shanties", () => {
     expect(checkCommon(state, unit(state, "bo"), "disengage", {}, state.encounter!.budgets.bo)).toMatch(/already disengaged/);
     expect(state.encounter!.budgets.bo.stride).toBe(boStride + 1);
     expect(state.encounter!.budgets.ann.stride).toBe(annStride + 1);
+    // The join's lift lasts until the Bard's turn comes round: everyone who starts their turn with the Bard still has it (5a523a02).
+    state = nextTurn(state);
+    expect(state.encounter!.budgets.bo.stride).toBe(heroMove(unit(state, "bo").stats!) + 2);
     state = nextTurn(state);
     expect(state.encounter!.budgets.bo.stride).toBe(heroMove(unit(state, "bo").stats!) + 1);
   });
@@ -5164,7 +5175,8 @@ describe("the Bard's shanties", () => {
   it("Revitalizing Shanty: its regeneration is not a heal, so nothing that reacts to healing does", () => {
     let { state } = party();
     unit(state, "ann").passives = ["rousing_air", "heartwood"];
-    unit(state, "bo").hp = 1;
+    // Enough HP to outlast the bleeding's tick (EFFECT_TICK.bleeding) as the regeneration comes in.
+    unit(state, "bo").hp = 1 + EFFECT_TICK.bleeding * 2;
     unit(state, "bo").conditions.push({ kind: "bleeding", rounds: 3, amount: 1 });
     state = must(state, sing("revitalizing_shanty"));
     const events: ZoneEvent[] = [];
@@ -5309,13 +5321,13 @@ describe("the Sage's stars", () => {
   const hurt = (state: ZoneState, id: string) => unit(state, id).maxHp - unit(state, id).hp;
 
   it("are all in the Sage's pool", () => {
-    expect(poolFor("sage").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("sage").map((e) => e.id).sort()).toEqual([...ALL].sort());
   });
 
   it("Meteor Shower: three clumps of 3 hexes up to 6 off, for 4 AP and a cooldown of 5; an enemy in two of them saves once", () => {
     let { state, foes: ids } = party([at(9, 9), at(5, 10)]);
     expect(tacticOf("meteor_shower")).toMatchObject({ cost: 4, range: 6, cooldown: 5, places: 3, clumps: 3 });
-    expect(ABILITIES.meteor_shower).toMatchObject({ damage: 4 });
+    expect(ABILITIES.meteor_shower).toMatchObject({ damage: 7 });
     expect(fails(state, cast("meteor_shower", { hexes: [at(13, 6)] }))).toMatch(/range/i);
     expect(fails(state, cast("meteor_shower", { hexes: [at(9, 9), at(9, 9)] }))).toMatch(/picked already/i);
     // Two clumps round the first foe, one round the second: each in a clump, the first in two.
@@ -5569,7 +5581,7 @@ describe("the Sage's stars", () => {
 });
 
 describe("the Warden's wall", () => {
-  const ALL = ["endure", "overwhelm", "stone_wall", "bulwark_strike", "taunt", "depth_charge", "stay_back", "low_tide"];
+  const ALL = ["endure", "overwhelm", "stone_wall", "bulwark_strike", "taunt", "depth_charge", "stay_back", "low_tide", "momentum", "deflect"];
   /**
    * A Warden (ann) with a crewmate (bo, a Mage) in a fight with `foes` (dummies with HP to spare, unless `kind` says
    * otherwise). The two heroes share one turn, and it is theirs. `edit` changes the board first.
@@ -5594,7 +5606,7 @@ describe("the Warden's wall", () => {
   const rock = (...hexes: HexPos[]) => (t: Tile) => { if (hexes.some((p) => p.q === t.q && p.r === t.r)) t.biome = "rock"; };
 
   it("are all in the Warden's pool, and on none of its weapons", () => {
-    expect(poolFor("warden").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("warden").map((e) => e.id).sort()).toEqual([...ALL].sort());
     for (const w of ["foghorn_axe", "ships_anchor", "boarding_pike"]) expect(WEAPONS[w].abilities.some((a) => ALL.includes(a)), w).toBe(false);
   });
 
@@ -5764,8 +5776,10 @@ describe("the Warden's wall", () => {
       state.rng = seed;
       const was = foes.map((id) => hexDistance(unit(state, id).pos, at(5, 6)));
       const events: ZoneEvent[] = [];
+      // (What was saved from her last turn is on top of the turn's AP, which is more here than in the other tests.)
+      const had = state.encounter!.budgets.ann.ap;
       state = must(state, use("stay_back", { at: at(6, 6) }), events);
-      expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 3);
+      expect(state.encounter!.budgets.ann.ap).toBe(had - 3);
       expect(unit(state, "ann").cooldowns.stay_back).toBe(3);
       // The far one goes first, and a hex has room for two, so each goes the whole way.
       for (const [i, id] of foes.slice(0, 2).entries()) {
@@ -5991,7 +6005,7 @@ describe("the Warden's wall", () => {
 });
 
 describe("the Warlock's drowning", () => {
-  const ALL = ["curse_of_drowning", "summon_sunken_sailors", "red_sky_at_morning", "unholy_waters", "the_black_spot"];
+  const ALL = ["curse_of_drowning", "summon_sunken_sailors", "red_sky_at_morning", "unholy_waters", "the_black_spot", "mano_wars_sting", "sirens_call", "curse_of_restlessness", "dashed_upon_the_rocks", "summon_sea_monster"];
   /**
    * A Warlock (ann) with a crewmate (bo, a Mage) in a fight with `foes` (dummies with HP to spare, unless `kind` says
    * otherwise). The two heroes share one turn, and it is theirs.
@@ -6018,21 +6032,31 @@ describe("the Warlock's drowning", () => {
   const sailors = (state: ZoneState) => state.units.filter((u) => u.summon?.by === "ann");
 
   it("are all in the Warlock's pool", () => {
-    expect(poolFor("warlock").map((e) => e.id)).toEqual(ALL);
+    expect(poolFor("warlock").map((e) => e.id).sort()).toEqual([...ALL].sort());
     for (const id of ALL) expect(TACTICS[id], id).toBeDefined();
   });
 
-  it("Curse of Drowning: a Bonus action, 5 hexes, 3 turns to wait; struck without a roll, Slowed, and cursed for 3 of its turns", () => {
+  it("Curse of Drowning: a Bonus action, 5 hexes, 3 turns to wait; its blow and Slow saved against, and cursed for 3 of its turns whatever the save", () => {
+    const seen = new Set<boolean>();
+    for (let seed = 1; seed <= 40; seed++) {
+      let { state, foes } = party();
+      state.rng = seed;
+      const events: ZoneEvent[] = [];
+      state = must(state, use("curse_of_drowning", { target: foes[0] }), events);
+      expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
+      expect(unit(state, "ann").cooldowns.curse_of_drowning).toBe(4);
+      // No roll to hit, but the enemy saves; Slowed when it fails, and the curse lands either way (eadddfa8).
+      expect(events.some((e) => e.t === "roll" && e.roll.id === "ann")).toBe(false);
+      const save = events.flatMap((e) => (e.t === "roll" && e.roll.kind === "save" && e.roll.id === foes[0] ? [e.roll] : []))[0];
+      expect(save, `seed ${seed}`).toBeDefined();
+      expect(has(state, foes[0], "slowed"), `seed ${seed}`).toBe(!save.ok);
+      seen.add(save.ok);
+      expect(cond(state, foes[0], "drowning_curse")).toMatchObject({ rounds: 3, by: "ann" });
+    }
+    expect(seen.size).toBe(2);
     let { state, foes } = party();
-    const events: ZoneEvent[] = [];
-    state = must(state, use("curse_of_drowning", { target: foes[0] }), events);
-    expect(state.encounter!.budgets.ann).toMatchObject({ ap: AP_TURN - BONUS_AP });
-    expect(unit(state, "ann").cooldowns.curse_of_drowning).toBe(4);
-    expect(events.some((e) => e.t === "roll" && e.roll.id === "ann")).toBe(false);
-    expect(events.some((e) => e.t === "hit" && e.what === "curse_of_drowning" && e.target === foes[0])).toBe(true);
-    expect(has(state, foes[0], "slowed")).toBe(true);
-    expect(cond(state, foes[0], "drowning_curse")).toMatchObject({ rounds: 3, by: "ann" });
     // Out of water it drowns no more for it.
+    state = must(state, use("curse_of_drowning", { target: foes[0] }));
     state = nextTurn(state);
     expect(stacks(state, foes[0])).toBe(0);
     // Too far.

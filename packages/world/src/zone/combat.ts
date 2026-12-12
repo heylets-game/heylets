@@ -1871,6 +1871,9 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
   // The heals it gives, noted as they go for what its user holds that heals them back (PassiveDef `healsBack`).
   const outer = ctx.mending;
   ctx.mending = { by: user.id, most: 0, self: false };
+  // A price paid in its user's own HP comes first, so what it buys is struck by one already hurt.
+  const harm = effectOf(spec, "selfHarm");
+  if (harm) hurtSelf(ctx, user, Math.max(1, Math.round((user.maxHp * harm.pct) / 100)), spec.id);
   const landed = reachAndLand(ctx, user, spec, n, aim, wasUnseen);
   const mended = ctx.mending;
   ctx.mending = outer;
@@ -1882,6 +1885,17 @@ export function useAbility(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, 
   if (wasUnseen && !spec.keepsUnseen) giveAway(ctx, user);
   if (rallied) removeCondition(user, "rallied");
   if (spec.attack) attackMade(ctx, user);
+}
+
+/**
+ * Its user cuts into itself for `hp` (Effect `selfHarm`, its share of their most HP): told as a hit on it with no actor, by the ability, which no shield, guard or
+ * weakness changes, and which stops short of felling it (it is left on 1 HP at the least).
+ */
+function hurtSelf(ctx: Ctx, user: Unit, hp: number, what: string): void {
+  const cost = Math.min(hp, user.hp - 1);
+  if (cost <= 0) return;
+  user.hp -= cost;
+  ctx.events.push({ t: "hit", actor: null, target: user.id, amount: cost, what, crit: false, self: true });
 }
 
 /**

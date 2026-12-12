@@ -3468,13 +3468,13 @@ export class SpellFx {
     });
   }
 
-  /** A puff of smoke round someone, as they slip out of sight or away. */
-  puff(at: THREE.Vector3, color = "#d8d2c8") {
+  /** A puff of smoke round someone, as they slip out of sight or away, with `fleck` for the bits flung off it. */
+  puff(at: THREE.Vector3, color = "#d8d2c8", fleck = "#cfc8bd") {
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
       this.smoke(at.clone().add(new THREE.Vector3(Math.cos(a) * 0.3, rand(0, 0.8), Math.sin(a) * 0.3)), color, rand(1.3, 1.8), 0.85);
     }
-    this.fling(at.clone().setY(at.y + 0.4), "#cfc8bd", 5, { out: 1.2, up: 1, fall: 1, life: 0.6 });
+    this.fling(at.clone().setY(at.y + 0.4), fleck, 5, { out: 1.2, up: 1, fall: 1, life: 0.6 });
   }
 
   /**

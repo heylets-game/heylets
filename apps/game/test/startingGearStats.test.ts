@@ -4,7 +4,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_APPEARANCE, STARTER_TIER, gearRating, rarityIndex, ratingSpent } from "@heylets/world";
+import { DEFAULT_APPEARANCE, STARTER_TIER, gearRating, profileOfRef, profileRating, rarityIndex, ratingSpent } from "@heylets/world";
 import { confirmCharacter, dressInGarb, rerollOldGear, saveDraft } from "../src/server/db";
 import { addHero, openDb } from "./d1";
 
@@ -15,6 +15,8 @@ beforeEach(() => {
 });
 
 const TIER1 = gearRating(rarityIndex("common"), STARTER_TIER);
+/** A staff is two-handed, so it is made with twice a piece of clothing's rating (GearProfile.ratingScale). */
+const STAFF = profileRating(profileOfRef("staff"), rarityIndex("common"), STARTER_TIER);
 const statsOf = (json: string) => JSON.parse(json) as Record<string, number>;
 const spent = (json: string) => ratingSpent({ statBonus: statsOf(json) });
 const total = (json: string) => Object.values(statsOf(json)).reduce((a, b) => a + b, 0);
@@ -57,10 +59,11 @@ describe("starting gear", () => {
     for (const piece of garb) expect(spent(piece.stat_bonus_json)).toBe(TIER1);
   });
 
-  it("from before is given its stats once, the smithy's work kept, and nothing else is touched", async () => {
+  it("from before is given its stats once, the old smithy's steps taken off, and nothing else is touched", async () => {
     addHero(sql, { id: "ann", name: "Ann", crew: "c1" });
     const weapon = put({ ref: "staff", kind: "weapon", slot: "main_hand" });
-    // A tunic taken to the smithy twice: the two points it has are the smithy's.
+    // A tunic taken to the old smithy twice: the two points it has were the smithy's, and are taken off again (0084),
+    // so it is given just the stats of a new piece.
     const tunic = put({ ref: "garb_tunic", kind: "armor", slot: "body", stats: { vit: 2 }, upgrades: 2 });
     // A common weapon that dropped with its stats, and one that had stats besides the smithy's.
     const dropped = put({ ref: "staff", kind: "weapon", slot: "main_hand", stats: { str: 3, dex: 2 } });
@@ -73,11 +76,12 @@ describe("starting gear", () => {
     expect([weapon, tunic, dropped, odd, waiting, rare].map((id) => row(id).reroll)).toEqual([2, 2, 2, 2, 1, 0]);
 
     expect(await rerollOldGear(db, "ann", "c1")).toBe(true);
-    expect(spent(row(weapon).stat_bonus_json)).toBe(TIER1);
+    expect(spent(row(weapon).stat_bonus_json)).toBe(STAFF);
     expect(row(weapon).tier).toBe(1);
-    expect(total(row(tunic).stat_bonus_json)).toBe(TIER1 + 2);
+    expect(total(row(tunic).stat_bonus_json)).toBe(TIER1);
     expect(statsOf(row(dropped).stat_bonus_json)).toEqual({ str: 3, dex: 2 });
-    expect(statsOf(row(odd).stat_bonus_json)).toEqual({ str: 1, dex: 1 });
+    // Its one step comes off its best stat, the first of them on a tie (smithy.ts unsmithied), and no stats are added.
+    expect(statsOf(row(odd).stat_bonus_json)).toEqual({ dex: 1 });
     expect(spent(row(waiting).stat_bonus_json)).toBe(TIER1);
     expect(statsOf(row(rare).stat_bonus_json)).toEqual({});
     for (const id of [weapon, tunic, dropped, odd, waiting]) expect(row(id).reroll).toBe(0);

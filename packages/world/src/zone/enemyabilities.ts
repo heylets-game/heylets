@@ -208,6 +208,12 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // It is gone, and back beside someone up to 3 hexes off with the knife already going in. It needs a few turns to slip
   // away again. As hard as its Stab.
   shadowstep: { id: "shadowstep", name: "Shadowstep", reach: blinkAt(3), lands: HIT, damage: 8, potency: 3, cooldown: 3, weight: 2.15 },
+  // ---- the fanatic ----
+  // Its everyday blow: a ceremonial dagger, as hard as a Bandit's Slash.
+  ritual_cut: { id: "ritual_cut", name: "Ritual Cut", reach: BY_HAND, lands: HIT, damage: 8, potency: 3, weight: 1.05 },
+  // It opens its own arm (15% of its most HP, never to its last) and the rite bursts out of it on every hero beside it, each saving for
+  // a weak hit, and whoever fails is left Bleeding. It needs a few turns to bleed for another.
+  blood_rite: { id: "blood_rite", name: "Blood Rite", reach: around(1), lands: SAVE, effects: [{ kind: "selfHarm", pct: 15 }], damage: 14, potency: 3, saveOr: { effect: "bleeding" }, cooldown: 3, weight: 1.8 },
   // ---- the gunner ----
   // Its everyday shot, a pistol ball from as far off as an Archer's arrow and as hard.
   pistol_shot: { id: "pistol_shot", name: "Pistol Shot", reach: shot(6), lands: HIT, damage: 8, potency: 4, weight: 1.05 },

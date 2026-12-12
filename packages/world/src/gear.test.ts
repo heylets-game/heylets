@@ -5,7 +5,7 @@ import { abilityChecks } from "./zone/combat";
 import { tacticOf } from "./zone/kit";
 import { RENAMED_IDS } from "./oldids";
 import { canReroll, fillBare, isBare, rerollItem } from "./reroll";
-import { GEAR_SHAPES, GEAR_TRAITS, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitName, traitRarities, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
+import { GEAR_SHAPES, GEAR_TRAITS, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, profileRating, ratingSpent, rollTrait, spendRating, sumExtras, traitName, traitRarities, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
   ABILITIES,
@@ -53,7 +53,8 @@ describe("item generation", () => {
       expect(item.tier).toBe(level);
       if (item.kind === "weapon") expect([classId, undefined]).toContain(WEAPONS[item.ref].classId);
       // Its gear rating spent on its stats, whatever its kind: all of it a stat point can be bought with, and no more.
-      const rating = gearRating(rarityIndex(item.rarity), level);
+      // A two-handed weapon spends twice a one-handed piece's (GearProfile.ratingScale).
+      const rating = gearRating(rarityIndex(item.rarity), level) * (profileOfRef(item.ref)?.ratingScale ?? 1);
       expect(ratingSpent(item)).toBeLessThanOrEqual(rating + 1e-9);
       expect(rating - ratingSpent(item)).toBeLessThan(Math.min(...Object.values(GEAR_TUNING.stats)));
       expect(item).not.toHaveProperty("power");
@@ -277,7 +278,8 @@ describe("gear with traits", () => {
     const refs = [...Object.keys(WEAPON_GEAR), ...GEAR_BASES.map((b) => b.ref)];
     for (const ref of refs) {
       const p = profileOfRef(ref)!;
-      if (p.trait) continue;
+      // An off-hand piece has no traits at all (8d12a08f): its passive is what it adds.
+      if (p.trait || slotOfRef(ref) === "off_hand") continue;
       for (const r of ["uncommon", "rare", "epic", "legendary"] as const) expect((p.traits?.[r] ?? []).filter((t) => comesAt(t, r)).length, `${ref} ${r}`).toBeGreaterThan(0);
     }
   });
@@ -300,7 +302,7 @@ describe("gear with traits", () => {
 
   it("says what each does with its own number", () => {
     const boots = item({ ref: "springheels", slot: "boots", kind: "trinket", rarity: "epic", traits: { spring_heels: 2 } });
-    expect(traitLines(boots)).toEqual([{ trait: "spring_heels", name: "Spring heels", blurb: "Jump reaches 2 hexes farther and costs 1 AP less" }]);
+    expect(traitLines(boots)).toEqual([{ trait: "spring_heels", name: "Spring heels II", blurb: "Jump reaches 2 hexes farther and costs 1 AP less" }]);
     expect(traitLines(item({ ref: "boots" }))).toEqual([]);
   });
 });
@@ -367,7 +369,10 @@ describe("a piece's trait", () => {
   });
 
   it("is the one kept, when a piece keeps one", () => {
-    expect(rollTrait(makeRng(1), profile, "rare", "lamp")).toEqual({ lamp: 1 });
+    const withRare: GearProfile = { traits: { rare: ["lamp", "steady"] } };
+    expect(rollTrait(makeRng(1), withRare, "rare", "lamp")).toEqual({ lamp: 1 });
+    // A piece with no pool at its rarity loses it, as an off-hand piece's does.
+    expect(rollTrait(makeRng(1), profile, "rare", "lamp")).toEqual({});
   });
 
   it("is always the base's own trait, when it has one, even over a kept or pooled one", () => {
@@ -645,7 +650,8 @@ describe("starting gear", () => {
     expect(STARTER_TIER).toBe(1);
     const weapon = starterWeapon(makeRng(3), "staff");
     expect(weapon).toMatchObject({ ref: "staff", rarity: "common", tier: 1, name: WEAPONS.staff.name });
-    expect(ratingSpent(weapon)).toBe(tier1);
+    // A staff is two-handed, so it spends twice the rating of the clothes.
+    expect(ratingSpent(weapon)).toBe(profileRating(profileOfRef("staff"), 0, STARTER_TIER));
     for (const piece of starterGarb("sage", makeRng(3))) {
       expect(piece).toMatchObject({ rarity: "common", tier: 1 });
       expect(ratingSpent(piece)).toBe(tier1);
@@ -660,7 +666,7 @@ describe("starting gear", () => {
     const bare = weaponItem("staff");
     expect(isBare(bare)).toBe(true);
     const filled = fillBare(bare, 9);
-    expect(ratingSpent(filled)).toBe(tier1);
+    expect(ratingSpent(filled)).toBe(profileRating(profileOfRef("staff"), 0, STARTER_TIER));
     expect(fillBare(bare, 9)).toEqual(filled);
     // A starting tunic with nothing on it is given the rest.
     const garb = { ...starterGarb("paladin", makeRng(1))[1], statBonus: {} };
