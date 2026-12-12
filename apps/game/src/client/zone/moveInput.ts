@@ -30,9 +30,13 @@ export interface MoveUnit {
 /**
  * How the ability used at `events[i]` fared against each unit it reached: the hits, misses and heals of its own
  * (by `what`) that follow it, up to the next thing anyone sets out to do. A shove it causes does not end them.
+ * One it forced along (a `shoved` event by its user) is reached too, even with no hit or miss of the ability's own to
+ * say so: a push that does no harm (Dashed Upon the Rocks) has none, and would else have no target at all.
  */
 export function resultsOf(events: readonly ZoneEvent[], i: number, what: string, ends: ReadonlySet<ZoneEvent["t"]>): Map<string, UseResult> {
   const out = new Map<string, UseResult>();
+  const used = events[i];
+  const by = used?.t === "used" ? used.id : undefined;
   const note = (id: string, add: Partial<UseResult> & { outcome: MoveOutcome }) => {
     const had = out.get(id);
     // The first thing that happened to them names the outcome; damage and healing add up.
@@ -44,6 +48,7 @@ export function resultsOf(events: readonly ZoneEvent[], i: number, what: string,
     if (e.t === "hit" && e.what === what) note(e.target, { outcome: e.crit ? "crit" : e.dice?.weak ? "weak" : "hit", crit: !!e.crit, damage: e.amount });
     else if (e.t === "miss" && e.what === what) note(e.target, { outcome: e.saved ? "saved" : "missed" });
     else if (e.t === "heal" && e.what === what) note(e.target, { outcome: "healed", healed: e.amount });
+    else if (e.t === "shoved" && e.id === by && !out.has(e.target)) note(e.target, { outcome: "hit" });
   }
   return out;
 }
@@ -57,13 +62,21 @@ export interface UseShove {
   flung?: boolean;
 }
 
-/** Each unit the ability used at `events[i]` forced along: the first `shoved` event on each that follows it, up to the next thing anyone sets out to do. */
+/**
+ * Each unit the ability used at `events[i]` forced along, up to the next thing anyone sets out to do: where it stood
+ * (`from`, the first `shoved` event's) and the whole way it went. One push can be told in several `shoved` events
+ * (something happening on the way splits it), so they are joined; `to` is the last hex it really reached.
+ */
 export function shovesFrom(events: readonly ZoneEvent[], i: number, ends: ReadonlySet<ZoneEvent["t"]>): Map<string, UseShove> {
   const out = new Map<string, UseShove>();
   for (let k = i + 1; k < events.length; k++) {
     const e = events[k];
     if (ends.has(e.t) && e.t !== "shoved") break;
-    if (e.t === "shoved" && !out.has(e.target)) out.set(e.target, { from: e.from, to: e.to, ...(e.path ? { path: e.path } : {}), ...(e.pulled ? { pulled: true } : {}), ...(e.flung ? { flung: true } : {}) });
+    if (e.t !== "shoved") continue;
+    const way = e.path ?? (e.to ? [e.to] : []);
+    const had = out.get(e.target);
+    if (!had) out.set(e.target, { from: e.from, to: e.to, ...(way.length > 0 ? { path: way } : {}), ...(e.pulled ? { pulled: true } : {}), ...(e.flung ? { flung: true } : {}) });
+    else out.set(e.target, { ...had, to: e.to ?? had.to, path: [...(had.path ?? []), ...way], ...(e.pulled ? { pulled: true } : {}), ...(e.flung ? { flung: true } : {}) });
   }
   return out;
 }
