@@ -796,16 +796,30 @@ export function ringToward(from: HexPos, d: number, aim: number, width: number):
  * A run of hexes from `from` (not included) toward `toward`, one a step further out each time, as near the straight
  * line through `toward` as hexes can lie, whichever way it points: `length` of them, each beside the last, but it
  * stops at the map's edge or at rock.
+ *
+ * `width`: so many such runs side by side, each step out the `width` hexes of that ring nearest the line (ringToward),
+ * so a band that points whichever way it is aimed (Wave of Mutilation: 3 wide, 5 long). Each run stops at rock or the
+ * map's edge on its own, so rock in the middle leaves the sides going on. An odd width keeps the 1-wide line in its
+ * middle; 3 wide, its first step is the arc of three beside `from`.
  */
-export function lineFrom(map: WorldMap, from: HexPos, toward: HexPos, length: number): HexPos[] {
+export function lineFrom(map: WorldMap, from: HexPos, toward: HexPos, length: number, width = 1): HexPos[] {
   if (sameHex(from, toward)) return [];
   const aim = bearing(from, toward);
   const blocked = sightBlockers(map);
   const out: HexPos[] = [];
+  // A ring near `from` may be narrower than the band: it is taken whole, each hex once.
+  const taken = new Set<string>();
+  const open = Array.from({ length: width }, () => true);
   for (let d = 1; d <= length; d++) {
-    const [cur] = ringToward(from, d, aim, 1);
-    if (!inBounds(cur, map.grid) || blocked.has(posKey(cur))) break;
-    out.push(cur);
+    for (const [lane, cur] of ringToward(from, d, aim, width).entries()) {
+      if (!open[lane]) continue;
+      if (!inBounds(cur, map.grid) || blocked.has(posKey(cur))) open[lane] = false;
+      else if (!taken.has(posKey(cur))) {
+        taken.add(posKey(cur));
+        out.push(cur);
+      }
+    }
+    if (!open.some(Boolean)) break;
   }
   return out;
 }
@@ -843,8 +857,8 @@ export type Spread =
   | { shape: "sweep"; rows: number }
   /** A cone `rows` rows long (coneHexes). */
   | { shape: "cone"; rows: number }
-  /** A straight line `length` hexes long (geometry.ts lineFrom). */
-  | { shape: "line"; length: number }
+  /** A straight line `length` hexes long, `width` side by side (1 unless said), pointing whichever way it is aimed (lineFrom). */
+  | { shape: "line"; length: number; width?: number }
   /** A swing's three hexes beside the user (arcHexes). */
   | { shape: "arc" }
   /** Every hex within `radius` of the user, their own hex left out. */

@@ -76,8 +76,10 @@ export interface Tactic {
    * beside them nearest where they stand, as a Dire Wolf's Lunge does (combat.ts leapLanding), and strikes from there.
    */
   leap?: boolean;
-  /** Line, cone: how many hexes. Arc: how many rows of three, one behind the other (Stay Back!: 2). */
+  /** Line, cone: how many hexes. */
   length?: number;
+  /** Line: how many hexes wide, side by side (lineFrom), 1 left out: a wave or a shove aimed any way (Stay Back!: 3). */
+  width?: number;
   /**
    * Placed: how many hexes its user lays down one at a time, each in reach and touching one laid before (Stone Wall).
    * It goes off when the last is laid, or with fewer if its user says so (combat.ts placedWrong).
@@ -799,7 +801,7 @@ export const TACTICS: Record<string, Tactic> = {
   go_for_it: mend(GO_FOR_IT.range, { others: true, cooldown: 1, effects: [{ kind: "vigor", ap: GO_FOR_IT.ap, turns: GO_FOR_IT.turns }] }),
   imbue_vigor: mend(IMBUE_VIGOR.range, { others: true, cooldown: 4, effects: [{ kind: "vigor", ap: IMBUE_VIGOR.ap, turns: IMBUE_VIGOR.turns }] }),
   // A band of sound 3 wide and 5 long (an arc 5 rows deep, a sweep): each foe in it saves, and one that fails is Weakened for a turn.
-  wave_of_mutilation: { cost: 3, reach: "spell", range: 1, shape: "arc", length: 5, cooldown: 3, scales: [growsWith("damage", "agi")] },
+  wave_of_mutilation: { cost: 3, reach: "spell", range: 1, shape: "line", length: 5, width: 3, cooldown: 3, scales: [growsWith("damage", "agi")] },
   // Sage
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, scales: [growsWith("damage", "wis")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
   focus_light: spell(5, {
@@ -857,7 +859,7 @@ export const TACTICS: Record<string, Tactic> = {
   throw_pike: shot(4, { cooldown: 3, scales: [growsWith("damage", "str")], effects: [{ kind: "pull", hexes: 2 }] }),
   endure: { ...guard(), cooldown: 3, scales: [growsWith("shieldAllies.shield", "vit")], effects: [{ kind: "shieldAllies", range: ENDURE.range, shield: ENDURE.shield }] },
   overwhelm: melee({ cost: 1, cooldown: 3, effects: [{ kind: "overwhelm", hexes: OVERWHELM.hexes, stun: OVERWHELM.stun, byLanding: { weak: OVERWHELM.weak, crit: OVERWHELM.crit } }] }),
-  stay_back: melee({ cost: 3, cooldown: 3, shape: "arc", length: 2, effects: [{ kind: "push", hexes: 2, critFail: 3, onSave: 1, save: true }] }),
+  stay_back: melee({ cost: 3, cooldown: 3, shape: "line", length: 2, width: 3, effects: [{ kind: "push", hexes: 2, critFail: 3, onSave: 1, save: true }] }),
   // Momentum: a leap up to 3 hexes, as a Jump lands, and 2 shield (grown with Vitality) for each hex of it.
   momentum: { cost: 2, reach: "spell", range: 3, shape: "self", cooldown: 4, scales: [growsWith("blink.shieldPerHex", "vit")], effects: [{ kind: "blink", range: 3, leap: true, shieldPerHex: 2 }] },
   deflect: { ...guard(), cooldown: 3, effects: [{ kind: "aura", condition: "deflecting", rounds: 2 }] },
