@@ -10196,7 +10196,7 @@ const SAILOR_SWINGS = new Set(["strike", "heavy", "slam", "slices", "pounce", "s
 
 /**
  * One of a Warlock's sunken sailors, dressed on the bones skeleton() drew: barnacles and coral crusted on sea-green
- * bone, rotted sailor's clothes, kelp over the shoulders, a ghostly teal light in the eyes, and water always running
+ * bone, rotted sailor's clothes, kelp over the shoulders, dark empty eyes, and water always running
  * off it (drownedKit.ts). The `cutlass` is a squat brawler in a bandana and a torn striped shirt, a rusted cutlass
  * that flings spray as it swings; the `pistol` a leaner gunner in a long coat and a battered tricorn with a broken
  * feather, a flintlock it aims and fires (kick and smoke are the biped's own, see Biped.armed). Slow swaying as if
@@ -10233,14 +10233,6 @@ function drownedSailor(top: THREE.Group, b: Biped, parts: Part[], kind: "cutlass
   }
   for (const arm of [b.armR, b.armL]) barnacles(arm, [[0.25, -1.4, 0.35]], 0.26);
   for (const [x, y, z] of [[-1.3, 5.7, 2.05], [1.5, 5.4, 2.15], [-3.9, 6.1, 0.1]] as const) (z > 1 ? h : t).ball(SEA_FLOOR.sheen, 0.3, x, y, z, 0, [1.6, 0.35, 0.6]);
-
-  // --- Eyes: a ghostly teal light in each socket (a part each, so it can flicker where it is).
-  const eyes = [-1, 1].map((s) => {
-    const e = part(h.joint, s * 1.3, 3.45, 2.6);
-    e.glowBall(SEA_FLOOR.glow, 0.43, 0, 0, 0.25, 1, [1, 0.72, 0.42]);
-    e.glowTag = "eyes";
-    return e;
-  });
 
   // --- Clothes, torn.
   const rags = (p: Part, color: string, n: number, rx: number, rz: number, y: number, size: number) => {
@@ -10366,8 +10358,6 @@ function drownedSailor(top: THREE.Group, b: Biped, parts: Part[], kind: "cutlass
 
     // Jaw: clacks now and then; chattering at a hit; hanging open when down.
     jaw.joint.rotation.x = a.lying ? 0.4 : jawClack(clock, 0.3) + (hit >= 0 && hit < 0.5 ? Math.abs(Math.sin(hit * 40)) * 0.3 : 0);
-    // The eyes' light gutters like a lantern under water.
-    eyes.forEach((e, i) => e.joint.scale.setScalar(a.down ? 0.001 : 0.85 + 0.15 * Math.sin(clock * 2.3 + i * 1.7) * Math.sin(clock * 0.7)));
 
     if (stood) {
       // Squat or lean: knees bent (cutlass), a hunch forward (gunner).
