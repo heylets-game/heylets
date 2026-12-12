@@ -118,6 +118,7 @@ import {
   charterOfItem,
   statsFrom,
   isTwoHanded,
+  comparedWith,
 } from "@heylets/world";
 import { api, type ChestView, type Hut, type InventoryItem, type Me } from "./api";
 import { useAct } from "./useAct";
@@ -1576,7 +1577,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
           <aside className={sheet ? "bag-card bag-sheet panel timber" : `bag-card panel ${sideOpen && look.zone !== "worn" ? "over-doll" : ""}`} role={sheet ? "dialog" : undefined} aria-label={sheet ? stackName(shown) : undefined}>
             {sheet && <button className="bag-sheet-close hud-btn" aria-label="Close" onClick={() => setSheet(null)}>×</button>}
             {shown.t === "gear"
-              ? <ItemDetail item={shown.item} current={worn.get(shown.item.slot) ?? null} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
+              ? <ItemDetail item={shown.item} current={comparedWith(shown.item, (s) => worn.get(s))} equipped={shown.item.equipped} classId={c.class_id} level={c.level} />
               : shown.t === "stone"
               ? <CharterDetail stone={shown.stone} total={shown.total} inChest={look.zone === "chest"} how={stones ? (stones.blocked(shown.stone) ?? "Drag it onto the place's slot, or shift-click it.") : tab ? (look.zone === "chest" ? "Shift-click to take a stack out, or right-click to take part of it." : "Drag it into the town chest, or shift-click it.") : undefined} />
               : shown.t === "use"

@@ -7,7 +7,7 @@
 // Nobody keeps the stall, so it opens in the middle of the Harbor rather than beside someone, over a dimmed view.
 
 import { useEffect, useMemo, useState } from "react";
-import { BONEMEAL_PER_BONE, CAN_CAPACITY, CAN_PRICE, CARRY_FORMULA, GROW_MS, RARITY_COLOR, RESOURCE_KINDS, SEED_PRICE, SLOT_LABEL, STALL_BUYS, STALL_FURNITURE, carryProblem, equipProblem, sellPrice, type ItemDef, type Resources } from "@heylets/world";
+import { BONEMEAL_PER_BONE, CAN_CAPACITY, CAN_PRICE, CARRY_FORMULA, GROW_MS, RARITY_COLOR, comparedWith, RESOURCE_KINDS, SEED_PRICE, SLOT_LABEL, STALL_BUYS, STALL_FURNITURE, carryProblem, equipProblem, sellPrice, type ItemDef, type Resources } from "@heylets/world";
 import { api, type InventoryItem, type Me, type Shop } from "./api";
 import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, toOwned, traitBrief } from "./items";
 import { blurb, itemName, label } from "./labels";
@@ -74,7 +74,7 @@ export function ShopScreen({ me, refresh, onClose }: { me: Me; refresh(): Promis
 
   const gear: ShelfWare[] = (shop?.entries ?? []).map((e) => {
     const color = RARITY_COLOR[e.item.rarity];
-    const current = worn.get(e.item.slot) ?? null;
+    const current = comparedWith(e.item, (s) => worn.get(s));
     const problem = e.bought ? null : short(e.price) ?? full ?? equipProblem(e.item, c.class_id, c.level);
     const cannot = !e.bought && (c.gold < e.price || !!full);
     return {
@@ -178,7 +178,7 @@ export function ShopScreen({ me, refresh, onClose }: { me: Me; refresh(): Promis
         facts: [item.rarity, from],
         brief: gearBrief(item),
         // (Measured against what the hero wears; another hero's worn gear is not known here.)
-        detail: <ItemDetail item={item} current={pack ? null : worn.get(item.slot) ?? null} classId={pack?.classId ?? c.class_id} level={pack?.level ?? c.level} />,
+        detail: <ItemDetail item={item} current={pack ? null : comparedWith(item, (s) => worn.get(s))} classId={pack?.classId ?? c.class_id} level={pack?.level ?? c.level} />,
         act: { label: `Sell · ${gets}g`, disabled: busy, run: () => act(() => api.sell(item.id), `${itemName(item)} sold, for ${gets}g.`) },
       };
     }),

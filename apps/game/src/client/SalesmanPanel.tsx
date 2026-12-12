@@ -2,7 +2,7 @@
 // its prices come from the server; one of each entry per player per visit.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, dueIn, resourcesText, salesGoodsName, salesman, type SalesEntry } from "@heylets/world";
+import { FURNISHINGS, RARITY_COLOR, comparedWith, SLOT_LABEL, dueIn, resourcesText, salesGoodsName, salesman, type SalesEntry } from "@heylets/world";
 import { api, type Me, type SalesmanView } from "./api";
 import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, toOwned, traitBrief } from "./items";
 import { regularFace } from "./RegularPanel";
@@ -67,7 +67,7 @@ export function SalesmanPanel({ me, refresh, onClose }: { me: Me; refresh(): Pro
     };
     if (g.kind === "item") {
       const color = RARITY_COLOR[g.item.rarity];
-      const current = worn.get(g.item.slot) ?? null;
+      const current = comparedWith(g.item, (s) => worn.get(s));
       return {
         ...base,
         name: itemName(g.item),

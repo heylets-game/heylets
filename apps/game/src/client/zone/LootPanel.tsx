@@ -19,7 +19,7 @@
 // reports what was asked for, and the view (and the server) do the taking.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { FURNISHINGS, RARITY_COLOR, SLOT_LABEL, THROWABLES, modEffect, modName, modSide, charterName, type ItemDef, type LootItem, type Slot } from "@heylets/world";
+import { FURNISHINGS, RARITY_COLOR, comparedWith, SLOT_LABEL, THROWABLES, modEffect, modName, modSide, charterName, type ItemDef, type LootItem, type Slot } from "@heylets/world";
 import { Icon, ItemBonuses, ItemDetail, TraitLines } from "../items";
 import { blurb, itemName, label } from "../labels";
 import { BlueprintIcon, GOLD_ICON, ThingIcon, furnishingIcon, resourceIcon } from "../thingIcons";
@@ -118,7 +118,7 @@ function LootCard({ item, viewer, how }: { item: LootItem; viewer?: LootPanelPro
       const g = item.item;
       const color = RARITY_COLOR[g.rarity];
       body = viewer ? (
-        <ItemDetail item={g} current={viewer.worn ? (viewer.worn(g.slot) ?? null) : undefined} classId={viewer.classId} level={viewer.level} />
+        <ItemDetail item={g} current={viewer.worn ? comparedWith(g, viewer.worn) : undefined} classId={viewer.classId} level={viewer.level} />
       ) : (
         <div className="detail">
           <Head item={item} tag={g.rarity} color={color} />

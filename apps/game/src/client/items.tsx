@@ -138,16 +138,21 @@ export function ItemTile({ item, selected, locked, match, onClick, onDragStart, 
 
 type Verdict = GearVerdict;
 
-/** Row-by-row difference between a candidate and what is in its slot now, and how it stands against it by gear budget and rarity (gearVerdict). */
-export function compare(candidate: ItemDef, current: ItemDef | null): { rows: { label: string; from: number; to: number }[]; verdict: Verdict } {
+/** What a candidate is measured against (comparedWith gives it): one piece, several (a two-handed weapon's main and off hand), or none. */
+export type Compared = ItemDef | readonly ItemDef[] | null;
+const asList = (current: Compared): readonly ItemDef[] => (current === null ? [] : Array.isArray(current) ? (current as readonly ItemDef[]) : [current as ItemDef]);
+
+/** Row-by-row difference between a candidate and what would come off for it (added together), and how it stands against that by gear budget and rarity (gearVerdict). */
+export function compare(candidate: ItemDef, current: Compared): { rows: { label: string; from: number; to: number }[]; verdict: Verdict } {
+  const off = asList(current);
   const rows: { label: string; from: number; to: number }[] = [];
   for (const k of STAT_KEYS) {
-    const from = current?.statBonus[k] ?? 0;
+    const from = off.reduce((n, i) => n + (i.statBonus[k] ?? 0), 0);
     const to = candidate.statBonus[k] ?? 0;
     if (from || to) rows.push({ label: STAT_LABEL[k as StatKey], from, to });
   }
   for (const k of GEAR_EXTRAS) {
-    const from = current ? (typeBonusOf(current)[k] ?? 0) : 0;
+    const from = off.reduce((n, i) => n + (typeBonusOf(i)[k] ?? 0), 0);
     const to = typeBonusOf(candidate)[k] ?? 0;
     if (from || to) rows.push({ label: EXTRA_LABEL[k], from, to });
   }
@@ -186,8 +191,8 @@ export function TraitLines({ item }: { item: ItemDef }) {
 
 interface DetailProps {
   item: ItemDef;
-  /** What the viewer has in this item's slot, or null. Omit to skip the comparison. */
-  current?: ItemDef | null;
+  /** What would come off for this item (comparedWith), or null. Omit to skip the comparison. */
+  current?: Compared;
   equipped?: boolean;
   classId: string;
   level: number;
@@ -231,7 +236,7 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
       {diff && (
         <div className={`diff ${diff.verdict.toLowerCase()}`}>
           <div className="diff-head">
-            <span className="muted">vs {current ? itemName(current) : "empty slot"}</span>
+            <span className="muted">vs {current && asList(current).length > 0 ? asList(current).map(itemName).join(" + ") : "empty slot"}</span>
             <VerdictTag verdict={diff.verdict} />
           </div>
           {diff.rows.map((r) => (
