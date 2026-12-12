@@ -19,6 +19,7 @@ import { inkLine } from "./fancy";
 import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, INK_LEVELS, INK_REGIONS, RARITY_COLOR, WEAPONS, WEAPON_ICON, appearanceK, decodeInk, eyePatchOf, limbsOf, inkColorOf, inkLevelOf, wearsLanternHelm, type Appearance, type Emote, type Ink, type InkRegion, type InkView, type Outfit, type Slot } from "@heylets/world";
 import type { Look } from "./looks";
 import { torchFlame } from "./torchFlame";
+import { gaze, rebound, taper, tint, writhe } from "./tentacle";
 import { buildLowPoly, disposeLowPoly, type Dangle, type Spin } from "./gearModels";
 import { makeSilhouette, type Silhouette } from "./silhouette";
 
@@ -11280,115 +11281,280 @@ function seaSnake(top: THREE.Group): Rig {
 }
 
 /**
- * A Warlock's sea monster (Summon Sea Monster), facing +z, sprawled over three hexes: a low, lumpen mound of wet dark
- * flesh, studded with eyes of every size that glow a sickly green and roll each on its own, a gash of a mouth down its
- * front ringed with needle teeth, and a crown of tentacles of every length rising out of it, writhing, their tips
- * curling. It heaves as it breathes; to strike, the tentacles at its front lash forward and its mouth gapes.
+ * A Warlock's sea monster (Summon Sea Monster), facing +z, heaving up out of a patch of dark water that spreads over
+ * all three hexes it stands on: a lumpen, barnacled heap of wet green flesh studded with eyes of every size that glow
+ * a sickly green, blink and swivel each on its own, a small toothed mouth low at its front, and a ring of tentacles
+ * of every length writhing out over the water, their tips curling and some dripping. Foam and ripples run round the
+ * waterline. It heaves as it breathes, lumbers when it moves (it is slow), and to strike two of the tentacles at its
+ * front rear back and whip out; struck, it flinches, its eyes screwed shut. Eyes and tentacles are posed by tentacle.ts.
  */
 function seaMonster(top: THREE.Group): Rig {
-  const skin = "#1d3b3a";
-  const dark = "#0d1d20";
-  const pale = "#6f9a86";
+  const deep = "#0f2a2e";
+  const flesh = "#1b4744";
+  const rise = "#2f6f62";
+  const bright = "#78c4a0";
+  const dark = "#0b1a1d";
+  const pale = "#a9cdb4";
   const glow = "#c3ff5c";
+  const foam = "#dcf1ec";
+  const sheen = "#cdeee6";
   const parts: Part[] = [];
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
-  const body = part(top, 0, 0, 0);
-  // The mound: broad and low, lopsided, with lesser swellings heaped on it.
-  body.loft(skin, [[0, 8.2, 7.4], [2.2, 8.6, 7.8], [4.6, 7.4, 6.6], [6.6, 5, 4.6], [8, 2.4, 2.2], [8.6, 0.3, 0.3]], 12);
-  for (const [r, x, y, z] of [[3.4, -5, 2.6, -2.5], [2.8, 5.2, 2.2, -3], [2.4, -3, 4.6, 2.6], [2.6, 3.6, 3.8, 3.2], [2.2, 0.5, 6.4, -2.4]] as const) body.ball(skin, r, x, y, z, 1, [1, 0.8, 1]);
-  // Dark blotches and pale warts over it.
-  for (let i = 0; i < 10; i++) spot(body, dark, 1.2 - (i % 3) * 0.25, 0.8, 0.4, Math.sin(i * 2.4) * 6.5, 1.6 + (i % 4) * 1.4, Math.cos(i * 2.4) * 6, [0, i * 2.4, 0]);
-  for (let i = 0; i < 14; i++) body.ball(pale, 0.3 + (i % 3) * 0.12, Math.sin(i * 1.9) * (4 + (i % 3)), 2.8 + (i % 5) * 0.9, Math.cos(i * 1.9) * (4 + (i % 3)), 0, [1, 0.7, 1]);
-  // The mouth: a gash down its front, its lips parting on a dark throat ringed with needle teeth.
-  const MOUTH = { y: 3.4, z: 7.2 };
+  /** How far its water spreads from the middle: the three hexes it stands on. */
+  const FOOT = 18;
+  /** A direction `axis` is turned to face, as the rotation to draw a piece in. */
+  const facing = (axis: Pt, n: Pt): Rot => {
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(...axis), new THREE.Vector3(...n).normalize()));
+    return [e.x, e.y, e.z];
+  };
+
+  // The water: a slab of dark sea over its whole footprint, its edge ragged with swells, foam in its rim.
+  const water = part(top, 0, 0, 0);
+  water.loft(deep, [[0, FOOT, FOOT], [1, FOOT, FOOT], [1.25, FOOT * 0.97, FOOT * 0.97]], 18);
+  for (let i = 0; i < 11; i++) {
+    const a = i * 0.571 + 0.3;
+    const r = FOOT * (0.94 + (i % 3) * 0.03);
+    water.ball(i % 2 ? deep : "#143638", 3.4 + (i % 4) * 0.7, Math.sin(a) * r, 0.7, Math.cos(a) * r, 1, [1, 0.28, 1]);
+    water.ball(foam, 0.9 + (i % 3) * 0.3, Math.sin(a + 0.15) * (r + 1.8), 1.2, Math.cos(a + 0.15) * (r + 1.8), 0, [1.5, 0.35, 1]);
+  }
+  water.ring(foam, 11.5, 0.35, 0, 1.3, 0, [HALF_PI, 0, 0]);
+  // Ripples running out from it, each rising out of the water, spreading, and sinking back (see animate).
+  const ripples = [0, 1, 2].map(() => {
+    const p = part(top, 0, 0, 0);
+    p.ring(foam, FOOT * 0.95, 0.3, 0, 0, 0, [HALF_PI, 0, 0]);
+    return p;
+  });
+
+  // The body: a lumpy heap, broad at the water and heaped up into a rounded crown.
+  const body = part(top, 0, 0.8, 0);
+  const SHAPE: readonly Ring[] = [[0, 9.8, 9.2], [2.5, 10.6, 10], [6, 9.6, 8.8], [9.5, 7, 6.6], [12.5, 4.2, 4], [14.2, 1.8, 1.7], [14.8, 0.3, 0.3]];
+  body.loft(flesh, SHAPE, 13);
+  /** How wide the body is at height `y`, and how steeply it narrows there. */
+  const girth = (y: number): [number, number] => {
+    for (let i = 1; i < SHAPE.length; i++) {
+      if (y <= SHAPE[i][0] || i === SHAPE.length - 1) {
+        const [y0, r0] = SHAPE[i - 1];
+        const [y1, r1] = SHAPE[i];
+        const k = Math.max(0, Math.min(1, (y - y0) / (y1 - y0)));
+        return [(r0 + (r1 - r0) * k) * 0.95, (r0 - r1) / (y1 - y0)];
+      }
+    }
+    return [0, 0];
+  };
+  /** The point on the body at angle `az` (0 straight ahead) and height `y`, and the way it faces. */
+  const onBody = (az: number, y: number): { at: Pt; n: Pt } => {
+    const [r, slope] = girth(y);
+    return { at: [Math.sin(az) * r, y, Math.cos(az) * r], n: [Math.sin(az), slope, Math.cos(az)] };
+  };
+  // Lesser swellings heaped on it; the three on its crown breathe on their own (see animate).
+  for (const [r, x, y, z] of [[4.6, -6, 3, -3], [4.2, 6.2, 3.4, -4], [3.8, -5.4, 3, 5.2], [3.9, 5.6, 3.1, 5], [3.6, 0.5, 5, -7.4]] as const) body.ball(flesh, r, x, y, z, 1, [1, 0.8, 1]);
+  const swells = ([[3.4, 0.5, 11.2, -1.2], [3, -3.2, 9, 3], [3.1, 3.6, 8.6, 2.2]] as const).map(([r, x, y, z], i) => {
+    const s = part(body.joint, x, y, z);
+    s.ball(i % 2 ? rise : flesh, r, 0, 0, 0, 1, [1, 0.85, 1]);
+    return s;
+  });
+  // The wet shine along its crown, and darker mottling lower down.
+  for (let i = 0; i < 9; i++) {
+    const { at, n } = onBody(i * 2.3, 8 + (i % 3) * 1.4);
+    spot(body, sheen, 1.4 - (i % 3) * 0.3, 0.32, 0.3, at[0] * 1.02, at[1], at[2] * 1.02, facing([0, 0, 1], n));
+  }
+  for (let i = 0; i < 9; i++) {
+    const { at, n } = onBody(i * 2.7 + 0.5, 2 + (i % 4) * 1.5);
+    spot(body, dark, 1.6 - (i % 3) * 0.3, 1, 0.4, at[0], at[1], at[2], facing([0, 0, 1], n));
+  }
+  // Barnacles clustered over it: little pale cones, in threes.
+  for (let i = 0; i < 12; i++) {
+    const az = i * 2.399 + 0.4;
+    const y = 1.5 + ((i * 7) % 11);
+    for (let k = 0; k < 3; k++) {
+      const { at, n } = onBody(az + k * 0.13, y + (k % 2) * 0.7);
+      body.cone(k === 0 ? bright : pale, 0.5 + k * 0.1, 0.7 + (k === 1 ? 0.5 : 0.1), at[0], at[1], at[2], 5, facing([0, 1, 0], n));
+    }
+  }
+
+  // The mouth: small and low at its front, two lips parting on a dark throat ringed with needle teeth.
+  const MOUTH = { y: 3, z: girth(3)[0] - 0.6 };
   const lips: Part[] = [];
   for (const side of [-1, 1]) {
-    const lip = part(body.joint, side * 0.5, MOUTH.y, MOUTH.z);
-    lip.ball(pale, 1, 0, 0, 0, 1, [0.45, 2.6, 0.6]);
-    for (let k = 0; k < 5; k++) lip.cone(GEAR.bone, 0.18, 0.9, -side * 0.45, -2 + k, 0.2, 3, [0, 0, side * HALF_PI]);
+    const lip = part(body.joint, side * 0.4, MOUTH.y, MOUTH.z);
+    lip.ball(bright, 1, 0, 0, 0, 1, [0.5, 1.7, 0.7]);
+    for (let k = 0; k < 4; k++) lip.cone(GEAR.bone, 0.16, 0.8, -side * 0.4, -1.2 + k * 0.8, 0.2, 3, [0, 0, side * HALF_PI]);
     lips.push(lip);
   }
-  body.ball("#05090b", 1.2, 0, MOUTH.y, MOUTH.z - 0.5, 1, [0.8, 2.4, 0.5]);
-  // Its eyes: many, of every size, scattered and askew, each a glowing ball with a slit of a pupil that rolls on its own.
-  const EYES: readonly (readonly [number, number, number, number])[] = [
-    [1.3, -2.4, 5.8, 5.6], [1.6, 2.6, 6.2, 5], [0.7, 0, 7.6, 3.6], [0.9, -5.6, 3.8, 5.2], [0.6, 5.8, 4.4, 5],
-    [0.5, -4, 6.6, 2.6], [0.8, 4.4, 5.6, 1.6], [0.45, -1.2, 8.1, 1.4], [0.55, 7.2, 2.2, 3.8], [0.6, -7.2, 2.6, 2.6], [0.4, 1.6, 4.8, 6.8],
+  body.ball("#05090b", 1.1, 0, MOUTH.y, MOUTH.z - 0.5, 1, [0.8, 1.9, 0.5]);
+
+  // Its eyes: many, of every size, each in its own dark socket, a glowing ball with a slit of a pupil, blinking and
+  // looking about on its own (see gaze). [size, angle round, height]
+  const EYES: readonly (readonly [number, number, number])[] = [
+    [2.1, 0.2, 7.6], [1.4, -0.75, 5.6], [1.2, 0.95, 5.4], [0.9, -0.2, 10.4], [1, 0.7, 9.6], [0.8, -1.3, 8.4], [0.7, 1.6, 7.2], [1.3, 2.2, 6.2],
+    [1, -2.1, 7], [0.9, 3, 8.2], [1.5, -2.9, 5.2], [0.6, 2.6, 3.8], [0.7, -1.7, 3.6], [0.55, 1.25, 3.2], [0.5, 0.55, 11.4],
   ];
-  const eyes = EYES.map(([r, x, y, z], i) => {
-    const holder = new THREE.Group();
-    holder.position.set(x, y, z);
-    // Looking out from the mound, the way it faces.
-    holder.lookAt(x * 2, y * 1.1, z * 2 + 6);
-    body.joint.add(holder);
-    const eye = part(holder, 0, 0, 0);
-    eye.ball(dark, r * 1.18, 0, 0, -r * 0.15, 1);
-    eye.glowBall(glow, r);
-    eye.ball(OUTLINE, r * 0.62, 0, 0, r * 0.6, 1, [0.22, 1, 0.4]);
-    return { eye, phase: i * 1.37, r };
+  const eyes = EYES.map(([r, az, y], i) => {
+    const { at, n } = onBody(az, y);
+    body.ball("#143634", r * 1.3, at[0] + n[0] * r * 0.1, at[1], at[2] + n[2] * r * 0.1, 1, [1, 1, 0.8]);
+    const eye = part(body.joint, at[0] + n[0] * r * 0.4, at[1] + n[1] * r * 0.4, at[2] + n[2] * r * 0.4);
+    // Looking out from the heap, the way its surface faces.
+    eye.joint.rotation.order = "YXZ";
+    eye.joint.rotation.set(-Math.asin(Math.max(-1, Math.min(1, n[1] / Math.hypot(...n)))), Math.atan2(n[0], n[2]), 0);
+    // The look and the lid go on a part below it, so they turn and close about the eye's own middle.
+    const ball = part(eye.joint, 0, 0, 0);
+    ball.glowBall(glow, r);
+    ball.ball(OUTLINE, r * 0.6, 0, 0, r * 0.62, 1, [0.24, 1, 0.4]);
+    return { ball, phase: i * 1.37 + 0.4, rate: 0.14 + (i % 5) * 0.045, wander: 0.35 + (i % 3) * 0.12 };
   });
-  // The tentacles: a crown of them out of the mound, of every length, each a chain thick at the root and fine at its
-  // curling tip, suckers down the inside of the curl. Those at its front (`front`) are the ones it lashes with.
+
+  // The tentacles: a ring of them out of the heap's foot, long and short, high and sprawling, each a chain thick at the
+  // root and fine at its curling tip, dark at the root and bright at the tip, with suckers down the inside of the curl.
+  // The first two, at its front, are the ones it lashes with.
   const ARMS = [
-    { a: 0.25, out: 5.5, len: 2.4, n: 9, root: 1.7, lean: 0.55 },
-    { a: -0.35, out: 5.2, len: 2.2, n: 8, root: 1.5, lean: 0.5 },
-    { a: 1.25, out: 6.4, len: 2.0, n: 8, root: 1.4, lean: 0.75 },
-    { a: -1.35, out: 6.2, len: 2.1, n: 8, root: 1.5, lean: 0.8 },
-    { a: 2.3, out: 5.6, len: 2.6, n: 9, root: 1.6, lean: 0.4 },
-    { a: -2.2, out: 5.4, len: 2.5, n: 9, root: 1.6, lean: 0.45 },
-    { a: 3.1, out: 4.6, len: 2.9, n: 10, root: 1.9, lean: 0.25 },
-    { a: 0.8, out: 3.0, len: 1.4, n: 7, root: 0.9, lean: 0.3 },
-    { a: -1.9, out: 2.8, len: 1.3, n: 7, root: 0.8, lean: 0.35 },
+    { a: 0.2, y: 1.8, L: 16, root: 2.1, lean: 1.0, curl: 1.8, speed: 1.4 },
+    { a: -0.55, y: 1.8, L: 15, root: 2, lean: 1.05, curl: 1.6, speed: 1.2 },
+    { a: 0.95, y: 1.6, L: 13, root: 1.8, lean: 1.2, curl: 2.2, speed: 1.7 },
+    { a: -1.4, y: 1.6, L: 14, root: 1.9, lean: 0.65, curl: 2.5, speed: 1.3 },
+    { a: 1.8, y: 1.8, L: 12, root: 1.7, lean: 0.55, curl: 2.1, speed: 1.6 },
+    { a: -2.1, y: 1.6, L: 17, root: 2, lean: 1.15, curl: 1.4, speed: 1.1 },
+    { a: 2.5, y: 1.8, L: 15, root: 1.9, lean: 0.9, curl: 2, speed: 1.5 },
+    { a: 3.05, y: 1.8, L: 14, root: 2, lean: 0.5, curl: 2.8, speed: 1.2 },
+    { a: -2.8, y: 1.6, L: 13, root: 1.8, lean: 0.85, curl: 1.9, speed: 1.8 },
+    { a: 0.55, y: 5.5, L: 9, root: 1.3, lean: 0.4, curl: 2.8, speed: 1.9 },
+    { a: -1, y: 6, L: 8, root: 1.2, lean: 0.35, curl: 3, speed: 1.6 },
+    { a: 2.1, y: 6.5, L: 10, root: 1.3, lean: 0.4, curl: 2.6, speed: 2 },
+    { a: -2.45, y: 5.5, L: 8, root: 1.1, lean: 0.3, curl: 3.2, speed: 1.7 },
   ];
+  const N_SEG = 7;
   const arms = ARMS.map((arm, i) => {
     const holder = new THREE.Group();
-    // Out round the mound, its own +z pointing out from the middle (a = 0 straight ahead).
-    holder.position.set(Math.sin(arm.a) * arm.out, 6.2 - arm.out * 0.55, Math.cos(arm.a) * arm.out);
+    // Out of the body at its foot, its own +z pointing out from the middle (a = 0 straight ahead).
+    const out = girth(arm.y)[0] * 0.9;
+    holder.position.set(Math.sin(arm.a) * out, arm.y + 0.8, Math.cos(arm.a) * out);
     holder.rotation.y = arm.a;
-    body.joint.add(holder);
+    top.add(holder);
+    const len = arm.L / N_SEG;
+    const widths = taper(N_SEG, arm.root, 0.28);
     const segs: Part[] = [];
     let parent: THREE.Object3D = holder;
-    for (let j = 0; j < arm.n; j++) {
-      const seg = part(parent, 0, j === 0 ? 0 : arm.len, 0);
-      const [r0, r1] = [j / arm.n, (j + 1) / arm.n].map((k) => arm.root * (1 - k * 0.86));
-      strut(seg, j % 3 === 2 ? dark : skin, [0, 0, 0], [0, arm.len * 1.08, 0], r0, r1);
-      if (j >= 1) seg.ball(pale, r0 * 0.36, 0, arm.len * 0.5, r0 * 0.8, 0, [1, 0.7, 0.6]);
+    for (let j = 0; j < N_SEG; j++) {
+      const seg = part(parent, 0, j === 0 ? 0 : len, 0);
+      const [r0, r1] = widths[j];
+      strut(seg, tint(flesh, bright, (j / (N_SEG - 1)) ** 1.3), [0, 0, 0], [0, len * 1.1, 0], r0, r1, 7);
+      if (j >= 1) {
+        // Suckers on the inside of the curl, and a wet shine on its outer side.
+        seg.ball(pale, r0 * 0.32, 0, len * 0.35, -r0 * 0.8, 0, [1, 0.7, 0.6]);
+        seg.ball(pale, r0 * 0.26, 0, len * 0.8, -r0 * 0.75, 0, [1, 0.7, 0.6]);
+        if (j % 2) seg.ball(sheen, r0 * 0.2, r0 * 0.6, len * 0.5, r0 * 0.55, 0, [0.5, 1.6, 0.5]);
+      }
       segs.push(seg);
       parent = seg.joint;
     }
-    return { ...arm, segs, phase: i * 1.9, front: Math.abs(arm.a) < 0.5 };
+    // Some of them drip from near the tip: a bead that swells, falls, and is gone (see animate).
+    const drip = i % 3 === 1 || i === 0 ? part(top, 0, 0, 0) : null;
+    drip?.ball("#a6dce6", 0.32, 0, 0, 0, 0, [0.7, 1.3, 0.7]);
+    return { ...arm, segs, drip, phase: i * 1.9, front: i < 2 };
   });
+  const joints = arms.map((arm) => arm.segs.map((s) => s.joint));
+
+  // Ease in and out of the lash: back first, then out fast and slow home, as a fraction of a lean out to the mark.
+  const LASH: Keys = [[0, 0], [0.11, -0.4], [0.27, 1], [0.6, 0.9], [1.1, 0]];
+  const LASH_OVER = 1.1;
+  const HIT_OVER = 0.6;
+
+  /** The tentacle clock: it runs faster as it moves, and never jumps. */
+  let wc = 0;
+  /** How far it is lumbering along now, 0 to 1. */
+  let moving = 0;
+  let was = -1;
   /** How far it has sunk into the ground, dead: 0 as it dies, 1 gone. */
   let sinking = 0;
-  let was = -1;
+  let prevStrike = 0;
+  let lashAt = -9;
+  let hitAt = -9;
+  const v = new THREE.Vector3();
   const animate = (a: Anim) => {
     const dt = was < 0 ? 0 : Math.min(0.1, Math.max(0, a.t - was));
     was = a.t;
+    // A blow it deals begins with the full pulse; one it takes with half (see Figure.strike, Figure.hit).
+    if (a.strike > prevStrike + 0.25 && prevStrike < 0.3) {
+      if (a.strike > 0.65) lashAt = a.t;
+      else hitAt = a.t;
+    }
+    prevStrike = a.strike;
     if (a.lying) {
-      // Slumped flat, its tentacles limp along the ground; dead, it settles down into the ground over a few seconds.
+      // Slumped flat, eyes shut, its tentacles limp on the water; dead, it settles down into it over a few seconds.
       sinking = a.down ? Math.min(1, sinking + dt / 3) : 0;
       top.scale.set(1.1, 0.55 * (1 - sinking * 0.9), 1.1);
       top.position.set(0, -sinking * 2, 0);
-      for (const arm of arms) arm.segs.forEach((seg, j) => seg.joint.rotation.set(j === 0 ? HALF_PI * 0.9 : 0.05, 0, 0));
-      for (const lip of lips) lip.joint.position.x = Math.sign(lip.joint.position.x) * 0.5;
+      body.joint.scale.set(1, 1, 1);
+      body.joint.rotation.set(0, 0, 0);
+      joints.forEach((js) => js.forEach((j, k) => j.rotation.set(k === 0 ? 1.3 : 0.06, 0, 0)));
+      for (const e of eyes) e.ball.skin.scale.set(1, 0.06, 1);
+      for (const lip of lips) lip.joint.position.x = Math.sign(lip.joint.position.x) * 0.4;
+      for (const arm of arms) if (arm.drip) arm.drip.joint.scale.setScalar(0.001);
+      ripples.forEach((r) => r.joint.position.y = -2);
       return;
     }
     sinking = 0;
-    // It heaves as it breathes, swelling and sinking.
-    top.scale.set(1 + a.breath * 0.03, 1 - a.breath * 0.04 + a.strike * 0.08, 1 + a.breath * 0.03);
-    top.position.set(0, 0, a.strike * 1.2);
-    // Each tentacle sways and writhes, a wave running up it and its tip curling; to strike, the front ones lash forward.
-    for (const arm of arms) {
-      const lash = arm.front ? a.strike : a.strike * 0.3;
-      arm.segs.forEach((seg, j) => {
-        const k = j / (arm.n - 1);
-        const wave = Math.sin(a.t * 1.6 + arm.phase - j * 0.6);
-        const bend = j === 0 ? arm.lean + wave * 0.08 - lash * 0.2 : wave * 0.16 * (0.3 + k) - k * k * 0.35 + lash * (0.25 + k * 0.2);
-        seg.joint.rotation.set(bend, 0, Math.sin(a.t * 1.1 + arm.phase + j * 0.5) * 0.12);
+    const walk = Math.abs(a.swing) > 0.03 ? 1 : 0;
+    moving += (walk - moving) * Math.min(1, dt * 4);
+    wc += dt * (1 + moving * 0.9);
+
+    // How far each blow is along.
+    const lashS = a.t - lashAt;
+    const hitS = a.t - hitAt;
+    const lashK = (delay: number) => (lashS - delay >= 0 && lashS - delay < LASH_OVER ? along(LASH, lashS - delay) : 0);
+    const flinch = hitS >= 0 && hitS < HIT_OVER ? rebound(hitS, 5, 15) : 0;
+    const lunge = lashK(0);
+
+    // It heaves as it breathes, its crown swellings each in their own time; lumbering, it rolls from side to side and bobs.
+    const b = a.breath;
+    body.joint.scale.set(1 + b * 0.025 + flinch * 0.06, 1 - b * 0.035 - Math.max(0, flinch) * 0.16 + Math.max(0, lunge) * 0.05, 1 + b * 0.025 + flinch * 0.06);
+    body.joint.rotation.set(0, 0, a.swing * 0.05 * moving);
+    top.scale.set(1, 1, 1);
+    top.position.set(0, Math.abs(a.swing) * 0.9 * moving, Math.max(0, lunge) * 1.6 + flinch * 1.2);
+    swells.forEach((s, i) => {
+      const k = Math.sin(a.t * 0.9 + i * 2.1);
+      s.joint.scale.set(1 + k * 0.07, 1 + k * 0.12, 1 + k * 0.07);
+    });
+
+    // Tentacles: each writhes on its own; two at its front rear back and whip out to strike; a hit curls them all in.
+    arms.forEach((arm, i) => {
+      const whip = arm.front ? lashK(i * 0.07) : lashK(0) * 0.22;
+      writhe(joints[i], {
+        t: wc, phase: arm.phase, lean: arm.lean + moving * 0.22 * Math.sin(wc * 2 + arm.phase), curl: arm.curl, speed: arm.speed, whip, reach: arm.front ? 1.0 : arm.lean + 0.25,
+        kick: -0.55 * flinch,
       });
+    });
+
+    // Drips from their tips: a bead swells, falls and is gone, each on its own beat.
+    for (const arm of arms) {
+      if (!arm.drip) continue;
+      arm.segs[N_SEG - 2].joint.getWorldPosition(v);
+      top.worldToLocal(v);
+      const k = (a.t * 0.45 + arm.phase * 0.3) % 1;
+      const fall = k * k * 9;
+      const s = v.y - fall < 1.4 ? 0.001 : Math.min(1, k / 0.15) * Math.min(1, (1 - k) / 0.08 + 0.2);
+      arm.drip.joint.position.set(v.x, v.y - fall - 1, v.z);
+      arm.drip.joint.scale.setScalar(Math.max(0.001, s));
     }
-    // Its eyes roll, each its own way; its mouth gapes as it strikes, and twitches as it waits.
-    for (const e of eyes) e.eye.joint.rotation.set(Math.sin(a.t * 0.7 + e.phase) * 0.35, Math.sin(a.t * 0.5 + e.phase * 2) * 0.5, 0);
-    const gape = 0.5 + a.strike * 0.9 + Math.max(0, Math.sin(a.t * 2.3)) ** 8 * 0.3;
+
+    // Ripples spreading from it, and the rim of foam breathing.
+    ripples.forEach((r, i) => {
+      const k = (a.t * 0.3 + i / 3 + Math.max(0, lunge) * 0.1) % 1;
+      const rad = 0.55 + k * 0.45;
+      r.joint.position.y = 0.3 + 1.2 * Math.sqrt(Math.sin(k * Math.PI));
+      r.joint.scale.set(rad, 1, rad);
+    });
+    water.joint.scale.set(1 + b * 0.01, 1, 1 + b * 0.01);
+
+    // Its eyes blink and look about, each its own way; striking, they narrow and fix on the front; struck, they screw shut.
+    eyes.forEach((e) => {
+      const g = gaze(a.t, e.phase, e.rate, e.wander);
+      const fix = Math.max(0, lunge);
+      const lid = Math.max(g.lid, fix * 0.5, hitS >= 0 && hitS < 0.5 ? Math.exp(-hitS * 4) : 0);
+      e.ball.joint.rotation.set(g.pitch * (1 - fix), g.yaw * (1 - fix), 0);
+      e.ball.skin.scale.set(1, 1 - 0.94 * Math.min(1, lid), 1);
+    });
+    // Its mouth works as it waits, gapes as it strikes.
+    const gape = 0.4 + Math.max(0, lunge) * 0.8 + Math.max(0, Math.sin(a.t * 1.7)) ** 6 * 0.25;
     for (const lip of lips) lip.joint.position.x = Math.sign(lip.joint.position.x) * gape;
   };
   // It slumps and sinks in its own way (`animate`, lying), never thrown about as a ragdoll.
