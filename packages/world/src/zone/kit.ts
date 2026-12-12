@@ -801,7 +801,7 @@ export const TACTICS: Record<string, Tactic> = {
   go_for_it: mend(GO_FOR_IT.range, { others: true, cooldown: 1, effects: [{ kind: "vigor", ap: GO_FOR_IT.ap, turns: GO_FOR_IT.turns }] }),
   imbue_vigor: mend(IMBUE_VIGOR.range, { others: true, cooldown: 4, effects: [{ kind: "vigor", ap: IMBUE_VIGOR.ap, turns: IMBUE_VIGOR.turns }] }),
   // A band of sound 3 wide and 5 long (an arc 5 rows deep, a sweep): each foe in it saves, and one that fails is Weakened for a turn.
-  wave_of_mutilation: { cost: 3, reach: "spell", range: 1, shape: "line", length: 5, width: 3, cooldown: 3, scales: [growsWith("damage", "agi")] },
+  wave_of_mutilation: { cost: 3, reach: "spell", range: 1, shape: "line", length: 5, width: 3, cooldown: 4, scales: [growsWith("damage", "agi")] },
   // Sage
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, scales: [growsWith("damage", "wis")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
   focus_light: spell(5, {
