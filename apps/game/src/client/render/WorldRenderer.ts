@@ -5624,9 +5624,10 @@ export class WorldRenderer {
         pos.z += 0.25;
       }
       const plate = plateOf(h);
-      // A plate shows a first name only: full names run long over a crowd.
+      // A player's hero's plate shows a first name only: full names run long over a crowd. A creature called into a
+      // fight (a sea monster) is named in full, as an enemy is: its name is what it is, not a forename and surname.
       const full = h.label ?? (plate ? h.name : undefined);
-      const label = plate && full ? firstName(full) : full;
+      const label = plate && full && !h.fleeting ? firstName(full) : full;
       // A player's hero is named in their side's colour: yours gold, the rest sea-green. Townsfolk in plain parchment.
       const tone: PlateTone = !plate ? "plain" : h.id === state.you ? "you" : "ally";
       want.set(h.id, { kind: h.classId, pace: h.pace, outfit: h.outfit, pos, hex: key(h.pos), ...(wide ? { hexes: spanAt(h.pos, hexesOf(h.classId)).map(key) } : {}), size: wide ? enemySize(h.classId) : 1.5, label, plate: label ? plate : undefined, tone, stack: i, ring: colorOf(h.id), through: colorOf(h.id), pulse: !!h.active, asleep: h.asleep, rod: h.rod, boat: h.boat, down: h.down, falls: true, prone: h.prone, effects: h.effects, mark: h.down && !h.fleeting ? DOWN_MARK : undefined, seat: seat?.top, floorSit: h.floorSit, unseen: h.unseen });
