@@ -47,8 +47,12 @@ export interface LookCtx {
   head(): THREE.Vector3 | null;
   /** The middle of their body now (a copy; `anchors().core`). */
   body(): THREE.Vector3 | null;
+  /** The points of shield they have left now (0 if none): what blows take off before their HP. Read it in `every` to show a shield wearing down or breaking. */
+  shield(): number;
   /** How high their body stands, in world units (`anchors().height`; shorter as they lie down). */
   height(): number;
+  /** The points of shield they have left now (0 if none): what blows take off before their HP. Read it in `every` to show a shield wearing down or breaking. */
+  shield(): number;
 
   /**
    * Start a particle emitter that rides the figure (its `follow` is set to the unit's body unless you give one).

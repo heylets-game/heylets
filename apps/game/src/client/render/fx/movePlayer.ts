@@ -30,6 +30,8 @@ export interface MoveInput {
   summons?: readonly MoveSummon[];
   /** The ground at the middle of a hex, lifted `lift` above it. */
   hexPoint(hex: HexPos, lift?: number): THREE.Vector3;
+  /** The points of shield this unit has now on the picture on screen (0 if none). */
+  shield?(unitId: string): number;
   /** Whether the picture on screen shows this unit with this condition. */
   holds(unitId: string, condition: string): boolean;
   /** Who is struck when: the playback waits on these (a fresh one if not given). */
@@ -61,7 +63,7 @@ interface Run {
 
 interface Kept {
   until: () => boolean;
-  cleanup: (() => void) | void;
+  cleanup: ((ended: boolean) => void) | void;
   age: number;
   grace: number;
 }
@@ -93,7 +95,7 @@ export class MovePlayer {
       for (const k of [...this.kept]) {
         k.age += step;
         if (k.age < k.grace) continue;
-        if (!this.guard(k.until)) this.release(k);
+        if (!this.guard(k.until)) this.release(k, true);
       }
     });
   }
@@ -142,9 +144,10 @@ export class MovePlayer {
     run.objects = [];
   }
 
-  private release(k: Kept) {
+  /** `ended`: it ran out on its own (its `until` went false), not cut short. */
+  private release(k: Kept, ended = false) {
     if (!this.kept.delete(k)) return;
-    this.guard(() => (typeof k.cleanup === "function" ? k.cleanup() : undefined));
+    this.guard(() => (typeof k.cleanup === "function" ? k.cleanup(ended) : undefined));
   }
 
   private contextFor(run: Run, input: MoveInput, strikes: Strikes): MoveCtx {
@@ -158,7 +161,7 @@ export class MovePlayer {
     const facing = toward.lengthSq() > 1e-6 ? toward.normalize() : new THREE.Vector3(0, 0, 1);
     const bare: MoveGround = { biome: "", surface: null };
     const groundAt = (hex: HexPos): MoveGround => input.groundAt?.(hex) ?? bare;
-    return {
+    const ctx: MoveCtx = {
       id: input.id,
       name: input.name,
       color: input.color,
@@ -202,6 +205,8 @@ export class MovePlayer {
         kept.cleanup = this.guard(build);
         this.kept.add(kept);
       },
+      shield: (who) => input.shield?.(idOf(who)) ?? 0,
+      whileShielded: (who, build, grace = 2.5) => ctx.lasting(() => ctx.shield(who) > 0, build, grace),
       sound: (cue, at, o) => {
         if (import.meta.env.DEV && !hasCue(input.id, cue)) console.warn(`[moves] ${input.id} plays "${cue}" but declares no such cue in its sounds`);
         const spot = at ?? (() => {
@@ -211,6 +216,7 @@ export class MovePlayer {
         audio.play([`${input.id}.${cue}`], { at: spot, ...(o?.gainDb !== undefined ? { gainDb: o.gainDb } : {}), ...(o?.delay !== undefined ? { delay: o.delay } : {}) });
       },
     };
+    return ctx;
   }
 
   /** Take away every lasting look (the fight is over, or a unit's gone). */

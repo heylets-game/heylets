@@ -1280,6 +1280,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               shoves: shovesFrom(events, i, CAUSES),
               groundAt: (h) => ({ biome: tileAt(next.map, h)?.biome ?? "", surface: draft.surfaces[posKey(h)]?.kind ?? null }),
               summons: summonsFrom(events, i, ev.id, CAUSES, (id, nth) => next.units.find((u) => u.id === id)?.kind ?? (call ? SUMMON_CALLS[call][nth] : undefined)),
+              shield: (uid) => shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0,
               holds: (id, kind) => !!shownNow.current?.units.find((u) => u.id === id && u.hp > 0)?.conditions.some((c) => c.kind === kind),
             }),
           );
@@ -2516,7 +2517,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const fighting = !!act && !!enc?.order.includes(act.id);
   // Each condition's look (render/conditions) on whoever carries it in the picture on screen, for as long as the fight lasts.
   useEffect(() => {
-    looks.current?.sync(!fighting || !picture ? [] : picture.units.map((u) => ({ id: u.id, alive: u.hp > 0 && !u.down, conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })) })));
+    looks.current?.sync(!fighting || !picture ? [] : picture.units.map((u) => ({ id: u.id, alive: u.hp > 0 && !u.down, shield: u.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0, conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })) })));
   }, [picture, fighting]);
   // The rest of the group who walk with the one being played: only out of a fight, and only those up and out of one.
   const followers = !act || fighting ? [] : mine.filter((u) => u.id !== act.id && group.includes(u.id) && !u.down && !enc?.order.includes(u.id));
@@ -2696,6 +2697,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const reached = z.units.filter((u) => u.hp > 0 && u.id !== user.id && wanted(u) && [...covered, ...(at ? [at] : [])].some((p) => p.q === u.pos.q && p.r === u.pos.r));
       const results = new Map(reached.map((u) => [u.id, { outcome: ability?.heal ? ("healed" as const) : ("hit" as const), crit: false, damage: 0, healed: 0 }]));
       const name = ability?.name ?? id;
+      const startedAt = performance.now();
       const run = mover.prepare(
         def,
         moveInputFor({
@@ -2710,6 +2712,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           picked: at ? [at] : [],
           groundAt: (h) => ({ biome: tileAt(z.map, h)?.biome ?? "", surface: (shownNow.current?.surfaces ?? z.surfaces)[posKey(h)]?.kind ?? null }),
           summons,
+          // (No shield is really laid here: the toolbox shows one for five seconds, then breaks it.)
+          shield: (uid) => (uid === (reached[0] ?? user).id && performance.now() - startedAt < 5000 ? 1 : 0),
           holds: (uid, kind) => !!shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.some((c) => c.kind === kind),
           strikes: new Strikes(),
         }),

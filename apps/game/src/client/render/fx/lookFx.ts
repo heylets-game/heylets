@@ -18,6 +18,8 @@ export interface LookUnit {
   id: string;
   /** Alive and on the map: a dead one carries no looks. */
   alive: boolean;
+  /** The points of shield it has left (0 if none). */
+  shield?: number;
   conditions: readonly { kind: string; stacks: number; rounds: number }[];
 }
 
@@ -39,6 +41,8 @@ export class ConditionLooks {
   private lives = new Map<string, Live>();
   /** Looks put on by hand (the dev toolbox): the picture does not take them off. */
   private forced = new Set<string>();
+  /** The shield each unit shown has left, as of the last `sync`. */
+  private shields = new Map<string, number>();
   private group = new THREE.Group();
   private stopTicker: () => void;
 
@@ -79,6 +83,7 @@ export class ConditionLooks {
 
   /** Make the looks match what the picture shows. */
   sync(units: readonly LookUnit[]) {
+    this.shields = new Map(units.map((u) => [u.id, u.shield ?? 0]));
     const wanted = new Map<string, { unit: LookUnit; kind: string; stacks: number; rounds: number }>();
     for (const unit of units) {
       if (!unit.alive) continue;
@@ -139,6 +144,7 @@ export class ConditionLooks {
       head,
       body,
       height: () => live.anchors?.height ?? 1.4,
+      shield: () => this.shields.get(unit) ?? 0,
       emit: (options: EmitterOptions) => {
         const e = this.particles.emit({ follow: () => live.anchors?.core ?? null, ...options });
         live.emitters.push(e);

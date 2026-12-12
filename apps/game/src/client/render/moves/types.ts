@@ -197,9 +197,18 @@ export interface MoveCtx {
    * Start a look that stays: `build` runs now, and returns how to take it away. It is taken away when `until` returns
    * false (asked each frame, after `grace` seconds, since a condition is shown a beat after the cast that put it
    * on), and always when the unit dies, the fight ends or the view is left. For a ring that lasts as long as a
-   * condition or the weather does.
+   * condition or the weather does. The function `build` returns is told whether the look `ended` on its own (`until`
+   * went false: the condition ran out, the shield broke) or was cut short (the unit died, the fight ended): so a
+   * shield can crack away where a thawing look would melt.
    */
-  lasting(until: () => boolean, build: () => (() => void) | void, grace?: number): void;
+  lasting(until: () => boolean, build: () => ((ended: boolean) => void) | void, grace?: number): void;
+  /** The points of shield a unit has left on the picture on screen now (0 if none): what blows take off before their HP. By id or target. */
+  shield(who: string | MoveTarget): number;
+  /**
+   * Start a look that stays for as long as a unit's shield does (`lasting`, until `shield(who)` reaches 0). The
+   * function `build` returns is told `ended` true when the shield was spent (crack it away), false when it was cut short.
+   */
+  whileShielded(who: string | MoveTarget, build: () => ((ended: boolean) => void) | void, grace?: number): void;
 
   /**
    * Play one of the move's own sounds (a cue declared in its `sounds`), from `at` (a point or hex position on the

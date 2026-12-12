@@ -112,6 +112,8 @@ export function moveInputFor(o: {
   /** The ground on a hex (its tile and what lies on it) now: read for every covered hex as the move is made, so later changes do not reach it. */
   groundAt?: (hex: HexPos) => MoveGround;
   holds: (unitId: string, condition: string) => boolean;
+  /** The points of shield a unit has now on the picture on screen. */
+  shield?: (unitId: string) => number;
   strikes?: Strikes;
 }): MoveInput {
   const { renderer, point } = o;
@@ -180,6 +182,7 @@ export function moveInputFor(o: {
     hexPoint: point,
     ...(o.groundAt ? { groundAt: frozenGround(o.groundAt, [...o.covered, ...o.picked, ...(o.aimed ? [o.aimed] : [])]) } : {}),
     holds: o.holds,
+    ...(o.shield ? { shield: o.shield } : {}),
     ...(o.strikes ? { strikes: o.strikes } : {}),
   };
 }

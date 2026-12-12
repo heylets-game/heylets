@@ -2,10 +2,9 @@
 // the Mage, rises from their own feet), frost spreads in a ring at the ally's feet, faceted pale-blue crystals grow up
 // out of the ground round them and lean inward, and a shell of translucent ice plates closes over the body from the
 // feet up with a bright glint sweeping across it, mist spilling off and frost sparkles twinkling. The shell then stays
-// round the figure, thin and clean, with occasional glints on its facets, and thaws away to sparkles.
-//
-// A shield is a number on the unit, not a condition, and a move cannot see it (MoveCtx only has `holds`), so the
-// lasting shell cannot follow the shield itself or show it breaking: it stays a fixed time (LIFE) and then melts.
+// round the figure, thin and clean, with occasional glints on its facets, for as long as the shield does (ctx.whileShielded):
+// it thins as the shield is worn down, and when the shield is spent it cracks apart in flying shards; if it is cut short
+// (the Mage's ally falls, the fight ends) it thaws away to sparkles instead.
 // Distinct from Frozen (render/conditions/frozen.ts): that is a crust locking someone in place; this is thinner,
 // brighter and glints on its facets.
 import * as THREE from "three";
@@ -19,7 +18,6 @@ const WHITE = "#f4fbff";
 const THREAD = 0.4; // the frost thread reaches the ally
 const CLOSE_AT = 0.45; // the shell begins to close
 const CLOSED = 1.15; // and is closed: the ally is struck
-const LIFE = 4.5; // how long the shell lingers (see the note above)
 const CRYSTALS = 8;
 
 const SHELL_VERT = `
@@ -103,8 +101,9 @@ export const move = defineMove({
     ctx.particles.emit({ shape: { kind: "body", feet: at.clone(), height: h, radius: 0.4 }, delay: CLOSE_AT, texture: "sparkle", rate: 26, duration: CLOSED - CLOSE_AT + 0.4, speed: 0, lifetime: [0.3, 0.7], size: [0, 0.2, 0], spin: [-1, 1], color: [WHITE, ICE], opacity: [0, 1, 0], follow: () => feet() });
 
     let age = 0; // seconds the ice has been up
-    // 3. The closing ice: it all rides one group at the ally's feet and stays for LIFE, so the shell lingers after the cast.
-    ctx.lasting(() => age < LIFE, () => {
+    // 3. The closing ice: it all rides one group at the ally's feet and stays for as long as the ally's shield does.
+    ctx.whileShielded(id, () => {
+      let full = Math.max(1, ctx.shield(id)); // the most shield it has had, for how worn it is
       const group = new THREE.Group();
       ctx.renderer.addObject(group);
       let last = at.clone();
@@ -175,8 +174,11 @@ export const move = defineMove({
         // The glint sweeps across once as it closes, then crosses again now and then.
         const sweepAge = age - CLOSED;
         shellMat.uniforms.uSweep!.value = sweepAge > 0 && sweepAge < 0.5 ? -1.4 + (sweepAge / 0.5) * 2.8 : ((age - 2) % 1.8) / 0.5 < 1 && age > 2 ? -1.4 + (((age - 2) % 1.8) / 0.5) * 2.8 : -3;
-        const melt = Math.max(0, (age - (LIFE - 0.9)) / 0.9);
-        const fade = 1 - melt;
+        // The shell thins as the shield is worn down (once it has been laid: the picture shows it a beat after the cast).
+        const left = ctx.shield(id);
+        if (left > full) full = left;
+        const worn = age > CLOSED + 0.3 ? Math.min(1, left / full) : 1;
+        const fade = 0.45 + 0.55 * worn;
         shellMat.uniforms.uFade!.value = fade * (0.75 + 0.25 * Math.sin(age * 2));
         shell.scale.set(0.46 * (1.12 - 0.12 * Math.min(1, closing * 1.5)), h * 0.56 * (1.1 - 0.1 * Math.min(1, closing * 1.5)), 0.46 * (1.12 - 0.12 * Math.min(1, closing * 1.5)));
         shell.rotation.y = age * 0.15;
@@ -197,7 +199,7 @@ export const move = defineMove({
 
         if (age >= CLOSED && !closed) closed = true;
         // Occasional glints on the facets while it stays.
-        if (closed && age < LIFE - 0.6) {
+        if (closed) {
           glintClock += dt;
           if (glintClock > 0.45) {
             glintClock = 0;
@@ -206,14 +208,22 @@ export const move = defineMove({
         }
       });
 
-      return () => {
+      return (ended) => {
         stopTicker();
         glints.stop();
         const where = last.clone();
-        // It thaws away: pale chips and sparkles drop where it stood.
+        if (ended) {
+          // The shield is spent: the shell cracks apart, shards flung out from the body and a ring of light.
+          ctx.sound("crack", where);
+          ctx.fx.flash(where.clone().add(new THREE.Vector3(0, h * 0.5, 0)), WHITE, 1.2);
+          ctx.fx.ring(where, 1.3, ICE, 0.4);
+          ctx.particles.emit({ shape: { kind: "body", feet: where, height: h * 0.9, radius: 0.35 }, texture: "chip", blend: "normal", burst: 26, outward: [1.5, 3.5], speed: [0.5, 2], gravity: 8, spin: [-9, 9], lifetime: [0.4, 0.8], size: [0.16, 0.05], color: [ICE, WHITE, DEEP], opacity: [1, 1, 0] });
+          ctx.particles.emit({ shape: { kind: "body", feet: where, height: h * 0.9, radius: 0.3 }, texture: "streak", burst: 12, outward: [2, 4], speed: [0, 0.5], lifetime: [0.2, 0.4], size: [0.2, 0.02], color: [WHITE, ICE] });
+        }
+        // It thaws away (or what is left of it after the crack): pale chips and sparkles drop where it stood.
         ctx.particles.emit({ shape: { kind: "body", feet: where, height: h * 0.8, radius: 0.35 }, texture: "chip", blend: "normal", burst: 12, speed: [0.2, 1.2], outward: [0.2, 1], gravity: 5, lifetime: [0.5, 0.9], size: [0.1, 0.04], spin: [-5, 5], color: [ICE, DEEP], opacity: [0.9, 0.9, 0] });
         ctx.particles.emit({ shape: { kind: "body", feet: where, height: h * 0.9, radius: 0.3 }, texture: "sparkle", burst: 14, speed: [0.2, 1], spread: Math.PI, lifetime: [0.4, 0.9], size: [0.15, 0], color: [WHITE, ICE] });
-        ctx.sound("melt", where);
+        if (!ended) ctx.sound("melt", where);
         ctx.renderer.removeObject(group);
         crystalGeo.dispose();
         crystalMat.dispose();
@@ -273,6 +283,17 @@ export const sounds = defineSounds({
         k.noise(0, { filter: "bandpass", freq: 3000, q: 2, decay: 0.08, gain: 0.2 });
       },
       play: { gainDb: -2 },
+    },
+    // The shell cracks apart as the shield is spent: a sharp split and a spill of glass.
+    crack: {
+      length: 0.9,
+      render: (k) => {
+        k.noise(0, { filter: "bandpass", freq: 2600, freqTo: 6000, q: 2, attack: 0.002, decay: 0.07, gain: 0.3 });
+        k.tone(0, { type: "triangle", freq: 1900, freqTo: 700, attack: 0.002, decay: 0.12, gain: 0.1 });
+        for (let i = 0; i < 9; i++) k.tone(0.05 + i * 0.05 * k.wobble(0.3), { type: "sine", freq: (3200 - i * 220) * k.wobble(0.1), decay: 0.1, gain: 0.07 });
+        k.noise(0.04, { filter: "highpass", freq: 5000, decay: 0.4, gain: 0.07 });
+      },
+      play: { gainDb: -1 },
     },
     // The shell thaws: a few soft tinkles falling.
     melt: {
