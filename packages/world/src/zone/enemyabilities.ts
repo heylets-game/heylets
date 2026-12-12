@@ -278,6 +278,15 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // It flings one of the squid that cling to it up onto her deck, among the crew: one more to deal with, spitting ink.
   squid_toss: { id: "squid_toss", name: "Squid Toss", reach: ALONE, lands: SURE, effects: [{ kind: "summon", call: { kind: "squid", count: 1, most: 2, onto: { reach: 7 } } }], damage: 0, potency: 0, cost: 1, cooldown: 3, weight: 2 },
   brood_swarm: { id: "brood_swarm", name: "Brood Swarm", reach: ALONE, lands: SURE, effects: [{ kind: "summon", call: { kind: "spiderling", count: 2, most: 14, share: 1 } }], damage: 0, potency: 0, cost: 1, cooldown: 2, weight: 2 },
+  // ---- the acolyte ----
+  // Its everyday curse, from across the field: it is never aimed with a roll to hit. The hero makes a save, taking a weak
+  // hit on a success; whoever fails is hit in full and their guard is cracked (2 less Defence for two turns).
+  sundering_curse: { id: "sundering_curse", name: "Sundering Curse", reach: shot(5), lands: SAVE, damage: 8, potency: 4, saveOr: { effect: "sundered", turns: 2 }, weight: 2.15 },
+  // Its rite: a Sea Imp is called up out of the brine onto an open hex of dry ground within 3 hexes of it. Only one at a
+  // time for each Acolyte (`most` counts what that caller has called), and it takes 4 AP and a long while to ready again.
+  call_sea_imp: { id: "call_sea_imp", name: "Call Sea Imp", reach: ALONE, lands: SURE, effects: [{ kind: "summon", call: { kind: "sea_imp", count: 1, most: 1, onto: { reach: 3 } } }], damage: 0, potency: 0, cost: 4, cooldown: 6, weight: 2 },
+  // A Sea Imp's claw: a scratch, weaker than a Spiderling's bite is quick.
+  imp_claw: { id: "imp_claw", name: "Claw", reach: BY_HAND, lands: HIT, damage: 5, potency: 3, weight: 0.8 },
   spiderling_bite: { id: "spiderling_bite", name: "Bite", reach: BY_HAND, lands: HIT, damage: 6, potency: 2, weight: 0.8 },
   rime_bite: { id: "rime_bite", element: "ice", name: "Rime Bite", reach: BY_HAND, lands: HIT, effects: [{ kind: "chill" }], damage: 6, potency: 5, saveOr: { effect: "slowed", turns: 2 }, weight: 0.8 },
   // A Frost Wolf's breath: a cold blast over the three rows of a cone in front of it. Nobody is singled out, so there is
