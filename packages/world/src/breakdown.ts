@@ -16,7 +16,7 @@ import { AP_MAX, AURA_GIVES, AURAS, CHAIN_HOP, CONDITION_INFO, RAIN_HEXES, RESTL
 import { effectOf, type Effect } from "./zone/spec";
 import { calledAs, calledExtras } from "./zone/summon";
 import { damageShares, withShares, type Share } from "./zone/numbers";
-import { CONDITION_STATS, HERO_ROLLS, RANGE_SPREAD, rangeText, type RollRange } from "./zone/rules";
+import { CONDITION_STATS, HERO_ROLLS, RANGE_SPREAD, rangeFor, rangeText, type RollRange } from "./zone/rules";
 import { songHit } from "./zone/song";
 import type { Condition, Landed, Unit, ZoneState } from "./zone/types";
 
@@ -307,7 +307,8 @@ export const EFFECT_NUMBERS: Partial<Record<Effect["kind"], Record<string, Numbe
   drown: { n: { label: "Drowning", unit: "stacks" } },
   goad: { rounds: { label: "Taunted", unit: "turns" } },
   kindle: { tick: { label: "Burning on the lit, a turn" } },
-  spray: { share: { label: "Splashed beside, of its damage", unit: "times" }, growth: null },
+  // Its numbers are a damage of its own, grown: EFFECT_TABLES `spray`.
+  spray: { share: null, growth: null },
   chorus: { n: { label: "Damage per ally caught", unit: "plus" } },
   splash: { share: { label: "Shock beside, of its damage", unit: "times" }, minGap: null },
   tether: { reach: { label: "Tether reach", unit: "hexes" }, turns: { label: "Fettered", unit: "turns" } },
@@ -362,7 +363,7 @@ export interface TableNumber {
   /** A few words on it, shown under the line. */
   note?: string;
   /** It grows with its user's stats as the ability's own `what` does (a weather's heal or damage): its value is the range they would roll, and its parts are what it is made of. */
-  grows?: { what: ScaledNumber; base: number };
+  grows?: { what: ScaledNumber; base: number; /** How much of the ability's growth it keeps (a splash's half): all unless said. */ share?: number };
 }
 
 /**
@@ -370,6 +371,8 @@ export interface TableNumber {
  * One for each kind whose numbers live elsewhere: a number a player reads in its description belongs on its breakdown.
  */
 export const EFFECT_TABLES: { [K in Effect["kind"]]?: (effect: Extract<Effect, { kind: K }>, tactic: Tactic) => TableNumber[] } = {
+  // What a blow that gets through does to whoever stands beside its target: its `share` is that damage's base, grown by `growth` of the ability's growth (Numbers `part`).
+  spray: (e) => [{ label: "Damage beside the target", value: "", grows: { what: "damage", base: e.share, share: e.growth ?? 1 } }],
   shanty: (e) => {
     const lines: TableNumber[] = [
       { label: "Lasts", value: unitText(SHANTY.rounds, "turns") },
@@ -460,6 +463,8 @@ function tacticLines(unit: Unit, ability: string, grown: Tactic, held: Tactic): 
     if (path === "range") parts = [...parts, ...rangeHeldParts(unit, grown)];
     const total = heldValue ?? value;
     if (Math.abs(total - sum(parts)) > 1e-9) parts = [...parts, { name: "What you hold and wear", n: total - sum(parts) }];
+    // The numbers its tooltip's own line already shows (ON_THE_LINE) only where something changes them.
+    if (parts.length <= 1 && ON_THE_LINE.has(path)) return;
     out.push({ label: name.label, value: unitText(total, name.unit), parts: parts.length > 1 ? parts : [] });
   };
   for (const [key, v] of Object.entries(own)) {
@@ -491,10 +496,17 @@ function tacticLines(unit: Unit, ability: string, grown: Tactic, held: Tactic): 
 /** A number read from a shared table, as a line: one that grows is the range it would roll for `unit`, made of its base and what their stats add. */
 function tableLine(unit: Unit, ability: string, t: TableNumber): BreakdownLine {
   if (!t.grows) return { label: t.label, value: t.value, parts: [], ...(t.note ? { note: t.note } : {}) };
-  const range = grownRange(unit, ability, t.grows.what, t.grows.base);
-  const parts = grownParts(unit, ability, t.grows.what, t.grows.base);
+  const share = t.grows.share ?? 1;
+  const parts = grownParts(unit, ability, t.grows.what, t.grows.base).map((p, i) => (i === 0 || share === 1 ? p : { name: `${p.name}, ${fmt(share * 100)}% of it`, n: p.n * share }));
+  const range = share === 1 ? grownRange(unit, ability, t.grows.what, t.grows.base) : rangeFor(sum(parts));
   return { label: t.label, value: rangeText(range), parts: parts.length > 1 ? parts : [], note: rollNote(range) };
 }
+
+/**
+ * The numbers an ability's tooltip shows on its own line, over its description (its AP cost, its cooldown, its range):
+ * its breakdown lists them only where something changes them (a stat, a trait, what is held), to say what.
+ */
+const ON_THE_LINE: ReadonlySet<string> = new Set(["cost", "cooldown", "range"]);
 
 /** The number at `p` of `tactic`, if it has one. */
 const path = (tactic: Tactic, p: string): number | undefined => numberIn(tactic, p as TacticNumber);
