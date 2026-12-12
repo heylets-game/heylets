@@ -354,12 +354,11 @@ export function aimSpread(tactic: Tactic): Spread | undefined {
     case "burst":
       return { shape: "burst", radius: tactic.radius ?? 1 };
     case "line":
-      return { shape: "line", length: tactic.length ?? 3 };
+      return { shape: "line", length: tactic.length ?? 3, ...((tactic.width ?? 1) > 1 ? { width: tactic.width } : {}) };
     case "adjacent":
       return { shape: "adjacent" };
-    // Rows of arcs one behind the other, for one `length` deep (Stay Back!).
     case "arc":
-      return (tactic.length ?? 1) > 1 ? { shape: "sweep", rows: tactic.length! } : { shape: "arc" };
+      return { shape: "arc" };
     case "cone":
       return { shape: "cone", rows: tactic.length ?? 3 };
   }
@@ -398,9 +397,8 @@ export function reachOfTactic(t: Tactic): Reach {
   switch (t.shape) {
     case "adjacent":
       return { kind: "adjacent", melee };
-    // An arc more than a row deep (Stay Back!) is swept over rows of hexes, each foe there saving, as any area is.
     case "arc":
-      return (t.length ?? 1) > 1 ? { kind: "spread", spread: aimSpread(t), catches: "foes" } : { kind: "arc", melee };
+      return { kind: "arc", melee };
     case "chain":
       return { kind: "chain", range: t.range, jumps: t.jumps ?? 0, melee };
     case "burst":

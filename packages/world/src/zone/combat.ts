@@ -818,7 +818,7 @@ function shapeHexes(state: ZoneState, spread: Spread, from: HexPos, at: HexPos):
     case "cone":
       return coneHexes(state, from, at, spread.rows);
     case "line":
-      return lineFrom(state.map, from, at, spread.length);
+      return lineFrom(state.map, from, at, spread.length, spread.width);
     case "arc":
       return arcHexes(state, from, at);
     case "burst":
