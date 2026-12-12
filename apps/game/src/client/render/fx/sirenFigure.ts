@@ -1,5 +1,5 @@
 // A spirit sea-siren made of seawater, built entirely from lofts (fx/loft.ts) in spirit-water (fx/spiritWater.ts): a
-// shaped torso and shoulders under a shell-and-kelp bodice, a head with a face, long flowing locks of hair, two slender
+// shaped torso and shoulders under a shell-and-kelp bodice, a faceless head veiled in long flowing hair, two slender
 // arms with fingered hands (one beckoning), and a long tapering fish tail curling in an S to a fanned fin, with frills.
 // Local space: the waist is the origin, y up, she faces +z; the tail hangs to about y = -1.6, the crown is at about 0.95.
 // `update` poses it for a moment: `song` (0 to 1) is how much she is singing, `opacity` how much of her shows.
@@ -9,6 +9,7 @@ import { flowSpirit, spiritWaterMaterial } from "./spiritWater";
 
 const V = (n: number) => Array.from({ length: n }, () => new THREE.Vector3());
 const Y = new THREE.Vector3(0, 1, 0);
+const smooth = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
 
 export interface SirenFigure {
   group: THREE.Group;
@@ -22,11 +23,10 @@ export interface SirenFigure {
 export function buildSiren(): SirenFigure {
   const group = new THREE.Group();
   const water = spiritWaterMaterial({ core: "#62c8da", rim: "#effffe", solid: 0.55, fadeY: -1.7, body: 0.4 });
-  const hairM = spiritWaterMaterial({ core: "#2f9bbd", rim: "#b9f4ff", solid: 0.2, fadeY: -0.9, body: 0.5 });
+  const hairM = spiritWaterMaterial({ core: "#3aa9c9", rim: "#d2f9ff", solid: 0.55, fadeY: -0.9, body: 0.72 });
   const kelpM = spiritWaterMaterial({ core: "#2c9a82", rim: "#b8ffd0", solid: -2, fadeY: -3, body: 0.62 });
   const pearlM = spiritWaterMaterial({ core: "#b9f1f0", rim: "#ffffff", solid: -2, fadeY: -3, body: 0.7 });
   const finM = spiritWaterMaterial({ core: "#74d2e0", rim: "#f4ffff", solid: 0.4, fadeY: -1.9, body: 0.3 });
-  const faceM = new THREE.MeshBasicMaterial({ color: "#14586f", transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide });
   const mats: THREE.ShaderMaterial[] = [water, hairM, kelpM, pearlM, finM];
   const lofts: Loft[] = [];
   const make = (rings: number, sides: number, m: THREE.Material) => {
@@ -63,18 +63,17 @@ export function buildSiren(): SirenFigure {
   const shells = [-1, 1].map((s) => ({ l: make(5, 4, pearlM), sp: V(5), s }));
   const kelp = [-0.1, 0.02, 0.11].map((x, i) => ({ l: make(6, 4, kelpM), sp: V(6), x, i }));
 
-  // Neck and head: one egg-shaped loft, with a face of a few darker leaves.
-  const head = make(8, 8, water);
-  const headSpine = V(8);
-  const headR = profile([[0, 0.04], [0.16, 0.048], [0.3, 0.065], [0.5, 0.088], [0.72, 0.085], [0.92, 0.05], [1, 0]], 0.95);
-  const eyes = [-1, 1].map((s) => ({ l: make(3, 3, faceM), sp: V(3), s }));
-  const mouth = make(3, 3, faceM);
-  const mouthSpine = V(3);
-  const brow = [-1, 1].map((s) => ({ l: make(3, 3, faceM), sp: V(3), s }));
-
-  // Hair: nine ribbons from the crown.
-  const hair = Array.from({ length: 9 }, (_, i) => ({ l: make(9, 4, hairM), sp: V(9), a: 0.3 * Math.PI + (i / 8) * 1.4 * Math.PI, len: 0.85 + ((i * 37) % 10) / 10 * 0.45, i }));
-  const hairR = profile([[0, 0.025], [0.25, 0.05], [0.65, 0.04], [1, 0]], 0.35);
+  // Neck and head: a rounded loft with no face, wholly under a hair cap and wide locks that fall from the crown.
+  const head = make(9, 8, water);
+  const headSpine = V(9);
+  const headR = profile([[0, 0.04], [0.16, 0.05], [0.3, 0.07], [0.5, 0.09], [0.7, 0.097], [0.84, 0.088], [0.94, 0.06], [1, 0.0]], 0.95);
+  // The cap of hair: the head again, a little fuller, so no bare scalp shows at the crown or the front.
+  const cap = make(9, 8, hairM);
+  const capSpine = V(9);
+  const capR = profile([[0, 0.06], [0.2, 0.085], [0.45, 0.112], [0.7, 0.122], [0.86, 0.108], [0.95, 0.07], [1, 0.0]], 0.97);
+  // Seven wide locks from the crown: front, sides and back, falling over the shoulders and chest like a wet veil.
+  const hair = Array.from({ length: 7 }, (_, i) => ({ l: make(9, 4, hairM), sp: V(9), a: (i / 7) * 2 * Math.PI + 0.3, len: 0.62 + ((i * 37) % 10) / 10 * 0.3, i }));
+  const hairR = profile([[0, 0.05], [0.25, 0.085], [0.65, 0.085], [0.9, 0.05], [1, 0]], 0.3);
   const hairTips = hair.map(() => new THREE.Vector3());
 
   // Arms and hands.
@@ -90,7 +89,6 @@ export function buildSiren(): SirenFigure {
 
   const update = (t: number, song: number, opacity: number) => {
     for (const m of mats) flowSpirit(m, t, opacity);
-    faceM.opacity = 0.7 * opacity;
 
     // Tail: an S curl that travels down it, more as she sings.
     const swing = 0.9 + song * 0.5;
@@ -153,41 +151,28 @@ export function buildSiren(): SirenFigure {
     // Neck and head, tipped back a touch as she sings.
     const neck = torsoSpine[6]!;
     const tilt = 0.015 - song * 0.025;
-    for (let j = 0; j < 8; j++) {
-      const k = j / 7;
+    for (let j = 0; j < 9; j++) {
+      const k = j / 8;
       headSpine[j]!.set(neck.x, neck.y - 0.05 + k * 0.42, neck.z + tilt * k * 3 + 0.015 * k);
+      capSpine[j]!.set(neck.x, neck.y - 0.03 + k * 0.42, neck.z + tilt * k * 3 + 0.015 * k - 0.004);
     }
     head.update(headSpine, headR);
-    const hz = headSpine[4]!.z + 0.082;
-    const hy = headSpine[4]!.y;
-    for (const e of eyes) {
-      tmp.set(e.s * 0.01 + neck.x, hy + 0.045 + e.s * 0.0, hz - 0.004);
-      tmp.x += e.s * 0.018;
-      leaf(e.l, e.sp, tmp, e.s * 0.9, 0.12 - song * 0.1, 0.034, e.s * -0.008);
-      e.l.update(e.sp, leafR(0.007, 0.5));
-    }
-    for (const b of brow) {
-      tmp.set(neck.x + b.s * 0.015, hy + 0.075, hz - 0.008);
-      leaf(b.l, b.sp, tmp, b.s * 0.9, 0.25, 0.04, b.s * -0.01);
-      b.l.update(b.sp, leafR(0.004, 0.5));
-    }
-    tmp.set(neck.x, hy - 0.025, hz - 0.002);
-    for (let j = 0; j < 3; j++) mouthSpine[j]!.set(tmp.x, tmp.y - (j / 2) * (0.014 + song * 0.022), tmp.z);
-    mouth.update(mouthSpine, profile([[0, 0.002], [0.5, 0.013], [1, 0.002]], 0.5), Y);
+    cap.update(capSpine, capR);
 
-    // Hair: flowing locks that stream down her back and sides, each swaying at its own beat.
-    const crown = headSpine[5]!;
+    // Hair: wide locks from the crown that cover the head and fall over shoulders, back and chest, each swaying at its own beat.
+    const top = headSpine[8]!;
+    const top0 = top.y - 0.045;
     for (const h of hair) {
       const ca = Math.sin(h.a);
       const co = Math.cos(h.a);
-      const bx = crown.x + ca * 0.074;
-      const bz = crown.z + co * 0.07 - 0.015;
-      const by = crown.y - 0.01 - Math.abs(co) * 0.0;
-      const spread = ca * 0.1 + (h.i % 3 - 1) * 0.03;
       for (let j = 0; j < 9; j++) {
         const u = j / 8;
-        const flow = Math.sin(t * 2.1 - u * 3.2 + h.i * 1.3) * 0.075 * u ** 1.1 + Math.sin(t * 0.9 + h.i) * 0.03 * u;
-        h.sp[j]!.set(bx + spread * u * 1.6 + flow, by - u * h.len + 0.06 * Math.sin(u * Math.PI), bz - 0.04 * u - Math.max(0, co) * 0.0 + Math.cos(t * 1.7 - u * 2.5 + h.i) * 0.04 * u - 0.06 * Math.max(0, -co) * u);
+        const d = u * h.len;
+        const hug = Math.sqrt(Math.min(1, d / 0.16));
+        const out = 0.13 * hug + 0.09 * smooth((d - 0.25) / 0.3);
+        const flow = Math.sin(t * 2.1 - u * 3.2 + h.i * 1.3) * 0.045 * u ** 1.1 + Math.sin(t * 0.9 + h.i) * 0.02 * u;
+        const sway = Math.cos(t * 1.7 - u * 2.5 + h.i) * 0.025 * u;
+        h.sp[j]!.set(top.x + ca * out * 1.05 + flow * co + sway * ca, top0 - d, top.z + co * out * (co > 0 ? 1.15 : 0.95) - 0.01 + flow * -ca * 0.5 + sway * co);
       }
       h.l.update(h.sp, hairR);
       hairTips[h.i]!.copy(h.sp[8]!);
@@ -227,6 +212,7 @@ export function buildSiren(): SirenFigure {
 
   // Hair is drawn after the body so it lies over the shoulders.
   hair.forEach((h) => (h.l.mesh.renderOrder = 2));
+  cap.mesh.renderOrder = 2;
   update(0, 0, 1);
   return {
     group,
@@ -236,7 +222,6 @@ export function buildSiren(): SirenFigure {
     dispose() {
       for (const l of lofts) l.dispose();
       for (const m of mats) m.dispose();
-      faceM.dispose();
     },
   };
 }
