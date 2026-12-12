@@ -191,8 +191,8 @@ export type Effect =
    * them for each one who does (Tomfoolery: combat.ts laughAt).
    */
   | { kind: "laugh"; when: Condition; range: number; uses: "fumbling" | "inspired" }
-  /** A curse laid on them once it has landed, for `rounds` (drowning.ts layCurse). */
-  | { kind: "curse"; condition: CurseKind; rounds: number }
+  /** A curse laid on them once it has landed, for `rounds` (drowning.ts layCurse); `always`: whether it landed or not, a save made or a miss (Curse of Drowning). */
+  | { kind: "curse"; condition: CurseKind; rounds: number; always?: boolean }
   /** Its user blinks to the hex aimed at once it is done, landed or not, if they can stand there. */
   /**
    * `leap`: not a blink but a leap through the air, as a Jump is (combat.ts leapTo): it lands only where a Jump could,
@@ -231,8 +231,8 @@ export type Effect =
    * walk as near it as they can get: ai.ts luredStep). `image`: a weather left on its middle hex to show where (a siren).
    */
   | { kind: "lure"; rounds: number; image?: WeatherKind }
-  /** Every foe on its hexes is marked with `condition` for `rounds` (Red Sky's omen). */
-  | { kind: "mark"; condition: Condition; rounds: number }
+  /** Every foe on its hexes is marked with `condition` for `rounds` (Red Sky's omen); with `save`, only those that fail a save. */
+  | { kind: "mark"; condition: Condition; rounds: number; save?: boolean }
   /** Water over its hexes, bar where a foe stands: that hex comes up burning (Unholy Waters). */
   | { kind: "unholy"; water: number; fire: number }
   /** Everyone of its user's side on its hexes healed by one roll (Numbers `heals`), the fallen got up with it; then water left for `water` rounds (Revitalizing Splash). */
