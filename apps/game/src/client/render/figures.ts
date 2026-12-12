@@ -20,6 +20,7 @@ import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, I
 import type { Look } from "./looks";
 import { torchFlame } from "./torchFlame";
 import { gaze, rebound, taper, tint, writhe } from "./tentacle";
+import { beatWings, hidePuff, puffFeathers } from "./birdKit";
 import { buildLowPoly, disposeLowPoly, type Dangle, type Spin } from "./gearModels";
 import { makeSilhouette, type Silhouette } from "./silhouette";
 import { bubbleAt, dropAt, makeSpray, sway, throwSpray, waterShades } from "./waterBody";
@@ -2793,6 +2794,8 @@ interface Rig {
   flares?: boolean;
   /** A flier that dives (see DIVE, Figure.dive): it plays that as an animation of its own. */
   dives?: boolean;
+  /** A creature that plays being hit (see Anim.act "hit") as an animation of its own, and is leant into the rest. */
+  hurts?: boolean;
   /** A ghost: it plays its grasp and its wail (see GRASP, WAIL) as animations of its own, and is leant into the rest. */
   spectral?: boolean;
   /** An ooze: it plays its engulf and its spit (see ENGULF, SPIT) as animations of its own, and is leant into the rest. */
@@ -11053,51 +11056,147 @@ function bat(top: THREE.Group): Rig {
 }
 
 /**
- * A seagull (Summon Seagulls), as the harbor's gulls are: white, grey-backed, black at the wingtips, a yellow beak with
- * a red spot. It hangs in the air on long narrow wings, gliding with a slow beat now and then; it dips its beak to peck.
+ * A seagull (Summon Seagulls), as the harbor's gulls are but larger and a cheekier bird: white, grey-backed, black at the
+ * wingtips with a white spot in each, a yellow hooked beak with a red spot, pink legs, a beady eye. It hangs over its hex
+ * on a hover: wing beats now and again between glides, its head cocking from side to side, a little bob. It flaps and
+ * glides along as it moves; to peck it rises, then dives beak first and climbs away with its wings flared; struck, it
+ * tumbles in a burst of loose feathers; down, it lies on the ground with its wings splayed. Wings and feathers are
+ * posed by birdKit.ts.
  */
 function seagull(top: THREE.Group): Rig {
   const parts: Part[] = [];
-  const white = "#f4f2ea";
-  const grey = "#a9b2bb";
-  const black = "#33363c";
-  const yellow = "#e8b534";
-  const body = (parts[0] = new Part(top, 0, 9, 0));
-  // A long white body, its tail a grey fan behind, and a round head on before.
-  lengthwise(body, white, [[-3.4, 0.35, 0.25], [-2.4, 0.95, 0.75], [-0.8, 1.35, 1.2], [0.9, 1.35, 1.25, 0.1], [2.2, 1, 1, 0.3], [2.8, 0.55, 0.6, 0.4]]);
-  body.shape(grey, [[-0.9, 0.15, -3], [0.9, 0.15, -3], [-1.1, 0, -4.9], [1.1, 0, -4.9], [0, 0.35, -3.2], [0, -0.1, -4.4]]);
-  body.shape(black, [[-1.1, 0, -4.8], [1.1, 0, -4.8], [0, 0.05, -5.3], [0, 0.2, -4.7]]);
-  body.ball(white, 1.15, 0, 1.25, 3.1);
-  for (const s of [-1, 1]) body.ball(OUTLINE, 0.18, s * 0.72, 1.55, 3.65);
-  body.shape(yellow, [[-0.32, 1.25, 3.9], [0.32, 1.25, 3.9], [0, 1.6, 3.9], [0, 0.95, 3.9], [0, 1.05, 5.5]]);
-  body.ball("#d8443a", 0.13, 0, 1.0, 4.85);
-  // Its feet tucked up under it.
-  for (const s of [-1, 1]) body.shape(yellow, [[s * 0.35, -1, -1.6], [s * 0.75, -1, -1.6], [s * 0.55, -0.7, -0.9], [s * 0.55, -1.2, -2.4]]);
-  const wings = [-1, 1].map((s) => {
-    const p = (parts[parts.length] = new Part(body.joint, s * 1.1, 0.6, 0.3));
-    // Laid flat: a broad grey arm out to the wrist, a long narrow hand swept back, black at its tip.
-    const sheet = (color: string, pts: [number, number][]) => p.shape(color, pts.flatMap(([x, z]): Pt[] => [[x, -0.12, z], [x, 0.12, z]]));
-    sheet(grey, [[0, 1.3], [s * 4.4, 0.9], [s * 4.4, -0.9], [0, -1.5]]);
-    sheet(grey, [[s * 4.4, 0.9], [s * 7.4, -0.2], [s * 7, -1.3], [s * 4.4, -0.9]]);
-    sheet(black, [[s * 7.4, -0.2], [s * 9.3, -1.4], [s * 7, -1.3]]);
-    sheet(white, [[0, -1.5], [s * 4.4, -0.9], [s * 3, -1.6]]);
-    return p;
+  const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
+  const white = "#f6f4ec";
+  const grey = "#a3adb8";
+  const black = "#2f3238";
+  const yellow = "#eab52f";
+  const pink = "#e68c9c";
+  const ROOT = 9;
+  const body = part(top, 0, ROOT, 0);
+  // A plump white body, a pale grey saddle over its back.
+  lengthwise(body, white, [[-3.4, 0.35, 0.25], [-2.4, 0.95, 0.75], [-0.8, 1.4, 1.25], [0.9, 1.45, 1.35, 0.1], [2.2, 1.1, 1.1, 0.3], [2.9, 0.6, 0.65, 0.4]]);
+  body.shape(grey, [[-1, 1.2, -2.2], [1, 1.2, -2.2], [-1.15, 1.0, 1.2], [1.15, 1.0, 1.2], [0, 1.65, -0.6], [0, 1.65, 0.6]]);
+  // A tail fan: white over a grey underlayer, with a few quills.
+  const tail = part(body.joint, 0, 0, -3.1);
+  tail.shape(white, [[-0.6, 0.12, 0], [0.6, 0.12, 0], [-1.7, 0.05, -2.6], [1.7, 0.05, -2.6], [0, 0.25, -2.7]]);
+  tail.shape(grey, [[-0.5, -0.1, 0], [0.5, -0.1, 0], [-1.2, -0.12, -2], [1.2, -0.12, -2]]);
+  // The head on a short neck: round, a heavy brow, a hooked yellow beak, a beady eye ringed in yellow.
+  const head = part(body.joint, 0, 1.2, 2.9);
+  head.ball(white, 1.2, 0, 0.1, 0.35, 1, [1, 1.02, 1.1]);
+  head.shape(grey, [[-0.55, 0.9, -0.4], [0.55, 0.9, -0.4], [-0.5, 1.1, 0.3], [0.5, 1.1, 0.3]]);
+  for (const s of [-1, 1]) {
+    head.ball(yellow, 0.34, s * 0.82, 0.38, 0.55);
+    head.ball(OUTLINE, 0.22, s * 0.93, 0.4, 0.62);
+    head.ball("#ffffff", 0.07, s * 1.02, 0.5, 0.72);
+    // A brow, low, for the look of one that knows something you do not.
+    head.shape(grey, [[s * 0.6, 0.78, 0.35], [s * 1.12, 0.78, 0.75], [s * 0.7, 0.62, 0.95], [s * 1.12, 0.6, 0.35]]);
+  }
+  head.shape(yellow, [[-0.42, 0.22, 1.1], [0.42, 0.22, 1.1], [-0.4, -0.18, 1.1], [0.4, -0.18, 1.1], [0, 0.1, 2.9], [0, -0.45, 2.7]]);
+  head.shape("#cf9a22", [[-0.34, -0.2, 1.1], [0.34, -0.2, 1.1], [0, -0.4, 2.5], [0, -0.12, 2.5]]);
+  head.ball("#d8443a", 0.17, 0, -0.38, 2.1);
+  // Pink legs, with webbed feet: hung below as it hovers, drawn up in a dive.
+  const legs = [-1, 1].map((s) => {
+    const l = part(body.joint, s * 0.6, -1, -0.2);
+    strut(l, pink, [0, 0, 0], [0, -1.3, -0.6], 0.2, 0.15);
+    strut(l, pink, [0, -1.3, -0.6], [0, -2.2, -0.2], 0.15, 0.12);
+    l.shape(pink, [[-0.9, -2.3, 0.7], [0.9, -2.3, 0.7], [0, -2.25, -0.4], [0, -2.1, 0.5]]);
+    return l;
   });
+  // Wings: a broad grey arm out to the wrist and a long swept hand beyond it, black at the tip with white spots.
+  const wings = ([-1, 1] as const).map((s) => {
+    const arm = part(body.joint, s * 1.1, 0.7, 0.3);
+    const flat = (p: Part, color: string, pts: [number, number][], y = 0.12) => p.shape(color, pts.flatMap(([x, z]): Pt[] => [[x, -y, z], [x, y, z]]));
+    flat(arm, grey, [[0, 1.4], [s * 4.4, 0.95], [s * 4.4, -0.9], [0, -1.6]]);
+    flat(arm, white, [[0, -1.6], [s * 4.4, -0.9], [s * 4.1, -1.7], [s * 1.2, -2]]);
+    const hand = part(arm.joint, s * 4.4, 0, 0);
+    flat(hand, grey, [[0, 0.95], [s * 2.4, 0.2], [s * 2.5, -1.2], [0, -0.9]]);
+    flat(hand, black, [[s * 2.4, 0.2], [s * 5.1, -1.5], [s * 2.6, -1.3], [s * 2.5, -1.2]]);
+    flat(hand, white, [[s * 3.1, -0.5], [s * 3.6, -0.6], [s * 3.5, -1], [s * 3.05, -0.95]], 0.17);
+    flat(hand, white, [[s * 3.9, -0.8], [s * 4.3, -0.95], [s * 4.1, -1.25], [s * 3.8, -1.15]], 0.17);
+    return { arm, hand, side: s };
+  });
+  // Loose feathers, each a thin white leaf, shrunk to a speck till one is shed.
+  const loose = Array.from({ length: 7 }, () => {
+    const f = part(top, 0, ROOT, 0);
+    f.shape(white, [[0, 0, 0.9], [0.22, 0.04, 0], [-0.22, 0.04, 0], [0, 0, -0.9], [0, 0.08, 0]]);
+    f.joint.scale.setScalar(0.001);
+    return f;
+  });
+  const puff = { joints: loose, life: 1 };
+  hidePuff(puff);
+  // What it keeps from one frame to the next: when its last peck and its last hurt began, its speed of flight.
+  const was = { strike: 0, peckAt: -9, hurtN: -1, hurtAt: -9, t: 0, move: 0 };
   const animate = (a: Anim) => {
+    const dt = Math.max(0, Math.min(0.1, a.t - was.t));
+    was.t = a.t;
+    // How fast it is going: smoothed, the stride swinging either way.
+    was.move += (Math.min(1, Math.abs(a.swing) * 1.6) - was.move) * Math.min(1, dt * 8);
+    const move = was.move;
+    if (a.strike >= 0.55 && was.strike < 0.3 && !a.act) was.peckAt = a.t;
+    was.strike = a.strike;
+    if (a.act?.kind === "hit" && a.act.n !== was.hurtN) [was.hurtN, was.hurtAt] = [a.act.n, a.t];
+    const hurt = a.t - was.hurtAt;
+    // Feathers drift on after a blow, however it is tumbling.
+    if (hurt >= 0 && hurt < puff.life && !a.lying) puffFeathers(puff, hurt, was.hurtN, 0, ROOT + 1, 0);
+    else hidePuff(puff);
     if (a.lying) {
-      top.rotation.set(0, 0, HALF_PI);
-      top.position.set(-8, -4, 0);
-      wings.forEach((p, i) => p.joint.rotation.set(0, 0, (i ? -1 : 1) * 0.15));
+      // Flopped onto the ground, one wing flung out further than the other, the head to one side, legs stuck out.
+      top.rotation.set(0.1, 0, 0.18);
+      top.position.set(0, -ROOT + 1.5, 0);
+      wings.forEach((w) => {
+        w.arm.joint.rotation.set(0, w.side * -0.35, w.side * -0.1);
+        w.hand.joint.rotation.set(0, w.side * -0.2, w.side * (w.side < 0 ? -0.35 : 0.05));
+      });
+      head.joint.rotation.set(0.3, 0.5, 0.7);
+      tail.joint.rotation.set(0.2, 0, 0);
+      legs.forEach((l, i) => l.joint.rotation.set(1 - i * 0.4, 0, (i ? 1 : -1) * 0.3));
       return;
     }
-    // A glide on the wind, rising and dipping, with a few slow beats each time round; its beak down to peck.
-    const beat = Math.max(0, Math.sin(a.t * 1.3)) ** 3;
-    const flap = Math.sin(a.t * 9) * 0.55 * beat + 0.12;
-    top.rotation.set(a.strike * 0.6, 0, Math.sin(a.t * 0.9) * 0.08);
-    top.position.set(0, Math.sin(a.t * 1.6) * 0.7, a.strike * 2);
-    wings.forEach((p, i) => p.joint.rotation.set(0, 0, (i ? 1 : -1) * flap));
+    // Idle: a hover with beats between glides, a bob on the air; moving, a fast flap and glide.
+    const glide = move > 0.1 ? (Math.sin(a.t * 3) > 0.5 ? 0.85 : 0) : Math.sin(a.t * 0.9) > 0.35 ? 0.9 : 0;
+    const rate = 9 + move * 7;
+    const bob = Math.sin(a.t * 2.3) * 0.55;
+    let lift = 0;
+    let pitch = move * 0.18;
+    let ahead = 0;
+    let roll = Math.sin(a.t * 0.8) * 0.07;
+    let spread = 0;
+    let sweep = 0;
+    let neck = 0;
+    let flapDepth = 0.55 + move * 0.25;
+    let hold = 0.1;
+    // A peck: up on the first beats, a sharp dive and a jab of the beak, then back up and away, wings flared.
+    const peck = a.t - was.peckAt;
+    if (peck >= 0 && peck < 0.8) {
+      lift = along([[0, 0], [0.2, 2.8], [0.3, 2.4], [0.4, -1.3], [0.5, -1], [0.8, 0]], peck);
+      pitch = along([[0, 0], [0.2, -0.45], [0.3, -0.35], [0.4, 1.0], [0.5, 0.6], [0.8, 0]], peck);
+      ahead = along([[0, 0], [0.22, -1], [0.4, 4.8], [0.5, 3.4], [0.8, 0]], peck);
+      neck = along([[0, 0], [0.22, -0.4], [0.38, 0.9], [0.5, 0.4], [0.8, 0]], peck);
+      sweep = along([[0, 0], [0.3, 0], [0.4, 0.6], [0.55, 0], [0.8, 0]], peck);
+      spread = along([[0, 0], [0.2, 1], [0.34, 0.2], [0.5, 1], [0.8, 0]], peck);
+      flapDepth = 0.55 + spread * 0.4;
+      hold = 0.1 + spread * 0.35;
+    }
+    // A hurt: rolled over and thrown back, flapping wildly, a drop and a catch.
+    if (hurt >= 0 && hurt < 0.6) {
+      const k = hurt / 0.6;
+      roll = along([[0, 0], [0.15, 0.9], [0.4, -0.8], [0.7, 0.35], [1, 0]], k) * (was.hurtN % 2 ? 1 : -1);
+      pitch = along([[0, 0], [0.12, -0.7], [0.5, 0.3], [1, 0]], k);
+      lift = along([[0, 0], [0.2, 0.8], [0.5, -1.6], [1, 0]], k);
+      ahead = along([[0, 0], [0.15, -2], [1, 0]], k);
+      flapDepth = 0.9;
+      hold = 0.5;
+    }
+    top.rotation.set(pitch, 0, roll);
+    top.position.set(0, bob + lift, ahead);
+    beatWings(wings, { t: a.t, rate: hurt >= 0 && hurt < 0.6 ? 20 : peck >= 0 && peck < 0.8 ? 14 : rate, depth: flapDepth, hold: hold + (glide ? 0.05 : 0), glide: hurt >= 0 && hurt < 0.6 ? 0 : glide, whip: 0.7, sweep, fold: sweep * 0.8 });
+    // The head cocks first one way and then the other, quick and a little too sure of itself; low and still when it dives.
+    const cock = Math.sin(a.t * 1.7) * 0.55 + Math.sin(a.t * 4.1) * 0.08;
+    head.joint.rotation.set(neck - pitch * 0.5, Math.sin(a.t * 0.9 + 1) * 0.35 * (1 - move), cock * (1 - Math.abs(neck)) * 0.6);
+    tail.joint.rotation.set(-pitch * 0.4 + Math.sin(a.t * rate * 0.5) * 0.08, Math.sin(a.t * 1.3) * 0.1, 0);
+    legs.forEach((l, i) => l.joint.rotation.set(0.15 + move * 0.9 + Math.abs(neck) * 0.7 + Math.sin(a.t * 2 + i) * 0.05, 0, 0));
   };
-  return { parts, animate, clean: true };
+  return { parts, animate, clean: true, hurts: true };
 }
 
 /** A cave slime: a green blob with a shine on it, two dark eyes, and a drip. Dead, it melts into a puddle (MELT). */
@@ -13300,7 +13399,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
     const want = p.walking ? Math.sin(p.stride * 3.6) : 0;
     swing += (want - swing) * Math.min(1, dt * 20);
     const rowing = p.rowing !== undefined && !!rig.hands && !p.lying;
-    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind)) || (rig.tentacle && TENTACLE_ACTS.has(action.kind)) || (rig.snaps && action.kind === "snap")) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands, holding: p.lying ? null : holding, aim: p.lying ? null : aimed, down: dim, fell: p.time - fellAt };
+    const anim: Anim = { t: p.time, swing, breath: Math.sin(p.time * 2.2 + beat), strike: Math.min(1, Math.abs(p.lean) * 2), act: action && (rig.acts || (rig.claws && CLAW_ACTS.has(action.kind)) || (rig.howls && action.kind === "howl") || (rig.breathes && action.kind === "breathe") || (rig.flares && action.kind === "flare") || (rig.dives && action.kind === "dive") || (rig.hurts && action.kind === "hit") || (rig.spectral && SPECTRAL_ACTS.has(action.kind)) || (rig.oozes && OOZE_ACTS.has(action.kind)) || (rig.spins && SPIN_ACTS.has(action.kind)) || (rig.tentacle && TENTACLE_ACTS.has(action.kind)) || (rig.snaps && action.kind === "snap")) ? { kind: action.kind, t: action.kind === "cast" ? since / pace : since, n: action.n, air: action.air } : null, scale: 1 / scaler.scale.x, lying: p.lying, sitting: rowing ? 1 : typeof p.sitting === "number" ? Math.max(0, Math.min(1, p.sitting)) : p.sitting ? 1 : 0, floor: rowing || p.lying ? 0 : Math.max(0, Math.min(1, p.floor ?? 0)), oars: rowing ? Math.max(0, Math.min(1, p.rowing!)) : -1, getUp: null, afloat: !!p.afloat, grip: !!p.grip && !p.lying && !!rig.hands, holding: p.lying ? null : holding, aim: p.lying ? null : aimed, down: dim, fell: p.time - fellAt };
     // A rig with no animations of its own is leant into a blow, and a little into a hit, easing off as it always has.
     if (action && !rig.acts && !anim.act) anim.strike = Math.max(anim.strike, Math.min(1, (action.kind === "hit" ? 0.5 : 1.8) * Math.exp(-8 * since)));
     if (sling) stow(sling, p.walking, Math.max(anim.strike, anim.act && anim.act.kind !== "hit" ? 1 : 0), dt);
