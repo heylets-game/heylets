@@ -1273,6 +1273,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (moveDef && user && movers.current) {
           const results = resultsOf(events, i, ev.what, CAUSES);
           const call = effectOf(tacticOf(ev.what), "callAlly")?.call;
+          // A lasting image it leaves (Siren's Call's siren) is kept out of sight until the move hands over to it (MoveDef laysImage).
+          const holdAt = moveDef.laysImage && ev.at ? ev.at : null;
+          if (holdAt) layer.current?.holdImage(holdAt);
           const run = movers.current.prepare(
             moveDef,
             moveInputFor({
@@ -1290,6 +1293,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               summons: summonsFrom(events, i, ev.id, CAUSES, (id, nth) => next.units.find((u) => u.id === id)?.kind ?? (call ? SUMMON_CALLS[call][nth] : undefined)),
               shield: (uid) => shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0,
               holds: (id, kind) => !!shownNow.current?.units.find((u) => u.id === id && u.hp > 0)?.conditions.some((c) => c.kind === kind),
+              ...(holdAt ? { revealImage: () => layer.current?.revealImage(holdAt) } : {}),
             }),
           );
           use.move = { def: moveDef, run };

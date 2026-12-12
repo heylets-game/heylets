@@ -202,6 +202,11 @@ export interface Weather {
   side: Side;
   /** A weather that drifts (WeatherRule `drifts`: a Hurricane): the way it goes, one hex's step, straight away from where its maker stood as they made it. */
   heading?: HexPos;
+  /**
+   * An image that has a front (a siren): the point it faces, in hex coordinates (q and r may be fractions: the middle of
+   * several hexes). Kept with the weather so the picture faces the same way for everyone and after a reload. None: it faces the default way.
+   */
+  toward?: HexPos;
   /** Rain, coral and snow: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
   touched: Record<string, number>;
   /** A weather one of its side claims (WeatherRule `claim`: Destiny): how far each of them was from it, in hexes, as it was made. */

@@ -153,9 +153,10 @@ const turnOf = (state: ZoneState, unit: Unit) => (state.encounter && inFight(sta
  * growth it carries (a rain's heal, grown as that ability's `heal` grows for its maker; a coral's cuts, as its `damage` does).
  * `at`: the hex it was aimed at, its middle: one that drifts goes straight away from its maker through it.
  */
-export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string, at?: HexPos): void {
+export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string, at?: HexPos, toward?: HexPos): void {
   const state = ctx.state;
   const w: Weather = { kind, hexes, rounds: WEATHER[kind].rounds, fresh: true, by: by.id, side: by.side, touched: {} };
+  if (toward) w.toward = toward;
   // One its side claims (WeatherRule `claim`): how far each of them is from it now, in hexes.
   if (weatherRule(kind).claim) {
     w.far = {};
