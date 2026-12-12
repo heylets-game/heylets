@@ -9,6 +9,8 @@
 // names them in `fallback`: a real recording in `files` wins when there is one,
 // and a placeholder never beats them.
 
+import { lookRecipes } from "../render/conditions";
+import { moveRecipes as moveOnly } from "../render/moves";
 import type { AudioFile } from "./types";
 
 /** What a footstep lands on, as far as its sound goes. */
@@ -914,11 +916,15 @@ const TABLES = Object.keys(TABLE_LENGTH) as SynthTable[];
 const COMBATS = Object.keys(COMBAT_LENGTH) as SynthCombat[];
 const takesOf = (sound: SynthCombat) => (STINGS.has(sound) ? STING_TAKES : COMBAT_TAKES);
 
+/** Every move's and condition look's own sound recipes, by `<id>__<cue>` (the key after `synth/move/`). */
+const moveRecipes = { ...moveOnly, ...lookRecipes };
+
 /** What a key renders: a footstep, a combat sound, a table sound or a sound of the sea, and which take. */
-function parse(key: string): { kind: "step"; ground: SynthGround; take: number } | { kind: "combat"; sound: SynthCombat; take: number } | { kind: "table"; sound: SynthTable; take: number } | { kind: "sea"; sound: SynthSea; take: number } | null {
-  const m = /^synth\/(step|combat|table|sea)\/([a-z_]+)_(\d+)$/.exec(key);
+function parse(key: string): { kind: "step"; ground: SynthGround; take: number } | { kind: "combat"; sound: SynthCombat; take: number } | { kind: "table"; sound: SynthTable; take: number } | { kind: "sea"; sound: SynthSea; take: number } | { kind: "move"; cue: string; take: number } | null {
+  const m = /^synth\/(step|combat|table|sea|move)\/([a-z0-9_]+)_(\d+)$/.exec(key);
   if (!m) return null;
   const take = Number(m[3]);
+  if (m[1] === "move") return m[2] in moveRecipes ? { kind: "move", cue: m[2], take } : null;
   if (m[1] === "sea") return (SEAS as string[]).includes(m[2]) ? { kind: "sea", sound: m[2] as SynthSea, take } : null;
   if (m[1] === "table") return (TABLES as string[]).includes(m[2]) ? { kind: "table", sound: m[2] as SynthTable, take } : null;
   if (m[1] === "step" && (GROUNDS as string[]).includes(m[2])) return { kind: "step", ground: m[2] as SynthGround, take };
@@ -934,6 +940,8 @@ export function synthIndex(): Record<string, AudioFile> {
   for (const g of GROUNDS) for (let i = 1; i <= STEP_TAKES; i++) out[`synth/step/${g}_${i}`] = entry(STEP[g].decay + 0.12);
   for (const c of COMBATS) for (let i = 1; i <= takesOf(c); i++) out[`synth/combat/${c}_${i}`] = entry(COMBAT_LENGTH[c]);
   for (const t of TABLES) for (let i = 1; i <= TABLE_TAKES; i++) out[`synth/table/${t}_${i}`] = entry(TABLE_LENGTH[t]);
+  // A move's own sounds, declared in its file (render/moves/<id>.ts).
+  for (const [cue, r] of Object.entries(moveRecipes)) for (let i = 1; i <= r.takes; i++) out[`synth/move/${cue}_${i}`] = entry(r.length);
   return out;
 }
 
@@ -943,7 +951,7 @@ export async function renderSynth(key: string): Promise<AudioBuffer | null> {
   if (!what) return null;
   const Offline = globalThis.OfflineAudioContext ?? (globalThis as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
   if (!Offline) return null;
-  const seconds = what.kind === "step" ? STEP[what.ground].decay + 0.12 : what.kind === "table" ? TABLE_LENGTH[what.sound] : what.kind === "sea" ? SEA_LENGTH[what.sound] : COMBAT_LENGTH[what.sound];
+  const seconds = what.kind === "move" ? moveRecipes[what.cue].length : what.kind === "step" ? STEP[what.ground].decay + 0.12 : what.kind === "table" ? TABLE_LENGTH[what.sound] : what.kind === "sea" ? SEA_LENGTH[what.sound] : COMBAT_LENGTH[what.sound];
   const ctx = new Offline(1, Math.ceil(seconds * SAMPLE_RATE), SAMPLE_RATE);
   // A quarter second of white noise, the stuff every scuff and swish is cut from; seeded, like everything in a take.
   const rnd = seeded(key);
@@ -953,7 +961,10 @@ export async function renderSynth(key: string): Promise<AudioBuffer | null> {
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = rnd() * 2 - 1;
   const r: Render = { ctx, out: ctx.destination, noise, rnd };
-  if (what.kind === "step") step(r, what.ground, what.take);
+  if (what.kind === "move") {
+    // The move's own recipe, drawn with the same two tools as every built-in sound.
+    moveRecipes[what.cue].render({ noise: (at, o) => noiseAt(r, at, o), tone: (at, o) => toneAt(r, at, o), rnd: r.rnd, wobble: (spread) => wobble(r, spread) }, what.take);
+  } else if (what.kind === "step") step(r, what.ground, what.take);
   else if (what.kind === "table") table(r, what.sound);
   else if (what.kind === "sea") seaShot(r, what.sound as Exclude<SynthSea, "swell" | "surge">);
   else combat(r, what.sound);

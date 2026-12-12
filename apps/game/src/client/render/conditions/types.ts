@@ -1,0 +1,75 @@
+// What a condition look file (render/conditions/<condition kind>.ts) is given and what it gives back. See
+// ../moves/README.md for how to write one; this file is only the shapes. Like a move file, a look file imports
+// nothing of the renderer at run time (types only): it gets everything through `ctx`.
+
+import type * as THREE from "three";
+import type { LookSounds } from "../../audio/moveSounds";
+import type { Emitter, EmitterOptions, ParticleFx } from "../fx/particles";
+import type { SpellFx } from "../SpellFx";
+import type { WorldRenderer } from "../WorldRenderer";
+
+/** Everything a look is given for one unit carrying one condition. */
+export interface LookCtx {
+  /** The unit, and the condition's kind (the file's name). */
+  unitId: string;
+  kind: string;
+  /** The condition's colour in the game (CONDITION_INFO), a hex string. */
+  color: string;
+  /** How many stacks it has now (1 for a condition that does not stack): grow the look with this. */
+  stacks: number;
+  /** Turns it has left (0 for one that lasts until used up). */
+  rounds: number;
+
+  renderer: WorldRenderer;
+  fx: SpellFx;
+  particles: ParticleFx;
+
+  /**
+   * A group kept at the unit's feet every frame, however they move: walking, knocked back, leaping, falling, lying
+   * down. Add meshes to it in local coordinates (feet at 0,0,0, up is +y); it is hidden while the figure is not on the
+   * map, and taken out of the scene when the look ends.
+   */
+  group: THREE.Group;
+  /** Their feet now (null while they are not on the map). */
+  feet(): THREE.Vector3 | null;
+  /** The top of their head now. */
+  head(): THREE.Vector3 | null;
+  /** The middle of their body now. */
+  body(): THREE.Vector3 | null;
+  /** How tall they stand, in world units (their head above their feet; shorter as they lie down). */
+  height(): number;
+
+  /**
+   * Start a particle emitter that rides the figure (its `follow` is set to the unit's body unless you give one).
+   * It is stopped (what is alive finishes) when the look ends, and taken away at once if the unit dies or the fight ends.
+   */
+  emit(options: EmitterOptions): Emitter;
+  /** Run `fn(dt, age)` every frame while the look lasts (age in seconds since it began); it is dropped when the look ends. */
+  every(fn: (dt: number, age: number) => void): void;
+  /** Play one of the look's own sounds (a cue declared in its `sounds`) from the unit. */
+  sound(cue: string, o?: { gainDb?: number; delay?: number }): void;
+}
+
+/** What a look gives back once it has begun. */
+export interface LookHandle {
+  /** The condition's stacks or turns have changed: grow or shrink the look. Without it a change starts the look afresh. */
+  update?(stacks: number, rounds: number): void;
+  /** The condition has ended (or the unit died, or the fight ended): take down anything not made through `ctx`. */
+  stop?(): void;
+}
+
+export interface LookDef {
+  /** Other condition kinds this look also serves (the file's own name always is one). */
+  also?: readonly string[];
+  /** Begin the look on one unit. */
+  attach(ctx: LookCtx): LookHandle | void;
+}
+
+/** A look file's exports. */
+export interface LookModule {
+  look?: LookDef;
+  sounds?: LookSounds;
+}
+
+/** Declare a condition look (a typed identity: the file gets completion and a check). */
+export const defineLook = (look: LookDef): LookDef => look;

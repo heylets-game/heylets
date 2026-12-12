@@ -212,6 +212,14 @@ import { COMMON_ICON, ITEM_ICON, abilityIcon } from "./zone/actionIcons";
 import { BAR_SLOTS, assignSlot, barChoices, loadBar, moveSlot, saveBar } from "./zone/hotbar";
 import { believe, foreseeWalk, giveUp, settle, standing, type Ahead, type Settled } from "./zone/ahead";
 import { playback, type Playback } from "./zone/playback";
+import { ParticleFx } from "./render/fx/particles";
+import { MovePlayer, type MoveRun } from "./render/fx/movePlayer";
+import { ConditionLooks } from "./render/fx/lookFx";
+import { moveFor } from "./render/moves";
+import type { MoveDef } from "./render/moves/types";
+import { moveInputFor, resultsOf } from "./zone/moveInput";
+import { setFxDev, type FxDevHandle } from "./zone/fxDev";
+import { Strikes } from "./render/fx/strikes";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
 import { SandboxEnemy, SandboxTier, sandboxFoe, sandboxSlots } from "./zone/SandboxEnemy";
 import "./zone/zone.css";
@@ -646,6 +654,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const renderer = useRef<WorldRenderer | null>(null);
   const layer = useRef<TacticsLayer | null>(null);
   const spells = useRef<SpellFx | null>(null);
+  /** The particle system, the player of each ability's own move (render/moves), and the condition looks (render/conditions): all drawn beside the spells. */
+  const particles = useRef<ParticleFx | null>(null);
+  const movers = useRef<MovePlayer | null>(null);
+  const looks = useRef<ConditionLooks | null>(null);
   /** The map as the effects need it: the middle of a hex's top, `lift` above it. */
   const mapNow = useRef<ZoneViewState["map"] | null>(null);
   /** Your own hero's id, as the map last said: your lines of chat are marked as yours in the log. */
@@ -699,6 +711,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const voyageNow = useRef<VoyageHooks | null>(null);
   // The hex under the pointer as soon as the renderer says, before the state catches up: for spotSeen.
   const hoverNow = useRef<HexPos | null>(null);
+  /** The last hex the pointer was over: the dev toolbox's Animations tab plays at it (the pointer has left the map to press a button there). */
+  const lastHover = useRef<HexPos | null>(null);
   /**
    * Exactly where on the ground the pointer is (fractions of a hex, see RendererCallbacks.onHoverSpot), for an ability
    * whose shape turns with it (clusterHexes). Only taken when the hexes it would cover change, so it does not draw the
@@ -935,7 +949,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const draft: Picture = structuredClone(from);
     /** The thing last used, whose blows the hits and misses after it are. */
     /** `hopAt`: when the last bolt of a chain landed (performance.now), for the next to leap on from it. */
-    let use: { id: string; what: string; look: ReturnType<typeof fxFor>; last: THREE.Vector3 | null; wave?: Wave; hopAt?: number } | null = null;
+    let use: { id: string; what: string; look: ReturnType<typeof fxFor>; last: THREE.Vector3 | null; wave?: Wave; hopAt?: number; move?: { def: MoveDef; run: MoveRun } } | null = null;
+    /** Whether the events being shown come of an ability that has a move of its own (render/moves): what they do to its targets is shown together, as the move strikes them. */
+    let inMove = false;
     /** Run `go` when a wave rolling from `wave.from` reaches `to` (at once if there is no wave). */
     const whenReached = (wave: Wave | undefined, to: THREE.Vector3, go: () => void) => {
       if (!wave) return go();
@@ -1026,6 +1042,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     for (const [i, ev] of events.entries()) {
       // (A shove's driving them back is still the attack's doing: catching the edge after it is one of its saves.)
       if (CAUSES.has(ev.t) && ev.t !== "shoved") attacked = false;
+      if (CAUSES.has(ev.t) && ev.t !== "shoved") inMove = false;
       // What is not a far-off march waits for the marchers before it to finish their walks: nothing is cut short.
       if (!marching[i] && marchEnd > at) at = marchEnd;
       // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going.
@@ -1240,6 +1257,29 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         use = { id: ev.id, what: ev.what, look, last: from, wave };
         // What it covers, for the things that come up out of the ground or roll across it.
         const covered = user && ABILITIES[ev.what] ? abilityArea(asState({ ...next, units: draft.units }), user, ev.what, ev.at, ev.target, ev.lean, ev.hexes, ev.leans) : [];
+        // An ability with a move of its own (render/moves/<id>.ts) plays that in place of its usual look. Everything it
+        // does to its targets then waits on the move's own say of when each is struck (Strikes), and is shown together.
+        const moveDef = !foeMove && !thrown && !ev.tossed && ev.what !== "join" && !ev.what.startsWith("drink:") && user && ABILITIES[ev.what] && movers.current && renderer.current ? moveFor(ev.what) : undefined;
+        if (moveDef && user && movers.current) {
+          const results = resultsOf(events, i, ev.what, CAUSES);
+          const run = movers.current.prepare(
+            moveDef,
+            moveInputFor({
+              renderer: renderer.current!,
+              point,
+              ability: { id: ev.what, name: ev.name, color: look.color },
+              user,
+              units: draft.units,
+              results,
+              covered,
+              aimed: ev.at ?? null,
+              picked: ev.hexes ?? (ev.at ? [ev.at] : []),
+              holds: (id, kind) => !!shownNow.current?.units.find((u) => u.id === id && u.hp > 0)?.conditions.some((c) => c.kind === kind),
+            }),
+          );
+          use.move = { def: moveDef, run };
+          inMove = true;
+        }
         // Whoever stands where it lands has got there before it is shown (see arrive).
         const aimed = ev.at ? [...covered, ev.at] : covered;
         arrive(draft.units.filter((u) => u.hp > 0 && aimed.some((p) => p.q === u.pos.q && p.r === u.pos.r)).map((u) => u.id));
@@ -1327,6 +1367,24 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             return;
           }
           if (ev.what.startsWith("drink:")) return fxs.motes(point(user.pos, 0.3), "#7dff9a");
+          // An ability with a move of its own: the caster's gesture, then the move. The clock waits (landing) for the
+          // first target the move strikes; each hit, miss and heal after waits for its own target's strike (see hit).
+          const mv = use?.id === ev.id && use.what === ev.what ? use.move : undefined;
+          if (mv) {
+            const strikes = mv.run.strikes;
+            // A blow is swung by hand as usual, and the move plays over it as it lands (see hit): nothing to start here.
+            if (mv.def.gesture === "blow") return;
+            const down = landing();
+            strikes.onFirst(() => down());
+            const start = () => mv.run.start();
+            const gesture = mv.def.gesture ?? "cast";
+            // Toward what it is aimed at, or the middle of what it covers, or whoever it reaches.
+            const toward = ev.at ? point(ev.at, 0.05) : covered[0] ? point(covered[0], 0.05) : (ev.target ? find(ev.target) : undefined) ? point(find(ev.target!)!.pos, 0.05) : from;
+            if (!view || gesture === "none") start();
+            else if (gesture === "burst") view.burst(ev.id, ev.name, mv.def.magic ?? false, thenOn(start));
+            else cast(ev.id, ev.name, toward.x, toward.z, start);
+            return;
+          }
           // A star brought down on one target falls on where they stand.
           const struck = look.kind === "meteor" && !ev.at && ev.target ? find(ev.target)?.pos : undefined;
           const aim = ev.at ? point(ev.at, 0.05) : struck ? point(struck, 0.05) : null;
@@ -1702,7 +1760,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // A knock into a wall (`shove`, whoever pushed) and a hero's Shove gone wide are not swung; an enemy's Shove gone
         // wide is (its id is the hero action's: an enemy only misses with "shove" when it is its own Shove).
         const knocked = ev.what === "shove" && (hit || actor?.side !== "enemy");
-        const kind = barbed ? "barbs" : passive ? "ground" : own === "blow" ? "melee" : !ev.actor || ev.actor === ev.target || ev.what.startsWith("throw:") || knocked || ev.what === "fall" ? "none" : (mine?.look.kind ?? "melee");
+        const kind = barbed ? "barbs" : passive ? "ground" : own === "blow" ? "melee" : !ev.actor || ev.actor === ev.target || ev.what.startsWith("throw:") || knocked || ev.what === "fall" ? "none" : mine?.move && ev.what === mine.what ? (mine.move.def.gesture === "blow" ? "melee" : "move") : (mine?.look.kind ?? "melee");
         // The log's line for it: the roll that decided it (if it has a card), then what it did.
         const logged = () => {
           if (card) logAdd({ k: "roll", who: name(card.id), side: sideOf(card.id), roll: card, ...(card.target ? { target: name(card.target) } : {}) });
@@ -1738,6 +1796,11 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             const flourish = mine ? FLOURISH[mine.what] : undefined;
             const landedBlow = () => {
               mark();
+              // A move played over the blow (gesture "blow") begins as it lands; the blow was its strike.
+              if (mine?.move && ev.what === mine.what) {
+                mine.move.run.strikes.strikeAll();
+                mine.move.run.start();
+              }
               if (!fxs || !flourish) return;
               if (flourish === "shield" && actor) fxs.ward(point(actor.pos, 0.3), mine!.look.color);
               else if (through && flourish === "sparks" && to) fxs.sparks(to);
@@ -1752,6 +1815,15 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
             };
             if (!view) return mark();
             return view.blow(ev.actor!, ev.target, what, { crit: hit && ev.crit, landed: hit, onImpact: landedBlow, color: mine && ABILITIES[mine.what] ? mine.look.color : undefined, how });
+          }
+          if (kind === "move" && mine?.move) {
+            // The move strikes each target on its own say (all together, for an area): the flinch, the number over their
+            // head, the log's line and the sound come as it does. The clock is held (release) till then.
+            mine.move.run.strikes.when(ev.target, () => {
+              view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
+              mark();
+            });
+            return;
           }
           if (fxs && from && to && barbed) {
             fxs.barbs(from, to, barbed, () => {
@@ -1916,14 +1988,26 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (u) u.hp = Math.min(u.maxHp, u.hp + ev.amount);
         later(() => {
           logAdd({ k: "heal", ...(ev.actor ? { actor: name(ev.actor) } : {}), target: name(ev.target), what: blowName(ev.what.replace(/^(drink|throw):/, "")), amount: ev.amount, ...(ev.dice ? { dice: ev.dice } : {}), ...(ev.regen ? { regen: true as const } : {}) });
-          sounds.heal(blowName(ev.what), view?.whereIs(ev.target));
           const healed = find(ev.target);
+          const heard = () => sounds.heal(blowName(ev.what), view?.whereIs(ev.target));
           // A wave of healing heals each as it reaches them.
           const go = () => {
             if (healed) spells.current?.motes(point(healed.pos, 0.3), use?.look.kind === "bless" || use?.look.kind === "way" || use?.look.kind === "starfire" || use?.look.kind === "splash" ? use.look.color : "#7dff9a", !!use?.look.notes);
             view?.glint(ev.target, "#7dff9a");
             view?.floatOver(ev.target, `+${ev.amount}`, "#7dff9a");
           };
+          const mv = use?.move && use.id === ev.actor && use.what === ev.what ? use.move : undefined;
+          if (mv) {
+            // Healed as the move reaches them (all together, for an area).
+            const release = play.hold();
+            mv.run.strikes.when(ev.target, () => {
+              heard();
+              go();
+              release();
+            });
+            return;
+          }
+          heard();
           if (use?.wave && healed) whenReached(use.wave, point(healed.pos), go);
           else go();
         });
@@ -2101,6 +2185,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         later(() => {
           // The fight's UI goes now, as the end is shown (heldFight).
           setHeldFight(null);
+          // Whatever a move left lasting (a ring that stayed while a condition did) and every condition's look is over with it.
+          movers.current?.endLasting();
+          looks.current?.clear();
           // Nobody's turn is followed now (following your own hero, if it is on, takes over).
           view?.watch(null);
           // Getting away was heard as it happened: no stinger for a fight nobody won.
@@ -2282,6 +2369,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         framed?.();
       });
       let wait = dwell(ev, many[i], events[i + 1], ev.t === "roll" && carried.has(ev.roll));
+      // What a move does to everyone it reaches is shown at once, not a beat apart: each waits on its own strike (hit, heal).
+      if (inMove && many[i] && ev.t !== "used") wait = 0;
       // An enemy's move of its own that brings something only seen once it lands (SignatureMove `holds`) is waited out.
       if (ev.t === "used") {
         const by = draft.units.find((u) => u.id === ev.id);
@@ -2395,6 +2484,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (carried !== "null") void refresh();
   }, [carried]);
   const fighting = !!act && !!enc?.order.includes(act.id);
+  // Each condition's look (render/conditions) on whoever carries it in the picture on screen, for as long as the fight lasts.
+  useEffect(() => {
+    looks.current?.sync(!fighting || !picture ? [] : picture.units.map((u) => ({ id: u.id, alive: u.hp > 0 && !u.down, conditions: shownConditions(u).map((c) => ({ kind: c.kind, stacks: countOf(c) ?? 1, rounds: turnsOf(c) })) })));
+  }, [picture, fighting]);
   // The rest of the group who walk with the one being played: only out of a fight, and only those up and out of one.
   const followers = !act || fighting ? [] : mine.filter((u) => u.id !== act.id && group.includes(u.id) && !u.down && !enc?.order.includes(u.id));
   /** A roster click: plain plays that one alone, shift adds them to the group, alt (Option on a Mac) takes them out of it. */
@@ -2473,6 +2566,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         onHexClick: (pos, _place, unit) => click.current(pos, unit),
         onHover: (p) => {
           hoverNow.current = p;
+          if (p) lastHover.current = p;
           setHover(p);
         },
         onHoverSpot: (at) => spotSeen.current(at),
@@ -2486,7 +2580,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     setRail({ rail: view.rail, pinned: view.pinned });
     layer.current = new TacticsLayer(view);
     spells.current = new SpellFx(view);
+    particles.current = new ParticleFx(view);
+    movers.current = new MovePlayer(view, spells.current, particles.current);
+    looks.current = new ConditionLooks(view, spells.current, particles.current, (kind) => CONDITION_INFO[kind as keyof typeof CONDITION_INFO]?.color ?? "#ffffff");
     return () => {
+      looks.current?.dispose();
+      looks.current = null;
+      movers.current?.dispose();
+      movers.current = null;
+      particles.current?.dispose();
+      particles.current = null;
       layer.current?.dispose();
       layer.current = null;
       spells.current?.dispose();
@@ -2530,6 +2633,86 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   useEffect(() => {
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__gqZone = { state: zone.state, believed: state, ahead, send, layer: layer.current, view: renderer.current, fx: spells.current, click: (pos: HexPos) => click.current(pos) };
   }, [zone.state, state, ahead, send]);
+
+  // The dev toolbox's Animations tab (zone/fxDev.ts): every ability's move and every condition's look, played on request
+  // from your hero at the last hex hovered. Purely visual: nothing goes to the server and no rule is touched.
+  const devFx = useRef<FxDevHandle | null>(null);
+  devFx.current = {
+    aim: () => {
+      const at = lastHover.current;
+      return `${act ? act.name : "no hero of yours on the map"}, ${at ? `hex ${at.q},${at.r}` : "no hex hovered yet (move the pointer over the map)"}`;
+    },
+    playMove: (id) => {
+      const view = renderer.current;
+      const mover = movers.current;
+      const def = moveFor(id);
+      if (!view || !mover || !def) return "Nothing to play it on.";
+      if (!state || !act) return "No hero of yours on the map.";
+      const z = asState(state);
+      const user = z.units.find((u) => u.id === act.id) ?? act;
+      const at = lastHover.current ?? undefined;
+      let covered: HexPos[];
+      try {
+        covered = abilityArea(z, user, id, at, undefined, undefined, at ? [at] : [], at ? [null] : []);
+      } catch {
+        covered = at ? [at] : [];
+      }
+      const ability = ABILITIES[id];
+      const wanted = (u: { side: string }) => (ability?.heal ? u.side === user.side : u.side !== user.side);
+      const reached = z.units.filter((u) => u.hp > 0 && u.id !== user.id && wanted(u) && [...covered, ...(at ? [at] : [])].some((p) => p.q === u.pos.q && p.r === u.pos.r));
+      const results = new Map(reached.map((u) => [u.id, { outcome: ability?.heal ? ("healed" as const) : ("hit" as const), crit: false, damage: 0, healed: 0 }]));
+      const name = ability?.name ?? id;
+      const run = mover.prepare(
+        def,
+        moveInputFor({
+          renderer: view,
+          point,
+          ability: { id, name, color: fxFor(id, false).color },
+          user,
+          units: reached,
+          results,
+          covered,
+          aimed: at ?? null,
+          picked: at ? [at] : [],
+          holds: (uid, kind) => !!shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.some((c) => c.kind === kind),
+          strikes: new Strikes(),
+        }),
+      );
+      // What the playback does as each target is struck, so the timing can be judged: the flinch and the sound of landing.
+      for (const u of reached) run.strikes.when(u.id, () => (ability?.heal ? view.glint(u.id, "#7dff9a") : view.landed(u.id, name, true, false, user.id)));
+      const toward = point(at ?? user.pos, 0.05);
+      const start = () => run.start();
+      const gesture = def.gesture ?? "cast";
+      if (gesture === "none") start();
+      else if (gesture === "burst") view.burst(user.id, name, def.magic ?? false, start);
+      else if (gesture === "blow" && reached[0]) view.blow(user.id, reached[0].id, name, { landed: true, onImpact: () => (run.strikes.strikeAll(), start()) });
+      else if (gesture === "blow") start();
+      else view.cast(user.id, name, toward.x, toward.z, start);
+      return `${name}: played from ${user.name}${at ? ` at hex ${at.q},${at.r}` : ""}, covering ${covered.length} hex${covered.length === 1 ? "" : "es"} and ${reached.length} ${reached.length === 1 ? "unit" : "units"}.`;
+    },
+    applyLook: (kind, stacks) => {
+      const at = lastHover.current;
+      const on = (state ? asState(state).units.find((u) => u.hp > 0 && at && u.pos.q === at.q && u.pos.r === at.r) : undefined) ?? act;
+      if (!on || !looks.current) return "No unit to put it on.";
+      looks.current.force(on.id, kind, Math.max(1, stacks));
+      return `${CONDITION_INFO[kind as keyof typeof CONDITION_INFO]?.name ?? kind}: on ${on.name}, ×${Math.max(1, stacks)}.`;
+    },
+    removeLook: (kind) => {
+      const at = lastHover.current;
+      const on = (state ? asState(state).units.find((u) => u.hp > 0 && at && u.pos.q === at.q && u.pos.r === at.r) : undefined) ?? act;
+      if (!on || !looks.current) return "No unit to take it off.";
+      looks.current.remove(on.id, kind);
+      return `${kind}: taken off ${on.name}.`;
+    },
+    clearLooks: () => {
+      looks.current?.clearForced();
+      return "Every look put on by hand is taken off.";
+    },
+  };
+  useEffect(() => {
+    setFxDev({ aim: () => devFx.current!.aim(), playMove: (id) => devFx.current!.playMove(id), applyLook: (k, n) => devFx.current!.applyLook(k, n), removeLook: (k) => devFx.current!.removeLook(k), clearLooks: () => devFx.current!.clearLooks() });
+    return () => setFxDev(null);
+  }, []);
 
   const picking = !!pick || !!dev.tool;
   const reach = useMemo(() => {

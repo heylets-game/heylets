@@ -12,6 +12,8 @@
 // never catches "sfx/combat/heal_fail_01", which belongs to another sound. `*` matches anything but a slash.
 
 import { ABILITIES, ENEMIES, ENEMY_ABILITIES, type EffectKind } from "@heylets/world";
+import { lookEvents } from "../render/conditions";
+import { moveEvents } from "../render/moves";
 import { slug } from "./select";
 import type { AudioManifest, Follow, MusicByHour, SoundEvent } from "./types";
 
@@ -246,6 +248,13 @@ export const AUDIO: AudioManifest = {
     "stinger.boss": { files: "music/stingers/boss", fallback: built("boss"), group: "music", cooldown: 2 },
     "stinger.victory": { files: "music/stingers/victory", fallback: built("victory"), group: "music" },
     "stinger.defeat": { files: "music/stingers/defeat", fallback: built("defeat"), group: "music" },
+
+    // ----- what each ability's move sounds like -----
+    // Declared in the move's own file (render/moves/<id>.ts), gathered by render/moves/index.ts. Last, so a move's own
+    // sound beats a shared one above it.
+    ...moveEvents,
+    // And what each condition's look declares (render/conditions/<kind>.ts): the tell as it is put on, and its own cues.
+    ...lookEvents,
   },
 
   // Loops that play from where things are on the map: quieter, duller and off to one side as you

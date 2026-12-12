@@ -1,0 +1,193 @@
+// Keeps each condition's look (render/conditions) on the units that carry it. The fight's view calls `sync` with
+// what the picture on screen shows (who has which condition, with how many stacks), and this starts a look when a
+// unit gains a condition, tells it when its stacks change, and stops it when the condition ends, the unit dies or
+// the fight is over. A look rides its figure by itself: a group kept at the unit's feet every frame.
+
+import * as THREE from "three";
+import { audio } from "../../audio/engine";
+import { hasLookCue, lookFor } from "../conditions";
+import type { LookCtx, LookHandle } from "../conditions/types";
+import type { SpellFx } from "../SpellFx";
+import type { WorldRenderer } from "../WorldRenderer";
+import type { Emitter, EmitterOptions, ParticleFx } from "./particles";
+
+/** One unit as the picture shows it. */
+export interface LookUnit {
+  id: string;
+  /** Alive and on the map: a dead one carries no looks. */
+  alive: boolean;
+  conditions: readonly { kind: string; stacks: number; rounds: number }[];
+}
+
+interface Live {
+  unit: string;
+  kind: string;
+  stacks: number;
+  rounds: number;
+  group: THREE.Group;
+  handle: LookHandle | void;
+  emitters: Emitter[];
+  frames: ((dt: number, age: number) => void)[];
+  age: number;
+}
+
+export class ConditionLooks {
+  private lives = new Map<string, Live>();
+  /** Looks put on by hand (the dev toolbox): the picture does not take them off. */
+  private forced = new Set<string>();
+  private group = new THREE.Group();
+  private stopTicker: () => void;
+
+  constructor(
+    private renderer: WorldRenderer,
+    private fx: SpellFx,
+    private particles: ParticleFx,
+    /** The condition's colour in the game. */
+    private colorOf: (kind: string) => string,
+  ) {
+    renderer.addObject(this.group);
+    this.stopTicker = renderer.addTicker((dt) => {
+      if (this.lives.size === 0) return;
+      const step = Math.min(dt, 0.05);
+      for (const live of this.lives.values()) {
+        live.age += step;
+        const feet = renderer.unitFeet(live.unit);
+        live.group.visible = !!feet;
+        if (feet) live.group.position.copy(feet);
+        for (const fn of live.frames) this.guard(() => fn(step, live.age));
+      }
+    });
+  }
+
+  private guard<T>(fn: () => T): T | undefined {
+    try {
+      return fn();
+    } catch (e) {
+      console.error("[conditions]", e);
+      return undefined;
+    }
+  }
+
+  /** The kinds of condition that have a look and are being shown now, on whom (for the dev panel). */
+  get shown(): { unit: string; kind: string }[] {
+    return [...this.lives.values()].map((l) => ({ unit: l.unit, kind: l.kind }));
+  }
+
+  /** Make the looks match what the picture shows. */
+  sync(units: readonly LookUnit[]) {
+    const wanted = new Map<string, { unit: LookUnit; kind: string; stacks: number; rounds: number }>();
+    for (const unit of units) {
+      if (!unit.alive) continue;
+      for (const c of unit.conditions) if (lookFor(c.kind)) wanted.set(`${unit.id}|${c.kind}`, { unit, kind: c.kind, stacks: c.stacks, rounds: c.rounds });
+    }
+    for (const [key, live] of [...this.lives]) if (!wanted.has(key) && !this.forced.has(key)) this.end(key, live);
+    for (const [key, want] of wanted) {
+      const live = this.lives.get(key);
+      if (!live) this.begin(key, want.unit.id, want.kind, want.stacks, want.rounds);
+      else if (this.forced.has(key)) continue;
+      else if (live.stacks !== want.stacks || live.rounds !== want.rounds) this.change(key, live, want.stacks, want.rounds);
+    }
+  }
+
+  /** Put a look on a unit whatever the picture says (the dev panel's way in). It lasts until `remove` or the next `sync` that does not show it. */
+  force(unit: string, kind: string, stacks = 1, rounds = 0) {
+    const key = `${unit}|${kind}`;
+    const live = this.lives.get(key);
+    if (live) this.change(key, live, stacks, rounds);
+    else if (lookFor(kind)) this.begin(key, unit, kind, stacks, rounds);
+    if (this.lives.has(key)) this.forced.add(key);
+  }
+
+  /** Take one look off a unit. */
+  remove(unit: string, kind: string) {
+    const key = `${unit}|${kind}`;
+    const live = this.lives.get(key);
+    if (live) this.end(key, live);
+  }
+
+  private begin(key: string, unit: string, kind: string, stacks: number, rounds: number) {
+    const def = lookFor(kind);
+    if (!def) return;
+    const { renderer } = this;
+    const group = new THREE.Group();
+    this.group.add(group);
+    const live: Live = { unit, kind, stacks, rounds, group, handle: undefined, emitters: [], frames: [], age: 0 };
+    this.lives.set(key, live);
+    const feet = () => renderer.unitFeet(unit);
+    const head = () => renderer.unitHead(unit);
+    const body = () => {
+      const f = feet();
+      const h = head();
+      return f && h ? f.lerp(h, 0.5) : null;
+    };
+    const ctx: LookCtx = {
+      unitId: unit,
+      kind,
+      color: this.colorOf(kind),
+      stacks,
+      rounds,
+      renderer,
+      fx: this.fx,
+      particles: this.particles,
+      group,
+      feet,
+      head,
+      body,
+      height: () => {
+        const f = feet();
+        const h = head();
+        return f && h ? Math.max(0.3, h.y - f.y) : 1.4;
+      },
+      emit: (options: EmitterOptions) => {
+        const e = this.particles.emit({ follow: body, ...options });
+        live.emitters.push(e);
+        return e;
+      },
+      every: (fn) => live.frames.push(fn),
+      sound: (cue, o) => {
+        if (import.meta.env.DEV && !hasLookCue(kind, cue)) console.warn(`[conditions] ${kind} plays "${cue}" but declares no such cue in its sounds`);
+        const f = feet();
+        audio.play([`look.${kind}.${cue}`], { at: f ? { x: f.x, z: f.z } : undefined, ...o });
+      },
+    };
+    live.handle = this.guard(() => def.attach(ctx));
+  }
+
+  private change(key: string, live: Live, stacks: number, rounds: number) {
+    const handle = live.handle;
+    live.stacks = stacks;
+    live.rounds = rounds;
+    if (handle && handle.update) return void this.guard(() => handle.update!(stacks, rounds));
+    // No way to change in place: begun again.
+    this.end(key, live);
+    this.begin(key, live.unit, live.kind, stacks, rounds);
+  }
+
+  private end(key: string, live: Live, now = false) {
+    this.lives.delete(key);
+    this.forced.delete(key);
+    for (const e of live.emitters) now ? e.dispose() : e.stop();
+    this.guard(() => live.handle?.stop?.());
+    this.group.remove(live.group);
+    live.group.clear();
+  }
+
+  /** Take every look put on by hand away. */
+  clearForced() {
+    for (const key of [...this.forced]) {
+      const live = this.lives.get(key);
+      if (live) this.end(key, live);
+    }
+  }
+
+  /** Take every look away at once (a fight over, a view left). */
+  clear() {
+    for (const [key, live] of [...this.lives]) this.end(key, live, true);
+  }
+
+  dispose() {
+    this.stopTicker();
+    this.clear();
+    this.renderer.removeObject(this.group);
+  }
+}
