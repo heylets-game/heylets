@@ -51,8 +51,9 @@ Work through every "check in the browser" line in [combat.md](combat.md) and [ge
 
 These run against production data on the first release that holds them, and cannot be taken back.
 
-- **(owner)** Set every gear profile, and the starting clothes' `GARB_PROFILES` in `gear.ts`, before 0075
-  reaches production: they re-roll every piece of gear players own from the profiles in that build.
+- **(owner)** Set every gear profile before 0075 reaches production: it re-rolls every piece of gear players own from
+  the profiles in that build. The starting clothes (`GARB_PROFILES`) stay empty, an even spread over all six stats:
+  the owner's call, 2026-12-12.
 - **(owner)** Decide whether the trait pools, `PASSIVE_TUNING` and `SMITHY_TUNING` need a pass first, or can be tuned
   after (only the profiles are baked into the re-roll).
 - Run all 11 migrations, in order, against a copy of production data (0078 in particular, see [names.md](names.md)),
