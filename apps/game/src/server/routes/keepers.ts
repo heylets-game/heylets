@@ -31,7 +31,7 @@ export function keeperRoutes(app: GameApp): void {
     const body = await c.req.json<{ itemId?: unknown }>().catch(() => ({}) as { itemId?: unknown });
     const result = await upgradeAtSmithy(c.env.DB, player.id, body.itemId);
     if (typeof result === "string") return c.json({ error: result }, 400);
-    return c.json({ ...(await smithyView(c.env.DB, player.id)), upgraded: result.upgraded });
+    return c.json({ ...(await smithyView(c.env.DB, player.id)), upgraded: result.upgraded, item: result.item });
   });
 
   // Have the smith make a piece to order, of a tier up to the hero's own, into the pack.
@@ -40,7 +40,7 @@ export function keeperRoutes(app: GameApp): void {
     const body = await c.req.json<{ ref?: unknown; tier?: unknown }>().catch(() => ({}) as { ref?: unknown; tier?: unknown });
     const result = await craftAtSmithy(c.env.DB, player.id, body.ref, body.tier);
     if (typeof result === "string") return c.json({ error: result }, 400);
-    return c.json({ ...(await smithyView(c.env.DB, player.id)), made: result.made });
+    return c.json({ ...(await smithyView(c.env.DB, player.id)), made: result.made, item: result.item });
   });
 
   // Buy something ready-made off the apothecary's shelf. The client names only the

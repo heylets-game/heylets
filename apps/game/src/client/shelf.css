@@ -71,13 +71,6 @@
 .shelf-jump { flex: none; display: flex; gap: 3px; padding: 5px 10px; overflow-x: auto; scrollbar-width: none; background: rgba(0, 0, 0, 0.22); border-bottom: 2px solid var(--s-out); }
 .shop-shelf .shelf-jump button { flex: none; font-family: var(--font-head); font-size: 12px; letter-spacing: 0.02em; padding: 2px 7px; white-space: nowrap; }
 
-/* Controls over a shelf's wares (filters, search, tier): the new UI's timber fields on the cabinet, without its frame. */
-.shelf-head.timber { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 12px 12px; padding: 6px 8px; font-size: 13px; border-width: 2px; box-shadow: none; background: rgba(0, 0, 0, 0.3); }
-.shelf-head label { display: inline-flex; align-items: center; gap: 5px; color: #e2d2b6; }
-.shelf-head input[type="search"] { width: 130px; }
-.shelf-head .shelf-tiers { display: inline-flex; gap: 3px; }
-.shelf-head .shelf-tiers button { min-width: 26px; padding: 2px 6px; }
-
 /* ---------- The shelves ---------- */
 .shelf-cabinet {
   position: relative; flex: 1 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; padding: 2px 0 16px;

@@ -31,10 +31,10 @@ import {
   type Slot,
 } from "./gear";
 import { bountyPay } from "./zone/spoils";
-import { GEAR_TUNING, comesAt, profileRating, rollTrait, spendStats } from "./gearstats";
+import { GEAR_TUNING, TRAITS, comesAt, profileRating, ratingSpent, rollTrait, spendStats, traitAt, traitStrength, typeBonusAt, type Extras, type GearProfile, type GearTrait, type TraitRarity } from "./gearstats";
 import { RESOURCE_LABEL, type ResourceKind, type Resources } from "./hut";
 import { STAT_KEYS } from "./progression";
-import { rollRarity } from "./gear";
+import { rarityOdds, rollRarity } from "./gear";
 import type { Rng } from "./rng";
 
 /** The project id the smithy is built under (see PROJECTS). */
@@ -148,6 +148,53 @@ export function smithyUpgradeProblem(item: Pick<ItemDef, "ref" | "name" | "rarit
 
 // ---------- raising a rarity ----------
 
+/** A piece's name with the word of `rarity` in place of the one it has. */
+function nameAt(item: Pick<ItemDef, "name" | "rarity">, rarity: Rarity): string {
+  const old = RARITY_PREFIX[item.rarity];
+  const bare = old && item.name.startsWith(old) ? item.name.slice(old.length) : item.name;
+  return `${RARITY_PREFIX[rarity]}${bare}`;
+}
+
+/** What a profile's pieces of `rarity` can have for a trait: their own (named for it, when it comes at that rarity), or else the ones of the pool for it. */
+export function traitOptions(profile: GearProfile | undefined, rarity: Rarity): { own?: GearTrait; pool: GearTrait[] } {
+  if (!profile || rarity === "common") return { pool: [] };
+  if (profile.trait && comesAt(profile.trait, rarity)) return { own: profile.trait, pool: [] };
+  return { pool: (profile.traits?.[rarity as TraitRarity] ?? []).filter((t) => comesAt(t, rarity)) };
+}
+
+/** A trait as a piece of this rarity and tier has it: its name, and what it does at that strength. */
+export function traitReading(trait: GearTrait, rarity: Rarity, tier: number): { trait: GearTrait; name: string; blurb: string } {
+  return { trait, name: TRAITS[trait].name, blurb: TRAITS[trait].blurb(traitAt(trait, traitStrength(trait, rarity), tier)) };
+}
+
+/** What raising a piece would do, worked out before it is done (upgradeRarity does it, with the rolls). */
+export interface UpgradePreview {
+  /** The rarity it becomes, and its name then. */
+  to: Rarity;
+  name: string;
+  /** The stat points it is given: what the new rarity's rating comes to over the points it has, never below 0. Where they land is rolled. */
+  addedPoints: number;
+  /** The trait it keeps (a piece named for one has it at the new rarity, stronger), if so. */
+  keepsTrait?: GearTrait;
+  /** Otherwise, the traits one is drawn from at the new rarity (none for an off-hand piece). */
+  traitPool: GearTrait[];
+}
+
+/** What raising this piece's rarity would do, or null for a piece that cannot be raised (as for upgradeCost). */
+export function upgradePreview(item: Pick<ItemDef, "ref" | "name" | "rarity" | "tier" | "statBonus" | "rarityRaised">): UpgradePreview | null {
+  const to = raisedRarity(item.rarity);
+  const profile = profileOfRef(item.ref);
+  if (!to || !profile || item.rarityRaised) return null;
+  const { own, pool } = traitOptions(profile, to);
+  return {
+    to,
+    name: nameAt(item, to),
+    addedPoints: Math.max(0, profileRating(profile, rarityIndex(to), item.tier) - ratingSpent(item)),
+    ...(own ? { keepsTrait: own } : {}),
+    traitPool: pool,
+  };
+}
+
 /**
  * `item` with its rarity raised one step (never legendary, once only: smithyUpgradeProblem says when it cannot, and this
  * throws): its name takes the new rarity's word, and its tier stays. It keeps the stat points it has and spends more
@@ -163,10 +210,8 @@ export function upgradeRarity(rng: Rng, item: ItemDef): ItemDef {
   const own = profile.trait && comesAt(profile.trait, to) ? profile : { ...profile, trait: undefined };
   const traits = rollTrait(rng, own, to);
   const statBonus = spendStats(rng, profile, profileRating(profile, rarityIndex(to), item.tier), item.statBonus);
-  const old = RARITY_PREFIX[item.rarity];
-  const bare = old && item.name.startsWith(old) ? item.name.slice(old.length) : item.name;
   const { traits: _t, ...rest } = item;
-  return { ...rest, name: `${RARITY_PREFIX[to]}${bare}`, rarity: to, statBonus, ...(Object.keys(traits).length > 0 ? { traits } : {}), rarityRaised: true };
+  return { ...rest, name: nameAt(item, to), rarity: to, statBonus, ...(Object.keys(traits).length > 0 ? { traits } : {}), rarityRaised: true };
 }
 
 // ---------- crafting ----------
@@ -234,6 +279,24 @@ export function craftItem(rng: Rng, ref: string, tier: number): ItemDef {
   const rolled = rollRarity(rng, SMITHY_TUNING.craftQuality);
   const rarity = rarityIndex(rolled) > rarityIndex(SMITHY_TUNING.topRarity) ? SMITHY_TUNING.topRarity : rolled;
   return itemOfRef(rng, "", ref, rarity, tierOf(tier))!;
+}
+
+/** The rarities a crafted piece can come out as: common up to the smithy's top rarity. */
+export const CRAFT_RARITIES: readonly Rarity[] = RARITIES.slice(0, rarityIndex(SMITHY_TUNING.topRarity) + 1);
+
+/** The chance of each rarity a crafted piece rolls (0..1, adding to 1): craftItem's roll, with what is rarer than the top folded into it. */
+export const craftOdds = (): Record<Rarity, number> => rarityOdds(SMITHY_TUNING.craftQuality, SMITHY_TUNING.topRarity);
+
+/** What a made piece of this ref carries by its kind, at each rarity it can come as (typeBonusAt): empty at the rarities that give nothing. */
+export function craftTypeBonus(ref: string): Partial<Record<Rarity, Extras>> {
+  const bonus = profileOfRef(ref)?.typeBonus;
+  return Object.fromEntries(CRAFT_RARITIES.map((r) => [r, typeBonusAt(bonus, r)] as const).filter(([, e]) => Object.keys(e).length > 0));
+}
+
+/** The traits a made piece of this ref could come with, at each rarity it can come as (traitOptions): its own, or the pool one is drawn from. */
+export function craftTraits(ref: string): Partial<Record<Rarity, { own?: GearTrait; pool: GearTrait[] }>> {
+  const profile = profileOfRef(ref);
+  return Object.fromEntries(CRAFT_RARITIES.map((r) => [r, traitOptions(profile, r)] as const).filter(([, t]) => t.own || t.pool.length > 0));
 }
 
 // ---------- taking the old work off ----------

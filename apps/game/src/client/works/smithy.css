@@ -1,0 +1,136 @@
+/* The smith's room (SmithyPanel.tsx): the new UI's timber, with a list on the left and a bench on the right, stacked on a phone. */
+
+/* ---------- The panel ---------- */
+.story.pub-bar.smithy-panel:not(.folded) {
+  top: 40px; left: 14px; width: min(780px, calc(100vw / var(--ui-z, 1) - 28px)); max-width: none; height: min(640px, calc(100vh / var(--ui-z, 1) - 100px)); max-height: none;
+  padding: 0; overflow: hidden; border-image: none; border-radius: 0;
+  animation: smithy-in 0.4s ease-out both;
+}
+@keyframes smithy-in { from { opacity: 0; translate: -24px 0; } }
+.story.pub-bar.smithy-panel:not(.folded) > .panel-title { display: none; }
+.smithy-panel > .panel-tools { top: 8px; right: 8px; z-index: 3; }
+.story.pub-bar.smithy-panel:not(.folded) > .panel-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; overflow: hidden; }
+.smithy-panel p { margin: 0; }
+.smithy-panel h3, .smithy-panel h4 { margin: 0; }
+.smithy-panel .muted { color: #b89a82; }
+
+/* ---------- The smith, what you hold, the tabs ---------- */
+.smithy-crown { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 46px 10px 12px; }
+.smithy-face { position: relative; flex: none; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #5c3a2a, #1b0e0c 75%); border: 2px solid var(--t-brass); box-shadow: 0 0 0 2px var(--t-out); }
+.smithy-face img { position: absolute; left: 50%; top: 3px; width: 58px; translate: -50% 0; image-rendering: pixelated; }
+.smithy-who { flex: 1; min-width: 0; }
+.smithy-who h3 { display: block; font-family: var(--font-title); font-size: 24px; font-weight: normal; line-height: 1; color: #ffe9a8; text-align: left; text-shadow: 0 2px 0 #000; }
+.smithy-who h3::before, .smithy-who h3::after { display: none; }
+.smithy-who h3 small { margin-left: 6px; font-family: var(--font-head); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: #c9a877; }
+.smithy-says { margin-top: 4px; font-family: var(--font-book); font-style: italic; font-size: 14.5px; line-height: 1.3; color: #f0e2c4; }
+.smithy-says.good { color: #b6ec9f; font-style: normal; }
+.smithy-says.bad { color: #ff9a86; font-style: normal; }
+.smithy-purse { flex: none; padding: 6px 12px; font-size: 12.5px; border-bottom: 2px solid var(--t-out); background: rgba(0, 0, 0, 0.25); }
+.smithy-purse .res-chip { border-color: rgba(201, 162, 74, 0.35); }
+.smithy-tabs { flex: none; display: flex; gap: 4px; padding: 6px 12px; border-bottom: 2px solid var(--t-out); }
+.smithy-tabs button { min-width: 96px; padding: 4px 14px 5px; font-family: var(--font-head); font-size: 14px; letter-spacing: 0.04em; }
+
+/* ---------- Two columns: the list, and the bench ---------- */
+.smithy-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); }
+.smithy-side, .smithy-bench { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 12px 14px; }
+.smithy-side { border-right: 2px solid var(--t-out); background: rgba(0, 0, 0, 0.2); }
+.smithy-bench { display: flex; flex-direction: column; gap: 10px; }
+.smithy-empty { padding: 12px 4px; color: #b89a82; font-style: italic; }
+
+/* The gear, as rows. */
+.smithy-group { margin: 8px 0 4px; font-family: var(--font-head); font-size: 12px; font-weight: normal; letter-spacing: 0.12em; text-transform: uppercase; color: #c9a877; }
+.smithy-group:first-child { margin-top: 0; }
+.smithy-list, .smithy-grid { list-style: none; margin: 0; padding: 0; }
+.smithy-list { display: flex; flex-direction: column; gap: 3px; }
+.smithy-panel .smithy-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 7px 3px 4px; text-align: left; }
+.smithy-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.smithy-row-text strong { font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smithy-row-text small { font-size: 11px; color: #b89a82; }
+.smithy-row.dim { opacity: 0.55; }
+.smithy-badge { flex: none; padding: 0 5px; font-family: var(--font-head); font-size: 10.5px; letter-spacing: 0.06em; color: #e9d8ab; border: 1px solid var(--t-brass); border-radius: 3px; background: rgba(0, 0, 0, 0.4); }
+.smithy-panel .smithy-row.picked small, .smithy-panel .smithy-row.picked strong { color: #2a1406 !important; text-shadow: none; }
+
+/* The catalogue. */
+.smithy-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.smithy-panel .smithy-slot { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 1px 2px; font-size: 10.5px; line-height: 1.1; min-width: 0; }
+.smithy-slot span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.smithy-filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.smithy-filters select, .smithy-filters input { flex: 1 1 110px; min-width: 0; }
+.smithy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 4px; }
+.smithy-panel .smithy-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; height: 100%; padding: 4px 3px 3px; font-size: 11px; line-height: 1.15; text-align: center; }
+.smithy-tile span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+
+/* ---------- The bench ---------- */
+.anvil-head, .bench-head { display: flex; flex-direction: column; gap: 4px; }
+.anvil-head h3, .bench-head h3 { font-family: var(--font-title); font-size: 24px; font-weight: normal; line-height: 1.1; text-align: left; text-shadow: 0 1px 0 #000; }
+.anvil-head h3::before, .anvil-head h3::after, .bench-head h3::before, .bench-head h3::after { display: none; }
+.bench-head { flex-direction: row; align-items: center; gap: 10px; }
+.bench-head h3 { color: #ffe9a8; }
+.bench-icon { flex: none; display: grid; place-items: center; width: 64px; height: 64px; background: #1b110f; border: 1px solid var(--t-rim); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.rarity-shift { display: flex; align-items: center; gap: 8px; }
+.rarity-arrow { color: var(--t-brass-hi); font-size: 18px; line-height: 1; }
+.rarity-tag { display: inline-block; padding: 1px 8px; font-family: var(--font-head); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid; border-radius: 3px; background: rgba(0, 0, 0, 0.35); }
+
+.smithy-block { display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; border: 1px solid rgba(201, 162, 74, 0.25); border-radius: 3px; background: rgba(0, 0, 0, 0.2); }
+.smithy-block > h4 { font-family: var(--font-head); font-size: 11.5px; font-weight: normal; letter-spacing: 0.14em; text-transform: uppercase; color: #c9a877; }
+.smithy-card { padding: 8px 10px; border: 1px solid rgba(201, 162, 74, 0.25); border-radius: 3px; background: rgba(0, 0, 0, 0.28); font-size: 14px; }
+.smithy-card .detail p { margin: 0; }
+
+.anvil-changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.anvil-changes li { display: flex; flex-direction: column; gap: 3px; }
+.anvil-changes small, .smithy-note { font-size: 12px; color: #b89a82; }
+.smithy-panel .good { color: #9be08a; }
+.trait-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.trait-chip { padding: 1px 7px; font-size: 12.5px; color: #f5c46b; border: 1px solid rgba(245, 196, 107, 0.4); border-radius: 10px; background: rgba(0, 0, 0, 0.3); cursor: help; }
+.trait-chip small { color: #b89a82; }
+.bench-traits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.bench-traits li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.bench-traits b { flex: none; min-width: 74px; font-weight: normal; font-family: var(--font-head); }
+.smithy-bonus { display: block; }
+.smithy-abilities { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+
+.tier-stepper { display: flex; align-items: center; gap: 8px; }
+.tier-stepper button { min-width: 30px; }
+.tier-stepper strong { min-width: 56px; text-align: center; }
+
+.rarity-odds { display: flex; flex-direction: column; gap: 5px; }
+.rarity-odds-bar { display: flex; height: 12px; overflow: hidden; border: 1px solid var(--t-out); border-radius: 3px; background: #1b110f; }
+.rarity-odds-bar span { flex-basis: 0; min-width: 2px; }
+.rarity-odds-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; }
+.rarity-odds-key i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border-radius: 2px; }
+
+.smithy-panel .smithy-go { align-self: stretch; padding: 8px 14px 9px; font-family: var(--font-title); font-size: 21px; letter-spacing: 0.04em; }
+.smithy-problem { font-size: 13px; color: #ff9a86; }
+
+/* ---------- What the smith handed back ---------- */
+.smithy-reveal { position: relative; display: flex; flex-direction: column; gap: 10px; animation: smithy-reveal 0.5s ease-out both; }
+@keyframes smithy-reveal { from { opacity: 0; translate: 0 8px; } }
+.smithy-line { font-family: var(--font-book); font-style: italic; color: #f0e2c4; }
+.reveal-new { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.smithy-new { padding: 4px 9px; color: #fff3c4; border: 1px solid var(--t-brass); border-radius: 3px; background: linear-gradient(90deg, rgba(244, 198, 78, 0.28), rgba(244, 198, 78, 0.06)); animation: smithy-glow 1.4s ease-out 0.2s both; }
+@keyframes smithy-glow { from { box-shadow: 0 0 14px rgba(244, 198, 78, 0.8); } to { box-shadow: 0 0 0 rgba(244, 198, 78, 0); } }
+/* A few sparks off the hammer, once. */
+.spark { position: absolute; top: 18px; left: 30px; width: 4px; height: 4px; border-radius: 50%; background: #ffd77a; box-shadow: 0 0 6px #ffb347; opacity: 0; pointer-events: none; animation: smithy-spark 0.9s ease-out 0.15s both; }
+.spark.s2 { left: 44px; --dx: 18px; --dy: -26px; animation-delay: 0.25s; }
+.spark.s3 { left: 22px; --dx: -14px; --dy: -20px; animation-delay: 0.35s; }
+.spark.s1 { --dx: 6px; --dy: -32px; }
+@keyframes smithy-spark { 0% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: var(--dx) var(--dy); } }
+@media (prefers-reduced-motion: reduce) { .smithy-reveal, .smithy-new, .spark { animation: none; } .spark { display: none; } }
+
+/* ---------- Phones ---------- */
+/* Docked along the bottom, clear of the way back to the conversation; the list above the bench, the whole body scrolling. */
+@media (max-width: 760px) {
+  .story.pub-bar.smithy-panel:not(.folded) { top: auto; left: 6px; bottom: 58px; width: calc(100vw / var(--ui-z, 1) - 12px); height: auto; max-height: calc(68vh / var(--ui-z, 1)); z-index: 14; animation-name: smithy-up; }
+  @keyframes smithy-up { from { opacity: 0; translate: 0 30px; } }
+  .smithy-crown { padding: 6px 40px 6px 8px; gap: 8px; }
+  .smithy-face { width: 40px; height: 40px; }
+  .smithy-face img { width: 46px; top: 2px; }
+  .smithy-who h3 { font-size: 20px; }
+  .smithy-says { font-size: 13px; margin-top: 2px; }
+  .smithy-purse { padding: 4px 8px; font-size: 11.5px; }
+  .smithy-tabs { padding: 4px 8px; }
+  .smithy-body { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .smithy-side { max-height: 210px; border-right: none; border-bottom: 2px solid var(--t-out); }
+  .smithy-bench { overflow: visible; }
+  .smithy-panel .smithy-go { font-size: 18px; }
+}

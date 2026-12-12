@@ -803,14 +803,41 @@ export function kindOfSlot(slot: Slot): ItemKind {
   return slot === "main_hand" ? "weapon" : ARMOR_SLOTS.includes(slot) ? "armor" : "trinket";
 }
 
+/**
+ * Where each rarity above common begins on a roll of 0..1, rarest first (rollRarity): at `from` less `quality` times
+ * `shift`, so a better quality moves every threshold down and the rarer tiers come likelier.
+ */
+const RARITY_ROLL: readonly { rarity: Rarity; from: number; shift: number }[] = [
+  { rarity: "legendary", from: 0.985, shift: 0.06 },
+  { rarity: "epic", from: 0.93, shift: 0.15 },
+  { rarity: "rare", from: 0.75, shift: 0.25 },
+  { rarity: "uncommon", from: 0.45, shift: 0.25 },
+];
+
 /** `quality` 0..1 shifts the odds toward the rarer tiers. */
 export function rollRarity(rng: Rng, quality: number): Rarity {
   const r = rng.next();
-  if (r > 0.985 - quality * 0.06) return "legendary";
-  if (r > 0.93 - quality * 0.15) return "epic";
-  if (r > 0.75 - quality * 0.25) return "rare";
-  if (r > 0.45 - quality * 0.25) return "uncommon";
-  return "common";
+  return RARITY_ROLL.find((t) => r > t.from - quality * t.shift)?.rarity ?? "common";
+}
+
+/**
+ * The chance of each rarity (0..1, adding to 1) from rollRarity at this quality, from the same thresholds. With `cap`,
+ * the share of every rarer rarity goes to it, as when a roll is held to the rarest a shop sells.
+ */
+export function rarityOdds(quality: number, cap?: Rarity): Record<Rarity, number> {
+  const odds = Object.fromEntries(RARITIES.map((r) => [r, 0])) as Record<Rarity, number>;
+  let above = 1;
+  for (const t of RARITY_ROLL) {
+    const at = t.from - quality * t.shift;
+    odds[t.rarity] = above - at;
+    above = at;
+  }
+  odds.common = above;
+  if (cap) for (const r of RARITIES) if (rarityIndex(r) > rarityIndex(cap)) {
+    odds[cap] += odds[r];
+    odds[r] = 0;
+  }
+  return odds;
 }
 
 /** Weapons with no class, the universal weapons: any hero can use them, and they share the "universal" group's drops. */

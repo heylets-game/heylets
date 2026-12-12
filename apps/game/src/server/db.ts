@@ -7,7 +7,7 @@
 // line here. The modules in db/ import from each other directly, never from
 // this file.
 
-export { insertItem, paidItemStatement, rowToItem, statsOf, type CharacterRow, type Env, type InventoryRow, type Player } from "./db/rows";
+export { getItem, insertItem, paidItemStatement, rowToItem, statsOf, type CharacterRow, type Env, type InventoryRow, type Player } from "./db/rows";
 export {
   classAppearance,
   cleanHeroName,

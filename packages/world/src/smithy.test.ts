@@ -3,7 +3,8 @@ import { RARITIES, WEAPONS, itemOfRef, materialOfRef, rarityIndex, starterGarb, 
 import { makeRng } from "./rng";
 import { ratingSpent, profileRating } from "./gearstats";
 import { profileOfRef } from "./gear";
-import { SMITHY_TUNING, craftCost, craftItem, craftable, smithyCraftProblem, smithyUpgradeProblem, unsmithied, upgradeCost, upgradeRarity } from "./smithy";
+import { SMITHY_TUNING, craftCost, craftItem, craftOdds, craftTraits, craftTypeBonus, craftable, smithyCraftProblem, smithyUpgradeProblem, unsmithied, upgradeCost, upgradePreview, upgradeRarity } from "./smithy";
+import { rarityOdds, rollRarity } from "./gear";
 
 const made = (ref: string, rarity: ItemDef["rarity"], tier: number, seed = 1): ItemDef => itemOfRef(makeRng(seed), "", ref, rarity, tier)!;
 const rich = { built: true, gold: 100000, resources: { iron: 1000, gem: 1000, cloth: 1000, wood: 1000, fur: 1000, bone: 1000, glass: 1000, precious_metal: 1000 } };
@@ -121,5 +122,67 @@ describe("crafting", () => {
     expect(smithyCraftProblem("cutlass", 5, { ...ctx, built: false })).toMatch(/not built/);
     expect(smithyCraftProblem("cutlass", 5, { ...ctx, gold: 1 })).toMatch(/gold/);
     expect(() => craftItem(makeRng(1), "garb_tunic", 1)).toThrow();
+  });
+});
+
+describe("what raising a piece would do, told before it is done", () => {
+  it("names the new rarity and the stat points it adds, as upgradeRarity then gives", () => {
+    for (const ref of ["mace", "kelp_robe", "storm_pendant"]) {
+      const item = made(ref, "common", 7);
+      const preview = upgradePreview(item)!;
+      const raised = upgradeRarity(makeRng(3), item);
+      expect(preview.to).toBe(raised.rarity);
+      expect(preview.name).toBe(raised.name);
+      expect(ratingSpent(raised) - ratingSpent(item)).toBe(preview.addedPoints);
+    }
+  });
+
+  it("adds nothing when the piece has as many points as the new rarity gives", () => {
+    const item = { ...made("mace", "common", 4), statBonus: { str: 99 } };
+    expect(upgradePreview(item)!.addedPoints).toBe(0);
+  });
+
+  it("is nothing for a piece that cannot be raised", () => {
+    expect(upgradePreview(made("mace", "epic", 4))).toBeNull();
+    expect(upgradePreview({ ...made("mace", "common", 4), rarityRaised: true })).toBeNull();
+  });
+
+  it("lists the traits the new rarity can draw from, or the piece's own that it keeps", () => {
+    for (const ref of ["mace", "kelp_robe"]) {
+      const item = made(ref, "common", 3);
+      const preview = upgradePreview(item)!;
+      const raised = upgradeRarity(makeRng(5), item);
+      for (const trait of Object.keys(raised.traits ?? {})) {
+        expect(preview.keepsTrait ? [preview.keepsTrait] : preview.traitPool).toContain(trait);
+      }
+    }
+  });
+});
+
+describe("the odds of a crafted piece's rarity", () => {
+  it("add to 1, and follow the thresholds rollRarity rolls by", () => {
+    const odds = rarityOdds(0.3);
+    expect(Object.values(odds).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+    const rng = makeRng(11);
+    const counts: Record<string, number> = {};
+    const n = 20000;
+    for (let i = 0; i < n; i++) {
+      const r = rollRarity(rng, 0.3);
+      counts[r] = (counts[r] ?? 0) + 1;
+    }
+    for (const r of RARITIES) expect((counts[r] ?? 0) / n).toBeCloseTo(odds[r], 1);
+  });
+
+  it("fold the rarer share into epic for a crafted piece", () => {
+    const odds = craftOdds();
+    expect(odds.legendary).toBe(0);
+    expect(odds.epic).toBeCloseTo(rarityOdds(SMITHY_TUNING.craftQuality).epic + rarityOdds(SMITHY_TUNING.craftQuality).legendary);
+    expect(Object.values(odds).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+  });
+
+  it("list a piece's type bonus and traits only at the rarities it can come as", () => {
+    expect(Object.keys(craftTraits("mace"))).not.toContain("common");
+    expect(Object.keys(craftTraits("mace"))).not.toContain("legendary");
+    expect(Object.keys(craftTypeBonus("mace"))).not.toContain("legendary");
   });
 });

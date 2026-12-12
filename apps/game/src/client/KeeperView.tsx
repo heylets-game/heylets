@@ -33,7 +33,8 @@ import { WorldRenderer, hexToWorld, type RenderState } from "./render/WorldRende
 import { withLook } from "./render/sprites";
 import { TileAction } from "./TileAction";
 import { HudBar } from "./ui/Hud";
-import { ApothecaryKeeperPanel, GalleyKeeperPanel, SmithyKeeperPanel } from "./works/KeeperPanels";
+import { ApothecaryKeeperPanel, GalleyKeeperPanel } from "./works/KeeperPanels";
+import { SmithyKeeperPanel } from "./works/SmithyPanel";
 import { ChartmakerKeeperPanel } from "./works/ChartmakerPanel";
 import { DealerPanel, type DealerTab } from "./board/DealerPanel";
 import { useConversation } from "./useConversation";

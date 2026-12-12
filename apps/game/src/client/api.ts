@@ -328,10 +328,10 @@ export const api = {
   apothecary: () => request<ApothecaryView>("/api/apothecary"),
   brewFlask: (kind: string) => request<ApothecaryView & { xp?: XpResult }>("/api/apothecary/flask", { kind }),
   smithy: () => request<SmithyView>("/api/smithy"),
-  /** Have the smith raise a piece's rarity one step (once only): the view again, and the piece's new name. */
-  smithUpgrade: (itemId: number) => request<SmithyView & { upgraded: string }>("/api/smithy/upgrade", { itemId }),
-  /** Have the smith make a piece (a craftable() ref) of a tier up to the hero's: the view again, and the piece's name. It goes in the pack. */
-  smithCraft: (ref: string, tier: number) => request<SmithyView & { made: string }>("/api/smithy/craft", { ref, tier }),
+  /** Have the smith raise a piece's rarity one step (once only): the view again, the piece's new name and the piece as it is now. */
+  smithUpgrade: (itemId: number) => request<SmithyView & { upgraded: string; item: InventoryItem }>("/api/smithy/upgrade", { itemId }),
+  /** Have the smith make a piece (a craftable() ref) of a tier up to the hero's: the view again, the piece's name and the piece. It goes in the pack. */
+  smithCraft: (ref: string, tier: number) => request<SmithyView & { made: string; item: InventoryItem }>("/api/smithy/craft", { ref, tier }),
   /** Buy something ready-made from a keeper's own stock, by its key. */
   buyFromApothecary: (key: string) => request<ApothecaryView & { got: string }>("/api/apothecary/buy", { key }),
   /** Ask a keeper to take something off a price: `ask` is one of HAGGLE_ASKS. One try a day for each thing. */

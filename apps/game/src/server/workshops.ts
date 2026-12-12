@@ -60,7 +60,7 @@ import {
 } from "@heylets/world";
 import { consumablesOf, type Consumables } from "./consumables";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
-import { carryState, crewFor, getCharacter, packHasRoomSql, paidItemStatement, payStatements, rowToItem, type InventoryRow } from "./db";
+import { carryState, crewFor, getCharacter, getItem, packHasRoomSql, paidItemStatement, payStatements, rowToItem, type InventoryRow } from "./db";
 import { builtProjectIds, projectStock } from "./projects";
 
 async function crewBuilt(db: D1Database, playerId: string, projectId: string): Promise<boolean> {
@@ -222,7 +222,7 @@ const dice = () => makeRng(crypto.getRandomValues(new Uint32Array(1))[0]);
  * new name. Everything is checked again here; the batch only goes through while the piece is still the rarity it was
  * priced at and not yet raised, so two requests at once cannot both pay and raise it.
  */
-export async function upgradeAtSmithy(db: D1Database, playerId: string, itemId: unknown): Promise<string | { upgraded: string }> {
+export async function upgradeAtSmithy(db: D1Database, playerId: string, itemId: unknown): Promise<string | { upgraded: string; item: InventoryRow }> {
   const id = typeof itemId === "number" && Number.isSafeInteger(itemId) && itemId > 0 ? itemId : null;
   if (id === null) return "No such item.";
   const row = await db.prepare("SELECT * FROM inventory WHERE id = ? AND player_id = ? AND stored_in IS NULL").bind(id, playerId).first<InventoryRow>();
@@ -242,14 +242,17 @@ export async function upgradeAtSmithy(db: D1Database, playerId: string, itemId: 
       .prepare("UPDATE inventory SET name = ?3, rarity = ?4, stat_bonus_json = ?5, traits_json = ?6, rarity_raised = 1 WHERE id = ?1 AND player_id = ?2 AND rarity_raised = 0 AND changes() > 0")
       .bind(id, playerId, raised.name, raised.rarity, JSON.stringify(raised.statBonus), c.traits_json),
   ]);
-  return res[spend.length].meta.changes > 0 ? { upgraded: raised.name } : "You no longer have what that costs, or it has changed since.";
+  if (res[spend.length].meta.changes === 0) return "You no longer have what that costs, or it has changed since.";
+  // The piece as it is now, for the client to show.
+  const now = await getItem(db, playerId, id);
+  return now ? { upgraded: raised.name, item: now } : "You no longer have what that costs, or it has changed since.";
 }
 
 /**
  * Have the smith make a piece (smithy.ts craftItem) of a tier up to the hero's own, into the pack. Returns an error
  * message, or the piece's name. The pay and the piece are one batch, which checks the pack's room again.
  */
-export async function craftAtSmithy(db: D1Database, playerId: string, ref: unknown, tier: unknown): Promise<string | { made: string }> {
+export async function craftAtSmithy(db: D1Database, playerId: string, ref: unknown, tier: unknown): Promise<string | { made: string; item: InventoryRow }> {
   if (typeof ref !== "string" || typeof tier !== "number") return "The smith cannot make that.";
   const [built, held, c, carry] = await Promise.all([crewBuilt(db, playerId, SMITHY_PROJECT), holdings(db, playerId), getCharacter(db, playerId), carryState(db, playerId)]);
   if (c?.status !== "active" || !carry) return "Create a character first.";
@@ -260,7 +263,9 @@ export async function craftAtSmithy(db: D1Database, playerId: string, ref: unkno
   if (full) return full;
   const spend = await payStatements(db, playerId, craftCost(ref, tier)!, packHasRoomSql(carry.limit, itemCells(item)));
   const res = await db.batch([...spend, paidItemStatement(db, playerId, item)]);
-  return res[res.length - 1].meta.changes > 0 ? { made: item.name } : "You no longer have what that costs, or the room in your pack for it.";
+  const last = res[res.length - 1].meta;
+  const made = last.changes > 0 ? await getItem(db, playerId, last.last_row_id) : null;
+  return made ? { made: item.name, item: made } : "You no longer have what that costs, or the room in your pack for it.";
 }
 
 // ---------- the galley ----------
