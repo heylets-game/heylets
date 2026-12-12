@@ -112,7 +112,7 @@ export function LogbookButton({ hero, onOpen, wide = false }: { hero: Hero; onOp
   const news = logbookNews(hero);
   return (
     <button type="button" className={`small logbook-btn ${wide ? "wide" : ""}`} onClick={onOpen} title={news ? "Something to spend, pick or see in the logbook (L)" : "Open the logbook (L)"}>
-      Assign skills and stats{news && <NewsStar />}
+      Assign skills and stats{news && <NewsStar at="inline" />}
     </button>
   );
 }

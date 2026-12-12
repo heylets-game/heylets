@@ -499,7 +499,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
               </button>
             )}
             {/* Beside the plaque, not in it: the plaque is cut to its octagon, and would cut the star off. */}
-            {!turn && !plaque && news && <NewsStar at="side" />}
+            {!turn && !plaque && news && <NewsStar at="point" />}
           </span>
           {/* Health and energy, end to end: tall at the outer ends, tapering to meet under the crest, each filling from its
               outer end. Their numbers are in their tooltips. */}
