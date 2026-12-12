@@ -13,8 +13,8 @@ and the whole file once the branch has shipped and phase 5 has its own lines els
 - `@heylets/world` and `@heylets/game` typecheck clean. Code hygiene is good: no `console.log`, almost no `any`.
 - All 66 worktree branches are merged into it and none has uncommitted changes, so nothing is waiting outside it.
 - 11 new migrations (0071–0081, folded down from 16 and renumbered after `origin/main`'s 0070_bestiary). Several rewrite player data and cannot be undone (see phase 3).
-- About 10 features were built with typecheck only, and three tests are known to fail (see [combat.md](combat.md)).
-  The full suites have not been run on the tip.
+- About 10 features were built with typecheck only and still need a browser check (phase 2). Both test suites are
+  green on the tip (phase 1).
 
 Decisions only the owner can make are marked **(owner)**: numbers and designs for gameplay are not an agent's call.
 
@@ -25,16 +25,12 @@ Decisions only the owner can make are marked **(owner)**: numbers and designs fo
 - Remove the 66 merged worktrees (see the memory note on removing worktrees on Windows: pnpm's `node_modules` needs
   `rmdir /s /q` from a `.cmd`, then `git worktree prune`). Keep the branches until the merge is done.
 
-## Phase 1: get the tests green
+## Phase 1: get the tests green (done 2026-12-12)
 
-- Run `pnpm --filter @heylets/world test` and `pnpm --filter @heylets/game test` on the tip, once, and write
-  the failures down here.
-- Fix the known failures: the two Mage tests from eea0826b (Snowstorm biting as a turn starts, Sleet's 3 hexes)
-  and Gale's Shove from 0a78e188 (lands on q 1 not q 0). For each, decide whether the test or the rule is wrong
-  (owner, where it is a rule).
-- Run the tests that were written but never run: the Bard's (`zone.test.ts`), the Mage's ice abilities, the Druid's
-  summons, the Warden's Stone Wall and Depth Charge, `classpassives.test.ts`, `moretraits.test.ts`.
-- Gate: both suites green on the tip.
+Both suites green on the tip after the new-enemies merge (world 1940 pass, game 815 pass). Re-run them once more
+right before opening the PR. Left for the owner: Gale's off-axis Shove (see [combat.md](combat.md)), and whether the
+dealer test's limit should stay loosened (a glut's price drops on more than 100 of 200 seeded boards, was 150, since
+the board picks from more materials).
 
 ## Phase 2: try it in the browser
 
