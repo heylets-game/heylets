@@ -6,7 +6,7 @@
 
 import type { HutFinish } from "./finishes";
 
-export const RESOURCE_KINDS = ["wood", "stone", "iron", "copper", "fur", "bone", "herbs", "mushrooms", "slime", "gem", "seeds", "bonemeal"] as const;
+export const RESOURCE_KINDS = ["wood", "stone", "iron", "copper", "fur", "bone", "herbs", "mushrooms", "slime", "gem", "seeds", "bonemeal", "glass", "cloth", "precious_metal"] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 export type Resources = Partial<Record<ResourceKind, number>>;
 
@@ -15,7 +15,7 @@ export const RESOURCE_LABEL: Record<ResourceKind, string> = {
   stone: "Stone",
   iron: "Iron",
   copper: "Copper",
-  fur: "Fur",
+  fur: "Pelts",
   bone: "Bone",
   herbs: "Herbs",
   mushrooms: "Mushrooms",
@@ -23,6 +23,9 @@ export const RESOURCE_LABEL: Record<ResourceKind, string> = {
   gem: "Gems",
   seeds: "Herb Seeds",
   bonemeal: "Bonemeal",
+  glass: "Glass",
+  cloth: "Cloth",
+  precious_metal: "Precious Metal",
 };
 
 /** True if `have` covers every amount in `cost`. */
@@ -363,9 +366,10 @@ export interface StowedGear {
   ref: string;
   tier: number;
   stat_bonus_json: string;
-  upgrades?: number;
   /** Its traits (ItemDef.traits) as JSON, or null for none. */
   traits_json?: string | null;
+  /** 1 once the smith has raised its rarity (ItemDef.rarityRaised). */
+  rarity_raised?: number;
 }
 
 /** Everything about a player's hut and what they could put in it. */

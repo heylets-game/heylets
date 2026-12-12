@@ -33,6 +33,9 @@ const RESOURCE_COLOR: Record<ResourceKind, string> = {
   gem: "#ff7ae0",
   seeds: "#c8a25a",
   bonemeal: "#efe8d4",
+  glass: "#bfe8f0",
+  cloth: "#b8452f",
+  precious_metal: "#e6b832",
 };
 
 export const resourceIcon = (kind: string): IconRef => ({ name: drawn(`res-${kind}`, "res-stone"), color: RESOURCE_COLOR[kind as ResourceKind] ?? "#8b95a5" });

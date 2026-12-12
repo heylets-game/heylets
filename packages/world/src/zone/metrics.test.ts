@@ -191,7 +191,7 @@ describe("a fight's tally", () => {
     unit(state, foe).hp = unit(state, foe).maxHp = 30;
     const sheet = {
       base: { str: 3, int: 1, vit: 2, agi: 1, dex: 1, wis: 1 },
-      worn: [{ slot: "main_hand" as const, ref: "mace", name: "Fine Mace", rarity: "rare" as const, tier: 4, stats: { str: 2 }, upgrades: 1, hidden: true }],
+      worn: [{ slot: "main_hand" as const, ref: "mace", name: "Fine Mace", rarity: "rare" as const, tier: 4, stats: { str: 2 }, hidden: true }],
       fed: "stew",
     };
     unit(state, "ann").sheet = sheet;
@@ -235,6 +235,6 @@ describe("a fight's tally", () => {
     expect(ann.initiative).not.toBeNull();
     expect(fight.crew).toEqual([{ id: "ann", name: unit(state, "ann").name, kind: "paladin", level: 1, inFight: true }]);
     // What she brought, piece by piece (a hidden one too), and her stats without it.
-    expect(ann).toMatchObject({ level: 1, baseStats: sheet.base, fed: "stew", gear: { main_hand: { ref: "mace", rarity: "rare", tier: 4, stats: { str: 2 }, upgrades: 1, hidden: true } } });
+    expect(ann).toMatchObject({ level: 1, baseStats: sheet.base, fed: "stew", gear: { main_hand: { ref: "mace", rarity: "rare", tier: 4, stats: { str: 2 }, hidden: true } } });
   });
 });

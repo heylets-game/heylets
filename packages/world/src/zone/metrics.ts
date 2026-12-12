@@ -108,7 +108,7 @@ export interface UnitTally {
   fed?: string;
   /**
    * What a hero wore, by slot, shown or hidden: the piece's ref and rarity, and (records kept since) its name, tier,
-   * stats, smithy upgrades and trait. A hero in a dev kit has only what is drawn on them.
+   * stats and trait. A hero in a dev kit has only what is drawn on them.
    */
   gear?: Record<string, { ref: string; rarity: string } & Partial<Omit<WornPiece, "slot" | "ref" | "rarity">>>;
   /** A dev kit (dev tools): their level, stats and weapon set by hand, not by what they brought. */

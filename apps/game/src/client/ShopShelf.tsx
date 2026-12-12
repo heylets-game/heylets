@@ -61,6 +61,15 @@ export interface Shelf {
   empty?: string;
   /** Something of the keeper's own in place of a row of wares (the Chartmaker's bench). */
   body?: ReactNode;
+  /** Controls over the row of wares: filters, a search, a tier to ask for. */
+  head?: ReactNode;
+}
+
+/** A tab along the top, for a shop that has more than one counter (the smith's Upgrade and Craft). */
+export interface ShelfTab {
+  id: string;
+  label: string;
+  title?: string;
 }
 
 export interface ShelfKeeper {
@@ -80,7 +89,7 @@ const SLOT_MIN = 108;
 /** How wide the card beside the cabinet is (shelf.css). */
 const CARD_W = 280;
 
-export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes, loading, onDone, doneLabel = "Step away", className = "" }: {
+export function ShopShelf({ id, title, keeper, says, said, purse, shelves, tabs, tab, onTab, notes, loading, onDone, doneLabel = "Step away", className = "" }: {
   /** The DragPanel's id: where it was left is remembered by it. */
   id: string;
   /** The panel's title, shown when it is folded. */
@@ -93,6 +102,10 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
   /** What you hold, under their name (nothing to hold, nothing shown but the way back). */
   purse: ReactNode;
   shelves: Shelf[];
+  /** Tabs under the purse, one counter each: the shelves given are the open tab's. */
+  tabs?: ShelfTab[];
+  tab?: string;
+  onTab?(id: string): void;
   /** Small print at the foot of the cabinet. */
   notes?: ReactNode;
   /** Said in place of the shelves until they are known. */
@@ -164,6 +177,16 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
           <button className="small shelf-away" onClick={onDone} title="Put the shop away">{doneLabel}</button>
         </div>
 
+        {tabs && tabs.length > 1 && (
+          <nav className="shelf-jump shelf-tabs" role="tablist" aria-label="Counters">
+            {tabs.map((t) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} className={`small ${tab === t.id ? "selected" : ""}`} title={t.title} onClick={() => onTab?.(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        )}
+
         {/* Many shelves: a tab for each along the top, to go straight to it. */}
         {!loading && shelves.length > 3 && (
           <nav className="shelf-jump" aria-label="Shelves">
@@ -191,6 +214,7 @@ export function ShopShelf({ id, title, keeper, says, said, purse, shelves, notes
                 <span>{s.title}</span>
                 {s.sub && <small>{s.sub}</small>}
               </h4>
+              {s.head && <div className="shelf-head timber">{s.head}</div>}
               {s.body ? <div className="shelf-body">{s.body}</div> : s.wares.length === 0 ? <p className="shelf-bare">{s.empty ?? "Nothing on this shelf today."}</p> : (
                 <ul className="shelf-row">
                   {s.wares.map((w) => (

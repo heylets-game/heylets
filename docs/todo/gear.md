@@ -27,3 +27,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   low-poly figure draws each of them.
 - The shops roll gear at a hero's island tier (`characters.island_tier`, world `zone/clearing.ts`), which no screen
   shows yet and the dev tools cannot set: a dev testing the shops sees tier 1 gear until they clear a landfall.
+- Glass, cloth and precious metal (the smith's materials) drop from raiders, the dead, giants and constructs (the same
+  chance as iron; precious metal 0.8 of it) and from flotsam crates. The rates are a first pass, untried in play. The
+  crates broken in a fight (`CRATE_PAY.finds` in `zone/crates.ts`) do not give them yet.
+- The smithy's prices and crafting odds (`SMITHY_TUNING` in `smithy.ts`) are first-pass numbers, untried in play.

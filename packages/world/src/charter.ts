@@ -19,7 +19,7 @@
 // finer. So a crew that keeps clearing places never runs out of stones, and
 // the best of them are worked up at the Chartmaker in town (chartcraft.ts).
 // Should anyone ever be left with none all the same, a plain one can always
-// be drawn up from fur and wood (`PLAIN_CHARTER_COST`).
+// be drawn up from pelts and wood (`PLAIN_CHARTER_COST`).
 //
 // A stone is nothing but the list of what it carries, in the modifiers' own
 // order, so two that carry the same are the same stone and stack. On the

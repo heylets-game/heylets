@@ -27,7 +27,7 @@
 // Amounts and ownership always come from the stored table and from D1, never
 // from the request that accepts it.
 
-import { RESOURCE_KINDS, TRADE_TTL_MS, emptySide, itemCells, readTradeSide, sideIsEmpty, sideProblem, tradeRoomProblem, upgradedName, type Resources, type Slot, type TradeHoldings, type TradeLoad, type TradeSide } from "@heylets/world";
+import { RESOURCE_KINDS, TRADE_TTL_MS, emptySide, itemCells, readTradeSide, sideIsEmpty, sideProblem, tradeRoomProblem, type Resources, type Slot, type TradeHoldings, type TradeLoad, type TradeSide } from "@heylets/world";
 import { CELLS_SQL, carriedSql, carryState, type Env, type InventoryRow } from "./db";
 import { purseOf, shareCost, wholeCost, type Share } from "./purse";
 import { currentCrewSql } from "./db/rows";
@@ -117,7 +117,7 @@ async function party(db: D1Database, playerId: string): Promise<Party | null> {
     db.batch([
       db.prepare("SELECT name, gold FROM characters WHERE player_id = ? AND status = 'active'").bind(playerId),
       db.prepare("SELECT kind, qty FROM resources WHERE player_id = ? AND qty > 0").bind(playerId),
-      db.prepare("SELECT id, name, upgrades, equipped, stored_in, slot, ref FROM inventory WHERE player_id = ?").bind(playerId),
+      db.prepare("SELECT id, name, equipped, stored_in, slot, ref FROM inventory WHERE player_id = ?").bind(playerId),
     ]),
     purseOf(db, playerId),
   ]);
@@ -129,9 +129,9 @@ async function party(db: D1Database, playerId: string): Promise<Party | null> {
     holdings: {
       gold: purse.gold,
       resources: purse.resources,
-      items: (inv.results as { id: number; name: string; upgrades: number; equipped: number; stored_in: number | null; slot: Slot; ref: string }[]).map((i) => ({
+      items: (inv.results as { id: number; name: string; equipped: number; stored_in: number | null; slot: Slot; ref: string }[]).map((i) => ({
         id: i.id,
-        name: upgradedName(i.name, i.upgrades),
+        name: i.name,
         equipped: !!i.equipped,
         stored: i.stored_in !== null,
         cells: itemCells(i),

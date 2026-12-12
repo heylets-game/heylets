@@ -22,13 +22,13 @@ import type { TradeList } from "../server/trade";
 import type { Chart, ChartNode } from "../server/atlas";
 import type { HeldCharter } from "../server/charters";
 import type { ChestView } from "../server/townchest";
-import type { ApothecaryView, GalleyView, HaggleResult, KeeperWare, SmithyView } from "../server/workshops";
+import type { ApothecaryView, GalleyView, HaggleResult, KeeperWare, SmithyItem, SmithyView } from "../server/workshops";
 import type { ErrandPaid, RegularsView } from "../server/errands";
 import type { GardenView } from "../server/garden";
 import type { WellView } from "../server/well";
 
 export type { Chart, ChartNode, ChestView, HeldCharter };
-export type { ApothecaryView, SmithyView, GalleyView, ErrandPaid, RegularsView, HaggleResult, KeeperWare };
+export type { ApothecaryView, SmithyItem, SmithyView, GalleyView, ErrandPaid, RegularsView, HaggleResult, KeeperWare };
 
 export type { DealerView, HeldContractView };
 export type { CatchBook, FishStock, GatherStatus, PubGame, PubLeaderboard, PubScore, PubWall, SittingPaid, XpResult };
@@ -92,8 +92,8 @@ export interface InventoryItem {
   icon: string;
   stat_bonus_json: string;
   equipped: number;
-  /** Steps of work at the smithy, already counted in its stat points. */
-  upgrades?: number;
+  /** 1 once the smith has raised its rarity (ItemDef.rarityRaised). */
+  rarity_raised?: number;
   /** 1 while worn but not drawn on the hero. */
   hidden?: number;
   /** Its traits (ItemDef.traits) as JSON, or null for none. */
@@ -328,10 +328,12 @@ export const api = {
   apothecary: () => request<ApothecaryView>("/api/apothecary"),
   brewFlask: (kind: string) => request<ApothecaryView & { xp?: XpResult }>("/api/apothecary/flask", { kind }),
   smithy: () => request<SmithyView>("/api/smithy"),
-  smith: (itemId: number) => request<SmithyView & { worked: string; xp?: XpResult }>("/api/smithy/work", { itemId }),
+  /** Have the smith raise a piece's rarity one step (once only): the view again, and the piece's new name. */
+  smithUpgrade: (itemId: number) => request<SmithyView & { upgraded: string }>("/api/smithy/upgrade", { itemId }),
+  /** Have the smith make a piece (a craftable() ref) of a tier up to the hero's: the view again, and the piece's name. It goes in the pack. */
+  smithCraft: (ref: string, tier: number) => request<SmithyView & { made: string }>("/api/smithy/craft", { ref, tier }),
   /** Buy something ready-made from a keeper's own stock, by its key. */
   buyFromApothecary: (key: string) => request<ApothecaryView & { got: string }>("/api/apothecary/buy", { key }),
-  buyFromSmith: (key: string) => request<SmithyView & { got: string }>("/api/smithy/buy", { key }),
   /** Ask a keeper to take something off a price: `ask` is one of HAGGLE_ASKS. One try a day for each thing. */
   haggle: (shop: string, key: string, ask: string) => request<HaggleResult>("/api/keeper/haggle", { shop, key, ask }),
   galley: () => request<GalleyView>("/api/galley"),

@@ -8,15 +8,14 @@ const ring = (rarity: Rarity, tier: number, o: Partial<ItemDef> = {}): ItemDef =
   ({ kind: "trinket", ref: "ring", name: "Ring", rarity, slot: "ring", statBonus: { str: 3 }, tier, icon: "ring", ...o }) as ItemDef;
 
 describe("gear verdicts", () => {
-  it("weigh a piece's budget: its rating for rarity and tier, and a point a smithy step", () => {
+  it("weigh a piece's budget: its rating for rarity and tier", () => {
     expect(gearBudget(ring("rare", 4))).toBe(gearRating(2, 4));
-    expect(gearBudget(ring("rare", 4, { upgrades: 2 }))).toBe(gearRating(2, 4) + 2);
   });
 
   it("call better in budget or rarity, and worse in neither, an upgrade; the reverse a downgrade", () => {
     expect(gearVerdict(ring("common", 5), ring("common", 4))).toBe("UPGRADE");
     expect(gearVerdict(ring("rare", 4), ring("common", 4))).toBe("UPGRADE");
-    expect(gearVerdict(ring("common", 4), ring("common", 4, { upgrades: 1 }))).toBe("DOWNGRADE");
+    expect(gearVerdict(ring("common", 4), ring("common", 3))).toBe("DOWNGRADE");
     expect(gearVerdict(ring("uncommon", 3), ring("rare", 4))).toBe("DOWNGRADE");
     expect(gearVerdict(ring("epic", 1), null)).toBe("UPGRADE");
   });

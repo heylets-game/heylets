@@ -665,10 +665,19 @@ export function rollTrait(rng: Rng, profile: GearProfile, rarity: Rarity, kept?:
  * weighted by rank, until nothing left can be paid for; and its trait (rollTrait). `keptTrait`: see rollTrait.
  */
 export function spendRating(rng: Rng, profile: GearProfile, rating: number, rarity: Rarity, keptTrait?: GearTrait): GearRoll {
-  const t = GEAR_TUNING;
   const traits = rollTrait(rng, profile, rarity, keptTrait);
-  const statBonus: Partial<Stats> = {};
-  let left = rating;
+  return { statBonus: spendStats(rng, profile, rating), traits };
+}
+
+/**
+ * The stat points of a piece made from `profile` with `rating` to spend in all, drawn as spendRating draws them. With
+ * `from`, the stats it has already: they are kept, and only what the rating has left over after paying for them
+ * (ratingSpent) is spent on top. A piece that has already spent as much as `rating`, or more, gets nothing added.
+ */
+export function spendStats(rng: Rng, profile: GearProfile, rating: number, from: Partial<Stats> = {}): Partial<Stats> {
+  const t = GEAR_TUNING;
+  const statBonus: Partial<Stats> = { ...from };
+  let left = rating - ratingSpent({ statBonus });
   const stats = Object.entries(profileStats(profile)) as [StatKey, GearRank][];
   for (;;) {
     const buys = stats.filter(([stat, rank]) => t.weight[rank] > 0 && t.stats[stat] <= left + EPS);
@@ -678,7 +687,7 @@ export function spendRating(rng: Rng, profile: GearProfile, rating: number, rari
     statBonus[stat] = (statBonus[stat] ?? 0) + 1;
     left -= t.stats[stat];
   }
-  return { statBonus, traits };
+  return statBonus;
 }
 
 /** What a piece's stats cost to make (GEAR_TUNING.stats), all told: what it is worth (gear.ts itemPrice). */

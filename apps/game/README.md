@@ -91,7 +91,7 @@ A tab left open on an older build is told when a newer one is out (`src/client/N
 | `…/timing.ts` | The timed stop used on the splitting block (and by the older gathering outings): markers, grades and how a stat eases them |
 | `…/projects.ts` | Crew projects: the town's buildings, and groups of projects shown together (`PROJECT_GROUPS`: the shipyard's ships) |
 | `…/pub.ts`, `regulars.ts`, `salesman.ts` | The pub's room and its menu of meals; its regulars and their errands; the traveling salesmen |
-| `…/keepers.ts`, `apothecary.ts`, `smithy.ts`, `galley.ts` | The rooms you walk into with a keeper inside (smithy, apothecary, galley, Charter & Trade), their keepers, stock and haggling |
+| `…/keepers.ts`, `apothecary.ts`, `smithy.ts`, `galley.ts` | The rooms you walk into with a keeper inside (smithy, apothecary, galley, Charter & Trade), their keepers, the apothecary's stock and haggling, and the smith's rarity upgrades and made-to-order gear (no stock, no haggling) |
 | `…/gameclock.ts` | The Harbor's clock and weather, from the wall clock alone, so every browser and the server agree |
 | `…/dice.ts`, `shoals.ts`, `tide.ts`, `crew.ts`, `stakes.ts` | The pub's table games, each a pure reducer with a per-player view, and the stake they are played for |
 | `…/trade.ts` | Offers between crewmates and their validation |

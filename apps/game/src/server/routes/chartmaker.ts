@@ -10,7 +10,7 @@ import type { GameApp } from "./shared";
 export function chartmakerRoutes(app: GameApp): void {
   // ---------- the Chartmaker: charters cut and worked, gems bought (the keeper inside does all three) ----------
 
-  // Draw up a blank charter (a plain charter) from fur and wood, into the pack: the way out for someone with none. (One that
+  // Draw up a blank charter (a plain charter) from pelts and wood, into the pack: the way out for someone with none. (One that
   // carries anything is only ever found.)
   app.post("/api/atlas/cut", async (c) => {
     const player = c.get("player");

@@ -3,8 +3,11 @@
 //   reroll = 1: from before every item had a profile of its own (migration 0074), or before the trait pools, off hands
 //   without traits and two-handed weapons at twice the stats (0083): made again from it (rerollItem).
 //   reroll = 2: starting gear from before it had stats (migration 0077): given them if it has none (fillBare).
+//   reroll = 3: gear with steps of the old smithy's work (`upgrades`, migration 0084): the steps taken off (unsmithied).
+// Whatever the mark, steps of the old work are taken off first and `upgrades` is set to 0, so a piece marked 1 or 2 that
+// had some loses them too.
 
-import { fillBare, gearColumns, rerollItem } from "@heylets/world";
+import { fillBare, gearColumns, rerollItem, unsmithied } from "@heylets/world";
 import { rowToItem, type InventoryRow } from "./rows";
 
 /** A row of either table as read whole: a town chest row has no `hidden`, which reads as not hidden. */
@@ -14,10 +17,12 @@ type Marked = InventoryRow & { reroll?: number };
 function rewrites(db: D1Database, table: "inventory" | "town_gear", rows: Marked[]): D1PreparedStatement[] {
   return rows.map((row) => {
     const mark = row.reroll ?? 1;
-    const item = mark === 2 ? fillBare(rowToItem(row), row.id) : rerollItem(rowToItem(row), row.id);
+    const worn = rowToItem(row);
+    const bare = row.upgrades ? { ...worn, statBonus: unsmithied(worn, row.upgrades) } : worn;
+    const item = mark === 3 ? bare : mark === 2 ? fillBare(bare, row.id) : rerollItem(bare, row.id);
     const c = gearColumns(item);
     return db
-      .prepare(`UPDATE ${table} SET stat_bonus_json = ?, traits_json = ?, tier = ?, reroll = 0 WHERE id = ? AND reroll = ?`)
+      .prepare(`UPDATE ${table} SET stat_bonus_json = ?, traits_json = ?, tier = ?, upgrades = 0, reroll = 0 WHERE id = ? AND reroll = ?`)
       .bind(JSON.stringify(item.statBonus), c.traits_json, item.tier, row.id, mark);
   });
 }

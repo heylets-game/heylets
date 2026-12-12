@@ -4,7 +4,7 @@
 // chopping at his block, Tilda holding a stone to her wheel). Walk up to them
 // (or click them) and they put it down to talk to you, up close
 // (useConversation); ask to see what they sell and do, and they are back at it
-// while they deal with you and you haggle. The door at the front leads back to
+// while they deal with you (and the apothecary haggles). The door at the front leads back to
 // the Harbor. Some rooms have someone else working in them too, at a spot of
 // their own (`partners`): Hollis, the trader, at his counter in Charter &
 // Trade, who is walked up to and talked to the same way and opens his own board.
@@ -332,7 +332,7 @@ export function KeeperView({ shop, me, refresh, onLeave, resting = false }: { sh
         <TopBar
           sign
           title={place.title}
-          help={<>Click {keeper.short} to walk up: {shop === "chartmaker" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : "buy, have work done, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</>}
+          help={<>Click {keeper.short} to walk up: {shop === "chartmaker" ? "have charters drawn up and worked, or sell gems." : shop === "galley" ? "he has nothing to sell." : shop === "smithy" ? "have gear raised, or a new piece made." : "buy, brew, or haggle."}{partners.map((p) => ` ${p.keeper.short}, at the counter, ${PARTNER_DEALS[p.deals].does}.`).join("")}</>}
           items={[
             ...(refused ? [] : [
               { key: "keeper", label: `Talk to ${keeper.short}`, icon: TALK, title: `Walk up to ${keeper.name}, ${keeper.trade}`, primary: !atPartner && !atDoor, run: () => talkTo.current() },

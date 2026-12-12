@@ -87,8 +87,10 @@ export interface InventoryRow {
   equipped: number;
   /** The container at home it is kept in, or null while it is worn or carried. */
   stored_in: number | null;
-  /** Steps of work done at the smithy, already counted in `power`. */
-  upgrades: number;
+  /** Steps of work the old smithy did, taken off again by rerollOldGear (db/reroll.ts); nothing else reads it. */
+  upgrades?: number;
+  /** 1 once the smith has raised its rarity (ItemDef.rarityRaised). */
+  rarity_raised?: number;
   /** 1 while worn but not drawn on the hero. */
   hidden: number;
   /** Its traits (ItemDef.traits) as JSON, or null for none. */
@@ -105,19 +107,21 @@ export function rowToItem(row: InventoryRow): ItemDef {
     statBonus: JSON.parse(row.stat_bonus_json) as Partial<Stats>,
     tier: row.tier,
     icon: row.icon,
-    ...(row.upgrades ? { upgrades: row.upgrades } : {}),
     ...(row.hidden ? { hidden: true } : {}),
     ...savedGear(row),
   };
 }
 
 /** An item's trait, as an INSERT binds it (traits_json). */
-const gearBinds = (item: ItemDef): [string | null] => [gearColumns(item).traits_json];
+const gearBinds = (item: ItemDef): [string | null, number] => {
+  const c = gearColumns(item);
+  return [c.traits_json, c.rarity_raised];
+};
 
 export function insertItem(db: D1Database, playerId: string, item: ItemDef, equipped: boolean, storedIn: number | null = null): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, traits_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, stored_in, created_at, traits_json, rarity_raised) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), equipped ? 1 : 0, storedIn, Date.now(), ...gearBinds(item));
 }
@@ -130,7 +134,7 @@ export function insertItem(db: D1Database, playerId: string, item: ItemDef, equi
 export function paidItemStatement(db: D1Database, playerId: string, item: ItemDef): D1PreparedStatement {
   return db
     .prepare(
-      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, traits_json) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? WHERE changes() > 0",
+      "INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, traits_json, rarity_raised) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ? WHERE changes() > 0",
     )
     .bind(playerId, item.kind, item.ref, item.name, item.rarity, item.slot, item.tier, item.icon, JSON.stringify(item.statBonus), Date.now(), ...gearBinds(item));
 }

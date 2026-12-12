@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hexDistance } from "@heylets/core";
-import { DEALER, HAGGLE_ASKS, HEX_DIRS, fittingHexes, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, forgeStock, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, ownedTier, SHELF_PRICES, shelfPrice, smithyCost, tacticFor } from "./index";
+import { DEALER, HAGGLE_ASKS, HEX_DIRS, fittingHexes, KEEPER_HOUSES, KEEPER_PLACES, KEEPER_SHOPS, isKeeperHouse, isKeeperShop, keeperWallPieces, haggleChance, haggleLine, haggleOutcome, haggledPrice, keeperPath, keeperRoom, ownedTier, SHELF_PRICES, shelfPrice, tacticFor } from "./index";
 
 describe("the apothecary's prices", () => {
   it("go by the best piece owned for each slot, averaged", () => {
@@ -41,7 +41,7 @@ describe("the keepers' rooms", () => {
 
 describe("the Chartmaker", () => {
   it("is a keeper's room like the others, with a keeper of its own, and is not one of the crew's shops", () => {
-    expect(KEEPER_HOUSES).toEqual([...KEEPER_SHOPS, "galley", "chartmaker"]);
+    expect(KEEPER_HOUSES).toEqual(["smithy", ...KEEPER_SHOPS, "galley", "chartmaker"]);
     expect(isKeeperHouse("chartmaker")).toBe(true);
     // Nothing is haggled over there, and nobody had to build it.
     expect(isKeeperShop("chartmaker")).toBe(false);
@@ -49,7 +49,7 @@ describe("the Chartmaker", () => {
     expect(place.title).toBe("Charter & Trade");
     expect(place.keeper.id).toBe("keeper:chartmaker");
     // Nobody shares a name or a look with her.
-    for (const shop of KEEPER_SHOPS) {
+    for (const shop of KEEPER_HOUSES.filter((h) => h !== "chartmaker")) {
       expect(KEEPER_PLACES[shop].keeper.name).not.toBe(place.keeper.name);
       expect(KEEPER_PLACES[shop].keeper.look).not.toBe(place.keeper.look);
     }
@@ -167,25 +167,12 @@ describe("haggling", () => {
   it("takes off what was asked when the roll is under the chance, and nothing otherwise", () => {
     expect(haggleOutcome("nudge", "paladin", 0)).toEqual({ ask: "nudge", pct: 10 });
     expect(haggleOutcome("nudge", "paladin", 99.9)).toEqual({ ask: "nudge", pct: 0 });
-    expect(haggleLine("smithy", { ask: "lowball", pct: 35 }, 3)).toBeTruthy();
+    expect(haggleLine("apothecary", { ask: "lowball", pct: 35 }, 3)).toBeTruthy();
   });
 
   it("rounds in the keeper's favour and never below a gold piece", () => {
     expect(haggledPrice(28, 10)).toBe(26);
     expect(haggledPrice(1, 35)).toBe(1);
     expect(haggledPrice(0, 35)).toBe(0);
-    expect(smithyCost({ kind: "weapon" }, 0, 20)).toEqual({ gold: 32, resources: { iron: 3 } });
-    expect(smithyCost({ kind: "armor" }, 0, 20)).toEqual({ gold: 0, resources: { iron: 2, copper: 2 } });
-  });
-});
-
-describe("the smith's rack", () => {
-  it("is the same for the same customer and day, a weapon first and no trinkets", () => {
-    const a = forgeStock("ann|2026-11-16", "paladin", 4);
-    expect(forgeStock("ann|2026-11-16", "paladin", 4)).toEqual(a);
-    expect(a).toHaveLength(4);
-    expect(a[0].item.kind).toBe("weapon");
-    for (const e of a) expect(e.item.kind).not.toBe("trinket");
-    expect(new Set(a.map((e) => e.item.slot)).size).toBe(4);
   });
 });

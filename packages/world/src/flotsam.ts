@@ -207,7 +207,7 @@ export function flotsamWithin(pieces: readonly Flotsam[], pos: HexPos): Flotsam 
 // ---------- what is in it ----------
 
 /** What a crate can hold, and the decor that now and then turns up in one. */
-const CRATE_KINDS: ResourceKind[] = ["wood", "iron", "copper", "fur", "stone"];
+const CRATE_KINDS: ResourceKind[] = ["wood", "iron", "copper", "fur", "stone", "glass", "cloth", "precious_metal"];
 const CRATE_DECOR = ["lantern", "bottle", "coin_pile", "rug", "candle", "mug"].filter((id) => FURNISHINGS[id]);
 export const CRATE_DECOR_CHANCE = 0.15;
 export const BOTTLE_GOLD_CHANCE = 0.35;

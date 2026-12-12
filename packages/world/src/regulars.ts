@@ -174,7 +174,7 @@ export type Errand =
  * outing turns it up. A trade swaps equal worth, rounded in the player's
  * favour, and a little over.
  */
-export const MATERIAL_WORTH: Record<ResourceKind, number> = { wood: 1, stone: 1, bone: 1, herbs: 1, mushrooms: 1, fur: 1.5, copper: 2, iron: 2, slime: 2, gem: 6, seeds: 0.5, bonemeal: 0.5 };
+export const MATERIAL_WORTH: Record<ResourceKind, number> = { wood: 1, stone: 1, bone: 1, herbs: 1, mushrooms: 1, fur: 1.5, copper: 2, iron: 2, slime: 2, gem: 6, seeds: 0.5, bonemeal: 0.5, glass: 1, cloth: 1, precious_metal: 3 };
 /** The most gold a fetch pays. */
 export const FETCH_GOLD_MAX = 30;
 /** A trade gives this much more worth than it takes. */
@@ -291,7 +291,7 @@ export interface ErrandPlayer {
   facts: QuestFacts;
 }
 
-/** "You need 2 more copper and 1 more fur." */
+/** "You need 2 more copper and 1 more pelt." */
 function shortText(have: Resources, need: Resources): string {
   const short = RESOURCE_KINDS.filter((k) => (have[k] ?? 0) < (need[k] ?? 0)).map((k) => `${(need[k] ?? 0) - (have[k] ?? 0)} more ${RESOURCE_LABEL[k].toLowerCase()}`);
   return `You need ${short.join(" and ")}.`;

@@ -252,7 +252,7 @@ const KEEPER_MANNER: Record<KeeperHouse, { manner: string; trade: string; knows:
   chartmaker: {
     manner: "You are careful and exact, and a little vain about your eye for a chart.",
     trade: "your work is bought and done at your bench, at the prices it shows",
-    knows: ["You draw up charters on vellum, from fur and wood, and work them at your bench with ink and wax: bound, annotated, sealed and redrawn. Nobody goes out on the atlas without a charter. You buy gems from whoever brings them, for gold, and grind them into your inks and seals for sealing and annotating. Nothing here is haggled over."],
+    knows: ["You draw up charters on vellum, from pelts and wood, and work them at your bench with ink and wax: bound, annotated, sealed and redrawn. Nobody goes out on the atlas without a charter. You buy gems from whoever brings them, for gold, and grind them into your inks and seals for sealing and annotating. Nothing here is haggled over."],
     shrug: "Lay that question flat under the lamp. No, I can't read anything in it either.",
   },
 };

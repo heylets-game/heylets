@@ -4,7 +4,6 @@ import { heldCut } from "./zone/engine";
 import { abilityChecks } from "./zone/combat";
 import { tacticOf } from "./zone/kit";
 import { fillBare, isBare, rerollItem } from "./reroll";
-import { smithied } from "./smithy";
 import { GEAR_SHAPES, GEAR_TRAITS, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
@@ -23,7 +22,6 @@ import {
   rollItem,
   sellPrice,
   shopStock,
-  forgeStock,
   salesmanStock,
   type SalesmanVisit,
   weaponItem,
@@ -120,11 +118,10 @@ describe("shop stock", () => {
     expect(a.every((e) => e.price === itemPrice(e.item) && e.price > 0)).toBe(true);
     expect(WEAPONS[a[0].item.ref].classId).toBe("rogue");
   });
-  it("never holds a legendary piece, in the market stall, at the smith or with the curio dealer", () => {
+  it("never holds a legendary piece, in the market stall or with the curio dealer", () => {
     const rarities = new Set<string>();
     for (let day = 0; day < 400; day++) {
       for (const e of shopStock(`p|${day}`, "paladin", 5)) rarities.add(e.item.rarity);
-      for (const e of forgeStock(`p|${day}`, "paladin", 5)) rarities.add(e.item.rarity);
       for (const e of salesmanStock(`crew|${day}`, { salesmanId: "curio", visit: day } as SalesmanVisit, "p", "paladin", 5)) if (e.goods.kind === "item") rarities.add(e.goods.item.rarity);
     }
     expect(rarities.has("legendary")).toBe(false);
@@ -608,14 +605,6 @@ describe("old gear made again from its profile", () => {
     expect(rerollItem(old(), 41).traits).toEqual({ thorns: traitStrength("thorns", "epic") });
   });
 
-  it("puts the smithy's steps back on its best stat", () => {
-    const now = rerollItem(old({ upgrades: 2 }), 7);
-    const plain = rerollItem(old(), 7);
-    const total = (i: ItemDef) => Object.values(i.statBonus).reduce((a, v) => a + (v ?? 0), 0);
-    expect(total(now)).toBe(total(plain) + 2);
-    expect(now.upgrades).toBe(2);
-  });
-
   it("leaves a piece with no profile as it is", () => {
     const odd = item({ ref: "no_such_thing", statBonus: {} });
     expect(rerollItem(odd, 1)).toEqual(odd);
@@ -641,17 +630,16 @@ describe("starting gear", () => {
     expect(starterGarb("sage", makeRng(3)).map((i) => i.statBonus)).not.toEqual(starterGarb("sage", makeRng(4)).map((i) => i.statBonus));
   });
 
-  it("from before it had stats is given them, the smithy's work kept; anything else is left as it is", () => {
+  it("from before it had stats is given them, anything else is left as it is", () => {
     const bare = weaponItem("staff");
     expect(isBare(bare)).toBe(true);
     const filled = fillBare(bare, 9);
     expect(ratingSpent(filled)).toBe(tier1);
     expect(fillBare(bare, 9)).toEqual(filled);
-    // A starting tunic sharpened twice at the smithy: its two points stay, and the rest come.
+    // A starting tunic with nothing on it is given the rest.
     const garb = { ...starterGarb("paladin", makeRng(1))[1], statBonus: {} };
-    const worked = { ...garb, upgrades: 2, statBonus: smithied({ ...garb, statBonus: smithied(garb) }) };
-    expect(isBare(worked)).toBe(true);
-    expect(total(fillBare(worked, 5))).toBe(tier1 + 2);
+    expect(isBare(garb)).toBe(true);
+    expect(total(fillBare(garb, 5))).toBe(tier1);
     // Gear that was made with its stats is never touched.
     const made = starterWeapon(makeRng(2), "staff");
     expect(isBare(made)).toBe(false);

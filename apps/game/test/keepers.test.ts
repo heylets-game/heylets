@@ -1,13 +1,13 @@
 // The keepers' shops against a real SQLite database with the game's migrations applied (the stand-in for D1 in
-// d1.ts): brewing potions and flasks for the pack at the apothecary, buying from the smith and the apothecary,
+// d1.ts): brewing potions and flasks for the pack at the apothecary, buying from the apothecary,
 // haggling with them, a meal at the pub, and the galley, which is only a room.
 
 import type { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { APOTHECARY_PROJECT, CARRY_BASE, GALLEY_PROJECT, SHELF_DAILY, SHELF_PRICES, SMITHY_PROJECT, gatherDay, shelfKey, shelfPrice, workKey } from "@heylets/world";
+import { APOTHECARY_PROJECT, CARRY_BASE, GALLEY_PROJECT, SHELF_DAILY, SHELF_PRICES, SMITHY_PROJECT, gatherDay, shelfKey, shelfPrice } from "@heylets/world";
 import { consumablesOf } from "../src/server/consumables";
 import { carryState, heroInitFor, orderAtPub } from "../src/server/db";
-import { apothecaryView, brewFlask, buyFromKeeper, galleyView, haggle, smithItem, smithyView } from "../src/server/workshops";
+import { apothecaryView, brewFlask, buyFromKeeper, galleyView, haggle } from "../src/server/workshops";
 import { addHero, openDb } from "./d1";
 
 let sql: DatabaseSync;
@@ -46,7 +46,7 @@ describe("brewing for the pack", () => {
     expect(await brewFlask(db, "ann", "torch")).not.toBeTypeOf("string");
     expect(await consumablesOf(db, "ann")).toEqual({ torch: 2 });
     expect(holds("wood")).toBe(0);
-    expect(await brewFlask(db, "ann", "torch")).toMatch(/1 wood, 1 fur/);
+    expect(await brewFlask(db, "ann", "torch")).toMatch(/1 wood, 1 pelts?/i);
   });
 
   it("needs the apothecary built, and makes only what there is a recipe for", async () => {
@@ -132,30 +132,9 @@ describe("haggling", () => {
     expect((await apothecaryView(db, "ann")).wares.find((w) => w.key === key)!.price).toBe(SHELF_PRICES.oil);
   });
 
-  it("knocks the gold off the smith's sharpening, and has nothing to talk down on armour", async () => {
+  it("will not haggle at the smithy, which has no prices to talk down", async () => {
     build(SMITHY_PROJECT);
-    setGold(1000);
-    give("iron", 10);
-    give("copper", 10);
-    const add = sql.prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, equipped, created_at) VALUES ('ann', ?, ?, ?, 'common', ?, 0, ?)");
-    const blade = Number(add.run("weapon", "mace", "Mace", "main_hand", Date.now()).lastInsertRowid);
-    const coat = Number(add.run("armor", "plate", "Coat", "body", Date.now()).lastInsertRowid);
-    expect(await haggle(db, "ann", "smithy", workKey(blade), "lowball", 0)).toMatchObject({ won: true, list: 40, price: 26 });
-    expect((await smithyView(db, "ann")).items.find((i) => i.id === blade)!.cost!.gold).toBe(26);
-    expect(await smithItem(db, "ann", blade)).not.toBeTypeOf("string");
-    expect(gold()).toBe(1000 - 26);
-    expect(await haggle(db, "ann", "smithy", workKey(coat), "nudge", 0)).toMatch(/not gold/);
-  });
-
-  it("sells from the smith's rack once each, at the haggled price", async () => {
-    build(SMITHY_PROJECT);
-    setGold(5000);
-    const [first] = (await smithyView(db, "ann")).wares;
-    expect(await haggle(db, "ann", "smithy", first.key, "nudge", 0)).toMatchObject({ won: true });
-    const res = await buyFromKeeper(db, "ann", "smithy", first.key);
-    expect(res).not.toBeTypeOf("string");
-    expect(gold()).toBe(5000 - Math.ceil(first.list * 0.9));
-    expect(await buyFromKeeper(db, "ann", "smithy", first.key)).toMatch(/Sold/);
+    expect(await haggle(db, "ann", "smithy", "gear:0", "nudge", 0)).toMatch(/nobody there/);
   });
 
   it("refuses an ask that is not on the list, and a shop that is not there", async () => {

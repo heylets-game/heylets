@@ -44,7 +44,6 @@ export function toOwned(row: InventoryItem): OwnedItem {
     equipped: !!row.equipped,
     kind: row.kind,
     ref: row.ref,
-    // The name already carries any smithy work ("Anchor Mace +2"), so `upgrades` is not copied over.
     name: itemName(row),
     rarity: row.rarity,
     slot: row.slot,
@@ -240,6 +239,7 @@ export function ItemDetail({ item, current, equipped, classId, level, hero: give
           <div>
             <span className="tag" style={{ color, borderColor: color, marginLeft: 0 }}>{item.rarity}</span>
             {equipped && <span className="tag">equipped</span>}
+            {item.rarityRaised && <span className="tag" title="The smith has raised this piece's rarity once. She cannot do it twice.">raised by the smith</span>}
           </div>
         </div>
       </div>

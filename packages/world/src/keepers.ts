@@ -1,6 +1,7 @@
 // Inside the smithy, the apothecary and the galley: a small room each, with
-// the keeper who runs it. The smith and the apothecary sell from their own
-// stock for gold, and haggle; the galley's cook has nothing to sell. And
+// the keeper who runs it. The apothecary sells from his own stock for gold, and
+// haggles; the smith works on gear and makes it to order (smithy.ts), with no
+// stock and no haggling; the galley's cook has nothing to sell. And
 // inside the Chartmaker, which is the same kind of room with its own keeper,
 // but was never a crew project: it stands from the start, since nobody goes
 // out on the atlas without a charter (chartmaker.ts). Charter & Trade is also
@@ -13,28 +14,26 @@
 // haggled, is checked and kept by the server (apps/game/src/server/keepers.ts).
 //
 // Haggling is over gold only. A customer may try once a day for each thing a
-// keeper sells or does for gold, and picks how much to ask off: the more they
+// shopkeeper sells for gold, and picks how much to ask off: the more they
 // ask, the less likely the keeper is to agree. A price that was talked down
 // holds until the day turns; one that was not holds too, and that is that.
 
 import type { HexGrid, HexPos } from "@heylets/core";
-import { SHOP_TOP_RARITY, itemPrice, rollItem, type ItemDef, type Slot } from "./gear";
 import { harborPoi } from "./harbor";
 import { HEX_DIRS, buildRoom, hutPath, wallFaces } from "./hutroom";
 import type { WorldMap } from "./map";
-import { makeRng, seedFromString } from "./rng";
 import type { Throwable } from "./zone/types";
 
 /** The keepers who sell from a stock for gold, and haggle over it. */
-export const KEEPER_SHOPS = ["smithy", "apothecary"] as const;
+export const KEEPER_SHOPS = ["apothecary"] as const;
 export type KeeperShop = (typeof KEEPER_SHOPS)[number];
 export const isKeeperShop = (shop: unknown): shop is KeeperShop => KEEPER_SHOPS.includes(shop as KeeperShop);
 
 /**
- * Every building with a keeper inside: the two shops above and the galley, which the crew builds, and the
- * Chartmaker, which nobody had to build.
+ * Every building with a keeper inside: the shop above, the smithy (which works on gear but sells nothing off a shelf)
+ * and the galley, which the crew builds, and the Chartmaker, which nobody had to build.
  */
-export const KEEPER_HOUSES = [...KEEPER_SHOPS, "galley", "chartmaker"] as const;
+export const KEEPER_HOUSES = ["smithy", ...KEEPER_SHOPS, "galley", "chartmaker"] as const;
 export type KeeperHouse = (typeof KEEPER_HOUSES)[number];
 export const isKeeperHouse = (house: unknown): house is KeeperHouse => KEEPER_HOUSES.includes(house as KeeperHouse);
 
@@ -216,7 +215,7 @@ export const KEEPER_PLACES: Record<KeeperHouse, KeeperPlace> = {
   smithy: {
     shop: "smithy",
     title: "The smithy",
-    keeper: { id: "keeper:smithy", name: "Greta Ironhand", short: "Greta", trade: "the smith", look: "keeper_smith", hello: "Mind the sparks. What needs an edge?", line: "Good iron costs what it costs. Mostly." },
+    keeper: { id: "keeper:smithy", name: "Greta Ironhand", short: "Greta", trade: "the smith", look: "keeper_smith", hello: "Mind the sparks. Something to make, or something to better?", line: "Better iron, or new. I'll do either." },
     keeperPos: KEEPER_POS,
     stand: KEEPER_STAND,
     work: { how: "hammer", fitting: 3 },
@@ -403,18 +402,6 @@ export function haggleOutcome(ask: HaggleAsk, classId: string, roll: number): De
 
 /** What the keeper says to it. `pick` chooses among a few lines (any whole number). */
 const HAGGLE_LINES: Record<KeeperShop, { won: Record<HaggleAsk, string[]>; lost: Record<HaggleAsk, string[]> }> = {
-  smithy: {
-    won: {
-      nudge: ["Fine. A little off, for a customer who asks nicely.", "Call it that. Don't tell the others."],
-      push: ["Hm. You've a good eye for iron. A fifth off, then.", "You argue like my mother. Done."],
-      lowball: ["Ha! Nobody's had the nerve in years. Take it, before I think better of it.", "At that price I'm paying you. Go on, then, just this once."],
-    },
-    lost: {
-      nudge: ["The price is the price.", "Not today. Coal isn't getting cheaper."],
-      push: ["A fifth? For this work? No.", "I'd sooner melt it down."],
-      lowball: ["Out of the question. And mind your cheek.", "I've thrown people in the quench for less."],
-    },
-  },
   apothecary: {
     won: {
       nudge: ["Oh, very well. A little off.", "For a regular face, yes."],
@@ -464,33 +451,3 @@ export const shelfPrice = (kind: Throwable, tier: number): number => Math.round(
 
 /** The key a ready-made flask is bought and haggled over by. */
 export const shelfKey = (kind: Throwable) => `flask:${kind}`;
-
-/** The armour the smith forges, besides a weapon and something for the off hand. Nothing she could not also work on later: no boots, rings or amulets. */
-const FORGE_ARMOUR: Slot[] = ["body", "helmet", "legs"];
-
-export interface ForgeEntry {
-  index: number;
-  item: ItemDef;
-  price: number;
-}
-
-/** The key a piece on the smith's rack is bought and haggled over by. */
-export const forgeKey = (index: number) => `gear:${index}`;
-
-/**
- * What the smith has made for one customer on one day: a weapon for their class, a piece for the off hand, and
- * two pieces of armour, none legendary, at their island tier (as the market stall's are). Deterministic in the seed, like the market stall's stock, so the server
- * re-derives it to check a purchase instead of storing it. Not the same pieces as the stall has that day.
- */
-export function forgeStock(seed: string, classId: string, tier: number): ForgeEntry[] {
-  const rng = makeRng(seedFromString(`forge|${seed}`));
-  const first = Math.floor(rng.next() * FORGE_ARMOUR.length);
-  const slots: Slot[] = ["main_hand", "off_hand", FORGE_ARMOUR[first], FORGE_ARMOUR[(first + 1 + Math.floor(rng.next() * (FORGE_ARMOUR.length - 1))) % FORGE_ARMOUR.length]];
-  return slots.map((slot, index) => {
-    const item = rollItem(rng, classId, 0.3, tier, slot, { maxRarity: SHOP_TOP_RARITY });
-    return { index, item, price: itemPrice(item) };
-  });
-}
-
-/** The key the smith's work on one item is haggled over by. */
-export const workKey = (itemId: number) => `work:${itemId}`;

@@ -1858,6 +1858,25 @@ const ART: Record<string, Art> = {
   },
   "res-iron": (p) => ingot(p, C.steel, C.iron, "#646d7c", C.shine),
   "res-copper": (p) => ingot(p, "#e39a5c", "#c8743a", "#8f4d24", "#f6c79a"),
+  "res-precious_metal": (p) => ingot(p, "#fff0a0", "#e6b832", "#a67c12", "#fffbe0"),
+  "res-glass": (p) => {
+    // A shard of glass: a pale slanted blade, a deeper edge down its right side and a bright glint.
+    spans(p, "#bfe8f0", [[2, 8, 10], [3, 7, 11], [4, 6, 12], [5, 5, 12], [6, 5, 11], [7, 4, 11], [8, 4, 10], [9, 3, 9], [10, 3, 8], [11, 2, 6], [12, 2, 4]]);
+    spans(p, "#7fbfd0", [[4, 11, 12], [5, 10, 12], [6, 9, 11], [7, 9, 11], [8, 8, 10], [9, 7, 9], [10, 6, 8]]);
+    spans(p, "#f2fdff", [[3, 8, 9], [4, 7, 8], [5, 6, 7], [7, 5, 5]]);
+    p.r(3, 11, 1, 1, "#f2fdff");
+  },
+  "res-cloth": (p) => {
+    // A stack of folded cloth: a red fold on a cream one on a blue one, each lit along its top edge.
+    p.r(2, 10, 12, 3, "#4a6fb0");
+    p.r(2, 10, 12, 1, "#7f9fdc");
+    p.r(2, 7, 12, 3, "#e8dcc0");
+    p.r(2, 7, 12, 1, "#fbf4e2");
+    p.r(3, 4, 11, 3, "#b8452f");
+    p.r(3, 4, 11, 1, "#e07a62");
+    p.r(2, 12, 12, 1, "#2f4a7a");
+    p.r(2, 9, 12, 1, "#b8aa88");
+  },
   "res-gem": (p) => {
     // A cut gem: a flat table on top, the crown's facets, and the pavilion tapering to a point.
     spans(p, "#ff9be8", [[3, 5, 10], [4, 4, 11], [5, 3, 12]]);

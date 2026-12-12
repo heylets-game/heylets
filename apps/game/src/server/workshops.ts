@@ -1,15 +1,16 @@
 // The apothecary and the smithy in D1: making potions and flasks for the
-// pack, working gear at the forge, and what the two keepers sell from their
-// own stock for gold, with the prices a customer talked them down to (the
-// foot of this file). The galley has only its room: whether it is built.
+// pack, what the apothecary sells from his own stock for gold with the prices
+// a customer talked him down to (the foot of this file), and the smith's work:
+// raising a piece's rarity and making one to order. The galley has only its
+// room: whether it is built.
 //
-// The rules (recipes, costs, the +3 cap) live in packages/world/src/apothecary.ts
+// The rules (recipes, costs, the smith's prices) live in packages/world/src/apothecary.ts
 // and smithy.ts. Each purchase here is one batch built on `spendStatements`:
-// the gold and materials are taken, and the flask or the upgrade is written,
+// the gold and materials are taken, and the flask, the raised piece or the made one is written,
 // together or not at all. The checks are made again inside the batch, so two
 // requests at once cannot both pay for the same thing.
 
-import type { StatKey, Stats } from "@heylets/core";
+import type { Stats } from "@heylets/core";
 import {
   APOTHECARY_PROJECT,
   FLASK_RECIPES,
@@ -22,10 +23,11 @@ import {
   THROWABLE_KINDS,
   addedSlots,
   carryProblem,
+  craftCost,
+  craftItem,
   flaskProblem,
-  forgeKey,
-  forgeStock,
   gatherDay,
+  gearColumns,
   haggleAsk,
   haggleChances,
   haggleLine,
@@ -33,16 +35,15 @@ import {
   haggledPrice,
   isKeeperShop,
   itemCells,
+  makeRng,
   ownedTier,
+  raisedRarity,
   shelfKey,
   shelfPrice,
-  smithyCost,
-  smithied,
-  smithyProblem,
-  smithyStat,
-  smithyWork,
-  upgradedName,
-  workKey,
+  smithyCraftProblem,
+  smithyUpgradeProblem,
+  upgradeCost,
+  upgradeRarity,
   type Deal,
   type HaggleAsk,
   type ItemDef,
@@ -54,11 +55,12 @@ import {
   type SmithyCost,
   type CarryState,
   type Throwable,
+  type Traits,
   HARBOR_XP,
 } from "@heylets/world";
 import { consumablesOf, type Consumables } from "./consumables";
 import { prepareXp, xpOutcome, type XpResult } from "./harbor-xp";
-import { carryState, crewFor, getCharacter, packHasRoomSql, paidItemStatement, payStatements } from "./db";
+import { carryState, crewFor, getCharacter, packHasRoomSql, paidItemStatement, payStatements, rowToItem, type InventoryRow } from "./db";
 import { builtProjectIds, projectStock } from "./projects";
 
 async function crewBuilt(db: D1Database, playerId: string, projectId: string): Promise<boolean> {
@@ -143,110 +145,122 @@ export async function brewFlask(db: D1Database, playerId: string, kind: string):
 
 // ---------- the smithy ----------
 
+/** One piece of the hero's equipment as the smith sees it: what it is, and what raising its rarity would take. */
 export interface SmithyItem {
   id: number;
   name: string;
-  kind: ItemKind;
-  /** Weapon id or base id: what it is, for the stat a step goes to. */
+  /** Weapon id or base id: what it is. */
   ref: string;
+  kind: ItemKind;
   slot: Slot;
-  /** Its stat points, smithy work and all. */
-  statBonus: Partial<Stats>;
-  /** The stat the next step adds a point to (smithyStat). */
-  stat: StatKey;
-  upgrades: number;
-  equipped: boolean;
-  /** For the item's pixel icon in the list. */
   icon: string;
   rarity: Rarity;
-  /** What the next step costs, or null at the cap. The gold is what it comes to today, after any haggling. */
+  tier: number;
+  statBonus: Partial<Stats>;
+  traits?: Traits;
+  equipped: boolean;
+  /** True once its rarity has been raised: it can be done only once. */
+  rarityRaised: boolean;
+  /** The rarity it would be raised to, or null if it can't be. */
+  next: Rarity | null;
+  /** What raising it costs, or null if it can't be. */
   cost: SmithyCost | null;
-  /** The gold the next step is listed at, before any haggling: 0 for armour, which takes none. */
-  listGold: number;
-  /** What was asked off the smith's work on this item today, and what came of it. Null if nothing was. */
-  deal: Deal | null;
+  /** Why it can't be raised right now (smithyUpgradeProblem), or null. */
+  problem: string | null;
 }
 
 export interface SmithyView {
   built: boolean;
   gold: number;
   resources: Resources;
-  /** Weapons and armour worn or carried. Gear in the storage chest is left at home. */
+  /** The highest tier the hero may ask the smith to craft: their island tier, at least 1. */
+  heroTier: number;
+  /** Every piece of equipment the hero has with them, worn or in the pack, of every slot. Gear in the hut's storage is left at home. */
   items: SmithyItem[];
-  /** What the smith has made to sell, for gold. */
-  wares: KeeperWare[];
-  /** The chance, in percent, that she agrees to each ask from this hero. */
-  chances: Record<HaggleAsk, number>;
 }
 
-type SmithyRow = { id: number; name: string; kind: ItemKind; ref: string; slot: Slot; stat_bonus_json: string; upgrades: number; equipped: number; icon: string; rarity: Rarity };
-
 export async function smithyView(db: D1Database, playerId: string): Promise<SmithyView> {
-  const day = dealDay();
-  const [built, held, rows, c, carry, deals] = await Promise.all([
+  const [built, held, rows, c] = await Promise.all([
     crewBuilt(db, playerId, SMITHY_PROJECT),
     holdings(db, playerId),
-    db
-      .prepare("SELECT id, name, kind, ref, slot, stat_bonus_json, upgrades, equipped, icon, rarity FROM inventory WHERE player_id = ? AND stored_in IS NULL AND kind IN ('weapon', 'armor') ORDER BY equipped DESC, id")
-      .bind(playerId)
-      .all<SmithyRow>(),
+    db.prepare("SELECT * FROM inventory WHERE player_id = ? AND stored_in IS NULL ORDER BY equipped DESC, id").bind(playerId).all<InventoryRow>(),
     getCharacter(db, playerId),
-    carryState(db, playerId),
-    dealsOf(db, playerId, "smithy", day),
   ]);
-  // The rack is the customer's own for the day, like the stall's stock: derived again whenever it is needed.
-  const rack = c?.status === "active" ? forgeStock(`${playerId}|${day}`, c.class_id, c.island_tier) : [];
-  const wares = rack.map((e): KeeperWare => {
-    const key = forgeKey(e.index);
-    const row = deals.get(key);
-    const price = haggledPrice(e.price, row?.pct ?? 0);
-    const left = (row?.bought ?? 0) > 0 ? 0 : 1;
-    const problem = !built ? "The crew has not built the smithy yet."
-      : left <= 0 ? "Sold."
-      : held.gold < price ? "Not enough gold."
-      : carry ? carryProblem(carry, itemCells(e.item)) : null;
-    return { key, goods: { kind: "item", item: e.item }, list: e.price, price, deal: dealOf(row), left, problem };
-  });
+  const ctx = { built, ...held };
   return {
     built,
     ...held,
-    items: rows.results.map(({ stat_bonus_json, ...r }) => {
-      const deal = dealOf(deals.get(workKey(r.id)));
-      const statBonus = JSON.parse(stat_bonus_json) as Partial<Stats>;
-      return { ...r, statBonus, stat: smithyStat({ ...r, statBonus }), equipped: !!r.equipped, cost: smithyCost(r, r.upgrades, deal?.pct ?? 0), listGold: smithyCost(r, r.upgrades)?.gold ?? 0, deal };
+    heroTier: Math.max(1, c?.island_tier ?? 1),
+    items: rows.results.map((row): SmithyItem => {
+      const item = rowToItem(row);
+      return {
+        id: row.id,
+        name: item.name,
+        ref: item.ref,
+        kind: item.kind,
+        slot: item.slot,
+        icon: item.icon,
+        rarity: item.rarity,
+        tier: item.tier,
+        statBonus: item.statBonus,
+        ...(item.traits ? { traits: item.traits } : {}),
+        equipped: !!row.equipped,
+        rarityRaised: !!item.rarityRaised,
+        next: raisedRarity(item.rarity) ?? null,
+        cost: upgradeCost(item),
+        problem: smithyUpgradeProblem(item, ctx),
+      };
     }),
-    wares,
-    chances: haggleChances(c?.class_id ?? ""),
   };
 }
 
+/** Dice for the smith's rolls: a fresh seed each time, so no two jobs are alike. */
+const dice = () => makeRng(crypto.getRandomValues(new Uint32Array(1))[0]);
+
 /**
- * Take one item one step further at the forge. Returns an error message, or
- * the item's new name. The price comes from the catalogue, for the step the
- * item is on; the batch only goes through if the item is still on that step.
+ * Raise a piece's rarity one step, once in its life (smithy.ts upgradeRarity). Returns an error message, or the piece's
+ * new name. Everything is checked again here; the batch only goes through while the piece is still the rarity it was
+ * priced at and not yet raised, so two requests at once cannot both pay and raise it.
  */
-export async function smithItem(db: D1Database, playerId: string, itemId: unknown): Promise<string | { name: string; xp?: XpResult }> {
+export async function upgradeAtSmithy(db: D1Database, playerId: string, itemId: unknown): Promise<string | { upgraded: string }> {
   const id = typeof itemId === "number" && Number.isSafeInteger(itemId) && itemId > 0 ? itemId : null;
   if (id === null) return "No such item.";
-  const view = await smithyView(db, playerId);
-  const item = view.items.find((i) => i.id === id);
-  if (!item) return view.built ? "Bring the item with you: worn or in your pack." : "The crew has not built the smithy yet.";
-  const problem = smithyProblem(item, view);
+  const row = await db.prepare("SELECT * FROM inventory WHERE id = ? AND player_id = ? AND stored_in IS NULL").bind(id, playerId).first<InventoryRow>();
+  if (!row) return "Bring the item with you: worn or in your pack.";
+  const [built, held] = await Promise.all([crewBuilt(db, playerId, SMITHY_PROJECT), holdings(db, playerId)]);
+  const item = rowToItem(row);
+  const problem = smithyUpgradeProblem(item, { built, ...held });
   if (problem) return problem;
-  if (!smithyWork(item)) return "The smith only works weapons and armour.";
-  const cost = item.cost!;
-  const stillOnThisStep = `(SELECT upgrades FROM inventory WHERE id = ${id} AND player_id = ?1 AND stored_in IS NULL AND kind IN ('weapon', 'armor')) = ${Math.floor(item.upgrades)}`;
-  const spend = await payStatements(db, playerId, cost, stillOnThisStep);
-  const xp = await prepareXp(db, playerId, HARBOR_XP.smith);
+  const raised = upgradeRarity(dice(), item);
+  const c = gearColumns(raised);
+  // The rarity is a catalogue word (inlined, as payStatements says), the id a checked whole number.
+  const stillSo = `EXISTS (SELECT 1 FROM inventory WHERE id = ${id} AND player_id = ?1 AND stored_in IS NULL AND rarity_raised = 0 AND rarity = '${item.rarity}')`;
+  const spend = await payStatements(db, playerId, upgradeCost(item)!, stillSo);
   const res = await db.batch([
     ...spend,
-    // One point more in its best stat (smithyStat), as the view worked it out for this step.
     db
-      .prepare("UPDATE inventory SET upgrades = upgrades + 1, stat_bonus_json = ?3 WHERE id = ?1 AND player_id = ?2 AND changes() > 0")
-      .bind(id, playerId, JSON.stringify(smithied(item))),
-    ...(xp?.statements() ?? []),
+      .prepare("UPDATE inventory SET name = ?3, rarity = ?4, stat_bonus_json = ?5, traits_json = ?6, rarity_raised = 1 WHERE id = ?1 AND player_id = ?2 AND rarity_raised = 0 AND changes() > 0")
+      .bind(id, playerId, raised.name, raised.rarity, JSON.stringify(raised.statBonus), c.traits_json),
   ]);
-  return res[spend.length].meta.changes > 0 ? { name: upgradedName(item.name, item.upgrades + 1), xp: xpOutcome(xp, res) } : "You no longer have what that costs.";
+  return res[spend.length].meta.changes > 0 ? { upgraded: raised.name } : "You no longer have what that costs, or it has changed since.";
+}
+
+/**
+ * Have the smith make a piece (smithy.ts craftItem) of a tier up to the hero's own, into the pack. Returns an error
+ * message, or the piece's name. The pay and the piece are one batch, which checks the pack's room again.
+ */
+export async function craftAtSmithy(db: D1Database, playerId: string, ref: unknown, tier: unknown): Promise<string | { made: string }> {
+  if (typeof ref !== "string" || typeof tier !== "number") return "The smith cannot make that.";
+  const [built, held, c, carry] = await Promise.all([crewBuilt(db, playerId, SMITHY_PROJECT), holdings(db, playerId), getCharacter(db, playerId), carryState(db, playerId)]);
+  if (c?.status !== "active" || !carry) return "Create a character first.";
+  const problem = smithyCraftProblem(ref, tier, { built, ...held, maxTier: c.island_tier });
+  if (problem) return problem;
+  const item = craftItem(dice(), ref, tier);
+  const full = carryProblem(carry, itemCells(item));
+  if (full) return full;
+  const spend = await payStatements(db, playerId, craftCost(ref, tier)!, packHasRoomSql(carry.limit, itemCells(item)));
+  const res = await db.batch([...spend, paidItemStatement(db, playerId, item)]);
+  return res[res.length - 1].meta.changes > 0 ? { made: item.name } : "You no longer have what that costs, or the room in your pack for it.";
 }
 
 // ---------- the galley ----------
@@ -299,8 +313,8 @@ async function dealsOf(db: D1Database, playerId: string, shop: KeeperShop, day: 
   return new Map(rows.results.map((r) => [r.entry, { ask: haggleAsk(r.ask)?.id ?? null, pct: r.pct, bought: r.bought }]));
 }
 
-const keeperView = (db: D1Database, playerId: string, shop: KeeperShop) =>
-  shop === "apothecary" ? apothecaryView(db, playerId) : smithyView(db, playerId);
+// The apothecary is the only keeper with a shelf (KEEPER_SHOPS); a keeper with another stock names it here.
+const keeperView = (db: D1Database, playerId: string, _shop: KeeperShop) => apothecaryView(db, playerId);
 
 /**
  * Buy one thing from a keeper's own stock. Returns an error message, or what was had. The price is the
@@ -323,8 +337,8 @@ export async function buyFromKeeper(db: D1Database, playerId: string, shop: Keep
     .prepare("INSERT INTO keeper_deals (player_id, shop, day, entry, bought) SELECT ?1, ?2, ?3, ?4, 1 WHERE changes() > 0 ON CONFLICT(player_id, shop, day, entry) DO UPDATE SET bought = bought + 1")
     .bind(playerId, shop, day, ware.key);
 
-  const carry = shop === "apothecary" ? (view as ApothecaryView).carry : await carryState(db, playerId);
-  const cells = goods.kind === "flask" ? addedSlots((view as ApothecaryView).carried[goods.flask] ?? 0, goods.qty) : itemCells(goods.item);
+  const carry = view.carry;
+  const cells = goods.kind === "flask" ? addedSlots(view.carried[goods.flask] ?? 0, goods.qty) : itemCells(goods.item);
   const spend = await payStatements(db, playerId, { gold: ware.price }, `${notSoldOut} AND ${cells > 0 && carry ? packHasRoomSql(carry.limit, cells) : "1"}`);
   const res = await db.batch([
     ...spend,
@@ -362,28 +376,17 @@ export async function haggle(db: D1Database, playerId: string, shop: unknown, ke
   const view = await keeperView(db, playerId, shop);
   if (!view.built) return `The crew has not built ${KEEPER_PLACES[shop].title.toLowerCase()} yet.`;
 
-  // What is being haggled over: something on the shelf or the rack, or the smith's work on one item.
+  // What is being haggled over: something on the shelf.
   const ware = view.wares.find((w) => w.key === key);
-  const work = shop === "smithy" ? (view as SmithyView).items.find((i) => workKey(i.id) === key) : undefined;
-  let list: number;
-  let already: Deal | null;
-  if (ware) {
-    if (ware.left <= 0) return "There is none of that left to haggle over today.";
-    list = ware.list;
-    already = ware.deal;
-  } else if (work) {
-    if (!work.cost) return `${work.name} is as good as the smith can make it.`;
-    if (work.listGold <= 0) return "Reinforcing takes iron and copper, not gold. There is no price to talk down.";
-    list = work.listGold;
-    already = work.deal;
-  } else {
-    return "There is nothing like that to haggle over.";
-  }
+  if (!ware) return "There is nothing like that to haggle over.";
+  if (ware.left <= 0) return "There is none of that left to haggle over today.";
+  const list = ware.list;
+  const already = ware.deal;
   const had = "You have had your say on that today. Try again tomorrow.";
   if (already) return had;
 
   const deal = haggleOutcome(asked.id, c.class_id, roll);
-  const entry = ware ? ware.key : workKey(work!.id);
+  const entry = ware.key;
   const res = await db.batch([
     // Yesterday's prices are no use to anyone.
     db.prepare("DELETE FROM keeper_deals WHERE player_id = ? AND day < ?").bind(playerId, day),

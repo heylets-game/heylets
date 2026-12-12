@@ -1,30 +1,28 @@
 // Dealing with the smith or the apothecary, standing in front of them in
-// their shop (KeeperView): what they sell from their own stock for gold, and
-// what they do with what you bring, laid out on their shelves (ShopShelf.tsx).
+// their shop (KeeperView), laid out on their shelves (ShopShelf.tsx): the
+// apothecary sells from her own stock for gold and brews from what you bring;
+// the smith raises the rarity of your gear and makes new pieces, at a price.
 // (The galley's cook has a panel too, but nothing to sell.) The hotbar is put
 // away meanwhile; "Step away" walks you back from the keeper and brings it back.
 //
-// Anything with a gold price can be haggled over, once a day: pick how much
-// to ask off, and the server rolls for whether the keeper agrees.
+// At the apothecary anything with a gold price can be haggled over, once a day:
+// pick how much to ask off, and the server rolls for whether she agrees. The
+// smith does not haggle.
 //
 // What can be done is worked out here only to grey out buttons; the server
-// checks every purchase, flask, step and haggle again.
+// checks every purchase, flask, upgrade, craft and haggle again.
 
-import { useMemo, useState } from "react";
-import { FLASK_RECIPES, HAGGLE_ASKS, KEEPER_PLACES, RARITY_COLOR, comparedWith, SHELF_DAILY, SLOT_LABEL, SMITHY_MAX_STEPS, STAT_LABEL, THROWABLES, THROWABLE_KINDS, flaskProblem, haggledPrice, smithyProblem, smithyWork, upgradedName, workKey, type Deal, type HaggleAsk, type ItemDef, type KeeperShop, type Resources, type Throwable } from "@heylets/world";
-import { api, type ApothecaryView, type HaggleResult, type KeeperWare, type Me, type SmithyView } from "../api";
+import { useState } from "react";
+import { FLASK_RECIPES, HAGGLE_ASKS, HERO_CLASSES, KEEPER_PLACES, RARITY_COLOR, SHELF_DAILY, SLOTS, SLOT_LABEL, THROWABLES, THROWABLE_KINDS, craftCost, craftable, flaskProblem, haggledPrice, smithyCraftProblem, type Deal, type HaggleAsk, type ItemDef, type KeeperShop, type Slot, type Throwable } from "@heylets/world";
+import { api, type ApothecaryView, type HaggleResult, type KeeperWare, type Me, type SmithyItem, type SmithyView } from "../api";
 import { CostChips, RewardChips } from "../hutDrops";
-import { Icon, ItemDetail, VerdictTag, bonusSummary, compare, toOwned, traitBrief } from "../items";
-import { ShopShelf, type Said, type ShelfWare } from "../ShopShelf";
+import { Icon, ItemDetail } from "../items";
+import { ShopShelf, type Said, type ShelfTab, type ShelfWare } from "../ShopShelf";
 import { itemName, label } from "../labels";
 import { regularFace } from "../RegularPanel";
 import { GOLD_ICON, ThingIcon } from "../thingIcons";
 import { ITEM_ICON } from "../zone/actionIcons";
 import "./works.css";
-
-/** "3 herbs, 1 bone", with the resources' own (possibly renamed) labels. */
-const amountsText = (gold: number, r: Resources) =>
-  [gold > 0 ? `${gold} gold` : "", ...Object.entries(r).filter(([, n]) => n).map(([k, n]) => `${n} ${label("resource", k).toLowerCase()}`)].filter(Boolean).join(", ");
 
 export type { Said } from "../ShopShelf";
 
@@ -63,15 +61,12 @@ function HaggleAsks({ list, chances, busy, onAsk, onCancel }: { list: number; ch
   );
 }
 
-/** Everything the two panels share: what is busy, which row is being haggled over, and the last word. */
-function useDealing(shop: KeeperShop, reload: () => Promise<unknown>, refresh: () => Promise<unknown>, onSay: (text: string) => void) {
+/** What a keeper's panel shares: whether a request is out, the last word, and running one (reading the shop again when it fails). */
+function useKeeperRun(reload: () => Promise<unknown>) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said | null>(null);
-  /** The key of the row whose asks are showing. */
-  const [haggling, setHaggling] = useState<string | null>(null);
 
-  /** Run one request; on failure say why, and read the shop again in case it has changed. */
-  /** Resolves true when it went through. */
+  /** Run one request; on failure say why, and read the shop again in case it has changed. Resolves true when it went through. */
   const run = async (work: () => Promise<Said | void>): Promise<boolean> => {
     setBusy(true);
     setSaid(null);
@@ -87,6 +82,14 @@ function useDealing(shop: KeeperShop, reload: () => Promise<unknown>, refresh: (
       setBusy(false);
     }
   };
+  return { busy, said, run };
+}
+
+/** What the haggling panels share: the request state, which row is being haggled over, and the haggle itself. */
+function useDealing(shop: KeeperShop, reload: () => Promise<unknown>, refresh: () => Promise<unknown>, onSay: (text: string) => void) {
+  const { busy, said, run } = useKeeperRun(reload);
+  /** The key of the row whose asks are showing. */
+  const [haggling, setHaggling] = useState<string | null>(null);
 
   const haggle = (key: string, ask: HaggleAsk) =>
     run(async () => {
@@ -214,6 +217,18 @@ export function ApothecaryKeeperPanel({ view, setView, reload, refresh, onSay, o
 
 // ---------- the smithy ----------
 
+/** The smith's two counters. */
+const SMITHY_TABS: ShelfTab[] = [
+  { id: "upgrade", label: "Upgrade", title: "Have a piece of your gear raised one rarity" },
+  { id: "craft", label: "Craft", title: "Have a new piece made" },
+];
+
+/** Which weapons the craft picker shows: the hero's own class (and ship's guns, which have none), or any. */
+const ANY_CLASS = "any";
+
+/** A smithy piece as the item card reads it. */
+const asItemDef = (i: SmithyItem): ItemDef => ({ kind: i.kind, ref: i.ref, name: i.name, rarity: i.rarity, slot: i.slot, statBonus: i.statBonus, tier: i.tier, icon: i.icon, ...(i.traits ? { traits: i.traits } : {}), ...(i.rarityRaised ? { rarityRaised: true as const } : {}) });
+
 export function SmithyKeeperPanel({ me, view, setView, reload, refresh, onSay, onDone }: {
   me: Me;
   view: SmithyView;
@@ -224,72 +239,108 @@ export function SmithyKeeperPanel({ me, view, setView, reload, refresh, onSay, o
   onDone(): void;
 }) {
   const c = me.character!;
-  const d = useDealing("smithy", reload, refresh, onSay);
+  const { busy, said, run } = useKeeperRun(reload);
   const { keeper, title } = KEEPER_PLACES.smithy;
-  const worn = useMemo(() => new Map(me.inventory.map(toOwned).filter((i) => i.equipped).map((i) => [i.slot, i])), [me.inventory]);
+  const [tab, setTab] = useState("upgrade");
+  // The craft picker: what is shown, and the tier asked for (the hero's own highest to begin with).
+  const [slot, setSlot] = useState<Slot | "all">("all");
+  const [classId, setClassId] = useState<string>(c.class_id);
+  const [search, setSearch] = useState("");
+  const [tierAsked, setTierAsked] = useState(view.heroTier);
+  const tier = Math.max(1, Math.min(tierAsked, view.heroTier));
 
-  const buy = (ware: KeeperWare) =>
-    d.run(async () => {
-      const res = await api.buyFromSmith(ware.key);
+  const upgrade = (item: SmithyItem) =>
+    run(async () => {
+      const res = await api.smithUpgrade(item.id);
+      setView(res);
+      // Gold and the pack changed on the character sheet too.
+      void refresh();
+      onSay(`There. ${res.upgraded}.`);
+      return { text: `The smith hands it back: ${res.upgraded}.`, tone: "good" };
+    });
+  const craft = (ref: string) =>
+    run(async () => {
+      const res = await api.smithCraft(ref, tier);
       setView(res);
       void refresh();
-      return { text: `${res.got} is in your pack, for ${ware.price}g.`, tone: "good" };
-    });
-  const work = (id: number) =>
-    d.run(async () => {
-      const res = await api.smith(id);
-      setView(res);
-      // Gold and power changed on the character sheet too.
-      void refresh();
-      return { text: `The smith hands it back: ${res.worked}.${res.xp?.text ? ` ${res.xp.text}` : ""}`, tone: "good" };
+      onSay(`Made to order: ${res.made}.`);
+      return { text: `The smith hands it over, still warm: ${res.made}. It is in your pack.`, tone: "good" };
     });
 
-  const rack: ShelfWare[] = view.wares.flatMap((w) => {
-    if (w.goods.kind !== "item") return [];
-    const item = w.goods.item;
+  // Worn first, then the pack, in the server's order.
+  const gear = [...view.items].sort((a, b) => Number(b.equipped) - Number(a.equipped));
+  const anvil: ShelfWare[] = gear.map((item) => {
     const color = RARITY_COLOR[item.rarity];
-    const current = comparedWith(item, (s) => worn.get(s));
-    return [{
-      key: w.key,
+    const done = !item.cost;
+    return {
+      key: `up:${item.id}`,
       name: itemName(item),
       color,
       art: <Icon name={item.icon} color={color} size={68} />,
-      tag: <Price list={w.list} price={w.price} />,
-      seal: sealOf(w.deal),
-      corner: <VerdictTag verdict={compare(item, current).verdict} />,
-      facts: [item.rarity, `Tier ${item.tier}`, w.left > 0 ? `${w.left} left today` : ""].filter(Boolean),
-      brief: gearBrief(item),
-      detail: <ItemDetail item={item} current={current} classId={c.class_id} level={c.level} />,
-      stamp: w.left <= 0 ? "Sold" : undefined,
-      problem: w.problem,
-      act: { label: `Buy · ${w.price}g`, title: w.problem ?? `Buy for ${w.price} gold`, disabled: d.busy || !!w.problem, run: () => buy(w) },
-      more: <Haggling entry={w.key} deal={w.deal} list={w.list} chances={view.chances} d={d} disabled={w.left <= 0} />,
-    }];
-  });
-  const anvil: ShelfWare[] = view.items.map((item) => {
-    const color = RARITY_COLOR[item.rarity];
-    const problem = smithyProblem(item, view);
-    const verb = smithyWork(item) === "sharpen" ? "Sharpen" : "Reinforce";
-    const key = workKey(item.id);
-    return {
-      key,
-      name: upgradedName(item.name, item.upgrades),
-      color,
-      art: <Icon name={item.icon} color={color} size={68} />,
-      tag: item.cost
-        ? <><CostChips cost={item.cost.resources} have={view.resources} gold={item.cost.gold} haveGold={view.gold} />{item.cost.gold < item.listGold && <s>{item.listGold}g</s>}</>
-        : "Finest",
-      seal: item.cost ? sealOf(item.deal) : undefined,
+      tag: item.cost ? <CostChips counts cost={item.cost.resources} have={view.resources} gold={item.cost.gold} haveGold={view.gold} /> : item.rarityRaised ? "Raised once" : "Finest",
       corner: item.equipped ? <span className="ss-ribbon">Worn</span> : undefined,
-      facts: [bonusSummary(item) || "No stats yet", item.cost ? `${verb}, step ${item.upgrades + 1} of ${SMITHY_MAX_STEPS}` : `+${SMITHY_MAX_STEPS}, the most there is`],
-      brief: item.cost ? `${verb}ing adds 1 ${STAT_LABEL[item.stat]}, worn or in your pack.` : "As good as the smith can make it.",
-      stamp: item.cost ? undefined : "Finest",
-      owned: !item.cost,
-      problem: item.cost ? problem : null,
-      act: item.cost ? { label: `${verb} +1`, title: problem ?? `${verb} for ${amountsText(item.cost.gold, item.cost.resources)}`, disabled: d.busy || !!problem, run: () => work(item.id) } : undefined,
-      more: item.cost ? <Haggling entry={key} deal={item.deal} list={item.listGold} chances={view.chances} d={d} /> : undefined,
+      facts: [`Tier ${item.tier}`, item.next ? `${item.rarity} to ${item.next}` : item.rarity],
+      brief: item.next ? `Raised to ${item.next}, once only: its stats are topped up to match, and its trait is rolled again.` : (item.problem ?? "The smith cannot raise this piece."),
+      detail: <ItemDetail item={asItemDef(item)} equipped={item.equipped} classId={c.class_id} level={c.level} />,
+      stamp: done ? (item.rarityRaised ? "Raised" : "Finest") : undefined,
+      owned: done,
+      problem: done ? null : item.problem,
+      act: done ? undefined : { label: `Raise to ${item.next}`, title: item.problem ?? `Raise it to ${item.next}, once only. Its trait is rolled again.`, disabled: busy || !!item.problem, run: () => upgrade(item) },
+      more: done ? undefined : <span className="muted small-note">Once only for each piece, and it goes no higher than epic.</span>,
     };
   });
+
+  // What can be made, by the filters.
+  const needle = search.trim().toLowerCase();
+  const picks = craftable().filter((p) =>
+    (slot === "all" || p.slot === slot)
+    // A weapon of another class is hidden unless any class is asked for; a ship's gun has no class and is always shown.
+    && (p.kind !== "weapon" || !p.classId || classId === ANY_CLASS || p.classId === classId)
+    && (!needle || label(p.kind === "weapon" ? "weapon" : "gear", p.ref).toLowerCase().includes(needle) || p.name.toLowerCase().includes(needle)));
+  const ctx = { built: view.built, gold: view.gold, resources: view.resources, maxTier: view.heroTier };
+  const bench: ShelfWare[] = picks.map((p) => {
+    const cost = craftCost(p.ref, tier);
+    const problem = smithyCraftProblem(p.ref, tier, ctx);
+    const color = RARITY_COLOR.common;
+    const name = label(p.kind === "weapon" ? "weapon" : "gear", p.ref);
+    return {
+      key: `craft:${p.ref}`,
+      name,
+      color,
+      art: <Icon name={p.icon} color={color} size={68} />,
+      tag: cost ? <CostChips counts cost={cost.resources} have={view.resources} gold={cost.gold} haveGold={view.gold} /> : "Cannot be made",
+      facts: [SLOT_LABEL[p.slot], label("resource", p.material), `Tier ${tier}`],
+      brief: "Its rarity is rolled, from common to epic, and so are its stats and trait. It goes in your pack.",
+      problem,
+      act: { label: `Craft · tier ${tier}`, title: problem ?? `Have the smith make a tier ${tier} ${name.toLowerCase()}`, disabled: busy || !!problem, run: () => craft(p.ref) },
+    };
+  });
+  const filters = (
+    <>
+      <label>Slot
+        <select value={slot} onChange={(e) => setSlot(e.target.value as Slot | "all")}>
+          <option value="all">All</option>
+          {SLOTS.map((s) => <option key={s} value={s}>{s === "main_hand" ? "Weapons" : SLOT_LABEL[s]}</option>)}
+        </select>
+      </label>
+      {(slot === "all" || slot === "main_hand") && (
+        <label>Class
+          <select value={classId} onChange={(e) => setClassId(e.target.value)}>
+            {HERO_CLASSES.map((k) => <option key={k.id} value={k.id}>{k.id === c.class_id ? `${label("class", k.id)} (yours)` : label("class", k.id)}</option>)}
+            <option value={ANY_CLASS}>Any class</option>
+          </select>
+        </label>
+      )}
+      <label>Tier
+        <select value={tier} onChange={(e) => setTierAsked(Number(e.target.value))}>
+          {Array.from({ length: Math.max(1, view.heroTier) }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+        </select>
+      </label>
+      <label>Find
+        <input type="search" value={search} placeholder="Name" onChange={(e) => setSearch(e.target.value)} />
+      </label>
+    </>
+  );
 
   return (
     <ShopShelf
@@ -298,20 +349,17 @@ export function SmithyKeeperPanel({ me, view, setView, reload, refresh, onSay, o
       className="keeper-smithy"
       keeper={{ name: keeper.name, trade: keeper.trade, face: regularFace(keeper.look) }}
       says={keeper.line}
-      said={d.said}
+      said={said}
       onDone={onDone}
-      purse={<RewardChips zeros gold={view.gold} resources={{ iron: view.resources.iron ?? 0, copper: view.resources.copper ?? 0 }} />}
-      shelves={[
-        { id: "rack", title: "On the rack", sub: "Today's work, for gold · made for your class and level", wares: rack },
-        { id: "anvil", title: "Work on your gear", sub: `+1 to its best stat a step, up to +${SMITHY_MAX_STEPS} · worn or in your pack`, wares: anvil, empty: "You have no weapons or armour with you." },
-      ]}
+      purse={<RewardChips zeros gold={view.gold} resources={{ iron: view.resources.iron ?? 0, copper: view.resources.copper ?? 0, gem: view.resources.gem ?? 0, wood: view.resources.wood ?? 0, fur: view.resources.fur ?? 0, bone: view.resources.bone ?? 0, glass: view.resources.glass ?? 0, cloth: view.resources.cloth ?? 0, precious_metal: view.resources.precious_metal ?? 0 }} />}
+      tabs={SMITHY_TABS}
+      tab={tab}
+      onTab={setTab}
+      shelves={tab === "upgrade"
+        ? [{ id: "anvil", title: "Raise your gear", sub: "One rarity step, once for each piece, never past epic · worn or in your pack · its trait is rolled again", wares: anvil, empty: "You have no weapons or armour with you." }]
+        : [{ id: "bench", title: "Made to order", sub: `Any tier up to ${view.heroTier} · rarity, stats and trait are rolled · common to epic`, head: filters, wares: bench, empty: "The smith makes nothing like that." }]}
     />
   );
-}
-
-/** A piece of gear in a few words: "Main hand · +1 Strength". */
-function gearBrief(item: ItemDef): string {
-  return [SLOT_LABEL[item.slot], bonusSummary(item), traitBrief(item)].filter(Boolean).join(" · ");
 }
 
 // ---------- the galley ----------

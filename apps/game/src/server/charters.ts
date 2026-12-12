@@ -76,7 +76,7 @@ export async function spendCharter(db: D1Database, playerId: string, stone: Char
 }
 
 /**
- * Draw up a blank charter (a plain charter) from fur and wood (the party's, purse.ts), into the pack. The materials are taken and the stone gained in
+ * Draw up a blank charter (a plain charter) from pelts and wood (the party's, purse.ts), into the pack. The materials are taken and the stone gained in
  * one batch, which checks again that the materials are there and (for the first of a stack, which takes a
  * square) that the pack has the room. Returns why not, or null once it is in the pack.
  */
@@ -89,7 +89,7 @@ export async function cutCharter(db: D1Database, playerId: string): Promise<stri
     ...spend,
     db.prepare("INSERT INTO consumables (player_id, kind, qty) SELECT ?1, ?2, 1 WHERE changes() > 0 ON CONFLICT(player_id, kind) DO UPDATE SET qty = qty + 1").bind(playerId, CHARTER_ITEM),
   ]);
-  return res[spend.length].meta.changes > 0 ? null : "You have not the fur and wood for it, or the room in your pack.";
+  return res[spend.length].meta.changes > 0 ? null : "You have not the pelts and wood for it, or the room in your pack.";
 }
 
 // ---------- the bench: working the stones in a pack into others (packages/world/src/chartcraft.ts) ----------
