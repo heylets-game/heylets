@@ -143,6 +143,8 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   depth_charge: icon("depth-charge", "#ff6b4a"),
   stay_back: icon("stay-back", "#93c5fd"),
   low_tide: icon("low-tide", "#38bdf8"),
+  momentum: icon("momentum", "#c9b48a"),
+  deflect: icon("deflect", "#c9b48a"),
   bulwark_strike: icon("bulwark", "#93c5fd"),
   taunt: icon("taunt", "#ff5a3c"),
   // Warlock

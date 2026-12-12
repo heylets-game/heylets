@@ -237,6 +237,8 @@ const ABILITY_FX: Record<string, Fx> = {
   depth_charge: fx("lob", "#7d8a96"),
   stay_back: fx("sweep", "#93c5fd"),
   low_tide: fx("whirl", "#38bdf8"),
+  momentum: fx("bless", "#c9b48a"),
+  deflect: fx("bless", "#c9b48a"),
   bulwark_strike: fx("melee", "#93c5fd"),
   taunt: fx("taunt", "#ff5a3c"),
   mend: fx("bless", "#7dff9a"),
@@ -281,7 +283,7 @@ const ABILITY_FX: Record<string, Fx> = {
 };
 
 /** Guards: shown as a wall of light round whoever puts one up. */
-export const GUARDS = new Set(["block", "against_the_waves", "stand_strong", "endure", "coral_armor", "ice_armor"]);
+export const GUARDS = new Set(["block", "against_the_waves", "stand_strong", "endure", "coral_armor", "ice_armor", "deflect"]);
 /**
  * What bites back out of someone's armor at whoever lands a blow on them up close, by the name its hit is told by
  * (combat.ts thorns): shown as barbs bursting out of the one struck and into the striker (SpellFx.barbs), not swung.

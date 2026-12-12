@@ -648,6 +648,30 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(9, 7, 11, 9, p.shade);
     p.r(0, 13, 16, 1, p.shade);
   },
+  /** Momentum: a shield borne forward in a leap, an arc of dust behind it. */
+  "act-momentum": (p) => {
+    // The arc of the leap.
+    for (const [x, y] of [[1, 13], [2, 11], [3, 9], [4, 8], [5, 7]] as const) p.r(x, y, 1, 1, p.shade);
+    // The shield, round, with a boss.
+    spans(p, C.steel, [[3, 9, 4], [4, 8, 6], [5, 7, 8], [6, 7, 8], [7, 7, 8], [8, 7, 8], [9, 8, 6], [10, 9, 4]]);
+    p.r(10, 6, 2, 2, C.shine);
+    p.r(8, 3, 6, 1, p.accent);
+    p.r(8, 12, 6, 1, p.accent);
+    // Speed lines.
+    for (const [x, y] of [[2, 4], [1, 6], [3, 2]] as const) p.r(x, y, 3, 1, p.accent);
+  },
+  /** Deflect: a shield held at a slant, an arrow glancing off it and away. */
+  "act-deflect": (p) => {
+    // The shield, slanted.
+    p.l(3, 14, 10, 3, C.steel);
+    p.l(4, 14, 11, 3, C.steel);
+    p.l(5, 14, 12, 3, C.shine);
+    // The arrow coming in, and going off the other way.
+    p.l(0, 5, 6, 8, C.wood);
+    p.r(0, 4, 2, 1, p.accent);
+    p.l(9, 9, 15, 13, p.accent);
+    p.r(7, 8, 2, 2, C.shine);
+  },
   /** Imbue Vigor: a hand held out, a glow welling up from it in rising sparks. */
   "act-imbue-vigor": (p) => {
     // The hand, palm up.

@@ -2841,6 +2841,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // A blink: first who (an ally to take along, or the enemy to strike), then where to.
       const tactic = tacticNow(pick.id);
       const self = tactic.shape === "self";
+      // Whether an ally beside can be taken along (Smuggler's Route), or it is the user's alone (Momentum).
+      const carries = !!effectOf(tactic, "blink")!.carry;
       const first = pick.first ? state.units.find((u) => u.id === pick.first) : undefined;
       if (!self && !first) {
         out.push({ hexes: inArm(), color: "#ffd23f", fill: 0.1, line: 0.8 });
@@ -2849,10 +2851,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       }
       const aim = (at: HexPos) => ({ at, ...(first ? { target: first.id } : {}) });
       out.push({ hexes: within(effectOf(tactic, "blink")!.range, false).filter((t) => !checkAbility(z, act, pick.id, aim(t))), color: "#a78bfa", fill: 0.14, line: 0.8 });
-      if (self && !first) out.push({ hexes: state.units.filter(carriable).map((u) => u.pos), color: "#7dff9a", fill: 0.22, line: 0.9 });
+      if (self && carries && !first) out.push({ hexes: state.units.filter(carriable).map((u) => u.pos), color: "#7dff9a", fill: 0.22, line: 0.9 });
       if (first) out.push({ hexes: span(first), color: self ? "#7dff9a" : "#ff6b6b", fill: 0.35, line: 0.9 });
       // A click on an ally who could come along picks them, and is not where to go.
-      if (self && hover && state.units.some((u) => carriable(u) && sameHex(u.pos, hover))) out.push({ hexes: [hover], color: "#7dff9a", fill: 0.4, line: 0.9 });
+      if (self && carries && hover && state.units.some((u) => carriable(u) && sameHex(u.pos, hover))) out.push({ hexes: [hover], color: "#7dff9a", fill: 0.4, line: 0.9 });
       else if (hover && !checkAbility(z, act, pick.id, aim(hover))) {
         out.push({ hexes: [hover], color: "#a78bfa", fill: 0.4, line: 0.9 });
         const spot = self && first ? carrySpot(z, act, first, hover) : null;
@@ -3368,7 +3370,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const onSelf = pos.q === act.pos.q && pos.r === act.pos.r;
       if (self) {
         // Smuggler's Route: who goes first (an ally beside you comes along; yourself, or that ally again, and you go alone), then where to.
-        if (there && carriable(there)) return setPick({ ...pick, first: pick.first === there.id ? undefined : there.id });
+        if (there && carriable(there) && effectOf(tacticNow(pick.id), "blink")!.carry) return setPick({ ...pick, first: pick.first === there.id ? undefined : there.id });
         if (onSelf) return setPick({ ...pick, first: undefined });
         return use(pick.id, { at: pos, ...(pick.first ? { target: pick.first } : {}) });
       }

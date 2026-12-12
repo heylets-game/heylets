@@ -182,7 +182,12 @@ export type Effect =
   /** A curse laid on them once it has landed, for `rounds` (drowning.ts layCurse). */
   | { kind: "curse"; condition: CurseKind; rounds: number }
   /** Its user blinks to the hex aimed at once it is done, landed or not, if they can stand there. */
-  | { kind: "blink"; range: number; carry?: boolean }
+  /**
+   * `leap`: not a blink but a leap through the air, as a Jump is (combat.ts leapTo): it lands only where a Jump could,
+   * reaching `range`, and draws blows from whoever it leaps out of reach of (Momentum). `shieldPerHex`: its user is given
+   * that much shield, added to any they have, for each hex it carried them (grown: "blink.shieldPerHex").
+   */
+  | { kind: "blink"; range: number; carry?: boolean; leap?: boolean; shieldPerHex?: number }
   /** Its user and the one it is for trade places, drawing no blows (combat.ts swapPlaces); only one of `side`, if it says. */
   | { kind: "swap"; side?: SideOf }
   /** Its user blinks to the open hex beside the one it is for nearest where it stood (combat.ts besideSpot); only one of `side`, if it says. */
