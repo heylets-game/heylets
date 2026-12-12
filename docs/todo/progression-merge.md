@@ -71,7 +71,7 @@ These run against production data on the first release that holds them, and cann
 - **(owner)** One squash PR, or a few by area (combat engine, abilities, gear and smithy, ids)? The branch merges
   `main` cleanly either way; splitting means rebuilding branches from it, so one PR with a careful description is
   likely cheaper. Either way the review is of the tip, not commit by commit.
-- Write the release notes by hand (see [release-notes.md](release-notes.md)): the branch's ~338 `Release-note:`
+- The notes are drafted and approved: [progression-release-notes.md](progression-release-notes.md) (one summary, 225 lines). Use them as the squash message, after checking for anything merged since. Background, from [release-notes.md](release-notes.md): the branch's ~338 `Release-note:`
   lines are partly out of date or contradict each other. Draft the list as a player would read it, grouped by area,
   plus one `Release-summary:`, for the owner to approve, then merge with
   `gh pr merge --squash --subject "…" --body "Release-note: …"` (or override the squash commit afterwards in
