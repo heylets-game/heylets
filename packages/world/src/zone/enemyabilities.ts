@@ -211,9 +211,9 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // ---- the fanatic ----
   // Its everyday blow: a ceremonial dagger, as hard as a Bandit's Slash.
   ritual_cut: { id: "ritual_cut", name: "Ritual Cut", reach: BY_HAND, lands: HIT, damage: 8, potency: 3, weight: 1.05 },
-  // It opens its own arm (5 HP, never to its last) and the rite bursts out of it on every hero beside it, each saving for
+  // It opens its own arm (a quarter of its most HP, never to its last) and the rite bursts out of it on every hero beside it, each saving for
   // a weak hit, and whoever fails is left Bleeding. It needs a few turns to bleed for another.
-  blood_rite: { id: "blood_rite", name: "Blood Rite", reach: around(1), lands: SAVE, effects: [{ kind: "selfHarm", hp: 5 }], damage: 14, potency: 3, saveOr: { effect: "bleeding" }, cooldown: 3, weight: 1.8 },
+  blood_rite: { id: "blood_rite", name: "Blood Rite", reach: around(1), lands: SAVE, effects: [{ kind: "selfHarm", pct: 25 }], damage: 14, potency: 3, saveOr: { effect: "bleeding" }, cooldown: 3, weight: 1.8 },
   // ---- the gunner ----
   // Its everyday shot, a pistol ball from as far off as an Archer's arrow and as hard.
   pistol_shot: { id: "pistol_shot", name: "Pistol Shot", reach: shot(6), lands: HIT, damage: 8, potency: 4, weight: 1.05 },
