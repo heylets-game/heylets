@@ -3185,7 +3185,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // Clumps laid (Meteor Shower): each laid hex shown as the clump it is the middle of, turned as the pointer was in it;
       // the one under the pointer turns with it now, as a clump aimed alone does.
       const grown = (hexes: HexPos[], leans: (Lean | null)[]) => (tacticNow(pick.id).clumps ? abilityArea(z, act, pick.id, undefined, undefined, undefined, hexes, leans) : hexes);
-      out.push({ hexes: within(tacticNow(pick.id).range, true).filter(next), color: "#ffd23f", fill: 0.1, line: 0.8 });
+      // Its range, as any ranged ability shows it; hexes laid, only where the next could go. (Foes picked one at a time
+      // light up under the pointer when a click there would pick one.)
+      const inRange = within(tacticNow(pick.id).range, true);
+      out.push({ hexes: foes ? inRange : inRange.filter(next), color: "#ffd23f", fill: 0.1, line: 0.8 });
       if (placed.length > 0) out.push({ hexes: grown(placed, pick.leans ?? []), color: "#c9b48a", fill: 0.45, line: 0.95 });
       // (Where two share a hex and one is picked, a click there asks which: it lays one or takes one back.)
       const laidAt = !hover ? -1 : foes ? (next(hover) ? -1 : placed.findIndex((p) => sameHex(p, hover))) : placed.findIndex((p) => sameHex(p, hover));
