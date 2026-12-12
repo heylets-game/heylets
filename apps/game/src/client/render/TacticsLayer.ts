@@ -832,7 +832,7 @@ export class TacticsLayer {
         const { x, z } = hexToWorld(p);
         return Math.hypot(x - middle.x, z - middle.z);
       }));
-      spin.add(new THREE.Mesh(spiralCloudGeometry({ reach: far + 1.1, haze: 0.6, thick: 1 }), sheet));
+      spin.add(new THREE.Mesh(spiralCloudGeometry({ reach: far + 1.1, haze: 0.4, thick: 1, sharp: 2.6, rise: 0.7, crest: "#b3bfce", trough: "#2a3340" }), sheet));
       cloud.add(spin);
     }
     const lay = (x: number, y: number, z: number, r: number, flat: number, mat: THREE.Material) => {

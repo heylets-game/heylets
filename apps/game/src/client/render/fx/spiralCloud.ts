@@ -22,6 +22,8 @@ export interface SpiralCloudOptions {
   thick?: number;
   /** How high the bands and the eyewall stand off the disc. */
   rise?: number;
+  /** How narrow and crisp each band is against the gaps between (1 soft and wide; higher, sharper). */
+  sharp?: number;
 }
 
 /**
@@ -35,6 +37,7 @@ export function spiralCloudGeometry(o: SpiralCloudOptions, rings = 44, around = 
   const haze = o.haze ?? 0.25;
   const thick = o.thick ?? 0.85;
   const rise = o.rise ?? 0.4;
+  const sharp = o.sharp ?? 1.6;
   const crest = new THREE.Color(o.crest ?? "#8f9cad");
   const trough = new THREE.Color(o.trough ?? "#3c4757");
   const inner = wall * 0.45;
@@ -60,9 +63,9 @@ export function spiralCloudGeometry(o: SpiralCloudOptions, rings = 44, around = 
     for (let j = 0; j < around; j++) {
       const a = (j / around) * Math.PI * 2;
       // Seen from above a growing angle round (x, z) goes clockwise: a band trails clockwise as it goes out.
-      const band = (0.5 + 0.5 * Math.cos(arms * (a - wind * Math.log(Math.max(r, inner) / wall)))) ** 1.6;
+      const band = (0.5 + 0.5 * Math.cos(arms * (a - wind * Math.log(Math.max(r, inner) / wall)))) ** sharp;
       const lump = lumps(a, r);
-      const body = Math.max(ring, band * (1 - 0.45 * t)) * (0.75 + 0.5 * lump);
+      const body = Math.max(ring, band * (1 - 0.45 * t)) * (0.85 + 0.3 * lump);
       const density = Math.min(1, haze + (1 - haze) * body) * eye * edge;
       positions.push(Math.cos(a) * r, rise * (0.7 * ring + 0.45 * body * (1 - t)) - 0.12 * t * t, Math.sin(a) * r);
       c.copy(trough).lerp(crest, Math.min(1, body));
