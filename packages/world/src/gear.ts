@@ -333,6 +333,16 @@ export interface PassiveDef {
    */
   advantageDice?: { dice: number; per: "round" | "turn" };
   /**
+   * Each of the holder's side (not a creature someone called) starts each fight with one of `oneOf`, at random, for
+   * `rounds` turns (zone/zone.ts sideOpening).
+   */
+  sideOpensWith?: { oneOf: readonly Condition[]; rounds: number };
+  /**
+   * Anyone of the holder's side, the holder too, whose ability damages an enemy with `condition` gets a shield of
+   * `shield`, grown with the holder's stats: once a use of the ability (zone/engine.ts shieldHitter).
+   */
+  shieldsHitters?: { condition: Condition; shield: PassiveGrows };
+  /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.
    */

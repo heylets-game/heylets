@@ -16,7 +16,7 @@ import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpa
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
-import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_INFO, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, CONDITION_INFO, type ConditionBonus, growsWith, CORAL_ARMOR, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, SHIELD_SET_ASIDE, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
 import { inDark } from "./light";
 import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, statOf, type StatEdge } from "./rules";
 
@@ -385,6 +385,7 @@ export function defenceMods(unit: Unit, state?: Pick<ZoneState, "units" | "weath
   if (armor) out.push({ name: "Coral Armor", n: armor.carried?.defence ?? CORAL_ARMOR.defence });
   if (has(unit, "sundered")) out.push({ name: "Sundered", n: -SUNDERED_DEFENCE });
   if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralDefence });
+  out.push(...bonusMods(unit, "defence"));
   // What a passive of their side's gives them for a condition they have (PassiveDef `sideDefence`: Misty Armor), once each.
   if (state) {
     const got = new Map<string, number>();
@@ -439,6 +440,7 @@ export const saveBonus = (unit: Unit, state?: ZoneState): number =>
 export const saveMods = (unit: Unit, state?: ZoneState): RollMod[] => {
   const out: RollMod[] = [];
   if (has(unit, "coral_ward")) out.push({ name: "Coral Ward", n: PASSIVE_TUNING.coralSaves });
+  out.push(...bonusMods(unit, "saves"));
   const form = formOf(unit);
   if (form?.carried?.saves) out.push({ name: CONDITION_INFO[form.kind].name, n: form.carried.saves });
   if (state) out.push(...auraSaves(state, unit), ...weatherSaves(state, unit));
@@ -482,7 +484,11 @@ export function auraSaves(state: ZoneState, unit: Unit): RollMod[] {
 }
 
 /** The save DC a hero's abilities ask for: the base, and what their gear adds (the `save_dc` extra). */
-export const saveDcOf = (unit: Unit): number => HERO_ROLLS.saveDc + extraOf(unit, "save_dc");
+export const saveDcOf = (unit: Unit): number => HERO_ROLLS.saveDc + extraOf(unit, "save_dc") + bonusMods(unit, "dc").reduce((n, m) => n + m.n, 0);
+
+/** What `unit`'s conditions add to `what` (kit.ts CONDITION_BONUS), a RollMod each by the condition's name. */
+export const bonusMods = (unit: Pick<Unit, "conditions">, what: ConditionBonus): RollMod[] =>
+  unit.conditions.flatMap((c) => { const n = CONDITION_BONUS[c.kind]?.[what]; return n ? [{ name: CONDITION_INFO[c.kind].name, n }] : []; });
 
 /** A number a passive grows with two stats (PassiveGrows), for `unit`: evenly, or mostly with the first (`weighted`). */
 export const grownBy = (unit: Unit, g: PassiveGrows, what: "damage" | "heal"): number => grown([growsWith(what, g.by[0], g.by[1], !g.weighted)], what, unit, g.base);
@@ -767,6 +773,8 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   const element = opts.element ?? elementOfHit(opts);
   const weak = weakness(target, element);
   const by = opts.actor ? ctx.state.units.find((u) => u.id === opts.actor) : undefined;
+  // What it had on it as it was struck, before a fall takes it away (PassiveDef `shieldsHitters`).
+  const had = new Set(target.conditions.map((c) => c.kind));
   // What the gear of the one who dealt it (or of their side) makes it: a share more each (passiveShares).
   const shares = by && by.side !== target.side ? passiveShares(ctx.state, by, target, opts.what) : [];
   const more = shares.map((sh) => ({ name: sh.name, n: Math.floor((amount * sh.pct) / 100 + 1e-9) })).filter((m) => m.n > 0);
@@ -803,6 +811,7 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
     if (!opts.splash && ABILITIES[opts.what] && tacticOf(opts.what).shape === "single") react(ctx, by, "struck_one", target);
     // Any ability, of any shape: each one it hurts (Holy Strikes, once a use).
     if (ABILITIES[opts.what]) react(ctx, by, "ability_hurt", target, opts.what);
+    if (ABILITIES[opts.what]) shieldHitter(ctx, by, had, opts.what);
   }
   // Piper's Call: an ability that hurts an enemy inspires the ally nearest it, once.
   if (by && holds(by, "pipers_call") && by.side !== target.side && dealt > 0) {
@@ -1113,6 +1122,26 @@ function moreDice(state: ZoneState, unit: Unit, adv: -1 | 0 | 1): { dice: number
   return { dice: more.dice, why: more.why };
 }
 
+/**
+ * `by` has hurt an enemy that had `had` on it with `ability`: what anyone of their side holds (they too) shields them
+ * for it (PassiveDef `shieldsHitters`: Protective Guidance), grown with the holder's stats. Once a use of the ability
+ * for each holder's passive, however many it hurts.
+ */
+function shieldHitter(ctx: Ctx, by: Unit, had: ReadonlySet<Condition>, ability: string): void {
+  if (by.down) return;
+  for (const holder of ctx.state.units) {
+    if (holder.side !== by.side || holder.down || (ctx.state.encounter && !inFight(ctx.state, holder.id))) continue;
+    for (const p of holder.passives ?? []) {
+      const on = passiveDef(p)?.shieldsHitters;
+      if (!on || !had.has(on.condition)) continue;
+      const key = `${holder.id}:${p}:${by.id}:${ability}`;
+      if ((ctx.reacted ??= new Set()).has(key)) continue;
+      ctx.reacted.add(key);
+      addShield(ctx, by, Math.round(grownBy(holder, on.shield, "heal")));
+    }
+  }
+}
+
 /** The names of what gives `unit`'s save advantage for being its first (firstRollTraits), each used up by it. */
 export function firstSave(state: ZoneState, unit: Unit): string[] {
   const names = firstRollTraits(state, unit, "save").map((t) => TRAITS[t].name);
@@ -1213,6 +1242,7 @@ export function attackContext(state: ZoneState, attacker: Unit, target: Unit, op
   }
   const sung = songHit(state, attacker);
   if (sung > 0) add("Lively Shanty", sung, "Lively Shanty");
+  for (const m of bonusMods(attacker, "toHit")) add(m.name, m.n, m.name);
   // What the attacker's gear adds to hit is their own: in the bonus, but no chip of the moment.
   const gear = extraOf(attacker, "to_hit");
   const [from, to] = meet(attacker, target);

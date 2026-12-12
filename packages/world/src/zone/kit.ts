@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@heylets/core";
-import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, FROZEN_MORE_PCT, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
+import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, FROZEN_MORE_PCT, OMEN_BONUS, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale, ScaleBy } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
 import type { AbilitySpec, Effect } from "./spec";
@@ -564,6 +564,21 @@ export const DAMAGE_PCT_CONDITIONS: ReadonlySet<Condition> = new Set<Condition>(
 
 export const AURA_GIVES: Partial<Record<Condition, Condition>> = { might: "mighty" };
 
+/** The flat bonuses a condition gives its bearer while it lasts, by what they go to (CONDITION_BONUS). */
+export type ConditionBonus = "stride" | "toHit" | "defence" | "saves" | "dc";
+/**
+ * What a condition adds to its bearer's numbers while it lasts, for any condition whose whole effect is a flat bonus:
+ * hexes more for each AP of walking (`stride`), to hit, to Defence, to saves, and to the DC of saves against them
+ * (zone.ts a turn's stride, engine.ts attackContext, defenceMods, saveMods, saveDcOf).
+ */
+export const CONDITION_BONUS: Partial<Record<Condition, Partial<Record<ConditionBonus, number>>>> = {
+  omen_stride: { stride: OMEN_BONUS },
+  omen_hit: { toHit: OMEN_BONUS },
+  omen_defence: { defence: OMEN_BONUS },
+  omen_saves: { saves: OMEN_BONUS },
+  omen_dc: { dc: OMEN_BONUS },
+};
+
 export const TACTICS: Record<string, Tactic> = {
   punch: melee({ scales: [growsWith("damage", "str")] }),
   // Paladin
@@ -1018,6 +1033,11 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   coral_ward: { name: "Coral Ward", blurb: "+1 Defence and +1 to saves, until the turn of the one who healed it comes round.", color: "#ff9e8a" },
   // Its stacks are the saves left: they do not run down with the turns, only with the saves.
   resolute: { name: "Resolute", blurb: "Each of its next saves, one for each stack, has advantage. Gone when the fight ends.", color: "#bfe6ff" },
+  omen_stride: { name: "Swift Omen", blurb: `${OMEN_BONUS} more hex of movement for each AP.`, color: "#c9b8ff" },
+  omen_hit: { name: "Keen Omen", blurb: `+${OMEN_BONUS} to hit.`, color: "#c9b8ff" },
+  omen_defence: { name: "Sheltering Omen", blurb: `+${OMEN_BONUS} Defence.`, color: "#c9b8ff" },
+  omen_saves: { name: "Warding Omen", blurb: `+${OMEN_BONUS} to saves.`, color: "#c9b8ff" },
+  omen_dc: { name: "Commanding Omen", blurb: `+${OMEN_BONUS} to the DC of saves against it.`, color: "#c9b8ff" },
   water_elemental: { name: "Water Elemental", blurb: `A body of living water: HP of its own that blows take first, Defence ${WATER_FORM.defence} and +${WATER_FORM.saves} to saves, and the elemental's abilities in place of its own. Its items are still its own.`, color: "#4fc3f7" },
 };
 

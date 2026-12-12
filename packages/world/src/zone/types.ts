@@ -41,7 +41,10 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 /** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
 export type Smuggled = `smuggled_${Throwable}`;
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "vigor" | "deflecting" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | "obscured" | "destined" | FormKind;
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "vigor" | "deflecting" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | "obscured" | "destined" | FormKind | OmenKind;
+
+/** An omen read in the stars (Read the Stars): a condition that gives its bearer a flat bonus while it lasts (kit.ts CONDITION_BONUS). */
+export type OmenKind = "omen_stride" | "omen_hit" | "omen_defence" | "omen_saves" | "omen_dc";
 
 /** A form a unit can be changed into for a while (kit.ts FORMS): a condition on it, by the form's name. */
 export type FormKind = "water_elemental";

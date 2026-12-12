@@ -22,7 +22,7 @@ import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "
 import { classAbilitiesOf, poolFor, withClassAbilities } from "../classabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear";
-import { auraReachOf, passiveDefs, withClassPassives } from "../classpassives";
+import { auraReachOf, passiveDef, passiveDefs, withClassPassives } from "../classpassives";
 import { tileAt, type Biome } from "../map";
 import type { HeroSheet } from "../hero";
 import { addStats, maxHpFor } from "../progression";
@@ -32,7 +32,7 @@ import { pickBellGoer, placeBell } from "./bell";
 import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkThrow, courseFor, doCommon, drinkItem, enemyAct, fieldsCatch, goldPrice, heroSpec, isBlink, moveLeft, resolveAbility, strikeUp, throwItem, walk } from "./combat";
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
-import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regenerate, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { LOSES_TURN, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, bonusMods, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regenerate, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";
@@ -441,6 +441,7 @@ function enter(ctx: Ctx, enc: Encounter, unit: Unit): void {
       if (start && traitOf(unit, t) > 0) addCondition(ctx, unit, start.condition, start.rounds);
     }
     opening(ctx, unit);
+    sideOpening(ctx, enc, unit);
   }
   // One who fled it and is back is simply in it again.
   if (enc.fled?.includes(unit.id)) enc.fled = enc.fled.filter((id) => id !== unit.id);
@@ -459,6 +460,28 @@ function opening(ctx: Ctx, unit: Unit): void {
       ctx.events.push({ t: "used", id: unit.id, what: ability, name: ABILITIES[ability]?.name ?? ability });
       strikeUp(ctx, unit, e);
       break;
+    }
+  }
+}
+
+/**
+ * What the passives of `unit`'s side hand each of it (not a creature someone called) as they come into a fight
+ * (PassiveDef `sideOpensWith`: Read the Stars): one of its conditions at random, once a fight for each passive. One
+ * coming in hands it to themselves; a holder coming in hands it to everyone of theirs already in it too.
+ */
+function sideOpening(ctx: Ctx, enc: Encounter, unit: Unit): void {
+  const side = ctx.state.units.filter((u) => u.side === unit.side && !u.down && enc.order.includes(u.id));
+  for (const holder of side) {
+    for (const p of holder.passives ?? []) {
+      const o = passiveDef(p)?.sideOpensWith;
+      if (!o) continue;
+      for (const u of holder === unit ? side : [unit]) {
+        if (u.summon) continue;
+        const mine = ((enc.firsts ??= {})[u.id] ??= {});
+        if (mine[p] !== undefined) continue;
+        mine[p] = enc.round;
+        addCondition(ctx, u, ctx.rng.pick(o.oneOf), o.rounds);
+      }
     }
   }
 }
@@ -903,7 +926,9 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   // Courier's Shoes: further for every AP walked.
   // What they hold (PassiveDef `stride`: Keep the Beat).
   const held = passiveDefs(unit.passives).reduce((n, d) => n + (d.stride ?? 0), 0);
-  let stride = base > 0 ? base + sung + traitOf(unit, "swift") + held + (unit.conditions.find((c) => c.kind === "tailwind")?.amount ?? 0) : 0;
+  // What a condition of theirs adds (kit.ts CONDITION_BONUS `stride`: a Swift Omen).
+  const omens = bonusMods(unit, "stride").reduce((n, m) => n + m.n, 0);
+  let stride = base > 0 ? base + sung + traitOf(unit, "swift") + held + omens + (unit.conditions.find((c) => c.kind === "tailwind")?.amount ?? 0) : 0;
   if (has(unit, "slowed") && windward(ctx.state, unit)) removeCondition(unit, "slowed");
   if (has(unit, "slowed") && stride > 0) stride = Math.max(1, Math.floor(stride / 2));
   if (has(unit, "hasted")) stride *= 2;

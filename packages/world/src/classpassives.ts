@@ -12,7 +12,7 @@
 // can name a gear passive as well as one of CLASS_PASSIVES.
 
 import { GEAR_PASSIVES, type GearPassive, type PassiveDef, type PassiveGrows } from "./gear";
-import { FROZEN_MORE_PCT } from "./content";
+import { FROZEN_MORE_PCT, OMEN_BONUS } from "./content";
 import { LOW_ALLY_SHARE, sumExtras, type Extras } from "./gearstats";
 
 /** The hero levels a class passive opens at: one slot each, in this order. */
@@ -61,9 +61,13 @@ export const CLASS_PASSIVE_TUNING = {
   entangle: { within: 1, turns: 2 },
   /** Natural Regeneration: what the holder regenerates as each turn of theirs starts, grown with Vitality. */
   naturalRegeneration: { base: 1, by: ["vit"] },
+  /** Read the Stars: the omens a hero of the holder's side may start a fight with, one at random, and for how many turns. */
+  readTheStars: { oneOf: ["omen_stride", "omen_hit", "omen_defence", "omen_saves", "omen_dc"], rounds: 2 },
+  /** Protective Guidance: the shield anyone of the holder's side gets for hurting an enemy lit by Guiding Light, grown with the holder's Wisdom. */
+  protectiveGuidance: { base: 2, by: ["wis"] },
   /** Insurmountable Advantage: the dice the holder's first roll with advantage each round is made with, the highest kept. */
   insurmountableAdvantage: 3,
-} as const satisfies { holyStrikes: { within: number; heal: PassiveGrows }; naturalRegeneration: PassiveGrows } & Record<string, unknown>;
+} as const satisfies { holyStrikes: { within: number; heal: PassiveGrows }; naturalRegeneration: PassiveGrows; protectiveGuidance: PassiveGrows } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
 
@@ -192,6 +196,17 @@ export const CLASS_PASSIVES = {
     blurb: `Enemies lit by Guiding Light glow, lighting ${hexes(CLASS_PASSIVE_TUNING.brightBeacons)} round them in the dark, and make every attack with disadvantage`,
     foesWith: { condition: "guiding_light", light: CLASS_PASSIVE_TUNING.brightBeacons, attacks: "disadvantage" },
   },
+  // Sage, level 20.
+  read_the_stars: {
+    name: "Read the Stars",
+    blurb: `Every hero of your side starts each fight with one of these at random, for ${CLASS_PASSIVE_TUNING.readTheStars.rounds} turns: +${OMEN_BONUS} hex of movement for each AP, +${OMEN_BONUS} to hit, +${OMEN_BONUS} Defence, +${OMEN_BONUS} to saves, or +${OMEN_BONUS} to their save DC`,
+    sideOpensWith: CLASS_PASSIVE_TUNING.readTheStars,
+  },
+  protective_guidance: {
+    name: "Protective Guidance",
+    blurb: `You, or any ally, whose ability damages an enemy lit by Guiding Light gets a shield of ${CLASS_PASSIVE_TUNING.protectiveGuidance.base}, more with your Wisdom: once a use of the ability`,
+    shieldsHitters: { condition: "guiding_light", shield: CLASS_PASSIVE_TUNING.protectiveGuidance },
+  },
   // Warden, level 10.
   thick_shields: {
     name: "Thick Shields",
@@ -279,6 +294,8 @@ export const PASSIVE_POOLS: PassivePools = {
   sage: [
     { id: "light_of_rebuke", level: 10 },
     { id: "bright_beacons", level: 10 },
+    { id: "read_the_stars", level: 20 },
+    { id: "protective_guidance", level: 20 },
   ],
   warden: [
     { id: "thick_shields", level: 10 },

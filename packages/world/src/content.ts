@@ -13,6 +13,8 @@ export const CHORUS_PCT = 40;
 export const GUARDED_CUT_PCT = 30;
 /** Frozen targets take this much more damage, in percent, of every hit, until their turn is lost. */
 export const FROZEN_MORE_PCT = 20;
+/** What each omen Read the Stars gives (zone/kit.ts CONDITION_BONUS). */
+export const OMEN_BONUS = 1;
 
 export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned";
 
