@@ -1,11 +1,13 @@
-/* NewsStar: out past its button's bottom-right corner, only its own corner over it, so it reads at a glance. */
+/* NewsStar: out past its button's bottom-right corner, only its own corner over it, so it reads at a glance;
+   or, at its side, out past its right edge and level with its middle. Placed by `translate`, so the twinkle can scale it. */
 .news-star {
-  position: absolute; right: 0; bottom: 0; transform: translate(65%, 65%); z-index: 2; pointer-events: none;
+  position: absolute; right: 0; bottom: 0; translate: 65% 65%; z-index: 2; pointer-events: none;
   display: grid; place-items: center; color: #ffd84a;
   filter: drop-shadow(0 0 1px #3b2408) drop-shadow(0 1px 0 #000) drop-shadow(0 0 4px rgba(255, 216, 74, 0.75));
   animation: news-star 1.6s ease-in-out infinite;
 }
+.news-star.side { bottom: auto; top: 50%; translate: 65% -50%; }
 /* Above any rule sizing the glyphs of the button it sits on (the HUD's tabs have one). */
 .news-star .pixel-glyph.pixel-glyph { width: var(--news-star-size, 20px); height: auto; }
-@keyframes news-star { 50% { color: #fff6c8; transform: translate(65%, 65%) scale(1.15); } }
+@keyframes news-star { 50% { color: #fff6c8; scale: 1.15; } }
 @media (prefers-reduced-motion: reduce) { .news-star { animation: none; } }
