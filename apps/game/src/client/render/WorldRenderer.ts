@@ -2321,6 +2321,8 @@ export class WorldRenderer {
   blinkUnit(id: string, to: HexPos) {
     const unit = this.units.get(id);
     if (!unit) return;
+    // One put out of sight for its blink (hideUnit) is seen again where it comes out.
+    if (this.hidden.delete(id)) unit.root.visible = true;
     this.fight.setOff(id);
     unit.path = [];
     unit.leaps?.clear();
@@ -2330,6 +2332,20 @@ export class WorldRenderer {
     const at = this.standAt(to).add(new THREE.Vector3(0, 0, 0.25));
     unit.root.position.copy(at);
     unit.goal.copy(at);
+  }
+
+  /** The units put out of sight for a blink (hideUnit), to be seen again when blinkUnit puts them down. */
+  private hidden = new Set<string>();
+
+  /**
+   * Put a unit out of sight for a blink that takes a moment (a Shadowstep, melted into shadow): call blinkUnit to bring
+   * it back where it comes out. Take any afterimages of it first, as they are copied from it as it stands.
+   */
+  hideUnit(id: string) {
+    const unit = this.units.get(id);
+    if (!unit || !unit.root.visible) return;
+    this.hidden.add(id);
+    unit.root.visible = false;
   }
 
   /**

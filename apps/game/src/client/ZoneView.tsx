@@ -197,6 +197,7 @@ import { OptionsMenu } from "./OptionsMenu";
 import { LEAVE } from "./ui/menuIcons";
 import * as THREE from "three";
 import { SpellFx, WAVE_PACE } from "./render/SpellFx";
+import { blinkLookFor } from "./render/fx/blinkLooks";
 import { COIL, DREAD, FETTER, FIELD_LOOKS, fieldReach } from "./render/signatureMoves";
 import { TacticsLayer, type Overlay } from "./render/TacticsLayer";
 import { useVoyage, type VoyageHooks } from "./zone/Voyage";
@@ -497,7 +498,7 @@ function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carrie
     case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;
     // The crouch, the leap and the landing: what follows waits for the feet to come down.
     case "jumped": return 700;
-    case "blinked": return ev.phase ? 650 : 450;
+    case "blinked": return blinkLookFor(ev).ms;
     // Under and up again across her: what follows waits till it is up.
     case "dived": return DIVE.s * 1000;
     case "seen": return 200;
@@ -1137,38 +1138,20 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const u = find(ev.id);
         const was = u ? u.pos : null;
         if (u) u.pos = ev.to;
-        // Phase Treads: thinned to a shimmer, a streak across, and back in with a ring of light.
-        if (ev.phase) {
-          later(() => {
-            sounds.zone("jump");
-            const fx = spells.current;
-            if (was && fx) {
-              fx.flash(point(was, 0.5), PHASE_COLOR, 0.9);
-              fx.ring(point(was, 0.05), 0.8, PHASE_COLOR, 0.4);
-              fx.burst(point(was, 0.5), PHASE_COLOR, 10);
-            }
-            // A beat later the streak crosses, and they are there.
-            window.setTimeout(() => {
-              const fx = spells.current;
-              if (was && fx) fx.beam(point(was, 0.6), point(ev.to, 0.6), PHASE_COLOR, 0.12);
-              // A faint trail of afterimages strung out behind them, fading toward where they land.
-              view?.afterimages(ev.id, ev.to, PHASE_COLOR);
-              view?.blinkUnit(ev.id, ev.to);
-              if (!fx) return;
-              fx.flash(point(ev.to, 0.5), PHASE_COLOR, 1.2);
-              fx.ring(point(ev.to, 0.05), 1.1, PHASE_COLOR, 0.6);
-              fx.burst(point(ev.to, 0.5), "#f3e8ff", 8);
-            }, 180);
-          });
-        } else {
-          // Gone in a puff and there: no walk, no leap. Smoke where they were, and where they come out.
-          later(() => {
-            sounds.zone("jump");
-            if (was) spells.current?.puff(point(was, 0.3));
-            view?.blinkUnit(ev.id, ev.to);
-            spells.current?.puff(point(ev.to, 0.3));
-          });
-        }
+        // How it looks is its own ability's, or Phase Treads', or else a puff of smoke (render/fx/blinkLooks.ts).
+        const look = blinkLookFor(ev);
+        later(() =>
+          look.play({
+            id: ev.id,
+            from: was,
+            to: ev.to,
+            fx: () => spells.current,
+            view,
+            point,
+            sound: () => sounds.zone("jump"),
+            after: (run, ms) => void window.setTimeout(run, ms),
+          }),
+        );
         owe(ev.id);
       } else if (ev.t === "dived") {
         // Under the water and up across her (a Kraken's Dive): a heave of sea where it goes down, and where it comes up.
