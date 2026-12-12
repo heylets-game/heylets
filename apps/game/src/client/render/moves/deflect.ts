@@ -2,10 +2,8 @@
 // shield each) whirls up round them, spinning fast with a bright rim glint sweeping round the ring, then slows and
 // settles into an orbit and fades as the Deflecting look (render/conditions/deflecting.ts) takes over.
 //
-// A blow glancing off the Warden onto the nearest enemy is a `hit` event with what "deflect" by the Warden: heard
-// through ctx.onEvent for as long as the Warden stays Deflecting, it draws a bolt of light off the shield onto that
-// enemy. (It is drawn here and not by the Deflecting look because that file was being edited elsewhere when this was
-// written: LookCtx.onEvent can take it over; see docs/todo/combat.md.)
+// A blow glancing off the Warden onto the nearest enemy (a `hit` with what "deflect" by the Warden) is not drawn here:
+// the fight's playback bounces a glint off the Warden onto that enemy (RICOCHETS in zone/abilityFx.ts).
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
@@ -65,25 +63,6 @@ export const move = defineMove({
 
     ctx.sound("shing", ctx.caster.ground);
     ctx.sound("whirr", ctx.caster.ground, { delay: 0.1 });
-
-    // A blow glancing off the Warden: a bolt of light flies off the shield onto the enemy it is turned on, while the Warden holds Deflecting.
-    const began = performance.now();
-    const caster = ctx.caster.id;
-    ctx.onEvent((ev) => {
-      if (ev.t !== "hit" || ev.what !== "deflect" || ev.actor !== caster) return;
-      const from = ctx.renderer.unitAnchors(caster)?.core;
-      const to = ctx.renderer.unitAnchors(ev.target)?.core;
-      if (!from || !to) return;
-      const off = from.clone();
-      ctx.fx.flash(off.clone(), WHITE, 1.1);
-      ctx.fx.ring(ctx.caster.feet() ?? at, 1.0, STEEL, 0.3);
-      ctx.sound("shing", ctx.caster.feet() ?? at);
-      ctx.fx.launch("bolt", off, to.clone(), STEEL, () => {
-        const now = ctx.renderer.unitAnchors(ev.target)?.core ?? to;
-        ctx.fx.flash(now.clone(), WHITE, 1.0);
-        ctx.particles.emit({ shape: { kind: "point", at: now.clone() }, texture: "streak", burst: 8, speed: [1.5, 3.5], spread: Math.PI, gravity: 2, lifetime: [0.2, 0.4], size: [0.18, 0.02], color: [WHITE, STEEL] });
-      });
-    }, () => performance.now() - began < 4000 || ctx.holds(caster, "deflecting"));
 
     // The shield flashes up and a ring of light runs out from the feet.
     ctx.fx.ring(at, 1.2, STEEL, 0.4);

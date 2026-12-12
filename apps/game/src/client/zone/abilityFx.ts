@@ -5,7 +5,7 @@
 // plays them as the fight's events arrive.
 
 import { ABILITIES, tacticOf, type Throwable } from "@heylets/world";
-import type { BarbLook, EruptStyle, SongMood, SoundKind } from "../render/SpellFx";
+import type { BarbLook, EruptStyle, RicochetLook, SongMood, SoundKind } from "../render/SpellFx";
 
 export type FxKind =
   /** A blow up close: the attacker lunges and a slash lands. */
@@ -293,6 +293,14 @@ export const GUARDS = new Set(["block", "against_the_waves", "stand_strong", "en
  */
 export const BARBS: Record<string, BarbLook> = {
   thorns: { color: "#c9bea2", tip: "#f6f0e0", chips: "#8a8170" },
+};
+/**
+ * What turns a blow aside off whoever it was aimed at onto someone else, by the name its hit is told by (combat.ts
+ * deflect): shown as a glinting spark bouncing off the one it glanced off onto the one it lands on (SpellFx.ricochet),
+ * not swung by them.
+ */
+export const RICOCHETS: Record<string, RicochetLook> = {
+  deflect: { color: "#93c5fd" },
 };
 /** Calls for help: water breaks where the help comes up. */
 export const SUMMONS = new Set(["summon_sea_turtle", "summon_sea_snake", "summon_seagulls", "summon_sunken_sailors", "summon_sea_monster"]);
