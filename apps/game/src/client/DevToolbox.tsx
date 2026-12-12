@@ -22,6 +22,8 @@
 //   Maps/combat   make a zone (a map to walk and fight on) and walk into it;
 //                 while one is on screen, place enemies, paint the ground and
 //                 the rest (zone/MapsTab.tsx).
+//   Animations    every ability's own animation and every condition's own look, to play on demand in the fight on
+//                 screen (zone/AnimationsTab.tsx).
 //   Metrics       open the combat metrics: every fight played, by the commit
 //                 it was played on, added up by class, enemy kind and
 //                 ability, to look at and export (metrics/MetricsPage.tsx).
@@ -44,6 +46,7 @@ import { PixelIcon } from "./PixelIcon";
 import { BLOCKY_KEY } from "./render/figures";
 import { DevSection } from "./DevSection";
 import { WRENCH } from "./ui/menuIcons";
+import { AnimationsTab } from "./zone/AnimationsTab";
 import { MapsTab } from "./zone/MapsTab";
 
 /** Loaded only when it is opened: it is a dev tool, and no part of the game. */
@@ -58,6 +61,7 @@ const TABS = [
   ["av", "Audio/visual"],
   ["items", "Characters/Items"],
   ["maps", "Maps/combat"],
+  ["anim", "Animations"],
   ["metrics", "Metrics"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -298,6 +302,7 @@ export function DevToolbox({ me, refresh }: { me: Me; refresh(): Promise<void> }
               </DevSection>
             </div>
           )}
+          {tab === "anim" && <AnimationsTab />}
           {tab === "maps" && (me.character?.status === "active" ? <MapsTab /> : <p className="muted">Create a character first: there is no hero to walk in.</p>)}
           {tab === "items" && <Seeding key="items" me={me} refresh={refresh}>{(seed) => (
             <>

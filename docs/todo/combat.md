@@ -4,6 +4,9 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 
 ## Combat
 
+- Browser check of the ability-move and condition-look groundwork (`render/moves`, `render/conditions`, `render/fx`, the dev
+  toolbox's Animations tab): it was built with typecheck only. Play a test move, an area save together, a lasting
+  look and a condition look on a walking, knocked and dying unit.
 - Fill the class passive pools (`PASSIVE_POOLS`, `CLASS_PASSIVES` in `packages/world/src/classpassives.ts`): two
   options per class at levels 5, 10, 15 and 20, written as `PassiveDef`s. Done: level 5 for every class; level 10 for the Paladin and the Mage. Check the Logbook's
   "Class passives" section in the browser (it was built with tests only).
