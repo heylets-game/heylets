@@ -51,7 +51,7 @@ import { tacticFor } from "./abilityscale";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { HERO_ROLLS, d20, heroMove, rangeFor, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { hiddenEnemies, sentToClient } from "./light";
-import { clearFightWeather, quakeAtTurn, tickWeather, weatherAtTurn, weatherAtTurnEnd } from "./weather";
+import { clearFightWeather, driftAtTurn, quakeAtTurn, tickWeather, weatherAtTurn, weatherAtTurnEnd } from "./weather";
 import { isForm } from "./forms";
 import { checkPickup, checkStow, clearSurfaces, lightTorch, pickUpTorch, placeSurface, stowTorch, standInSurface, tickLights, tickSurfaces, tierGround } from "./surfaces";
 import { exploreRound, passTime } from "./clock";
@@ -865,6 +865,8 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   if (unit.down) return false;
   // The ground it cracked on its last turn heaves (an Earthquake), whether or not it is fit to do anything else.
   quakeAtTurn(ctx, unit);
+  // Its weather that drifts (a Hurricane) moves on.
+  driftAtTurn(ctx, unit);
   // A Healing Aura mends the bearer and everyone of theirs standing beside them.
   const mending = unit.conditions.find((c) => c.kind === "healing_aura");
   if (mending) {

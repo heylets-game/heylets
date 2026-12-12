@@ -540,6 +540,24 @@ export const ACTION_ART: Record<string, Art> = {
     p.r(2, 7, 11, 1, C.iron);
     for (const [x, y] of [[3, 9], [6, 10], [9, 9], [12, 10], [4, 13], [10, 13], [7, 14]] as const) p.r(x, y, 1, 2, p.accent);
   },
+  /** Hurricane: a dark storm cloud, a funnel of wind twisting down out of it, and rain driven slantwise either side. */
+  "act-hurricane": (p) => {
+    spans(p, C.iron, [[0, 4, 9], [1, 2, 12], [2, 1, 14], [3, 2, 13]]);
+    p.r(5, 0, 4, 1, C.steel);
+    // The funnel: bands of wind, each a little off the one above, so it looks to twist.
+    p.r(4, 5, 8, 1, p.accent);
+    p.r(5, 6, 7, 1, C.shine);
+    p.r(5, 7, 6, 1, p.accent);
+    p.r(6, 8, 5, 1, C.shine);
+    p.r(6, 9, 4, 1, p.accent);
+    p.r(7, 10, 3, 1, C.shine);
+    p.r(7, 11, 2, 1, p.accent);
+    p.r(8, 12, 2, 1, C.shine);
+    p.r(7, 13, 2, 1, p.accent);
+    p.r(6, 14, 4, 1, p.shade);
+    // Rain driven by the wind.
+    for (const [x, y] of [[1, 6], [2, 10], [12, 7], [13, 11], [11, 12], [3, 13]] as const) p.l(x, y, x - 1, y + 2, C.steel);
+  },
   /** Snowstorm: a heavy cloud, the wind streaking under it and snowflakes blown along. */
   "act-snowstorm": (p) => {
     spans(p, C.iron, [[1, 5, 9], [2, 3, 11], [3, 1, 13], [4, 1, 14], [5, 2, 13]]);

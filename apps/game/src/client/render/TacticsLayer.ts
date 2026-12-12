@@ -231,7 +231,9 @@ export class TacticsLayer {
   /** Each siren's image (Siren's Call): the figure, bobbing and swaying, and the rings of her song spreading out (see siren). */
   private sirens: { body: THREE.Group; rings: THREE.Mesh[]; phase: number }[] = [];
   /** Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). */
-  private clouds: { cloud: THREE.Group; drops: THREE.InstancedMesh; base: Float32Array; floor: Float32Array; born: number; veil: { material: THREE.Material; full: number }[]; rising: Rising }[] = [];
+  private clouds: { cloud: THREE.Group; drops: THREE.InstancedMesh; base: Float32Array; floor: Float32Array; born: number; veil: { material: THREE.Material; full: number }[]; rising?: Rising; pour?: number; slant?: number }[] = [];
+  /** Each hurricane's funnel: rings of wind spinning round its middle, and the spray and leaves whirled up in it (see vortex). */
+  private vortices: { funnel: THREE.Group; rings: THREE.Mesh[]; motes: THREE.Points; base: Float32Array; middle: THREE.Vector3 }[] = [];
   /**
    * Materials kept from one drawing to the next, so their shaders are compiled once and not again each time the
    * ground or the marks change: the moving sheet of each kind of surface, and the marks' fills and outlines by
@@ -640,7 +642,7 @@ export class TacticsLayer {
 
   /**
    * Draw the weather: a pale wash and an outline over its hexes, and rain falling on them or wind
-   * streaming across them (snow blown along it, for a Snowstorm), or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Stone Wall) a wall of stone on them, or (a Depth Charge) a mine on its hex.
+   * streaming across them (snow blown along it, for a Snowstorm), or (a Hurricane) a dark cloud pouring rain over a spinning funnel of wind, or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Stone Wall) a wall of stone on them, or (a Depth Charge) a mine on its hex.
    */
   setWeather(list: { kind: WeatherKind; hexes: HexPos[] }[]) {
     const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}`).join("|");
@@ -650,16 +652,17 @@ export class TacticsLayer {
     // Each wind called up blows hard over its own hexes: the grass and trees there lash about (wind.ts).
     setSqualls(
       list
-        .filter((w) => (w.kind === "wind" || w.kind === "snow") && w.hexes.length > 0)
+        .filter((w) => (w.kind === "wind" || w.kind === "snow" || w.kind === "hurricane") && w.hexes.length > 0)
         .map((w) => {
           const pts = w.hexes.map((p) => hexToWorld(p));
           const x = pts.reduce((a, p) => a + p.x, 0) / pts.length;
           const z = pts.reduce((a, p) => a + p.z, 0) / pts.length;
-          return { x, z, radius: Math.max(...pts.map((p) => Math.hypot(p.x - x, p.z - z))) + 1.2, power: 1.4 };
+          return { x, z, radius: Math.max(...pts.map((p) => Math.hypot(p.x - x, p.z - z))) + 1.2, power: w.kind === "hurricane" ? 2.4 : 1.4 };
         }),
     );
     this.drift = [];
     this.clouds = [];
+    this.vortices = [];
     this.winds = [];
     this.quakes = [];
     this.sirens = [];
@@ -693,6 +696,17 @@ export class TacticsLayer {
       }
       if (w.kind === "siren") {
         this.sky.add(this.siren(w.hexes, color));
+        continue;
+      }
+      if (w.kind === "hurricane") {
+        // The ground dark under it, a heavy storm cloud pouring rain, the wind spinning round under the cloud in a
+        // funnel, and gusts streaking across the ground.
+        const shade = new THREE.Mesh(this.fill(w.hexes, 0.055, 0.95), new THREE.MeshBasicMaterial({ color: "#0f1a26", transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }));
+        shade.renderOrder = 2;
+        this.sky.add(shade);
+        this.rain(w.hexes, true);
+        this.vortex(w.hexes);
+        this.sky.add(this.streaks(w.hexes, color));
         continue;
       }
       if (w.kind === "rain") {
@@ -735,16 +749,17 @@ export class TacticsLayer {
   /**
    * A rain cloud over `hexes` (Soothing Rain): low-poly puffs, pale on top and heavy and grey underneath, lit and
    * inked as the figures are, half see-through so whoever stands under it can still be seen; and pale streaks
-   * of rain falling from its belly to the ground.
+   * of rain falling from its belly to the ground. `storm` (a Hurricane): a dark cloud, the rain twice as thick, falling
+   * faster and slanting in the wind, and no healing rising from the ground.
    */
-  private rain(hexes: HexPos[]) {
+  private rain(hexes: HexPos[], storm = false) {
     const cloud = new THREE.Group();
     const puff = new THREE.IcosahedronGeometry(1, 1);
     // Cool greys with a little cool light of their own, so the cloud stays a rain cloud in warm afternoon sun.
     // See-through, so whoever stands in the rain and the ground under it show; writing depth all the same, so only the
     // cloud's near side is seen and not every puff and outline behind it muddled through it.
-    const top = new THREE.MeshLambertMaterial({ color: "#c9d4e4", emissive: "#1f2b40", transparent: true, opacity: 0.55 });
-    const belly = new THREE.MeshLambertMaterial({ color: "#76869f", emissive: "#141c2c", transparent: true, opacity: 0.6 });
+    const top = new THREE.MeshLambertMaterial({ color: storm ? "#7d8a9c" : "#c9d4e4", emissive: storm ? "#141c2a" : "#1f2b40", transparent: true, opacity: 0.55 });
+    const belly = new THREE.MeshLambertMaterial({ color: storm ? "#3c4757" : "#76869f", emissive: storm ? "#0b111b" : "#141c2c", transparent: true, opacity: storm ? 0.7 : 0.6 });
     const ink = inkLine(new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide, transparent: true, opacity: 0.45 }));
     const lay = (x: number, y: number, z: number, r: number, flat: number, mat: THREE.Material) => {
       const m = new THREE.Mesh(puff, mat);
@@ -779,8 +794,8 @@ export class TacticsLayer {
     cloud.userData.middle = middle.divideScalar(Math.max(1, hexes.length));
     this.sky.add(cloud);
     // Streaks of rain: each drop a thin pale line, falling from the belly to the ground and starting again.
-    const per = 30;
-    const drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.3, 0.03), new THREE.MeshBasicMaterial({ color: "#d6ecff", transparent: true, opacity: 0.85, depthWrite: false }), hexes.length * per);
+    const per = storm ? 60 : 30;
+    const drops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, storm ? 0.42 : 0.3, 0.03), new THREE.MeshBasicMaterial({ color: storm ? "#bcd6ee" : "#d6ecff", transparent: true, opacity: 0.85, depthWrite: false }), hexes.length * per);
     const base = new Float32Array(hexes.length * per * 3);
     const floor = new Float32Array(hexes.length * per);
     let k = 0;
@@ -799,9 +814,59 @@ export class TacticsLayer {
     }
     drops.frustumCulled = false;
     this.sky.add(drops);
-    const rising = this.rising(hexes);
+    const rising = storm ? undefined : this.rising(hexes);
     // (How see-through each part is at its fullest: the combat view thins the cloud further, see tickSky.)
-    this.clouds.push({ cloud, drops, base, floor, born: -1, veil: [top, belly, ink, drops.material as THREE.Material].map((material) => ({ material, full: material.opacity })), rising });
+    this.clouds.push({ cloud, drops, base, floor, born: -1, veil: [top, belly, ink, drops.material as THREE.Material].map((material) => ({ material, full: material.opacity })), ...(rising ? { rising } : {}), ...(storm ? { pour: 2.6, slant: 0.45 } : {}) });
+  }
+
+  /**
+   * A hurricane's funnel over the middle of `hexes`: rings of pale wind, narrow at the ground and wide under the cloud,
+   * each tipped a little its own way, spinning round (tickSky); and spray and torn leaves whirled up round it in a
+   * spiral, faster low down, and starting again at the ground.
+   */
+  private vortex(hexes: HexPos[]) {
+    const middle = new THREE.Vector3();
+    for (const p of hexes) {
+      const { x, z } = hexToWorld(p);
+      middle.add(new THREE.Vector3(x, this.top(p), z));
+    }
+    middle.divideScalar(Math.max(1, hexes.length));
+    const funnel = new THREE.Group();
+    funnel.position.copy(middle);
+    const material = new THREE.MeshBasicMaterial({ color: "#dfeaf2", transparent: true, opacity: 0.42, depthWrite: false });
+    const rings: THREE.Mesh[] = [];
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const h = i / (n - 1);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22 + h * 1.05, 0.03 + h * 0.025, 4, 28, Math.PI * (1.4 + Math.random() * 0.5)), material);
+      ring.position.y = 0.15 + h * (CLOUD_HEIGHT - 0.6);
+      ring.rotation.set(Math.PI / 2 + (Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.25, Math.random() * Math.PI * 2);
+      ring.userData.spin = 4.5 - h * 2;
+      ring.renderOrder = 3;
+      funnel.add(ring);
+      rings.push(ring);
+    }
+    this.sky.add(funnel);
+    // Each mote: where round it starts, how far up it starts, and whether it is spray or a leaf.
+    const count = 110;
+    const base = new Float32Array(count * 2);
+    const colors = new Float32Array(count * 3);
+    const spray = new THREE.Color("#e8f4ff");
+    const leaf = new THREE.Color("#6f8f4a");
+    for (let i = 0; i < count; i++) {
+      base[i * 2] = Math.random() * Math.PI * 2;
+      base[i * 2 + 1] = Math.random();
+      const c = i % 5 === 0 ? leaf : spray;
+      colors.set([c.r, c.g, c.b], i * 3);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
+    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    const motes = new THREE.Points(geometry, new THREE.PointsMaterial({ size: 0.1, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }));
+    motes.frustumCulled = false;
+    motes.renderOrder = 3;
+    this.sky.add(motes);
+    this.vortices.push({ funnel, rings, motes, base, middle });
   }
 
   /**
@@ -1200,13 +1265,30 @@ export class TacticsLayer {
       c.cloud.position.z = middle.z * (1 - s);
       c.cloud.position.y += middle.y * (1 - s);
       for (let i = 0; i < c.drops.count; i++) {
-        const fall = (clock * 1.6 + c.base[i * 3 + 1]) % 1;
+        const fall = (clock * (c.pour ?? 1.6) + c.base[i * 3 + 1]) % 1;
         const y = c.floor[i] + 0.13 + (CLOUD_HEIGHT - 0.55) * (1 - fall);
-        m.makeTranslation(c.base[i * 3], grow < 1 ? -1000 : y, c.base[i * 3 + 2]);
+        // A storm's rain is driven slantwise by the wind as it falls.
+        m.makeTranslation(c.base[i * 3] + (c.slant ?? 0) * (fall - 0.5), grow < 1 ? -1000 : y, c.base[i * 3 + 2]);
         c.drops.setMatrixAt(i, m);
       }
       c.drops.instanceMatrix.needsUpdate = true;
-      this.tickRising(c.rising, clock, grow);
+      if (c.rising) this.tickRising(c.rising, clock, grow);
+    }
+    // A hurricane's funnel spins, each ring at its own pace and swaying; what it has whirled up spirals up round it.
+    for (const v of this.vortices) {
+      for (const ring of v.rings) {
+        ring.rotation.z = clock * (ring.userData.spin as number);
+        ring.position.x = Math.sin(clock * 1.3 + ring.position.y * 2) * 0.08;
+        ring.position.z = Math.cos(clock * 1.1 + ring.position.y * 2) * 0.08;
+      }
+      const pos = v.motes.geometry.getAttribute("position") as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const h = (clock * 0.35 + v.base[i * 2 + 1]) % 1;
+        const a = v.base[i * 2] + clock * (6 - h * 3.5);
+        const r = 0.25 + h * 1.1;
+        pos.setXYZ(i, v.middle.x + Math.cos(a) * r, v.middle.y + 0.1 + h * (CLOUD_HEIGHT - 0.5), v.middle.z + Math.sin(a) * r);
+      }
+      pos.needsUpdate = true;
     }
     // Each streak runs along the wind over its hex, swelling in and thinning away, and round again.
     const q = WIND_TILT;

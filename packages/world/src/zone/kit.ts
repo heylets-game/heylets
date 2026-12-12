@@ -196,13 +196,16 @@ export const AGAINST_WAVES = { range: 0, shield: 4, waterPct: 40 };
  * `heal` (once a turn) and keeps `water` rounds of water under itself; the winds Haste the caster's side and Slow the other.
  */
 export const WEATHER = {
-  rain: { rounds: 3, heal: 4.5, water: WATER_ROUNDS },
+  rain: { rounds: 3, heal: 4.5, water: WATER_ROUNDS, keepsWet: true },
   wind: { rounds: 3 },
   // Coral Field: cuts and Slows the other side, once a turn, as one starts a turn in it or walks into it on its turn.
   coral: { rounds: 4, damage: 1 },
   // Snowstorm: ice damage to the other side, once a turn, as one starts a turn in it or walks into it on its turn,
   // saved against (`save`) for a weak hit; a failed save leaves what the ability's `bySave` says (a chance of Frozen).
-  snow: { rounds: 3, damage: 2, save: true },
+  snow: { rounds: 3, damage: 2, save: true, pelts: true },
+  // Hurricane: pelts the other side as a Snowstorm does (its harm, and a failed save's Reeling, the ability's), lays water
+  // under itself as it is made, and moves a hex at the start of each of its maker's turns, away from where they stood.
+  hurricane: { rounds: 3, damage: 4, save: true, pelts: true, water: WATER_ROUNDS, drifts: 1 },
   // A Sea Anemone, on one hex: heals (`heal`) its maker's side standing on it as each starts a turn there, and gives them
   // `saves` more on saves; every one of the other side that ends a turn on it or beside it saves against its sting (`damage`).
   anemone: { rounds: 3, heal: 3, damage: 2, save: true, saves: 2, stings: 1 },
@@ -228,12 +231,21 @@ export const WEATHER = {
  * someone is moved into it by force, every foe of its maker's within that many hexes saving against its `damage`.
  * `image`: it does nothing to anyone, only shows something (a siren). `holds`: it stays only while someone has this
  * condition from its maker, and goes at the end of a turn that leaves nobody with it (weather.ts weatherAtTurnEnd).
+ * `water`: it lays that many rounds of water under itself as it is made and wherever it drifts to; `keepsWet`: and again
+ * as each turn starts (a rain cloud). `pelts`: it acts on the other side of its maker's, once a turn, as it is made, as
+ * one starts a turn in it or walks into it on its turn: a save against its `damage` for a weak hit, and a failed save
+ * leaves what the ability that made it says (`saveOr`, `bySave`). `drifts`: it moves that many hexes at the start of
+ * each of its maker's turns, straight away from where they stood as they made it; nothing stops it, and it is gone
+ * once it has gone off the map (weather.ts driftAtTurn).
  */
 export interface WeatherRule {
   rounds: number;
   heal?: number;
   damage?: number;
   water?: number;
+  keepsWet?: boolean;
+  pelts?: boolean;
+  drifts?: number;
   save?: boolean;
   saves?: number;
   stings?: number;
@@ -602,6 +614,8 @@ export const TACTICS: Record<string, Tactic> = {
   tidal_wave: spell(5, { shape: "line", length: 5, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "sweep" }, { kind: "ground", surface: "water", rounds: WATER_ROUNDS }] }),
   // Its harm is the weather's (WEATHER.snow), grown with Intelligence as a blow of its would be (weather.ts makeWeather).
   snowstorm: spell(5, { cost: 3, shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("damage", "int")], effects: [{ kind: "weather", weather: "snow" }] }),
+  // Its harm is the weather's (WEATHER.hurricane), grown with Intelligence; it drifts off away from where it was cast.
+  hurricane: spell(3, { cost: 4, shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("damage", "int")], effects: [{ kind: "weather", weather: "hurricane" }] }),
   sleet: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "ground", surface: "ice", rounds: 3 }] }),
   ice_armor: mend(6, { cooldown: 3, scales: [growsWith("ward.shield", "int")], effects: [{ kind: "ward", shield: ICE_ARMOR.shield, saves: ICE_ARMOR.saves }] }),
   // Rogue

@@ -42,6 +42,7 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "snowstorm", level: 1 },
     { id: "sleet", level: 1 },
     { id: "ice_armor", level: 1 },
+    { id: "hurricane", level: 1 },
   ],
   rogue: [
     { id: "smugglers_route", level: 1 },

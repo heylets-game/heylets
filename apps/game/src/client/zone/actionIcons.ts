@@ -33,6 +33,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   tidal_wave: icon("tidal", "#38bdf8"),
   whirlwind: icon("whirlwind", "#d9f2e6"),
   snowstorm: icon("snowstorm", "#eef7ff"),
+  hurricane: icon("hurricane", "#9fc3d9"),
   sleet: icon("sleet", "#bfeaff"),
   ice_armor: icon("ice-armor", "#bfe6ff"),
   show_the_way: icon("signpost", "#fff4c2"),

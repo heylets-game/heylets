@@ -2099,7 +2099,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
             : (spreadOn(state, reach.spread, user.pos, at, lean) ?? []);
       const keys = new Set(hexes.map(posKey));
       for (const e of spec.effects) {
-        if (e.kind === "weather") makeWeather(ctx, e.weather, hexes, user, spec.id);
+        if (e.kind === "weather") makeWeather(ctx, e.weather, hexes, user, spec.id, at);
         // The links pass harmlessly over the user's side; every foe on one (or on the star) saves once for a weak hit,
         // however many cross it, and whoever fails is lit.
         else if (e.kind === "starStrike") {

@@ -170,7 +170,7 @@ export interface Unit {
 /** A curse laid on one enemy by who laid it (drowning.ts layCurse): the Curse of Drowning, the Black Spot, the Curse of Restlessness. */
 export type CurseKind = "drowning_curse" | "black_spot" | "restless";
 
-export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "wall" | "quake" | "anemone" | "mine" | "siren";
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "hurricane" | "wall" | "quake" | "anemone" | "mine" | "siren";
 
 export interface Weather {
   kind: WeatherKind;
@@ -182,6 +182,8 @@ export interface Weather {
   /** Who made it, and their side: the side it helps. */
   by: string;
   side: Side;
+  /** A weather that drifts (WeatherRule `drifts`: a Hurricane): the way it goes, one hex's step, straight away from where its maker stood as they made it. */
+  heading?: HexPos;
   /** Rain, coral and snow: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
   touched: Record<string, number>;
   /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownRange). Its WEATHER heal when not set. */

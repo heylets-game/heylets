@@ -46,7 +46,7 @@ import { has, removeCondition, turnLost, unseen, type Ctx } from "./engine";
 import { HEX_DIRS, big, blast, close, elevOf, flies, gap, gapTo, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
 import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { ACTION_AP, AP_MAX, COMMON_ACTIONS, ENEMY_MOVE_AP, ENEMY_WHIM, RESTLESS, ITEM_AP, jumpRange, mindOf, unitStrikes, type EnemyStrike, type Mind } from "./kit";
+import { ACTION_AP, AP_MAX, COMMON_ACTIONS, ENEMY_MOVE_AP, ENEMY_WHIM, RESTLESS, ITEM_AP, jumpRange, mindOf, unitStrikes, weatherRule, type EnemyStrike, type Mind } from "./kit";
 import { seedFromString } from "../rng";
 import { harms } from "./surfaces";
 import type { Poi } from "../map";
@@ -205,8 +205,8 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
   const mind = mindOf(enemy.kind);
   const air = flies(enemy);
   const harmful = new Set(Object.entries(state.surfaces).filter(([, s]) => harms(enemy, s.kind)).map(([key]) => key));
-  // The other side's coral and snow hurt as well as fire does.
-  for (const w of state.weather ?? []) if ((w.kind === "coral" || w.kind === "snow") && w.side !== enemy.side) for (const p of w.hexes) harmful.add(posKey(p));
+  // The other side's coral, and what pelts (a Snowstorm, a Hurricane), hurt as well as fire does.
+  for (const w of state.weather ?? []) if ((w.kind === "coral" || weatherRule(w.kind).pelts) && w.side !== enemy.side) for (const p of w.hexes) harmful.add(posKey(p));
   /** Nothing on the ground is anything to it: it flies, there is nothing there that harms it, or it does not care (Mind `caution`). */
   const heedless = air || harmful.size === 0 || mind.caution === 0;
   /** Whether it would be standing in harm with its anchor at `pos`: any of its hexes, for a big one, which the ground acts on once a step (surfaces.ts underfoot). */

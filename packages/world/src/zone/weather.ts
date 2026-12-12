@@ -3,7 +3,8 @@
 // and keeps its hexes under water; Trade Winds speed the caster's side and
 // slow the other; a Coral Field cuts and slows the other side, and lets the
 // caster's walk through untouched; a Snowstorm hurts the other side, saved
-// against, and may leave it Frozen; a wall (Stone Wall) stands on its hexes, and
+// against, and may leave it Frozen; a Hurricane does the same, leaving it Reeling,
+// and moves on a hex at the start of each of its maker's turns; a wall (Stone Wall) stands on its hexes, and
 // nobody passes it (geometry.ts blockerAt). What is laid on the ground (surfaces.ts) is the ground's
 // business; weather hangs over it, and puts water down where it rains.
 //
@@ -31,6 +32,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   wind: { name: "Trade Winds", blurb: "The caster's side is Hasted in it, the other side Slowed.", color: "#d9f2e6" },
   coral: { name: "Coral Field", blurb: "Harmless to the caster's side. The other side is cut and Slowed, once a turn, as each starts a turn in it or walks into it.", color: "#ff7f6e" },
   snow: { name: "Snowstorm", blurb: "Harmless to the caster's side. The other side saves against ice damage, once a turn, as each starts a turn in it or walks into it, and one that fails may be Frozen.", color: "#eef7ff" },
+  hurricane: { name: "Hurricane", blurb: "Harmless to the caster's side. The other side saves against its damage, once a turn, as each starts a turn in it or walks into it, and one that fails is Reeling. It lays water, and moves a hex at the start of each of its caster's turns, away from where they cast it.", color: "#9fc3d9" },
   wall: { name: "Stone Wall", blurb: `Nobody gets through it. The side that raised it sees over it, and has +${STONE_WALL.defence} Defence beside it; the other side cannot see through it.`, color: "#c9b48a" },
   anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
   mine: { name: "Depth Charge", blurb: "A mine. Nobody walks onto it, leaps over it or sees through it. Anyone moved into it by force sets it off, and every one of the other side beside it saves against the blast. It lasts until the fight is over.", color: "#7d8a96" },
@@ -72,10 +74,12 @@ function ownTurn(state: ZoneState, unit: Unit): boolean {
   return !!enc && enc.acting.includes(unit.id) && !enc.done.includes(unit.id);
 }
 
-/** Put water down under the rain wherever there is none. */
+/** Put water down under a weather that lays it (WeatherRule `water`: rain, a hurricane) wherever there is none. */
 function wetGround(ctx: Ctx, w: Weather): void {
+  const rounds = weatherRule(w.kind).water;
+  if (!rounds) return;
   const dry = w.hexes.filter((p) => ctx.state.surfaces[posKey(p)]?.kind !== "water");
-  if (dry.length > 0) placeSurface(ctx, dry, "water", WEATHER.rain.water, w.by);
+  if (dry.length > 0) placeSurface(ctx, dry, "water", rounds, w.by);
 }
 
 /**
@@ -109,15 +113,15 @@ function weatherOn(ctx: Ctx, w: Weather, unit: Unit, turn: number, moment: "made
     addCondition(ctx, unit, "slowed", 1);
     return;
   }
-  if (w.kind === "snow") {
+  if (weatherRule(w.kind).pelts) {
     // Snow and wind reach what flies as well as what walks.
     if (friend || w.touched[unit.id] === turn) return;
     w.touched[unit.id] = turn;
-    const what = w.ability ?? "snowstorm";
+    const what = w.ability ?? w.kind;
     const def = ABILITIES[what];
     const maker = ctx.state.units.find((u) => u.id === w.by);
     saveAgainst(ctx, [unit], {
-      dc: w.dc ?? 10, label: def?.name ?? WEATHER_INFO.snow.name, dice: rollShown(ctx.rng, w.damage ?? rangeFor(WEATHER.snow.damage)), blow: { actor: w.by, what },
+      dc: w.dc ?? 10, label: def?.name ?? WEATHER_INFO[w.kind].name, dice: rollShown(ctx.rng, w.damage ?? rangeFor(weatherRule(w.kind).damage ?? 0)), blow: { actor: w.by, what },
       after: (victim, landed) => inflictAll(ctx, victim, leavesOn(def?.saveOr, def?.bySave, landed), maker),
     });
     return;
@@ -136,10 +140,13 @@ const turnOf = (state: ZoneState, unit: Unit) => (state.encounter && inFight(sta
 /**
  * Make a weather over some hexes, and have it act on everyone already under it. `ability`: the one that made it, whose
  * growth it carries (a rain's heal, grown as that ability's `heal` grows for its maker; a coral's cuts, as its `damage` does).
+ * `at`: the hex it was aimed at, its middle: one that drifts goes straight away from its maker through it.
  */
-export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string): void {
+export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string, at?: HexPos): void {
   const state = ctx.state;
   const w: Weather = { kind, hexes, rounds: WEATHER[kind].rounds, fresh: true, by: by.id, side: by.side, touched: {} };
+  // Cast on its maker's own hex, it has no way away from them: it goes the first of the six ways (directionToward).
+  if (weatherRule(kind).drifts) w.heading = directionToward(by.pos, at ?? hexes[0] ?? by.pos);
   const made = WEATHER[kind] as { heal?: number; damage?: number; save?: boolean };
   if (made.heal && ability) w.heal = grownRange(by, ability, "heal", made.heal);
   if (made.damage && ability) w.damage = grownRange(by, ability, "damage", made.damage);
@@ -155,14 +162,14 @@ export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Un
   }
   state.weather = [...(state.weather ?? []), w];
   ctx.events.push({ t: "weather", kind, hexes, by: by.id });
-  if (kind === "rain") wetGround(ctx, w);
+  wetGround(ctx, w);
   for (const unit of state.units) if (inside(w, unit)) weatherOn(ctx, w, unit, turnOf(state, unit), "made");
 }
 
 /** A unit's turn starts: the rain comes down again, and whatever weather it stands in acts on it. */
 export function weatherAtTurn(ctx: Ctx, unit: Unit): void {
   for (const w of ctx.state.weather ?? []) {
-    if (w.kind === "rain") wetGround(ctx, w);
+    if (weatherRule(w.kind).keepsWet) wetGround(ctx, w);
     if (inside(w, unit)) weatherOn(ctx, w, unit, turnOf(ctx.state, unit), "turn");
   }
 }
@@ -213,7 +220,7 @@ export function enterWeather(ctx: Ctx, unit: Unit, flush?: () => void): void {
   for (const w of ctx.state.weather ?? []) {
     if (!inside(w, unit)) continue;
     // The winds do nothing out of a fight: there is no pace to change. Nor does coral: it is for a fight.
-    if ((w.kind === "wind" || w.kind === "coral" || w.kind === "snow") && !fighting) continue;
+    if ((w.kind === "wind" || w.kind === "coral" || weatherRule(w.kind).pelts) && !fighting) continue;
     weatherOn(ctx, w, unit, turnOf(ctx.state, unit), "enter");
   }
   if (flush && ctx.events.length > mark) {
@@ -221,6 +228,26 @@ export function enterWeather(ctx: Ctx, unit: Unit, flush?: () => void): void {
     flush();
     ctx.events.push(...said);
   }
+}
+
+/**
+ * `unit`'s turn begins: each weather of theirs that drifts (WeatherRule `drifts`: a Hurricane) moves that many hexes
+ * along its heading, over rock, walls and whoever stands there alike, and lays its water (if it lays any) where it comes
+ * to. The hexes that go off the map are gone from it; once all of them have, so has it. Its moving acts on nobody: it
+ * acts on whoever it has come over as they start a turn in it, or walk in. Told only as the picture follows the state.
+ */
+export function driftAtTurn(ctx: Ctx, unit: Unit): void {
+  const list = ctx.state.weather ?? [];
+  const gone: Weather[] = [];
+  for (const w of list) {
+    const step = weatherRule(w.kind).drifts;
+    if (!step || w.by !== unit.id || !w.heading) continue;
+    const { q, r } = w.heading;
+    w.hexes = w.hexes.map((p) => ({ q: p.q + q * step, r: p.r + r * step })).filter((p) => tileAt(ctx.state.map, p));
+    if (w.hexes.length === 0) gone.push(w);
+    else wetGround(ctx, w);
+  }
+  if (gone.length > 0) ctx.state.weather = list.filter((w) => !gone.includes(w));
 }
 
 /**

@@ -331,6 +331,14 @@ export const ABILITIES: Record<string, AbilityDef> = {
     target: "ally",
     blurb: "Ice closes over you or an ally up to 6 hexes off: a shield of 5, more with Intelligence, that takes the damage of blows before HP does, and advantage on their next save.",
   },
+  hurricane: {
+    id: "hurricane",
+    name: "Hurricane",
+    stat: "int",
+    target: "all_enemies",
+    bySave: { full: { effect: "reeling", turns: 1, amount: 1 }, crit: { effect: "reeling", turns: 1, amount: 2 } },
+    blurb: "A hurricane over 7 hexes up to 3 off, for 3 turns, laying water under itself. At the start of each of your turns it moves a hex on, straight away from where you stood as you cast it. Every enemy in it as you cast it, as it starts a turn in it, or the first time on a turn it walks in, saves against damage (more with Intelligence; a fifth if it braces). One that fails is Reeling 1 (Reeling 2 on a critical fail).",
+  },
   trade_winds: { id: "trade_winds", name: "Trade Winds", target: "ally", blurb: "Winds over 19 hexes for 3 turns: your side moves twice as far in them, and the enemy is Slowed." },
   whirlwind: {
     id: "whirlwind",
