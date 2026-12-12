@@ -1770,7 +1770,9 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const mine = use && use.id === ev.actor ? use : null;
         // Weather (a Coral Field, a Snowstorm) hurting whoever is in it, or coral armor cutting whoever strikes it, is the
         // weather's or the coral's doing, not a blow by whoever made it: the victim
-        // flinches, and nobody swings (when the field is first grown, the cast's own look plays as usual).
+        // flinches, and nobody swings (when the field is first grown, the cast's own look plays as usual). So too on its
+        // maker's own turn, from something else they did: a Depth Charge's mine going off as the Warden shoves someone into
+        // it is the mine's blast (its own detonation look), not the Warden swinging at each one it catches.
         // And the shock of a blow on someone beside them (a Club Smash's pulse) is that one blow's doing: they are
         // jolted as it reaches them, and it is not swung again for each.
         // An enemy's move of its own (zone/ownMoves.ts): one at a single target is played as this blow, struck by hand
@@ -1783,7 +1785,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // What a trait of the striker's gear does of itself (Riposte, Arc of Lightning: TraitDef `reactions`) is not swung
         // at: whoever it reaches just flinches. Thorns has barbs of its own (BARBS).
         const traitHit = Object.hasOwn(TRAITS, ev.what) && !BARBS[ev.what];
-        const passive = (!mine && (!!effectOf(tacticOf(ev.what), "weather") || ev.what === "coral_armor")) || fielded || traitHit || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
+        const passive = ((!mine || mine.what !== ev.what) && (!!effectOf(tacticOf(ev.what), "weather") || ev.what === "coral_armor")) || fielded || traitHit || (!own && RETORTS.has(ev.what)) || (hit && !!ev.splash) || own === "burst" || own === "at" || own === "dash";
         // Barbs out of armor (Barnacle Mail's Thorns) bite back at whoever struck its wearer: they burst out of the
         // wearer into the striker, and the wearer does not swing.
         const barbed = hit && !mine && ev.actor && ev.actor !== ev.target ? BARBS[ev.what] : undefined;
@@ -2154,10 +2156,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // An ability whose file says how it goes off (render/moves `detonation`) plays that instead, over the hex and the six round it.
         const goesOff = detonationFor(ev.what);
         const maker = find(ev.by);
-        if (goesOff && maker && ev.hexes[0] && movers.current && renderer.current) {
-          const mine = ev.hexes[0];
-          const round = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]] as const;
-          const covered = [mine, ...round.map(([q, r]) => ({ q: mine.q + q, r: mine.r + r }))];
+        const mine = ev.hexes[0];
+        const round = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]] as const;
+        const covered = mine ? [mine, ...round.map(([q, r]) => ({ q: mine.q + q, r: mine.r + r }))] : [];
+        // It goes off once whoever was knocked, shoved or pulled into it has got there: every figure round it is waited for.
+        arrive(draft.units.filter((u) => u.hp > 0 && covered.some((p) => p.q === u.pos.q && p.r === u.pos.r)).map((u) => u.id));
+        if (goesOff && maker && mine && movers.current && renderer.current) {
           const run = movers.current.prepare(
             goesOff,
             moveInputFor({
