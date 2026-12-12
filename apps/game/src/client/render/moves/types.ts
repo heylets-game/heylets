@@ -28,6 +28,24 @@ export type MoveOutcome =
   /** It healed them. */
   | "healed";
 
+/** How a target was forced to move by the ability (a push, a haul, a toss): where from, where to, and the way it went. */
+export interface MoveShove {
+  from: HexPos;
+  /** The hex they ended on, null when there was nowhere to go and they were only flattened. */
+  to: HexPos | null;
+  /** Every hex they crossed in turn, `to` last (just `to` for a straight one hex shove). */
+  path: readonly HexPos[];
+  /** Hauled in on a line toward the user rather than driven off. */
+  pulled: boolean;
+  /** Thrown up into the air rather than driven along the ground. */
+  flung: boolean;
+  /** The ground at the middle of `from`, and of each hex of `path`, in order. */
+  fromGround: THREE.Vector3;
+  pathGround: readonly THREE.Vector3[];
+  /** A unit vector over the ground from `from` to the hex they ended on (zero if they went nowhere). */
+  dir: THREE.Vector3;
+}
+
 /** One unit the ability reaches. */
 export interface MoveTarget {
   id: string;
@@ -46,6 +64,8 @@ export interface MoveTarget {
   damage: number;
   /** Health it gave them, 0 if none. */
   healed: number;
+  /** How the ability moved them, if it did (a push, a pull, a toss: the way and where they ended). Null if it did not, or not known (the dev toolbox). */
+  shove: MoveShove | null;
   /** The middle of their body now, wherever they have got to (null once they are not on the map): follow this to ride along. */
   follow(): THREE.Vector3 | null;
   /** Their feet now. */

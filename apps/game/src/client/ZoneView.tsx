@@ -219,7 +219,7 @@ import { MovePlayer, type MoveRun } from "./render/fx/movePlayer";
 import { ConditionLooks } from "./render/fx/lookFx";
 import { detonationFor, moveFor } from "./render/moves";
 import type { MoveDef } from "./render/moves/types";
-import { moveInputFor, resultsOf, summonsFrom } from "./zone/moveInput";
+import { moveInputFor, resultsOf, shovesFrom, summonsFrom } from "./zone/moveInput";
 import { setFxDev, type FxDevHandle } from "./zone/fxDev";
 import { Strikes } from "./render/fx/strikes";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
@@ -1277,6 +1277,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               covered,
               aimed: ev.at ?? null,
               picked: ev.hexes ?? (ev.at ? [ev.at] : []),
+              shoves: shovesFrom(events, i, CAUSES),
               summons: summonsFrom(events, i, ev.id, CAUSES, (id, nth) => next.units.find((u) => u.id === id)?.kind ?? (call ? SUMMON_CALLS[call][nth] : undefined)),
               holds: (id, kind) => !!shownNow.current?.units.find((u) => u.id === id && u.hp > 0)?.conditions.some((c) => c.kind === kind),
             }),
