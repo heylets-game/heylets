@@ -1061,7 +1061,7 @@ type Instrument = "lute" | "bosuns_pipe" | "bell" | "squeeze_box";
 const PAIRED = new Set(["gutting_knives", "dirks", "gaff-hook"]);
 
 /** The icon (so the model) a stock look's weapon is drawn as: a class weapon's own, or the one most like it. */
-const STOCK_ICON: Record<string, string> = { ...WEAPON_ICON, sword: "broadsword", bow: "crossbow", cutlass: "cutlass" };
+const STOCK_ICON: Record<string, string> = { ...WEAPON_ICON, sword: "broadsword", bow: "crossbow", cutlass: "cutlass", pistol: "pistol" };
 
 /** Put an icon's model in a part, held as `hold` says, in the trim colour. False when the icon has no model. */
 function gear(p: Part, icon: string, trim: string, hold: Hold, inHand = false): boolean {
@@ -4584,9 +4584,9 @@ let face: Face | null = null;
 /** The kinds that are townsfolk, each given a face of their own (see faceFor). */
 const TOWNSFOLK = /^(npc|dealer|regular_|salesman_|keeper_)/;
 /** The enemies drawn as people, each given a face of its own by its id (see faceFor), so no two in a fight are twins. */
-const FACED_FOES = new Set(["bandit", "brute", "archer", "cultist"]);
+const FACED_FOES = new Set(["bandit", "brute", "archer", "cultist", "gunner"]);
 /** Of those, the living raiders, who also get their own skin, hair colour and facial hair; the drowned and the stone keep their look's. */
-const COLOURED_FOES = new Set(["bandit", "brute", "archer"]);
+const COLOURED_FOES = new Set(["bandit", "brute", "archer", "gunner"]);
 /** Whether a kind's figure picks its face from a key (makeFigure's `face`): townsfolk and the enemies drawn as people. */
 export const hasOwnFace = (kind: string) => TOWNSFOLK.test(kind) || FACED_FOES.has(kind);
 /** Skin tones and hair colours a townsperson may have: the everyday ones, not the painted. */

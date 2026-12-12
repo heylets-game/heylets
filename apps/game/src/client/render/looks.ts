@@ -4,7 +4,7 @@
 
 export const HATS = ["helm", "wizard", "hood", "horns", "leaves", "feather", "tricorn", "circlet", "brim", "turban", "kerchief", "watchcap", "greathelm", "diver", "coral", "lamphelm", "none"] as const;
 export type Hat = (typeof HATS)[number];
-export const LOOK_WEAPONS = ["sword", "staff", "gutting_knives", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "foghorn_axe", "blunderbuss", "coral_staff", "mace", "ships_anchor", "driftwood_staff", "none"] as const;
+export const LOOK_WEAPONS = ["sword", "staff", "gutting_knives", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "foghorn_axe", "blunderbuss", "pistol", "coral_staff", "mace", "ships_anchor", "driftwood_staff", "none"] as const;
 export type Weapon = (typeof LOOK_WEAPONS)[number];
 
 export interface Look {
@@ -146,6 +146,9 @@ export const LOOKS: Record<string, Look> = {
   // Fight enemies, made over for the sea. The Bandit is a deckhand raider: a red kerchief knotted at the side, a
   // shirt banded in navy, a leather vest, a sash, and a cutlass.
   bandit: { skin: "#d9a67c", hair: "#3a2a20", body: "#e3dccb", legs: "#3a3a3a", accent: "#8a2a2a", hat: "kerchief", hatColor: "#8a2a2a", knotSide: true, weapon: "cutlass", stripes: "#2d3a5a", vest: "#4a3426", sash: "#5a2a2a", boots: "#2a2220" },
+  // The Gunner is a raider with a pistol: a battered black tricorn over a red band, a long oxblood coat edged in
+  // tarnished gold over a cream shirt, a sash knotted at the hip, tall boots, and a flintlock pistol.
+  gunner: { skin: "#d2a07a", hair: "#2a1f18", body: "#e3dccb", legs: "#2f2a26", accent: "#c9a24a", hat: "tricorn", hatColor: "#22202a", weapon: "pistol", coat: true, coatColor: "#6b2a2a", coatTrim: "#a8863a", bandana: "#8a2a2a", sash: "#3a2f55", boots: "#2a2220" },
   // The Cultist serves a drowned god: a sea-green hood, eyes lit cyan, a scarf over the face, barnacles on the
   // shoulders, a necklace of teeth, and a coral staff.
   cultist: { skin: "#a9b8b2", hair: "#1f2a28", body: "#2a4a44", legs: "#1a2a28", accent: "#5fe0d0", hat: "hood", hatColor: "#1f4a46", weapon: "coral_staff", glowEyes: "#5fe0d0", mask: "#24302f", barnacles: true, teeth: "#5fe0d0", coat: true, coatTrim: "#1a3a36" },

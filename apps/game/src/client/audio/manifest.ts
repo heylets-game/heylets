@@ -96,6 +96,9 @@ export const AUDIO: AudioManifest = {
     "attack.frost_mote": { files: "sfx/combat/frost_mote_#", fallback: built("chill"), pitch: [2, 3], reverb: -8 },
     "attack.icy_bomb": { files: "sfx/combat/icy_bomb_#", fallback: built("ice"), pitch: [-3, -2], reverb: -6 },
     "attack.ghastly_fetter": { files: "sfx/combat/ghastly_fetter_#", fallback: built("chains"), pitch: [-1, 1], reverb: -6 },
+    // A pistol fired (a Gunner's Pistol Shot, or a hero's), and a Gunner's steadier, heavier Headshot.
+    "attack.pistol_shot": { files: "sfx/combat/pistol_shot_#", fallback: built("gunshot"), pitch: [-1, 1], reverb: -8 },
+    "attack.headshot": { files: "sfx/combat/headshot_#", fallback: built("gunshot_heavy"), pitch: [-1, 1], reverb: -6 },
     // A blow landing: a blunt thump by hand, unless it cuts or bites (blade abilities, below).
     impact: { files: "sfx/combat/hit_#", fallback: built("blunt"), pitch: [-2, 2], volume: [-2, 0], reverb: -8 },
     "impact.ranged": { files: "sfx/combat/arrow_hit_#", fallback: built("arrow_hit"), pitch: [-2, 2], reverb: -8 },
