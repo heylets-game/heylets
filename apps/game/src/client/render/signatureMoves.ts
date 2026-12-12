@@ -10,6 +10,7 @@ import { ENEMY_ABILITIES, spreadOf, type EnemyAbilityDef, type FieldKind } from 
 import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, KRAKEN_LOOK, SLICES_APART, type Figure } from "./figures";
 import type { FxKind } from "./sprites";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths, type CrackOpts } from "./cracks";
+import { knifeThrust } from "./fx/thrusts";
 import { AMBER, CRIMSON, FROST_WHITE, PALE_GOLD, PARCHMENT, SAND, WARM_WHITE, WHITE, YELLOW } from "./fxPalette";
 
 /** One effect sprite: flown from `from` to `to` over `life` seconds, growing from one size to the other. */
@@ -222,6 +223,56 @@ function cheapShot(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: Mov
     onImpact();
   }, first + (first > 0 ? SLICES_APART : 0.2));
 }
+
+/** A Cutthroat's knife: a bright steel line, a pale flash and a cool glint at the point. */
+const KNIFE = { line: "#f1f5fa", flash: "#ffffff", glint: "#cfe0f2" };
+/** A Shadowstep's strike: the same knife, trailing a thick black smear with a dim violet flash at the point. */
+const SHADOW_KNIFE = { line: "#e6e0f2", trail: "#15101d", flash: "#8e72c4", glint: "#a48ad6" };
+
+/**
+ * A Cutthroat's Stab: a quick, straight thrust of the knife (figures.ts THRUST: a step in and the arm shot out), with
+ * none of a sword's swing. A thin line of steel is driven in at their chest, a small flash and a crossed glint at the
+ * point and a few sparks off it, and the target jolted. The blow is told as the point lands.
+ */
+function cutthroatStab(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const lands = figure.strike("stab");
+  // A creature has no thrust of its own: it springs at the target.
+  if (lands <= 0) stage.lunge();
+  stage.later(() => {
+    knifeThrust(stage, hitAt, dir, crit ? { ...KNIFE, line: CRIT_GLINT, glint: CRIT_GLINT } : KNIFE);
+    stage.jolt();
+    onImpact();
+  }, lands);
+}
+
+/**
+ * A Cutthroat's Shadowstep, the strike it comes out of the shadows with (the blink itself is render/fx/blinkLooks.ts):
+ * the same quick thrust, but darker and faster at the end of it. Black smoke curls off the knife-arm as it goes in,
+ * the line of the blade drags a thick black smear behind it, and a dim violet flash and crossed glint mark the
+ * point; a ring of shadow spreads at the target's feet and wisps of it curl up off them.
+ */
+function shadowstepStrike(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const lands = figure.strike("stab");
+  if (lands <= 0) stage.lunge();
+  // Shadow shed off it as the arm draws back to thrust.
+  const at = figure.root.getWorldPosition(new THREE.Vector3());
+  for (let i = 0; i < 3; i++) {
+    const from = offset(at, (Math.random() - 0.5) * 0.4, 0.3 + Math.random() * 0.6, 0);
+    stage.spawnFx("dust", SHADOW_SMOKE_COLOR, dir > 0, { from, to: offset(from, -dir * 0.25, 0.25, 0), life: 0.35, size: [0.5, 1.1], spin: 0, fade: true });
+  }
+  stage.later(() => {
+    knifeThrust(stage, hitAt, dir, crit ? { ...SHADOW_KNIFE, line: CRIT_GLINT, glint: CRIT_GLINT } : SHADOW_KNIFE);
+    stage.wave({ at: hitAt.clone().setY(hitAt.y - 0.2), radius: 1, life: 0.4, color: "#2d2140", width: 0.18 });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.random() * 0.5;
+      const from = offset(hitAt, Math.cos(a) * 0.3, -0.1, Math.sin(a) * 0.2);
+      stage.spawnFx("dust", SHADOW_SMOKE_COLOR, Math.cos(a) < 0, { from, to: offset(from, Math.cos(a) * 0.2, 0.7, 0), life: 0.6, size: [0.6, 1.4], spin: 0, fade: true });
+    }
+    stage.jolt();
+    onImpact();
+  }, lands);
+}
+const SHADOW_SMOKE_COLOR = "#1d1727";
 
 /**
  * A creature's leap at its target (MoveStage.pounce), in seconds for each part: gathering itself (drawn back by
@@ -3843,6 +3894,8 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   rake: { who: "troll", blurb: "A swing of a long clawed arm, leaving a red swoosh across the target.", play: trollRake },
   wolf_bite: { who: "wolf", blurb: "A snap forward, jaws closing on the target as two white arches.", play: wolfBite },
   cheap_shot: { who: "bandit", blurb: "Two quick side slashes, a forehand then a backhand: the sword leaves a red trail, and each cut a flat red swipe across the target.", play: cheapShot },
+  stab: { who: "cutthroat", blurb: "A quick straight thrust of the knife, a step in and the arm shot out: a thin line of steel driven in at their chest, a small white flash and a crossed glint at the point, and sparks off it.", play: cutthroatStab },
+  shadowstep: { who: "cutthroat", blurb: "Out of the shadow beside them (it melts into black smoke where it stood and comes out of it beside its target), the same thrust, darker: black smoke shed off it as it draws back, the blade dragging a thick black smear, a dim violet flash and crossed glint at the point, a ring of shadow at their feet and wisps of it curling up off them.", play: shadowstepStrike },
   howl: { who: "pack_leader", blurb: "Sits back on its haunches and throws its head up at the sky: red sound waves pulse out one after another, rings spreading over the ground round it, a red flare at its mouth and lines bursting off its head with each wave.", play: howlMove },
   savage_bite: { who: "pack_leader", blurb: "A snap forward, wide red jaws closing hard on the target: a red flash and a deeper one after it, red lines bursting out, and the target jolted twice.", play: savageBite },
   great_lunge: { who: "pack_leader", blurb: "A Lunge with more weight behind it: thicker speed lines, red among them, and where it lands a shock rolling over the ground, dust and grit thrown up all round, and a second, bigger red flash.", carries: true, play: greatLunge },
