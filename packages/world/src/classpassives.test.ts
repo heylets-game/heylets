@@ -18,10 +18,10 @@ import {
 // tests changing.
 const pools: PassivePools = {
   paladin: [
-    { id: "long_shot", level: 5 },
-    { id: "far_sight", level: 5 },
-    { id: "lamplight", level: 10 },
-    { id: "keep_the_beat", level: 10 },
+    { id: "long_shot", level: 10 },
+    { id: "far_sight", level: 10 },
+    { id: "lamplight", level: 20 },
+    { id: "keep_the_beat", level: 20 },
   ],
 };
 
@@ -39,16 +39,16 @@ describe("class passive pools", () => {
 
 describe("passiveSlotsOf", () => {
   it("holds nothing before the first passive level", () => {
-    expect(passiveSlotsOf("paladin", 4, [], pools)).toEqual([null, null, null, null]);
+    expect(passiveSlotsOf("paladin", 9, [], pools)).toEqual([null, null]);
   });
   it("holds each reached level's first option until another is picked", () => {
-    expect(passiveSlotsOf("paladin", 5, [], pools)).toEqual(["long_shot", null, null, null]);
-    expect(passiveSlotsOf("paladin", 20, [], pools)).toEqual(["long_shot", "lamplight", null, null]);
+    expect(passiveSlotsOf("paladin", 10, [], pools)).toEqual(["long_shot", null]);
+    expect(passiveSlotsOf("paladin", 20, [], pools)).toEqual(["long_shot", "lamplight"]);
   });
   it("holds the pick, if it is still one of that level's options", () => {
-    expect(passiveSlotsOf("paladin", 10, ["far_sight", "keep_the_beat"], pools)).toEqual(["far_sight", "keep_the_beat", null, null]);
+    expect(passiveSlotsOf("paladin", 20, ["far_sight", "keep_the_beat"], pools)).toEqual(["far_sight", "keep_the_beat"]);
     // Another level's option, or one no longer in the pool: the first is held.
-    expect(passiveSlotsOf("paladin", 10, ["lamplight", "shield"], pools)).toEqual(["long_shot", "lamplight", null, null]);
+    expect(passiveSlotsOf("paladin", 20, ["lamplight", "shield"], pools)).toEqual(["long_shot", "lamplight"]);
   });
   it("holds nothing for a class with no pool", () => {
     expect(classPassivesOf("mage", 20, [], pools)).toEqual([]);
@@ -57,33 +57,33 @@ describe("passiveSlotsOf", () => {
 
 describe("picking", () => {
   it("can pick any option of a reached level", () => {
-    expect(passiveSlotError("paladin", 5, 0, "far_sight", pools)).toBeNull();
+    expect(passiveSlotError("paladin", 10, 0, "far_sight", pools)).toBeNull();
   });
   it("can't pick another level's option, a level not reached, or a slot that isn't one", () => {
     expect(passiveSlotError("paladin", 20, 0, "lamplight", pools)).toMatch(/isn't one/);
-    expect(passiveSlotError("paladin", 9, 1, "lamplight", pools)).toMatch(/level 10/);
+    expect(passiveSlotError("paladin", 19, 1, "lamplight", pools)).toMatch(/level 20/);
     expect(passiveSlotError("paladin", 20, PASSIVE_SLOTS, "lamplight", pools)).toMatch(/no such slot/);
   });
   it("puts the pick in its slot and keeps the rest", () => {
-    expect(withPassiveInSlot([null, "keep_the_beat"], 0, "far_sight")).toEqual(["far_sight", "keep_the_beat", null, null]);
+    expect(withPassiveInSlot([null, "keep_the_beat"], 0, "far_sight")).toEqual(["far_sight", "keep_the_beat"]);
   });
   it("reads back only passives that exist", () => {
-    expect(parsePassiveLoadout('["far_sight", "nonsense", 3]')).toEqual(["far_sight", null, null, null]);
-    expect(parsePassiveLoadout("not json")).toEqual([null, null, null, null]);
+    expect(parsePassiveLoadout('["far_sight", "nonsense", 3]')).toEqual(["far_sight", null]);
+    expect(parsePassiveLoadout("not json")).toEqual([null, null]);
   });
 });
 
 describe("withClassPassives", () => {
   it("adds the class passives held to the gear's, once each, and what they add to the extras", () => {
-    const sheet = { classId: "paladin", level: 10, passives: ["far_sight" as const], extras: { max_hp: 3 }, passiveLoadout: ["far_sight", null] };
+    const sheet = { classId: "paladin", level: 20, passives: ["far_sight" as const], extras: { max_hp: 3 }, passiveLoadout: ["far_sight", null] };
     const out = withClassPassives(sheet, pools);
     expect(out.passives).toEqual(["far_sight", "lamplight"]);
     expect(out.extras).toEqual({ max_hp: 3 });
     // Long Shot adds to throw range, held from the class as from gear.
-    expect(withClassPassives({ classId: "paladin", level: 5, extras: {}, passiveLoadout: [] }, pools).extras).toEqual({ throw_range: 1 });
+    expect(withClassPassives({ classId: "paladin", level: 10, extras: {}, passiveLoadout: [] }, pools).extras).toEqual({ throw_range: 1 });
   });
   it("leaves a hero with no class passives as they were", () => {
-    const sheet = { classId: "paladin", level: 4, passives: [], passiveLoadout: [] };
+    const sheet = { classId: "paladin", level: 9, passives: [], passiveLoadout: [] };
     expect(withClassPassives(sheet, pools)).toBe(sheet);
   });
 });

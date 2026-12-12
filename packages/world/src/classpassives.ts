@@ -16,7 +16,7 @@ import { FROZEN_MORE_PCT } from "./content";
 import { LOW_ALLY_SHARE, sumExtras, type Extras } from "./gearstats";
 
 /** The hero levels a class passive opens at: one slot each, in this order. */
-export const PASSIVE_LEVELS = [5, 10, 15, 20] as const;
+export const PASSIVE_LEVELS = [10, 20] as const;
 
 /** How many class passives a hero can hold at once: one for each of PASSIVE_LEVELS. */
 export const PASSIVE_SLOTS = PASSIVE_LEVELS.length;
@@ -61,7 +61,7 @@ const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
 
 /** The passives only classes give, by id. Written as PassiveDefs, so the rules read them as they do gear passives. */
 export const CLASS_PASSIVES = {
-  // Paladin, level 5.
+  // Paladin, level 10.
   greater_auras: {
     name: "Greater Auras",
     blurb: `Every aura of yours reaches ${hexes(CLASS_PASSIVE_TUNING.greaterAuras)} further: your abilities' and your gear's`,
@@ -73,7 +73,7 @@ export const CLASS_PASSIVES = {
     strength: CLASS_PASSIVE_TUNING.holyStrikes.heal,
     reactions: [{ on: "ability_hurt", once: "ability", does: [{ kind: "heal", to: "low_ally", within: CLASS_PASSIVE_TUNING.holyStrikes.within }] }],
   },
-  // Paladin, level 10.
+  // Paladin, level 20.
   protective_aura: {
     name: "Protective Aura",
     blurb: `You and every ally within ${hexes(CLASS_PASSIVE_TUNING.protectiveAura.within)} of you get +${CLASS_PASSIVE_TUNING.protectiveAura.saves} to saves`,
@@ -84,7 +84,7 @@ export const CLASS_PASSIVES = {
     blurb: `Each time you critically hit an enemy, or one critically fails a save against you, on a roll that decides damage (not a save against what a blow leaves, as Prone), it gets ${CLASS_PASSIVE_TUNING.burningFury === 1 ? "a stack" : `${CLASS_PASSIVE_TUNING.burningFury} stacks`} of Burning, hotter the more Wisdom you have`,
     reactions: [{ on: "my_crit", harming: true, does: [{ kind: "stacks", to: "them", effect: "burning", stacks: CLASS_PASSIVE_TUNING.burningFury, grows: ["wis"] }] }],
   },
-  // Mage, level 5.
+  // Mage, level 10.
   misty_armor: {
     name: "Misty Armor",
     blurb: `You and your allies get +${CLASS_PASSIVE_TUNING.mistyArmor} Defence while Wet`,
@@ -95,7 +95,7 @@ export const CLASS_PASSIVES = {
     blurb: `Your lightning abilities do ${CLASS_PASSIVE_TUNING.hydroconductivity}% more damage to anything Wet, on top of what lightning already does to it`,
     against: { element: "lightning", condition: "wet", pct: CLASS_PASSIVE_TUNING.hydroconductivity },
   },
-  // Mage, level 10.
+  // Mage, level 20.
   gale: {
     name: "Gale",
     blurb: `Your Shove reaches any enemy within ${hexes(CLASS_PASSIVE_TUNING.gale)} you can see, and what it knocks into a wall or over a drop is hurt more with your Intelligence, not your Strength`,
@@ -106,7 +106,7 @@ export const CLASS_PASSIVES = {
     blurb: `Saves against being Frozen by you are made against your save DC +${CLASS_PASSIVE_TUNING.sheerCold}. Frozen: it loses its next turn and takes ${FROZEN_MORE_PCT}% more damage until then`,
     dcAgainst: { condition: "frozen", dc: CLASS_PASSIVE_TUNING.sheerCold },
   },
-  // Rogue, level 5.
+  // Rogue, level 10.
   mobile: {
     name: "Mobile",
     blurb: `Your abilities that move you or put you somewhere else reach ${hexes(CLASS_PASSIVE_TUNING.mobile)} further`,
@@ -117,7 +117,7 @@ export const CLASS_PASSIVES = {
     blurb: `+${CLASS_PASSIVE_TUNING.evasiveManeuvers.defence} Defence and +${CLASS_PASSIVE_TUNING.evasiveManeuvers.saves} to saves against blows of opportunity`,
     vsOpportunity: CLASS_PASSIVE_TUNING.evasiveManeuvers,
   },
-  // Druid, level 5.
+  // Druid, level 10.
   symbiosis: {
     name: "Symbiosis",
     blurb: `Your healing abilities heal you too, for ${CLASS_PASSIVE_TUNING.symbiosis === 50 ? "half" : `${CLASS_PASSIVE_TUNING.symbiosis}%`} of the largest heal they give someone else, when they don't heal you. Their heals that come again each turn do the same`,
@@ -128,7 +128,7 @@ export const CLASS_PASSIVES = {
     blurb: "You and the creatures you summon have advantage on attacks while an ally stands beside the one attacking",
     allyBeside: { summons: true },
   },
-  // Bard, level 5.
+  // Bard, level 10.
   quick_with_a_tune: {
     name: "Quick with a Tune",
     blurb: "You start every fight singing the first shanty among your chosen abilities, free and with no cooldown",
@@ -139,7 +139,7 @@ export const CLASS_PASSIVES = {
     blurb: `You and every ally within ${hexes(CLASS_PASSIVE_TUNING.strengtheningPresence.within)} of you, or within your shanty, do ${CLASS_PASSIVE_TUNING.strengtheningPresence.pct}% more damage`,
     presence: CLASS_PASSIVE_TUNING.strengtheningPresence,
   },
-  // Sage, level 5.
+  // Sage, level 10.
   light_of_rebuke: {
     name: "Light of Rebuke",
     blurb: `An enemy that damages you must save against your save DC or be lit with Guiding Light for ${CLASS_PASSIVE_TUNING.lightOfRebuke} turns: every attack on it has advantage`,
@@ -150,7 +150,7 @@ export const CLASS_PASSIVES = {
     blurb: `Enemies lit by Guiding Light glow, lighting ${hexes(CLASS_PASSIVE_TUNING.brightBeacons)} round them in the dark, and make every attack with disadvantage`,
     foesWith: { condition: "guiding_light", light: CLASS_PASSIVE_TUNING.brightBeacons, attacks: "disadvantage" },
   },
-  // Warden, level 5.
+  // Warden, level 10.
   thick_shields: {
     name: "Thick Shields",
     blurb: `+${CLASS_PASSIVE_TUNING.thickShields} Defence while you have any shield`,
@@ -161,7 +161,7 @@ export const CLASS_PASSIVES = {
     blurb: "Nothing can move you by force: no shove, pull or sweep",
     unmoved: true,
   },
-  // Warlock, level 5.
+  // Warlock, level 10.
   hit_them_while_they_drown: {
     name: "Hit Them While They Drown",
     blurb: "You and the creatures you summon have advantage on attacks against anyone Drowning, and they make their saves against your abilities, and your creatures', with disadvantage",
@@ -205,40 +205,40 @@ export type PassivePools = Record<string, PassivePoolEntry[]>;
 /** What each class can choose from, by class id. A class with no entries has no class passives yet. */
 export const PASSIVE_POOLS: PassivePools = {
   paladin: [
-    { id: "greater_auras", level: 5 },
-    { id: "holy_strikes", level: 5 },
-    { id: "protective_aura", level: 10 },
-    { id: "burning_fury", level: 10 },
+    { id: "greater_auras", level: 10 },
+    { id: "holy_strikes", level: 10 },
+    { id: "protective_aura", level: 20 },
+    { id: "burning_fury", level: 20 },
   ],
   mage: [
-    { id: "misty_armor", level: 5 },
-    { id: "hydroconductivity", level: 5 },
-    { id: "gale", level: 10 },
-    { id: "sheer_cold", level: 10 },
+    { id: "misty_armor", level: 10 },
+    { id: "hydroconductivity", level: 10 },
+    { id: "gale", level: 20 },
+    { id: "sheer_cold", level: 20 },
   ],
   rogue: [
-    { id: "mobile", level: 5 },
-    { id: "evasive_maneuvers", level: 5 },
+    { id: "mobile", level: 10 },
+    { id: "evasive_maneuvers", level: 10 },
   ],
   druid: [
-    { id: "symbiosis", level: 5 },
-    { id: "schooling", level: 5 },
+    { id: "symbiosis", level: 10 },
+    { id: "schooling", level: 10 },
   ],
   bard: [
-    { id: "quick_with_a_tune", level: 5 },
-    { id: "strengthening_presence", level: 5 },
+    { id: "quick_with_a_tune", level: 10 },
+    { id: "strengthening_presence", level: 10 },
   ],
   sage: [
-    { id: "light_of_rebuke", level: 5 },
-    { id: "bright_beacons", level: 5 },
+    { id: "light_of_rebuke", level: 10 },
+    { id: "bright_beacons", level: 10 },
   ],
   warden: [
-    { id: "thick_shields", level: 5 },
-    { id: "sturdy", level: 5 },
+    { id: "thick_shields", level: 10 },
+    { id: "sturdy", level: 10 },
   ],
   warlock: [
-    { id: "hit_them_while_they_drown", level: 5 },
-    { id: "pulled_down_together", level: 5 },
+    { id: "hit_them_while_they_drown", level: 10 },
+    { id: "pulled_down_together", level: 10 },
   ],
 };
 
