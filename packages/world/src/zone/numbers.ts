@@ -82,6 +82,8 @@ export interface UseAim {
   /** The hexes its user laid one by one, for a `placed` shape (combat.ts Aim `hexes`), and where in each it was aimed (`leans`). */
   hexes?: HexPos[];
   leans?: (Lean | null)[];
+  /** For foes picked one at a time, which foe on each of `hexes`, by id (combat.ts Aim `targets`). */
+  targets?: string[];
 }
 
 /** A hero's ability, as `unit` uses it now: grown with their stats, level and weapon (abilityscale.ts). `tactic` is theirs, grown (tacticFor). */

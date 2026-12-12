@@ -5305,7 +5305,7 @@ describe("the Sage's stars", () => {
     while (!["ann", "bo", "cy"].every((id) => state.encounter!.acting.includes(id))) state = must(state, { type: "timeout" });
     return { state, foes: ids };
   }
-  const cast = (ability: string, aim: { target?: string; at?: HexPos; hexes?: HexPos[] } = {}): ZoneAction => ({ type: "use", by: "ann", unit: "ann", ability, ...aim });
+  const cast = (ability: string, aim: { target?: string; at?: HexPos; hexes?: HexPos[]; targets?: string[] } = {}): ZoneAction => ({ type: "use", by: "ann", unit: "ann", ability, ...aim });
   const hurt = (state: ZoneState, id: string) => unit(state, id).maxHp - unit(state, id).hp;
 
   it("are all in the Sage's pool", () => {
@@ -5340,6 +5340,23 @@ describe("the Sage's stars", () => {
     for (const lean of ways) {
       expect(abilityArea(state, ann, "meteor_shower", undefined, undefined, undefined, [middle], [lean]).map(posKey).sort()).toEqual(clusterHexes(state, ann.pos, middle, 3, lean).map(posKey).sort());
     }
+  });
+
+  it("Star Cluster: of two enemies sharing a hex, only the one picked there is struck", () => {
+    const { state, foes } = party([at(7, 7), at(7, 7), at(5, 8)]);
+    const saves = (events: ZoneEvent[]) => foes.filter((id) => events.some((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === id));
+    // Picked by id: the second of the pair, and the one alone.
+    let events: ZoneEvent[] = [];
+    must(state, cast("star_cluster", { hexes: [at(7, 7), at(5, 8)], targets: [foes[1], foes[2]] }), events);
+    expect(saves(events)).toEqual([foes[1], foes[2]]);
+    // Not named: the first there, and the shared hex picked twice is each of the pair in turn.
+    events = [];
+    must(state, cast("star_cluster", { hexes: [at(7, 7), at(5, 8)] }), events);
+    expect(saves(events)).toEqual([foes[0], foes[2]]);
+    events = [];
+    must(state, cast("star_cluster", { hexes: [at(7, 7), at(7, 7)] }), events);
+    expect(saves(events)).toEqual([foes[0], foes[1]]);
+    expect(fails(state, cast("star_cluster", { hexes: [at(7, 7), at(7, 7)], targets: [foes[0], foes[0]] }))).toMatch(/picked already/i);
   });
 
   it("Meteor Shower: an enemy that fails its save is lit with Guiding Light", () => {
