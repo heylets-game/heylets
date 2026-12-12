@@ -11,6 +11,7 @@ import { posKey, type HexPos } from "@heylets/core";
 import { SURFACE_INFO, WEATHER_INFO, tileAt, type Biome, type SurfaceKind, type WeatherKind, type WorldMap } from "@heylets/world";
 import { OUTLINE } from "./figures";
 import { buildSiren, type SirenFigure } from "./fx/sirenFigure";
+import { WindRings } from "./fx/windRings";
 import { inkLine } from "./fancy";
 import { setSqualls } from "./wind";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths } from "./cracks";
@@ -252,7 +253,7 @@ export class TacticsLayer {
   /** Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). */
   private clouds: { cloud: THREE.Group; drops: THREE.InstancedMesh; base: Float32Array; floor: Float32Array; born: number; veil: { material: THREE.Material; full: number }[]; rising?: Rising; pour?: number; slant?: number }[] = [];
   /** Each hurricane's funnel: rings of wind spinning round its middle, and the spray and leaves whirled up in it (see vortex). */
-  private vortices: { funnel: THREE.Group; rings: THREE.Mesh[]; motes: THREE.Points; base: Float32Array; middle: THREE.Vector3 }[] = [];
+  private vortices: { funnel: WindRings; motes: THREE.Points; base: Float32Array; middle: THREE.Vector3 }[] = [];
   /**
    * Materials kept from one drawing to the next, so their shaders are compiled once and not again each time the
    * ground or the marks change: the moving sheet of each kind of surface, and the marks' fills and outlines by
@@ -886,22 +887,9 @@ export class TacticsLayer {
       middle.add(new THREE.Vector3(x, this.top(p), z));
     }
     middle.divideScalar(Math.max(1, hexes.length));
-    const funnel = new THREE.Group();
-    funnel.position.copy(middle);
-    const material = new THREE.MeshBasicMaterial({ color: "#dfeaf2", transparent: true, opacity: 0.42, depthWrite: false });
-    const rings: THREE.Mesh[] = [];
-    const n = 7;
-    for (let i = 0; i < n; i++) {
-      const h = i / (n - 1);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22 + h * 1.05, 0.03 + h * 0.025, 4, 28, Math.PI * (1.4 + Math.random() * 0.5)), material);
-      ring.position.y = 0.15 + h * (CLOUD_HEIGHT - 0.6);
-      ring.rotation.set(Math.PI / 2 + (Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.25, Math.random() * Math.PI * 2);
-      ring.userData.spin = 4.5 - h * 2;
-      ring.renderOrder = 3;
-      funnel.add(ring);
-      rings.push(ring);
-    }
-    this.sky.add(funnel);
+    const funnel = new WindRings({ count: 7, foot: 0.22, top: 1.27, low: 0.15, high: CLOUD_HEIGHT - 0.45, color: "#dfeaf2", opacity: 0.42 });
+    funnel.group.position.copy(middle);
+    this.sky.add(funnel.group);
     // Each mote: where round it starts, how far up it starts, and whether it is spray or a leaf.
     const count = 110;
     const base = new Float32Array(count * 2);
@@ -921,7 +909,7 @@ export class TacticsLayer {
     motes.frustumCulled = false;
     motes.renderOrder = 3;
     this.sky.add(motes);
-    this.vortices.push({ funnel, rings, motes, base, middle });
+    this.vortices.push({ funnel, motes, base, middle });
   }
 
   /**
@@ -1367,11 +1355,7 @@ export class TacticsLayer {
     }
     // A hurricane's funnel spins, each ring at its own pace and swaying; what it has whirled up spirals up round it.
     for (const v of this.vortices) {
-      for (const ring of v.rings) {
-        ring.rotation.z = clock * (ring.userData.spin as number);
-        ring.position.x = Math.sin(clock * 1.3 + ring.position.y * 2) * 0.08;
-        ring.position.z = Math.cos(clock * 1.1 + ring.position.y * 2) * 0.08;
-      }
+      v.funnel.tick(clock);
       const pos = v.motes.geometry.getAttribute("position") as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
         const h = (clock * 0.35 + v.base[i * 2 + 1]) % 1;

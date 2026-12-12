@@ -1,10 +1,12 @@
 // Whirlwind (Mage): dry air, not water. A tall funnel of pale, translucent wind bands spins up over the whole 7-hex
-// area, narrow where it touches the ground and widening as it climbs until its top spans every hex, twisting fast. Dust, grass blades and leaves
+// area, narrow where it touches the ground and widening as it climbs until its top spans every hex, twisting fast, with
+// rings of wind whipping round it (the same swirls as a Hurricane's lingering funnel). Dust, grass blades and leaves
 // are sucked in from the rim and spiral up it while a ring of dust sweeps along the ground. Everyone in it is struck
 // together as it peaks (the view then throws up those that fail), a little debris is spat out where each lands, then
 // it unwinds and scatters into drifting dust.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
+import { WindRings } from "../fx/windRings";
 import { defineMove } from "./types";
 
 const WIND = "#d9f2e6";
@@ -61,6 +63,12 @@ export const move = defineMove({
     inner.visible = false;
     ctx.add(inner);
 
+    // Swirls: open rings of wind whipping round the funnel, faster low down (as in a Hurricane's lingering funnel).
+    const swirls = new WindRings({ count: 8, foot: 0.3, top: 1.05, low: 0.25, high: H * 0.92, thickFoot: 0.015, thickTop: 0.025, color: WIND, opacity: 0, spinFoot: 8, spinTop: 4.5, wobble: 0.12 });
+    swirls.group.position.copy(at);
+    swirls.group.visible = false;
+    ctx.add(swirls.group);
+
     // Spin up: dust, grass and leaves sucked in from the rim and spiralling up; a dust ring races along the ground.
     const ringAt = at.clone();
     ctx.particles.emit({ shape: { kind: "ring", at: ringAt, radius: R, width: 0.5 }, texture: "smoke", blend: "normal", burst: 0, rate: 70, duration: SPIN_UP + HOLD, lifetime: [0.5, 0.9], size: [0.3, 0.8], outward: [-3.5, -2], swirl: { speed: 5, pull: 1.2 }, rise: 2.4, color: [DUST, DARK_DUST], opacity: [0, 0.55, 0] });
@@ -108,16 +116,23 @@ export const move = defineMove({
       inner.scale.set(w2, (0.3 + 0.7 * e) * (1 - 0.25 * out), w2);
       inner.position.y = at.y + (H * 0.9 * inner.scale.y) / 2;
       inner.rotation.y = -age * 4;
+      // The swirls ride the funnel: as wide as it at each height (foot and top in units of R), as tall, as faded.
+      swirls.group.visible = funnel.visible;
+      swirls.group.scale.set(w, funnel.scale.y, w);
+      swirls.tick(age);
       const fade = Math.min(1, up * 1.6) * (1 - out);
       mat.uniforms.uT!.value = age;
       mat.uniforms.uFade!.value = fade;
       mat2.uniforms.uT!.value = age * 1.3 + 2;
       mat2.uniforms.uFade!.value = fade * 0.8;
+      swirls.material.opacity = 0.5 * fade;
       return age < TOTAL;
     });
     return () => {
       ctx.remove(funnel);
       ctx.remove(inner);
+      ctx.remove(swirls.group);
+      swirls.dispose();
       geo.dispose();
       inner.geometry.dispose();
       mat.dispose();
