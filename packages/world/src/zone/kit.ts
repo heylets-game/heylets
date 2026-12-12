@@ -6,7 +6,7 @@
 
 import type { StatKey, Stats } from "@heylets/core";
 import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, FROZEN_MORE_PCT, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
-import type { AbilityScale } from "./abilityscale";
+import type { AbilityScale, ScaleBy } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
 import type { AbilitySpec, Effect } from "./spec";
 import { BLINK_AP, GEAR_TRAITS, TRAITS, traitAdds } from "../gearstats";
@@ -153,6 +153,8 @@ export const DOT_PER_POINT = 0.05;
  */
 export const dotScales = (what: AbilityScale["what"], kind: StackingEffect, ...stats: StatKey[]): AbilityScale[] =>
   stats.map((by) => ({ what, by, add: (EFFECT_TICK[kind] * DOT_PER_POINT) / stats.length, per: 1 }));
+/** The same growth from several stats pooled by weight (`{ str: 0.7, wis: 0.3 }`), each point of the pool counting as one stat's point would. */
+export const dotScaleBy = (what: AbilityScale["what"], kind: StackingEffect, by: ScaleBy): AbilityScale => ({ what, by, add: EFFECT_TICK[kind] * DOT_PER_POINT, per: 1 });
 
 /** The Mage's lightning against the Wet (an `against` effect). */
 const VS_WET = { kind: "against", condition: "wet", pct: 20 } as const satisfies Effect;
@@ -537,6 +539,8 @@ export const TACTICS: Record<string, Tactic> = {
   healing_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, scales: [growsWith("aura.heal", "vit", "wis")], effects: [{ kind: "aura", condition: "healing_aura", rounds: 4, heal: AURAS.heal }] },
   might_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, effects: [{ kind: "aura", condition: "might", rounds: 4 }] },
   // A cone of light from the Paladin, its damage seven parts Strength to three of Wisdom: Blinded on a failed save (content.ts bySave).
+  // Its damage and its Burning grow alike, with the Paladin's Strength and Wisdom pooled (as Blinding Light's damage does).
+  lighthouse_beam: spell(5, { shape: "line", length: 5, cooldown: 3, scales: [{ what: "damage", by: { str: 0.7, wis: 0.3 }, share: STAT_GROWTH }, dotScaleBy("save_or.tick", "burning", { str: 0.7, wis: 0.3 })] }),
   blinding_light: spell(3, { shape: "cone", length: 3, cooldown: 3, scales: [{ what: "damage", by: { str: 0.7, wis: 0.3 }, share: STAT_GROWTH }] }),
   // A leap at one up to 3 off (2 hexes of leap, then a blow by hand); those of its side round where the Paladin set off from are healed and given a Tailwind, and the Paladin healed with them.
   lead_the_charge: melee({ range: 3, leap: true, cooldown: 3, scales: [growsWith("damage", "str"), growsWith("heal", "wis")], effects: [{ kind: "rouse", range: 2, tailwind: 1, healsUser: true }] }),

@@ -32,6 +32,7 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "might_aura", level: 1 },
     { id: "blinding_light", level: 1 },
     { id: "lead_the_charge", level: 1 },
+    { id: "lighthouse_beam", level: 1 },
   ],
   mage: [
     { id: "soothing_rain", level: 1 },

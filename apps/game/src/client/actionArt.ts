@@ -648,6 +648,20 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(9, 7, 11, 9, p.shade);
     p.r(0, 13, 16, 1, p.shade);
   },
+  /** Lighthouse Beam: a lighthouse, its lamp lit, throwing a widening beam out to one side. */
+  "act-lighthouse-beam": (p) => {
+    // The tower, striped, on a rock.
+    p.r(2, 14, 7, 2, C.iron);
+    for (let y = 6; y < 14; y++) p.r(3 + (y < 9 ? 1 : 0), y, y < 9 ? 3 : 5, 1, y % 4 < 2 ? C.shine : p.shade);
+    // The lamp room and its cap.
+    p.r(3, 3, 5, 3, p.accent);
+    p.r(4, 4, 3, 1, C.shine);
+    p.r(4, 2, 3, 1, C.iron);
+    p.r(5, 1, 1, 1, C.iron);
+    // The beam, widening as it goes.
+    spans(p, p.accent, [[2, 8, 3], [3, 8, 6], [4, 8, 8], [5, 9, 7], [6, 11, 5]]);
+    p.r(8, 4, 8, 1, C.shine);
+  },
   /** Lead the Charge: a raised sword out in front, a pennant streaming back from it, and speed lines behind. */
   "act-lead-the-charge": (p) => {
     // The sword, leaning forward: blade, guard and grip.

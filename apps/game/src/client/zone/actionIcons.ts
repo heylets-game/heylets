@@ -40,6 +40,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   show_the_way: icon("signpost", "#fff4c2"),
   might_aura: icon("might-aura", "#ffb35c"),
   blinding_light: icon("blinding-light", "#fff2a8"),
+  lighthouse_beam: icon("lighthouse-beam", "#ffd27a"),
   // Mage
   shock: icon("spark", "#c4b5fd"),
   mend: icon("heal", "#7dff9a"),

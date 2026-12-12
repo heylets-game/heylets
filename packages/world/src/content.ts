@@ -291,6 +291,15 @@ export const ABILITIES: Record<string, AbilityDef> = {
   beacon_aura: { id: "beacon_aura", name: "Beacon Aura", target: "self", blurb: "For 4 turns you shine: you light the dark around you, and you and allies within 2 hexes get +2 to hit." },
   healing_aura: { id: "healing_aura", name: "Healing Aura", stat: "vit", target: "self", blurb: "For 4 turns, at the start of each of your turns, you and every ally within 2 hexes heal a little, 1 more for every 8 of your Vitality and Wisdom together." },
   might_aura: { id: "might_aura", name: "Might Aura", target: "self", blurb: "For 4 turns you rouse your side: you and allies within 2 hexes have 20% more Strength and Intelligence." },
+  lighthouse_beam: {
+    id: "lighthouse_beam",
+    name: "Lighthouse Beam",
+    stat: "str",
+    target: "all_enemies",
+    damage: 6,
+    saveOr: { effect: "burning" },
+    blurb: "A lighthouse's beam 5 hexes long, out from you in a line: every enemy in it takes damage (a fifth if they brace). Those that fail are set Burning. Both grow with your Strength, and a little with your Wisdom.",
+  },
   blinding_light: {
     id: "blinding_light",
     name: "Blinding Light",
