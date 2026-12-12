@@ -25,7 +25,8 @@
    bottom bar and the shops' shelves, rimmed as a wood window is (ui/wood.css), with the logbook's brass corners over it.
    They are `timber`, so every control in them takes the new UI's look (theme.css). */
 .overlay .bag.panel.window {
-  --corner-at: -19px; --corner-size: 46px;
+  /* The brass sits over the timber's edge as on every wood window (ui/wood.css): the same 3px edge, the same corners. */
+  --corner-at: -13px; --corner-size: 40px;
   background:
     linear-gradient(180deg, rgba(255, 214, 170, 0.08), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.32)),
     linear-gradient(rgba(96, 30, 24, 0.34), rgba(96, 30, 24, 0.34)),
@@ -35,7 +36,10 @@
   box-shadow: inset 0 1px 0 rgba(214, 150, 96, 0.25), 0 0 0 1px var(--t-rim), 0 0 0 4px var(--t-out), 0 14px 40px rgba(0, 0, 0, 0.65);
 }
 /* Minimized, the bag is one row: smaller corners. */
-.overlay .bag.panel.window.folded { --corner-at: -16px; --corner-size: 32px; }
+.overlay .bag.panel.window.folded { --corner-at: -10px; --corner-size: 30px; }
+@media (max-width: 760px) {
+  .overlay .bag.panel.window { --corner-at: -10px; --corner-size: 30px; }
+}
 .bag.folded > .brass-corner { display: block; }
 .bag-close { position: absolute; top: -6px; right: -6px; width: 30px; height: 30px; font-size: 20px; line-height: 1; z-index: 5; }
 /* Its buttons go onto a second row where the bag is too narrow for them (a phone). */
