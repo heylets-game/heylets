@@ -82,16 +82,9 @@
 .hud .hud-tab:disabled { color: #8a6f58; opacity: 1; }
 .hud .hud-tab.news { color: #ffe27a; animation: hud-tab-news 0.9s steps(2) infinite; }
 @keyframes hud-tab-news { 50% { color: #fff; } }
-/* NewsStar: a gold star a little over the tab's size, out past its bottom-right corner, only its own corner over the tab, so it reads at a glance. */
-.hud-news-star {
-  position: absolute; right: 0; bottom: 0; transform: translate(65%, 65%); z-index: 2; pointer-events: none;
-  display: grid; place-items: center; color: #ffd84a;
-  filter: drop-shadow(0 0 1px #3b2408) drop-shadow(0 1px 0 #000) drop-shadow(0 0 4px rgba(255, 216, 74, 0.75));
-  animation: hud-news-star 1.6s ease-in-out infinite;
-}
-.hud .hud-tab .hud-news-star .pixel-glyph, .hud .hud-news-star .pixel-glyph { width: max(20px, calc(var(--u) * 26)); height: auto; }
-@keyframes hud-news-star { 50% { color: #fff6c8; transform: translate(65%, 65%) scale(1.15); } }
-@media (prefers-reduced-motion: reduce) { .hud .hud-tab.news, .hud-news-star { animation: none; } }
+/* The NewsStars on the logbook's tab and its crest: a little over the tab's size. */
+.hud .hud-tab, .hud-crest { --news-star-size: max(20px, calc(var(--u) * 26)); }
+@media (prefers-reduced-motion: reduce) { .hud .hud-tab.news, .hud-crest:has(.news) { animation: none; } }
 .hud-tab .pixel-glyph { width: calc(var(--u) * 11); height: auto; }
 /* The emote wheel's button fills its tab, as the cog does. */
 .hud-tab.emote .emote-button { width: 100%; height: 100%; min-width: 0; padding: 0; background: none; border: none; box-shadow: none; border-radius: 0; color: var(--h-brass-hi); }
@@ -153,7 +146,14 @@
   top: calc(-1 * (var(--u) * 8 + max(4px, calc(var(--u) * 6)) + max(8px, calc(var(--u) * 14))));
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 1px #000);
 }
-.hud-crest:has(.news) { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 1px #000) drop-shadow(0 0 6px rgba(244, 198, 78, 0.7)); }
+/* Something waiting in the logbook: the whole crest glows gold from behind, breathing. */
+.hud-crest:has(.news) {
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 1px #000) drop-shadow(0 0 6px rgba(255, 216, 74, 0.9)) drop-shadow(0 0 14px rgba(255, 196, 60, 0.7));
+  animation: hud-crest-news 1.6s ease-in-out infinite;
+}
+@keyframes hud-crest-news {
+  50% { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)) drop-shadow(0 0 1px #000) drop-shadow(0 0 9px rgba(255, 230, 120, 1)) drop-shadow(0 0 22px rgba(255, 196, 60, 0.85)); }
+}
 /* The ribbon's two swallow-tailed ends, out from behind the crest. */
 .hud-crest-tail {
   position: absolute; top: 18%; width: max(14px, calc(var(--u) * 24)); height: max(10px, calc(var(--u) * 16));

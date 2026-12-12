@@ -46,6 +46,7 @@ import { MAIN_MENU_HASH } from "./OptionsMenu";
 import { toOwned } from "./items";
 import { blurb, label } from "./labels";
 import { spriteDataUrl, withLook } from "./render/sprites";
+import { NewsStar } from "./ui/NewsStar";
 import "./book.css";
 
 type Page = "stats" | "skills" | "bestiary";
@@ -106,12 +107,12 @@ function abilitySlotOpen(c: Hero): boolean {
   return slotted.length < Math.min(ABILITY_SLOTS, unlockedFor(c.class_id, openedLevel(c)).length);
 }
 
-/** The way into the logbook from another panel: "Assign skills and stats", with a diamond when something is waiting. */
+/** The way into the logbook from another panel: "Assign skills and stats", with a star when something is waiting. */
 export function LogbookButton({ hero, onOpen, wide = false }: { hero: Hero; onOpen(): void; /** Stretched across the panel it sits in. */ wide?: boolean }) {
   const news = logbookNews(hero);
   return (
     <button type="button" className={`small logbook-btn ${wide ? "wide" : ""}`} onClick={onOpen} title={news ? "Something to spend, pick or see in the logbook (L)" : "Open the logbook (L)"}>
-      Assign skills and stats{news && <i className="news-diamond" aria-label="something waiting" />}
+      Assign skills and stats{news && <NewsStar />}
     </button>
   );
 }

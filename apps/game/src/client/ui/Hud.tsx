@@ -51,6 +51,7 @@ import { ITEM_AP, RARITY_COLOR, heroExtras, isTwoHanded, loadoutOf, maxHpFor, pa
 import { api, type Me } from "../api";
 import { Icon, ItemDetail, toOwned } from "../items";
 import { PixelIcon } from "../PixelIcon";
+import { NewsStar } from "./NewsStar";
 import { BrassCorners } from "./BrassCorners";
 import { LiquidMeter } from "./LiquidMeter";
 import { ITEM_ICON } from "../zone/actionIcons";
@@ -64,14 +65,6 @@ import "./hud.css";
 const FIRE = ["....#.....", "....##....", "...###.#..", "..####.##.", "..#######.", ".###.####.", ".##...###.", "..##.###..", "#..####..#", ".########.", "#........#"];
 /** A closed book, spine to the left: the logbook. */
 const BOOK = [".#########", "#.########", "#.##....##", "#.########", "#.###..###", "#.########", "#.########", "#.########", "#.########", "#.#......#", ".#########"];
-/** A five-pointed star: something waiting behind the button it sits on (NewsStar). */
-const STAR = ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##.", "#.......#"];
-/** The mark on a HUD button with something waiting behind it: a big gold star at its corner, twinkling. Any button can wear one (it is placed against its button). */
-const NewsStar = () => (
-  <span className="hud-news-star" aria-hidden>
-    <PixelIcon rows={STAR} size={9} />
-  </span>
-);
 const HOURGLASS = ["########", ".#....#.", ".######.", "..####..", "...##...", "..#..#..", ".#.##.#.", ".######.", "########"];
 
 /** A row of turn points: lit for those left, dark for those spent. */
@@ -505,6 +498,8 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
                 <span>{c.level}</span>
               </button>
             )}
+            {/* Beside the plaque, not in it: the plaque is cut to its octagon, and would cut the star off. */}
+            {!turn && !plaque && news && <NewsStar />}
           </span>
           {/* Health and energy, end to end: tall at the outer ends, tapering to meet under the crest, each filling from its
               outer end. Their numbers are in their tooltips. */}
