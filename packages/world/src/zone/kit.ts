@@ -838,6 +838,9 @@ export const TACTICS: Record<string, Tactic> = {
   endure: { ...guard(), cooldown: 3, scales: [growsWith("shieldAllies.shield", "vit")], effects: [{ kind: "shieldAllies", range: ENDURE.range, shield: ENDURE.shield }] },
   overwhelm: melee({ cost: 1, cooldown: 3, effects: [{ kind: "overwhelm", hexes: OVERWHELM.hexes, stun: OVERWHELM.stun, byLanding: { weak: OVERWHELM.weak, crit: OVERWHELM.crit } }] }),
   stay_back: melee({ cost: 3, cooldown: 3, shape: "arc", length: 2, effects: [{ kind: "push", hexes: 2, critFail: 3, onSave: 1, save: true }] }),
+  // Momentum: a leap up to 3 hexes, as a Jump lands, and 2 shield (grown with Vitality) for each hex of it.
+  momentum: { cost: 2, reach: "spell", range: 3, shape: "self", cooldown: 4, scales: [growsWith("blink.shieldPerHex", "vit")], effects: [{ kind: "blink", range: 3, leap: true, shieldPerHex: 2 }] },
+  deflect: { ...guard(), cooldown: 3, effects: [{ kind: "aura", condition: "deflecting", rounds: 2 }] },
   low_tide: { cost: 2, reach: "spell", range: 0, shape: "burst", radius: 2, cooldown: 3, scales: [growsWith("damage", "str")], effects: [{ kind: "pull", hexes: 2 }, { kind: "ground", surface: "water", rounds: WATER_ROUNDS, aroundUser: 1 }] },
   stone_wall: spell(5, { shape: "placed", places: STONE_WALL.hexes, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
   depth_charge: spell(5, { shape: "blast", radius: 0, cooldown: 2, scales: [growsWith("damage", "str")], effects: [{ kind: "weather", weather: "mine" }] }),
@@ -960,6 +963,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   dour_shanty: { name: "Dour Shanty", blurb: `Singing: allies within reach get +${SHANTY.dour.defence} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`, color: "#6f8fff" },
   windgod_shanty: { name: "Wind-god's Shanty", blurb: `Singing: allies within reach move ${SHANTY.windgod.move} further for each AP of movement and cannot be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more for each AP until the Bard's next turn.`, color: "#3fe0c5" },
   revitalizing_shanty: { name: "Revitalizing Shanty", blurb: `Singing: allies within reach regenerate ${SHANTY.revitalizing.heal} at the start of each of their turns. Each who joins widens it a hex, heals at once, and adds ${SHANTY.revitalizing.perJoin} to the regeneration until the Bard's next turn.`, color: "#7dff9a" },
+  deflecting: { name: "Deflecting", blurb: "A shot or spell from afar that only grazes it is turned aside, as a graze, onto the enemy nearest it as well; one that misses it with a natural 1 lands on that enemy in full.", color: "#c9b48a" },
   vigor: { name: "Vigor", blurb: `Each of its turns, while it lasts, starts with that many AP more (${AP_MAX} at most).`, color: "#ffcf5a" },
   // Its stacks are the inspired rolls left: they do not run down with the turns, only with the rolls.
   inspired: { name: "Inspired", blurb: "Each of its next rolls to hit, one for each stack, has advantage. Gone when the fight ends.", color: "#ffe08a" },
@@ -1058,6 +1062,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   revitalizing_shanty: (c) =>
     `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: each regenerates ${rangeText(rangeFor((c.carried?.heal ?? SHANTY.revitalizing.heal) + (c.surge ?? 0) * SHANTY.revitalizing.perJoin))} at the start of each of their turns. Each who joins widens it a hex, heals ${rangeText(rangeFor(c.carried?.join ?? SHANTY.revitalizing.join))} at once, and adds ${SHANTY.revitalizing.perJoin} to the regeneration until the Bard's next turn.`,
   motes: (c) => `${nextOf(c.amount ?? c.rounds, "ability", "abilities")} to hurt an enemy does ${c.carried?.damage ?? MOTES.damage} more damage to the first it hurts. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
+  deflecting: (c) => `For ${c.rounds} more ${c.rounds === 1 ? "turn" : "turns"}: a shot or spell from afar that only grazes it also grazes the enemy nearest it, and one that misses it with a natural 1 lands on that enemy in full.`,
   vigor: (c) => `${c.rounds > 1 ? `Each of its next ${c.rounds} turns starts` : "Its next turn starts"} with ${c.amount ?? 1} AP more (${AP_MAX} at most).`,
 };
 

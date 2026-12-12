@@ -1051,7 +1051,8 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
   }
   const blink = effectOf(tactic, "blink");
   if (blink) {
-    const wrong = blinkWrong(state, unit, aim.at, blink.range);
+    // A leap (Momentum) lands where a Jump could, within its own reach.
+    const wrong = blink.leap ? (!aim.at || sameHex(aim.at, unit.pos) || !tileAt(state.map, aim.at) ? "Pick a hex to go to." : leapWrong(state, unit, aim.at, blink.range)) : blinkWrong(state, unit, aim.at, blink.range);
     if (wrong || !aim.target || aim.target === unit.id) return wrong;
     const ally = unitById(state, aim.target);
     if (!blink.carry || !ally || ally.side !== unit.side) return "Pick an ally beside you to take along.";
@@ -1180,16 +1181,21 @@ function landBlow(ctx: Ctx, user: Unit, n: Numbers, target: Unit, way: BlowWay):
   const adv = saving ? 0 : roll.adv;
   // A blow up close that does harm, missed or only grazing: what the target's gear does to whoever struck (Riposte).
   const answered = !saving && way.melee && !!n.harms && (landed === "none" || landed === "weak") && user.side !== target.side;
+  // Deflecting (Deflect): a shot or spell from afar that only grazes is turned aside onto the foe nearest, as a graze; one
+  // that misses with a natural 1 lands on them in full.
+  const deflects = !saving && !way.melee && !!n.harms && has(target, "deflecting") && user.side !== target.side;
   if (landed === "none") {
     const { actor, what } = n.blow;
     ctx.events.push({ t: "miss", actor, target: target.id, what, ...(saving ? { saved: true } : {}) });
     if (answered) react(ctx, target, "missed_me", user);
+    if (deflects && roll.kept === 1) deflect(ctx, user, target, rollDamage(ctx, user, n.dice, way.also?.(adv) ?? []), "full");
     return landed;
   }
   if (n.harms) {
     const rolled = rollDamage(ctx, user, n.dice, way.also?.(adv) ?? []);
     way.raise?.(rolled, adv);
     const dealt = land(ctx, target, rolled, landed, way.by, n.blow);
+    if (deflects && landed === "weak") deflect(ctx, user, target, rolled, "weak");
     drainInto(ctx, user, dealt, way.drain, n.blow.what);
     // A retort bites back before the blow leaves anything (decision R3).
     if (way.melee && gotThrough(landed)) thorns(ctx, user, target);
@@ -1198,6 +1204,15 @@ function landBlow(ctx: Ctx, user: Unit, n: Numbers, target: Unit, way: BlowWay):
   }
   leaveOn(ctx, user, n, target, saving ? { saved: landed } : { hit: landed }, way.then);
   return landed;
+}
+
+/**
+ * What `attacker` sent at `bearer` turned aside by their Deflect, onto the foe of `bearer`'s nearest them still standing
+ * in the fight (the attacker, if they are): `rolled` landing `as`, told as the bearer's Deflect.
+ */
+function deflect(ctx: Ctx, attacker: Unit, bearer: Unit, rolled: Rolled, as: Landed): void {
+  const onto = foesOf(ctx.state, bearer).filter((u) => !u.down && inFight(ctx.state, u.id)).sort((a, b) => gap(a, bearer) - gap(b, bearer) || a.id.localeCompare(b.id))[0];
+  if (onto) land(ctx, onto, rolled, as, "hit", { actor: bearer.id, what: "deflect" }, attacker);
 }
 
 /**
@@ -1827,6 +1842,13 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       return;
     }
     case "blink": {
+      // Momentum: a leap, and a shield for every hex of it.
+      if (e.leap) {
+        const from = { ...user.pos };
+        leapTo(ctx, user, at!, state.encounter?.budgets[user.id] ?? null);
+        if (e.shieldPerHex && !user.down) addShield(ctx, user, Math.round(e.shieldPerHex * hexDistance(from, user.pos)));
+        return;
+      }
       // Smuggler's Route: the ally's place beside the far end is settled before either of them goes.
       const ally = target && target.id !== user.id ? target : undefined;
       const spot = ally ? carrySpot(state, user, ally, at!) : null;
@@ -2318,9 +2340,9 @@ export function checkCommon(state: ZoneState, unit: Unit, what: CommonAction, ai
 }
 
 /** Why `unit` cannot leap to `at` (a Jump made on foot), or null if it can. */
-function leapWrong(state: ZoneState, unit: Unit, at: HexPos): string | null {
+function leapWrong(state: ZoneState, unit: Unit, at: HexPos, range = jumpRange(unit)): string | null {
   if (big(unit)) return "Too heavy to jump.";
-  if (hexDistance(unit.pos, at) > jumpRange(unit)) return "Too far to jump.";
+  if (hexDistance(unit.pos, at) > range) return "Too far to jump.";
   if (fetterBars(unit, unit.pos, at)) return "The chain will not reach.";
   if (solid(tileAt(state.map, at)) || blockerAt(state, at) || !roomAt(state, at, unit)) return "There is nowhere to land.";
   if (elevOf(state.map, at) - elevOf(state.map, unit.pos) > JUMP_UP) return "Too high to jump up to.";
@@ -2376,16 +2398,22 @@ export function doCommon(ctx: Ctx, unit: Unit, what: CommonAction, aim: Aim, bud
   } else if (what === "jump" && isBlink(ctx.state, unit, aim.at)) {
     // Phase Treads: there at once, crossing nothing, drawing no blow on the way.
     blinkTo(ctx, unit, aim.at!, true);
-  } else if (what === "jump") {
-    const from = unit.pos;
-    provoke(ctx, unit, aim.at!, budget, () => {});
-    if (unit.down) return;
-    unit.pos = aim.at!;
-    ctx.events.push({ t: "jumped", id: unit.id, from, to: unit.pos });
-    // A leap down is the leaper's own doing, as far as it goes: past that it is a fall.
-    tumble(ctx, unit, from, null, JUMP_DOWN);
-    arrive(ctx, unit, from);
-  }
+  } else if (what === "jump") leapTo(ctx, unit, aim.at!, budget);
+}
+
+/**
+ * A leap through the air to `at` (a Jump, an ability's leap: Momentum): drawing blows from whoever it leaps out of reach
+ * of, and meeting the ground where it lands. Where it may land is its caller's to check (leapWrong).
+ */
+function leapTo(ctx: Ctx, unit: Unit, at: HexPos, budget: Budget | null): void {
+  const from = unit.pos;
+  provoke(ctx, unit, at, budget, () => {});
+  if (unit.down) return;
+  unit.pos = at;
+  ctx.events.push({ t: "jumped", id: unit.id, from, to: unit.pos });
+  // A leap down is the leaper's own doing, as far as it goes: past that it is a fall.
+  tumble(ctx, unit, from, null, JUMP_DOWN);
+  arrive(ctx, unit, from);
 }
 
 /**
