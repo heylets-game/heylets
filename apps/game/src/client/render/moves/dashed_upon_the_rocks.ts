@@ -34,7 +34,9 @@ export const move = defineMove({
     const away = start.clone().sub(ctx.caster.ground).setY(0);
     if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
     away.normalize();
-    const route: THREE.Vector3[] = [start, ...(shove ? shove.path.map((h) => ctx.hexPoint(h)) : [start.clone().addScaledVector(away, step * (faint ? 1 : 2))])];
+    // One that held its ground (a save made, no push told) is not carried: the wave rises under them and breaks where they stand.
+    const held = faint && !shove && ctx.told;
+    const route: THREE.Vector3[] = [start, ...(shove ? shove.path.map((h) => ctx.hexPoint(h)) : held ? [] : [start.clone().addScaledVector(away, step * (faint ? 1 : 2))])];
     const dest = route[route.length - 1]!;
     // How far along the route each leg ends, so the wave can run its whole length and face the way of the leg it is on.
     const ends: number[] = [];

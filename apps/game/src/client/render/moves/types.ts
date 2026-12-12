@@ -27,7 +27,9 @@ export type MoveOutcome =
   /** It missed them. */
   | "missed"
   /** It healed them. */
-  | "healed";
+  | "healed"
+  /** It was aimed at them and the log says nothing more of how it fared (a buff or a condition laid on them): neither a hit nor a miss. */
+  | "reached";
 
 /** How a target was forced to move by the ability (a push, a haul, a toss): where from, where to, and the way it went. */
 export interface MoveShove {
