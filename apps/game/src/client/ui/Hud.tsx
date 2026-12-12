@@ -53,6 +53,7 @@ import { Icon, ItemDetail, toOwned } from "../items";
 import { PixelIcon } from "../PixelIcon";
 import { NewsStar } from "./NewsStar";
 import { BrassCorners } from "./BrassCorners";
+import { AltMore } from "./AltMore";
 import { LiquidMeter } from "./LiquidMeter";
 import { ITEM_ICON } from "../zone/actionIcons";
 import { logbookNews, openedLevel } from "../Logbook";
@@ -89,6 +90,8 @@ export interface HudSlot {
   /** What it costs and reaches, for the tooltip; and more about it. */
   line?: string;
   more?: string;
+  /** A closer look, for its tooltip while Alt is held (AltMore): where an ability's numbers come from. Made only then. */
+  detail?: () => ReactNode;
   /** How many are left of something that runs out. */
   count?: number;
   /** Turns until it can be used again. */
@@ -161,13 +164,14 @@ interface Props {
 export const shortGold = (n: number) => (n < 10_000 ? String(n) : n < 1_000_000 ? `${Math.floor(n / 100) / 10}k` : `${Math.floor(n / 100_000) / 10}m`);
 const typing = (e: KeyboardEvent) => !!(e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]");
 
-/** A tooltip's words: what the thing is, a line about it, more if there is more, and the key that works it. */
-function Tip({ name, line, more, keys }: { name: string; line?: string; more?: string; keys?: string }) {
+/** A tooltip's words: what the thing is, a line about it, more if there is more, the key that works it, and a closer look while Alt is held (`detail`). */
+function Tip({ name, line, more, keys, detail }: { name: string; line?: string; more?: string; keys?: string; detail?: () => ReactNode }) {
   return (
     <div className="hud-tip-text">
       <strong>{name}{keys && <kbd>{keys}</kbd>}</strong>
       {line && <span>{line}</span>}
       {more && <span className="muted">{more}</span>}
+      {detail && <AltMore what="where the numbers come from" more={detail} />}
     </div>
   );
 }
@@ -408,7 +412,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
     if (!s) {
       return <button key={`empty${i}`} className="hud-slot act empty" aria-label={`Empty slot ${keys}`} onClick={() => onSlotMenu?.(i)} {...arrange} {...hover(<Tip name="Empty slot" line={onSlotMenu ? "Click to choose what goes here." : "Drag a slot here to move it."} more={onSlotMenu ? "Drag a slot onto another to swap them; right-click one to change it." : undefined} keys={keys} />)} />;
     }
-    const tip = <Tip name={s.name} line={s.line} more={s.hold ? [s.more, "Hold it to use it."].filter(Boolean).join(" ") : s.more} keys={keys} />;
+    const tip = <Tip name={s.name} line={s.line} more={s.hold ? [s.more, "Hold it to use it."].filter(Boolean).join(" ") : s.more} keys={keys} detail={s.detail} />;
     return (
       <button
         key={s.id}

@@ -4,12 +4,15 @@
 // hero's full sheet; every number is worked out by the same functions the fights use, so it says what a fight does.
 
 import type { StatKey, Stats } from "@heylets/core";
-import { ABILITIES } from "./content";
-import type { Extras } from "./gearstats";
+import { ABILITIES, abilitiesFor } from "./content";
+import { classAbilitiesOf } from "./classabilities";
+import { heroExtras } from "./classpassives";
+import { loadoutOf, traitsOf, type ItemDef } from "./gear";
+import { traitAdds, type Extras, type TraitAdds, type Traits } from "./gearstats";
 import { HP_BASE, HP_PER_LEVEL, HP_PER_VIT, STAT_KEYS, STAT_LABEL, maxHpFor } from "./progression";
-import { damageRange, healRangeFor } from "./zone/abilityscale";
+import { damageRange, grownTactic, healAmount, healRangeFor } from "./zone/abilityscale";
 import { abilityChecks } from "./zone/combat";
-import { THROW_RANGE, tacticOf } from "./zone/kit";
+import { THROW_RANGE } from "./zone/kit";
 import { CRIT_BASE, HERO_ROLLS, HERO_STRIDE, STAT_EDGES, rangeText, heroDefence, statEdgePct, type StatEdge } from "./zone/rules";
 
 /** One thing a number is made of, by name: "Agility +2", "Gear +1". */
@@ -62,6 +65,8 @@ export interface HeroFigures {
   edges: Record<StatEdge, Figure>;
   /** Hexes of open ground 1 AP takes them. */
   move: Figure;
+  /** What the traits of their gear add to (gearstats.ts TraitAdds), together: Far range's hexes, Healer's percent. */
+  adds: Record<TraitAdds, number>;
   abilities: AbilityFigures[];
 }
 
@@ -76,7 +81,7 @@ const figure = (parts: Part[]): Figure => {
  * the passives of what they hold (gear.ts loadoutOf); `abilities`: those they fight with (their weapon's, then their
  * class abilities).
  */
-export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partial<Stats>; level: number; extras: Extras; abilities: string[] }): HeroFigures {
+export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partial<Stats>; level: number; extras: Extras; abilities: string[]; traits?: Traits }): HeroFigures {
   const stats = STAT_KEYS.map((stat): StatFigure => ({
     stat,
     ...figure([{ name: "Hero", n: o.base[stat] }, { name: "Gear", n: o.gear[stat] ?? 0 }, { name: "Meal", n: o.meal[stat] ?? 0 }]),
@@ -98,7 +103,7 @@ export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partia
   const abilities = [...new Set(o.abilities)].flatMap((id): AbilityFigures[] => {
     const def = ABILITIES[id];
     if (!def) return [];
-    const tactic = tacticOf(id);
+    const tactic = grownTactic(unit, id);
     const out: AbilityFigures = { id, name: def.name };
     const checks = abilityChecks(id);
     if (checks.toHit) {
@@ -120,10 +125,110 @@ export function heroFigures(o: { base: Stats; gear: Partial<Stats>; meal: Partia
     saves: figure([gearPart("saves")]),
     crit: figure([{ name: "Base", n: CRIT_BASE }, gearPart("crit")]),
     healing: figure([gearPart("healing")]),
-    throwRange: figure([{ name: "Base", n: THROW_RANGE }, gearPart("throw_range")]),
+    throwRange: figure([{ name: "Base", n: THROW_RANGE }, gearPart("throw_range"), { name: "Traits", n: traitAdds(o, "throw_range") }]),
     shove: figure([{ name: "Base", n: 1 }, gearPart("shove")]),
     edges: Object.fromEntries((Object.keys(STAT_EDGES) as StatEdge[]).map((e) => [e, figure([{ name: STAT_LABEL[STAT_EDGES[e].stat], n: Math.round(statEdgePct(unit, e) * 10) / 10 }])])) as Record<StatEdge, Figure>,
     move: figure([{ name: "Base", n: HERO_STRIDE }]),
+    adds: Object.fromEntries(ADDS.map((k) => [k, traitAdds(o, k)])) as Record<TraitAdds, number>,
     abilities,
   };
 }
+
+const ADDS: readonly TraitAdds[] = ["range", "healing_pct", "throw_range", "over_time_cut_pct", "damage_pct", "lifesteal_pct", "summon_pct"];
+
+/** A hero apart from what they wear: what heroFiguresWearing needs to work out their figures in any gear. */
+export interface HeroBasis {
+  classId: string;
+  /** Their own stats, as levelling and their points made them. */
+  base: Stats;
+  /** What today's meal adds (pub.ts mealBonus). */
+  meal: Partial<Stats>;
+  level: number;
+  /** The level their class abilities and passives are opened to (Logbook's openedLevel): their level, unless held back. */
+  opened: number;
+  abilityLoadout?: readonly (string | null)[];
+  passiveLoadout?: readonly (string | null)[];
+}
+
+/** Every figure of the hero `basis` describes, wearing `worn` (heroFigures): their gear's stats, extras, traits and weapon's abilities, and their class's. */
+export function heroFiguresWearing(basis: HeroBasis, worn: ItemDef[]): HeroFigures {
+  const loadout = loadoutOf(worn);
+  return heroFigures({
+    base: basis.base,
+    gear: loadout.bonus,
+    meal: basis.meal,
+    level: basis.level,
+    extras: heroExtras(basis.classId, basis.opened, loadout, basis.passiveLoadout),
+    abilities: [...abilitiesFor(loadout.weapon), ...classAbilitiesOf(basis.classId, basis.opened, basis.abilityLoadout)],
+    traits: traitsOf(worn),
+  });
+}
+
+/** One figure as two sets of gear give it: its name, both values as they read (signed where it is a bonus), and which way is better. */
+export interface FigureChange {
+  label: string;
+  from: number;
+  to: number;
+  /** How the values read after the number: "%", " hexes", "×" goes before. */
+  unit: "" | "%" | "×" | " hexes";
+  /** Whether more is better for the hero (a bigger number taken off their damage taken is shown as a more negative one, so less is better there). */
+  higherIsBetter: boolean;
+  /** An ability's damage or heal, given as its range: shown as those, with `from` and `to` its averages. */
+  range?: { from: string; to: string };
+  /** A percentage of the base damage of each blow it is on (a stat edge: zone/rules.ts STAT_EDGES). */
+  ofBase?: boolean;
+}
+
+/**
+ * What changes for the hero `basis` describes between wearing `before` and wearing `after` (heroFiguresWearing): every
+ * figure that moves, in the order the detailed stats list them, and the damage and heals of each ability they have in
+ * both. For a piece of gear's card: what it gives them (without it, then with it), or would give in place of what it
+ * would take off.
+ */
+export function figureChanges(basis: HeroBasis, before: ItemDef[], after: ItemDef[]): FigureChange[] {
+  const a = heroFiguresWearing(basis, before);
+  const b = heroFiguresWearing(basis, after);
+  const out: FigureChange[] = [];
+  const row = (label: string, from: number, to: number, unit: FigureChange["unit"] = "", higherIsBetter = true, ofBase = false) => {
+    if (Math.abs(to - from) > 1e-9) out.push({ label, from: Math.round(from * 100) / 100, to: Math.round(to * 100) / 100, unit, higherIsBetter, ...(ofBase ? { ofBase } : {}) });
+  };
+  row("Max HP", a.maxHp.total, b.maxHp.total);
+  row("Defence", a.defence.total, b.defence.total);
+  row("Initiative", a.initiative.total, b.initiative.total);
+  row("Save bonus", a.saves.total, b.saves.total);
+  row("Critical hit", a.crit.total, b.crit.total, "×");
+  for (const [edge, label, sign] of EDGE_CHANGES) row(label, sign * a.edges[edge].total, sign * b.edges[edge].total, "%", sign > 0, true);
+  row("Healing", a.healing.total, b.healing.total);
+  row("Heals", a.adds.healing_pct, b.adds.healing_pct, "%");
+  row("Reach of aimed abilities", a.adds.range, b.adds.range, " hexes");
+  row("Throw", a.throwRange.total, b.throwRange.total, " hexes");
+  row("Shove", a.shove.total, b.shove.total, " hexes");
+  row("Damage when low", a.adds.damage_pct, b.adds.damage_pct, "%");
+  row("Lifesteal", a.adds.lifesteal_pct, b.adds.lifesteal_pct, "%");
+  row("Damage over time taken", -a.adds.over_time_cut_pct, -b.adds.over_time_cut_pct, "%", false);
+  row("Called creatures", a.adds.summon_pct, b.adds.summon_pct, "%");
+  // What every ability they keep either way comes to, where its range moves: shown as ranges, compared by their averages.
+  const statsOf = (f: HeroFigures) => ({ stats: Object.fromEntries(f.stats.map((s) => [s.stat, s.total])) as unknown as Stats, level: basis.level });
+  const avg = (r: { min: number; max: number }) => (r.min + r.max) / 2;
+  for (const now of b.abilities) {
+    const was = a.abilities.find((x) => x.id === now.id);
+    const def = ABILITIES[now.id];
+    if (!was || !def) continue;
+    if (now.damage && was.damage && now.damage !== was.damage) {
+      out.push({ label: `${now.name}: damage`, from: avg(damageRange(statsOf(a), def)), to: avg(damageRange(statsOf(b), def)), unit: "", higherIsBetter: true, range: { from: was.damage, to: now.damage } });
+    }
+    if (now.heal && was.heal && now.heal !== was.heal) {
+      out.push({ label: `${now.name}: heal`, from: healAmount(statsOf(a), def) + a.healing.total, to: healAmount(statsOf(b), def) + b.healing.total, unit: "", higherIsBetter: true, range: { from: was.heal, to: now.heal } });
+    }
+  }
+  return out;
+}
+
+/** What each stat edge is called on a piece's card, and whether it is shown as more (+) or less (−). */
+const EDGE_CHANGES: [edge: StatEdge, label: string, sign: 1 | -1][] = [
+  ["crit", "Critical damage", 1],
+  ["weakHit", "Weak hit damage", 1],
+  ["weakSave", "Damage when saved against", 1],
+  ["dodge", "Weak hits taken", -1],
+  ["brace", "Saved damage taken", -1],
+];

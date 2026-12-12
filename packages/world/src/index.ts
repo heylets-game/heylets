@@ -13,6 +13,7 @@ export * from "./caverns";
 export * from "./hero";
 export * from "./progression";
 export * from "./herostats";
+export * from "./breakdown";
 export * from "./harbor";
 export * from "./crew";
 export * from "./stakes";

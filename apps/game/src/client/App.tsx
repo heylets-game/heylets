@@ -6,7 +6,7 @@
 // #chartmaker are the insides of those buildings.
 
 import { AskHost } from "./ui/Ask";
-import { Suspense, isValidElement, lazy, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, isValidElement, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { dismissBoot } from "./boot";
 import { leaveFor } from "./render/handover";
 import { compilesAhead } from "./render/graphics";
@@ -27,6 +27,7 @@ import { MAIN_MENU_HASH, NEW_HERO_HASH } from "./OptionsMenu";
 import { PubView } from "./PubView";
 import { ZoneView } from "./ZoneView";
 import { onActing } from "./party";
+import { HeroGearContext, heroGearOf } from "./heroGear";
 
 const pubFromHash = () => location.hash === "#pub";
 const menuFromHash = () => location.hash === MAIN_MENU_HASH || location.hash === NEW_HERO_HASH;
@@ -105,6 +106,8 @@ export function App() {
 
   // Acting as another of the party (on a map): everything the screens show of "you" is that hero's.
   useEffect(() => onActing(() => void refresh()), [refresh]);
+  // The hero this player is and what they wear, for every item card's closer look (heroGear.ts).
+  const heroGear = useMemo(() => (me ? heroGearOf(me) : null), [me]);
 
   // The wardrobe lab uses nothing of the server's, so it opens without waiting to be signed in (and with no server at all).
   if (WardrobeLab && lab === "wardrobe") {
@@ -117,11 +120,11 @@ export function App() {
   if (!me) return <div className="centre"><div className="panel">Rowing ashore…</div></div>;
   // On a development deployment (local and staging) the dev toolbox sits in the corner of every screen.
   return (
-    <>
+    <HeroGearContext.Provider value={heroGear}>
       <Screen me={me} refresh={refresh} zone={zone} atlas={atlas} invite={invite} hut={hut} pub={pub} keeper={keeper} admin={admin} catches={catches} menu={menu} lab={lab} />
       {me.devTools && <Suspense fallback={null}><DevToolbox me={me} refresh={refresh} /></Suspense>}
       <AskHost />
-    </>
+    </HeroGearContext.Provider>
   );
 }
 

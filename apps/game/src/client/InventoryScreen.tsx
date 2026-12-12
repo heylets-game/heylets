@@ -1195,7 +1195,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
   /** A thing in a party member's pack (PartyBags.tsx): its usual card, which the party window shows beside itself. Gear is weighed for its holder. */
   const partyCard = partyHover && !held && !split ? (
     partyHover.stack.t === "gear"
-      ? <ItemDetail item={partyHover.stack.item} current={null} equipped={false} classId={partyHover.pack.classId} level={partyHover.pack.level} />
+      ? <ItemDetail item={partyHover.stack.item} current={null} equipped={false} classId={partyHover.pack.classId} level={partyHover.pack.level} hero={null} />
       : partyHover.stack.t === "stone"
       ? <CharterDetail stone={partyHover.stack.stone} total={partyHover.stack.total} who={partyHover.pack.name} how={PARTY_HOW} />
       : partyHover.stack.t === "use"

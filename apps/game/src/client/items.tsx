@@ -24,12 +24,16 @@ import {
   traitLines,
   type ItemDef,
   gearVerdict,
+  comparedWith,
+  figureChanges,
   type GearVerdict,
 } from "@heylets/world";
 import type { InventoryItem } from "./api";
 import { itemArtUrl } from "./itemArt";
 import { voxelIconUrl } from "./ui/voxel";
 import { blurb, itemName, label } from "./labels";
+import { useHeroGear, type HeroGear } from "./heroGear";
+import { AltMore, FigureChangeList } from "./ui/AltMore";
 
 /** An inventory row as the game rules see it, keeping its id and equipped flag. */
 export type OwnedItem = ItemDef & { id: number; equipped: boolean };
@@ -196,12 +200,34 @@ interface DetailProps {
   equipped?: boolean;
   classId: string;
   level: number;
+  /** Whose gear it would be, for what it does for them (held Alt: GearChanges). Left out, the player's own hero (HeroGearContext); null for a card about another hero's (a crewmate's pack). */
+  hero?: HeroGear | null;
   children?: ReactNode;
 }
 
+/**
+ * What a piece does to its hero's figures (herostats.ts figureChanges), for its card held Alt over: worn, what they have
+ * with it against without it; not worn, what they would have in it in place of what it would take off (comparedWith).
+ */
+function GearChanges({ item, equipped, hero }: { item: ItemDef; equipped?: boolean; hero: HeroGear }) {
+  const id = (item as Partial<OwnedItem>).id;
+  const worn = hero.worn;
+  // The piece itself among what they wear: by its id, or, for a card of a worn piece that has none (a hero sheet's), by where it is worn and what it is.
+  const self = worn.find((w) => (id !== undefined ? w.id === id : !!equipped && w.slot === item.slot && w.ref === item.ref));
+  if (self) return <FigureChangeList title="What it gives you" changes={figureChanges(hero.basis, worn.filter((w) => w !== self), worn)} />;
+  const off = comparedWith(item, (slot) => worn.find((w) => w.slot === slot));
+  const title = off.length > 0 ? `Worn in place of ${off.map(itemName).join(" and ")}` : "If you wore it";
+  return <FigureChangeList title={title} changes={figureChanges(hero.basis, worn, [...worn.filter((w) => !off.includes(w)), item])} />;
+}
+
 /** Everything about one item, plus how it stacks up against the equipped one. */
-export function ItemDetail({ item, current, equipped, classId, level, children }: DetailProps) {
+export function ItemDetail({ item, current, equipped, classId, level, hero: given, children }: DetailProps) {
   const color = RARITY_COLOR[item.rarity];
+  // What it does for the hero it is shown to: the player's own, unless the card says whose it is. Not for a card
+  // about another class's gear, which is another hero's.
+  const own = useHeroGear();
+  const hero = given === undefined ? own : given;
+  const mine = hero && hero.basis.classId === classId ? hero : null;
   const problem = equipProblem(item, classId, level);
   const diff = current !== undefined && !equipped ? compare(item, current) : null;
   const abilities = item.kind === "weapon" ? (WEAPONS[item.ref]?.abilities ?? []) : [];
@@ -250,6 +276,7 @@ export function ItemDetail({ item, current, equipped, classId, level, children }
           ))}
         </div>
       )}
+      {mine && <AltMore what="what it does for you" more={() => <GearChanges item={item} equipped={equipped} hero={mine} />} />}
       {children && <div className="row detail-actions">{children}</div>}
     </div>
   );

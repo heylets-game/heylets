@@ -7,8 +7,8 @@
 // tune, Rallied) is left to combat.ts.
 
 import { PASSIVE_TUNING } from "../gear";
-import { passiveDefs } from "../classpassives";
-import { traitAdds } from "../gearstats";
+import { passiveDef, passiveDefs } from "../classpassives";
+import { GEAR_TRAITS, TRAITS } from "../gearstats";
 import type { StatKey } from "@heylets/core";
 import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type ByLanding, type Inflict } from "../content";
 import { THROWABLES, tacticOf, throwReach, type Tactic, type ThrowableDef } from "./kit";
@@ -227,6 +227,11 @@ function withNumber(tactic: Tactic, path: TacticNumber, n: number): Tactic {
  * itself when nothing of it grows.
  */
 export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Unit, "passives" | "traits" | "conditions" | "extras">>, ability: string): Tactic {
+  return movesHeld(unit, reachHeld(unit, grownTactic(unit, ability)));
+}
+
+/** An ability's tactic with its own numbers grown for `unit` (tacticFor), before what the user holds and wears adds to its reach. */
+export function grownTactic(unit: Pick<Unit, "stats" | "level">, ability: string): Tactic {
   const tactic = tacticOf(ability);
   const scales = scalesOf(ability);
   let out = tactic;
@@ -237,21 +242,56 @@ export function tacticFor(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Uni
     done.add(what);
     const base = numberAt(tactic, what as TacticNumber);
     if (base === undefined) continue;
-    const fine = scales.some((s) => s.what === what && s.add !== undefined && !Number.isInteger(s.add));
+    const fine = growsFinely(ability, what);
     const n = grown(scales, what, grower(unit, ability), base);
-    out = withNumber(out, what as TacticNumber, Math.max(0, fine ? Math.floor(n * 100 + 1e-9) / 100 : Math.floor(n + 1e-9)));
+    out = withNumber(out, what as TacticNumber, roundTactic(n, fine));
   }
-  return movesHeld(unit, reachHeld(unit, out));
+  return out;
+}
+
+/** A grown tactic number as tacticFor keeps it: never below 0, rounded down to a whole number, or to a hundredth when it grows by fractions (`fine`). */
+export const roundTactic = (n: number, fine: boolean): number => Math.max(0, fine ? Math.floor(n * 100 + 1e-9) / 100 : Math.floor(n + 1e-9));
+
+/** Whether any of `ability`'s scales of `what` grows it by fractions, so tacticFor keeps it to a hundredth (roundTactic). */
+export const growsFinely = (ability: string, what: ScaledNumber): boolean => scalesOf(ability).some((s) => s.what === what && s.add !== undefined && !Number.isInteger(s.add));
+
+/** The number at `path` of `ability`'s own tactic, before anything grows it; undefined if it has none there. */
+export const tacticBase = (ability: string, path: TacticNumber): number | undefined => numberAt(tacticOf(ability), path);
+
+/**
+ * What each way `ability` grows `what` adds to `base` for `unit` (who its numbers grow for: grower), its stats counted
+ * together (pooled), as grown adds them: the scale, and what it adds, not rounded. For a breakdown of the number.
+ */
+export function growthParts(unit: Pick<Unit, "stats" | "level">, ability: string, what: ScaledNumber, base: number): { scale: AbilityScale; n: number }[] {
+  const who = grower(unit, ability);
+  return pooled(scalesOf(ability).filter((s) => s.what === what)).map((scale) => ({ scale, n: growthOf(scale, who, base) }));
+}
+
+/** One thing a number of an ability's is made of, by name ("Far range", 1): what a breakdown of it lists (breakdown.ts). */
+export interface NumberPart {
+  name: string;
+  n: number;
+}
+
+const sumOf = (parts: readonly NumberPart[]): number => parts.reduce((n, p) => n + p.n, 0);
+
+/**
+ * How far an ability that moves its user goes further, for what they hold (PassiveDef `moveReach`: Mobile), a part
+ * each by the passive's name. 0 parts for one that moves nothing.
+ */
+function moveParts(unit: Partial<Pick<Unit, "passives">>, tactic: Tactic): NumberPart[] {
+  if (!tactic.effects?.some((e) => e.kind === "blink" || e.kind === "stride")) return [];
+  return passiveDefs(unit.passives).flatMap((d) => (d.moveReach ? [{ name: d.name, n: d.moveReach }] : []));
 }
 
 /**
- * How far an ability that moves its user goes, for what they hold (PassiveDef `moveReach`: Mobile): a `blink` (and an
- * ability that is nothing but one, its reach with it) and a `stride`.
+ * How far an ability that moves its user goes, for what they hold (moveParts): a `blink` (and an ability that is
+ * nothing but one, its reach with it) and a `stride`.
  */
 function movesHeld(unit: Partial<Pick<Unit, "passives">>, tactic: Tactic): Tactic {
-  const more = passiveDefs(unit.passives).reduce((n, d) => n + (d.moveReach ?? 0), 0);
-  if (more <= 0 || !tactic.effects?.some((e) => e.kind === "blink" || e.kind === "stride")) return tactic;
-  const effects = tactic.effects.map((e) => (e.kind === "blink" ? { ...e, range: e.range + more } : e.kind === "stride" ? { ...e, hexes: e.hexes + more } : e));
+  const more = sumOf(moveParts(unit, tactic));
+  if (more <= 0) return tactic;
+  const effects = tactic.effects!.map((e) => (e.kind === "blink" ? { ...e, range: e.range + more } : e.kind === "stride" ? { ...e, hexes: e.hexes + more } : e));
   return { ...tactic, effects, ...(tactic.shape === "self" && effectOf(tactic, "blink") ? { range: tactic.range + more } : {}) };
 }
 
@@ -259,33 +299,48 @@ function movesHeld(unit: Partial<Pick<Unit, "passives">>, tactic: Tactic): Tacti
 const AIMED_OFF: ReadonlySet<Tactic["shape"]> = new Set(["single", "chain", "blast", "ally", "unit"]);
 
 /**
- * How far an ability reaches for what the user holds (gear.ts GEAR_PASSIVES) and wears, past arm's length: what a
- * passive held adds to range (PassiveDef `range`: Long Shot only for one aimed at a target or a hex, Far Sight for
- * every one), and a trait that adds range (Far range) for one aimed at a target or a hex. The area it covers there is
- * as it was. Long Reach: a hex further for a blow by hand at one target. One that reaches as far as its user throws
- * (Tactic `rangeIs`: Throwing Knife) reaches exactly that (throwReach), and nothing else adds to it.
+ * What changes how far an ability reaches for what the user holds and wears, past arm's length, and what is on them, a
+ * part each: what a passive held adds to range (PassiveDef `range`: Long Shot only for one aimed at a target or a hex,
+ * Far Sight for every one), and a trait that adds range (Far range) for one aimed at a target or a hex. The area it
+ * covers there is as it was. Long Reach: a hex further for a blow by hand at one target. One that reaches as far as
+ * its user throws (Tactic `rangeIs`: Throwing Knife) reaches exactly that (throwReach), and nothing else adds to it.
+ * Blinded: a reach past arm's length aimed at a target or a hex comes in, never under 1 (rules.ts reachBlinded).
+ * `tactic`: the ability's, its own numbers grown (tacticFor). Their sum is what its range gains.
  */
-function reachHeld(unit: Partial<Pick<Unit, "passives" | "traits" | "conditions" | "extras">>, tactic: Tactic): Tactic {
-  const held = tactic.rangeIs === "throw" ? { ...tactic, range: throwReach(unit) } : reachOwn(unit, tactic);
-  // Blinded: a reach past arm's length aimed at a target or a hex comes in, never under 1 (rules.ts reachBlinded).
-  if (!AIMED_OFF.has(held.shape)) return held;
-  const range = reachBlinded(unit, held.range);
-  return range === held.range ? held : { ...held, range };
-}
-
-/** reachHeld before Blinded: what the user holds and wears. */
-function reachOwn(unit: Partial<Pick<Unit, "passives" | "traits">>, tactic: Tactic): Tactic {
+function reachParts(unit: Partial<Pick<Unit, "passives" | "traits" | "conditions" | "extras">>, tactic: Tactic): NumberPart[] {
+  const out: NumberPart[] = [];
   const passives = unit.passives ?? [];
-  if (tactic.reach !== "melee" && tactic.range > 0) {
+  if (tactic.rangeIs === "throw") out.push({ name: "How far you throw", n: throwReach(unit) - tactic.range });
+  else if (tactic.reach !== "melee" && tactic.range > 0) {
     const aimed = AIMED_OFF.has(tactic.shape);
     // Every trait of the user's gear that adds to range (gearstats.ts TraitDef `adds`: Far range), and what they hold.
-    const traits = aimed ? traitAdds(unit, "range") : 0;
-    const held = passiveDefs(passives).reduce((n, d) => n + (d.range && (aimed || !d.range.aimed) ? d.range.add : 0), 0);
-    const further = traits + held;
-    return further > 0 ? { ...tactic, range: tactic.range + further } : tactic;
+    if (aimed) for (const t of GEAR_TRAITS) if (TRAITS[t].adds === "range" && unit.traits?.[t]) out.push({ name: TRAITS[t].name, n: unit.traits[t]! });
+    for (const d of passiveDefs(passives)) if (d.range?.add && (aimed || !d.range.aimed)) out.push({ name: d.name, n: d.range.add });
+  } else if (passives.includes("long_reach") && tactic.reach === "melee" && tactic.shape === "single") {
+    out.push({ name: passiveDef("long_reach")?.name ?? "Long Reach", n: PASSIVE_TUNING.longReach });
   }
-  if (passives.includes("long_reach") && tactic.reach === "melee" && tactic.shape === "single") return { ...tactic, range: tactic.range + PASSIVE_TUNING.longReach };
-  return tactic;
+  if (AIMED_OFF.has(tactic.shape)) {
+    const held = tactic.range + sumOf(out);
+    const range = reachBlinded(unit, held);
+    if (range !== held) out.push({ name: "Blinded", n: range - held });
+  }
+  return out.filter((p) => p.n !== 0);
+}
+
+/** How far an ability reaches for what the user holds and wears, and what is on them (reachParts). */
+function reachHeld(unit: Partial<Pick<Unit, "passives" | "traits" | "conditions" | "extras">>, tactic: Tactic): Tactic {
+  const more = sumOf(reachParts(unit, tactic));
+  return more === 0 ? tactic : { ...tactic, range: tactic.range + more };
+}
+
+/**
+ * What an ability's range gains past its own grown number (tacticFor), a part each: what reachParts says, and for one
+ * that is nothing but a blink, how much further it goes (moveParts). For a breakdown of its range.
+ */
+export function rangeHeldParts(unit: Pick<Unit, "stats" | "level"> & Partial<Pick<Unit, "passives" | "traits" | "conditions" | "extras">>, grownTactic: Tactic): NumberPart[] {
+  const reach = reachParts(unit, grownTactic);
+  const held = { ...grownTactic, range: grownTactic.range + sumOf(reach) };
+  return [...reach, ...(held.shape === "self" && effectOf(held, "blink") ? moveParts(unit, held) : [])];
 }
 
 /** `base` grown as `def` grows its `what`, by `share` of that growth: what its range is made from, not rounded. */

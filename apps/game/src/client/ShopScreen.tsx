@@ -178,7 +178,7 @@ export function ShopScreen({ me, refresh, onClose }: { me: Me; refresh(): Promis
         facts: [item.rarity, from],
         brief: gearBrief(item),
         // (Measured against what the hero wears; another hero's worn gear is not known here.)
-        detail: <ItemDetail item={item} current={pack ? null : comparedWith(item, (s) => worn.get(s))} classId={pack?.classId ?? c.class_id} level={pack?.level ?? c.level} />,
+        detail: <ItemDetail item={item} current={pack ? null : comparedWith(item, (s) => worn.get(s))} classId={pack?.classId ?? c.class_id} level={pack?.level ?? c.level} hero={pack ? null : undefined} />,
         act: { label: `Sell · ${gets}g`, disabled: busy, run: () => act(() => api.sell(item.id), `${itemName(item)} sold, for ${gets}g.`) },
       };
     }),

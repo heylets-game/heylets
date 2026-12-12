@@ -271,7 +271,7 @@ export function HeroSheet({ id, you, onClose, logbook }: Props) {
           </div>
           <div className="hs-col">{RIGHT.map(slot)}</div>
         </div>
-        {pickedItem && <ItemDetail item={pickedItem} equipped classId={hero.classId} level={hero.level} />}
+        {pickedItem && <ItemDetail item={pickedItem} equipped classId={hero.classId} level={hero.level} hero={hero.id === you ? undefined : null} />}
 
         <div className="hs-stats">
           {STAT_KEYS.map((k) => (
