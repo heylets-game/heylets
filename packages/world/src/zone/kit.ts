@@ -397,11 +397,11 @@ export const SEA_MONSTER: SummonDef = {
 
 /**
  * The Druid's seagulls, called two at a time: they fly, and are hard to hit and quick to shake things off, but frail,
- * each with a quarter of its caller's max HP (Summon Seagulls' `ofCaller`), not its own `hp`, and a light peck.
+ * each with about a quarter of the Druid's HP (grown with their Wisdom: Summon Seagulls), and a light peck.
  */
 export const SEAGULL: SummonDef = {
   name: "Seagull",
-  hp: 1,
+  hp: 3.5,
   move: 2,
   defence: 14,
   saves: 2,
@@ -722,14 +722,15 @@ export const TACTICS: Record<string, Tactic> = {
   },
   // The sea snake's own: its Wisdom is the Druid's (summon_sea_snake), and its save DC too (summon.ts).
   snake_bite: melee({ scales: [growsWith("damage", "wis")] }),
-  // Two seagulls, each with a quarter of the Druid's max HP, whatever their gear; their pecks grow with the Druid's Wisdom.
+  // Two seagulls; their pecks grow with the Druid's Wisdom, and their HP too: 16% a point of it, about a quarter of the
+  // Druid's own HP at every tier, as a Druid in gear of it has (their Wisdom runs about 3 ahead of their Vitality).
   summon_seagulls: {
     cost: 3,
     reach: "spell",
     range: 3,
     shape: "self",
     cooldown: 4,
-    effects: [{ kind: "callAlly", call: "seagulls", calls: { seagull: { passes: ["wis"], ofCaller: 0.25 } } }],
+    effects: [{ kind: "callAlly", call: "seagulls", calls: { seagull: { passes: ["wis"], grows: [{ what: "hp", by: "wis", share: 0.16 }] } } }],
   },
   // A seagull's own: its Wisdom is the Druid's (summon_seagulls).
   gull_peck: melee({ scales: [growsWith("damage", "wis")] }),

@@ -4729,7 +4729,7 @@ describe("the Druid's class abilities", () => {
     expect(has(bitten.state, foe, "poisoned")).toBe(true);
   });
 
-  it("Summon Seagulls: two gulls that fly, each a quarter of the Druid's max HP, Defence 14 and +2 to saves; calling again sends both away", () => {
+  it("Summon Seagulls: two gulls that fly, HP grown with the Druid's Wisdom, Defence 14 and +2 to saves; calling again sends both away", () => {
     let { state } = party();
     const gullsOf = (s: ZoneState) => s.units.filter((u) => u.summon?.by === "ann" && u.kind === "seagull");
     state = must(state, use("summon_seagulls", { at: at(7, 6) }));
@@ -4737,7 +4737,7 @@ describe("the Druid's class abilities", () => {
     expect(gulls).toHaveLength(2);
     const druid = unit(state, "ann");
     for (const g of gulls) {
-      expect(g).toMatchObject({ side: "hero", controller: "ann", abilities: ["gull_peck"], maxHp: Math.floor(druid.maxHp / 4) });
+      expect(g).toMatchObject({ side: "hero", controller: "ann", abilities: ["gull_peck"], maxHp: Math.floor(3.5 + Math.floor(3.5 * 0.16 * statOf(druid, "wis") + 1e-9)) });
       expect(defenceOf(g)).toBe(14);
       expect(saveBonus(g, state)).toBe(2);
       expect(flies(g)).toBe(true);
