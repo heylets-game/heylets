@@ -37,7 +37,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   anemone: { name: "Sea Anemone", blurb: "Its maker's side standing on it heals a little as each starts a turn there, and has +2 to saves. The other side saves against its sting as each ends a turn on it or beside it.", color: "#ff7ab8" },
   mine: { name: "Depth Charge", blurb: "A mine. Nobody walks onto it, leaps over it or sees through it. Anyone moved into it by force sets it off, and every one of the other side beside it saves against the blast. It lasts until the fight is over.", color: "#7d8a96" },
   siren: { name: "Siren", blurb: "The image of a siren, singing. Whoever she has lured walks to her at the start of their next turn. Nobody is stopped by her, or hidden.", color: "#7fd6e8" },
-  destiny: { name: "Destiny", blurb: "A mark of fate. The first of the caster's side to walk onto it is Destined: 5% more damage for every hex there was between them and it when it was made, for 2 turns.", color: "#c4b5fd" },
+  destiny: { name: "Destiny", blurb: "A mark of fate. The first of the caster's side to walk onto it is Destined: 5% more damage for every hex they were from it when it was made, for 3 turns.", color: "#c4b5fd" },
   smoke: { name: "Smoke Bomb", blurb: "A cloud of smoke. The thrower's side in it is Obscured: attacks against them have disadvantage, and theirs have advantage. The other side in it is Blinded.", color: "#a8b0ba" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
@@ -156,10 +156,10 @@ const turnOf = (state: ZoneState, unit: Unit) => (state.encounter && inFight(sta
 export function makeWeather(ctx: Ctx, kind: WeatherKind, hexes: HexPos[], by: Unit, ability?: string, at?: HexPos): void {
   const state = ctx.state;
   const w: Weather = { kind, hexes, rounds: WEATHER[kind].rounds, fresh: true, by: by.id, side: by.side, touched: {} };
-  // One its side claims (WeatherRule `claim`): how many hexes lie between each of them and it now.
+  // One its side claims (WeatherRule `claim`): how far each of them is from it now, in hexes.
   if (weatherRule(kind).claim) {
     w.far = {};
-    for (const u of state.units) if (u.side === by.side && !u.down) w.far[u.id] = Math.max(0, Math.min(...hexes.map((p) => gapTo(u, p))) - 1);
+    for (const u of state.units) if (u.side === by.side && !u.down) w.far[u.id] = Math.min(...hexes.map((p) => gapTo(u, p)));
   }
   // Cast on its maker's own hex, it has no way away from them: it goes the first of the six ways (directionToward).
   if (weatherRule(kind).drifts) w.heading = directionToward(by.pos, at ?? hexes[0] ?? by.pos);

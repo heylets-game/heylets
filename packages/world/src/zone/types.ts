@@ -204,7 +204,7 @@ export interface Weather {
   heading?: HexPos;
   /** Rain, coral and snow: the turn (Encounter.turnNo, or -1 out of a fight) each unit was last healed or cut by it in. */
   touched: Record<string, number>;
-  /** A weather one of its side claims (WeatherRule `claim`: Destiny): how many hexes lay between each of them and it as it was made. */
+  /** A weather one of its side claims (WeatherRule `claim`: Destiny): how far each of them was from it, in hexes, as it was made. */
   far?: Record<string, number>;
   /** A weather that heals (rain): what it heals with, as its maker grew it (abilityscale.ts grownRange). Its WEATHER heal when not set. */
   heal?: RollRange;

@@ -5312,23 +5312,24 @@ describe("the Sage's stars", () => {
     expect(poolFor("sage").map((e) => e.id)).toEqual(ALL);
   });
 
-  it("Destiny: a hex up to 6 off, not beside an ally, for 2 AP and a cooldown of 3", () => {
+  it("Destiny: a hex up to 6 off, not beside the Sage or an ally, for 2 AP and a cooldown of 4", () => {
     const { state } = party();
-    expect(tacticOf("destiny")).toMatchObject({ cost: 2, range: 6, cooldown: 3 });
+    expect(tacticOf("destiny")).toMatchObject({ cost: 2, range: 6, cooldown: 4 });
     expect(fails(state, cast("destiny", { at: at(9, 6) }))).toMatch(/near an ally/i);
+    expect(fails(state, cast("destiny", { at: at(6, 6) }))).toMatch(/near you/i);
     expect(fails(state, cast("destiny", { at: at(13, 6) }))).toMatch(/range/i);
     const next = must(state, cast("destiny", { at: at(8, 9) }));
     expect(next.weather).toEqual([expect.objectContaining({ kind: "destiny", side: "hero", hexes: [at(8, 9)], rounds: 1 })]);
   });
 
-  it("Destiny: the first ally onto it is Destined, 5% more damage a hex there was between them, for 2 turns, and it is gone", () => {
+  it("Destiny: the first ally onto it is Destined, 5% more damage a hex they were from it, for 3 turns, and it is gone", () => {
     let { state } = party();
     const mark = at(8, 9);
-    const far = hexDistance(unit(state, "bo").pos, mark) - 1;
-    expect(far).toBeGreaterThan(0);
+    const far = hexDistance(unit(state, "bo").pos, mark);
+    expect(far).toBeGreaterThan(1);
     state = must(state, cast("destiny", { at: mark }));
     state = must(state, { type: "move", by: "bo", unit: "bo", to: mark });
-    expect(unit(state, "bo").conditions.find((c) => c.kind === "destined")).toMatchObject({ amount: 5 * far, rounds: 2 });
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "destined")).toMatchObject({ amount: 5 * far, rounds: 3 });
     expect(damageShares(state, unit(state, "bo"))).toContainEqual({ name: "Destined", pct: 5 * far });
     expect(state.weather ?? []).toHaveLength(0);
   });

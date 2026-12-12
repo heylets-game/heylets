@@ -114,7 +114,7 @@ export interface Tactic {
   cluster?: number;
   /** Blast or line: strikes only the other side (Blasting Tone, Rust Armor). */
   foesOnly?: boolean;
-  /** Blast: the hex aimed at has to be further than this many hexes from every ally of its user (Destiny: not beside one). */
+  /** Blast: the hex aimed at has to be further than this many hexes from its user and every ally of theirs (Destiny: not beside one). */
   apart?: number;
   /**
    * What using it costs besides AP: `gold` (which grows: "price.gold"), rounded down. The rules only say what is owed
@@ -233,8 +233,8 @@ export const WEATHER = {
   // advantage); the other side in it is Blinded. Each only while they stand in it (`keeps`).
   smoke: { rounds: 2, keeps: { own: "obscured", foes: "blinded" } },
   // Destiny: a mark on one hex for the round. The first of its maker's side to walk onto it on their turn is Destined
-  // for 2 rounds, 5% more damage for every hex there was between them and it as it was made, and it is gone.
-  destiny: { rounds: 1, claim: { condition: "destined", rounds: 2, perHex: 5 } },
+  // for 3 rounds, 5% more damage for every hex they were from it as it was made, and it is gone.
+  destiny: { rounds: 1, claim: { condition: "destined", rounds: 3, perHex: 5 } },
 } satisfies Record<WeatherKind, WeatherRule>;
 
 /**
@@ -254,7 +254,7 @@ export const WEATHER = {
  * once it has gone off the map (weather.ts driftAtTurn). `keeps`: a condition on each of its maker's side (`own`) and of
  * the other side (`foes`) standing in it, for as long as they do and no longer (engine.ts syncAuras): it does nothing else.
  * `claim`: the first of its maker's side to walk into it on their turn takes its `condition` for `rounds`, its number
- * `perHex` for every hex there was between them and it as it was made (Weather `far`), and it is gone. Nobody else
+ * `perHex` for every hex they were from it as it was made (Weather `far`), and it is gone. Nobody else
  * claims it, and it does nothing to the other side. Its hexes have to be ground somebody could stand on.
  */
 export interface WeatherRule {
@@ -817,8 +817,8 @@ export const TACTICS: Record<string, Tactic> = {
   north_star: mend(6, { cooldown: 4, scales: [growsWith("damage", "wis"), ...dotScales("northStar.tick", "burning", "wis", "int")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "northStar", rounds: NORTH_STAR.rounds, guide: GUIDING_LIGHT.rounds, tick: EFFECT_TICK.burning }] }),
   star_cluster: spell(4, { shape: "placed", places: STAR_CLUSTER.picks, picks: "foes", lands: "save", cooldown: 3, scales: [growsWith("damage", "wis", "int", true)], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
   great_comet: spell(GREAT_COMET.length, { shape: "line", length: GREAT_COMET.length, foesOnly: true, cooldown: 2, scales: [growsWith("damage", "wis", "int")], effects: [{ kind: "chill" }] }),
-  // A mark on one hex up to 6 off, not beside any ally (`apart`): the first ally onto it is Destined (WEATHER.destiny).
-  destiny: spell(6, { shape: "blast", radius: 0, apart: 1, cooldown: 3, effects: [{ kind: "weather", weather: "destiny" }] }),
+  // A mark on one hex up to 6 off, not beside its user or any ally (`apart`): the first ally onto it is Destined (WEATHER.destiny).
+  destiny: spell(6, { shape: "blast", radius: 0, apart: 1, cooldown: 4, effects: [{ kind: "weather", weather: "destiny" }] }),
   motes_of_light: mend(6, { cost: 1, cooldown: 4, others: true, scales: [growsWith("motes.damage", "wis")], effects: [{ kind: "motes", uses: MOTES.uses, damage: MOTES.damage }] }),
   // Warden
   // Warden class abilities

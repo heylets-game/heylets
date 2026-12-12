@@ -1021,8 +1021,8 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     if (raised && weatherRule(raised).blocks && (sameHex(aim.at, unit.pos) || !standable(state, aim.at) || state.units.some((u) => covers(u, aim.at!)))) return "There is no room for that there.";
     // One claimed by walking onto it (WeatherRule `claim`) goes where somebody could walk.
     if (raised && weatherRule(raised).claim && !standable(state, aim.at)) return "Nobody could get there.";
-    // Not beside an ally (Tactic `apart`): further than that from every one of the user's side but them.
-    if (tactic.apart !== undefined && state.units.some((u) => u.side === unit.side && u.id !== unit.id && !u.down && gapTo(u, aim.at!) <= tactic.apart!)) return "Too near an ally.";
+    // Not beside its user or an ally (Tactic `apart`): further than that from every one of the user's side.
+    if (tactic.apart !== undefined && state.units.some((u) => u.side === unit.side && !u.down && gapTo(u, aim.at!) <= tactic.apart!)) return sameHex(unit.pos, aim.at) || gapTo(unit, aim.at) <= tactic.apart ? "Too near you." : "Too near an ally.";
     return inReach(aim.at);
   }
   if (tactic.shape === "line" || tactic.shape === "cone") return aim.at && !sameHex(aim.at, unit.pos) ? null : "Pick a direction.";
