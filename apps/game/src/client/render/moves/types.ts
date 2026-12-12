@@ -194,6 +194,14 @@ export interface MoveCtx {
   /** Take something put in with `add` out of the scene. */
   remove(obj: THREE.Object3D): void;
 
+  /**
+   * For a move with `laysImage`: true when a real lasting image is being held back for it (a fight), false where none is
+   * laid (the dev toolbox), so the move must close itself off there. `revealImage()` shows the held image this frame: hide
+   * or remove the move's own stand-in in the same frame. It may be called more than once, and happens by itself as the move ends.
+   */
+  imageHeld: boolean;
+  revealImage(): void;
+
   /** Whether the picture on screen shows this unit carrying this condition now. */
   holds(unitId: string, condition: string): boolean;
   /**
@@ -261,6 +269,12 @@ export interface MoveDef {
   lands?: number;
   /** Seconds a "manual" move may take before whatever it left unstruck is struck anyway. Default 3. */
   lasts?: number;
+  /**
+   * The ability leaves a lasting image on the hex aimed at (a weather with an `image`: Siren's Call's siren). In a fight the
+   * image is kept out of sight from the moment the ability is used until the move calls `ctx.revealImage()` (or ends or is cut
+   * short), so the move leads into it rather than drawing over it: she may stay up as the cast's own figure goes. See `imageHeld`.
+   */
+  laysImage?: boolean;
   /** Play it. May return a function that cuts what it started short (the view is left, a new update begins). */
   play(ctx: MoveCtx): void | (() => void);
 }

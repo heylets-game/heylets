@@ -2141,7 +2141,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
           if (how !== "none") shift(victim, how);
         }
         // What shows where they are drawn (a siren), on its middle hex: it goes once none it lured has still to go (weather.ts releaseHeld).
-        if (lure?.image) makeWeather(ctx, lure.image, [middle], user, spec.id);
+        // She faces the ones she sang to: the middle of where they stand (what the cast's picture turns her to).
+        const faces = victims.length ? { q: victims.reduce((a, u) => a + u.pos.q, 0) / victims.length, r: victims.reduce((a, u) => a + u.pos.r, 0) / victims.length } : undefined;
+        if (lure?.image) makeWeather(ctx, lure.image, [middle], user, spec.id, undefined, faces);
       } else if (!n.harms) blast(victims);
       else {
         // A chorus swells with every voice of the user's side caught up in it (the user's own aside).

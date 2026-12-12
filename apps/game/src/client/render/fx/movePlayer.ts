@@ -37,6 +37,8 @@ export interface MoveInput {
   shield?(unitId: string): number;
   /** Whether the picture on screen shows this unit with this condition. */
   holds(unitId: string, condition: string): boolean;
+  /** A lasting image the move leads into is held back (ZoneView holds it as the ability is used): how to show it. Not given: none is laid (the dev toolbox). */
+  revealImage?(): void;
   /** Who is struck when: the playback waits on these (a fresh one if not given). */
   strikes?: Strikes;
 }
@@ -61,6 +63,8 @@ interface Run {
   frames: ((dt: number, age: number) => boolean | void)[];
   objects: THREE.Object3D[];
   stop?: () => void;
+  /** Show the lasting image held back for the move, if any (MoveInput `revealImage`). */
+  reveal?: () => void;
   over: boolean;
 }
 
@@ -124,7 +128,7 @@ export class MovePlayer {
     let run: Run | null = null;
     const start = () => {
       if (run) return;
-      run = { age: 0, timers: [], frames: [], objects: [], over: false };
+      run = { age: 0, timers: [], frames: [], objects: [], over: false, ...(input.revealImage ? { reveal: input.revealImage } : {}) };
       this.runs.add(run);
       const ctx = this.contextFor(run, input, strikes, mark);
       // Struck on the move's own say; anything it leaves is struck at the end, so nothing waits on it for ever.
@@ -138,7 +142,10 @@ export class MovePlayer {
       start,
       cancel: () => {
         if (run) this.finish(run, true);
-        else strikes.strikeAll();
+        else {
+          strikes.strikeAll();
+          input.revealImage?.();
+        }
       },
     };
   }
@@ -147,6 +154,7 @@ export class MovePlayer {
   private finish(run: Run, cut = false) {
     if (!this.runs.delete(run)) return;
     run.over = true;
+    run.reveal?.();
     if (cut) this.guard(() => run.stop?.());
     for (const o of run.objects) this.group.remove(o);
     run.objects = [];
@@ -209,6 +217,8 @@ export class MovePlayer {
         run.objects = run.objects.filter((o) => o !== obj);
       },
       holds: input.holds,
+      imageHeld: !!input.revealImage,
+      revealImage: () => run.reveal?.(),
       told: input.told ?? true,
       onEvent: (fn, until) => {
         const l = { fn, ...(until ? { until } : {}) };

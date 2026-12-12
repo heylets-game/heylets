@@ -18,6 +18,8 @@ import { hexToWorld, tileTop, type WorldRenderer } from "./WorldRenderer";
 /** Where Siren's Call's cast (moves/sirens_call.ts) leaves her: her waist this high above the hex, at this scale. */
 const SIREN_WAIST = 1.9;
 const SIREN_SCALE = 1.2;
+/** Longest a lasting image is kept hidden for a move to hand over to it, seconds. */
+const IMAGE_HOLD = 12;
 
 /**
  * A compass rose, drawn once: an inked ring with a tick for each point, four long points and four short ones between,
@@ -236,7 +238,13 @@ export class TacticsLayer {
   /** Cracked ground (an Earthquake's), trembling until it heaves (see cracked). */
   private quakes: THREE.Group[] = [];
   /** Each siren's image (Siren's Call): the figure, bobbing and swaying, and the rings of her song spreading out (see siren). */
-  private sirens: { body: THREE.Group; fig: SirenFigure; rings: THREE.Mesh[]; phase: number; last: number }[] = [];
+  private sirens: { key: string; body: THREE.Group; fig: SirenFigure; rings: THREE.Mesh[]; phase: number; yaw: number; last: number }[] = [];
+  /**
+   * Lasting images kept out of sight for now, by hex (holdImage): an ability's move that leads into its image shows its own
+   * figure first and hands over (revealImage). The value is the clock a hold was first seen at (-1 until then): one never
+   * revealed (the move was lost) is let go after IMAGE_HOLD seconds, so an image is never hidden for good.
+   */
+  private heldImages = new Map<string, number>();
   /** Each Destiny's mark: a star turning slowly over its hex, bobbing, in a column of pale light (see fated). */
   private fates: THREE.Group[] = [];
   /** Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). */
@@ -673,8 +681,8 @@ export class TacticsLayer {
    * Draw the weather: a pale wash and an outline over its hexes, and rain falling on them or wind
    * streaming across them (snow blown along it, for a Snowstorm), or (a Hurricane) a dark cloud pouring rain over a spinning funnel of wind, or (a Coral Field) branches of coral standing up out of them, or (a Sea Anemone) an anemone on its hex, or (Stone Wall) a wall of stone on them, or (a Depth Charge) a mine on its hex, or (a Smoke Bomb) smoke rolling up off it.
    */
-  setWeather(list: { kind: WeatherKind; hexes: HexPos[] }[]) {
-    const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}`).join("|");
+  setWeather(list: { kind: WeatherKind; hexes: HexPos[]; toward?: HexPos }[]) {
+    const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}${w.toward ? `>${w.toward.q},${w.toward.r}` : ""}`).join("|");
     if (sig === this.skySig) return;
     this.skySig = sig;
     this.clear(this.sky);
@@ -726,7 +734,7 @@ export class TacticsLayer {
         continue;
       }
       if (w.kind === "siren") {
-        this.sky.add(this.siren(w.hexes, color));
+        this.sky.add(this.siren(w.hexes, color, w.toward));
         continue;
       }
       if (w.kind === "destiny") {
@@ -1084,18 +1092,46 @@ export class TacticsLayer {
     return group;
   }
 
+  /** Keep the lasting image on this hex out of sight, whether it is drawn yet or not, until `revealImage` (or IMAGE_HOLD). */
+  holdImage(hex: HexPos) {
+    const key = posKey(hex);
+    this.heldImages.set(key, -1);
+    this.showImage(key, false);
+  }
+
+  /** Show the lasting image held on this hex (a no-op if none is held). */
+  revealImage(hex: HexPos) {
+    this.revealImageKey(posKey(hex));
+  }
+
+  private revealImageKey(key: string) {
+    if (!this.heldImages.delete(key)) return;
+    this.showImage(key, true);
+  }
+
+  private showImage(key: string, on: boolean) {
+    for (const s of this.sirens) {
+      if (s.key !== key) continue;
+      s.body.visible = on;
+      for (const r of s.rings) r.visible = on;
+    }
+  }
+
   /**
    * A siren's image on each hex (Siren's Call): the same sculpted spirit-water figure the cast raises (fx/sirenFigure.ts),
    * standing at the cast's own height and scale so the cast leads straight into her, singing, her tail hanging to the
    * ground. She bobs and sways, and rings of her song spread out from her and fade (tickSky).
    */
-  private siren(hexes: HexPos[], color: string): THREE.Group {
+  private siren(hexes: HexPos[], color: string, toward?: HexPos): THREE.Group {
     const group = new THREE.Group();
     for (const p of hexes) {
       const { x, z } = hexToWorld(p);
       const y = this.top(p);
       const fig = buildSiren();
       const body = fig.group;
+      // Turned to the ones she sang to, as the cast turns her (moves/sirens_call.ts); none of them: the cast's own default.
+      const at = toward ? hexToWorld(toward) : { x, z };
+      const yaw = Math.atan2(at.x - x, at.z - z);
       // As the cast leaves her: waist 1.9 above the ground, scale 1.2, so her tail just reaches it.
       body.position.set(x, y + SIREN_WAIST, z);
       body.scale.setScalar(SIREN_SCALE);
@@ -1112,7 +1148,11 @@ export class TacticsLayer {
         group.add(ring);
         rings.push(ring);
       }
-      this.sirens.push({ body, fig, rings, phase: Math.random() * Math.PI * 2, last: -1 });
+      const key = posKey(p);
+      const held = this.heldImages.has(key);
+      body.visible = !held;
+      for (const r of rings) r.visible = !held;
+      this.sirens.push({ key, body, fig, rings, phase: Math.random() * Math.PI * 2, yaw, last: -1 });
     }
     return group;
   }
@@ -1287,8 +1327,13 @@ export class TacticsLayer {
   private tickSky(clock: number) {
     const m = SKY_M;
     // A siren bobs and sways as she sings; the rings of her song spread out to 3 hexes and fade.
+    for (const [key, since] of this.heldImages) {
+      if (since < 0) this.heldImages.set(key, clock);
+      else if (clock - since > IMAGE_HOLD || clock < since) this.revealImageKey(key);
+    }
     for (const s of this.sirens) {
-      s.body.rotation.y = Math.sin(clock * 0.6 + s.phase) * 0.4;
+      // A small sway about the way she faces, no wider than the cast's own, so the cast hands over to her without a turn.
+      s.body.rotation.y = s.yaw + Math.sin(clock * 0.6 + s.phase) * 0.12;
       s.body.rotation.z = Math.sin(clock * 1.1 + s.phase) * 0.05;
       s.body.position.y = (s.body.userData.y as number) + Math.sin(clock * 1.4 + s.phase) * 0.05;
       // Her figure's own swaying, singing: redrawn about 30 times a second, since she stays up for rounds.

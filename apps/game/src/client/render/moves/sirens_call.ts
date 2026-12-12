@@ -3,7 +3,9 @@
 // two arms with hands, one beckoning, and a fish tail curling to a fanned fin). She sings: slow
 // rings of teal light ripple out across the whole reach, teal notes drift outward on curling paths to every enemy in
 // it at once, and the song washes over them all together (one strikeAll), each with a faint glimmer at the head.
-// Then she sinks back and the pool drains away. About 2.4 s.
+// In a fight she does not sink: the lasting siren (the lure's image, TacticsLayer), held out of sight until now and facing
+// the same way, takes her place the frame she is removed, and the pool drains away. In the dev toolbox, where no image is laid,
+// she sinks back as the pool drains. About 2.4 s.
 import * as THREE from "three";
 import { defineSounds, type SynthKit } from "../../audio/moveSounds";
 import { noteTexture } from "../fx/noteTexture";
@@ -20,6 +22,7 @@ const SINK = 0.4;
 export const move = defineMove({
   gesture: "cast",
   strikes: "manual",
+  laysImage: true,
   lasts: 3.2,
   play(ctx) {
     const at = (ctx.aimedGround ?? ctx.areaCentre).clone();
@@ -94,7 +97,16 @@ export const move = defineMove({
 
     // She sinks back, the pool drains.
     const SINK_AT = RISE + SING;
+    // In a fight she stays: the lasting image takes over from her this frame.
+    const stays = ctx.imageHeld;
+    let handed = false;
     ctx.after(SINK_AT, () => {
+      if (stays) {
+        handed = true;
+        siren.visible = false;
+        ctx.revealImage();
+        return;
+      }
       ctx.sound("sink", at);
       // She dissolves into spray and foam.
       ctx.particles.emit({ shape: { kind: "around", at: () => mid.clone().add(new THREE.Vector3(0, 0.6, 0)), radius: 0.7 }, texture: "droplet", burst: 26, speed: [0.5, 2], direction: new THREE.Vector3(0, 1, 0), spread: 0.9, gravity: 5, lifetime: [0.4, 0.9], size: [0.12, 0.04], color: [PALE, TEAL] });
@@ -109,9 +121,10 @@ export const move = defineMove({
       poolMat.uniforms.uFade!.value = spread * (1 - drain);
       // Rise out of the pool in a swirl, sink back and dissolve.
       const up = Math.min(1, Math.max(0, (age - 0.15) / RISE));
-      const down = Math.min(1, Math.max(0, (age - SINK_AT) / SINK));
+      const down = stays ? 0 : Math.min(1, Math.max(0, (age - SINK_AT) / SINK));
       const h = (up * up * (3 - 2 * up)) * (1 - down * down);
-      siren.visible = h > 0.01;
+      // (Once handed over she is gone from here, however the frame would pose her.)
+      siren.visible = !handed && h > 0.01;
       siren.position.y = at.y - 0.1 - (1 - h) * 2.2 + 2 * h;
       siren.scale.setScalar(1.2 * (0.6 + 0.4 * Math.min(1, h * 1.5)) * (1 + down * 0.15));
       siren.rotation.y = yaw + (1 - up) * 2.6 + Math.sin(age * 1.5) * 0.12;
