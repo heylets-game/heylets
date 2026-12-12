@@ -72,12 +72,14 @@ export function buildSiren(): SirenFigure {
   // The cap of hair: the head again, a little fuller, so no bare scalp shows at the crown or the front.
   const cap = make(9, 8, hairM);
   const capSpine = V(9);
-  const CAP_H = 0.35;
-  const capR = profile([[0, 0.075], [0.2, 0.105], [0.45, 0.13], [0.7, 0.14], [0.87, 0.118], [0.96, 0.07], [1, 0.0]], 0.97);
+  const CAP_H = 0.4;
+  // The locks start this far below the cap's apex, tucked inside its dome, and only come out from under it lower down.
+  const ROOT = 0.1;
+  const capR = profile([[0, 0.08], [0.2, 0.11], [0.45, 0.136], [0.7, 0.148], [0.85, 0.138], [0.93, 0.108], [0.98, 0.06], [1, 0.0]], 0.99);
   // Six broad ribbons all rooted at the crown point, each as wide as its share of the head's girth (so neighbours overlap
   // and the cap never shows between them), hugging the cap's outline and then flaring a little over the shoulders.
   // Every second one sits a hair further out so overlapping edges layer instead of cutting through each other.
-  const hairOut = (d: number) => capR(Math.max(0, 1 - (d + 0.01) / CAP_H))[0] + 0.015 + 0.12 * smooth((d - 0.2) / 0.35);
+  const hairOut = (d: number) => capR(Math.max(0, 1 - (d + ROOT) / CAP_H))[0] - 0.045 + 0.06 * smooth(d / 0.22) + 0.12 * smooth((d - 0.2) / 0.35);
   const hair = Array.from({ length: 6 }, (_, i) => {
     const a = (i / 6) * 2 * Math.PI + 0.5;
     const len = 0.78 + ((i * 37) % 10) / 10 * 0.22;
@@ -175,7 +177,7 @@ export function buildSiren(): SirenFigure {
 
     // Hair: wide locks from the crown that cover the head and fall over shoulders, back and chest, each swaying at its own beat.
     const top = capSpine[8]!;
-    const top0 = top.y - 0.01;
+    const top0 = top.y - ROOT;
     for (const h of hair) {
       const ca = Math.sin(h.a);
       const co = Math.cos(h.a);
@@ -186,7 +188,7 @@ export function buildSiren(): SirenFigure {
         const out = hairOut(d) + (h.i & 1) * 0.02 * smooth(d / 0.15);
         const flow = Math.sin(t * 2.1 - u * 3.2 + h.i * 1.3) * 0.04 * u ** 1.5 + Math.sin(t * 0.9 + h.i) * 0.02 * u * u;
         const sway = Math.cos(t * 1.7 - u * 2.5 + h.i) * 0.022 * u * u;
-        h.sp[j]!.set(top.x + ca * out * 1.05 + flow * co + sway * ca, top0 - 0.02 - d, top.z + co * out * (co > 0 ? 1.15 : 0.95) - 0.01 + flow * -ca * 0.5 + sway * co);
+        h.sp[j]!.set(top.x + ca * out * 1.05 + flow * co + sway * ca, top0 - d, top.z + co * out * (co > 0 ? 1.15 : 0.95) - 0.01 + flow * -ca * 0.5 + sway * co);
       }
       h.l.update(h.sp, h.r, h.ref);
       hairTips[h.i]!.copy(h.sp[8]!);
