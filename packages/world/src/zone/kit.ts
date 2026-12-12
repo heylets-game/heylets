@@ -399,13 +399,13 @@ export const DROWNED_CUTLASS: SummonDef = {
 
 /**
  * The Warlock's sea monster: three hexes of eyes and tentacles, slow, lashing two enemies beside it at once. Its HP is
- * its caller's max HP (Summon Sea Monster's `ofCaller`), not its own `hp`.
+ * a fifth more than its caller's max HP (Summon Sea Monster's `ofCaller`), not its own `hp`.
  */
 export const SEA_MONSTER: SummonDef = {
   name: "Sea Monster",
   hp: 1,
   move: 2,
-  defence: 12,
+  defence: 13,
   stats: { str: 8, int: 3, vit: 9, agi: 4, dex: 4, wis: 5 },
   abilities: ["monster_lash"],
   size: 3,
@@ -895,13 +895,14 @@ export const TACTICS: Record<string, Tactic> = {
     ],
   },
   summon_sea_monster: {
-    cost: 3,
+    cost: 4,
     reach: "spell",
     range: 3,
     shape: "self",
-    cooldown: 4,
-    // The Warlock's Intelligence: its lash grows with it. Its HP is the Warlock's own max HP, whatever their gear.
-    effects: [{ kind: "callAlly", call: "sea_monster", calls: { sea_monster: { passes: ["int"], ofCaller: 1 } } }],
+    cooldown: 5,
+    // The Warlock's Intelligence: its lash grows with it. Its HP is a fifth more than the Warlock's own max HP, whatever
+    // their gear.
+    effects: [{ kind: "callAlly", call: "sea_monster", calls: { sea_monster: { passes: ["int"], ofCaller: 1.2 } } }],
   },
   curse_of_restlessness: spell(5, { cooldown: 3, lands: "sure", effects: [{ kind: "curse", condition: "restless", rounds: RESTLESS.rounds }] }),
   // Saved against for a weak hit; a failed save leaves the target Poisoned and Reeling (content.ts bySave).
