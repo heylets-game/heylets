@@ -307,7 +307,7 @@ const AHEAD_WAIT_MS = 6000;
 /** The shimmer of a blink through Phase Treads, and the hexes only a blink reaches. */
 const PHASE_COLOR = "#b98cff";
 
-const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "spurred", "used", "moved", "jumped", "blinked", "shoved", "reaction", "turn", "round", "fight_start", "fight_end"]);
+const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "vigor", "used", "moved", "jumped", "blinked", "shoved", "reaction", "turn", "round", "fight_start", "fight_end"]);
 
 /**
  * Which events land on several at once, and which is the last of its run. What comes of one thing done
@@ -457,7 +457,7 @@ function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined, carrie
     case "skip": case "choked": return 320;
     // Up off the ground: what it does next waits till it is on its feet.
     case "stood": return 450;
-    case "reeled": case "spurred": return 400;
+    case "reeled": case "vigor": return 400;
     case "laughed": return 500;
     case "surface": return many ? 80 : 240;
     case "up": case "fight_join": case "round": case "alert": return 240;
@@ -1033,7 +1033,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       /** The unit makes its gesture (a cast, or a bow drawn), and `go`, what leaves its hand, runs as the gesture ends: at once with no view to draw it. */
       const cast = (id: string, name: string, x: number, z: number, go: () => void, thrown = false) => (view ? view.cast(id, name, x, z, go, thrown) : go());
       const reacts = ev.t === "used" && ev.id === reacting;
-      const doing = ev.t === "began" || ev.t === "stood" || ev.t === "reeled" || ev.t === "spurred" || ev.t === "moved" || ev.t === "used" || ev.t === "jumped" || ev.t === "blinked";
+      const doing = ev.t === "began" || ev.t === "stood" || ev.t === "reeled" || ev.t === "vigor" || ev.t === "moved" || ev.t === "used" || ev.t === "jumped" || ev.t === "blinked";
       if (doing) reacting = null;
       if (doing && !reacts && next.encounter?.order.includes(ev.id)) {
         // A turn begins with its `began`, before anything its start does (a Healing Aura, the ground). So the pace of
@@ -1994,12 +1994,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (u) u.conditions = u.conditions.filter((c) => c.kind !== "reeling");
         later(() => view?.floatOver(ev.id, `Reeling −${ev.ap} AP`, CONDITION_INFO.reeling.color));
         say(`${name(ev.id)} is Reeling and has ${ev.ap} less AP this turn.`, find(ev.id)?.side === "hero" ? "bad" : "good");
-      } else if (ev.t === "spurred") {
-        // Go for it!: the turn starts with more to spend.
-        const u = find(ev.id);
-        if (u) u.conditions = u.conditions.filter((c) => c.kind !== "spurred");
-        later(() => view?.floatOver(ev.id, `+${ev.ap} AP`, CONDITION_INFO.spurred.color));
-        say(`${name(ev.id)} is Spurred and has ${ev.ap} more AP this turn.`, find(ev.id)?.side === "hero" ? "good" : "bad");
+      } else if (ev.t === "vigor") {
+        // Vigor (Go for it!, Imbue Vigor): the turn starts with more to spend. It stays on until its turns run out.
+        later(() => view?.floatOver(ev.id, `+${ev.ap} AP`, CONDITION_INFO.vigor.color));
+        say(`${name(ev.id)} has Vigor and ${ev.ap} more AP this turn.`, find(ev.id)?.side === "hero" ? "good" : "bad");
       } else if (ev.t === "laughed") {
         // Tomfoolery: every hero who saw it fall laughs, each a stack of Fumbling on it.
         later(() => {

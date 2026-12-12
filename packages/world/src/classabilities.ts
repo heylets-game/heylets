@@ -79,6 +79,8 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "revitalizing_shanty", level: 1 },
     { id: "tomfoolery", level: 1 },
     { id: "go_for_it", level: 1 },
+    { id: "imbue_vigor", level: 1 },
+    { id: "wave_of_mutilation", level: 1 },
   ],
   sage: [
     { id: "falling_star", level: 1 },

@@ -258,8 +258,8 @@ export type Effect =
   | { kind: "steady"; uses: number }
   /** `n` more movement for each AP, now for one mid-turn, else on their next. */
   | { kind: "tailwind"; n: number }
-  /** `ap` more AP as the next turn of the one it is for starts (AP_MAX at most, as ever): Spurred (Go for it!). */
-  | { kind: "spur"; ap: number }
+  /** Vigor on the one it is for: `ap` more AP as each of their next `turns` turns starts (AP_MAX at most, as ever), alongside any Vigor they have (Go for it!, Imbue Vigor). */
+  | { kind: "vigor"; ap: number; turns: number }
   /**
    * Motes of Light: `uses` of them on the one it is for and on its user, in place of any they have left. Each is spent
    * on the first foe an ability of its bearer's damages, `damage` more to that one (engine.ts BLOW_BONUSES).
@@ -318,7 +318,7 @@ export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
   "push", "launch", "pull", "lure", "steal", "inspire", "laugh", "curse", "rouse", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
-  "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "spur", "motes",
+  "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "vigor", "motes",
   "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
   "self", "stride",
 ];

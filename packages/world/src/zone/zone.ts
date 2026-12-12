@@ -906,13 +906,11 @@ function beginTurn(ctx: Ctx, enc: Encounter, unit: Unit): boolean {
   if (has(unit, "slowed") && stride > 0) stride = Math.max(1, Math.floor(stride / 2));
   if (has(unit, "hasted")) stride *= 2;
   // Fresh AP on top of what was saved from its last turn.
-  // Spurred (Go for it!): more on top, within the same most.
-  const spur = unit.conditions.find((c) => c.kind === "spurred");
-  const spurred = spur?.amount ?? 0;
-  if (spur) removeCondition(unit, "spurred");
+  // Vigor (Go for it!, Imbue Vigor): more on top, within the same most. It runs out as the turns of its parts do (countDown).
+  const vigor = unit.conditions.find((c) => c.kind === "vigor")?.amount ?? 0;
   const fresh = (enc.banked?.[unit.id] ?? 0) + (unit.summon && unit.side === "hero" ? SUMMON_AP_TURN : AP_TURN);
-  let ap = Math.min(AP_MAX, fresh + spurred);
-  if (ap > Math.min(AP_MAX, fresh)) ctx.events.push({ t: "spurred", id: unit.id, ap: ap - Math.min(AP_MAX, fresh) });
+  let ap = Math.min(AP_MAX, fresh + vigor);
+  if (ap > Math.min(AP_MAX, fresh)) ctx.events.push({ t: "vigor", id: unit.id, ap: ap - Math.min(AP_MAX, fresh) });
   if (enc.banked) delete enc.banked[unit.id];
   // Getting up off the ground takes an AP.
   if (has(unit, "prone")) {

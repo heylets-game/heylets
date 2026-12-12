@@ -137,7 +137,7 @@ export const FLOURISH: Record<string, "shield" | "sparks" | "goad" | "brand" | "
 };
 
 /** How each blow of sound lands: heavy, ringing like a bell, or out of tune. Plain for any not here. */
-export const SOUND_KIND: Record<string, SoundKind> = { lead_by_example: "heavy", peal: "bell", dissonance: "discord", tomfoolery: "discord" };
+export const SOUND_KIND: Record<string, SoundKind> = { lead_by_example: "heavy", peal: "bell", dissonance: "discord", tomfoolery: "discord", wave_of_mutilation: "heavy" };
 
 const ABILITY_FX: Record<string, Fx> = {
   falling_star: fx("meteor", "#ffcf5a"),
@@ -227,6 +227,8 @@ const ABILITY_FX: Record<string, Fx> = {
   revitalizing_shanty: fx("song", "#7dff9a"),
   tomfoolery: fx("sound", "#e879f9"),
   go_for_it: sung("#ffcf5a"),
+  imbue_vigor: sung("#ffcf5a"),
+  wave_of_mutilation: fx("sound", "#a78bfa"),
   endure: fx("bless", "#fbbf24"),
   overwhelm: fx("charge", "#ff9a4a"),
   lead_the_charge: fx("melee", "#fbbf24"),

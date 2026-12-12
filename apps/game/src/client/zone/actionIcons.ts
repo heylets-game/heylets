@@ -104,6 +104,8 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   revitalizing_shanty: icon("shanty-revive", "#7dff9a"),
   tomfoolery: icon("tomfoolery", "#e879f9"),
   go_for_it: icon("go-for-it", "#ffcf5a"),
+  imbue_vigor: icon("imbue-vigor", "#ffcf5a"),
+  wave_of_mutilation: icon("wave-of-mutilation", "#a78bfa"),
   dissonance: icon("note", "#a78bfa"),
   encore: icon("second-wind", "#7dff9a"),
   blasting_tone: icon("blasting-tone", "#ff6b6b"),

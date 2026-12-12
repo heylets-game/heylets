@@ -5229,14 +5229,15 @@ describe("the Bard's shanties", () => {
     state = must(state, { type: "use", by: "ann", unit: "ann", ability: "go_for_it", target: "bo" });
     expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - ACTION_AP);
     expect(unit(state, "ann").cooldowns.go_for_it).toBe(1);
-    expect(unit(state, "bo").conditions.find((c) => c.kind === "spurred")?.amount).toBe(2);
+    expect(unit(state, "bo").conditions.find((c) => c.kind === "vigor")?.amount).toBe(2);
     // Bo spends all of this turn's, so nothing is saved for the next.
     state.encounter!.budgets.bo.ap = 0;
     const events: ZoneEvent[] = [];
     state = nextTurn(state, events);
     expect(state.encounter!.budgets.bo.ap).toBe(Math.min(AP_MAX, AP_TURN + 2));
-    expect(has(state, "bo", "spurred")).toBe(false);
-    expect(events.some((e) => e.t === "spurred" && e.id === "bo")).toBe(true);
+    // Vigor 2 for 1 turn: it lasts out the turn it gives its AP to.
+    expect(has(state, "bo", "vigor")).toBe(true);
+    expect(events.some((e) => e.t === "vigor" && e.id === "bo")).toBe(true);
   });
 
   it("Join the Song is for a fight", () => {

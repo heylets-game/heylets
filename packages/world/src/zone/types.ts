@@ -28,7 +28,7 @@ export type Side = "hero" | "enemy";
  * what the Rogue's tricks leave: Unseen (Sneak), and something smuggled into the pack for a few turns (Contraband: Smuggled);
  * the Druid's: regeneration each turn (Aqueous Regeneration), and a shell of coral (Coral Armor);
  * the Bard's: a shanty sung (song.ts), Inspired (from joining one, or Lead by Example: the next roll to hit has advantage),
- * and Spurred (Go for it!: AP more as its next turn starts, `amount` of them);
+ * and Vigor (Go for it!, Imbue Vigor: AP more as each of its turns starts, `amount` of them, from its `parts`);
  * and the Sage's (stars.ts): Guiding Light on an enemy (whoever attacks it has advantage), North Star on an ally (their blows
  * set what they hit Burning), and a course charted (on the Sage: the mark their allies move faster toward);
  * and the Warden's: Taunted, on an enemy (it attacks no one but the Warden who taunted it);
@@ -41,7 +41,7 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 /** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
 export type Smuggled = `smuggled_${Throwable}`;
 
-export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "spurred" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | "obscured" | FormKind;
+export type Condition = EffectKind | "poisoned" | "wet" | "beacon" | "healing_aura" | "might" | "mighty" | "bolstered" | "unseen" | Smuggled | "regenerating" | "rejuvenating" | "rallied" | "coral_armor" | ShantyKind | "inspired" | "guiding_light" | "north_star" | "charted" | "taunted" | "drowning" | "drowning_curse" | "black_spot" | "restless" | "lured" | "red_sky" | "tailwind" | "vigor" | "motes" | "lucky" | "frenzied" | FieldKind | "fettered" | "heartwood" | "coral_ward" | "resolute" | "obscured" | FormKind;
 
 /** A form a unit can be changed into for a while (kit.ts FORMS): a condition on it, by the form's name. */
 export type FormKind = "water_elemental";
@@ -49,16 +49,29 @@ export type FormKind = "water_elemental";
 /** The shanties a Bard sings (song.ts): a condition on the Bard, reaching everyone of theirs nearby. */
 export type ShantyKind = "lively_shanty" | "dour_shanty" | "windgod_shanty" | "revitalizing_shanty";
 
+/** One part of a condition given in parts (UnitCondition `parts`): its number, and the bearer's turns it has left. */
+export interface ConditionPart {
+  amount: number;
+  rounds: number;
+  /** Given during the bearer's own turn: the end of that turn does not count against it. */
+  fresh?: boolean;
+}
+
 export interface UnitCondition {
   kind: Condition;
   /** Turns of the bearer's own it has left. */
   rounds: number;
   /** Put on during the bearer's own turn: the end of that turn does not count against it. */
   fresh?: boolean;
-  /** Bolstered: the points of shield left, spent before HP. Bleeding, Burning: its stacks (none said is one), each hurting for the full tick. Drowning: its stacks. Tailwind: the movement it adds. Spurred: the AP it adds. Slowing Field: how many hexes it reaches. Fettered: how far from its spot it may go. */
+  /** Bolstered: the points of shield left, spent before HP. Bleeding, Burning: its stacks (none said is one), each hurting for the full tick. Drowning: its stacks. Tailwind: the movement it adds. Vigor: the AP it adds (its parts' together). Slowing Field: how many hexes it reaches. Fettered: how far from its spot it may go. */
   amount?: number;
   /** Bleeding, Burning: each stack of it (`rounds` is the longest any has left, `amount` how many there are). */
   stacks?: DotStack[];
+  /**
+   * A condition given in parts, each with its own number and turns (Vigor: Go for it!'s 2 for a turn, Imbue Vigor's 1
+   * for 3): `amount` is theirs added together and `rounds` the longest any has left (engine.ts addPart, countDown).
+   */
+  parts?: ConditionPart[];
   /** A course charted (Chart a Course): the hex marked. Fettered: the hex it is chained to. Lured: the hex it is drawn to. */
   at?: HexPos;
   /** Fettered: how the hold is drawn (a `tether` effect look; a chain when not said). Who holds them is `by`. */
@@ -846,8 +859,8 @@ export type ZoneEvent =
   | { t: "reeled"; id: string; ap: number }
   /** Heroes (`by`) laugh at one an ability brought down (`at`): a `laugh` effect (Tomfoolery). */
   | { t: "laughed"; at: string; by: string[] }
-  /** One Spurred starts its turn with `ap` more (Go for it!). */
-  | { t: "spurred"; id: string; ap: number }
+  /** One with Vigor starts its turn with `ap` more (Go for it!, Imbue Vigor). */
+  | { t: "vigor"; id: string; ap: number }
   /** Drowning: it failed to hold its breath, and loses 2 of its AP this turn. */
   | { t: "choked"; id: string }
   | { t: "down"; id: string }

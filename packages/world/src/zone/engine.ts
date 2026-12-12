@@ -33,7 +33,7 @@ const blowBase = (blow: Blow): number =>
   0;
 import { songDefence, songHit, windward } from "./song";
 import type { ApSpent, TurnBegun } from "./metrics";
-import type { Budget, Condition, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneOwed, ZoneState } from "./types";
+import type { Budget, Condition, ConditionPart, DotStack, Landed, LandedBy, Roll, RollMod, Rolled, StackSource, Throwable, Unit, UnitCondition, ZoneEffect, ZoneEvent, ZoneOwed, ZoneState } from "./types";
 
 /** This unit's budget, if it is in the middle of its turn in a fight: acting now and not done. */
 export function liveBudget(state: ZoneState, unit: Unit): Budget | undefined {
@@ -131,6 +131,31 @@ export function addCondition(ctx: Ctx, unit: Unit, kind: Condition, rounds: numb
   if (at) now.at = { q: at.q, r: at.r };
   const shown = told?.mods?.filter((m) => m.n !== 0) ?? [];
   ctx.events.push({ t: "condition", target: unit.id, kind, rounds, ...(now.amount !== undefined ? { amount: now.amount } : {}), ...(now.at ? { at: now.at } : {}), ...(shown.length > 0 ? { mods: shown } : {}), ...(told?.added ? { added: told.added } : {}), ...(told?.from ? { from: told.from } : {}) });
+}
+
+/**
+ * Give a condition made of parts (UnitCondition `parts`: Vigor) one more part, `amount` for `rounds` of the bearer's
+ * turns, alongside any it has: its number is theirs added up, its turns the longest any has.
+ */
+export function addPart(ctx: Ctx, unit: Unit, kind: Condition, rounds: number, amount: number): void {
+  if (unit.down || rounds <= 0 || amount <= 0) return;
+  const enc = ctx.state.encounter;
+  const mine = !!enc && enc.acting.includes(unit.id) && !enc.done.includes(unit.id);
+  let c = unit.conditions.find((x) => x.kind === kind);
+  if (!c) {
+    c = { kind, rounds };
+    unit.conditions.push(c);
+  }
+  setParts(c, [...(c.parts ?? []), mine ? { amount, rounds, fresh: true } : { amount, rounds }]);
+  ctx.events.push({ t: "condition", target: unit.id, kind, rounds: c.rounds, amount: c.amount });
+}
+
+/** Put these parts on a condition made of them, its `amount` and `rounds` told from them. */
+function setParts(c: UnitCondition, parts: ConditionPart[]): void {
+  c.parts = parts;
+  c.amount = parts.reduce((n, p) => n + p.amount, 0);
+  c.rounds = Math.max(0, ...parts.map((p) => p.rounds));
+  delete c.fresh;
 }
 
 /** Put these stacks on a Bleeding or Burning, its `amount` and `rounds` told from them. */
@@ -231,6 +256,11 @@ export function countDown(unit: Unit): void {
     if (UNTIMED.has(c.kind) || c.until || c.kept) continue;
     if (isStacking(c.kind)) {
       setStacks(c, dotStacks(c).map(({ fresh, ...s }) => (fresh ? s : { ...s, rounds: s.rounds - 1 })).filter((s) => s.rounds > 0));
+      continue;
+    }
+    // Each part of one given in parts runs out on its own.
+    if (c.parts) {
+      setParts(c, c.parts.map(({ fresh, ...p }) => (fresh ? p : { ...p, rounds: p.rounds - 1 })).filter((p) => p.rounds > 0));
       continue;
     }
     if (c.fresh) c.fresh = false;

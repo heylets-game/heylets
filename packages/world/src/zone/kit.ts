@@ -300,8 +300,10 @@ export const SHANTY = {
 /** Tomfoolery: how near the one it knocks flat each hero who laughs at them must be, in hexes, and in sight of them. */
 export const TOMFOOLERY = { range: 2 };
 
-/** Go for it!: how far off the ally may be, and the AP more their next turn starts with (AP_MAX at most, as ever). */
-export const GO_FOR_IT = { range: 6, ap: 2 };
+/** Go for it!: how far off the ally may be, and the Vigor it gives: AP more for each of so many of their turns (AP_MAX at most, as ever). */
+export const GO_FOR_IT = { range: 6, ap: 2, turns: 1 };
+/** Imbue Vigor: how far off the ally may be, and the Vigor it gives. */
+export const IMBUE_VIGOR = { range: 5, ap: 1, turns: 3 };
 
 /** Hornpipe: who it reaches round the Bard, how long a Rally waits to be used, and what it adds to the blow that uses it. */
 /**
@@ -774,7 +776,10 @@ export const TACTICS: Record<string, Tactic> = {
   lead_by_example: spell(5, { cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "inspire" }] }),
   // Saved against, a failed save knocking them Prone (its AbilityDef `saveOr`): then every hero near enough to see it laughs.
   tomfoolery: spell(5, { lands: "save", cooldown: 3, scales: [growsWith("damage", "agi", "int")], effects: [{ kind: "laugh", when: "prone", range: TOMFOOLERY.range, uses: "fumbling" }] }),
-  go_for_it: mend(GO_FOR_IT.range, { others: true, cooldown: 1, effects: [{ kind: "spur", ap: GO_FOR_IT.ap }] }),
+  go_for_it: mend(GO_FOR_IT.range, { others: true, cooldown: 1, effects: [{ kind: "vigor", ap: GO_FOR_IT.ap, turns: GO_FOR_IT.turns }] }),
+  imbue_vigor: mend(IMBUE_VIGOR.range, { others: true, cooldown: 4, effects: [{ kind: "vigor", ap: IMBUE_VIGOR.ap, turns: IMBUE_VIGOR.turns }] }),
+  // A band of sound 3 wide and 5 long (an arc 5 rows deep, a sweep): each foe in it saves, and one that fails is Weakened for a turn.
+  wave_of_mutilation: { cost: 3, reach: "spell", range: 1, shape: "arc", length: 5, cooldown: 3, scales: [growsWith("damage", "agi")] },
   // Sage
   moonlight: spell(7, { shape: "blast", cluster: 3, foesOnly: true, scales: [growsWith("damage", "wis")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
   focus_light: spell(5, {
@@ -940,7 +945,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   dour_shanty: { name: "Dour Shanty", blurb: `Singing: allies within reach get +${SHANTY.dour.defence} Defence. Each who joins widens it a hex and adds +${SHANTY.dour.perJoin} Defence until the Bard's next turn.`, color: "#6f8fff" },
   windgod_shanty: { name: "Wind-god's Shanty", blurb: `Singing: allies within reach move ${SHANTY.windgod.move} further for each AP of movement and cannot be Slowed. Each who joins widens it a hex and adds ${SHANTY.windgod.perJoin} more for each AP until the Bard's next turn.`, color: "#3fe0c5" },
   revitalizing_shanty: { name: "Revitalizing Shanty", blurb: `Singing: allies within reach regenerate ${SHANTY.revitalizing.heal} at the start of each of their turns. Each who joins widens it a hex, heals at once, and adds ${SHANTY.revitalizing.perJoin} to the regeneration until the Bard's next turn.`, color: "#7dff9a" },
-  spurred: { name: "Spurred", blurb: `Its next turn starts with ${GO_FOR_IT.ap} AP more (${AP_MAX} at most).`, color: "#ffcf5a" },
+  vigor: { name: "Vigor", blurb: `Each of its turns, while it lasts, starts with that many AP more (${AP_MAX} at most).`, color: "#ffcf5a" },
   // Its stacks are the inspired rolls left: they do not run down with the turns, only with the rolls.
   inspired: { name: "Inspired", blurb: "Each of its next rolls to hit, one for each stack, has advantage. Gone when the fight ends.", color: "#ffe08a" },
   // Its stacks are the lucky rolls left: they do not run down with the turns, only with the rolls.
@@ -1037,7 +1042,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   revitalizing_shanty: (c) =>
     `Singing, to every ally within ${plural(SHANTY.radius + (c.joined?.length ?? 0), "hex", "hexes")}: each regenerates ${rangeText(rangeFor((c.carried?.heal ?? SHANTY.revitalizing.heal) + (c.surge ?? 0) * SHANTY.revitalizing.perJoin))} at the start of each of their turns. Each who joins widens it a hex, heals ${rangeText(rangeFor(c.carried?.join ?? SHANTY.revitalizing.join))} at once, and adds ${SHANTY.revitalizing.perJoin} to the regeneration until the Bard's next turn.`,
   motes: (c) => `${nextOf(c.amount ?? c.rounds, "ability", "abilities")} to hurt an enemy does ${c.carried?.damage ?? MOTES.damage} more damage to the first it hurts. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
-  spurred: (c) => `Its next turn starts with ${c.amount ?? GO_FOR_IT.ap} AP more (${AP_MAX} at most).`,
+  vigor: (c) => `${c.rounds > 1 ? `Each of its next ${c.rounds} turns starts` : "Its next turn starts"} with ${c.amount ?? 1} AP more (${AP_MAX} at most).`,
 };
 
 /** What a condition on a unit does, in full, with its own numbers (CONDITION_DETAIL), or what CONDITION_INFO says of its kind. */

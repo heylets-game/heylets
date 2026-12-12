@@ -9,7 +9,7 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
@@ -1776,7 +1776,7 @@ function forOne(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Unit, 
 const SELF_STEPS = [
   "field", "summon", "hull", "dive", "quake", "callAlly", "chart", "newMoon", "blink", "swap", "beside",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "leave",
-  "aura", "steady", "tailwind", "spur", "motes", "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
+  "aura", "steady", "tailwind", "vigor", "motes", "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
 ] as const satisfies readonly (Effect["kind"] | "leave")[];
 
 /** One of forOne's steps. */
@@ -1910,12 +1910,8 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       return;
     // Go for it!: more AP as their next turn starts. An ally done with their turn in this same phase has it ended again
     // as the phase does: it must outlast that (as a Tailwind's).
-    case "spur": {
-      addCondition(ctx, who, "spurred", 1, e.ap);
-      const spur = who.conditions.find((c) => c.kind === "spurred");
-      if (spur && state.encounter?.acting.includes(who.id)) spur.fresh = true;
-      return;
-    }
+    case "vigor":
+      return addPart(ctx, who, "vigor", e.turns, e.ap);
     // Motes of Light: on the one it is for and on its user, a fresh set each, in place of what they had left.
     case "motes":
       for (const u of new Set([who, user])) {

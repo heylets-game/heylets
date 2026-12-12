@@ -648,6 +648,29 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(9, 7, 11, 9, p.shade);
     p.r(0, 13, 16, 1, p.shade);
   },
+  /** Imbue Vigor: a hand held out, a glow welling up from it in rising sparks. */
+  "act-imbue-vigor": (p) => {
+    // The hand, palm up.
+    p.r(3, 12, 9, 2, C.wood);
+    p.r(2, 11, 2, 2, C.wood);
+    p.r(11, 10, 2, 3, C.wood);
+    p.r(4, 14, 7, 1, p.shade);
+    // The glow over it, and sparks rising.
+    spans(p, p.accent, [[9, 5, 5], [10, 4, 7], [8, 6, 3]]);
+    p.r(6, 9, 3, 1, C.shine);
+    for (const [x, y] of [[4, 5], [7, 3], [10, 5], [6, 1], [9, 2]] as const) p.r(x, y, 1, 2, p.accent);
+    p.r(7, 6, 1, 1, C.shine);
+  },
+  /** Wave of Mutilation: a mouth of sound throwing out a wide, ragged band of jagged waves. */
+  "act-wave-of-mutilation": (p) => {
+    // Its source on the left, and three rows of jagged waves widening out to the right.
+    p.r(1, 6, 2, 4, p.shade);
+    p.r(3, 5, 1, 6, p.accent);
+    for (const [x, h] of [[6, 8], [10, 10], [14, 12]] as const) {
+      const top = 8 - h / 2;
+      for (let y = 0; y < h; y++) p.r(x + (y % 2), top + y, 1, 1, y % 3 === 0 ? C.shine : p.accent);
+    }
+  },
   /** Lighthouse Beam: a lighthouse, its lamp lit, throwing a widening beam out to one side. */
   "act-lighthouse-beam": (p) => {
     // The tower, striped, on a rock.
