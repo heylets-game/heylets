@@ -2779,7 +2779,7 @@ export class WorldRenderer {
     if (!unit) return null;
     const spec = unit.figure.anchors;
     const into = out && out.spots.length === spec.spots.length ? out : makeWorldAnchors(spec);
-    return placeAnchors(into, spec, unit.feet, unit.root.rotation.y, unit.size, unit.lying ? LYING : 1);
+    return placeAnchors(into, spec, unit.feet, unit.root.rotation.y, unit.size, unit.lying ? LYING : 1, unit.lying ? 0 : unit.figure.anchorDrop());
   }
 
   /** A unit's figure's anchors in its own space (what `makeWorldAnchors` is made from), or null if it is not on the map. */

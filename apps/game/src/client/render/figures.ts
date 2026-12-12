@@ -2775,6 +2775,11 @@ interface Rig {
   /** Where effects attach on it (fx/anchors.ts); set by rigFor from the kind's entry in CREATURE_ANCHORS (the person's if none). */
   anchors?: AnchorSpec;
   animate(a: Anim): void;
+  /**
+   * How far down it stands from the pose its anchors are drawn for, in the figure's own units, now: a flier come down to
+   * land (the anchors' core, head, spots and height follow it down). Absent: it stays where the anchors say.
+   */
+  dropped?: () => number;
   /** Never touches the ground (a ghost, a bat) or is all one wet thing (a slime): no mud on it. */
   clean?: boolean;
   /** A person's fists, right then left: where they hold things, and take hold of oars. */
@@ -11297,8 +11302,15 @@ function bat(top: THREE.Group): Rig {
  * glides along as it moves; to peck it rises, then dives beak first and climbs away with its wings flared; struck, it
  * tumbles in a burst of loose feathers; down, it lies on the ground with its wings splayed. Wings and feathers are
  * posed by birdKit.ts.
+ *
+ * It only flies when it has cause to: on the move (Anim.swing), pecking or struck (Anim.strike, Anim.act). Otherwise
+ * it stands on the ground on its legs with its wings folded, its head bobbing and turning and a wing ruffled now and
+ * then; it takes off and lands again in a blend (`air`, 0 landed to 1 flying). Rig.dropped tells the effect anchors
+ * how far down it has come.
  */
 function seagull(top: THREE.Group): Rig {
+  /** How far the body sinks from its hover to stand on its feet (their soles hang 3.2 below the body's middle). */
+  const STAND = 5.8;
   const parts: Part[] = [];
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
   const white = "#f6f4ec";
@@ -11360,7 +11372,7 @@ function seagull(top: THREE.Group): Rig {
   const puff = { joints: loose, life: 1 };
   hidePuff(puff);
   // What it keeps from one frame to the next: when its last peck and its last hurt began, its speed of flight.
-  const was = { strike: 0, peckAt: -9, hurtN: -1, hurtAt: -9, t: 0, move: 0 };
+  const was = { strike: 0, peckAt: -9, hurtN: -1, hurtAt: -9, t: 0, move: 0, air: 0 };
   const animate = (a: Anim) => {
     const dt = Math.max(0, Math.min(0.1, a.t - was.t));
     was.t = a.t;
@@ -11387,6 +11399,11 @@ function seagull(top: THREE.Group): Rig {
       legs.forEach((l, i) => l.joint.rotation.set(1 - i * 0.4, 0, (i ? 1 : -1) * 0.3));
       return;
     }
+    // In the air for as long as it is moving, pecking, struck or doing anything else; on the ground otherwise.
+    const peckAge = a.t - was.peckAt;
+    const busy = move > 0.1 || a.strike > 0.05 || !!a.act || (peckAge >= 0 && peckAge < 1) || (hurt >= 0 && hurt < 0.9);
+    was.air += ((busy ? 1 : 0) - was.air) * Math.min(1, dt * (busy ? 7 : 3.5));
+    const air = was.air * was.air * (3 - 2 * was.air);
     // Idle: a hover with beats between glides, a bob on the air; moving, a fast flap and glide.
     const glide = move > 0.1 ? (Math.sin(a.t * 3) > 0.5 ? 0.85 : 0) : Math.sin(a.t * 0.9) > 0.35 ? 0.9 : 0;
     const rate = 9 + move * 7;
@@ -11422,16 +11439,29 @@ function seagull(top: THREE.Group): Rig {
       flapDepth = 0.9;
       hold = 0.5;
     }
-    top.rotation.set(pitch, 0, roll);
-    top.position.set(0, bob + lift, ahead);
+    // On the ground: upright, a little breath, its head forward and back and turned about; a wing now and then ruffled.
+    const stand = 1 - air;
+    const ruffle = Math.max(0, Math.sin(a.t * 0.55) * 2 - 1.4) * Math.sin(a.t * 38);
+    const groundPeck = Math.max(0, Math.sin(a.t * 0.7 + 2) * 3 - 2) ;
+    top.rotation.set(pitch * air - 0.1 * stand, 0, roll * air);
+    top.position.set(0, (bob + lift) * air - STAND * stand + Math.sin(a.t * 1.6) * 0.06 * stand, ahead * air);
     beatWings(wings, { t: a.t, rate: hurt >= 0 && hurt < 0.6 ? 20 : peck >= 0 && peck < 0.8 ? 14 : rate, depth: flapDepth, hold: hold + (glide ? 0.05 : 0), glide: hurt >= 0 && hurt < 0.6 ? 0 : glide, whip: 0.7, sweep, fold: sweep * 0.8 });
     // The head cocks first one way and then the other, quick and a little too sure of itself; low and still when it dives.
     const cock = Math.sin(a.t * 1.7) * 0.55 + Math.sin(a.t * 4.1) * 0.08;
-    head.joint.rotation.set(neck - pitch * 0.5, Math.sin(a.t * 0.9 + 1) * 0.35 * (1 - move), cock * (1 - Math.abs(neck)) * 0.6);
-    tail.joint.rotation.set(-pitch * 0.4 + Math.sin(a.t * rate * 0.5) * 0.08, Math.sin(a.t * 1.3) * 0.1, 0);
-    legs.forEach((l, i) => l.joint.rotation.set(0.15 + move * 0.9 + Math.abs(neck) * 0.7 + Math.sin(a.t * 2 + i) * 0.05, 0, 0));
+    head.joint.rotation.set(neck * air - pitch * 0.5 * air + stand * (0.1 + groundPeck * 0.5), Math.sin(a.t * 0.9 + 1) * 0.35 * (1 - move * air) + Math.sin(a.t * 0.37) * 0.4 * stand, cock * (1 - Math.abs(neck)) * 0.6);
+    tail.joint.rotation.set(-pitch * 0.4 * air + 0.1 * stand + Math.sin(a.t * rate * 0.5) * 0.08 * air, Math.sin(a.t * 1.3) * 0.1, 0);
+    legs.forEach((l, i) => l.joint.rotation.set((0.15 + move * 0.9 + Math.abs(neck) * 0.7 + Math.sin(a.t * 2 + i) * 0.05) * air + 0.1 * stand, 0, 0));
+    // Wings folded back along the flanks (the arm swept back, the hand folded on it), and blended with the beat on the way.
+    if (stand > 0.001) {
+      wings.forEach((w) => {
+        const r = w.arm.joint.rotation;
+        const h = w.hand.joint.rotation;
+        r.set(r.x * air, r.y * air + w.side * 1.3 * stand, r.z * air - w.side * (0.12 - ruffle * 0.25) * stand);
+        h.set(h.x * air, h.y * air + w.side * 0.7 * stand, h.z * air + w.side * ruffle * 0.3 * stand);
+      });
+    }
   };
-  return { parts, animate, clean: true, hurts: true };
+  return { parts, animate, clean: true, hurts: true, dropped: () => STAND * (1 - (was.air * was.air * (3 - 2 * was.air))) };
 }
 
 /** A cave slime: a green blob with a shine on it, two dark eyes, and a drip. Dead, it melts into a puddle (MELT). */
@@ -13564,6 +13594,8 @@ export interface Figure {
   readonly root: THREE.Group;
   /** Where effects attach on it, in its own space (fx/anchors.ts): what a condition's look or a move's flash goes by. */
   readonly anchors: AnchorSpec;
+  /** How far down it stands from the pose `anchors` are for, in the 22-unit frame's units, now (a flier landed); 0 for most. */
+  anchorDrop(): number;
   /** How tall the 22-unit frame is in world units: what a sprite's height used to be. */
   setSize(size: number): void;
   update(pose: FigurePose): void;
@@ -13989,6 +14021,7 @@ export function makeFigure(kind: string, look: Look, outfit?: Outfit, opts: Figu
   return {
     root,
     anchors: rig.anchors ?? anchorsForKind(""),
+    anchorDrop: () => rig.dropped?.() ?? 0,
     setSize: (size) => scaler.scale.setScalar(size / FRAME),
     update,
     head: () => rig.head ?? null,
