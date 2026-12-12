@@ -163,6 +163,8 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   summon_sea_monster: icon("sea-monster", "#c3ff5c"),
   curse_of_restlessness: icon("restless", "#9b7ad8"),
   sirens_call: icon("siren", "#7fd6e8"),
+  mano_wars_sting: icon("mano-war", "#c084fc"),
+  dashed_upon_the_rocks: icon("dashed-rocks", "#7dd3fc"),
   // The sunken sailors' own
   sailor_pistol: icon("pistol", "#ffd23f"),
   sailor_scimitar: icon("slash", "#9fb59a"),

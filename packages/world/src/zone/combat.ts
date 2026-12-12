@@ -20,7 +20,7 @@ import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
-import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type MovedBy, type Reach, type SideOf } from "./spec";
+import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type HardKnock, type MovedBy, type Reach, type SideOf } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
@@ -338,6 +338,8 @@ export interface Force {
   readonly by: string;
   /** What they moved it with, for the harm of a knock or a fall (forceDamage). */
   readonly stat?: MovedBy;
+  /** A knock on the way is harder (a push `knock`: Dashed Upon the Rocks). */
+  readonly knock?: HardKnock;
   /** `target` has been put on `to`, the next hex of the way. */
   step(to: HexPos): void;
   /** Tell the hexes gone so far, as one event. */
@@ -349,7 +351,7 @@ export interface Force {
 }
 
 /** Start a forced movement (Force). `pulled`: hauled toward `by` on a line, not struck back (told so, and drawn on its feet). */
-export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boolean; flung?: boolean; stat?: MovedBy } = {}): Force {
+export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boolean; flung?: boolean; stat?: MovedBy; knock?: HardKnock } = {}): Force {
   let from = target.pos;
   let way: HexPos[] = [];
   let moved = false;
@@ -361,7 +363,7 @@ export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boole
     way = [];
   };
   return {
-    target, by, stat: opts.stat, flush,
+    target, by, stat: opts.stat, ...(opts.knock ? { knock: opts.knock } : {}), flush,
     step(to) {
       way.push(to);
       moved = true;
@@ -536,9 +538,11 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: St
   if (went === "blocked") {
     f.tell(() => {
       ctx.events.push({ t: "shoved", id: by, target: target.id, from: target.pos, to: null });
-      const rolled = rollShown(ctx.rng, rangeFor(forceDamage(ctx.state, KNOCK_DAMAGE, by, stat)));
+      const hard = f.knock;
+      const rolled = rollShown(ctx.rng, rangeFor(forceDamage(ctx.state, KNOCK_DAMAGE * (1 + (hard?.pct ?? 0) / 100), by, stat)));
       damage(ctx, target, rolled.total, { actor: by, what: "shove", dice: rolled });
       addCondition(ctx, target, "prone", 1);
+      if (hard?.leaves && !target.down) inflict(ctx, target, hard.leaves, unitById(ctx.state, by));
     });
   } else if ((went === "moved" || went === "fell") && !target.down) {
     f.tell(() => arrive(ctx, target, was));
@@ -551,10 +555,16 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: St
  * Knock `target` back up to `hexes`, a hex at a time, straight away from `by` (from the hex of it nearest them, if it is
  * a big one): it stops at the first that does not simply move it. Against a wall it is one knock, not one for every hex
  * still to go; over an edge it falls and that is the end of it. However far it goes, it is one forced movement (Force).
+ * `along`: a way picked for it (one of the six: a push `aimed`), in place of straight away from `by`. `knock`: a knock
+ * on the way is harder (a push `knock`).
  */
-export function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey): void {
-  const f = force(ctx, target, by.id, { stat });
-  for (let k = 0; k < hexes && !target.down; k++) if (push(ctx, nearOf(by, target.pos), target, by.id, stat, f) !== "moved") break;
+export function knockBack(ctx: Ctx, by: Unit, target: Unit, hexes: number, stat?: StatKey, opts: { along?: HexPos; knock?: HardKnock } = {}): void {
+  const f = force(ctx, target, by.id, { stat, ...(opts.knock ? { knock: opts.knock } : {}) });
+  const along = opts.along;
+  for (let k = 0; k < hexes && !target.down; k++) {
+    const from = along ? { q: target.pos.q - along.q, r: target.pos.r - along.r } : nearOf(by, target.pos);
+    if (push(ctx, from, target, by.id, stat, f) !== "moved") break;
+  }
   f.end();
 }
 
@@ -2082,7 +2092,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       const shift = (victim: Unit, how: Landed) => {
         if (victim.down) return;
         const by = how === "weak" ? push?.onSave : !gotThrough(how) ? undefined : how === "crit" ? (push?.critFail ?? push?.hexes) : push?.hexes;
-        if (push && by) knockBack(ctx, user, victim, by, push.stat);
+        if (push && by) knockBack(ctx, user, victim, by, push.stat, gotThrough(how) && push.knock ? { knock: push.knock } : {});
         if (drag && gotThrough(how) && !victim.down) pull(ctx, user, victim, drag.hexes, drag.stat);
         // Siren's Call: whoever fails is Lured to its middle, to walk there as their next turn starts (ai.ts luredStep).
         if (lure && gotThrough(how) && !victim.down) {
@@ -2279,15 +2289,15 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   } else landed = blowAt(ctx, user, spec, n, target, reach.melee);
   // Knocked back (unless it saves: Peal), dragged in, robbed, cursed.
   const push = effectOf(spec, "push");
-  let shoved = landed && !!push && !target.down;
-  // How far: a save failed with a natural 1 drives them `critFail` (Gush).
-  let shove = push?.hexes ?? 0;
-  if (shoved && push!.save) {
-    const kept = saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { by: user.id });
-    shoved = !kept.ok;
-    if (landing(kept) === "crit") shove = push!.critFail ?? shove;
+  if (landed && push && !target.down) {
+    // How far: `hexes`, or by how they saved, if they save: `onSave` on a save kept (none on a natural 20), `critFail`
+    // on a natural 1 (Gush, Dashed Upon the Rocks).
+    const how: Landed = push.save ? landing(saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { by: user.id })) : "full";
+    const shove = how === "weak" ? (push.onSave ?? 0) : how === "crit" ? (push.critFail ?? push.hexes) : how === "full" ? push.hexes : 0;
+    // Aimed: the way the user picked, from the target toward the hex aimed at.
+    const along = push.aimed && at && !sameHex(at, target.pos) ? directionToward(target.pos, at) : undefined;
+    if (shove > 0) knockBack(ctx, user, target, shove, push.stat, { ...(along ? { along } : {}), ...(gotThrough(how) && push.knock ? { knock: push.knock } : {}) });
   }
-  if (shoved) knockBack(ctx, user, target, shove, push!.stat);
   const drag = effectOf(spec, "pull");
   if (landed && drag && !target.down) pull(ctx, user, target, drag.hexes, drag.stat);
   if (steal && landed) pocket(ctx, user, target, steal.gold);

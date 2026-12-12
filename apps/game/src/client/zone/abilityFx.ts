@@ -265,6 +265,8 @@ const ABILITY_FX: Record<string, Fx> = {
   summon_sea_monster: fx("bless", "#c3ff5c"),
   curse_of_restlessness: fx("hex", "#9b7ad8"),
   sirens_call: fx("chorus", "#7fd6e8"),
+  mano_wars_sting: fx("bolt", "#c084fc"),
+  dashed_upon_the_rocks: fx("thunder", "#7dd3fc"),
   monster_lash: fx("melee", "#6f9a86"),
   sailor_pistol: fx("bolt", "#ffd23f"),
   sailor_scimitar: fx("melee", "#9fb59a"),

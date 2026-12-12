@@ -100,6 +100,12 @@ export type Landing =
   | { kind: "sure" };
 
 /** Something an ability does, besides its damage and what it leaves (both Numbers'). */
+/** A knock harder than most (a push `knock`): `pct` percent more damage, and what it leaves on whoever takes it. */
+export interface HardKnock {
+  pct: number;
+  leaves?: Inflict;
+}
+
 /** What moving someone by force grows with: one stat, or several, each point of one counting for its weight (combat.ts forceDamage). */
 export type MovedBy = StatKey | Partial<Record<StatKey, number>>;
 
@@ -160,9 +166,12 @@ export type Effect =
   | { kind: "chill" }
   /**
    * Pushed `hexes` straight away from its user once it has landed (`save`: unless they save), `critFail` on a save
-   * failed with a natural 1 (`hexes` unless said). Over an area, `onSave` on a save kept, bar a natural 20 (Stay Back!).
+   * failed with a natural 1 (`hexes` unless said), and `onSave` on a save kept, bar a natural 20 (Stay Back!).
+   * `aimed`: the way is picked by its user, from the target toward the hex aimed at, not away from them (Dashed Upon
+   * the Rocks). `knock`: one that failed (or had no save to make) and is knocked into something on the way takes `pct`
+   * percent more from the knock, and is left `leaves`.
    */
-  | { kind: "push"; hexes: number; save?: boolean; critFail?: number; onSave?: number; stat?: StatKey }
+  | { kind: "push"; hexes: number; save?: boolean; critFail?: number; onSave?: number; stat?: StatKey; aimed?: boolean; knock?: HardKnock }
   /**
    * Thrown up into the air once it has landed (combat.ts launchUp), to come down on a hex within `range` of the middle of
    * the area, picked at random from those it could stand on, never the one it left: a fall of `levels` levels as it lands,
