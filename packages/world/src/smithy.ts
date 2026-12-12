@@ -33,7 +33,7 @@ import {
   type Slot,
 } from "./gear";
 import { bountyPay } from "./zone/spoils";
-import { GEAR_TUNING, TRAITS, comesAt, profileRating, ratingSpent, rollTrait, spendStats, traitAt, traitStrength, typeBonusAt, type Extras, type GearProfile, type GearTrait, type TraitRarity } from "./gearstats";
+import { GEAR_TUNING, TRAITS, comesAt, profileRating, ratingSpent, rollTrait, spendStats, traitAt, traitName, traitStrength, typeBonusAt, type Extras, type GearProfile, type GearTrait, type TraitRarity } from "./gearstats";
 import { RESOURCE_LABEL, type ResourceKind, type Resources } from "./hut";
 import { STAT_KEYS } from "./progression";
 import { listPrice, rarityOdds, rollRarity } from "./gear";
@@ -178,7 +178,7 @@ export function traitOptions(profile: GearProfile | undefined, rarity: Rarity): 
 
 /** A trait as a piece of this rarity and tier has it: its name, and what it does at that strength. */
 export function traitReading(trait: GearTrait, rarity: Rarity, tier: number): { trait: GearTrait; name: string; blurb: string } {
-  return { trait, name: TRAITS[trait].name, blurb: TRAITS[trait].blurb(traitAt(trait, traitStrength(trait, rarity), tier)) };
+  return { trait, name: traitName(trait, rarity), blurb: TRAITS[trait].blurb(traitAt(trait, traitStrength(trait, rarity), tier)) };
 }
 
 /** What raising a piece would do, worked out before it is done (upgradeRarity does it, with the rolls). */

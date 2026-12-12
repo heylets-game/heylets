@@ -4,7 +4,7 @@ import { heldCut } from "./zone/engine";
 import { abilityChecks } from "./zone/combat";
 import { tacticOf } from "./zone/kit";
 import { fillBare, isBare, rerollItem } from "./reroll";
-import { GEAR_SHAPES, GEAR_TRAITS, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
+import { GEAR_SHAPES, GEAR_TRAITS, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitName, traitRarities, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
   ABILITIES,
@@ -660,5 +660,24 @@ describe("starting gear", () => {
     expect(fillBare(made, 9)).toBe(made);
     const dropped = item({ ref: "barnacle_mail", slot: "body", kind: "armor", rarity: "common", tier: 1, statBonus: { str: 5 } });
     expect(fillBare(dropped, 9)).toBe(dropped);
+  });
+});
+
+describe("traitName", () => {
+  it("numbers a trait that comes at several rarities by its place among them", () => {
+    const at = traitRarities("group_therapy");
+    expect(at.length).toBeGreaterThan(1);
+    at.forEach((r, i) => expect(traitName("group_therapy", r)).toBe(`Group Therapy ${["I", "II", "III", "IV", "V"][i]}`));
+    expect(traitName("group_therapy", "uncommon")).toBe("Group Therapy I");
+    expect(traitName("group_therapy", "rare")).toBe("Group Therapy II");
+    expect(traitName("group_therapy", "epic")).toBe("Group Therapy III");
+  });
+  it("leaves a single-rarity trait, or a rarity it can't come at, plain", () => {
+    for (const t of GEAR_TRAITS) {
+      const at = traitRarities(t);
+      expect(at).not.toContain("common");
+      if (at.length === 1) expect(traitName(t, at[0]!)).toBe(TRAITS[t].name);
+      expect(traitName(t, "common")).toBe(TRAITS[t].name);
+    }
   });
 });

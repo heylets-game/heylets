@@ -412,6 +412,22 @@ export function traitStrength(trait: GearTrait, rarity: Rarity): number {
 export const comesAt = (trait: GearTrait, rarity: Rarity): boolean =>
   rarity !== "common" && (TRAITS[trait].at ? TRAITS[trait].at!.includes(rarity) : RARITY_RANK[TRAITS[trait].from ?? "uncommon"] <= RARITY_RANK[rarity] && RARITY_RANK[rarity] <= RARITY_RANK[TRAITS[trait].upTo ?? "legendary"]);
 
+/** The rarities `trait` can come at, least to most rare (never common). */
+export const traitRarities = (trait: GearTrait): Rarity[] => (Object.keys(RARITY_RANK) as Rarity[]).filter((r) => comesAt(trait, r));
+
+const NUMERALS = ["I", "II", "III", "IV", "V"];
+
+/**
+ * A trait as it is named on a piece of `rarity`: a trait that comes at more than one rarity has a Roman numeral for
+ * its level, the place of `rarity` among the ones it comes at ("Group Therapy II"). One that comes at a single rarity,
+ * or at none that `rarity` is, has its plain name.
+ */
+export function traitName(trait: GearTrait, rarity: Rarity): string {
+  const all = traitRarities(trait);
+  const at = all.indexOf(rarity);
+  return all.length > 1 && at >= 0 ? `${TRAITS[trait].name} ${NUMERALS[at]}` : TRAITS[trait].name;
+}
+
 /** The rarities that can have a trait: all but common, which never has one. */
 export type TraitRarity = Exclude<Rarity, "common">;
 

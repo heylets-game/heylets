@@ -99,10 +99,10 @@ export function ItemBonuses({ item }: { item: Pick<ItemDef, "statBonus" | "ref" 
 }
 
 /** A piece's traits by name, for a line about it ("✦ Spring heels · ✦ Swift"). Empty when it has none. */
-export const traitBrief = (item: Pick<ItemDef, "traits">): string => traitLines(item).map((t) => `✦ ${t.name}`).join(" · ");
+export const traitBrief = (item: Pick<ItemDef, "traits" | "rarity">): string => traitLines(item).map((t) => `✦ ${t.name}`).join(" · ");
 
 /** The ✦ badge on a piece with traits, naming them. */
-export function TraitBadge({ item }: { item: Pick<ItemDef, "traits"> }) {
+export function TraitBadge({ item }: { item: Pick<ItemDef, "traits" | "rarity"> }) {
   const lines = traitLines(item);
   if (lines.length === 0) return null;
   return <span className="badge tr" title={lines.map((t) => t.name).join(", ")}>✦</span>;

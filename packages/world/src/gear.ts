@@ -20,7 +20,7 @@ import type { ResourceKind } from "./hut";
 import type { Condition } from "./zone/types";
 import { STAT_KEYS, STAT_LABEL, atMaxLevel } from "./progression";
 import { makeRng, seedFromString, type Rng } from "./rng";
-import { expectedSplit, profileStats, GEAR_TRAITS, GEAR_TUNING, profileRating, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type TraitReaction, type Traits } from "./gearstats";
+import { expectedSplit, profileStats, GEAR_TRAITS, GEAR_TUNING, profileRating, SHAPE_TRAIT_ROLE, comesAt, TRAITS, TRAIT_ROLES, extraText, traitPool, gearRating, traitAt, traitName, pickFavoured, ratingSpent, shaped, spendRating, sumExtras, typeBonusAt, type Extras, type GearProfile, type GearRoll, type GearTrait, type TraitReaction, type Traits } from "./gearstats";
 
 export const SLOTS = ["main_hand", "off_hand", "body", "helmet", "legs", "boots", "ring", "amulet"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -493,8 +493,8 @@ export function typeBonusOf(item: Pick<ItemDef, "ref" | "rarity">): Extras {
 // ---------- traits ----------
 
 /** The traits a piece has, each as it reads on it ("Spring heels: Jump reaches 2 hexes farther…"), in TRAITS order, at its tier (traitAt; tier 1 if not given). */
-export function traitLines(item: Pick<ItemDef, "traits"> & Partial<Pick<ItemDef, "tier">>): { trait: GearTrait; name: string; blurb: string }[] {
-  return GEAR_TRAITS.filter((t) => item.traits?.[t] !== undefined).map((t) => ({ trait: t, name: TRAITS[t].name, blurb: TRAITS[t].blurb(traitAt(t, item.traits![t]!, item.tier ?? 1)) }));
+export function traitLines(item: Pick<ItemDef, "traits" | "rarity"> & Partial<Pick<ItemDef, "tier">>): { trait: GearTrait; name: string; blurb: string }[] {
+  return GEAR_TRAITS.filter((t) => item.traits?.[t] !== undefined).map((t) => ({ trait: t, name: traitName(t, item.rarity), blurb: TRAITS[t].blurb(traitAt(t, item.traits![t]!, item.tier ?? 1)) }));
 }
 
 /** A piece's type bonus, as it reads: "+2 Defence, +1 to hit". Empty when it has none. */
