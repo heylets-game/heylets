@@ -20,6 +20,7 @@ import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, I
 import type { Look } from "./looks";
 import { torchFlame } from "./torchFlame";
 import { gaze, rebound, taper, tint, writhe } from "./tentacle";
+import { scutesOn, flipperStroke, type DomeRing } from "./shell";
 import { chainAlong, ease, spineEnd, travelling, type SpinePt } from "./serpent";
 import { beatWings, hidePuff, puffFeathers } from "./birdKit";
 import { buildLowPoly, disposeLowPoly, type Dangle, type Spin } from "./gearModels";
@@ -11280,56 +11281,173 @@ function slime(top: THREE.Group): Rig {
   return { parts: [body, puddle, ...eyes.map((e) => e.part)], animate, clean: true, oozes: true, reshapes: true, ownFall: MELT.down };
 }
 
-/** A Druid's sea turtle, nose toward +z: a high domed shell over four broad flippers, a blunt beaked head. */
+/**
+ * A Druid's sea turtle, nose toward +z: a sturdy old green turtle under a high dome of faceted scutes, seams dark between
+ * them, barnacles crusted on and a strand of weed trailing behind, a pale plastron showing under the rim, broad mottled
+ * flippers, and a beaked head on a thick neck with a heavy brow and calm, half-lidded eyes. At rest it breathes slowly,
+ * its head easing in and out, a flipper paddling now and then, a slow blink. Over land its flippers crawl in turns, the
+ * diagonal pairs together; afloat it rides low and rows with both front flippers in one long stroke. To bite, the neck
+ * draws in, shoots out with the beak agape and snaps shut, and comes home; struck, head and flippers pull into the shell
+ * and ease out again; down, it tips onto its side, head hanging, eyes shut. Plates are laid out by shell.ts.
+ */
 function seaTurtle(top: THREE.Group): Rig {
-  const shell = "#5b7a3a";
-  const scute = "#7f9a4a";
-  const rim = "#3e5428";
-  const skin = "#86ad97";
-  const belly = "#d9c98a";
+  const skin = "#7fa68a";
+  const skinDark = "#4c6f5a";
+  const belly = "#e0d093";
+  const horn = "#c9a95a";
+  const seam = "#2f3f1e";
+  const barnacle = "#d8d4c4";
   const parts: Part[] = [];
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
   const body = part(top, 0, 0, 0);
-  // The pale belly plate, the dark rim of the shell over it, and the dome rising to a crown.
-  body.loft(belly, [[1.4, 5.2, 6.2], [2.2, 6, 7]], 12);
-  body.loft(rim, [[2.1, 6.4, 7.5], [2.9, 6.7, 7.8]], 12);
-  body.loft(shell, [[2.8, 6.5, 7.6], [4.2, 6.2, 7.2], [5.6, 5.1, 5.9], [6.6, 3.4, 4], [7.1, 1.4, 1.6]], 12);
-  // Plates on the dome: one down the crown, a ring of them round it.
-  for (const z of [-3, 0, 3]) spot(body, scute, 1.7, 1.25, 0.5, 0, 6.6 - Math.abs(z) * 0.32, z, [-z * 0.12, 0, 0]);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    spot(body, scute, 1.5, 1.1, 0.45, Math.sin(a) * 4.4, 5.2, Math.cos(a) * 5.1, [Math.cos(a) * -0.55, 0, Math.sin(a) * 0.55]);
+  // The pale plastron under the rim, then the dark rim itself, then the dome in two tints, dark at its foot to bright at the crown.
+  body.loft(belly, [[1.3, 6.3, 7.4], [2.1, 7.1, 8.2], [2.7, 7, 8.1]], 12);
+  const dome: DomeRing[] = [[2.5, 7, 8.1], [4, 6.6, 7.6], [5.6, 5.5, 6.4], [7, 3.9, 4.6], [8, 1.9, 2.3], [8.5, 0.5, 0.6]];
+  body.loft(seam, [[2.3, 7.1, 8.2], [3.1, 7.1, 8.2]], 12);
+  body.loft(tint("#3b5426", "#4f6d30", 0.5), dome.slice(0, 3).map(([y, rx, rz]): [number, number, number] => [y, rx, rz]), 12);
+  body.loft(tint("#4f6d30", "#7d9c45", 0.7), dome.slice(2).map(([y, rx, rz]): [number, number, number] => [y, rx, rz]), 12);
+  // The scutes: one at the crown, a ring round it, a ring of them lower, and a rim of small marginals. Each a dark seam under a plate.
+  const plates = scutesOn(dome, [{ f: 1, n: 1, size: 1.5 }, { f: 0.78, n: 5, size: 1.7, turn: 0.3 }, { f: 0.5, n: 8, size: 1.55, turn: 0.1 }, { f: 0.1, n: 14, size: 1.1, turn: 0.2 }]);
+  for (const s of plates) {
+    const lit = tint("#4a6a2e", "#a3c25a", s.f);
+    spot(body, seam, s.size * 1.0, s.size * 1.0, 0.5, s.x, s.y, s.z, s.rot);
+    spot(body, lit, s.size * 0.82, s.size * 0.82, 0.62, s.x, s.y, s.z, s.rot);
+    spot(body, tint(lit, "#d8e88a", 0.35), s.size * 0.42, s.size * 0.42, 0.7, s.x, s.y, s.z, s.rot);
   }
-  const head = part(top, 0, 3.3, 7.2);
-  lengthwise(head, skin, [[-1.2, 1.35, 1.25], [0.6, 1.55, 1.4, 0.1], [2.3, 1.5, 1.35, 0.25], [3.4, 1.05, 0.95, 0.2], [3.9, 0.45, 0.4, 0.1]]);
-  head.shape(rim, sym([[0.55, -0.2, 3.2], [0.3, 0.55, 3.55], [0, -0.55, 4.25]]));
-  for (const s of [-1, 1]) head.ball(OUTLINE, 0.36, s * 1.05, 0.75, 2.4);
-  const flipper = (x: number, z: number, long: number, sweep: number) => {
-    const f = part(top, x, 2.4, z);
-    f.ball(skin, 1, Math.sign(x) * long * 0.8, -0.2, sweep, 1, [long, 0.42, 1.25]);
-    return f;
-  };
-  const flippers = [flipper(5.4, 3.6, 2.6, 1.2), flipper(-5.4, 3.6, 2.6, 1.2), flipper(4.8, -4.6, 1.7, -0.6), flipper(-4.8, -4.6, 1.7, -0.6)];
-  body.ball(skin, 0.6, 0, 2.2, -7.6, 0, [1, 0.8, 1.6]);
-  const animate = (a: Anim) => {
-    if (a.lying) {
-      // Flipped onto its back.
-      top.rotation.set(0, 0, Math.PI);
-      top.position.set(0, 7.6, 0);
-      return;
+  // Barnacles crusted here and there.
+  for (const [x, y, z, r] of [[3.7, 5.2, -2.4, 0.55], [4.1, 4.5, -1.7, 0.4], [-4.3, 4.2, 1.4, 0.5], [-3.8, 5.3, 2.2, 0.35], [1.4, 7.2, -3.4, 0.4], [-1.9, 7.0, -2.8, 0.45], [5.4, 3.3, 3.4, 0.38]]) {
+    body.cone(barnacle, r, r * 1.5, x, y, z, 6);
+    body.ball(seam, r * 0.4, x, y + r * 0.7, z);
+  }
+  // The weed: a strand of green trailing from the back of the shell, three links each hung from the one before.
+  const weed = part(body.joint, 0.8, 6.6, -5.2);
+  const weedLinks: Part[] = [weed];
+  for (let i = 0; i < 3; i++) {
+    const link = weedLinks[i];
+    const col = tint("#2f5d2a", "#6fbf4a", i / 2);
+    strut(link, col, [0, 0, 0], [0, -0.6, -1.9 + i * 0.3], 0.34 - i * 0.07, 0.28 - i * 0.07, 5);
+    if (i < 2) weedLinks.push(part(link.joint, 0, -0.6, -1.9 + i * 0.3));
+    else link.ball(col, 0.3, 0, -0.9, -2.2, 0, [0.6, 1, 1.3]);
+  }
+
+  // The head, out on a thick neck: the neck runs back inside the shell, so drawing the head in hides it there.
+  const head = part(top, 0, 3.2, 7.4);
+  lengthwise(head, skinDark, [[-5, 1.5, 1.4], [-2, 1.6, 1.45], [0, 1.65, 1.5, 0.05]], 8);
+  lengthwise(head, skin, [[0, 1.65, 1.5, 0.05], [1.4, 1.55, 1.4, 0.15], [2.6, 1.3, 1.15, 0.2], [3.4, 0.95, 0.8, 0.15]], 8);
+  // A few wrinkles round the neck, a pale throat.
+  for (const z of [-0.8, -1.8]) head.ring(skinDark, 1.55, 0.14, 0, 0.05, z, [0, 0, 0]);
+  head.ball(tint(skin, belly, 0.55), 1, 0, -1.0, 0.9, 0, [1.1, 0.5, 1.5]);
+  // The upper beak, hooked at its tip, and the lower, hinged below it.
+  head.ball(horn, 1, 0, 0.05, 3.4, 0, [0.95, 0.65, 1.0]);
+  head.cone(horn, 0.5, 0.9, 0, -0.5, 4.15, 5, [Math.PI * 0.8, 0, 0]);
+  const jaw = part(head.joint, 0, -0.55, 1.8);
+  lengthwise(jaw, tint(horn, belly, 0.35), [[0, 0.95, 0.35], [1.4, 0.8, 0.3], [2.2, 0.45, 0.22]], 6, 0, -0.1, 0);
+  // A heavy brow over each eye, calm half-lidded eyes under it, a lid that comes down for a blink.
+  const lids = [-1, 1].map((s) => {
+    head.box(skinDark, 1.1, 0.45, 1.5, s * 0.95, 0.95, 1.9, [0.12, s * -0.15, s * 0.32]);
+    head.ball(OUTLINE, 0.38, s * 1.12, 0.6, 2.05);
+    head.glowBall("#f4e8b0", 0.12, s * 1.28, 0.7, 2.3);
+    const lid = part(head.joint, s * 1.12, 0.6, 2.05);
+    lid.ball(skin, 0.46, 0, 0.25, 0.04, 0, [1, 0.6, 1]);
+    return lid;
+  });
+  for (const s of [-1, 1]) head.ball(OUTLINE, 0.1, s * 0.3, 0.2, 4.1);
+
+  // Four flippers, mottled: hinged at the shoulder, the broad pair in front.
+  const flipper = (x: number, z: number, long: number, wide: number) => {
+    const side = Math.sign(x);
+    const f = part(top, x, 2.8, z);
+    f.ball(skin, 1, side * long * 0.8, -0.1, wide * 0.1, 1, [long, 0.4, wide]);
+    f.ball(skinDark, 1, side * long * 0.7, -0.45, wide * 0.1, 0, [long * 0.85, 0.2, wide * 0.8]);
+    for (const [u, w, r] of [[0.45, 0.3, 0.5], [0.75, -0.25, 0.42], [1.05, 0.2, 0.34], [0.6, -0.5, 0.3]]) {
+      spot(f, skinDark, r * wide * 0.6, r * wide * 0.5, 0.2, side * long * u, 0.38, w * wide, [-HALF_PI, 0, 0]);
     }
-    top.rotation.set(-a.strike * 0.12, 0, 0);
-    top.position.set(0, (a.breath + 1) * 0.05, a.strike * 1.4);
-    // Flippers row, the near pair against the far.
-    flippers.forEach((f, i) => {
-      const side = i % 2 === 0 ? 1 : -1;
-      const pair = i < 2 ? 1 : -1;
-      f.joint.rotation.set(0, side * pair * a.swing * 0.5, side * (0.08 + Math.abs(a.swing) * 0.15));
-    });
-    head.joint.rotation.set(a.breath * 0.05 - a.strike * 0.25, Math.sin(a.t * 0.7) * 0.12, 0);
-    head.joint.position.z = 7.2 + a.strike * 1.6;
+    f.ball(belly, 0.55, side * long * 1.55, -0.1, wide * 0.15, 0, [0.6, 0.4, 0.5]);
+    return { part: f, side, front: z > 0 };
   };
-  return { parts, animate };
+  const flippers = [flipper(6.2, 3.8, 3.4, 1.6), flipper(-6.2, 3.8, 3.4, 1.6), flipper(5.6, -4.8, 2.1, 1.1), flipper(-5.6, -4.8, 2.1, 1.1)];
+  // The tail, a short wedge.
+  body.cone(skinDark, 0.7, 2.4, 0, 2.3, -8.6, 5, [-HALF_PI, 0, 0]);
+
+  // The bite: draws in, shoots out and holds, comes home; the jaw agape on the way and snapping shut at the full reach.
+  const BITE: Keys = [[0, 0], [0.14, -0.35], [0.24, 1], [0.34, 1], [0.7, 0]];
+  const JAW: Keys = [[0, 0], [0.12, 0.2], [0.24, 0.8], [0.32, 0], [0.5, 0]];
+  const BITE_OVER = 0.7;
+  // Struck: everything in at once, a little past, then eased out.
+  const TUCK: Keys = [[0, 0], [0.08, 1], [0.4, 0.9], [0.62, -0.1], [0.8, 0]];
+  const HIT_OVER = 0.8;
+  let prevStrike = 0;
+  let biteAt = -9;
+  let hitAt = -9;
+  let wc = 0;
+  let moving = 0;
+  let was = -1;
+  const animate = (a: Anim) => {
+    const dt = was < 0 ? 0 : Math.min(0.1, Math.max(0, a.t - was));
+    was = a.t;
+    // A blow it deals begins with the full pulse; one it takes with half (see Figure.strike, Figure.hit).
+    if (a.strike > prevStrike + 0.25 && prevStrike < 0.3) {
+      if (a.strike > 0.65) biteAt = a.t;
+      else hitAt = a.t;
+    }
+    prevStrike = a.strike;
+    const walk = Math.abs(a.swing) > 0.03 ? 1 : 0;
+    moving += (walk - moving) * Math.min(1, dt * 6);
+    wc += dt * (1.2 + moving * (a.afloat ? 3.2 : 5));
+    const down = a.lying ? ease(Number.isFinite(a.fell) ? a.fell : 9, 0, 0.7) : 0;
+    const biteS = a.t - biteAt;
+    const hitS = a.t - hitAt;
+    const biting = !a.lying && biteS >= 0 && biteS < BITE_OVER;
+    const reach = biting ? along(BITE, biteS) : 0;
+    const jawOpen = biting ? along(JAW, biteS) : 0;
+    const tuck = !a.lying && hitS >= 0 && hitS < HIT_OVER ? along(TUCK, hitS) : 0;
+    const pulled = Math.max(0, tuck);
+
+    // The shell: breathes slowly, rides low afloat, tips onto its side when down, dips when struck and leans into a bite.
+    const rock = a.afloat ? Math.sin(a.t * 1.3) * 0.025 : 0;
+    top.rotation.set(-reach * 0.06 + pulled * 0.05, 0, rock + down * 1.38);
+    top.position.set(0, (a.afloat ? -0.7 : 0) + (a.breath + 1) * 0.07 - pulled * 0.35 + down * 7.8, reach * 1.2);
+    top.scale.set(1, 1 + a.breath * 0.012 - pulled * 0.03, 1);
+
+    // The head: eased in and out a little at rest, shot out to bite, drawn right in when struck, limp when down.
+    const bob = a.lying ? 0 : Math.sin(a.t * 0.55) * 0.45 + a.breath * 0.15 + Math.sin(wc * 1.4) * moving * 0.35;
+    head.joint.position.set(0, 3.2 - pulled * 0.4 - down * 0.9, 7.4 + bob + reach * 4.2 - pulled * 4.4 + down * 0.8);
+    head.joint.rotation.set(-reach * 0.12 + pulled * 0.15 + down * 0.5, Math.sin(a.t * 0.4) * 0.08 * (1 - Math.abs(reach)) * (1 - pulled), 0);
+    jaw.joint.rotation.x = 0.04 + jawOpen * 0.55 + pulled * 0.1 + down * 0.25;
+    // Blinks every few seconds; lids half down at rest, shut when struck or down.
+    const phase = (a.t * 0.23) % 1;
+    const blink = phase < 0.03 ? Math.sin((phase / 0.03) * Math.PI) : 0;
+    const lidClosed = Math.min(1, 0.32 + blink * 0.7 + pulled * 0.6 + down);
+    lids.forEach((l) => l.joint.scale.set(1, Math.max(0.001, lidClosed * 1.9), 1));
+
+    // The weed streams back and sways, more when it moves.
+    weedLinks.forEach((w, i) => {
+      w.joint.rotation.set(0.2 + Math.sin(a.t * 1.6 - i * 0.9) * (0.12 + moving * 0.12) + (a.afloat ? 0.2 : 0), Math.sin(a.t * 1.1 - i) * 0.12, 0);
+    });
+
+    // Flippers. Over land the diagonal pairs go together; afloat the front pair row as one, the rear trailing.
+    // At rest a front flipper paddles now and then.
+    flippers.forEach((f, i) => {
+      const right = f.side > 0;
+      const idle = Math.max(0, Math.sin(a.t * (i === 0 ? 0.8 : 0.57) + i * 2)) ** 14;
+      let back: number;
+      let lift: number;
+      if (a.afloat) {
+        const st = flipperStroke(wc * 1.2 + (f.front ? 0 : 1.2), true, f.front ? 0.85 : 0.35);
+        back = st.back * moving + (f.front ? idle * Math.sin(a.t * 6) * 0.35 : 0);
+        lift = st.lift * moving;
+      } else {
+        const st = flipperStroke(wc + (right === f.front ? 0 : Math.PI), false, f.front ? 0.6 : 0.45);
+        back = st.back * moving + (f.front ? idle * 0.5 : 0);
+        lift = st.lift * moving + (f.front ? idle * 0.2 : 0);
+      }
+      // Struck: swept hard back against the shell; down: let drop.
+      back = back * (1 - pulled) + pulled * (f.front ? 1.1 : 0.7) + down * 0.2;
+      f.part.joint.rotation.set(0, f.side * back, f.side * (lift - 0.1 - pulled * 0.25 - down * 0.35));
+      f.part.joint.scale.set(1 - pulled * 0.35, 1, 1 - pulled * 0.2);
+    });
+  };
+  return { parts, animate, ownFall: 0.7 };
 }
 
 /**
