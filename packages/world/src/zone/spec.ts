@@ -117,6 +117,12 @@ export type MovedBy = StatKey | Partial<Record<StatKey, number>>;
 export type SideOf = "own" | "foe";
 
 export type Effect =
+  /**
+   * Its user cuts into itself first, before anything it reaches is struck: `hp` of its own HP, taken from no shield and
+   * no guard, never enough to fell it (it is left on 1 at the least). Told as a hit on its user, from the ability itself
+   * (combat.ts useAbility: a Fanatic's Blood Rite). Not grown: it is a price, not a power.
+   */
+  | { kind: "selfHarm"; hp: number }
   /** Left on its user once it has landed (AbilityDef `selfEffect`). */
   | { kind: "self"; inflict: Inflict }
   /** Its user may move `hexes` more this turn once it is done (a `stride` effect). */
@@ -337,7 +343,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
  * one-offs, what it does for its own side, and last what it does to its user. Two effects of a kind keep their order.
  */
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
-  "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
+  "selfHarm", "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
   "push", "launch", "pull", "lure", "steal", "inspire", "laugh", "curse", "rouse", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",

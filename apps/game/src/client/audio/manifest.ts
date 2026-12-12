@@ -82,6 +82,8 @@ export const AUDIO: AudioManifest = {
     "attack.slowing_field": { files: "sfx/combat/slowing_field_#", fallback: built("channel"), pitch: [-1, 1], reverb: -4 },
     // A Skeleton's Memento Mori: bones clattering as it twitches, over a low, sour drone.
     "attack.memento_mori": { files: "sfx/combat/memento_mori_#", fallback: built("rattle"), pitch: [-1, 1], reverb: -4 },
+    // A Fanatic's Blood Rite: the low, sour drone and rattle of the dead's reminder, for a ritual that spends its own blood.
+    "attack.blood_rite": { files: "sfx/combat/memento_mori_#", fallback: built("rattle"), pitch: [-3, -1], reverb: -4 },
     // A Shade's Wail, a ghost's scream heard all round it; and its Chill Touch, a cold breath and a frost.
     "attack.wail": { files: "sfx/combat/wail_#", fallback: built("wail"), pitch: [-1, 1], reverb: -4 },
     "attack.chill_touch": { files: "sfx/combat/chill_touch_#", fallback: built("chill"), pitch: [-1, 1], reverb: -8 },
@@ -349,7 +351,7 @@ export const AUDIO: AudioManifest = {
 
 function bladeImpacts(): Record<string, SoundEvent> {
   /** Cutting and biting blows, heroes' and enemies': these land with a blade's bite rather than a thump. */
-  const BLADE = new Set(["Cleave", "Stab", "Eviscerate", "Tear", "Slash", "Cheap Shot", "Shadowstep", "Bite", "Savage Bite", "Great Lunge", "Rake", "Rending Cleave", "Fell Swoop"]);
+  const BLADE = new Set(["Cleave", "Stab", "Eviscerate", "Tear", "Slash", "Cheap Shot", "Shadowstep", "Bite", "Savage Bite", "Great Lunge", "Rake", "Rending Cleave", "Fell Swoop", "Ritual Cut", "Blood Rite"]);
   const names = new Set([...Object.values(ABILITIES).map((a) => a.name), ...Object.values(ENEMY_ABILITIES).map((a) => a.name)]);
   const out: Record<string, SoundEvent> = {};
   for (const name of names) {

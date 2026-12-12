@@ -4,7 +4,7 @@
 
 export const HATS = ["helm", "wizard", "hood", "horns", "leaves", "feather", "tricorn", "circlet", "brim", "turban", "kerchief", "watchcap", "greathelm", "diver", "coral", "lamphelm", "none"] as const;
 export type Hat = (typeof HATS)[number];
-export const LOOK_WEAPONS = ["sword", "staff", "gutting_knives", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "dirk", "foghorn_axe", "blunderbuss", "pistol", "coral_staff", "mace", "ships_anchor", "driftwood_staff", "none"] as const;
+export const LOOK_WEAPONS = ["sword", "staff", "gutting_knives", "club", "bow", "lute", "orb", "lantern", "scroll", "pack", "basket", "axe_shield", "grimoire", "smith_hammer", "paddle", "cleaver", "dop", "magnifier", "cutlass", "dirk", "foghorn_axe", "blunderbuss", "pistol", "coral_staff", "mace", "ships_anchor", "driftwood_staff", "ritual_dagger", "none"] as const;
 export type Weapon = (typeof LOOK_WEAPONS)[number];
 
 export interface Look {
@@ -71,6 +71,8 @@ export interface Look {
   eyes?: "big" | "beady" | "narrow" | "sleepy" | "fierce";
   /** The hair on a stock figure, where it is not left to the face its kind is given (which may be bald). */
   hairStyle?: "short" | "long" | "ponytail" | "bun" | "braids" | "bald";
+  /** Tattoos in this ink (1 for the first of INK_COLORS), painted on the bare skin: zigzags and bands on bare forearms, marks on the brow and cheeks and over the crown (figures.ts tattooCells). */
+  tattoos?: number;
   /** A jeweller's loupe of this colour: a short tube with a glass in it over one eye, on a leather band round the brow. */
   loupe?: string;
 }
@@ -152,6 +154,9 @@ export const LOOKS: Record<string, Look> = {
   // The Gunner is a raider with a pistol: a battered black tricorn over a red band, a long oxblood coat edged in
   // tarnished gold over a cream shirt, a sash knotted at the hip, tall boots, and a flintlock pistol.
   gunner: { skin: "#d2a07a", hair: "#2a1f18", body: "#e3dccb", legs: "#2f2a26", accent: "#c9a24a", hat: "tricorn", hatColor: "#22202a", weapon: "pistol", coat: true, coatColor: "#6b2a2a", coatTrim: "#a8863a", bandana: "#8a2a2a", sash: "#3a2f55", boots: "#2a2220" },
+  // The Fanatic is the cult's zealot: a shaved head and a bare face tattooed in dark ink, a rust-red robe cut sleeveless
+  // so the ink on its forearms shows, a rope for a belt, and a wavy ceremonial dagger.
+  fanatic: { skin: "#d6a98a", hair: "#2a2220", hairStyle: "bald", body: "#8a2f2a", legs: "#3a2622", accent: "#d9c28a", hat: "none", weapon: "ritual_dagger", coat: true, coatColor: "#8a2f2a", coatTrim: "#d9c28a", sleeveless: true, sash: "#3a2a22", tattoos: 5, boots: "#2a2220" },
   // The Cultist serves a drowned god: a sea-green hood, eyes lit cyan, a scarf over the face, barnacles on the
   // shoulders, a necklace of teeth, and a coral staff.
   cultist: { skin: "#a9b8b2", hair: "#1f2a28", body: "#2a4a44", legs: "#1a2a28", accent: "#5fe0d0", hat: "hood", hatColor: "#1f4a46", weapon: "coral_staff", glowEyes: "#5fe0d0", mask: "#24302f", barnacles: true, teeth: "#5fe0d0", coat: true, coatTrim: "#1a3a36" },

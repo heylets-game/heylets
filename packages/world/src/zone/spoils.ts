@@ -40,7 +40,7 @@ export const ENEMY_FAMILY: Record<string, Family> = {
   bandit: "raider", archer: "raider", brute: "raider", cutthroat: "raider", gunner: "raider",
   // What a squid hauled up with it from the bottom is a beast's, for its spoils.
   squid: "beast", kraken: "beast", kraken_arm: "beast",
-  cultist: "cult", acolyte: "cult",
+  cultist: "cult", acolyte: "cult", fanatic: "cult",
   shade: "dead", skeleton: "dead", haunt: "dead", wraith: "dead",
   slime: "ooze",
   ogre: "giant", troll: "giant",
