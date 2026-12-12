@@ -70,6 +70,8 @@ export interface Character {
   ability_loadout?: string;
   /** JSON list of the class passive picked for each passive slot (parse with parsePassiveLoadout). */
   passive_loadout?: string;
+  /** 1 when the dev toolbox has opened every class ability and passive to them whatever their level (read with unlockLevelOf). */
+  dev_unlock_all?: number;
   /** JSON Appearance (parse with parseAppearance), or null if they never chose one. */
   appearance?: string | null;
   /** The pub meal they last ate and the UTC day they ate it: its perks last that day (fedBy, mealBonus). */
@@ -427,6 +429,8 @@ export const api = {
   devGold: (amount: number) => request<{ gold: number }>("/api/dev/gold", { amount }),
   /** Take the hero acted as (and with `party`, every hero in their party) straight to a level, with no XP into it. */
   devLevel: (level: number, party: boolean) => request<{ heroes: { id: string; name: string; level: number }[] }>("/api/dev/level", { level, party }),
+  /** Open every class ability and passive to the hero acted as, whatever their level, or (`on` false) go back to what their level opens. */
+  devUnlockAll: (on: boolean) => request<{ on: boolean }>("/api/dev/unlock-all", { on }),
   /** Put one piece of gear in your pack: a weapon or a base by its ref, at a rarity and level. */
   devGear: (ref: string, rarity: string, level: number) => request<{ item: ItemDef }>("/api/dev/gear", { ref, rarity, level }),
   /** Add some of one material to your pack, or take it with a negative amount. */

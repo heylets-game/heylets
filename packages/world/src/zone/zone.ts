@@ -19,7 +19,7 @@
 // ground, each to be walked up to and taken from (loot.ts).
 
 import { STARTING_STATS, hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
-import { classAbilitiesOf, poolFor, withClassAbilities } from "../classabilities";
+import { classAbilitiesOf, poolFor, unlockLevelOf, withClassAbilities } from "../classabilities";
 import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, REELING_AP, WEAPONS, abilitiesFor } from "../content";
 import { weaponItem } from "../gear";
 import { auraReachOf, passiveDef, passiveDefs, withClassPassives } from "../classpassives";
@@ -353,8 +353,9 @@ function heroUnit(hero: ZoneHero, pos: HexPos, controller?: string): Unit {
 
 /** A hero's sheet, as a zone needs it: stats with gear, how much they can take, and (`items`) what their pack holds to drink or throw. */
 export function zoneHero(heroSheet: HeroSheet, items?: Partial<Record<Throwable, number>>, luck = 0): ZoneHero {
-  // Their class passives held beside their gear's, so the fight reads them alike.
-  const sheet = withClassPassives(heroSheet);
+  // Their class passives held beside their gear's, so the fight reads them alike, opened at their unlock level.
+  const opened = unlockLevelOf(heroSheet.level, heroSheet.unlockAll);
+  const sheet = { ...withClassPassives({ ...heroSheet, level: opened }), level: heroSheet.level };
   const stats = addStats(sheet.base, sheet.bonus);
   return {
     id: sheet.id, name: sheet.name, classId: sheet.classId, level: sheet.level, stats, weapon: sheet.weapon, outfit: sheet.outfit,
@@ -364,7 +365,7 @@ export function zoneHero(heroSheet: HeroSheet, items?: Partial<Record<Throwable,
     ...(sheet.passives ? { passives: sheet.passives } : {}),
     ...(sheet.worn ? { sheet: { base: { ...sheet.base }, worn: sheet.worn, ...(sheet.fed ? { fed: sheet.fed } : {}) } } : {}),
     maxHp: maxHpFor(stats, sheet.level, sheet.extras),
-    classAbilities: classAbilitiesOf(sheet.classId, sheet.level, sheet.abilityLoadout),
+    classAbilities: classAbilitiesOf(sheet.classId, opened, sheet.abilityLoadout),
     ...(items ? { items: cleanItems(items) } : {}),
     ...(luck > 0 ? { luck: Math.floor(luck) } : {}),
   };

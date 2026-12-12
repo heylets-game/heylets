@@ -32,6 +32,8 @@ export interface HeroSheet {
   abilityLoadout?: (string | null)[];
   /** The class passive picked for each of the hero's passive slots (classpassives.ts), null where none is picked yet. Changed only in the Harbor. */
   passiveLoadout?: (string | null)[];
+  /** Dev toolbox: every class ability and passive open to them, whatever their level (classabilities.ts unlockLevelOf). Only a development deployment sets it. */
+  unlockAll?: boolean;
   /** The pub meal (PUB_MENU id) the hero ate today, if they did. Its stat points are already in `bonus`. */
   fed?: string;
 }

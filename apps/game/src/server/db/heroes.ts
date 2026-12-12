@@ -29,6 +29,7 @@ export async function heroInitFor(db: D1Database, playerId: string): Promise<Her
     base: statsOf(c),
     abilityLoadout: parseAbilityLoadout(c.ability_loadout),
     passiveLoadout: parsePassiveLoadout(c.passive_loadout),
+    ...(c.dev_unlock_all ? { unlockAll: true } : {}),
     ...gear,
     bonus,
     ...(meal ? { fed: meal.id } : {}),

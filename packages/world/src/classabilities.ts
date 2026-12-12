@@ -7,6 +7,7 @@
 // server checks; see apps/game db.ts `setAbilitySlot`).
 
 import { ABILITIES } from "./content";
+import { MAX_LEVEL } from "./progression";
 
 /** How many class abilities a hero carries at once. */
 export const ABILITY_SLOTS = 3;
@@ -119,6 +120,13 @@ export const ABILITY_POOLS: AbilityPools = {
     { id: "summon_sea_monster", level: 20 },
   ],
 };
+
+/**
+ * The level a hero's class abilities and passives open as: their own, or as if at MAX_LEVEL, every one open, when
+ * `unlockAll` (the dev toolbox's switch for that hero, which only a development deployment sets: HeroSheet.unlockAll).
+ * Everything that asks what a hero has opened passes its level through here.
+ */
+export const unlockLevelOf = (level: number, unlockAll?: boolean): number => (unlockAll ? MAX_LEVEL : level);
 
 /** A hero's chosen abilities, one per slot, or null for an empty slot. */
 export type AbilityLoadout = (string | null)[];

@@ -65,7 +65,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { CatchPanel } from "./CatchPanel";
 import { DetailedStats } from "./DetailedStats";
-import { LogbookButton } from "./Logbook";
+import { LogbookButton, openedLevel } from "./Logbook";
 import {
   CARRY_FORMULA,
   CHEST_COLS,
@@ -1519,7 +1519,7 @@ export function InventoryScreen({ me, refresh, onClose, onLogbook, onIsland = fa
                 </button>
               )}
               <span className="spacer" />
-              <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level, heroExtras(c.class_id, c.level, loadout, parsePassiveLoadout(c.passive_loadout)))}</span>
+              <span className="bag-stat" title="Hit points when you set out"><Icon name="crowned-heart" color="#d8342a" size={18} flat />{maxHpFor(stats, c.level, heroExtras(c.class_id, openedLevel(c), loadout, parsePassiveLoadout(c.passive_loadout)))}</span>
             </>
           )}
         </div>

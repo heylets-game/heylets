@@ -394,6 +394,17 @@ function LevelSeed({ me, seed }: { me: Me; seed: Seed }) {
           Set whole party
         </button>
       </div>
+      <label className="dev-row" title="Every class ability and passive can be slotted and works in fights, whatever this hero's level. Turned off, what their level does not reach stays slotted but does nothing. This hero alone.">
+        <input
+          type="checkbox"
+          checked={!!c.dev_unlock_all}
+          onChange={(e) => {
+            const on = e.target.checked;
+            seed(() => api.devUnlockAll(on), () => (on ? `Every class ability and passive is open to ${c.name}.` : `${c.name}'s class abilities and passives open by level again.`));
+          }}
+        />{" "}
+        Every class ability and passive open, whatever the level
+      </label>
     </>
   );
 }

@@ -7,12 +7,13 @@
 import { makeRng, rollCharter, zoneOptions } from "@heylets/world";
 import { chartFor, devClearNode, devResetChart } from "../atlas";
 import { crewFor, getCharacter, refreshHarbor } from "../db";
-import { isDev, seedGear, seedGold, seedLevel, seedMaterial } from "../dev";
+import { isDev, seedGear, seedGold, seedLevel, seedMaterial, seedUnlockAll } from "../dev";
 import { partyOf } from "../party";
 import { gainCharter } from "../charters";
 import { BUILD_COMMIT } from "virtual:build-commit";
 import { listFights, metricsCommits } from "../metrics";
 import { createZoneRow } from "../zones";
+import type { Env } from "../db";
 import type { GameApp } from "./shared";
 
 export function devRoutes(app: GameApp): void {
@@ -70,10 +71,18 @@ export function devRoutes(app: GameApp): void {
     const heroes = [me, ...(body.party === true ? await partyOf(c.env.DB, me) : [])];
     const result = await seedLevel(c.env.DB, heroes, body.level);
     if (typeof result === "string") return c.json({ error: result }, 409);
-    const ids = result.heroes.map((h) => h.id);
-    const zones = await c.env.DB.prepare(`SELECT DISTINCT code FROM zone_presence WHERE player_id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all<{ code: string }>();
-    const told = zones.results.map((z) => c.env.ZONE_ROOM.get(c.env.ZONE_ROOM.idFromName(z.code)).fetch(`https://zone/sheet?${ids.map((id) => `hero=${encodeURIComponent(id)}`).join("&")}`));
-    await Promise.all([...told, crewFor(c.env.DB, me).then((crew) => refreshHarbor(c.env, crew?.id ?? null))]).catch((err) => console.warn("dev:level-tell-failed", { err: err instanceof Error ? err.message : String(err) }));
+    await tellHeroesChanged(c.env, me, result.heroes.map((h) => h.id));
+    return c.json(result);
+  });
+
+  // Open every class ability and passive to the hero acted as whatever their level, or not (server/dev.ts seedUnlockAll).
+  // A map they are on reads them again, and the Harbor too.
+  app.post("/api/dev/unlock-all", async (c) => {
+    const me = c.get("player").id;
+    const body = await c.req.json<{ on?: unknown }>().catch(() => ({}) as { on?: unknown });
+    const result = await seedUnlockAll(c.env.DB, me, body.on);
+    if (typeof result === "string") return c.json({ error: result }, 409);
+    await tellHeroesChanged(c.env, me, [me]);
     return c.json(result);
   });
 
@@ -98,4 +107,14 @@ export function devRoutes(app: GameApp): void {
     c.executionCtx.waitUntil(refreshHarbor(c.env, crew.id));
     return c.json(await chartFor(c.env.DB, crew.id));
   });
+}
+
+/**
+ * After the dev toolbox changes heroes (`ids`) behind the game's back: every map any of them is on reads them again, and
+ * the Harbor of whoever asked (`me`) shows it. A failure is only logged: the change itself is made.
+ */
+async function tellHeroesChanged(env: Env, me: string, ids: readonly string[]): Promise<void> {
+  const zones = await env.DB.prepare(`SELECT DISTINCT code FROM zone_presence WHERE player_id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all<{ code: string }>();
+  const told = zones.results.map((z) => env.ZONE_ROOM.get(env.ZONE_ROOM.idFromName(z.code)).fetch(`https://zone/sheet?${ids.map((id) => `hero=${encodeURIComponent(id)}`).join("&")}`));
+  await Promise.all([...told, crewFor(env.DB, me).then((crew) => refreshHarbor(env, crew?.id ?? null))]).catch((err) => console.warn("dev:tell-failed", { err: err instanceof Error ? err.message : String(err) }));
 }

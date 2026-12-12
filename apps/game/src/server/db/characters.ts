@@ -9,6 +9,7 @@ import {
   SKIN_TONES,
   STAT_KEYS,
   abilitySlotError,
+  unlockLevelOf,
   filledLoadout,
   heroClass,
   parseAbilityLoadout,
@@ -243,7 +244,7 @@ export async function retireHero(db: D1Database, userId: string, heroId: string)
 export async function setAbilitySlot(db: D1Database, playerId: string, slot: number, abilityId: string | null, pools?: AbilityPools, onMap = false): Promise<string | null> {
   const c = await getCharacter(db, playerId);
   if (!c || c.status !== "active") return "No character.";
-  const error = abilitySlotError(c.class_id, c.level, slot, abilityId, pools);
+  const error = abilitySlotError(c.class_id, unlockLevelOf(c.level, !!c.dev_unlock_all), slot, abilityId, pools);
   if (error) return error;
   if (!onMap && (await onAZone(db, playerId))) return "Abilities can only be changed in the Harbor.";
   const next = JSON.stringify(withAbilityInSlot(parseAbilityLoadout(c.ability_loadout), slot, abilityId));
@@ -262,7 +263,7 @@ export async function setAbilitySlot(db: D1Database, playerId: string, slot: num
 export async function setPassiveSlot(db: D1Database, playerId: string, slot: number, passiveId: string, pools?: PassivePools, onMap = false): Promise<string | null> {
   const c = await getCharacter(db, playerId);
   if (!c || c.status !== "active") return "No character.";
-  const error = passiveSlotError(c.class_id, c.level, slot, passiveId, pools);
+  const error = passiveSlotError(c.class_id, unlockLevelOf(c.level, !!c.dev_unlock_all), slot, passiveId, pools);
   if (error) return error;
   if (!onMap && (await onAZone(db, playerId))) return "Passives can only be changed in the Harbor.";
   const was = c.passive_loadout ?? "[]";

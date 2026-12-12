@@ -32,6 +32,7 @@ import {
   statBonusText,
   atMaxLevel,
   unlockedFor,
+  unlockLevelOf,
   xpToNext,
 } from "@heylets/world";
 import type { BestiaryRecord } from "@heylets/world";
@@ -51,6 +52,9 @@ type Page = "stats" | "skills" | "bestiary";
 
 type Hero = NonNullable<Me["character"]>;
 
+/** The level the hero's class abilities and passives open at: their own, or every one open if the dev toolbox says so. */
+export const openedLevel = (c: Pick<Hero, "level" | "dev_unlock_all">): number => unlockLevelOf(c.level, !!c.dev_unlock_all);
+
 /**
  * Whether the logbook has something waiting: points to spend, or a class ability slot left empty while
  * there is an opened ability to put in it. Marks every way into the logbook.
@@ -62,8 +66,8 @@ export function logbookNews(c: Hero): boolean {
 
 /** A class ability slot gives nothing while there is an opened ability not yet slotted. */
 function abilitySlotOpen(c: Hero): boolean {
-  const slotted = classAbilitiesOf(c.class_id, c.level, parseAbilityLoadout(c.ability_loadout));
-  return slotted.length < Math.min(ABILITY_SLOTS, unlockedFor(c.class_id, c.level).length);
+  const slotted = classAbilitiesOf(c.class_id, openedLevel(c), parseAbilityLoadout(c.ability_loadout));
+  return slotted.length < Math.min(ABILITY_SLOTS, unlockedFor(c.class_id, openedLevel(c)).length);
 }
 
 /** The way into the logbook from another panel: "Assign skills and stats", with a diamond when something is waiting. */
@@ -121,7 +125,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false, slotsLocked = 
   const abilities = abilitiesFor(weapon?.ref);
   const slotted = parseAbilityLoadout(c.ability_loadout);
   const pool = poolFor(c.class_id);
-  const equipped = classAbilitiesOf(c.class_id, c.level, slotted);
+  const equipped = classAbilitiesOf(c.class_id, openedLevel(c), slotted);
   const [pickSlot, setPickSlot] = useState<number | null>(null);
   /** An empty slot is marked while there is an opened ability left to put in it. */
   const slotOpen = abilitySlotOpen(c);
@@ -228,7 +232,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false, slotsLocked = 
                   {pickSlot !== null && (
                     <div className="book-pool">
                       {pool.map((e) => {
-                        const locked = c.level < e.level;
+                        const locked = openedLevel(c) < e.level;
                         return (
                           <button key={e.id} className="book-pool-item" disabled={locked || busy} onClick={() => act(() => api.setAbility(pickSlot, e.id, onMap)).then(() => setPickSlot(null))}>
                             <strong>{label("ability", e.id)}</strong>
@@ -272,7 +276,7 @@ export function Logbook({ me, refresh, onClose, onIsland = false, slotsLocked = 
 function ClassPassives({ hero: c, locked: slotsLocked, busy, pick }: { hero: Hero; locked: boolean; busy: boolean; pick(slot: number, id: string): unknown }) {
   const options = PASSIVE_LEVELS.map((_, slot) => passiveOptions(c.class_id, slot));
   if (options.every((o) => o.length === 0)) return null;
-  const held = passiveSlotsOf(c.class_id, c.level, parsePassiveLoadout(c.passive_loadout));
+  const held = passiveSlotsOf(c.class_id, openedLevel(c), parsePassiveLoadout(c.passive_loadout));
   return (
     <>
       <h3>Class passives</h3>
@@ -280,7 +284,7 @@ function ClassPassives({ hero: c, locked: slotsLocked, busy, pick }: { hero: Her
       <div className="book-passives">
         {PASSIVE_LEVELS.map((level, slot) => {
           if (options[slot].length === 0) return null;
-          const locked = c.level < level;
+          const locked = openedLevel(c) < level;
           return (
             <div key={level} className={`book-passive-row ${locked ? "locked" : ""}`}>
               <span className="book-passive-level">Level {level}</span>

@@ -54,7 +54,7 @@ import { PixelIcon } from "../PixelIcon";
 import { BrassCorners } from "./BrassCorners";
 import { LiquidMeter } from "./LiquidMeter";
 import { ITEM_ICON } from "../zone/actionIcons";
-import { logbookNews } from "../Logbook";
+import { logbookNews, openedLevel } from "../Logbook";
 import { GOLD_ICON, ThingIcon } from "../thingIcons";
 import { BAR_ROW } from "../zone/hotbar";
 import { PHONE_QUERY, useMedia } from "../useMedia";
@@ -381,7 +381,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
   const loadout = loadoutOf(worn);
   const bonus = sumBonuses(loadout.bonus, mealBonus(c, Date.now()));
   const stats = statsFrom((k) => c[k] + (bonus[k] ?? 0));
-  const maxHp = hp?.max ?? maxHpFor(stats, c.level, heroExtras(c.class_id, c.level, loadout, parsePassiveLoadout(c.passive_loadout)));
+  const maxHp = hp?.max ?? maxHpFor(stats, c.level, heroExtras(c.class_id, openedLevel(c), loadout, parsePassiveLoadout(c.passive_loadout)));
   const nowHp = hp?.now ?? maxHp;
   const next = xpToNext(c.level);
   const news = logbookNews(c);

@@ -19,6 +19,7 @@ import {
   type StatEdge,
 } from "@heylets/world";
 import type { Me } from "./api";
+import { openedLevel } from "./Logbook";
 import { WoodWindow } from "./ui/WoodWindow";
 import "./detailedStats.css";
 
@@ -54,9 +55,9 @@ export function DetailedStats({ me, worn, onClose }: { me: Me; worn: ItemDef[]; 
   const c = me.character!;
   const loadout = loadoutOf(worn);
   const weapon = worn.find((i) => i.slot === "main_hand");
-  const classAbilities = classAbilitiesOf(c.class_id, c.level, parseAbilityLoadout(c.ability_loadout));
+  const classAbilities = classAbilitiesOf(c.class_id, openedLevel(c), parseAbilityLoadout(c.ability_loadout));
   // What their class passives add, beside their gear's.
-  const extras = heroExtras(c.class_id, c.level, loadout, parsePassiveLoadout(c.passive_loadout));
+  const extras = heroExtras(c.class_id, openedLevel(c), loadout, parsePassiveLoadout(c.passive_loadout));
   const f = heroFigures({
     base: { str: c.str, int: c.int, vit: c.vit, agi: c.agi, dex: c.dex, wis: c.wis },
     gear: loadout.bonus,

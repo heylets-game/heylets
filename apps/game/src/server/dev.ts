@@ -85,3 +85,14 @@ export async function seedLevel(db: D1Database, heroes: readonly string[], level
   );
   return { heroes: done.map(({ c, next }) => ({ id: c.player_id, name: c.name, level: next.level })) };
 }
+
+/**
+ * Open every class ability and passive to the hero whatever their level (`on`), or go back to what their level opens
+ * (world classabilities.ts unlockLevelOf, read through HeroSheet.unlockAll). What they slotted while it was on stays
+ * slotted, and gives nothing again once it is off if their level does not reach it, as for any locked pick.
+ */
+export async function seedUnlockAll(db: D1Database, playerId: string, on: unknown): Promise<{ on: boolean } | string> {
+  if (typeof on !== "boolean") return "Say on or off.";
+  const res = await db.prepare("UPDATE characters SET dev_unlock_all = ? WHERE player_id = ? AND status = 'active'").bind(on ? 1 : 0, playerId).run();
+  return res.meta.changes === 0 ? NO_HERO : { on };
+}

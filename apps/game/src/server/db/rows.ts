@@ -63,6 +63,8 @@ export interface CharacterRow {
   ability_loadout_filled?: number;
   /** JSON list of the class passive picked for each passive slot (parse with parsePassiveLoadout). */
   passive_loadout?: string;
+  /** 1 when the dev toolbox has opened every class ability and passive to them whatever their level (dev.ts seedUnlockAll). */
+  dev_unlock_all?: number;
   /** JSON Appearance (appearance.ts), or null if they never chose one. */
   appearance?: string | null;
   /** The pub meal they last ate (PUB_MENU id), and the UTC day they ate it: its perks last that day (pub.ts fedBy). */
