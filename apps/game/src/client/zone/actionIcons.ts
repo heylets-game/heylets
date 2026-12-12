@@ -24,6 +24,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   beacon_aura: icon("beacon", "#fff7d6"),
   healing_aura: icon("healing-aura", "#5dffa0"),
   branding_strike: icon("brand", "#ff7a2a"),
+  lead_the_charge: icon("lead-the-charge", "#fbbf24"),
   stoke_the_fire: icon("stoke", "#ff5a2a"),
   bolster: icon("bolster", "#9ec9ff"),
   soothing_rain: icon("rain", "#8fd3ff"),

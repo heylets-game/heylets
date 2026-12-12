@@ -76,6 +76,7 @@ import {
   damageRoll,
   healRoll,
   besideSpot,
+  heroLeapLanding,
   carrySpot,
   joinable,
   shantyOf,
@@ -2877,7 +2878,8 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       const melee = tactic.reach === "melee";
       // A course is charted by the stars: any hex in range, seen or not.
       // A blow by hand reaches whoever is in arm's length (no cliff between); a shot or a spell, as far as its range.
-      if (tactic.shape !== "line" && tactic.shape !== "cone") out.push({ hexes: melee ? inArm(tactic.range) : within(tactic.range, !effectOf(tactic, "chart")), color: "#ffd23f", fill: 0.1, line: 0.8 });
+      // A leap at someone (Lead the Charge) reaches whoever it can see within its range.
+      if (tactic.shape !== "line" && tactic.shape !== "cone") out.push({ hexes: melee && !tactic.leap ? inArm(tactic.range) : within(tactic.range, !effectOf(tactic, "chart")), color: "#ffd23f", fill: 0.1, line: 0.8 });
       // Round an ally (North Star): the ally under the pointer, or yourself.
       const ally = effectOf(tactic, "northStar") && hover ? unitFor(hover, "friend")?.id : undefined;
       const area = abilityArea(z, act, pick.id, hover ?? undefined, ally, leanIn(hover ?? undefined));
@@ -2892,6 +2894,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           out.push({ hexes: span(who), color: friend ? "#7dff9a" : "#ff6b6b", fill: 0.3, line: 0.9 });
           const to = friend ? who.pos : besideSpot(z, act, who);
           if (to) out.push({ hexes: [to], color: "#a78bfa", fill: 0.4, line: 0.9 });
+        }
+      } else if (tactic.leap) {
+        // A leap: the foe under the pointer, where you would land beside them, and (a `rouse`) the allies round where you set off.
+        const foe = hover ? unitFor(hover, "foe") : undefined;
+        if (foe && !checkAbility(z, act, pick.id, { target: foe.id })) {
+          out.push({ hexes: span(foe), color: "#ff6b6b", fill: 0.3, line: 0.9 });
+          const to = heroLeapLanding(z, act, tactic.range, foe);
+          if (to) out.push({ hexes: [to], color: "#a78bfa", fill: 0.4, line: 0.9 });
+          const rouse = effectOf(tactic, "rouse");
+          if (rouse) out.push({ hexes: state.units.filter((u) => u.id !== act.id && u.side === act.side && !u.down && hexDistance(u.pos, act.pos) <= rouse.range).flatMap((u) => span(u)), color: "#7dff9a", fill: 0.25, line: 0.8 });
         }
       } else if (hover && (unitFor(hover, aimsAt(tactic)) || (crateOn(hover) && (tactic.shape === "single" || tactic.shape === "chain")))) out.push({ hexes: bodyOn(hover, aimsAt(tactic)), color: tactic.shape === "ally" ? "#7dff9a" : "#ff6b6b", fill: 0.3, line: 0.9 });
     } else if (pick.kind === "item") {

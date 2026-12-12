@@ -648,6 +648,19 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(9, 7, 11, 9, p.shade);
     p.r(0, 13, 16, 1, p.shade);
   },
+  /** Lead the Charge: a raised sword out in front, a pennant streaming back from it, and speed lines behind. */
+  "act-lead-the-charge": (p) => {
+    // The sword, leaning forward: blade, guard and grip.
+    p.l(4, 12, 12, 4, C.steel);
+    p.l(5, 12, 13, 4, C.shine);
+    p.r(12, 2, 2, 2, C.shine);
+    p.l(2, 10, 6, 14, p.accent);
+    p.r(2, 13, 2, 2, C.wood);
+    // A pennant streaming back off the blade.
+    spans(p, p.accent, [[6, 6, 3], [7, 4, 4], [8, 3, 3], [9, 3, 1]]);
+    // Speed lines.
+    for (const [x, y, w] of [[0, 3, 3], [1, 6, 2], [0, 9, 2]] as const) p.r(x, y, w, 1, p.shade);
+  },
   /** Whirlwind: a funnel of wind, wide at the top, with a body tossed up out of it. */
   "act-whirlwind": (p) => {
     p.r(2, 3, 11, 1, p.accent);

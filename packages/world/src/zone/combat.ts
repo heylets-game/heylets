@@ -13,7 +13,7 @@ import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds,
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
+import { type Spread, bearing, big, caught, close, blast, blast as hexesWithin, blockerAt, courseShare, covers, directionToward, gap, gapTo, meet, nearOf, reaches, ringToward, elevOf, fetterBars, flies, heldAgainst, inFight, lineFrom, pathIn, traitOf, extraOf, pitAt, roomAt, roomFor, sameHex, sees, seesFor, solid, span, stepCost, strikes, inArmsReach, unitById, wallAt, leapCrosses, zoneReach, type Course, type Lean, type Pit, reachedByHand } from "./geometry";
 import { PASSIVE_TUNING } from "../gear";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { ACTION_AP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_INFO, CORAL_ARMOR, ENEMY_EDGE, FORMS, SHANTY, SUMMON_CALLS, ENEMY_BURST, FLEE_RANGE, JUMP_DOWN, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, TORCH_GROUND_ROUNDS, abilityStrikes, enemySave, retortDamage, tacticOf, unitTier, unitStrike, unitStrikes, holdsShip, reactionStrike, throwReach, helpOf, shoveOf, weatherRule, type EnemyStrike, type Tactic } from "./kit";
@@ -927,6 +927,8 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     // A blow by hand at one whose body reaches over to here (a Kraken's arm over her rail, round her mast or round a
     // friend: geometry.ts reachedByHand).
     if (tactic.reach === "melee" && reachedByHand(state, unit, target)) return null;
+    // A leap (Lead the Charge): somewhere beside them to spring to, within its range and in sight.
+    if (tactic.reach === "melee" && tactic.leap) return leapLanding(state, unit, unit.pos, tactic.range, target) ? null : hexDistance(unit.pos, target.pos) > tactic.range ? `Too far: it has to be within ${tactic.range} hexes.` : "There is nowhere beside it to leap to from here.";
     const tries = span(target).sort((a, b) => hexDistance(unit.pos, a) - hexDistance(unit.pos, b)).map(inReach);
     return tries.includes(null) ? null : tries[0];
   };
@@ -1504,6 +1506,9 @@ export const leaps = (attack: EnemyStrike): boolean => leapsAt(attack.spec);
  * The target must be within the attack's range and in sight. Null: there is no leaping at them from there.
  */
 export const lungeLanding = (state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, target: Unit): HexPos | null => leapLanding(state, enemy, from, attack.range, target);
+
+/** Where `unit`'s leaping ability (a Tactic with `leap`: Lead the Charge) lands to strike `target`, from where they stand: for the fight screen to show. */
+export const heroLeapLanding = (state: ZoneState, unit: Unit, range: number, target: Unit): HexPos | null => leapLanding(state, unit, unit.pos, range, target);
 
 /** Where a leap of `enemy`'s from `from`, reaching `range` at most, lands to strike `target` (lungeLanding). */
 function leapLanding(state: ZoneState, enemy: Unit, from: HexPos, range: number, target: Unit): HexPos | null {
@@ -2197,6 +2202,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
     return true;
   }
   if (!target) return false;
+  // Where its user stood as they set about it, before any leap: what rouses its side is round there.
+  const setOff = { ...user.pos };
   // A leap: through the air to beside them first, then a blow by hand.
   if (reach.leap && !lungeAt(ctx, user, reach.range, target)) return false;
   // The shield is set before the swing, and counts toward it.
@@ -2238,9 +2245,23 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   if (effectOf(spec, "inspire") && landed) inspireNearest(ctx, user, target);
   if (laugh && landed && !had && !target.down && has(target, laugh.when)) laughAt(ctx, user, target, laugh);
   if (landed) for (const e of spec.effects) if (e.kind === "curse") layCurse(ctx, user, target, e.condition, e.rounds, n.dc);
+  const rouse = effectOf(spec, "rouse");
+  if (rouse) rouseAround(ctx, user, n, setOff, rouse);
   // Then away, hit or miss, if a hex was picked.
   if (effectOf(spec, "blink") && at && !user.down && standable(state, at, user)) blinkTo(ctx, user, at);
   return landed;
+}
+
+/** A `rouse` effect: every one of `user`'s side within its range of `from`, `user` aside, healed (if it heals) and given a Tailwind. */
+function rouseAround(ctx: Ctx, user: Unit, n: Numbers, from: HexPos, e: Extract<Effect, { kind: "rouse" }>): void {
+  for (const u of ctx.state.units) {
+    if (u.id === user.id || u.side !== user.side || u.down || gapTo(u, from) > e.range) continue;
+    if (n.heals && u.hp < u.maxHp) {
+      const mended = rollHeal(ctx, user, n.heals);
+      heal(ctx, u, mended.total, { ...n.blow, dice: mended });
+    }
+    if (e.tailwind) addCondition(ctx, u, "tailwind", 1, e.tailwind);
+  }
 }
 
 // ---------- common actions ----------

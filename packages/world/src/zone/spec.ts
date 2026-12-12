@@ -187,6 +187,12 @@ export type Effect =
   | { kind: "swap"; side?: SideOf }
   /** Its user blinks to the open hex beside the one it is for nearest where it stood (combat.ts besideSpot); only one of `side`, if it says. */
   | { kind: "beside"; side?: SideOf }
+  /**
+   * Every one of its user's side within `range` of where its user stood as they used it (before a leap took them off),
+   * themselves aside, hit or miss: healed by its heal (Numbers `heals`, rolled for each) if it has one, and given
+   * `tailwind` more movement for each AP on their next turn (Lead the Charge).
+   */
+  | { kind: "rouse"; range: number; tailwind?: number }
   /** Healed by `hp` at tier 1 (grown: Numbers `heals`), rolled for each. */
   | { kind: "heal"; hp: number }
   /** Frenzied for `attacks` attacks. */
@@ -309,7 +315,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
-  "push", "launch", "pull", "lure", "steal", "inspire", "laugh", "curse", "blink", "swap", "beside",
+  "push", "launch", "pull", "lure", "steal", "inspire", "laugh", "curse", "rouse", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "spur", "motes",
   "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",
@@ -366,7 +372,7 @@ export function reachOfTactic(t: Tactic): Reach {
   if (LAID_ON_HEXES.some((k) => effectOf(t, k))) return { kind: "hexes", spread: aimSpread(t) };
   if (DONE_BY_USER.some((k) => effectOf(t, k))) return { kind: "self" };
   const melee = t.reach === "melee";
-  if (t.shape === "single") return { kind: "single", range: t.range, melee };
+  if (t.shape === "single") return { kind: "single", range: t.range, melee, ...(melee && t.leap ? { leap: true } : {}) };
   if (effectOf(t, "sweep")) return { kind: "spread", spread: aimSpread(t), catches: "foes" };
   switch (t.shape) {
     case "adjacent":

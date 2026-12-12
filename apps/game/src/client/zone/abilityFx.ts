@@ -228,6 +228,7 @@ const ABILITY_FX: Record<string, Fx> = {
   go_for_it: sung("#ffcf5a"),
   endure: fx("bless", "#fbbf24"),
   overwhelm: fx("charge", "#ff9a4a"),
+  lead_the_charge: fx("melee", "#fbbf24"),
   stone_wall: fx("erupt", "#c9b48a", "stone"),
   depth_charge: fx("lob", "#7d8a96"),
   stay_back: fx("sweep", "#93c5fd"),

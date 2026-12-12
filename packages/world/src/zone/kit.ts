@@ -71,6 +71,11 @@ export interface Tactic {
   others?: boolean;
   /** A burst that catches only those its user can see. Left out, a burst reaches round corners, as every one does today. */
   sight?: boolean;
+  /**
+   * A melee `single` that leaps first (Lead the Charge): at anyone within `range`, its user springs to the open hex
+   * beside them nearest where they stand, as a Dire Wolf's Lunge does (combat.ts leapLanding), and strikes from there.
+   */
+  leap?: boolean;
   /** Line, cone: how many hexes. Arc: how many rows of three, one behind the other (Stay Back!: 2). */
   length?: number;
   /**
@@ -533,6 +538,8 @@ export const TACTICS: Record<string, Tactic> = {
   might_aura: { cost: 1, reach: "spell", range: 0, shape: "self", cooldown: 1, effects: [{ kind: "aura", condition: "might", rounds: 4 }] },
   // A cone of light from the Paladin, its damage seven parts Strength to three of Wisdom: Blinded on a failed save (content.ts bySave).
   blinding_light: spell(3, { shape: "cone", length: 3, cooldown: 3, scales: [{ what: "damage", by: { str: 0.7, wis: 0.3 }, share: STAT_GROWTH }] }),
+  // A leap at one up to 3 off (2 hexes of leap, then a blow by hand); those of its side round where the Paladin set off from are healed and given a Tailwind.
+  lead_the_charge: melee({ range: 3, leap: true, cooldown: 3, scales: [growsWith("damage", "str"), growsWith("heal", "wis")], effects: [{ kind: "rouse", range: 2, tailwind: 1 }] }),
   branding_strike: melee({ cooldown: 3, scales: [growsWith("damage", "str"), ...dotScales("target_effect.tick", "burning", "wis")] }),
   // A burst round the user that everyone in it saves against for a weak hit, Burning only on a failed save.
   stoke_the_fire: spell(0, {
