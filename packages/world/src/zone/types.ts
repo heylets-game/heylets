@@ -666,7 +666,7 @@ type ZoneActionOf =
   | { type: "move"; by: string; unit: string; to: HexPos; from?: HexPos; now?: number; wary?: boolean }
   /** `target`: a unit's id, or a crate's (it is a poi on the map) for an ability that does damage. */
   /** `lean`: where in `at` it is aimed, for a shape that turns with the pointer (Aim). `hexes`: those laid one by one, for a `placed` shape. */
-  | { type: "use"; by: string; unit: string; ability: string; target?: string; at?: HexPos; lean?: Lean; hexes?: HexPos[] }
+  | { type: "use"; by: string; unit: string; ability: string; target?: string; at?: HexPos; lean?: Lean; hexes?: HexPos[]; leans?: (Lean | null)[] }
   | { type: "common"; by: string; unit: string; what: CommonAction; target?: string; at?: HexPos }
   | { type: "throw"; by: string; unit: string; item: Throwable; at: HexPos }
   | { type: "drink"; by: string; unit: string; item: Throwable }
@@ -824,7 +824,7 @@ export type ZoneEvent =
    * `again`: the second part of something used on an earlier turn (an Earthquake's heave), not a new use of it; `at`
    * then is where its user stood (its anchor) when it was first used, where it goes off from.
    */
-  | { t: "used"; id: string; /** The ability's id, either side's (decision C1: no two abilities share one), or the action (a throw, a drink; an enemy's Shove has the Shove action's id). */ what: string; name: string; target?: string; at?: HexPos; lean?: Lean; /** The hexes a `placed` ability was laid on, in the order laid. */ hexes?: HexPos[]; again?: true; /** A Help given from out of arm's reach: a buoy thrown to them (kit.ts helpOf). */ tossed?: true }
+  | { t: "used"; id: string; /** The ability's id, either side's (decision C1: no two abilities share one), or the action (a throw, a drink; an enemy's Shove has the Shove action's id). */ what: string; name: string; target?: string; at?: HexPos; lean?: Lean; /** The hexes a `placed` ability was laid on, in the order laid. */ hexes?: HexPos[]; /** Where in each of them it was aimed (Aim `leans`). */ leans?: (Lean | null)[]; again?: true; /** A Help given from out of arm's reach: a buoy thrown to them (kit.ts helpOf). */ tossed?: true }
   | { t: "reaction"; id: string; target: string }
   /** A weather goes off (WeatherRule `bursts`: a Depth Charge's mine), `by` its maker, as `what` (the ability that made it). */
   | { t: "detonated"; by: string; what: string; kind: WeatherKind; hexes: HexPos[] }

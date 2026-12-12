@@ -5330,6 +5330,18 @@ describe("the Sage's stars", () => {
     expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 4);
   });
 
+  it("Meteor Shower: each clump turns with where in its hex it was aimed, as a clump aimed alone does", () => {
+    const { state } = party([at(9, 9)]);
+    const ann = unit(state, "ann");
+    const middle = at(9, 9);
+    const ways = [{ q: 0.3, r: 0 }, { q: 0, r: 0.3 }, { q: -0.3, r: 0.3 }, { q: -0.3, r: 0 }, { q: 0, r: -0.3 }, { q: 0.3, r: -0.3 }];
+    const shapes = new Set(ways.map((lean) => abilityArea(state, ann, "meteor_shower", undefined, undefined, undefined, [middle], [lean]).map(posKey).sort().join(" ")));
+    expect(shapes.size).toBeGreaterThan(1);
+    for (const lean of ways) {
+      expect(abilityArea(state, ann, "meteor_shower", undefined, undefined, undefined, [middle], [lean]).map(posKey).sort()).toEqual(clusterHexes(state, ann.pos, middle, 3, lean).map(posKey).sort());
+    }
+  });
+
   it("Meteor Shower: an enemy that fails its save is lit with Guiding Light", () => {
     const { state, foes } = party([at(9, 9)]);
     const hit = untilHit(state, cast("meteor_shower", { hexes: [at(9, 9)] }), foes[0], failedSave);

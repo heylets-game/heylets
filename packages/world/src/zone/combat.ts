@@ -43,6 +43,8 @@ export interface Aim {
   lean?: Lean;
   /** The hexes laid one by one, in the order laid, for a `placed` shape (Stone Wall). */
   hexes?: HexPos[];
+  /** Where in each of `hexes` it was aimed, null for nowhere in particular: each clump turns with it (Tactic `clumps`), as one aimed alone does with `lean`. */
+  leans?: (Lean | null)[];
 }
 
 // ---------- walking ----------
@@ -805,9 +807,9 @@ function shapeHexes(state: ZoneState, spread: Spread, from: HexPos, at: HexPos):
  * The hexes an ability covers, for one that takes a shape: what is lit up before it is used, and what it then hits.
  * `target`: the ally an ability that reaches round an ally (North Star) is used on. `lean`: where in `at` it is aimed (Aim).
  */
-export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: HexPos, target?: string, lean?: Lean, hexes?: readonly HexPos[]): HexPos[] {
+export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: HexPos, target?: string, lean?: Lean, hexes?: readonly HexPos[], leans?: readonly (Lean | null)[]): HexPos[] {
   const tactic = tacticFor(unit, ability);
-  if (tactic.shape === "placed") return clumpsOf(state, unit, hexes ?? [], tactic.clumps);
+  if (tactic.shape === "placed") return clumpsOf(state, unit, hexes ?? [], tactic.clumps, leans);
   if (effectOf(tactic, "starStrike")) return at ? constellationHexes(state, unit, at) : [];
   if (effectOf(tactic, "newMoon")) return litFoes(state, unit).map((u) => u.pos);
   if (effectOf(tactic, "northStar")) {
@@ -819,13 +821,14 @@ export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: 
 }
 
 /**
- * The hexes laid one by one, each grown into a clump of `clumps` hexes about it turned toward `user` (Tactic `clumps`),
- * each hex once however many clumps take it in; or as they are, without.
+ * The hexes laid one by one, each grown into a clump of `clumps` hexes about it (Tactic `clumps`), turned as the pointer
+ * was in it (`leans`, as clusterHexes is with one) or else toward `user`, each hex once however many clumps take it in;
+ * or as they are, without.
  */
-export function clumpsOf(state: ZoneState, user: Unit, laid: readonly HexPos[], clumps?: number): HexPos[] {
+export function clumpsOf(state: ZoneState, user: Unit, laid: readonly HexPos[], clumps?: number, leans?: readonly (Lean | null)[]): HexPos[] {
   if (!clumps) return [...laid];
   const out = new Map<string, HexPos>();
-  for (const at of laid) for (const p of clusterHexes(state, user.pos, at, clumps)) out.set(posKey(p), p);
+  for (const [i, at] of laid.entries()) for (const p of clusterHexes(state, user.pos, at, clumps, leans?.[i] ?? undefined)) out.set(posKey(p), p);
   return [...out.values()];
 }
 
@@ -1492,7 +1495,7 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const target = aim.target ? unitById(state, aim.target) : undefined;
   const crate = aim.target && !target ? crateById(state, aim.target) : undefined;
   // Aimed at a crate, a chain goes no further: there is nothing in one to jump from.
-  useAbility(ctx, unit, heroSpec(unit, ability, !!crate), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean, hexes: aim.hexes });
+  useAbility(ctx, unit, heroSpec(unit, ability, !!crate), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean, hexes: aim.hexes, leans: aim.leans });
 }
 
 /**
@@ -2010,7 +2013,7 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
 }
 
 /** What `user` uses does to whoever and wherever it reaches (useAbility). True if it landed: what its user is left once it has (`self`) waits on that. */
-function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at, lean, hexes: laid }: UseAim, wasUnseen: boolean): boolean {
+function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at, lean, hexes: laid, leans }: UseAim, wasUnseen: boolean): boolean {
   const { state } = ctx;
   const { reach } = spec;
   // Fettered by it, on a failed save against what it leaves (`tether`).
@@ -2053,7 +2056,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // its user, swept through rows of hexes, reached out over a cone, or flung down a line. Everyone there saves for a
       // weak hit, and whatever it leaves on the ground is left on all of it. (Aimed at a hex, it needs nobody on it: the
       // combat sandbox aims these by hand.)
-      const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : reach.picked ? clumpsOf(state, user, laid ?? [], reach.clumps) : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
+      const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : reach.picked ? clumpsOf(state, user, laid ?? [], reach.clumps, leans) : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
       if (!hexes) return false;
       const on = (u: Unit) => hexes.some((p) => covers(u, p));
       // A burst: every foe within its reach of its user, round corners unless it needs sight of them.

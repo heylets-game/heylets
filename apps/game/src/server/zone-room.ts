@@ -129,10 +129,13 @@ function actionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
   // `from`: where the hero has got to on a walk still being played, to call it off there (the reducer decides whether it may).
   if (a.type === "move") return isHex(a.to) ? { type: "move", by, unit: a.unit, to: hex(a.to)!, ...(isHex(a.from) ? { from: hex(a.from)! } : {}), ...(a.wary === true ? { wary: true } : {}) } : null;
   // `lean`: where in `at` it is aimed; the rules keep it inside that hex (leanWithin).
-  const lean = a.lean && typeof a.lean === "object" && Number.isFinite((a.lean as { q: unknown }).q) && Number.isFinite((a.lean as { r: unknown }).r) ? { q: Number((a.lean as { q: number }).q), r: Number((a.lean as { r: number }).r) } : undefined;
+  const leanOf = (raw: unknown) => (raw && typeof raw === "object" && Number.isFinite((raw as { q: unknown }).q) && Number.isFinite((raw as { r: unknown }).r) ? { q: Number((raw as { q: number }).q), r: Number((raw as { r: number }).r) } : undefined);
+  const lean = leanOf(a.lean);
   // `hexes`: those laid one by one (a `placed` shape), a few at most; the rules check each.
   const hexes = Array.isArray(a.hexes) && a.hexes.length > 0 && a.hexes.length <= 12 && a.hexes.every(isHex) ? a.hexes.map((p) => hex(p)!) : undefined;
-  if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}), ...(hexes ? { hexes } : {}) } : null;
+  // `leans`: where in each of `hexes` it was aimed, one each (null for none); kept only when there is one for each.
+  const leans = hexes && Array.isArray(a.leans) && a.leans.length === hexes.length ? a.leans.map((l) => leanOf(l) ?? null) : undefined;
+  if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}), ...(hexes ? { hexes } : {}), ...(leans ? { leans } : {}) } : null;
   if (a.type === "common") return text(a.what) ? { type: "common", by, unit: a.unit, what: a.what as never, target, at: hex(a.at) } : null;
   // A voyage's stations: an aim in the ship's own frame (finite numbers, nothing more is asked of it here), or which way to put the helm.
   if (a.type === "harpoon") {
