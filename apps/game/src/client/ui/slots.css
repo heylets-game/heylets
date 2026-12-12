@@ -86,6 +86,9 @@
 .bag .gear-eye:hover:not(:disabled) { background: rgba(10, 8, 6, 0.9); border-color: var(--brass-hi); box-shadow: 0 0 6px rgba(227, 183, 87, 0.45); opacity: 1; }
 .bag .gear-eye[aria-pressed="true"] { color: var(--muted); background: rgba(10, 8, 6, 0.85); border-color: var(--brass-lo); box-shadow: none; opacity: 1; }
 .bag.holding .gear-eye { pointer-events: none; }
+/* The eye has the top-right corner, so a worn piece's trait mark (items.tsx TraitBadge) takes the top-left, on every
+   slot of the figure alike. */
+.doll-slot .badge.tr { right: auto; left: 0; }
 /* A lit torch held in the off hand, on a map: it fills that hand's slot (a sibling laid over it, as the slot is a
    button), glowing, for it is what the hand holds. A shield worn there is set aside under it, out of sight. */
 .doll-slot.aside > * { visibility: hidden; }
