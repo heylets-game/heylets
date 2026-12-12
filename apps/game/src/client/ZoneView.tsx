@@ -2903,7 +2903,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           const to = heroLeapLanding(z, act, tactic.range, foe);
           if (to) out.push({ hexes: [to], color: "#a78bfa", fill: 0.4, line: 0.9 });
           const rouse = effectOf(tactic, "rouse");
-          if (rouse) out.push({ hexes: state.units.filter((u) => u.id !== act.id && u.side === act.side && !u.down && hexDistance(u.pos, act.pos) <= rouse.range).flatMap((u) => span(u)), color: "#7dff9a", fill: 0.25, line: 0.8 });
+          if (rouse) out.push({ hexes: state.units.filter((u) => (u.id === act.id ? !!rouse.healsUser : true) && u.side === act.side && !u.down && hexDistance(u.pos, act.pos) <= rouse.range).flatMap((u) => span(u)), color: "#7dff9a", fill: 0.25, line: 0.8 });
         }
       } else if (hover && (unitFor(hover, aimsAt(tactic)) || (crateOn(hover) && (tactic.shape === "single" || tactic.shape === "chain")))) out.push({ hexes: bodyOn(hover, aimsAt(tactic)), color: tactic.shape === "ally" ? "#7dff9a" : "#ff6b6b", fill: 0.3, line: 0.9 });
     } else if (pick.kind === "item") {

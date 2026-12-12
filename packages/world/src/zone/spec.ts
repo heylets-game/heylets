@@ -190,9 +190,10 @@ export type Effect =
   /**
    * Every one of its user's side within `range` of where its user stood as they used it (before a leap took them off),
    * themselves aside, hit or miss: healed by its heal (Numbers `heals`, rolled for each) if it has one, and given
-   * `tailwind` more movement for each AP on their next turn (Lead the Charge).
+   * `tailwind` more movement for each AP on their next turn (Lead the Charge). `healsUser`: its user is healed too
+   * (but given no Tailwind).
    */
-  | { kind: "rouse"; range: number; tailwind?: number }
+  | { kind: "rouse"; range: number; tailwind?: number; healsUser?: boolean }
   /** Healed by `hp` at tier 1 (grown: Numbers `heals`), rolled for each. */
   | { kind: "heal"; hp: number }
   /** Frenzied for `attacks` attacks. */

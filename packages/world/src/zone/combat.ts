@@ -2252,15 +2252,19 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   return landed;
 }
 
-/** A `rouse` effect: every one of `user`'s side within its range of `from`, `user` aside, healed (if it heals) and given a Tailwind. */
+/**
+ * A `rouse` effect: every one of `user`'s side within its range of `from`, healed (if it heals) and given a Tailwind;
+ * `user` is left out, or (`healsUser`) healed with them but given no Tailwind.
+ */
 function rouseAround(ctx: Ctx, user: Unit, n: Numbers, from: HexPos, e: Extract<Effect, { kind: "rouse" }>): void {
   for (const u of ctx.state.units) {
-    if (u.id === user.id || u.side !== user.side || u.down || gapTo(u, from) > e.range) continue;
+    const self = u.id === user.id;
+    if ((self && !e.healsUser) || u.side !== user.side || u.down || (!self && gapTo(u, from) > e.range)) continue;
     if (n.heals && u.hp < u.maxHp) {
       const mended = rollHeal(ctx, user, n.heals);
       heal(ctx, u, mended.total, { ...n.blow, dice: mended });
     }
-    if (e.tailwind) addCondition(ctx, u, "tailwind", 1, e.tailwind);
+    if (e.tailwind && !self) addCondition(ctx, u, "tailwind", 1, e.tailwind);
   }
 }
 
