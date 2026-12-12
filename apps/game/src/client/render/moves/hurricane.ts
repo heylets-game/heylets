@@ -3,7 +3,7 @@
 // and the rain slams down across every hex at once in slanting sheets, splashes bursting up all over the area, spray
 // whipped round in a ring and a sheen of water spreading over the ground. Everyone in it is struck together as the rain
 // lands. The cast's extra violence then settles, handing over to the lasting hurricane drawn by render/TacticsLayer.ts
-// (dark cloud pouring rain over a spinning funnel). Those that fail get Reeling, drawn by the view.
+// (a storm cloud of spiral bands wheeling round a calm eye, pouring rain). Those that fail get Reeling, drawn by the view.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";

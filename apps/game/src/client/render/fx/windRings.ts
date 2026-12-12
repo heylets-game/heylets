@@ -1,4 +1,4 @@
-// A spinning funnel of wind any effect can reuse (a Hurricane's lingering funnel, a Whirlwind's swirls): open rings of
+// A spinning funnel of wind any effect can reuse (a Whirlwind's swirls): open rings of
 // pale wind stacked up a column, narrow at the foot and wide at the top, each a part-circle tipped a little its own
 // way, spinning round faster low down and wobbling off the middle so the column looks alive.
 import * as THREE from "three";
