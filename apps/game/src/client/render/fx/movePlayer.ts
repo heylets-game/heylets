@@ -23,6 +23,8 @@ export interface MoveInput {
   caster: MoveCaster;
   targets: readonly MoveTarget[];
   aimed: HexPos | null;
+  /** The raw hex the player pointed at (a push's direction, a blink's destination), which may differ from `aimed`. */
+  pointed?: HexPos | null;
   picked: readonly HexPos[];
   covered: readonly HexPos[];
   /** The ground on a hex (its tile and what lies on it) as the picture shows it. */
@@ -188,6 +190,8 @@ export class MovePlayer {
       targets: input.targets,
       aimed: input.aimed,
       aimedGround,
+      pointed: input.pointed ?? input.aimed,
+      pointedGround: input.pointed ? input.hexPoint(input.pointed) : aimedGround,
       picked: input.picked,
       pickedGround: input.picked.map((h) => input.hexPoint(h)),
       covered: input.covered,

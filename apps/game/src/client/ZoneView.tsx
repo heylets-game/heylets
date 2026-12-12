@@ -1288,6 +1288,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               results,
               covered,
               aimed: ev.at ?? null,
+              aimedAt: ev.target,
               picked: ev.hexes ?? (ev.at ? [ev.at] : []),
               shoves: shovesFrom(events, i, CAUSES),
               groundAt: (h) => ({ biome: tileAt(next.map, h)?.biome ?? "", surface: draft.surfaces[posKey(h)]?.kind ?? null }),
