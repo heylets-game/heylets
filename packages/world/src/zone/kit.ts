@@ -184,11 +184,11 @@ export const WHIRLWIND = { range: 3, levels: 2 };
 export const BOLSTER = { range: 2, shield: 10 };
 
 /**
- * The Warden's. Endure: a shield of `shield` plus the Warden's level on themselves (and they are Guarded: content.ts).
+ * The Warden's. Endure: a shield of `shield` (grown by Vitality) on themselves (and they are Guarded: content.ts).
  * Overwhelm drives an enemy `hexes` back (`weak` on a weak hit, `crit` on a critical), and Stuns it `stun` of its turns if it is driven into a wall. Stone Wall raises a wall of
  * `hexes` hexes for `rounds` rounds; the user's side gets `defence` more Defence beside it. Bulwark Strike shields the Warden
- * `shield` plus their level first, then adds `perShield` of their shield to the damage, but never more than `upTo` times
- * the most the blow could roll without it (1d8 + 2: 10). Taunt reaches `range` hexes, for `rounds`.
+ * `shield` (grown by Vitality) first, then adds `perShield` of their shield to the damage, but never more than `upTo` times
+ * the most the blow could roll without it. Taunt reaches `range` hexes, for `rounds`.
  */
 export const ENDURE = { range: 0, shield: 5 };
 export const OVERWHELM = { hexes: 2, weak: 1, crit: 3, stun: 1 };
@@ -294,7 +294,6 @@ export const weatherRule = (kind: WeatherKind): WeatherRule => WEATHER[kind];
  * `rounds` (its amount as the Druid grew it when they laid it on, rolled afresh each time); `water` more on each for one standing in water.
  */
 export const AQUEOUS = { rounds: 3, water: 2 };
-/** Coral Armor: `defence` more, for `rounds` of the wearer's turns; whoever lands a blow on them up close takes `thorns`. */
 /** Coral Armor: `defence` more for `rounds`, and `thorns` (grown with the Druid's Wisdom and Vitality) to whoever lands a blow on it up close. */
 export const CORAL_ARMOR = { defence: 2, rounds: 3, thorns: 2 };
 /**
@@ -321,7 +320,6 @@ export const GO_FOR_IT = { range: 6, ap: 2, turns: 1 };
 /** Imbue Vigor: how far off the ally may be, and the Vigor it gives. */
 export const IMBUE_VIGOR = { range: 5, ap: 1, turns: 3 };
 
-/** Hornpipe: who it reaches round the Bard, how long a Rally waits to be used, and what it adds to the blow that uses it. */
 /**
  * Hornpipe: everyone of the Bard's side within `range` is Rallied for `rounds`, their next attack `pct`% harder, and never by less than `atLeast`.
  */
@@ -351,26 +349,26 @@ export interface SummonDef {
 }
 
 /**
- * The Druid's sea turtle: slow, hard to hurt and hard to get through, with a fair bite that is worse from the water.
+ * The Druid's sea turtle: slow, hard to hurt and hard to get through, with a light bite.
  * It lasts until it falls, another is called, or the fight is over.
  */
 export const SEA_TURTLE: SummonDef = {
   name: "Sea Turtle",
-  hp: 17,
+  hp: 13.6,
   swim: 1,
   move: 1,
-  defence: 18,
+  defence: 15,
   stats: { str: 7, int: 3, vit: 10, agi: 5, dex: 3, wis: 5 },
   abilities: ["turtle_bite"],
 };
 
 /**
- * The Druid's sea snake: three quarters of a sea turtle's HP, far easier to hit, quicker on land and in the water, with
+ * The Druid's sea snake: a little less HP than a sea turtle, far easier to hit, quicker on land and in the water, with
  * a bite that may leave its target Poisoned. It lasts until it falls, another snake is called, or the fight is over.
  */
 export const SEA_SNAKE: SummonDef = {
   name: "Sea Snake",
-  hp: SEA_TURTLE.hp * 0.75,
+  hp: 12.75,
   swim: 1,
   move: 2,
   defence: 10,
@@ -416,11 +414,11 @@ export const SEA_MONSTER: SummonDef = {
 
 /**
  * The Druid's seagulls, called two at a time: they fly, and are hard to hit and quick to shake things off, but frail,
- * each with about a quarter of the Druid's HP (grown with their Wisdom: Summon Seagulls), and a light peck.
+ * each with about a third of the Druid's HP (grown with their Wisdom: Summon Seagulls), and a sharp peck.
  */
 export const SEAGULL: SummonDef = {
   name: "Seagull",
-  hp: 3.5,
+  hp: 4.7,
   move: 2,
   defence: 14,
   saves: 2,
@@ -459,7 +457,6 @@ export const WATER_FORM = { rounds: 3, hp: 20, defence: 15, saves: 3 };
 /** Gush and Water Whip: a failed save pushes `hexes`, a critical fail `critFail`. */
 export const WATER_PUSH = { hexes: 1, critFail: 2 };
 
-/** How far Smuggler's Route takes the Rogue (and whoever comes along), and how far Tactical Retreat does. */
 /**
  * Pickpocket's gold, and what it grows by a point of Dexterity and Agility (0.7 and 0.3), as a share of it: set on
  * 2026-12-02 so that a Rogue in common gear of the map's tier takes about what an enemy there drops when it drops gold
@@ -469,6 +466,7 @@ export const PICKPOCKET_GOLD = 3.1;
 export const PICKPOCKET_GROWTH = 0.016;
 /** How far any hero can throw, in hexes, before what their gear adds (the throw_range extra). */
 export const THROW_RANGE = 6;
+/** How far Smuggler's Route takes the Rogue (and whoever comes along), and how far Tactical Retreat does. */
 export const ROUTE_RANGE = 3;
 export const RETREAT_RANGE = 4;
 /** Bait and Switch: how far off the ally or enemy may be. */
@@ -551,7 +549,7 @@ export const AURAS = {
   range: 2,
   beaconLight: 2,
   beaconHit: 2,
-  heal: 3.5,
+  heal: 2,
 };
 
 /**
@@ -675,6 +673,7 @@ export const TACTICS: Record<string, Tactic> = {
   // Mage class abilities
   soothing_rain: spell(5, { shape: "blast", radius: 1, cooldown: 4, scales: [growsWith("heal", "int")], effects: [{ kind: "weather", weather: "rain" }] }),
   chain_lightning: spell(5, { cost: 3, shape: "chain", jumps: Infinity, cooldown: 3, scales: [growsWith("damage", "int")], lands: "save", effects: [VS_WET] }),
+  // It never misses; the save is only for what it leaves: Reeling 2 on a save made, Stunned on one failed (content.ts bySave).
   roar_of_thunder: spell(5, { cooldown: 2, lands: "sure", effects: [{ kind: "push", hexes: 1 }] }),
   trade_winds: spell(5, { shape: "blast", radius: 2, cooldown: 4, effects: [{ kind: "weather", weather: "wind" }] }),
   // A blast whose damage and fall grow seven parts with Intelligence to three with Dexterity; the fall is one of WHIRLWIND.levels (combat.ts launchUp).
@@ -743,14 +742,14 @@ export const TACTICS: Record<string, Tactic> = {
     shape: "self",
     cooldown: 5,
     // The Druid's Vitality and Wisdom: its bite grows with the Wisdom (turtle_bite), its HP with the Vitality.
-    // Its HP grows 13% a point of Vitality: about the Druid's own HP at every tier, as a Druid in gear of it has.
+    // Its HP grows 13% a point of Vitality: about four fifths of the Druid's own HP at every tier, as a Druid in gear of it has.
     effects: [
       { kind: "callAlly", call: "sea_turtle", calls: { sea_turtle: { passes: ["vit", "wis"], grows: [{ what: "hp", by: "vit", share: 0.13 }] } } },
     ],
   },
   // The sea turtle's own
   turtle_bite: melee({ scales: [growsWith("damage", "wis")] }),
-  // As the turtle is called, three quarters of its HP: grown at the same rate, so three quarters at every Vitality.
+  // As the turtle is called, its HP grown at the same rate, so in the same measure to the turtle's at every Vitality.
   summon_sea_snake: {
     cost: 3,
     reach: "spell",
@@ -761,7 +760,7 @@ export const TACTICS: Record<string, Tactic> = {
   },
   // The sea snake's own: its Wisdom is the Druid's (summon_sea_snake), and its save DC too (summon.ts).
   snake_bite: melee({ scales: [growsWith("damage", "wis")] }),
-  // Two seagulls; their pecks grow with the Druid's Wisdom, and their HP too: 16% a point of it, about a quarter of the
+  // Two seagulls; their pecks grow with the Druid's Wisdom, and their HP too: 16% a point of it, about a third of the
   // Druid's own HP at every tier, as a Druid in gear of it has (their Wisdom runs about 3 ahead of their Vitality).
   summon_seagulls: {
     cost: 3,
@@ -877,7 +876,7 @@ export const TACTICS: Record<string, Tactic> = {
   stay_back: melee({ cost: 3, cooldown: 3, shape: "line", length: 2, width: 3, effects: [{ kind: "push", hexes: 2, critFail: 3, onSave: 1, save: true }] }),
   // Momentum: a leap up to 3 hexes, as a Jump lands, and 2 shield (grown with Vitality) for each hex of it.
   momentum: { cost: 2, reach: "spell", range: 3, shape: "self", cooldown: 4, scales: [growsWith("blink.shieldPerHex", "vit")], effects: [{ kind: "blink", range: 3, leap: true, shieldPerHex: 2 }] },
-  deflect: { ...guard(), cooldown: 3, effects: [{ kind: "aura", condition: "deflecting", rounds: 2 }] },
+  deflect: { ...guard(), cooldown: 3, effects: [{ kind: "aura", condition: "deflecting", rounds: 4 }] },
   low_tide: { cost: 2, reach: "spell", range: 0, shape: "burst", radius: 2, cooldown: 3, scales: [growsWith("damage", "str")], effects: [{ kind: "pull", hexes: 2 }, { kind: "ground", surface: "water", rounds: WATER_ROUNDS, aroundUser: 1 }] },
   stone_wall: spell(5, { shape: "placed", places: STONE_WALL.hexes, cooldown: 4, effects: [{ kind: "weather", weather: "wall" }] }),
   depth_charge: spell(5, { shape: "blast", radius: 0, cooldown: 2, scales: [growsWith("damage", "str")], effects: [{ kind: "weather", weather: "mine" }] }),
@@ -891,7 +890,8 @@ export const TACTICS: Record<string, Tactic> = {
   drink_deeply: { ...guard(), cooldown: 3, scales: [growsWith("heal", "dex", "int")], effects: [{ kind: "mend" }, { kind: "sicken", rounds: 2 }] },
   pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "drown", n: 1 }] }),
   // Warlock class abilities
-  curse_of_drowning: spell(5, { cost: 1, cooldown: 4, scales: [growsWith("damage", "int")], lands: "sure", effects: [{ kind: "curse", condition: "drowning_curse", rounds: DROWNING_CURSE.rounds }] }),
+  // Its blow and its Slow are saved against; the curse is laid whatever the save (`always`).
+  curse_of_drowning: spell(5, { cost: 1, cooldown: 4, scales: [growsWith("damage", "int")], lands: "save", effects: [{ kind: "curse", condition: "drowning_curse", rounds: DROWNING_CURSE.rounds, always: true }] }),
   summon_sunken_sailors: {
     cost: 3,
     reach: "spell",
@@ -928,7 +928,7 @@ export const TACTICS: Record<string, Tactic> = {
   // One that failed and is dashed into something takes half as much again from it, and bleeds.
   dashed_upon_the_rocks: spell(5, { cooldown: 3, lands: "sure", effects: [{ kind: "push", hexes: 2, critFail: 3, onSave: 1, save: true, aimed: true, knock: { pct: 50, leaves: { effect: "bleeding" } } }] }),
   sirens_call: spell(6, { shape: "blast", radius: SIREN.radius, cooldown: 3, lands: "save", effects: [{ kind: "lure", rounds: SIREN.rounds, image: "siren" }] }),
-  red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, effects: [{ kind: "mark", condition: "red_sky", rounds: RED_SKY.rounds }] }),
+  red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, effects: [{ kind: "mark", condition: "red_sky", rounds: RED_SKY.rounds, save: true }] }),
   unholy_waters: spell(5, {
     shape: "blast",
     radius: 1,

@@ -1536,7 +1536,7 @@ export function abilityChecks(ability: string): { toHit: boolean; save: boolean 
   const reach = reachOfTactic(t).kind;
   const has = (k: Effect["kind"]) => !!effectOf(t, k);
   const toHit = (reach === "single" && !has("bind") && !t.lands && !has("steal")) || reach === "adjacent" || reach === "arc" || (reach === "chain" && t.lands !== "save");
-  const save = !!savesAgainst(def?.saveOr, def?.bySave) || t.lands === "save" || reach === "spread" || reach === "around" || !!(has("bind") || effectOf(t, "push")?.save || effectOf(t, "guide")?.save || has("drown") || has("goad"));
+  const save = !!savesAgainst(def?.saveOr, def?.bySave) || t.lands === "save" || reach === "spread" || reach === "around" || !!(has("bind") || effectOf(t, "push")?.save || effectOf(t, "guide")?.save || effectOf(t, "mark")?.save || has("drown") || has("goad"));
   return { toHit, save };
 }
 
@@ -2228,9 +2228,10 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
             },
           });
         }
-        // An omen, not a blow: no roll and no save, and only the other side reads it.
+        // An omen, not a blow: no roll, a save only if it says (`save`), and only the other side reads it.
         else if (e.kind === "mark") {
           for (const foe of foesOf(state, user).filter((u) => caught(u, keys))) {
+            if (e.save && !gotThrough(landing(saveRoll(ctx, foe, n.dc, `Resist ${n.label}`, { by: user.id, harms: false })))) continue;
             addCondition(ctx, foe, e.condition, e.rounds + cursesLonger(user, n.blow.what));
             // Who laid it, as a curse remembers (drowning.ts holdBreath reads it for Potent Curses).
             const laid = foe.conditions.find((c) => c.kind === e.condition);
@@ -2364,7 +2365,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   if (steal && landed) pocket(ctx, user, target, steal.gold);
   if (effectOf(spec, "inspire") && landed) inspireNearest(ctx, user, target);
   if (laugh && landed && !had && !target.down && has(target, laugh.when)) laughAt(ctx, user, target, laugh);
-  if (landed) for (const e of spec.effects) if (e.kind === "curse") layCurse(ctx, user, target, e.condition, e.rounds + cursesLonger(user, n.blow.what), n.dc);
+  for (const e of spec.effects) if (e.kind === "curse" && (landed || (e.always && !target.down))) layCurse(ctx, user, target, e.condition, e.rounds + cursesLonger(user, n.blow.what), n.dc);
   const rouse = effectOf(spec, "rouse");
   if (rouse) rouseAround(ctx, user, n, setOff, rouse);
   // Then away, hit or miss, if a hex was picked.
