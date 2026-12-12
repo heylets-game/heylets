@@ -1610,8 +1610,14 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               view.strikeAt(ev.id, at, ev.name, thenOn(() => fxs.slam(at, look.color)));
             }
           } else if (look.kind === "whirl") {
-            // Pull of the Deep: cast at the hexes aimed at, and a whirlpool opens there.
-            if (aim) cast(ev.id, ev.name, aim.x, aim.z, () => fxs.whirl(aim, look.color, 1.6));
+            // Pull of the Deep: cast at the hexes aimed at, and one whirlpool opens over the middle of all of them, wide
+            // enough to take them in.
+            if (aim) {
+              const spots = covered.map((p) => point(p, 0.05));
+              const middle = spots.length > 0 ? spots.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(spots.length) : aim;
+              const reach = Math.max(0, ...spots.map((p) => p.clone().sub(middle).setY(0).length()));
+              cast(ev.id, ev.name, middle.x, middle.z, () => fxs.whirl(middle, look.color, Math.max(1.6, reach + 1)));
+            }
             else {
               const go = () => fxs.whirl(point(user.pos, 0.05), look.color);
               if (view) view.burst(ev.id, ev.name, true, thenOn(go));
