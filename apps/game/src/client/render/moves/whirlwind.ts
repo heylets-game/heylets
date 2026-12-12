@@ -1,5 +1,5 @@
 // Whirlwind (Mage): dry air, not water. A tall funnel of pale, translucent wind bands spins up over the whole 7-hex
-// area, wide at the foot to cover every hex and narrowing as it climbs, twisting fast. Dust, grass blades and leaves
+// area, narrow where it touches the ground and widening as it climbs until its top spans every hex, twisting fast. Dust, grass blades and leaves
 // are sucked in from the rim and spiral up it while a ring of dust sweeps along the ground. Everyone in it is struck
 // together as it peaks (the view then throws up those that fail), a little debris is spat out where each lands, then
 // it unwinds and scatters into drifting dust.
@@ -22,13 +22,13 @@ export const move = defineMove({
   lasts: 2.2,
   play(ctx) {
     const at = ctx.areaCentre.clone();
-    const R = Math.max(2.2, ctx.areaRadius + 0.7); // the foot covers every hex
+    const R = Math.max(2.2, ctx.areaRadius + 0.7); // the top and the dust ring cover every hex
     const H = 4.6;
     const TOTAL = SPIN_UP + HOLD + UNWIND;
 
     ctx.sound("gather", at);
 
-    // The funnel: an open cone of twisting bands, wide at the foot, narrow at the top.
+    // The funnel: an open cone of twisting bands, narrow at the foot, wide at the top, like a tornado.
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       uniforms: { uT: { value: 0 }, uFade: { value: 0 }, uC: { value: new THREE.Color(WIND) } },
@@ -45,8 +45,8 @@ export const move = defineMove({
           float a = body * edge * (0.5 - 0.22 * h) * uFade;
           gl_FragColor = vec4(uC * (0.7 + 0.5 * bands), a); }`,
     });
-    // radiusTop 0.22, radiusBottom 1 (scaled to R); the cylinder's uv.y is 0 at the foot and 1 at the top.
-    const geo = new THREE.CylinderGeometry(0.22, 1, H, 56, 1, true);
+    // radiusTop 1 (scaled to R), radiusBottom 0.22; the cylinder's uv.y is 0 at the foot and 1 at the top.
+    const geo = new THREE.CylinderGeometry(1, 0.22, H, 56, 1, true);
     const funnel = new THREE.Mesh(geo, mat);
     funnel.position.copy(at).add(new THREE.Vector3(0, H / 2, 0));
     funnel.scale.set(0.01, 0.01, 0.01);
@@ -56,7 +56,7 @@ export const move = defineMove({
     // A second, tighter inner funnel spinning the other way for depth.
     const mat2 = mat.clone();
     mat2.uniforms = { uT: { value: 0 }, uFade: { value: 0 }, uC: { value: new THREE.Color("#ffffff") } };
-    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.55, H * 0.9, 40, 1, true), mat2);
+    const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.12, H * 0.9, 40, 1, true), mat2);
     inner.position.copy(at).add(new THREE.Vector3(0, H * 0.45, 0));
     inner.visible = false;
     ctx.add(inner);
