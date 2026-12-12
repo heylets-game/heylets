@@ -64,6 +64,14 @@ import "./hud.css";
 const FIRE = ["....#.....", "....##....", "...###.#..", "..####.##.", "..#######.", ".###.####.", ".##...###.", "..##.###..", "#..####..#", ".########.", "#........#"];
 /** A closed book, spine to the left: the logbook. */
 const BOOK = [".#########", "#.########", "#.##....##", "#.########", "#.###..###", "#.########", "#.########", "#.########", "#.########", "#.#......#", ".#########"];
+/** A five-pointed star: something waiting behind the button it sits on (NewsStar). */
+const STAR = ["....#....", "....#....", "...###...", "#########", ".#######.", "..#####..", "..##.##..", ".##...##.", "#.......#"];
+/** The mark on a HUD button with something waiting behind it: a big gold star at its corner, twinkling. Any button can wear one (it is placed against its button). */
+const NewsStar = () => (
+  <span className="hud-news-star" aria-hidden>
+    <PixelIcon rows={STAR} size={9} />
+  </span>
+);
 const HOURGLASS = ["########", ".#....#.", ".######.", "..####..", "...##...", "..#..#..", ".#.##.#.", ".######.", "########"];
 
 /** A row of turn points: lit for those left, dark for those spent. */
@@ -492,7 +500,7 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
                 <span>{plaque.n}</span>
               </button>
             ) : (
-              <button className={`hud-plaque ${news ? "news" : ""}`} aria-label="Logbook" disabled={!onBook} onClick={onBook} {...hover(<Tip name={`${c.name}, level ${c.level}`} line={news ? "Something to spend or pick in the logbook" : "Open the logbook"} keys="L" />)}>
+              <button className={`hud-plaque ${news ? "news" : ""}`} aria-label="Logbook" disabled={!onBook} onClick={onBook} {...hover(<Tip name={`${c.name}, level ${c.level}`} line={news ? "Something to spend, pick or see in the logbook" : "Open the logbook"} keys="L" />)}>
                 <small>Lv</small>
                 <span>{c.level}</span>
               </button>
@@ -555,8 +563,9 @@ export function HudBar({ me, place, children, hp, meter: given, pips = [], chips
             </span>
           </button>
           <span className="hud-tabs">
-            <button className={`hud-tab ${news ? "news" : ""}`} aria-label="Logbook" disabled={!onBook} onClick={onBook} {...hover(<Tip name="Logbook" line={news ? "Something to spend or pick" : "Your hero, stats and skills"} keys="L" />)}>
+            <button className={`hud-tab ${news ? "news" : ""}`} aria-label="Logbook" disabled={!onBook} onClick={onBook} {...hover(<Tip name="Logbook" line={news ? "Something to spend, pick or see" : "Your hero, stats and skills"} keys="L" />)}>
               <PixelIcon rows={BOOK} size={11} />
+              {news && <NewsStar />}
             </button>
             {rest && (
               <button className="hud-tab" aria-label="Rest" disabled={rest.disabled} onClick={rest.run} {...hover(<Tip name="Rest" line={rest.hint} />)}>
