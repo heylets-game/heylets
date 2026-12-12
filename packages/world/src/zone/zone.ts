@@ -1635,7 +1635,7 @@ function act(ctx: Ctx, action: ZoneAction): string | null {
   if (action.type === "use") {
     const def = ABILITIES[action.ability];
     const tactic = tacticFor(unit, action.ability);
-    const aim = { target: action.target, at: action.at, lean: action.lean, hexes: action.hexes, leans: action.leans };
+    const aim = { target: action.target, at: action.at, lean: action.lean, hexes: action.hexes, leans: action.leans, targets: action.targets };
     const wrong = checkAbility(state, unit, action.ability, aim);
     if (wrong) return wrong;
     // Something that takes a shape can catch a group that had not noticed anyone: it has now. A mark on the map touches nobody.

@@ -231,11 +231,14 @@ import { altName, useHeldKey } from "./heldKey";
 /** `first`: for an ability aimed in two clicks (a blink: Smuggler's Route, Tactical Retreat), who was clicked first. */
 /**
  * `placed`: for an ability whose hexes are laid one at a time (a `placed` shape: Stone Wall), those laid so far, and
- * `leans`: where in each the pointer was as it was laid (a clump turns with it: Meteor Shower).
+ * `leans`: where in each the pointer was as it was laid (a clump turns with it: Meteor Shower), and `targets`: for foes
+ * picked one at a time (Star Cluster, a sea monster's Lash), which foe on each, as two can share a hex.
  */
 /** Who a click on a hex is meant for (unitFor): an enemy, a friend, anyone else standing (`either`), or anyone at all. */
 type Want = "foe" | "friend" | "either" | "any";
-type Pick = { kind: "ability"; id: string; first?: string; placed?: HexPos[]; leans?: (Lean | null)[] } | { kind: "common"; what: CommonAction } | { kind: "item"; item: Throwable };
+type Pick = { kind: "ability"; id: string; first?: string; placed?: HexPos[]; leans?: (Lean | null)[]; targets?: string[] } | { kind: "common"; what: CommonAction } | { kind: "item"; item: Throwable };
+/** What a pick of hexes laid one at a time goes off with: the hexes, where in each, and for foes picked, which foe on each. */
+const laidAim = (pick: { placed?: HexPos[]; leans?: (Lean | null)[]; targets?: string[] }) => ({ hexes: pick.placed, leans: pick.leans, ...(pick.targets?.length === pick.placed?.length ? { targets: pick.targets } : {}) });
 
 /** The part of the state the picture shows, which lags the truth while events play out. */
 interface Picture {
@@ -2475,7 +2478,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         onHoverSpot: (at) => spotSeen.current(at),
         // A right-click on the map lets go of the pick; a right-drag only turns the view and keeps it.
         // Laying hexes one at a time, it takes back the last one laid instead, and lets go once none are left.
-        onRightClick: () => setPick((p) => (p?.kind === "ability" && p.placed?.length ? { ...p, placed: p.placed.slice(0, -1), leans: p.leans?.slice(0, -1) } : null)),
+        onRightClick: () => setPick((p) => (p?.kind === "ability" && p.placed?.length ? { ...p, placed: p.placed.slice(0, -1), leans: p.leans?.slice(0, -1), targets: p.targets?.slice(0, -1) } : null)),
       },
       { grow: true },
     );
@@ -2888,13 +2891,17 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // Hexes laid one at a time: where the next could go, those laid so far, and the one under the pointer, which a
       // click lays (or, on one laid, takes back).
       const placed = pick.placed ?? [];
-      const next = (t: HexPos) => !checkAbility(z, act, pick.id, { hexes: [...placed, t] });
+      // Foes picked one at a time: what a click on a hex would pick there is a foe not picked yet, if there is one.
+      const foes = tacticNow(pick.id).picks === "foes";
+      const targets = foes ? placed.map((_, i) => pick.targets?.[i] ?? "") : undefined;
+      const next = (t: HexPos) => !checkAbility(z, act, pick.id, { hexes: [...placed, t], ...(targets ? { targets: [...targets, ""] } : {}) });
       // Clumps laid (Meteor Shower): each laid hex shown as the clump it is the middle of, turned as the pointer was in it;
       // the one under the pointer turns with it now, as a clump aimed alone does.
       const grown = (hexes: HexPos[], leans: (Lean | null)[]) => (tacticNow(pick.id).clumps ? abilityArea(z, act, pick.id, undefined, undefined, undefined, hexes, leans) : hexes);
       out.push({ hexes: within(tacticNow(pick.id).range, true).filter(next), color: "#ffd23f", fill: 0.1, line: 0.8 });
       if (placed.length > 0) out.push({ hexes: grown(placed, pick.leans ?? []), color: "#c9b48a", fill: 0.45, line: 0.95 });
-      const laidAt = hover ? placed.findIndex((p) => sameHex(p, hover)) : -1;
+      // (Where two share a hex and one is picked, a click there asks which: it lays one or takes one back.)
+      const laidAt = !hover ? -1 : foes ? (next(hover) ? -1 : placed.findIndex((p) => sameHex(p, hover))) : placed.findIndex((p) => sameHex(p, hover));
       if (hover && laidAt >= 0) out.push({ hexes: grown([hover], [pick.leans?.[laidAt] ?? null]), color: "#ff6b6b", fill: 0.2, line: 0.9, dashed: true });
       else if (hover && next(hover)) out.push({ hexes: grown([hover], [leanIn(hover) ?? null]), color: "#c9b48a", fill: 0.3, line: 0.9 });
     } else if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "callAlly")) {
@@ -3229,7 +3236,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   /** Where something aimed at a unit, a crate or a hex is aimed. */
   const aimedAt = (aim: { target?: string; at?: HexPos; hexes?: HexPos[] }) => aim.at ?? aim.hexes?.[0] ?? state?.units.find((u) => u.id === aim.target)?.pos ?? state?.map.pois.find((p) => p.id === aim.target)?.pos ?? null;
 
-  const use = (ability: string, aim: { target?: string; at?: HexPos; hexes?: HexPos[]; leans?: (Lean | null)[] } = {}) => {
+  const use = (ability: string, aim: { target?: string; at?: HexPos; hexes?: HexPos[]; leans?: (Lean | null)[]; targets?: string[] } = {}) => {
     if (!act || !z) return;
     const sure = !checkAbility(z, act, ability, aim) && !(fighting && (act.cooldowns[ability] ?? 0) > 0);
     // Aimed at a hex: where in it, for a shape that turns with the pointer (what was lit up is what is sent).
@@ -3267,7 +3274,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   const choose = (ability: string) => {
     if (atOnce(ability)) return use(ability);
     // Chosen again with hexes laid: it goes off on those, fewer than it could take.
-    if (pick?.kind === "ability" && pick.id === ability && pick.placed?.length) return use(ability, { hexes: pick.placed, leans: pick.leans });
+    if (pick?.kind === "ability" && pick.id === ability && pick.placed?.length) return use(ability, laidAim(pick));
     setPick((p) => (p?.kind === "ability" && p.id === ability ? null : { kind: "ability", id: ability }));
   };
 
@@ -3320,7 +3327,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (!chosen && z && !dev.tool) {
       const tactic = pick?.kind === "ability" ? tacticNow(pick.id) : null;
       const atUnit = pick?.kind === "ability"
-        ? effectOf(tactic, "blink") ? !!effectOf(tactic, "blink")!.carry || !pick.first : !effectOf(tactic, "callAlly") && (tactic!.shape === "single" || tactic!.shape === "chain" || tactic!.shape === "ally" || tactic!.shape === "unit")
+        ? effectOf(tactic, "blink") ? !!effectOf(tactic, "blink")!.carry || !pick.first : !effectOf(tactic, "callAlly") && (tactic!.shape === "single" || tactic!.shape === "chain" || tactic!.shape === "ally" || tactic!.shape === "unit" || (tactic!.shape === "placed" && tactic!.picks === "foes"))
         : pick?.kind === "common" && pick.what !== "jump";
       if (atUnit) {
         // (A blink that carries someone along takes an ally it could carry, or yourself to go alone; one that strikes takes an enemy.)
@@ -3435,15 +3442,19 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     }
     if (pick.kind === "ability" && tacticNow(pick.id).shape === "placed") {
       // A hex laid is taken back with a click on it; any other is laid, if it may be, and the last one laid sets it off.
+      // Foes picked one at a time: the foe clicked (asked which, where two share a hex), and a click on one picked takes it back.
       const placed = pick.placed ?? [];
       const leans = placed.map((_, i) => pick.leans?.[i] ?? null);
-      const laidAt = placed.findIndex((p) => sameHex(p, pos));
-      if (laidAt >= 0) return setPick({ ...pick, placed: placed.filter((_, i) => i !== laidAt), leans: leans.filter((_, i) => i !== laidAt) });
-      const wrong = checkAbility(z ?? asState(state), act, pick.id, { hexes: [...placed, pos] });
+      const foes = tacticNow(pick.id).picks === "foes";
+      const targets = foes ? placed.map((_, i) => pick.targets?.[i] ?? "") : undefined;
+      const laidAt = foes ? (there ? targets!.indexOf(there.id) : -1) : placed.findIndex((p) => sameHex(p, pos));
+      if (laidAt >= 0) return setPick({ ...pick, placed: placed.filter((_, i) => i !== laidAt), leans: leans.filter((_, i) => i !== laidAt), targets: targets?.filter((_, i) => i !== laidAt) });
+      const moreTargets = targets && there ? [...targets, there.id] : undefined;
+      const wrong = checkAbility(z ?? asState(state), act, pick.id, { hexes: [...placed, pos], ...(moreTargets ? { targets: moreTargets } : {}) });
       if (wrong) return setNote(wrong);
-      const more = [...leans, leanIn(pos) ?? null];
-      if (placed.length + 1 >= (tacticNow(pick.id).places ?? 1)) return use(pick.id, { hexes: [...placed, pos], leans: more });
-      return setPick({ ...pick, placed: [...placed, pos], leans: more });
+      const next = { ...pick, placed: [...placed, pos], leans: [...leans, leanIn(pos) ?? null], ...(moreTargets ? { targets: moreTargets } : {}) };
+      if (next.placed.length >= (tacticNow(pick.id).places ?? 1)) return use(pick.id, laidAim(next));
+      return setPick(next);
     }
     if (pick.kind === "ability") {
       const shape = tacticNow(pick.id).shape;
@@ -3483,7 +3494,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // Hexes laid one at a time: it goes off on those laid so far.
         e.stopPropagation();
         e.preventDefault();
-        use(pick.id, { hexes: pick.placed, leans: pick.leans });
+        use(pick.id, laidAim(pick));
       }
     };
     addEventListener("keydown", onKey, true);

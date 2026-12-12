@@ -135,7 +135,9 @@ function actionFrom(raw: unknown, by: string, dev: boolean): ZoneAction | null {
   const hexes = Array.isArray(a.hexes) && a.hexes.length > 0 && a.hexes.length <= 12 && a.hexes.every(isHex) ? a.hexes.map((p) => hex(p)!) : undefined;
   // `leans`: where in each of `hexes` it was aimed, one each (null for none); kept only when there is one for each.
   const leans = hexes && Array.isArray(a.leans) && a.leans.length === hexes.length ? a.leans.map((l) => leanOf(l) ?? null) : undefined;
-  if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}), ...(hexes ? { hexes } : {}), ...(leans ? { leans } : {}) } : null;
+  // `targets`: which foe on each of `hexes`, by id, for foes picked one at a time; kept only when there is one for each.
+  const targets = hexes && Array.isArray(a.targets) && a.targets.length === hexes.length && a.targets.every(text) ? (a.targets as string[]) : undefined;
+  if (a.type === "use") return text(a.ability) ? { type: "use", by, unit: a.unit, ability: a.ability, target, at: hex(a.at), ...(lean ? { lean } : {}), ...(hexes ? { hexes } : {}), ...(leans ? { leans } : {}), ...(targets ? { targets } : {}) } : null;
   if (a.type === "common") return text(a.what) ? { type: "common", by, unit: a.unit, what: a.what as never, target, at: hex(a.at) } : null;
   // A voyage's stations: an aim in the ship's own frame (finite numbers, nothing more is asked of it here), or which way to put the helm.
   if (a.type === "harpoon") {

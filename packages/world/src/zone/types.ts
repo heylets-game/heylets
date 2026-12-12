@@ -666,7 +666,7 @@ type ZoneActionOf =
   | { type: "move"; by: string; unit: string; to: HexPos; from?: HexPos; now?: number; wary?: boolean }
   /** `target`: a unit's id, or a crate's (it is a poi on the map) for an ability that does damage. */
   /** `lean`: where in `at` it is aimed, for a shape that turns with the pointer (Aim). `hexes`: those laid one by one, for a `placed` shape. */
-  | { type: "use"; by: string; unit: string; ability: string; target?: string; at?: HexPos; lean?: Lean; hexes?: HexPos[]; leans?: (Lean | null)[] }
+  | { type: "use"; by: string; unit: string; ability: string; target?: string; at?: HexPos; lean?: Lean; hexes?: HexPos[]; leans?: (Lean | null)[]; targets?: string[] }
   | { type: "common"; by: string; unit: string; what: CommonAction; target?: string; at?: HexPos }
   | { type: "throw"; by: string; unit: string; item: Throwable; at: HexPos }
   | { type: "drink"; by: string; unit: string; item: Throwable }

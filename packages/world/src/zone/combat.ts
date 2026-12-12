@@ -45,6 +45,12 @@ export interface Aim {
   hexes?: HexPos[];
   /** Where in each of `hexes` it was aimed, null for nowhere in particular: each clump turns with it (Tactic `clumps`), as one aimed alone does with `lean`. */
   leans?: (Lean | null)[];
+  /**
+   * For foes picked one at a time (Tactic `picks: "foes"`), which foe on each of `hexes`, by id, one each: two can share
+   * a hex (HEX_ROOM), and only the one picked is struck. Left out, or for a hex where it names nobody there, it is the
+   * first foe on that hex not picked already (pickedFoes).
+   */
+  targets?: string[];
 }
 
 // ---------- walking ----------
@@ -1009,13 +1015,12 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
     const hexes = aim.hexes ?? [];
     if (hexes.length === 0) return "Pick an enemy.";
     if (hexes.length > (tactic.places ?? 1)) return (tactic.places ?? 1) === 1 ? "Only one enemy." : `Only ${tactic.places} enemies.`;
-    const picked: Unit[] = [];
-    for (const p of hexes) {
-      const foe = foesOf(state, unit).find((u) => covers(u, p));
+    const picked = pickedFoes(state, unit, hexes, aim.targets);
+    for (const [i, p] of hexes.entries()) {
+      const foe = picked[i];
       if (!foe) return "Pick an enemy.";
-      if (picked.includes(foe)) return "That enemy is picked already.";
+      if (picked.indexOf(foe) !== i) return "That enemy is picked already.";
       if (unit.side === "hero" && !seenByHeroes(state, foe)) return "It is too dark to make it out: bring a light, or get beside it.";
-      picked.push(foe);
       const far = inReach(p);
       if (far) return far;
     }
@@ -1447,6 +1452,20 @@ function markDisengaged(ctx: Ctx, unit: Unit, budget: Budget): void {
 const foesOf = (state: ZoneState, unit: Unit): Unit[] => state.units.filter((u) => u.side !== unit.side && !u.down);
 
 /**
+ * The foe picked on each of `hexes`, for foes picked one at a time (Tactic `picks: "foes"`: Star Cluster, a sea
+ * monster's Lash): the one `targets` names there, else the first foe on that hex not picked already; undefined where
+ * there is none. Two can share a hex, so a hex picked strikes only the one picked on it, never both.
+ */
+export function pickedFoes(state: ZoneState, unit: Unit, hexes: readonly HexPos[], targets?: readonly string[]): (Unit | undefined)[] {
+  const out: (Unit | undefined)[] = [];
+  for (const [i, p] of hexes.entries()) {
+    const there = foesOf(state, unit).filter((u) => covers(u, p));
+    out.push(there.find((u) => u.id === targets?.[i]) ?? there.find((u) => !out.includes(u)) ?? there[0]);
+  }
+  return out;
+}
+
+/**
  * `who` is changed into a form by `user` (a `form` effect: Water Elemental Form): the form's condition for its turns,
  * with its HP (`amount`), its Defence and saves, and the stats of `user`'s it lends (kit.ts FORMS `lends`), as `user`
  * has them now; and the form's abilities in place of `who`'s own, put away till it ends (forms.ts endForm). One already
@@ -1505,7 +1524,7 @@ export function resolveAbility(ctx: Ctx, unit: Unit, ability: string, aim: Aim):
   const target = aim.target ? unitById(state, aim.target) : undefined;
   const crate = aim.target && !target ? crateById(state, aim.target) : undefined;
   // Aimed at a crate, a chain goes no further: there is nothing in one to jump from.
-  useAbility(ctx, unit, heroSpec(unit, ability, !!crate), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean, hexes: aim.hexes, leans: aim.leans });
+  useAbility(ctx, unit, heroSpec(unit, ability, !!crate), heroNumbers(unit, def, tactic), { target, crate, at: aim.at, lean: aim.lean, hexes: aim.hexes, leans: aim.leans, targets: aim.targets });
 }
 
 /**
@@ -2023,7 +2042,7 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
 }
 
 /** What `user` uses does to whoever and wherever it reaches (useAbility). True if it landed: what its user is left once it has (`self`) waits on that. */
-function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at, lean, hexes: laid, leans }: UseAim, wasUnseen: boolean): boolean {
+function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { target, crate, at, lean, hexes: laid, leans, targets }: UseAim, wasUnseen: boolean): boolean {
   const { state } = ctx;
   const { reach } = spec;
   // Fettered by it, on a failed save against what it leaves (`tether`).
@@ -2068,7 +2087,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // combat sandbox aims these by hand.)
       const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : reach.picked ? clumpsOf(state, user, laid ?? [], reach.clumps, leans) : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
       if (!hexes) return false;
-      const on = (u: Unit) => hexes.some((p) => covers(u, p));
+      // Foes picked one at a time: only those picked, not whoever else shares a hex with one.
+      const picked = reach.kind === "spread" && reach.picked && !reach.clumps ? pickedFoes(state, user, laid ?? [], targets) : null;
+      const on = (u: Unit) => (picked ? picked.includes(u) : hexes.some((p) => covers(u, p)));
       // A burst: every foe within its reach of its user, round corners unless it needs sight of them.
       let victims =
         reach.kind === "around"
