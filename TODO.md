@@ -13,3 +13,4 @@ Take a line off once it is done.
 | UI | [ui.md](docs/todo/ui.md) | every window still in the old pixel frame; the chat over the party picker |
 | Charters and old names | [names.md](docs/todo/names.md) | after the id rename: a production-data try, the old-id readers to take out; charter leftovers |
 | Release notes | [release-notes.md](docs/todo/release-notes.md) | stale notes on progression-and-item-reworks |
+| Merging progression | [progression-merge.md](docs/todo/progression-merge.md) | the plan for getting progression-and-item-reworks to main: tests, browser checks, migrations, notes, refactors |
