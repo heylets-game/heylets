@@ -20,7 +20,7 @@ import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, I
 import type { Look } from "./looks";
 import { torchFlame } from "./torchFlame";
 import { gaze, rebound, taper, tint, writhe } from "./tentacle";
-import { scutesOn, flipperStroke, type DomeRing } from "./shell";
+import { flipperStroke, type DomeRing } from "./shell";
 import { chainAlong, ease, spineEnd, travelling, type SpinePt } from "./serpent";
 import { beatWings, hidePuff, puffFeathers } from "./birdKit";
 import { buildLowPoly, disposeLowPoly, type Dangle, type Spin } from "./gearModels";
@@ -11538,13 +11538,13 @@ function slime(top: THREE.Group): Rig {
 }
 
 /**
- * A Druid's sea turtle, nose toward +z: a sturdy old green turtle under a high dome of faceted scutes, seams dark between
- * them, barnacles crusted on and a strand of weed trailing behind, a pale plastron showing under the rim, broad mottled
+ * A Druid's sea turtle, nose toward +z: a sturdy old green turtle under a smooth high dome, dark at its foot and bright at
+ * the crown, barnacles crusted on, a pale plastron showing under the rim, broad mottled
  * flippers, and a beaked head on a thick neck with a heavy brow and calm, half-lidded eyes. At rest it breathes slowly,
  * its head easing in and out, a flipper paddling now and then, a slow blink. Over land its flippers crawl in turns, the
  * diagonal pairs together; afloat it rides low and rows with both front flippers in one long stroke. To bite, the neck
  * draws in, shoots out with the beak agape and snaps shut, and comes home; struck, head and flippers pull into the shell
- * and ease out again; down, it tips onto its side, head hanging, eyes shut. Plates are laid out by shell.ts.
+ * and ease out again; down, it tips onto its side, head hanging, eyes shut.
  */
 function seaTurtle(top: THREE.Group): Rig {
   const skin = "#7fa68a";
@@ -11562,28 +11562,10 @@ function seaTurtle(top: THREE.Group): Rig {
   body.loft(seam, [[2.3, 7.1, 8.2], [3.1, 7.1, 8.2]], 12);
   body.loft(tint("#3b5426", "#4f6d30", 0.5), dome.slice(0, 3).map(([y, rx, rz]): [number, number, number] => [y, rx, rz]), 12);
   body.loft(tint("#4f6d30", "#7d9c45", 0.7), dome.slice(2).map(([y, rx, rz]): [number, number, number] => [y, rx, rz]), 12);
-  // The scutes: one at the crown, a ring round it, a ring of them lower, and a rim of small marginals. Each a dark seam under a plate.
-  const plates = scutesOn(dome, [{ f: 1, n: 1, size: 1.5 }, { f: 0.78, n: 5, size: 1.7, turn: 0.3 }, { f: 0.5, n: 8, size: 1.55, turn: 0.1 }, { f: 0.1, n: 14, size: 1.1, turn: 0.2 }]);
-  for (const s of plates) {
-    const lit = tint("#4a6a2e", "#a3c25a", s.f);
-    spot(body, seam, s.size * 1.0, s.size * 1.0, 0.5, s.x, s.y, s.z, s.rot);
-    spot(body, lit, s.size * 0.82, s.size * 0.82, 0.62, s.x, s.y, s.z, s.rot);
-    spot(body, tint(lit, "#d8e88a", 0.35), s.size * 0.42, s.size * 0.42, 0.7, s.x, s.y, s.z, s.rot);
-  }
   // Barnacles crusted here and there.
   for (const [x, y, z, r] of [[3.7, 5.2, -2.4, 0.55], [4.1, 4.5, -1.7, 0.4], [-4.3, 4.2, 1.4, 0.5], [-3.8, 5.3, 2.2, 0.35], [1.4, 7.2, -3.4, 0.4], [-1.9, 7.0, -2.8, 0.45], [5.4, 3.3, 3.4, 0.38]]) {
     body.cone(barnacle, r, r * 1.5, x, y, z, 6);
     body.ball(seam, r * 0.4, x, y + r * 0.7, z);
-  }
-  // The weed: a strand of green trailing from the back of the shell, three links each hung from the one before.
-  const weed = part(body.joint, 0.8, 6.6, -5.2);
-  const weedLinks: Part[] = [weed];
-  for (let i = 0; i < 3; i++) {
-    const link = weedLinks[i];
-    const col = tint("#2f5d2a", "#6fbf4a", i / 2);
-    strut(link, col, [0, 0, 0], [0, -0.6, -1.9 + i * 0.3], 0.34 - i * 0.07, 0.28 - i * 0.07, 5);
-    if (i < 2) weedLinks.push(part(link.joint, 0, -0.6, -1.9 + i * 0.3));
-    else link.ball(col, 0.3, 0, -0.9, -2.2, 0, [0.6, 1, 1.3]);
   }
 
   // The head, out on a thick neck: the neck runs back inside the shell, so drawing the head in hides it there.
@@ -11675,11 +11657,6 @@ function seaTurtle(top: THREE.Group): Rig {
     const blink = phase < 0.03 ? Math.sin((phase / 0.03) * Math.PI) : 0;
     const lidClosed = Math.min(1, 0.32 + blink * 0.7 + pulled * 0.6 + down);
     lids.forEach((l) => l.joint.scale.set(1, Math.max(0.001, lidClosed * 1.9), 1));
-
-    // The weed streams back and sways, more when it moves.
-    weedLinks.forEach((w, i) => {
-      w.joint.rotation.set(0.2 + Math.sin(a.t * 1.6 - i * 0.9) * (0.12 + moving * 0.12) + (a.afloat ? 0.2 : 0), Math.sin(a.t * 1.1 - i) * 0.12, 0);
-    });
 
     // Flippers. Over land the diagonal pairs go together; afloat the front pair row as one, the rear trailing.
     // At rest a front flipper paddles now and then.
