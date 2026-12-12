@@ -869,8 +869,11 @@ class Part {
     return this.add(loftGeometry(rings, sides), color, x, y, z, undefined, true);
   }
 
-  glowBall(color: string, radius: number, x = 0, y = 0, z = 0): this {
-    return this.add(new THREE.IcosahedronGeometry(radius, 0), color, x, y, z, undefined, true);
+  /** A ball that glows (unlit, no outline), as `ball`: rounder with `detail`, squashed by `squash`. */
+  glowBall(color: string, radius: number, x = 0, y = 0, z = 0, detail = 0, squash?: Rot): this {
+    const g = new THREE.IcosahedronGeometry(radius, detail);
+    if (squash) g.scale(...squash);
+    return this.add(g, color, x, y, z, undefined, true);
   }
 
   /**
@@ -10234,7 +10237,7 @@ function drownedSailor(top: THREE.Group, b: Biped, parts: Part[], kind: "cutlass
   // --- Eyes: a ghostly teal light in each socket (a part each, so it can flicker where it is).
   const eyes = [-1, 1].map((s) => {
     const e = part(h.joint, s * 1.3, 3.45, 2.6);
-    e.glowBox(SEA_FLOOR.glow, 0.85, 0.6, 0.35, 0, 0, 0.25);
+    e.glowBall(SEA_FLOOR.glow, 0.43, 0, 0, 0.25, 1, [1, 0.72, 0.42]);
     e.glowTag = "eyes";
     return e;
   });
