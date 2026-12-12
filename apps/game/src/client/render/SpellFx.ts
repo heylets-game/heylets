@@ -68,6 +68,11 @@ export interface BarbLook {
   chips: string;
 }
 
+/** How a blow glancing off someone onto another looks (see `ricochet`): the colour of its glint and trail. */
+export interface RicochetLook {
+  color: string;
+}
+
 /** Vines caught round someone (see SpellFx.wrap): where their feet are now (null once they are gone), and whether they are still caught. */
 export interface Binding {
   /** Who is caught: vines caught round them again send the old ones withering. */
@@ -2250,6 +2255,59 @@ export class SpellFx {
       return age < life;
     });
     return strike;
+  }
+
+  /**
+   * A blow glancing off someone onto another (Deflect, or anything that takes a RicochetLook): a glint flashes where it
+   * strikes them, and a twinkling spark of it bounces off on a low arc, trailing light, onto the one it is turned on.
+   * `at` is the chest of the one it glances off, `toward` the chest of the one it lands on; `onLand` runs as it gets
+   * there. Returns how long the flight takes, in seconds.
+   */
+  ricochet(at: THREE.Vector3, toward: THREE.Vector3, look: RicochetLook, onLand?: () => void): number {
+    const distance = at.distanceTo(toward);
+    const time = Math.max(0.25, Math.min(0.7, distance / 10));
+    const height = 0.45 + distance * 0.07;
+    const pale = paler(look.color, 0.5);
+    // The glint off whatever turned it: a sharp flash and a little star of it, specks thrown back the way it came.
+    this.flash(at, pale, 1.0);
+    this.fling(at, pale, 6, { out: 1.6, up: 1.2, fall: 4, life: 0.3, kind: "spark", size: 0.4 });
+    this.renderer.shake(0.03, 0.1);
+    const core = this.speck("spark", "#ffffff", at, 0.6);
+    core.renderOrder = 8;
+    const glow = this.halo(at, look.color, 0.9, 0.8);
+    const tail = new Ribbon(12, light(pale, 0.9, streakTex()));
+    this.add(tail.mesh);
+    const carried = this.lamp(look.color, 3.5);
+    const trail: THREE.Vector3[] = [at.clone()];
+    let shed = 0;
+    this.run([core, glow, tail.mesh], (age, dt) => {
+      const t = Math.min(1, age / time);
+      const p = SpellFx.arcPoint(at, toward, height, t);
+      core.position.copy(p);
+      glow.position.copy(p);
+      // It twinkles and turns as it flies, a glint catching the light.
+      const twinkle = 0.75 + 0.35 * Math.abs(Math.sin(age * 26));
+      core.scale.setScalar(0.6 * twinkle);
+      core.material.rotation = age * 12;
+      glow.scale.setScalar(0.8 + 0.25 * twinkle);
+      trail.unshift(p);
+      if (trail.length > 80) trail.pop();
+      tail.lay(behind(trail, 0.9 * Math.min(1, age * 6), tail.n), (k) => 0.18 * (1 - k) ** 1.4 + 0.01, this.eye);
+      carried(p, 4);
+      shed -= dt;
+      if (shed <= 0 && t < 1) {
+        this.fling(p, pale, 1, { out: 0.25, up: 0.2, fall: 1, life: 0.3, kind: "spark", size: 0.28 });
+        shed = 0.04;
+      }
+      if (t < 1) return true;
+      carried(p, 0);
+      this.flash(toward, pale, 1.0);
+      this.fling(toward, pale, 7, { out: 1.8, up: 1.6, fall: 6, life: 0.35, kind: "spark", size: 0.36 });
+      this.fling(toward, look.color, 4, { out: 1.4, up: 1.2, life: 0.4 });
+      onLand?.();
+      return false;
+    });
+    return time;
   }
 
   /** Someone thrown bodily at another (Overwhelm): a slam of dust and chips round the one struck, and the ground jolted. */

@@ -207,7 +207,7 @@ import { EmoteWheel } from "./EmoteWheel";
 import { useZone, type ZoneSend } from "./useZone";
 import { Icon } from "./items";
 import { label } from "./labels";
-import { BARBS, FLOURISH, GUARDS, SONG_MOOD, SOUND_KIND, SUMMONS, THROW_COLOR, aimKind, fxFor } from "./zone/abilityFx";
+import { BARBS, FLOURISH, GUARDS, RICOCHETS, SONG_MOOD, SOUND_KIND, SUMMONS, THROW_COLOR, aimKind, fxFor } from "./zone/abilityFx";
 import { HERO_JOIN_WORDS, JOIN_WORDS, bandName, heroJoinUnit, joinCauseUnit } from "./zone/joinCause";
 import { RETORTS, enemyAbilityNamed, ownMove, ownRoute } from "./zone/ownMoves";
 import { SEA_STATES } from "./render/seaState";
@@ -1785,10 +1785,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         // Barbs out of armor (Barnacle Mail's Thorns) bite back at whoever struck its wearer: they burst out of the
         // wearer into the striker, and the wearer does not swing.
         const barbed = hit && !mine && ev.actor && ev.actor !== ev.target ? BARBS[ev.what] : undefined;
+        // A blow turned aside (Deflect) is told as a hit by whoever turned it: a glint bounces off them onto the one it
+        // lands on, and they do not swing.
+        const glanced = hit && !mine && ev.actor && ev.actor !== ev.target ? RICOCHETS[ev.what] : undefined;
         // A knock into a wall (`shove`, whoever pushed) and a hero's Shove gone wide are not swung; an enemy's Shove gone
         // wide is (its id is the hero action's: an enemy only misses with "shove" when it is its own Shove).
         const knocked = ev.what === "shove" && (hit || actor?.side !== "enemy");
-        const kind = barbed ? "barbs" : passive ? "ground" : own === "blow" ? "melee" : !ev.actor || ev.actor === ev.target || ev.what.startsWith("throw:") || knocked || ev.what === "fall" ? "none" : mine?.move && ev.what === mine.what ? (mine.move.def.gesture === "blow" ? "melee" : "move") : (mine?.look.kind ?? "melee");
+        const kind = barbed ? "barbs" : glanced ? "ricochet" : passive ? "ground" : own === "blow" ? "melee" : !ev.actor || ev.actor === ev.target || ev.what.startsWith("throw:") || knocked || ev.what === "fall" ? "none" : mine?.move && ev.what === mine.what ? (mine.move.def.gesture === "blow" ? "melee" : "move") : (mine?.look.kind ?? "melee");
         // The log's line for it: the roll that decided it (if it has a card), then what it did.
         const logged = () => {
           if (card) logAdd({ k: "roll", who: name(card.id), side: sideOf(card.id), roll: card, ...(card.target ? { target: name(card.target) } : {}) });
@@ -1856,6 +1859,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           if (fxs && from && to && barbed) {
             fxs.barbs(from, to, barbed, () => {
               view?.landed(ev.target, what, hit, false, ev.actor, how);
+              mark();
+            });
+            return;
+          }
+          if (fxs && from && to && glanced) {
+            fxs.ricochet(from, to, glanced, () => {
+              view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
               mark();
             });
             return;
