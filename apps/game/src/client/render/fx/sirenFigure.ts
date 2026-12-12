@@ -74,9 +74,20 @@ export function buildSiren(): SirenFigure {
   const capSpine = V(9);
   const CAP_H = 0.35;
   const capR = profile([[0, 0.075], [0.2, 0.105], [0.45, 0.13], [0.7, 0.14], [0.87, 0.118], [0.96, 0.07], [1, 0.0]], 0.97);
-  // Seven wide locks from the crown: front, sides and back, falling over the shoulders and chest like a wet veil.
-  const hair = Array.from({ length: 7 }, (_, i) => ({ l: make(9, 4, hairM), sp: V(9), a: (i / 7) * 2 * Math.PI + 0.3, len: 0.7 + ((i * 37) % 10) / 10 * 0.3, i }));
-  const hairR = profile([[0, 0.06], [0.25, 0.095], [0.65, 0.095], [0.9, 0.055], [1, 0]], 0.3);
+  // Six broad ribbons all rooted at the crown point, each as wide as its share of the head's girth (so neighbours overlap
+  // and the cap never shows between them), hugging the cap's outline and then flaring a little over the shoulders.
+  // Every second one sits a hair further out so overlapping edges layer instead of cutting through each other.
+  const hairOut = (d: number) => capR(Math.max(0, 1 - (d + 0.01) / CAP_H))[0] + 0.015 + 0.12 * smooth((d - 0.2) / 0.35);
+  const hair = Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * 2 * Math.PI + 0.5;
+    const len = 0.78 + ((i * 37) % 10) / 10 * 0.22;
+    // Wide and flat (side axis is tangent to the head); a narrow root, so no lock top can poke above the cap.
+    const r: LoftRadius = (k) => {
+      const w = hairOut(k * len) * 0.74 * (1 - 0.3 * smooth((k - 0.75) / 0.25)) * smooth(0.25 + k * 6) ;
+      return [Math.max(0.012, w), k >= 1 ? 0 : 0.03 + 0.012 * smooth(k * 3)];
+    };
+    return { l: make(9, 6, hairM), sp: V(9), a, len, i, r, ref: new THREE.Vector3(Math.sin(a), 0, Math.cos(a)) };
+  });
   const hairTips = hair.map(() => new THREE.Vector3());
 
   // Arms and hands.
@@ -171,13 +182,13 @@ export function buildSiren(): SirenFigure {
       for (let j = 0; j < 9; j++) {
         const u = j / 8;
         const d = u * h.len;
-        // Hug the cap's outline from the crown down (its radius at this depth), then spread over the shoulders.
-        const out = capR(Math.max(0, 1 - (d + 0.01) / CAP_H))[0] + 0.025 + 0.15 * smooth((d - 0.2) / 0.3);
-        const flow = Math.sin(t * 2.1 - u * 3.2 + h.i * 1.3) * 0.045 * u ** 1.1 + Math.sin(t * 0.9 + h.i) * 0.02 * u;
-        const sway = Math.cos(t * 1.7 - u * 2.5 + h.i) * 0.025 * u;
-        h.sp[j]!.set(top.x + ca * out * 1.05 + flow * co + sway * ca, top0 - d, top.z + co * out * (co > 0 ? 1.15 : 0.95) - 0.01 + flow * -ca * 0.5 + sway * co);
+        // Roots stay joined at the crown: sway grows toward the tips.
+        const out = hairOut(d) + (h.i & 1) * 0.02 * smooth(d / 0.15);
+        const flow = Math.sin(t * 2.1 - u * 3.2 + h.i * 1.3) * 0.04 * u ** 1.5 + Math.sin(t * 0.9 + h.i) * 0.02 * u * u;
+        const sway = Math.cos(t * 1.7 - u * 2.5 + h.i) * 0.022 * u * u;
+        h.sp[j]!.set(top.x + ca * out * 1.05 + flow * co + sway * ca, top0 - 0.02 - d, top.z + co * out * (co > 0 ? 1.15 : 0.95) - 0.01 + flow * -ca * 0.5 + sway * co);
       }
-      h.l.update(h.sp, hairR);
+      h.l.update(h.sp, h.r, h.ref);
       hairTips[h.i]!.copy(h.sp[8]!);
     }
 
