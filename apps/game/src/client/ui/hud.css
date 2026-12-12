@@ -89,7 +89,7 @@
   filter: drop-shadow(0 0 1px #3b2408) drop-shadow(0 1px 0 #000) drop-shadow(0 0 4px rgba(255, 216, 74, 0.75));
   animation: hud-news-star 1.6s ease-in-out infinite;
 }
-.hud-news-star .pixel-glyph { width: max(39px, calc(var(--u) * 51)); height: auto; }
+.hud .hud-tab .hud-news-star .pixel-glyph, .hud .hud-news-star .pixel-glyph { width: max(39px, calc(var(--u) * 51)); height: auto; }
 @keyframes hud-news-star { 50% { color: #fff6c8; transform: translate(-58%, -52%) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .hud .hud-tab.news, .hud-news-star { animation: none; } }
 .hud-tab .pixel-glyph { width: calc(var(--u) * 11); height: auto; }
