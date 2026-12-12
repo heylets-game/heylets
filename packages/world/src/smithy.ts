@@ -8,7 +8,7 @@
 //
 // Both cost gold, gems and the piece's own material (gear.ts GearMaterial: iron for a blade, cloth for a robe). The gold
 // of a raise climbs with the piece's tier and the rarity asked for, and of a craft is the market stall's price for an
-// uncommon piece of the same base and tier (SMITHY_TUNING.craft.priceAs); the gems and material are a flat few at every tier and rarity.
+// uncommon piece of the same base and tier (SMITHY_TUNING.craft.priceAs); the gems and material are a flat few at every tier and rarity. A raise's gold, gems and material are all times the piece's rating scale (a two-handed weapon asks double of each); a craft's gold is the stall's price, which has the scale in it already.
 // Every number is in SMITHY_TUNING.
 
 import type { StatKey, Stats } from "@heylets/core";
@@ -53,7 +53,8 @@ export const SMITHY_TUNING = {
   steepness: 2,
   /**
    * The gems and the piece's material one raise asks for: the same at every tier and rarity, since what the game drops of
-   * them does not grow with the tier. Only the gold climbs (smithyFactor).
+   * them does not grow with the tier. Only the gold climbs (smithyFactor). The gold, gems and material are all times the
+   * piece's profile ratingScale (scaleOf: a two-handed weapon's is 2, so it asks double), the gems and material rounded, at least 1.
    */
   upgrade: { gems: 1, material: 1 },
   /**
@@ -106,15 +107,22 @@ export function smithyFactor(tier: number, rarity: number): number {
   return (income(tier) / income(1)) * rarityPart(rarity);
 }
 
-/** The cost of a job at `factor` for a piece made of `material`: gold that follows the factor, and flat gems and material (SMITHY_TUNING.upgrade). */
-function costAt(factor: number, material: GearMaterial): SmithyCost {
+/** How many times the base the smith asks for the piece `ref`: its profile's ratingScale (2 for a two-handed weapon), else 1. */
+const scaleOf = (ref: string): number => profileOfRef(ref)?.ratingScale ?? 1;
+
+/**
+ * The cost of a job at `factor` for the piece `ref`, made of `material`: gold that follows the factor, flat gems, and
+ * the material (SMITHY_TUNING.upgrade), each times scaleOf(ref); the gems and material rounded to a whole number, at least 1.
+ */
+function costAt(factor: number, ref: string, material: GearMaterial): SmithyCost {
   const t = SMITHY_TUNING;
-  return { gold: Math.round(t.gold * factor), resources: { gem: t.upgrade.gems, [material]: t.upgrade.material } };
+  const n = (base: number) => Math.max(1, Math.round(base * scaleOf(ref)));
+  return { gold: Math.round(t.gold * factor * scaleOf(ref)), resources: { gem: n(t.upgrade.gems), [material]: n(t.upgrade.material) } };
 }
 
-/** The cost of raising a piece of `material` and `tier` to `rarity` (the rarity it will have, not the one it has). */
-export function upgradeCostFor(material: GearMaterial, tier: number, rarity: Rarity): SmithyCost {
-  return costAt(smithyFactor(tier, rarityIndex(rarity)), material);
+/** The cost of raising the piece `ref` of `material` and `tier` to `rarity` (the rarity it will have, not the one it has). */
+export function upgradeCostFor(ref: string, material: GearMaterial, tier: number, rarity: Rarity): SmithyCost {
+  return costAt(smithyFactor(tier, rarityIndex(rarity)), ref, material);
 }
 
 /** Whether a piece of this rarity can be raised: one step, never past the smithy's top rarity (epic). */
@@ -131,7 +139,7 @@ export function upgradeCost(item: Pick<ItemDef, "ref" | "rarity" | "tier" | "rar
   const to = raisedRarity(item.rarity);
   const material = materialOfRef(item.ref);
   if (!to || !material || item.rarityRaised) return null;
-  return upgradeCostFor(material, item.tier, to);
+  return upgradeCostFor(item.ref, material, item.tier, to);
 }
 
 /** The words for what a job still lacks: "That takes 40 gold.", "That takes 2 gems.", or null if `have` covers it. */
@@ -256,13 +264,13 @@ export const craftableOf = (ref: string): Craftable | undefined => craftable().f
 /**
  * What the smith asks to make a piece of `tier`: the gold the market stall would ask for a piece of that base and tier
  * at the rarity SMITHY_TUNING.craft.priceAs, at its full budget (so no luck of the roll moves it, and a two-handed
- * weapon, with its bigger budget, costs more), and the flat gems and material of a raise times SMITHY_TUNING.craft
- * (twice). Null for a ref she cannot make.
+ * weapon, with its bigger budget, costs more), and the gems and material of a raise (scaled by the
+ * piece's rating scale, so double for a two-handed weapon; the gold needs no scaling, the stall's price has it) times SMITHY_TUNING.craft (twice). Null for a ref she cannot make.
  */
 export function craftCost(ref: string, tier: number): SmithyCost | null {
   const made = craftableOf(ref);
   if (!made) return null;
-  const up = upgradeCostFor(made.material, tier, "uncommon");
+  const up = upgradeCostFor(ref, made.material, tier, "uncommon");
   const c = SMITHY_TUNING.craft;
   const gold = listPrice(c.priceAs, profileRating(profileOfRef(ref), rarityIndex(c.priceAs), tier));
   return { gold, resources: Object.fromEntries(Object.entries(up.resources).map(([k, n]) => [k, Math.round(n! * (k === "gem" ? c.gems : c.material))])) };

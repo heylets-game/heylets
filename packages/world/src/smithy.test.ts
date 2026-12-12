@@ -31,6 +31,16 @@ describe("the price of the smith's work", () => {
     expect(craftCost("mace", 20)!.resources).toEqual({ gem: 2, iron: 2 });
   });
 
+  it("asks double the gold, gems and material of a two-handed weapon to raise, and double the gems and material to make", () => {
+    for (const tier of [1, 10]) {
+      const one = upgradeCost({ ref: "mace", rarity: "common", tier })!;
+      const two = upgradeCost({ ref: "staff", rarity: "common", tier })!;
+      expect(Math.abs(two.gold - one.gold * 2)).toBeLessThanOrEqual(1); // each rounds once
+      expect(two.resources).toEqual({ gem: 2, wood: 2 });
+    }
+    expect(craftCost("staff", 5)!.resources).toEqual({ gem: 4, wood: 4 });
+  });
+
   it("is nothing for a piece that cannot be raised", () => {
     expect(upgradeCost({ ref: "mace", rarity: "epic", tier: 5 })).toBeNull();
     expect(upgradeCost({ ref: "mace", rarity: "common", tier: 5, rarityRaised: true })).toBeNull();
