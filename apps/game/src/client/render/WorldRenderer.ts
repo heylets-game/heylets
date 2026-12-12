@@ -2922,7 +2922,8 @@ export class WorldRenderer {
     const a = this.units.get(actorId);
     const t = this.units.get(targetId);
     if (!a || !t || a === t) return onImpact();
-    sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
+    // One that sounds its own (a gun's report, where the shot goes off) is not sounded as it begins.
+    if (!ownMove(ability, a)?.ownSound) sounds.attack(ability, attackStyle(ability), this.fighter(actorId), this.spot(actorId));
     // Left or right as the viewer sees it, whichever way the camera has been turned.
     const dir = t.goal.clone().project(this.camera).x >= a.goal.clone().project(this.camera).x ? 1 : -1;
     const flip = dir < 0;
@@ -2966,7 +2967,7 @@ export class WorldRenderer {
     if (signature) {
       const stage = this.moveStage(actorId, targetId, ability, t, dir, landed);
       if (ownSweep && !caughtAlready) this.quakeAt.set(actorId, this.clock);
-      signature.play(stage, { figure: a.figure, hitAt, dir, crit, onImpact, echo: caughtAlready });
+      signature.play(stage, { figure: a.figure, hitAt, head: this.unitAnchors(targetId)?.head, dir, crit, onImpact, echo: caughtAlready });
       return;
     }
     const rock = THROWN[ability];
@@ -3067,8 +3068,8 @@ export class WorldRenderer {
       lunge: () => this.lunge(actorId, targetId),
       pounce: () => this.pounce(actorId, targetId),
       shake: (by, seconds) => this.shake(by, seconds),
-      jolt: () => {
-        if (landed) t.kick.set(dir * 0.1, 0, 0);
+      jolt: (by = 1) => {
+        if (landed) t.kick.set(dir * 0.1 * by, 0, 0);
       },
     };
   }

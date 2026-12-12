@@ -11,6 +11,7 @@ import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, KRAKEN_LOOK, SLICES_APART, type F
 import type { FxKind } from "./sprites";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths, type CrackOpts } from "./cracks";
 import { knifeThrust } from "./fx/thrusts";
+import { aimLine, dizzySwirl, gunShot, muzzleOf } from "./fx/gunShot";
 import { AMBER, CRIMSON, FROST_WHITE, PALE_GOLD, PARCHMENT, SAND, WARM_WHITE, WHITE, YELLOW } from "./fxPalette";
 
 /** One effect sprite: flown from `from` to `to` over `life` seconds, growing from one size to the other. */
@@ -104,8 +105,8 @@ export interface MoveStage {
    * off (a Lunge), from where it set off, settling onto the hex it took after. Returns the seconds until it lands.
    */
   pounce(): number;
-  /** A blow has landed on the target: jolt it. */
-  jolt(): void;
+  /** A blow has landed on the target: jolt it. `by` is how hard, 1 an ordinary blow (a heavy shot is more). */
+  jolt(by?: number): void;
   /**
    * Dash the attacker straight along its way and on through whoever is on it, to come to rest at the far end (a Cave
    * Bat's Fell Swoop): where it goes through each one it passes, how many seconds in, and a jolt for them as it does;
@@ -129,6 +130,8 @@ export interface MoveCtx {
   figure: Figure;
   /** Where on the target it lands. */
   hitAt: THREE.Vector3;
+  /** The top of the target's head, from its anchors (fx/anchors.ts), for a move that aims there; none where it is not known (the lab, a round-it move). */
+  head?: THREE.Vector3;
   /** Which way the target is from the attacker as the viewer sees it: 1 right, -1 left. */
   dir: 1 | -1;
   /** A critical hit: what lands is drawn gold, as any critical blow is. */
@@ -190,6 +193,11 @@ export interface SignatureMove {
    * once it has landed (a Kraken's Squid Toss: the squid is on the deck once it has flown there). None: the usual pause.
    */
   holds?: number;
+  /**
+   * It sounds its own attack sound where its shot goes off, with `MoveStage.sound`, in place of the stage sounding it as the
+   * move begins (a gun's report should come with the flash, not before the aim).
+   */
+  ownSound?: boolean;
   play(stage: MoveStage, ctx: MoveCtx): void;
   /**
    * Its second part, played on a later turn (an Earthquake's heave, told as the ability used `again`): the lab has a
@@ -3839,6 +3847,60 @@ function icyBomb(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveC
   }, wait + flight);
 }
 
+/** A Headshot's steadying: seconds the Gunner takes over its aim before it raises the gun, with the sights glinting on the head. */
+const HEADSHOT = { steady: 0.4, glint: 0.12 };
+
+/**
+ * A Gunner's Pistol Shot: it levels the pistol at arm's length and fires (figures.ts FIRE), the pistol kicking and its smoke
+ * hanging as it does; as it goes off there is a flare at the muzzle, a tracer streaking at the target and a burst where
+ * it lands (fx/gunShot.ts). The target is jolted, and the shot is told as it lands.
+ */
+function pistolShot(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const flip = dir < 0;
+  const { ahead } = aheadOf(figure, hitAt);
+  const wait = figure.fire();
+  // Nothing to fire (a creature, or no pistol in hand): it springs at the target instead, and the shot is told as it lands.
+  if (wait <= 0) stage.lunge();
+  stage.later(() => {
+    stage.sound();
+    gunShot(stage, { from: muzzleOf(figure, ahead), to: hitAt, flip, crit, onLand: () => {
+      stage.jolt();
+      onImpact();
+    } });
+  }, Math.max(0, wait));
+}
+
+/**
+ * A Gunner's Headshot: a slow, careful shot. It steadies first: a glint comes up on the target's head (from its
+ * anchors), and only then does it raise the pistol, a dotted line of light laid from the muzzle to the head as the aim
+ * settles. Then a heavier shot: a bigger flare, a fatter tracer, a harder burst at the head, the target's head snapped
+ * back by a hard jolt, and a dizzy swirl of pale motes turning round it.
+ */
+function headshot(stage: MoveStage, { figure, hitAt, head, dir, crit, onImpact }: MoveCtx) {
+  const flip = dir < 0;
+  const { ahead } = aheadOf(figure, hitAt);
+  // The head, a little under its top where the shot goes in: from its anchors, else a bit above where a blow lands.
+  const mark = head ? head.clone().setY(head.y - 0.12) : hitAt.clone().setY(hitAt.y + 0.4);
+  const top = head ? head.clone() : mark.clone();
+  stage.spawnFx("burst", WHITE, flip, { from: mark, to: mark, life: HEADSHOT.steady + HEADSHOT.glint, size: [0.1, 0.7], spin: 0.6, fade: true });
+  stage.later(() => {
+    const wait = figure.fire();
+    if (wait <= 0) stage.lunge();
+    const shoot = Math.max(0.2, wait);
+    // The gun is up by the time the aim has settled; the line is laid from where it points then.
+    const raised = shoot * 0.6;
+    stage.later(() => aimLine(stage, { from: muzzleOf(figure, ahead), to: mark, flip, over: shoot - raised }), raised);
+    stage.later(() => {
+      stage.sound();
+      gunShot(stage, { from: muzzleOf(figure, ahead), to: mark, flip, crit, heavy: true, onLand: () => {
+        stage.jolt(2.5);
+        dizzySwirl(stage, { at: top, flip });
+        onImpact();
+      } });
+    }, shoot);
+  }, HEADSHOT.steady);
+}
+
 export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   weakening_hex: { who: "witch", blurb: "Green and violet motes curl in round its hand as it swings its staff round and points, then a spinning bolt of the hex flies straight at the target, dark motes falling off it: a violet flash, a sigil of six green strokes drawn tight round them, the strength sinking out of them in pale motes to the ground, and a dark ring closing in at their feet.", play: weakeningHex },
   witches_brew: { who: "witch", blurb: "Bubbles rise and pop round its hand as it swings round and points, then a flask of green brew goes up in a high arc, dripping and steaming, and breaks over the 3 hexes where it lands: a soft green glow and a splash, rings rolling out, drops flung every way, then green and pale gold motes and sweet steam rising off all of it as its own are mended.", play: witchesBrew },
@@ -3893,6 +3955,8 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   chomp: { who: "troll", blurb: "A snap forward, jaws closing on the target as two red arches.", play: trollChomp },
   rake: { who: "troll", blurb: "A swing of a long clawed arm, leaving a red swoosh across the target.", play: trollRake },
   wolf_bite: { who: "wolf", blurb: "A snap forward, jaws closing on the target as two white arches.", play: wolfBite },
+  pistol_shot: { who: "gunner", ownSound: true, blurb: "Levels its pistol at arm's length and fires: the pistol kicks and its smoke hangs, a flare of fire at the muzzle, a pale tracer streaking at the target with sparks thrown off it, and a flash with sparks and dust flung back where it lands; the target is jolted.", play: pistolShot },
+  headshot: { who: "gunner", ownSound: true, blurb: "Steadies first: a glint comes up on the target's head, then it raises the pistol and a dotted line of light is laid from the muzzle to the head. Then a heavy shot: a big flare, a fat tracer, a hard burst at the head, the target jolted hard, and a dizzy swirl of pale motes turning round its head.", play: headshot },
   cheap_shot: { who: "bandit", blurb: "Two quick side slashes, a forehand then a backhand: the sword leaves a red trail, and each cut a flat red swipe across the target.", play: cheapShot },
   stab: { who: "cutthroat", blurb: "A quick straight thrust of the knife, a step in and the arm shot out: a thin line of steel driven in at their chest, a small white flash and a crossed glint at the point, and sparks off it.", play: cutthroatStab },
   shadowstep: { who: "cutthroat", blurb: "Out of the shadow beside them (it melts into black smoke where it stood and comes out of it beside its target), the same thrust, darker: black smoke shed off it as it draws back, the blade dragging a thick black smear, a dim violet flash and crossed glint at the point, a ring of shadow at their feet and wisps of it curling up off them.", play: shadowstepStrike },
