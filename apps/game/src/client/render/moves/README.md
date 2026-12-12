@@ -17,6 +17,12 @@ three moves at once without touching the same file.
   time: the audio manifest loads these files too (for their sounds), and that would pull the renderer into the sound
   engine. A move gets the renderer, `SpellFx` and the particle system through `ctx`.
 
+A file may also export `detonation` (a `defineMove`, `gesture: "none"`) for an ability that leaves something that goes
+off later (a Depth Charge's mine, when someone is moved into it: the `detonated` event). It is played where the thing
+stood, with `caster` the one who set it, `aimed` its hex, `covered` that hex and the six round it, and no `targets` (whoever
+saves or is hurt is shown by the log's own events). Its sound cues are the file's `sounds.cues`. Without one the view's
+own flash and ring are drawn. It is not in the dev toolbox's Animations tab (it plays from the detonation only).
+
 If an ability has a move, it is played **instead of** the usual look for that ability (`zone/abilityFx.ts`). Nothing
 else changes: aim arcs, icons, enemy effects and every ability without a move play as they did. Enemy abilities
 and thrown things cannot have a move yet.

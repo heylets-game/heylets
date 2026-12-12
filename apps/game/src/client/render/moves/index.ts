@@ -15,15 +15,20 @@ const found = import.meta.glob<MoveModule>(["./*.ts", "!./index.ts", "!./types.t
 const idOf = (path: string) => path.replace(/^.*\//, "").replace(/\.ts$/, "");
 
 const moves = new Map<string, MoveDef>();
+const detonations = new Map<string, MoveDef>();
 const sounds: Record<string, MoveSounds> = {};
 for (const [path, mod] of Object.entries(found)) {
   const id = idOf(path);
   if (mod.move) for (const served of [id, ...(mod.move.also ?? [])]) moves.set(served, mod.move);
+  if (mod.detonation) detonations.set(id, mod.detonation);
   if (mod.sounds) sounds[id] = mod.sounds;
 }
 
 /** The move for an ability id, if it has one. */
 export const moveFor = (abilityId: string): MoveDef | undefined => moves.get(abilityId);
+
+/** What is shown as an ability's lasting thing goes off (a mine), if its file has an `detonation`. */
+export const detonationFor = (abilityId: string): MoveDef | undefined => detonations.get(abilityId);
 
 /** The ids of every ability that has a move, sorted. */
 export const movedAbilities = (): string[] => [...moves.keys()].sort();
