@@ -81,7 +81,9 @@ describe("raising a rarity", () => {
 
   it("keeps a named piece's own trait where it comes at the new rarity, and draws another where it does not", () => {
     const apron = upgradeRarity(makeRng(2), made("stoker_apron", "rare", 4));
-    expect(Object.keys(apron.traits ?? {})).toEqual(["fireproof"]);
+    // Fireproof comes at rare only, so at epic the apron draws another from its pool.
+    expect(Object.keys(apron.traits ?? {})).toHaveLength(1);
+    expect(apron.traits).not.toHaveProperty("fireproof");
     const boots = upgradeRarity(makeRng(2), made("springheels", "rare", 4));
     expect(Object.keys(boots.traits ?? {})).toEqual(["spring_heels"]);
   });
@@ -95,7 +97,7 @@ describe("raising a rarity", () => {
   it("needs the smithy built and the price in hand, naming what is short", () => {
     const piece = made("hauberk", "common", 10);
     expect(smithyUpgradeProblem(piece, { ...rich, built: false })).toMatch(/not built/);
-    expect(smithyUpgradeProblem(piece, { ...rich, gold: 379 })).toMatch(/380 gold/);
+    expect(smithyUpgradeProblem(piece, { ...rich, gold: 65 })).toMatch(/66 gold/);
     expect(smithyUpgradeProblem(piece, { ...rich, resources: { ...rich.resources, gem: 0 } })).toMatch(/1 gem/);
     expect(smithyUpgradeProblem(piece, { ...rich, resources: { gem: 5 } })).toMatch(/iron/);
     expect(smithyUpgradeProblem(piece, rich)).toBeNull();

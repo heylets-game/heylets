@@ -369,14 +369,14 @@ describe("charters", () => {
     expect((await chartFor(db, CREW)).nodes.find((n) => n.id === node)!.stone).toBeUndefined();
   });
 
-  it("a blank one can be drawn up from fur and wood, and not without them", async () => {
-    expect(await cutCharter(db, "ann")).toMatch(/fur and wood/);
+  it("a blank one can be drawn up from pelts and wood, and not without them", async () => {
+    expect(await cutCharter(db, "ann")).toMatch(/pelts and wood/);
     for (const [kind, qty] of Object.entries(PLAIN_CHARTER_COST)) sql.prepare("INSERT INTO resources (player_id, kind, qty) VALUES ('ann', ?, ?)").run(kind, qty! * 2 + 1);
     expect(await cutCharter(db, "ann")).toBeNull();
     expect(await cutCharter(db, "ann")).toBeNull();
     expect(await chartersOf(db, "ann")).toEqual([{ stone: [], qty: 2 }]);
     // What was left is not enough for a third.
-    expect(await cutCharter(db, "ann")).toMatch(/fur and wood/);
+    expect(await cutCharter(db, "ann")).toMatch(/pelts and wood/);
     expect(sql.prepare("SELECT kind, qty FROM resources WHERE player_id = 'ann' ORDER BY kind").all()).toEqual(Object.keys(PLAIN_CHARTER_COST).sort().map((kind) => ({ kind, qty: 1 })));
   });
 });
@@ -390,7 +390,7 @@ describe("the town chest", () => {
   const gear = (who: string, name = "Brass Ring", slot = "ring", worn = 0) =>
     Number(
       sql
-        .prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, upgrades) VALUES (?, 'trinket', 'brass_ring', ?, 'rare', ?, 2, 'ring', '{\"str\":2}', ?, 1, 1)")
+        .prepare("INSERT INTO inventory (player_id, kind, ref, name, rarity, slot, tier, icon, stat_bonus_json, equipped, created_at, rarity_raised) VALUES (?, 'trinket', 'brass_ring', ?, 'rare', ?, 2, 'ring', '{\"str\":2}', ?, 1, 1)")
         .run(who, name, slot, worn).lastInsertRowid,
     );
   const pack = (who: string) => (sql.prepare("SELECT name FROM inventory WHERE player_id = ? ORDER BY id").all(who) as { name: string }[]).map((r) => r.name);
@@ -414,14 +414,14 @@ describe("the town chest", () => {
     expect(await chestPutGear(db, CREW, "ann", chest.id, ring)).toBeNull();
     expect(pack("ann")).toEqual([]);
     const [kept] = (await tabOf("general")).gear;
-    expect(kept).toMatchObject({ id: ring, name: "Brass Ring", rarity: "rare", slot: "ring", ref: "brass_ring", tier: 2, upgrades: 1, stat_bonus_json: '{"str":2}' });
+    expect(kept).toMatchObject({ id: ring, name: "Brass Ring", rarity: "rare", slot: "ring", ref: "brass_ring", tier: 2, rarity_raised: 1, stat_bonus_json: '{"str":2}' });
     // Bo, of the same crew, takes it out: it is Bo's now, and nobody's twice.
     expect(await chestTakeGear(db, CREW, "bo", kept.id)).toBeNull();
     expect(pack("bo")).toEqual(["Brass Ring"]);
     expect((await tabOf("general")).gear).toEqual([]);
     expect(await chestTakeGear(db, CREW, "ann", kept.id)).toMatch(/no longer in the chest/);
     // It is the same piece it was: its id with it.
-    expect(sql.prepare("SELECT id, tier, stat_bonus_json, upgrades, equipped, stored_in FROM inventory WHERE player_id = 'bo'").get()).toEqual({ id: ring, tier: 2, stat_bonus_json: '{"str":2}', upgrades: 1, equipped: 0, stored_in: null });
+    expect(sql.prepare("SELECT id, tier, stat_bonus_json, rarity_raised, equipped, stored_in FROM inventory WHERE player_id = 'bo'").get()).toEqual({ id: ring, tier: 2, stat_bonus_json: '{"str":2}', rarity_raised: 1, equipped: 0, stored_in: null });
     // A piece made after it gets an id of its own, not the one that was out of the table for a while.
     const next = gear("ann");
     expect(next).toBeGreaterThan(ring);

@@ -21,8 +21,6 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - Check the Rogue's Bait and Switch in the browser (built 2026-12-10 with typechecks and its own tests only): aiming at
   an ally or an enemy (green or red, with the hex you would end up on in violet), the swap's two puffs, its icon,
   and a click on a hex an ally and an enemy share.
-- Two of the Mage's tests fail on their own commit (eea0826b), seen 2026-12-10: "Snowstorm: bites once as an enemy's
-  turn starts in it…" and "Sleet: 3 hexes up to 5 off, saved against…" in `packages/world/src/zone/zone.test.ts`.
 - Check the Rogue's Throwing Knife in the browser: its icon, the knife's flight (it borrows the arrow's for now), and
   its range in the tooltip growing with throw range.
 - Check the Druid's Summon Sea Snake, Sea Anemone and Water Elemental Form in the browser (built 2026-12-10 with
@@ -54,7 +52,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   progression-and-item-reworks branch merging: more of that work may follow). The one exception, agreed on
   2026-12-04, was the engine merge (now built): it recorded them locally as a before-and-after check. A later
   refactor that must not change a fight may do the same, locally, if the owner agrees.
-- Gale (0a78e188): its test "a Shove reaches enemies within 5 hexes…" fails on its own commit: the shoved enemy ends at q 1, r 10, not q 0, r 10 (knocked back along a different line than the test expects).
+- Gale's ranged Shove: a target off the six straight lines from the Mage is knocked back one hex along the nearest of the six ways (geometry.ts directionToward), so from a target 3 down and 1 over it can land on either of the two hexes equally far from her. Decide whether it should go along the exact line instead (the way `knockBack` with `toward` does); the test now shoots down a straight line.
 - The combat sandbox skips the walks an enemy is made to take (Lured by Siren's Call, Restless): its turn waits on the dev and never reaches ai.ts TURN_STEPS. Run the `always` steps as a sandbox enemy's turn begins.
 - Let render/conditions/water_elemental.ts use `LookCtx.shield()` and `camera()` if it needs them; it was being edited for anchors when the hooks were added.
 - The dev toolbox's Animations tab plays only the move, so a move that waits on a fight event (`ctx.onEvent`: Destiny claimed, Revitalizing Shanty's regeneration and joiners, Tomfoolery's laughers, Motes of Light's flying mote) shows nothing for it there (Tomfoolery shows a stand-in). Let the toolbox fake the follow-on events.

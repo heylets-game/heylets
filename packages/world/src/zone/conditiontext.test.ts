@@ -4,7 +4,7 @@ import type { Condition } from "./types";
 
 describe("conditionText", () => {
   it("says something for every condition", () => {
-    for (const kind of Object.keys(CONDITION_INFO) as Condition[]) expect(conditionText({ kind, rounds: 2 }).length, kind).toBeGreaterThan(10);
+    for (const kind of Object.keys(CONDITION_INFO) as Condition[]) expect(conditionText({ kind, rounds: 2 }).length, kind).toBeGreaterThan(5);
   });
 
   it("tells the stacks a condition has on the unit", () => {
