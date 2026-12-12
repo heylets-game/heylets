@@ -28,9 +28,8 @@ Decisions only the owner can make are marked **(owner)**: numbers and designs fo
 ## Phase 1: get the tests green (done 2026-12-12)
 
 Both suites green on the tip after the new-enemies merge (world 1940 pass, game 815 pass). Re-run them once more
-right before opening the PR. Left for the owner: Gale's off-axis Shove (see [combat.md](combat.md)), and whether the
-dealer test's limit should stay loosened (a glut's price drops on more than 100 of 200 seeded boards, was 150, since
-the board picks from more materials).
+right before opening the PR. Gale's ranged Shove now goes along the exact line, and the dealer's glut test asks
+for more than 120 of 200 boards (the rule gives about 70%; the owner kept the numbers), both 2026-12-12.
 
 ## Phase 2: try it in the browser
 
