@@ -2,7 +2,7 @@ import { effectOf } from "./spec";
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "../content";
 import { abilityStats, countOf, pooled, saveOrFor, scalesOf, summonHp, damageRange, healAmount, defaultScales, growthOf, grown, grownRange, healRangeFor, tacticFor, targetEffectFor, type AbilityScale } from "./abilityscale";
-import { AURAS, BLOCK, CONTRABAND_GROWTH, CONTRABAND_PRICE, DROWNED_CUTLASS, DROWNED_GUNNER, PICKPOCKET_GOLD, PICKPOCKET_GROWTH, SEA_TURTLE, TACTICS, WEATHER, growsWith, tacticOf } from "./kit";
+import { AURAS, BLOCK, CONTRABAND_GROWTH, CONTRABAND_PRICE, DROWNED_CUTLASS, DROWNED_GUNNER, PICKPOCKET_GOLD, PICKPOCKET_GROWTH, SEA_MONSTER, SEA_TURTLE, TACTICS, WEATHER, growsWith, tacticOf } from "./kit";
 import { STAT_GROWTH, rangeAverage, rangeFor } from "./rules";
 
 const hero = (over: Partial<{ str: number; int: number; vit: number; agi: number; dex: number; wis: number }> = {}, level = 1) => ({
@@ -249,6 +249,9 @@ describe("how an ability grows", () => {
     const sailors = effectOf(TACTICS.summon_sunken_sailors, "callAlly")!.calls!;
     expect(summonHp(warlock, sailors.drowned_cutlass!.grows, DROWNED_CUTLASS.hp)).toBe(Math.floor(DROWNED_CUTLASS.hp * 0.74 * 12 + 1e-9));
     expect(summonHp(warlock, sailors.drowned_gunner!.grows, DROWNED_GUNNER.hp)).toBe(Math.floor(DROWNED_GUNNER.hp * 0.74 * 12 + 1e-9));
+    const monster = effectOf(TACTICS.summon_sea_monster, "callAlly")!.calls!.sea_monster!;
+    expect(monster.passes).toEqual(["int"]);
+    expect(summonHp(warlock, monster.grows, SEA_MONSTER.hp)).toBe(Math.floor(SEA_MONSTER.hp * 0.74 * 12 + 1e-9));
     // The gunner's shot: half from the Intelligence it is given, half from the Dexterity.
     const gunner = { stats: { ...DROWNED_GUNNER.stats, int: 12, dex: 8 }, level: 1 };
     expect(damageRange(gunner, ABILITIES.sailor_pistol)).toEqual(rangeFor(by(ABILITIES.sailor_pistol.damage!, 10)));
