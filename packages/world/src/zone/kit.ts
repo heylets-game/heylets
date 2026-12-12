@@ -904,6 +904,11 @@ export const TACTICS: Record<string, Tactic> = {
     effects: [{ kind: "callAlly", call: "sea_monster", calls: { sea_monster: { passes: ["int"], ofCaller: 1 } } }],
   },
   curse_of_restlessness: spell(5, { cooldown: 3, lands: "sure", effects: [{ kind: "curse", condition: "restless", rounds: RESTLESS.rounds }] }),
+  // Saved against for a weak hit; a failed save leaves the target Poisoned and Reeling (content.ts bySave).
+  mano_wars_sting: spell(5, { cooldown: 3, lands: "save", scales: [growsWith("damage", "int")] }),
+  // No harm of its own: the target saves, and is pushed the way the Warlock picks, the further the worse they did.
+  // One that failed and is dashed into something takes half as much again from it, and bleeds.
+  dashed_upon_the_rocks: spell(5, { cooldown: 3, lands: "sure", effects: [{ kind: "push", hexes: 2, critFail: 3, onSave: 1, save: true, aimed: true, knock: { pct: 50, leaves: { effect: "bleeding" } } }] }),
   sirens_call: spell(6, { shape: "blast", radius: SIREN.radius, cooldown: 3, lands: "save", effects: [{ kind: "lure", rounds: SIREN.rounds, image: "siren" }] }),
   red_sky_at_morning: spell(5, { shape: "blast", radius: 2, cooldown: 6, effects: [{ kind: "mark", condition: "red_sky", rounds: RED_SKY.rounds }] }),
   unholy_waters: spell(5, {

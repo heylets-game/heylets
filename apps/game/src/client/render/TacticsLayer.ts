@@ -195,7 +195,7 @@ export class TacticsLayer {
   private overlays = new THREE.Group();
   private ground = new THREE.Group();
   private map: WorldMap | null = null;
-  private arc: THREE.Line | null = null;
+  private arc: THREE.Group | null = null;
   private arcSig = "";
   private path = new THREE.Group();
   private pathSig = "";
@@ -436,14 +436,22 @@ export class TacticsLayer {
    * The line a shot, a spell or a throw would take: a dashed arc from the one aiming to what is aimed at,
    * `height` over the straight line at its top. Null takes it away.
    */
-  setArc(arc: { from: THREE.Vector3; to: THREE.Vector3; height: number; color: string } | null) {
-    const sig = arc ? `${arc.from.toArray().map((n) => n.toFixed(2))}|${arc.to.toArray().map((n) => n.toFixed(2))}|${arc.height.toFixed(2)}|${arc.color}` : "";
+  /**
+   * A dashed line from one point to another, arched `height` over its middle (a shot's, a throw's). `head`: an
+   * arrowhead at its far end, pointing on along it (the way an aimed push would throw someone).
+   */
+  setArc(arc: { from: THREE.Vector3; to: THREE.Vector3; height: number; color: string; head?: boolean } | null) {
+    const sig = arc ? `${arc.from.toArray().map((n) => n.toFixed(2))}|${arc.to.toArray().map((n) => n.toFixed(2))}|${arc.height.toFixed(2)}|${arc.color}|${arc.head ? 1 : 0}` : "";
     if (sig === this.arcSig) return;
     this.arcSig = sig;
     if (this.arc) {
       this.group.remove(this.arc);
-      this.arc.geometry.dispose();
-      (this.arc.material as THREE.Material).dispose();
+      this.arc.traverse((o) => {
+        if (o instanceof THREE.Line || o instanceof THREE.Mesh) {
+          o.geometry.dispose();
+          (o.material as THREE.Material).dispose();
+        }
+      });
       this.arc = null;
     }
     if (!arc) return;
@@ -451,11 +459,22 @@ export class TacticsLayer {
       const t = i / 24;
       return arc.from.clone().lerp(arc.to, t).add(new THREE.Vector3(0, arc.height * 4 * t * (1 - t), 0));
     });
+    const group = new THREE.Group();
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineDashedMaterial({ color: arc.color, dashSize: 0.22, gapSize: 0.14, transparent: true, opacity: 0.95, depthTest: false }));
     line.computeLineDistances();
     line.renderOrder = 4;
-    this.arc = line;
-    this.group.add(line);
+    group.add(line);
+    if (arc.head) {
+      // A flat cone at the far end, laid along the last stretch of the line.
+      const way = points[24].clone().sub(points[23]).normalize();
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 12), new THREE.MeshBasicMaterial({ color: arc.color, transparent: true, opacity: 0.95, depthTest: false }));
+      head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way);
+      head.position.copy(points[24]);
+      head.renderOrder = 4;
+      group.add(head);
+    }
+    this.arc = group;
+    this.group.add(group);
   }
 
   /**

@@ -648,6 +648,29 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(9, 7, 11, 9, p.shade);
     p.r(0, 13, 16, 1, p.shade);
   },
+  /** Man-o'-War's Sting: a man-o'-war's bell, its long stinging threads trailing down. */
+  "act-mano-war": (p) => {
+    spans(p, p.accent, [[1, 6, 5], [2, 4, 9], [3, 3, 11], [4, 3, 11], [5, 4, 9]]);
+    p.r(6, 2, 3, 1, C.shine);
+    p.r(4, 3, 2, 1, C.shine);
+    // The threads, waving as they hang.
+    for (const [x, w] of [[4, 1], [7, -1], [10, 1], [12, -1]] as const) for (let y = 6; y < 15; y++) p.r(x + (Math.floor(y / 3) % 2 ? w : 0), y, 1, 1, y % 4 === 0 ? C.shine : p.shade);
+  },
+  /** Dashed Upon the Rocks: a figure flung on a wave against jagged rocks. */
+  "act-dashed-rocks": (p) => {
+    // The rocks, on the right.
+    spans(p, C.iron, [[6, 12, 3], [7, 11, 4], [8, 10, 5], [9, 10, 6], [10, 9, 7], [11, 9, 7], [12, 8, 8], [13, 8, 8], [14, 7, 9], [15, 7, 9]]);
+    p.r(12, 7, 1, 2, C.steel);
+    // The wave hurling them.
+    p.l(0, 13, 6, 9, p.accent);
+    p.l(0, 14, 7, 10, p.accent);
+    p.r(5, 8, 2, 1, C.shine);
+    // The one thrown: a small body tumbling toward the rocks.
+    p.r(8, 5, 2, 2, C.wood);
+    p.r(7, 4, 1, 1, C.wood);
+    p.r(10, 7, 1, 1, C.wood);
+    for (const [x, y] of [[4, 4], [5, 6], [3, 7]] as const) p.r(x, y, 2, 1, p.shade);
+  },
   /** Momentum: a shield borne forward in a leap, an arc of dust behind it. */
   "act-momentum": (p) => {
     // The arc of the leap.

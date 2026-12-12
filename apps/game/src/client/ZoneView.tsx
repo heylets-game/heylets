@@ -114,6 +114,7 @@ import {
   previewAttack,
   WEAK_SHARE,
   sameHex,
+  directionToward,
   sees,
   tacticFor,
   tacticOf,
@@ -2837,6 +2838,26 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     const hovered = hover ? unitFor(hover, "any") : undefined;
     if (!pick && hovered && !hovered.down && span(hovered).length > 1) out.push({ hexes: span(hovered), color: hovered.side === act.side ? "#7dff9a" : "#ff6b6b", line: 0.9 });
     if (!pick) return out;
+    if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "push")?.aimed) {
+      // A push the user aims (Dashed Upon the Rocks): first the enemy, then the way to throw them, the hexes it would
+      // take them lit brightest for the least they go (a save made) and dimmer for the further ones.
+      const tactic = tacticNow(pick.id);
+      const first = pick.first ? state.units.find((u) => u.id === pick.first) : undefined;
+      if (!first) {
+        out.push({ hexes: within(tactic.range, true), color: "#ffd23f", fill: 0.1, line: 0.8 });
+        const foe = hover ? unitFor(hover, "foe") : undefined;
+        if (foe && !checkAbility(z, act, pick.id, { target: foe.id })) out.push({ hexes: span(foe), color: "#ff6b6b", fill: 0.3, line: 0.9 });
+        return out;
+      }
+      out.push({ hexes: span(first), color: "#ff6b6b", fill: 0.35, line: 0.9 });
+      if (hover && !sameHex(hover, first.pos)) {
+        const dir = directionToward(first.pos, hover);
+        const push = effectOf(tactic, "push")!;
+        const most = Math.max(push.hexes, push.critFail ?? 0, push.onSave ?? 0);
+        for (let k = 1; k <= most; k++) out.push({ hexes: [{ q: first.pos.q + dir.q * k, r: first.pos.r + dir.r * k }], color: "#ff9a4a", fill: 0.38 - 0.09 * k, line: 0.8 });
+      }
+      return out;
+    }
     if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "blink")) {
       // A blink: first who (an ally to take along, or the enemy to strike), then where to.
       const tactic = tacticNow(pick.id);
@@ -3037,6 +3058,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         ? `${left} more hex${left === 1 ? "" : "es"}, each touching one laid. Enter or ${ABILITIES[pick.id]?.name ?? "it"} again to go with these; right-click takes the last back`
         : `Pick ${left} hex${left === 1 ? "" : "es"}, one at a time, each touching one laid`;
     }
+    if (pick?.kind === "ability" && effectOf(tacticNow(pick.id), "push")?.aimed) return pick.first ? "Pick the way to throw them (click them again to pick another)" : "Pick an enemy";
     if (pick?.kind !== "ability" || !effectOf(tacticNow(pick.id), "blink")) return null;
     const first = pick.first ? state?.units.find((u) => u.id === pick.first)?.name : undefined;
     if (tacticNow(pick.id).shape === "self") return first ? `Taking ${first} (click yourself to go alone): pick where to go` : "Pick where to go alone, or an ally beside you to take along first";
@@ -3075,6 +3097,15 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       if (pick.kind === "item") return { from, to, height: SpellFx.arcHeight("flask", distance), color: checkThrow(z, act, pick.item, hover) ? "#ff6b6b" : "#fff1c9" };
       if (pick.kind !== "ability") return null;
       const tactic = tacticNow(pick.id);
+      // An aimed push, its enemy picked: an arrow from them toward the pointer, the way they would go.
+      if (effectOf(tactic, "push")?.aimed && pick.first) {
+        const first = z.units.find((u) => u.id === pick.first);
+        if (!first || sameHex(first.pos, hover)) return null;
+        const dir = directionToward(first.pos, hover);
+        const push = effectOf(tactic, "push")!;
+        const most = Math.max(push.hexes, push.critFail ?? 0, push.onSave ?? 0);
+        return { from: point(first.pos, 0.35), to: point({ q: first.pos.q + dir.q * most, r: first.pos.r + dir.r * most }, 0.35), height: 0, color: "#ff9a4a", head: true };
+      }
       if (tactic.reach === "melee" || tactic.shape === "line" || tactic.shape === "cone" || tactic.shape === "self" || tactic.shape === "burst" || tactic.shape === "adjacent") return null;
       const wrong = checkAbility(z, act, pick.id, tactic.shape === "blast" ? { at: hover } : { target: there?.id ?? box?.id });
       // Aimed at open ground with something that needs a target: no line at all.
@@ -3370,6 +3401,16 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         return;
       }
       return walkTo(pos);
+    }
+    if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "push")?.aimed) {
+      // Dashed Upon the Rocks: the enemy first, then the way to throw them (a click back on them puts them down again).
+      if (!pick.first) {
+        if (there && !checkAbility(asState(state), act, pick.id, { target: there.id })) setPick({ ...pick, first: there.id });
+        return;
+      }
+      const first = state.units.find((u) => u.id === pick.first);
+      if (!first || sameHex(pos, first.pos)) return setPick({ ...pick, first: undefined });
+      return use(pick.id, { target: pick.first, at: pos });
     }
     if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "blink")) {
       const self = tacticNow(pick.id).shape === "self";
