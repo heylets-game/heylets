@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import { audio } from "../../audio/engine";
 import { hasCue } from "../moves";
-import type { MoveCaster, MoveCtx, MoveDef, MoveTarget } from "../moves/types";
+import type { MoveCaster, MoveCtx, MoveDef, MoveSummon, MoveTarget } from "../moves/types";
 import type { SpellFx } from "../SpellFx";
 import type { WorldRenderer } from "../WorldRenderer";
 import type { ParticleFx } from "./particles";
@@ -24,6 +24,8 @@ export interface MoveInput {
   aimed: HexPos | null;
   picked: readonly HexPos[];
   covered: readonly HexPos[];
+  /** The creatures it called and where each landed (empty if none). */
+  summons?: readonly MoveSummon[];
   /** The ground at the middle of a hex, lifted `lift` above it. */
   hexPoint(hex: HexPos, lift?: number): THREE.Vector3;
   /** Whether the picture on screen shows this unit with this condition. */
@@ -169,6 +171,8 @@ export class MovePlayer {
       area,
       areaCentre: centre,
       areaRadius: radius,
+      summons: input.summons ?? [],
+      summonArea: (input.summons ?? []).flatMap((s) => s.ground),
       facing,
       hexPoint: input.hexPoint,
       arc: (from, to, height, t) => from.clone().lerp(to, t).addScaledVector(new THREE.Vector3(0, 1, 0), height * 4 * t * (1 - t)),

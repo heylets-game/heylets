@@ -24,10 +24,12 @@ export const move = defineMove({
   strikes: "manual",
   lasts: 2.4,
   play(ctx) {
-    const at = (ctx.aimedGround ?? ctx.areaCentre).clone();
-    const hexes = ctx.area.length > 0 ? ctx.area.map((p) => p.clone()) : [at];
+    // The monster's whole footprint (the hexes it fills, from the fight's own word of where it landed), not the Warlock's
+    // own hex that the spell is cast round; its middle is where the column goes up.
+    const hexes = (ctx.summonArea.length > 0 ? ctx.summonArea : ctx.area.length > 0 ? ctx.area : [(ctx.aimedGround ?? ctx.areaCentre)]).map((p) => p.clone());
+    const at = hexes.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(hexes.length);
     const lift = (v: THREE.Vector3, y: number) => v.clone().add(new THREE.Vector3(0, y, 0));
-    const rad = Math.max(0.9, ctx.areaRadius);
+    const rad = Math.max(0.9, ...hexes.map((p) => p.distanceTo(at) + 0.6));
 
     // The raised hand: green-violet light gathering, motes drawn up.
     ctx.sound("drone", ctx.caster.ground);

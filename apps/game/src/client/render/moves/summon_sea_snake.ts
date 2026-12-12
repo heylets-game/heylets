@@ -24,7 +24,8 @@ export const move = defineMove({
   strikes: "manual",
   lasts: 2,
   play(ctx) {
-    const at = (ctx.aimedGround ?? ctx.areaCentre).clone();
+    // Where the snake landed (the fight's word of it), else the hex aimed at.
+    const at = (ctx.summons[0]?.ground[0] ?? ctx.aimedGround ?? ctx.areaCentre).clone();
     const from = ctx.caster.ground.clone();
     const lift = (v: THREE.Vector3, y: number) => v.clone().add(new THREE.Vector3(0, y, 0));
     const dir = at.clone().sub(from);

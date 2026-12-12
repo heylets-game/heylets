@@ -24,9 +24,9 @@ export const move = defineMove({
   lasts: 1.6,
   play(ctx) {
     const from = ctx.caster.ground.clone();
-    const base = (ctx.aimedGround ?? ctx.areaCentre).clone();
-    // The two landing hexes: those picked, or covered, else the aimed hex and the spot beside it.
-    let spots: THREE.Vector3[] = ctx.pickedGround.length >= 2 ? ctx.pickedGround.slice(0, 2).map((p) => p.clone()) : ctx.area.length >= 2 ? ctx.area.slice(0, 2).map((p) => p.clone()) : [];
+    const base = (ctx.summons[0]?.ground[0] ?? ctx.aimedGround ?? ctx.areaCentre).clone();
+    // The two landing hexes: where the gulls landed (the fight's word of it), or those picked, or covered, else the aimed hex and the spot beside it.
+    let spots: THREE.Vector3[] = ctx.summons.length >= 2 ? ctx.summons.slice(0, 2).map((g) => g.ground[0]!.clone()) : ctx.pickedGround.length >= 2 ? ctx.pickedGround.slice(0, 2).map((p) => p.clone()) : ctx.area.length >= 2 ? ctx.area.slice(0, 2).map((p) => p.clone()) : [];
     if (spots.length < 2) {
       const dir = base.clone().sub(from);
       dir.y = 0;

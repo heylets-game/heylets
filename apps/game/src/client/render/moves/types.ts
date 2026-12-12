@@ -56,6 +56,19 @@ export interface MoveTarget {
   anchors(): WorldAnchors | null;
 }
 
+/** One creature the ability called into the fight, and every hex it stands on (a big one fills several). */
+export interface MoveSummon {
+  /** The creature's unit id and its kind (`sea_monster`, `seagull`...). */
+  id: string;
+  kind: string;
+  /** The hex it stands on (its anchor). */
+  hex: HexPos;
+  /** Every hex it fills. */
+  hexes: readonly HexPos[];
+  /** The ground at the middle of each of those hexes, in the same order. */
+  ground: readonly THREE.Vector3[];
+}
+
 /** The user of the ability. */
 export interface MoveCaster {
   id: string;
@@ -110,6 +123,13 @@ export interface MoveCtx {
   areaCentre: THREE.Vector3;
   /** How far the farthest covered hex is from `areaCentre`, in world units (about a hex wide at least). */
   areaRadius: number;
+  /**
+   * The creatures the ability called, where each landed: for a summon, whose `covered` is only the caster's own hex
+   * (the spell is cast round the user and aimed at the hex the creature comes up on). Empty for an ability that calls none.
+   */
+  summons: readonly MoveSummon[];
+  /** The ground at the middle of every hex any of `summons` fills (what the particle shape `hexes` is given), in order. */
+  summonArea: readonly THREE.Vector3[];
   /** A unit vector over the ground from the caster toward where it was aimed (or toward the area's middle). */
   facing: THREE.Vector3;
 

@@ -48,6 +48,8 @@ import {
   boardingHexes,
   ENEMY_ABILITIES,
   effectOf,
+  SUMMON_CALLS,
+  summonSpots,
   spreadOf,
   CONSTELLATION,
   weatherRule,
@@ -217,7 +219,7 @@ import { MovePlayer, type MoveRun } from "./render/fx/movePlayer";
 import { ConditionLooks } from "./render/fx/lookFx";
 import { detonationFor, moveFor } from "./render/moves";
 import type { MoveDef } from "./render/moves/types";
-import { moveInputFor, resultsOf } from "./zone/moveInput";
+import { moveInputFor, resultsOf, summonsFrom } from "./zone/moveInput";
 import { setFxDev, type FxDevHandle } from "./zone/fxDev";
 import { Strikes } from "./render/fx/strikes";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
@@ -1262,6 +1264,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         const moveDef = !foeMove && !thrown && !ev.tossed && ev.what !== "join" && !ev.what.startsWith("drink:") && user && ABILITIES[ev.what] && movers.current && renderer.current ? moveFor(ev.what) : undefined;
         if (moveDef && user && movers.current) {
           const results = resultsOf(events, i, ev.what, CAUSES);
+          const call = effectOf(tacticOf(ev.what), "callAlly")?.call;
           const run = movers.current.prepare(
             moveDef,
             moveInputFor({
@@ -1274,6 +1277,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               covered,
               aimed: ev.at ?? null,
               picked: ev.hexes ?? (ev.at ? [ev.at] : []),
+              summons: summonsFrom(events, i, ev.id, CAUSES, (id, nth) => next.units.find((u) => u.id === id)?.kind ?? (call ? SUMMON_CALLS[call][nth] : undefined)),
               holds: (id, kind) => !!shownNow.current?.units.find((u) => u.id === id && u.hp > 0)?.conditions.some((c) => c.kind === kind),
             }),
           );
@@ -2682,6 +2686,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         covered = at ? [at] : [];
       }
       const ability = ABILITIES[id];
+      // A summon: the creatures it would call, on the hexes they would take (what the fight's own events tell it).
+      const call = effectOf(tacticOf(id), "callAlly")?.call;
+      const spots = call && at ? summonSpots(z, user, call, at) : null;
+      const summons = call && spots ? spots.map((hex, n) => ({ id: `dev${n}`, kind: SUMMON_CALLS[call][n] ?? "", at: hex })) : [];
       const wanted = (u: { side: string }) => (ability?.heal ? u.side === user.side : u.side !== user.side);
       const reached = z.units.filter((u) => u.hp > 0 && u.id !== user.id && wanted(u) && [...covered, ...(at ? [at] : [])].some((p) => p.q === u.pos.q && p.r === u.pos.r));
       const results = new Map(reached.map((u) => [u.id, { outcome: ability?.heal ? ("healed" as const) : ("hit" as const), crit: false, damage: 0, healed: 0 }]));
@@ -2698,6 +2706,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           covered,
           aimed: at ?? null,
           picked: at ? [at] : [],
+          summons,
           holds: (uid, kind) => !!shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.some((c) => c.kind === kind),
           strikes: new Strikes(),
         }),

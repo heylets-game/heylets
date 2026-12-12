@@ -4,11 +4,11 @@
 
 import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
-import type { ZoneEvent } from "@heylets/world";
+import { SUMMONS, spanAt, type ZoneEvent } from "@heylets/world";
 import type { WorldAnchors } from "../render/fx/anchors";
 import type { MoveInput } from "../render/fx/movePlayer";
 import type { Strikes } from "../render/fx/strikes";
-import type { MoveOutcome, MoveTarget } from "../render/moves/types";
+import type { MoveOutcome, MoveSummon, MoveTarget } from "../render/moves/types";
 import type { WorldRenderer } from "../render/WorldRenderer";
 
 /** How an ability fared against one unit. */
@@ -48,6 +48,24 @@ export function resultsOf(events: readonly ZoneEvent[], i: number, what: string,
   return out;
 }
 
+/** A creature the ability called: its unit id, its kind and the hex it came up on (the `summoned` event's). */
+export interface UseSummon {
+  id: string;
+  kind: string;
+  at: HexPos;
+}
+
+/** The creatures the ability used at `events[i]` by `by` called: the `summoned` events that follow it, up to the next thing anyone sets out to do. */
+export function summonsFrom(events: readonly ZoneEvent[], i: number, by: string, ends: ReadonlySet<ZoneEvent["t"]>, kindOf: (id: string, nth: number) => string | undefined): UseSummon[] {
+  const out: UseSummon[] = [];
+  for (let k = i + 1; k < events.length; k++) {
+    const e = events[k];
+    if (ends.has(e.t) && e.t !== "shoved") break;
+    if (e.t === "summoned" && e.by === by) out.push({ id: e.id, kind: kindOf(e.id, out.length) ?? "", at: e.at });
+  }
+  return out;
+}
+
 /** Everything `prepare` needs, from the units as they stood when the ability was used. */
 export function moveInputFor(o: {
   renderer: WorldRenderer;
@@ -61,6 +79,8 @@ export function moveInputFor(o: {
   covered: readonly HexPos[];
   aimed: HexPos | null;
   picked: readonly HexPos[];
+  /** The creatures it called, where they landed (see summonsFrom). */
+  summons?: readonly UseSummon[];
   holds: (unitId: string, condition: string) => boolean;
   strikes?: Strikes;
 }): MoveInput {
@@ -91,6 +111,11 @@ export function moveInputFor(o: {
     head: () => renderer.unitAnchors(u.id)?.head.clone() ?? null,
     anchors: anchorsOf(u.id),
   });
+  const summons: MoveSummon[] = (o.summons ?? []).map((s) => {
+    // A big creature fills several hexes about its anchor (SummonDef `size`).
+    const hexes = spanAt(s.at, SUMMONS[s.kind]?.size ?? 1);
+    return { id: s.id, kind: s.kind, hex: s.at, hexes, ground: hexes.map((h) => point(h, 0.05)) };
+  });
   return {
     id: o.ability.id,
     name: o.ability.name,
@@ -109,6 +134,7 @@ export function moveInputFor(o: {
     aimed: o.aimed,
     picked: o.picked,
     covered: o.covered,
+    summons,
     hexPoint: point,
     holds: o.holds,
     ...(o.strikes ? { strikes: o.strikes } : {}),
