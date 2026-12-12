@@ -19,3 +19,8 @@
 
 /* The bar's tooltips are narrow for a line or two: a closer look gets more room. */
 .hud .hud-tip:has(.alt-more) { max-width: min(400px, calc(100vw - 24px)); }
+
+/* The creatures a summoning ability calls, each under its name. */
+.alt-summon { margin-top: 8px; padding-top: 6px; border-top: 1px dashed rgba(201, 162, 74, 0.3); display: flex; flex-direction: column; gap: 6px; }
+.alt-summon-head { font-family: var(--font-head); font-size: 15px; letter-spacing: 0.04em; color: var(--brass-hi); }
+.alt-summon-sub { font-family: var(--font-head); font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }

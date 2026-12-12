@@ -6,7 +6,7 @@
 // for the hero between two sets of gear (a FigureChange each). Both come worked out by the rules (@heylets/world).
 
 import type { ReactNode } from "react";
-import type { BreakdownLine, FigureChange } from "@heylets/world";
+import type { BreakdownLine, FigureChange, SummonedBreakdown } from "@heylets/world";
 import { altName, useHeldKey } from "../heldKey";
 import "./altMore.css";
 
@@ -35,7 +35,7 @@ export function BreakdownList({ lines }: { lines: BreakdownLine[] }) {
           {line.parts.map((p, i) => (
             <div key={`${p.name}${i}`} className="alt-part">
               <span>{p.name}</span>
-              <span className={i === 0 ? "" : p.n < 0 ? "bad" : "good"}>{i === 0 ? num(p.n) : signed(p.n)}</span>
+              <span className={i === 0 || line.plain ? "" : p.n < 0 ? "bad" : "good"}>{i === 0 || line.plain ? num(p.n) : signed(p.n)}</span>
             </div>
           ))}
           {line.note && <div className="alt-note">{line.note}</div>}
@@ -67,5 +67,25 @@ export function FigureChangeList({ title, changes }: { title: string; changes: F
       })}
       {changes.some((c) => c.ofBase) && <div className="alt-note">Damage percentages are of each ability's base damage, before your stats grow it</div>}
     </div>
+  );
+}
+
+/** The creatures a summoning ability calls: each one's numbers (its HP, Defence, moves, stats), then each of its attacks'. */
+export function SummonList({ summons }: { summons: SummonedBreakdown[] }) {
+  return (
+    <>
+      {summons.map((c) => (
+        <div key={c.kind} className="alt-summon">
+          <div className="alt-summon-head">{c.count > 1 ? `${c.count} × ${c.name}` : c.name}</div>
+          <BreakdownList lines={c.lines} />
+          {c.abilities.map((a) => (
+            <div key={a.id} className="alt-summon-ability">
+              <div className="alt-summon-sub">Its {a.name}</div>
+              <BreakdownList lines={a.lines} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </>
   );
 }

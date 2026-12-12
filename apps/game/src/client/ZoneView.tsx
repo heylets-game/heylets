@@ -78,6 +78,7 @@ import {
   damageRoll,
   healShown,
   abilityBreakdown,
+  summonBreakdown,
   extraSources,
   besideSpot,
   heroLeapLanding,
@@ -208,7 +209,7 @@ import { PHONE_QUERY, useMedia } from "./useMedia";
 import { EmoteWheel } from "./EmoteWheel";
 import { useZone, type ZoneSend } from "./useZone";
 import { Icon, toOwned } from "./items";
-import { BreakdownList } from "./ui/AltMore";
+import { BreakdownList, SummonList } from "./ui/AltMore";
 import { label } from "./labels";
 import { BARBS, FLOURISH, GUARDS, RICOCHETS, SONG_MOOD, SOUND_KIND, SUMMONS, THROW_COLOR, aimKind, fxFor } from "./zone/abilityFx";
 import { HERO_JOIN_WORDS, JOIN_WORDS, bandName, heroJoinUnit, joinCauseUnit } from "./zone/joinCause";
@@ -3974,7 +3975,13 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       line: [costName(tactic.cost), price > 0 ? `${price} gold` : "", cooldownText(tactic.cooldown ?? 0), reachText, dice].filter(Boolean).join(" · "),
       more: [def.blurb, !fighting && onlyInFights(def) ? FIGHTS_ONLY : "", poor ? `You have ${me.character?.gold ?? 0} gold.` : ""].filter(Boolean).join(" "),
       // Where each of its numbers comes from, with what the hero wears named piece by piece.
-      detail: () => <BreakdownList lines={abilityBreakdown(act, id, { state: asState(state), sources: extraSources(me.inventory.map(toOwned).filter((i) => i.equipped), act.passives ?? []) })} />,
+      // A summon's, the creatures it calls too: their numbers and how they grow with yours.
+      detail: () => (
+        <>
+          <BreakdownList lines={abilityBreakdown(act, id, { state: asState(state), sources: extraSources(me.inventory.map(toOwned).filter((i) => i.equipped), act.passives ?? []) })} />
+          <SummonList summons={summonBreakdown(act, id)} />
+        </>
+      ),
       wait: wait || undefined,
       picked: (pick?.kind === "ability" && pick.id === id) || taken.has(`ab:${id}`),
       // One for fights alone (onlyInFights) is shown spent out of one, while no fight is on for it to reach a friend in.

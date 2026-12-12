@@ -8,10 +8,10 @@
 // together); it never walks the map out of a fight, and an enemy's is worth
 // nothing when it falls: no XP, nothing to search.
 
-import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
+import { hexDistance, hexNeighbors, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ENEMIES } from "../content";
 import { tileAt } from "../map";
-import { summonHp } from "./abilityscale";
+import { growthOf, pooled, summonHp, type AbilityScale } from "./abilityscale";
 import { traitAdds } from "../gearstats";
 import type { Ctx } from "./engine";
 import { HEX_ROOM, blockerAt, extraOf, isDead, sameHex, solid, span, spanAt, unitAt, unitsAt } from "./geometry";
@@ -119,15 +119,7 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
     const pos = spots[i];
     if (!pos) return;
     const def = SUMMONS[kind];
-    // What the spell gives it (a `callAlly` effect's `calls`): the caller's stats it takes in place of its own, and its HP
-    // grown with them, not with their level. Its attacks grow with the stats it now has.
-    const given = calls[kind];
-    // The caller's gear makes it hardier (TraitDef `adds` summon_pct: Summoner).
-    // Or a share of its caller's max HP (`ofCaller`), in place of its own grown: as hardy as they are, whatever their gear.
-    const own = given?.ofCaller !== undefined ? caller.maxHp * given.ofCaller : def.hp + summonHp(caller, given?.grows, def.hp);
-    const hp = Math.max(1, Math.floor(own * (1 + traitAdds(caller, "summon_pct") / 100) + 1e-9));
-    const stats = { ...def.stats };
-    for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
+    const { hp, stats } = calledAs(caller, kind, calls[kind]);
     const unit: Unit = {
       id: `t${++state.seq}`,
       side: caller.side,
@@ -157,6 +149,40 @@ export function summonCall(ctx: Ctx, caller: Unit, call: SummonCall, at: HexPos,
   });
   arrive(ctx, called);
   return called;
+}
+
+/** What a creature called by a hero is given by its caller (calledAs). */
+export interface CalledAs {
+  /** Its max HP, and what it is before the caller's gear makes it hardier (`own`). */
+  hp: number;
+  own: number;
+  /** What `own` is made from: a share of the caller's max HP (`ofCaller`), or its kind's HP and what the caller's stats grow it by (`growth`, each scale's, not rounded). */
+  ofCaller?: number;
+  growth: { scale: AbilityScale; n: number }[];
+  /** What the caller's gear adds to its HP and its blows, in percent (TraitDef `adds` summon_pct: Summoner). */
+  summonPct: number;
+  /** Its stats: its kind's, with the caller's in place of those `passed`. */
+  stats: Stats;
+  passed: readonly StatKey[];
+}
+
+/**
+ * The numbers a creature of `kind` is called with by `caller`, given `given` by the spell (a `callAlly` effect's
+ * `calls`): the caller's stats it takes in place of its own, and its HP grown with them, not with their level (its
+ * attacks grow with the stats it now has); or a share of the caller's max HP (`ofCaller`), in place of its own grown:
+ * as hardy as they are, whatever their gear. The caller's gear makes it hardier (Summoner). What summonCall calls it
+ * with, and what an ability's breakdown shows of it.
+ */
+export function calledAs(caller: Pick<Unit, "stats" | "level" | "maxHp" | "traits" | "conditions">, kind: string, given?: SummonCalls[string]): CalledAs {
+  const def = SUMMONS[kind];
+  const ofCaller = given?.ofCaller;
+  const growth = ofCaller !== undefined ? [] : pooled((given?.grows ?? []).filter((s) => s.what === "hp")).map((scale) => ({ scale, n: growthOf(scale, caller, def.hp) }));
+  const own = ofCaller !== undefined ? caller.maxHp * ofCaller : def.hp + summonHp(caller, given?.grows, def.hp);
+  const summonPct = traitAdds(caller, "summon_pct");
+  const hp = Math.max(1, Math.floor(own * (1 + summonPct / 100) + 1e-9));
+  const stats = { ...def.stats };
+  for (const k of given?.passes ?? []) stats[k] = statOf(caller, k);
+  return { hp, own, ...(ofCaller !== undefined ? { ofCaller } : {}), growth, summonPct, stats, passed: given?.passes ?? [] };
 }
 
 /**

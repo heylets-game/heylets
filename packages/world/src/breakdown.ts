@@ -8,12 +8,14 @@ import { ABILITIES, EFFECT_TICK, isStacking, type AbilityDef, type Inflict } fro
 import { passiveDef, type PassiveId } from "./classpassives";
 import { GEAR_PASSIVES, isTwoHanded, passiveOf, typeBonusOf, type ItemDef } from "./gear";
 import { GEAR_TRAITS, TRAITS, type Extras, type GearExtra } from "./gearstats";
-import { STAT_LABEL } from "./progression";
+import { STAT_KEYS, STAT_LABEL } from "./progression";
 import { damageRange, grower, growsFinely, growthParts, grownTactic, healAmount, rangeHeldParts, roundTactic, saveOrFor, scalesOf, sourceOf, tacticBase, tacticFor, targetEffectFor, type AbilityScale, type NumberPart, type ScaledNumber, type TacticNumber } from "./zone/abilityscale";
 import { abilityChecks, damageRoll, healRoll } from "./zone/combat";
 import { bonusMods } from "./zone/engine";
-import { CONDITION_INFO, tacticOf } from "./zone/kit";
-import { damageShares } from "./zone/numbers";
+import { CONDITION_INFO, SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, tacticOf } from "./zone/kit";
+import { effectOf } from "./zone/spec";
+import { calledAs } from "./zone/summon";
+import { damageShares, withShares, type Share } from "./zone/numbers";
 import { HERO_ROLLS, RANGE_SPREAD, rangeText, type RollRange } from "./zone/rules";
 import { songHit } from "./zone/song";
 import type { Condition, Unit, ZoneState } from "./zone/types";
@@ -30,6 +32,8 @@ export interface BreakdownLine {
   parts: NumberPart[];
   /** A few words on what is done with the sum ("Rolled from 7 to 11, around 9"), or on what is left out of it. */
   note?: string;
+  /** Its parts are a list of numbers side by side (a creature's stats), not added up: each is shown as it is. */
+  plain?: boolean;
 }
 
 /**
@@ -170,7 +174,7 @@ const conditionName = (effect: Inflict["effect"]): string => CONDITION_INFO[effe
  * (extraSources), to name the piece that gives each. A number that is only its base, with nothing added, is left out,
  * but for damage, heals and the rolls, which are always shown.
  */
-export function abilityBreakdown(unit: Unit, ability: string, opts: { state?: ZoneState; sources?: readonly ExtraSource[] } = {}): BreakdownLine[] {
+export function abilityBreakdown(unit: Unit, ability: string, opts: { state?: ZoneState; sources?: readonly ExtraSource[]; shares?: readonly Share[] } = {}): BreakdownLine[] {
   const def = ABILITIES[ability];
   if (!def) return [];
   const { state, sources } = opts;
@@ -182,9 +186,12 @@ export function abilityBreakdown(unit: Unit, ability: string, opts: { state?: Zo
   if (def.damage) {
     const parts = grownParts(unit, ability, "damage", def.damage);
     const avg = sum(parts);
-    const range = state ? damageRoll(state, unit, def) : damageRange(unit, def);
+    // Shares of what is rolled that are always there for this unit (`shares`: what a creature's caller's gear adds), on the range too.
+    const always = opts.shares ?? [];
+    const rolled = state ? damageRoll(state, unit, def) : damageRange(unit, def);
+    const range = { min: withShares(rolled.min, [...always]), max: withShares(rolled.max, [...always]) };
     // What the moment adds is a share of what is rolled: shown here on the average, as it would come to there.
-    for (const s of state ? damageShares(state, unit) : []) parts.push({ name: `${s.name} (+${fmt(s.pct)}%)`, n: Math.max(s.atLeast ?? 0, Math.floor((Math.max(1, avg) * s.pct) / 100 + 1e-9)) });
+    for (const s of [...(state ? damageShares(state, unit) : []), ...always]) parts.push({ name: `${s.name} (+${fmt(s.pct)}%)`, n: Math.max(s.atLeast ?? 0, Math.floor((Math.max(1, avg) * s.pct) / 100 + 1e-9)) });
     out.push({ label: "Damage", value: rangeText(range), parts, note: rollNote(range) });
   }
 
@@ -251,4 +258,63 @@ export function abilityBreakdown(unit: Unit, ability: string, opts: { state?: Zo
     }
   }
   return out;
+}
+
+/** One creature a summoning ability calls, as a breakdown shows it: what it is, how many come, its numbers and its attacks'. */
+export interface SummonedBreakdown {
+  kind: string;
+  name: string;
+  /** How many of it one use calls (Summon Seagulls: 2). */
+  count: number;
+  lines: BreakdownLine[];
+  abilities: { id: string; name: string; lines: BreakdownLine[] }[];
+}
+
+/**
+ * The creatures hero ability `ability` calls (a `callAlly` effect), as `caller` would call them now (summon.ts calledAs):
+ * each one's HP and what it is made of, its Defence, how it moves, its stats (which are its caller's), and each of its
+ * attacks broken down as the caller's own are (abilityBreakdown), with what the caller's gear adds to its blows. None
+ * for an ability that calls nothing.
+ */
+export function summonBreakdown(caller: Unit, ability: string): SummonedBreakdown[] {
+  const effect = effectOf(tacticOf(ability), "callAlly");
+  if (!effect) return [];
+  const kinds = SUMMON_CALLS[effect.call];
+  return [...new Set(kinds)].flatMap((kind): SummonedBreakdown[] => {
+    const def = SUMMONS[kind];
+    if (!def) return [];
+    const as = calledAs(caller, kind, effect.calls?.[kind]);
+    const hpParts: NumberPart[] =
+      as.ofCaller !== undefined
+        ? [{ name: `Your max HP ${caller.maxHp} ×${fmt(as.ofCaller)}`, n: caller.maxHp * as.ofCaller }]
+        : [{ name: "Base", n: def.hp }, ...as.growth.map((g) => ({ name: scaleName(g.scale, caller), n: g.n }))];
+    if (as.summonPct) hpParts.push({ name: `Your gear: Summoner (+${fmt(as.summonPct)}%)`, n: (as.own * as.summonPct) / 100 });
+    const lines: BreakdownLine[] = [
+      { label: "HP", value: String(as.hp), parts: rounded(hpParts, as.hp) },
+      { label: "Defence", value: String(def.defence), parts: [], note: "Its own, whatever yours is" },
+      {
+        label: "Moves",
+        value: `${def.move} ${def.move === 1 ? "hex" : "hexes"} an AP`,
+        parts: [],
+        note: [`${SUMMON_AP_TURN} AP a turn, right after yours`, def.swim ? `${def.swim} more an AP over water` : "", def.fly ? "flies" : "", def.size ? `stands on ${def.size} hexes` : ""].filter(Boolean).join(" · "),
+      },
+      ...(def.saves ? [{ label: "Save bonus", value: `+${def.saves}`, parts: [], note: "Its own, on every save it makes" }] : []),
+      {
+        label: "Stats",
+        value: as.passed.length > 0 ? `${as.passed.map((k) => STAT_LABEL[k]).join(", ")} yours` : "its own",
+        parts: STAT_KEYS.map((k) => ({ name: `${STAT_LABEL[k]}${as.passed.includes(k) ? " (yours)" : ""}`, n: as.stats[k] })),
+        plain: true,
+      },
+    ];
+    // The creature as it stands once called, for its attacks: its stats, its caller's level, and the save DC its caller's gear gives.
+    const creature: Unit = {
+      id: `${caller.id}:${kind}`, side: caller.side, name: def.name, kind, level: caller.level, pos: caller.pos, hp: as.hp, maxHp: as.hp, stats: as.stats,
+      defence: def.defence, abilities: [...def.abilities], conditions: [], down: false, cooldowns: {}, items: {},
+      ...(caller.extras?.save_dc ? { extras: { save_dc: caller.extras.save_dc } } : {}), summon: { by: caller.id },
+    };
+    const shares: Share[] = as.summonPct ? [{ name: "Your gear: Summoner", pct: as.summonPct }] : [];
+    const sources: ExtraSource[] = caller.extras?.save_dc ? [{ name: "Your gear", extras: { save_dc: caller.extras.save_dc } }] : [];
+    const abilities = def.abilities.flatMap((id) => (ABILITIES[id] ? [{ id, name: ABILITIES[id].name, lines: abilityBreakdown(creature, id, { shares, sources }) }] : []));
+    return [{ kind, name: def.name, count: kinds.filter((k) => k === kind).length, lines, abilities }];
+  });
 }
