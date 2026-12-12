@@ -5,14 +5,14 @@
 // the atlas hands these out; for now the dev toolbox does.
 
 import { allHexesInGrid, hexDistance, hexNeighbors, posKey, type HexGrid, type HexPos } from "@heylets/core";
-import { ENEMIES, bandKinds, cavernBand, type CavernLead, type RoamerLead } from "../content";
+import { ENEMIES, cavernBand, type CavernLead } from "../content";
 import { BASE_HEIGHT, CLIMES, type Biome, type Clime, type Tile, type WorldMap } from "../map";
 import { makeRng, seedFromString } from "../rng";
 import { hexesBetween, solid } from "./geometry";
 import { GROUP_EXTRAS, MIN_ENEMY_TIER } from "./kit";
 import { cleanMods, modsOf } from "./mods";
 import { layZone } from "./lay";
-import { PARTY_SIZES, SITES, spreadPosts } from "./sites";
+import { FACTIONS, PARTY_SIZES, SITES, bandKinds, slotPick, spreadPosts } from "./sites";
 import type { GroundSurface, ZoneBiome, ZoneOptions, ZoneSize } from "./types";
 
 /** How big a map of open cave floor is (a dev map: the atlas's caves are delves). Every other map is laid by lay.ts, on its own grids (`LAY_GRIDS`). */
@@ -94,9 +94,13 @@ function cleanVoyage(raw: unknown): ZoneOptions["voyage"] | null {
   };
 }
 
-/** Who stands with a group's leader, for a party of this size: one enemy for a lone hero, a pair for two, a third for four, a fourth for six. */
-export function groupKinds(lead: string, party: number): string[] {
-  if (lead === "wolf" || lead === "bandit" || lead === "bear") return bandKinds(lead as RoamerLead, party);
+/**
+ * Who stands with a group's leader, for a party of this size: one enemy for a lone hero, a pair for two, a third for
+ * four, a fourth for six. A roaming band's members are picked from its faction's slots by `seed` (sites.ts bandKinds):
+ * with none, each slot's first.
+ */
+export function groupKinds(lead: string, party: number, seed?: string): string[] {
+  if (lead === "wolf" || lead === "bandit" || lead === "bear") return bandKinds(lead, party, seed);
   if (lead === "shade" || lead === "bat" || lead === "skeleton" || lead === "slime") return cavernBand(lead as CavernLead, party);
   // A boss stands alone, or with what it brings (its `retinue`). Anything else brings its own kind, or a bandit to hold
   // the line for one that shoots.
@@ -105,8 +109,10 @@ export function groupKinds(lead: string, party: number): string[] {
     const more = boss.retinue ? boss.retinue.count[Math.max(0, Math.min(boss.retinue.count.length - 1, party - 1))] : 0;
     return [lead, ...Array.from({ length: more }, () => boss.retinue!.kind)];
   }
-  const second = lead === "archer" ? "bandit" : lead === "brute" ? "bandit" : lead;
-  return [lead, ...(party >= 2 ? [second] : []), ...(party >= 4 ? [lead] : []), ...(party >= 6 ? [second] : [])];
+  // One that shoots, or a raiders' big one, has one of the raiders' front with it (FACTIONS).
+  const pick = slotPick(seed);
+  const raider = (i: number) => (lead === "archer" || lead === "brute" ? pick(FACTIONS.raiders.front, i) : lead);
+  return [lead, ...(party >= 2 ? [raider(1)] : []), ...(party >= 4 ? [lead] : []), ...(party >= 6 ? [raider(3)] : [])];
 }
 
 export interface ZonePlan {
@@ -250,8 +256,10 @@ function generateCaveFloor(seed: string, asked: ZoneOptions): ZonePlan {
   const taken = new Set<string>();
   const groups = centres.map((c, i) => {
     const lead = options.kinds.length > 0 ? leads[i % leads.length] : rng.pick(leads);
+    // Who comes with it is picked from its faction's slots, the same for every size of party; not where the kinds were named.
+    const picks = options.kinds.length > 0 ? undefined : `${seed}|band${i}`;
     const kindsAt = (party: number) => {
-      const kinds = groupKinds(lead, party);
+      const kinds = groupKinds(lead, party, picks);
       // Each group has more than its leader would bring: another of whoever came with it. A boss still stands alone.
       if (!ENEMIES[kinds[0]]?.boss && kinds[0] !== "dummy") for (let n = 0; n < GROUP_EXTRAS + mods.extras; n++) kinds.push(kinds[kinds.length - 1]);
       return kinds;

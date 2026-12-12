@@ -110,6 +110,11 @@ export const shot = (range: number): Reach => ({ kind: "single", range, melee: f
  */
 export const leapAt = (range: number): Reach => ({ kind: "single", range, melee: true, leap: true });
 /**
+ * A blink at one hero up to `range` off, in sight: it is gone, and back on an open hex beside them, then strikes as a
+ * blow by hand. As a leap, but nothing in between or below counts, and it draws no blows going (combat.ts blinkLanding).
+ */
+export const blinkAt = (range: number): Reach => ({ kind: "single", range, melee: true, leap: "blink" });
+/**
  * Every hero round it within `range` (ENEMY_BURST when not said), each saving for a weak hit; one that does no harm
  * (`damage` 0) has them save against its `saveOr` instead. It reaches round corners, unless it needs `sight` of them.
  */
@@ -197,6 +202,18 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // An arm wraps round a hero and holds them where they stand.
   constrict: { id: "constrict", name: "Constrict", reach: shot(3), lands: HIT, effects: [{ kind: "tether", reach: 0, turns: 2, look: "coil" }], damage: 6, potency: 4, saveOr: { effect: "slowed", turns: 1 }, cooldown: 2, weight: 1.65 },
   volley: { id: "volley", name: "Volley", reach: shot(6), lands: HIT, damage: 8, potency: 4, weight: 1.05 },
+  // ---- the cutthroat ----
+  // Its everyday blow: a knife in, quick and close, as hard as a Bandit's Slash.
+  stab: { id: "stab", name: "Stab", reach: BY_HAND, lands: HIT, damage: 8, potency: 3, weight: 1.05 },
+  // It is gone, and back beside someone up to 3 hexes off with the knife already going in. It needs a few turns to slip
+  // away again. As hard as its Stab.
+  shadowstep: { id: "shadowstep", name: "Shadowstep", reach: blinkAt(3), lands: HIT, damage: 8, potency: 3, cooldown: 3, weight: 2.15 },
+  // ---- the gunner ----
+  // Its everyday shot, a pistol ball from as far off as an Archer's arrow and as hard.
+  pistol_shot: { id: "pistol_shot", name: "Pistol Shot", reach: shot(6), lands: HIT, damage: 8, potency: 4, weight: 1.05 },
+  // A careful shot at one hero's head: a little harder than its Pistol Shot, and whoever it gets through to is left
+  // reeling (an AP short on their next turn) unless they shake it off. It has to reload with care for another.
+  headshot: { id: "headshot", name: "Headshot", reach: shot(6), lands: HIT, damage: 10, potency: 4, saveOr: { effect: "reeling", turns: 1, amount: 1 }, cost: 2, cooldown: 2, weight: 1.6 },
   // An archer's favourite: a sheaf of arrows loosed high, to come down on a hex and every hex round it. Nobody is
   // aimed at, so there is no roll to hit: everyone under it makes a save for a weak hit. It takes all a turn's
   // AP, and a few turns to ready again.

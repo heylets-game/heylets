@@ -20,7 +20,7 @@ import { ACTION_AP, CHAIN_HOP, CHART, CONSTELLATION, COMMON_ACTIONS, CONDITION_I
 import { damageRange, savesAgainst, throwableFor, healRangeFor, tacticFor } from "./abilityscale";
 import { modsOf } from "./mods";
 import { damageShares, enemyNumbers, heroNumbers, rollDamage, torchGround, withShares, type Numbers, type UseAim } from "./numbers";
-import { aimSpread, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type HardKnock, type MovedBy, type Reach, type SideOf } from "./spec";
+import { aimSpread, blinksAt, effectOf, leapsAt, reachOfTactic, specOfTactic, spreadOf, type AbilitySpec, type Effect, type HardKnock, type MovedBy, type Reach, type SideOf } from "./spec";
 import type { KinCall } from "./enemyabilities";
 import { HERO_ROLLS, STAT_GROWTH, critMultiplier, scaled, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { seenByHeroes } from "./light";
@@ -792,11 +792,11 @@ function swapPlaces(ctx: Ctx, a: Unit, b: Unit): void {
 }
 
 /** Put a unit on another hex at once, crossing nothing: no blows drawn on the way, only the ground where it lands. */
-function blinkTo(ctx: Ctx, unit: Unit, to: HexPos, phase = false): void {
+function blinkTo(ctx: Ctx, unit: Unit, to: HexPos, phase = false, via?: string): void {
   if (sameHex(unit.pos, to)) return;
   const from = unit.pos;
   unit.pos = to;
-  ctx.events.push({ t: "blinked", id: unit.id, from, to, ...(phase ? { phase: true as const } : {}) });
+  ctx.events.push({ t: "blinked", id: unit.id, from, to, ...(phase ? { phase: true as const } : {}), ...(via ? { via } : {}) });
   arrive(ctx, unit, from);
 }
 
@@ -1613,7 +1613,21 @@ export const leaps = (attack: EnemyStrike): boolean => leapsAt(attack.spec);
  * reaches them from, with a clear line to it, not too high to leap up to, and out of fire and poison if there is one.
  * The target must be within the attack's range and in sight. Null: there is no leaping at them from there.
  */
-export const lungeLanding = (state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, target: Unit): HexPos | null => leapLanding(state, enemy, from, attack.range, target);
+export const lungeLanding = (state: ZoneState, enemy: Unit, from: HexPos, attack: EnemyStrike, target: Unit): HexPos | null =>
+  blinksAt(attack.spec) ? blinkLanding(state, enemy, from, attack.range, target) : leapLanding(state, enemy, from, attack.range, target);
+
+/**
+ * Where a blink at `target` (a Reach `single` with `leap` "blink": a Cutthroat's Shadowstep) of `enemy`'s from `from`,
+ * reaching `range` at most, comes out to strike them: as leapLanding, but with nothing between and no height in the
+ * way. The target must still be within its range and in sight. Null: there is no blinking at them from there.
+ */
+function blinkLanding(state: ZoneState, enemy: Unit, from: HexPos, range: number, target: Unit): HexPos | null {
+  if (strikes(state.map, from, target.pos)) return from;
+  if (hexDistance(from, target.pos) > range || !seesFor(state, enemy.side, from, target.pos)) return null;
+  const spots = hexNeighbors(target.pos, state.map.grid).filter((p) => !sameHex(p, from) && !fetterBars(enemy, from, p) && standable(state, p, enemy) && strikes(state.map, p, target.pos));
+  const harmful = (p: HexPos) => (harms(enemy, state.surfaces[posKey(p)]?.kind) ? 1 : 0);
+  return spots.sort((a, b) => harmful(a) - harmful(b) || hexDistance(from, a) - hexDistance(from, b) || a.q - b.q || a.r - b.r)[0] ?? null;
+}
 
 /** Where `unit`'s leaping ability (a Tactic with `leap`: Lead the Charge) lands to strike `target`, from where they stand: for the fight screen to show. */
 export const heroLeapLanding = (state: ZoneState, unit: Unit, range: number, target: Unit): HexPos | null => leapLanding(state, unit, unit.pos, range, target);
@@ -1635,10 +1649,15 @@ function leapLanding(state: ZoneState, enemy: Unit, from: HexPos, range: number,
  * from whoever it leaps out of reach of, as a Jump does, and meeting the ground where it lands. False if it does not
  * get there on its feet to strike.
  */
-function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit): boolean {
-  const to = leapLanding(ctx.state, enemy, enemy.pos, range, target);
+function lungeAt(ctx: Ctx, enemy: Unit, range: number, target: Unit, via?: string): boolean {
+  const to = via ? blinkLanding(ctx.state, enemy, enemy.pos, range, target) : leapLanding(ctx.state, enemy, enemy.pos, range, target);
   if (!to) return false;
   if (sameHex(to, enemy.pos)) return true;
+  // A blink: gone and back beside them, crossing nothing and drawing no blows; only the ground it comes out on counts.
+  if (via) {
+    blinkTo(ctx, enemy, to, false, via);
+    return !enemy.down && !has(enemy, "prone") && !target.down;
+  }
   const from = enemy.pos;
   provoke(ctx, enemy, to, null, () => {});
   if (enemy.down) return false;
@@ -2328,7 +2347,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   // Where its user stood as they set about it, before any leap: what rouses its side is round there.
   const setOff = { ...user.pos };
   // A leap: through the air to beside them first, then a blow by hand.
-  if (reach.leap && !lungeAt(ctx, user, reach.range, target)) return false;
+  if (reach.leap && !lungeAt(ctx, user, reach.range, target, reach.leap === "blink" ? spec.id : undefined)) return false;
   // The shield is set before the swing, and counts toward it.
   raiseShields(ctx, user, spec);
   const steal = effectOf(spec, "steal");

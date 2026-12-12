@@ -48,8 +48,12 @@ export type Reach =
   | { kind: "one"; range: number }
   /** Every ally of its user standing in the fight within `range`, itself left out: heard round corners, needing no line (alliesReached). */
   | { kind: "allies"; range: number }
-  /** One target, `range` away at most: by hand if `melee`, after a leap to beside them first if `leap`. */
-  | { kind: "single"; range: number; melee: boolean; leap?: boolean }
+  /**
+   * One target, `range` away at most: by hand if `melee`, after a leap to beside them first if `leap`. A `leap` of
+   * "blink" is no leap but a vanishing and a coming back beside them (a Cutthroat's Shadowstep, combat.ts blinkLanding):
+   * nothing between or below counts, and it draws no blows from whoever it leaves.
+   */
+  | { kind: "single"; range: number; melee: boolean; leap?: true | "blink" }
   /** A blow at every foe its user reaches from where it stands (and every crate beside it). */
   | { kind: "adjacent"; melee: boolean }
   /** A swing through the three hexes before its user, toward the hex aimed at: a blow at each one in them. */
@@ -320,6 +324,8 @@ export const dashes = (spec: { readonly reach: Reach }): boolean => spec.reach.k
 
 /** Whether an ability is a leap at one target, to beside them, before the blow (a `single` reach with `leap`). */
 export const leapsAt = (spec: { readonly reach: Reach }): boolean => spec.reach.kind === "single" && !!spec.reach.leap;
+/** Whether that leap is a blink: gone and back beside them, crossing nothing (Reach `single` `leap` "blink"). */
+export const blinksAt = (spec: { readonly reach: Reach }): boolean => spec.reach.kind === "single" && spec.reach.leap === "blink";
 
 /** The effect of `kind` an ability has (its spec, or an enemy's as written), if it has one. */
 export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: readonly Effect[] } | null | undefined, kind: K): Extract<Effect, { kind: K }> | undefined =>

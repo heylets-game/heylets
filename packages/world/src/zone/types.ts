@@ -894,7 +894,8 @@ export type ZoneEvent =
   | { t: "seen"; id: string }
   /** Gone from one hex and there on another, with nothing crossed between (Smuggler's Route, Tactical Retreat). */
   /** `phase`: through Phase Treads, in place of a Jump (drawn as its own shimmer). */
-  | { t: "blinked"; id: string; from: HexPos; to: HexPos; phase?: true }
+  /** `via`: the ability it blinked by, when one has a look of its own for it (a Cutthroat's Shadowstep). */
+  | { t: "blinked"; id: string; from: HexPos; to: HexPos; phase?: true; via?: string }
   /**
    * A creature is called into the fight (Summon Sea Turtle, Brood Swarm) by `by`, standing `at` (it may have moved on by
    * the end of the same step: it is drawn coming in here); or one is gone (it fell, was replaced, or the fight is over).

@@ -40,7 +40,7 @@ import { TROUBLE_N, driftField } from "../voyage/drift";
 import { SEA_THINGS } from "../voyage/seathings";
 import { troublePlan } from "../voyage/trouble";
 import { SEA_TROUBLE } from "../voyage/trouble";
-import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
+import { STATIONS, blastAdrift, cannonDamage, founder, layAdrift, type Burst, cannonProblem, deckPlan, holdShare, looseHarpoon, newVoyage, onDeck, passSea, patchLeak, putOver, springLeak, seaOf, troubleSeed, shipFrame, stationProblem, stationsOn, stretchRun, type SeaEvent } from "../voyage/voyage";
 import { generateDelve } from "./delve";
 import { noteClearing, noteWin } from "./clearing";
 import { checkLoot, checkOpen, clearEmptied, leaveBody, look, lootFor, lootGroup, openChest, payBounty, take } from "./loot";
@@ -587,7 +587,7 @@ const CANNON_NEAR = 0.9;
 export function troubleBand(state: Pick<ZoneState, "voyage" | "options" | "sizedFor">, n: number): string[] {
   if (!state.voyage || n < TROUBLE_N) return [];
   const planned = troublePlan(seaOf(state.voyage))[n - TROUBLE_N];
-  return planned ? groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, state.sizedFor ?? state.options.party))) : [];
+  return planned ? groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, state.sizedFor ?? state.options.party)), troubleSeed(state.voyage, n)) : [];
 }
 
 /**
@@ -678,7 +678,7 @@ function board(ctx: Ctx, event: SeaEvent): void {
   const [v, voyage] = [state.options.voyage!, state.voyage!];
   const heroes = state.units.filter((u) => u.side === "hero" && !u.down);
   if (heroes.length === 0) return;
-  const kinds = groupKinds(event.lead, Math.max(1, Math.min(6, state.sizedFor ?? state.options.party)));
+  const kinds = groupKinds(event.lead, Math.max(1, Math.min(6, state.sizedFor ?? state.options.party)), event.seed);
   const deck = state.map.tiles.filter((t) => onDeck(v, t)).map((t) => ({ q: t.q, r: t.r }));
   const nearDeck = (p: HexPos) => Math.min(...deck.map((d) => hexDistance(d, p)));
   const far = (p: HexPos) => Math.min(...heroes.map((h) => hexDistance(h.pos, p)));
@@ -1488,7 +1488,7 @@ function dev(ctx: Ctx, by: string, op: DevOp): string | null {
     if (!state.voyage || !state.options.voyage) return "There is no ship here.";
     if (!trouble) return "The sea sends nothing like that.";
     state.voyage.boarded++;
-    board(ctx, { what: trouble.what, lead: trouble.lead, x: 2, y: 0 });
+    board(ctx, { what: trouble.what, lead: trouble.lead, seed: troubleSeed(state.voyage, -state.voyage.boarded), x: 2, y: 0 });
   } else if (op.op === "through") {
     if (!state.voyage || !state.options.voyage) return "There is no ship here.";
     if (state.voyage.outcome) return "This voyage is over already.";

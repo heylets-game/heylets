@@ -669,6 +669,16 @@ export const ENEMIES: Record<string, EnemyDef> = {
     kind: "archer", name: "Archer", hp: 16, defence: 11, move: 2, save: 0, init: 1, xp: 13,
     abilities: ["volley", "rain_of_arrows"],
   },
+  // A raider who goes past the front for whoever hangs back (its Mind's `backline`, zone/kit.ts), and is there in a blink.
+  cutthroat: {
+    kind: "cutthroat", name: "Cutthroat", hp: 20, defence: 11, move: 2, save: 0, init: 1, xp: 12,
+    abilities: ["stab", "shadowstep"],
+  },
+  // A raider with a pistol: it shoots as far and as hard as an Archer, and takes the odd careful shot at a hero's head.
+  gunner: {
+    kind: "gunner", name: "Gunner", hp: 16, defence: 11, move: 2, save: 0, init: 1, xp: 13,
+    abilities: ["pistol_shot", "headshot"],
+  },
   // A beast boss: it howls its pack into a frenzy, tears deep with its bite, and leaps on whoever stands apart.
   pack_leader: {
     kind: "pack_leader", name: "Pack Leader", hp: 79, defence: 12, move: 3, save: 3, init: 2, xp: 40, boss: true,
@@ -784,18 +794,3 @@ export function cavernBand(lead: CavernLead, party: number): string[] {
   return [lead, ...(party >= 2 ? [second] : []), ...(party >= 4 ? [lead] : []), ...(party >= 6 ? [second] : [])];
 }
 
-/** What can lead a roaming band. */
-export type RoamerLead = "wolf" | "bandit" | "bear" | "ogre";
-
-/**
- * A roaming band for a party of `party` heroes: a lone hero meets one enemy, a
- * party a pair, four a third, six a fourth. A bear is a pair's worth on its own, so
- * it comes alone until there are four, then with a second, and a third for six. So does an ogre, and what comes
- * with it is the bandit who keeps it fed, and for six the archer who watches its back.
- */
-export function bandKinds(lead: RoamerLead, party: number): string[] {
-  if (lead === "bear") return ["bear", ...(party >= 4 ? ["bear"] : []), ...(party >= 6 ? ["bear"] : [])];
-  if (lead === "ogre") return ["ogre", ...(party >= 4 ? ["bandit"] : []), ...(party >= 6 ? ["archer"] : [])];
-  const second = lead === "bandit" ? "archer" : "wolf";
-  return [lead, ...(party >= 2 ? [second] : []), ...(party >= 4 ? [lead] : []), ...(party >= 6 ? [second] : [])];
-}

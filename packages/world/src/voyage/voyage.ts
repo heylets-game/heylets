@@ -65,6 +65,8 @@ export const DECK_MARGIN = 7;
 export interface SeaEvent {
   what: "board" | "surface";
   lead: string;
+  /** What picks the rest of its band from its faction's slots (zone/gen.ts groupKinds): the same on the raft as on her deck (troubleSeed). */
+  seed: string;
   x: number;
   y: number;
 }
@@ -345,6 +347,9 @@ export const newVoyage = (v: VoyageOptions, seed: string, level?: number): Voyag
 });
 
 /** The sea a voyage is sailed through. */
+/** What picks the band aboard the stretch's trouble `n` from its faction's slots (zone/gen.ts groupKinds): on the raft as it comes, and on her deck as it boards. */
+export const troubleSeed = (voyage: Pick<VoyageState, "sea">, n: number): string => `${voyage.sea}|trouble${n}`;
+
 export const seaOf = (voyage: Pick<VoyageState, "sea" | "ms" | "pieces" | "level">): Sea => ({ seed: voyage.sea, ms: voyage.ms, ...(voyage.level ? { level: voyage.level } : {}), ...(voyage.pieces ? { pieces: voyage.pieces } : {}) });
 
 /** How far the helm has put her over, in lanes: starboard is +. */
@@ -582,7 +587,7 @@ export function passSea(v: VoyageOptions, voyage: VoyageState, seed: string, ms:
     const trouble = thing.n >= TROUBLE_N ? plan[thing.n - TROUBLE_N]?.trouble : undefined;
     if (trouble) {
       voyage.boarded++;
-      out.events.push({ what: trouble.what, lead: trouble.lead, x: thing.x, y: thing.y });
+      out.events.push({ what: trouble.what, lead: trouble.lead, seed: troubleSeed(voyage, thing.n), x: thing.x, y: thing.y });
       // A raft run against her side springs a plank.
       if (trouble.what === "board") springLeak(voyage, seed, thing);
       continue;

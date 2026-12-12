@@ -19,10 +19,10 @@ import { tileAt } from "../map";
 import { alliesReached, dashWay, leaps, leavesReach, lungeLanding, mendedBy, shiftInto, shoveDest, spreadHexes } from "./combat";
 import { has, turnLost, unseen } from "./engine";
 import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
-import { SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
+import { BACKLINE_MOST, SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
-import { dashes, effectOf, spreadOf } from "./spec";
+import { blinksAt, dashes, effectOf, spreadOf } from "./spec";
 import { diveSpot } from "../voyage/voyage";
 import type { Unit, ZoneState } from "./types";
 
@@ -108,11 +108,24 @@ function bestOf(look: Look, attack: EnemyStrike, candidates: Iterable<Candidate>
   let best: Use | null = null;
   for (const c of candidates) {
     let worth = c.worth * (look.whim?.(attack, c.whimOf !== undefined ? c.whimOf : c.target) ?? 1);
+    if (c.target && look.mind.backline > 0) worth *= 1 + look.mind.backline * behindFront(look, c.target);
     if (c.after !== undefined) worth *= c.after;
     if (c.taunted) worth *= 3;
     if (!best || worth > best.worth) best = { attack, target: c.target, ...(c.at ? { at: c.at } : {}), worth };
   }
   return best;
+}
+
+/**
+ * How far behind their crew's front `hero` stands, as `look`'s enemy sees it (Mind `backline`): the hexes past the first
+ * between them and the nearest of its own side standing in the fight, itself left out, up to BACKLINE_MOST. 0 with
+ * none of its side about: then there is no front to be behind.
+ */
+function behindFront(look: Look, hero: Unit): number {
+  const { state, enemy } = look;
+  let near = Infinity;
+  for (const u of state.units) if (u.side === enemy.side && u.id !== enemy.id && !u.down && inFight(state, u.id)) near = Math.min(near, gap(u, hero));
+  return near === Infinity ? 0 : Math.max(0, Math.min(BACKLINE_MOST, near - 1));
 }
 
 /** How far from the hex aimed at a clump or a blast covers: a clump (`cluster`) no further than one, a blast as far as it is wide. */
@@ -212,12 +225,13 @@ function spreadAims(look: Look, from: HexPos, attack: EnemyStrike, targets: read
 /**
  * What leaping from `from` to `land` (a Lunge at someone out of reach) puts at risk, as a factor on what the blow is
  * worth: half as much for each hero it would leap out of reach of who could strike at it as it went, and half again
- * for landing in fire, poison or on ice. 1: it is safe, or there is no leap.
+ * for landing in fire, poison or on ice. 1: it is safe, or there is no leap. A `blink` draws no blows: only where it
+ * comes out counts.
  */
-export function leapRisk(state: ZoneState, enemy: Unit, from: HexPos, land: HexPos): number {
+export function leapRisk(state: ZoneState, enemy: Unit, from: HexPos, land: HexPos, blink = false): number {
   if (from.q === land.q && from.r === land.r) return 1;
   const reacted = state.encounter?.reacted ?? [];
-  const strikers = state.units.filter(
+  const strikers = blink ? 0 : state.units.filter(
     (u) => u.side !== enemy.side && !u.down && !unseen(u) && inFight(state, u.id) && !reacted.includes(u.id) && !turnLost(u) && !has(u, "prone") && leavesReach(state, u, enemy, from, land),
   ).length;
   const kind = state.surfaces[posKey(land)]?.kind;
@@ -297,7 +311,7 @@ const strike: Behaviour = {
         yield {
           target: hero,
           worth: HIT_WORTH * (1 + beside * SPLASH_SHARE),
-          after: leaps(attack) ? leapRisk(look.state, look.enemy, from, lungeLanding(look.state, look.enemy, from, attack, hero)!) : undefined,
+          after: leaps(attack) ? leapRisk(look.state, look.enemy, from, lungeLanding(look.state, look.enemy, from, attack, hero)!, blinksAt(attack.spec)) : undefined,
           taunted: has(hero, "taunting"),
         };
       }

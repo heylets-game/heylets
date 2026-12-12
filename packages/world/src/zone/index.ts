@@ -15,7 +15,7 @@ export {
   blast as zoneBlast, big, bulk, span, spanAt, covers, noWayThere, fetterBars, roomFor, nearOf, gap, gapTo, meet, reaches, SPAN3, leanWithin, nearestHexes, type Lean, type Reached, type Course, type Pit,
 } from "./geometry";
 export { PROPS, PROP_KINDS, propOf, type PropKind, type PropDef } from "./props";
-export { SITES, SITE_IDS, FACTIONS, siteInside, siteOpen, siteFor, placeName, SITE_GROUNDS, LOOKOUT_INSIDE, LAIR_INSIDE, backdropOf, factionsOf, bandOf, type SiteId, type SiteGround, type SiteDef, type Backdrop, type PieceKind, type FactionId } from "./sites";
+export { SITES, SITE_IDS, FACTIONS, siteInside, siteOpen, siteFor, placeName, SITE_GROUNDS, LOOKOUT_INSIDE, LAIR_INSIDE, backdropOf, factionsOf, bandOf, bandKinds, slotPick, type RoamerLead, type SiteId, type SiteGround, type SiteDef, type Backdrop, type PieceKind, type FactionId } from "./sites";
 export { LAY_GRIDS, layZone } from "./lay";
 export { abilityStats, countOf, pooled, hitLeaves, leavesOn, saveLeaves, savesAgainst, saveOrFor, summonHp, throwableFor, type ThrownAs, damageRange, defaultScales, growthOf, grown, healAmount, healRangeFor, scalesOf, sourceOf, tacticFor, targetEffectFor, type AbilityScale, type ScaleBy, type ScaleSource, type ScaledNumber, type TacticNumber } from "./abilityscale";
 export {

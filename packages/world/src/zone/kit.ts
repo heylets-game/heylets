@@ -1345,9 +1345,19 @@ export interface Mind {
    * (a Spiderling and its Broodmother): it leaves the hexes round its caller free for more to come. 0 does not care.
    */
   clear: number;
+  /**
+   * How much more it wants a hero the further they stand behind their crew's front: for each hex past the first between
+   * them and the nearest of its own side in the fight (itself left out), up to BACKLINE_MOST, this share again on
+   * anything it does to them (behaviours.ts bestOf). A Cutthroat's, slipping past the front for whoever hangs back.
+   * 0 does not care. With none of its own side in the fight, nobody is behind anything.
+   */
+  backline: number;
 }
 
-export const DEFAULT_MIND: Mind = { spacing: 0, height: 0, caution: 1, clear: 0 };
+export const DEFAULT_MIND: Mind = { spacing: 0, height: 0, caution: 1, clear: 0, backline: 0 };
+
+/** The most hexes behind their crew's front a hero counts as standing, for a Mind's `backline`. */
+export const BACKLINE_MOST = 4;
 
 /** What a creature called into a fight minds about standing beside its caller (Mind `clear`): less than a blow, so it still strikes from there if that is the only place it can. */
 export const CLEAR_OF_CALLER = 2;
@@ -1376,6 +1386,9 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   cultist: { mind: SHOOTER },
   brute: {},
   archer: { mind: SHOOTER },
+  // It looks past whoever is in front of it for the hero furthest behind its own side's front.
+  cutthroat: { mind: { backline: 0.35 } },
+  gunner: { mind: SHOOTER },
   pack_leader: { pack: true },
   great_bear: {},
   guardian: {},

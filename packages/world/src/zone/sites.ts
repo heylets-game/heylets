@@ -37,21 +37,66 @@ export interface Faction {
 }
 
 export const FACTIONS = {
-  raiders: { front: ["bandit"], shot: ["archer"], heavy: ["brute"] },
+  raiders: { front: ["bandit", "cutthroat"], shot: ["archer", "gunner"], heavy: ["brute"] },
   cult: { front: ["bandit"], shot: ["cultist"], heavy: ["brute"] },
   wolves: { front: ["wolf"], shot: [], heavy: ["bear"] },
   spiders: { front: ["spider"], shot: [], heavy: [] },
-  coven: { front: ["wolf", "spider"], shot: ["witch"], heavy: ["bear"] },
+  coven: { front: ["wolf", "spider"], shot: ["witch"], heavy: ["bear", "troll"] },
   dead: { front: ["skeleton", "skeleton", "shade"], shot: ["shade"], heavy: [] },
   frost: { front: ["frost_wolf"], shot: ["wraith"], heavy: ["snow_bear"] },
-  frostdead: { front: ["skeleton"], shot: ["wraith"], heavy: [] },
+  frostdead: { front: ["skeleton", "shade"], shot: ["wraith"], heavy: [] },
   fen: { front: ["spider", "slime"], shot: ["witch"], heavy: ["troll"] },
-  ash: { front: ["ember_hound"], shot: ["cultist"], heavy: ["ogre"] },
-  giants: { front: ["bandit"], shot: ["archer"], heavy: ["ogre"] },
-  deep: { front: ["spider", "slime"], shot: ["shade"], heavy: ["troll"] },
+  ash: { front: ["ember_hound"], shot: ["cultist"], heavy: ["ogre", "brute"] },
+  giants: { front: ["bandit"], shot: ["archer"], heavy: ["ogre", "troll"] },
+  deep: { front: ["spider", "slime"], shot: ["shade"], heavy: ["troll", "bear"] },
 } satisfies Record<string, Faction>;
 
 export type FactionId = keyof typeof FACTIONS;
+type Role = "front" | "shot" | "heavy";
+
+/**
+ * One of a slot's kinds for the `i`th member of a band, the same every time for the same `seed` and `i`, so a band grown
+ * for more heroes keeps the members it had (zone.ts growGroups). With no seed, the slot's first: as the band always was.
+ */
+export const slotPick = (seed: string | undefined) => (list: readonly string[], i: number): string =>
+  !seed || list.length < 2 ? list[0] : list[seedFromString(`${seed}|${i}`) % list.length];
+
+/** What can lead a roaming band. */
+export type RoamerLead = "wolf" | "bandit" | "bear" | "ogre";
+
+/**
+ * A roaming band, by its leader: the faction it is of, and the slot each member after the leader comes from, in the order
+ * they join as the party grows (ROAMER_SIZES). The leader's own slot is `lead`.
+ */
+const ROAMERS: Record<RoamerLead, { faction: FactionId; lead: Role; rest: Role[] }> = {
+  bandit: { faction: "raiders", lead: "front", rest: ["shot", "front", "shot"] },
+  wolf: { faction: "wolves", lead: "front", rest: ["front", "front", "front"] },
+  // A bear is a pair's worth on its own: it comes alone until there are four, then with a second, and a third for six.
+  bear: { faction: "wolves", lead: "heavy", rest: ["heavy", "heavy"] },
+  // So is an ogre, and what comes with it is one to keep it fed, and for six one to watch its back.
+  ogre: { faction: "giants", lead: "heavy", rest: ["front", "shot"] },
+};
+
+/** The smallest party each member after the leader comes for: a party a pair, four a third, six a fourth; a big leader (a bear, an ogre) brings its first only at four. */
+const ROAMER_SIZES = { small: [2, 4, 6], big: [4, 6] };
+
+/**
+ * A roaming band for a party of `party` heroes, led by `lead`: a lone hero meets one enemy, a party a pair, four a
+ * third, six a fourth; a bear or an ogre is a pair's worth on its own (ROAMERS). Each member is one of its faction's
+ * slot (FACTIONS), picked by `seed` (slotPick): with none, each slot's first, and the leader always `lead` itself.
+ * With one, the leader too is picked from its slot.
+ */
+export function bandKinds(lead: RoamerLead, party: number, seed?: string): string[] {
+  const band = ROAMERS[lead];
+  const slots: Faction = FACTIONS[band.faction];
+  const pick = slotPick(seed);
+  const sizes = band.lead === "heavy" ? ROAMER_SIZES.big : ROAMER_SIZES.small;
+  const first = seed ? pick(slots[band.lead] ?? [lead], 0) : lead;
+  return [first, ...band.rest.filter((_, i) => party >= sizes[i]).map((role, i) => pick(slots[role] ?? [], i + 1))];
+}
+
+/** Whether a kind leads a roaming band (bandKinds). */
+export const isRoamerLead = (kind: string): kind is RoamerLead => kind in ROAMERS;
 
 export interface SiteDef {
   name: string;
@@ -228,7 +273,7 @@ export function factionsOf(site: SiteId, clime: Clime | undefined): FactionId[] 
  * A band of `size` from a faction: one that shoots for every three, the big one once there are four or more, and
  * the rest to stand in front. In the order they are posted: the front first, then the big one, then those that shoot.
  */
-export function bandOf(faction: FactionId, size: number, pick: <T>(list: readonly T[]) => T): { kind: string; role: "front" | "shot" | "heavy" }[] {
+export function bandOf(faction: FactionId, size: number, pick: <T>(list: readonly T[]) => T): { kind: string; role: Role }[] {
   const f: Faction = FACTIONS[faction];
   const n = Math.max(1, size);
   const heavy = n >= 4 && f.heavy && f.heavy.length > 0 ? 1 : 0;
@@ -241,7 +286,7 @@ export function bandOf(faction: FactionId, size: number, pick: <T>(list: readonl
   ];
 }
 
-type Member = { kind: string; role: "front" | "shot" | "heavy" };
+type Member = { kind: string; role: Role };
 
 /** How far apart a band's members stand where the ground allows: not shoulder to shoulder, but a free hex between. */
 export const BAND_SPACING = 2;

@@ -126,6 +126,7 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   else if (reach.kind === "spread" && reach.spread) parts.push(SPREAD_TEXT[(reach.spread as AbilitySpread).shape](reach.spread as never, range));
   else if (quake) parts.push(`the ground within ${hexes(range)} of it`);
   else if (strike?.burst) parts.push(`everyone within ${hexes(range)}`);
+  else if (reach.kind === "single" && reach.leap === "blink") parts.push(`vanishes and strikes from beside a target up to ${hexes(range)} off`);
   else if (reach.kind === "single" && reach.leap) parts.push(`leaps from up to ${hexes(range)} off`);
   else if (!summon && !frenzy) parts.push(range > 1 ? `range ${range}` : "up close");
   // What it leaves.

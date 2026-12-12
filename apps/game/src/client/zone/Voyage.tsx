@@ -19,7 +19,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as THREE from "three";
 import { hexDistance, type HexPos } from "@heylets/core";
-import { ENEMIES, LEAKS, holdWood, SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@heylets/world";
+import { ENEMIES, LEAKS, holdWood, SEA_THINGS, DECK_MARGIN, DECK_RISE, QUARTERDECK, onDeck, onQuarterdeck, HAUL_XP, SHIPS, DRIFT_PACE, LANES, STATIONS, driftField, framePage, hullOf, hullStrikes, lanesOver, leeway, LANE, LANE_MS, TROUBLE_N, troublePlan, troubleSeed, groupKinds, seaOf, shipFrame, stationsOn, type Drifting, type SeaThingId, type Station, type Unit, type VoyageOptions, type VoyageState, type ZoneEvent, type ZoneView } from "@heylets/world";
 import type { ZoneSend } from "../useZone";
 import { api } from "../api";
 import { useZoneDev } from "./zoneDev";
@@ -1869,7 +1869,7 @@ class VoyageLayer {
     const planned = troublePlan(seaOf(this.voyage))[thing.n - TROUBLE_N];
     if (!planned || planned.trouble.what !== "board") return undefined;
     const heroes = this.units.filter((u) => u.side === "hero").length;
-    return groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, heroes)));
+    return groupKinds(planned.trouble.lead, Math.max(1, Math.min(6, heroes)), troubleSeed(this.voyage, thing.n));
   }
 
   /** What is adrift now, in the ship's frame. */
