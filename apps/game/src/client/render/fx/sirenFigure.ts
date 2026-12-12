@@ -84,14 +84,14 @@ export function buildSiren(): SirenFigure {
   const OVERLAP = 0.1;
   // Scalp rows from the crown pole down: first the dome (polar angle 90 to 0 degrees from the pole), then to the nape.
   const scalp = [90, 75, 60, 45, 30, 15, 0].map((deg) => ({ k: KM + (1 - KM) * Math.sin((deg * Math.PI) / 180), ell: RM * Math.cos((deg * Math.PI) / 180), lift: 0.01 * Math.sin((deg * Math.PI) / 180) }))
-    .concat([0.5, SCALP_K].map((k) => ({ k, ell: 0, lift: 0 })));
+    .concat([0.5, SCALP_K].map((k) => ({ k, ell: RM, lift: 0 }))); // below the widest point the hair holds that width: no pinch at the nape
   const LOCK_U = [0.2, 0.4, 0.55, 0.7, 0.85, 1];
   const ROWS = scalp.length + LOCK_U.length;
   interface StrandRow { r: number; y: number; kz: number; thick: number; wf: number; u: number; d: number }
   const hair = Array.from({ length: N }, (_, i) => {
     const mid = (i + 0.5) * SPAN; // strand i's centre; the boundary between strands 9 and 0 is at the front
     const front = Math.max(0, Math.cos(mid)) ** 2;
-    const len = (0.85 - 0.43 * front) * (0.9 + 0.2 * ((i * 0.618) % 1));
+    const len = (0.95 - 0.5 * front) * (0.9 + 0.2 * ((i * 0.618) % 1));
     const extra = (i & 1) * 0.004; // every second strand a hair further out so overlapping edges layer, not fight
     const g = new Gore(ROWS, 6, hairM);
     group.add(g.mesh);
@@ -106,7 +106,9 @@ export function buildSiren(): SirenFigure {
     const nape = rows[rows.length - 1]!;
     for (const u of LOCK_U) {
       const d = u * len;
-      const flare = 0.06 * smooth(d / 0.22) + 0.12 * (1 - 0.5 * front) * smooth((d - 0.2) / 0.35);
+      // Straight down from the head's widest point, then a steady flare (fast over the shoulders, easing out) wide enough that
+      // her shoulders, bodice and back stay inside the hair from behind and the sides; the front locks flare less.
+      const flare = (0.17 * (1 - (1 - Math.min(1, d / 0.3)) ** 2) + 0.15 * smooth((d - 0.25) / 0.55)) * (1 - 0.35 * front);
       // Narrowing a little down the lock, and rounding off to a tip over its last fifth.
       const tipE = u > 0.8 ? Math.sqrt(Math.max(0, 1 - ((u - 0.8) / 0.2) ** 2)) : 1;
       rows.push({ r: nape.r + flare, y: nape.y - d, kz: SCALP_K, thick: 0.012 * tipE, wf: (1 - 0.22 * smooth(u)) * tipE, u, d });
