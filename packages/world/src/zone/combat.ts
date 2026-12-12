@@ -807,7 +807,7 @@ function shapeHexes(state: ZoneState, spread: Spread, from: HexPos, at: HexPos):
  */
 export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: HexPos, target?: string, lean?: Lean, hexes?: readonly HexPos[]): HexPos[] {
   const tactic = tacticFor(unit, ability);
-  if (tactic.shape === "placed") return [...(hexes ?? [])];
+  if (tactic.shape === "placed") return clumpsOf(state, unit, hexes ?? [], tactic.clumps);
   if (effectOf(tactic, "starStrike")) return at ? constellationHexes(state, unit, at) : [];
   if (effectOf(tactic, "newMoon")) return litFoes(state, unit).map((u) => u.pos);
   if (effectOf(tactic, "northStar")) {
@@ -816,6 +816,17 @@ export function abilityArea(state: ZoneState, unit: Unit, ability: string, at?: 
   }
   if (effectOf(tactic, "weather")?.weather === "rain") return at ? rainHexes(state, unit.pos, at, lean) : [];
   return spreadOn(state, aimSpread(tactic), unit.pos, at, lean) ?? [];
+}
+
+/**
+ * The hexes laid one by one, each grown into a clump of `clumps` hexes about it turned toward `user` (Tactic `clumps`),
+ * each hex once however many clumps take it in; or as they are, without.
+ */
+export function clumpsOf(state: ZoneState, user: Unit, laid: readonly HexPos[], clumps?: number): HexPos[] {
+  if (!clumps) return [...laid];
+  const out = new Map<string, HexPos>();
+  for (const at of laid) for (const p of clusterHexes(state, user.pos, at, clumps)) out.set(posKey(p), p);
+  return [...out.values()];
 }
 
 /** Adds `more` to each AP of a unit's movement for the rest of its turn, if it is in the middle of one in a fight. Says whether it was. */
@@ -992,6 +1003,19 @@ export function checkAbility(state: ZoneState, unit: Unit, ability: string, aim:
       if (picked.includes(foe)) return "That enemy is picked already.";
       if (unit.side === "hero" && !seenByHeroes(state, foe)) return "It is too dark to make it out: bring a light, or get beside it.";
       picked.push(foe);
+      const far = inReach(p);
+      if (far) return far;
+    }
+    return null;
+  }
+  // The middles of clumps laid one at a time (Meteor Shower): one to `places` of them, each a different hex in reach.
+  if (tactic.shape === "placed" && tactic.clumps) {
+    const hexes = aim.hexes ?? [];
+    if (hexes.length === 0) return "Pick a hex.";
+    if (hexes.length > (tactic.places ?? 1)) return `Only ${tactic.places ?? 1} areas.`;
+    for (const [i, p] of hexes.entries()) {
+      if (!tileAt(state.map, p)) return "Pick a hex.";
+      if (hexes.slice(0, i).some((q) => sameHex(q, p))) return "That hex is picked already.";
       const far = inReach(p);
       if (far) return far;
     }
@@ -2029,7 +2053,7 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // its user, swept through rows of hexes, reached out over a cone, or flung down a line. Everyone there saves for a
       // weak hit, and whatever it leaves on the ground is left on all of it. (Aimed at a hex, it needs nobody on it: the
       // combat sandbox aims these by hand.)
-      const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : reach.picked ? [...(laid ?? [])] : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
+      const hexes = reach.kind === "around" ? burstHexes(state, user, reach.range) : reach.picked ? clumpsOf(state, user, laid ?? [], reach.clumps) : spreadOn(state, reach.spread, user.pos, at ?? target?.pos, lean);
       if (!hexes) return false;
       const on = (u: Unit) => hexes.some((p) => covers(u, p));
       // A burst: every foe within its reach of its user, round corners unless it needs sight of them.

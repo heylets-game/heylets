@@ -77,6 +77,8 @@ export type Reach =
       range?: number;
       /** On the hexes its user picked one by one (the aim's `hexes`: Star Cluster), in place of a `spread` round one hex. */
       picked?: true;
+      /** Picked hexes, each the middle of a clump of this many (Tactic `clumps`: Meteor Shower). */
+      clumps?: number;
     }
   /**
    * Hexes alone (`spread`, a rain's: weather.ts rainHexes, those its user laid one by one: `placed`, the aim's
@@ -371,7 +373,10 @@ const DONE_BY_USER: readonly Effect["kind"][] = ["callAlly", "chart", "newMoon"]
  */
 export function reachOfTactic(t: Tactic): Reach {
   // Foes picked one by one (Star Cluster): each saves, as in any area; hexes laid one by one (Stone Wall): laid on.
-  if (t.shape === "placed") return t.picks === "foes" ? { kind: "spread", catches: "foes", picked: true } : { kind: "hexes", spread: "placed" };
+  if (t.shape === "placed") {
+    if (t.clumps) return { kind: "spread", catches: "foes", picked: true, clumps: t.clumps };
+    return t.picks === "foes" ? { kind: "spread", catches: "foes", picked: true } : { kind: "hexes", spread: "placed" };
+  }
   const weather = effectOf(t, "weather")?.weather;
   if (weather) return { kind: "hexes", spread: weather === "rain" ? "rain" : aimSpread(t) };
   if (effectOf(t, "starStrike")) return { kind: "hexes", spread: "stars" };

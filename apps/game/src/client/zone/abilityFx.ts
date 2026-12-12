@@ -147,6 +147,7 @@ const ABILITY_FX: Record<string, Fx> = {
   north_star: fx("starfire", "#ffd166"),
   destiny: fx("chart", "#c4b5fd"),
   star_cluster: fx("meteor", "#fff3a8"),
+  meteor_shower: fx("meteor", "#ff9a3a"),
   great_comet: fx("beam", "#cfe9ff"),
   motes_of_light: fx("bless", "#fff7c2"),
   shock: fx("spark", "#c4b5fd"),

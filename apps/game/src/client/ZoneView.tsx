@@ -276,7 +276,7 @@ function reachLabel(tactic: ReturnType<typeof tacticOf>): string {
   if (tactic.shape === "burst") return `radius ${tactic.radius}`;
   if (tactic.reach === "melee") return tactic.shape === "adjacent" ? "melee, all round" : tactic.shape === "arc" ? ((tactic.length ?? 1) > 1 ? `melee, arc ${tactic.length} deep` : "melee, arc") : tactic.range > 1 ? `melee, reach ${tactic.range}` : "melee";
   const base = tactic.shape === "line" ? `line ${tactic.length}` : tactic.shape === "cone" ? `cone ${tactic.length}` : `range ${tactic.range}`;
-  const extra = tactic.shape === "placed" ? (tactic.picks === "foes" ? `, up to ${tactic.places} enemies` : `, ${tactic.places} hexes`) : weather === "rain" ? ", 3 hexes" : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? (tactic.radius ? `, blast ${tactic.radius}` : ", 1 hex") : "";
+  const extra = tactic.shape === "placed" ? (tactic.clumps ? `, ${tactic.places} areas of ${tactic.clumps} hexes` : tactic.picks === "foes" ? `, up to ${tactic.places} enemies` : `, ${tactic.places} hexes`) : weather === "rain" ? ", 3 hexes" : tactic.cluster ? `, ${tactic.cluster} hexes` : tactic.shape === "blast" ? (tactic.radius ? `, blast ${tactic.radius}` : ", 1 hex") : "";
   return base + extra;
 }
 
@@ -2865,10 +2865,12 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
       // click lays (or, on one laid, takes back).
       const placed = pick.placed ?? [];
       const next = (t: HexPos) => !checkAbility(z, act, pick.id, { hexes: [...placed, t] });
+      // Clumps laid (Meteor Shower): each laid hex shown as the clump it is the middle of.
+      const grown = (hexes: HexPos[]) => (tacticNow(pick.id).clumps ? abilityArea(z, act, pick.id, undefined, undefined, undefined, hexes) : hexes);
       out.push({ hexes: within(tacticNow(pick.id).range, true).filter(next), color: "#ffd23f", fill: 0.1, line: 0.8 });
-      if (placed.length > 0) out.push({ hexes: placed, color: "#c9b48a", fill: 0.45, line: 0.95 });
-      if (hover && placed.some((p) => sameHex(p, hover))) out.push({ hexes: [hover], color: "#ff6b6b", fill: 0.2, line: 0.9, dashed: true });
-      else if (hover && next(hover)) out.push({ hexes: [hover], color: "#c9b48a", fill: 0.3, line: 0.9 });
+      if (placed.length > 0) out.push({ hexes: grown(placed), color: "#c9b48a", fill: 0.45, line: 0.95 });
+      if (hover && placed.some((p) => sameHex(p, hover))) out.push({ hexes: grown([hover]), color: "#ff6b6b", fill: 0.2, line: 0.9, dashed: true });
+      else if (hover && next(hover)) out.push({ hexes: grown([hover]), color: "#c9b48a", fill: 0.3, line: 0.9 });
     } else if (pick.kind === "ability" && effectOf(tacticNow(pick.id), "callAlly")) {
       // A creature called: any open hex in reach and in sight.
       out.push({ hexes: within(tacticNow(pick.id).range, true).filter((t) => !checkAbility(z, act, pick.id, { at: t })), color: "#4fb286", fill: 0.14, line: 0.8 });
@@ -3023,6 +3025,10 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
     if (pick?.kind === "ability" && tacticNow(pick.id).shape === "placed") {
       const left = (tacticNow(pick.id).places ?? 1) - (pick.placed?.length ?? 0);
       const name = ABILITIES[pick.id]?.name ?? "it";
+      if (tacticNow(pick.id).clumps)
+        return pick.placed?.length
+          ? `Up to ${left} more area${left === 1 ? "" : "s"}. Enter or ${name} again to go with these; right-click takes the last back`
+          : `Pick up to ${left} area${left === 1 ? "" : "s"}, one at a time`;
       if (tacticNow(pick.id).picks === "foes")
         return pick.placed?.length
           ? `Up to ${left} more ${left === 1 ? "enemy" : "enemies"}. Enter or ${name} again to go with these; right-click takes the last back`

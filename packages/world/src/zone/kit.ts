@@ -88,6 +88,11 @@ export interface Tactic {
    * ability landing on each as on everyone in an area (Star Cluster). Left out, they are ground it lays (Stone Wall).
    */
   picks?: "foes";
+  /**
+   * Placed: each hex laid is the middle of a clump of this many hexes about it (weather.ts clusterHexes, turned toward
+   * its user), laid anywhere in reach, apart or overlapping; it lands once on everyone in any of them (Meteor Shower).
+   */
+  clumps?: number;
   /** Chain: how many more targets after the first. */
   jumps?: number;
   /**
@@ -503,6 +508,8 @@ export const CHART = { range: 8, speed: 1, rounds: 4 };
 export const NORTH_STAR = { rounds: 3 };
 /** Star Cluster: up to `picks` enemies, each in range and in sight. */
 export const STAR_CLUSTER = { picks: 3 };
+/** Meteor Shower: `areas` clumps of `hexes` hexes each, laid one at a time. */
+export const METEOR_SHOWER = { areas: 3, hexes: 3 };
 /** Great Comet: a line `length` hexes long, from the Sage. */
 export const GREAT_COMET = { length: 6 };
 /** Motes of Light: `uses` motes each on the ally and the Sage, each spent for `damage` more (grown with the Sage's Wisdom). */
@@ -816,6 +823,18 @@ export const TACTICS: Record<string, Tactic> = {
   chart_a_course: { cost: 1, reach: "spell", range: CHART.range, shape: "blast", radius: 0, cooldown: 3, effects: [{ kind: "chart", rounds: CHART.rounds }] },
   north_star: mend(6, { cooldown: 4, scales: [growsWith("damage", "wis"), ...dotScales("northStar.tick", "burning", "wis", "int")], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }, { kind: "northStar", rounds: NORTH_STAR.rounds, guide: GUIDING_LIGHT.rounds, tick: EFFECT_TICK.burning }] }),
   star_cluster: spell(4, { shape: "placed", places: STAR_CLUSTER.picks, picks: "foes", lands: "save", cooldown: 3, scales: [growsWith("damage", "wis", "int", true)], effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }] }),
+  // Three clumps of 3 hexes up to 6 off, laid one at a time: every enemy in any of them saves once, a failed save leaving
+  // them lit with Guiding Light. Its damage grows seven parts with Wisdom to three with Intelligence.
+  meteor_shower: spell(6, {
+    cost: 4,
+    shape: "placed",
+    places: METEOR_SHOWER.areas,
+    clumps: METEOR_SHOWER.hexes,
+    lands: "save",
+    cooldown: 5,
+    scales: [{ what: "damage", by: { wis: 0.7, int: 0.3 }, share: STAT_GROWTH }],
+    effects: [{ kind: "guide", turns: GUIDING_LIGHT.rounds }],
+  }),
   great_comet: spell(GREAT_COMET.length, { shape: "line", length: GREAT_COMET.length, foesOnly: true, cooldown: 2, scales: [growsWith("damage", "wis", "int")], effects: [{ kind: "chill" }] }),
   // A mark on one hex up to 6 off, not beside its user or any ally (`apart`): the first ally onto it is Destined (WEATHER.destiny).
   destiny: spell(6, { shape: "blast", radius: 0, apart: 1, cooldown: 4, effects: [{ kind: "weather", weather: "destiny" }] }),

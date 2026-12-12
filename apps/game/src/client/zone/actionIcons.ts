@@ -128,6 +128,7 @@ export const ABILITY_ICON: Record<string, ActionIcon> = {
   north_star: icon("north-star", "#ffd166"),
   destiny: icon("destiny", "#c4b5fd"),
   star_cluster: icon("star-cluster", "#fff3a8"),
+  meteor_shower: icon("meteor-shower", "#ff9a3a"),
   great_comet: icon("great-comet", "#cfe9ff"),
   motes_of_light: icon("motes-of-light", "#fff7c2"),
   // Warden

@@ -955,6 +955,17 @@ export const ACTION_ART: Record<string, Art> = {
     p.l(9, 12, 12, 15, C.gold);
     p.l(12, 12, 9, 15, C.gold);
   },
+  /** Meteor Shower: three burning rocks streaking down on long trails, one big and two small. */
+  "act-meteor-shower": (p) => {
+    for (const [x, y, n, r] of [[1, 1, 5, 2], [8, 0, 4, 1], [3, 7, 4, 1]] as const) {
+      for (let i = 0; i < n; i++) p.r(x + i, y + i, 1, 1, i < n - 2 ? K.ember : K.flame);
+      p.r(x + n, y + n, r + 1, r + 1, C.dark);
+      p.r(x + n, y + n, 1, 1, p.accent);
+    }
+    p.r(11, 11, 4, 4, C.dark);
+    p.r(11, 11, 2, 2, p.accent);
+    for (let i = 0; i < 4; i++) p.r(7 + i, 7 + i, 1, 1, i < 2 ? K.ember : K.flame);
+  },
   /** Sea Anemone: a squat anemone, its fronds waving up. */
   "act-anemone": (p) => {
     for (const [x0, x1, top] of [[3, 2, 5], [5, 4, 2], [7, 7, 1], [9, 10, 2], [11, 12, 4], [13, 14, 6]] as const) {

@@ -5282,7 +5282,7 @@ describe("a dev kit", () => {
 });
 
 describe("the Sage's stars", () => {
-  const ALL = ["falling_star", "constellation", "new_moon", "chart_a_course", "north_star", "star_cluster", "great_comet", "motes_of_light", "destiny"];
+  const ALL = ["falling_star", "constellation", "new_moon", "chart_a_course", "north_star", "star_cluster", "great_comet", "motes_of_light", "destiny", "meteor_shower"];
   /**
    * A Sage (ann) with a crewmate 3 hexes along row 6 (bo) and another 3 past him (cy), in a fight with `foes` (dummies,
    * with HP to spare). The three heroes share one turn, and it is theirs.
@@ -5305,11 +5305,35 @@ describe("the Sage's stars", () => {
     while (!["ann", "bo", "cy"].every((id) => state.encounter!.acting.includes(id))) state = must(state, { type: "timeout" });
     return { state, foes: ids };
   }
-  const cast = (ability: string, aim: { target?: string; at?: HexPos } = {}): ZoneAction => ({ type: "use", by: "ann", unit: "ann", ability, ...aim });
+  const cast = (ability: string, aim: { target?: string; at?: HexPos; hexes?: HexPos[] } = {}): ZoneAction => ({ type: "use", by: "ann", unit: "ann", ability, ...aim });
   const hurt = (state: ZoneState, id: string) => unit(state, id).maxHp - unit(state, id).hp;
 
   it("are all in the Sage's pool", () => {
     expect(poolFor("sage").map((e) => e.id)).toEqual(ALL);
+  });
+
+  it("Meteor Shower: three clumps of 3 hexes up to 6 off, for 4 AP and a cooldown of 5; an enemy in two of them saves once", () => {
+    let { state, foes: ids } = party([at(9, 9), at(5, 10)]);
+    expect(tacticOf("meteor_shower")).toMatchObject({ cost: 4, range: 6, cooldown: 5, places: 3, clumps: 3 });
+    expect(ABILITIES.meteor_shower).toMatchObject({ damage: 4 });
+    expect(fails(state, cast("meteor_shower", { hexes: [at(13, 6)] }))).toMatch(/range/i);
+    expect(fails(state, cast("meteor_shower", { hexes: [at(9, 9), at(9, 9)] }))).toMatch(/picked already/i);
+    // Two clumps round the first foe, one round the second: each in a clump, the first in two.
+    const laid = [at(9, 9), at(9, 10), at(5, 10)];
+    const area = abilityArea(state, unit(state, "ann"), "meteor_shower", undefined, undefined, undefined, laid);
+    expect(new Set(area.map(posKey)).size).toBe(area.length);
+    expect(area.length).toBeGreaterThan(3);
+    const events: ZoneEvent[] = [];
+    state = must(state, cast("meteor_shower", { hexes: laid }), events);
+    for (const id of ids) expect(events.filter((e) => e.t === "roll" && e.roll.kind === "save" && e.roll.id === id)).toHaveLength(1);
+    expect(events.some((e) => e.t === "roll" && e.roll.kind === "attack")).toBe(false);
+    expect(state.encounter!.budgets.ann.ap).toBe(AP_TURN - 4);
+  });
+
+  it("Meteor Shower: an enemy that fails its save is lit with Guiding Light", () => {
+    const { state, foes } = party([at(9, 9)]);
+    const hit = untilHit(state, cast("meteor_shower", { hexes: [at(9, 9)] }), foes[0], failedSave);
+    expect(has(hit.state, foes[0], "guiding_light")).toBe(true);
   });
 
   it("Destiny: a hex up to 6 off, not beside the Sage or an ally, for 2 AP and a cooldown of 4", () => {
