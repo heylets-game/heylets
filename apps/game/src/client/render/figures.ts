@@ -20,6 +20,7 @@ import { APPEARANCE_OPTIONS, GARB_PREFIX, HAIR_COLORS, SKIN_TONES, INK_COLORS, I
 import type { Look } from "./looks";
 import { torchFlame } from "./torchFlame";
 import { gaze, rebound, taper, tint, writhe } from "./tentacle";
+import { chainAlong, ease, spineEnd, travelling, type SpinePt } from "./serpent";
 import { buildLowPoly, disposeLowPoly, type Dangle, type Spin } from "./gearModels";
 import { makeSilhouette, type Silhouette } from "./silhouette";
 import { bubbleAt, dropAt, makeSpray, sway, throwSpray, waterShades } from "./waterBody";
@@ -11233,52 +11234,158 @@ function seaTurtle(top: THREE.Group): Rig {
 }
 
 /**
- * A Druid's sea snake, head toward +z: a long body banded pale, lying in curves along the ground from a thin tail to a
- * thick middle, its neck reared and its flat, wedged head held over the ground. It slithers as it moves, and its head
- * darts forward to strike.
+ * A Druid's sea snake, head toward +z: a banded sea krait, teal with dark rings, its body a chain of tapered segments
+ * lying in S-coils along the ground from a paddle-flat tail, the front third reared with a wedge head held over the
+ * ground, bright eyes, a flicking forked tongue. A wave runs down it always, quicker as it slithers (quickest over
+ * water); to bite it coils back, lunges with its jaws wide and a green glint of venom on its fangs, and recoils; struck,
+ * it jerks back and writhes; down, it goes limp. Its spine is laid out and followed by serpent.ts.
  */
 function seaSnake(top: THREE.Group): Rig {
-  const skin = "#2f8f8a";
-  const band = "#f2e6a0";
+  const teal = "#2fb3a6";
+  const deep = "#0f4a52";
+  const ring = "#0c2a31";
+  const belly = "#d9f0c8";
+  const venomColor = "#7dff4a";
   const parts: Part[] = [];
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
-  /** How many pieces its body is, tail to neck: each sways a beat behind the one ahead of it. */
-  const N = 12;
-  const segs: { p: Part; z: number; y: number; r: number }[] = [];
-  for (let i = 0; i < N; i++) {
-    const k = i / (N - 1);
-    const z = -9 + k * 12;
-    // Thin at the tail, thickest past its middle; the last few rise into the neck.
-    const r = 0.45 + Math.sin(k * Math.PI * 0.85) * 0.75;
-    const y = r + (k > 0.8 ? ((k - 0.8) / 0.2) * 2.6 : 0);
-    const p = part(top, 0, y, z);
-    p.ball(i % 3 === 1 ? band : skin, r, 0, 0, 0, 1, [1, 0.85, 1.35]);
-    segs.push({ p, z, y, r });
+  /** How many pieces its body is, tail to neck. */
+  const N = 18;
+  const LEN = 15.5;
+  const Z0 = -8.2;
+  /** Its girth at `u` along it (0 tail, 1 neck): fine at the tail, thickest past the middle, narrowing into the neck. */
+  const girth = (u: number) => 0.36 + 0.7 * ease(u, 0, 0.5) - 0.26 * ease(u, 0.8, 1);
+  const segs = Array.from({ length: N }, (_, i) => {
+    const u0 = i / N;
+    const u1 = (i + 1) / N;
+    const seg = part(top, 0, 0, 0);
+    // A dark ring every third piece, pale underneath; shaded from a dark tail to a bright head.
+    const ringed = i % 3 === 1;
+    const base = tint(deep, teal, u0 * 1.1);
+    const color = ringed ? tint(ring, deep, u0) : base;
+    // One unit long along z, stretched to fit its stretch of the spine each frame.
+    strut(seg, color, [0, 0, 0], [0, 0, 1], girth(u0), girth(u1), 7);
+    seg.ball(color, girth(u0) * 1.02, 0, 0, 0, 0, [1, 1, 0.8]);
+    seg.ball(belly, girth(u0) * 0.5, 0, -girth(u0) * 0.7, 0.4, 0, [1, 0.4, 1.4]);
+    seg.skin.scale.y = 0.85;
+    return { seg, u0 };
+  });
+  // The tail's paddle: flat and tall, behind the last piece, edged dark.
+  const paddle = part(segs[0].seg.joint, 0, 0, 0);
+  paddle.ball(deep, 1, 0, 0, -0.7, 0, [0.14, 1.7, 1.9]);
+  paddle.ball(ring, 0.6, 0, 0.1, -1.7, 0, [0.12, 1.5, 1.2]);
+
+  // The head: a wedge of a skull, a pale throat, eyes bright in dark sockets, fangs, and a jaw hinged below it.
+  const head = part(top, 0, 0, 0);
+  lengthwise(head, tint(deep, teal, 0.9), [[-0.9, 0.75, 0.5, 0], [0.3, 1.15, 0.55, 0.05], [1.5, 0.8, 0.42, 0], [2.3, 0.4, 0.28, -0.05]], 8);
+  head.ball(ring, 0.5, 0, 0.5, 0.2, 0, [1.3, 0.3, 2]);
+  head.ball("#b43c55", 0.6, 0, -0.38, 1, 0, [1, 0.25, 1.9]);
+  for (const side of [-1, 1]) {
+    head.ball(ring, 0.36, side * 0.72, 0.28, 0.85, 0, [1, 1, 1.1]);
+    head.glowBall("#ffe45c", 0.27, side * 0.78, 0.3, 0.9);
+    head.ball(OUTLINE, 0.14, side * 0.9, 0.3, 0.98, 0, [0.4, 1.4, 0.6]);
+    head.cone(GEAR.bone, 0.13, 0.8, side * 0.34, -0.6, 1.6, 4, [Math.PI, 0, 0]);
   }
-  const HEAD = { y: 3.9, z: 4.4 };
-  const head = part(top, 0, HEAD.y, HEAD.z);
-  lengthwise(head, skin, [[-0.9, 0.8, 0.6], [0.2, 1.05, 0.62, 0.05], [1.2, 0.9, 0.5, 0.05], [1.9, 0.45, 0.3, 0]]);
-  spot(head, band, 0.5, 0.35, 0.2, 0, 0.62, 0.1, [-HALF_PI, 0, 0]);
-  for (const side of [-1, 1]) head.ball(OUTLINE, 0.2, side * 0.62, 0.32, 0.9);
-  strut(head, "#ff4d4d", [0, -0.15, 1.8], [0, -0.15, 2.7], 0.06, 0.03);
+  const jaw = part(head.joint, 0, -0.3, -0.5);
+  lengthwise(jaw, belly, [[0, 0.62, 0.2, 0], [1.4, 0.55, 0.18, 0], [2.4, 0.36, 0.14, 0], [3, 0.15, 0.1, 0]], 6);
+  for (const side of [-1, 1]) jaw.cone(GEAR.bone, 0.09, 0.45, side * 0.28, 0.35, 2.4, 4);
+  // Venom: a green glint at each fang's tip, swelling as it bites.
+  const venom = [-1, 1].map((side) => {
+    const p = part(head.joint, side * 0.34, -1.05, 1.62);
+    p.glowBall(venomColor, 0.24);
+    return p;
+  });
+  // The tongue: a red fork, out and in.
+  const tongue = part(head.joint, 0, -0.35, 2.2);
+  strut(tongue, "#ff4d4d", [0, 0, 0], [0, 0, 1.3], 0.07, 0.05);
+  for (const side of [-1, 1]) strut(tongue, "#ff4d4d", [0, 0, 1.3], [side * 0.28, 0, 1.9], 0.05, 0.02);
+
+  // The bite: back and coiled, out to the full reach, then home; as a fraction of the lunge.
+  const BITE: Keys = [[0, 0], [0.22, -0.7], [0.3, -0.75], [0.42, 1], [0.55, 0.9], [0.95, 0], [1.05, 0]];
+  const BITE_OVER = 1.05;
+  const HIT_OVER = 0.7;
+
+  let wc = 0;
+  let moving = 0;
+  let was = -1;
+  let prevStrike = 0;
+  let biteAt = -9;
+  let hitAt = -9;
+  const pts: SpinePt[] = Array.from({ length: N + 1 }, () => [0, 0, 0] as SpinePt);
+  const joints = segs.map((s) => s.seg.joint);
   const animate = (a: Anim) => {
-    if (a.lying) {
-      // Stretched out still on the ground, its head on its side.
-      segs.forEach((s) => s.p.joint.position.set(0, s.r * 0.85, s.z));
-      head.joint.position.set(0, 0.7, HEAD.z - 0.6);
-      head.joint.rotation.set(0, 0, HALF_PI);
+    const dt = was < 0 ? 0 : Math.min(0.1, Math.max(0, a.t - was));
+    was = a.t;
+    // A blow it deals begins with the full pulse; one it takes with half (see Figure.strike, Figure.hit).
+    if (a.strike > prevStrike + 0.25 && prevStrike < 0.3) {
+      if (a.strike > 0.65) biteAt = a.t;
+      else hitAt = a.t;
+    }
+    prevStrike = a.strike;
+    const dead = a.lying;
+    const walk = Math.abs(a.swing) > 0.03 ? 1 : 0;
+    moving += (walk - moving) * Math.min(1, dt * 5);
+    // Quicker as it goes, quickest over water.
+    wc += dt * (1.4 + moving * (3.4 + (a.afloat ? 2 : 0)));
+    const biteS = a.t - biteAt;
+    const hitS = a.t - hitAt;
+    const lunge = dead ? 0 : biteS >= 0 && biteS < BITE_OVER ? along(BITE, biteS) : 0;
+    const flinch = dead ? 0 : hitS >= 0 && hitS < HIT_OVER ? rebound(hitS, 5, 18) : 0;
+    const reach = Math.max(0, lunge);
+    const coil = Math.max(0, -lunge);
+
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const front = ease(u, 0.55, 0.95);
+      let x: number;
+      let y: number;
+      let z = Z0 + u * LEN;
+      if (dead) {
+        // Limp: a loose S on the ground, its front laid down.
+        x = Math.sin(u * 8 + 0.6) * 1.7 * (0.4 + 0.6 * ease(u, 0, 0.3));
+        y = girth(u) * 0.8;
+        z -= front * 1.5;
+      } else {
+        // Coils lying wide along the ground, narrowing and straightening as it rears and when it strikes.
+        const amp = (1.7 + moving * 0.9 + Math.abs(flinch) * 1.1) * (1 - 0.8 * front) * (1 - 0.7 * reach * ease(u, 0.3, 1)) + front * 0.35;
+        x = travelling(u, wc, 3.2 + Math.abs(flinch) * 3, 1.35) * amp * (0.35 + 0.65 * ease(u, 0, 0.25));
+        // Head sways over the coils.
+        x += front * Math.sin(a.t * 1.3) * 0.7;
+        y = girth(u) * 0.85 + 3.3 * front + Math.sin(a.t * 1.1 + u * 3) * 0.06 * front;
+        // The coil draws it back and up; the lunge throws it forward and down; a hit jerks it back.
+        z += front * (reach * 4.2 - coil * 2.1 - flinch * 1.8);
+        y += front * (coil * 1.5 - reach * 1.4 + Math.abs(flinch) * 0.6) + Math.abs(Math.sin(wc * 2 - u * 6)) * moving * 0.1 * (1 - front);
+        // Over water it rides low.
+        if (a.afloat) y -= 0.25;
+      }
+      pts[i][0] = x;
+      pts[i][1] = y;
+      pts[i][2] = z;
+    }
+    const lens = chainAlong(joints, pts);
+    segs.forEach((s, i) => s.seg.skin.scale.z = lens[i] * 1.14);
+    const end = spineEnd(pts);
+    head.joint.position.set(...pts[N]);
+    head.joint.rotation.order = "YXZ";
+    if (dead) {
+      head.joint.position.y = 0.75;
+      head.joint.rotation.set(0, end.yaw, HALF_PI);
+      jaw.joint.rotation.x = 0.35;
+      tongue.joint.scale.z = 0.001;
+      venom.forEach((v) => v.joint.scale.setScalar(0.001));
       return;
     }
-    // A slither: a wave down its length, wider as it goes.
-    const amp = 0.45 + Math.abs(a.swing) * 0.9;
-    segs.forEach((s, i) => {
-      const k = i / (N - 1);
-      s.p.joint.position.set(Math.sin(a.t * 3 - i * 0.7) * amp * (1 - k * 0.7), s.y + a.breath * 0.05, s.z);
-    });
-    head.joint.position.set(Math.sin(a.t * 3 - N * 0.7) * amp * 0.3, HEAD.y + a.breath * 0.1 - a.strike * 1.2, HEAD.z + a.strike * 2.4);
-    head.joint.rotation.set(a.strike * 0.4, Math.sin(a.t * 1.3) * 0.15, 0);
+    // Its head tips to look down on what it strikes.
+    head.joint.rotation.set(-end.pitch * 0.4 + 0.25 + reach * 0.35 - coil * 0.25 - flinch * 0.3, end.yaw + Math.sin(a.t * 1.7) * 0.08 * (1 - reach), flinch * 0.2);
+    // Jaws: shut but for a flick, wide as it bites, gaping as it is struck.
+    const gape = reach * 1.0 + coil * 0.2 + Math.abs(flinch) * 0.6;
+    jaw.joint.rotation.x = 0.05 + gape;
+    // The tongue flicks now and then, and is in as it bites.
+    const flick = Math.max(0, Math.sin(a.t * 2.3 + 1)) ** 10;
+    tongue.joint.scale.z = Math.max(0.001, (0.1 + flick * (0.9 + 0.3 * Math.sin(a.t * 40))) * (1 - Math.min(1, reach * 2 + gape)));
+    const glint = Math.min(1, reach * 1.2 + Math.abs(flinch) * 0.2) ** 1;
+    venom.forEach((v) => v.joint.scale.setScalar(Math.max(0.001, glint * (1 + 0.15 * Math.sin(a.t * 30)))));
   };
-  return { parts, animate };
+  return { parts: [...segs.map((s) => s.seg), paddle, head, jaw, ...venom, tongue], animate, ownFall: 0 };
 }
 
 /**
