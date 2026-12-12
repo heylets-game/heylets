@@ -32,10 +32,13 @@ export interface MoveUnit {
  * (by `what`) that follow it, up to the next thing anyone sets out to do. A shove it causes does not end them.
  * One it forced along (a `shoved` event by its user) is reached too, even with no hit or miss of the ability's own to
  * say so: a push that does no harm (Dashed Upon the Rocks) has none, and would else have no target at all.
+ * So is the unit it was aimed at (the `used` event's `target`, never its own user): "saved" if its save roll in
+ * the run was made (a natural 20 against a sure ability leaves no miss or shove to say so), else "reached".
  */
 export function resultsOf(events: readonly ZoneEvent[], i: number, what: string, ends: ReadonlySet<ZoneEvent["t"]>): Map<string, UseResult> {
   const out = new Map<string, UseResult>();
   const used = events[i];
+  const saved = new Set<string>();
   const by = used?.t === "used" ? used.id : undefined;
   const note = (id: string, add: Partial<UseResult> & { outcome: MoveOutcome }) => {
     const had = out.get(id);
@@ -49,7 +52,10 @@ export function resultsOf(events: readonly ZoneEvent[], i: number, what: string,
     else if (e.t === "miss" && e.what === what) note(e.target, { outcome: e.saved ? "saved" : "missed" });
     else if (e.t === "heal" && e.what === what) note(e.target, { outcome: "healed", healed: e.amount });
     else if (e.t === "shoved" && e.id === by && !out.has(e.target)) note(e.target, { outcome: "hit" });
+    else if (e.t === "roll" && e.roll.kind === "save" && e.roll.ok) saved.add(e.roll.id);
   }
+  const aimedAt = used?.t === "used" ? used.target : undefined;
+  if (aimedAt && aimedAt !== by && !out.has(aimedAt)) note(aimedAt, { outcome: saved.has(aimedAt) ? "saved" : "reached" });
   return out;
 }
 
