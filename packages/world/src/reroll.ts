@@ -13,8 +13,15 @@
 
 import type { ItemDef } from "./gear";
 import { STARTER_TIER, profileOfRef, rarityIndex } from "./gear";
-import { profileRating, spendRating, type GearTrait } from "./gearstats";
+import { profileRating, spendRating, type GearProfile, type GearTrait } from "./gearstats";
+import { renamedId } from "./oldids";
 import { makeRng } from "./rng";
+
+/** The profile `item` is made from: its ref's, read through the old-id renamer (a row an old build wrote before the rename still names it by its old id). */
+const profileOf = (item: Pick<ItemDef, "ref">): GearProfile | undefined => profileOfRef(renamedId(item.ref));
+
+/** Whether `item` has a profile to be made again from. A piece without one is left as it is by rerollItem and fillBare, so the server keeps it marked to try again (db/reroll.ts). */
+export const canReroll = (item: Pick<ItemDef, "ref">): boolean => profileOf(item) !== undefined;
 
 /**
  * `item` made again from its profile with its gear rating, seeded by `seed` (its row id, so the same piece always
@@ -22,7 +29,7 @@ import { makeRng } from "./rng";
  * old piece had more), or drawn afresh if it had none, at the strength its rarity gives it now; its stats spent as for a new piece. A piece with no profile stays as it is.
  */
 export function rerollItem(item: ItemDef, seed: number): ItemDef {
-  const profile = profileOfRef(item.ref);
+  const profile = profileOf(item);
   if (!profile) return item;
   const kept = Object.keys(item.traits ?? {})[0] as GearTrait | undefined;
   const roll = spendRating(makeRng(seed), profile, profileRating(profile, rarityIndex(item.rarity), item.tier), item.rarity, kept);

@@ -11,8 +11,16 @@ The old ids are renamed: one table (`packages/world/src/oldids.ts`), the code re
 - A few releases after it ships, take out what still reads old ids: `renameOldIds` in `worker.ts` (request bodies),
   `zone-room.ts` (saved zones and socket actions), `atlas.ts` and `harbor-room.ts` (the kept muster); the old
   `/api/lapidary/gems/sell` path in `routes/chartmaker.ts`; the old-key fallback in `client/zone/hotbar.ts`.
-- A row the build before wrote while the release went out (a hero made, gear dropped) can still hold an old id:
-  ship 0080 again under a new number in the release after, which changes nothing where nothing is old.
+- A row the build before wrote while the release went out (a hero made, gear dropped) can still hold an old id. Do
+  not ship 0080 again: it is not safe to run twice. Its `RENAME COLUMN` statements fail on a second run, and its
+  chained renames (`raise_guard` -> `against_the_waves` and `against_the_waves` -> `endure` in `RENAMED_IDS`) move an
+  id twice: a loadout `["bludgeon","against_the_waves","endure"]` came out `["bludgeon","endure","endure"]`. A
+  follow-up migration (under a new number) must only rewrite old ids that are not also a current id, must leave the
+  chained ids `raise_guard` and `against_the_waves` alone (the only chain in the table; fix a stray one by hand), and
+  must not repeat the column renames.
+- Migration 0080 rewrites any JSON string exactly equal to an old id, wherever it sits, so free text can change: a hero
+  named `alpha` in a zone's `state_json` becomes `pack_leader`. Low risk (exact lowercase matches only), but look for it
+  in the production-data try.
 - `encore` (Second Wind) and `close_shot` (Point blank) keep their ids, because Message in a Bottle's passive is
   `second_wind` and the Blunderbuss's is `point_blank`. Two things share each of those names for players too:
   one of each pair wants a new name.

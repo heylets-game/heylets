@@ -3,7 +3,8 @@ import { statSpread, statSpreadOfRef, GARB_HAT, GEAR_BASES, slotOfRef, LANTERN_H
 import { heldCut } from "./zone/engine";
 import { abilityChecks } from "./zone/combat";
 import { tacticOf } from "./zone/kit";
-import { fillBare, isBare, rerollItem } from "./reroll";
+import { RENAMED_IDS } from "./oldids";
+import { canReroll, fillBare, isBare, rerollItem } from "./reroll";
 import { GEAR_SHAPES, GEAR_TRAITS, GEAR_TUNING, TRAITS, comesAt, expectedSplit, fitsBuild, profileStats, gearRating, pickFavoured, ratingSpent, rollTrait, spendRating, sumExtras, traitName, traitRarities, traitStrength, traitsFrom, typeBonusAt, type GearProfile, type GearTrait } from "./gearstats";
 import { gearSheet } from "./hero";
 import {
@@ -622,6 +623,17 @@ describe("old gear made again from its profile", () => {
   it("leaves a piece with no profile as it is", () => {
     const odd = item({ ref: "no_such_thing", statBonus: {} });
     expect(rerollItem(odd, 1)).toEqual(odd);
+    expect(canReroll(odd)).toBe(false);
+    expect(canReroll(old())).toBe(true);
+  });
+
+  it("reads a ref an old build wrote by the id it has now", () => {
+    const [was, now] = Object.entries(RENAMED_IDS).find(([, to]) => profileOfRef(to)) ?? [];
+    if (!was || !now) return;
+    expect(profileOfRef(was)).toBeUndefined();
+    expect(canReroll({ ref: was })).toBe(true);
+    const piece = old({ ref: was, slot: slotOfRef(now) ?? "body" });
+    expect(rerollItem(piece, 3).statBonus).toEqual(rerollItem({ ...piece, ref: now }, 3).statBonus);
   });
 });
 
