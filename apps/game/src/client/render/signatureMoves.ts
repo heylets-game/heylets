@@ -10,6 +10,8 @@ import { ENEMY_ABILITIES, spreadOf, type EnemyAbilityDef, type FieldKind } from 
 import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, KRAKEN_LOOK, SLICES_APART, type Figure } from "./figures";
 import type { FxKind } from "./sprites";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths, type CrackOpts } from "./cracks";
+import { knifeThrust } from "./fx/thrusts";
+import { aimLine, dizzySwirl, gunShot, muzzleOf } from "./fx/gunShot";
 import { AMBER, CRIMSON, FROST_WHITE, PALE_GOLD, PARCHMENT, SAND, WARM_WHITE, WHITE, YELLOW } from "./fxPalette";
 
 /** One effect sprite: flown from `from` to `to` over `life` seconds, growing from one size to the other. */
@@ -103,8 +105,8 @@ export interface MoveStage {
    * off (a Lunge), from where it set off, settling onto the hex it took after. Returns the seconds until it lands.
    */
   pounce(): number;
-  /** A blow has landed on the target: jolt it. */
-  jolt(): void;
+  /** A blow has landed on the target: jolt it. `by` is how hard, 1 an ordinary blow (a heavy shot is more). */
+  jolt(by?: number): void;
   /**
    * Dash the attacker straight along its way and on through whoever is on it, to come to rest at the far end (a Cave
    * Bat's Fell Swoop): where it goes through each one it passes, how many seconds in, and a jolt for them as it does;
@@ -128,6 +130,8 @@ export interface MoveCtx {
   figure: Figure;
   /** Where on the target it lands. */
   hitAt: THREE.Vector3;
+  /** The top of the target's head, from its anchors (fx/anchors.ts), for a move that aims there; none where it is not known (the lab, a round-it move). */
+  head?: THREE.Vector3;
   /** Which way the target is from the attacker as the viewer sees it: 1 right, -1 left. */
   dir: 1 | -1;
   /** A critical hit: what lands is drawn gold, as any critical blow is. */
@@ -189,6 +193,11 @@ export interface SignatureMove {
    * once it has landed (a Kraken's Squid Toss: the squid is on the deck once it has flown there). None: the usual pause.
    */
   holds?: number;
+  /**
+   * It sounds its own attack sound where its shot goes off, with `MoveStage.sound`, in place of the stage sounding it as the
+   * move begins (a gun's report should come with the flash, not before the aim).
+   */
+  ownSound?: boolean;
   play(stage: MoveStage, ctx: MoveCtx): void;
   /**
    * Its second part, played on a later turn (an Earthquake's heave, told as the ability used `again`): the lab has a
@@ -222,6 +231,56 @@ function cheapShot(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: Mov
     onImpact();
   }, first + (first > 0 ? SLICES_APART : 0.2));
 }
+
+/** A Cutthroat's knife: a bright steel line, a pale flash and a cool glint at the point. */
+const KNIFE = { line: "#f1f5fa", flash: "#ffffff", glint: "#cfe0f2" };
+/** A Shadowstep's strike: the same knife, trailing a thick black smear with a dim violet flash at the point. */
+const SHADOW_KNIFE = { line: "#e6e0f2", trail: "#15101d", flash: "#8e72c4", glint: "#a48ad6" };
+
+/**
+ * A Cutthroat's Stab: a quick, straight thrust of the knife (figures.ts THRUST: a step in and the arm shot out), with
+ * none of a sword's swing. A thin line of steel is driven in at their chest, a small flash and a crossed glint at the
+ * point and a few sparks off it, and the target jolted. The blow is told as the point lands.
+ */
+function cutthroatStab(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const lands = figure.strike("stab");
+  // A creature has no thrust of its own: it springs at the target.
+  if (lands <= 0) stage.lunge();
+  stage.later(() => {
+    knifeThrust(stage, hitAt, dir, crit ? { ...KNIFE, line: CRIT_GLINT, glint: CRIT_GLINT } : KNIFE);
+    stage.jolt();
+    onImpact();
+  }, lands);
+}
+
+/**
+ * A Cutthroat's Shadowstep, the strike it comes out of the shadows with (the blink itself is render/fx/blinkLooks.ts):
+ * the same quick thrust, but darker and faster at the end of it. Black smoke curls off the knife-arm as it goes in,
+ * the line of the blade drags a thick black smear behind it, and a dim violet flash and crossed glint mark the
+ * point; a ring of shadow spreads at the target's feet and wisps of it curl up off them.
+ */
+function shadowstepStrike(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const lands = figure.strike("stab");
+  if (lands <= 0) stage.lunge();
+  // Shadow shed off it as the arm draws back to thrust.
+  const at = figure.root.getWorldPosition(new THREE.Vector3());
+  for (let i = 0; i < 3; i++) {
+    const from = offset(at, (Math.random() - 0.5) * 0.4, 0.3 + Math.random() * 0.6, 0);
+    stage.spawnFx("dust", SHADOW_SMOKE_COLOR, dir > 0, { from, to: offset(from, -dir * 0.25, 0.25, 0), life: 0.35, size: [0.5, 1.1], spin: 0, fade: true });
+  }
+  stage.later(() => {
+    knifeThrust(stage, hitAt, dir, crit ? { ...SHADOW_KNIFE, line: CRIT_GLINT, glint: CRIT_GLINT } : SHADOW_KNIFE);
+    stage.wave({ at: hitAt.clone().setY(hitAt.y - 0.2), radius: 1, life: 0.4, color: "#2d2140", width: 0.18 });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.random() * 0.5;
+      const from = offset(hitAt, Math.cos(a) * 0.3, -0.1, Math.sin(a) * 0.2);
+      stage.spawnFx("dust", SHADOW_SMOKE_COLOR, Math.cos(a) < 0, { from, to: offset(from, Math.cos(a) * 0.2, 0.7, 0), life: 0.6, size: [0.6, 1.4], spin: 0, fade: true });
+    }
+    stage.jolt();
+    onImpact();
+  }, lands);
+}
+const SHADOW_SMOKE_COLOR = "#1d1727";
 
 /**
  * A creature's leap at its target (MoveStage.pounce), in seconds for each part: gathering itself (drawn back by
@@ -2925,6 +2984,129 @@ function emberBurst(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alo
   }, wait + waveReaches(far, radius, life));
 }
 
+// ---------- a Fanatic's ----------
+
+/** The dark red of a rite: blood drawn for it and the power it gathers. */
+const RITE_DARK = "#5a0f1a";
+const RITE_RED = "#b3202c";
+
+/**
+ * A Fanatic's Ritual Cut: the dagger comes round in a slash (the quick stab of a light weapon), and where it lands a
+ * second cut is drawn across the first, crossed like a mark, with a dark red ring pulsing out of the ground under
+ * the target and short red streaks off the cross. The target is jolted, and the blow is told as the second cut lands.
+ */
+function ritualCut(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const wait = figure.strike("stab");
+  // A creature with no stab of its own springs at the target, and the cuts land as it does.
+  if (wait <= 0) stage.lunge();
+  const cut = (flip: boolean, drop: number) => {
+    const at = hitAt.clone().setY(hitAt.y + drop);
+    stage.spawnFx("slash", red, flip, { from: at, to: at, life: 0.24, size: [1.3, 2.1], turn: flip ? -Math.PI / 4 : Math.PI / 4, spin: (flip ? 1 : -1) * 0.5, fade: true });
+  };
+  stage.later(() => {
+    cut(dir < 0, 0.12);
+    stage.jolt();
+  }, Math.max(0, wait));
+  stage.later(() => {
+    stage.sound();
+    cut(dir > 0, -0.08);
+    const ground = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.wave({ at: ground.clone().setY(ground.y + 0.05), radius: 1.1, life: 0.38, color: crit ? CRIT_GLINT : RITE_RED, width: 0.2 });
+    stage.spawnFx("burst", red, dir < 0, { from: hitAt, to: hitAt, life: 0.22, size: [0.6, 1.5], spin: 0.5, fade: true });
+    for (const side of [false, true]) for (const turn of [-0.5, 0.5]) stage.spawnFx("streak", red, side, { from: hitAt, to: hitAt, life: 0.2, size: [0.6, 1.6], turn: side ? -turn : turn, spin: 0, fade: true });
+    stage.jolt();
+    onImpact();
+  }, Math.max(0, wait) + (wait > 0 ? 0.14 : 0.2));
+}
+
+/**
+ * A Blood Rite: how far it rolls out (just past every hero its reach away), how long each ring takes, the seconds
+ * between them, and how bright it glows as the rite is gathered (`held`) and let go (`flash`), back to its own over
+ * `fade` seconds (Figure.setGlow).
+ */
+export const BLOOD_RITE = { radius: HEX * ((r) => (r.kind === "around" ? r.range : 2))(ENEMY_ABILITIES.blood_rite.reach) + 0.5, life: 0.5, apart: 0.1, held: 1.9, flash: 3, fade: 0.6 };
+
+/**
+ * A Fanatic's Blood Rite: it draws the dagger across its own palm (a bright red line at the hand, a few stylised red
+ * drops falling from it), and dark red power is drawn in to it from all round as it glows brighter, the dagger arm
+ * lifted as it casts. At its height it lets go: a red flash at its chest, three rings of dark red rolling out over the
+ * ground to every hero beside it at once, red streaks bursting off it every way and motes flung out. Each hero is
+ * caught as the first ring reaches them, a red burst and short streaks at their feet, and jolted. The harm it does
+ * itself is told by the fight (a hit on it, with no blow), not here.
+ */
+function bloodRite(stage: MoveStage, { figure, hitAt, crit, onImpact, echo, alone }: MoveCtx) {
+  const feet = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const { radius, life, apart, held, flash, fade } = BLOOD_RITE;
+  const red = crit ? CRIT_GLINT : CRIMSON;
+  const deep = crit ? CRIT_GLINT : RITE_RED;
+  const dark = crit ? CRIT_GLINT : RITE_DARK;
+  // Only the first plays the rite: by the time the others are told, it has already gone out.
+  const wait = echo ? 0 : Math.max(0.6, figure.cast());
+  if (!echo) {
+    // Where the cut is made: the hand its dagger is not in, or the middle of it if it has none to show.
+    const palm = () => {
+      const open = figure.hands()?.[1];
+      return open ? open.getWorldPosition(new THREE.Vector3()) : upFigure(figure, 0.5);
+    };
+    // The cut: a red line drawn across the palm, and a few drops falling off it.
+    stage.later(() => {
+      const at = palm();
+      stage.spawnFx("slash", red, false, { from: at, to: at, life: 0.2, size: [0.7, 1.1], turn: Math.PI / 4, spin: 0.4, fade: true });
+      stage.spawnFx("spark", WARM_WHITE, true, { from: at, to: offset(at, 0, 0.12, 0), life: 0.14, size: [0.35, 0.12], spin: 1.5, fade: true });
+      for (let i = 0; i < 4; i++) {
+        stage.later(() => {
+          const from = offset(palm(), (Math.random() - 0.5) * 0.15, -0.05, 0);
+          stage.spawnFx("drop", deep, Math.random() < 0.5, { from, to: offset(from, 0, -0.7, 0), life: 0.4, size: [0.22, 0.14], spin: 0, fade: true });
+        }, 0.06 + i * 0.09);
+      }
+    }, wait * 0.2);
+    // Power drawn in to it from all round, low and wide, thickening as the glow builds.
+    for (let s = wait * 0.3; s < wait; s += 0.035) {
+      const k = s / wait;
+      stage.later(() => {
+        figure.setGlow(1 + (held - 1) * k * k);
+        const a = Math.random() * Math.PI * 2;
+        const far = 0.9 + Math.random() * 1.3;
+        const from = offset(ground, Math.cos(a) * far, 0.1 + Math.random() * 0.7, Math.sin(a) * far * 0.7);
+        stage.spawnFx("mote", Math.random() < 0.6 ? deep : dark, Math.cos(a) < 0, { from, to: upFigure(figure, 0.5 + Math.random() * 0.15), life: 0.34, size: [0.4, 0.14], spin: 0, fade: true });
+      }, s - wait * 0.3);
+    }
+    stage.later(() => {
+      const heart = upFigure(figure, 0.55);
+      stage.spawnFx("burst", crit ? CRIT_GLINT : WARM_WHITE, false, { from: heart, to: heart, life: 0.2, size: [0.9, 2.8], spin: 0.6, fade: true });
+      stage.spawnFx("burst", deep, true, { from: heart, to: heart, life: 0.4, size: [0.9, 3], spin: -0.5, fade: true });
+      for (let s = 0; s <= fade; s += 0.03) stage.later(() => figure.setGlow(1 + (flash - 1) * (1 - s / fade) ** 2), s);
+      stage.later(() => figure.setGlow(1), fade + 0.05);
+      // Three rings rolling out over the ground, each darker than the last, and one level through the air at its middle.
+      [red, deep, dark].forEach((color, n) => stage.later(() => stage.wave({ at: ground, radius: radius * (1 - n * 0.07), life, color, width: n ? 0.2 : 0.12 }), n * apart));
+      stage.wave({ at: heart, radius: radius * 0.8, life: life * 0.8, color: red, width: 0.06 });
+      // Red streaks bursting off it every way, and motes flung out over the ground.
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        stage.spawnFx("streak", i % 2 ? red : deep, Math.cos(a) < 0, { from: heart, to: offset(heart, Math.cos(a) * 1.4, Math.sin(a) * 0.8, 0), life: 0.26, size: [0.7, 1.6], turn: a, spin: 0, fade: true });
+      }
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+        const far = radius * (0.5 + Math.random() * 0.4);
+        stage.spawnFx("fleck", i % 2 ? deep : dark, Math.cos(a) < 0, { from: heart, to: offset(ground, Math.cos(a) * far, 0, Math.sin(a) * far), life: 0.45 + Math.random() * 0.2, size: [0.35, 0.2], spin: 0, fade: true, arc: 0.5 + Math.random() * 0.4 });
+      }
+      stage.shake?.(0.015, 0.4);
+    }, wait);
+  }
+  if (alone) return stage.later(onImpact, wait);
+  // Whoever it reaches is caught as the first ring passes under them, every one of them together.
+  const far = Math.hypot(hitAt.x - feet.x, hitAt.z - feet.z);
+  stage.later(() => {
+    const at = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("burst", red, false, { from: at, to: offset(at, 0, 0.5, 0), life: 0.3, size: [0.6, 1.6], spin: 0.5, fade: true });
+    for (const side of [-1, 1]) stage.spawnFx("streak", deep, side > 0, { from: at, to: offset(at, side * 0.2, 0.7, 0), life: 0.3, size: [0.8, 0.5], turn: Math.PI / 2, spin: 0, fade: true });
+    stage.jolt();
+    onImpact();
+  }, wait + waveReaches(far, radius, life));
+}
+
 /**
  * An Ember Hound's Searing Bite: a snap forward, smoke and embers trailing from its jaws, jaws of glowing embers
  * closing on the target as two orange arches. As they meet, a white-hot flash with a burst of fire swelling after it,
@@ -3788,6 +3970,60 @@ function icyBomb(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveC
   }, wait + flight);
 }
 
+/** A Headshot's steadying: seconds the Gunner takes over its aim before it raises the gun, with the sights glinting on the head. */
+const HEADSHOT = { steady: 0.4, glint: 0.12 };
+
+/**
+ * A Gunner's Pistol Shot: it levels the pistol at arm's length and fires (figures.ts FIRE), the pistol kicking and its smoke
+ * hanging as it does; as it goes off there is a flare at the muzzle, a tracer streaking at the target and a burst where
+ * it lands (fx/gunShot.ts). The target is jolted, and the shot is told as it lands.
+ */
+function pistolShot(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
+  const flip = dir < 0;
+  const { ahead } = aheadOf(figure, hitAt);
+  const wait = figure.fire();
+  // Nothing to fire (a creature, or no pistol in hand): it springs at the target instead, and the shot is told as it lands.
+  if (wait <= 0) stage.lunge();
+  stage.later(() => {
+    stage.sound();
+    gunShot(stage, { from: muzzleOf(figure, ahead), to: hitAt, flip, crit, onLand: () => {
+      stage.jolt();
+      onImpact();
+    } });
+  }, Math.max(0, wait));
+}
+
+/**
+ * A Gunner's Headshot: a slow, careful shot. It steadies first: a glint comes up on the target's head (from its
+ * anchors), and only then does it raise the pistol, a dotted line of light laid from the muzzle to the head as the aim
+ * settles. Then a heavier shot: a bigger flare, a fatter tracer, a harder burst at the head, the target's head snapped
+ * back by a hard jolt, and a dizzy swirl of pale motes turning round it.
+ */
+function headshot(stage: MoveStage, { figure, hitAt, head, dir, crit, onImpact }: MoveCtx) {
+  const flip = dir < 0;
+  const { ahead } = aheadOf(figure, hitAt);
+  // The head, a little under its top where the shot goes in: from its anchors, else a bit above where a blow lands.
+  const mark = head ? head.clone().setY(head.y - 0.12) : hitAt.clone().setY(hitAt.y + 0.4);
+  const top = head ? head.clone() : mark.clone();
+  stage.spawnFx("burst", WHITE, flip, { from: mark, to: mark, life: HEADSHOT.steady + HEADSHOT.glint, size: [0.1, 0.7], spin: 0.6, fade: true });
+  stage.later(() => {
+    const wait = figure.fire();
+    if (wait <= 0) stage.lunge();
+    const shoot = Math.max(0.2, wait);
+    // The gun is up by the time the aim has settled; the line is laid from where it points then.
+    const raised = shoot * 0.6;
+    stage.later(() => aimLine(stage, { from: muzzleOf(figure, ahead), to: mark, flip, over: shoot - raised }), raised);
+    stage.later(() => {
+      stage.sound();
+      gunShot(stage, { from: muzzleOf(figure, ahead), to: mark, flip, crit, heavy: true, onLand: () => {
+        stage.jolt(2.5);
+        dizzySwirl(stage, { at: top, flip });
+        onImpact();
+      } });
+    }, shoot);
+  }, HEADSHOT.steady);
+}
+
 export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   weakening_hex: { who: "witch", blurb: "Green and violet motes curl in round its hand as it swings its staff round and points, then a spinning bolt of the hex flies straight at the target, dark motes falling off it: a violet flash, a sigil of six green strokes drawn tight round them, the strength sinking out of them in pale motes to the ground, and a dark ring closing in at their feet.", play: weakeningHex },
   witches_brew: { who: "witch", blurb: "Bubbles rise and pop round its hand as it swings round and points, then a flask of green brew goes up in a high arc, dripping and steaming, and breaks over the 3 hexes where it lands: a soft green glow and a splash, rings rolling out, drops flung every way, then green and pale gold motes and sweet steam rising off all of it as its own are mended.", play: witchesBrew },
@@ -3797,6 +4033,8 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   ice_spear: { who: "haunt", blurb: "Rises with its arms raised high and a spear of ice grows over its head, cold motes drawn in to it; then it flings it straight and low down the whole line, a pale streak and frost trailing it and frost laid on the ground under it, and it shatters at the end in a cold flash and a spray of shards.", play: iceSpear },
   frost_breath: { who: "frost_wolf", blurb: "Draws breath with its front lifted and head thrown back, cold motes pulled in to its jaws, then thrusts its head out low and breathes: a pale flash at its mouth, freezing mist billowing out over the whole cone with frost motes, glints and shards of ice streaming through it, frost running out over the ground to the far row and lying there glinting, and a ring of frost where it ends.", play: frostBreath },
   ember_burst: { who: "ember_hound", blurb: "Hunkers down, legs splayed and head low, trembling harder and harder as embers are drawn in to it and the glow in it burns brighter, then springs up stiff-legged and the fire in it bursts out: a white-hot flash, three rings of flame rolling out over the ground, flames licking up as they pass, embers flung every way, a glowing scorch left under it and smoke rising after; each hero is jolted, flame bursting up at their feet, as the first ring reaches them.", play: emberBurst },
+  ritual_cut: { who: "fanatic", blurb: "The ceremonial dagger comes round in a quick stab, and where it lands a red cut is drawn and a second crossed over it, a dark red ring pulsing out of the ground under the target and red streaks off the cross; the target is jolted.", play: ritualCut },
+  blood_rite: { who: "fanatic", blurb: "Draws the dagger across its own palm: a bright red line and a few red drops falling, then dark red power drawn in to it from all round as it glows brighter and its arm lifts; at its height it lets go, a red flash at its chest, three dark red rings rolling out over the ground and red streaks bursting off it every way, and every hero beside it is caught together as the first ring reaches them, a red burst at their feet, and jolted. It is hurt by its own cut, shown as the damage on it.", play: bloodRite },
   searing_bite: { who: "ember_hound", blurb: "A snap forward, smoke and embers trailing from its jaws, jaws of glowing embers closing on the target as two orange arches: a white-hot flash and a burst of fire, heat streaks either side, flames licking up off the target, embers flung off, smoke curling up and a ring of fire at their feet.", play: searingBite },
   rime_bite: { who: "frost_wolf", blurb: "A snap forward, cold breath trailing from its jaws, jaws of ice closing on the target as two pale blue arches: a cold flash and a deeper blue one, frost streaks either side, shards of ice flung off, frost drifting down and a ring of frost at their feet.", play: rimeBite },
   ghastly_fetter: { who: "haunt", blurb: "Rises with its arms raised overhead as violet motes gather to its hands, then flings a chain of grave-iron at the target, link after link: a stake comes down into the ground at their feet with a violet flash and a ring, a loop of chain pulls tight round them, and the thrown chain fades from the Haunt's end.", play: ghastlyFetter },
@@ -3842,7 +4080,11 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   chomp: { who: "troll", blurb: "A snap forward, jaws closing on the target as two red arches.", play: trollChomp },
   rake: { who: "troll", blurb: "A swing of a long clawed arm, leaving a red swoosh across the target.", play: trollRake },
   wolf_bite: { who: "wolf", blurb: "A snap forward, jaws closing on the target as two white arches.", play: wolfBite },
+  pistol_shot: { who: "gunner", ownSound: true, blurb: "Levels its pistol at arm's length and fires: the pistol kicks and its smoke hangs, a flare of fire at the muzzle, a pale tracer streaking at the target with sparks thrown off it, and a flash with sparks and dust flung back where it lands; the target is jolted.", play: pistolShot },
+  headshot: { who: "gunner", ownSound: true, blurb: "Steadies first: a glint comes up on the target's head, then it raises the pistol and a dotted line of light is laid from the muzzle to the head. Then a heavy shot: a big flare, a fat tracer, a hard burst at the head, the target jolted hard, and a dizzy swirl of pale motes turning round its head.", play: headshot },
   cheap_shot: { who: "bandit", blurb: "Two quick side slashes, a forehand then a backhand: the sword leaves a red trail, and each cut a flat red swipe across the target.", play: cheapShot },
+  stab: { who: "cutthroat", blurb: "A quick straight thrust of the knife, a step in and the arm shot out: a thin line of steel driven in at their chest, a small white flash and a crossed glint at the point, and sparks off it.", play: cutthroatStab },
+  shadowstep: { who: "cutthroat", blurb: "Out of the shadow beside them (it melts into black smoke where it stood and comes out of it beside its target), the same thrust, darker: black smoke shed off it as it draws back, the blade dragging a thick black smear, a dim violet flash and crossed glint at the point, a ring of shadow at their feet and wisps of it curling up off them.", play: shadowstepStrike },
   howl: { who: "pack_leader", blurb: "Sits back on its haunches and throws its head up at the sky: red sound waves pulse out one after another, rings spreading over the ground round it, a red flare at its mouth and lines bursting off its head with each wave.", play: howlMove },
   savage_bite: { who: "pack_leader", blurb: "A snap forward, wide red jaws closing hard on the target: a red flash and a deeper one after it, red lines bursting out, and the target jolted twice.", play: savageBite },
   great_lunge: { who: "pack_leader", blurb: "A Lunge with more weight behind it: thicker speed lines, red among them, and where it lands a shock rolling over the ground, dust and grit thrown up all round, and a second, bigger red flash.", carries: true, play: greatLunge },

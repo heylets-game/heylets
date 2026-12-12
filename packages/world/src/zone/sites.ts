@@ -38,7 +38,7 @@ export interface Faction {
 
 export const FACTIONS = {
   raiders: { front: ["bandit", "cutthroat"], shot: ["archer", "gunner"], heavy: ["brute"] },
-  cult: { front: ["bandit"], shot: ["cultist", "acolyte"], heavy: ["brute"] },
+  cult: { front: ["bandit", "fanatic"], shot: ["cultist", "acolyte"], heavy: ["brute"] },
   wolves: { front: ["wolf"], shot: [], heavy: ["bear"] },
   spiders: { front: ["spider"], shot: [], heavy: [] },
   coven: { front: ["wolf", "spider"], shot: ["witch"], heavy: ["bear", "troll"] },

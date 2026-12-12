@@ -46,6 +46,8 @@ export type SynthCombat =
   | "rattle"
   // A Haunt's Ghastly Fetter: a chain of iron jingling, paid out link after link, and a stake clanking home.
   | "chains"
+  // A pistol fired (a Gunner's Pistol Shot, a hero's), and a heavier, steadier shot (a Gunner's Headshot).
+  | "gunshot" | "gunshot_heavy"
   // Words typed out in a conversation, a short soft note a letter.
   | "blip";
 
@@ -109,6 +111,7 @@ const COMBAT_LENGTH: Record<SynthCombat, number> = {
   chill: 0.8,
   rattle: 2.1,
   chains: 1.7,
+  gunshot: 0.9, gunshot_heavy: 1.4,
   blip: 0.09,
 };
 
@@ -229,6 +232,18 @@ function combat(r: Render, sound: SynthCombat) {
       noiseAt(r, t, { filter: "bandpass", freq: 2000 * p, q: 2, decay: 0.03, gain: v * 0.35 });
       noiseAt(r, t + 0.03, { filter: "bandpass", freq: 4200 * p, freqTo: 1800 * p, q: 2.5, attack: 0.02, decay: 0.24, gain: v * 0.22 });
       break;
+    case "gunshot":
+    case "gunshot_heavy": {
+      // A flintlock going off: a sharp crack of powder, a dull thump of the charge under it that falls away, and the
+      // report rolling off after. The heavy one is a bigger charge, steadily fired: the crack harder, the thump lower,
+      // the roll longer.
+      const big = sound === "gunshot_heavy" ? 1 : 0;
+      noiseAt(r, t, { filter: "bandpass", freq: (2800 - big * 700) * p, freqTo: 900 * p, q: 0.8, decay: 0.07 + big * 0.03, gain: v * (0.85 + big * 0.1) });
+      toneAt(r, t, { type: "sine", freq: (150 - big * 40) * p, freqTo: 48, attack: 0.002, decay: 0.16 + big * 0.1, gain: v * (0.7 + big * 0.15) });
+      toneAt(r, t, { type: "triangle", freq: 320 * p, freqTo: 110, decay: 0.07, gain: v * 0.25, cut: 1200 });
+      noiseAt(r, t + 0.03, { filter: "lowpass", freq: 700 * p, freqTo: 180, q: 0.6, attack: 0.02, decay: 0.3 + big * 0.35, gain: v * (0.3 + big * 0.1) });
+      break;
+    }
     case "arrow_hit":
       // The thunk of it going in, and the shaft quivering.
       noiseAt(r, t, { filter: "lowpass", freq: 1100 * p, q: 1.2, decay: 0.05, gain: v * 0.8 });
