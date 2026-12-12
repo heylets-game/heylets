@@ -1,11 +1,12 @@
-// Lead the Charge (Paladin): a rallying leap. As the Paladin sets off a gold ring sweeps out over the whole 2-hex
+// Lead the Charge (Paladin): a rallying lunge. As the Paladin sets off a gold ring sweeps out over the whole 2-hex
 // reach round the take-off spot, warm light rises off every ally in it (up-chevrons for the movement they are given,
-// and a green-gold glint for the heal, the Paladin's included), a horn calls, and the leap leaves a streaming golden
-// banner-ribbon of light and sparks along its arc. On landing a heavy golden shockwave and dust ring roll out round
-// the struck enemy under a radiant vertical slash, with sparks and debris.
+// and a green-gold glint for the heal, the Paladin's included), and a horn calls. The Paladin gathers, kicking dust back
+// off the hex, and springs low and fast straight into the enemy's face as a Dire Wolf's Lunge does, the weapon heaved
+// overhead in the air and brought down as they land, a streaming golden banner-ribbon of light and sparks behind. On
+// landing a heavy golden shockwave and dust ring roll out round the struck enemy under a radiant vertical slash, with
+// sparks and debris; then the Paladin settles onto the hex they took beside them.
 //
-// The figure's own leap is played by the view (WorldRenderer.leapUnit) from the same events, so this move begins at
-// once ("none") and times its landing to the leap's own air time (WorldRenderer LEAP). The ribbon rides the figure.
+// The move carries the Paladin itself (`carries`, WorldRenderer.leapAt) and times its landing to that leap.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
@@ -20,6 +21,7 @@ const RIBBON_LIFE = 0.45; // seconds a piece of the ribbon lasts
 
 export const move = defineMove({
   gesture: "none",
+  carries: true,
   strikes: "manual",
   lasts: 2.2,
   play(ctx) {
@@ -29,10 +31,13 @@ export const move = defineMove({
     // One hex wide, in world units, from the map itself.
     const hex = ctx.hexPoint({ q: 0, r: 0 }).distanceTo(ctx.hexPoint({ q: 1, r: 0 })) || 1;
     const R = hex * 2; // the rally reaches 2 hexes
-    const far = from.distanceTo(foeAt);
-    const AIR = Math.min(0.56, 0.3 + 0.045 * far); // as the leap itself (WorldRenderer LEAP)
-    const LAND = 0.12 + AIR;
     const up = new THREE.Vector3(0, 1, 0);
+    // The lunge itself: the Paladin is carried into the foe's face, an overhead blow coming down as they land.
+    const lands = foe ? ctx.renderer.leapAt(ctx.caster.id, foe.id, { to: ctx.caster.leapsTo, swing: "slam" }) : 0;
+    const LAND = lands > 0 ? lands : 0.4;
+    const back = from.clone().sub(foeAt).setY(0);
+    if (back.lengthSq() < 1e-4) back.set(-1, 0, 0);
+    back.normalize();
 
     // ---- Take-off: the horn, and the rally flares over the whole reach.
     ctx.sound("horn", from);
@@ -63,7 +68,12 @@ export const move = defineMove({
       if (self) glint(ctx.caster.feet, from, from.clone().add(new THREE.Vector3(0, 0.8, 0)), false);
     });
 
-    // ---- The leap: a banner-ribbon of light along the arc, with sparks, riding the Paladin.
+    // ---- The spring: dust and grit kicked back off the hex as they push off.
+    const kick = back.clone().add(up.clone().multiplyScalar(0.5)).normalize();
+    ctx.particles.emit({ shape: { kind: "disc", at: from.clone(), radius: 0.4 }, texture: "smoke", blend: "normal", burst: 14, delay: 0.1, speed: [0.6, 2.2], direction: kick, spread: 0.7, drag: 1.2, rise: 0.3, lifetime: [0.4, 0.8], size: [0.3, 0.8], color: [DUST, "#6b5a3c"], opacity: [0.7, 0] });
+    ctx.particles.emit({ shape: { kind: "disc", at: from.clone(), radius: 0.3 }, texture: "chip", blend: "normal", burst: 10, delay: 0.1, speed: [2, 4.5], direction: kick, spread: 0.6, gravity: 12, lifetime: [0.4, 0.7], size: [0.12, 0.08], color: [DUST, "#8a7448"], spin: [-9, 9] });
+
+    // ---- The lunge: a banner-ribbon of light along the way, with sparks and speed lines, riding the Paladin.
     ctx.after(0.12, () => ctx.sound("whoosh", from));
     ctx.particles.emit({ shape: { kind: "point", at: from.clone().add(new THREE.Vector3(0, 0.9, 0)) }, texture: "sparkle", burst: 0, rate: 70, duration: LAND - 0.1, delay: 0.1, spread: Math.PI, speed: [0.1, 0.9], gravity: 1, lifetime: [0.3, 0.6], size: [0.16, 0.02], color: [WARM, GOLD], follow: () => ctx.caster.feet()?.add(new THREE.Vector3(0, 0.9, 0)) ?? null });
     ctx.particles.emit({ shape: { kind: "point", at: from.clone().add(new THREE.Vector3(0, 0.9, 0)) }, texture: "streak", burst: 0, rate: 40, duration: LAND - 0.1, delay: 0.1, spread: 0.5, speed: [0, 0.4], lifetime: [0.2, 0.4], size: [0.3, 0.03], color: [WARM, GOLD], follow: () => ctx.caster.feet()?.add(new THREE.Vector3(0, 0.9, 0)) ?? null });

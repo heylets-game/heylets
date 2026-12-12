@@ -180,8 +180,8 @@ export interface SignatureMove {
   sweeps?: boolean;
   /**
    * Its blow carries its user through the air onto the hex it took beside the target (MoveStage.pounce: a Dire Wolf's
-   * Lunge), so the leap told before it is held for it, not drawn by itself (ZoneView lungeBlow). Any other leaping
-   * blow (a hero's Lead the Charge) is leapt first, as a Jump, and then struck.
+   * Lunge), so the leap told before it is held for it, not drawn by itself (ZoneView lungeBlow). A hero's move does the
+   * same with MoveDef `carries`; any other leaping blow is leapt first, as a Jump, and then struck.
    */
   carries?: boolean;
   /**

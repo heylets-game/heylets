@@ -105,6 +105,16 @@ export function summonsFrom(events: readonly ZoneEvent[], i: number, by: string,
   return out;
 }
 
+/** Where `by` leapt to for the ability used at `events[i]` (a leaping blow's `jumped` event), up to the next thing anyone sets out to do; null if it did not. */
+export function leapOf(events: readonly ZoneEvent[], i: number, by: string, ends: ReadonlySet<ZoneEvent["t"]>): HexPos | null {
+  for (let k = i + 1; k < events.length; k++) {
+    const e = events[k];
+    if (ends.has(e.t) && e.t !== "jumped") break;
+    if (e.t === "jumped" && e.id === by && e.lunge) return e.to;
+  }
+  return null;
+}
+
 /** What `groundAt` says of these hexes now, kept as it is (the picture moves on; the move plays on what it was when used); other hexes are asked live. */
 function frozenGround(groundAt: (hex: HexPos) => MoveGround, hexes: readonly HexPos[]): (hex: HexPos) => MoveGround {
   const kept = new Map(hexes.map((h) => [`${h.q},${h.r}`, groundAt(h)] as const));
@@ -140,6 +150,8 @@ export function moveInputFor(o: {
   /** Whether the fight's later events reach the move (false for the dev toolbox). Default true. */
   told?: boolean;
   strikes?: Strikes;
+  /** The hex its user leapt to for it (a leaping blow's `jumped` event, see leapOf), if it was one. */
+  leapsTo?: HexPos | null;
 }): MoveInput {
   const { renderer, point } = o;
   // Aimed at a unit, it is aimed at where that unit stood, not at the hex under the pointer (often the ground behind a tall figure).
@@ -201,6 +213,7 @@ export function moveInputFor(o: {
       feet: () => renderer.unitFeet(o.user.id),
       head: () => renderer.unitAnchors(o.user.id)?.head.clone() ?? null,
       anchors: anchorsOf(o.user.id),
+      leapsTo: o.leapsTo ?? null,
     },
     targets: o.units.filter((u) => o.results.has(u.id)).map((u) => target(u, o.results.get(u.id)!)),
     aimed,

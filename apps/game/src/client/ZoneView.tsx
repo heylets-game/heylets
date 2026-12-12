@@ -220,7 +220,7 @@ import { MovePlayer, type MoveRun } from "./render/fx/movePlayer";
 import { ConditionLooks } from "./render/fx/lookFx";
 import { detonationFor, moveFor } from "./render/moves";
 import type { MoveDef } from "./render/moves/types";
-import { moveInputFor, resultsOf, shovesFrom, summonsFrom } from "./zone/moveInput";
+import { leapOf, moveInputFor, resultsOf, shovesFrom, summonsFrom } from "./zone/moveInput";
 import { setFxDev, type FxDevHandle } from "./zone/fxDev";
 import { Strikes } from "./render/fx/strikes";
 import { NO_FLAGS, setZoneDev, useZoneDev } from "./zone/zoneDev";
@@ -417,9 +417,9 @@ function outcomesFor(events: ZoneEvent[], sideOf: (id: string) => Fighter["side"
 }
 
 /**
- * Whether the leap at `i` is the leap of a leaping attack (a Dire Wolf's Lunge) whose blow follows in the same run and
- * has a move of its own that carries the leaper there through the air (SignatureMove `carries`): then the leap is not
- * drawn by itself. Any other leaping blow (a hero's Lead the Charge, whose move is timed to the leap) is leapt first.
+ * Whether the leap at `i` is the leap of a leaping attack (a Dire Wolf's Lunge, Lead the Charge) whose blow follows in
+ * the same run and has a move of its own that carries the leaper there through the air (SignatureMove or MoveDef
+ * `carries`): then the leap is not drawn by itself. Any other leaping blow is leapt first, as a Jump, then struck.
  */
 function lungeBlow(events: ZoneEvent[], i: number, unitOf: (id: string) => { kind: string } | undefined): boolean {
   const ev = events[i];
@@ -428,7 +428,10 @@ function lungeBlow(events: ZoneEvent[], i: number, unitOf: (id: string) => { kin
   if (!leaper) return false;
   for (let k = i + 1; k < events.length && !CAUSES.has(events[k].t); k++) {
     const next = events[k];
-    if ((next.t === "hit" || next.t === "miss") && next.actor === ev.id && next.target === ev.lunge) return !!ownMove(next.what, leaper, next.what)?.carries;
+    if ((next.t === "hit" || next.t === "miss") && next.actor === ev.id && next.target === ev.lunge) {
+      const own = ownMove(next.what, leaper, next.what);
+      return !!(own ? own.carries : ABILITIES[next.what] && moveFor(next.what)?.carries);
+    }
   }
   return false;
 }
@@ -1294,6 +1297,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
               aimedAt: ev.target,
               picked: ev.hexes ?? (ev.at ? [ev.at] : []),
               shoves: shovesFrom(events, i, CAUSES),
+              leapsTo: leapOf(events, i, ev.id, CAUSES),
               groundAt: (h) => ({ biome: tileAt(next.map, h)?.biome ?? "", surface: draft.surfaces[posKey(h)]?.kind ?? null }),
               summons: summonsFrom(events, i, ev.id, CAUSES, (id, nth) => next.units.find((u) => u.id === id)?.kind ?? (call ? SUMMON_CALLS[call][nth] : undefined)),
               shield: (uid) => shownNow.current?.units.find((u) => u.id === uid && u.hp > 0)?.conditions.find((c) => c.kind === "bolstered")?.amount ?? 0,
