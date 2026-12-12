@@ -885,10 +885,10 @@ export const TACTICS: Record<string, Tactic> = {
   // Warlock
   hex: spell(6, { scales: [growsWith("damage", "int")] }),
   soul_drain: spell(5, { cooldown: 3, scales: [growsWith("damage", "int")] }),
-  sink: spell(6, { scales: [growsWith("damage", "int")], effects: [{ kind: "drown", n: 1 }] }),
+  sink: spell(6, { scales: [growsWith("damage", "int")], effects: [{ kind: "drown", n: 1 }, { kind: "ground", surface: "water", rounds: WATER_ROUNDS }] }),
   vile_splash: spell(5, { scales: [growsWith("damage", "int")], lands: "save", effects: [{ kind: "ground", surface: "poison", rounds: 3 }] }),
   drink_deeply: { ...guard(), cooldown: 3, scales: [growsWith("heal", "dex", "int")], effects: [{ kind: "mend" }, { kind: "sicken", rounds: 2 }] },
-  pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "drown", n: 1 }] }),
+  pull_of_the_deep: spell(5, { shape: "blast", cluster: 3, foesOnly: true, cooldown: 3, scales: [growsWith("damage", "int")], effects: [{ kind: "drown", n: 1 }, { kind: "ground", surface: "water", rounds: WATER_ROUNDS }] }),
   // Warlock class abilities
   // Its blow and its Slow are saved against; the curse is laid whatever the save (`always`).
   curse_of_drowning: spell(5, { cost: 1, cooldown: 4, scales: [growsWith("damage", "int")], lands: "save", effects: [{ kind: "curse", condition: "drowning_curse", rounds: DROWNING_CURSE.rounds, always: true }] }),
