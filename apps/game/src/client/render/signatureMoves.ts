@@ -179,6 +179,12 @@ export interface SignatureMove {
    */
   sweeps?: boolean;
   /**
+   * Its blow carries its user through the air onto the hex it took beside the target (MoveStage.pounce: a Dire Wolf's
+   * Lunge), so the leap told before it is held for it, not drawn by itself (ZoneView lungeBlow). Any other leaping
+   * blow (a hero's Lead the Charge) is leapt first, as a Jump, and then struck.
+   */
+  carries?: boolean;
+  /**
    * How long, in seconds, the telling of the fight waits on it before going on, where what it brings is only to be seen
    * once it has landed (a Kraken's Squid Toss: the squid is on the deck once it has flown there). None: the usual pause.
    */
@@ -3681,6 +3687,6 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   cheap_shot: { who: "bandit", blurb: "Two quick side slashes, a forehand then a backhand: the sword leaves a red trail, and each cut a flat red swipe across the target.", play: cheapShot },
   howl: { who: "pack_leader", blurb: "Sits back on its haunches and throws its head up at the sky: red sound waves pulse out one after another, rings spreading over the ground round it, a red flare at its mouth and lines bursting off its head with each wave.", play: howlMove },
   savage_bite: { who: "pack_leader", blurb: "A snap forward, wide red jaws closing hard on the target: a red flash and a deeper one after it, red lines bursting out, and the target jolted twice.", play: savageBite },
-  great_lunge: { who: "pack_leader", blurb: "A Lunge with more weight behind it: thicker speed lines, red among them, and where it lands a shock rolling over the ground, dust and grit thrown up all round, and a second, bigger red flash.", play: greatLunge },
-  wolf_lunge: { who: "wolf", blurb: "A crouch and a leap through the air (from up to 3 hexes off, taking the hex beside its target), dust kicked back and speed lines streaming off it the whole way, jaws snapping shut on the target with a flash as it lands.", play: wolfLunge },
+  great_lunge: { who: "pack_leader", blurb: "A Lunge with more weight behind it: thicker speed lines, red among them, and where it lands a shock rolling over the ground, dust and grit thrown up all round, and a second, bigger red flash.", carries: true, play: greatLunge },
+  wolf_lunge: { who: "wolf", blurb: "A crouch and a leap through the air (from up to 3 hexes off, taking the hex beside its target), dust kicked back and speed lines streaming off it the whole way, jaws snapping shut on the target with a flash as it lands.", carries: true, play: wolfLunge },
 };

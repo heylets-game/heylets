@@ -417,15 +417,18 @@ function outcomesFor(events: ZoneEvent[], sideOf: (id: string) => Fighter["side"
 }
 
 /**
- * Whether the leap at `i` is the leap of a leaping attack (a Dire Wolf's Lunge) whose blow follows in the same run:
- * then the blow's own animation carries the leaper there, through the air, and the leap is not drawn by itself.
+ * Whether the leap at `i` is the leap of a leaping attack (a Dire Wolf's Lunge) whose blow follows in the same run and
+ * has a move of its own that carries the leaper there through the air (SignatureMove `carries`): then the leap is not
+ * drawn by itself. Any other leaping blow (a hero's Lead the Charge, whose move is timed to the leap) is leapt first.
  */
-function lungeBlow(events: ZoneEvent[], i: number): boolean {
+function lungeBlow(events: ZoneEvent[], i: number, unitOf: (id: string) => { kind: string } | undefined): boolean {
   const ev = events[i];
   if (ev.t !== "jumped" || !ev.lunge) return false;
+  const leaper = unitOf(ev.id);
+  if (!leaper) return false;
   for (let k = i + 1; k < events.length && !CAUSES.has(events[k].t); k++) {
     const next = events[k];
-    if ((next.t === "hit" || next.t === "miss") && next.actor === ev.id && next.target === ev.lunge) return true;
+    if ((next.t === "hit" || next.t === "miss") && next.actor === ev.id && next.target === ev.lunge) return !!ownMove(next.what, leaper, next.what)?.carries;
   }
   return false;
 }
@@ -1109,7 +1112,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (u) u.pos = ev.to;
         // A leap, not a walk; the view sounds it, timed to the landing. The leap of a Lunge is held for its blow,
         // which carries the leaper there itself (signatureMoves.ts wolfLunge), and the blow's sound is its own.
-        const lunge = lungeBlow(events, i);
+        const lunge = lungeBlow(events, i, find);
         // A dash (a Cave Bat's Fell Swoop) is its ability's own move, played as it goes (WorldRenderer.dashUnit).
         const dash = ev.dash;
         const go = () =>
@@ -2423,7 +2426,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
         if (move?.holds) wait = Math.max(wait, move.holds * 1000);
       }
       // A Lunge's leap is waited on as part of its blow, not by itself.
-      if (lungeBlow(events, i)) wait = 0;
+      if (lungeBlow(events, i, find)) wait = 0;
       // Turns keep a pace that can be followed (TURN_BEAT), but nobody waits on an enemy still marching in from afar.
       if (marching[i]) {
         // Its walk plays on while the next turn begins; whatever is not marching waits for the last of them to arrive.
