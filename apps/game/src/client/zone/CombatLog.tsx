@@ -237,7 +237,7 @@ function RollSum({ roll }: { roll: Roll }) {
         <span>{signed(roll.bonus)}</span>
         <span>= <strong>{roll.total}</strong></span>
         {roll.kind !== "initiative" && <i>vs {roll.vs}</i>}
-        {roll.adv !== 0 && <span className={`fl-mod ${roll.adv > 0 ? "adv" : "dis"} ${advSwung(swings) ? "swung" : ""}`} title={roll.adv > 0 ? `Advantage${why}: two dice, the higher counts` : `Disadvantage${why}: two dice, the lower counts`}>{roll.adv > 0 ? "adv" : "dis"}{reasons(roll)}</span>}
+        {roll.adv !== 0 && <span className={`fl-mod ${roll.adv > 0 ? "adv" : "dis"} ${advSwung(swings) ? "swung" : ""}`} title={roll.adv > 0 ? `Advantage${why}: ${roll.bestOf ? `${roll.d20.length} dice for ${roll.bestOf}, the highest` : "two dice, the higher"} counts` : `Disadvantage${why}: two dice, the lower counts`}>{roll.adv > 0 ? "adv" : "dis"}{reasons(roll)}</span>}
         {roll.cancelled && <span className="fl-mod even" title={CANCEL_TIP}><Cancelled roll={roll} /></span>}
         {roll.kind !== "initiative" && <span className={`fl-tag ${out.tone}`}>{out.word}</span>}
       </div>

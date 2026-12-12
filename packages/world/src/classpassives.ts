@@ -55,6 +55,10 @@ export const CLASS_PASSIVE_TUNING = {
   gale: 5,
   /** Sheer Cold: what it adds to the DC of saves against being Frozen by the holder. */
   sheerCold: 2,
+  /** Discount: how much less the holder's Contraband (each of these abilities) costs in gold, in percent. */
+  discount: { pct: 25, abilities: ["contraband_firebomb", "contraband_poison", "contraband_healing"] },
+  /** Insurmountable Advantage: the dice the holder's first roll with advantage each round is made with, the highest kept. */
+  insurmountableAdvantage: 3,
 } as const satisfies { holyStrikes: { within: number; heal: PassiveGrows } } & Record<string, unknown>;
 
 const hexes = (n: number): string => `${n} ${n === 1 ? "hex" : "hexes"}`;
@@ -116,6 +120,17 @@ export const CLASS_PASSIVES = {
     name: "Evasive Maneuvers",
     blurb: `+${CLASS_PASSIVE_TUNING.evasiveManeuvers.defence} Defence and +${CLASS_PASSIVE_TUNING.evasiveManeuvers.saves} to saves against blows of opportunity`,
     vsOpportunity: CLASS_PASSIVE_TUNING.evasiveManeuvers,
+  },
+  // Rogue, level 20.
+  discount: {
+    name: "Discount",
+    blurb: `Your Contraband costs ${CLASS_PASSIVE_TUNING.discount.pct}% less gold`,
+    priceCut: CLASS_PASSIVE_TUNING.discount,
+  },
+  insurmountable_advantage: {
+    name: "Insurmountable Advantage",
+    blurb: `The first time each round you roll with advantage, you roll ${CLASS_PASSIVE_TUNING.insurmountableAdvantage} dice and keep the highest, not 2`,
+    advantageDice: { dice: CLASS_PASSIVE_TUNING.insurmountableAdvantage, per: "round" },
   },
   // Druid, level 10.
   symbiosis: {
@@ -219,6 +234,8 @@ export const PASSIVE_POOLS: PassivePools = {
   rogue: [
     { id: "mobile", level: 10 },
     { id: "evasive_maneuvers", level: 10 },
+    { id: "discount", level: 20 },
+    { id: "insurmountable_advantage", level: 20 },
   ],
   druid: [
     { id: "symbiosis", level: 10 },

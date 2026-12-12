@@ -727,8 +727,10 @@ export interface Roll {
   id: string;
   target?: string;
   label: string;
-  /** The dice as they fell: two when rolled with advantage or disadvantage. */
+  /** The dice as they fell: two when rolled with advantage or disadvantage, or more for `bestOf`. */
   d20: number[];
+  /** What rolled it with advantage on more than two dice (PassiveDef `advantageDice`), its short name. */
+  bestOf?: string;
   /** The one that counted. */
   kept: number;
   bonus: number;

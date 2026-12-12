@@ -1077,6 +1077,36 @@ export function useFirsts(state: ZoneState, unit: Unit, roll: FirstRoll): void {
   }
 }
 
+/**
+ * What `unit` holds that would roll its next attack or save with advantage on more than two dice (PassiveDef
+ * `advantageDice`: Insurmountable Advantage) and is still unused: this round, or for one by the turn this turn of its
+ * own. The most dice any gives, and the passives that give them; undefined for none, and out of a fight.
+ */
+export function advantageDiceOf(state: ZoneState, unit: Unit): { dice: number; why: string; ids: PassiveId[] } | undefined {
+  const enc = state.encounter;
+  if (!enc) return undefined;
+  let out: { dice: number; why: string; ids: PassiveId[] } | undefined;
+  for (const id of unit.passives ?? []) {
+    const def = passiveDef(id);
+    const more = def?.advantageDice;
+    if (!more || (more.per === "turn" && !enc.acting.includes(unit.id))) continue;
+    if (enc.firsts?.[unit.id]?.[id] === (more.per === "round" ? enc.round : enc.turnNo)) continue;
+    if (!out || more.dice > out.dice) out = { dice: more.dice, why: def.name, ids: [...(out?.ids ?? []), id] };
+    else out.ids.push(id);
+  }
+  return out;
+}
+
+/** The dice `unit`'s attack or save is rolled with for advantage beyond two (advantageDiceOf), each passive that gave them used up by it. Nothing without advantage. */
+function moreDice(state: ZoneState, unit: Unit, adv: -1 | 0 | 1): { dice: number; why: string } | undefined {
+  const more = adv === 1 ? advantageDiceOf(state, unit) : undefined;
+  if (!more) return undefined;
+  const enc = state.encounter!;
+  const mine = ((enc.firsts ??= {})[unit.id] ??= {});
+  for (const id of more.ids) mine[id] = passiveDef(id)!.advantageDice!.per === "round" ? enc.round : enc.turnNo;
+  return { dice: more.dice, why: more.why };
+}
+
 /** The names of what gives `unit`'s save advantage for being its first (firstRollTraits), each used up by it. */
 export function firstSave(state: ZoneState, unit: Unit): string[] {
   const names = firstRollTraits(state, unit, "save").map((t) => TRAITS[t].name);
@@ -1235,7 +1265,7 @@ export function attackRoll(ctx: Ctx, attacker: Unit, target: Unit, opts: { label
   const roll = d20(ctx.rng, {
     kind: "attack", id: attacker.id, target: target.id, label: opts.label, bonus: opts.bonus + c.mods, vs: defenceOf(target, ctx.state) + dodging.reduce((n, m) => n + m.n, 0), adv: c.adv,
     ...momentOf({ mods: c.parts, vsMods: [...defenceMods(target, ctx.state), ...dodging], advWhy: c.advWhy, cancelled: c.cancelled }),
-  });
+  }, moreDice(ctx.state, attacker, c.adv));
   if ((opts.harms || opts.glances) && !roll.ok && roll.kept !== 1) roll.weak = true;
   // A Ghostsail Cloak: the first attacks against its wearer each fight pass through them, whatever was rolled.
   const enc = ctx.state.encounter;
@@ -1385,7 +1415,7 @@ export function saveRoll(ctx: Ctx, unit: Unit, vs: number, label: string, opts: 
   const roll = d20(ctx.rng, {
     kind: "save", id: unit.id, label, bonus: saveBonus(unit, ctx.state) + [...dodging, ...extra].reduce((n, m) => n + m.n, 0), vs: vs + harder.reduce((n, m) => n + m.n, 0), adv,
     ...momentOf({ mods: [...saveMods(unit, ctx.state), ...dodging, ...extra], vsMods: harder, advWhy, cancelled }),
-  });
+  }, moreDice(ctx.state, unit, adv));
   ctx.events.push({ t: "roll", roll });
   // A critical failure (a natural 1) on a save someone asked for: what they hold may have its say (PassiveDef `critFailed`).
   if (!roll.ok && roll.kept === 1 && opts.by) critFailedAgainst(ctx, opts.by, unit);

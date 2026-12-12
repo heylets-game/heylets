@@ -220,13 +220,17 @@ export function rollLanded(rng: Rng, full: Rolled, landed: Exclude<Landed, "none
   return done({ ...range, n, plus, weak: by }, [...(o.more ? [{ ...o.more, n: raised }] : []), ...(o.less ? [{ ...o.less, n: -lowered }] : [])]);
 }
 
-/** One d20 against a number to reach. A natural 20 always makes it and a natural 1 never does, on attacks and saves. */
-export function d20(rng: Rng, opts: Pick<Roll, "kind" | "id" | "target" | "label" | "bonus" | "vs" | "adv" | "mods" | "vsMods" | "advWhy" | "cancelled">): Roll {
-  const dice = opts.adv === 0 ? [rng.int(1, 20)] : [rng.int(1, 20), rng.int(1, 20)];
+/**
+ * One d20 against a number to reach. A natural 20 always makes it and a natural 1 never does, on attacks and saves.
+ * With advantage or disadvantage two are rolled, or with advantage `more.dice` for `more.why` (engine.ts moreDice).
+ */
+export function d20(rng: Rng, opts: Pick<Roll, "kind" | "id" | "target" | "label" | "bonus" | "vs" | "adv" | "mods" | "vsMods" | "advWhy" | "cancelled">, more?: { dice: number; why: string }): Roll {
+  const many = opts.adv === 1 && more && more.dice > 2;
+  const dice = Array.from({ length: opts.adv === 0 ? 1 : many ? more.dice : 2 }, () => rng.int(1, 20));
   const kept = opts.adv === 1 ? Math.max(...dice) : opts.adv === -1 ? Math.min(...dice) : dice[0];
   const total = kept + opts.bonus;
   const crit = opts.kind === "attack" && kept === 20;
-  return { ...opts, d20: dice, kept, total, ok: reaches(opts.kind, kept, total, opts.vs), crit };
+  return { ...opts, d20: dice, kept, total, ok: reaches(opts.kind, kept, total, opts.vs), crit, ...(many ? { bestOf: more.why } : {}) };
 }
 
 /** Whether a d20 that showed `kept` and came to `total` makes it against `vs`: on an attack or a save a 20 always does and a 1 never. */
@@ -276,8 +280,8 @@ export function swingsOf(roll: Roll): Swing[] {
   else if (parts.length > 1 && turns(roll.kept, roll.total + parts.reduce((n, p) => n + p.total, 0), roll.vs + parts.reduce((n, p) => n + p.vs, 0))) {
     out.push({ names: parts.map((p) => p.name), helped: roll.ok, between: true });
   }
-  // Advantage or disadvantage: the other die, had it been the one kept.
-  if (roll.adv !== 0 && roll.d20.length === 2) {
+  // Advantage or disadvantage: the die it kept furthest from (the other of two), had it been the one kept.
+  if (roll.adv !== 0 && roll.d20.length >= 2) {
     const other = roll.adv === 1 ? Math.min(...roll.d20) : Math.max(...roll.d20);
     const turned = turns(other, roll.total - roll.kept + other, roll.vs);
     // To hit, a 20 is a critical hit: one kept over a die that was not, or one dropped, turned that, if nothing else.
@@ -287,11 +291,11 @@ export function swingsOf(roll: Roll): Swing[] {
   return out;
 }
 
-/** The chance, 0 to 1, that an attack with this bonus reaches this Defence. For the tooltip, and for the enemy weighing its moves. */
-export function hitChance(bonus: number, vs: number, adv: -1 | 0 | 1): number {
+/** The chance, 0 to 1, that an attack with this bonus reaches this Defence, with advantage on `dice` dice. For the tooltip, and for the enemy weighing its moves. */
+export function hitChance(bonus: number, vs: number, adv: -1 | 0 | 1, dice = 2): number {
   // Faces that hit: a 20 always, a 1 never, the rest by the sum.
   let faces = 0;
   for (let face = 1; face <= 20; face++) if (face === 20 || (face !== 1 && face + bonus >= vs)) faces++;
   const p = faces / 20;
-  return adv === 1 ? 1 - (1 - p) ** 2 : adv === -1 ? p ** 2 : p;
+  return adv === 1 ? 1 - (1 - p) ** dice : adv === -1 ? p ** 2 : p;
 }

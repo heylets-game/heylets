@@ -9,7 +9,7 @@ import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos, type StatKey, type Stats } from "@heylets/core";
 import { ABILITIES, ENEMIES, onlyInFights, type AbilityDef } from "../content";
 import { tileAt, type Poi } from "../map";
-import { DEBUFFS, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
+import { DEBUFFS, advantageDiceOf, saveDcOf, rollGrows, inPlay, UNTIMED_KEEPS, attackMade, holds, inflictAll, inspireNearest, land, saveAgainst, addCondition, addPart, addUses, addShield, addStacks, healBack, inflict, attackContext, attackRoll, damage, turnLost, defenceOf, giveAway, has, heal, inWater, removeCondition, liveBudget, saveRoll, shieldOf, shieldUnit, strikeDown, unseen, type Blow, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { cratesOn, crateById, hurtCrate, isCrateId } from "./crates";
 import { ENEMY_ABILITIES } from "./enemyabilities";
@@ -795,7 +795,12 @@ function pocket(ctx: Ctx, unit: Unit, target: Unit, take = 1): void {
 }
 
 /** What using an ability costs `unit` in gold (Tactic `price`), as they grow it. Nothing for a stand-in, whose player banks nothing from it either (pocket). */
-export const goldPrice = (unit: Unit, ability: string): number => (unit.controller ? 0 : (tacticFor(unit, ability).price?.gold ?? 0));
+export function goldPrice(unit: Unit, ability: string): number {
+  const gold = unit.controller ? 0 : (tacticFor(unit, ability).price?.gold ?? 0);
+  // Less for what the hero holds (PassiveDef `priceCut`: Discount), rounded down.
+  const cut = passiveDefs(unit.passives).reduce((n, d) => n + (d.priceCut && (!d.priceCut.abilities || d.priceCut.abilities.includes(ability)) ? d.priceCut.pct : 0), 0);
+  return cut > 0 ? Math.floor(gold * Math.max(0, 100 - cut) / 100 + 1e-9) : gold;
+}
 
 // ---------- a hero's abilities ----------
 
@@ -1428,7 +1433,8 @@ export function previewAttack(state: ZoneState, unit: Unit, ability: string, tar
   const c = attackContext(state, unit, target, { melee: tactic.reach === "melee", harmless: !def.damage });
   const bonus = HERO_ROLLS.toHit + (tactic.toHit ?? 0) + c.mods;
   const vs = defenceOf(target, state);
-  return { chance: hitChance(bonus, vs, c.adv), bonus, vs, adv: c.adv, notes: c.notes };
+  // Rolled on more dice than two, if the hero still holds that for this round (PassiveDef `advantageDice`).
+  return { chance: hitChance(bonus, vs, c.adv, advantageDiceOf(state, unit)?.dice), bonus, vs, adv: c.adv, notes: c.notes };
 }
 
 /** A hero's blow that sets a shield before it lands (a Bulwark Strike's, a Sturdy Blow's): each it has, its size as the user's tactic has it (grown: tacticFor). */

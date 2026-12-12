@@ -322,6 +322,16 @@ export interface PassiveDef {
   /** Saves against the holder laying `condition` are made against `dc` more (zone/engine.ts saveRoll). */
   dcAgainst?: { condition: Condition; dc: number };
   /**
+   * The gold the holder's abilities cost (zone/kit.ts Tactic `price`) is `pct`% less, rounded down: every one's, or
+   * only those in `abilities` (zone/combat.ts goldPrice).
+   */
+  priceCut?: { pct: number; abilities?: readonly string[] };
+  /**
+   * The first attack or save the holder makes with advantage each `per` (round, or turn of their own) is rolled with
+   * `dice` d20s, the highest kept, in place of two (zone/engine.ts moreDice).
+   */
+  advantageDice?: { dice: number; per: "round" | "turn" };
+  /**
    * What the holder does when something happens in a fight, as a gear trait's reactions are written (gearstats.ts
    * TraitReaction, zone/traitreactions.ts), at `strength`: the `n` of its deeds, grown with the holder's stats.
    */
