@@ -65,7 +65,7 @@ export const CLASS_PASSIVE_TUNING = {
   readTheStars: { oneOf: ["omen_stride", "omen_hit", "omen_defence", "omen_saves", "omen_dc"], rounds: 2 },
   /** Protective Guidance: the shield anyone of the holder's side gets for hurting an enemy lit by Guiding Light, grown with the holder's Wisdom. */
   protectiveGuidance: { base: 2, by: ["wis"] },
-  /** Excessive Force: hexes further the holder knocks or drives an enemy. */
+  /** Excessive Force: hexes further the holder knocks, drives or drags an enemy. */
   excessiveForce: 1,
   /** Phalanx: the share of each shield the holder gains that allies near them get, in percent, and how near. */
   phalanx: { pct: 30, within: 1 },
@@ -75,7 +75,7 @@ export const CLASS_PASSIVE_TUNING = {
   potentCurses: {
     abilities: ["curse_of_drowning", "curse_of_restlessness", "red_sky_at_morning", "mano_wars_sting", "the_black_spot"],
     turns: 1,
-    breath: ["drowning_curse", "restless", "red_sky", "black_spot"],
+    breath: ["drowning_curse", "restless", "red_sky", "black_spot", "poisoned", "reeling"],
   },
   /** Insurmountable Advantage: the dice the holder's first roll with advantage each round is made with, the highest kept. */
   insurmountableAdvantage: 3,
@@ -189,13 +189,13 @@ export const CLASS_PASSIVES = {
   // Bard, level 20.
   never_forget: {
     name: "Never Forget",
-    blurb: "The first time in a fight an ally goes down, you and every ally in your line of sight get a stack of Inspired",
-    reactions: [{ on: "ally_downed", once: "fight", does: [{ kind: "uses", to: "self", condition: "inspired" }, { kind: "uses", to: "allies", condition: "inspired", seen: true }] }],
+    blurb: "The first time in a fight an ally goes down, you and every ally who can see them get a stack of Inspired",
+    reactions: [{ on: "ally_downed", once: "fight", does: [{ kind: "uses", to: "self", condition: "inspired", seen: "them" }, { kind: "uses", to: "allies", condition: "inspired", seen: "them" }] }],
   },
   youre_going_down: {
     name: "You're Going Down",
-    blurb: "The first time in a fight an enemy falls, every enemy in your line of sight gets a stack of Fumbling",
-    reactions: [{ on: "foe_downed", once: "fight", does: [{ kind: "uses", to: "foes", condition: "fumbling", seen: true }] }],
+    blurb: "The first time in a fight an enemy falls, every enemy who can see it gets a stack of Fumbling",
+    reactions: [{ on: "foe_downed", once: "fight", does: [{ kind: "uses", to: "foes", condition: "fumbling", seen: "them" }] }],
   },
   // Sage, level 10.
   light_of_rebuke: {
@@ -233,8 +233,8 @@ export const CLASS_PASSIVES = {
   // Warden, level 20.
   excessive_force: {
     name: "Excessive Force",
-    blurb: `Whatever you knock or drive an enemy back with pushes it ${hexes(CLASS_PASSIVE_TUNING.excessiveForce)} further`,
-    pushFurther: CLASS_PASSIVE_TUNING.excessiveForce,
+    blurb: `Whatever you push or pull an enemy with moves it ${hexes(CLASS_PASSIVE_TUNING.excessiveForce)} further (a pull still stops beside you)`,
+    forceFurther: CLASS_PASSIVE_TUNING.excessiveForce,
   },
   phalanx: {
     name: "Phalanx",
@@ -260,7 +260,7 @@ export const CLASS_PASSIVES = {
   },
   potent_curses: {
     name: "Potent Curses",
-    blurb: `What your curses lay (the Curses, Red Sky at Morning, Man-o'-War's Sting and the Black Spot) lasts ${CLASS_PASSIVE_TUNING.potentCurses.turns === 1 ? "a turn" : `${CLASS_PASSIVE_TUNING.potentCurses.turns} turns`} longer, and anyone carrying one of your curses holds their breath against Drowning with disadvantage`,
+    blurb: `What your curses lay (the Curses, Red Sky at Morning, Man-o'-War's Sting and the Black Spot) lasts ${CLASS_PASSIVE_TUNING.potentCurses.turns === 1 ? "a turn" : `${CLASS_PASSIVE_TUNING.potentCurses.turns} turns`} longer, and anyone carrying something one of them laid holds their breath against Drowning with disadvantage`,
     curses: CLASS_PASSIVE_TUNING.potentCurses,
   },
 } satisfies Record<string, PassiveDef>;

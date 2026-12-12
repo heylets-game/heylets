@@ -557,8 +557,8 @@ export function push(ctx: Ctx, from: HexPos, target: Unit, by: string, stat?: St
   return went;
 }
 
-/** Hexes further `by` knocks or drives an enemy, for what they hold (PassiveDef `pushFurther`: Excessive Force). */
-const pushFurther = (by: Unit, target: Unit): number => (by.side === target.side ? 0 : passiveDefs(by.passives).reduce((n, d) => n + (d.pushFurther ?? 0), 0));
+/** Hexes further `by` knocks, drives or drags an enemy, for what they hold (PassiveDef `forceFurther`: Excessive Force). */
+const forceFurther = (by: Unit, target: Unit): number => (by.side === target.side ? 0 : passiveDefs(by.passives).reduce((n, d) => n + (d.forceFurther ?? 0), 0));
 
 /** Turns longer what `user`'s `ability` lays lasts, for what they hold (PassiveDef `curses`: Potent Curses). */
 export const cursesLonger = (user: Pick<Unit, "passives">, ability: string): number =>
@@ -571,7 +571,7 @@ const longerFor = (user: Unit, ability: string, list: Inflict[]): Inflict[] => {
 };
 
 /**
- * Knock `target` back up to `base` hexes (and what `by` holds adds: pushFurther), a hex at a time, straight away from `by` (from the hex of it nearest them, if it is
+ * Knock `target` back up to `base` hexes (and what `by` holds adds: forceFurther), a hex at a time, straight away from `by` (from the hex of it nearest them, if it is
  * a big one): it stops at the first that does not simply move it. Against a wall it is one knock, not one for every hex
  * still to go; over an edge it falls and that is the end of it. However far it goes, it is one forced movement (Force).
  * `toward`: a hex it is aimed at (a push `aimed`): it goes along the straight line from where it stands through that hex,
@@ -580,7 +580,7 @@ const longerFor = (user: Unit, ability: string, list: Inflict[]): Inflict[] => {
  * is harder (a push `knock`).
  */
 export function knockBack(ctx: Ctx, by: Unit, target: Unit, base: number, stat?: StatKey, opts: { toward?: HexPos; knock?: HardKnock } = {}): void {
-  const hexes = base + (base > 0 ? pushFurther(by, target) : 0);
+  const hexes = base + (base > 0 ? forceFurther(by, target) : 0);
   const f = force(ctx, target, by.id, { stat, ...(opts.knock ? { knock: opts.knock } : {}) });
   const toward = opts.toward;
   const line = toward ? lineThrough(target.pos, toward, hexes) : [];
@@ -608,7 +608,7 @@ function overwhelm(ctx: Ctx, unit: Unit, n: Numbers, target: Unit, opts: Extract
   const roll = attackRoll(ctx, unit, target, { label: n.label, bonus: HERO_ROLLS.toHit, melee: true, glances: opts.byLanding?.weak !== undefined });
   const landed = landing(roll);
   const driven = landed === "none" ? 0 : landed === "full" ? opts.hexes : (opts.byLanding?.[landed] ?? opts.hexes);
-  const hexes = driven + (driven > 0 ? pushFurther(unit, target) : 0);
+  const hexes = driven + (driven > 0 ? forceFurther(unit, target) : 0);
   if (hexes <= 0) {
     ctx.events.push({ t: "miss", actor: unit.id, target: target.id, what: n.blow.what });
     return false;
@@ -646,7 +646,8 @@ function pull(ctx: Ctx, unit: Unit, target: Unit, hexes: number, stat?: StatKey)
   const dir = directionToward(target.pos, unit.pos);
   // The whole drag is one forced movement (Force): one haul.
   const f = force(ctx, target, unit.id, { pulled: true, stat });
-  for (let i = 0; i < hexes && !target.down; i++) {
+  const far = hexes + (hexes > 0 ? forceFurther(unit, target) : 0);
+  for (let i = 0; i < far && !target.down; i++) {
     const dest = { q: target.pos.q + dir.q, r: target.pos.r + dir.r };
     if (sameHex(dest, unit.pos)) break;
     const was = target.pos;

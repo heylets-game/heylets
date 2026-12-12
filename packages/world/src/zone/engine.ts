@@ -283,6 +283,9 @@ export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
   else if ("turns" in what) {
     if (what.resist !== undefined && !unit.down && takesHold(ctx, unit, what.effect) && saveRoll(ctx, unit, what.resist, `Resist ${CONDITION_INFO[what.effect].name}`, { against: what.effect, by: by?.id }).ok) return;
     addCondition(ctx, unit, what.effect, what.turns, what.amount);
+    // Who laid it, for what reads that (Potent Curses: a Man-o'-War's Sting's Poisoned and Reeling).
+    const laid = by && unit.conditions.find((c) => c.kind === what.effect);
+    if (laid) laid.by = by.id;
   }
 }
 

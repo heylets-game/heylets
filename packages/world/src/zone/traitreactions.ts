@@ -96,7 +96,8 @@ function act(ctx: Ctx, unit: Unit, src: Source, deed: TraitDeed, them?: Unit): v
   switch (deed.kind) {
     case "uses": {
       const to = deed.to === "self" ? [unit] : deed.to === "them" ? (them ? [them] : []) : deed.to === "allies" ? alliesOf(ctx, unit) : foesOf(ctx, unit);
-      for (const u of to) if (!u.down && (!deed.seen || u === unit || seesFor(ctx.state, unit.side, ...meet(unit, u)))) addUses(ctx, u, deed.condition, 1, unit);
+      const eye = deed.seen === "them" ? them : deed.seen === "me" ? unit : undefined;
+      for (const u of to) if (!u.down && (!deed.seen || (eye && (u === eye || seesFor(ctx.state, u.side, ...meet(u, eye)))))) addUses(ctx, u, deed.condition, 1, unit);
       return;
     }
     case "damage": {

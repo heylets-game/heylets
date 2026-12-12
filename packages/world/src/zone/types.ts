@@ -85,7 +85,7 @@ export interface UnitCondition {
   joinedOwn?: string[];
   /** A shanty: how many have joined it since the Bard's turn last began (the extra each joining gives lasts that long). */
   surge?: number;
-  /** Taunted: the unit that taunted it. The Curse of Drowning, the Black Spot and the Curse of Restlessness: who laid it. Fettered: who holds them. Lured: who lured it. */
+  /** Taunted: the unit that taunted it. The Curse of Drowning, the Black Spot, the Curse of Restlessness, Red Sky and any timed effect an ability inflicts (engine.ts inflict): who laid it. Fettered: who holds them. Lured: who lured it. */
   by?: string;
   /**
    * Numbers its maker grew, read by what it does in place of its kind's own (kit.ts): Coral Armor's `defence` and

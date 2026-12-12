@@ -342,8 +342,8 @@ export interface PassiveDef {
    * `shield`, grown with the holder's stats: once a use of the ability (zone/engine.ts shieldHitter).
    */
   shieldsHitters?: { condition: Condition; shield: PassiveGrows };
-  /** Hexes further the holder knocks or drives an enemy, whatever does it (zone/combat.ts knockBack, overwhelm). */
-  pushFurther?: number;
+  /** Hexes further the holder knocks, drives or drags an enemy, whatever does it (zone/combat.ts knockBack, overwhelm, pull). */
+  forceFurther?: number;
   /** Each time the holder gains shield, every ally within `within` hexes gets `pct`% of what they gained, on top of their own (zone/engine.ts shareShield). */
   shieldShare?: { pct: number; within: number };
   /** Anyone of the holder's side (not a creature someone called) who fells an enemy heals this, grown with the holder's stats (zone/engine.ts felled). */
