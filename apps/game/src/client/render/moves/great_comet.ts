@@ -1,7 +1,7 @@
 // Great Comet (Sage): a glowing blue-white comet gathers at the Sage's hand, then streaks low down the whole line. Its
 // long tail of pale light and ice crystals streams behind it until it lies along every hex at once. Each hex it passes
-// flashes white as it freezes (water or no) and frost crackles over the ground, fading to the pale ice the rules leave
-// on water. Everyone in the line is struck together as the head reaches the far end; shards and snowflakes spray off.
+// flashes white as it passes; where there is water on the ground it freezes (frost crackles over the hex, fading to the
+// pale ice the rules leave), and the rest of the ground is left bare. Everyone in the line is struck together as the head reaches the far end; shards and snowflakes spray off.
 import * as THREE from "three";
 import { defineSounds } from "../../audio/moveSounds";
 import { defineMove } from "./types";
@@ -27,7 +27,7 @@ export const move = defineMove({
     const lift = hand.y - base.y;
     // The hexes in order of how far along the line they are, and the far end.
     const along = (p: THREE.Vector3) => (p.x - base.x) * ctx.facing.x + (p.z - base.z) * ctx.facing.z;
-    const hexes = ctx.area.map((p) => ({ p, d: along(p) })).sort((a, b) => a.d - b.d);
+    const hexes = ctx.area.map((p, i) => ({ p, d: along(p), wet: ctx.ground[i]?.surface === "water" })).sort((a, b) => a.d - b.d);
     const far = hexes.length ? hexes[hexes.length - 1]!.d + 0.4 : 5;
     const low = Math.min(lift, 0.7);
     const at = (d: number) => base.clone().addScaledVector(ctx.facing, d).add(new THREE.Vector3(0, low, 0));
@@ -65,7 +65,8 @@ export const move = defineMove({
       tailGeo.computeBoundingSphere();
     };
 
-    // Frost on every hex, flashing white as the comet reaches it, then settling to pale ice and fading.
+    // Frost on the hexes with water on them (the cold freezes water and nothing else: surfaces.ts chill); the rest the comet just passes over.
+    // Frost on each, flashing white as the comet reaches it, then settling to pale ice and fading.
     const tiles = hexes.map((h) => {
       const mat = new THREE.MeshBasicMaterial({ color: CORE, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       const m = new THREE.Mesh(hexShape, mat);
@@ -73,7 +74,7 @@ export const move = defineMove({
       m.position.copy(h.p).add(new THREE.Vector3(0, 0.06, 0));
       m.visible = false;
       ctx.add(m);
-      return { m, mat, d: h.d, born: -1, p: h.p };
+      return { m, mat, d: h.d, born: -1, p: h.p, wet: h.wet };
     });
 
     let trail: { stop(): void } | null = null;
@@ -101,13 +102,13 @@ export const move = defineMove({
         for (const tile of tiles) {
           if (tile.born < 0 && tile.d <= d) {
             tile.born = age;
-            tile.m.visible = true;
+            tile.m.visible = tile.wet;
             ctx.particles.emit({ shape: { kind: "hexes", centres: [tile.p], height: [0, 0.2] }, texture: "sparkle", burst: 9, speed: [0.4, 1.8], spread: Math.PI * 0.45, gravity: 1.8, drag: 0.8, lifetime: [0.4, 0.9], size: [0.2, 0.03], color: [CORE, ICE, CYAN] });
-            ctx.particles.emit({ shape: { kind: "hexes", centres: [tile.p], size: 1.1 }, texture: "ring", flat: true, burst: 2, lifetime: [0.7, 1], size: [0.4, 1.2], color: [CORE, ICE], opacity: [0.7, 0] });
+            if (tile.wet) ctx.particles.emit({ shape: { kind: "hexes", centres: [tile.p], size: 1.1 }, texture: "ring", flat: true, burst: 2, lifetime: [0.7, 1], size: [0.4, 1.2], color: [CORE, ICE], opacity: [0.7, 0] });
             // Shards and snowflakes thrown to either side.
             ctx.particles.emit({ shape: { kind: "point", at: tile.p.clone().add(new THREE.Vector3(0, 0.15, 0)) }, texture: "chip", burst: 3, direction: side, speed: [1.5, 3], spread: 0.5, gravity: 5, lifetime: [0.3, 0.6], size: [0.14, 0.05], color: [ICE, CYAN] });
             ctx.particles.emit({ shape: { kind: "point", at: tile.p.clone().add(new THREE.Vector3(0, 0.15, 0)) }, texture: "chip", burst: 3, direction: side.clone().negate(), speed: [1.5, 3], spread: 0.5, gravity: 5, lifetime: [0.3, 0.6], size: [0.14, 0.05], color: [ICE, CYAN] });
-            if (age - lastStep > 0.07) {
+            if (tile.wet && age - lastStep > 0.07) {
               lastStep = age;
               ctx.sound("frost", tile.p, { gainDb: -6 });
             }

@@ -8,7 +8,7 @@ import { SUMMONS, spanAt, type ZoneEvent } from "@heylets/world";
 import type { WorldAnchors } from "../render/fx/anchors";
 import type { MoveInput } from "../render/fx/movePlayer";
 import type { Strikes } from "../render/fx/strikes";
-import type { MoveOutcome, MoveShove, MoveSummon, MoveTarget } from "../render/moves/types";
+import type { MoveGround, MoveOutcome, MoveShove, MoveSummon, MoveTarget } from "../render/moves/types";
 import type { WorldRenderer } from "../render/WorldRenderer";
 
 /** How an ability fared against one unit. */
@@ -86,6 +86,12 @@ export function summonsFrom(events: readonly ZoneEvent[], i: number, by: string,
   return out;
 }
 
+/** What `groundAt` says of these hexes now, kept as it is (the picture moves on; the move plays on what it was when used); other hexes are asked live. */
+function frozenGround(groundAt: (hex: HexPos) => MoveGround, hexes: readonly HexPos[]): (hex: HexPos) => MoveGround {
+  const kept = new Map(hexes.map((h) => [`${h.q},${h.r}`, groundAt(h)] as const));
+  return (hex) => kept.get(`${hex.q},${hex.r}`) ?? groundAt(hex);
+}
+
 /** Everything `prepare` needs, from the units as they stood when the ability was used. */
 export function moveInputFor(o: {
   renderer: WorldRenderer;
@@ -103,6 +109,8 @@ export function moveInputFor(o: {
   summons?: readonly UseSummon[];
   /** How it forced each unit along, by unit id (see shovesFrom). */
   shoves?: ReadonlyMap<string, UseShove>;
+  /** The ground on a hex (its tile and what lies on it) now: read for every covered hex as the move is made, so later changes do not reach it. */
+  groundAt?: (hex: HexPos) => MoveGround;
   holds: (unitId: string, condition: string) => boolean;
   strikes?: Strikes;
 }): MoveInput {
@@ -170,6 +178,7 @@ export function moveInputFor(o: {
     covered: o.covered,
     summons,
     hexPoint: point,
+    ...(o.groundAt ? { groundAt: frozenGround(o.groundAt, [...o.covered, ...o.picked, ...(o.aimed ? [o.aimed] : [])]) } : {}),
     holds: o.holds,
     ...(o.strikes ? { strikes: o.strikes } : {}),
   };

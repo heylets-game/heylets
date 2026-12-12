@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { HexPos } from "@heylets/core";
 import { audio } from "../../audio/engine";
 import { hasCue } from "../moves";
-import type { MoveCaster, MoveCtx, MoveDef, MoveSummon, MoveTarget } from "../moves/types";
+import type { MoveCaster, MoveCtx, MoveDef, MoveGround, MoveSummon, MoveTarget } from "../moves/types";
 import type { SpellFx } from "../SpellFx";
 import type { WorldRenderer } from "../WorldRenderer";
 import type { ParticleFx } from "./particles";
@@ -24,6 +24,8 @@ export interface MoveInput {
   aimed: HexPos | null;
   picked: readonly HexPos[];
   covered: readonly HexPos[];
+  /** The ground on a hex (its tile and what lies on it) as the picture shows it. */
+  groundAt?(hex: HexPos): MoveGround;
   /** The creatures it called and where each landed (empty if none). */
   summons?: readonly MoveSummon[];
   /** The ground at the middle of a hex, lifted `lift` above it. */
@@ -154,6 +156,8 @@ export class MovePlayer {
     const radius = Math.max(1, ...area.map((p) => p.distanceTo(centre)));
     const toward = (aimedGround ?? centre).clone().sub(input.caster.ground).setY(0);
     const facing = toward.lengthSq() > 1e-6 ? toward.normalize() : new THREE.Vector3(0, 0, 1);
+    const bare: MoveGround = { biome: "", surface: null };
+    const groundAt = (hex: HexPos): MoveGround => input.groundAt?.(hex) ?? bare;
     return {
       id: input.id,
       name: input.name,
@@ -171,6 +175,8 @@ export class MovePlayer {
       area,
       areaCentre: centre,
       areaRadius: radius,
+      ground: input.covered.map(groundAt),
+      groundAt,
       summons: input.summons ?? [],
       summonArea: (input.summons ?? []).flatMap((s) => s.ground),
       facing,

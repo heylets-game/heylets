@@ -76,6 +76,14 @@ export interface MoveTarget {
   anchors(): WorldAnchors | null;
 }
 
+/** The ground on one hex as the picture showed it when the ability was used. */
+export interface MoveGround {
+  /** What the tile is made of (`plains`, `water`, `dock`, `sand`, `cave`...), "" if there is no tile. */
+  biome: string;
+  /** What lies on it (`water` for a wet puddle, `ice`, `fire`, `oil`, `poison`, `slime`, `web`), or null for bare ground. */
+  surface: string | null;
+}
+
 /** One creature the ability called into the fight, and every hex it stands on (a big one fills several). */
 export interface MoveSummon {
   /** The creature's unit id and its kind (`sea_monster`, `seagull`...). */
@@ -139,6 +147,10 @@ export interface MoveCtx {
   covered: readonly HexPos[];
   /** The ground at the middle of each covered hex, in the same order: what the particle shape `hexes` is given. */
   area: readonly THREE.Vector3[];
+  /** The ground of each covered hex, in the same order as `covered` and `area`: pick the hexes a thing happens on by it (frost only where there is water). */
+  ground: readonly MoveGround[];
+  /** The ground on any hex (the rest of the map as it stood). */
+  groundAt(hex: HexPos): MoveGround;
   /** The middle of everything covered (the aimed hex, if nothing is covered). */
   areaCentre: THREE.Vector3;
   /** How far the farthest covered hex is from `areaCentre`, in world units (about a hex wide at least). */
