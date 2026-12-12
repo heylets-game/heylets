@@ -84,13 +84,13 @@
 @keyframes hud-tab-news { 50% { color: #fff; } }
 /* NewsStar: a gold star a little over the tab's size, out past its bottom-right corner, only its own corner over the tab, so it reads at a glance. */
 .hud-news-star {
-  position: absolute; right: 0; bottom: 0; transform: translate(80%, 80%); z-index: 2; pointer-events: none;
+  position: absolute; right: 0; bottom: 0; transform: translate(65%, 65%); z-index: 2; pointer-events: none;
   display: grid; place-items: center; color: #ffd84a;
   filter: drop-shadow(0 0 1px #3b2408) drop-shadow(0 1px 0 #000) drop-shadow(0 0 4px rgba(255, 216, 74, 0.75));
   animation: hud-news-star 1.6s ease-in-out infinite;
 }
 .hud .hud-tab .hud-news-star .pixel-glyph, .hud .hud-news-star .pixel-glyph { width: max(20px, calc(var(--u) * 26)); height: auto; }
-@keyframes hud-news-star { 50% { color: #fff6c8; transform: translate(80%, 80%) scale(1.15); } }
+@keyframes hud-news-star { 50% { color: #fff6c8; transform: translate(65%, 65%) scale(1.15); } }
 @media (prefers-reduced-motion: reduce) { .hud .hud-tab.news, .hud-news-star { animation: none; } }
 .hud-tab .pixel-glyph { width: calc(var(--u) * 11); height: auto; }
 /* The emote wheel's button fills its tab, as the cog does. */
