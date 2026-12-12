@@ -54,3 +54,49 @@ export function flowSpirit(m: THREE.ShaderMaterial, t: number, opacity: number):
   m.uniforms.uT!.value = t;
   m.uniforms.uOpacity!.value = opacity;
 }
+
+export interface SolidSpiritOptions {
+  /** Shade of the body in shadow, in light, and of its sheen at the edges. */
+  shade?: string;
+  core?: string;
+  rim?: string;
+}
+
+/**
+ * An opaque cousin of the spirit-water look, for parts that must not show through themselves (hair, say): the same
+ * teal with soft shading and a pale sheen at the edges, drawn solid with depth written, so overlapping pieces never
+ * band. It fades in and out by dithering (`opacity` below 1 drops a screen-door pattern of pixels, with no
+ * transparency), so it is still solid at every moment. Uses the same `uT` and `uOpacity` as `flowSpirit` sets.
+ */
+export function solidSpiritMaterial(o: SolidSpiritOptions = {}): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uT: { value: 0 },
+      uOpacity: { value: 1 },
+      uShade: { value: new THREE.Color(o.shade ?? "#1f7f9f") },
+      uCore: { value: new THREE.Color(o.core ?? "#3aa9c9") },
+      uRim: { value: new THREE.Color(o.rim ?? "#d2f9ff") },
+    },
+    vertexShader: `varying vec3 vN;
+      void main(){ vN = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec3 vN;
+      uniform float uT; uniform float uOpacity; uniform vec3 uShade; uniform vec3 uCore; uniform vec3 uRim;
+      void main(){
+        if (uOpacity < 0.999) {
+          // 4x4 ordered dither: a pixel stays when its threshold is under the opacity.
+          vec2 f = mod(floor(gl_FragCoord.xy), 4.0);
+          float b = mod(f.x * 4.0 + f.y * 9.0 + floor(f.y * 0.5) * 3.0, 16.0);
+          if ((b + 0.5) / 16.0 > uOpacity) discard;
+        }
+        vec3 n = normalize(vN);
+        if (!gl_FrontFacing) n = -n;
+        float lit = clamp(dot(n, normalize(vec3(-0.35, 0.65, 0.7))) * 0.5 + 0.5, 0.0, 1.0);
+        float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.2);
+        float sheen = pow(clamp(dot(n, normalize(vec3(0.25, 0.8, 0.55))), 0.0, 1.0), 14.0);
+        vec3 c = mix(uShade, uCore, smoothstep(0.1, 0.9, lit));
+        c = mix(c, uRim, clamp(fres * 0.45 + sheen * 0.35, 0.0, 1.0));
+        gl_FragColor = vec4(c, 1.0); }`,
+  });
+}
