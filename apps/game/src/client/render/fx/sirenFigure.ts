@@ -1,9 +1,10 @@
 // A spirit sea-siren made of seawater, built entirely from lofts (fx/loft.ts) in spirit-water (fx/spiritWater.ts): a
-// shaped torso and shoulders under a shell-and-kelp bodice, a faceless head veiled in long flowing hair, two slender
+// shaped torso and shoulders under a shell-and-kelp bodice, a faceless head whose crown is made of the strands of her long flowing hair, two slender
 // arms with fingered hands (one beckoning), and a long tapering fish tail curling in an S to a fanned fin, with frills.
 // Local space: the waist is the origin, y up, she faces +z; the tail hangs to about y = -1.6, the crown is at about 0.95.
 // `update` poses it for a moment: `song` (0 to 1) is how much she is singing, `opacity` how much of her shows.
 import * as THREE from "three";
+import { Gore } from "./gore";
 import { Loft, profile, type LoftRadius } from "./loft";
 import { flowSpirit, solidSpiritMaterial, spiritWaterMaterial } from "./spiritWater";
 
@@ -29,7 +30,7 @@ export function buildSiren(): SirenFigure {
   const pearlM = spiritWaterMaterial({ core: "#b9f1f0", rim: "#ffffff", solid: -2, fadeY: -3, body: 0.7 });
   const finM = spiritWaterMaterial({ core: "#74d2e0", rim: "#f4ffff", solid: 0.4, fadeY: -1.9, body: 0.3 });
   const mats: THREE.ShaderMaterial[] = [water, hairM, kelpM, pearlM, finM];
-  const lofts: Loft[] = [];
+  const lofts: { dispose(): void }[] = [];
   const make = (rings: number, sides: number, m: THREE.Material) => {
     const l = new Loft(rings, sides, m);
     lofts.push(l);
@@ -64,31 +65,63 @@ export function buildSiren(): SirenFigure {
   const shells = [-1, 1].map((s) => ({ l: make(5, 4, pearlM), sp: V(5), s }));
   const kelp = [-0.1, 0.02, 0.11].map((x, i) => ({ l: make(6, 4, kelpM), sp: V(6), x, i }));
 
-  // Neck and head: a rounded loft with no face, wholly under a hair cap and wide locks that fall from the crown.
+  // Neck and head: a rounded loft with no face, wholly covered by hair. The hair has no cap: ten strands (gores, fx/gore.ts)
+  // each cover one wedge of the head like the segments of a peeled orange, all meeting at the crown, and below the nape
+  // each carries on as a lock that flares over the shoulders, back and chest.
   const head = make(9, 8, water);
   const headSpine = V(9);
   const HEAD_H = 0.33;
   const headR = profile([[0, 0.04], [0.16, 0.055], [0.3, 0.08], [0.5, 0.1], [0.7, 0.108], [0.86, 0.09], [0.95, 0.055], [1, 0.0]], 0.95);
-  // The cap of hair: the head again, a little fuller, so no bare scalp shows at the crown or the front.
-  const cap = make(9, 8, hairM);
-  const capSpine = V(9);
-  const CAP_H = 0.4;
-  // The locks start this far below the cap's apex, tucked inside its dome, and only come out from under it lower down.
-  const ROOT = 0.1;
-  const capR = profile([[0, 0.08], [0.2, 0.11], [0.45, 0.136], [0.7, 0.148], [0.85, 0.138], [0.93, 0.108], [0.98, 0.06], [1, 0.0]], 0.99);
-  // Six broad ribbons all rooted at the crown point, each as wide as its share of the head's girth (so neighbours overlap
-  // and the cap never shows between them), hugging the cap's outline and then flaring a little over the shoulders.
-  // Every second one sits a hair further out so overlapping edges layer instead of cutting through each other.
-  const hairOut = (d: number) => capR(Math.max(0, 1 - (d + ROOT) / CAP_H))[0] - 0.045 + 0.06 * smooth(d / 0.22) + 0.12 * smooth((d - 0.2) / 0.35);
-  const hair = Array.from({ length: 6 }, (_, i) => {
-    const a = (i / 6) * 2 * Math.PI + 0.5;
-    const len = 0.78 + ((i * 37) % 10) / 10 * 0.22;
-    // Wide and flat (side axis is tangent to the head); a narrow root, so no lock top can poke above the cap.
-    const r: LoftRadius = (k) => {
-      const w = hairOut(k * len) * 0.74 * (1 - 0.3 * smooth((k - 0.75) / 0.25)) * smooth(0.25 + k * 6) ;
-      return [Math.max(0.012, w), k >= 1 ? 0 : 0.03 + 0.012 * smooth(k * 3)];
-    };
-    return { l: make(9, 6, hairM), sp: V(9), a, len, i, r, ref: new THREE.Vector3(Math.sin(a), 0, Math.cos(a)) };
+  // The head as drawn is straight between its nine rings, so the hair's scalp follows that, with a rounded dome over the top.
+  const ringR = Array.from({ length: 9 }, (_, j) => headR(j / 8)[0]);
+  const ringAt = (k: number) => { const f = k * 8; const j = Math.min(7, Math.floor(f)); return ringR[j]! + (ringR[j + 1]! - ringR[j]!) * (f - j); };
+  const KM = 0.7; // the head's widest point
+  const RM = 0.108;
+  const SCALP_K = 0.3; // the last scalp row; the lock takes over below it, at the nape
+  const HAIR_H = 0.016; // the hair's thickness over the scalp
+  const N = 10;
+  const SPAN = (2 * Math.PI) / N;
+  const OVERLAP = 0.1;
+  // Scalp rows from the crown pole down: first the dome (polar angle 90 to 0 degrees from the pole), then to the nape.
+  const scalp = [90, 75, 60, 45, 30, 15, 0].map((deg) => ({ k: KM + (1 - KM) * Math.sin((deg * Math.PI) / 180), ell: RM * Math.cos((deg * Math.PI) / 180), lift: 0.01 * Math.sin((deg * Math.PI) / 180) }))
+    .concat([0.5, SCALP_K].map((k) => ({ k, ell: 0, lift: 0 })));
+  const LOCK_U = [0.2, 0.4, 0.55, 0.7, 0.85, 1];
+  const ROWS = scalp.length + LOCK_U.length;
+  interface StrandRow { r: number; y: number; kz: number; thick: number; wf: number; u: number; d: number }
+  const hair = Array.from({ length: N }, (_, i) => {
+    const mid = (i + 0.5) * SPAN; // strand i's centre; the boundary between strands 9 and 0 is at the front
+    const front = Math.max(0, Math.cos(mid)) ** 2;
+    const len = (0.85 - 0.43 * front) * (0.9 + 0.2 * ((i * 0.618) % 1));
+    const extra = (i & 1) * 0.004; // every second strand a hair further out so overlapping edges layer, not fight
+    const g = new Gore(ROWS, 6, hairM);
+    group.add(g.mesh);
+    lofts.push(g);
+    const rows: StrandRow[] = [];
+    for (const sc of scalp) {
+      const base = Math.max(ringAt(sc.k), sc.ell);
+      const ramp = Math.min(1, base / 0.03); // nothing is added right at the pole, so every strand ends in the one point
+      const h = HAIR_H * ramp;
+      rows.push({ r: base + h + extra * ramp, y: sc.k * HEAD_H + sc.lift, kz: sc.k, thick: Math.max(0, h - 0.003) + extra * ramp, wf: 1, u: 0, d: 0 });
+    }
+    const nape = rows[rows.length - 1]!;
+    for (const u of LOCK_U) {
+      const d = u * len;
+      const flare = 0.06 * smooth(d / 0.22) + 0.12 * (1 - 0.5 * front) * smooth((d - 0.2) / 0.35);
+      // Narrowing a little down the lock, and rounding off to a tip over its last fifth.
+      const tipE = u > 0.8 ? Math.sqrt(Math.max(0, 1 - ((u - 0.8) / 0.2) ** 2)) : 1;
+      rows.push({ r: nape.r + flare, y: nape.y - d, kz: SCALP_K, thick: 0.012 * tipE, wf: (1 - 0.22 * smooth(u)) * tipE, u, d });
+    }
+    const sideShift = Math.sign(Math.sin(mid)) * 0.05 * front; // front locks part to the sides
+    // Which way the skin faces at each row, from how the outline runs down the strand.
+    const nrm = rows.map((w, j) => {
+      const p = rows[Math.max(0, j - 1)]!;
+      const q = rows[Math.min(rows.length - 1, j + 1)]!;
+      const dr = q.r - p.r;
+      const dy = q.y - p.y;
+      const l = Math.hypot(dr, dy) || 1;
+      return j === 0 ? [0, 1] : [-dy / l, dr / l];
+    });
+    return { g, i, mid, rows, nrm, sideShift, len, ph: i * 1.3, tip: new THREE.Vector3() };
   });
   const hairTips = hair.map(() => new THREE.Vector3());
 
@@ -167,31 +200,40 @@ export function buildSiren(): SirenFigure {
     // Neck and head, tipped back a touch as she sings.
     const neck = torsoSpine[6]!;
     const tilt = 0.015 - song * 0.025;
+    const hx = neck.x;
+    const hy = neck.y - 0.05;
     for (let j = 0; j < 9; j++) {
       const k = j / 8;
-      headSpine[j]!.set(neck.x, neck.y - 0.05 + k * HEAD_H, neck.z + tilt * k * 3 + 0.015 * k);
-      capSpine[j]!.set(neck.x, neck.y - 0.04 + k * CAP_H, neck.z + tilt * k * 3 + 0.015 * k - 0.004);
+      headSpine[j]!.set(neck.x, hy + k * HEAD_H, neck.z + tilt * k * 3 + 0.015 * k);
     }
     head.update(headSpine, headR);
-    cap.update(capSpine, capR);
 
-    // Hair: wide locks from the crown that cover the head and fall over shoulders, back and chest, each swaying at its own beat.
-    const top = capSpine[8]!;
-    const top0 = top.y - ROOT;
+    // Hair: each strand is a wedge of the scalp (glued to the head, no sway) that carries on below the nape as a lock,
+    // swaying more the further down it goes, each at its own beat.
     for (const h of hair) {
-      const ca = Math.sin(h.a);
-      const co = Math.cos(h.a);
-      for (let j = 0; j < 9; j++) {
-        const u = j / 8;
-        const d = u * h.len;
-        // Roots stay joined at the crown: sway grows toward the tips.
-        const out = hairOut(d) + (h.i & 1) * 0.02 * smooth(d / 0.15);
-        const flow = Math.sin(t * 2.1 - u * 3.2 + h.i * 1.3) * 0.04 * u ** 1.5 + Math.sin(t * 0.9 + h.i) * 0.02 * u * u;
-        const sway = Math.cos(t * 1.7 - u * 2.5 + h.i) * 0.022 * u * u;
-        h.sp[j]!.set(top.x + ca * out * 1.05 + flow * co + sway * ca, top0 - d, top.z + co * out * (co > 0 ? 1.15 : 0.95) - 0.01 + flow * -ca * 0.5 + sway * co);
-      }
-      h.l.update(h.sp, h.r, h.ref);
-      hairTips[h.i]!.copy(h.sp[8]!);
+      const sa = Math.sin(h.mid);
+      const co = Math.cos(h.mid);
+      const half = SPAN / 2 + OVERLAP;
+      h.rows.forEach((w, j) => {
+        const row = h.g.rows[j]!;
+        const u = w.u;
+        const flow = Math.sin(t * 2.1 - u * 3.2 + h.ph) * 0.04 * u ** 1.5 + Math.sin(t * 0.9 + h.ph) * 0.02 * u * u;
+        const sway = Math.cos(t * 1.7 - u * 2.5 + h.ph) * 0.022 * u * u;
+        const shift = h.sideShift * smooth(w.d / 0.3);
+        row.x = hx + shift + flow * co + sway * sa;
+        row.y = hy + w.y;
+        row.z = neck.z + tilt * w.kz * 3 + 0.015 * w.kz - flow * sa * 0.5 + sway * co;
+        row.radius = w.r;
+        row.thick = w.thick;
+        row.a0 = h.mid - half * w.wf;
+        row.a1 = h.mid + half * w.wf;
+        row.zr = 0.95;
+        row.nr = h.nrm[j]![0]!;
+        row.ny = h.nrm[j]![1]!;
+      });
+      h.g.update();
+      const last = h.g.rows[ROWS - 1]!;
+      hairTips[h.i]!.set(last.x, last.y, last.z);
     }
 
     // Arms: the right one beckons toward whoever she sings to, the left one sweeps open with the song.
