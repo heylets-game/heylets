@@ -256,7 +256,8 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   squid: anchorsOf("column", { height: 16, head: P(0, 15.5, 0), core: P(0, 8, 0), bodyRadius: 3.4, ground: { rx: 6, rz: 6 }, spots: [P(0, 2, 3), P(-3, 3, 2), P(3, 3, 2), P(0, 6, 0), P(0, 9.5, 0), P(0, 13, 0)] }),
   kraken: anchorsOf("column", { height: 21.6, head: P(0, 21, -3), core: P(0, 10, 0), bodyRadius: 7, ground: { rx: 11, rz: 10 }, spots: [P(-6, 3, 2), P(6, 3, 2), P(0, 4, 5), P(-5, 8, -3), P(5, 8, -3), P(0, 12, -4), P(0, 17, -4), P(0, 20.5, -3.5)] }),
   kraken_arm: anchorsOf("column", { height: 24, head: P(0, 20, 6), core: P(0, 11, -1), bodyRadius: 3, ground: { rx: 3.5, rz: 3.5 }, spots: [P(0, 2, -2), P(0, 7, -2), P(0, 13, -1), P(0, 19, 1), P(0, 22.5, 5), P(0, 20.5, 8)] }),
-  water_elemental: anchorsOf("column", { height: 20, head: P(0, 20, 0), core: P(0, 9, 0), bodyRadius: 5, ground: { rx: 5, rz: 5 }, spots: [P(-4, 1.5, 0), P(4, 1.5, 0), P(0, 3, 4), P(0, 3, -4), P(0, 8, 0), P(-4, 12, 0), P(4, 12, 0), P(0, 17, 0)] }),
+  // Drawn half again its modelled size (figures.ts, waterElemental), so these are in the units it is drawn at: 24 to the crown.
+  water_elemental: anchorsOf("column", { height: 24, head: P(0, 24, 0.3), core: P(0, 12.5, 0), bodyRadius: 6, ground: { rx: 7, rz: 7 }, spots: [P(-6, 2, 0), P(6, 2, 0), P(0, 4, 6), P(0, 4, -6), P(0, 10, 0), P(-6, 15, 0), P(6, 15, 0), P(0, 21, 0)] }),
   shade: anchorsOf("column", { height: 18.5, head: P(0, 18.5, 0), core: P(0, 10, 0), bodyRadius: 4, afloat: 2, ground: { rx: 4.6, rz: 4.6 } }),
   haunt: anchorsOf("column", { height: 18.5, head: P(0, 18.5, 0), core: P(0, 10, 0), bodyRadius: 4, afloat: 2, ground: { rx: 4.6, rz: 4.6 } }),
   wraith: anchorsOf("column", { height: 18.5, head: P(0, 18.5, 0), core: P(0, 10, 0), bodyRadius: 4, afloat: 2, ground: { rx: 4.6, rz: 4.6 } }),

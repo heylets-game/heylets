@@ -12136,6 +12136,8 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
   const at = (a: number, r: number, y: number): Pt => [Math.sin(a) * r, y, Math.cos(a) * r];
   const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+  // It is modelled 16 units to the crown; drawn half again as big, it stands a head over a person (22).
+  const BIG = 1.5;
 
   // The whirl it stands in: three tiers, each turning its own way, with a curling crest of foam round the rim (trailing
   // the way it turns), and a ring of foam on the ground that breathes out and in.
@@ -12165,9 +12167,9 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
   const chestRings: Ring[] = [[-2.4, 2.8, 2.3], [-0.3, 3.5, 2.7], [1.5, 3.9, 2.8], [2.7, 3.1, 2.4], [3.5, 1.8, 1.6], [3.9, 1.4, 1.3]];
   const hips = part(top, 0, 2.2, 0);
   hips.loft(w.deep, hipRings, 8);
-  const waist = part(hips.joint, 0, 2, 0);
+  const waist = part(hips.joint, 0, 2.8, 0);
   waist.loft(w.mid, waistRings, 8);
-  const chest = part(waist.joint, 0, 2, 0);
+  const chest = part(waist.joint, 0, 2.8, 0);
   chest.loft(w.shallow, chestRings, 8);
   const column = [hips, waist, chest];
   // Foam bands, a circle a little inside the body's breadth, so the foam churns out of it and back; they turn.
@@ -12201,7 +12203,7 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
   head.ball(w.crest, 0.9, 0, 2.1, -1, 0, [0.7, 1.2, 1.5]);
   head.ball(w.crest, 0.6, 0, 2.7, 0.7, 0);
   for (const s of [-1, 1]) {
-    head.glowBox(w.glow, 1, 0.4, 0.35, s * 0.85, 0.35, 1.95, [0, 0, -s * 0.28]);
+    // Slanting down to the middle (inner ends low), so it glares rather than droops.
     head.ball(w.foam, 0.4, s * 2.2, -0.2, 0.2, 0, [0.6, 1.8, 1]);
   }
   head.ball(w.abyss, 0.55, 0, -0.75, 1.95, 0, [2, 0.7, 0.4]);
@@ -12231,7 +12233,7 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
   const arms = [arm(1), arm(-1)];
 
   // A jet it thrusts from its fists, and the ring of foam it throws out of its feet: unseen but at a spell or a blow.
-  const jet = part(top, 0, 6.6, 2.2);
+  const jet = part(top, 0, 8.2, 2.2);
   lengthwise(jet, w.crest, [[0, 0.7, 0.7], [3, 1.5, 1.5], [8, 2.3, 2.3], [13, 1.4, 1.4], [15, 0.2, 0.2]], 6);
   for (const z of [3, 7.5, 11]) jet.ball(w.foam, 0.7, 1.4, 0, z, 0);
   const surge = part(top, 0, 0.6, 0);
@@ -12323,7 +12325,7 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
         spin += 4 * clamp01(c / CAST.emit) * (c < CAST.emit + 0.3 ? 1 : 0.3);
         if (!thrown && c >= CAST.emit) {
           thrown = true;
-          throwSpray(spray, t, new THREE.Vector3(0, 6.6, 3.2), 0.4, 0.3, 16);
+          throwSpray(spray, t, new THREE.Vector3(0, 8.2, 3.2), 0.4, 0.3, 16);
         }
       } else if (act.kind === "hit") {
         // Knocked back, and rippling like jelly, spray thrown off it all round.
@@ -12331,7 +12333,7 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
         wobble = Math.sin(act.t * 42) * 0.11 * (1 - act.t / FLINCH.over);
         if (!thrown) {
           thrown = true;
-          throwSpray(spray, t, new THREE.Vector3(0, 6, 0), Math.PI, 1, 8);
+          throwSpray(spray, t, new THREE.Vector3(0, 7.6, 0), Math.PI, 1, 8);
         }
       }
     }
@@ -12372,7 +12374,7 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
 
     jet.joint.rotation.z = t * 12;
     jet.joint.scale.set(0.2 + jetK * 0.8, 0.2 + jetK * 0.8, 0.001 + jetK);
-    jet.joint.position.set(0, 6.6 + rise * 0.2, 2.2 + shove * 0.4);
+    jet.joint.position.set(0, 8.2 + rise * 0.2, 2.2 + shove * 0.4);
     // The ring of foam: out and thinning as the blow or the spell lands, then gone.
     const reach = surgeAge >= 0 && surgeAge < 0.5 ? clamp01(surgeAge / 0.45) : 1;
     const ringShown = surgeAge >= 0 && surgeAge < 0.5;
@@ -12388,8 +12390,8 @@ function waterElemental(top: THREE.Group, look?: Look): Rig {
     // The whole of it: bobbing as it breathes, squashed as it crashes down, stretched as it rears up, sunk when felled.
     const sink = Math.max(0.08, level);
     const wide = 1 + (1 - level) * 0.55;
-    top.scale.set(wide * (1 - rise * 0.03), sink * (1 + rise * 0.05), wide * (1 - rise * 0.03));
-    top.position.set(0, a.breath * 0.12 + moving * Math.abs(Math.sin(t * 5)) * 0.2, shove);
+    top.scale.set(BIG * wide * (1 - rise * 0.03), BIG * sink * (1 + rise * 0.05), BIG * wide * (1 - rise * 0.03));
+    top.position.set(0, BIG * (a.breath * 0.12 + moving * Math.abs(Math.sin(t * 5)) * 0.2), BIG * shove);
     top.rotation.set(0, 0, 0);
   };
   // It sinks and spreads in its own way (`animate`, level), never thrown about as a ragdoll.
