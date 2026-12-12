@@ -54,7 +54,9 @@ describe("Hollis's board", () => {
       if (b.sells[b.glut] <= Math.round(valueOf(b.glut) * 1.6)) glutDown++;
     }
     expect(wantedUp).toBeGreaterThan(150);
-    expect(glutDown).toBeGreaterThan(100);
+    // The glut discount (0.85) does not cover the top of the daily rate (up to 1.25), so the glut is cheap on about 70%
+    // of boards (~138 of these 200); 120 leaves room for the sample's swing.
+    expect(glutDown).toBeGreaterThan(120);
   });
 
   it("takes and sells only so much of a material a day", () => {
