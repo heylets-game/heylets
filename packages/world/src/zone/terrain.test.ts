@@ -1044,8 +1044,8 @@ describe("abilities that move someone", () => {
     // High ground as far as at(7, 6), and a drop of two beyond.
     const { state, foe } = versus("warden", "overwhelm", at(5, 6), at(6, 6), on(run(3, 7), { elev: 2 }));
     const over = seek(state, use("overwhelm", { target: foe }), wentOver);
-    expect(over.events).toContainEqual({ t: "shoved", id: "ann", target: foe, from: at(6, 6), to: at(7, 6) });
-    expect(over.events).toContainEqual({ t: "shoved", id: "ann", target: foe, from: at(7, 6), to: at(8, 6) });
+    // One slide, the edge save on the way; the fall ends it.
+    expect(got(over.events, "shoved")).toEqual([{ t: "shoved", id: "ann", target: foe, from: at(6, 6), to: at(8, 6), path: [at(7, 6), at(8, 6)] }]);
     expect(over.events).toContainEqual({ t: "fell", id: foe, levels: 2 });
     expect(unit(over.state, foe).pos).toEqual(at(8, 6));
     expect(has(over.state, foe, "prone")).toBe(true);
@@ -1064,7 +1064,7 @@ describe("abilities that move someone", () => {
   it("Overwhelm: driven into water, it is lost", () => {
     const { state, foe } = versus("warden", "overwhelm", at(5, 6), at(6, 6), on([at(8, 6)], { biome: "water" }));
     const sunk = seek(state, use("overwhelm", { target: foe }), wentOver);
-    expect(sunk.events).toContainEqual({ t: "sunk", id: foe, by: "ann", from: at(7, 6), into: at(8, 6), pit: "water" });
+    expect(sunk.events).toContainEqual({ t: "sunk", id: foe, by: "ann", from: at(7, 6), into: at(8, 6), pit: "water", along: { target: foe, at: 0 } });
     // The only enemy there was: the fight is won, and there is no body.
     expect(sunk.state.encounter).toBeNull();
     expect(sunk.state.units.some((u) => u.id === foe)).toBe(false);
@@ -1076,10 +1076,7 @@ describe("abilities that move someone", () => {
     const { state, foe } = versus("mage", "tidal_wave", at(3, 6), at(5, 6), on(run(1, 6), { elev: 2 }));
     const swept = (o: Outcome) => rolls(o.events, "Tidal Wave").some((r) => !r.ok);
     const over = seek(state, use("tidal_wave", { at: at(4, 6) }), (o) => swept(o) && wentOver(o));
-    expect(got(over.events, "shoved")).toEqual([
-      { t: "shoved", id: "ann", target: foe, from: at(5, 6), to: at(6, 6) },
-      { t: "shoved", id: "ann", target: foe, from: at(6, 6), to: at(7, 6) },
-    ]);
+    expect(got(over.events, "shoved")).toEqual([{ t: "shoved", id: "ann", target: foe, from: at(5, 6), to: at(7, 6), path: [at(6, 6), at(7, 6)] }]);
     expect(over.events).toContainEqual({ t: "fell", id: foe, levels: 2 });
     expect(unit(over.state, foe).pos).toEqual(at(7, 6));
     expect(has(over.state, foe, "prone")).toBe(true);
@@ -1099,11 +1096,11 @@ describe("abilities that move someone", () => {
     const shore = versus("mage", "tidal_wave", at(3, 6), at(5, 6), on([at(9, 6)], { biome: "water" }));
     const drowned = seek(shore.state, use("tidal_wave", { at: at(4, 6) }), (o) => swept(o) && wentOver(o));
     expect(drowned.events).toContainEqual({ t: "shoved", id: "ann", target: shore.foe, from: at(5, 6), to: at(8, 6), path: [at(6, 6), at(7, 6), at(8, 6)] });
-    expect(drowned.events).toContainEqual({ t: "sunk", id: shore.foe, by: "ann", from: at(8, 6), into: at(9, 6), pit: "water" });
+    expect(drowned.events).toContainEqual({ t: "sunk", id: shore.foe, by: "ann", from: at(8, 6), into: at(9, 6), pit: "water", along: { target: shore.foe, at: 2 } });
     // No ground at all two hexes on: the land ends in the middle of the line.
     const brink = versus("mage", "tidal_wave", at(3, 6), at(5, 6), () => {}, [at(7, 6), at(8, 6)]);
     const gone = seek(brink.state, use("tidal_wave", { at: at(4, 6) }), (o) => swept(o) && wentOver(o));
-    expect(gone.events).toContainEqual({ t: "sunk", id: brink.foe, by: "ann", from: at(6, 6), into: at(7, 6), pit: "void" });
+    expect(gone.events).toContainEqual({ t: "sunk", id: brink.foe, by: "ann", from: at(6, 6), into: at(7, 6), pit: "void", along: { target: brink.foe, at: 0 } });
     // The water the wave leaves lies on the land only.
     expect(Object.keys(gone.state.surfaces).sort()).toEqual([at(4, 6), at(5, 6), at(6, 6)].map(posKey).sort());
   });
@@ -1113,11 +1110,8 @@ describe("abilities that move someone", () => {
     const high = versus("warden", "throw_pike", at(5, 6), at(8, 6), on(run(7, 9), { elev: 2 }));
     const hit = (o: Outcome) => o.events.some((e) => e.t === "roll" && e.roll.kind === "attack" && e.roll.ok);
     const fell = seek(high.state, use("throw_pike", { target: high.foe }), (o) => hit(o) && wentOver(o));
-    expect(got(fell.events, "shoved")).toEqual([
-      // Its edge save comes between the two hexes, so the haul is told either side of it.
-      { t: "shoved", id: "ann", target: high.foe, from: at(8, 6), to: at(7, 6), pulled: true },
-      { t: "shoved", id: "ann", target: high.foe, from: at(7, 6), to: at(6, 6), pulled: true },
-    ]);
+    // One haul: its edge save comes on the way, at the first hex, and does not break the slide.
+    expect(got(fell.events, "shoved")).toEqual([{ t: "shoved", id: "ann", target: high.foe, from: at(8, 6), to: at(6, 6), path: [at(7, 6), at(6, 6)], pulled: true }]);
     expect(fell.events).toContainEqual({ t: "fell", id: high.foe, levels: 2 });
     expect(unit(fell.state, high.foe).pos).toEqual(at(6, 6));
     expect(has(fell.state, high.foe, "prone")).toBe(true);
@@ -1126,7 +1120,7 @@ describe("abilities that move someone", () => {
     // A pool between them.
     const pool = versus("warden", "throw_pike", at(5, 6), at(8, 6), on([at(6, 6)], { biome: "water" }));
     const sunk = seek(pool.state, use("throw_pike", { target: pool.foe }), (o) => hit(o) && wentOver(o));
-    expect(sunk.events).toContainEqual({ t: "sunk", id: pool.foe, by: "ann", from: at(7, 6), into: at(6, 6), pit: "water" });
+    expect(sunk.events).toContainEqual({ t: "sunk", id: pool.foe, by: "ann", from: at(7, 6), into: at(6, 6), pit: "water", along: { target: pool.foe, at: 0 } });
   });
 });
 
