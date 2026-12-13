@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { type Outfit } from "@heylets/world";
 import type { Look } from "../looks";
 import { anchorsForKind } from "../fx/anchors";
-import { bear, wolf } from "./beasts";
+import { bear, wolf, wolverine } from "./beasts";
 import { dummy } from "./dummy";
 import { bat, seagull } from "./flyers";
 import { ghost } from "./ghost";
@@ -33,6 +33,8 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
       return wolf(top, "#4a4f5c", "#2c3039", "#ff4d4d", undefined, true);
     case "bear":
       return bear(top);
+    case "giant_wolverine":
+      return wolverine(top);
     case "great_bear":
       return bear(top, "#4a3426", "#2a1d15", "#8a7a6a", "#ff4d4d", "#3b291d");
     case "dummy":
@@ -98,4 +100,4 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
 /** What is slung too low to show much from the side: in a portrait it is tipped toward the viewer, to show its back. */
 export const SEEN_FROM_ABOVE = new Set(["spider", "broodmother", "spiderling"]);
 /** The animals that stand side-on in a portrait, as they did in their sprites. */
-export const FOUR_LEGGED = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);
+export const FOUR_LEGGED = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "giant_wolverine", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);

@@ -19,7 +19,13 @@ export const OMEN_BONUS = 1;
 /** The share of every heal a Festering unit does not get: abilities, potions, regeneration, drains, all of it (zone/engine.ts festered). */
 export const FESTERING_HEAL_PCT = 50;
 
-export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering";
+/**
+ * What each stack of Deep Cuts adds to every blow its maker lands on the bearer, at the maker's tier 1 (it grows with their
+ * tier as enemy damage does: zone/engine.ts PILING_EACH). The stacks last the whole fight (engine.ts UNTIMED).
+ */
+export const DEEP_CUTS_DAMAGE = 2;
+
+export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering" | "deep_cuts";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
   bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
@@ -40,6 +46,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   blinded: { name: "Blinded", blurb: "Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (never under 1).", color: "#fde68a" },
   poisoned: { name: "Poisoned", blurb: "Its attacks are rolled with disadvantage.", color: "#a3e635" },
   festering: { name: "Festering", blurb: `A wound that will not close: it gets ${FESTERING_HEAL_PCT}% less healing, from every source.`, color: "#7a8f2a" },
+  deep_cuts: { name: "Deep Cuts", blurb: `Opened up by claws: every blow from whoever cut it hurts more for each stack of this it bears (${DEEP_CUTS_DAMAGE} a stack at tier 1, more at higher tiers). It lasts as long as the fight does.`, color: "#c2403a" },
 };
 
 /** Sundered targets have this much less Defence. */
@@ -697,6 +704,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
   scarred_wolf: {
     kind: "scarred_wolf", name: "Scarred Wolf", hp: 20, defence: 11, move: 3, save: 0, init: 2, xp: 11,
     abilities: ["wolf_bite", "festering_bite"],
+  },
+  // A huge beast of the hills, a Cave Bear's size: its Crushing Maul slows, its Deep Cuts open a wound that makes every blow of
+  // its after hurt more, and its Barrel Through flattens a band three hexes wide. Stats as the Cave Bear's.
+  giant_wolverine: {
+    kind: "giant_wolverine", name: "Giant Wolverine", hp: 46, defence: 10, move: 2, save: 2, init: -1, xp: 20,
+    abilities: ["maul", "deep_cuts", "barrel_through"],
   },
   // A cultist who fights with a knife, and bleeds itself to hurt all beside it (its Blood Rite: spec.ts `selfHarm`).
   fanatic: {
