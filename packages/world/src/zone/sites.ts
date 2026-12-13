@@ -46,8 +46,8 @@ export const FACTIONS = {
   frost: { front: ["frost_wolf"], shot: ["wraith"], heavy: ["snow_bear"] },
   frostdead: { front: ["skeleton", "shade"], shot: ["wraith"], heavy: [] },
   fen: { front: ["spider", "slime"], shot: ["witch"], heavy: ["troll"] },
-  ash: { front: ["ember_hound"], shot: ["cultist"], heavy: ["ogre", "brute"] },
-  giants: { front: ["bandit"], shot: ["archer"], heavy: ["ogre", "troll"] },
+  ash: { front: ["ember_hound"], shot: ["cultist", "acolyte"], heavy: ["ogre", "brute"] },
+  giants: { front: ["bandit", "cutthroat"], shot: ["archer", "gunner"], heavy: ["ogre", "troll"] },
   deep: { front: ["spider", "slime"], shot: ["shade"], heavy: ["troll", "bear"] },
 } satisfies Record<string, Faction>;
 
