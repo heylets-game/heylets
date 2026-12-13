@@ -181,9 +181,9 @@ Summary: New faces have come ashore in every band, from Cutthroats and Dark Knig
 - Enemies: Scarred Wolves join the packs, their bite leaving a wound that halves the healing you get for two turns
 - Enemies: Giant Wolverines join the packs, with cuts that make every bite after them hurt more and a charge through a wide band
 - Enemies: Huntsman Spiders join the nests, their bite leaving Venom that eats at you each turn and a Skitter that slips between heroes untouched
-- Enemies: Spitting Spiders join the nests, spitting Venom from afar and springing back out of reach on a trail of web
+- Enemies: Spitting Spiders join the nests and caverns, spitting Venom from afar and springing back out of reach on a trail of web
 - Enemies: Giant Tarantulas join the nests, flicking blinding hairs and dragging heroes away from their friends
-- Enemies: Orbweavers join the nests, raining magic bolts, venom bombs and a slowing lance of light from afar
+- Enemies: Orbweavers join the nests and caverns, raining magic bolts, venom bombs and a slowing lance of light from afar
 - Enemies: Hags join the covens and the fens, cursing heroes' defence from afar and marking them so her allies strike with advantage
 - Enemies: Shamblers rise from the fens, slamming heroes off their feet, walling them in with vines and lashing anyone who comes close
 - Enemies: the Giant Spider's Web Spit leaves web on the ground, not slime
