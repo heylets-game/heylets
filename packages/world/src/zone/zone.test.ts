@@ -1377,6 +1377,7 @@ describe("the enemy's turn", () => {
       cutthroat: 2, gunner: 2, acolyte: 2, fanatic: 2, dark_knight: 2,
       wolf: 3, frost_wolf: 3, ember_hound: 3, spider: 3, spiderling: 3, shade: 3, bat: 3, sea_imp: 3,
       pack_leader: 3, great_bear: 2, guardian: 2, haunt: 2, broodmother: 2, scarred_wolf: 3, giant_wolverine: 2,
+      huntsman_spider: 3, spitting_spider: 3, giant_tarantula: 2,
     };
     // A new enemy needs a line in the table above: say which are missing (or gone) rather than diffing two lists.
     const missing = Object.keys(ENEMIES).filter((k) => !(k in strides));
