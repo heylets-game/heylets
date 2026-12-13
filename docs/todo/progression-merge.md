@@ -66,10 +66,6 @@ used locally as a before-and-after check for these, if the owner agrees (see [co
 
 - Split `client/render/figures.ts` (14.2k lines) by creature and by part.
 - Pull the fight-event handling and aiming out of `client/ZoneView.tsx` (4.7k lines) into their own modules.
-- Make conditions data: `zone/engine.ts` hard-codes what each condition does and is resisted by (`kind === "slowed"`,
-  wet puts out burning, `traitOf(unit, "fireproof")`…) and names 13 passives by id (`holds(by, "close_harmony")`).
-  A table of condition definitions (what each blocks, clears, is resisted by) and passive hooks would replace most
-  of it, as AGENTS.md asks.
 - Redraw the lines between `zone/combat.ts`, `zone/kit.ts` and `zone/engine.ts` now that the engine merge is done.
 - Move `FightRow` out of `server/metricsRow` into `@heylets/world`, so the metrics page does not import from the server.
 - Split `zone/zone.test.ts` (7.1k lines) by class and by system.

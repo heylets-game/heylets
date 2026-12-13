@@ -42,7 +42,7 @@ import { behaviourOf, maxReach, type Look } from "./behaviours";
 import { BELL_AP, goesForBell, liveBell, ringBell, somethingToRouse } from "./bell";
 import { apForMove, buyStride, checkCommon, doCommon, enemyAct, leavesReach, moveLeft, walk, walkAp } from "./combat";
 import { effectOf } from "./spec";
-import { has, removeCondition, turnLost, unseen, type Ctx } from "./engine";
+import { blocked, has, removeCondition, unseen, type Ctx } from "./engine";
 import { HEX_DIRS, big, blast, close, elevOf, flies, gap, gapTo, heldAgainst, inFight, mayAim, pathIn, sameHex, span, stepCost, tolledReach, unitById, zoneReach, type Reached, type Toll } from "./geometry";
 import { enemyOpensDoor, shutDoorAt, withDoorsOpen } from "./doors";
 import { ENEMY_ABILITIES } from "./enemyabilities";
@@ -256,7 +256,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
       if (!budget.disengaged) {
         let from = enemy.pos;
         for (const step of path) {
-          for (const h of t.heroes) if (leavesFor(h, from, step) && !state.encounter?.reacted.includes(h.id) && !turnLost(h) && !has(h, "prone")) drawn.add(h.id);
+          for (const h of t.heroes) if (leavesFor(h, from, step) && !state.encounter?.reacted.includes(h.id) && !blocked(h, "reacting")) drawn.add(h.id);
           from = step;
         }
         score -= mind.caution * 3 * drawn.size;
@@ -434,7 +434,7 @@ function play(ctx: Ctx, enemy: Unit, budget: Budget, rang: { done: boolean }): v
       t.goaded = taunter(enemy, t.heroes);
       return t.heroes;
     },
-    out: () => enemy.down || has(enemy, "prone"),
+    out: () => enemy.down || blocked(enemy, "acting"),
     choose,
     approach,
     toward,
@@ -453,7 +453,7 @@ const bellStep: TurnStep = {
   id: "bell",
   run(t) {
     const { ctx, state, enemy, budget } = t;
-    if (has(enemy, "prone") || !goesForBell(state, enemy)) return "on";
+    if (blocked(enemy, "acting") || !goesForBell(state, enemy)) return "on";
     // Taunted since it was sent, it has no mind for the bell: another is sent at the next round. And with every band
     // already in the fight (or gone), there is nobody left for it to rouse: it forgets the bell and fights.
     if (t.goaded || !somethingToRouse(state)) {
@@ -602,7 +602,7 @@ function restlessWalk(ctx: Ctx, unit: Unit, budget: Budget): boolean {
   const side = ctx.rng.next() < 0.5 ? 1 : -1;
   const turns = [0, side, -side, 2 * side, -2 * side, 3];
   // (However cheap the ground, never more steps than this: a guard, not a rule.)
-  for (let steps = 0; steps < 32 && budget.move > 0 && !unit.down && !has(unit, "prone"); steps++) {
+  for (let steps = 0; steps < 32 && budget.move > 0 && !unit.down && !blocked(unit, "moving"); steps++) {
     const reach = zoneReach(ctx.state, unit, budget.move);
     let next: HexPos | undefined;
     for (const turn of turns) {

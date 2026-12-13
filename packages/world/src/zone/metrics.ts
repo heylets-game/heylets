@@ -189,6 +189,27 @@ export interface UnitTally {
   abilities: Record<string, AbilityTally>;
 }
 
+/** One fight as it is read back, with the columns the server keeps beside its record: shared by the Worker, the command line and the metrics page. */
+export interface FightRow {
+  id: string;
+  recordedAt: number;
+  commit: string;
+  branch: string | null;
+  dirty: boolean;
+  build: string;
+  environment: string;
+  zone: string;
+  crewId: string | null;
+  outcome: string;
+  rounds: number;
+  level: number;
+  heroes: number;
+  enemies: number;
+  flags: string[];
+  version: number;
+  record: FightRecord;
+}
+
 /** One fight, from its start to its end: what the server keeps. */
 export interface FightRecord {
   v: number;
