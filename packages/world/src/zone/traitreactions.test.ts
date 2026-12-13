@@ -7,7 +7,8 @@ import { at, flatBoard, inAFight, standEnemy, standHero } from "../test/zoneBoar
 import { comesAt, traitStrength, type GearTrait, type Traits } from "../gear/traits";
 import { rollTrait } from "../gear/roll";
 import { makeRng } from "../rng";
-import { attackRoll, damage, heal, saveRoll, tick, usesLeft, type Ctx } from "./engine";
+import { attackRoll, damage, heal, saveRoll, tick, type Ctx } from "./engine";
+import { usesLeft } from "./unitstate";
 import { THROW_RANGE, commonCostFor, throwReach } from "./kit";
 import { enemyStrikes } from "./enemystats";
 import { enemyAct } from "./combat";

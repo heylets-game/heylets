@@ -33,7 +33,9 @@ import { abilityArea, checkAbility, checkCommon, checkDrink, checkLight, checkTh
 import { checkStrike } from "./strikes";
 import { tallyStep } from "./metrics";
 import { ruleOf } from "./conditions";
-import { LOSES_TURN, strideAfter, windFrees, turnLost, UNTIMED_KEEPS, addCondition, advantageOf, bonusMods, countDown, syncAuras, damage, has, leaveFight, heal, momentOf, regenOf, regenerate, regrow, removeCondition, tick, tickStacks, unseen, untilOver, usesLeft, type Ctx } from "./engine";
+import { LOSES_TURN } from "./conditions";
+import { strideAfter, windFrees, turnLost, UNTIMED_KEEPS, advantageOf, bonusMods, countDown, syncAuras, has, leaveFight, momentOf, regenOf, removeCondition, unseen, untilOver, usesLeft } from "./unitstate";
+import { addCondition, damage, heal, regenerate, regrow, tick, tickStacks, type Ctx } from "./engine";
 import { react } from "./traitreactions";
 import { GEAR_TRAITS, TRAITS } from "../gear/traits";
 import { ALERT_RANGE, freeHexNear, generateZone, groupKinds, zoneOptions } from "./gen";

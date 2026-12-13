@@ -3,7 +3,7 @@ import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../te
 import { hexDistance, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { attackContext, has } from "./engine";
+import { attackContext, has } from "./unitstate";
 import { RALLY_WORTH, behaviourOf } from "./behaviours";
 import { abilityStrikes } from "./enemystats";
 import { mindOf } from "./kit";

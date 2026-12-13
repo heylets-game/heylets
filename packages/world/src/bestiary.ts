@@ -13,7 +13,7 @@ import { enemyTraits } from "./enemytraits";
 import { leavesOn } from "./zone/abilityscale";
 import { ENEMY_ABILITIES, type EnemyAbilityDef } from "./zone/enemyabilities";
 import { effectOf } from "./zone/spec";
-import { UNTIMED } from "./zone/engine";
+import { UNTIMED } from "./zone/conditions";
 import type { Spread } from "./zone/geometry";
 import { CONDITION_INFO } from "./zone/conditiontext";
 import { abilityStrikes, enemyDefence, enemyHp, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/enemystats";

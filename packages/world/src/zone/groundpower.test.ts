@@ -12,7 +12,8 @@ import { createZone } from "./zone";
 import { DEFAULT_ZONE_OPTIONS } from "./gen";
 import { EFFECT_TICK } from "../content";
 import { enemyTick, hpScale } from "./enemystats";
-import { burnOf, type Ctx } from "./engine";
+import { burnOf } from "./unitstate";
+import { type Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // Ground can be grown by whoever lays it (GroundSurface `power`): more damage, more of what it leaves, a harder save.

@@ -9,7 +9,8 @@
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { tileAt } from "../map";
 import { cratesOn, hurtCrate } from "./crates";
-import { addCondition, addStacks, has, inPlay, saveRoll, tick, type Ctx } from "./engine";
+import { addCondition, addStacks, inPlay, saveRoll, tick, type Ctx } from "./engine";
+import { has } from "./unitstate";
 import { rangeFor, rollRange } from "./rules";
 import { flies, hovers, inFight, traitOf, solid, span } from "./geometry";
 import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit, ZoneState } from "./types";

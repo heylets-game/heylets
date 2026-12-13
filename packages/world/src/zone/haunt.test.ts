@@ -9,7 +9,8 @@ import { behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
 import { DEFAULT_MIND } from "./kit";
 import { enemyStrikes } from "./enemystats";
-import { dreadOver, saveRoll, type Ctx } from "./engine";
+import { dreadOver } from "./unitstate";
+import { saveRoll, type Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // A Haunt: an icy hand reaching out over a cone, a spear of ice down a line, a chain that holds a hero to a spot, and

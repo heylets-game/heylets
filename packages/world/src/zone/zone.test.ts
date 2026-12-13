@@ -8,7 +8,8 @@ import { ABILITIES, EFFECT_TICK, ENEMIES, HERO_CLASSES, SUNDERED_DEFENCE, REELIN
 import { CLIMES, type Tile } from "../map";
 import { makeRng } from "../rng";
 import { FALL_DAMAGE, FIGHTS_ONLY, abilityArea, forceDamage, abilityChecks, checkAbility, checkCommon, courseFor, crateBlow, enemyAct, moveLeft, walk, walkAp, wayBetween } from "./combat";
-import { addCondition, addShield, addStacks, attackContext, syncAuras, burnOf, damage, defenceOf, inflict, saveBonus, saveDcOf, saveRoll, shieldOf, shieldUnit, type Ctx } from "./engine";
+import { addCondition, addShield, addStacks, damage, inflict, saveRoll, shieldUnit, type Ctx } from "./engine";
+import { attackContext, syncAuras, burnOf, defenceOf, saveBonus, saveDcOf, shieldOf } from "./unitstate";
 import { damageShares, heroNumbers } from "./numbers";
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import type { Rng } from "../rng";

@@ -11,7 +11,8 @@
 // The start and end of a turn call in here from zone.ts; the abilities that
 // lay the curses are in combat.ts.
 
-import { addCondition, has, inWater, removeCondition, saveRoll, tick, type Ctx } from "./engine";
+import { addCondition, saveRoll, tick, type Ctx } from "./engine";
+import { has, inWater, removeCondition } from "./unitstate";
 import { flies } from "./geometry";
 import { passiveDefs } from "../classpassives";
 import { ACTION_AP, DROWNING, breathDc, drowningDamage } from "./kit";

@@ -16,7 +16,7 @@ import { type Extras, type GearExtra } from "./gear/extras";
 import { STAT_LABEL } from "./progression";
 import { damageRange, grownRange, grower, growsFinely, growthParts, grownTactic, healAmount, hitLeaves, numberIn, rangeHeldParts, roundTactic, saveLeaves, saveOrFor, scalesOf, sourceOf, tacticBase, tacticFor, targetEffectFor, type AbilityScale, type NumberPart, type ScaledNumber, type TacticNumber } from "./zone/abilityscale";
 import { abilityChecks, damageRoll, healRoll } from "./zone/combat";
-import { bonusMods } from "./zone/engine";
+import { bonusMods } from "./zone/unitstate";
 import { AP_MAX, AURA_GIVES, AURAS, CHAIN_HOP, RAIN_HEXES, RESTLESS, SHANTY, STONE_WALL, SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, tacticOf, weatherRule, type Tactic } from "./zone/kit";
 import { CONDITION_INFO } from "./zone/conditiontext";
 import { effectOf, type Effect } from "./zone/spec";

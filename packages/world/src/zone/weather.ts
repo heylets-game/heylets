@@ -16,7 +16,8 @@
 // but as its maker's next turn begins it heaves once, hard, under everyone on it, and is gone (quakeAtTurn).
 
 import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
-import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, saveDcOf, type Ctx } from "./engine";
+import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, type Ctx } from "./engine";
+import { saveDcOf } from "./unitstate";
 import { HEX_DIRS, blockerAt, covers, directionToward, flies, gapTo, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
 import { RAIN_HEXES, STONE_WALL, WEATHER, weatherRule } from "./kit";
 import { grownRange, leavesOn } from "./abilityscale";

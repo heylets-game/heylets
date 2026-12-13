@@ -6,7 +6,8 @@ import { at, flatBoard, inAFight, must, standEnemy, standHero, unit } from "../t
 import { CLASS_PASSIVE_TUNING } from "../classpassives";
 import { shoveOf } from "./kit";
 import { makeRng } from "../rng";
-import { addStacks, attackContext, attackRoll, auraSaves, damage, defenceOf, grownBy, regrow, saveRoll, turnLost, type Ctx } from "./engine";
+import { addStacks, attackRoll, damage, regrow, saveRoll, type Ctx } from "./engine";
+import { attackContext, auraSaves, defenceOf, grownBy, turnLost } from "./unitstate";
 import { grown, tacticFor } from "./abilityscale";
 import { EFFECT_TICK, FROZEN_MORE_PCT } from "../content";
 import { damageShares } from "./numbers";

@@ -7,7 +7,7 @@ import { SHIPS_GUNS, WEAPON_GEAR, weaponProfile } from "./weapons";
 import { handsClash, traitLines, traitsOf, typeBonusOf, typeBonusSummary } from "./wear";
 import { itemOfRef, starterGarb, starterWeapon } from "./make";
 import { rarityIndex, groupRarities } from "./rarity";
-import { heldCut } from "../zone/engine";
+import { heldCut } from "../zone/unitstate";
 import { abilityChecks } from "../zone/combat";
 import { tacticOf } from "../zone/kit";
 import { RENAMED_IDS } from "../oldids";

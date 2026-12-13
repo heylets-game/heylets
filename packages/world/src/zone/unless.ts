@@ -2,7 +2,7 @@
 // hero's or an enemy's, can carry one (a troll's drain does nothing while it burns).
 
 import { gap, inFight } from "./geometry";
-import { has, inWater } from "./engine";
+import { has, inWater } from "./unitstate";
 import type { Condition, Unit, ZoneState } from "./types";
 
 /** One thing that stops an effect while it holds of the unit the effect is for. */

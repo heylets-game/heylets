@@ -8,7 +8,8 @@ import { EFFECT_TICK, isStacking, type AbilityDef, type Inflict } from "../conte
 import type { StatKey } from "@heylets/core";
 import { damageRange, firstSaveAgainst, healAmount, healRangeFor, grown, hitLeaves, leavesOn, saveLeaves, savesAgainst, scalesOf, type AbilityScale } from "./abilityscale";
 import { GROUND } from "./surfaces";
-import { saveDcOf, spursOn, type Blow, type Ctx } from "./engine";
+import { saveDcOf, spursOn, type Blow } from "./unitstate";
+import { type Ctx } from "./engine";
 import { CONDITION_INFO } from "./conditiontext";
 import { DAMAGE_PCT_CONDITIONS, RALLY, type Tactic } from "./kit";
 import { strikeDc, type EnemyStrike } from "./enemystats";
