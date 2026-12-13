@@ -4,8 +4,7 @@
 // Every column is a line in UNIT_COLUMNS or ABILITY_COLUMNS: what it adds up, and how its figure is made from the
 // sums. A new figure is a new line there; the page, the sort and the CSV take it from that.
 
-import type { AbilityTally, FightRecord, UnitTally } from "@heylets/world";
-import type { FightRow } from "../../server/metricsRow";
+import type { AbilityTally, FightRecord, FightRow, UnitTally } from "@heylets/world";
 
 /** A unit's rank as a number: a hero's level, an enemy's tier (in records before version 2 an enemy's `level` was its tier). */
 export const rankOf = (u: Pick<UnitTally, "side" | "level" | "tier">): number => (u.side === "enemy" ? (u.tier ?? u.level) : u.level);

@@ -14,7 +14,8 @@ import {
   ABILITY_COLUMNS, DEFAULT_FILTERS, GROUP_COLUMNS, OUTCOMES, abilitiesCsv, groupAbilities, groupUnits, keep, seenOf, tableCsv, unitsCsv,
   type AbilityRow, type Filters, type Group, type Grouping,
 } from "../src/client/metrics/aggregate.ts";
-import { fightFromRow, type FightRow, type FightRowSql } from "../src/server/metricsRow.ts";
+import type { FightRow } from "@heylets/world";
+import { fightFromRow, type FightRowSql } from "../src/server/metricsRow.ts";
 
 const GAME = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
