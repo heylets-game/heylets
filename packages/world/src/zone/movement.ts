@@ -500,7 +500,8 @@ function pullStep(state: ZoneState, target: Unit, to: HexPos): HexPos | null {
   if (now <= 1) return null;
   const straight = directionToward(target.pos, to);
   const nearer = SIX_WAYS.map((d) => ({ q: target.pos.q + d.q, r: target.pos.r + d.r })).filter((h) => hexDistance(h, to) < now);
-  nearer.sort((a, b) => Number(!sameHex(b, { q: target.pos.q + straight.q, r: target.pos.r + straight.r })) - Number(!sameHex(a, { q: target.pos.q + straight.q, r: target.pos.r + straight.r })));
+  const ahead = { q: target.pos.q + straight.q, r: target.pos.r + straight.r };
+  nearer.sort((a, b) => Number(!sameHex(a, ahead)) - Number(!sameHex(b, ahead)));
   return nearer.find((h) => shiftInto(state, target.pos, h, target)) ?? nearer[0] ?? null;
 }
 
