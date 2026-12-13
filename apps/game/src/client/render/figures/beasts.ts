@@ -26,7 +26,7 @@ interface BeastMarks {
  * A wolf, nose toward +z. `ember` is the fire in an Ember Hound: it shows through cracks down its back and lights
  * its mouth. `mangy` is the Pack Leader's: a heavier build, most of all in the chest and shoulders, with thicker
  * legs and a broader head, a mane of spikes round the neck and taller hackles the length of its back. `marks` are
- * the Scarred Wolf's: a matted coat, scars and a torn ear (BeastMarks).
+ * the Mangey Wolf's: a matted coat, scars and a torn ear (BeastMarks).
  */
 export function wolf(top: THREE.Group, fur = "#7d8793", dark = "#59616c", eye = "#ffd23f", ember?: string, mangy = false, marks: BeastMarks = {}): Rig {
   const parts: Part[] = [];

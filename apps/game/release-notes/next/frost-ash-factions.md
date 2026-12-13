@@ -1,0 +1,2 @@
+- Enemies: shades, skeleton archers and specters now haunt the frozen lands, and grave hulks walk with the frozen dead
+- Enemies: the Scarred Wolf is now the Mangey Wolf, and it prowls the ashlands too

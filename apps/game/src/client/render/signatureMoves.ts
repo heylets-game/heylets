@@ -3100,7 +3100,7 @@ function rimeBite(stage: MoveStage, ctx: MoveCtx) {
   }, ICE);
 }
 
-// ---------- a Scarred Wolf's ----------
+// ---------- a Mangey Wolf's ----------
 
 /** The sickly colours of a festering wound: dark dried red, bile green, and the rot between. */
 const FESTER_RED = "#5a1a1c";
@@ -3108,7 +3108,7 @@ const FESTER_GREEN = "#8fae2f";
 const FESTER_ROT = "#3f4a17";
 
 /**
- * A Scarred Wolf's Festering Bite: a snap forward heavier than a plain bite, its jaws (dark red) closing on the target
+ * A Mangey Wolf's Festering Bite: a snap forward heavier than a plain bite, its jaws (dark red) closing on the target
  * and then WORRYING it, a second, shorter shut a moment after the first. As they meet, a dark red flash with a
  * sickly green swell behind it, short dark streaks either side and a ring rolling out over the ground. The bite is left
  * on the target as a festering wound: two dark arches (the marks of the jaws) that linger and fade slowly, bile-green

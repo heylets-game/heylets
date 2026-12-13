@@ -735,7 +735,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   // A pack beast scarred by old fights: a Dire Wolf with more HP, whose Festering Bite leaves a wound that halves the healing it gets.
   scarred_wolf: {
-    kind: "scarred_wolf", name: "Scarred Wolf", hp: 20, defence: 11, move: 3, save: 0, init: 2, xp: 11,
+    kind: "scarred_wolf", name: "Mangey Wolf", hp: 20, defence: 11, move: 3, save: 0, init: 2, xp: 11,
     abilities: ["wolf_bite", "festering_bite"],
   },
   // A huge beast of the hills, a Cave Bear's size: its Crushing Maul slows, its Deep Cuts open a wound that makes every blow of
