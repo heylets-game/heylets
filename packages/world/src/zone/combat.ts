@@ -739,6 +739,60 @@ function dragAway(ctx: Ctx, user: Unit, target: Unit, e: Extract<Effect, { kind:
   if (!target.down) arrive(ctx, target, targetFrom);
 }
 
+/**
+ * The hexes of an arc behind `target`, as seen from `from` (a `raise` effect's `behind-arc`): the hex straight behind
+ * them, on the far side from whoever it is for (the nearest of the six ways to the line from them through the target), and,
+ * for `hexes` 3, the two either side of it that also touch the target. The middle one comes second.
+ */
+export function behindArc(from: Unit, target: Unit, hexes: 1 | 3): HexPos[] {
+  const way = directionToward(nearOf(from, target.pos), target.pos);
+  const at = SIX_WAYS.findIndex((d) => d.q === way.q && d.r === way.r);
+  const go = (k: number): HexPos => {
+    const d = SIX_WAYS[(at + k + 6) % 6];
+    return { q: target.pos.q + d.q, r: target.pos.r + d.r };
+  };
+  return hexes === 3 ? [go(-1), go(0), go(1)] : [go(0)];
+}
+
+/**
+ * A `raise` effect, once its blow has landed on `target`: a weather that blocks (a wall of vines) goes up on the hexes of the
+ * arc behind them (behindArc), each that can hold it. A hex that is rock, a pit, a chest or another wall, or that its user
+ * stands on, gets none. Anyone on a hex it would rise on (of either side) is shoved clear first, as one forced movement
+ * (Force: drawing no blows, meeting an edge or the ground on arrival as any shove does): a hex straight on, away from the
+ * target along the line through that hex, if it is open; if not, an open hex beside theirs picked at random by the zone's
+ * rng. An open hex is one they could simply step onto, never one of the arc itself; with none to go to, or too heavy to
+ * be moved (tooHeavy), that hex gets no wall. The hexes that did are told as one weather, with `via` the ability.
+ */
+function raiseBehind(ctx: Ctx, user: Unit, target: Unit, e: Extract<Effect, { kind: "raise" }>, via: string): void {
+  const { state } = ctx;
+  const arc = behindArc(user, target, e.hexes);
+  const open = (from: HexPos, to: HexPos, who: Unit) => !arc.some((p) => sameHex(p, to)) && shiftInto(state, from, to, who)?.how === "open";
+  const walled: HexPos[] = [];
+  for (const hex of arc) {
+    const tile = tileAt(state.map, hex);
+    if (!tile || solid(tile) || pitAt(state.map, hex) || blockerAt(state, hex) || covers(user, hex)) continue;
+    let clear = true;
+    for (const who of state.units.filter((u) => !u.away && covers(u, hex) && !(u.down && u.side === "enemy"))) {
+      if (who.id === target.id) { clear = false; break; }
+      if (tooHeavy(ctx, who)) { clear = false; break; }
+      // Straight on, away from the target along the line through this hex; else any open hex beside theirs, at random.
+      const straight = { q: 2 * hex.q - target.pos.q, r: 2 * hex.r - target.pos.r };
+      let dest: HexPos | undefined = open(who.pos, straight, who) ? straight : undefined;
+      if (!dest) {
+        const spots = hexNeighbors(who.pos, state.map.grid).filter((p) => open(who.pos, p, who));
+        if (spots.length > 0) dest = spots[ctx.rng.int(0, spots.length - 1)];
+      }
+      if (!dest) { clear = false; break; }
+      const was = who.pos;
+      const f = force(ctx, who, user.id);
+      if (shiftIn(ctx, f, dest) === "moved" && !who.down) f.tell(() => arrive(ctx, who, was));
+      f.end();
+    }
+    if (clear) walled.push(hex);
+  }
+  if (walled.length > 0) makeWeather(ctx, e.weather, walled, user, via);
+}
+
 /** Carry a unit along `line` from where it stands toward the far end, as far as the way is open: over an edge or into a pit, if that is where the line goes. */
 function sweepAlong(ctx: Ctx, target: Unit, line: HexPos[], by: string, stat?: StatKey): void {
   if (tooHeavy(ctx, target)) return;
@@ -1912,7 +1966,7 @@ export const fieldOver = (state: ZoneState, unit: Unit): Unit | undefined =>
  * (a Slowing Field) leaves it Slowed until its turn is over, and its movement left this turn is halved at once
  * (engine.ts addCondition); leaving the field does not lift it, and out of it, its next turn is its own pace again. One
  * that does harm (a Blizzard Aura) deals it once in each of its turns (Unit `caughtBy`): its damage with no roll to hit,
- * then a save against its `saveOr`. What it leaves as a turn starts counts for that turn (a Reeling takes its AP now);
+ * then a save against its `saveOr` (or, for one that lands by a save, Lashing Tendrils: one save against the damage itself, a weak hit on a success). What it leaves as a turn starts counts for that turn (a Reeling takes its AP now);
  * stepped in later, from the next. Those who fly are caught as well: it is the air.
  */
 export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
@@ -1932,6 +1986,12 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
     if (!strike) continue;
     (unit.caughtBy ??= []).push(holder.id);
     const n = enemyNumbers(holder, strike);
+    // One that lands by a save (Lashing Tendrils): they save against it once, a weak hit on a success and its harm in full on a failure,
+    // and it leaves what it leaves (`saveOr`) on a failure, as any blow saved against does.
+    if (def.lands.kind === "save" && n.harms) {
+      landArea(ctx, holder, n, [unit], { dice: rollDamage(ctx, holder, n.dice) });
+      continue;
+    }
     if (n.harms) {
       const rolled = rollDamage(ctx, holder, n.dice);
       damage(ctx, unit, rolled.total, { ...n.blow, dice: rolled });
@@ -2538,6 +2598,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   }
   const drag = effectOf(spec, "pull");
   if (landed && drag && !target.down) pull(ctx, user, target, drag);
+  // A wall raised behind them (Wall of Vines), whether or not the blow left them standing.
+  const raise = effectOf(spec, "raise");
+  if (landed && raise) raiseBehind(ctx, user, target, raise, spec.id);
   // Backs away with the one it landed on hauled along (Drag), once the blow has dealt its harm.
   const hauling = effectOf(spec, "drag");
   if (landed && hauling && !target.down) dragAway(ctx, user, target, hauling, spec.id);

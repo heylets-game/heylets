@@ -1,9 +1,9 @@
 // Playing out one update from the server: what happened in it, shown event by event on its own clock.
 
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, SPURS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, spreadOf, clusterHexes, SURFACE_INFO, WEATHER_INFO, THROWABLES, abilityArea, shantyOf, constellationLinks, crateHp, formOf, isCrateId, tacticOf, tileAt, covers, span, big, lootIn, lootGroup, sharedLoot, strikes, type Roll, type RollMod, type Throwable, type Unit, type ZoneState, modName, charterName, TRAITS } from "@heylets/world";
+import { ABILITIES, SPURS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, spreadOf, clusterHexes, SURFACE_INFO, WEATHER_INFO, THROWABLES, abilityArea, shantyOf, constellationLinks, crateHp, formOf, isCrateId, tacticOf, tileAt, covers, span, big, lootIn, lootGroup, sharedLoot, strikes, type FieldKind, type Roll, type RollMod, type Throwable, type Unit, type ZoneState, modName, charterName, TRAITS } from "@heylets/world";
 import { sounds } from "../audio/gameSounds";
-import { gaitOf } from "../render/signatureMoves";
+import { FIELD_WHIPS, gaitOf } from "../render/signatureMoves";
 import * as THREE from "three";
 import { SpellFx, WAVE_PACE } from "../render/SpellFx";
 import { blinkLookFor } from "../render/fx/blinkLooks";
@@ -1202,6 +1202,9 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
           return;
         }
         whenReached(kind === "wave" && to ? mine?.wave : undefined, to ?? new THREE.Vector3(), () => {
+          // A field that lashes (FIELD_WHIPS: Lashing Tendrils): a whip of it cracks from its bearer to whoever it catches.
+          const whip = fielded ? FIELD_WHIPS[effectOf(enemyAbilityNamed(what, actor?.kind, ev.what), "field")?.field as FieldKind] : undefined;
+          if (whip && fxs && from && to) fxs.whip(point(actor!.pos, 0.35), point(target!.pos, 0.55), whip.color, whip.strand);
           if (kind === "ground") view?.landed(ev.target, what, hit, false, null, how);
           else if (kind !== "none") view?.landed(ev.target, what, hit, hit && ev.crit, ev.actor, how);
           // Nothing swung or flew (a bomb thrown, a shove): its blow has no sound, but what its roll came to does.

@@ -37,7 +37,7 @@ export const ENEMY_FAMILY: Record<string, Family> = {
   wolf: "beast", scarred_wolf: "beast", pack_leader: "beast", bear: "beast", giant_wolverine: "beast", great_bear: "beast", bat: "beast", frost_wolf: "beast", ember_hound: "beast", snow_bear: "beast",
   spider: "bug", huntsman_spider: "bug", spitting_spider: "bug", giant_tarantula: "bug", orbweaver: "bug", broodmother: "bug", spiderling: "bug", sea_imp: "beast",
   witch: "wild",
-  hag: "wild",
+  hag: "wild", shambler: "wild",
   bandit: "raider", archer: "raider", brute: "raider", cutthroat: "raider", gunner: "raider", dark_knight: "raider",
   // What a squid hauled up with it from the bottom is a beast's, for its spoils.
   squid: "beast", kraken: "beast", kraken_arm: "beast",

@@ -642,6 +642,13 @@ export const ENEMIES: Record<string, EnemyDef> = {
     regen: { amount: TROLL_REGEN, unless: "burning", name: "Regenerate" },
     abilities: ["rake", "chomp", "hurl_rock", "shove"],
   },
+  // A walking heap of roots and vines out of the fens, as heavy as a troll and as slow to put down, without the trick of
+  // growing back. It slams (a hard blow that knocks you down), throws up a wall of vines behind whoever it hits to bar
+  // their way out, and a lashing of tendrils whips whoever comes near it.
+  shambler: {
+    kind: "shambler", name: "Shambler", hp: 35, defence: 10, move: 2, save: 2, init: -1, xp: 22,
+    abilities: ["root_slam", "wall_of_vines", "lashing_tendrils"],
+  },
   cultist: {
     kind: "cultist", name: "Cultist", hp: 19, defence: 10, move: 2, save: 0, init: 0, xp: 14,
     abilities: ["dark_bolt", "immolate"],

@@ -272,6 +272,14 @@ export type Effect =
   /** Weather laid over its hexes (weather.ts makeWeather). */
   | { kind: "weather"; weather: WeatherKind }
   /**
+   * Once it has landed, a weather that blocks (WeatherRule `blocks`: a wall) is raised on hexes round the one it landed on
+   * (combat.ts raiseBehind), as many of them as can hold it. `behind-arc`: the hex straight behind them, on the far side from
+   * the one who used it, and the one either side of that which also touches them (`hexes` 3; 1: only the one behind). Whoever
+   * stands on one is shoved a hex straight on, or, if that hex is not open, to a random open hex beside theirs; with no open
+   * hex to go to (or too heavy to move) that hex gets no wall.
+   */
+  | { kind: "raise"; weather: WeatherKind; shape: "behind-arc"; hexes: 1 | 3 }
+  /**
    * Every foe on its hexes saves, and whoever fails is Lured to its middle for `rounds` (their next turn starts with a
    * walk as near it as they can get: ai.ts luredStep). `image`: a weather left on its middle hex to show where (a siren).
    */
@@ -385,7 +393,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
  */
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "selfHarm", "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
-  "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
+  "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "raise", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
   "push", "launch", "pull", "drag", "lure", "steal", "inspire", "laugh", "curse", "rouse", "scuttle", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "vigor", "motes",

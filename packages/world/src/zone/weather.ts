@@ -39,6 +39,7 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   siren: { name: "Siren", blurb: "The image of a siren, singing. Whoever she has lured walks to her at the start of their next turn. Nobody is stopped by her, or hidden.", color: "#7fd6e8" },
   destiny: { name: "Destiny", blurb: "A mark of fate. The first of the caster's side to walk onto it is Destined: 5% more damage for every hex they were from it when it was made, for 3 turns.", color: "#c4b5fd" },
   smoke: { name: "Smoke Bomb", blurb: "A cloud of smoke. The thrower's side in it is Obscured: attacks against them have disadvantage, and theirs have advantage. The other side in it is Blinded.", color: "#a8b0ba" },
+  vines: { name: "Wall of Vines", blurb: "A wall of thorny roots and vines. Nobody gets through it, or is moved onto it. It hides nothing.", color: "#5f8a3a" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
 

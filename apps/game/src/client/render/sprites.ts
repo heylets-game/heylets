@@ -895,6 +895,8 @@ const GLYPHS: Record<string, string[]> = {
   slowing_field: ["..###..", ".#...#.", "#..#..#", "#.#.#.#", "#..#..#", ".#...#.", "..###.."],
   // A snowflake.
   blizzard_aura: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
+  // Strands whipping out from a middle.
+  lashing_tendrils: ["#..#..#", ".#.#.#.", "#..#..#", "..###..", "#..#..#", ".#.#.#.", "#..#..#"],
   // A chain's links, running down to a stake.
   fettered: ["##.....", "#.#....", ".###...", "..#.#..", "...###.", "....#.#", ".....##"],
   // Claw marks torn across it.

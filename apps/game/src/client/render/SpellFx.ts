@@ -2501,6 +2501,93 @@ export class SpellFx {
     });
   }
 
+  /**
+   * Tendrils writhing over the ground round someone (a Shambler's Lashing Tendrils), for as long as `bind.holding()` says,
+   * following them: root-brown strands reaching out from their feet to `radius`, each arching up off the ground and sinking
+   * back as it sways, a little green light on the ground under them, and now and then a leaf shed. They are drawn in
+   * over a moment when it starts and sink away over a moment when it ends. `color` is the green of the light; `strand` the
+   * brown of the roots.
+   */
+  tendrils(bind: Binding, color: string, radius: number, strand = "#4d3822") {
+    let released = false;
+    const release = () => {
+      released = true;
+    };
+    this.bound.get(bind.key)?.();
+    this.bound.set(bind.key, release);
+    const N = 9;
+    const ribbons = Array.from({ length: N }, () => new Ribbon(12, tinted(strand, 0, streakTex())));
+    const inks = Array.from({ length: N }, () => new Ribbon(12, tinted(OUTLINE, 0, streakTex())));
+    for (const r of [...inks, ...ribbons]) this.add(r.mesh);
+    const strands = ribbons.map((_, i) => ({ a: (i / N) * Math.PI * 2 + rand(-0.2, 0.2), phase: rand(0, Math.PI * 2), curl: rand(0.5, 1.1) * (i % 2 ? 1 : -1), pace: rand(1.4, 2.4) }));
+    const haze = this.sheet(new THREE.Vector3(), color, softTex(), 0);
+    let gone = -1;
+    let next = 0.3;
+    this.run([...ribbons.map((r) => r.mesh), ...inks.map((r) => r.mesh), haze], (age) => {
+      const feet = bind.follow();
+      if (gone < 0 && (released || !feet || (age > GRACE && !bind.holding()) || age > 600)) gone = age;
+      const k = gone < 0 ? Math.min(1, age / 0.5) : Math.max(0, 1 - (age - gone) / 0.6);
+      if (feet) {
+        haze.position.copy(feet).setY(feet.y + 0.06);
+        haze.scale.setScalar(radius * 1.6);
+        haze.material.opacity = 0.2 * k;
+        ribbons.forEach((g, i) => {
+          const st = strands[i];
+          const line = Array.from({ length: 12 }, (_, j) => {
+            const t = j / 11;
+            const a = st.a + st.curl * t + Math.sin(age * st.pace * 0.6 + st.phase) * 0.35;
+            const r = radius * (0.12 + 0.88 * t ** 0.85) * (0.9 + 0.1 * Math.sin(age * st.pace + st.phase));
+            const up = 0.5 * Math.sin(t * Math.PI) * (0.55 + 0.45 * Math.sin(age * st.pace * 1.3 + st.phase)) + 0.04;
+            return new THREE.Vector3(feet.x + Math.cos(a) * r, feet.y + up, feet.z + Math.sin(a) * r);
+          });
+          const thick = (t: number) => 0.05 + 0.09 * (1 - t) ** 0.8;
+          g.material.opacity = 0.95 * k;
+          inks[i].material.opacity = 0.5 * k;
+          g.lay(line, thick, this.eye);
+          inks[i].lay(line, (t) => thick(t) + 0.045, this.eye);
+        });
+        if (gone < 0 && age >= next) {
+          next = age + rand(0.25, 0.5);
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * radius * 0.9;
+          this.fling(feet.clone().add(new THREE.Vector3(Math.cos(a) * d, 0.15, Math.sin(a) * d)), "#7fae45", 1, { out: 0.2, up: 0.9, fall: -0.5, life: 1 });
+        }
+      }
+      if (k <= 0 && gone >= 0 && this.bound.get(bind.key) === release) this.bound.delete(bind.key);
+      return gone < 0 || k > 0;
+    });
+  }
+
+  /**
+   * A whip of vine cracking from `from` to `to` and snapping back (a Shambler's Lashing Tendrils on whoever is caught in
+   * them): a thorny brown strand with a pale green light along it, snaking as it flies out, held a moment, and fading, over
+   * about a third of a second.
+   */
+  whip(from: THREE.Vector3, to: THREE.Vector3, color: string, strand = "#4d3822") {
+    const body = new Ribbon(14, tinted(strand, 0.95, streakTex()));
+    const edge = new Ribbon(14, tinted(OUTLINE, 0.5, streakTex()));
+    const glint = new Ribbon(14, light(color, 0.8, streakTex()));
+    for (const r of [edge, body, glint]) this.add(r.mesh);
+    const side = new THREE.Vector3(-(to.z - from.z), 0, to.x - from.x).normalize();
+    const LIFE = 0.34;
+    this.run([edge.mesh, body.mesh, glint.mesh], (age) => {
+      const out = Math.min(1, age / (LIFE * 0.4));
+      const fade = age < LIFE * 0.6 ? 1 : Math.max(0, 1 - (age - LIFE * 0.6) / (LIFE * 0.4));
+      const line = Array.from({ length: 14 }, (_, j) => {
+        const t = (j / 13) * out;
+        const wiggle = Math.sin(t * 11 - age * 30) * 0.22 * (1 - out * 0.7) * Math.sin(Math.PI * Math.min(1, t * 1.2));
+        return from.clone().lerp(to, t).addScaledVector(side, wiggle).setY(from.y + (to.y - from.y) * t + 0.3 * Math.sin(t * Math.PI) * (1 - out * 0.6));
+      });
+      body.material.opacity = 0.95 * fade;
+      edge.material.opacity = 0.5 * fade;
+      glint.material.opacity = 0.8 * fade;
+      body.lay(line, (t) => 0.12 * (1 - 0.6 * t), this.eye);
+      edge.lay(line, (t) => 0.12 * (1 - 0.6 * t) + 0.05, this.eye);
+      glint.lay(line, (t) => 0.05 * (1 - 0.5 * t), this.eye);
+      return age < LIFE;
+    });
+  }
+
   /** Whether an effect bound to `key` (a Binding's) is still going. */
   holds(key: string): boolean {
     return this.bound.has(key);

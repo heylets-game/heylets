@@ -780,7 +780,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
   // What lasts as long as something on the map does, drawn whenever it is shown and nothing draws it yet (so too after
   // a reload, for a latecomer, or once it comes back into view): the dread round one with a Terror Aura (an `aura`
   // ability, for as long as it stands), a field round one that raised it (a Slowing Field's ring, a Blizzard Aura's
-  // storm: FIELD_LOOKS), and the chain holding one Fettered to their spot.
+  // storm, a Lashing Tendrils' writhing strands: FIELD_LOOKS), and the chain holding one Fettered to their spot.
   useEffect(() => {
     const keep = () => {
       const fxs = spells.current;
@@ -806,6 +806,7 @@ export function ZoneView({ code, me, refresh, onLeave }: { code: string; me: Me;
           const bind = { key, follow, holding: () => !!standing(id)?.conditions.some((c) => c.kind === kind) };
           const color = CONDITION_INFO[kind].color;
           if (FIELD_LOOKS[kind] === "storm") fxs.storm(bind, color, fieldReach(reach));
+          else if (FIELD_LOOKS[kind] === "tendrils") fxs.tendrils(bind, color, fieldReach(reach));
           else fxs.aura(bind, color, fieldReach(reach));
         }
         // One chain for each of them, ever: fettered again somewhere else, a new one is driven in there, and drawing it

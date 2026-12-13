@@ -13,6 +13,7 @@ import { kraken, krakenArm } from "./kraken";
 import { person } from "./person";
 import { Rig } from "./rig";
 import { seaMonster, seaSnake, seaTurtle, squid } from "./sea";
+import { shambler } from "./shambler";
 import { slime } from "./slime";
 import { spider } from "./spider";
 import { skeleton } from "./undead";
@@ -61,6 +62,8 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
       return ogre(top);
     case "troll":
       return troll(top);
+    case "shambler":
+      return shambler(top);
     case "guardian":
       return golem(top);
     case "sea_turtle":

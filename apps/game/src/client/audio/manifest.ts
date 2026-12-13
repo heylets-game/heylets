@@ -80,6 +80,10 @@ export const AUDIO: AudioManifest = {
     "attack.howl": { files: "sfx/combat/howl_#", fallback: built("howl"), pitch: [-1, 1], reverb: -4 },
     // A Guardian's Slowing Field: a hum built up through it, and let go as the field goes out.
     "attack.slowing_field": { files: "sfx/combat/slowing_field_#", fallback: built("channel"), pitch: [-1, 1], reverb: -4 },
+    // A Shambler's blows: its Root Slam a heavy, low swing, its Wall of Vines a long low lash, and its Lashing Tendrils a quick high whip.
+    "attack.root_slam": { files: "sfx/combat/swing_#", fallback: built("swing"), pitch: [-5, -3], volume: [-1, 1], reverb: -8 },
+    "attack.wall_of_vines": { files: "sfx/combat/swing_#", fallback: built("swing"), pitch: [-2, 0], reverb: -8 },
+    "attack.lashing_tendrils": { files: "sfx/combat/swing_#", fallback: built("swing"), pitch: [3, 5], reverb: -6 },
     // A Skeleton's Memento Mori: bones clattering as it twitches, over a low, sour drone.
     "attack.memento_mori": { files: "sfx/combat/memento_mori_#", fallback: built("rattle"), pitch: [-1, 1], reverb: -4 },
     // A Fanatic's Blood Rite: the low, sour drone and rattle of the dead's reminder, for a ritual that spends its own blood.
