@@ -938,8 +938,12 @@ export function sweepHexes(state: ZoneState, from: HexPos, toward: HexPos, rows:
  * a chest) or, for one that does not fly, ground too high to spring up onto from the hex before. It comes to rest on the
  * furthest hex of what is left that it can stand on (`land`), and `through` is every hex before that. Null: there is
  * nowhere on the line to come to rest.
+ *
+ * `wide`: a dash that sweeps a band, not a line, catching everyone within that many hexes either side of it too.
+ * `struck` is every hex it catches someone on: `through` for a plain line, or, for a band, every hex within `wide` of
+ * the line (the hex it comes to rest on included, its own start not), on the map.
  */
-export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexPos, length: number): { through: HexPos[]; land: HexPos } | null {
+export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexPos, length: number, wide = 0): { through: HexPos[]; land: HexPos; struck: HexPos[] } | null {
   const line: HexPos[] = [];
   let level = elevOf(state.map, from);
   for (const p of lineFrom(state.map, from, toward, length)) {
@@ -949,7 +953,14 @@ export function dashWay(state: ZoneState, unit: Unit, from: HexPos, toward: HexP
     level = elevOf(state.map, p);
     line.push(p);
   }
-  for (let i = line.length - 1; i >= 0; i--) if (standable(state, line[i], unit)) return { through: line.slice(0, i), land: line[i] };
+  for (let i = line.length - 1; i >= 0; i--) {
+    if (!standable(state, line[i], unit)) continue;
+    const through = line.slice(0, i);
+    if (wide <= 0) return { through, land: line[i], struck: through };
+    const band = new Map<string, HexPos>();
+    for (const p of line.slice(0, i + 1)) for (const q of blast(state.map, p, wide)) if (!sameHex(q, from) && tileAt(state.map, q)) band.set(posKey(q), q);
+    return { through, land: line[i], struck: [...band.values()] };
+  }
   return null;
 }
 
@@ -2301,13 +2312,13 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       // A dash: straight through everyone in the way, to the far end of the line. Everyone it passes saves for a weak
       // hit, as from a sweep; it comes to rest beyond, meeting the ground there as a leap does.
       const to = at ?? target?.pos;
-      const way = to && dashWay(state, user, user.pos, to, reach.range);
+      const way = to && dashWay(state, user, user.pos, to, reach.range, reach.wide ?? 0);
       if (!way) return false;
       // Too quick to be struck at as it goes: it draws no blows from whoever it leaves the reach of.
       const from = user.pos;
       user.pos = way.land;
-      ctx.events.push({ t: "jumped", id: user.id, from, to: way.land, dash: { name: n.label, through: way.through } });
-      blast(struckBy(state, user.side, (u) => way.through.some((p) => covers(u, p))));
+      ctx.events.push({ t: "jumped", id: user.id, from, to: way.land, dash: { name: n.label, through: way.struck } });
+      blast(struckBy(state, user.side, (u) => way.struck.some((p) => covers(u, p))));
       tumble(ctx, user, from, null, JUMP_DOWN);
       arrive(ctx, user, from);
       return true;

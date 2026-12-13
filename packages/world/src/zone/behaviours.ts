@@ -22,7 +22,7 @@ import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, s
 import { BACKLINE_MOST, FAR_MOST, FAR_SHARE, SPLASH_SHARE, type EnemyStrike, type Mind } from "./kit";
 import { harms } from "./surfaces";
 import { kinSpots } from "./summon";
-import { blinksAt, dashes, effectOf, spreadOf } from "./spec";
+import { blinksAt, dashes, dashWide, effectOf, spreadOf } from "./spec";
 import { diveSpot } from "../voyage/voyage";
 import type { Unit, ZoneState } from "./types";
 
@@ -193,9 +193,9 @@ function spreadAims(look: Look, from: HexPos, attack: EnemyStrike, targets: read
     const out: Aim[] = [];
     for (const at of blast(state.map, from, attack.range)) {
       if (hexDistance(from, at) !== attack.range) continue;
-      const way = dashWay(state, enemy, from, at, attack.range);
-      const caught = way ? targets.filter((h) => way.through.some((p) => covers(h, p))) : [];
-      if (caught.length > 0) out.push({ at, caught, hexes: way?.through ?? [] });
+      const way = dashWay(state, enemy, from, at, attack.range, dashWide(attack.spec));
+      const caught = way ? targets.filter((h) => way.struck.some((p) => covers(h, p))) : [];
+      if (caught.length > 0) out.push({ at, caught, hexes: way?.struck ?? [] });
     }
     return out;
   }
@@ -258,7 +258,7 @@ export const PIT_WORTH = 30;
 const strike: Behaviour = {
   furthest(attack) {
     const spread = spreadOf(attack.spec);
-    if (dashes(attack.spec)) return Math.max(attack.range, 1) + SLACK;
+    if (dashes(attack.spec)) return Math.max(attack.range, 1) + dashWide(attack.spec) + SLACK;
     if (leaps(attack)) return attack.range + 1 + SLACK;
     if (!spread) return attack.range + SLACK;
     switch (spread.shape) {

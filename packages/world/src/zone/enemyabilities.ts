@@ -139,9 +139,10 @@ export const ownOnto = (spread: Spread | undefined, range: number): Reach => ({ 
 /**
  * A dash: it throws itself straight at the hex it is aimed at, up to `range` hexes (combat.ts dashWay), on through
  * whoever is in the way, and comes to rest on the furthest hex of that line it can stand on. Every one of the other side
- * it passes through saves. It is too quick to draw blows from whoever it leaves the reach of.
+ * it passes through saves. It is too quick to draw blows from whoever it leaves the reach of. `wide`: a band, not a line:
+ * everyone within that many hexes either side of the line saves too (`dashUpTo(4, { wide: 1 })`: four long, three wide).
  */
-export const dashUpTo = (range: number): Reach => ({ kind: "dash", range });
+export const dashUpTo = (range: number, opts: { wide?: number } = {}): Reach => ({ kind: "dash", range, ...(opts.wide ? { wide: opts.wide } : {}) });
 /** Every ally of its user in the fight (not itself) within `range` hexes of it, heard round corners: aimed at nobody. */
 export const allies = (range: number): Reach => ({ kind: "allies", range });
 /** Nobody: what it does is its user's own, or the ground's, or the ship's (a field, a call for more, a dive, a quake). */
@@ -215,8 +216,17 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   shadowstep: { id: "shadowstep", name: "Shadowstep", reach: blinkAt(3), lands: HIT, damage: 8, potency: 3, cooldown: 3, weight: 2.15 },
   // ---- the scarred wolf ----
   // Its Bite worrying the target open: harder than a Dire Wolf's, and every hit leaves the wound Festering for 2 turns
-  // (no save), so the target gets half the healing. As often as a Lunge.
+  // (no save), so the target gets half the healing.
   festering_bite: { id: "festering_bite", name: "Festering Bite", reach: BY_HAND, lands: HIT, damage: 10, potency: 3, byHit: { full: { effect: "festering", turns: 2 }, crit: { effect: "festering", turns: 2 } }, cooldown: 3, weight: 1.65 },
+  // ---- the giant wolverine ----
+  // A crushing bite, heavier than a Cave Bear's maul but not as heavy: whoever it hits saves or is Slowed for 2 turns.
+  maul: { id: "maul", name: "Crushing Maul", reach: BY_HAND, lands: HIT, damage: 13, potency: 4, saveOr: { effect: "slowed", turns: 2 }, weight: 1.9 },
+  // A quick rake that does no harm of its own: each hit leaves a stack of Deep Cuts (no save), which lasts the fight and adds
+  // flat damage to every blow of the wolverine on them. Cheap: 1 AP, ready again after a turn.
+  deep_cuts: { id: "deep_cuts", name: "Deep Cuts", reach: BY_HAND, lands: HIT, damage: 0, potency: 4, byHit: { full: { effect: "deep_cuts", turns: 1 }, crit: { effect: "deep_cuts", turns: 1 } }, cost: 1, cooldown: 1, weight: 1.2 },
+  // It lowers its head and charges 4 hexes on: everyone of the other side in the line, or a hex either side of it (a band three
+  // hexes wide), saves against a moderate hit and, failing, Bleeds. Three turns before it can again.
+  barrel_through: { id: "barrel_through", name: "Barrel Through", reach: dashUpTo(4, { wide: 1 }), lands: SAVE, damage: 9, potency: 4, saveOr: { effect: "bleeding" }, cost: 3, cooldown: 3, weight: 2.2 },
   // ---- the fanatic ----
   // Its everyday blow: a ceremonial dagger, as hard as a Bandit's Slash.
   ritual_cut: { id: "ritual_cut", name: "Ritual Cut", reach: BY_HAND, lands: HIT, damage: 8, potency: 3, weight: 1.05 },
