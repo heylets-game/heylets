@@ -289,8 +289,9 @@ describe("notes files", () => {
       { subject: "Hut: the commit that wrote the file", body: "", files: [...game, "apps/game/release-notes/next/hut.md"] },
       { subject: "Pub: forgot its file", body: "", files: game },
       { subject: "Docs", body: "", files: ["docs/x.md"] },
+      { subject: "Dock: an old trailer", body: "Release-note: Dock: an old line\nRelease-summary: An old summary.", files: game },
     ]);
-    expect(coming.notes).toEqual([{ area: "Hut", text: "From a file" }, { area: "Pub", text: "Forgot its file" }]);
+    expect(coming.notes).toEqual([{ area: "Hut", text: "From a file" }, { area: "Pub", text: "Forgot its file" }, { area: "Dock", text: "An old line" }]);
     expect(coming.summary).toBe("From a file.");
   });
 });

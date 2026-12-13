@@ -203,13 +203,14 @@ const wroteNotes = (c: Commit) => c.files.some((f) => f.startsWith(`${NOTES_DIR}
 
 /**
  * The coming release: every `next/` file's notes and summary (`texts`, what each file says), then git's line for each
- * commit in it that changed shipped code and wrote no notes file.
+ * commit in it that changed shipped code and wrote no notes file. The summary is the files' alone: a commit's old
+ * Release-summary lines are left out of it, or a branch deployed to staging unsquashed shows every one of them.
  */
 export function comingFrom(texts: readonly string[], list: readonly Commit[]): Pick<Release, "notes" | "summary"> {
   const parts = texts.map(parseNotesFile);
   const fromGit = releaseFrom(list.filter((c) => !wroteNotes(c)));
   const notes = [...parts.flatMap((p) => p.notes), ...fromGit.notes];
-  const summary = [...parts.flatMap((p) => (p.summary ? [p.summary] : [])), ...(fromGit.summary ? [fromGit.summary] : [])].join(" ");
+  const summary = parts.flatMap((p) => (p.summary ? [p.summary] : [])).join(" ");
   return summary ? { notes, summary } : { notes };
 }
 
