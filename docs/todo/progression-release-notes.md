@@ -173,6 +173,10 @@ Release-note: Enemies: an enemy's burst, like Slam or Wail, catches heroes round
 Release-note: Enemies: their blasts and swings break crates as yours do, and what was inside is left on the ground to search
 Release-note: Enemies: Savage ones hit 10%, 20% or 30% harder, at every tier
 Release-note: Enemies: their Burning, Bleeding and the ground they lay grow with their tier
+Release-note: Enemies: Acolytes join the cult, cracking your armor and calling up Sea Imps to fight beside them
+Release-note: Enemies: Fanatics join the cult, cutting themselves to wound everyone beside them
+Release-note: Enemies: Dark Knights join the raiders and the cult, cutting all round them with a serrated shield and hauling heroes in on a hooked chain
+Release-note: Enemies: Cutthroats and Gunners join the raiders, and the giants' camps take them in with the bandits and archers
 Release-note: Bestiary: an enemy's page says what it is weak to
 Release-note: Atlas: places and enemies show their tier, and the islands beside the Harbor are tier 0
 Release-note: Loot: gear you find on a map is of the map's tier, and raiders, cultists and giants drop gear twice as often
