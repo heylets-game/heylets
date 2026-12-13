@@ -186,9 +186,9 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   chomp: { id: "chomp", name: "Chomp", reach: BY_HAND, lands: HIT, effects: [{ kind: "drain", drain: { share: 0.5, unless: [{ has: "burning" }] } }], damage: 8, potency: 3, cost: 1, cooldown: 2, weight: 1.05 },
   // A Shambler's slam: both root-club arms come down together on one hero, hard enough to knock them off their feet.
   root_slam: { id: "root_slam", name: "Root Slam", reach: BY_HAND, lands: HIT, damage: 15, potency: 4, saveOr: { effect: "prone", turns: 1 }, weight: 1.9 },
-  // A Shambler's wall: a vine lashes out at a hero up to 3 hexes off, and on a hit roots burst up in an arc behind them,
+  // A Shambler's wall: a vine lashes out at a hero up to 3 hexes off, and on a hit (a weak one too) roots burst up in an arc behind them,
   // three hexes that nobody can pass for a few rounds, to bar their way back. Anyone standing where the wall rises is shoved clear.
-  wall_of_vines: { id: "wall_of_vines", name: "Wall of Vines", reach: shot(3), lands: HIT, effects: [{ kind: "raise", weather: "vines", shape: "behind-arc", hexes: 3 }], damage: 8, potency: 3, cost: 2, cooldown: 3, weight: 1.9 },
+  wall_of_vines: { id: "wall_of_vines", name: "Wall of Vines", reach: shot(3), lands: HIT, effects: [{ kind: "raise", weather: "vines", shape: "behind-arc", hexes: 3, weak: true }], damage: 8, potency: 3, cost: 2, cooldown: 3, weight: 1.9 },
   // A Shambler's tendrils: for three of its turns they writhe out round it, a hex deep. Whoever starts a turn in them, or
   // first steps into them in a turn, must save against their lash.
   lashing_tendrils: { id: "lashing_tendrils", name: "Lashing Tendrils", reach: ALONE, lands: SAVE, effects: [{ kind: "field", rounds: 3, radius: 1, field: "lashing_tendrils" }], damage: 6, potency: 4, cost: 2, cooldown: 4, weight: 2 },

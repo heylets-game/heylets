@@ -171,7 +171,7 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   if (push) parts.push(`knocks back ${hexes(push.hexes)}`);
   if (pull) parts.push(pull.all ? "hauls whoever it hits in beside it" : `drags whoever it hits ${hexes(pull.hexes)} closer`);
   if (drag) parts.push(`backs away up to ${hexes(drag.hexes)} and drags whoever it hits along, away from their friends, with no blows drawn`);
-  if (raise) parts.push(`${hexes(raise.hexes)} of ${WEATHER_INFO[raise.weather].name.toLowerCase()} rise behind whoever it hits, nobody able to pass for ${plural(WEATHER[raise.weather].rounds, "round")}; anyone on them is shoved clear`);
+  if (raise) parts.push(`${hexes(raise.hexes)} of ${WEATHER_INFO[raise.weather].name.toLowerCase()} rise behind whoever it hits${raise.weak ? " (even weakly)" : ""}, nobody able to pass for ${plural(WEATHER[raise.weather].rounds, "round")}; anyone on them is shoved clear`);
   if (brace) parts.push(`${brace.shield} shield on itself first`);
   if (def.prefers === "far") parts.push("goes for whoever stands furthest off");
   if (effectOf(def, "splash")) parts.push("batters whoever stands beside the target");

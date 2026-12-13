@@ -363,6 +363,11 @@ function strike(ctx: Ctx, unit: Unit, def: AbilityDef, tactic: Tactic, target: U
  * else of the ability comes of it unless it says so (`byHit`).
  */
 function blowAt(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, target: Unit, melee: boolean): boolean {
+  return gotThrough(blowLanding(ctx, user, spec, n, target, melee));
+}
+
+/** blowAt, telling how the blow landed (a weak hit as well as a miss), for what is left even by a weak one (a `raise` effect's `weak`). */
+function blowLanding(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, target: Unit, melee: boolean): Landed {
   const { state } = ctx;
   const vsWet = effectOf(spec, "vsWet");
   const edge = effectOf(spec, "edge");
@@ -404,7 +409,7 @@ function blowAt(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, target: Uni
     // Fettered by it, on a failed save against what it leaves.
     then: tether ? (victim, how) => { if (gotThrough(how)) fetter(ctx, victim, tether, user); } : undefined,
   });
-  if (!gotThrough(landed)) return false;
+  if (!gotThrough(landed)) return landed;
   const resists = () => !saveRoll(ctx, target, n.dc, `Resist ${n.label}`, { by: user.id }).ok;
   const guide = effectOf(spec, "guide");
   if (guide && !target.down && (!guide.save || resists())) addCondition(ctx, target, "guiding_light", guide.turns);
@@ -426,7 +431,7 @@ function blowAt(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, target: Uni
   if (effectOf(spec, "chill")) chill(ctx, struck, user.id);
   const clear = effectOf(spec, "clearGround");
   if (clear) clearGroundOf(ctx, clear.underUser ? [struck, ...span(user)] : [struck], clear.surfaces);
-  return true;
+  return landed;
 }
 
 /** Takes the surfaces of `kinds` off whichever of `hexes` have one (Effect `clearGround`). */
@@ -1396,6 +1401,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   const laugh = effectOf(spec, "laugh");
   const had = !!laugh && has(target, laugh.when);
   let landed: boolean;
+  // How the blow landed, where it was one rolled (a weak hit as well as a miss): for what even a weak one leaves.
+  let how: Landed | undefined;
   // A pocket picked unseen is no blow, just a quick hand.
   if (steal && wasUnseen) landed = true;
   else if (drive) landed = overwhelm(ctx, user, n, target, drive);
@@ -1408,7 +1415,10 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
     // It lands without a roll to hit, but what it would leave on the target can still be saved against (Roar of Thunder's Stun).
     leaveOn(ctx, user, n, target);
     landed = true;
-  } else landed = blowAt(ctx, user, spec, n, target, reach.melee);
+  } else {
+    how = blowLanding(ctx, user, spec, n, target, reach.melee);
+    landed = gotThrough(how);
+  }
   // Knocked back (unless it saves: Peal), dragged in, robbed, cursed.
   const push = effectOf(spec, "push");
   if (landed && push && !target.down) {
@@ -1422,9 +1432,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   }
   const drag = effectOf(spec, "pull");
   if (landed && drag && !target.down) pull(ctx, user, target, drag);
-  // A wall raised behind them (Wall of Vines), whether or not the blow left them standing.
+  // A wall raised behind them (Wall of Vines), whether or not the blow left them standing: on a weak hit too, if it says.
   const raise = effectOf(spec, "raise");
-  if (landed && raise) raiseBehind(ctx, user, target, raise, spec.id);
+  if (raise && (landed || (raise.weak && how === "weak"))) raiseBehind(ctx, user, target, raise, spec.id);
   // Backs away with the one it landed on hauled along (Drag), once the blow has dealt its harm.
   const hauling = effectOf(spec, "drag");
   if (landed && hauling && !target.down) dragAway(ctx, user, target, hauling, spec.id);

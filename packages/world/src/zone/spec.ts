@@ -281,9 +281,9 @@ export type Effect =
    * (combat.ts raiseBehind), as many of them as can hold it. `behind-arc`: the hex straight behind them, on the far side from
    * the one who used it, and the one either side of that which also touches them (`hexes` 3; 1: only the one behind). Whoever
    * stands on one is shoved a hex straight on, or, if that hex is not open, to a random open hex beside theirs; with no open
-   * hex to go to (or too heavy to move) that hex gets no wall.
+   * hex to go to (or too heavy to move) that hex gets no wall. `weak`: raised on a weak hit too, not only one that gets through.
    */
-  | { kind: "raise"; weather: WeatherKind; shape: "behind-arc"; hexes: 1 | 3 }
+  | { kind: "raise"; weather: WeatherKind; shape: "behind-arc"; hexes: 1 | 3; weak?: true }
   /**
    * Every foe on its hexes saves, and whoever fails is Lured to its middle for `rounds` (their next turn starts with a
    * walk as near it as they can get: ai.ts luredStep). `image`: a weather left on its middle hex to show where (a siren).
