@@ -217,8 +217,8 @@ function InterfacePage() {
 }
 
 /**
- * The game's keys, for the Keys page. A computer has no camera buttons (render/camera.css): these are how it turns,
- * tips and follows. A new key goes here as well as where it is heard.
+ * The game's keys, for the Keys page. A computer has only the combat view's camera button (render/camera.css): these
+ * are how it turns, tips and follows. A new key goes here as well as where it is heard.
  */
 const KEYS: { keys: string[]; what: string; note?: string }[] = [
   { keys: ["Esc"], what: "This menu" },

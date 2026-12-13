@@ -21,9 +21,15 @@
 :is(.camera-rail, .camera-pinned) button { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
 :is(.camera-rail, .camera-pinned) button:is([aria-pressed="true"], [aria-expanded="true"]) { color: var(--gold, #ffd23f); border-color: var(--gold, #ffd23f); background: #4a4320; }
 
-/* The column is a touch screen's, or a phone-sized window's: a wide screen with a mouse has keys for all of it. */
+/* The column is a touch screen's, or a phone-sized window's: a wide screen with a mouse has keys for most of it. The
+   follow and the combat view stay buttons there too (the latter only on a battle map), and the column is not shown
+   without one of them. */
 .camera-rotate .camera-fold { display: none; }
-@media (pointer: fine) and (min-width: 761px) and (min-height: 521px) { .camera-rotate { display: none; } }
+@media (pointer: fine) and (min-width: 761px) and (min-height: 521px) {
+  .camera-rotate > :not(.camera-follow, .camera-cutaway, .dev-corner) { display: none; }
+  .camera-rotate .camera-cutaway { margin-top: 0; }
+  .camera-rotate:not(:has(:is(.camera-follow, .camera-cutaway):not([hidden]))) { display: none; }
+}
 @media (pointer: coarse), (max-width: 760px), (max-height: 520px) {
   /* Folded behind a button of three dots; opened, what it holds lines up beside it. */
   .camera-rotate .camera-fold { display: grid; place-items: center; color: var(--brass-hi, #c9c3e6); }
