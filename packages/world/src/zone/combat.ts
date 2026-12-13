@@ -55,7 +55,7 @@ import { layCurse, drown } from "./drowning";
 import { SHANTIES, joinable, shantyOf, songMove } from "./song";
 import { constellationHexes, courseMarks, litFoes } from "./stars";
 import { standable, foesOf, checkAbility, type Aim, blinkLanding, leapLanding, spreadOn, moveMore, scuttleWay, carrySpot, forSide, besideSpot, wayBetween, foesWithin, burstHexes, clumpsOf, pickedFoes, dashWay, arcHexes, cratesBeside, isBlink, carried } from "./aim";
-import { slipsAway, strikesAsLeaving, enemyBlowOfOpportunity, buyStride, cameBeside, blinkTo, tumble, arrive, shift, shoveDest, swapPlaces, knockBack, pull, launchUp, sweepAlong, overwhelm, pocket, shoveToward, dragAway } from "./movement";
+import { slipsAway, strikesAsLeaving, enemyBlowOfOpportunity, buyStride, cameBeside, blinkTo, tumble, arrive, shift, shoveDest, swapPlaces, knockBack, pull, launchUp, sweepAlong, overwhelm, pocket, shoveToward, dragAway, raiseBehind } from "./movement";
 
 /**
  * Enemies within reach of `unit` that it is about to step out of reach of strike at it, if they still have
@@ -801,6 +801,12 @@ export function fieldsCatch(ctx: Ctx, unit: Unit, start = false): void {
     if (!strike) continue;
     (unit.caughtBy ??= []).push(holder.id);
     const n = enemyNumbers(holder, strike);
+    // One that lands by a save (Lashing Tendrils): they save against it once, a weak hit on a success and its harm in full on a failure,
+    // and it leaves what it leaves (`saveOr`) on a failure, as any blow saved against does.
+    if (def.lands.kind === "save" && n.harms) {
+      landArea(ctx, holder, n, [unit], { dice: rollDamage(ctx, holder, n.dice) });
+      continue;
+    }
     if (n.harms) {
       const rolled = rollDamage(ctx, holder, n.dice);
       damage(ctx, unit, rolled.total, { ...n.blow, dice: rolled });
@@ -1407,6 +1413,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   }
   const drag = effectOf(spec, "pull");
   if (landed && drag && !target.down) pull(ctx, user, target, drag);
+  // A wall raised behind them (Wall of Vines), whether or not the blow left them standing.
+  const raise = effectOf(spec, "raise");
+  if (landed && raise) raiseBehind(ctx, user, target, raise, spec.id);
   // Backs away with the one it landed on hauled along (Drag), once the blow has dealt its harm.
   const hauling = effectOf(spec, "drag");
   if (landed && hauling && !target.down) dragAway(ctx, user, target, hauling, spec.id);

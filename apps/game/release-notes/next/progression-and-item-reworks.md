@@ -185,6 +185,7 @@ Summary: New faces have come ashore in every band, from Cutthroats and Dark Knig
 - Enemies: Giant Tarantulas join the nests, flicking blinding hairs and dragging heroes away from their friends
 - Enemies: Orbweavers join the nests, raining magic bolts, venom bombs and a slowing lance of light from afar
 - Enemies: Hags join the covens and the fens, cursing heroes' defence from afar and marking them so her allies strike with advantage
+- Enemies: Shamblers rise from the fens, slamming heroes off their feet, walling them in with vines and lashing anyone who comes close
 - Enemies: the Giant Spider's Web Spit leaves web on the ground, not slime
 - Conditions: Exposed's description says what it does: every attack against it has advantage
 - Bestiary: an enemy's page says what it is weak to

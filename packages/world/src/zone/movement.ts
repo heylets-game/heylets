@@ -3,14 +3,14 @@
 // Ctx, so each tells the log. Where one may go is aim.ts, which this reads; the walk itself, with the blows struck at
 // it (walk, provoke), and what uses these moves are combat.ts.
 
-import { hexDistance, type HexPos, type StatKey } from "@heylets/core";
+import { hexDistance, hexNeighbors, type HexPos, type StatKey } from "@heylets/core";
 import { ENEMIES } from "../content";
 import { tileAt } from "../map";
 import { blocked, saveDcOf, turnLost, has, unseen } from "./unitstate";
 import { rollGrows, saveAgainst, addCondition, inflict, attackRoll, damage, saveRoll, strikeDown, type Ctx } from "./engine";
 import { kindsWith } from "./conditions";
 import { hooksOf } from "./passivehooks";
-import { big, blast, blockerAt, directionToward, gap, nearOf, reaches, elevOf, flies, inFight, lineThrough, traitOf, pitAt, roomAt, sameHex, solid, unitById, wallAt, type Course, type Pit } from "./geometry";
+import { big, blast, blockerAt, covers, directionToward, gap, nearOf, reaches, elevOf, flies, inFight, lineThrough, traitOf, pitAt, roomAt, sameHex, solid, unitById, wallAt, type Course, type Pit } from "./geometry";
 import { passiveDef, passiveDefs } from "../classpassives";
 import { CHART, weatherRule } from "./kit";
 import { CONDITION_INFO } from "./conditiontext";
@@ -21,7 +21,7 @@ import { type Effect, type HardKnock, type MovedBy } from "./spec";
 import { HERO_ROLLS, STAT_GROWTH, scaled, landing, rangeFor, rollShown, statOf } from "./rules";
 import { enterSurface } from "./surfaces";
 import { type Budget, type Unit, type ZoneState } from "./types";
-import { burst, enterWeather } from "./weather";
+import { burst, enterWeather, makeWeather } from "./weather";
 import { courseMarks } from "./stars";
 import { standable } from "./aim";
 
@@ -581,6 +581,60 @@ export function dragAway(ctx: Ctx, user: Unit, target: Unit, e: Extract<Effect, 
   ctx.events.push({ t: "dragged", id: user.id, target: target.id, from, targetFrom, path: line.path, trail: line.trail, via });
   arrive(ctx, user, from);
   if (!target.down) arrive(ctx, target, targetFrom);
+}
+
+/**
+ * The hexes of an arc behind `target`, as seen from `from` (a `raise` effect's `behind-arc`): the hex straight behind
+ * them, on the far side from whoever it is for (the nearest of the six ways to the line from them through the target), and,
+ * for `hexes` 3, the two either side of it that also touch the target. The middle one comes second.
+ */
+export function behindArc(from: Unit, target: Unit, hexes: 1 | 3): HexPos[] {
+  const way = directionToward(nearOf(from, target.pos), target.pos);
+  const at = SIX_WAYS.findIndex((d) => d.q === way.q && d.r === way.r);
+  const go = (k: number): HexPos => {
+    const d = SIX_WAYS[(at + k + 6) % 6];
+    return { q: target.pos.q + d.q, r: target.pos.r + d.r };
+  };
+  return hexes === 3 ? [go(-1), go(0), go(1)] : [go(0)];
+}
+
+/**
+ * A `raise` effect, once its blow has landed on `target`: a weather that blocks (a wall of vines) goes up on the hexes of the
+ * arc behind them (behindArc), each that can hold it. A hex that is rock, a pit, a chest or another wall, or that its user
+ * stands on, gets none. Anyone on a hex it would rise on (of either side) is shoved clear first, as one forced movement
+ * (Force: drawing no blows, meeting an edge or the ground on arrival as any shove does): a hex straight on, away from the
+ * target along the line through that hex, if it is open; if not, an open hex beside theirs picked at random by the zone's
+ * rng. An open hex is one they could simply step onto, never one of the arc itself; with none to go to, or too heavy to
+ * be moved (tooHeavy), that hex gets no wall. The hexes that did are told as one weather, with `via` the ability.
+ */
+export function raiseBehind(ctx: Ctx, user: Unit, target: Unit, e: Extract<Effect, { kind: "raise" }>, via: string): void {
+  const { state } = ctx;
+  const arc = behindArc(user, target, e.hexes);
+  const open = (from: HexPos, to: HexPos, who: Unit) => !arc.some((p) => sameHex(p, to)) && shiftInto(state, from, to, who)?.how === "open";
+  const walled: HexPos[] = [];
+  for (const hex of arc) {
+    const tile = tileAt(state.map, hex);
+    if (!tile || solid(tile) || pitAt(state.map, hex) || blockerAt(state, hex) || covers(user, hex)) continue;
+    let clear = true;
+    for (const who of state.units.filter((u) => !u.away && covers(u, hex) && !(u.down && u.side === "enemy"))) {
+      if (who.id === target.id) { clear = false; break; }
+      if (tooHeavy(ctx, who)) { clear = false; break; }
+      // Straight on, away from the target along the line through this hex; else any open hex beside theirs, at random.
+      const straight = { q: 2 * hex.q - target.pos.q, r: 2 * hex.r - target.pos.r };
+      let dest: HexPos | undefined = open(who.pos, straight, who) ? straight : undefined;
+      if (!dest) {
+        const spots = hexNeighbors(who.pos, state.map.grid).filter((p) => open(who.pos, p, who));
+        if (spots.length > 0) dest = spots[ctx.rng.int(0, spots.length - 1)];
+      }
+      if (!dest) { clear = false; break; }
+      const was = who.pos;
+      const f = force(ctx, who, user.id);
+      if (shiftIn(ctx, f, dest) === "moved" && !who.down) f.tell(() => arrive(ctx, who, was));
+      f.end();
+    }
+    if (clear) walled.push(hex);
+  }
+  if (walled.length > 0) makeWeather(ctx, e.weather, walled, user, via);
 }
 
 /** Carry a unit along `line` from where it stands toward the far end, as far as the way is open: over an edge or into a pit, if that is where the line goes. */

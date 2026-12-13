@@ -17,9 +17,11 @@ import { UNTIMED } from "./zone/conditions";
 import type { Spread } from "./zone/geometry";
 import { CONDITION_INFO } from "./zone/conditiontext";
 import { abilityStrikes, enemyDefence, enemyHp, enemySave, retortDamage, unitTier, type EnemyStrike } from "./zone/enemystats";
+import { WEATHER } from "./zone/kit";
 import { hiddenEnemies } from "./zone/light";
 import { rangeText } from "./zone/rules";
 import { SURFACE_INFO } from "./zone/surfaces";
+import { WEATHER_INFO } from "./zone/weather";
 import type { Unit, ZoneEvent, ZoneState } from "./zone/types";
 
 /** Every kind in the book, in the order of its pages: the enemy table's own. */
@@ -126,6 +128,7 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   const pull = effectOf(def, "pull");
   const brace = effectOf(def, "brace");
   const drag = effectOf(def, "drag");
+  const raise = effectOf(def, "raise");
   const ground = effectOf(def, "ground");
   // What it costs its own HP, before anything else.
   if (selfHarm) parts.push(`Cuts itself for ${selfHarm.pct}% of its HP first`);
@@ -148,6 +151,8 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   else if (reach.kind === "single" && reach.leap) parts.push(`leaps from up to ${hexes(range)} off`);
   else if (!summon && !frenzy) parts.push(range > 1 ? `range ${range}` : "up close");
   // What it leaves.
+  // A field that lands by a save: told by who it catches and how.
+  if (field && def.lands.kind === "save") parts.push("whoever starts a turn in it, or first steps into it, saves for a weak hit");
   if (field?.slows) parts.push(`whoever it catches is ${EFFECT_INFO.slowed.name} for that turn`);
   // Everything a failed save leaves (saveOr, or a list in bySave), told together.
   const left = leavesOn(strike?.saveOr ?? def.saveOr, strike?.bySave ?? def.bySave, "full");
@@ -158,6 +163,7 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   if (push) parts.push(`knocks back ${hexes(push.hexes)}`);
   if (pull) parts.push(pull.all ? "hauls whoever it hits in beside it" : `drags whoever it hits ${hexes(pull.hexes)} closer`);
   if (drag) parts.push(`backs away up to ${hexes(drag.hexes)} and drags whoever it hits along, away from their friends, with no blows drawn`);
+  if (raise) parts.push(`${hexes(raise.hexes)} of ${WEATHER_INFO[raise.weather].name.toLowerCase()} rise behind whoever it hits, nobody able to pass for ${plural(WEATHER[raise.weather].rounds, "round")}; anyone on them is shoved clear`);
   if (brace) parts.push(`${brace.shield} shield on itself first`);
   if (def.prefers === "far") parts.push("goes for whoever stands furthest off");
   if (effectOf(def, "splash")) parts.push("batters whoever stands beside the target");

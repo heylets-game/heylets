@@ -184,6 +184,14 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   hurl_rock: { id: "hurl_rock", name: "Hurl Rock", reach: shot(5), lands: HIT, damage: 8, potency: 3, saveOr: { effect: "reeling", turns: 1, amount: 2 }, cooldown: 2, weight: 1.05 },
   // A troll's quick bite, its teeth in whoever is beside it: what it tears off, it grows back half of.
   chomp: { id: "chomp", name: "Chomp", reach: BY_HAND, lands: HIT, effects: [{ kind: "drain", drain: { share: 0.5, unless: [{ has: "burning" }] } }], damage: 8, potency: 3, cost: 1, cooldown: 2, weight: 1.05 },
+  // A Shambler's slam: both root-club arms come down together on one hero, hard enough to knock them off their feet.
+  root_slam: { id: "root_slam", name: "Root Slam", reach: BY_HAND, lands: HIT, damage: 15, potency: 4, saveOr: { effect: "prone", turns: 1 }, weight: 1.9 },
+  // A Shambler's wall: a vine lashes out at a hero up to 3 hexes off, and on a hit roots burst up in an arc behind them,
+  // three hexes that nobody can pass for a few rounds, to bar their way back. Anyone standing where the wall rises is shoved clear.
+  wall_of_vines: { id: "wall_of_vines", name: "Wall of Vines", reach: shot(3), lands: HIT, effects: [{ kind: "raise", weather: "vines", shape: "behind-arc", hexes: 3 }], damage: 8, potency: 3, cost: 2, cooldown: 3, weight: 1.9 },
+  // A Shambler's tendrils: for three of its turns they writhe out round it, a hex deep. Whoever starts a turn in them, or
+  // first steps into them in a turn, must save against their lash.
+  lashing_tendrils: { id: "lashing_tendrils", name: "Lashing Tendrils", reach: ALONE, lands: SAVE, effects: [{ kind: "field", rounds: 3, radius: 1, field: "lashing_tendrils" }], damage: 6, potency: 4, cost: 2, cooldown: 4, weight: 2 },
   dark_bolt: { id: "dark_bolt", name: "Dark Bolt", reach: shot(5), lands: HIT, damage: 9, potency: 4, weight: 2.25 },
   immolate: { id: "immolate", element: "fire", name: "Immolate", reach: onto({ shape: "cluster", size: 4 }, 5), lands: SAVE, effects: [{ kind: "ground", surface: "fire", rounds: 2 }], damage: 9, potency: 2, saveOr: { effect: "burning" }, cooldown: 3, weight: 1.7 },
   beatdown: { id: "beatdown", name: "Beatdown", reach: BY_HAND, lands: HIT, damage: 14, potency: 3, saveOr: { effect: "prone", turns: 1 }, weight: 1.75 },

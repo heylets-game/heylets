@@ -18,7 +18,7 @@ import { around } from "./torso";
  * A big two-legged figure: built on a person's joints with the proportions `measures` (see biped), then
  * the whole of it grown by `grow`. The outline is thinned to match, so it is as fine as anyone else's.
  */
-function giant(top: THREE.Group, parts: Part[], measures: Measures, grow: number, elbow = ELBOW): Biped {
+export function giant(top: THREE.Group, parts: Part[], measures: Measures, grow: number, elbow = ELBOW): Biped {
   setM(measures);
   setEdge(edge / grow);
   top.scale.setScalar(grow);

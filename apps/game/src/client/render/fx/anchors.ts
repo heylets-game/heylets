@@ -274,6 +274,8 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   // Broad two-legged giants: the person's shape, wider.
   ogre: anchorsOf("upright", { scale: [1.35, 1, 1.2] }),
   troll: anchorsOf("upright", { scale: [1.3, 1, 1.15] }),
+  // Hunched and trailing: broad, its trailing arms and the moss hanging off it wider than a troll's.
+  shambler: anchorsOf("upright", { scale: [1.45, 1, 1.25] }),
   guardian: anchorsOf("upright", { scale: [1.8, 1, 1.5] }),
   skeleton: DEFAULT_ANCHORS,
   drowned_cutlass: DEFAULT_ANCHORS,

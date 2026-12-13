@@ -13,6 +13,7 @@ import { OUTLINE } from "./figures";
 import { buildSiren, type SirenFigure } from "./fx/sirenFigure";
 import { spiralCloudGeometry, spiralCloudMaterial } from "./fx/spiralCloud";
 import { inkLine } from "./fancy";
+import { WALL_WITHER, growWall, standWall, vineWall } from "./fx/vineWall";
 import { setSqualls } from "./wind";
 import { CRACK_DARK, CRACK_EDGE, crackGeometry, crackPaths } from "./cracks";
 import { hexToWorld, tileTop, type WorldRenderer } from "./WorldRenderer";
@@ -252,6 +253,12 @@ export class TacticsLayer {
   private images: { keys: string[]; parts: THREE.Object3D[] }[] = [];
   /** Each Destiny's mark: a star turning slowly over its hex, bobbing, in a column of pale light (see fated). */
   private fates: THREE.Group[] = [];
+  /** Each wall of roots or vines standing (fx/vineWall.ts), by its hexes: when it was first seen, so it grows up once and not again each time the sky is redrawn. */
+  private walls: { group: THREE.Group; key: string }[] = [];
+  private wallBorn = new Map<string, number>();
+  /** Walls that have gone, sinking back into the ground and withering before they are taken away: since when (-1 until the clock is seen). */
+  private withering: { group: THREE.Group; since: number }[] = [];
+  private fading = new THREE.Group();
   private anemones: Anemone[] = [];
   /**
    * Each rain cloud over the ground, its drops, and when it was first drawn (it grows in from nothing). `spin`: a storm
@@ -270,7 +277,7 @@ export class TacticsLayer {
   private marchOffset = { value: 0 };
 
   constructor(private renderer: WorldRenderer) {
-    this.group.add(this.ground, this.sky, this.overlays, this.charts, this.path);
+    this.group.add(this.ground, this.sky, this.fading, this.overlays, this.charts, this.path);
     renderer.addObject(this.group);
     this.stop = renderer.addTicker((_dt, _camera, clock) => {
       for (const [i, m] of this.pulse.entries()) m.opacity = (m.userData.base as number) * (0.82 + 0.18 * Math.sin(clock * 2.2 + i));
@@ -316,6 +323,7 @@ export class TacticsLayer {
     this.clear(this.overlays);
     this.clear(this.ground);
     this.clear(this.sky);
+    this.clear(this.fading);
     this.clear(this.path);
     this.clear(this.charts);
     this.setArc(null);
@@ -692,6 +700,16 @@ export class TacticsLayer {
     const sig = list.map((w) => `${w.kind}:${w.hexes.map(posKey).join(",")}${w.toward ? `>${w.toward.q},${w.toward.r}` : ""}`).join("|");
     if (sig === this.skySig) return;
     this.skySig = sig;
+    // A wall that is no longer there (its rounds are out) is not cut off but sinks and withers where it stood.
+    const standing = new Set(list.filter((w) => w.kind === "vines").map((w) => w.hexes.map(posKey).join(",")));
+    for (const wall of this.walls) {
+      if (standing.has(wall.key)) continue;
+      this.sky.remove(wall.group);
+      this.fading.add(wall.group);
+      this.withering.push({ group: wall.group, since: -1 });
+      this.wallBorn.delete(wall.key);
+    }
+    this.walls = [];
     this.clear(this.sky);
     // Each wind called up blows hard over its own hexes: the grass and trees there lash about (wind.ts).
     setSqualls(
@@ -738,6 +756,12 @@ export class TacticsLayer {
       }
       if (w.kind === "wall") {
         this.sky.add(this.stones(w.hexes, color));
+        return;
+      }
+      if (w.kind === "vines") {
+        const group = vineWall(w.hexes, (p) => new THREE.Vector3(hexToWorld(p).x, this.top(p), hexToWorld(p).z));
+        this.sky.add(group);
+        this.walls.push({ group, key: w.hexes.map(posKey).join(",") });
         return;
       }
       if (w.kind === "mine") {
@@ -1307,6 +1331,21 @@ export class TacticsLayer {
         star.rotation.y = clock * 0.8;
         star.position.y = (star.userData.y as number) + Math.sin(clock * 1.6) * 0.08;
       }
+    }
+    // A wall of roots grows up out of the ground when it first shows; one that has gone sinks back and withers, then is taken away.
+    for (const wall of this.walls) {
+      if (!this.wallBorn.has(wall.key)) this.wallBorn.set(wall.key, clock);
+      standWall(wall.group, growWall(clock - (this.wallBorn.get(wall.key) ?? clock)));
+    }
+    for (const gone of [...this.withering]) {
+      if (gone.since < 0 || clock < gone.since) gone.since = clock;
+      const k = Math.min(1, (clock - gone.since) / WALL_WITHER);
+      standWall(gone.group, 1 - k);
+      gone.group.position.y = -0.25 * k;
+      if (k < 1) continue;
+      this.fading.remove(gone.group);
+      this.clear(gone.group);
+      this.withering.splice(this.withering.indexOf(gone), 1);
     }
     // A sea anemone's tentacles writhe.
     for (const a of this.anemones) a.update(clock);

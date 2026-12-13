@@ -243,6 +243,8 @@ export const WEATHER = {
   // Destiny: a mark on one hex for the round. The first of its maker's side to walk onto it on their turn is Destined
   // for 3 rounds, 5% more damage for every hex they were from it as it was made, and it is gone.
   destiny: { rounds: 1, claim: { condition: "destined", rounds: 3, perHex: 5 } },
+  // Vines: a wall of thorny roots, standing where it was raised for as long as a Stone Wall does. Nobody passes it, but it hides nothing.
+  vines: { rounds: STONE_WALL.rounds, blocks: true },
 } satisfies Record<WeatherKind, WeatherRule>;
 
 /**
@@ -1224,6 +1226,8 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   ogre: {},
   // It rakes and chomps up close, and will throw a rock at whoever keeps away. (Its wounds closing is in zone.ts, at the start of its turn.)
   troll: {},
+  // As a troll: it comes at whoever is nearest, slams up close and walls off a hero further out.
+  shambler: {},
   cultist: { mind: SHOOTER },
   acolyte: { mind: SHOOTER },
   // Called up out of the brine like a Broodmother's young: it keeps off the hexes round its caller, so there is room for more.

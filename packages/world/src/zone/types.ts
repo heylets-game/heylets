@@ -37,7 +37,7 @@ export type Side = "hero" | "enemy";
  * and the Warlock's (drowning.ts), all on an enemy: Drowning (stacks, `amount`), the Curse of Drowning, the Black Spot and Red Sky at Morning.
  */
 /** What an enemy's field round it is (a `field` effect): a condition on the one that carries it. */
-export const FIELD_KINDS = ["slowing_field", "blizzard_aura"] as const;
+export const FIELD_KINDS = ["slowing_field", "blizzard_aura", "lashing_tendrils"] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
 /** Something smuggled into the pack by Contraband: a condition of its own for each kind of thing a pack holds (kit.ts smuggledKind), its `amount` how many. */
@@ -193,7 +193,7 @@ export interface Unit {
 /** A curse laid on one enemy by who laid it (drowning.ts layCurse): the Curse of Drowning, the Black Spot, the Curse of Restlessness. */
 export type CurseKind = "drowning_curse" | "black_spot" | "restless";
 
-export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "hurricane" | "wall" | "quake" | "anemone" | "mine" | "siren" | "smoke" | "destiny";
+export type WeatherKind = "rain" | "wind" | "coral" | "snow" | "hurricane" | "wall" | "quake" | "anemone" | "mine" | "siren" | "smoke" | "destiny" | "vines";
 
 export interface Weather {
   kind: WeatherKind;
