@@ -228,7 +228,7 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   festering_bite: { id: "festering_bite", name: "Festering Bite", reach: BY_HAND, lands: HIT, damage: 10, potency: 3, byHit: { full: { effect: "festering", turns: 2 }, crit: { effect: "festering", turns: 2 } }, cooldown: 3, weight: 1.65 },
   // ---- the giant wolverine ----
   // A crushing bite, heavier than a Cave Bear's maul but not as heavy: whoever it hits saves or is Slowed for 2 turns.
-  maul: { id: "maul", name: "Crushing Maul", reach: BY_HAND, lands: HIT, damage: 13, potency: 4, saveOr: { effect: "slowed", turns: 2 }, weight: 1.9 },
+  wolverine_maul: { id: "wolverine_maul", name: "Crushing Maul", reach: BY_HAND, lands: HIT, damage: 13, potency: 4, saveOr: { effect: "slowed", turns: 2 }, weight: 1.9 },
   // A quick rake that does no harm of its own: each hit leaves a stack of Deep Cuts (no save), which lasts the fight and adds
   // flat damage to every blow of the wolverine on them. Cheap: 1 AP, ready again after a turn.
   deep_cuts: { id: "deep_cuts", name: "Deep Cuts", reach: BY_HAND, lands: HIT, damage: 0, potency: 4, byHit: { full: { effect: "deep_cuts", turns: 1 }, crit: { effect: "deep_cuts", turns: 1 } }, cost: 1, cooldown: 1, weight: 1.2 },
