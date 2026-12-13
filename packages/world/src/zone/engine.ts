@@ -6,7 +6,7 @@ import { hexDistance, posKey, type HexPos, type StatKey } from "@heylets/core";
 import { tileAt } from "../map";
 import type { Rng } from "../rng";
 import { covers, elevOf, extraOf, gap, gapTo, inFight, meet, nearOf, traitOf, span } from "./geometry";
-import { ABILITIES, ENEMIES, EFFECT_TICK, type Element, STACKING, STACK_TURNS, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
+import { ABILITIES, ENEMIES, EFFECT_TICK, DEEP_CUTS_DAMAGE, type Element, STACKING, STACK_TURNS, WEAKENED_SAVES, isSpent, isStacking, type Inflict, type SpentEffect, type StackingEffect } from "../content";
 import { STAT_LABEL } from "../progression";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { GEAR_TRAITS, TRAITS, traitAdds, type FirstRoll, type GearTrait } from "../gearstats";
@@ -20,7 +20,7 @@ import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, CONDITION_INFO, type Condi
 import { BLOW_BONUSES, DEBUFFS, LOSES_TURN, ON_HURT, OUTLASTS_FIGHT, SPURS, UNTIMED, blocksKind, kindsWith, momentMods, ruleOf, type EdgeSlot } from "./conditions";
 import { inDark } from "./light";
 import { damageSharesOf, hooksOf } from "./passivehooks";
-import { CRIT_BASE, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, type StatEdge } from "./rules";
+import { CRIT_BASE, scaled, HERO_ROLLS, STAT_EDGES, critMultiplier, d20, landing, rangeFor, heroDefence, rollLanded, rollShown, statEdge, type StatEdge } from "./rules";
 
 /**
  * The base damage of the ability a blow is from, what the stats on how it lands are a share of (rules.ts STAT_EDGES):
@@ -303,7 +303,21 @@ export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
   const stacks = "stacks" in what ? (what.stacks ?? 1) : 1;
   if (isStacking(what.effect)) addStacks(ctx, unit, what.effect, stacks, { tick: "tick" in what ? what.tick : undefined });
   else if (isSpent(what.effect)) addUses(ctx, unit, what.effect, stacks, by);
-  else if ("turns" in what) {
+  else if ("turns" in what && by && ruleOf(what.effect).piles) {
+    // A condition that piles up, one stack for each time it is left, its number what its maker makes of a stack (ConditionRule `piles`).
+    // Stacks from two makers do not mix: the latest one's replace the other's.
+    if (unit.down || !takesHold(ctx, unit, what.effect)) return;
+    const held = unit.conditions.find((c) => c.kind === what.effect);
+    const mine = held?.by === by.id;
+    if (held && !mine) removeCondition(unit, what.effect);
+    addCondition(ctx, unit, what.effect, what.turns, (mine ? held.amount ?? 1 : 0) + 1);
+    const laid = unit.conditions.find((c) => c.kind === what.effect);
+    if (laid) {
+      laid.by = by.id;
+      laid.rounds = UNTIMED_KEEPS;
+      laid.carried = { each: ruleOf(what.effect).piles!(by) };
+    }
+  } else if ("turns" in what) {
     if (what.resist !== undefined && !unit.down && takesHold(ctx, unit, what.effect) && saveRoll(ctx, unit, what.resist, `Resist ${CONDITION_INFO[what.effect].name}`, { against: what.effect, by: by?.id }).ok) return;
     addCondition(ctx, unit, what.effect, what.turns, what.amount);
     // Who laid it, for what reads that (Potent Curses: a Man-o'-War's Sting's Poisoned and Reeling).
@@ -813,6 +827,13 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
   for (const kind of kindsWith("takesMorePct")) {
     const extra = has(target, kind) ? Math.floor((amount * ruleOf(kind).takesMorePct!) / 100 + 1e-9) : 0;
     if (extra > 0) more.push({ name: CONDITION_INFO[kind].name, n: extra });
+  }
+  // One that adds flat damage for each stack to every blow of the one who laid it, from any ability of theirs that harms (ConditionRule `cutsDeeper`: Deep Cuts).
+  if (by && by.side !== target.side && !opts.splash && amount > 0) {
+    for (const kind of kindsWith("cutsDeeper")) {
+      const cuts = target.conditions.find((c) => c.kind === kind && c.by === by.id);
+      if (cuts) more.push({ name: CONDITION_INFO[kind].name, n: (cuts.amount ?? 1) * (cuts.carried?.each ?? ruleOf(kind).cutsDeeper!) });
+    }
   }
   amount += more.reduce((n, m) => n + m.n, 0);
   // What took a share off before HP did, each told on the hit with what it took (its `cut`).

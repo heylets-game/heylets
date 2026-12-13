@@ -237,6 +237,8 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   ember_hound: anchorsOf("quadruped"),
   pack_leader: anchorsOf("quadruped", { scale: [1.2, 1.15, 1.15] }),
   bear: anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] }),
+  // Lower and broader than the bear, and as long.
+  giant_wolverine: anchorsOf("quadruped", { scale: [1.4, 1.05, 1.15] }),
   snow_bear: anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] }),
   great_bear: anchorsOf("quadruped", { scale: [1.3, 1.25, 1.1] }),
   // Many legs, low.

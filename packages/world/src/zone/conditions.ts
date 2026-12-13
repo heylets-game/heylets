@@ -11,9 +11,10 @@
 
 import type { GearTrait } from "../gearstats";
 import { PASSIVE_TUNING } from "../gear";
-import { FESTERING_HEAL_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, SUNDERED_DEFENCE, type Element, type StackingEffect, type SpentEffect } from "../content";
-import { CORAL_ARMOR } from "./kit";
-import type { Condition, UnitCondition } from "./types";
+import { DEEP_CUTS_DAMAGE, FESTERING_HEAL_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, SUNDERED_DEFENCE, type Element, type StackingEffect, type SpentEffect } from "../content";
+import { CORAL_ARMOR, unitTier } from "./kit";
+import { scaled } from "./rules";
+import type { Condition, Unit, UnitCondition } from "./types";
 
 /**
  * Where among the other sources of advantage and disadvantage on an attack an edge of a condition's comes (engine.ts
@@ -85,6 +86,10 @@ export interface ConditionRule {
   takesMorePct?: number;
   /** Its bearer takes this much less, in percent, from every blow until its next turn. */
   takesLessPct?: number;
+  /** Each stack of it (its `amount`) adds this much damage (or its `carried.each`) to every blow of whoever laid it on its bearer, from any ability of theirs that harms. */
+  cutsDeeper?: number;
+  /** Piles up: one stack for each time it is left (by an ability's `turns` effect), its `carried.each` what its maker makes of a stack. Stacks from two makers do not mix: the latest maker's replace the other's. */
+  piles?: (by: Unit) => number;
   /** Its bearer gets this much less, in percent, from every heal. */
   healsLessPct?: number;
   /** Leaves its bearer's Defence this many points more or less (a number each of what is on it: Coral Armor's may be bigger). */
@@ -162,6 +167,7 @@ const rules = {
   hasted: { stride: "double" },
   wet: { clears: ["burning"] },
   guarded: { takesLessPct: GUARDED_CUT_PCT },
+  deep_cuts: { untimed: true, debuff: true, cutsDeeper: DEEP_CUTS_DAMAGE, piles: (by) => Math.max(1, Math.round(scaled(DEEP_CUTS_DAMAGE, unitTier(by)))) },
   festering: { debuff: true, healsLessPct: FESTERING_HEAL_PCT },
   memento_mori: { debuff: true, onHurt: { gives: "fumbling", upTo: 1 } },
   north_star: { strikeLeaves: "burning" },

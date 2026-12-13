@@ -5,7 +5,7 @@
 // puts them on a map. A test fails if an ability or an enemy has no entry.
 
 import type { StatKey, Stats } from "@heylets/core";
-import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, FROZEN_MORE_PCT, OMEN_BONUS, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, FESTERING_HEAL_PCT, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
+import { ABILITIES, CHORUS_PCT, EFFECT_INFO, EFFECT_TICK, ENEMIES, FROZEN_MORE_PCT, OMEN_BONUS, GUARDED_CUT_PCT, STACK_TURNS, SUNDERED_DEFENCE, REELING_AP, WEAKENED_SAVES, BLINDED_REACH, FESTERING_HEAL_PCT, DEEP_CUTS_DAMAGE, isStacking, type ByLanding, type EffectKind, type Element, type EnemyDef, type Inflict, type Retort, type StackingEffect } from "../content";
 import type { AbilityScale, ScaleBy } from "./abilityscale";
 import { ENEMY_ABILITIES, ENEMY_BURST, type EnemyAbilityDef } from "./enemyabilities";
 import type { AbilitySpec, Effect } from "./spec";
@@ -988,6 +988,7 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   reeling: info("reeling", `Shaken by a heavy blow: as much less AP on each of its turns while it lasts as its number says (${REELING_AP} unless said).`),
   weakened: info("weakened", `Hexed: as much less on every save while it lasts as its number says (${WEAKENED_SAVES} unless said).`),
   festering: info("festering", EFFECT_INFO.festering.blurb),
+  deep_cuts: info("deep_cuts", EFFECT_INFO.deep_cuts.blurb),
   blinded: info("blinded", `Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (${BLINDED_REACH} unless said), never under 1.`),
   fettered: { name: "Fettered", blurb: "Chained to a spot: it cannot go more than a hex from it by its own doing.", color: "#8fa8c8" },
   wet: { name: "Wet", blurb: "Soaked through: lightning hits it harder, and it cannot catch fire.", color: "#7dd3fc" },
@@ -1082,6 +1083,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   reeling: (c) => `Shaken by a heavy blow: ${c.amount ?? REELING_AP} AP less to spend on ${c.rounds > 1 ? `each of its next ${c.rounds} turns` : "its next turn"}.`,
   weakened: (c) => `Hexed: ${c.amount ?? WEAKENED_SAVES} less on every save, for ${plural(c.rounds, "more turn")}.`,
   festering: (c) => `A wound that will not close: ${FESTERING_HEAL_PCT}% less healing from every source, for ${plural(c.rounds, "more turn")}.`,
+  deep_cuts: (c, by) => `Opened up${by ? ` by ${by}` : ""}: ${plural(c.amount ?? 1, "stack")}, each adding ${c.carried?.each ?? DEEP_CUTS_DAMAGE} damage to every blow ${by ? "from them" : "from whoever cut it"}, until the fight ends.`,
   destined: (c) => `Fate is with it: ${c.amount ?? 0}% more damage, for ${plural(c.rounds, "more turn")}.`,
   blinded: (c) => `Dazzled: its attacks have disadvantage, and its abilities reach ${plural(c.amount ?? BLINDED_REACH, "hex", "hexes")} less (never under 1), ${c.kept ? "while it stays where it is" : `for ${plural(c.rounds, "more turn")}`}.`,
   fettered: (c) => `Chained to a spot: it cannot go more than ${plural(c.amount ?? 1, "hex", "hexes")} from it by its own doing, for ${plural(c.rounds, "more turn")}.`,
@@ -1390,6 +1392,7 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   bandit: {},
   wolf: { pack: true },
   bear: {},
+  giant_wolverine: {},
   // Its Slam, like anything that strikes the whole crew, is a burst around it.
   ogre: {},
   // It rakes and chomps up close, and will throw a rock at whoever keeps away. (Its wounds closing is in zone.ts, at the start of its turn.)

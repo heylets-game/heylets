@@ -90,8 +90,11 @@ export type Reach =
    * whoever stands there, by its effects, with no roll and no save.
    */
   | { kind: "hexes"; spread?: Spread | "rain" | "placed" | "stars" }
-  /** A dash `range` hexes long through everyone in the way, its user coming to rest beyond (dashWay). */
-  | { kind: "dash"; range: number };
+  /**
+   * A dash `range` hexes long through everyone in the way, its user coming to rest beyond (dashWay). `wide`: it sweeps a
+   * band, catching everyone within that many hexes either side of the line too (1: a band three hexes wide).
+   */
+  | { kind: "dash"; range: number; wide?: number };
 
 
 /** How an ability lands on each it reaches. */
@@ -331,6 +334,9 @@ export const spreadOf = (spec: { readonly reach: Reach } | undefined): Spread | 
 
 /** Whether an ability is a dash through whoever is in the way (a `dash` reach). */
 export const dashes = (spec: { readonly reach: Reach }): boolean => spec.reach.kind === "dash";
+
+/** How many hexes either side of its line a dash also catches (a `dash` reach's `wide`): 0 for a plain line, or an ability that does not dash. */
+export const dashWide = (spec: { readonly reach: Reach }): number => (spec.reach.kind === "dash" ? spec.reach.wide ?? 0 : 0);
 
 /** Whether an ability is a leap at one target, to beside them, before the blow (a `single` reach with `leap`). */
 export const leapsAt = (spec: { readonly reach: Reach }): boolean => spec.reach.kind === "single" && !!spec.reach.leap;

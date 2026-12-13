@@ -11343,6 +11343,60 @@ function bear(top: THREE.Group, fur = "#7a5232", dark = "#4f3420", muzzle = "#b9
 }
 
 /**
+ * A Giant Wolverine on all fours: a bear's size but lower and broader, heavy through the shoulders, in shaggy dark
+ * brown fur with a pale tan band down each side from shoulder to rump, short round ears, a broad blunt head, long
+ * pale claws and a short bushy tail.
+ */
+function wolverine(top: THREE.Group, fur = "#4a3123", dark = "#2c1c14", band = "#b8975f", eye = "#e8a23a", claw: string = GEAR.paper): Rig {
+  const parts: Part[] = [];
+  const part = (parent: THREE.Object3D, x: number, y: number, z: number) => (parts[parts.length] = new Part(parent, x, y, z));
+  const body = part(top, 0, 0, 0);
+  // A long, low barrel, widest and deepest over the shoulders and rounding off at the rump.
+  const trunk: Span[] = [[-5.8, 2.2, 2.2, 6.7], [-4.8, 3.2, 3, 6.6], [-2.6, 3.7, 3.3, 6.5], [-0.2, 3.8, 3.5, 6.7], [1.8, 4.1, 3.9, 7], [3.6, 3.9, 3.8, 7.1], [4.8, 3, 3, 7]];
+  lengthwise(body, fur, trunk);
+  pelt(body, dark, trunk, -4.6, 3.6, Math.PI - 0.8, Math.PI + 0.8, 0.12);
+  // The pale band down each flank, from the shoulder back to the rump.
+  for (const s of [-1, 1]) pelt(body, band, trunk, -4.8, 3.2, s * (HALF_PI - 0.65), s * (HALF_PI + 0.1), 0.1);
+  // Shaggy fur lying back over the shoulders, the back and the flanks, in rows.
+  for (let row = 0; row < 9; row++) {
+    const z = 4.4 - row * 1.0;
+    for (let i = 0; i < 9; i++) furTuft(body, row % 2 ? dark : tone(fur, 0.05), trunk, z, -1.9 + (3.8 * (i + (row % 2) * 0.5)) / 9, 1.2 + ((i + row) % 3) * 0.25);
+  }
+  const head = part(top, 0, 7.6, 4.6);
+  // A broad, blunt head carried low, with a short wide muzzle.
+  const skull: Span[] = [[-0.8, 2.6, 2.3, 0.6], [0.6, 3.2, 2.7, 0.6], [2.2, 3.1, 2.55, 0.45], [3.4, 2.5, 2.0, 0.2], [3.9, 1.6, 1.4, 0]];
+  lengthwise(head, fur, skull);
+  lengthwise(head, tone(fur, 0.12), [[2.8, 1.8, 1.4, -0.4], [4.3, 1.7, 1.25, -0.45], [5.1, 1.2, 0.9, -0.4], [5.35, 0.6, 0.5, -0.4]]);
+  head.ball(OUTLINE, 0.62, 0, 0.1, 5.2, 0, [1.3, 0.8, 0.8]);
+  // A pale blaze over the brow and the cheeks.
+  for (const s of [-1, 1]) {
+    head.shape(band, [[s * 1.6, 2.5, 0.2], [s * 2.6, 1.8, 0.4], [s * 2.5, 0.7, 2], [s * 1.9, 1.4, 2.8], [s * 1.2, 2.6, 2.4]]);
+    // Short round ears set wide on the skull.
+    head.ball(dark, 1, s * 2.5, 3.5, 0.4, 0, [1, 1, 0.65]);
+    head.glowBall(eye, 0.4, s * 1.55, 1.7, 3.1);
+    // Short fangs showing at the corner of the lip.
+    head.shape(GEAR.paper, [[s * 0.9, -0.55, 4.1], [s * 1.3, -0.55, 4.1], [s * 1.1, -1.55, 4.3]]);
+  }
+  lengthwise(head, dark, [[2.4, 1.3, 0.5, -1.1], [4.2, 1.1, 0.4, -1.2], [4.9, 0.6, 0.3, -1.2]], 6);
+  // A short bushy tail hanging back and down, shaggy to its tip.
+  const tail = part(top, 0, 6.6, -5.4);
+  lengthwise(tail, fur, [[0.5, 0.9, 0.9], [-0.8, 1.5, 1.5], [-2.4, 1.7, 1.6], [-3.6, 1.2, 1.1], [-4.2, 0.4, 0.4]], 7, 0, 0, 0, 0.5);
+  lengthwise(tail, dark, [[-3, 1.3, 1.2], [-4.4, 0.9, 0.8], [-5, 0.25, 0.25]], 6, 0, 0, 0, 0.5);
+  const legs = [[-2.5, 3.4], [2.5, 3.4], [-2.4, -3.8], [2.4, -3.8]].map(([x, z]) => {
+    const leg = part(top, x, 4.2, z);
+    // Thick, short legs, the forelegs stouter, ending in broad feet.
+    const rings: Ring[] = z > 0 ? [[1.7, 1.75, 2, -0.1], [-0.6, 1.5, 1.7, 0.1], [-2.6, 1.35, 1.55, 0.2], [-3.7, 1.5, 1.8, 0.35]] : [[1.9, 1.85, 2.3, -0.3], [-0.5, 1.5, 1.8, -0.3], [-2.4, 1.3, 1.5, -0.05], [-3.7, 1.45, 1.7, 0.25]];
+    leg.loft(dark, domed(rings), 8);
+    leg.shape(tone(dark, -0.05), sym([[1.5, -4.2, -1.3], [1.6, -4.2, 1.1], [1.2, -4.2, 2], [0, -4.2, 2.2], [1.4, -3.3, -1.2], [1.5, -3.3, 1], [0, -3.3, 1.8]]));
+    // Long pale claws, five of them fanned across the foot.
+    for (const cx of [-1, -0.5, 0, 0.5, 1]) leg.shape(claw, [[cx - 0.2, -4.2, 1.7], [cx + 0.2, -4.2, 1.7], [cx, -3.8, 1.75], [cx * 1.15, -4.15, 3.1]]);
+    return leg;
+  });
+  const paws = [legs[0], legs[1]].map((leg) => pawOf(leg, new THREE.Vector3(0, -4.15, 3.1)));
+  return { parts, animate: fourLegs(top, legs, head, tail, 3.8, 10.5, 0.15, paws), getUp: BEAST_GET_UP, claws: true, breathes: true, flares: true };
+}
+
+/**
  * A ghost of the Haunted Caverns: a pale hooded shape with a ragged hem, hollow eyes and reaching hands,
  * hanging in the air. What sets one ghost apart from another is in `look` (GhostLook).
  */
@@ -13314,6 +13368,8 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
       return wolf(top, "#4a4f5c", "#2c3039", "#ff4d4d", undefined, true);
     case "bear":
       return bear(top);
+    case "giant_wolverine":
+      return wolverine(top);
     case "great_bear":
       return bear(top, "#4a3426", "#2a1d15", "#8a7a6a", "#ff4d4d", "#3b291d");
     case "dummy":
@@ -13436,7 +13492,7 @@ function castShape(top: THREE.Group, made: THREE.BufferGeometry[]): THREE.Mesh |
 export const SEEN_FROM_ABOVE = new Set(["spider", "broodmother", "spiderling"]);
 
 /** The animals that stand side-on in a portrait, as they did in their sprites. */
-export const FOUR_LEGGED = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);
+export const FOUR_LEGGED = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "giant_wolverine", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);
 
 // ---------- falling dead ----------
 
