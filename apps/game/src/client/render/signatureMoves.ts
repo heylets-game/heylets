@@ -148,6 +148,11 @@ export interface MoveCtx {
   /** When the blow is told: the damage and what it leaves show then. */
   onImpact(): void;
   /**
+   * The blow missed: nothing it does once it lands happened (a wall raised behind the target), so a move that draws that
+   * leaves it out. Left out: it landed (and in the lab).
+   */
+  missed?: boolean;
+  /**
    * For a move that catches several at once (a Slam), played once for each: this one is not the first, so what it
    * throws out round its user has been drawn already, and only its landing on this target is left to time.
    */
@@ -5698,12 +5703,12 @@ function hexAt(p: THREE.Vector3): { q: number; r: number } {
 /**
  * A Shambler's Wall of Vines: a vine arm lashes out of it at the target (fx/vineLash.ts), wrapped round them a moment and
  * drawn back. It bites in a pale green flash and a scatter of thorns, the target jolted, and the blow is told as it bites.
- * Then roots burst up out of the ground in an arc behind them, three hexes of it on the far side from the Shambler (the
+ * Then, if it landed (a miss raises no wall), roots burst up out of the ground in an arc behind them, three hexes of it on the far side from the Shambler (the
  * hex straight behind and the one either side, as the rules lay it: combat.ts behindArc), one after another: each a flash
  * of earth thrown up, clods, leaves and dust, and a tangle of roots grown up out of it (fx/vineWall.ts, the same wall the map then keeps standing).
  * Whoever stood there is shoved clear by the fight's own forced move.
  */
-function wallOfVines(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx) {
+function wallOfVines(stage: MoveStage, { figure, hitAt, crit, onImpact, missed }: MoveCtx) {
   const { fly, hold, back, rootsHold } = WALL_OF_VINES;
   const wait = Math.max(0, figure.strike("stab"));
   if (wait <= 0) stage.lunge();
@@ -5722,6 +5727,8 @@ function wallOfVines(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCt
     stage.jolt();
     onImpact();
   }, strikes);
+  // A lash that missed raises no wall (combat.ts: only one that lands does), so no roots come up.
+  if (missed) return;
   // The arc behind them, away from the Shambler, snapped to the way the hexes run.
   const feet = figure.root.getWorldPosition(new THREE.Vector3());
   const toward = hitAt.clone().sub(feet).setY(0);
