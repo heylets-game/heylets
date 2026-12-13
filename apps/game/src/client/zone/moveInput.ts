@@ -70,8 +70,8 @@ export interface UseShove {
 
 /**
  * Each unit the ability used at `events[i]` forced along, up to the next thing anyone sets out to do: where it stood
- * (`from`, the first `shoved` event's) and the whole way it went. One push can be told in several `shoved` events
- * (something happening on the way splits it), so they are joined; `to` is the last hex it really reached.
+ * (`from`, the first `shoved` event's) and the whole way it went. One push is one `shoved` event, but a blow into a wall after it is another
+ * (a bump into a wall after the slide), so they are joined; `to` is the last hex it really reached.
  */
 export function shovesFrom(events: readonly ZoneEvent[], i: number, ends: ReadonlySet<ZoneEvent["t"]>): Map<string, UseShove> {
   const out = new Map<string, UseShove>();

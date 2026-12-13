@@ -813,7 +813,14 @@ export type JoinCause = { kind: "seen" | "struck" | "noise" | "bell"; by: string
  */
 export type HeroJoinCause = { kind: "near"; near: string } | { kind: "acted"; on: string } | { kind: "band"; group: string };
 
-export type ZoneEvent =
+/**
+ * Anything that happened, in the order it happened. Any event may carry `along`: said while a forced movement was under
+ * way (the `shoved` event just before it, in the same update), it happened as the one moved passed the hex `path[along]`
+ * of that slide (movement.ts Force). The client plays it as the figure reaches that hex, not after the whole slide.
+ */
+export type ZoneEvent = ZoneEventBody & { along?: number };
+
+type ZoneEventBody =
   | { t: "joined"; id: string }
   /** `cut`: the walk before this one was called off at this hex, and this one sets off from it. */
   /** `via`: the ability it was walked by, for one that moves its user by a walk of its own (a `scuttle`: told with a gait of its own). */
@@ -892,8 +899,9 @@ export type ZoneEvent =
   | { t: "dragged"; id: string; target: string; from: HexPos; targetFrom: HexPos; path: HexPos[]; trail: HexPos[]; via: string }
   /**
    * Driven from `from` to `to`, or flattened where it stands (`to` null). One forced movement, however many hexes
-   * (combat.ts Force): `path`, the hexes it went over in turn (`to` last), when there was more than one. `pulled`:
-   * hauled toward `id` on a line, not struck back (Throw Pike, Harpoon).
+   * (movement.ts Force): `path`, the hexes it went over in turn (`to` last), when there was more than one. What the ground
+   * or anyone does to it on the way (fire, poison, a web, a field, a mine) follows this event, each carrying `along`, the
+   * index in `path` of the hex it happened at. `pulled`: hauled toward `id` on a line, not struck back (Throw Pike, Harpoon).
    */
   | { t: "shoved"; id: string; target: string; from: HexPos; to: HexPos | null; path?: HexPos[]; pulled?: true; /** Thrown up into the air (Whirlwind), not driven along the ground. */ flung?: true }
   /**

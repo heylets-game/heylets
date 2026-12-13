@@ -143,6 +143,13 @@ export function involved(ev: ZoneEvent): string[] {
 }
 
 /**
+ * How long into a forced movement's slide (a `shoved` event, WorldRenderer.knock) the figure is on the hex `path[along]`
+ * of it, in ms: what happens there (a `along`-marked event after it) is shown then. A fling lands at the end of its arc.
+ * (One per-hex pace with dwell's: 180 ms a hex, the first after 260 ms.)
+ */
+export const shoveReaches = (ev: Extract<ZoneEvent, { t: "shoved" }>, along: number): number => (ev.flung ? 800 : 260 + 180 * Math.max(0, Math.min(along, (ev.path?.length ?? 1) - 1)));
+
+/**
  * The longest the playback waits for figures to get where they are going (WorldRenderer.whenThere) before it goes
  * on without them: a walk the renderer has fallen far behind on is not waited on for ever.
  */

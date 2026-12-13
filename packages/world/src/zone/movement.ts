@@ -20,7 +20,7 @@ import { type Numbers } from "./numbers";
 import { type Effect, type HardKnock, type MovedBy } from "./spec";
 import { HERO_ROLLS, STAT_GROWTH, scaled, landing, rangeFor, rollShown, statOf } from "./rules";
 import { enterSurface } from "./surfaces";
-import { type Budget, type Unit, type ZoneState } from "./types";
+import { type Budget, type Unit, type ZoneEvent, type ZoneState } from "./types";
 import { burst, enterWeather, makeWeather } from "./weather";
 import { courseMarks } from "./stars";
 import { standable } from "./aim";
@@ -217,8 +217,10 @@ export function shiftInto(state: ZoneState, from: HexPos, to: HexPos, who?: Unit
  * One forced movement of `target` by `by` (a shove, a knock back, a drag, a drive, a wave's sweep), however many hexes
  * it goes: its hexes are told as one `shoved` event with the whole way (drawn as one slide, said once), and it counts
  * once for what answers being moved by force (Off Balance), not once a hex. What happens on the way (an edge caught,
- * the ground underfoot, being seen) is told where it happens: run it through `tell`, and the hexes gone before it are
- * told first. `end` tells the rest; every Force made must be ended.
+ * the ground underfoot, being seen) is worked out hex by hex as it goes: run it through `tell`. What it tells is put
+ * after the `shoved` event, marked with `along`, the index of the hex of the way it happened at, so the slide is not
+ * broken up and the client can show each thing as the target passes. The `shoved` event is told at the first hex, and
+ * grows with each. `end` closes it; every Force made must be ended.
  */
 export interface Force {
   readonly target: Unit;
@@ -229,40 +231,43 @@ export interface Force {
   readonly knock?: HardKnock;
   /** `target` has been put on `to`, the next hex of the way. */
   step(to: HexPos): void;
-  /** Tell the hexes gone so far, as one event. */
+  /** Close the `shoved` event told so far: a hex put on after it starts another (a fall ends the slide, and what follows it is its own). */
   flush(): void;
-  /** Run `fn`; whatever it tells is told after the hexes gone so far. */
+  /** Run `fn`; whatever it tells is marked as happening at the hex the target has got to (`along`). */
   tell<T>(fn: () => T): T;
-  /** It is over: the rest of the way told, and what answers being moved by force answers, once. */
+  /** It is over: the event closed, and what answers being moved by force answers, once. */
   end(): void;
 }
 
 /** Start a forced movement (Force). `pulled`: hauled toward `by` on a line, not struck back (told so, and drawn on its feet). */
 export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boolean; flung?: boolean; stat?: MovedBy; knock?: HardKnock } = {}): Force {
   let from = target.pos;
+  /** The `shoved` event being told, already in the list: each hex put on adds to it. Null before the first hex and once closed. */
+  let told: Extract<ZoneEvent, { t: "shoved" }> | null = null;
   let way: HexPos[] = [];
   let moved = false;
   const flush = () => {
-    if (way.length === 0) return;
-    const to = way[way.length - 1];
-    ctx.events.push({ t: "shoved", id: by, target: target.id, from, to, ...(way.length > 1 ? { path: way } : {}), ...(opts.pulled ? { pulled: true as const } : {}), ...(opts.flung ? { flung: true as const } : {}) });
-    from = to;
+    if (told) from = way[way.length - 1];
+    told = null;
     way = [];
   };
   return {
     target, by, stat: opts.stat, ...(opts.knock ? { knock: opts.knock } : {}), flush,
     step(to) {
+      if (!told) {
+        told = { t: "shoved", id: by, target: target.id, from, to, ...(opts.pulled ? { pulled: true as const } : {}), ...(opts.flung ? { flung: true as const } : {}) };
+        ctx.events.push(told);
+      }
       way.push(to);
+      told.to = to;
+      if (way.length > 1) told.path = way;
       moved = true;
     },
     tell(fn) {
       const mark = ctx.events.length;
       const out = fn();
-      if (way.length > 0 && ctx.events.length > mark) {
-        const said = ctx.events.splice(mark);
-        flush();
-        ctx.events.push(...said);
-      }
+      // Whatever was said on the way happened at the hex the target is on. (Not a blow into a wall, `to: null`: that is told as the slide's end, and the client plays it so.)
+      if (told) for (const e of ctx.events.slice(mark)) if (e.along === undefined && !(e.t === "shoved" && e.to === null)) e.along = way.length - 1;
       return out;
     },
     end() {

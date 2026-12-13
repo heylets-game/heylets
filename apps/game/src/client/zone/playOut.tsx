@@ -1,7 +1,7 @@
 // Playing out one update from the server: what happened in it, shown event by event on its own clock.
 
 import { hexDistance, posKey, type HexPos } from "@heylets/core";
-import { ABILITIES, SPURS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, spreadOf, clusterHexes, SURFACE_INFO, WEATHER_INFO, THROWABLES, abilityArea, shantyOf, constellationLinks, crateHp, formOf, isCrateId, tacticOf, tileAt, covers, span, big, lootIn, lootGroup, sharedLoot, strikes, type FieldKind, type Roll, type RollMod, type Throwable, type Unit, type ZoneState, modName, charterName, TRAITS } from "@heylets/world";
+import { ABILITIES, SPURS, CONDITION_INFO, ENEMY_ABILITIES, effectOf, SUMMON_CALLS, spreadOf, clusterHexes, SURFACE_INFO, WEATHER_INFO, THROWABLES, abilityArea, shantyOf, constellationLinks, crateHp, formOf, isCrateId, tacticOf, tileAt, covers, span, big, lootIn, lootGroup, sharedLoot, strikes, type FieldKind, type Roll, type RollMod, type Throwable, type Unit, type ZoneEvent, type ZoneState, modName, charterName, TRAITS } from "@heylets/world";
 import { sounds } from "../audio/gameSounds";
 import { FIELD_WHIPS, gaitOf } from "../render/signatureMoves";
 import * as THREE from "three";
@@ -24,7 +24,7 @@ import { Strikes } from "../render/fx/strikes";
 import { type LogEntry } from "./CombatLog";
 import { type TurnBannerShow } from "./TurnBanner";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { involved, AFTER_MANY, ARRIVE_MAX_MS, BEGIN_PAN_MS, BELL_PAN_MS, BUOY_COLOR, CAUSES, CHAIN_HOP_MS, MARCH_MS, SEA_FOAM, TURN_BEAT, TURN_END_BEAT, WALK_MS, blowName, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shotFloor, type Queued, type Wave } from "./playHelpers";
+import { involved, AFTER_MANY, ARRIVE_MAX_MS, BEGIN_PAN_MS, BELL_PAN_MS, BUOY_COLOR, CAUSES, CHAIN_HOP_MS, MARCH_MS, SEA_FOAM, TURN_BEAT, TURN_END_BEAT, WALK_MS, blowName, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shotFloor, shoveReaches, type Queued, type Wave } from "./playHelpers";
 import { asState, lootLine, ownHero, stacksOf, type Picture } from "./viewShared";
 
 /** A log line without its id (the log numbers its own). */
@@ -164,6 +164,11 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
   /** Who last struck each one, so one that goes down falls away from them. */
   const struck = new Map<string, string>();
   let at = 0;
+  /**
+   * The forced movement being slid through (its `shoved` event, WorldRenderer.knock): when it set off, when it is over,
+   * and whose it is. The events told after it with an `along` are shown as the figure reaches the hex they happened at.
+   */
+  let slide: { ev: Extract<ZoneEvent, { t: "shoved" }>; start: number; end: number } | null = null;
   const later = (run: () => void) => play.at(at, run);
   /**
    * Hold the clock, from now on the timeline, until each of these units' figures is where the picture being drawn
@@ -232,8 +237,13 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     if (CAUSES.has(ev.t) && ev.t !== "shoved") inMove = false;
     // What is not a far-off march waits for the marchers before it to finish their walks: nothing is cut short.
     if (!marching[i] && marchEnd > at) at = marchEnd;
-    // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going.
-    if (!marching[i]) arrive([...involved(ev), acting]);
+    // What happened on the hex a forced movement was passing (an `along` event) is shown as the figure reaches it,
+    // after the slide's own start and not before the last such thing: so the slide plays once, unbroken.
+    const onTheWay = ev.along !== undefined && slide !== null && !marching[i];
+    if (onTheWay) at = Math.max(at, slide!.start + shoveReaches(slide!.ev, ev.along!));
+    // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going
+    // (not the one sliding, who is on their way and is not waited for: that is the slide's own time).
+    if (!marching[i]) arrive([...involved(ev).filter((id) => !onTheWay || id !== slide!.ev.target), acting]);
     // Whatever a move or a condition's look is listening for (ctx.onEvent) is told as this is shown.
     later(() => {
       movers.current?.deliver(ev);
@@ -404,6 +414,9 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       // (The clock stood still through the gesture that sent it: only its roll across the ground is waited for.)
       if (wave) at = Math.max(at, wave.at + point(ev.from).setY(0).distanceTo(wave.from.clone().setY(0)) * WAVE_PACE * 1000);
       owe(ev.target);
+      // The slide runs once, start to finish, with whatever the hexes on its way do shown as it passes them (events after it
+      // marked `along`, played above): the clock stays at its start while they are, and is carried to its end after the last.
+      if (to) slide = { ev, start: at, end: at + dwell(ev, many[i], events[i + 1]) };
       later(() => {
         // Flung back and off their feet; with nowhere to go, flattened where they stand. Hauled in on a line, they stay on their feet.
         sounds.zone("shove", view?.whereIs(ev.target));
@@ -1624,6 +1637,9 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       framed?.();
     });
     let wait = dwell(ev, many[i], events[i + 1], ev.t === "roll" && carried.has(ev.roll));
+    // A slide with things happening along it is not waited for here: each of them is placed on it, and the last carries the clock to its end.
+    if (ev.t === "shoved" && ev.to && events[i + 1]?.along !== undefined) wait = 0;
+    if (ev.along !== undefined && slide && events[i + 1]?.along === undefined) wait = Math.max(wait, slide.end - at);
     // What a move does to everyone it reaches is shown at once, not a beat apart: each waits on its own strike (hit, heal).
     if (inMove && many[i] && ev.t !== "used") wait = 0;
     // An enemy's move of its own that brings something only seen once it lands (SignatureMove `holds`) is waited out.
