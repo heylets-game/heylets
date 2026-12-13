@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ENEMY_ABILITIES } from "./zone/enemyabilities";
 import { ABILITIES, ENEMIES, HERO_CLASSES, WEAPONS } from "./content";
 import { formerIds, renameIdsIn, renameOldIds, renamedId, RENAMED_IDS } from "./oldids";
 
@@ -12,6 +13,12 @@ describe("old ids", () => {
     expect(WEAPONS.ships_anchor.name).toBe("Ship's Anchor");
     expect([ABILITIES.against_the_waves.name, ABILITIES.endure.name]).toEqual(["Against the Waves", "Endure"]);
     expect(ENEMIES.pack_leader.name).toBe("Pack Leader");
+  });
+
+  // What is sent or stored is read through renameOldIds (a dev order's ability id included), so an id in play that is also an
+  // old one would be read as the new: the wolverine's `maul` was sent as `ships_anchor`, "no such ability".
+  it("are not the id of any enemy or enemy ability in play", () => {
+    for (const id of [...Object.keys(ENEMIES), ...Object.keys(ENEMY_ABILITIES)]) expect(Object.hasOwn(RENAMED_IDS, id), id).toBe(false);
   });
 
   it("rename a whole id, or the pieces of one joined with : and +, ranked modifiers too", () => {

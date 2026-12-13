@@ -725,7 +725,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // its after hurt more, and its Barrel Through flattens a band three hexes wide. Stats as the Cave Bear's.
   giant_wolverine: {
     kind: "giant_wolverine", name: "Giant Wolverine", hp: 46, defence: 10, move: 2, save: 2, init: -1, xp: 20,
-    abilities: ["maul", "deep_cuts", "barrel_through"],
+    abilities: ["wolverine_maul", "deep_cuts", "barrel_through"],
   },
   // A flat, long-legged cousin of the Giant Spider (its stats, and as untroubled by poison and web): its bite leaves Venom as well as
   // Slowed on whoever fails to shake it off, and its Skitter slips it from hero to hero without a blow drawn.
