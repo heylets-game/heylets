@@ -1426,6 +1426,8 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   haunt: {},
   spider: { pack: true },
   huntsman_spider: { pack: true },
+  // A spitting spider keeps its distance and shoots; it hunts with the nest as the rest of the spiders do.
+  spitting_spider: { pack: true, mind: SHOOTER },
   broodmother: {},
   // A Broodmother's young: they keep off the hexes round her, so she has room to call more.
   spiderling: { pack: true, mind: { clear: CLEAR_OF_CALLER } },

@@ -728,6 +728,14 @@ export const ENEMIES: Record<string, EnemyDef> = {
     groundImmune: ["poison", "slime"],
     homeGround: ["web"],
   },
+  // A compact cousin of the Giant Spider that fights from afar (its stats, and as untroubled by poison and web): it spits Venom at
+  // whoever it hits from 5 hexes off, and springs back out of reach of anyone who closes in, leaving web along the way.
+  spitting_spider: {
+    kind: "spitting_spider", name: "Spitting Spider", hp: 17, defence: 11, move: 3, save: 0, init: 1, xp: 11,
+    abilities: ["venom_spit", "spring_back"],
+    groundImmune: ["poison", "slime"],
+    homeGround: ["web"],
+  },
   // A cultist who fights with a knife, and bleeds itself to hurt all beside it (its Blood Rite: spec.ts `selfHarm`).
   fanatic: {
     kind: "fanatic", name: "Fanatic", hp: 20, defence: 11, move: 2, save: 0, init: 1, xp: 12,

@@ -136,7 +136,10 @@ function moveText(def: EnemyAbilityDef, strike: EnemyStrike | undefined): string
   if (field) parts.push(`a field ${hexes(field.radius)} round it for ${plural(field.rounds, "turn")}`);
   else if (reach.kind === "dash") parts.push(reach.wide ? `charges up to ${hexes(range)}, through everyone in the way and ${hexes(reach.wide)} either side of it` : `dashes up to ${hexes(range)}, through everyone in the way`);
   else if (reach.kind === "spread" && reach.spread) parts.push(SPREAD_TEXT[(reach.spread as AbilitySpread).shape](reach.spread as never, range));
-  else if (scuttle) parts.push(`runs up to ${hexes(scuttle.hexes)}${scuttle.through ? ", through anyone in the way," : ""} and draws no blows from whoever it leaves`);
+  else if (scuttle) {
+    parts.push(`${scuttle.hop ? "springs" : "runs"} up to ${hexes(scuttle.hexes)}${scuttle.away ? " back out of reach" : ""}${scuttle.through ? ", through anyone in the way," : ""} and draws no blows from whoever it leaves`);
+    if (scuttle.trail) parts.push(`leaves ${SURFACE_INFO[scuttle.trail.surface].name.toLowerCase()} on every hex it passes over`);
+  }
   else if (quake) parts.push(`the ground within ${hexes(range)} of it`);
   else if (strike?.burst) parts.push(`everyone within ${hexes(range)}`);
   else if (reach.kind === "single" && reach.leap === "blink") parts.push(`vanishes and strikes from beside a target up to ${hexes(range)} off`);

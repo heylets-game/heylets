@@ -222,7 +222,21 @@ export type Effect =
    * across the ground, never over a wall or a drop as a blink goes, and it draws no blows from whoever it leaves the reach of
    * on the way (a Huntsman Spider's Skitter). `through`: nor does anyone in the way bar it. A walk like any other for what lies on the ground it crosses.
    */
-  | { kind: "scuttle"; hexes: number; /** It passes through hexes held by anyone, or full, never ending on one it has no room on. */ through?: boolean }
+  | {
+      kind: "scuttle";
+      hexes: number;
+      /** It passes through hexes held by anyone, or full, never ending on one it has no room on. */
+      through?: boolean;
+      /**
+       * It goes as one leap through the air, not a walk (told as a jump): the ground it passes over costs it nothing and does
+       * nothing to it, and only where it lands is met (a Spitting Spider's Spring Back). It still draws no blows.
+       */
+      hop?: boolean;
+      /** Ground left on every hex it passes over, from where it stood up to but not including where it comes down (placeSurface). */
+      trail?: { surface: SurfaceKind; rounds: number };
+      /** It is a retreat: the AI aims it at somewhere out of reach of whoever is beside its user, from where it can still strike (behaviours.ts retreat). */
+      away?: boolean;
+    }
   /** Its user and the one it is for trade places, drawing no blows (combat.ts swapPlaces); only one of `side`, if it says. */
   | { kind: "swap"; side?: SideOf }
   /** Its user blinks to the open hex beside the one it is for nearest where it stood (combat.ts besideSpot); only one of `side`, if it says. */

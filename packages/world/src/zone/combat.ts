@@ -2020,8 +2020,25 @@ function forOneStep(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, who: Un
       const way = scuttleWay(state, user, at, e.hexes, e.through);
       if (!way) return;
       const told = ctx.events.length;
+      const from = { ...user.pos };
+      // Every hex it passes over, from where it stood up to (not including) where it comes down: the ground a trail is left on.
+      let over = [from, ...way.slice(0, -1)];
+      const laid = () => { if (e.trail) placeSurface(ctx, over, e.trail.surface, e.trail.rounds, user.id, n.ground(e.trail.surface)); };
+      if (e.hop) {
+        // One leap: no step of it is met, only the hex it comes down on. Told as a jump by this ability, then the trail settles.
+        const land = way[way.length - 1];
+        user.pos = land;
+        ctx.events.push({ t: "jumped", id: user.id, from, to: land, via: spec.id });
+        arrive(ctx, user, from);
+        laid();
+        return;
+      }
       walk(ctx, user, way, { ap: 0, move: e.hexes, stride: 0, disengaged: true, ...(e.through ? { through: true } : {}) });
       for (const ev of ctx.events.slice(told)) if (ev.t === "moved" && ev.id === user.id) ev.via = spec.id;
+      // A walk cut short (it fell, or was caught) leaves its trail only as far as it got.
+      const went = ctx.events.slice(told).flatMap((ev) => (ev.t === "moved" && ev.id === user.id ? ev.path : []));
+      over = [from, ...went.slice(0, -1)];
+      laid();
       return;
     }
     case "blink": {

@@ -245,6 +245,7 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   spider: anchorsOf("crawler"),
   // Flatter and wider than a Giant Spider: its legs are spread far out.
   huntsman_spider: anchorsOf("crawler", { scale: [1.2, 0.75, 1.15] }),
+  spitting_spider: anchorsOf("crawler", { scale: [0.95, 1.15, 0.95] }),
   broodmother: anchorsOf("crawler", { scale: 1.2 }),
   spiderling: anchorsOf("crawler"),
   // Small and hunched (figures.ts seaImp, modelled at 0.62 of a person): a person's anchors, drawn smaller and lower.
