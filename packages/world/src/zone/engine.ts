@@ -210,7 +210,6 @@ export function inflict(ctx: Ctx, unit: Unit, what: Inflict, by?: Unit): void {
     if (laid) {
       laid.by = by.id;
       laid.rounds = UNTIMED_KEEPS;
-      laid.carried = { each: ruleOf(what.effect).piles!(by) };
     }
   } else if ("turns" in what && ruleOf(what.effect).stacksFree) {
     // One more stack, and the count of all of them started over (addCondition keeps the longer of the turns).
@@ -466,11 +465,12 @@ export function damage(ctx: Ctx, target: Unit, amount: number, opts: { actor: st
     const extra = has(target, kind) ? Math.floor((amount * ruleOf(kind).takesMorePct!) / 100 + 1e-9) : 0;
     if (extra > 0) more.push({ name: CONDITION_INFO[kind].name, n: extra });
   }
-  // One that adds flat damage for each stack to every blow of the one who laid it, from any ability of theirs that harms (ConditionRule `cutsDeeper`: Deep Cuts).
+  // One that adds a share more for each stack to every blow of the one who laid it, from any ability of theirs that harms (ConditionRule `cutsDeeperPct`: Deep Cuts).
   if (by && by.side !== target.side && !opts.splash && amount > 0) {
-    for (const kind of kindsWith("cutsDeeper")) {
+    for (const kind of kindsWith("cutsDeeperPct")) {
       const cuts = target.conditions.find((c) => c.kind === kind && c.by === by.id);
-      if (cuts) more.push({ name: CONDITION_INFO[kind].name, n: (cuts.amount ?? 1) * (cuts.carried?.each ?? ruleOf(kind).cutsDeeper!) });
+      const extra = cuts ? Math.floor((amount * (cuts.amount ?? 1) * ruleOf(kind).cutsDeeperPct!) / 100 + 1e-9) : 0;
+      if (extra > 0) more.push({ name: CONDITION_INFO[kind].name, n: extra });
     }
   }
   amount += more.reduce((n, m) => n + m.n, 0);

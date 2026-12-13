@@ -23,7 +23,7 @@ export const FESTERING_HEAL_PCT = 50;
  * What each stack of Deep Cuts adds to every blow its maker lands on the bearer, at the maker's tier 1 (it grows with their
  * tier as enemy damage does: zone/engine.ts PILING_EACH). The stacks last the whole fight (engine.ts UNTIMED).
  */
-export const DEEP_CUTS_DAMAGE = 2;
+export const DEEP_CUTS_PCT = 5;
 
 /**
  * What each stack of Venom takes off its bearer at the start of each of its turns, as a percentage of its most HP (rounded,
@@ -54,7 +54,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   blinded: { name: "Blinded", blurb: "Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (never under 1).", color: "#fde68a" },
   poisoned: { name: "Poisoned", blurb: "Its attacks are rolled with disadvantage.", color: "#a3e635" },
   festering: { name: "Festering", blurb: `A wound that will not close: it gets ${FESTERING_HEAL_PCT}% less healing, from every source.`, color: "#7a8f2a" },
-  deep_cuts: { name: "Deep Cuts", blurb: `Opened up by claws: every blow from whoever cut it hurts more for each stack of this it bears (${DEEP_CUTS_DAMAGE} a stack at tier 1, more at higher tiers). It lasts as long as the fight does.`, color: "#c2403a" },
+  deep_cuts: { name: "Deep Cuts", blurb: `Opened up by claws: every blow from whoever cut it hurts more for each stack of this it bears (${DEEP_CUTS_PCT}% more damage per stack). It lasts as long as the fight does.`, color: "#c2403a" },
   venom: { name: "Venom", blurb: `A venom that eats at it: it loses ${VENOM_PCT}% of its most HP for each stack at the start of each of its turns. A new stack starts them all over, and they last ${VENOM_TURNS} turns.`, color: "#9be15d" },
 };
 
