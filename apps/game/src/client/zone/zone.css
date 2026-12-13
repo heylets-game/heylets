@@ -45,12 +45,12 @@
 .zone-sandbox-enemy .link { color: inherit; }
 
 /* What is under the pointer: who, what they have left, and (with an attack picked) the chance it lands. */
-.zone-tip { position: absolute; left: 10px; top: 150px; z-index: 11; max-width: min(420px, 60vw); padding: 6px 10px; font-size: 13px; pointer-events: none; }
+.zone-tip { position: absolute; left: 10px; top: 10px; z-index: 11; max-width: min(420px, 60vw); padding: 6px 10px; font-size: 13px; pointer-events: none; }
 /* In the bottom bar's tarred timber (ui/hud.css), edged thin as the combat log is (zone/fight.css): near-black with a
    line of brown round it. */
 .zone-tip.panel {
-  /* In from the view's edge, and the words in from the magnifying glass on the corner. */
-  left: 24px; top: 158px; padding: 7px 12px 7px 17px;
+  /* In the view's top-left corner, as far in as the magnifying glass on its corner needs, and the words in from the glass. */
+  left: 24px; top: 24px; padding: 7px 12px 7px 17px;
   border: 3px solid #1c0d0e; border-image: none; box-shadow: 0 0 0 1px #6b3524, 0 8px 20px rgba(0, 0, 0, 0.5);
   background:
     linear-gradient(180deg, rgba(255, 214, 170, 0.08), rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.32)),
