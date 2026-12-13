@@ -1,5 +1,6 @@
 // What playing out an update leans on: how its events group, how long each is dwelt on, and the pace and look constants.
 
+import { shoveReachesMs } from "../render/shoveTiming";
 import { hexDistance, type HexPos } from "@heylets/core";
 import { ABILITIES, ENEMY_ABILITIES, type Roll, type ZoneEvent, type ZoneView as ZoneViewState, passiveDef, TRAITS, type GearTrait } from "@heylets/world";
 import type { Fighter, Outcome, RollMoment } from "../audio/names";
@@ -143,11 +144,14 @@ export function involved(ev: ZoneEvent): string[] {
 }
 
 /**
- * How long into a forced movement's slide (a `shoved` event, WorldRenderer.knock) the figure is on the hex `path[along]`
- * of it, in ms: what happens there (a `along`-marked event after it) is shown then. A fling lands at the end of its arc.
- * (One per-hex pace with dwell's: 180 ms a hex, the first after 260 ms.)
+ * How long into a forced movement's slide (a `shoved` event) the figure is on the hex `path[along]` of it, in ms: what
+ * happens there (an event after it marked `along`) is shown then. From the pace the renderer drives the figure at
+ * (render/shoveTiming.ts, which WorldRenderer.knock and fling use too), so it is when the figure really gets there.
  */
-export const shoveReaches = (ev: Extract<ZoneEvent, { t: "shoved" }>, along: number): number => (ev.flung ? 800 : 260 + 180 * Math.max(0, Math.min(along, (ev.path?.length ?? 1) - 1)));
+export const shoveReaches = (ev: Extract<ZoneEvent, { t: "shoved" }>, along: number): number => shoveReachesMs(ev, along);
+
+/** How long a slide takes to be over, and a beat more for the figure to land: the fall is heard then, and what follows waits for it. */
+export const shoveLands = (ev: Extract<ZoneEvent, { t: "shoved" }>): number => shoveReachesMs(ev, (ev.path?.length ?? 1) - 1) + 130;
 
 /**
  * The longest the playback waits for figures to get where they are going (WorldRenderer.whenThere) before it goes
@@ -188,7 +192,7 @@ export function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined,
     // A drive over several hexes is one slide: a little longer for each hex past the first.
     // Backing away with one hauled along: as long as the walk of its hexes, the user's scrabbling a little hurried.
     case "dragged": return Math.min(2400, (ev.path.length * 400) / (gaitOf(ev.via)?.hurry ?? 1)) + 200;
-    case "shoved": return ev.flung ? 900 : 400 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1);
+    case "shoved": return Math.max(ev.flung ? 900 : 400, shoveLands(ev) + 140);
     // Gone in: an enemy is gone as it goes under; a hero goes in, comes up and is hauled out, waited out whole.
     case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;
     // The crouch, the leap and the landing: what follows waits for the feet to come down.

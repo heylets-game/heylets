@@ -816,9 +816,10 @@ export type HeroJoinCause = { kind: "near"; near: string } | { kind: "acted"; on
 /**
  * Anything that happened, in the order it happened. Any event may carry `along`: said while a forced movement was under
  * way (the `shoved` event just before it, in the same update), it happened as the one moved passed the hex `path[along]`
- * of that slide (movement.ts Force). The client plays it as the figure reaches that hex, not after the whole slide.
+ * of that slide (movement.ts Force), `along.target` being whoever slid (so a slide inside another is not mistaken for it).
+ * The client plays it as the figure reaches that hex, not after the whole slide.
  */
-export type ZoneEvent = ZoneEventBody & { along?: number };
+export type ZoneEvent = ZoneEventBody & { along?: { target: string; at: number } };
 
 type ZoneEventBody =
   | { t: "joined"; id: string }
@@ -901,7 +902,7 @@ type ZoneEventBody =
    * Driven from `from` to `to`, or flattened where it stands (`to` null). One forced movement, however many hexes
    * (movement.ts Force): `path`, the hexes it went over in turn (`to` last), when there was more than one. What the ground
    * or anyone does to it on the way (fire, poison, a web, a field, a mine) follows this event, each carrying `along`, the
-   * index in `path` of the hex it happened at. `pulled`: hauled toward `id` on a line, not struck back (Throw Pike, Harpoon).
+   * mover's id and the index in `path` of the hex it happened at. `pulled`: hauled toward `id` on a line, not struck back (Throw Pike, Harpoon).
    */
   | { t: "shoved"; id: string; target: string; from: HexPos; to: HexPos | null; path?: HexPos[]; pulled?: true; /** Thrown up into the air (Whirlwind), not driven along the ground. */ flung?: true }
   /**

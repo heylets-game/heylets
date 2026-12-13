@@ -24,7 +24,7 @@ import { Strikes } from "../render/fx/strikes";
 import { type LogEntry } from "./CombatLog";
 import { type TurnBannerShow } from "./TurnBanner";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
-import { involved, AFTER_MANY, ARRIVE_MAX_MS, BEGIN_PAN_MS, BELL_PAN_MS, BUOY_COLOR, CAUSES, CHAIN_HOP_MS, MARCH_MS, SEA_FOAM, TURN_BEAT, TURN_END_BEAT, WALK_MS, blowName, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shotFloor, shoveReaches, type Queued, type Wave } from "./playHelpers";
+import { involved, AFTER_MANY, ARRIVE_MAX_MS, BEGIN_PAN_MS, BELL_PAN_MS, BUOY_COLOR, CAUSES, CHAIN_HOP_MS, MARCH_MS, SEA_FOAM, TURN_BEAT, TURN_END_BEAT, WALK_MS, blowName, cardsFor, dwell, lungeBlow, marches, outcomesFor, paceBehind, runs, shotFloor, shoveLands, shoveReaches, type Queued, type Wave } from "./playHelpers";
 import { asState, lootLine, ownHero, stacksOf, type Picture } from "./viewShared";
 
 /** A log line without its id (the log numbers its own). */
@@ -239,8 +239,8 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     if (!marching[i] && marchEnd > at) at = marchEnd;
     // What happened on the hex a forced movement was passing (an `along` event) is shown as the figure reaches it,
     // after the slide's own start and not before the last such thing: so the slide plays once, unbroken.
-    const onTheWay = ev.along !== undefined && slide !== null && !marching[i];
-    if (onTheWay) at = Math.max(at, slide!.start + shoveReaches(slide!.ev, ev.along!));
+    const onTheWay = ev.along !== undefined && slide !== null && slide.ev.target === ev.along.target && !marching[i];
+    if (onTheWay) at = Math.max(at, slide!.start + shoveReaches(slide!.ev, ev.along!.at));
     // Nor is it shown till whoever it is done by or to, and whoever was last acting, has got where they are going
     // (not the one sliding, who is on their way and is not waited for: that is the slide's own time).
     if (!marching[i]) arrive([...involved(ev).filter((id) => !onTheWay || id !== slide!.ev.target), acting]);
@@ -423,7 +423,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
         if (to && ev.flung) view?.fling(ev.target, to);
         else if (to) view?.knock(ev.target, ev.path ?? to, !ev.pulled);
         else view?.floor(ev.target, undefined, ev.id);
-        if (!ev.pulled) timers.current.push(setTimeout(() => sounds.zone("fall", view?.whereIs(ev.target)), ev.flung ? 800 : 260 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1)));
+        if (!ev.pulled) timers.current.push(setTimeout(() => sounds.zone("fall", view?.whereIs(ev.target)), shoveLands(ev)));
       });
       // One forced movement is one event, however far it goes (combat.ts Force): said once.
       say(ev.flung && to ? `${name(ev.target)} is thrown up into the air.` : !to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : wave ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);
@@ -1638,8 +1638,8 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
     });
     let wait = dwell(ev, many[i], events[i + 1], ev.t === "roll" && carried.has(ev.roll));
     // A slide with things happening along it is not waited for here: each of them is placed on it, and the last carries the clock to its end.
-    if (ev.t === "shoved" && ev.to && events[i + 1]?.along !== undefined) wait = 0;
-    if (ev.along !== undefined && slide && events[i + 1]?.along === undefined) wait = Math.max(wait, slide.end - at);
+    if (ev.t === "shoved" && ev.to && events[i + 1]?.along?.target === ev.target) wait = 0;
+    if (onTheWay && slide && events[i + 1]?.along?.target !== ev.along!.target) wait = Math.max(wait, slide.end - at);
     // What a move does to everyone it reaches is shown at once, not a beat apart: each waits on its own strike (hit, heal).
     if (inMove && many[i] && ev.t !== "used") wait = 0;
     // An enemy's move of its own that brings something only seen once it lands (SignatureMove `holds`) is waited out.

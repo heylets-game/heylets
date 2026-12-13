@@ -267,7 +267,7 @@ export function force(ctx: Ctx, target: Unit, by: string, opts: { pulled?: boole
       const mark = ctx.events.length;
       const out = fn();
       // Whatever was said on the way happened at the hex the target is on. (Not a blow into a wall, `to: null`: that is told as the slide's end, and the client plays it so.)
-      if (told) for (const e of ctx.events.slice(mark)) if (e.along === undefined && !(e.t === "shoved" && e.to === null)) e.along = way.length - 1;
+      if (told) for (const e of ctx.events.slice(mark)) if (e.along === undefined && !(e.t === "shoved" && e.to === null)) e.along = { target: target.id, at: way.length - 1 };
       return out;
     },
     end() {

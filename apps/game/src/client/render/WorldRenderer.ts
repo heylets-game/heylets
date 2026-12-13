@@ -5,6 +5,7 @@
 //
 // Fights are played on the map itself: enemies stand on their own hexes like the heroes do.
 
+import { FIGURE_SPEED, FLING_RISE, FLING_RUSH, KNOCK_RUSH, knockSeconds } from "./shoveTiming";
 import { makeWorldAnchors, placeAnchors, type AnchorSpec, type WorldAnchors } from "./fx/anchors";
 import * as THREE from "three";
 import { flamesIn, flickerFlame, torchFlame } from "./torchFlame";
@@ -2230,9 +2231,9 @@ export class WorldRenderer {
     const last = path[path.length - 1];
     const before = path.length > 1 ? path[path.length - 2] : unit.root.position;
     unit.path = path;
-    unit.rush = 3.2;
+    unit.rush = KNOCK_RUSH;
     unit.bob = 0.22;
-    if (fall) this.knockDown(unit, last.clone().sub(before).setY(0), FLOORED_S + (dropped ? 0.35 : 0) + (hexes.length - 1) / (4.2 * 3.2));
+    if (fall) this.knockDown(unit, last.clone().sub(before).setY(0), FLOORED_S + (dropped ? 0.35 : 0) + knockSeconds(hexes.length - 1));
   }
 
   /**
@@ -2244,9 +2245,9 @@ export class WorldRenderer {
     if (!unit) return;
     const from = unit.root.position.clone();
     const dest = this.standAt(to);
-    const top = Math.max(from.y, dest.y) + 2.6;
+    const top = Math.max(from.y, dest.y) + FLING_RISE;
     unit.path = [new THREE.Vector3(from.x, top, from.z), new THREE.Vector3(dest.x, top, dest.z), dest];
-    unit.rush = 2.6;
+    unit.rush = FLING_RUSH;
     unit.bob = 0.22;
     this.knockDown(unit, dest.clone().sub(from).setY(0), FLOORED_S + 0.6);
   }
@@ -7052,7 +7053,7 @@ export class WorldRenderer {
           if (acted) this.pending.push({ at: Math.max(this.clock, land - LEAP.thud), run: () => sounds.zone("jump", spot) });
         }
         const leap = unit.leap;
-        const step = 4.2 * (unit.rush ?? unit.pace ?? 1) * (unit.hurry ?? 1) * dt;
+        const step = FIGURE_SPEED * (unit.rush ?? unit.pace ?? 1) * (unit.hurry ?? 1) * dt;
         if (leap) {
           const k = (this.clock - leap.at) / leap.air;
           if (k >= 1) {
