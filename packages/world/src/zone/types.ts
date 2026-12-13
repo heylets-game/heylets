@@ -885,6 +885,12 @@ export type ZoneEvent =
   | { t: "surface"; kind: SurfaceKind | null; hexes: HexPos[] }
   | { t: "burst"; hexes: HexPos[] }
   /**
+   * `id` backs away along `path` (the hexes it goes over in turn, `path` last) and hauls `target` along behind it, the two
+   * moving at once and drawing no blows (Effect `drag`): `target` goes over `trail`, as many hexes as `path`, each the hex
+   * `id` has just left, so it ends beside `id`. `from` is where each began.
+   */
+  | { t: "dragged"; id: string; target: string; from: HexPos; targetFrom: HexPos; path: HexPos[]; trail: HexPos[]; via: string }
+  /**
    * Driven from `from` to `to`, or flattened where it stands (`to` null). One forced movement, however many hexes
    * (combat.ts Force): `path`, the hexes it went over in turn (`to` last), when there was more than one. `pulled`:
    * hauled toward `id` on a line, not struck back (Throw Pike, Harpoon).
@@ -894,7 +900,7 @@ export type ZoneEvent =
    * `lunge`: not a Jump but the leap of a leaping attack (a Dire Wolf's Lunge) at this target, drawn as part of the blow.
    * `dash`: not a Jump but a dash (a Cave Bat's Fell Swoop, its `name`) in a straight line through these hexes on the way.
    */
-  | { t: "jumped"; id: string; from: HexPos; to: HexPos; lunge?: string; dash?: { name: string; through: HexPos[] } }
+  | { t: "jumped"; id: string; from: HexPos; to: HexPos; /** The ability that sprang it (a hopping `scuttle`), if it was one. */ via?: string; lunge?: string; dash?: { name: string; through: HexPos[] } }
   /** One who was Unseen gives themselves away. */
   | { t: "seen"; id: string }
   /** Gone from one hex and there on another, with nothing crossed between (Smuggler's Route, Tactical Retreat). */

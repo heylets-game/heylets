@@ -526,7 +526,7 @@ const scuttle: Behaviour = {
     if (!run || ap === undefined || !sameHex(from, enemy.pos)) return null;
     const blows = unitStrikes(state, enemy);
     const heaviest = Math.max(...blows.map((b) => b.weight));
-    const follow = blows.filter((b) => b.id !== attack.id && behaviourOf(b) !== scuttle && b.cost <= ap - attack.cost);
+    const follow = blows.filter((b) => b.id !== attack.id && !movesUser(b) && b.cost <= ap - attack.cost);
     // Those it can strike from here already are no reason to go.
     const others = targets.filter((h) => !follow.some((b) => behaviourOf(b).reaches(look, from, b, [h])));
     if (follow.length === 0 || others.length === 0) return null;
@@ -543,7 +543,49 @@ const scuttle: Behaviour = {
   },
 };
 
-export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hull, dive, scuttle } satisfies Record<string, Behaviour>;
+/** Whether an ability only moves its user about (a run, a retreat), so is never one of the blows weighed to follow it. */
+const movesUser = (attack: EnemyStrike): boolean => behaviourOf(attack) === scuttle || behaviourOf(attack) === retreat;
+
+/** What a strike made from out of reach, with nobody in its user's face, is worth more than the same strike with someone there (a share of what it would be worth). */
+const RETREAT_GAIN = 0.5;
+
+/**
+ * A way out (behaviour `retreat`, a `scuttle` effect with `away`: a Spitting Spider's Spring Back): taken only while one of
+ * the heroes is beside its user, to a hex it could reach that no hero is beside and that is not harmful ground, and from where
+ * it could still use one of its other abilities, ready and with the AP left after it, on someone. It is worth what that
+ * ability would be from there (as a scuttle's is), and RETREAT_GAIN more besides for being out of reach: so it is taken
+ * over striking where it stands, a shot that is made with disadvantage with someone beside it. Of the hexes that are as good,
+ * the one furthest from every hero, then the nearest, is the one. Asked of where it stands now only: it has to know the AP it really has.
+ */
+const retreat: Behaviour = {
+  reaches: () => false,
+  value(look, from, attack, targets) {
+    const run = effectOf(attack.spec, "scuttle");
+    const { state, enemy } = look;
+    const ap = state.encounter?.budgets[enemy.id]?.ap;
+    if (!run || ap === undefined || !sameHex(from, enemy.pos) || !targets.some((h) => gap(enemy, h, from) <= 1)) return null;
+    const blows = unitStrikes(state, enemy);
+    const heaviest = Math.max(...blows.map((b) => b.weight));
+    const follow = blows.filter((b) => b.id !== attack.id && !movesUser(b) && b.cost <= ap - attack.cost);
+    let best: { worth: number; target: Unit | null; at: HexPos; far: number; cost: number } | null = null;
+    for (const spot of scuttleReach(state, enemy, run.hexes, run.through).values()) {
+      if (harms(enemy, state.surfaces[posKey(spot.pos)]?.kind)) continue;
+      const far = Math.min(...targets.map((h) => gap(enemy, h, spot.pos)));
+      if (far <= 1) continue;
+      for (const b of follow) {
+        const use = behaviourOf(b).value(look, spot.pos, b, targets);
+        if (!use) continue;
+        const worth = use.worth * (ACTION_AP / b.cost) * (b.weight / heaviest) * (1 + RETREAT_GAIN);
+        if (worth > 0 && (!best || worth > best.worth || (worth === best.worth && (far > best.far || (far === best.far && spot.cost < best.cost))))) {
+          best = { worth, target: use.target, at: spot.pos, far, cost: spot.cost };
+        }
+      }
+    }
+    return best ? { attack, target: best.target, at: best.at, worth: best.worth } : null;
+  },
+};
+
+export const BEHAVIOURS = { strike, burst, shove, rally, field, summon, mend, hull, dive, scuttle, retreat } satisfies Record<string, Behaviour>;
 
 /**
  * The behaviour that judges an ability, from what it does (its spec): what it does for its own side (a call to Frenzy,
@@ -560,7 +602,7 @@ export function behaviourOf(attack: EnemyStrike): Behaviour {
   if (does("heal")) return mend;
   if (does("hull")) return hull;
   if (does("dive")) return dive;
-  if (does("scuttle")) return scuttle;
+  if (does("scuttle")) return effectOf(spec, "scuttle")?.away ? retreat : scuttle;
   if (spec.reach.kind === "around" || does("quake")) return burst;
   if (!spec.attack && does("push") && spec.reach.kind === "single") return shove;
   return strike;

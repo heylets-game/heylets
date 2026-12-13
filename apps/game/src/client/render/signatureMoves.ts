@@ -133,6 +133,11 @@ export interface MoveCtx {
   hitAt: THREE.Vector3;
   /** The top of the target's head, from its anchors (fx/anchors.ts), for a move that aims there; none where it is not known (the lab, a round-it move). */
   head?: THREE.Vector3;
+  /**
+   * The tops of the heads of everyone it catches, from their anchors, for a move played at a spot over an area (a cone,
+   * a clump: WorldRenderer.moveAt) that marks each of them as it lands, all together. None in the lab or where unknown.
+   */
+  heads?: THREE.Vector3[];
   /** Which way the target is from the attacker as the viewer sees it: 1 right, -1 left. */
   dir: 1 | -1;
   /** A critical hit: what lands is drawn gold, as any critical blow is. */
@@ -2158,7 +2163,6 @@ function tentacleWrap(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: 
     // No coils yet: one that keeps hold winds them round them once it has stretched right out to them (SpellFx.coil,
     // shown when WorldRenderer.holdReached says it is there), and one that does not is shaken off with only the spray.
   }, lands);
-  void dir;
 }
 
 /**
@@ -2324,6 +2328,105 @@ function skitter(stage: MoveStage, { figure, onImpact }: MoveCtx) {
   }
   for (const side of [false, true]) stage.spawnFx("streak", STREAK_PALE, side, { from: ground, to: ground, life: 0.16, size: [0.5, 1.2], turn: side ? -1.45 : 1.45, spin: 0, fade: true });
   stage.later(onImpact, 0.18);
+}
+
+/** A Spitting Spider's venom-gum: how big the glob is, how long it takes to fly a hex (and the least and most), and how far its zig-zag swings. */
+export const GUM_SPIT = { size: 0.16, perUnit: 0.09, least: 0.22, most: 0.5, zig: 0.32, zags: 4 };
+
+/**
+ * A Spitting Spider's Venom Spit: it rears its swollen head-and-chest (as it does to bite, figures/acts.ts FANG), venom
+ * beading at its fangs; then a glistening glob of venom-gum is spat at the target and flies a zig-zag strand through the
+ * air, trailing drops. Where it lands: a violet-and-green splash, venom flung out either side, a ring of it on the ground.
+ * The blow is told as it lands.
+ */
+function gumSpit(stage: MoveStage, { figure, hitAt, crit, onImpact }: MoveCtx) {
+  const { size, perUnit, least, most, zig, zags } = GUM_SPIT;
+  const wait = figure.strike("fang");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0.12, wait);
+  const green = crit ? CRIT_GLINT : VENOM;
+  const violet = crit ? CRIT_GLINT : HUNTSMAN_VIOLET;
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const across = new THREE.Vector3(-ahead.z, 0, ahead.x);
+  const fly = Math.min(most, Math.max(least, perUnit * feet.distanceTo(hitAt)));
+  // Rearing: venom beading at the fangs and dripping off them.
+  for (let s = 0.04; s < lands - 0.05; s += 0.05) {
+    stage.later(() => {
+      const from = offset(fangsOf(figure, hitAt), (Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.15, 0.05);
+      stage.spawnFx("fleck", Math.random() < 0.6 ? VENOM : HUNTSMAN_VIOLET, Math.random() < 0.5, { from, to: offset(from, 0, -0.5, 0), life: 0.28, size: [0.26, 0.15], spin: 0, fade: true });
+    }, s);
+  }
+  stage.lay((group) => {
+    // The glob: a glistening green bead inside a violet glow.
+    const shapes = [new THREE.SphereGeometry(size, 10, 8), new THREE.SphereGeometry(size * 1.7, 10, 8)];
+    const beadMaterial = new THREE.MeshLambertMaterial({ color: VENOM_PALE, emissive: green, emissiveIntensity: 0.7 });
+    const glowMaterial = new THREE.MeshLambertMaterial({ color: violet, emissive: violet, emissiveIntensity: 0.5, transparent: true, opacity: 0.4, depthWrite: false });
+    const glob = new THREE.Group();
+    glob.add(new THREE.Mesh(shapes[0], beadMaterial), new THREE.Mesh(shapes[1], glowMaterial));
+    glob.visible = false;
+    group.add(glob);
+    let from: THREE.Vector3 | null = null;
+    let age = 0;
+    let drip = 0;
+    return (dt) => {
+      age += dt;
+      if (age < lands) return true;
+      from ??= fangsOf(figure, hitAt);
+      const k = Math.min(1, (age - lands) / fly);
+      // A zig-zag strand: swinging off the straight line and back, damped as it nears them, a little up over it.
+      const at = from.clone().lerp(hitAt, k).addScaledVector(across, Math.sin(k * Math.PI * zags) * zig * (1 - k));
+      at.y += Math.sin(k * Math.PI) * 0.3;
+      glob.visible = true;
+      glob.position.copy(at);
+      glob.scale.set(1 + Math.sin(age * 40) * 0.12, 1 - Math.sin(age * 40) * 0.12, 1);
+      if (age >= drip) {
+        drip = age + 0.03;
+        stage.spawnFx("fleck", Math.random() < 0.5 ? VENOM : HUNTSMAN_VIOLET, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.2, -0.35, 0), life: 0.3, size: [0.22, 0.1], spin: 0, fade: true });
+      }
+      if (k < 1) return true;
+      group.remove(glob);
+      for (const g of shapes) g.dispose();
+      beadMaterial.dispose();
+      glowMaterial.dispose();
+      return false;
+    };
+  });
+  stage.later(() => {
+    const floor = hitAt.clone().setY(feet.y + 0.06);
+    stage.spawnFx("burst", crit ? CRIT_GLINT : VENOM_PALE, false, { from: hitAt, to: hitAt, life: 0.18, size: [0.6, 1.6], spin: 0.4, fade: true });
+    stage.spawnFx("burst", violet, true, { from: hitAt, to: hitAt, life: 0.34, size: [0.7, 1.9], spin: -0.4, fade: true });
+    for (const side of [-1, 1]) for (const up of [0.05, 0.3]) stage.spawnFx("splash", up > 0.1 ? violet : green, side < 0, { from: hitAt, to: offset(hitAt, side * 0.6, up, 0), life: 0.28, size: [0.5, 1], spin: 0, fade: true });
+    stage.wave({ at: floor, radius: 1, life: 0.5, color: green, width: 0.18 });
+    stage.later(() => stage.wave({ at: floor, radius: 0.7, life: 0.6, color: violet, width: 0.3 }), 0.08);
+    stage.jolt();
+    onImpact();
+  }, lands + fly);
+}
+
+/**
+ * A Spitting Spider's Spring Back: it crouches low on its legs, a ring of dust kicked up under it, silk flung out behind it
+ * (the way it is going, away from the target); then it springs (the leap itself is WorldRenderer.leapUnit), and as it goes
+ * pale silk threads stream from it, a thread let off every few moments from wherever it is in the air. The web it leaves on
+ * the ground behind it is the map's own surfaces, drawn as they settle.
+ */
+function springBack(stage: MoveStage, { figure, onImpact }: MoveCtx) {
+  const at = figure.root.getWorldPosition(new THREE.Vector3());
+  const ground = at.clone().setY(at.y + 0.1);
+  stage.wave({ at: ground, radius: 0.9, life: 0.3, color: HUNTSMAN_DUST, width: 0.2 });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+    const from = offset(ground, Math.cos(a) * 0.3, 0.05, Math.sin(a) * 0.2);
+    stage.spawnFx("dust", HUNTSMAN_DUST, Math.cos(a) < 0, { from, to: offset(from, Math.cos(a) * 0.5, 0.25, 0), life: 0.35, size: [0.4, 0.9], spin: 0, fade: true });
+  }
+  // Threads trailing it: from wherever it is as it goes, drifting down, for about as long as the leap lasts.
+  for (let s = 0.1; s < 0.7; s += 0.05) {
+    stage.later(() => {
+      const here = upFigure(figure, 0.3);
+      stage.spawnFx("streak", Math.random() < 0.5 ? SILK : SILK_DIM, Math.random() < 0.5, { from: here, to: offset(here, (Math.random() - 0.5) * 0.4, -0.35, 0), life: 0.5, size: [0.4, 0.9], turn: (Math.random() - 0.5) * 2.4, spin: 0, fade: true });
+      if (Math.random() < 0.5) stage.spawnFx("mote", SILK, Math.random() < 0.5, { from: here, to: offset(here, (Math.random() - 0.5) * 0.3, -0.5, 0), life: 0.6, size: [0.2, 0.08], spin: 0, fade: true });
+    }, s);
+  }
+  stage.later(onImpact, 0.15);
 }
 
 /** An Impaling Fang: the Broodmother's red and the dark violet of her shell, the grey of dented armour, and how far its point goes through. */
@@ -4436,6 +4539,126 @@ function headshot(stage: MoveStage, { figure, hitAt, head, dir, crit, onImpact }
   }, HEADSHOT.steady);
 }
 
+/** A Giant Tarantula's hairs: the dark orange-brown of its pelt, the paler glint of one catching the light, and the dusty red of its itch. */
+const HAIR = "#a85a2a";
+const HAIR_GLINT = "#ffd9a0";
+const ITCH_RED = "#e0553a";
+/** Irritating Hairs: how far the cone reaches (as far as its rows) and how wide it opens, and how long the cloud hangs. */
+const IRRITATING_HAIRS = { reach: HEX * ((coneRows(ENEMY_ABILITIES.irritating_hairs) ?? 3) - 0.05), spread: Math.PI / 3, pour: 0.5, hang: 0.7 };
+
+/**
+ * A fanged plunge, heavy: it rears with its front legs flung up and fangs spread, then drives them down into the target
+ * (figures FANG). Two pale fang streaks stab in, a hard flash and a deep, thudding impact (twin rings, dust blown out
+ * either side and a double jolt). `hauls`: it does not let go: dust is thrown up at the target's feet and short streaks
+ * pulled back along the way it is about to be dragged, so the move runs straight into the walk that follows.
+ */
+function heavyBite(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx, hauls = false) {
+  const wait = figure.strike("fang");
+  if (wait <= 0) stage.lunge();
+  const lands = Math.max(0.14, wait);
+  const hard = crit ? CRIT_GLINT : FANG_BONE;
+  const { ahead } = aheadOf(figure, hitAt);
+  stage.later(() => {
+    for (const side of [-1, 1]) {
+      const from = offset(hitAt, side * 0.32 * dir, 0.7, 0.06);
+      stage.spawnFx("streak", hard, dir < 0, { from, to: offset(hitAt, side * 0.12 * dir, -0.1, 0.06), life: 0.09, size: [0.6, 1.1], turn: Math.PI / 2 - side * 0.3, spin: 0, fade: false });
+    }
+  }, lands - 0.09);
+  stage.later(() => {
+    const floor = hitAt.clone().setY(hitAt.y - 0.45);
+    stage.spawnFx("burst", crit ? CRIT_GLINT : WARM_WHITE, false, { from: hitAt, to: hitAt, life: 0.2, size: [0.8, 2.2], spin: 0.5, fade: true });
+    stage.spawnFx("burst", crit ? CRIT_GLINT : HAIR, true, { from: hitAt, to: hitAt, life: 0.36, size: [0.9, 2.5], spin: -0.4, fade: true });
+    for (const side of [-1, 1]) {
+      stage.spawnFx("dust", DUST, side > 0, { from: floor, to: offset(floor, side * 0.8, 0.45, 0), life: 0.5, size: [0.7, 1.5], spin: 0, fade: true });
+      for (const up of [0.05, 0.35]) stage.spawnFx("splash", hard, side < 0, { from: hitAt, to: offset(hitAt, side * 0.7, up, 0), life: 0.26, size: [0.55, 1.1], spin: 0, fade: true });
+    }
+    stage.wave({ at: floor, radius: 1.3, life: 0.5, color: hard, width: 0.2 });
+    stage.later(() => stage.wave({ at: floor, radius: 0.9, life: 0.6, color: HAIR, width: 0.3 }), 0.07);
+    stage.jolt(2);
+    stage.later(() => stage.jolt(), 0.09);
+    onImpact();
+    if (hauls) {
+      // Hauled back: the way it goes is directly away from where the spider stands (ahead is toward the target).
+      for (let i = 0; i < 9; i++) {
+        stage.later(() => {
+          const spread = (Math.random() - 0.5) * 0.9;
+          const from = offset(floor, spread * -ahead.z, 0.08, spread * ahead.x);
+          const to = offset(from, ahead.x * (1.1 + Math.random() * 0.8), 0.05, ahead.z * (1.1 + Math.random() * 0.8));
+          stage.spawnFx("streak", i % 2 ? DUST : hard, to.x < from.x, { from, to, life: 0.3, size: [0.6, 1.2], turn: 0, spin: 0, fade: true });
+          stage.spawnFx("dust", DUST, to.x < from.x, { from, to: offset(to, 0, 0.3, 0), life: 0.5, size: [0.6, 1.3], spin: 0, fade: true });
+        }, 0.1 + i * 0.05);
+      }
+    }
+  }, lands);
+}
+
+/** A Giant Tarantula's bite: a heavy fanged plunge, a deep thud of an impact and nothing left in the wound. */
+const tarantulaBite = (stage: MoveStage, ctx: MoveCtx) => heavyBite(stage, ctx);
+/** A Giant Tarantula's Drag: the same plunge, and then it does not let go; the walk that hauls them both away follows (told as `dragged`). */
+const tarantulaDrag = (stage: MoveStage, ctx: MoveCtx) => heavyBite(stage, ctx, true);
+
+/**
+ * A Giant Tarantula's Irritating Hairs: it turns and sinks, arching its abdomen up as its hind legs rub over it (figures.ts
+ * WEB). Barbed hairs are loosed in a glinting cloud: a dusty haze poured out over the whole cone with fine hairs streaming
+ * through it, flicked up and across, catching the light as they go, and a few lying on the ground after. As the cloud
+ * reaches the far row everyone in it is struck together, a ring spreading there, and an itchy red sparkle prickles at the
+ * target's head and eyes (from its anchors) as the hairs settle.
+ */
+function irritatingHairs(stage: MoveStage, { figure, hitAt, head, heads, crit, onImpact, alone }: MoveCtx) {
+  const { reach, spread, pour, hang } = IRRITATING_HAIRS;
+  const wait = Math.max(0.2, figure.strike("web") || figure.cast());
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const ground = feet.clone().setY(feet.y + 0.07);
+  const across = new THREE.Vector3(-ahead.z, 0, ahead.x);
+  const glint = crit ? CRIT_GLINT : HAIR_GLINT;
+  const coat = crit ? CRIT_GLINT : HAIR;
+  const inCone = (d: number, side: number, up: number) => ground.clone().addScaledVector(ahead, d).addScaledVector(across, Math.tan(spread / 2) * d * side).setY(ground.y + up);
+  // Over its back, where the legs rub: loose hairs lifting off the abdomen as it arches.
+  for (let t = 0; t < wait; t += 0.05) {
+    stage.later(() => {
+      const back = offset(feet, -ahead.x * 0.9 + (Math.random() - 0.5) * 0.6, 1.7 + Math.random() * 0.5, -ahead.z * 0.9 + (Math.random() - 0.5) * 0.6);
+      stage.spawnFx("fleck", Math.random() < 0.5 ? glint : coat, back.x < feet.x, { from: back, to: offset(back, 0, 0.5, 0), life: 0.3, size: [0.2, 0.14], spin: 3, fade: true });
+    }, t);
+  }
+  stage.later(() => {
+    const over = offset(feet, -ahead.x * 0.8, 2, -ahead.z * 0.8);
+    stage.spawnFx("burst", glint, false, { from: over, to: over, life: 0.2, size: [0.6, 1.8], spin: 0.5, fade: true });
+    // The cloud: haze poured over the cone, fine hairs flicked through it up and across.
+    for (let t = 0; t < pour; t += 0.022) {
+      stage.later(() => {
+        const side = (Math.random() * 2 - 1) * 0.9;
+        const far = reach * (0.7 + Math.random() * 0.3);
+        const to = inCone(far, side, 0.2 + Math.random() * 0.6);
+        stage.spawnFx("dust", Math.random() < 0.4 ? HAIR_GLINT : coat, to.x < over.x, { from: over, to, life: 0.55 + Math.random() * 0.2, size: [0.3, 1.4 + Math.random() * 0.5], spin: (Math.random() - 0.5) * 2, fade: true });
+        if (Math.random() < 0.8) stage.spawnFx("streak", Math.random() < 0.5 ? glint : coat, to.x < over.x, { from: over, to: inCone(far * 0.92, side * 0.9, 0.3 + Math.random() * 0.6), life: 0.34, size: [0.25, 0.9], turn: Math.atan2(ahead.z, ahead.x), spin: 0, fade: true });
+        if (Math.random() < 0.4) stage.spawnFx("spark", glint, to.x < over.x, { from: over, to: inCone(far, side, 0.3), life: 0.4, size: [0.3, 0.12], spin: 3, fade: true });
+      }, t);
+    }
+    // The far row: all of them caught together as it reaches them, a ring spreading there.
+    stage.later(() => {
+      stage.wave({ at: inCone(reach * 0.8, 0, 0), radius: HEX * 1.3, life: 0.5, color: coat, width: 0.14 });
+      stage.jolt();
+      // Itching at the eyes of everyone caught, all at once: a red prickle round each head, sparks flicking about it.
+      for (const h of heads ?? (!alone && head ? [head] : [])) {
+        for (let i = 0; i < 8; i++) {
+          stage.later(() => {
+            const at = offset(h, (Math.random() - 0.5) * 0.7, -0.05 - Math.random() * 0.3, (Math.random() - 0.5) * 0.4);
+            stage.spawnFx(i % 2 ? "spark" : "mote", i % 3 ? ITCH_RED : glint, Math.random() < 0.5, { from: at, to: offset(at, 0, 0.3, 0), life: 0.45, size: [0.3, 0.12], spin: 3, fade: true });
+          }, i * 0.05);
+        }
+      }
+      onImpact();
+    }, pour * 0.55);
+    // Hairs settling and glinting where they land.
+    for (let t = pour * 0.6; t < pour + hang; t += 0.07) {
+      stage.later(() => {
+        const at = inCone(0.6 + Math.random() * (reach - 0.6), Math.random() * 2 - 1, 0.5 + Math.random() * 0.3);
+        stage.spawnFx("fleck", Math.random() < 0.5 ? glint : coat, Math.random() < 0.5, { from: at, to: offset(at, 0, -0.5, 0), life: 0.5, size: [0.2, 0.14], spin: 2, fade: true });
+      }, t);
+    }
+  }, wait);
+}
+
 export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   weakening_hex: { who: "witch", blurb: "Green and violet motes curl in round its hand as it swings its staff round and points, then a spinning bolt of the hex flies straight at the target, dark motes falling off it: a violet flash, a sigil of six green strokes drawn tight round them, the strength sinking out of them in pale motes to the ground, and a dark ring closing in at their feet.", play: weakeningHex },
   witches_brew: { who: "witch", blurb: "Bubbles rise and pop round its hand as it swings round and points, then a flask of green brew goes up in a high arc, dripping and steaming, and breaks over the 3 hexes where it lands: a soft green glow and a splash, rings rolling out, drops flung every way, then green and pale gold motes and sweet steam rising off all of it as its own are mended.", play: witchesBrew },
@@ -4460,6 +4683,11 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   venomous_bite: { who: "spider", blurb: "Rears up, front legs thrown up wide and fangs spread, venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a green flash, venom splashes out either side, green bubbles rise off the target and drops run down to a green ring at their feet.", play: venomousBite },
   huntsman_bite: { who: "huntsman_spider", blurb: "Rears up, front legs thrown up wide and fangs spread, sickly violet-green venom dripping off them, then plunges and drives its fangs in: two pale fang streaks stab down, a violet-and-green flash, venom splashes out either side and thin veins of it creep out over the target. A shimmer of green and violet rolls out at the target's feet, slow violet motes drifting up off it, the slow it leaves.", play: huntsmanBite },
   skitter: { who: "huntsman_spider", blurb: "Flattens to the ground and kicks up a ring of dust with low streaks flung out along the ground, then runs its whole path at once: a quick, low, jittery scuttle that leaves faint afterimage streaks and little puffs of dust behind it, past or between anyone in the way.", play: skitter, gait: { hurry: 3.4 } },
+  venom_spit: { who: "spitting_spider", blurb: "Rears its swollen head-and-chest, venom beading at its fangs, then spits a glistening glob of venom-gum at the target that flies a zig-zag strand through the air, trailing drops: a violet-and-green splash where it lands, venom flung out either side and rings of green and violet rolling out over the ground.", play: gumSpit },
+  spring_back: { who: "spitting_spider", blurb: "Crouches low and kicks up a ring of dust, then springs backward through the air, pale silk threads streaming from it as it goes and drifting down; the web it leaves settles on the hexes it passed over.", play: springBack },
+  tarantula_bite: { who: "giant_tarantula", blurb: "Rears up, front legs flung wide and fangs spread, then plunges and drives its fangs in: two pale fang streaks stab down, a hard white flash and a deep orange one, dust blown out either side, two heavy rings rolling out at the target's feet and a double jolt. Nothing is left in the wound.", play: tarantulaBite },
+  irritating_hairs: { who: "giant_tarantula", blurb: "Turns and sinks, arching its abdomen up as its hind legs rub over it and loose hairs lift off it; then a glinting cloud of barbed hairs is flicked out over the whole cone, haze and fine streaks pouring through it and settling glinting on the ground. Everyone in it is struck together as it reaches the far row, a ring spreading there, an itchy red sparkle prickling at their heads and eyes.", play: irritatingHairs },
+  tarantula_drag: { who: "giant_tarantula", blurb: "Sinks its fangs in with a heavy plunge and does not let go: dust is thrown up at the target's feet and streaks of it pulled back along the way they go, then it scrabbles backward on its hurried legs with the target hauled along beside it, their heels dug in, the two of them moving as one.", play: tarantulaDrag, gait: { hurry: 2.2 } },
   spider_web_spit: { who: "spider", blurb: "Sinks on braced legs and arches its abdomen up over its back, then throws a spinning ball of silk in a high arc, a thread trailing behind it: it bursts where it lands into a web thrown out flat over the hexes, a pale ring rolling out under it, threads flung out round the edge and wisps of silk drifting down.", play: throwWeb(WEB_SPIT) },
   impaling_fang: { who: "broodmother", blurb: "Rears up high, front legs thrown wide and fangs spread, red glints running down them, then plunges and drives both fangs down into the target and through: long red and violet streaks, a dark flash, the points coming out behind them, grey chips and sparks off their dented armour and a ring crumpling in over them.", play: impalingFang },
   spin_web: { who: "broodmother", blurb: "Rears and arches its abdomen high, silk gathering at its tip, then shoots a fan of lines out to the far edge of where it is aimed; between them a great web opens out high over the middle and comes down flat over all of it, a ring of silk and dust rolling out as it settles and wisps drifting down.", play: spinWeb },

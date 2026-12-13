@@ -17,7 +17,7 @@ import type { MoveDef } from "../render/moves/types";
 /** The shimmer of a blink through Phase Treads, and the hexes only a blink reaches. */
 export const PHASE_COLOR = "#b98cff";
 
-export const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "vigor", "used", "moved", "jumped", "blinked", "shoved", "reaction", "turn", "round", "fight_start", "fight_end"]);
+export const CAUSES = new Set<ZoneEvent["t"]>(["began", "stood", "reeled", "vigor", "used", "moved", "jumped", "blinked", "shoved", "dragged", "reaction", "turn", "round", "fight_start", "fight_end"]);
 
 /**
  * Which events land on several at once, and which is the last of its run. What comes of one thing done
@@ -179,6 +179,8 @@ export function dwell(ev: ZoneEvent, many: boolean, next: ZoneEvent | undefined,
     case "up": case "fight_join": case "round": case "alert": return 240;
     case "burst": case "reaction": return 300;
     // A drive over several hexes is one slide: a little longer for each hex past the first.
+    // Backing away with one hauled along: as long as the walk of its hexes, the user's scrabbling a little hurried.
+    case "dragged": return Math.min(2400, (ev.path.length * 400) / (gaitOf(ev.via)?.hurry ?? 1)) + 200;
     case "shoved": return ev.flung ? 900 : 400 + 180 * Math.max(0, (ev.path?.length ?? 1) - 1);
     // Gone in: an enemy is gone as it goes under; a hero goes in, comes up and is hauled out, waited out whole.
     case "sunk": return ev.hauled ? 1000 * (SINK.fall + SINK.under + SINK.afloat + SINK.climb) : 500;

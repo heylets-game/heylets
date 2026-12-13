@@ -301,7 +301,8 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // The dread round a Haunt: every hero within 2 hexes of it makes every save with disadvantage. Always on, never used.
   terror_aura: { id: "terror_aura", name: "Terror Aura", reach: ALONE, lands: SURE, damage: 0, potency: 0, aura: { radius: 2, saves: "disadvantage" }, weight: 0 },
   venomous_bite: { id: "venomous_bite", name: "Venomous Bite", reach: BY_HAND, lands: HIT, effects: [{ kind: "ground", surface: "poison", rounds: 2 }], damage: 9, potency: 4, weight: 2.25 },
-  spider_web_spit: { id: "spider_web_spit", name: "Web Spit", reach: onto({ shape: "cluster", size: 3 }, 4), lands: SAVE, effects: [{ kind: "ground", surface: "slime", rounds: 2 }], damage: 8, potency: 3, saveOr: { effect: "slowed", turns: 2 }, cooldown: 3, weight: 2.4 },
+  // Silk thrown over a clump of three hexes: what it leaves on the ground is web (slowing whoever is not a spider, speeding whoever is), for 2 rounds.
+  spider_web_spit: { id: "spider_web_spit", name: "Web Spit", reach: onto({ shape: "cluster", size: 3 }, 4), lands: SAVE, effects: [{ kind: "ground", surface: "web", rounds: 2 }], damage: 8, potency: 3, saveOr: { effect: "slowed", turns: 2 }, cooldown: 3, weight: 2.4 },
   // ---- the huntsman spider ----
   // Its bite: as hard as a Giant Spider's Venomous Bite, with no poison left on the ground. Whoever it hits saves, and on a
   // failure is left a stack of Venom (5% of their most HP at the start of each of their turns, 3 turns) and Slowed for 2 turns.
@@ -309,6 +310,23 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // It runs up to 4 hexes over the ground, through whoever stands in the way (never ending on a hex with no room for it), and
   // draws no blows from whoever it leaves. It does no harm itself: it is for getting to someone else. Two AP, ready again in 3 turns.
   skitter: { id: "skitter", name: "Skitter", reach: ALONE, lands: SURE, effects: [{ kind: "scuttle", hexes: 4, through: true }], damage: 0, potency: 0, cost: 2, cooldown: 3, weight: 2 },
+  // ---- the spitting spider ----
+  // Its spit, from up to 5 hexes: rolled to hit for a moderate blow, and whoever it hits then saves against Venom (a stack of it,
+  // VENOM_PCT of their most HP at the start of each of their turns), and against nothing else.
+  venom_spit: { id: "venom_spit", name: "Venom Spit", reach: shot(5), lands: HIT, damage: 8, potency: 4, saveOr: { effect: "venom", turns: VENOM_TURNS }, weight: 2.15 },
+  // It springs back up to 3 hexes in one leap, drawing no blows from whoever it leaves, and the ground it passes over (from where it stood
+  // up to the hex before where it lands) is left webbed for 4 rounds, as Spin Web leaves it. For getting out of someone's face (the AI
+  // takes it only with a hero beside it, to where it can still spit: behaviours.ts retreat). Two AP, ready again in 4 turns.
+  spring_back: { id: "spring_back", name: "Spring Back", reach: ALONE, lands: SURE, effects: [{ kind: "scuttle", hexes: 3, through: true, hop: true, away: true, trail: { surface: "web", rounds: 4 } }], damage: 0, potency: 0, cost: 2, cooldown: 4, weight: 2 },
+  // ---- the giant tarantula ----
+  // Its everyday bite: as hard as a Cave Bear's Rending Swipe, with nothing left in the wound.
+  tarantula_bite: { id: "tarantula_bite", name: "Tarantula Bite", reach: BY_HAND, lands: HIT, damage: 15, potency: 4, weight: 1.9 },
+  // It rubs its hind legs over its back and flicks a cloud of barbed hairs over a cone three hexes long, as hard as a Frost Breath:
+  // each hero in it saves against moderate damage, and whoever fails is Blinded (disadvantage on their attacks) for 2 turns. Ready again in 3 turns.
+  irritating_hairs: { id: "irritating_hairs", name: "Irritating Hairs", reach: onto({ shape: "cone", rows: 3 }), lands: SAVE, damage: 9, potency: 4, saveOr: { effect: "blinded", turns: 2 }, cost: 2, cooldown: 3, weight: 2.1 },
+  // A strong bite (as the bite's), and if it lands the spider backs away up to 3 hexes with the hero hauled along beside it,
+  // away from the hero's friends (spec.ts `drag`), neither drawing a blow. Three AP, ready again in 4 turns.
+  tarantula_drag: { id: "tarantula_drag", name: "Drag", reach: BY_HAND, lands: HIT, effects: [{ kind: "drag", hexes: 3 }], damage: 15, potency: 4, cost: 3, cooldown: 4, weight: 2.4 },
   impaling_fang: { id: "impaling_fang", name: "Impaling Fang", reach: BY_HAND, lands: HIT, damage: 14, potency: 5, saveOr: { effect: "sundered", turns: 2 }, weight: 3.5 },
   // Silk thrown over a wide patch of ground, hurting nobody: the web it leaves slows whoever is not a spider and speeds
   // whoever is (surfaces.ts).
