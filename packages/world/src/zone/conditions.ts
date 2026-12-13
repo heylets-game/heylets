@@ -129,6 +129,7 @@ const rules = {
   },
   prone: {
     debuff: true,
+    wardedBy: "steady",
     blocks: ["moving", "reacting", "acting"],
     flattens: { getUp: 1 },
     slipsEdge: true,
