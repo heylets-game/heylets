@@ -35,6 +35,25 @@ export function pelt(part: Part, color: string, spans: readonly Span[], z0: numb
   }
   part.shape(color, pts);
 }
+/**
+ * A stripe of fur over a lengthwise loft that wanders round it as it runs along: `path` is its course, each step a z
+ * and the angles (radians from straight up, toward +x) it spans there, `by` outside it. Between each two steps it is
+ * a patch of its own (see pelt), so it may curve from the flank up over the back: a wolverine's pale band, a stripe
+ * that runs up onto a tail.
+ */
+export function stripe(part: Part, color: string, spans: readonly Span[], path: readonly (readonly [z: number, a0: number, a1: number])[], by = 0.14) {
+  for (let k = 1; k < path.length; k++) {
+    const pts: Pt[] = [];
+    for (const [z, a0, a1] of [path[k - 1], path[k]]) {
+      const r = ringAt(spans as readonly Ring[], z);
+      for (let j = 0; j <= 4; j++) {
+        const a = a0 + ((a1 - a0) * j) / 4;
+        pts.push([Math.sin(a) * (r.rx + by), r.dz + Math.cos(a) * (r.rz + by), z]);
+      }
+    }
+    part.shape(color, pts);
+  }
+}
 /** A tapered, faceted rod from `a` to `b`: a bone, a post, a crossbar. */
 export function strut(part: Part, color: string, a: Pt, b: Pt, ra: number, rb = ra, sides = 6) {
   const along = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
