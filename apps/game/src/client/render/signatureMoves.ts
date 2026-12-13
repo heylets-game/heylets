@@ -3185,7 +3185,7 @@ function crushingMaul(stage: MoveStage, ctx: MoveCtx) {
 /**
  * A Giant Wolverine's Deep Cuts: a fast double rake of both forepaws, one raking down the target and the second
  * crossing it the other way, each tearing three red claw marks that are left lying on the target, fading slowly, with a
- * few dark red flecks flicking off. It is jolted by each rake. The marks echo what the Deep Cuts condition shows after.
+ * few dark red flecks flicking off. It is jolted by each rake, and the light damage and the Deep Cuts it leaves are told with the second. The marks echo what the Deep Cuts condition shows after.
  */
 function deepCutsRake(stage: MoveStage, { figure, hitAt, dir, crit, onImpact }: MoveCtx) {
   const red = crit ? CRIT_GLINT : CRIMSON;
