@@ -1051,7 +1051,7 @@ describe("abilities that move someone", () => {
     expect(has(over.state, foe, "prone")).toBe(true);
     expect(has(over.state, foe, "stunned")).toBe(false);
     const held = seek(state, use("overwhelm", { target: foe }), (o) => caught(o.events));
-    expect(held.events).toContainEqual({ t: "held", id: foe, at: at(8, 6) });
+    expect(held.events).toContainEqual({ t: "held", id: foe, at: at(8, 6), along: { target: foe, at: 0 } });
     expect(unit(held.state, foe).pos).toEqual(at(7, 6));
     expect(has(held.state, foe, "stunned")).toBe(false);
     // With the edge right behind it, it is the first hex of the drive that goes over.
