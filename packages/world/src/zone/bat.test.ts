@@ -70,8 +70,8 @@ describe("a Cave Bat", () => {
   it("comes to rest on the furthest hex of its line it can stand on, so a line ending in heroes stops short of them", () => {
     const { state, bat } = board([["dan", at(5, 6)]]);
     // Ann, Bob and Dan fill the far end: the only hex left to come down on is the first.
-    expect(dashWay(state, unit(state, bat), unit(state, bat).pos, at(5, 6), 4)).toEqual({ through: [], land: at(2, 6) });
-    expect(dashWay(state, unit(state, bat), unit(state, bat).pos, at(5, 6), 3)).toEqual({ through: [], land: at(2, 6) });
+    expect(dashWay(state, unit(state, bat), unit(state, bat).pos, at(5, 6), 4)).toEqual({ through: [], struck: [], land: at(2, 6) });
+    expect(dashWay(state, unit(state, bat), unit(state, bat).pos, at(5, 6), 3)).toEqual({ through: [], struck: [], land: at(2, 6) });
     const { events, state: after } = swoopAt(at(5, 6), 3, [["dan", at(5, 6)]]);
     expect(unit(after, bat).pos).toEqual(at(2, 6));
     expect(events.some((e) => e.t === "hit")).toBe(false);
