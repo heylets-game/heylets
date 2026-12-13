@@ -6,7 +6,7 @@ import { ENEMIES } from "../content";
 import { enemyTurn } from "./ai";
 import { BEHAVIOURS, HEAL_WORTH, HURT_SHARE, behaviourOf } from "./behaviours";
 import { enemyAct } from "./combat";
-import { clusterHexes } from "./weather";
+import { clusterHexes } from "./aim";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { saveBonus } from "./unitstate";
 import { saveRoll, type Ctx } from "./engine";

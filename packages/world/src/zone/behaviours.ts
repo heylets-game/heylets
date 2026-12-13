@@ -23,7 +23,7 @@ import { blocked, has, unseen } from "./unitstate";
 import { blast, covers, gap, inFight, meet, nearOf, reaches, sameHex, seesFor, span, strikes, type Spread } from "./geometry";
 import { ACTION_AP, BACKLINE_MOST, FAR_MOST, FAR_SHARE, SPLASH_SHARE, type Mind } from "./kit";
 import { unitStrikes, type EnemyStrike } from "./enemystats";
-import { harms } from "./surfaces";
+import { harms } from "./aim";
 import { kinSpots } from "./summon";
 import { blinksAt, dashes, dashWide, effectOf, spreadOf } from "./spec";
 import { diveSpot } from "../voyage/voyage";

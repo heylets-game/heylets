@@ -20,7 +20,6 @@ import { type Numbers } from "./numbers";
 import { type Effect, type HardKnock, type MovedBy } from "./spec";
 import { HERO_ROLLS, STAT_GROWTH, scaled, landing, rangeFor, rollShown, statOf } from "./rules";
 import { enterSurface } from "./surfaces";
-import { stopped } from "./unless";
 import { type Budget, type Unit, type ZoneState } from "./types";
 import { burst, enterWeather } from "./weather";
 import { courseMarks } from "./stars";

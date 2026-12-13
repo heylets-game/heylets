@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { ENEMIES } from "../content";
-import { enterSurface, harms, placeSurface, standInSurface } from "./surfaces";
+import { enterSurface, placeSurface, standInSurface } from "./surfaces";
+import { harms } from "./aim";
 import type { Ctx } from "./engine";
 import type { SurfaceKind, ZoneEvent, ZoneState } from "./types";
 

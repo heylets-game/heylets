@@ -6,7 +6,7 @@ import { mindOf } from "./kit";
 import { BEHAVIOURS } from "./behaviours";
 import { spreadHexes } from "./aim";
 import { covers } from "./geometry";
-import { clusterHexes } from "./weather";
+import { clusterHexes } from "./aim";
 import type { Unit, ZoneState } from "./types";
 
 // A Cultist's Immolate lands on a clump of four hexes and leaves fire on all of them, which burns its own side as much

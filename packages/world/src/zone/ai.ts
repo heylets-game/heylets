@@ -52,7 +52,7 @@ import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ACTION_AP, AP_MAX, COMMON_ACTIONS, RESTLESS, ITEM_AP, jumpRange, mindOf, weatherRule, type Mind } from "./kit";
 import { ENEMY_MOVE_AP, ENEMY_WHIM, unitStrikes, type EnemyStrike } from "./enemystats";
 import { seedFromString } from "../rng";
-import { harms } from "./surfaces";
+import { harms } from "./aim";
 import type { Poi } from "../map";
 import type { Budget, Unit, ZoneState } from "./types";
 

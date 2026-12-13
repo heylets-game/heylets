@@ -8,20 +8,24 @@ import { hexDistance, hexNeighbors, hexSegment, posKey, type HexPos } from "@hey
 import { ABILITIES, ENEMIES, onlyInFights } from "../content";
 import { tileAt } from "../map";
 import { liveBudget } from "./unitstate";
-import { land } from "./engine";
 import { cratesOn, crateById, isCrateId } from "./crates";
 import { type Spread, bearing, big, close, blast, blockerAt, covers, directionToward, gap, gapTo, nearOf, reaches, ringToward, elevOf, fetterBars, flies, inFight, lineFrom, pathIn, roomAt, sameHex, sees, seesFor, solid, span, strikes, inArmsReach, unitById, leapCrosses, zoneReach, type Reached, type Lean, reachedByHand } from "./geometry";
 import { CONSTELLATION, COMMON_ACTIONS, SUMMON_CALLS, FLEE_RANGE, JUMP_UP, blinkRange, jumpRange, smuggledKind, THROWABLES, throwReach, helpOf, shoveOf, weatherRule, type Tactic } from "./kit";
 import { type EnemyStrike } from "./enemystats";
 import { tacticFor } from "./abilityscale";
+import { leanWithin, nearestHexes, spanAt, unitAt } from "./geometry";
+import { RAIN_HEXES, SUMMONS, type SummonCall } from "./kit";
+import type { SurfaceKind } from "./types";
 import { aimSpread, blinksAt, effectOf, leapsAt, spreadOf, type AbilitySpec, type SideOf } from "./spec";
 import { seenByHeroes } from "./light";
-import { harms } from "./surfaces";
+
 import { type Budget, type CommonAction, type Throwable, type Unit, type ZoneState } from "./types";
-import { clusterHexes, rainHexes } from "./weather";
-import { summonSpots } from "./summon";
+
+
 import { joinable, shantyOf } from "./song";
 import { constellationHexes, constellationLinks, litFoes } from "./stars";
+
+
 
 /** What a thrown bomb's blast is saved against. */
 
@@ -633,3 +637,76 @@ export function checkDrink(unit: Unit, item: Throwable): string | null {
   if (!def.drink) return `A ${def.name.toLowerCase()} is not for drinking.`;
   return itemsHeld(unit, item) > 0 ? null : `You have no ${def.name.toLowerCase()} left.`;
 }
+
+/**
+ * `n` hexes in a clump about the one aimed at. Aimed at a spot in it (`lean`, as a hero aims with the pointer): the `n`
+ * whose middles lie nearest that spot (nearestHexes), so three are always a triangle and four a diamond, turned to
+ * where the pointer is. Aimed at the hex alone (an enemy): the one aimed at, the one beside it nearest `from`, and then,
+ * nearest `from` first, those beside the one aimed at that touch one already taken. Fewer at the edge of the map.
+ */
+export function clusterHexes(state: Pick<ZoneState, "map">, from: HexPos, at: HexPos, n: number, lean?: Lean): HexPos[] {
+  // Right on the middle, every way is as near as every other: then it is turned toward `from`, as an enemy's is.
+  const spot = lean && leanWithin(at, lean);
+  if (spot && Math.hypot(spot.q, spot.r) > 0.02) return nearestHexes(state.map, at, spot, n);
+  const near = hexNeighbors(at, state.map.grid).sort((a, b) => hexDistance(a, from) - hexDistance(b, from) || a.q - b.q || a.r - b.r);
+  const out = [at];
+  const taken: HexPos[] = [];
+  while (out.length < n) {
+    const next = near.find((p) => !taken.includes(p) && (taken.length === 0 || taken.some((t) => hexDistance(t, p) === 1)));
+    if (!next) break;
+    taken.push(next);
+    out.push(next);
+  }
+  return out;
+}
+
+/** The three hexes a rain cloud covers: the one aimed at and the two beside it nearest the caster. */
+export const rainHexes = (state: Pick<ZoneState, "map">, from: HexPos, at: HexPos, lean?: Lean): HexPos[] => clusterHexes(state, from, at, RAIN_HEXES, lean);
+
+/**
+ * Where each creature of a call would stand, aimed at `at` by `caller`: the first on `at`, each one after on the open hex
+ * beside it nearest the caller. A big one (SummonDef `size`) has its anchor there, and needs every hex it would stand on
+ * open. What the caller called before by the same call is about to go (replacedBy), so the hexes it holds count as open.
+ * Null if any of them has nowhere to stand.
+ */
+export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at: HexPos): HexPos[] | null {
+  const leaving = new Set(replacedBy(state, caller, call).map((u) => u.id));
+  const open = (p: HexPos) => {
+    const tile = tileAt(state.map, p);
+    const there = unitAt(state, p);
+    return !!tile && !solid(tile) && !blockerAt(state, p) && (!there || leaving.has(there.id));
+  };
+  // Every hex it would stand on open, and none of them one another of the same call stands on.
+  const taken: HexPos[] = [];
+  const fits = (p: HexPos, kind: string) => spanAt(p, SUMMONS[kind]?.size ?? 1).every((h) => open(h) && !taken.some((t) => sameHex(t, h)));
+  const spots: HexPos[] = [];
+  for (let i = 0; i < SUMMON_CALLS[call].length; i++) {
+    const spot =
+      i === 0
+        ? fits(at, SUMMON_CALLS[call][0]) ? at : undefined
+        : hexNeighbors(at, state.map.grid)
+            .filter((p) => fits(p, SUMMON_CALLS[call][i]))
+            .sort((a, b) => hexDistance(a, caller.pos) - hexDistance(b, caller.pos) || a.q - b.q || a.r - b.r)[0];
+    if (!spot) return null;
+    spots.push(spot);
+    taken.push(...spanAt(spot, SUMMONS[SUMMON_CALLS[call][i]]?.size ?? 1));
+  }
+  return spots;
+}
+
+/** Surfaces a creature would rather not walk through: they hurt, or (ice) trip it up. The enemy looks for a way round these. */
+export const HARMFUL: ReadonlySet<SurfaceKind> = new Set(["poison", "fire", "ice"]);
+
+/** Whether ground of this kind does nothing at all to a unit (EnemyDef `groundImmune`: an ember hound in fire). */
+export const groundImmune = (unit: Pick<Unit, "side" | "kind">, kind: SurfaceKind): boolean =>
+  unit.side === "enemy" && !!ENEMIES[unit.kind]?.groundImmune?.includes(kind);
+
+/** Whether ground of this kind hurts or trips this unit (HARMFUL, unless it is immune to it): what it steers round. */
+export const harms = (unit: Pick<Unit, "side" | "kind">, kind: SurfaceKind | undefined): boolean =>
+  !!kind && HARMFUL.has(kind) && !groundImmune(unit, kind);
+
+/** What `call` sends away as it is made: whatever its caller called before by the same call (a new snake, the old snake; not the turtle). */
+export const replacedBy = (state: ZoneState, caller: Unit, call: SummonCall): Unit[] => summonsOf(state, caller.id).filter((u) => SUMMON_CALLS[call].includes(u.kind));
+
+/** The creatures `by` has called that are still about. */
+export const summonsOf = (state: ZoneState, by: string): Unit[] => state.units.filter((u) => u.summon?.by === by);

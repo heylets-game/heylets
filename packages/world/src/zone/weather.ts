@@ -15,11 +15,11 @@
 // A quake (a Guardian's Earthquake) is ground left cracked and shaking: it does nothing to whoever walks on it,
 // but as its maker's next turn begins it heaves once, hard, under everyone on it, and is gone (quakeAtTurn).
 
-import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
+import { posKey, type HexPos } from "@heylets/core";
 import { addCondition, damage, heal, inPlay, inflictAll, saveAgainst, type Ctx } from "./engine";
 import { saveDcOf } from "./unitstate";
-import { HEX_DIRS, blockerAt, covers, directionToward, flies, gapTo, inFight, leanWithin, nearestHexes, solid, unitAt, type Lean } from "./geometry";
-import { RAIN_HEXES, STONE_WALL, WEATHER, weatherRule } from "./kit";
+import { covers, directionToward, flies, gapTo, inFight, solid } from "./geometry";
+import { STONE_WALL, WEATHER, weatherRule } from "./kit";
 import { grownRange, leavesOn } from "./abilityscale";
 import { tileAt } from "../map";
 import { rangeFor, rollRange, rollShown, type RollRange } from "./rules";
@@ -42,31 +42,6 @@ export const WEATHER_INFO: Record<WeatherKind, { name: string; blurb: string; co
   smoke: { name: "Smoke Bomb", blurb: "A cloud of smoke. The thrower's side in it is Obscured: attacks against them have disadvantage, and theirs have advantage. The other side in it is Blinded.", color: "#a8b0ba" },
   quake: { name: "Cracked Ground", blurb: "Shaking still. It heaves hard when the one who cracked it starts their next turn: get off it before then, or save on Agility for a fifth of it and to keep your feet.", color: "#d9a066" },
 };
-
-/**
- * `n` hexes in a clump about the one aimed at. Aimed at a spot in it (`lean`, as a hero aims with the pointer): the `n`
- * whose middles lie nearest that spot (nearestHexes), so three are always a triangle and four a diamond, turned to
- * where the pointer is. Aimed at the hex alone (an enemy): the one aimed at, the one beside it nearest `from`, and then,
- * nearest `from` first, those beside the one aimed at that touch one already taken. Fewer at the edge of the map.
- */
-export function clusterHexes(state: Pick<ZoneState, "map">, from: HexPos, at: HexPos, n: number, lean?: Lean): HexPos[] {
-  // Right on the middle, every way is as near as every other: then it is turned toward `from`, as an enemy's is.
-  const spot = lean && leanWithin(at, lean);
-  if (spot && Math.hypot(spot.q, spot.r) > 0.02) return nearestHexes(state.map, at, spot, n);
-  const near = hexNeighbors(at, state.map.grid).sort((a, b) => hexDistance(a, from) - hexDistance(b, from) || a.q - b.q || a.r - b.r);
-  const out = [at];
-  const taken: HexPos[] = [];
-  while (out.length < n) {
-    const next = near.find((p) => !taken.includes(p) && (taken.length === 0 || taken.some((t) => hexDistance(t, p) === 1)));
-    if (!next) break;
-    taken.push(next);
-    out.push(next);
-  }
-  return out;
-}
-
-/** The three hexes a rain cloud covers: the one aimed at and the two beside it nearest the caster. */
-export const rainHexes = (state: Pick<ZoneState, "map">, from: HexPos, at: HexPos, lean?: Lean): HexPos[] => clusterHexes(state, from, at, RAIN_HEXES, lean);
 
 /** Whether a unit is under a weather: on any of its hexes, for a big one. */
 const inside = (w: Weather, unit: Unit) => w.hexes.some((p) => covers(unit, p));

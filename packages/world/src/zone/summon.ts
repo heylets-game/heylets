@@ -14,17 +14,18 @@ import { tileAt } from "../map";
 import { growthOf, pooled, summonHp, type AbilityScale } from "./abilityscale";
 import { traitAdds } from "../gear/traits";
 import type { Ctx } from "./engine";
-import { HEX_ROOM, blockerAt, extraOf, isDead, sameHex, solid, span, spanAt, unitAt, unitsAt } from "./geometry";
-import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, type SummonCall, type SummonCalls, type Tactic } from "./kit";
+import { HEX_ROOM, blockerAt, extraOf, isDead, solid, span, unitsAt } from "./geometry";
+import { SUMMON_AP_TURN, SUMMONS, SUMMON_CALLS, type SummonCall, type SummonCalls } from "./kit";
 import { enemyHp, enemyTierOf, unitTier } from "./enemystats";
 import { statOf } from "./rules";
 import { statsFrom } from "../progression";
 import type { KinCall } from "./enemyabilities";
 import { modsOf } from "./mods";
 import type { Rng } from "../rng";
-import { enterSurface, harms } from "./surfaces";
+import { enterSurface } from "./surfaces";
 import type { Unit, ZoneState } from "./types";
 import { enterWeather } from "./weather";
+import { summonSpots, replacedBy, summonsOf, harms } from "./aim";
 
 /** An enemy's HP at full health, for its kind at this tier on this map. */
 export const enemyMaxHp = (state: ZoneState, kind: string, tier: number): number => Math.round(enemyHp(kind, tier) * modsOf(state.options).hp);
@@ -53,12 +54,6 @@ export function enemyUnit(state: ZoneState, kind: string, pos: HexPos, group: st
   };
 }
 
-/** The creatures `by` has called that are still about. */
-export const summonsOf = (state: ZoneState, by: string): Unit[] => state.units.filter((u) => u.summon?.by === by);
-
-/** What `call` sends away as it is made: whatever its caller called before by the same call (a new snake, the old snake; not the turtle). */
-const replacedBy = (state: ZoneState, caller: Unit, call: SummonCall): Unit[] => summonsOf(state, caller.id).filter((u) => SUMMON_CALLS[call].includes(u.kind));
-
 /** Take a called creature off the map, and out of the fight's order and turn. */
 export function dismiss(ctx: Ctx, unit: Unit): void {
   const { state } = ctx;
@@ -73,37 +68,6 @@ export function dismiss(ctx: Ctx, unit: Unit): void {
     delete enc.init[unit.id];
   }
   ctx.events.push({ t: "dismissed", id: unit.id });
-}
-
-/**
- * Where each creature of a call would stand, aimed at `at` by `caller`: the first on `at`, each one after on the open hex
- * beside it nearest the caller. A big one (SummonDef `size`) has its anchor there, and needs every hex it would stand on
- * open. What the caller called before by the same call is about to go (replacedBy), so the hexes it holds count as open.
- * Null if any of them has nowhere to stand.
- */
-export function summonSpots(state: ZoneState, caller: Unit, call: SummonCall, at: HexPos): HexPos[] | null {
-  const leaving = new Set(replacedBy(state, caller, call).map((u) => u.id));
-  const open = (p: HexPos) => {
-    const tile = tileAt(state.map, p);
-    const there = unitAt(state, p);
-    return !!tile && !solid(tile) && !blockerAt(state, p) && (!there || leaving.has(there.id));
-  };
-  // Every hex it would stand on open, and none of them one another of the same call stands on.
-  const taken: HexPos[] = [];
-  const fits = (p: HexPos, kind: string) => spanAt(p, SUMMONS[kind]?.size ?? 1).every((h) => open(h) && !taken.some((t) => sameHex(t, h)));
-  const spots: HexPos[] = [];
-  for (let i = 0; i < SUMMON_CALLS[call].length; i++) {
-    const spot =
-      i === 0
-        ? fits(at, SUMMON_CALLS[call][0]) ? at : undefined
-        : hexNeighbors(at, state.map.grid)
-            .filter((p) => fits(p, SUMMON_CALLS[call][i]))
-            .sort((a, b) => hexDistance(a, caller.pos) - hexDistance(b, caller.pos) || a.q - b.q || a.r - b.r)[0];
-    if (!spot) return null;
-    spots.push(spot);
-    taken.push(...spanAt(spot, SUMMONS[SUMMON_CALLS[call][i]]?.size ?? 1));
-  }
-  return spots;
 }
 
 /**

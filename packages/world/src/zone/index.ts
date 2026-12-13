@@ -29,9 +29,12 @@ export { abilityChecks, damageRoll, healRoll, crateBlow, previewAttack } from ".
 export { goldPrice, courseFor, moveLeft, walkAp, apForMove, payMove, leavesReach, slipsAway, strikesAsLeaving, shiftInto, shoveDest, shoveStep, edgeDc, EDGE_DC, type Shift } from "./movement";
 export { chartOf, constellationHexes, constellationLinks, courseMarks, litFoes } from "./stars";
 export { GROUND } from "./kit";
-export { SURFACE_INFO, HARMFUL as HARMFUL_SURFACES, groundBonusText, groundQuiet } from "./surfaces";
-export { WEATHER_INFO, clusterHexes } from "./weather";
-export { summonsOf, summonSpots } from "./summon";
+export { SURFACE_INFO, groundBonusText, groundQuiet } from "./surfaces";
+export { HARMFUL as HARMFUL_SURFACES } from "./aim";
+export { WEATHER_INFO } from "./weather";
+export { clusterHexes } from "./aim";
+export { summonsOf } from "./aim";
+export { summonSpots } from "./aim";
 export { formOf, isForm } from "./forms";
 export { drowningStacks } from "./drowning";
 export { SHANTIES, isShanty, joinable, shantyOf, shantyRadius, songsOn, type Song } from "./song";

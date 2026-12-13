@@ -30,14 +30,15 @@ import { HERO_ROLLS, critMultiplier, fixedRoll, gotThrough, landing, rangeFor, h
 import { HINDERING, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
 import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type Throwable, type Unit, type UnitCondition, type ZoneState } from "./types";
-import { enterWeather, makeQuake, makeWeather, quakeHexes, rainHexes } from "./weather";
+import { enterWeather, makeQuake, makeWeather, quakeHexes } from "./weather";
+import { rainHexes } from "./aim";
 import { callKin, summonCall } from "./summon";
 import { endForm, formOf } from "./forms";
 import { layCurse, drown } from "./drowning";
 import { SHANTIES, joinable, shantyOf, songMove } from "./song";
 import { constellationHexes, courseMarks, litFoes } from "./stars";
 import { standable, foesOf, checkAbility, type Aim, blinkLanding, leapLanding, spreadOn, moveMore, scuttleWay, carrySpot, forSide, besideSpot, wayBetween, foesWithin, burstHexes, clumpsOf, pickedFoes, dashWay, arcHexes, cratesBeside, isBlink, carried } from "./aim";
-import { slipsAway, strikesAsLeaving, enemyBlowOfOpportunity, buyStride, cameBeside, blinkTo, tumble, arrive, shift, shoveDest, swapPlaces, push, knockBack, pull, launchUp, sweepAlong, overwhelm, pocket, shoveToward } from "./movement";
+import { slipsAway, strikesAsLeaving, enemyBlowOfOpportunity, buyStride, cameBeside, blinkTo, tumble, arrive, shift, shoveDest, swapPlaces, knockBack, pull, launchUp, sweepAlong, overwhelm, pocket, shoveToward } from "./movement";
 
 /**
  * Enemies within reach of `unit` that it is about to step out of reach of strike at it, if they still have

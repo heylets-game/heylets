@@ -18,6 +18,7 @@ import { EFFECT_TICK, ENEMIES, isStacking } from "../content";
 import { CONDITION_INFO } from "./conditiontext";
 import { enemyTick, hpScale, unitTier } from "./enemystats";
 import { GROUND, TORCH_HELD_ROUNDS, WATER_ROUNDS } from "./kit";
+import { groundImmune, HARMFUL } from "./aim";
 
 export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; color: string }> = {
   poison: { name: "Poison", blurb: "Hurts and Poisons whoever enters it or starts a turn in it. Fire sets it off.", color: "#84cc16" },
@@ -28,9 +29,6 @@ export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; co
   slime: { name: "Slime", blurb: "Sticky: costs one more to cross, and Slows whoever walks into it. Fire burns it off; water washes it away.", color: "#c9f5b8" },
   web: { name: "Web", blurb: "Slows whoever walks into it or starts a turn in it, but a spider on it is Hasted. Fire burns it; water washes it away.", color: "#e8e4f0" },
 };
-
-/** Surfaces a creature would rather not walk through: they hurt, or (ice) trip it up. The enemy looks for a way round these. */
-export const HARMFUL: ReadonlySet<SurfaceKind> = new Set(["poison", "fire", "ice"]);
 
 /** Ground that hurts, slows or trips whoever crosses it: what Show the Way sweeps away. Water stays. */
 export const HINDERING: ReadonlySet<SurfaceKind> = new Set(["poison", "fire", "oil", "ice", "slime", "web"]);
@@ -46,14 +44,6 @@ const HOLDS: Partial<Record<SurfaceKind, { standing: boolean; home: Condition }>
 
 /** Whether a unit is at home on this ground (EnemyDef `homeGround`). */
 export const atHome = (unit: Unit, kind: SurfaceKind): boolean => unit.side === "enemy" && !!ENEMIES[unit.kind]?.homeGround?.includes(kind);
-
-/** Whether ground of this kind does nothing at all to a unit (EnemyDef `groundImmune`: an ember hound in fire). */
-export const groundImmune = (unit: Pick<Unit, "side" | "kind">, kind: SurfaceKind): boolean =>
-  unit.side === "enemy" && !!ENEMIES[unit.kind]?.groundImmune?.includes(kind);
-
-/** Whether ground of this kind hurts or trips this unit (HARMFUL, unless it is immune to it): what it steers round. */
-export const harms = (unit: Pick<Unit, "side" | "kind">, kind: SurfaceKind | undefined): boolean =>
-  !!kind && HARMFUL.has(kind) && !groundImmune(unit, kind);
 
 /** What a fire burning through oil or poison lasts. */
 const SPREAD_FIRE_ROUNDS = 2;
