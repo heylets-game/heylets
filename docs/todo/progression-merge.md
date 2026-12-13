@@ -66,6 +66,5 @@ used locally as a before-and-after check for these, if the owner agrees (see [co
 
 - Split `client/render/figures.ts` (14.2k lines) by creature and by part.
 - Pull the fight-event handling and aiming out of `client/ZoneView.tsx` (4.7k lines) into their own modules.
-- Redraw the lines between `zone/combat.ts`, `zone/kit.ts` and `zone/engine.ts` now that the engine merge is done.
 - Move `FightRow` out of `server/metricsRow` into `@heylets/world`, so the metrics page does not import from the server.
 - Split `zone/zone.test.ts` (7.1k lines) by class and by system.

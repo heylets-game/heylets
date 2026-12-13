@@ -3,6 +3,9 @@
 // takes and what it leaves on the ground. The abilities themselves, their
 // names and their numbers, are still content.ts: this is the layer that
 // puts them on a map. A test fails if an ability or an enemy has no entry.
+//
+// This file is data (and the small functions that read it): the words for each condition are conditiontext.ts, an
+// enemy's numbers at a tier enemystats.ts, both of which read this; nothing here reads a unit's state or the engine.
 
 import type { StatKey } from "@heylets/core";
 import { ABILITIES, CHORUS_PCT, EFFECT_TICK, OMEN_BONUS, type Element, type StackingEffect } from "../content";

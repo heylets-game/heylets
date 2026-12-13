@@ -1,9 +1,26 @@
 // What units do: walk (and get struck at as they leave an enemy's reach),
 // use an ability, take one of the common actions, throw something, and,
-// for an enemy, make one of its attacks. Each has a check, which says in
-// words why it cannot be done, and the doing. Costs and turns are the
+// for an enemy, make one of its attacks. Each has a check (aim.ts), which says in
+// words why it cannot be done, and the doing, here. Costs and turns are the
 // reducer's business (zone.ts); nothing here spends AP but walking. A hero's
 // blows, blasts and bombs reach crates too (crates.ts).
+//
+// The fight rules sit in layers, each reading only those above it, so a rule is found where it is built on:
+//   kit.ts, enemyabilities.ts, spec.ts, rules.ts   what heroes and enemies can do, as data (kit.ts also has the
+//                                                  tables the others read); conditions.ts, passivehooks.ts the same
+//                                                  for conditions and passives
+//   conditiontext.ts, enemystats.ts                words for conditions; an enemy's numbers at a tier
+//   unitstate.ts                                   a unit's state read off it, no dice and no events (no Ctx)
+//   engine.ts                                      what changes a fight and tells of it: damage, heals, shields,
+//                                                  conditions, saves, rolls (takes a Ctx)
+//   aim.ts                                         where an action can be aimed and whether it can be done
+//   movement.ts                                    a unit moved or placed: falls, shoves, pulls, blinks, AP for a walk
+//   combat.ts (this file)                          an action resolved: walking, abilities (both sides), common
+//                                                  actions, throwing, an enemy's attacks
+// Cycles, functions only (nothing is run at load): unitstate.ts reads passivehooks.ts, whose hooks call the engine; the
+// engine reacts through traitreactions.ts, drowning.ts, surfaces.ts and weather.ts, which call the engine and movement.ts
+// back (a hit can set a unit burning, a trait can knock someone back). combat.ts is one cycle by itself too: walking
+// provokes blows, a blow can move a unit, and any ability can use another (useAbility, strike, enemyAct).
 
 import { boardingHexes, diveSpot, mastsOn } from "../voyage/voyage";
 import { hexDistance, hexNeighbors, posKey, type HexPos, type Stats } from "@heylets/core";
