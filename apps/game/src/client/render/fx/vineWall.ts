@@ -148,9 +148,10 @@ export function standWall(group: THREE.Group, k: number): void {
 /**
  * A wall of roots laid for a move to show it going up (a Shambler's Wall of Vines): the same wall the layer then keeps standing
  * (vineWall: drawn from the same hexes, so it is the same to the root), grown up out of the ground, held `hold` seconds, and
- * sunk away. For a stage's `lay`: `after` seconds in it begins to grow. It takes itself away when it is done.
+ * sunk away. For a stage's `lay`: `after` seconds in it begins to grow. It takes itself away when it is done. `handOver`: once
+ * held, it is gone at once instead of sinking, and this is called in the same frame (the lasting wall shown in its place).
  */
-export function layVineWall(hexes: HexPos[], at: (p: HexPos) => THREE.Vector3, o: { after: number; hold: number; look?: WallLook }): (group: THREE.Object3D) => (dt: number) => boolean {
+export function layVineWall(hexes: HexPos[], at: (p: HexPos) => THREE.Vector3, o: { after: number; hold: number; look?: WallLook; handOver?: () => void }): (group: THREE.Object3D) => (dt: number) => boolean {
   return (group) => {
     const wall = vineWall(hexes, at, o.look);
     wall.visible = false;
@@ -159,7 +160,8 @@ export function layVineWall(hexes: HexPos[], at: (p: HexPos) => THREE.Vector3, o
     return (dt) => {
       age += dt;
       const t = age - o.after;
-      if (t >= WALL_GROW + o.hold + WALL_WITHER) {
+      if (o.handOver && t >= WALL_GROW + o.hold) o.handOver();
+      if (t >= WALL_GROW + o.hold + (o.handOver ? 0 : WALL_WITHER)) {
         group.remove(wall);
         wall.traverse((m) => {
           if (m instanceof THREE.Mesh) {

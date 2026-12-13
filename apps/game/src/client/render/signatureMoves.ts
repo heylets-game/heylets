@@ -6,6 +6,7 @@
 // figure lab (FigureLab.tsx), where each one has a button of its own. A new one added here shows in both.
 
 import * as THREE from "three";
+import type { HexPos } from "@heylets/core";
 import { ENEMY_ABILITIES, spreadOf, type EnemyAbilityDef, type FieldKind } from "@heylets/world";
 import { BREATHE, ENGULF, FLARE, FLURRY_BLOWS, KRAKEN_LOOK, SLICES_APART, type Figure } from "./figures";
 import type { FxKind } from "./sprites";
@@ -153,6 +154,13 @@ export interface MoveCtx {
    */
   missed?: boolean;
   /**
+   * For a move that lays something lasting (SignatureMove `laysImage`), in a fight: the hexes the fight laid it on, as it told
+   * them (a wall may rise on fewer than the move would have drawn), and how to show the lasting image, kept out of sight
+   * until it is called (the move's own stand-in goes in the same frame). Neither in the lab, nor on a miss (`hexes`).
+   */
+  lays?: HexPos[];
+  revealImage?(): void;
+  /**
    * For a move that catches several at once (a Slam), played once for each: this one is not the first, so what it
    * throws out round its user has been drawn already, and only its landing on this target is left to time.
    */
@@ -212,6 +220,12 @@ export interface SignatureMove {
    * move begins (a gun's report should come with the flash, not before the aim).
    */
   ownSound?: boolean;
+  /**
+   * It leads into something lasting it leaves on the ground (a wall of vines): in a fight that is kept out of sight until the
+   * move calls MoveCtx `revealImage`, so it is not drawn before the move has raised it (zone/playOut.tsx `laying`), as a
+   * hero's MoveDef `laysImage` is.
+   */
+  laysImage?: boolean;
   play(stage: MoveStage, ctx: MoveCtx): void;
   /**
    * It moves its user by a walk of its own (a `scuttle` effect: the fight tells the walk as moved `via` this ability): how
@@ -5708,7 +5722,7 @@ function hexAt(p: THREE.Vector3): { q: number; r: number } {
  * of earth thrown up, clods, leaves and dust, and a tangle of roots grown up out of it (fx/vineWall.ts, the same wall the map then keeps standing).
  * Whoever stood there is shoved clear by the fight's own forced move.
  */
-function wallOfVines(stage: MoveStage, { figure, hitAt, crit, onImpact, missed }: MoveCtx) {
+function wallOfVines(stage: MoveStage, { figure, hitAt, crit, onImpact, missed, lays, revealImage }: MoveCtx) {
   const { fly, hold, back, rootsHold } = WALL_OF_VINES;
   const wait = Math.max(0, figure.strike("stab"));
   if (wait <= 0) stage.lunge();
@@ -5740,7 +5754,8 @@ function wallOfVines(stage: MoveStage, { figure, hitAt, crit, onImpact, missed }
     if (w.x * toward.x + w.z * toward.z > best.x * toward.x + best.z * toward.z) way = i;
   });
   const target = hexAt(hitAt);
-  const arc = [-1, 0, 1].map((k) => {
+  // Where the fight raised it, if it says (a hex that could not hold it gets none); else the whole arc, as the lab plays it.
+  const arc = lays ?? [-1, 0, 1].map((k) => {
     const d = HEX_WAYS[(way + k + 6) % 6];
     return { q: target.q + d.q, r: target.r + d.r };
   });
@@ -5750,7 +5765,8 @@ function wallOfVines(stage: MoveStage, { figure, hitAt, crit, onImpact, missed }
     return new THREE.Vector3(w.x, groundY, w.z);
   };
   const erupt = strikes + 0.12;
-  stage.lay(layVineWall(arc, at, { after: erupt, hold: rootsHold }));
+  // In a fight the lasting wall takes over once these are fully up (it is the same wall, root for root); in the lab they stand a while and sink.
+  stage.lay(layVineWall(arc, at, { after: erupt, hold: revealImage ? 0 : rootsHold, ...(revealImage ? { handOver: revealImage } : {}) }));
   arc.forEach((hex, i) => {
     stage.later(() => {
       const spot = at(hex);
@@ -5896,7 +5912,7 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   imp_claw: { who: "sea_imp", blurb: "A quick swipe of a webbed claw, leaving three thin teal scratches across the target.", play: impClaw },
   immolate: { who: "cultist", blurb: "Sparks swirl round its staff as it winds up, then a fireball goes up in a high arc trailing embers and bursts where it lands: a ring of flame rolling out over the hexes round it, flames licking up, embers flung out and smoke rising.", play: immolate },
   root_slam: { who: "shambler", blurb: "Heaves both root-club arms up overhead and brings them straight down on the target: the ground bursts where they land, a pale green flash, two heavy rings of earth and moss rolling out over the ground, shock lines and dust thrown out, clods of earth and splinters of root flung every way and leaves thrown up and drifting down; the target is jolted twice.", play: rootSlam },
-  wall_of_vines: { who: "shambler", blurb: "A vine arm lashes out at the target, thorny and writhing, and wraps round them for a moment before it draws back: a pale green flash and a scatter of thorns, the target jolted. Then roots burst up out of the ground in an arc behind them, three hexes of it one after another, each an eruption of earth, dust, clods and leaves with a tangle of roots and vines growing up out of it; anyone who stood there is shoved clear.", play: wallOfVines },
+  wall_of_vines: { who: "shambler", laysImage: true, blurb: "A vine arm lashes out at the target, thorny and writhing, and wraps round them for a moment before it draws back: a pale green flash and a scatter of thorns, the target jolted. Then roots burst up out of the ground in an arc behind them, three hexes of it one after another, each an eruption of earth, dust, clods and leaves with a tangle of roots and vines growing up out of it; anyone who stood there is shoved clear.", play: wallOfVines },
   lashing_tendrils: { who: "shambler", blurb: "Shudders, arms opened wide and trembling, leaves and motes of pale green light drawn in to it and the light in its tangle burning brighter; then tendrils whip out of the ground all round its feet in a ring, each lashing out along the ground and drawing back, rings of earth and moss rolling out a hex past it and leaves flung up. While it lasts, tendrils writhe over the ground round its feet; each foe it lashes is whipped by a vine from it.", play: lashingTendrils },
   slam: { who: "ogre", blurb: "Crouches, springs up into the air and lands on its backside: a wave pulses out over the ground from its feet, clouds of dust rolling out after it, and each hero is jolted as it reaches them.", play: seatSlam },
   club_smash: { who: "ogre", blurb: "Heaves its club right up over its head and brings it straight down: the ground bursts where it lands, a pulse rolling out to the hexes round it, dust thrown out all round and chunks of rock flung every way.", play: clubSmash },

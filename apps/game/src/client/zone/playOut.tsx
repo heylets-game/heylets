@@ -231,10 +231,16 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
   });
   /** Whether an attack roll has come up since the last thing anyone set out to do (CAUSES): the saves after it are not given cards of their own. */
   let attacked = false;
+  /**
+   * An enemy's blow whose move of its own leads into what it leaves on the ground (SignatureMove `laysImage`: a Shambler's
+   * Wall of Vines), waiting for the weather it raises: that is kept out of sight until the move hands over to it.
+   */
+  let laying: { by: string; hexes: HexPos[] | null } | null = null;
   for (const [i, ev] of events.entries()) {
     // (A shove's driving them back is still the attack's doing: catching the edge after it is one of its saves.)
     if (CAUSES.has(ev.t) && ev.t !== "shoved") attacked = false;
     if (CAUSES.has(ev.t) && ev.t !== "shoved") inMove = false;
+    if (CAUSES.has(ev.t) && ev.t !== "shoved") laying = null;
     // What is not a far-off march waits for the marchers before it to finish their walks: nothing is cut short.
     if (!marching[i] && marchEnd > at) at = marchEnd;
     // What happened on the hex a forced movement was passing (an `along` event) is shown as the figure reaches it,
@@ -1006,6 +1012,8 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       if (mine && to) mine.last = to;
       // Anything that flies to them from further off than a hand reaches: the view takes in both ends till it lands.
       const shot = ev.actor && kind !== "melee" && kind !== "none" && kind !== "ground" && kind !== "barbs" ? shotFrom(ev.actor, target?.pos, ev.target) : null;
+      // A blow of its own that lays something lasting (a wall of vines): what it lays is held for it (the `weather` event below).
+      const lays = own === "blow" && actor && ev.actor && ownMove(what, actor, ev.what)?.laysImage ? (laying = { by: ev.actor, hexes: null }) : null;
       later(() => {
         framed = shot?.();
         const fxs = spells.current;
@@ -1046,7 +1054,7 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
             }
           };
           if (!view) return mark();
-          return view.blow(ev.actor!, ev.target, what, { crit: hit && ev.crit, landed: hit, onImpact: landedBlow, color: mine && ABILITIES[mine.what] ? mine.look.color : undefined, how });
+          return view.blow(ev.actor!, ev.target, what, { crit: hit && ev.crit, landed: hit, onImpact: landedBlow, color: mine && ABILITIES[mine.what] ? mine.look.color : undefined, how, ...(lays ? { lays: { hexes: () => lays.hexes ?? [], reveal: () => lays.hexes && layer.current?.revealImage(lays.hexes) } } : {}) });
         }
         if (kind === "move" && mine?.move) {
           // The move strikes each target on its own say (all together, for an area): the flinch, the number over their
@@ -1343,6 +1351,12 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       later(() => view?.floatOver(ev.id, "No breath", CONDITION_INFO.drowning.color));
       say(`${name(ev.id)} chokes on seawater and loses its Action.`);
     } else if (ev.t === "weather") {
+      // Raised by an enemy's blow whose move leads into it: out of sight until the move hands over (see `laying`).
+      if (laying && ev.by === laying.by && ev.kind && ev.hexes.length > 0) {
+        laying.hexes = ev.hexes;
+        layer.current?.holdImage(ev.hexes);
+        laying = null;
+      }
       say(ev.kind === "wall" ? "A wall goes up." : ev.kind === "mine" ? `${name(ev.by)} sets a mine.` : ev.kind === "quake" ? `The ground round ${name(ev.by)} cracks, and keeps shaking.` : ev.kind ? `${WEATHER_INFO[ev.kind].name} gathers.` : "The weather clears.");
     } else if (ev.t === "surface") {
       for (const p of ev.hexes) {

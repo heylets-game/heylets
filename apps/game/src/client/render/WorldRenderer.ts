@@ -111,6 +111,14 @@ const HEAVY_SWINGS = new Set([...SMASHES, "Cleave", "Eviscerate", "Stone Fist", 
 const QUAKES = new Set(["Slam", "Earthquake"]);
 /** How an attack travels, for its sound: the same split the effects above are drawn by. */
 const attackStyle = (ability: string): AttackStyle => (SPELL_COLOR[ability] ? "magic" : ARROW_ABILITIES.has(ability) || THROWN[ability] ? "ranged" : "melee");
+/**
+ * What an enemy's blow lays that lasts, for a move of its own that leads into it (SignatureMove `laysImage`): the hexes it lies on
+ * (as the fight told them: none on a miss, or where no hex could hold it), and how to show it, held out of sight till then (TacticsLayer.revealImage).
+ */
+export interface Laying {
+  hexes(): HexPos[];
+  reveal(): void;
+}
 const isBoss = (kind: string) => !!ENEMIES[kind]?.boss;
 /** Rank-and-file drawn a size up: the heavy hitters. */
 const isBig = (kind: string) => kind === "brute" || kind === "dark_knight" || kind === "bear" || kind === "giant_wolverine" || kind === "snow_bear" || kind === "ogre" || kind === "troll" || kind === "shambler";
@@ -2491,7 +2499,7 @@ export class WorldRenderer {
    * One blow or shot from one unit at another, named for its look and sound. `onImpact` runs as it lands (or flies
    * wide). `color` tints a blow's slash (a critical one is gold whatever it is). `how`: how its roll came out, for its sound.
    */
-  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome } = {}) {
+  blow(actorId: string, targetId: string, name: string, opts: { crit?: boolean; landed?: boolean; onImpact?: () => void; color?: string; how?: Outcome; lays?: Laying } = {}) {
     const style = attackStyle(name);
     this.attack(actorId, targetId, name, !!opts.crit, () => {
       if (opts.landed) {
@@ -2499,7 +2507,7 @@ export class WorldRenderer {
         this.recoil(targetId, actorId, opts.crit ? 0.6 : 0.38);
       } else sounds.miss(name, style, this.spot(targetId), opts.how);
       opts.onImpact?.();
-    }, !!opts.landed, opts.color);
+    }, !!opts.landed, opts.color, opts.lays);
   }
 
   /** A unit rocked back by a blow: knocked a little away from whoever dealt it (or just jolted), and settling back. */
@@ -2934,7 +2942,7 @@ export class WorldRenderer {
    * on the target at once, or a bolt or arrow flies across first. `onImpact`
    * runs when it lands.
    */
-  private attack(actorId: string, targetId: string, ability: string, crit: boolean, onImpact: () => void, landed = false, tint?: string) {
+  private attack(actorId: string, targetId: string, ability: string, crit: boolean, onImpact: () => void, landed = false, tint?: string, lays?: Laying) {
     const a = this.units.get(actorId);
     const t = this.units.get(targetId);
     if (!a || !t || a === t) return onImpact();
@@ -2983,7 +2991,8 @@ export class WorldRenderer {
     if (signature) {
       const stage = this.moveStage(actorId, targetId, ability, t, dir, landed);
       if (ownSweep && !caughtAlready) this.quakeAt.set(actorId, this.clock);
-      signature.play(stage, { figure: a.figure, hitAt, head: this.unitAnchors(targetId)?.head, dir, crit, onImpact, echo: caughtAlready, ...(landed ? {} : { missed: true }) });
+      const laid = lays?.hexes();
+      signature.play(stage, { figure: a.figure, hitAt, head: this.unitAnchors(targetId)?.head, dir, crit, onImpact, echo: caughtAlready, ...(landed ? {} : { missed: true }), ...(lays ? { revealImage: lays.reveal } : {}), ...(laid ? { lays: laid } : {}) });
       return;
     }
     const rock = THROWN[ability];
