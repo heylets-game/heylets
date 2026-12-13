@@ -11,10 +11,8 @@
 
 import type { GearTrait } from "../gear/traits";
 import { PASSIVE_TUNING } from "../gear/passives";
-import { DEEP_CUTS_DAMAGE, FESTERING_HEAL_PCT, VENOM_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, SUNDERED_DEFENCE, type Element, type StackingEffect, type SpentEffect } from "../content";
+import { DEEP_CUTS_PCT, FESTERING_HEAL_PCT, VENOM_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, SUNDERED_DEFENCE, type Element, type StackingEffect, type SpentEffect } from "../content";
 import { CORAL_ARMOR } from "./kit";
-import { unitTier } from "./enemystats";
-import { scaled } from "./rules";
 import type { Condition, Unit, UnitCondition } from "./types";
 
 /**
@@ -87,10 +85,10 @@ export interface ConditionRule {
   takesMorePct?: number;
   /** Its bearer takes this much less, in percent, from every blow until its next turn. */
   takesLessPct?: number;
-  /** Each stack of it (its `amount`) adds this much damage (or its `carried.each`) to every blow of whoever laid it on its bearer, from any ability of theirs that harms. */
-  cutsDeeper?: number;
-  /** Piles up: one stack for each time it is left (by an ability's `turns` effect), its `carried.each` what its maker makes of a stack. Stacks from two makers do not mix: the latest maker's replace the other's. */
-  piles?: (by: Unit) => number;
+  /** Each stack of it (its `amount`) makes every blow of whoever laid it on its bearer do this much more damage, in percent, from any ability of theirs that harms. */
+  cutsDeeperPct?: number;
+  /** Piles up: one stack for each time it is left (by an ability's `turns` effect). Stacks from two makers do not mix: the latest maker's replace the other's. */
+  piles?: true;
   /**
    * Piles up with no maker: one stack more for each time it is left (by an ability's `turns` effect), stacks from anyone
    * mixing, and the count of all of them started over by the latest (Venom).
@@ -176,7 +174,7 @@ const rules = {
   hasted: { stride: "double" },
   wet: { clears: ["burning"] },
   guarded: { takesLessPct: GUARDED_CUT_PCT },
-  deep_cuts: { untimed: true, debuff: true, cutsDeeper: DEEP_CUTS_DAMAGE, piles: (by) => Math.max(1, Math.round(scaled(DEEP_CUTS_DAMAGE, unitTier(by)))) },
+  deep_cuts: { untimed: true, debuff: true, cutsDeeperPct: DEEP_CUTS_PCT, piles: true },
   festering: { debuff: true, healsLessPct: FESTERING_HEAL_PCT },
   venom: { debuff: true, stacksFree: true, ticksPct: VENOM_PCT },
   memento_mori: { debuff: true, onHurt: { gives: "fumbling", upTo: 1 } },
