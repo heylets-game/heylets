@@ -176,6 +176,11 @@ export type Effect =
   /** Ground left where it lands: every hex of a spread, or where a blow that gets through struck (and, `underUser`, under its user too). */
   /** `aroundUser`: over an area, laid on its user's hex and every hex within that many of it, in place of the area (Low Tide). */
   | { kind: "ground"; surface: SurfaceKind; rounds: number; underUser?: boolean; aroundUser?: number }
+  /**
+   * Takes these surfaces off the ground it covers: every hex of an area (its user's own too, `underUser`), or where a blow
+   * that gets through struck. Water a map was made with goes as well (a Grave Hulk's Desiccation dries it up).
+   */
+  | { kind: "clearGround"; surfaces: SurfaceKind[]; underUser?: true }
   /** Water freezes where a blow that gets through struck, or over every hex of a spread (surfaces.ts chill: Great Comet). */
   | { kind: "chill" }
   /**
@@ -393,7 +398,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
  */
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "selfHarm", "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
-  "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "raise", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
+  "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "raise", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill", "clearGround",
   "push", "launch", "pull", "drag", "lure", "steal", "inspire", "laugh", "curse", "rouse", "scuttle", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "vigor", "motes",

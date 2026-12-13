@@ -136,7 +136,10 @@ function shiftWrong(state: ZoneState, unit: Unit, tactic: Tactic, target: Unit):
  * a hex with no ground under it, whatever the shape: nothing stands there to be caught, and nothing is laid there.
  */
 export function spreadOver(state: ZoneState, spread: Spread, from: HexPos, at: HexPos): HexPos[] {
-  return shapeHexes(state, spread, from, at).filter((p) => !!tileAt(state.map, p));
+  const hexes = shapeHexes(state, spread, from, at);
+  // Spread `around`: the ring round its user too, each hex once.
+  if (spread.around) for (const p of blast(state.map, from, spread.around)) if (!sameHex(p, from) && !hexes.some((h) => sameHex(h, p))) hexes.push(p);
+  return hexes.filter((p) => !!tileAt(state.map, p));
 }
 
 function shapeHexes(state: ZoneState, spread: Spread, from: HexPos, at: HexPos): HexPos[] {

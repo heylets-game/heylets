@@ -33,7 +33,7 @@ export const VENOM_PCT = 5;
 /** The turns Venom lasts, the same as a stack of Bleeding does (STACK_TURNS): a new stack starts every stack's count over. */
 export const VENOM_TURNS = 3;
 
-export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering" | "deep_cuts" | "venom";
+export type EffectKind = "bleeding" | "burning" | "stunned" | "guarded" | "taunting" | "slowed" | "hasted" | "fumbling" | "exposed" | "prone" | "sundered" | "reeling" | "memento_mori" | "weakened" | "frozen" | "blinded" | "poisoned" | "festering" | "deep_cuts" | "venom" | "rattled";
 
 export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; color: string }> = {
   bleeding: { name: "Bleeding", blurb: "Loses HP at the start of each turn.", color: "#f87171" },
@@ -55,6 +55,7 @@ export const EFFECT_INFO: Record<EffectKind, { name: string; blurb: string; colo
   poisoned: { name: "Poisoned", blurb: "Its attacks are rolled with disadvantage.", color: "#a3e635" },
   festering: { name: "Festering", blurb: `A wound that will not close: it gets ${FESTERING_HEAL_PCT}% less healing, from every source.`, color: "#7a8f2a" },
   deep_cuts: { name: "Deep Cuts", blurb: `Opened up by claws: every blow from whoever cut it hurts more for each stack of this it bears (${DEEP_CUTS_PCT}% more damage per stack). It lasts as long as the fight does.`, color: "#c2403a" },
+  rattled: { name: "Rattled", blurb: "Shaken to the bone: its next save, one for each stack, is made with disadvantage.", color: "#cfc6a8" },
   venom: { name: "Venom", blurb: `A venom that eats at it: it loses ${VENOM_PCT}% of its most HP for each stack at the start of each of its turns. A new stack starts them all over, and they last ${VENOM_TURNS} turns.`, color: "#9be15d" },
 };
 
@@ -92,8 +93,8 @@ export const STACK_TURNS: Record<StackingEffect, number> = { bleeding: 3, burnin
  * The effects held as stacks that are spent, one a use, and do not wear off with turns (Fumbling: one roll to hit
  * each). They are untimed conditions (zone/engine.ts UNTIMED); a new one adds its stacks to what is there.
  */
-export type SpentEffect = "fumbling";
-export const SPENT: readonly SpentEffect[] = ["fumbling"];
+export type SpentEffect = "fumbling" | "rattled";
+export const SPENT: readonly SpentEffect[] = ["fumbling", "rattled"];
 export const isSpent = (kind: string): kind is SpentEffect => (SPENT as readonly string[]).includes(kind);
 
 /**
@@ -801,11 +802,17 @@ export const ENEMIES: Record<string, EnemyDef> = {
     kind: "skeleton", name: "Skeleton", hp: 26, defence: 10, move: 2, save: 0, init: 0, xp: 14,
     abilities: ["rusted_cutlass", "memento_mori", "shove"],
   },
+  // The dead's heavy: a great thick skeleton, bones heaped on bones. It slams whoever is beside it off their aim, roars
+  // the courage out of everyone down a line and all round it, and dries up the water round it to the last drop.
+  grave_hulk: {
+    kind: "grave_hulk", name: "Grave Hulk", hp: 52, defence: 11, move: 2, save: 2, init: -2, xp: 22,
+    abilities: ["grave_slam", "grave_roar", "desiccation"],
+  },
   // A skeleton with a bow: it shoots as an Archer does, and now and then looses an arrow clean through a line of heroes,
   // the strength draining out of whoever it passes through.
   skeleton_archer: {
     kind: "skeleton_archer", name: "Skeleton Archer", hp: 18, defence: 10, move: 2, save: 0, init: 1, xp: 14,
-    abilities: ["volley", "piercing_arrow"],
+    abilities: ["bone_arrow", "piercing_arrow"],
   },
   // A cave slime: very slow and very tough. Its spat acid eats into armor, and its body burns whoever strikes it by hand.
   // The acid is spent as it burns: it leaves no poison lying about (enemyabilities.ts).

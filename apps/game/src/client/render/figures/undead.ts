@@ -11,7 +11,7 @@ import { Pt, Ring, sym } from "./geometry";
 import { HALF_PI, OUTLINE } from "./palette";
 import { Part } from "./part";
 import { Rig } from "./rig";
-import { heldGear } from "./heldGear";
+import { bowAcross, stringBow } from "./heldGear";
 import { apply } from "./sling";
 
 /**
@@ -22,8 +22,9 @@ import { apply } from "./sling";
 export function skeleton(top: THREE.Group, drowned?: "cutlass" | "pistol", bow = false): Rig {
   const parts: Part[] = [];
   const b = biped(top, parts);
-  const bone = drowned ? SEA_FLOOR.bone : "#e8e2d0";
-  const dim = drowned ? SEA_FLOOR.hollow : "#c9c1aa";
+  // A Skeleton Archer's bones are older and greyer than a plain skeleton's.
+  const bone = drowned ? SEA_FLOOR.bone : bow ? "#d2ccb6" : "#e8e2d0";
+  const dim = drowned ? SEA_FLOOR.hollow : bow ? "#a39d88" : "#c9c1aa";
   const rag = "#8a3b2f";
   for (const [thigh, shin, foot] of [[b.thighR, b.shinR, b.footR], [b.thighL, b.shinL, b.footL]]) {
     // A thigh bone from a round head at the hip, a kneecap, a shin bone, and a long bony foot.
@@ -93,8 +94,9 @@ export function skeleton(top: THREE.Group, drowned?: "cutlass" | "pistol", bow =
 }
 /**
  * A Skeleton Archer, dressed on the bones skeleton() drew: a ragged hood over its skull with the face looking out of it and a
- * torn mantle over its shoulders, a quiver of arrows slung across its back, and a strung bow in its left fist, drawn and
- * loosed as an Archer's is (heldGear's bow, which also hides a knife in the drawing hand for close work).
+ * torn mantle over its shoulders, grave-light burning pale green in its sockets, a quiver of arrows slung across its back,
+ * and a bow made of bone in its left fist (two long bones lashed at a wrapped grip, knuckles of bone down each limb), strung
+ * with sinew and drawn and loosed as an Archer's is (heldGear stringBow, which also hides a knife in the drawing hand).
  */
 function boneArcher(b: Biped, parts: Part[], bone: string, dim: string): Rig {
   const hood = "#3b4232";
@@ -116,9 +118,23 @@ function boneArcher(b: Biped, parts: Part[], bone: string, dim: string): Rig {
     t.ball(bone, 0.32, -2.15 + dx, 7.8, -1.9 + dz, 0, [0.35, 1.6, 0.9]);
     strut(t, dim, [-1.95 + dx, 6.8, -1.9 + dz], [-2.15 + dx, 7.4, -1.9 + dz], 0.08);
   }
-  apply(b, heldGear("crossbow", b, "#c9c1aa", false) ?? {});
+  // Grave-light in its sockets.
+  for (const s of [-1, 1]) h.glowBall(GRAVE_LIGHT, 0.4, s * 1.3, 3.4, 2.75);
+  // The bow: two long bones curving back from a wrapped grip to knobbed tips, knuckles of bone down each.
+  const bowPart = bowAcross(b);
+  const tip = { x: -2.2, y: 4.8 };
+  for (const s of [-1, 1]) {
+    const at = (k: number): Pt => [tip.x * k ** 1.7, s * tip.y * k, 0];
+    for (let i = 0; i < 6; i++) strut(bowPart, i % 2 ? dim : bone, at(i / 6), at((i + 1) / 6), 0.3 - i * 0.03, 0.27 - i * 0.03, 5);
+    for (const k of [0.35, 0.65]) bowPart.ball(dim, 0.26, ...at(k));
+    bowPart.ball(bone, 0.3, ...at(1));
+  }
+  bowPart.cyl(leather, 0.4, 0.4, 1.5, 0, 0, 0, 6);
+  apply(b, stringBow(b, bowPart, tip, { string: "#8a7a5c", shaft: bone, head: dim, fletching: hem }));
   return { parts, animate: b.animate, loose: b.loose, acts: true, getUp: BIPED_GET_UP };
 }
+/** The pale green grave-light a Skeleton Archer's sockets burn with (its Piercing Arrow and Bone Arrow burn with it too). */
+const GRAVE_LIGHT = "#b8f08a";
 /** Which blows swing the blade (a drowned cutlass flings water off it as it comes round). */
 const SAILOR_SWINGS = new Set(["strike", "heavy", "slam", "slices", "pounce", "stab"]);
 /**

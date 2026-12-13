@@ -31,6 +31,8 @@ const CONDITIONS: Record<Exclude<Condition, Smuggled>, { name: string; blurb: st
   festering: info("festering", EFFECT_INFO.festering.blurb),
   deep_cuts: info("deep_cuts", EFFECT_INFO.deep_cuts.blurb),
   venom: info("venom", EFFECT_INFO.venom.blurb),
+  // Its stacks are the saves left to make badly: they do not run down with the turns, only with the saves.
+  rattled: info("rattled", "Each of its next saves, one for each stack, is made with disadvantage. Gone when the fight ends."),
   blinded: info("blinded", `Dazzled: its attacks have disadvantage, and its abilities reach as many hexes less as its number says (${BLINDED_REACH} unless said), never under 1.`),
   fettered: { name: "Fettered", blurb: "Chained to a spot: it cannot go more than a hex from it by its own doing.", color: "#8fa8c8" },
   wet: { name: "Wet", blurb: "Soaked through: lightning hits it harder, and it cannot catch fire.", color: "#7dd3fc" },
@@ -126,6 +128,7 @@ const CONDITION_DETAIL: Partial<Record<Condition, (c: UnitCondition, by?: string
   inspired: (c) => `${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   water_elemental: (c) =>
     `A body of living water, for ${plural(c.rounds, "more turn")}: ${c.amount ?? 0} HP of its own that blows take first (it ends when that is gone), Defence ${c.carried?.defence ?? WATER_FORM.defence} and +${c.carried?.saves ?? WATER_FORM.saves} to saves, and the elemental's abilities in place of its own. Its items are still its own.`,
+  rattled: (c) => `${nextOf(c.amount ?? c.rounds, "save is", "saves is")} made with disadvantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   resolute: (c) => `${nextOf(c.amount ?? c.rounds, "save has", "saves has")} advantage. Gone when the fight ends.`.replace(/^./, (x) => x.toUpperCase()),
   lucky: (c) => `A coin in the town well: ${nextOf(c.amount ?? c.rounds, "roll to hit has", "rolls to hit, one for each coin, has")} advantage.`,
   healing_aura: (c) => `At the start of each of its turns, it and every ally within ${plural(AURAS.range, "hex", "hexes")} heal ${rangeText(rangeFor(c.amount ?? AURAS.heal))}.`,

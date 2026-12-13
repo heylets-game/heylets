@@ -46,7 +46,7 @@ import type { KinCall } from "./enemyabilities";
 import { HERO_ROLLS, critMultiplier, fixedRoll, gotThrough, landing, rangeFor, hitChance, rollRange, rollShown, statOf, type RollRange } from "./rules";
 import { HINDERING, chill, clearSurfaces, dropTorch, enterSurface, ignite, placeSurface } from "./surfaces";
 import { stopped, type Drain } from "./unless";
-import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type Throwable, type Unit, type UnitCondition, type ZoneState } from "./types";
+import { FIELD_KINDS, type Budget, type CommonAction, type Condition, type FieldKind, type Landed, type LandedBy, type RollMod, type Side, type Rolled, type SurfaceKind, type Throwable, type Unit, type UnitCondition, type ZoneState } from "./types";
 import { enterWeather, makeQuake, makeWeather, quakeHexes } from "./weather";
 import { rainHexes } from "./aim";
 import { callKin, summonCall } from "./summon";
@@ -424,7 +424,14 @@ function blowAt(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, target: Uni
   const ground = effectOf(spec, "ground");
   if (ground) placeSurface(ctx, ground.underUser ? [struck, user.pos] : [struck], ground.surface, ground.rounds, user.id, n.ground(ground.surface));
   if (effectOf(spec, "chill")) chill(ctx, struck, user.id);
+  const clear = effectOf(spec, "clearGround");
+  if (clear) clearGroundOf(ctx, clear.underUser ? [struck, ...span(user)] : [struck], clear.surfaces);
   return true;
+}
+
+/** Takes the surfaces of `kinds` off whichever of `hexes` have one (Effect `clearGround`). */
+function clearGroundOf(ctx: Ctx, hexes: readonly HexPos[], kinds: readonly SurfaceKind[]): void {
+  clearSurfaces(ctx, hexes.filter((p) => kinds.includes(ctx.state.surfaces[posKey(p)]?.kind as SurfaceKind)));
 }
 
 /** Binding Kelp: no blow and no roll to hit, but the enemy saves or is held: Slowed, or Stunned if it stands in water. */
@@ -1253,6 +1260,8 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
       if (effectOf(spec, "ignite")) for (const pos of hexes) ignite(ctx, pos, user.id, n.ground("fire"));
       // Cold over all it covers (Great Comet): the water on it freezes.
       if (effectOf(spec, "chill")) for (const pos of hexes) chill(ctx, pos, user.id);
+      const clear = effectOf(spec, "clearGround");
+      if (clear) clearGroundOf(ctx, clear.underUser ? [...hexes, ...span(user)] : hexes, clear.surfaces);
       // Round its user (`aroundUser`: Low Tide's water), or over all it covers.
       if (ground) placeSurface(ctx, ground.aroundUser !== undefined ? hexesWithin(state.map, user.pos, ground.aroundUser) : hexes, ground.surface, ground.rounds, user.id, n.ground(ground.surface));
       return true;
