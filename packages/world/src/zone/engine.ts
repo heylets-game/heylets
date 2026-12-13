@@ -16,7 +16,9 @@ import { auraReachOf, passiveDef, passiveDefs, type PassiveId } from "../classpa
 import { grown } from "./abilityscale";
 import { drown } from "./drowning";
 import { endForm, formOf, soakForm } from "./forms";
-import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, CONDITION_INFO, type ConditionBonus, growsWith, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, THROWABLES, WEATHER, enemyDefence, enemyRegen, enemySave, enemyTick, tacticOf, unitTier, weatherRule } from "./kit";
+import { AQUEOUS, AURAS, AURA_GIVES, CONDITION_BONUS, type ConditionBonus, growsWith, dotStacks, ENEMY_KIT, SUMMONS, STONE_WALL, THROWABLES, WEATHER, tacticOf, weatherRule } from "./kit";
+import { CONDITION_INFO } from "./conditiontext";
+import { enemyDefence, enemyRegen, enemySave, enemyTick, unitTier } from "./enemystats";
 import { BLOW_BONUSES, DEBUFFS, LOSES_TURN, ON_HURT, OUTLASTS_FIGHT, SPURS, UNTIMED, blocksKind, kindsWith, momentMods, ruleOf, type EdgeSlot } from "./conditions";
 import { inDark } from "./light";
 import { damageSharesOf, hooksOf } from "./passivehooks";

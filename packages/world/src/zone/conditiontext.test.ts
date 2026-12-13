@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONDITION_INFO, conditionText } from "./kit";
+import { CONDITION_INFO, conditionText } from "./conditiontext";
 import type { Condition } from "./types";
 
 describe("conditionText", () => {

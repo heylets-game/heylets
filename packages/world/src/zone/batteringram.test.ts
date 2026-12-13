@@ -3,7 +3,7 @@ import { hexDistance } from "@heylets/core";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { ENEMIES } from "../content";
 import type { Ctx } from "./engine";
 import type { ZoneEvent } from "./types";

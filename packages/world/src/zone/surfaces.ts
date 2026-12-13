@@ -14,7 +14,9 @@ import { rangeFor, rollRange } from "./rules";
 import { flies, hovers, inFight, traitOf, solid, span } from "./geometry";
 import type { Condition, GroundPower, GroundSurface, SurfaceKind, Unit, ZoneState } from "./types";
 import { EFFECT_TICK, ENEMIES, isStacking } from "../content";
-import { CONDITION_INFO, TORCH_HELD_ROUNDS, WATER_ROUNDS, enemyTick, hpScale, unitTier } from "./kit";
+import { CONDITION_INFO } from "./conditiontext";
+import { TORCH_HELD_ROUNDS, WATER_ROUNDS } from "./kit";
+import { enemyTick, hpScale, unitTier } from "./enemystats";
 
 export const SURFACE_INFO: Record<SurfaceKind, { name: string; blurb: string; color: string }> = {
   poison: { name: "Poison", blurb: "Hurts and Poisons whoever enters it or starts a turn in it. Fire sets it off.", color: "#84cc16" },

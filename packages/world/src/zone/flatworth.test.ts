@@ -6,7 +6,8 @@ import { enemyTurn } from "./ai";
 import { HIT_WORTH, behaviourOf } from "./behaviours";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import type { Ctx } from "./engine";
-import { SPLASH_SHARE, abilityStrikes, enemyHp, mindOf } from "./kit";
+import { SPLASH_SHARE, mindOf } from "./kit";
+import { abilityStrikes, enemyHp } from "./enemystats";
 import type { ZoneEvent } from "./types";
 
 // What an enemy makes of its abilities is a flat amount for each one they would land on: never their damage, its tier,

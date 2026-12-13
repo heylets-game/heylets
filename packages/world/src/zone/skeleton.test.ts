@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../test/zoneBoard";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { addCondition, addUses, damage, tick, type Ctx } from "./engine";

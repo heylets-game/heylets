@@ -11,7 +11,7 @@ import { GROUND, groundBonusText, placeSurface, standInSurface, tierPower } from
 import { createZone } from "./zone";
 import { DEFAULT_ZONE_OPTIONS } from "./gen";
 import { EFFECT_TICK } from "../content";
-import { enemyTick, hpScale } from "./kit";
+import { enemyTick, hpScale } from "./enemystats";
 import { burnOf, type Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 

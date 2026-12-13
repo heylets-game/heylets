@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { GRID, at, flatBoard, standEnemy as enemy, standHero } from "../test/zoneBoard";
-import { enemyStrikes, mindOf } from "./kit";
+import { enemyStrikes } from "./enemystats";
+import { mindOf } from "./kit";
 import { BEHAVIOURS } from "./behaviours";
 import { spreadHexes } from "./combat";
 import { covers } from "./geometry";

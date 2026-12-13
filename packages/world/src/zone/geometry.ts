@@ -6,7 +6,8 @@
 import { hexDistance, hexNeighbors, inBounds, posKey, type HexPos } from "@heylets/core";
 import { MOVE_COST, tileAt, tilesByKey, type Tile, type WorldMap } from "../map";
 import { crateAt } from "./crates";
-import { ENEMY_KIT, SUMMONS, gripping, holdsShip, weatherRule } from "./kit";
+import { ENEMY_KIT, SUMMONS, weatherRule } from "./kit";
+import { gripping, holdsShip } from "./enemystats";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { ENEMIES } from "../content";
 import { propOf } from "./props";

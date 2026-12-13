@@ -7,7 +7,7 @@ import { newVoyage } from "../voyage/voyage";
 import { groupKinds } from "./gen";
 import { checkAbility, enemyAct } from "./combat";
 import { behaviourOf, hullReach, BEHAVIOURS } from "./behaviours";
-import { unitStrike, unitStrikes } from "./kit";
+import { unitStrike, unitStrikes } from "./enemystats";
 import { atRail, mayAim, reachedByHand } from "./geometry";
 import { DECK_MARGIN, boardingHexes, mastsOn, mastSteps, shipPlan } from "../voyage/voyage";
 import { createZone, standInHero, zoneOptions } from "../zone";

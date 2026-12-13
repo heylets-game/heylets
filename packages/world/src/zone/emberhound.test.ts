@@ -5,7 +5,7 @@ import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
 import { ENEMIES } from "../content";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 

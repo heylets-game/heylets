@@ -8,7 +8,8 @@ import { makeRng } from "../rng";
 import { checkAbility, enemyAct, resolveAbility, type Aim } from "./combat";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import type { Ctx } from "./engine";
-import { TACTICS, abilityStrikes } from "./kit";
+import { TACTICS } from "./kit";
+import { abilityStrikes } from "./enemystats";
 import type { Condition, Unit, ZoneEvent, ZoneState } from "./types";
 
 // Golden recordings: what every ability and every kind of enemy does, in full, with fixed dice, so that a change

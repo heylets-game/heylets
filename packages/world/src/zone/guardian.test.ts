@@ -9,7 +9,7 @@ import { covers, gapTo, roomFor, span, unitAt, zoneReach } from "./geometry";
 import { loadZone } from "./zone";
 import { BEHAVIOURS, behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { quakeAtTurn, tickWeather } from "./weather";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";

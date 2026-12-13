@@ -8,7 +8,8 @@ import { comesAt, traitStrength, type GearTrait, type Traits } from "../gear/tra
 import { rollTrait } from "../gear/roll";
 import { makeRng } from "../rng";
 import { attackRoll, damage, heal, saveRoll, tick, usesLeft, type Ctx } from "./engine";
-import { THROW_RANGE, commonCostFor, enemyStrikes, throwReach } from "./kit";
+import { THROW_RANGE, commonCostFor, throwReach } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { enemyAct } from "./combat";
 import { react } from "./traitreactions";
 import type { Unit, ZoneState } from "./types";

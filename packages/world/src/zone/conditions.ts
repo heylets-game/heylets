@@ -12,7 +12,8 @@
 import type { GearTrait } from "../gear/traits";
 import { PASSIVE_TUNING } from "../gear/passives";
 import { DEEP_CUTS_DAMAGE, FESTERING_HEAL_PCT, VENOM_PCT, FROZEN_MORE_PCT, GUARDED_CUT_PCT, SUNDERED_DEFENCE, type Element, type StackingEffect, type SpentEffect } from "../content";
-import { CORAL_ARMOR, unitTier } from "./kit";
+import { CORAL_ARMOR } from "./kit";
+import { unitTier } from "./enemystats";
 import { scaled } from "./rules";
 import type { Condition, Unit, UnitCondition } from "./types";
 

@@ -44,7 +44,7 @@ import { tileAt } from "../map";
 import type { Ctx } from "./engine";
 import { freeHexNear } from "./gen";
 import { blockerAt, inFight, unitAt } from "./geometry";
-import { unitTier } from "./kit";
+import { unitTier } from "./enemystats";
 import { modsOf } from "./mods";
 import { bountyPay, rollBody, rollChest, rollSpoils, tidy, type Pay } from "./spoils";
 import type { LootItem, LootSpot, Throwable, Unit, ZoneEffect, ZoneState } from "./types";

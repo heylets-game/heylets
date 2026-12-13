@@ -3,7 +3,7 @@ import { at, flatBoard, must, standEnemy as enemy, standHero, unit } from "../te
 import { makeRng } from "../rng";
 import { ENEMIES, SQUID_REGEN, SQUID_WEAKNESS } from "../content";
 import { damage, elementOfHit, regenOf, tick, weakness, type Ctx } from "./engine";
-import { enemyHp, enemyRegen } from "./kit";
+import { enemyHp, enemyRegen } from "./enemystats";
 import { placeSurface } from "./surfaces";
 import type { ZoneEvent, ZoneState } from "./types";
 

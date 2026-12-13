@@ -5,8 +5,9 @@ import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
 import { attackContext, has } from "./engine";
 import { RALLY_WORTH, behaviourOf } from "./behaviours";
-import { abilityStrikes, mindOf } from "./kit";
-import { enemyStrikes } from "./kit";
+import { abilityStrikes } from "./enemystats";
+import { mindOf } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import type { Ctx } from "./engine";
 import type { ZoneAction, ZoneEvent, ZoneState } from "./types";
 

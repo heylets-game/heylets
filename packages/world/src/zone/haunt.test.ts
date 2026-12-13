@@ -7,7 +7,8 @@ import { checkCommon, coneHexes, enemyAct } from "./combat";
 import { lineFrom, noWayThere, zoneReach } from "./geometry";
 import { behaviourOf } from "./behaviours";
 import { ENEMIES } from "../content";
-import { DEFAULT_MIND, enemyStrikes } from "./kit";
+import { DEFAULT_MIND } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import { dreadOver, saveRoll, type Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 

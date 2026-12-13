@@ -4,7 +4,7 @@ import { hexDistance, hexNeighbors, posKey, type HexPos } from "@heylets/core";
 import { makeRng } from "../rng";
 import { enemyAct } from "./combat";
 import { leapRisk, strikeReaches } from "./behaviours";
-import { enemyStrikes } from "./kit";
+import { enemyStrikes } from "./enemystats";
 import type { Ctx } from "./engine";
 import type { ZoneEvent, ZoneState } from "./types";
 

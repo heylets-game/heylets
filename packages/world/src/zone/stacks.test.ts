@@ -5,7 +5,7 @@ import { makeRng } from "../rng";
 import { addCondition, addStacks, burnOf, countDown, heal, heldCut, tickStacks, type Ctx } from "./engine";
 import { GEAR_PASSIVES } from "../gear/passives";
 import { ENEMY_ABILITIES } from "./enemyabilities";
-import { abilityStrikes } from "./kit";
+import { abilityStrikes } from "./enemystats";
 import { FIRE_TILE_DAMAGE, placeSurface, standInSurface } from "./surfaces";
 import type { Unit } from "./types";
 

@@ -9,7 +9,8 @@ import { enemyAct } from "./combat";
 import { clusterHexes } from "./weather";
 import { ENEMY_ABILITIES } from "./enemyabilities";
 import { saveBonus, saveRoll, type Ctx } from "./engine";
-import { enemyStrikes, mindOf } from "./kit";
+import { enemyStrikes } from "./enemystats";
+import { mindOf } from "./kit";
 import type { ZoneEvent, ZoneState } from "./types";
 
 // A Hedge Witch: a hex from afar that leaves whoever it lands on the worse at saving, and a brew flung over its own to

@@ -4,7 +4,7 @@
 // (ZoneView.tsx) and, where the game has one, in the bestiary.
 
 import { EFFECT_INFO, ELEMENT_NAME, type EnemyDef } from "./content";
-import { enemyRegen } from "./zone/kit";
+import { enemyRegen } from "./zone/enemystats";
 
 export interface EnemyTrait {
   id: string;
