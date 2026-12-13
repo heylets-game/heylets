@@ -287,3 +287,4 @@ Summary: New faces have come ashore in every band, from Cutthroats and Dark Knig
 - Phones: in a fight, abilities with nothing to aim are held to use, so a tap only shows them
 - Phones: in the sea bag, press and hold an item to open its details full-screen, and split a stack from there
 - Phones: the logbook reads as one long sheet, with flat tabs held along the top
+- Maps: the card on what is under the pointer sits right up in the top-left corner
