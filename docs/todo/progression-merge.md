@@ -71,6 +71,5 @@ used locally as a before-and-after check for these, if the owner agrees (see [co
   A table of condition definitions (what each blocks, clears, is resisted by) and passive hooks would replace most
   of it, as AGENTS.md asks.
 - Redraw the lines between `zone/combat.ts`, `zone/kit.ts` and `zone/engine.ts` now that the engine merge is done.
-- Give the gear rules clear owners: `gear.ts`, `gearstats.ts`, `smithy.ts`, `breakdown.ts`, `herostats.ts`.
 - Move `FightRow` out of `server/metricsRow` into `@heylets/world`, so the metrics page does not import from the server.
 - Split `zone/zone.test.ts` (7.1k lines) by class and by system.

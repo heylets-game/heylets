@@ -6,8 +6,8 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
   the build that first runs it.
 - Re-roll marks 2 and 3 are unreachable now that no migration sets them (0075 marks every row 1): the `fillBare` and `unsmithied` branches in `packages/world/src/reroll.ts` and `apps/game/src/server/db/reroll.ts` can go, once nothing needs them.
 - The trait pools are a first pass, untried in play: the role pools by shape (`TRAIT_ROLES`, `SHAPE_TRAIT_ROLE` in
-  `gearstats.ts`), what each slot adds (`SLOT_TRAITS` in `gear.ts`, the named pieces' traits among them) and each class's weapon pool
-  (`WEAPON_TRAITS`). Weapons and rings draw from only two or three at uncommon (Healer, Wary, Resolute, Group Therapy).
+  `gear/profile.ts`), what each slot adds (`SLOT_TRAITS` in `gear/bases.ts`, the named pieces' traits among them) and each class's weapon pool
+  (`WEAPON_TRAITS` in `gear/weapons.ts`). Weapons and rings draw from only two or three at uncommon (Healer, Wary, Resolute, Group Therapy).
 - The traits that react in a fight (Riposte, Arc of Lightning, Group Therapy, Martyr and the rest: `reactions` in
   `TRAITS`, `zone/traitreactions.ts`) show in the fight log only as the hit, heal or stack they give, named for the
   trait, with no line saying why; Arc of Lightning has no look of its own (whoever it reaches just flinches). Nobody
@@ -15,7 +15,7 @@ See [TODO.md](../../TODO.md) for how these lists are kept.
 - The ten traits added after the pools (Alert, Point blank, Revenge, Last stand, Rest, Immolate, Secret entrance,
   Lifesteal, Stony Skin, Summoner) are tested in `zone/moretraits.test.ts` but not tried in the browser. Rest, Immolate,
   Lifesteal and Stony Skin show in the fight log only as the heal, hit or save they give; Immolate has no look of its own.
-- The two-handed passives (`GEAR_PASSIVES` in `gear.ts`) have only the item card's plain line: the fight log shows
+- The two-handed passives (`GEAR_PASSIVES` in `gear/passives.ts`) have only the item card's plain line: the fight log shows
   their share of damage and heals in the roll, but Flanking's advantage, Hooked's Slowed and the rest show only as
   their effect. Tune their numbers (`PASSIVE_TUNING`) once played.
 - The item card shows the shield's passive as plain text (`PassiveLine` in `apps/game/src/client/items.tsx`).
