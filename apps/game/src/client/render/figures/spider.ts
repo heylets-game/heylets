@@ -60,17 +60,20 @@ const SCUTTLE = { stride: 1.9, lift: 2.2 };
  * `look`: a Giant Spider (`hunter`, three pale diamonds down its back); the Broodmother (`brood`), a little bigger (a
  * boss is drawn larger besides) and much heavier, spined, and an hourglass for its marking; or one of her Spiderlings
  * (`hatchling`), with no marking at all (it is drawn small: WorldRenderer enemySize); or a Huntsman (`huntsman`): flat and
- * slim-bodied, its legs longer and spread far out and banded, mottled rather than marked, with a row of eyes across its brow.
+ * slim-bodied, its legs longer and spread far out and banded, mottled rather than marked, with a row of eyes across its brow;
+ * or a Tarantula (`tarantula`): bigger and far heavier, thick-legged and furred all over (tufts of bristle on its legs, its
+ * chest and its abdomen), a band at each knee and a patch on its back in the `mark` colour.
  */
-export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#3f7d3c", mark = "#dbe6b4", glow = "#9dff5a", look: "hunter" | "brood" | "hatchling" | "huntsman" = "hunter"): Rig {
+export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", back = "#3f7d3c", mark = "#dbe6b4", glow = "#9dff5a", look: "hunter" | "brood" | "hatchling" | "huntsman" | "tarantula" = "hunter"): Rig {
   const brood = look === "brood";
   const huntsman = look === "huntsman";
+  const hairy = look === "tarantula";
   /** How flat its body is drawn (1: a hunter's), how far out its legs are spread, and how much longer they are. */
   const [flat, sprawl, lanky] = huntsman ? [0.62, 1.3, 1.18] : [1, 1, 1];
   const parts: Part[] = [];
   // Modelled at a hound's size, and drawn `k` times that: each part's meshes are scaled, and its joints set as far apart.
-  const k = brood ? 1.08 : 1;
-  const stout = brood ? 1.22 : huntsman ? 0.8 : 1;
+  const k = brood ? 1.08 : hairy ? 1.12 : 1;
+  const stout = brood ? 1.22 : hairy ? 1.4 : huntsman ? 0.8 : 1;
   const part = (parent: THREE.Object3D, x: number, y: number, z: number) => {
     const p = (parts[parts.length] = new Part(parent, x * k, y * k, z * k));
     p.skin.scale.setScalar(k);
@@ -124,7 +127,35 @@ export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", ba
     const z = corners.reduce((sum, c) => sum + c[0], 0) / corners.length;
     belly.shape(color, [...corners.map(([cz, a]) => onHide(sac, cz, a, 0.2)), onHide(sac, z, 0, 0.36), onHide(sac, z, 0, -0.7)]);
   };
-  if (brood) {
+  /** A fur colour a shade lighter than the body, so the bristles show against it. */
+  const fur = tone(shell, 0.1);
+  /**
+   * Tufts of bristle standing out from a strut from `a` to `b` (in `p`'s own space), `n` along it, each ring of four
+   * going out sideways and up and down across it, `len` long, thin and tapering to a point. A general way to give any
+   * limb or body a furred look: a spider with `hairy` set wears it on every leg.
+   */
+  const bristle = (p: Part, a: readonly number[], b: readonly number[], n: number, len: number, color = fur) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const m = Math.hypot(d[1], d[2]) || 1;
+    const across = [-d[2] / m, d[1] / m];
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const at = [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
+      // Swept a little toward the tip, as a pelt lies.
+      const sweep = [d[0] * 0.04, d[1] * 0.04, d[2] * 0.04];
+      for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const out = [sx * len, sy * across[0] * len, sy * across[1] * len];
+        strut(p, color, at as [number, number, number], [at[0] + out[0] + sweep[0], at[1] + out[1] + sweep[1], at[2] + out[2] + sweep[2]], 0.2 * stout, 0.03, 3);
+      }
+    }
+  };
+  if (hairy) {
+    // Furred over the chest and the abdomen: rows of bristle standing up and out from the hide, thickest on the back.
+    for (let z = -2.1; z <= 2.6; z += 0.95) for (const a of [-1.5, -0.8, 0, 0.8, 1.5]) strut(chest, fur, onHide(carapace, z, a, -0.25), onHide(carapace, z - 0.25, a, 0.55), 0.2, 0.03, 3);
+    for (let z = -7.6; z <= -1; z += 0.9) for (const a of [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4]) strut(belly, fur, onHide(sac, z, a, -0.25), onHide(sac, z - 0.3, a, 0.8), 0.24, 0.03, 3);
+    // The reddish patch on its back.
+    patch(mark, [[-2.2, -0.5], [-2.2, 0.5], [-4.6, 0.62], [-6.2, 0], [-4.6, -0.62]]);
+  } else if (brood) {
     // An hourglass: two wedges, point to point.
     patch(mark, [[-2.3, -0.4], [-2.3, 0.4], [-4.1, -0.07], [-4.1, 0.07]]);
     patch(mark, [[-6.1, -0.44], [-6.1, 0.44], [-4.3, -0.07], [-4.3, 0.07]]);
@@ -161,13 +192,22 @@ export function spider(top: THREE.Group, shell = "#24332b", dark = "#121a16", ba
       const upper = part(top, s * x, hipY, cz + z);
       upper.joint.rotation.order = "YXZ";
       strut(upper, limb, [0, 0, 0], [0, knee[0], knee[1]], 0.68 * stout, 0.5 * stout, 6);
+      if (hairy) {
+        bristle(upper, [0, 0, 0], [0, knee[0], knee[1]], 6, 0.9);
+        // A band of the mark colour at the joint, where the thigh meets the shin.
+        strut(upper, mark, [0, knee[0] * 0.86, knee[1] * 0.86], [0, knee[0], knee[1]], 0.54 * stout, 0.5 * stout, 6);
+      }
       // Banded: a dark ring part-way along the thigh, and another along the shin below.
       if (huntsman) strut(upper, dark, [0, knee[0] * 0.55, knee[1] * 0.55], [0, knee[0] * 0.72, knee[1] * 0.72], 0.6 * stout, 0.56 * stout, 6);
       const lower = part(upper.joint, 0, knee[0], knee[1]);
-      lower.ball(dark, 0.66 * stout, 0, 0, 0, 1);
+      lower.ball(hairy ? mark : dark, 0.66 * stout, 0, 0, 0, 1);
       strut(lower, limb, [0, 0, 0], [0, bend[0], bend[1]], 0.5 * stout, 0.4 * stout, 6);
       if (huntsman) strut(lower, dark, [0, bend[0] * 0.3, bend[1] * 0.3], [0, bend[0] * 0.55, bend[1] * 0.55], 0.52 * stout, 0.48 * stout, 6);
-      lower.ball(dark, 0.5 * stout, 0, bend[0], bend[1], 1);
+      if (hairy) {
+        bristle(lower, [0, 0, 0], [0, bend[0], bend[1]], 6, 0.75);
+        strut(lower, mark, [0, bend[0] * 0.8, bend[1] * 0.8], [0, bend[0], bend[1]], 0.46 * stout, 0.42 * stout, 6);
+      }
+      lower.ball(hairy ? mark : dark, 0.5 * stout, 0, bend[0], bend[1], 1);
       strut(lower, dark, [0, bend[0], bend[1]], [0, foot[0], foot[1]], 0.38 * stout, 0.07, 6);
       // Where the foot stands, in the figure's space; which of the two sets of four it walks with.
       const stand = new THREE.Vector3(s * (x + Math.sin(yaw) * reach) * k, 0, (cz + z + Math.cos(yaw) * reach) * k);

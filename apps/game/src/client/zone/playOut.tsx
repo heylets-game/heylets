@@ -414,6 +414,23 @@ export function playOut({ next, events, prev, told }: Queued, c: PlayCtx) {
       });
       // One forced movement is one event, however far it goes (combat.ts Force): said once.
       say(ev.flung && to ? `${name(ev.target)} is thrown up into the air.` : !to ? `${name(ev.id)} shoves ${name(ev.target)}, who has nowhere to go and falls.` : ev.pulled ? `${name(ev.id)} hauls ${name(ev.target)} in.` : wave ? `${name(ev.target)} is swept away.` : `${name(ev.id)} shoves ${name(ev.target)} back.`);
+    } else if (ev.t === "dragged") {
+      // Backs away along `path` with `target` hauled along behind it over `trail`, both at once and neither struck at.
+      const user = find(ev.id);
+      const hauled = find(ev.target);
+      if (user) user.pos = ev.path[ev.path.length - 1];
+      if (hauled) hauled.pos = ev.trail[ev.trail.length - 1];
+      const go = () => {
+        // The one dragging walks (scrabbling, by its ability's gait); the one dragged is slid along on their feet, heels dug in.
+        view?.walkUnit(ev.id, ev.path, gaitOf(ev.via));
+        view?.knock(ev.target, ev.trail, false);
+        sounds.zone("shove", view?.whereIs(ev.target));
+      };
+      unwalked.current.add(go);
+      later(() => unwalked.current.delete(go) && go());
+      owe(ev.id);
+      owe(ev.target);
+      say(`${name(ev.id)} drags ${name(ev.target)} away.`);
     } else if (ev.t === "used") {
       // Getting away has a line of its own (fled).
       if (ev.again) say(`The ground heaves: ${name(ev.id)}'s ${ev.name}.`);

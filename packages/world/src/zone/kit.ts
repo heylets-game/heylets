@@ -1426,6 +1426,7 @@ export const ENEMY_KIT: Record<string, EnemyKit> = {
   haunt: {},
   spider: { pack: true },
   huntsman_spider: { pack: true },
+  giant_tarantula: {},
   broodmother: {},
   // A Broodmother's young: they keep off the hexes round her, so she has room to call more.
   spiderling: { pack: true, mind: { clear: CLEAR_OF_CALLER } },

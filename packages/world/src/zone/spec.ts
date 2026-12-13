@@ -198,6 +198,14 @@ export type Effect =
    * way is open, whatever that is (a Dark Knight's Binding Chains), `hexes` then only what it is worth on a card.
    */
   | { kind: "pull"; hexes: number; stat?: StatKey; all?: boolean }
+  /**
+   * Once it has landed, its user backs away up to `hexes` hexes (a Giant Tarantula's Drag) and takes the one it landed on with
+   * it, the two moving together and the target left beside them: each step the user takes, the target takes into the hex the
+   * user has just left. No blows are drawn for either. It goes along whichever straight line of the six lets it go furthest
+   * and leaves the target furthest from its own side's others (combat.ts dragLine), and stops at anything that bars either of
+   * them (rock, a wall, someone in the way, an edge, a pit); one too heavy to be moved (`tooHeavy`) is not dragged at all.
+   */
+  | { kind: "drag"; hexes: number }
   /** Their pocket picked, once it has landed, for `gold`; used Unseen, there is no blow at all. */
   | { kind: "steal"; gold: number }
   /** Its user's side is inspired by it landing (engine.ts inspireNearest). */
@@ -364,7 +372,7 @@ export const effectOf = <K extends Effect["kind"]>(spec: { readonly effects?: re
 export const EFFECT_ORDER: readonly Effect["kind"][] = [
   "selfHarm", "brace", "overwhelm", "bind", "vsWet", "edge", "wading", "against", "bulwark", "drain",
   "guide", "drown", "goad", "kindle", "spray", "splash", "tether", "ignite", "weather", "mark", "unholy", "mendSplash", "chorus", "sweep", "ground", "chill",
-  "push", "launch", "pull", "lure", "steal", "inspire", "laugh", "curse", "rouse", "scuttle", "blink", "swap", "beside",
+  "push", "launch", "pull", "drag", "lure", "steal", "inspire", "laugh", "curse", "rouse", "scuttle", "blink", "swap", "beside",
   "starStrike", "newMoon", "callAlly", "chart", "frenzy", "field", "summon", "heal", "hull", "dive", "quake",
   "mend", "ripple", "soothe", "northStar", "regen", "starlit", "sicken", "standStrong", "coralArmor", "shanty", "aura", "steady", "tailwind", "vigor", "motes",
   "form", "ward", "shieldAllies", "cleanse", "clearWay", "taunt", "rally", "hide", "smuggle",

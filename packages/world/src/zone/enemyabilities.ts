@@ -309,6 +309,15 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // It runs up to 4 hexes over the ground, through whoever stands in the way (never ending on a hex with no room for it), and
   // draws no blows from whoever it leaves. It does no harm itself: it is for getting to someone else. Two AP, ready again in 3 turns.
   skitter: { id: "skitter", name: "Skitter", reach: ALONE, lands: SURE, effects: [{ kind: "scuttle", hexes: 4, through: true }], damage: 0, potency: 0, cost: 2, cooldown: 3, weight: 2 },
+  // ---- the giant tarantula ----
+  // Its everyday bite: as hard as a Cave Bear's Rending Swipe, with nothing left in the wound.
+  tarantula_bite: { id: "tarantula_bite", name: "Tarantula Bite", reach: BY_HAND, lands: HIT, damage: 15, potency: 4, weight: 1.9 },
+  // It rubs its hind legs over its back and flicks a cloud of barbed hairs over a cone three hexes long, as hard as a Frost Breath:
+  // each hero in it saves against moderate damage, and whoever fails is Blinded (disadvantage on their attacks) for 2 turns. Ready again in 3 turns.
+  irritating_hairs: { id: "irritating_hairs", name: "Irritating Hairs", reach: onto({ shape: "cone", rows: 3 }), lands: SAVE, damage: 9, potency: 4, saveOr: { effect: "blinded", turns: 2 }, cost: 2, cooldown: 3, weight: 2.1 },
+  // A strong bite (as the bite's), and if it lands the spider backs away up to 3 hexes with the hero hauled along beside it,
+  // away from the hero's friends (spec.ts `drag`), neither drawing a blow. Three AP, ready again in 4 turns.
+  tarantula_drag: { id: "tarantula_drag", name: "Drag", reach: BY_HAND, lands: HIT, effects: [{ kind: "drag", hexes: 3 }], damage: 15, potency: 4, cost: 3, cooldown: 4, weight: 2.4 },
   impaling_fang: { id: "impaling_fang", name: "Impaling Fang", reach: BY_HAND, lands: HIT, damage: 14, potency: 5, saveOr: { effect: "sundered", turns: 2 }, weight: 3.5 },
   // Silk thrown over a wide patch of ground, hurting nobody: the web it leaves slows whoever is not a spider and speeds
   // whoever is (surfaces.ts).

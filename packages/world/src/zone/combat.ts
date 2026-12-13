@@ -678,6 +678,67 @@ function pull(ctx: Ctx, unit: Unit, target: Unit, e: Extract<Effect, { kind: "pu
   f.end();
 }
 
+/** The six ways a step can go, as the hexes' own axial directions. */
+const SIX_WAYS: readonly HexPos[] = [{ q: 1, r: -1 }, { q: 1, r: 0 }, { q: 0, r: 1 }, { q: -1, r: 1 }, { q: -1, r: 0 }, { q: 0, r: -1 }];
+
+/**
+ * The way `user` backs away up to `hexes` hexes with `target` hauled along behind it (a `drag` effect), or null if it has
+ * no way to. Each of the six straight lines is tried a hex at a time: the user steps, and the target steps into the hex it
+ * has just left, and the line ends where either of them would be barred (shiftInto: rock, a wall, someone in the way, a
+ * drop or a pit; nothing is dragged over an edge). The line chosen leaves the target furthest from the others of its own
+ * side (the sum of their distances: pulling a hero out from among its friends), and after that goes furthest. `path` is the
+ * user's hexes in turn and `trail` the target's, as many of each.
+ */
+export function dragLine(state: ZoneState, user: Unit, target: Unit, hexes: number): { path: HexPos[]; trail: HexPos[] } | null {
+  if (hexDistance(user.pos, target.pos) !== 1 || big(user) || big(target)) return null;
+  const start = { user: user.pos, target: target.pos };
+  const mates = state.units.filter((u) => u.side === target.side && u.id !== target.id && !u.down && !u.away);
+  let best: { path: HexPos[]; trail: HexPos[]; apart: number } | null = null;
+  for (const dir of SIX_WAYS) {
+    const path: HexPos[] = [];
+    const trail: HexPos[] = [];
+    for (let i = 0; i < hexes; i++) {
+      const was = user.pos;
+      const dest = { q: was.q + dir.q, r: was.r + dir.r };
+      if (shiftInto(state, was, dest, user)?.how !== "open") break;
+      // The user has gone: the hex it left is the one the target is hauled into.
+      user.pos = dest;
+      if (shiftInto(state, target.pos, was, target)?.how !== "open") {
+        user.pos = was;
+        break;
+      }
+      target.pos = was;
+      path.push(dest);
+      trail.push(was);
+    }
+    const end = target.pos;
+    user.pos = start.user;
+    target.pos = start.target;
+    if (path.length === 0) continue;
+    const apart = mates.reduce((n, m) => n + hexDistance(end, m.pos), 0);
+    if (!best || apart > best.apart || (apart === best.apart && path.length > best.path.length)) best = { path, trail, apart };
+  }
+  return best && { path: best.path, trail: best.trail };
+}
+
+/**
+ * Drag (a `drag` effect): `user` backs away along the line dragLine picks and `target` is hauled along behind it, both at
+ * once, drawing no blows from anyone. Told as one `dragged` event; each then meets the ground where it comes to rest
+ * (arrive), as anyone moved by other than their own walk does.
+ */
+function dragAway(ctx: Ctx, user: Unit, target: Unit, e: Extract<Effect, { kind: "drag" }>, via: string): void {
+  if (user.down || target.down || tooHeavy(ctx, target)) return;
+  const line = dragLine(ctx.state, user, target, e.hexes);
+  if (!line) return;
+  const from = user.pos;
+  const targetFrom = target.pos;
+  user.pos = line.path[line.path.length - 1];
+  target.pos = line.trail[line.trail.length - 1];
+  ctx.events.push({ t: "dragged", id: user.id, target: target.id, from, targetFrom, path: line.path, trail: line.trail, via });
+  arrive(ctx, user, from);
+  if (!target.down) arrive(ctx, target, targetFrom);
+}
+
 /** Carry a unit along `line` from where it stands toward the far end, as far as the way is open: over an edge or into a pit, if that is where the line goes. */
 function sweepAlong(ctx: Ctx, target: Unit, line: HexPos[], by: string, stat?: StatKey): void {
   if (tooHeavy(ctx, target)) return;
@@ -2460,6 +2521,9 @@ function reachAndLand(ctx: Ctx, user: Unit, spec: AbilitySpec, n: Numbers, { tar
   }
   const drag = effectOf(spec, "pull");
   if (landed && drag && !target.down) pull(ctx, user, target, drag);
+  // Backs away with the one it landed on hauled along (Drag), once the blow has dealt its harm.
+  const hauling = effectOf(spec, "drag");
+  if (landed && hauling && !target.down) dragAway(ctx, user, target, hauling, spec.id);
   if (steal && landed) pocket(ctx, user, target, steal.gold);
   if (effectOf(spec, "inspire") && landed) inspireNearest(ctx, user, target);
   if (laugh && landed && !had && !target.down && has(target, laugh.when)) laughAt(ctx, user, target, laugh);
