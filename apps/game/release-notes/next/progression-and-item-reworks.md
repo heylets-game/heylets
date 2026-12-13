@@ -184,6 +184,7 @@ Summary: New faces have come ashore in every band, from Cutthroats and Dark Knig
 - Enemies: Spitting Spiders join the nests and caverns, spitting Venom from afar and springing back out of reach on a trail of web
 - Enemies: Giant Tarantulas join the nests, flicking blinding hairs and dragging heroes away from their friends
 - Enemies: Orbweavers join the nests and caverns, raining magic bolts, venom bombs and a slowing lance of light from afar
+- Enemies: Skeleton Archers rise with the dead and in the caverns, loosing an arrow through a whole line of heroes that leaves them Weakened
 - Enemies: Hags join the covens and the fens, cursing heroes' defence from afar and marking them so her allies strike with advantage
 - Enemies: Shamblers rise from the fens, slamming heroes off their feet, walling them in with vines and lashing anyone who comes close
 - Enemies: the Giant Spider's Web Spit leaves web on the ground, not slime

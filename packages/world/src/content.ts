@@ -801,6 +801,12 @@ export const ENEMIES: Record<string, EnemyDef> = {
     kind: "skeleton", name: "Skeleton", hp: 26, defence: 10, move: 2, save: 0, init: 0, xp: 14,
     abilities: ["rusted_cutlass", "memento_mori", "shove"],
   },
+  // A skeleton with a bow: it shoots as an Archer does, and now and then looses an arrow clean through a line of heroes,
+  // the strength draining out of whoever it passes through.
+  skeleton_archer: {
+    kind: "skeleton_archer", name: "Skeleton Archer", hp: 18, defence: 10, move: 2, save: 0, init: 1, xp: 14,
+    abilities: ["volley", "piercing_arrow"],
+  },
   // A cave slime: very slow and very tough. Its spat acid eats into armor, and its body burns whoever strikes it by hand.
   // The acid is spent as it burns: it leaves no poison lying about (enemyabilities.ts).
   slime: {

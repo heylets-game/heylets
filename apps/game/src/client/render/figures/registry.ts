@@ -56,6 +56,8 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
       return bat(top);
     case "skeleton":
       return skeleton(top);
+    case "skeleton_archer":
+      return skeleton(top, undefined, true);
     case "slime":
       return slime(top);
     case "ogre":

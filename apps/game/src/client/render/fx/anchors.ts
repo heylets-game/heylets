@@ -285,6 +285,7 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   shambler: anchorsOf("upright", { scale: [1.45, 1, 1.25] }),
   guardian: anchorsOf("upright", { scale: [1.8, 1, 1.5] }),
   skeleton: DEFAULT_ANCHORS,
+  skeleton_archer: DEFAULT_ANCHORS,
   drowned_cutlass: DEFAULT_ANCHORS,
   drowned_gunner: DEFAULT_ANCHORS,
 };
