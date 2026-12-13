@@ -327,6 +327,17 @@ export const ENEMY_ABILITIES: Record<string, EnemyAbilityDef> = {
   // A strong bite (as the bite's), and if it lands the spider backs away up to 3 hexes with the hero hauled along beside it,
   // away from the hero's friends (spec.ts `drag`), neither drawing a blow. Three AP, ready again in 4 turns.
   tarantula_drag: { id: "tarantula_drag", name: "Drag", reach: BY_HAND, lands: HIT, effects: [{ kind: "drag", hexes: 3 }], damage: 15, potency: 4, cost: 3, cooldown: 4, weight: 2.4 },
+  // ---- the orbweaver ----
+  // Its everyday spell: a bolt of magic that bursts over a clump of three hexes up to 6 hexes off. Each hero in it saves against
+  // moderate damage (as Web Spit's), and that is all it does.
+  arcane_bolt: { id: "arcane_bolt", name: "Arcane Bolt", reach: onto({ shape: "cluster", size: 3 }, 6), lands: SAVE, damage: 8, potency: 4, weight: 2.15 },
+  // A bomb of venom lobbed up to 6 hexes: it bursts over the hex aimed at and the ring round it (a blast of radius 1), leaving poison on
+  // all seven for 2 rounds, as a Venomous Bite leaves it. Each hero in it saves against moderate damage, and whoever fails is left a
+  // stack of Venom. Three AP, ready again in 4 turns.
+  venom_orb: { id: "venom_orb", name: "Venom Orb", reach: onto({ shape: "blast", radius: 1 }, 6), lands: SAVE, effects: [{ kind: "ground", surface: "poison", rounds: 2 }], damage: 8, potency: 4, saveOr: { effect: "venom", turns: VENOM_TURNS }, cost: 3, cooldown: 4, weight: 2.4 },
+  // A great projectile of magic loosed down a line 6 hexes long, through everyone in it: each saves against high damage, and whoever
+  // fails is Slowed for 2 turns. Two AP, ready again in 3 turns.
+  star_lance: { id: "star_lance", name: "Star Lance", reach: onto({ shape: "line", length: 6 }), lands: SAVE, damage: 13, potency: 4, saveOr: { effect: "slowed", turns: 2 }, cost: 2, cooldown: 3, weight: 2.3 },
   impaling_fang: { id: "impaling_fang", name: "Impaling Fang", reach: BY_HAND, lands: HIT, damage: 14, potency: 5, saveOr: { effect: "sundered", turns: 2 }, weight: 3.5 },
   // Silk thrown over a wide patch of ground, hurting nobody: the web it leaves slows whoever is not a spider and speeds
   // whoever is (surfaces.ts).

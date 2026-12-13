@@ -4659,6 +4659,258 @@ function irritatingHairs(stage: MoveStage, { figure, hitAt, head, heads, crit, o
   }, wait);
 }
 
+/** An Orbweaver's magic: the pale core of its light, the violet-blue of it, and the deep blue it fades to. */
+const ARCANE = { core: "#efe8ff", light: "#a58bff", deep: "#4a2fd0" };
+/** An Orbweaver's venom orb: the green of its venom (VENOM) over the same violet. */
+const ORB_VENOM = { core: VENOM_PALE, light: VENOM, deep: "#6a3fd0" };
+/**
+ * An Orbweaver's moves: the seconds a bolt or an orb takes to fly (the bolt straight and quick, the orb lobbed high and slow), how
+ * big each is, how far a burst's light spreads over the hexes it lands on (a clump of three; a blast's hex and the ring round it),
+ * and how long the lance takes to fly the whole line, which is as long as the ability's line.
+ */
+export const ORBWEAVER = {
+  bolt: { flight: 0.34, arc: 0.35, size: 0.3, spread: HEX * 1.15 },
+  orb: { flight: 0.7, arc: 2, size: 0.4, spread: HEX * 1.6, hold: 0.9, fade: 0.8 },
+  lance: { reach: HEX * ((spread) => (spread?.shape === "line" ? spread.length : 6))(spreadOf(ENEMY_ABILITIES.star_lance)), length: 2.4, fly: 0.34, over: 0.2 },
+};
+
+/**
+ * Light gathering at an Orbweaver's forelegs as it rears: motes of `colors` drawn in to the point just ahead of its fangs,
+ * for `wait` seconds, thickening as it goes.
+ */
+function gatherLight(stage: MoveStage, figure: Figure, hitAt: THREE.Vector3, wait: number, colors: typeof ARCANE, crit: boolean) {
+  for (let s = 0; s < wait; s += 0.035) {
+    stage.later(() => {
+      const at = fangsOf(figure, hitAt);
+      const a = Math.random() * Math.PI * 2;
+      const from = offset(at, Math.cos(a) * 1.1, (Math.random() - 0.5) * 0.9, Math.sin(a) * 1.1);
+      stage.spawnFx("mote", Math.random() < 0.5 ? colors.core : crit ? CRIT_GLINT : colors.light, Math.cos(a) < 0, { from, to: at, life: 0.3, size: [0.35, 0.12], spin: 0, fade: true });
+    }, s);
+  }
+}
+
+/**
+ * A ball of light flying from the spider's fangs to a hex (`to`), over `o.arc` high, a bright core in a soft halo, trailing
+ * sparks as it goes; it begins to fly `o.start` seconds in and is gone as it lands. `o.size` is its core's radius.
+ */
+function lightBall(stage: MoveStage, figure: Figure, hitAt: THREE.Vector3, to: THREE.Vector3, o: { start: number; flight: number; arc: number; size: number; colors: typeof ARCANE; crit: boolean }) {
+  const { colors } = o;
+  stage.lay((group) => {
+    const shapes = [new THREE.IcosahedronGeometry(o.size, 1), new THREE.SphereGeometry(o.size * 1.9, 12, 8)];
+    const coreMaterial = new THREE.MeshBasicMaterial({ color: o.crit ? CRIT_GLINT : colors.core });
+    const haloMaterial = new THREE.MeshBasicMaterial({ color: colors.light, transparent: true, opacity: 0.45, depthWrite: false });
+    const ball = new THREE.Group();
+    ball.add(new THREE.Mesh(shapes[0], coreMaterial), new THREE.Mesh(shapes[1], haloMaterial));
+    ball.visible = false;
+    group.add(ball);
+    let from: THREE.Vector3 | null = null;
+    let age = 0;
+    let trail = 0;
+    return (dt) => {
+      age += dt;
+      // Swelling at the fangs as the light gathers, before it is let go.
+      if (age < o.start) {
+        ball.visible = true;
+        ball.position.copy(fangsOf(figure, hitAt));
+        ball.scale.setScalar(Math.max(0.05, (age / Math.max(o.start, 1e-3)) * 0.8));
+        return true;
+      }
+      from ??= fangsOf(figure, hitAt);
+      const k = Math.min(1, (age - o.start) / o.flight);
+      const at = from.clone().lerp(to, k);
+      at.y += o.arc * 4 * k * (1 - k);
+      ball.position.copy(at);
+      ball.scale.setScalar(1 + Math.sin(age * 30) * 0.1);
+      ball.rotation.set(age * 4, age * 6, 0);
+      if (age >= trail) {
+        trail = age + 0.025;
+        stage.spawnFx(Math.random() < 0.5 ? "spark" : "mote", Math.random() < 0.5 ? colors.core : colors.light, Math.random() < 0.5, { from: at, to: offset(at, (Math.random() - 0.5) * 0.4, -0.3, (Math.random() - 0.5) * 0.3), life: 0.35, size: [0.3, 0.1], spin: 2, fade: true });
+      }
+      if (k < 1) return true;
+      group.remove(ball);
+      for (const g of shapes) g.dispose();
+      coreMaterial.dispose();
+      haloMaterial.dispose();
+      return false;
+    };
+  });
+}
+
+/**
+ * Magic bursting where it lands over `spread` of the ground round `at`: a hard flash of the core's light and a deeper one, rings
+ * of light rolling out over the hexes one after another, sparks flung every way, and a short light-pillar's worth of streaks up.
+ * Everyone caught (`heads`, from their anchors) is struck together, a glint of light flaring at each head, and the blow told.
+ */
+function arcaneBurst(stage: MoveStage, at: THREE.Vector3, o: { spread: number; colors: typeof ARCANE; crit: boolean; heads?: THREE.Vector3[]; onImpact(): void }) {
+  const { colors, spread } = o;
+  const core = o.crit ? CRIT_GLINT : colors.core;
+  const floor = at.clone().setY(at.y + 0.06);
+  const mid = offset(at, 0, 0.4, 0);
+  stage.spawnFx("burst", core, false, { from: mid, to: mid, life: 0.22, size: [1.3, 3.6], spin: 0.6, fade: true });
+  stage.spawnFx("burst", colors.light, true, { from: mid, to: mid, life: 0.42, size: [1.1, 3], spin: -0.5, fade: true });
+  stage.wave({ at: floor, radius: spread, life: 0.45, color: core, width: 0.14 });
+  stage.later(() => stage.wave({ at: floor, radius: spread * 0.85, life: 0.6, color: colors.light, width: 0.26 }), 0.07);
+  stage.later(() => stage.wave({ at: floor, radius: spread * 0.6, life: 0.6, color: colors.deep, width: 0.4 }), 0.15);
+  for (const side of [false, true]) for (const turn of [-0.6, -0.2, 0.2, 0.6]) stage.spawnFx("streak", core, side, { from: mid, to: mid, life: 0.2, size: [0.8, 2.2], turn: side ? -turn : turn, spin: 0, fade: true });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
+    const far = spread * (0.5 + Math.random() * 0.5);
+    stage.spawnFx(i % 3 ? "spark" : "mote", i % 2 ? core : colors.light, Math.cos(a) < 0, { from: mid, to: offset(mid, Math.cos(a) * far, Math.random() * 0.5, Math.sin(a) * far * 0.8), life: 0.45 + Math.random() * 0.25, size: [0.4, 0.14], spin: 2, fade: true, arc: 0.3 });
+  }
+  // Everyone caught is struck as one: a flare of light at each head.
+  for (const h of o.heads ?? []) {
+    stage.spawnFx("burst", colors.light, false, { from: h, to: h, life: 0.26, size: [0.5, 1.4], spin: 0.4, fade: true });
+    for (let i = 0; i < 5; i++) stage.spawnFx("spark", i % 2 ? core : colors.light, i % 2 > 0, { from: h, to: offset(h, (Math.random() - 0.5) * 0.9, -0.1 - Math.random() * 0.4, (Math.random() - 0.5) * 0.5), life: 0.4, size: [0.3, 0.1], spin: 2, fade: true });
+  }
+  stage.jolt(2);
+  o.onImpact();
+}
+
+/**
+ * An Orbweaver's Arcane Bolt: it rears, arcane light gathering at its fangs and forelegs, swelling to a bright ball; then the
+ * bolt of magic flies quick and straight to the middle of the three hexes and bursts there in a flash of light, rings of
+ * violet-blue rolling out over all three one after another, sparks flung every way. Everyone caught is struck together.
+ */
+function arcaneBolt(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { flight, arc, size, spread } = ORBWEAVER.bolt;
+  const wait = Math.max(0.2, figure.strike("fang"));
+  if (figure.strike("fang") <= 0) stage.lunge();
+  const ground = hitAt.clone().setY(hitAt.y - 0.45);
+  gatherLight(stage, figure, hitAt, wait, ARCANE, crit);
+  lightBall(stage, figure, hitAt, hitAt.clone().setY(hitAt.y - 0.2), { start: wait, flight, arc, size, colors: ARCANE, crit });
+  stage.later(() => arcaneBurst(stage, ground, { spread, colors: ARCANE, crit, heads, onImpact }), wait + flight);
+}
+
+/**
+ * An Orbweaver's Venom Orb: it rears, green-violet light gathering at its fangs into an orb, and lobs it high over the field;
+ * it bursts over the blast's hexes in a flash of green and violet, rings rolling out over every hex of it, a pool of poison
+ * spreading over the ground with bubbles rising off it, and everyone caught is struck together.
+ */
+function venomOrb(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { flight, arc, size, spread, hold, fade } = ORBWEAVER.orb;
+  const wait = Math.max(0.2, figure.strike("fang"));
+  if (figure.strike("fang") <= 0) stage.lunge();
+  const ground = hitAt.clone().setY(hitAt.y - 0.45);
+  gatherLight(stage, figure, hitAt, wait, ORB_VENOM, crit);
+  lightBall(stage, figure, hitAt, ground.clone().setY(ground.y + 0.3), { start: wait, flight, arc, size, colors: ORB_VENOM, crit });
+  stage.later(() => {
+    arcaneBurst(stage, ground, { spread, colors: ORB_VENOM, crit, heads, onImpact });
+    // The poison it leaves, spread over every hex of the blast, with bubbles of it rising off.
+    stage.lay(iceSheet(ground.clone().setY(ground.y + 0.04), { radius: spread, color: crit ? CRIT_GLINT : VENOM, grow: 0.3, hold, fade }));
+    for (let t = 0.1; t < hold + 0.4; t += 0.08) {
+      stage.later(() => {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * spread * 0.9;
+        const from = offset(ground, Math.cos(a) * r, 0.08, Math.sin(a) * r * 0.8);
+        stage.spawnFx("mote", Math.random() < 0.5 ? VENOM : VENOM_PALE, Math.random() < 0.5, { from, to: offset(from, 0, 0.6, 0), life: 0.6, size: [0.2, 0.1], spin: 0, fade: true });
+      }, t);
+    }
+  }, wait + flight);
+}
+
+/**
+ * An Orbweaver's Star Lance: it rears, arcane light gathering in a long lance of white-violet over its fangs, swelling as it
+ * forms; then it is fired straight down the whole line, streaking through all six hexes quicker than the eye, a bright trail
+ * of speed-lines behind it and a ribbon of light laid along the ground under it. Everyone along it is struck together as it
+ * passes the middle of the line, a flare at each head and slow, heavy motes dragging at their feet; and it spends itself at the
+ * far end in a burst of light and a ring.
+ */
+function starLance(stage: MoveStage, { figure, hitAt, heads, crit, onImpact }: MoveCtx) {
+  const { reach, length, fly, over } = ORBWEAVER.lance;
+  const wait = Math.max(0.25, figure.strike("fang"));
+  if (figure.strike("fang") <= 0) stage.lunge();
+  const { feet, ahead } = aheadOf(figure, hitAt);
+  const core = crit ? CRIT_GLINT : ARCANE.core;
+  const end = feet.clone().addScaledVector(ahead, reach).setY(hitAt.y - 0.45 + 0.6);
+  gatherLight(stage, figure, hitAt, wait, ARCANE, crit);
+  stage.lay((group) => {
+    // A long, pointed lance of light, point first along its own +z, in a halo, with a smaller bar of light set across its back end.
+    const shapes = [
+      new THREE.ConeGeometry(0.2, length, 6).rotateX(Math.PI / 2),
+      new THREE.ConeGeometry(0.2, 0.5, 6).rotateX(-Math.PI / 2).translate(0, 0, -length / 2 - 0.25),
+      new THREE.ConeGeometry(0.45, length * 1.1, 8).rotateX(Math.PI / 2),
+    ];
+    const coreMaterial = new THREE.MeshBasicMaterial({ color: core });
+    const haloMaterial = new THREE.MeshBasicMaterial({ color: ARCANE.light, transparent: true, opacity: 0.4, depthWrite: false });
+    const lance = new THREE.Group();
+    lance.add(new THREE.Mesh(shapes[0], coreMaterial), new THREE.Mesh(shapes[1], coreMaterial), new THREE.Mesh(shapes[2], haloMaterial));
+    group.add(lance);
+    // The ribbon laid along the ground under it, from where it set off to where it is.
+    const ribbonMaterial = new THREE.MeshBasicMaterial({ color: ARCANE.light, transparent: true, opacity: 0, depthWrite: false });
+    const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ribbonMaterial);
+    ribbon.renderOrder = 7;
+    group.add(ribbon);
+    let from: THREE.Vector3 | null = null;
+    let age = 0;
+    let trail = 0;
+    const raised = () => fangsOf(figure, hitAt).setY(fangsOf(figure, hitAt).y + over);
+    return (dt) => {
+      age += dt;
+      if (age < wait) {
+        // Forming over its fangs: growing, its point ahead.
+        const at = raised();
+        lance.position.copy(at);
+        lance.scale.setScalar(Math.max(0.05, age / wait));
+        lance.lookAt(at.clone().add(ahead));
+      } else if (age < wait + fly) {
+        from ??= raised();
+        const k = (age - wait) / fly;
+        const at = from.clone().lerp(end, k);
+        lance.position.copy(at);
+        lance.scale.setScalar(1);
+        lance.lookAt(end.clone().addScaledVector(ahead, 0.5));
+        const ground = feet.clone().lerp(end, k).setY(feet.y + 0.05);
+        const start = feet.clone().addScaledVector(ahead, 0.5).setY(feet.y + 0.05);
+        ribbon.position.lerpVectors(start, ground, 0.5);
+        ribbon.scale.set(0.6, 1, Math.max(0.01, start.distanceTo(ground)));
+        ribbon.lookAt(ground.x, ribbon.position.y, ground.z);
+        ribbonMaterial.opacity = 0.5;
+        if (age >= trail) {
+          trail = age + 0.015;
+          const tail = at.clone().addScaledVector(ahead, -length * 0.7);
+          for (let i = 0; i < 2; i++) {
+            const b = offset(tail, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5);
+            stage.spawnFx("streak", i ? core : ARCANE.light, ahead.x < 0, { from: b, to: b.clone().addScaledVector(ahead, -1.4), life: 0.22, size: [1.8, 0.6], spin: 0, fade: true });
+          }
+          stage.spawnFx("spark", core, ahead.x < 0, { from: tail, to: offset(tail, 0, -0.4, 0), life: 0.4, size: [0.3, 0.1], spin: 2, fade: true });
+        }
+      } else {
+        lance.visible = false;
+        ribbonMaterial.opacity = 0.5 * Math.max(0, 1 - (age - wait - fly) / 0.7);
+      }
+      if (age < wait + fly + 0.7) return true;
+      group.remove(lance, ribbon);
+      for (const g of shapes) g.dispose();
+      ribbon.geometry.dispose();
+      coreMaterial.dispose();
+      haloMaterial.dispose();
+      ribbonMaterial.dispose();
+      return false;
+    };
+  });
+  // Everyone along the line struck together as it passes the middle: a flare at each head and slow motes dragging at their feet.
+  stage.later(() => {
+    for (const h of heads ?? []) {
+      stage.spawnFx("burst", ARCANE.light, false, { from: h, to: h, life: 0.26, size: [0.5, 1.4], spin: 0.4, fade: true });
+      for (let i = 0; i < 5; i++) {
+        const foot = offset(h, (Math.random() - 0.5) * 0.8, -1 - Math.random() * 0.2, (Math.random() - 0.5) * 0.4);
+        stage.spawnFx("mote", i % 2 ? ARCANE.light : ARCANE.deep, i % 2 > 0, { from: foot, to: offset(foot, 0, -0.1, 0), life: 0.8, size: [0.32, 0.2], spin: 1, fade: true });
+      }
+    }
+    stage.jolt(2);
+    onImpact();
+  }, wait + fly * 0.5);
+  // Spent at the far end of the line.
+  stage.later(() => {
+    stage.spawnFx("burst", core, false, { from: end, to: end, life: 0.22, size: [1, 2.8], spin: 0.5, fade: true });
+    stage.wave({ at: end.clone().setY(end.y - 0.55), radius: HEX * 1.1, life: 0.5, color: ARCANE.light, width: 0.16 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+      stage.spawnFx(i % 3 ? "spark" : "mote", i % 2 ? core : ARCANE.light, Math.cos(a) < 0, { from: end, to: offset(end, Math.cos(a) * (0.5 + Math.random() * 0.6), Math.sin(a) * 0.5 + 0.1, (Math.random() - 0.5) * 0.4), life: 0.45 + Math.random() * 0.25, size: [0.4, 0.15], spin: 2, fade: true });
+    }
+  }, wait + fly);
+}
+
 export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   weakening_hex: { who: "witch", blurb: "Green and violet motes curl in round its hand as it swings its staff round and points, then a spinning bolt of the hex flies straight at the target, dark motes falling off it: a violet flash, a sigil of six green strokes drawn tight round them, the strength sinking out of them in pale motes to the ground, and a dark ring closing in at their feet.", play: weakeningHex },
   witches_brew: { who: "witch", blurb: "Bubbles rise and pop round its hand as it swings round and points, then a flask of green brew goes up in a high arc, dripping and steaming, and breaks over the 3 hexes where it lands: a soft green glow and a splash, rings rolling out, drops flung every way, then green and pale gold motes and sweet steam rising off all of it as its own are mended.", play: witchesBrew },
@@ -4687,6 +4939,9 @@ export const SIGNATURE_MOVES: Record<string, SignatureMove> = {
   spring_back: { who: "spitting_spider", blurb: "Crouches low and kicks up a ring of dust, then springs backward through the air, pale silk threads streaming from it as it goes and drifting down; the web it leaves settles on the hexes it passed over.", play: springBack },
   tarantula_bite: { who: "giant_tarantula", blurb: "Rears up, front legs flung wide and fangs spread, then plunges and drives its fangs in: two pale fang streaks stab down, a hard white flash and a deep orange one, dust blown out either side, two heavy rings rolling out at the target's feet and a double jolt. Nothing is left in the wound.", play: tarantulaBite },
   irritating_hairs: { who: "giant_tarantula", blurb: "Turns and sinks, arching its abdomen up as its hind legs rub over it and loose hairs lift off it; then a glinting cloud of barbed hairs is flicked out over the whole cone, haze and fine streaks pouring through it and settling glinting on the ground. Everyone in it is struck together as it reaches the far row, a ring spreading there, an itchy red sparkle prickling at their heads and eyes.", play: irritatingHairs },
+  arcane_bolt: { who: "orbweaver", blurb: "Rears with arcane light gathering at its fangs and forelegs, swelling to a bright ball; then a bolt of magic flies quick and straight to the middle of the three hexes and bursts there in a flash of violet-blue light, rings of light rolling out over all three one after another and sparks flung every way. Everyone caught is struck together, a flare of light at each head.", play: arcaneBolt },
+  venom_orb: { who: "orbweaver", blurb: "Rears with green-violet light gathering at its fangs into an orb, then lobs it high over the field: it bursts over the blast's hexes in a flash of green and violet, rings rolling out over every hex of it, a pool of poison spreading over the ground with bubbles rising off it. Everyone caught is struck together.", play: venomOrb },
+  star_lance: { who: "orbweaver", blurb: "Rears as a long lance of white-violet light forms over its fangs, then fires it straight down the whole line, streaking through all six hexes with a trail of speed-lines and a ribbon of light laid along the ground. Everyone along it is struck together as it passes the middle, a flare at each head and slow, heavy motes dragging at their feet; it spends itself at the far end in a burst of light and a ring.", play: starLance },
   tarantula_drag: { who: "giant_tarantula", blurb: "Sinks its fangs in with a heavy plunge and does not let go: dust is thrown up at the target's feet and streaks of it pulled back along the way they go, then it scrabbles backward on its hurried legs with the target hauled along beside it, their heels dug in, the two of them moving as one.", play: tarantulaDrag, gait: { hurry: 2.2 } },
   spider_web_spit: { who: "spider", blurb: "Sinks on braced legs and arches its abdomen up over its back, then throws a spinning ball of silk in a high arc, a thread trailing behind it: it bursts where it lands into a web thrown out flat over the hexes, a pale ring rolling out under it, threads flung out round the edge and wisps of silk drifting down.", play: throwWeb(WEB_SPIT) },
   impaling_fang: { who: "broodmother", blurb: "Rears up high, front legs thrown wide and fangs spread, red glints running down them, then plunges and drives both fangs down into the target and through: long red and violet streaks, a dark flash, the points coming out behind them, grey chips and sparks off their dented armour and a ring crumpling in over them.", play: impalingFang },

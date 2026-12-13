@@ -86,6 +86,9 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
     case "giant_tarantula":
       // Dark brown-black and furred all over on thick legs, orange-red at each knee and in a patch on its back.
       return spider(top, "#2a1f19", "#120d0a", "#3b2a20", "#b5381c", "#ff7a3a", "tarantula");
+    case "orbweaver":
+      // Deep violet-blue with a glossy lighter orb of an abdomen, runes of pale violet light on it, glowing violet eyes and knees.
+      return spider(top, "#241a52", "#0e0a26", "#4a3a9a", "#d8c8ff", "#b48aff", "orbweaver");
     case "spiderling":
       return spider(top, "#1b1b1f", "#0b0b0d", "#232328", "#1b1b1f", "#c8463a", "hatchling");
     case "scarred_wolf":
@@ -107,6 +110,6 @@ function rigBody(kind: string, top: THREE.Group, look: Look, outfit: Outfit | un
   return person(top, look, undefined, asleep);
 }
 /** What is slung too low to show much from the side: in a portrait it is tipped toward the viewer, to show its back. */
-export const SEEN_FROM_ABOVE = new Set(["spider", "huntsman_spider", "spitting_spider", "giant_tarantula", "broodmother", "spiderling"]);
+export const SEEN_FROM_ABOVE = new Set(["spider", "huntsman_spider", "spitting_spider", "giant_tarantula", "orbweaver", "broodmother", "spiderling"]);
 /** The animals that stand side-on in a portrait, as they did in their sprites. */
 export const FOUR_LEGGED = new Set(["wolf", "scarred_wolf", "pack_leader", "bear", "giant_wolverine", "great_bear", "frost_wolf", "ember_hound", "snow_bear"]);
