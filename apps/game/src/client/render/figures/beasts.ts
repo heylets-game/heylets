@@ -252,27 +252,32 @@ export function wolverine(top: THREE.Group, fur = "#5b3a25", dark = "#241610", b
     }
     for (const s of [-1, 1]) for (const a of [2.1, 2.5]) furTuft(body, dark, trunk, z + 0.3, s * a, 1.4 + ((row + (a > 2.3 ? 1 : 0)) % 3) * 0.35);
   }
-  // The head, carried low and forward, its top under the line of the back.
-  const head = part(top, 0, 5.4, 5);
-  // Broad and short: a wide skull and cheeks, a short blunt muzzle, in the tan-brown of the face.
-  const skull: Span[] = [[-0.9, 2.6, 2.3, 0.5], [0.5, 3.3, 2.7, 0.5], [2, 3.2, 2.55, 0.4], [3.3, 2.6, 2.1, 0.2], [3.9, 1.8, 1.5, 0]];
-  lengthwise(head, tone(band, -0.32), skull);
-  // A paler band across the forehead and down the sides of the head, then the dark mask over the eyes and nose.
-  pelt(head, band, skull, -0.4, 1.3, -1.3, 1.3, 0.1);
-  for (const s of [-1, 1]) pelt(head, tone(band, 0.05), skull, -0.2, 2.2, s * 1.35, s * 2.2, 0.1);
-  pelt(head, dark, skull, 1.3, 3.9, -1, 1, 0.1);
-  // The muzzle: dark and short, ending in a black nose.
-  lengthwise(head, dark, [[2.9, 1.7, 1.35, -0.35], [4.3, 1.65, 1.2, -0.4], [5, 1.2, 0.9, -0.4], [5.25, 0.6, 0.5, -0.4]]);
-  head.ball(OUTLINE, 0.62, 0, 0.1, 5.1, 0, [1.3, 0.8, 0.8]);
+  // The head, carried low and forward on a thick neck, about level with the shoulders. It is built from flat faces and
+  // hard edges, not rounds: a low, flat-topped skull, wide across the brow, and a wedge of a muzzle tapering from it.
+  const head = part(top, 0, 6.3, 5.2);
+  const crown = tone(fur, 0.04);
+  const face = tone(band, -0.28);
+  // The neck, thick, running back into the shoulders.
+  head.box(fur, 5.4, 4, 3.4, 0, -0.5, -2.6);
+  head.box(dark, 4.6, 1.4, 3, 0, -1.9, -2.4);
+  // The skull: a flat-topped block, the crown in the coat's colour, a paler band across the brow, and tan down the sides to the cheeks.
+  head.box(crown, 6.2, 3.4, 4.2, 0, 0, 0.6);
+  head.box(band, 6.3, 0.3, 1.5, 0, 1.6, 1.7);
+  for (const s of [-1, 1]) head.box(face, 0.3, 2.9, 3.6, s * 3.1, -0.1, 0.4);
+  // The mask: one wedge of dark from the brow down to the nose, narrowing from the full width of the skull to a blunt tip. The nose is black.
+  head.shape(dark, [[-3.15, 1.5, 1.7], [3.15, 1.5, 1.7], [-3.15, -1.75, 1.7], [3.15, -1.75, 1.7], [-1.5, 0.8, 5.3], [1.5, 0.8, 5.3], [-1.4, -1, 5.3], [1.4, -1, 5.3]]);
+  head.box(OUTLINE, 1.7, 1, 0.5, 0, 0.1, 5.4);
+  // The jaw: a dark wedge under the muzzle, a line of shadow between.
+  head.shape(OUTLINE, [[-2.6, -1.7, 1.2], [2.6, -1.7, 1.2], [-1.2, -1.3, 5], [1.2, -1.3, 5], [-1.1, -1.9, 5], [1.1, -1.9, 5], [-2.4, -2.3, 1.4], [2.4, -2.3, 1.4]]);
   for (const s of [-1, 1]) {
-    // Small round ears set wide on the skull, paler at the rim.
-    head.ball(dark, 0.95, s * 2.75, 2.9, 0.3, 0, [0.8, 1, 0.7]);
-    head.ball(tone(band, -0.15), 0.6, s * 2.9, 3, 0.45, 0, [0.7, 1, 0.7]);
-    head.glowBall(eye, 0.38, s * 1.5, 1.7, 3.1);
+    // Small round ears set low and wide on the sides of the skull, pale at the rim.
+    head.ball(dark, 0.9, s * 3.1, 1.2, -0.6, 0, [0.6, 1, 0.9]);
+    head.ball(tone(band, -0.15), 0.55, s * 3.3, 1.2, -0.45, 0, [0.5, 1, 0.8]);
+    // Small eyes set toward the front, in the mask.
+    head.glowBall(eye, 0.3, s * 2.1, 0.6, 2.1);
     // Short fangs showing at the corner of the lip.
-    head.shape(GEAR.paper, [[s * 0.9, -0.55, 4.1], [s * 1.3, -0.55, 4.1], [s * 1.1, -1.5, 4.25]]);
+    head.shape(GEAR.paper, [[s * 0.9, -1.2, 4.7], [s * 1.3, -1.2, 4.7], [s * 1.1, -2.1, 4.85]]);
   }
-  lengthwise(head, dark, [[2.4, 1.3, 0.5, -1.1], [4.2, 1.1, 0.4, -1.2], [4.9, 0.6, 0.3, -1.2]], 6);
   // A long, bushy tail trailing back and down from the hips, pale where it leaves the stripe, dark and ragged toward its tip.
   const tail = part(top, 0, 8.4, -5.6);
   lengthwise(tail, fur, [[0.5, 1, 1], [-0.8, 1.6, 1.6], [-3, 1.9, 1.8], [-5.2, 1.6, 1.5], [-6.6, 1.1, 1]], 7, 0, 0, 0, 0.5);

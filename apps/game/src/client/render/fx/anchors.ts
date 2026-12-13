@@ -240,7 +240,7 @@ export const CREATURE_ANCHORS: Readonly<Record<string, AnchorSpec>> = {
   // Longer and much lower than the bear: the back arches to about 10 over the hips, and the head is carried low and forward.
   giant_wolverine: anchorsOf("quadruped", {
     height: 10,
-    head: [0, 8.6, 6.8],
+    head: [0, 8.2, 6.2],
     core: [0, 6.1, -0.6],
     bodyRadius: 4.3,
     ground: { rx: 4, rz: 7.2 },
